@@ -33,11 +33,14 @@ the relevant section (e.g. "`architecture.md §5`") rather than inventing a new 
 
 ## Current status
 
-**Pre-code (M0 not yet complete).** The repo currently holds only the design docs, the rules
-reference, the source PDFs (`rules/`), and an empty `gameServer/` directory. There is **no
-build file and no Java source yet**. The immediate next step is M0 per `implementation-plan.md
-§5`: stand up the Gradle project, lay down the package skeleton, and build the `RuleId`
-registry + coverage report.
+**M0 complete — walking skeleton scaffolding is in place; M1 is next.** The Gradle project
+(Java 21, JUnit 5, PCollections) builds green, the `architecture.md §10` package skeleton
+exists as documented `package-info.java` files, and the `RuleId` traceability registry +
+coverage dashboard are live (345 rule IDs, all currently "unimplemented" — the scoreboard the
+rest of the plan fills in). Verification runs **locally** (no cloud CI): a `verify` Gradle task
+and a git pre-push hook. The immediate next step is **M1** per
+`implementation-plan.md` (§3, "M1 — Domain types + state builder"): the `GameState` domain
+records + a `GameStateBuilder` fixture, each with serialization round-trip tests.
 
 ## Tech stack (decided)
 
@@ -120,16 +123,29 @@ depends on `persistence` or `view` except the facade. Entities never depend on a
 
 ## Build & test commands
 
-No build tooling exists yet (see **Current status**). Once M0 lands, the standard Gradle
-commands apply:
+Gradle (Kotlin DSL) with the committed wrapper. Java main sources live under `gameServer/`
+(that directory is the source root); tests live under `gameServerTest/`.
 
 ```
-./gradlew build     # compile + run tests + coverage report
-./gradlew test      # run the JUnit 5 suite
+./gradlew verify        # THE gate: compile + all tests + rule-coverage dashboard (run this)
+./gradlew build         # compile + run the JUnit 5 suite
+./gradlew test          # run the JUnit 5 suite only
+./gradlew ruleCoverage  # print the rule-ID coverage dashboard; writes
+                        #   build/reports/rule-coverage/coverage.md
 ```
 
-Update this section with the real invocations (including the rule-coverage report task) when
-M0 sets them up.
+**Local verification, not cloud CI.** `verify` is the single local gate and also runs
+automatically from the `.githooks/pre-push` hook. The hook is activated per-clone with
+`git config core.hooksPath .githooks` (already set on this machine); bypass in an emergency
+with `git push --no-verify`.
+
+**Rule-ID traceability is enforced by the build.** `RuleId` (in `engine.rules`) is a generated
+enum with one constant per ID in `reference/rules.md`; `RuleIdRegistryTest` fails the build if
+the enum and the reference file ever drift. Cite rules from code and tests with the typed
+constants (e.g. `RuleId.CORE_BG_010`) — the coverage report counts those `RuleId.<CONST>`
+citations to report what is implemented and tested. If you add or renumber a rule in
+`reference/rules.md`, regenerate `RuleId.java` via `engine.rules.RuleIdSourceGenerator`
+(its `main` in `gameServerTest/`).
 
 ## Working style
 
