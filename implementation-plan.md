@@ -1,0 +1,292 @@
+# StarCraft: The Board Game — Rules Engine Implementation Plan
+
+This document is the **build order** for the rules engine described in
+[`architecture.md`](architecture.md). `architecture.md` says *what* the engine is; this file says
+*what to build first, in what sequence, and why*. It is a living plan — milestones will be
+reordered or split as reality pushes back, but the reasoning behind the sequencing is meant to
+stay stable.
+
+Rule IDs (`PLAN-BG-040`, `BTL-BG-010`, …) refer to [`reference/rules.md`](reference/rules.md),
+the completeness checklist.
+
+---
+
+## 1. Guiding principle: build the risky spine first, not the interesting rules
+
+The instinct is to start with combat — it is the heart of the game and the most fun to model.
+That is the wrong place to start. The evaluation below drives the whole plan.
+
+**What is actually risky here is not the rules; it is the three architectural bets** that the
+naïve `(state, command) → newState` shape does not support (see `architecture.md` §1):
+
+1. The **flow/interaction machine** — long, multi-actor, resumable resolutions (the `Frame`
+   stack + `InputRequest`s + the commit/reveal primitive).
+2. **Hidden information + deterministic randomness** — the per-player view projector and the
+   seeded RNG carried in state.
+3. The **effect/hook system** — data-driven card/keyword/module behavior instead of a monolith.
+
+Bets 1 and 2 underpin *everything*; if they are wrong, every rule written on top of them is
+rework. Bet 3 only matters once cards exist. So the plan is:
+
+- **Prove bets 1 and 2 as early and as cheaply as possible** — on the simplest real gameplay
+  that exercises them, which is a **no-combat round** (Planning → Build → Regrouping). This is
+  the walking skeleton.
+- **Defer bet 3.** Do *not* build the hook system speculatively. Introduce it exactly when the
+  first cards/keywords arrive (combat), so its shape is driven by real handlers, not guesses.
+- **Defer combat, Setup interactivity, Brood War, variants, and the persistence upgrade** until
+  the spine is proven — each is additive behind the `Engine` facade.
+
+Two more decisions fall out of this principle and are worth stating up front because they save
+weeks:
+
+- **Start from hand-built `GameState` fixtures, not from interactive Setup.** Galaxy setup
+  (`GAL-*`: planet placement, forced routes, z-axis) is itself a fiddly interactive subsystem.
+  Building it first would gate all other work behind it. Instead, write a **test state builder**
+  that constructs a legal mid-game state directly, and implement real interactive Setup later
+  (M6), once the round loop it feeds already works.
+- **`legalCommands` is not an afterthought — it is a testing instrument.** Implementing it
+  alongside each phase gives property-based tests ("every command `legalCommands` offers is
+  accepted by `reduce`; every accepted command was offered") and makes bots/UI free later. It is
+  cheap per-phase and expensive to retrofit.
+
+---
+
+## 2. Cross-cutting concerns (established once, upheld every milestone)
+
+These are not milestones; they are standing rules for *how* every milestone is built.
+
+- **Rule-ID traceability.** Decide the mechanism in M0 and use it from the first handler:
+  every rule predicate, reducer branch, and effect handler cites the rule ID(s) it implements,
+  and every test is tagged with the ID(s) it exercises. Recommended: a `RuleId` enum/registry
+  generated (or checked) against `reference/rules.md`, plus a small **coverage report** that
+  lists which IDs have an implementation reference and a test — turning "are we done?" into a
+  mechanical cross-check against the ~200 IDs. This is the project's progress dashboard.
+- **Purity discipline.** `reduce` performs no I/O and never mutates its input; all randomness
+  flows through the in-state seeded `Rng`. Enforced by review and by the replay tests below.
+- **Test strategy, layered:**
+  - *Unit tests per rule* — one or more tests per rule ID, the completeness backbone.
+  - *Property tests via `legalCommands`* — the accept/offer round-trip invariant above; also
+    "state stays serializable-and-reloadable after every command."
+  - *Golden replay tests* — a recorded command log folds to a known final state; re-folding the
+    same log through a later (bug-fixed) reducer is the regression net and validates the
+    command-log persistence model.
+- **Serialization is proven continuously, not at the end.** Every milestone's new state shape
+  gets a round-trip (serialize → deserialize → equals) test, because "serializable snapshot" is
+  a non-negotiable property, and drift is cheap to catch early and expensive to catch late.
+- **BG/BW as config from day one.** Even while only base game is implemented, handlers gate on
+  `Ruleset` (see `architecture.md` §8) rather than hard-coding base-game assumptions, so the
+  Brood War milestone (M12) is a data/flag merge, not a rewrite.
+
+---
+
+## 3. Milestones
+
+Each milestone lists its **goal**, the **rules** it implements, and the **exit criterion** that
+says it is done. Milestones M0–M5 are the walking skeleton and the first vertical slice; they are
+the critical path and should not be parallelized away. M6+ are largely additive.
+
+### M0 — Scaffolding & conventions
+**Goal:** a compiling, testable Java project with the package skeleton and the traceability
+mechanism in place.
+- Build tooling (Gradle or Maven), **Java 21+** (records, sealed interfaces, pattern-matching
+  `switch` are core to the design — see `architecture.md` §2), JUnit 5, a persistent-collections
+  library (Vavr or PCollections).
+- Package skeleton per `architecture.md` §10 (`state`, `command`, `event`, `reduce`, `rules`,
+  `query`, `effect`, `view`, `rng`, `Engine`, `persistence`).
+- The `RuleId` registry + coverage-report tooling (cross-cut §2).
+- CI running tests + the coverage report.
+
+**Exit:** an empty `Engine` implementation and one trivial passing test build in CI; the coverage
+report runs and lists all rule IDs as "unimplemented."
+
+### M1 — Domain types + state builder
+**Goal:** the whole `GameState` data model as dumb, serializable, ID-keyed records — with **no
+logic** — plus a fixture builder that constructs legal states.
+- The entity records and ID types (`architecture.md` §4): `GameState`, `Entities`, `Flow`,
+  `Rng`, `Ruleset`, `Visibility`, and the entity records (`Player`, `Planet`, `Area`, `Unit`,
+  `Base`, `Transport`, `Order`, `OrderStack`, `ResourceCard`, `WorkerPool`, `CombatDeck`,
+  `EventDeck`, `ConquestTrack`, …). `CORE-BG-*` definitions live here as data shapes.
+- A **`GameStateBuilder`** for tests: place planets/areas/units/bases/orders directly, seed the
+  RNG deterministically. This replaces interactive Setup until M6.
+- Serialization round-trip test for the whole state.
+
+**Exit:** a realistic two-player mid-game state can be built in a test and round-trips through
+serialization.
+
+### M2 — The facade, the reducer skeleton, and the flow stack
+**Goal:** prove the interaction machine on one trivial order type, end to end. This is the single
+most important architectural validation in the project.
+- The `Engine` facade (`reduce` / `viewFor` / `legalCommands`) and `ReduceResult`
+  (`architecture.md` §3).
+- Sealed `Command`, `Event`, and `Rejection` hierarchies (skeletal), and the `Flow` /
+  sealed `Frame` types + `InputRequest` (`architecture.md` §5).
+- The reducer as an **exhaustive pattern-match** over frames/commands that pushes/pops frames,
+  emits events, and produces `InputRequest`s. Wire in the seeded `Rng` threading and a
+  first-pass `viewFor` (even if it redacts nothing yet).
+- Drive it with the **simplest possible order** (e.g. a no-op / pass) that pushes a frame,
+  requests input, accepts a command, emits an event, and pops.
+
+**Exit:** a command flows through `reduce`, mutates state functionally, emits a typed event, and
+the flow stack advances/pops correctly; RNG advances in-state; a replay test folds a 2-command
+log to a known state.
+
+### M3 — Planning Phase
+**Goal:** first real gameplay; first real exercise of hidden info + turn cycling + the view
+projector + `legalCommands`.
+- `PLAN-BG-*`: four face-down orders per player in clockwise cycles (`PLAN-BG-020`),
+  order-placement legality (`PLAN-BG-040`, via the `query` package), stacking (`PLAN-BG-050`,
+  `PLAN-BG-080`), face-down secrecy (`PLAN-BG-030`, `PLAN-BG-060`).
+- The **view projector** earns its keep here: opponents see order *backs* (faction + placement
+  order public, face hidden). Events are redacted the same way.
+- `legalCommands` returns legal order placements for the active player.
+
+**Exit:** two players place all eight orders in correct turn order; `viewFor(playerA)` hides
+player B's order faces but shows the stack shape; illegal placements are rejected with the rule
+ID that governs them.
+
+### M4 — Execution of a Build order
+**Goal:** the flow stack's first *multi-sub-step* resolution, plus resources — without combat.
+- `EXEC-BG-*`: reveal top-of-stack order (`EXEC-BG-020`/`030`), the must-execute rule
+  (`EXEC-BG-040`), obstruction (`EXEC-BG-070`/`080`), and the **Event-card option**
+  (`EXEC-BG-050`/`060`) — the first RNG draw from the (unshuffled) Event deck into face-down,
+  unread state (exercises the view projector on a second kind of hidden info).
+- `BLD-BG-*`: the 3 fixed Build sub-steps (`BLD-BG-020`/`030`) as a `BuildFrame`, base/unit/
+  worker/transport building with prerequisites (`BLD-BG-040`…`160`).
+- `RES-BG-*`: paying costs with workers, capacity, force mining, depletion (`RES-BG-020`…`100`).
+- `UNIT-BG-*`: unit limits (`UNIT-BG-010`), unit build limit (`UNIT-BG-030`/`080`), voluntary
+  destruction (`UNIT-BG-070`).
+
+**Exit:** a player reveals and resolves a Build order across its sub-steps, pays with workers,
+respects build/unit limits, and can instead take the Event-card option; all gated by
+`InputRequest`s.
+
+### M5 — Regrouping Phase → **first vertical slice complete**
+**Goal:** close the round loop with the ordered-step machine and end-of-round bookkeeping.
+- `REGR-BG-*` (base-game 10-step order per `REGR-BG-010`): destroy bases/transports, lose/gain
+  resource cards, retrieve workers, gain conquest points, **check normal victory**
+  (`REGR-BG-120` / `WIN-BG-020`/`030`), play Event cards (`REGR-BG-140`), discard to hand limit,
+  pass first-player token (`REGR-BG-190`).
+- Normal-victory check + tiebreakers wired to the `ConquestTrack`.
+
+**Exit — this is the architecture's proof-of-life:** a full **base-game, no-combat round runs
+end to end** (Planning → Build → Regrouping → next round's first player rotated), driven entirely
+by commands and `InputRequest`s, with correct redacted views and a re-foldable command log. If
+this holds, the three hardest structural pieces (interaction stack, redacted views, deterministic
+RNG) are validated and combat can be taken on with confidence.
+
+### M6 — Setup & Galaxy (real game initialization)
+**Goal:** replace the M1 fixture builder with real interactive setup so genuine games can begin.
+- `SET-BG-*`: first player, faction choice, Event-deck assembly (`SET-BG-050`/`070` — Stage
+  I/II/III, count-based removals `SET-BG-060`), Technology/Combat deck split, starting hands
+  (`SET-BG-100`, incl. Terran 8-card hand). First real shuffles → seeded RNG (`SET-BG-100`).
+- `GAL-BG-*`: two-round planet placement, forced navigation-route placement (`GAL-BG-060`),
+  z-axis routes (`GAL-BG-090`…`120`), base placement, starting units & workers, claiming
+  Resource cards.
+
+**Exit:** a game can be created from scratch via commands (no fixture) and lands in a state the
+M3–M5 loop accepts.
+
+### M7 — Mobilize & movement (no battle yet)
+**Goal:** movement, navigation, and transporting — the prerequisite for combat, kept separate so
+movement bugs don't tangle with combat bugs.
+- `MOB-BG-*`: move within a planet (`MOB-BG-030`), transport across routes (`MOB-BG-040`/`070`/
+  `080`), the "end on active planet / at most one enemy area" constraints (`MOB-BG-050`/`060`),
+  unit-limit-plus-two on attack entry (`MOB-BG-090`), z-axis parity (`MOB-BG-100`…`120`).
+- `CORE-BG-050`/`070` adjacency + transport bridging in the `query` package.
+- Movement that ends in an enemy area **pauses**: push a `BattleFrame` and stop (the battle is
+  M8). Until M8, resolve such a case as a stub outcome so the flow is observable.
+
+**Exit:** units move and transport legally across a placed galaxy; entering an enemy area pushes
+a battle frame and requests the first battle decision.
+
+### M8 — Combat core + the effect/hook system is born
+**Goal:** the 9-step battle sequence as a thin driver over **named hook points** — introducing
+the effect system (bet 3) here, driven by real needs. This is the largest single milestone.
+- `BTL-BG-010` 9-step sequence as `BattleFrame` progression; `CBT-BG-*` skirmish formation
+  (front-line/supporting, `CBT-BG-040`…`100`); `GVF-BG-*` ground/flying targeting.
+- The **commit/reveal primitive** (`architecture.md` §5) proven on face-down combat-card play
+  (`BTL-BG-070`) and skirmish reveal (`BTL-BG-150`).
+- Resolution order rules encoded as **hook ordering** (attacker-before-defender `BTL-BG-220`,
+  clockwise-from-first-player otherwise).
+- Retreats & outcomes (`BTL-BG-250`…`320`).
+- `effect` package: the hook registry and the first handlers (initially just the structural
+  attack/health computation `BTL-BG-160`…`190`).
+
+**Exit:** a full battle resolves through all nine steps between two players, with correct
+targeting and retreats, driven by `InputRequest`s and the commit/reveal frame — using *plain*
+combat cards (no keywords yet).
+
+### M9 — Combat cards & keywords (as hook handlers)
+**Goal:** the variable card behavior, each keyword a small self-contained handler set.
+- `CBT-BG-110`…`130` card types; reinforcement icon-matching (`BTL-BG-090`…`120`); major/minor
+  value & ability matching (`BTL-BG-170`/`180`), timing cards (`BTL-BG-210`).
+- `KEY-BG-*` keywords: Cloaking/Detector (`KEY-BG-020`…`040`), Cancel (`050`/`060`), vs.
+  (`070`), Assist (`080`…`100`), Gain (`110`), Splash damage (`140`…`220`), specialty support
+  (`230`).
+
+**Exit:** representative cards for each `KEY-BG-*` keyword resolve correctly as registered
+handlers; the 9-step driver contains no keyword-specific `if`s.
+
+### M10 — Research, technologies, modules, special orders
+**Goal:** the remaining base-game order types and the systems they unlock.
+- `RCH-BG-*` (Event draw, Combat-card draw, technology purchase, deck reshuffle `RCH-BG-080`).
+- `MOD-BG-*` modules (Supply, R&D, the three Air Support abilities) as hook handlers.
+- `SPO-BG-*` special orders (special Build/Mobilize/Research), gated on R&D modules.
+- `BLG-BG-*` buildings + the building→unit reference table.
+
+**Exit:** all base-game order types and module/tech/building effects are implemented and
+rule-ID-covered; **the base game is feature-complete.**
+
+### M11 — Persistence upgrade (command log → durable source of truth)
+**Goal:** graduate persistence from the M2 in-memory snapshot/log to the full hybrid
+(`architecture.md` §7). Slottable earlier if a real client appears, but nothing depends on it.
+- Append-only command log (commands + resolved RNG) as the durable, re-foldable source of truth;
+  fold-on-load rebuilds the in-memory snapshot-stack cache; O(1) undo/inspection/reconnection.
+
+**Exit:** a game persists as a command log, reloads by folding through the reducer to an
+identical state, and survives a reducer bug-fix by re-folding to a corrected state.
+
+### M12 — Brood War layer
+**Goal:** merge all `-BW-` rules as data + ruleset flags, not a fork (`architecture.md` §8) —
+validating that the day-one BG/BW gating actually pays off.
+- New subsystems: `DEF-BW-*` (Defend order + guard tokens, incl. the Planning-phase immediate
+  resolution `PLAN-BW-055`), `INST-BW-*` installations, `LEAD-BW-*` Leadership cards (+ the new
+  setup/regrouping choose-leadership steps and `REGR-BW-015`'s 11-step order), `HERO-BW-*`
+  heroes, the new `MOD-BW-*` modules, `KEY-BW-*` keywords (Collateral Damage, Mind Control,
+  Recharge, Sacrifice), `SPO-BW-*` Special Order Pool, `RES-BW-105` resource tokens.
+- Superseded base rules select via the `Ruleset` flag; base-only play is unaffected.
+
+**Exit:** a full Brood War game runs; toggling `Ruleset.broodWar` cleanly selects BG vs BW
+behavior on every superseded rule.
+
+### M13 — Variants & game modes
+**Goal:** the optional/variant flags on top of a complete rule set.
+- `VAR-*` (Team Play, Galactic Conquest, and the BW optional rules) and `SCEN-BW-*`
+  (Survival, Scenario framework) as `Variant` flags toggling the relevant victory/elimination/
+  setup rules.
+
+**Exit:** each variant flag measurably changes the governed rules and is rule-ID-covered.
+
+---
+
+## 4. Sequencing rationale at a glance
+
+- **M0–M5 is the critical path and de-risks the whole design** before a line of combat is
+  written. Do not skip ahead to combat; a wrong flow-stack or view-projector decision found at
+  M8 is far more expensive than one found at M5.
+- **M6 (real Setup) deliberately comes *after* the round loop it feeds,** because a fixture
+  builder unblocks M2–M5 immediately and Setup is a self-contained interactive subsystem with no
+  downstream dependents.
+- **The effect/hook system (bet 3) is born at M8, not earlier** — its API is shaped by real
+  combat handlers instead of speculation.
+- **Persistence upgrade (M11) and Brood War (M12) are intentionally late** because the facade and
+  the day-one ruleset gating make them additive, not structural.
+- **Every milestone ends feature-complete and tested for its scope,** with rule-ID coverage as
+  the objective progress metric.
+
+## 5. Immediate next step
+
+Start **M0**: stand up the Java 21 project (Gradle, JUnit 5, persistent collections), lay down
+the `architecture.md` §10 package skeleton, and implement the `RuleId` registry + coverage report
+against `reference/rules.md`. The first green build is an empty `Engine` plus the coverage report
+listing every rule ID as unimplemented — the scoreboard the rest of the plan fills in.
