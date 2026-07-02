@@ -45,3 +45,14 @@ tasks.test {
         events("passed", "skipped", "failed")
     }
 }
+
+// CLAUDE.md "Rule-ID traceability" / architecture.md §9: the progress dashboard cross-checking
+// reference/rules.md against the RuleId registry and how much of it is implemented/tested.
+// Not wired into `build` (kept separate so `build` stays fast); CI calls it explicitly.
+tasks.register<JavaExec>("ruleCoverage") {
+    group = "verification"
+    description = "Prints the rule-ID coverage dashboard and writes build/reports/rule-coverage/coverage.md"
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("engine.rules.RuleCoverageReport")
+    systemProperty("sc.rules.reference", rootProject.file("reference/rules.md").absolutePath)
+}
