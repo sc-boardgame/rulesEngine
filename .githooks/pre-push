@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+#
+# Local verification gate (this project has no cloud CI — checks run on the machine).
+# Runs the full build (compile + all tests) and the rule-coverage dashboard before a push
+# is allowed to leave this machine. Bypass in an emergency with `git push --no-verify`.
+#
+# Enabled via `git config core.hooksPath .githooks` (see CLAUDE.md "Build & test commands").
+
+set -euo pipefail
+
+repo_root="$(git rev-parse --show-toplevel)"
+cd "$repo_root"
+
+echo "[pre-push] Running ./gradlew verify (build + tests + rule coverage)..."
+if ! ./gradlew --console=plain verify; then
+    echo "[pre-push] verify FAILED — push aborted. Fix it, or bypass with 'git push --no-verify'." >&2
+    exit 1
+fi
+echo "[pre-push] verify passed."

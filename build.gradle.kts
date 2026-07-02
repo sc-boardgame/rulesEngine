@@ -48,11 +48,20 @@ tasks.test {
 
 // CLAUDE.md "Rule-ID traceability" / architecture.md §9: the progress dashboard cross-checking
 // reference/rules.md against the RuleId registry and how much of it is implemented/tested.
-// Not wired into `build` (kept separate so `build` stays fast); CI calls it explicitly.
-tasks.register<JavaExec>("ruleCoverage") {
+// Not wired into `build` (kept separate so `build` stays fast); `verify` and CI call it explicitly.
+val ruleCoverage = tasks.register<JavaExec>("ruleCoverage") {
     group = "verification"
     description = "Prints the rule-ID coverage dashboard and writes build/reports/rule-coverage/coverage.md"
     classpath = sourceSets["main"].runtimeClasspath
     mainClass.set("engine.rules.RuleCoverageReport")
     systemProperty("sc.rules.reference", rootProject.file("reference/rules.md").absolutePath)
+}
+
+// The one local "CI" entry point: compile + all tests + the rule-coverage dashboard.
+// Run manually (`./gradlew verify`) and automatically by the git pre-push hook (.githooks/).
+// This project has no cloud CI by design — verification runs on the machine.
+tasks.register("verify") {
+    group = "verification"
+    description = "Local verification gate: full build (compile + tests) plus the rule-coverage dashboard."
+    dependsOn("build", ruleCoverage)
 }
