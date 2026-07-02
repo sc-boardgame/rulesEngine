@@ -1,0 +1,141 @@
+# CLAUDE.md
+
+Guidance for AI agents working in this repository. Read this first, then the three design
+docs it points to.
+
+## What this is
+
+A standalone, deterministic **rules engine** for a digital implementation of *StarCraft: The
+Board Game* (Fantasy Flight, 2007) plus its *Brood War* expansion. Scope right now is the
+**engine only** — a self-contained, pure core with no networking, no persistence backend, and
+no UI. It is designed to later be wrapped by a multiplayer server, so every decision is made
+as if this were the authoritative core of such a server, but none of that infrastructure
+exists yet.
+
+## Read these before writing code
+
+The design is already worked out in depth. Do not re-derive it — read the source of truth:
+
+- **`reference/rules.md`** — every hard rule, restated concisely and **ID-tagged**
+  (`PLAN-BG-040`, `BTL-BG-010`, …). ~200 atomic, individually-enforceable rules. This is the
+  **completeness checklist** the whole project is measured against. Base game is captured now;
+  Brood War (`-BW-`) rules interleave into the same file with explicit supersede/replace
+  semantics (a struck-through `-BG-` ID points to its `-BW-` replacement; both texts are kept).
+- **`architecture.md`** — *what* the engine is: the state model, the `Engine` facade, the flow
+  machine, the view projector, the effect/hook system, persistence. Rule IDs are cited
+  throughout and should be cited from code and tests the same way.
+- **`implementation-plan.md`** — *what to build first, in what order, and why*: milestones
+  M0–M13, walking-skeleton-first. **This is the roadmap — consult it to know what milestone
+  we're in and what's in/out of scope for the current work.**
+
+When a design question comes up, the answer is very likely already in one of these three. Cite
+the relevant section (e.g. "`architecture.md §5`") rather than inventing a new approach.
+
+## Current status
+
+**Pre-code (M0 not yet complete).** The repo currently holds only the design docs, the rules
+reference, the source PDFs (`rules/`), and an empty `gameServer/` directory. There is **no
+build file and no Java source yet**. The immediate next step is M0 per `implementation-plan.md
+§5`: stand up the Gradle project, lay down the package skeleton, and build the `RuleId`
+registry + coverage report.
+
+## Tech stack (decided)
+
+- **Java 21+** — the design leans hard on `record` types (dumb immutable entities),
+  `sealed interface` + pattern-matching `switch` (exhaustive handling of every `Command` /
+  `Event` / `Frame`), so these are non-negotiable. See `architecture.md §2`.
+- **Gradle with the Kotlin DSL** (`build.gradle.kts`).
+- **JUnit 5** for tests.
+- **PCollections** for the normalized state maps — *persistent* (structure-sharing immutable)
+  collections, so consecutive game states share structure instead of deep-copying on every
+  micro-step of combat. This is a deliberate choice over Vavr: the engine models
+  optionality/errors with its own sealed types (the typed `Rejection` hierarchy), so Vavr's
+  functional wrappers would be redundant; PCollections does just the one job the design needs.
+
+## Non-negotiable properties
+
+Every change must preserve these (from `architecture.md §1`):
+
+- **Deterministic** — `reduce` is a pure function; no I/O, never mutates its input. All
+  randomness flows through a **seeded `Rng` carried in state**, never `Math.random()` or
+  ambient randomness.
+- **Serializable** — state is normalized, ID-keyed records; **all cross-entity relationships
+  are IDs**, never object references. No entity holds a pointer to another entity.
+- **Replayable** — the command log re-folds through the reducer to regenerate state.
+- **Per-player visibility** — hidden info is stripped on the way out by the view projector, not
+  handled in the reducer. The reducer always operates on full state.
+
+If a change would break one of these, stop and reconsider — they underpin everything downstream.
+
+## Conventions (uphold on every milestone)
+
+These are the standing rules from `implementation-plan.md §2`:
+
+- **Rule-ID traceability.** Every reducer branch, rule predicate, and effect handler cites the
+  rule ID(s) it implements; every test is tagged with the ID(s) it exercises. The mechanism is
+  a **generated/checked `RuleId` enum** (one constant per ID in `reference/rules.md`), and IDs
+  are **cited by passing those typed constants around in code** — into typed `Rejection`s
+  (e.g. `new NoFriendlyPresence(RuleId.PLAN_BG_040)`, as in `architecture.md §3`), into handler
+  registrations, and referenced by value in tests. A **coverage report** cross-checks the enum
+  against `rules.md` and reports which IDs have an implementation reference and a test — this is
+  the project's progress dashboard. Prefer the typed constant over a bare string or comment so
+  a typo won't compile.
+- **Purity discipline.** No I/O in `reduce`; no mutation of inputs; randomness only through the
+  in-state `Rng`.
+- **Layered tests:** (1) unit tests per rule ID — the completeness backbone; (2) property tests
+  via `legalCommands` — every offered command is accepted and every accepted command was
+  offered, plus "state stays serializable-and-reloadable after every command"; (3) golden
+  replay tests — a recorded command log folds to a known final state.
+- **Serialization is proven continuously.** Every new state shape gets a round-trip
+  (serialize → deserialize → equals) test in the same milestone that introduces it.
+- **BG/BW as config from day one.** Even while only the base game is implemented, handlers gate
+  on `Ruleset` (see `architecture.md §8`) rather than hard-coding base-game assumptions, so the
+  Brood War milestone (M12) is a data/flag merge, not a rewrite.
+- **`legalCommands` is a testing instrument, not an afterthought.** Implement it alongside each
+  phase; it powers the property tests above and makes bots/UI free later.
+
+## Package layout
+
+Java sources live under `gameServer/` (per `architecture.md §10`):
+
+```
+gameServer/
+  engine/
+    state/         records: GameState, Entities, Flow, Rng, Ruleset, Visibility, entity records
+    command/       sealed Command hierarchy + typed Rejection
+    event/         sealed Event hierarchy (the deltas)
+    reduce/        the reducer + per-phase/step/frame handlers (the flow machine)
+    rules/         pure predicates & value calculators (return typed results, cite rule IDs)
+    query/         pure reads: adjacency, control, legal targets, order-placement legality
+    effect/        hook points + card/keyword/module handler registry
+    view/          the per-player view projector (redaction)
+    rng/           seeded PRNG
+    Engine.java    the facade (reduce / viewFor / legalCommands)
+  persistence/     command log + in-memory state-stack cache (behind the facade)
+```
+
+Dependency direction: `reduce` depends on `rules`, `query`, `effect`; `rules` and `query`
+depend only on `state`; `effect` handlers depend on `state` + `query` + `rules`. Nothing
+depends on `persistence` or `view` except the facade. Entities never depend on anything.
+
+## Build & test commands
+
+No build tooling exists yet (see **Current status**). Once M0 lands, the standard Gradle
+commands apply:
+
+```
+./gradlew build     # compile + run tests + coverage report
+./gradlew test      # run the JUnit 5 suite
+```
+
+Update this section with the real invocations (including the rule-coverage report task) when
+M0 sets them up.
+
+## Working style
+
+- **Commit directly to `main`** — no feature branches for this project.
+- Follow the milestone order in `implementation-plan.md`. Don't skip ahead to the interesting
+  rules (combat) before the risky spine (flow machine + hidden-info/RNG) is proven — that
+  sequencing is the whole point of the plan (`§1`, `§4`).
+- Each milestone ends feature-complete and tested for its scope, with rule-ID coverage as the
+  objective progress metric.
