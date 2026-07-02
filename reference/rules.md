@@ -29,6 +29,17 @@ is added.
 **ID stability** — IDs are never renumbered or reused. If a rule is removed, leave a
 tombstone (`~~[PREFIX-SRC-NNN]~~ (removed)`) rather than reassigning its number.
 
+**Superseded / replaced rules** — when a Brood War rule replaces a base-game rule, the base
+rule's **ID is struck through** and tagged with a bold pointer to its replacement, but its
+**text is kept intact and legible**: the base rule still governs base-game-only play (the
+`SRC` tag selects which ruleset is active). The replacing rule carries an italic
+back-reference. This differs from a `(removed)` tombstone, which has no replacement. Pattern:
+
+```
+- ~~**[SPO-BG-020]**~~ **(replaced under Brood War → SPO-BW-025)** <original text kept intact>
+- **[SPO-BW-025]** _(supersedes SPO-BG-020)_ <the Brood War rule>
+```
+
 **One rule per ID** — each ID captures a single independently-enforceable statement.
 
 **Cross-references** — reference another rule by its bare ID (e.g. "see `UNIT-BG-030`").
@@ -68,24 +79,43 @@ new subsystems.
 | `BTL`  | Resolving a battle (the 9-step sequence, retreats) |
 | `GVF`  | Ground vs flying units + combat capabilities |
 | `SPO`  | Special orders |
+| `DEF`  | The Defend order + guard tokens (Brood War) |
 | `BLG`  | Constructing buildings + building reference |
+| `INST` | Installations (Brood War) |
 | `KEY`  | Effects & abilities — keywords |
 | `MOD`  | Module effects |
+| `LEAD` | Leadership cards (Brood War) |
+| `HERO` | Heroes (Brood War) |
 | `VAR`  | Game variants |
+| `SCEN` | Scenario play & game modes (Brood War) |
 
 ---
 
 ## Scope of this pass
 
-- **In scope:** all hard rules in the base-game rulebook `rules/basegame.pdf` (pp. 2–44).
-- **Out of scope (not in the rulebook PDF):** per-faction data printed on physical components —
-  Faction Sheet layouts, individual Combat/Technology card texts, per-unit attack/health
-  values, and each faction's specific special-victory-objective wording. These live on the
-  components, not in the rules text.
+- **In scope (base game):** all hard rules in the base-game rulebook `rules/basegame.pdf`
+  (pp. 2–44).
+- **In scope (Brood War):** all hard rules in the Brood War rulebook `rules/broodwar.pdf` —
+  the "Rules Changes", "How to Use This Expansion", "Optional Rules", and "Game Modes"
+  sections. Brood War rules are tagged `BW` and merged into this same file at their correct
+  locations. Per the Brood War rulebook, its rules **supersede** the core rules whenever the
+  expansion is in play; a superseded base rule is marked (see the *Superseded / replaced
+  rules* convention) but retained so base-only play remains fully specified.
+- **Out of scope (component data, both games):** per-faction data printed on physical
+  components — Faction Sheet layouts, individual Combat/Technology/Leadership card texts,
+  per-unit attack/health values (the Brood War p. 18 combat-values table), and each faction's
+  specific special-victory-objective wording. These live on the components, not in the rules
+  text.
+- **Out of scope (Brood War scenarios):** the individual scenario descriptions (Brood War
+  pp. 13–16) are scenario-specific setups printed as image-only pages and are not captured;
+  only the general **scenario-play framework** (`SCEN-BW-*`) is in scope.
+- **Known source gap flagged inline:** the Brood War **building → unit mapping** lives on the
+  new Faction Sheets, not in the rulebook text, so the `BLG` building-reference table can only
+  be partially updated for Brood War (see the note at that table).
 - **Reader aids only:** strategy "TIP" boxes.
-- **Cross-check source (not extracted):** the p. 48 Quick Reference and "Frequently Overlooked
-  Rules" are restatements used to verify completeness, not a source of new IDs.
-- **Brood War:** a later pass into this same file.
+- **Cross-check sources (not extracted):** the base game p. 48 Quick Reference / "Frequently
+  Overlooked Rules" and the Brood War p. 20 Quick Reference are restatements used to verify
+  completeness, not a source of new IDs.
 
 ---
 
@@ -97,7 +127,7 @@ new subsystems.
 - [RND — The game round (phase structure)](#rnd--the-game-round-phase-structure)
 - [PLAN — The Planning Phase, order placement & the order stack](#plan--the-planning-phase-order-placement--the-order-stack)
 - [EXEC — The Execution Phase, obstructed orders & the Event-card option](#exec--the-execution-phase-obstructed-orders--the-event-card-option)
-- [REGR — The Regrouping Phase (10 steps)](#regr--the-regrouping-phase-10-steps)
+- [REGR — The Regrouping Phase (10 steps; 11 in Brood War)](#regr--the-regrouping-phase-10-steps-11-in-brood-war)
 - [WIN — Winning the game](#win--winning-the-game)
 - [RES — Resources: spending, permanent resources, force mining](#res--resources-spending-permanent-resources-force-mining)
 - [BLD — The Build order](#bld--the-build-order)
@@ -108,10 +138,15 @@ new subsystems.
 - [BTL — Resolving a battle (the 9-step sequence & retreats)](#btl--resolving-a-battle-the-9-step-sequence--retreats)
 - [GVF — Ground vs flying units & combat capabilities](#gvf--ground-vs-flying-units--combat-capabilities)
 - [SPO — Special orders](#spo--special-orders)
+- [DEF — The Defend order & guard tokens (Brood War)](#def--the-defend-order--guard-tokens-brood-war)
 - [BLG — Constructing buildings & building reference](#blg--constructing-buildings--building-reference)
+- [INST — Installations (Brood War)](#inst--installations-brood-war)
 - [KEY — Effects & abilities (keywords)](#key--effects--abilities-keywords)
 - [MOD — Module effects](#mod--module-effects)
+- [LEAD — Leadership cards (Brood War)](#lead--leadership-cards-brood-war)
+- [HERO — Heroes (Brood War)](#hero--heroes-brood-war)
 - [VAR — Game variants](#var--game-variants)
+- [SCEN — Scenario play & game modes (Brood War)](#scen--scenario-play--game-modes-brood-war)
 
 ---
 
@@ -158,6 +193,24 @@ new subsystems.
 
 ## SET — Setup
 
+- **[SET-BW-005]** Brood War is played by combining all expansion components with the core
+  game. Components not used during general setup are introduced by their own subsystem rules
+  (`LEAD`, `DEF`, `INST`, `HERO`, `SCEN`, and the new-area rules under `UNIT`/`MOB`).
+- **[SET-BW-006]** Combat/Technology card revisions: remove the revised core Combat and
+  Technology cards listed in the Brood War setup and store them, then add each faction's Brood
+  War Combat and Technology cards to the matching decks. Each faction's Combat deck now
+  contains 20 cards instead of 18.
+- **[SET-BW-007]** Building/module/order revisions: remove the revised core building tokens
+  listed in the Brood War setup and store them, then add the Brood War building, module, and
+  order tokens (including the Defend order and the new module types) to the matching factions'
+  components.
+- **[SET-BW-008]** Brood War Faction Sheets replace the core Faction Sheets. They carry
+  updated unit statistics, a Special Order Pool, additional module spaces, and a Combat-deck
+  space, and — unlike the core sheets — they do **not** print starting units or a special
+  victory condition; those now come from Leadership cards (see `LEAD-BW-060`, `LEAD-BW-070`).
+- **[SET-BW-009]** The Brood War Event cards and Resource cards are shuffled into the
+  appropriate core decks and function exactly like their core counterparts.
+
 - **[SET-BG-010]** Randomly determine the first player, who takes the first player token.
 - **[SET-BG-020]** Starting with the first player and proceeding clockwise, each player chooses
   (or randomly determines) a faction and takes all of that faction's components.
@@ -166,13 +219,23 @@ new subsystems.
 - **[SET-BG-040]** Place the depletion tokens in a pile within reach of all players.
 - **[SET-BG-050]** Separate the Event cards into Stage I, Stage II, and Stage III groups and
   shuffle each group separately.
-- **[SET-BG-060]** In games of fewer than six players, remove cards from the Stage I and Stage II
-  groups before assembling the deck: 5 players → remove 5 from each; 4 players → 10 from each;
-  3 players → 15 from each; 2 players → 20 from each. Removed cards are returned to the box
-  unseen.
+- ~~**[SET-BG-060]**~~ **(replaced under Brood War → SET-BW-065)** In games of fewer than six
+  players, remove cards from the Stage I and Stage II groups before assembling the deck:
+  5 players → remove 5 from each; 4 players → 10 from each; 3 players → 15 from each;
+  2 players → 20 from each. Removed cards are returned to the box unseen.
+- **[SET-BW-065]** _(supersedes SET-BG-060)_ In games of fewer than six players, remove the
+  following number of random cards from **each** of the Stage I and Stage II groups before
+  assembling the deck: 6 players → 3 each; 5 players → 7 each; 4 players → 11 each; 3 players →
+  15 each; 2 players → 19 each. (Brood War adds Event cards to the deck, so the per-count
+  totals differ from the base game.) Removed cards are returned to the box unseen.
 - **[SET-BG-070]** Assemble the **Event deck** by stacking the groups so Stage I is on top,
   Stage II in the middle, and Stage III on the bottom. The Event deck is never shuffled again
   during the game.
+- **[SET-BW-075]** _(Brood War, unless the "No Leadership Cards" option is used — see
+  `VAR-BW-190`)_ Add a **Choose Stage I Leadership Cards** step before galaxy setup: each
+  player secretly chooses one Stage I Leadership card and all are revealed and resolved
+  together (see `LEAD-BW-020`). A player's chosen Stage I card determines his starting units
+  (see `LEAD-BW-060`).
 - **[SET-BG-080]** Set up the galaxy (see `GAL-BG-*`).
 - **[SET-BG-090]** Each player separates their faction's Technology cards (bearing the technology
   symbol) from their Combat cards to form a separate **Technology deck**; the remainder forms
@@ -182,6 +245,15 @@ new subsystems.
 
 > _Note:_ Steps above follow the rulebook's numbered setup sequence. Galaxy setup (`GAL`) is
 > executed at step `SET-BG-080`.
+>
+> _Note (Brood War revision lists — component data, `SET-BW-006`/`SET-BW-007`):_ the specific
+> core cards removed are — Terran Combat 4, 5, 15, 17, 18 and Technology Siege Mode (×2),
+> Lockdown (×2); Zerg Combat 6, 10, 11, 12, 14 and Technology Metabolic Boost, Improved Flyer
+> Attack (×2), Dark Swarm (×2), Guardian Aspect; Protoss Combat 1, 2, 9 and Technology
+> Increased Reaver Capacity (×3), Summon Archon. The specific core building tokens removed are
+> — Terran Barracks II–III, Starport I–III; Protoss Gateway II–III, Robotics Facility I. (The
+> Protoss Robotics Bay level II is added even though it has no core counterpart; see
+> `BLG-BW-*`.)
 
 ---
 
@@ -219,10 +291,16 @@ new subsystems.
   player's z-axis route, neither end is placed and the route is returned to the box.
 - **[GAL-BG-130]** Each player claims all Resource cards corresponding to the planet on which he
   placed his base, placing them non-depleted (normal) side up.
-- **[GAL-BG-140]** Beginning with the first player and clockwise, each player places his starting
-  units (listed on the back of his Faction Sheet) on any areas of the planet containing his
-  base, and places his single starting transport on any one navigation route connected to that
-  planet.
+- ~~**[GAL-BG-140]**~~ **(replaced under Brood War → GAL-BW-145)** Beginning with the first
+  player and clockwise, each player places his starting units (listed on the back of his
+  Faction Sheet) on any areas of the planet containing his base, and places his single
+  starting transport on any one navigation route connected to that planet.
+- **[GAL-BW-145]** _(supersedes GAL-BG-140)_ Beginning with the first player and clockwise,
+  each player places his starting units — now listed on his chosen **Stage I Leadership card**
+  (see `LEAD-BW-060`), not the Faction Sheet — on any areas of the planet containing his base,
+  and places his single starting transport on any one navigation route connected to that
+  planet. (With the "No Leadership Cards" option, a player instead uses the units on his
+  special-victory Leadership card; see `VAR-BW-190`.)
 - **[GAL-BG-150]** Each player receives the listed number of worker tokens into his Worker Pool.
 - **[GAL-BG-160]** When placing starting units, a player may not exceed any area's unit limit
   (see `UNIT-BG-010`).
@@ -257,11 +335,15 @@ new subsystems.
 - **[PLAN-BG-050]** If one or more orders are already present on a planet, a newly placed order
   is stacked **on top** of the existing orders, forming an order stack. There is no limit to
   the number of orders in a stack.
+- **[PLAN-BW-055]** _(Brood War)_ The **Defend order** is an exception to stacking: it is never
+  placed in an order stack but is placed face-up and resolved immediately during the Planning
+  Phase (see `DEF-BW-*`).
 - **[PLAN-BG-060]** An order token's face may not be looked at by any player until it is executed.
   Players may, however, inspect the backs of tokens in a stack to see which factions they
   belong to and the order in which they were placed.
-- **[PLAN-BG-070]** A player may not place a **special order** unless he has built the
-  prerequisite Research & Development module (see `SPO-BG-*`, `MOD-BG-*`).
+- ~~**[PLAN-BG-070]**~~ **(replaced under Brood War → SPO-BW-025)** A player may not place a
+  **special order** unless he has built the prerequisite Research & Development module (see
+  `SPO-BG-*`, `MOD-BG-*`).
 - **[PLAN-BG-080]** Within an order stack, the first order placed is at the bottom and will be
   the **last** executed; the most recently placed order is on top and executed first.
 
@@ -288,6 +370,10 @@ new subsystems.
 - **[EXEC-BG-050]** Instead of executing a revealed order's ability, the active player may
   choose to draw one Event card from the Event deck (the Event-card option). The order token is
   then returned to his play area without its ability being used.
+- **[EXEC-BW-055]** _(Brood War)_ When a revealed order is a **special (gold) order**, the
+  active player must either execute it (subject to the Special Order Pool limit) or take the
+  Event-card option; the pool governs how many special orders he may execute per round (see
+  `SPO-BW-025`, `SPO-BW-035`).
 - **[EXEC-BG-060]** A drawn Event card is placed face-down in front of the player without being
   looked at; it may not be read until the Play Event Cards step of the Regrouping Phase
   (`REGR-BG-140`).
@@ -297,14 +383,27 @@ new subsystems.
 - **[EXEC-BG-080]** Once a player has executed all four of his orders, he is never considered
   obstructed; if it is his turn but he has no orders left, his turn is simply skipped.
 
+> _Note (Brood War terminology):_ the Brood War rulebook refers to the Execution Phase as the
+> **"Action Phase."** They are the same phase; base-game IDs are not renamed.
+
 ---
 
-## REGR — The Regrouping Phase (10 steps)
+## REGR — The Regrouping Phase (10 steps; 11 in Brood War)
 
-- **[REGR-BG-010]** The Regrouping Phase resolves the following steps in order: (1) Destroy
-  Bases and Transports, (2) Lose Resource Cards, (3) Gain Resource Cards, (4) Retrieve Workers,
-  (5) Gain Conquest Points, (6) Check for Normal Victory, (7) Check for Special Victory,
-  (8) Play Event Cards, (9) Discard Combat Cards, (10) Pass the First Player Token.
+- ~~**[REGR-BG-010]**~~ **(replaced under Brood War → REGR-BW-015)** The Regrouping Phase
+  resolves the following steps in order: (1) Destroy Bases and Transports, (2) Lose Resource
+  Cards, (3) Gain Resource Cards, (4) Retrieve Workers, (5) Gain Conquest Points, (6) Check for
+  Normal Victory, (7) Check for Special Victory, (8) Play Event Cards, (9) Discard Combat
+  Cards, (10) Pass the First Player Token.
+- **[REGR-BW-015]** _(supersedes REGR-BG-010)_ The Regrouping Phase resolves **eleven** steps
+  in order: (1) Destroy Bases, **Installations** and Transports, (2) Lose Resource Cards,
+  (3) Gain Resource Cards, (4) Retrieve Workers **and Special Orders**, (5) **Choose Leadership
+  Cards (if necessary)**, (6) Gain Conquest Points, (7) Check for Normal Victory, (8) Check for
+  Special Victory, (9) Play Event Cards, (10) Discard Combat Cards, (11) Pass the First Player
+  Token. Brood War adds installations to step 1 (see `REGR-BW-025`), special-order retrieval to
+  step 4 (see `REGR-BW-105`), and the new Choose Leadership Cards step (see `REGR-BW-107`); the
+  remaining base per-step rules (`REGR-BG-110`…`REGR-BG-190`) keep their content and shift up
+  by one step number.
 
 > _Note (rulebook inconsistency — needs an implementation decision):_ The p. 48 Quick Reference
 > lists a **different** Regrouping order — Check for Special Victory (6), Play Event Cards (7),
@@ -314,9 +413,16 @@ new subsystems.
 > is internally consistent with p. 17 ("Normal Victory at the end of Step 6"; "End-game Victory at
 > the end of Step 8"), so `REGR-BG-010` follows the main text. Flagging because Event cards can
 > change conquest points, so the two orderings can yield different outcomes.
+>
+> _Note:_ Brood War's own Quick Reference (`REGR-BW-015`) settles this for expansion play: it
+> checks Normal Victory (step 7) **before** Special Victory (8) and Event cards (9) — i.e. the
+> same relative order as the base-game main text, not the base-game Quick Reference.
 
 - **[REGR-BG-020]** Step 1 (bases): simultaneously, any base in an area that also contains an
   enemy unit is destroyed.
+- **[REGR-BW-025]** _(Brood War)_ Step 1 (installations): installations are destroyed at the
+  same time and in the same manner as bases — any installation in an area that also contains an
+  enemy unit is destroyed (see `INST-BW-030`).
 - **[REGR-BG-030]** Step 1 (transports): after bases are destroyed, any transport that no longer
   has at least one friendly base on either of the two planets it connects is destroyed.
 - **[REGR-BG-040]** Step 2: for each Resource card a player holds, he keeps it only if he has a
@@ -334,6 +440,14 @@ new subsystems.
   its partially-depleted (yellow) side up; otherwise normal side up.
 - **[REGR-BG-100]** Step 4: players return all workers from their unavailable-workers area and
   from all Resource cards (including permanent resources) to their Worker Pool.
+- **[REGR-BW-105]** _(Brood War)_ Step 4 also returns **special orders**: each player returns
+  all special order tokens from his Special Order Pool to his pile of unused order tokens (see
+  `SPO-BW-035`).
+- **[REGR-BW-107]** _(Brood War)_ Step 5 — **Choose Leadership Cards (if necessary):** if a new
+  game stage has been reached and players have not yet chosen a Leadership card for it, each
+  player chooses one and all are revealed and resolved together (see `LEAD-BW-020`). If
+  Leadership cards for the current stage were already chosen, this step is skipped. (Skipped
+  entirely under the "No Leadership Cards" option, `VAR-BW-190`.)
 - **[REGR-BG-110]** Step 5: each player gains conquest points equal to the sum of the conquest
   point values of all areas he controls (each conquest area shows a numeral in its conquest
   point icon).
@@ -374,6 +488,11 @@ new subsystems.
   then most workers in the Worker Pool. If still tied, the tied players share the victory.
 - **[WIN-BG-040]** Special Victory: at the end of Regrouping Step 7, if any player has achieved
   his faction's special victory objective, the game ends immediately and that player wins.
+- **[WIN-BW-045]** _(Brood War)_ A player may achieve his Special Victory only if he chose his
+  faction's **Special Victory Leadership card** (a Stage I card; see `LEAD-BW-070`). A player
+  who did not take that card can win only by conquest points. (Under Brood War this check
+  occurs at Regrouping Step 8 rather than Step 7 due to the added Leadership step; see
+  `REGR-BW-015`.)
 - **[WIN-BG-050]** If two or more players achieve their special victory objective in the same
   Step 7, the one among them with the most conquest points wins; if tied on conquest points,
   use the Normal Victory tiebreakers.
@@ -432,6 +551,10 @@ new subsystems.
 - **[RES-BG-100]** A player may fully deplete a Resource card in a single Build or Research
   action by force mining it twice (assigning two workers beyond capacity for two extra
   resources), then removing the card and flipping its depletion token to depleted.
+- **[RES-BW-105]** _(Brood War)_ **Resource tokens** represent stockpiles of minerals or gas.
+  A player may discard a mineral or gas resource token at any time he is paying a resource cost
+  to reduce that cost by one resource of the matching type; the remainder of the cost is paid
+  normally with workers. Resource tokens are gained from certain Leadership and Event cards.
 
 > _Tip:_ Because permanent resources can never be lost, assign workers to them first.
 > _Tip:_ If you expect to lose an area to an opponent, consider depleting its resources to
@@ -488,6 +611,12 @@ new subsystems.
 - **[UNIT-BG-010]** Each area has a unit limit (shown by yellow unit-limit icons); the number of
   units in an area may never exceed its limit, except when the active player is starting a battle
   (see `MOB-BG-090`).
+- **[UNIT-BW-015]** _(Brood War)_ Some areas have a **specific unit-limit icon** marked with a
+  ground or flying graphic (a ground-only or flying-only unit limit). Units may never enter, be
+  built in, or occupy an area whose icon does not match their unit type (see `GVF-BG-010`).
+  These areas are otherwise treated as normal areas.
+- **[UNIT-BW-017]** _(Brood War)_ Installations and bases (including Terran bases) may never be
+  constructed in, move into, or be present in a **flying** unit-limit area.
 - **[UNIT-BG-020]** Unit limits restrict only units; bases are not units and do not count toward
   an area's unit limit.
 - **[UNIT-BG-030]** Each player has a **unit build limit** — the number of units he may build in a
@@ -542,6 +671,14 @@ new subsystems.
   (larger) end of the route.
 - **[MOB-BG-120]** A z-axis navigation route may be used by any player regardless of the color of
   the route's arrows; the arrow colors carry no ownership meaning.
+- **[MOB-BW-125]** _(Brood War)_ Some Brood War planets are **large** (e.g. Moria, which has
+  five areas that appear not to be adjacent to one another). There are no special movement
+  rules on such planets: during a Mobilize order a player may move or transport units to any
+  area on the planet, exactly as with `CORE-BG-040`.
+- **[MOB-BW-135]** _(Brood War)_ A player with an **Offensive module** may destroy his own
+  transport(s) to transport units into an area containing an enemy base while ignoring that
+  opponent's "Limited Orbital Defense" Air Support ability (see `MOD-BW-140`, which overrides
+  `MOD-BG-060` for that player).
 
 > _Note:_ Flipping a z-axis route's minor end to its "warning" side (when a transport occupies
 > the major end) is only a visual reminder and has no rules effect.
@@ -630,6 +767,10 @@ new subsystems.
 - **[BTL-BG-030]** Step 2: "start of battle" abilities are used first by the attacker, then by the
   defender; each player may use only **one** such ability per battle, even if he has several
   available.
+- **[BTL-BW-035]** _(Brood War)_ Step 2: if the contested area contains a **guard token** placed
+  there by a Defend order, the defender may discard it at the start of the battle to gain +2
+  health in each skirmish; this cannot be combined with other health-bonus abilities (see
+  `DEF-BW-060`).
 - **[BTL-BG-040]** Step 3: the attacker draws three Combat cards and the defender draws one Combat
   card, adding them to their hands.
 - **[BTL-BG-050]** Step 4: the attacker arranges the front-line skirmish pairings (see
@@ -637,6 +778,10 @@ new subsystems.
 - **[BTL-BG-060]** Step 5: supporting units are assigned to skirmishes by their controller; if
   both players have supporting units, the attacker assigns his first, then the defender. All units
   must participate as front-line or supporting.
+- **[BTL-BW-065]** _(Brood War)_ Step 5: a defender who has built a **Defensive module** may,
+  after match-ups have been made, switch any two of his own units between skirmishes
+  (front-line or supporting, but not assist units), subject to the front-line targeting
+  restriction (see `MOD-BW-120`).
 - **[BTL-BG-070]** Step 6: the attacker first plays one or two Combat cards face-down to each
   skirmish, then the defender does the same. If a player plays two cards to a skirmish, one must
   be a standard card and the other a reinforcement card.
@@ -676,6 +821,10 @@ new subsystems.
   final health value; if a player's final attack equals or exceeds the opponent's final health,
   the opposing front-line unit is destroyed. (Targeting exceptions: see `GVF-BG-*`; cloaking: see
   `KEY-BG-*`.)
+- **[BTL-BW-205]** _(Brood War)_ Sub-step (c) additionally resolves the **Sacrifice**
+  (`KEY-BW-280`) and **Collateral Damage** (`KEY-BW-240`) unit abilities during this
+  Resolve-Skirmishes step, and the **Mind Control** card ability (`KEY-BW-260`) at the end of
+  the "destroy units and discard cards" step.
 - **[BTL-BG-210]** Combat card timing: a card whose effect specifies a timing (printed in italics)
   is resolved at that time instead of during sub-step (b).
 - **[BTL-BG-220]** When both players have abilities resolving at the same time during combat, the
@@ -747,11 +896,29 @@ new subsystems.
 
 - **[SPO-BG-010]** Building Research & Development modules allows a player to use special orders,
   which are more powerful versions of the standard orders.
-- **[SPO-BG-020]** During the Planning Phase, a player may place a number of special orders equal
-  to the number of R&D modules he has built, but still no more than four orders total (standard
-  and special combined).
-- **[SPO-BG-030]** No faction begins the game with R&D modules, so no special orders can be placed
-  during the first game round.
+- ~~**[SPO-BG-020]**~~ **(replaced under Brood War → SPO-BW-025)** During the Planning Phase, a
+  player may place a number of special orders equal to the number of R&D modules he has built,
+  but still no more than four orders total (standard and special combined).
+- **[SPO-BW-025]** _(supersedes SPO-BG-020, PLAN-BG-070)_ During the Planning Phase a player may
+  place **any** number of special (gold) order tokens, regardless of how many Research &
+  Development modules he has built — still no more than four orders total (standard and special
+  combined). Whether a placed special order may actually be executed is gated at reveal time by
+  his Special Order Pool (see `SPO-BW-035`).
+- ~~**[SPO-BG-030]**~~ **(replaced under Brood War → SPO-BW-025)** No faction begins the game
+  with R&D modules, so no special orders can be placed during the first game round.
+- **[SPO-BW-035]** _(supersedes SPO-BG-030; the Special Order Pool)_ When a player reveals a
+  special order during the Execution ("Action") Phase he must either (a) **execute** it and then
+  place the token in the "Special Order Pool" of his Faction Sheet, or (b) take the Event-card
+  option (draw one Event card, returning the token to his unused orders). He may choose to
+  execute only if the number of tokens already in his Special Order Pool is **less than** the
+  number of special orders allowed by his R&D modules **plus** the strategic areas he controls
+  (see `SPO-BW-037`). Special Order Pool tokens are returned to his unused orders during
+  Regrouping Step 4 (see `REGR-BW-105`). Thus a player may place special orders in the first
+  round but, lacking a module or controlled strategic area, cannot yet execute them.
+- **[SPO-BW-037]** _(Brood War)_ When a player controls a **strategic area** (gold hexagon), he
+  may treat **all** order tokens he executes on that same planet as special orders; moreover,
+  special orders he executes on that planet are **not** placed in his Special Order Pool but are
+  returned directly to his unused orders (so they do not count against the `SPO-BW-035` limit).
 - **[SPO-BG-040]** A special order provides all the capabilities of its standard counterpart plus
   additional capabilities.
 - **[SPO-BG-050]** Special Build order: while executing it, the active player's unit build limit is
@@ -770,6 +937,29 @@ new subsystems.
 - **[SPO-BG-110]** Special Research capability (option B): if a new technology was purchased, place
   one of its Technology cards directly into his hand instead of shuffling it into his Combat deck
   (any remaining new Technology cards are shuffled in normally).
+
+---
+
+## DEF — The Defend order & guard tokens (Brood War)
+
+- **[DEF-BW-010]** The Defend order is a unique circular order token. Unlike other orders it is
+  never placed in an order stack; it is placed **face-up** and resolved immediately during the
+  Planning Phase (see `PLAN-BW-055`).
+- **[DEF-BW-020]** During the Planning Phase a player resolves a Defend order by placing it in
+  one **friendly** area on any planet.
+- **[DEF-BW-030]** On placing the Defend order, the player may immediately move and/or transport
+  units into the chosen area, exactly as if executing a Mobilize order on that planet (see
+  `MOB-BG-030`, `MOB-BG-040`). Because the chosen area is friendly, this starts no battle.
+- **[DEF-BW-040]** After moving units, the player places a **guard token** in the chosen area and
+  returns the Defend order token to his pile of unused order tokens.
+- **[DEF-BW-050]** Each player may execute only **one** Defend order per Planning Phase, and a
+  Defend order may never be used for the Event-card option (drawing an Event card instead of
+  resolving it).
+- **[DEF-BW-060]** Guard token: at the start of a battle in the area, the defender may discard
+  the guard token from that area to gain **+2 health** in each skirmish of the battle (see
+  `BTL-BW-035`). This bonus may **not** be combined with any other health-bonus ability (e.g. a
+  second guard token, a "Bunker" Technology card, or a "Flawless Defense Plan" Event card).
+- **[DEF-BW-070]** A guard token is discarded if the player no longer controls its area.
 
 ---
 
@@ -796,8 +986,18 @@ new subsystems.
   unit(s) on the active planet as an additional cost. "Existing" means a unit that was on the
   active planet before the Build order was executed; the new unit is placed in the area where a
   destroyed unit stood.
+- **[BLG-BW-095]** _(Brood War)_ The Brood War building tokens replace the core building tokens
+  and follow all core building rules (`BLG-BG-010`…`BLG-BG-060`). The only change is that some
+  building **levels now enable more than one type of new unit**: if a unit's image is visible on
+  a built building, its owner may build that unit type (the same "visible image" rule as the
+  core game, now applied to multiple images per level).
+- **[BLG-BW-097]** _(Brood War)_ A **Protoss Robotics Bay (level II)** is added to the available
+  Protoss buildings, even though it has no counterpart in the core game; it follows all normal
+  building-level rules (`BLG-BG-030`, `BLG-BG-040`).
 
 **Building reference (which building enables which units):**
+
+_Base game (`BG`):_
 
 | Race | Building | Enables |
 |------|----------|---------|
@@ -810,6 +1010,35 @@ new subsystems.
 | Zerg | Spawning Pool | Zerglings, Hydralisks, Ultralisks |
 | Zerg | Queen's Nest | Queens, Defilers |
 | Zerg | Spire | Scourges, Mutalisks |
+
+> _Note (Brood War building → unit mapping — component data, `BLG-BW-095`):_ Brood War adds new
+> units (Terran Medics, Valkyries; Protoss Dark Templars, Dark Archons, Corsairs; Zerg Lurkers,
+> Devourers, Infested Terrans) enabled by the revised/new building tokens. The exact building
+> level that enables each new unit is printed on the new Faction Sheets and building tokens, not
+> in the rulebook text, so it is **out of scope** for this pass (same treatment as base-game
+> per-component data) and is not tabulated here. (Infested Terrans additionally require an
+> Infested Command Center installation rather than a building; see `INST-BW-050`.)
+
+---
+
+## INST — Installations (Brood War)
+
+- **[INST-BW-010]** Installations are tokens representing special facilities. Like bases, they
+  are placed in areas and do not count toward an area's unit limit. There may be no more than one
+  base **or** one installation in each area.
+- **[INST-BW-020]** Installations are destroyed in the same manner as bases but otherwise do not
+  function as bases: they do not provide resources from the planet.
+- **[INST-BW-030]** An area that contains only an installation is considered controlled by the
+  installation's owner. Installations are destroyed during Regrouping Step 1 alongside bases (see
+  `REGR-BW-025`), and may never occupy a flying unit-limit area (see `UNIT-BW-017`).
+- **[INST-BW-040]** The installations in this expansion are the **Infested Command Center**, the
+  **Cerebrate**, the **Overmind**, and the **Warp Gate**. The rules for the Cerebrate, Overmind,
+  and Warp Gate are printed on their corresponding Leadership card or scenario; the Infested
+  Command Center rules are below.
+- **[INST-BW-050]** **Infested Command Center:** it enters play via the Zerg "Infest Command
+  Center" Technology card. A Zerg player must have an Infested Command Center on a planet to build
+  Infested Terran units there, but he does **not** need a base on that planet to build Infested
+  Terrans.
 
 ---
 
@@ -872,6 +1101,30 @@ new subsystems.
 - **[KEY-BG-230]** **Specialty support icon:** found only on reinforcement cards (with a unit
   icon); the card's ability may be used if the portrayed unit is present in the skirmish as either
   the front-line or a supporting unit.
+- **[KEY-BW-240]** _(Brood War)_ **Collateral Damage:** if a front-line unit with this ability is
+  **not** destroyed during the Resolve Skirmishes step of a battle, its owner may immediately
+  choose one of: destroy one enemy base in the area; destroy one enemy installation in the area;
+  or destroy all enemy workers in the area (on the corresponding Resource card). This triggers
+  immediately, even if the unit is later forced to retreat or withdraw from the area.
+- **[KEY-BW-250]** _(Brood War)_ **Cloaking (unit trait):** a unit that lists Cloaking on its
+  Faction Sheet is always considered to have the cloaking ability during battle (see
+  `KEY-BG-020` for how cloaking resolves).
+- **[KEY-BW-260]** _(Brood War)_ **Mind Control:** at the end of the "destroy units and discard
+  cards" step, the opposing front-line unit is stolen — the player who used the Mind Control card
+  takes the plastic figure and places one of his mind control tokens beneath it. While the token
+  is present he treats the figure as his own; in battle a mind-controlled unit uses the top card
+  of its **original** owner's Combat deck. Each Protoss faction may control at most two
+  mind-controlled units at a time (it may voluntarily destroy units under its control). Hero
+  units may never be mind-controlled (see `HERO-BW-070`).
+- **[KEY-BW-270]** _(Brood War)_ **Recharge:** when the specified card type would be discarded,
+  its owner may instead return it to his hand. Most Recharge abilities may be used only once per
+  Action (Execution) Phase; mark a used card with a depletion token and remove that token at the
+  end of the Action Phase.
+- **[KEY-BW-280]** _(Brood War)_ **Sacrifice:** a front-line unit that lists Sacrifice on its
+  Faction Sheet is automatically destroyed during the Resolve Skirmishes step regardless of
+  whether the opponent has sufficient strength to destroy it. This ability is ignored if the
+  sacrifice unit is unable to attack the opposing front-line unit (due to its attack capability;
+  see `GVF-BG-*`).
 
 ---
 
@@ -896,6 +1149,79 @@ new subsystems.
 - **[MOD-BG-070]** Limited Orbital Defense does not stop opponents from transporting units into
   other areas of the active planet, nor from moving enemy units already on the active planet into
   the base's area normally.
+- **[MOD-BW-110]** _(Brood War)_ Brood War adds three new module types — **Defensive**,
+  **Assist**, and **Offensive** — available to every faction, in addition to the core Supply,
+  Research & Development, and Air Support modules. Each new module's gas cost varies by race (as
+  printed on the back of the token). They occupy module spaces and follow all module rules
+  (`MOD-BG-010`); the Brood War Faction Sheets provide additional module spaces.
+- **[MOD-BW-120]** _(Brood War)_ **Defensive module** (cost in gas — Zerg 2, Terran 2,
+  Protoss 1): when defending, after match-ups have been made for a skirmish, the player may
+  switch any two of his own units between skirmishes (front-line or support units, but not
+  assist units). He may switch a unit into the front-line of a skirmish only if the opponent's
+  front-line unit has the ability to attack it (see `BTL-BW-065`).
+- **[MOD-BW-130]** _(Brood War)_ **Assist module** (cost in gas — Zerg 2, Terran 1,
+  Protoss 2): allows one of the player's assist units in an area to not count toward that area's
+  unit limit, and allows a single assist unit to not count toward unit limits when he is
+  attacking an area (see `UNIT-BG-010`, `MOB-BG-090`).
+- **[MOD-BW-140]** _(Brood War)_ **Offensive module** (cost in gas — Zerg 1, Terran 2,
+  Protoss 2): allows the player to destroy one of his own transports to evade (ignore) an
+  opponent's Air Support "Limited Orbital Defense" ability (`MOD-BG-060`). He transports any
+  number of units into an area containing an enemy base, ignoring the opponent's Air Support
+  module, and must then destroy **each** transport he used to move units into that area (see
+  `MOB-BW-135`).
+
+---
+
+## LEAD — Leadership cards (Brood War)
+
+- **[LEAD-BW-010]** Leadership cards provide each faction with unique one-time or ongoing
+  abilities and are never randomized. They come in three stages (I, II, III); each player may use
+  one Leadership card per stage, for up to three across a game (if it reaches Stage III).
+- **[LEAD-BW-020]** Leadership cards are chosen during the "Choose Leadership Cards" steps of
+  setup (`SET-BW-075`) and the Regrouping Phase (`REGR-BW-107`). At such a step every player looks
+  at his own Leadership cards, secretly chooses one matching the current stage, and places it
+  face-down; once all have chosen, the cards are revealed and resolved simultaneously.
+- **[LEAD-BW-030]** If players have already chosen Leadership cards for the current stage, the
+  Regrouping "Choose Leadership Cards" step is skipped.
+- **[LEAD-BW-040]** Revealed Leadership cards are resolved starting with the first player and
+  proceeding clockwise.
+- **[LEAD-BW-050]** Most Leadership cards are one-time abilities that take effect immediately and
+  are then removed from the game. A card reading "Place in your play area" stays in play for the
+  rest of the game, as do cards with the "Special Victory" or "Hero" trait.
+- **[LEAD-BW-060]** Each **Stage I** Leadership card specifies the units its player starts with
+  during Galaxy Setup; these replace the core starting units (see `GAL-BW-145`).
+- **[LEAD-BW-070]** **Special Victory trait:** each faction has exactly one Stage I Leadership
+  card with this trait, granting the ability to complete the faction's special victory condition
+  once Stage III is reached. A player who does not choose his Special Victory card can win only by
+  conquest points (see `WIN-BW-045`).
+- **[LEAD-BW-080]** **Hero trait:** each faction has at least one Stage II Leadership card with
+  this trait, which provides a hero unit (see `HERO-BW-*`).
+- **[LEAD-BW-090]** Players may look at any player's Leadership deck (their own or others') at any
+  time, except during a "Choose Leadership Cards" step.
+
+---
+
+## HERO — Heroes (Brood War)
+
+- **[HERO-BW-010]** A hero is represented by a normal plastic unit of a particular type with a
+  hero token placed beneath it; heroes are granted by Stage II "Hero"-trait Leadership cards
+  (`LEAD-BW-080`).
+- **[HERO-BW-020]** When a player gains a hero, he takes a figure of the required type from his
+  unbuilt figures, places it in any friendly area, and places a hero token beneath it. The token
+  stays under the unit to mark it as a hero and moves with it.
+- **[HERO-BW-030]** A hero functions as a normal unit of its type (e.g. it matches Combat cards
+  of that type) and has all abilities listed on the Faction Sheet for that unit plus any granted
+  by its Leadership card.
+- **[HERO-BW-040]** If a player has no friendly area in which the hero can legally be placed (for
+  example a ground hero when he controls only flying unit-limit areas), he cannot gain the hero.
+- **[HERO-BW-050]** If a player does not have an unbuilt figure of the required type, he may
+  destroy a friendly unit of that type in order to gain the hero.
+- **[HERO-BW-060]** Heroes are immune to splash damage: a non-hero unit must always be chosen to
+  be destroyed by splash damage when possible, and if no other eligible unit exists the splash
+  damage is ignored (see `KEY-BG-190`).
+- **[HERO-BW-070]** Heroes are immune to the Mind Control ability (`KEY-BW-260`) and to all
+  Technology-card abilities that destroy units (e.g. Protoss "Leg Enhancements" or Zerg "Spawn
+  Broodling").
 
 ---
 
@@ -934,3 +1260,87 @@ new subsystems.
   a combined total of 30+ conquest points (raised to 40 if the Aldaris faction is in play, except
   Aldaris' own team, which still needs only 30). Tiebreak by combining both members' relevant
   elements.
+
+**Brood War optional rules and game modes**
+
+- **[VAR-BW-150]** _(Brood War)_ The Brood War **optional rules** are modular and do **not**
+  supersede the core rules. Before setup all players must agree on which options to use; any
+  option not agreed upon by everyone is not used. Any number of optional rules may be combined.
+- **[VAR-BW-160]** _(Brood War, optional)_ **Randomized Factions:** players do not choose
+  factions during setup; instead each is dealt one random Faction Sheet (the new sheets share a
+  common back and can be shuffled). The dealt faction is played for the rest of the game.
+- **[VAR-BW-170]** _(Brood War, optional)_ **Disposable Special Orders:** a player may always
+  execute a special order regardless of how many R&D modules he has, at the cost of permanently
+  losing the token. Whenever he executes a special order and cannot or does not wish to place it
+  in his Special Order Pool, he removes the token from the game (returned to the box, unusable
+  for the rest of the game).
+- **[VAR-BW-180]** _(Brood War, optional)_ **More Starting Planet Tokens:** each player receives
+  three starting planet tokens (and the corresponding tiles) instead of two during setup, but
+  still places only two planets during Galaxy Setup; after each player has placed two, all other
+  planet tiles are returned to the box.
+- **[VAR-BW-185]** _(Brood War, optional)_ **Larger Galaxy:** each player receives three starting
+  planet tokens/tiles; after each player has placed two planets, each player (starting with the
+  first player, clockwise) places his third planet tile into the galaxy. Players still place only
+  a single base (which may be on any of their three planets), the number of conquest points
+  required for Normal Victory is raised to **25**, and players do not use their special-victory
+  Leadership card. If combined with "No Leadership Cards", each player simply starts with the
+  units listed on his special-victory Leadership card.
+- **[VAR-BW-190]** _(Brood War, optional)_ **No Leadership Cards:** each player begins the game
+  with his **special-victory** Leadership card, and the "Choose Leadership Cards" steps of setup
+  (`SET-BW-075`) and Regrouping (`REGR-BW-107`) are skipped. Additionally, during event-deck
+  setup remove "Subtle Planning" (Stage I), "Heroic Strategy" (Stage II), and "Inspiring
+  Leadership" (Stage III), then remove **one fewer** than the normal number of random cards from
+  each stage (see `SET-BW-065`).
+- **[VAR-BW-200]** _(Brood War, game mode)_ **Survival:** a harsher Galactic Conquest variant —
+  follow all Galactic Conquest rules (`VAR-BG-010`…`VAR-BG-030`) plus: a player is eliminated if
+  at any time he has no bases in play; a destroyed base is removed from the game (returned to the
+  box, not rebuildable); and conquest points are not accumulated — each time a player would gain
+  a conquest point he instead gains a resource token of his choice (see `RES-BW-105`).
+- **[VAR-BW-210]** _(Brood War)_ The **game modes** (Survival `VAR-BW-200` and Scenario
+  `SCEN-BW-*`) may not be used together with the optional rules (`VAR-BW-150`…`VAR-BW-190`), and
+  at most one game mode may be used in a given game.
+
+---
+
+## SCEN — Scenario play & game modes (Brood War)
+
+- **[SCEN-BW-010]** Scenario mode lets players play specific story-based missions instead of a
+  normal game. Every scenario follows the general framework in this section plus the "Special
+  Rules" and restrictions printed with that individual scenario.
+- **[SCEN-BW-020]** Scenario setup replaces normal setup with this sequence: (1) randomly choose
+  the first player; (2) each player chooses a faction from those the scenario lists; (3) gather
+  faction components (a scenario may start a player with particular buildings or modules);
+  (4) place the conquest-point track; (5) place the unused depletion, guard, and resource tokens
+  to one side; (6) prepare the Event deck as the scenario directs (remove cards if specified,
+  otherwise use it whole), then shuffle each stage and stack Stage I on II on III; (7) perform
+  the scenario's specified Galaxy Setup (planets, z-axis routes, bases, and each faction's
+  starting units); (8) separate each player's Technology and Combat cards, adding or placing any
+  Technology cards the scenario specifies; (9) each player shuffles his Combat deck and draws up
+  to his hand limit (normally 6). After factions are chosen, a new player becomes the first
+  player as the scenario describes.
+- **[SCEN-BW-030]** Victory conditions are defined per scenario; most scenarios use neither
+  conquest points nor special victory conditions. Each scenario states what each faction (or team
+  of factions) must do to win.
+- **[SCEN-BW-040]** Each scenario specifies the first player and the play order (seating); after
+  choosing factions, players seat themselves in that order.
+- **[SCEN-BW-050]** Counting rounds: when a scenario lasts a set number of rounds, place an unused
+  conquest marker on the "1" space of the conquest track during setup and advance it one space at
+  the end of each Regrouping Phase.
+- **[SCEN-BW-060]** Teams: many scenarios divide the factions into teams, which use the core Team
+  Play rules (`VAR-BG-050`…`VAR-BG-140`).
+- **[SCEN-BW-070]** Leadership cards are never used in a scenario unless the scenario specifies
+  otherwise (e.g. a scenario that starts a player with a particular hero also starts him with the
+  matching hero Leadership card).
+- **[SCEN-BW-080]** Scenario items: certain scenarios use scenario item tokens. An item is
+  carried by placing it beneath a unit; it moves with that unit and, if the unit is destroyed, is
+  placed in the area where the unit was destroyed. To pick up an uncarried item, a player must
+  control the item's area (friendly units, no enemy units or bases) and, while executing a
+  Mobilize order, choose one of his units in that area to carry it. Each unit may carry only one
+  item at a time, and a scenario may restrict which units can carry an item.
+- **[SCEN-BW-090]** Scenario mode is a game mode: it may not be combined with the optional rules,
+  and only one game mode may be used per game (see `VAR-BW-210`).
+
+> _Note (scope):_ the individual scenario descriptions (Brood War pp. 13–16) — their specific
+> setups, victory conditions, factions, and special rules — are scenario-specific content
+> printed as image-only pages and are not captured here (see "Scope of this pass"). Only the
+> general framework above (`SCEN-BW-*`) is in scope.
