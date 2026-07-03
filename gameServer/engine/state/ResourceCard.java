@@ -15,6 +15,12 @@ import java.util.Objects;
  *
  * <p>{@code owner} is the player who has claimed this card and is <b>nullable</b>: null when
  * the card is unclaimed.
+ *
+ * <p><b>Known gap (tracked for M12, see {@code implementation-plan.md} M12):</b> a Leadership/
+ * Event card effect that grants an extra permanent resource will need a nullable provenance
+ * field here (e.g. {@code grantedBy}) so the view projector can tell the frontend which physical
+ * card a permanent resource's workers should render against. That link must live in state, not
+ * be inferred by the client from event history.
  */
 public record ResourceCard(
         ResourceCardId id,

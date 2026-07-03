@@ -255,6 +255,15 @@ validating that the day-one BG/BW gating actually pays off.
   heroes, the new `MOD-BW-*` modules, `KEY-BW-*` keywords (Collateral Damage, Mind Control,
   Recharge, Sacrifice), `SPO-BW-*` Special Order Pool, `RES-BW-105` resource tokens.
 - Superseded base rules select via the `Ruleset` flag; base-only play is unaffected.
+- **Known gap to close in this milestone:** if a Leadership/Event card effect grants a player an
+  extra permanent resource (`CORE-BG-150`/`RES-BG-060` style — a `ResourceCard` with
+  `area == null`), `ResourceCard` needs a nullable provenance field (e.g. `grantedBy`, pointing
+  at the `LeadershipCardId`/source that created it). Without it the view projector (a pure
+  function of `GameState`, `architecture.md` §6) has no way to tell the frontend which physical
+  card a given permanent resource's workers should render against — that association must live
+  in state, not be inferred by the client from the order update events arrived in. Same pattern
+  already used for heroes (`HERO-BW-010`): the hero-ness is an explicit token on the unit, not
+  something reconstructed from history.
 
 **Exit:** a full Brood War game runs; toggling `Ruleset.broodWar` cleanly selects BG vs BW
 behavior on every superseded rule.
