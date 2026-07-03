@@ -13,19 +13,21 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Tests the coverage dashboard's core logic directly (not only via {@code main}/exit code), per
- * CLAUDE.md "Rule-ID traceability". At M0 every rule ID is legitimately unimplemented and
- * untested — that is the expected, asserted state (implementation-plan.md §5 exit criterion).
+ * CLAUDE.md "Rule-ID traceability". At M2 the flow machine legitimately implements and tests
+ * exactly two rule IDs — RND-BG-020 (fixed phase order) and RND-BG-030 (turn taking) — via
+ * {@code Reducer} and {@code RoundStructure}; every other rule ID remains unimplemented, which is
+ * the expected, asserted state for this milestone's scope.
  */
 class RuleCoverageReportTest {
 
     @Test
-    void atM0EverythingIsUnimplementedAndUntested() {
+    void m2ImplementsAndTestsTheTwoFlowMachineRules() {
         RuleCoverageReport.Coverage coverage = RuleCoverageReport.compute();
 
         assertEquals(345, coverage.total());
-        assertEquals(0, coverage.implementedCount());
-        assertEquals(0, coverage.testedCount());
-        assertEquals(345, coverage.unimplementedCount());
+        assertEquals(Set.of("RND-BG-020", "RND-BG-030"), coverage.implementedIds());
+        assertEquals(Set.of("RND-BG-020", "RND-BG-030"), coverage.testedIds());
+        assertEquals(343, coverage.unimplementedCount());
     }
 
     @Test
