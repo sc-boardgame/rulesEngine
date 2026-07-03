@@ -33,21 +33,29 @@ the relevant section (e.g. "`architecture.md §5`") rather than inventing a new 
 
 ## Current status
 
-**M1 complete — the domain model + state builder are in place; M2 is next.** The whole
-`GameState` data model exists as dumb, serializable, ID-keyed `record`s under `engine.state`
-(entity records, aggregates `Entities`/`Flow`/`GameState`, typed IDs, enums, `Rng`, `Ruleset`,
-`Visibility`) with **no logic**; a `GameStateBuilder` test fixture builds a realistic two-player
-mid-game state (`GameStateBuilder.twoPlayerMidGame()`); and whole-state + per-shape
-serialization round-trip tests prove the "serializable snapshot" property. `./gradlew verify`
-is green. Serialization uses Java built-in `Serializable` (so no `Optional` in state records —
-nullable fields instead); `engine.state` cites rule IDs only as plain-text comments (it must not
-depend on `engine.rules`), so **M1 deliberately adds no coverage** — the dashboard still reports
-all 345 rule IDs "unimplemented", which is correct because coverage measures rule *enforcement*
-and M1 is pure data shapes (CORE rules light up once queries/predicates enforce them, M2+).
-Two shapes intentionally trail their milestone: `Flow` omits the `Frame` resolution stack +
-open `InputRequest`s (those are M2), and the Brood War entity maps (installations, leadership,
-guard tokens) are deferred to M12. The immediate next step is **M2** per `implementation-plan.md`
-(§3, "M2 — The facade, the reducer skeleton, and the flow stack").
+**M2 complete — the flow machine, reducer, and Engine facade are proven end to end; M3 is next.**
+The interaction machine now runs: `Flow` carries the `PStack<Frame> stack` (head = top) and
+`PVector<InputRequest> open` M1 deferred; a sealed `Frame` (`PhaseFrame` outer / `TurnFrame`
+inner) and sealed `InputRequest` (`AwaitTurnAction`) live in `engine.state` (kept free of any
+`engine.command` dependency). `Engine` (facade) + `DefaultEngine` expose the three operations;
+`Reducer.reduce` is the pure heart — an exhaustive pattern-match over the sealed `Frame`/`Command`
+types that pops the `TurnFrame`, advances the `PhaseFrame` beneath (cycling players, or advancing
+the phase in the fixed `RND-BG-020` order when all have acted), threads the seeded RNG in-state
+via `engine.rng.Prng` (SplitMix64), emits typed `Event`s, and returns a sealed `ReduceOutcome`
+(`Accepted` `ReduceResult` | `Rejected` with a `RuleId`-carrying `Rejection`). `LegalCommands`
+(the offer/accept instrument) lives in `engine.reduce`; `ViewProjector.viewFor` is a first-pass
+**non-redacting** passthrough (real per-player redaction is M3). The whole thing is driven by the
+trivial `Pass` order from the `GameStateBuilder.twoPlayerPlanningStart()` fixture.
+
+`./gradlew verify` is green (77 tests): layered per the plan — `PrngTest` (determinism), the
+`legalCommands` property test (offered⇔accepted + "serializable-and-reloadable after every
+command"), and a **golden 2-command replay** that folds to a known final state (RNG advanced
+twice, exact event stream). Serialization round-trips cover every new shape. Coverage now
+honestly lights up exactly **RND-BG-020** (phase order) and **RND-BG-030** (turn taking) — the
+durable flow-machine rules, not phase *content*; the dashboard reports 2/345 implemented+tested.
+The Brood War entity maps (installations, leadership, guard tokens) remain deferred to M12. The
+immediate next step is **M3 — the Planning Phase** per `implementation-plan.md` §3 (real
+face-down order placement, the view projector earning its keep, `legalCommands` for placements).
 
 The M0 scaffolding remains: the Gradle project (Java 21, JUnit 5, PCollections) builds green,
 the `architecture.md §10` package skeleton exists as documented `package-info.java` files, the
