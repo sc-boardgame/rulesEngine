@@ -186,38 +186,70 @@ say **"go implement M\<n\>"** and you take it from there, in this exact style, *
 follow-up questions unless something is genuinely blocking** (a real ambiguity or an
 irreversible/outward-facing action — not a choice you can make from the design docs).
 
-**You are the orchestrator (strong model). Delegate implementation to subagents.**
+**Six roles, one loop.** You (the strong/Opus model) are always the **Orchestrator** and never
+disappear into implementation work yourself. Every other role is a delegation — most are
+subagents, some are just a distinct pass you make in your own orchestrator context. Tokens are
+finite: do not pour bulk implementation into your own context.
 
-- **Stay the orchestrator on the strong (Opus) model.** Do the planning, sequencing, review,
-  and integration yourself. Tokens are finite: do **not** pour the bulk implementation into your
-  own context — hand the actual coding to **subagents on cheaper models suited to the task**
-  (`sonnet` for real Java implementation; `haiku` for mechanical/boilerplate). Reserve the strong
-  model for orchestration and review.
-- **Plan first, from the source of truth.** You already have what you need: `architecture.md`,
-  `implementation-plan.md`, and `reference/rules.md`. Read the milestone's section, restate its
-  goal / rules / exit criterion, and break it into scoped subtasks. Don't re-derive the design.
-- **De-risk the critical path yourself before delegating.** Anything infra-shaped or
-  cross-cutting where a wrong guess would block or mislead every subagent (build/toolchain
-  changes, a new shared type, a tricky parse, a network/tooling unknown) — prove it yourself
-  first and establish a green baseline, so subagents start on solid ground.
-- **Give subagents complete, self-contained specs.** They start cold with none of this
-  conversation's context. Spell out: the layout facts (sources under `gameServer/`, tests under
-  `gameServerTest/`), exact files to create, the rule IDs in scope and how to cite them
-  (`RuleId.<CONST>`), the tests expected, the build/verify commands, and a crisp definition of
-  done. Tell each subagent which files it owns so parallel agents don't collide; sequence agents
-  that share a file. Have each run `./gradlew verify` and report results back.
-- **Review every change thoroughly — this is non-negotiable.** Do not trust a subagent's
-  "it's green" at face value. Read the load-bearing code yourself, run a **clean/uncached**
-  `./gradlew verify`, and exercise both the success **and** failure paths of anything that gates
-  (a test that should fail must actually fail). Correct course or send the subagent back before
-  committing. Subagents may catch mistakes in your brief — treat that as a win and fix the brief.
+1. **Orchestrator (you — strong model, never delegated away)**
+   Owns the task graph, its dependencies, and the state of the run end to end: which tasks are
+   planned, in progress, blocked, integrated, or verified. Drives every other role, resolves
+   blocking ambiguities (asking the user only when a role surfaces one that's genuinely
+   irreversible or underspecified in the design docs), and is the only role that commits to
+   `main`. Track the task graph with the task tools (one task per node in the graph; mark
+   in-progress/completed as roles report back) so the run is legible.
+
+2. **Planner** (you, or a `Plan`-type subagent for a large/ambiguous milestone)
+   Converts the milestone brief into an implementation plan and a **task graph**: read the
+   milestone's section in `implementation-plan.md` plus the rule IDs it covers in
+   `reference/rules.md` and the relevant `architecture.md` sections; restate the goal, the rules
+   in scope, and the exit criterion; then decompose into scoped subtasks with explicit
+   dependencies and file ownership (which subtasks can run in parallel because they touch
+   disjoint files, which must be sequenced because they share one). Don't re-derive the design —
+   cite it. De-risk any infra-shaped or cross-cutting unknown yourself before the graph is handed
+   off (a new shared type, a build/toolchain change, a tricky parse) — a wrong guess there would
+   mislead every downstream worker.
+
+3. **Context Builder** (you, or an `Explore`/`general-purpose` subagent per task)
+   For each task node, prepares the minimal, self-contained brief its Coding Worker needs: the
+   layout facts (sources under `gameServer/`, tests under `gameServerTest/`), the exact files to
+   create or touch, the rule IDs in scope and how to cite them (`RuleId.<CONST>`), the existing
+   types/signatures it must interoperate with, the tests expected, and a crisp definition of
+   done. Coding Workers start cold with none of this conversation's context, so under-specifying
+   here is the most common cause of a bad implementation — spell it out rather than assuming the
+   worker will infer it.
+
+4. **Coding Workers (multiple, run in parallel where the graph allows)**
+   Each implements exactly one independent task from the graph, from its Context Builder brief.
+   Use subagents on cheaper models suited to the task (`sonnet` for real Java implementation,
+   `haiku` for mechanical/boilerplate) — reserve the strong model for orchestration/planning/
+   review. Launch independent tasks as parallel `Agent` calls in a single message; sequence
+   tasks that share a file rather than parallelizing them. Each worker runs `./gradlew verify`
+   itself before reporting back, but that self-report is not the gate (see Verifier below).
+
+5. **Integrator (you)**
+   Once a batch of Coding Workers reports back, merge their changes into one coherent tree:
+   check for edits that collided or drifted from their brief, confirm the package dependency
+   direction (`reduce → rules/query/effect`, etc., per `architecture.md §10`) still holds, and
+   reconcile any two workers' output that touches a shared boundary (e.g. both extending the
+   same sealed interface). This is where you catch integration bugs no single worker could see.
+
+6. **Verifier/Reviewer (you, running a clean build, plus your own review pass)**
+   Do not trust a worker's "it's green" at face value. Run a **clean/uncached** `./gradlew
+   verify` yourself, read the load-bearing code, and exercise both the success **and** failure
+   paths of anything that gates (a test that should fail must actually fail). Check the standing
+   conventions below were upheld. Either **approve** (proceed to commit) or **generate follow-up
+   tasks** — new nodes fed back into the task graph (step 1) and routed to a fresh Coding Worker
+   — rather than patching everything yourself. Subagents catching mistakes in your own brief is
+   a win, not a failure; fix the brief and re-run the affected task.
+
+**Closing out a milestone:**
+
 - **Commit directly to `main` in logically-scoped commits** (one concern per commit), each
   message citing the relevant `architecture.md`/rule references, with the standard
   `Co-Authored-By` trailer. Keep the working tree clean.
-- **Track progress with the task tools** (one task per subtask; mark in-progress/completed as you
-  go) so the run is legible.
-- **End with a detailed report** of what changed, how it was verified, any corrections made, and
-  what the next milestone is.
+- **End with a detailed report** of what changed, how it was verified, any corrections made
+  during the Integrator/Verifier passes, and what the next milestone is.
 - **Uphold the standing conventions** (rule-ID traceability, purity discipline, layered tests,
   continuous serialization round-trips, BG/BW gating, `legalCommands` per phase) and keep the
   rule-coverage dashboard (`./gradlew ruleCoverage`) as the objective progress metric.
