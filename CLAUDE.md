@@ -33,14 +33,26 @@ the relevant section (e.g. "`architecture.md §5`") rather than inventing a new 
 
 ## Current status
 
-**M0 complete — walking skeleton scaffolding is in place; M1 is next.** The Gradle project
-(Java 21, JUnit 5, PCollections) builds green, the `architecture.md §10` package skeleton
-exists as documented `package-info.java` files, and the `RuleId` traceability registry +
-coverage dashboard are live (345 rule IDs, all currently "unimplemented" — the scoreboard the
-rest of the plan fills in). Verification runs **locally** (no cloud CI): a `verify` Gradle task
-and a git pre-push hook. The immediate next step is **M1** per
-`implementation-plan.md` (§3, "M1 — Domain types + state builder"): the `GameState` domain
-records + a `GameStateBuilder` fixture, each with serialization round-trip tests.
+**M1 complete — the domain model + state builder are in place; M2 is next.** The whole
+`GameState` data model exists as dumb, serializable, ID-keyed `record`s under `engine.state`
+(entity records, aggregates `Entities`/`Flow`/`GameState`, typed IDs, enums, `Rng`, `Ruleset`,
+`Visibility`) with **no logic**; a `GameStateBuilder` test fixture builds a realistic two-player
+mid-game state (`GameStateBuilder.twoPlayerMidGame()`); and whole-state + per-shape
+serialization round-trip tests prove the "serializable snapshot" property. `./gradlew verify`
+is green. Serialization uses Java built-in `Serializable` (so no `Optional` in state records —
+nullable fields instead); `engine.state` cites rule IDs only as plain-text comments (it must not
+depend on `engine.rules`), so **M1 deliberately adds no coverage** — the dashboard still reports
+all 345 rule IDs "unimplemented", which is correct because coverage measures rule *enforcement*
+and M1 is pure data shapes (CORE rules light up once queries/predicates enforce them, M2+).
+Two shapes intentionally trail their milestone: `Flow` omits the `Frame` resolution stack +
+open `InputRequest`s (those are M2), and the Brood War entity maps (installations, leadership,
+guard tokens) are deferred to M12. The immediate next step is **M2** per `implementation-plan.md`
+(§3, "M2 — The facade, the reducer skeleton, and the flow stack").
+
+The M0 scaffolding remains: the Gradle project (Java 21, JUnit 5, PCollections) builds green,
+the `architecture.md §10` package skeleton exists as documented `package-info.java` files, the
+`RuleId` traceability registry + coverage dashboard are live, and verification runs **locally**
+(no cloud CI) via the `verify` Gradle task and the git pre-push hook.
 
 ## Tech stack (decided)
 
