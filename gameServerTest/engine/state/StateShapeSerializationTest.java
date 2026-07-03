@@ -54,6 +54,11 @@ class StateShapeSerializationTest {
                         TreePVector.empty(), TreePVector.from(List.of(new CombatCardId("c2")))),
                 new EventDeck(TreePVector.from(List.of(new EventCardId("e1")))),
                 new ConquestTrack(HashTreePMap.<PlayerId, Integer>empty().plus(P, 5)),
+                // flow-machine shapes (M2): frames, an input request, and a populated Flow
+                new Frame.TurnFrame(P),
+                new Frame.PhaseFrame(Phase.PLANNING, TreePVector.from(List.of(P))),
+                new InputRequest.AwaitTurnAction(P),
+                GameStateBuilder.twoPlayerPlanningStart().flow(),
                 // aggregates
                 GameStateBuilder.twoPlayerMidGame().entities(),
                 GameStateBuilder.twoPlayerMidGame().flow(),

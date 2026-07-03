@@ -4,8 +4,10 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.pcollections.ConsPStack;
 import org.pcollections.HashTreePMap;
 import org.pcollections.PMap;
+import org.pcollections.PStack;
 import org.pcollections.PVector;
 import org.pcollections.TreePVector;
 
@@ -27,6 +29,10 @@ public final class GameStateBuilder {
     private PlayerId activePlayer;
     private Rng rng = Rng.seeded(1L);
     private Ruleset ruleset = Ruleset.baseGame();
+
+    /** Flow resolution stack, top-first: {@code stack.get(0)} is the frame on top. */
+    private final List<Frame> stack = new ArrayList<>();
+    private final List<InputRequest> open = new ArrayList<>();
 
     private final Map<PlayerId, Player> players = new LinkedHashMap<>();
     private final Map<PlanetId, Planet> planets = new LinkedHashMap<>();
@@ -53,6 +59,10 @@ public final class GameStateBuilder {
     public GameStateBuilder seed(long seed) { this.rng = Rng.seeded(seed); return this; }
     public GameStateBuilder ruleset(Ruleset r) { this.ruleset = r; return this; }
 
+    /** Sets the resolution stack, given top-first ({@code frames[0]} ends up on top). */
+    public GameStateBuilder stack(Frame... frames) { this.stack.clear(); this.stack.addAll(List.of(frames)); return this; }
+    public GameStateBuilder open(InputRequest... requests) { this.open.clear(); this.open.addAll(List.of(requests)); return this; }
+
     public GameStateBuilder player(Player p) { players.put(p.id(), p); return this; }
     public GameStateBuilder planet(Planet p) { planets.put(p.id(), p); return this; }
     public GameStateBuilder area(Area a) { areas.put(a.id(), a); return this; }
@@ -75,8 +85,18 @@ public final class GameStateBuilder {
                 pmap(bases), pmap(transports), pmap(orders), pmap(orderStacks),
                 pmap(resourceCards), pmap(workerPools), pmap(combatDecks),
                 eventDeck, pmap(drawnEventCards), conquest);
-        Flow flow = new Flow(phase, round, firstPlayer, TreePVector.from(turnOrder), activePlayer);
+        Flow flow = new Flow(phase, round, firstPlayer, TreePVector.from(turnOrder), activePlayer,
+                pstack(stack), TreePVector.from(open));
         return new GameState(entities, flow, rng, ruleset, visibility());
+    }
+
+    /** Builds a top-first {@link PStack}: {@code src.get(0)} becomes the head (top) of the stack. */
+    private static PStack<Frame> pstack(List<Frame> src) {
+        PStack<Frame> result = ConsPStack.empty();
+        for (int i = src.size() - 1; i >= 0; i--) {
+            result = result.plus(src.get(i));
+        }
+        return result;
     }
 
     private Visibility visibility() {
@@ -165,6 +185,33 @@ public final class GameStateBuilder {
                 .conquest(new ConquestTrack(HashTreePMap.<PlayerId, Integer>empty()
                         .plus(p1, 3).plus(p2, 1)))
 
+                .build();
+    }
+
+    /**
+     * The minimal M2 walking-skeleton fixture: a fresh two-player round poised at the very start of
+     * the Planning Phase, with the flow machine primed to await the first player's turn. The stack
+     * is {@code [TurnFrame(p1), PhaseFrame(PLANNING, [p1, p2])]} (TurnFrame on top) and there is one
+     * open {@link InputRequest.AwaitTurnAction} for p1.
+     *
+     * <p>Deliberately carries no entities: M2 proves the interaction machine (push/pop, RNG
+     * threading, events, requests) on the trivial {@code Pass} order, which never reads the entity
+     * collections. Real Planning content (order placement, four-orders-per-player, secrecy) is M3.
+     */
+    public static GameState twoPlayerPlanningStart() {
+        PlayerId p1 = new PlayerId("p1");
+        PlayerId p2 = new PlayerId("p2");
+        return new GameStateBuilder()
+                .phase(Phase.PLANNING).round(1)
+                .firstPlayer(p1).turnOrder(p1, p2).activePlayer(p1)
+                .seed(0xCAFEBABEL)
+                .ruleset(Ruleset.baseGame())
+                .player(new Player(p1, Race.TERRAN, "raynor", 2))
+                .player(new Player(p2, Race.PROTOSS, "tassadar", 2))
+                .stack(
+                        new Frame.TurnFrame(p1),
+                        new Frame.PhaseFrame(Phase.PLANNING, TreePVector.from(List.of(p1, p2))))
+                .open(new InputRequest.AwaitTurnAction(p1))
                 .build();
     }
 }
