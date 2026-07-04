@@ -15,17 +15,17 @@ import java.util.Objects;
  * {@code engine.command} package and so keeps {@code engine.state} dependency-free (architecture.md
  * §10).
  *
- * <p>Sealed for the same exhaustiveness reason as {@link Frame}. At M2 the only request the walking
- * skeleton raises is {@link AwaitTurnAction}.
+ * <p>Sealed for the same exhaustiveness reason as {@link Frame}. At M3 the only request raised is
+ * {@link AwaitOrderPlacement}.
  */
-public sealed interface InputRequest extends Serializable permits InputRequest.AwaitTurnAction {
+public sealed interface InputRequest extends Serializable permits InputRequest.AwaitOrderPlacement {
 
     /** The player who must act to satisfy this request. */
     PlayerId player();
 
-    /** The engine is awaiting {@code player}'s action for their turn (RND-BG-030 turn-taking). */
-    record AwaitTurnAction(PlayerId player) implements InputRequest {
-        public AwaitTurnAction {
+    /** The engine is awaiting {@code player}'s order placement during Planning (PLAN-BG-020). */
+    record AwaitOrderPlacement(PlayerId player) implements InputRequest {
+        public AwaitOrderPlacement {
             Objects.requireNonNull(player, "player");
         }
     }

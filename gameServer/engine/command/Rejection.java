@@ -10,10 +10,11 @@ import java.util.Objects;
  * the exact rule in {@code reference/rules.md} that a move violated.
  *
  * <p>Sealed so callers can exhaustively handle every refusal kind. The set grows as rules are
- * implemented; at M2 the walking skeleton can refuse a command for three structural reasons.
+ * implemented.
  */
 public sealed interface Rejection
-        permits Rejection.NotActivePlayer, Rejection.NothingToResolve, Rejection.UnexpectedCommand {
+        permits Rejection.NotActivePlayer, Rejection.NothingToResolve, Rejection.UnexpectedCommand,
+                Rejection.NoFriendlyPresence {
 
     /** The rule that governs this refusal. */
     RuleId rule();
@@ -46,6 +47,16 @@ public sealed interface Rejection
     record UnexpectedCommand(Command command, RuleId rule) implements Rejection {
         public UnexpectedCommand {
             Objects.requireNonNull(command, "command");
+            Objects.requireNonNull(rule, "rule");
+        }
+    }
+
+    /**
+     * The player has no friendly unit or base on the target planet, nor on any planet adjacent to
+     * it (PLAN-BG-040) — an order may only be placed where the player has presence or reach.
+     */
+    record NoFriendlyPresence(RuleId rule) implements Rejection {
+        public NoFriendlyPresence {
             Objects.requireNonNull(rule, "rule");
         }
     }
