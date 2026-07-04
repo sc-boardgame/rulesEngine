@@ -1,11 +1,11 @@
 package engine.reduce;
 
 import engine.command.Command;
-import engine.command.Command.Pass;
 import engine.command.Rejection;
 import engine.event.Event;
+import engine.event.Event.OrderPlaced;
 import engine.event.Event.PhaseAdvanced;
-import engine.event.Event.TurnPassed;
+import engine.query.OrderPlacement;
 import engine.reduce.DecideOutcome.Decided;
 import engine.reduce.DecideOutcome.Refused;
 import engine.rules.RoundStructure;
@@ -15,6 +15,9 @@ import engine.state.Frame;
 import engine.state.Frame.PhaseFrame;
 import engine.state.Frame.TurnFrame;
 import engine.state.GameState;
+import engine.state.OrderId;
+import engine.state.OrderStack;
+import engine.state.OrderType;
 import engine.state.Phase;
 import engine.state.PlayerId;
 import java.util.ArrayList;
@@ -32,12 +35,12 @@ import org.pcollections.PVector;
  *
  * <p>Every branch is an exhaustive pattern-match over the sealed {@link Frame} and {@link Command}
  * types, so a new frame or command type will not compile until it is handled here
- * (architecture.md §2). At M2 the machine drives exactly one interaction — a player passing their
- * turn: a {@link TurnFrame} sits on top of the stack while a player's input is awaited;
- * {@link Pass} always yields {@link TurnPassed}, plus a {@link PhaseAdvanced} when that empties
- * the {@link PhaseFrame}'s pending list.
+ * (architecture.md §2). At M3 the machine drives the Planning Phase: a {@link TurnFrame} sits on
+ * top of the stack while a player's order placement is awaited; {@link Command.PlaceOrder} yields
+ * an {@link OrderPlaced}, plus a {@link PhaseAdvanced} when that empties the {@link PhaseFrame}'s
+ * pending list (four clockwise cycles complete, PLAN-BG-020).
  *
- * <p>This is a single, direct pure computation, not a loop: at M2 no fact depends on another
+ * <p>This is a single, direct pure computation, not a loop: at M3 no fact depends on another
  * fact's just-settled outcome, so there is nothing yet for the cascade-loop described in
  * architecture.md §3.1 to do. That loop is an internal-only addition to this class, introduced
  * only when a real rule needs it (M6's setup shuffles at the earliest).
@@ -68,22 +71,33 @@ public final class Decider {
     /** Evaluates a command while {@code turn}'s player is being awaited. */
     private static DecideOutcome decideTurn(GameState state, TurnFrame turn, Command command) {
         return switch (command) {
-            case Pass pass -> {
-                if (!pass.player().equals(turn.player())) {
+            case Command.PlaceOrder place -> {
+                if (!place.player().equals(turn.player())) {
                     // RND-BG-030: players act in turn; a command from anyone else is refused.
-                    yield refused(new Rejection.NotActivePlayer(pass.player(), RuleId.RND_BG_030));
+                    yield refused(new Rejection.NotActivePlayer(place.player(), RuleId.RND_BG_030));
                 }
-                yield decidePass(state, turn);
+                // Special orders (SPECIAL_*) are gated on R&D modules (PLAN-BG-070) and are out of
+                // scope until M4; only the three base order types are placeable now (PLAN-BG-010).
+                if (place.type() != OrderType.BUILD && place.type() != OrderType.MOBILIZE
+                        && place.type() != OrderType.RESEARCH) {
+                    yield refused(new Rejection.UnexpectedCommand(command, RuleId.PLAN_BG_010));
+                }
+                if (!OrderPlacement.canPlaceOrder(state, place.player(), place.planet())) {
+                    yield refused(new Rejection.NoFriendlyPresence(RuleId.PLAN_BG_040));
+                }
+                yield decidePlacement(state, turn, place);
             }
         };
     }
 
     /**
-     * The facts a legal {@code Pass} produces: always {@code TurnPassed}, plus
-     * {@code PhaseAdvanced} when it empties the current phase's pending list (RND-BG-020's fixed
-     * phase order).
+     * The facts a legal {@code PlaceOrder} produces: always an {@code OrderPlaced} recording the
+     * new order's deterministic id and its position on the target planet's stack (PLAN-BG-050,
+     * PLAN-BG-080 — bottom-first), plus {@code PhaseAdvanced} when it empties the current phase's
+     * pending list (RND-BG-020's fixed phase order, completing PLAN-BG-020's four clockwise
+     * cycles).
      */
-    private static DecideOutcome decidePass(GameState state, TurnFrame turn) {
+    private static DecideOutcome decidePlacement(GameState state, TurnFrame turn, Command.PlaceOrder place) {
         Flow flow = state.flow();
         PStack<Frame> afterTurn = flow.stack().minus(0);
         if (afterTurn.isEmpty() || !(afterTurn.get(0) instanceof PhaseFrame phase)) {
@@ -92,11 +106,19 @@ public final class Decider {
         }
 
         List<Event> events = new ArrayList<>();
-        events.add(new TurnPassed(turn.player()));
 
-        PVector<PlayerId> remaining = phase.pending().minus(turn.player());
+        OrderStack existing = state.entities().orderStacks().get(place.planet());
+        int stackPosition = existing == null ? 0 : existing.orders().size();
+        // PLAN-BG-010 (RuleId.PLAN_BG_010): the order's id is minted deterministically from the
+        // per-state counter, so a replay re-mints the same ids.
+        OrderId id = new OrderId("o" + state.nextOrderSeq());
+        events.add(new OrderPlaced(id, place.player(), place.planet(), place.type(), stackPosition));
+
+        PVector<PlayerId> remaining = phase.pending().minus(place.player());
         if (remaining.isEmpty()) {
-            // Every player has acted: advance to the next phase in the fixed RND-BG-020 order.
+            // PLAN-BG-020 (RuleId.PLAN_BG_020): every player has completed their four
+            // clockwise-cycle placements this phase — advance to the next phase in the fixed
+            // RND-BG-020 order.
             Phase from = flow.phase();
             events.add(new PhaseAdvanced(from, RoundStructure.nextPhase(from)));
         }

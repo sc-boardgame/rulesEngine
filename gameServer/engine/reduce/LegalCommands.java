@@ -1,12 +1,15 @@
 package engine.reduce;
 
 import engine.command.Command;
-import engine.command.Command.Pass;
+import engine.query.OrderPlacement;
 import engine.state.Frame;
 import engine.state.Frame.PhaseFrame;
 import engine.state.Frame.TurnFrame;
 import engine.state.GameState;
+import engine.state.OrderType;
+import engine.state.PlanetId;
 import engine.state.PlayerId;
+import java.util.ArrayList;
 import java.util.List;
 import org.pcollections.PStack;
 
@@ -21,9 +24,13 @@ import org.pcollections.PStack;
  * {@code state} (adjacency, control, legal targets — architecture.md §10). The two compose: query
  * answers the predicates, this package assembles them into offered commands.
  *
- * <p>At M2 the only offer is {@link Pass}, and only to whoever's {@link TurnFrame} is on top.
+ * <p>At M3 the offer is a {@link Command.PlaceOrder} for each of the three base order types, on
+ * every planet where {@code player} has friendly presence or reach (PLAN-BG-040), and only to
+ * whoever's {@link TurnFrame} is on top.
  */
 public final class LegalCommands {
+
+    private static final OrderType[] BASE_ORDER_TYPES = {OrderType.BUILD, OrderType.MOBILIZE, OrderType.RESEARCH};
 
     private LegalCommands() {
     }
@@ -36,9 +43,21 @@ public final class LegalCommands {
         }
         Frame top = stack.get(0);
         return switch (top) {
-            case TurnFrame turn ->
-                    turn.player().equals(player) ? List.of(new Pass(player)) : List.of();
+            case TurnFrame turn -> turn.player().equals(player) ? placementOffers(state, player) : List.of();
             case PhaseFrame ignored -> List.of();
         };
+    }
+
+    private static List<Command> placementOffers(GameState state, PlayerId player) {
+        List<Command> offers = new ArrayList<>();
+        for (PlanetId planet : state.entities().planets().keySet()) {
+            if (!OrderPlacement.canPlaceOrder(state, player, planet)) {
+                continue;
+            }
+            for (OrderType type : BASE_ORDER_TYPES) {
+                offers.add(new Command.PlaceOrder(player, planet, type));
+            }
+        }
+        return List.copyOf(offers);
     }
 }
