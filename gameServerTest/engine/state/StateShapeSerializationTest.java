@@ -57,7 +57,7 @@ class StateShapeSerializationTest {
                 // flow-machine shapes (M2): frames, an input request, and a populated Flow
                 new Frame.TurnFrame(P),
                 new Frame.PhaseFrame(Phase.PLANNING, TreePVector.from(List.of(P))),
-                new InputRequest.AwaitTurnAction(P),
+                new InputRequest.AwaitOrderPlacement(P),
                 GameStateBuilder.twoPlayerPlanningStart().flow(),
                 // aggregates
                 GameStateBuilder.twoPlayerMidGame().entities(),

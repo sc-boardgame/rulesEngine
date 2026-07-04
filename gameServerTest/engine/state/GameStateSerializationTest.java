@@ -49,7 +49,7 @@ class GameStateSerializationTest {
                 .player(new Player(p2, Race.PROTOSS, "tassadar", 2))
                 .stack(new Frame.TurnFrame(p1),
                         new Frame.PhaseFrame(Phase.PLANNING, TreePVector.from(List.of(p1, p2))))
-                .open(new InputRequest.AwaitTurnAction(p1))
+                .open(new InputRequest.AwaitOrderPlacement(p1))
                 .nextOrderSeq(7L)
                 .build();
 

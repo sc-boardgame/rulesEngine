@@ -13,21 +13,28 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Tests the coverage dashboard's core logic directly (not only via {@code main}/exit code), per
- * CLAUDE.md "Rule-ID traceability". At M2 the flow machine legitimately implements and tests
- * exactly two rule IDs — RND-BG-020 (fixed phase order) and RND-BG-030 (turn taking) — via
- * {@code Reducer} and {@code RoundStructure}; every other rule ID remains unimplemented, which is
- * the expected, asserted state for this milestone's scope.
+ * CLAUDE.md "Rule-ID traceability". At M3 the flow machine plus the Planning Phase legitimately
+ * implement and test exactly nine rule IDs — the two flow-machine rules from M2 (RND-BG-020,
+ * RND-BG-030) plus the seven Planning Phase rules M3 adds (PLAN-BG-010, -020, -030, -040, -050,
+ * -060, -080) — via {@code Decider}, {@code Applier}, {@code OrderPlacement}, and
+ * {@code ViewProjector}; every other rule ID remains unimplemented, which is the expected,
+ * asserted state for this milestone's scope.
  */
 class RuleCoverageReportTest {
 
+    private static final Set<String> M3_RULES = Set.of(
+            "RND-BG-020", "RND-BG-030",
+            "PLAN-BG-010", "PLAN-BG-020", "PLAN-BG-030", "PLAN-BG-040", "PLAN-BG-050",
+            "PLAN-BG-060", "PLAN-BG-080");
+
     @Test
-    void m2ImplementsAndTestsTheTwoFlowMachineRules() {
+    void m3ImplementsAndTestsPlanningPlusFlowRules() {
         RuleCoverageReport.Coverage coverage = RuleCoverageReport.compute();
 
         assertEquals(345, coverage.total());
-        assertEquals(Set.of("RND-BG-020", "RND-BG-030"), coverage.implementedIds());
-        assertEquals(Set.of("RND-BG-020", "RND-BG-030"), coverage.testedIds());
-        assertEquals(343, coverage.unimplementedCount());
+        assertEquals(M3_RULES, coverage.implementedIds());
+        assertEquals(M3_RULES, coverage.testedIds());
+        assertEquals(336, coverage.unimplementedCount());
     }
 
     @Test

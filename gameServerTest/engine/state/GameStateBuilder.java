@@ -202,10 +202,9 @@ public final class GameStateBuilder {
      * cycles the two players correctly across all eight turns. The stack is
      * {@code [TurnFrame(p1), PhaseFrame(PLANNING, [p1,p2,p1,p2,p1,p2,p1,p2])]} (TurnFrame on top).
      *
-     * <p>The open request is still {@link InputRequest.AwaitTurnAction} — a placeholder until
-     * {@code AwaitOrderPlacement} lands and supersedes it; the M2 skeleton's {@code Pass} /
-     * {@code TurnPassed} vocabulary these tests were built against is being replaced in the same
-     * milestone, not extended.
+     * <p>The open request is {@link InputRequest.AwaitOrderPlacement}: the M2 skeleton's
+     * {@code Pass} / {@code TurnPassed} vocabulary these tests were built against has been
+     * replaced in this milestone, not extended.
      */
     public static GameState twoPlayerPlanningStart() {
         PlayerId p1 = new PlayerId("p1");
@@ -245,7 +244,7 @@ public final class GameStateBuilder {
                         new Frame.TurnFrame(p1),
                         new Frame.PhaseFrame(Phase.PLANNING,
                                 TreePVector.from(List.of(p1, p2, p1, p2, p1, p2, p1, p2))))
-                .open(new InputRequest.AwaitTurnAction(p1))
+                .open(new InputRequest.AwaitOrderPlacement(p1))
                 .build();
     }
 }
