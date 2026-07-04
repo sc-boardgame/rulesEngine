@@ -46,7 +46,8 @@ public final class Applier {
             case PhaseAdvanced phaseAdvanced -> applyPhaseAdvanced(state, phaseAdvanced);
         };
         return event.rngAfter()
-                .map(rng -> new GameState(next.entities(), next.flow(), rng, next.ruleset(), next.visibility()))
+                .map(rng -> new GameState(next.entities(), next.flow(), rng, next.ruleset(), next.visibility(),
+                        next.nextOrderSeq()))
                 .orElse(next);
     }
 
@@ -68,7 +69,8 @@ public final class Applier {
         if (remaining.isEmpty()) {
             Flow nextFlow = new Flow(flow.phase(), flow.round(), flow.firstPlayer(), flow.turnOrder(),
                     flow.activePlayer(), below, TreePVector.empty());
-            return new GameState(state.entities(), nextFlow, state.rng(), state.ruleset(), state.visibility());
+            return new GameState(state.entities(), nextFlow, state.rng(), state.ruleset(), state.visibility(),
+                    state.nextOrderSeq());
         }
 
         PlayerId next = remaining.get(0);
@@ -77,7 +79,8 @@ public final class Applier {
                 .plus(new TurnFrame(next));
         Flow nextFlow = new Flow(flow.phase(), flow.round(), flow.firstPlayer(), flow.turnOrder(),
                 next, nextStack, TreePVector.<InputRequest>singleton(new AwaitTurnAction(next)));
-        return new GameState(state.entities(), nextFlow, state.rng(), state.ruleset(), state.visibility());
+        return new GameState(state.entities(), nextFlow, state.rng(), state.ruleset(), state.visibility(),
+                state.nextOrderSeq());
     }
 
     /**
@@ -93,6 +96,7 @@ public final class Applier {
                 .plus(new TurnFrame(first));
         Flow nextFlow = new Flow(event.to(), nextRound, flow.firstPlayer(), flow.turnOrder(),
                 first, nextStack, TreePVector.<InputRequest>singleton(new AwaitTurnAction(first)));
-        return new GameState(state.entities(), nextFlow, state.rng(), state.ruleset(), state.visibility());
+        return new GameState(state.entities(), nextFlow, state.rng(), state.ruleset(), state.visibility(),
+                state.nextOrderSeq());
     }
 }

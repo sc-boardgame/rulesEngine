@@ -29,6 +29,7 @@ public final class GameStateBuilder {
     private PlayerId activePlayer;
     private Rng rng = Rng.seeded(1L);
     private Ruleset ruleset = Ruleset.baseGame();
+    private long nextOrderSeq = 1L;
 
     /** Flow resolution stack, top-first: {@code stack.get(0)} is the frame on top. */
     private final List<Frame> stack = new ArrayList<>();
@@ -58,6 +59,7 @@ public final class GameStateBuilder {
     public GameStateBuilder rng(Rng r) { this.rng = r; return this; }
     public GameStateBuilder seed(long seed) { this.rng = Rng.seeded(seed); return this; }
     public GameStateBuilder ruleset(Ruleset r) { this.ruleset = r; return this; }
+    public GameStateBuilder nextOrderSeq(long n) { this.nextOrderSeq = n; return this; }
 
     /** Sets the resolution stack, given top-first ({@code frames[0]} ends up on top). */
     public GameStateBuilder stack(Frame... frames) { this.stack.clear(); this.stack.addAll(List.of(frames)); return this; }
@@ -87,7 +89,7 @@ public final class GameStateBuilder {
                 eventDeck, pmap(drawnEventCards), conquest);
         Flow flow = new Flow(phase, round, firstPlayer, TreePVector.from(turnOrder), activePlayer,
                 pstack(stack), TreePVector.from(open));
-        return new GameState(entities, flow, rng, ruleset, visibility());
+        return new GameState(entities, flow, rng, ruleset, visibility(), nextOrderSeq);
     }
 
     /** Builds a top-first {@link PStack}: {@code src.get(0)} becomes the head (top) of the stack. */
@@ -189,28 +191,60 @@ public final class GameStateBuilder {
     }
 
     /**
-     * The minimal M2 walking-skeleton fixture: a fresh two-player round poised at the very start of
-     * the Planning Phase, with the flow machine primed to await the first player's turn. The stack
-     * is {@code [TurnFrame(p1), PhaseFrame(PLANNING, [p1, p2])]} (TurnFrame on top) and there is one
-     * open {@link InputRequest.AwaitTurnAction} for p1.
+     * The two-player Planning Phase fixture (M3): a fresh round poised at the very start of the
+     * phase, with the flow machine primed to await the first player's turn and real entities in
+     * place — a base and a unit on each of two adjacent planets (the {@code twoPlayerMidGame}
+     * Char/Aiur topology) so {@code PLAN-BG-040} placement legality is exercisable both on a
+     * player's own planet and on the planet adjacent to it. The pending list on the
+     * {@link Frame.PhaseFrame} is the flat 8-turn cycle {@code [p1,p2,p1,p2,p1,p2,p1,p2]}
+     * (decision #1 in {@code m3-planning-phase-plan.md}: no dedicated {@code PlanningFrame}, four
+     * orders per player) — {@code pending.minus(player)} removes only the first occurrence, so it
+     * cycles the two players correctly across all eight turns. The stack is
+     * {@code [TurnFrame(p1), PhaseFrame(PLANNING, [p1,p2,p1,p2,p1,p2,p1,p2])]} (TurnFrame on top).
      *
-     * <p>Deliberately carries no entities: M2 proves the interaction machine (push/pop, RNG
-     * threading, events, requests) on the trivial {@code Pass} order, which never reads the entity
-     * collections. Real Planning content (order placement, four-orders-per-player, secrecy) is M3.
+     * <p>The open request is still {@link InputRequest.AwaitTurnAction} — a placeholder until
+     * {@code AwaitOrderPlacement} lands and supersedes it; the M2 skeleton's {@code Pass} /
+     * {@code TurnPassed} vocabulary these tests were built against is being replaced in the same
+     * milestone, not extended.
      */
     public static GameState twoPlayerPlanningStart() {
         PlayerId p1 = new PlayerId("p1");
         PlayerId p2 = new PlayerId("p2");
+
+        PlanetId char_ = new PlanetId("char");
+        PlanetId aiur = new PlanetId("aiur");
+        AreaId char1 = new AreaId("char-1");
+        AreaId char2 = new AreaId("char-2");
+        AreaId aiur1 = new AreaId("aiur-1");
+        AreaId aiur2 = new AreaId("aiur-2");
+        RouteId route = new RouteId("char-aiur");
+
         return new GameStateBuilder()
                 .phase(Phase.PLANNING).round(1)
                 .firstPlayer(p1).turnOrder(p1, p2).activePlayer(p1)
                 .seed(0xCAFEBABEL)
                 .ruleset(Ruleset.baseGame())
+
                 .player(new Player(p1, Race.TERRAN, "raynor", 2))
                 .player(new Player(p2, Race.PROTOSS, "tassadar", 2))
+
+                .planet(new Planet(char_, "Char", TreePVector.from(List.of(char1, char2))))
+                .planet(new Planet(aiur, "Aiur", TreePVector.from(List.of(aiur1, aiur2))))
+                .area(new Area(char1, char_, 3))
+                .area(new Area(char2, char_, 2))
+                .area(new Area(aiur1, aiur, 3))
+                .area(new Area(aiur2, aiur, 2))
+                .route(new Route(route, char_, aiur, RouteKind.NORMAL))
+
+                .base(new Base(new BaseId("b-p1"), p1, char1))
+                .base(new Base(new BaseId("b-p2"), p2, aiur1))
+                .unit(new Unit(new UnitId("u1"), p1, "marine", UnitClass.GROUND, char1))
+                .unit(new Unit(new UnitId("u2"), p2, "zealot", UnitClass.GROUND, aiur1))
+
                 .stack(
                         new Frame.TurnFrame(p1),
-                        new Frame.PhaseFrame(Phase.PLANNING, TreePVector.from(List.of(p1, p2))))
+                        new Frame.PhaseFrame(Phase.PLANNING,
+                                TreePVector.from(List.of(p1, p2, p1, p2, p1, p2, p1, p2))))
                 .open(new InputRequest.AwaitTurnAction(p1))
                 .build();
     }
