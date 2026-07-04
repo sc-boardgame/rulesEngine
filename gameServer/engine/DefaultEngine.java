@@ -1,11 +1,13 @@
 package engine;
 
 import engine.command.Command;
+import engine.event.Event;
 import engine.reduce.LegalCommands;
 import engine.reduce.ReduceOutcome;
 import engine.reduce.Reducer;
 import engine.state.GameState;
 import engine.state.PlayerId;
+import engine.view.EventView;
 import engine.view.PlayerView;
 import engine.view.ViewProjector;
 import java.util.List;
@@ -31,5 +33,15 @@ final class DefaultEngine implements Engine {
     @Override
     public List<Command> legalCommands(GameState state, PlayerId player) {
         return LegalCommands.legalCommands(state, player);
+    }
+
+    @Override
+    public EventView redact(Event event, PlayerId viewer) {
+        return ViewProjector.redact(event, viewer);
+    }
+
+    @Override
+    public List<EventView> redact(List<Event> events, PlayerId viewer) {
+        return ViewProjector.redact(events, viewer);
     }
 }
