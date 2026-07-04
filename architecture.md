@@ -126,6 +126,71 @@ public sealed interface Rejection {
 
 A client needs to know *why* a move was refused, and the rule ID that governs it.
 
+### 3.1 Internally: `decide` and `apply`
+
+`Engine.reduce` is a public one-operation facade, but internally it is the composition of two
+pure functions with sharply different jobs:
+
+```java
+// Rule evaluation. Reads state, never produces it. Every rule predicate, every RuleId-carrying
+// Rejection, all randomness (via the in-state Rng) lives here.
+DecideOutcome decide(GameState state, Command command);
+sealed interface DecideOutcome {
+    record Decided(List<Event> events)  implements DecideOutcome {}
+    record Refused(Rejection rejection) implements DecideOutcome {}
+}
+
+// Deterministic fold. No rule evaluation, no I/O, no randomness of its own — it only ever
+// installs what an event already carries.
+GameState apply(GameState state, Event event);
+```
+
+`reduce` is then just: `decide` the command; if refused, return the rejection; otherwise fold
+the returned events through `apply` once to get the next state, and report `state.flow().open()`
+as `requests`.
+
+The split exists because **an event is both the fact that changes state and the fact a client
+is told** (see [§6](#6-hidden-information--the-view-projector)). Keeping `decide` from ever
+touching state directly forces every event to be a genuine, self-sufficient domain fact — "turn
+passed", "phase advanced", "battle concluded" — never an implementation artifact like "stack
+frame pushed". `apply` in turn is small and mechanical almost by construction: there are far
+fewer distinct event shapes than there are rule IDs, so it stays a thin, exhaustively-tested fold
+rather than growing alongside the ~200-rule completeness checklist the way `decide`'s handlers
+do.
+
+**Randomness crosses the boundary on the event, not through a side channel.** `decide` is the
+only place that ever calls the seeded `Prng` (`engine.rng`); when a decision needs one (a
+shuffle, a draw), the resulting `Rng` snapshot rides along on the event that reports the
+outcome. Every `Event` exposes `default Optional<Rng> rngAfter() { return Optional.empty(); }`,
+overridden only by events that actually consumed randomness. `apply`'s handling of it is a
+single generic line — copy the snapshot into `state.rng()` if present — never a second call into
+`Prng`. This is deliberately safer than the alternative (`apply` re-deriving how many draws an
+event type "should" imply): there is no convention the two sides have to keep in lockstep, only
+a value one side sets and the other copies.
+
+**`apply` owns every `Flow`/`Frame`-stack transition, keyed on event type.** `decide` reads the
+stack to know *which* facts currently hold — e.g. "the `PhaseFrame`'s pending list is now empty,
+so also assert `PhaseAdvanced`" is a judgment call `decide` makes by reading state — but it never
+computes the resulting stack shape itself. `apply` is the single place the push/pop/rewrite
+table for `PhaseFrame`/`TurnFrame`/`BattleFrame`/… lives, driven purely by the event it was
+handed and the prior `Flow`. This keeps the mechanical bookkeeping ("who goes next", "does a new
+frame get pushed") in exactly one place, regardless of how many rules end up deciding *whether*
+a transition happens.
+
+**A cascade-resolution step is deliberately not built yet.** Some future facts will only be
+decidable once an *earlier* fact in the same command is already settled — e.g. a deck-empty
+draw triggers a reshuffle (`RCH-BG-080`), and only the reshuffle's outcome determines what the
+subsequent draw yields. When that need arrives, `decide` grows a private loop: compute one fact,
+fold it through `apply` against a local, never-externally-visible copy of state, then check
+whether another fact is now implied, repeating until nothing more is automatically implied (a
+`react(state)` helper, called only by `decide`, is the natural seam for this — and the natural
+place the effect/hook system's dispatch, [§8](#8-the-effect--hook-system), eventually plugs in).
+`decide`'s public shape (`GameState, Command → events | rejection`) does not change when this is
+added — it's an internal-only refinement of `decide`'s body — so nothing here is designed
+speculatively ahead of the milestone that actually needs it (M6's setup shuffles at the
+earliest, more likely M8's combat hooks). Until then, `decide` stays a single, direct pure
+computation, exactly as simple as the naïve version would have been.
+
 ---
 
 ## 4. State model
@@ -231,6 +296,12 @@ How a battle flows through this model, concretely:
 The stack **is** the continuation: pausing mid-battle to wait for the defender is just "the
 state has a `BattleFrame` on top whose `awaiting` is the defender." Nothing is held in call-stack
 memory; everything is in serializable state, so a game can be saved and resumed mid-skirmish.
+
+Every push/pop/rewrite of this stack happens inside `apply` ([§3.1](#31-internally-decide-and-apply)),
+keyed purely on the event it is folding and the prior `Flow` — never inside `decide`. `decide`
+only *reads* the stack to know which facts currently hold (e.g. whose turn it is, or whether a
+battle step's prerequisites are met); the mechanical question of what the stack looks like
+*after* a fact is asserted has exactly one home.
 
 ### Simultaneous secret choices — the commit/reveal primitive
 
@@ -388,7 +459,8 @@ gameServer/
     state/         records: GameState, Entities, Flow, Rng, Ruleset, Visibility, entity records
     command/       sealed Command hierarchy + typed Rejection
     event/         sealed Event hierarchy (the deltas)
-    reduce/        the reducer + per-phase/step/frame handlers (the flow machine)
+    reduce/        Decider (decide: rule evaluation -> events|rejection) + Applier (apply: the
+                   deterministic event fold -> state) + per-phase/step/frame handlers (§3.1, §5)
     rules/         pure predicates & value calculators (return typed results, cite rule IDs)
     query/         pure reads: adjacency, control, legal targets, order-placement legality
     effect/        hook points + card/keyword/module handler registry

@@ -33,29 +33,43 @@ the relevant section (e.g. "`architecture.md §5`") rather than inventing a new 
 
 ## Current status
 
-**M2 complete — the flow machine, reducer, and Engine facade are proven end to end; M3 is next.**
-The interaction machine now runs: `Flow` carries the `PStack<Frame> stack` (head = top) and
-`PVector<InputRequest> open` M1 deferred; a sealed `Frame` (`PhaseFrame` outer / `TurnFrame`
-inner) and sealed `InputRequest` (`AwaitTurnAction`) live in `engine.state` (kept free of any
-`engine.command` dependency). `Engine` (facade) + `DefaultEngine` expose the three operations;
-`Reducer.reduce` is the pure heart — an exhaustive pattern-match over the sealed `Frame`/`Command`
-types that pops the `TurnFrame`, advances the `PhaseFrame` beneath (cycling players, or advancing
-the phase in the fixed `RND-BG-020` order when all have acted), threads the seeded RNG in-state
-via `engine.rng.Prng` (SplitMix64), emits typed `Event`s, and returns a sealed `ReduceOutcome`
-(`Accepted` `ReduceResult` | `Rejected` with a `RuleId`-carrying `Rejection`). `LegalCommands`
-(the offer/accept instrument) lives in `engine.reduce`; `ViewProjector.viewFor` is a first-pass
-**non-redacting** passthrough (real per-player redaction is M3). The whole thing is driven by the
-trivial `Pass` order from the `GameStateBuilder.twoPlayerPlanningStart()` fixture.
+**M2 complete — the flow machine, the decide/apply split, and the Engine facade are proven end
+to end; M3 is next.** The interaction machine now runs: `Flow` carries the `PStack<Frame> stack`
+(head = top) and `PVector<InputRequest> open` M1 deferred; a sealed `Frame` (`PhaseFrame` outer /
+`TurnFrame` inner) and sealed `InputRequest` (`AwaitTurnAction`) live in `engine.state` (kept free
+of any `engine.command` dependency). `Engine` (facade) + `DefaultEngine` expose the three
+operations; `reduce` is composed from two pure functions in `engine.reduce`
+(`architecture.md` §3.1): `Decider.decide` — an exhaustive pattern-match over the sealed
+`Frame`/`Command` types that reads (never rewrites) the `Flow` stack to decide *which* facts hold,
+returning a sealed `DecideOutcome` (`Decided` a `List<Event>` | `Refused` a `RuleId`-carrying
+`Rejection`) — and `Applier.apply`, the deterministic fold that owns every push/pop/rewrite of the
+`Frame` stack (popping the `TurnFrame`, advancing the `PhaseFrame` beneath — cycling players, or
+advancing the phase in the fixed `RND-BG-020` order when all have acted) and installs any `Rng`
+snapshot an event carries via `Event.rngAfter()` (`engine.rng.Prng`, SplitMix64) — `apply` itself
+never calls `Prng`. `Decider` never touches state directly, so every `Event` it emits (`TurnPassed`,
+`PhaseAdvanced`) is a genuine domain fact, not an implementation artifact. `Engine.reduce` composes
+`decide` then `apply` into the same public `ReduceOutcome` (`Accepted` `ReduceResult` | `Rejected`)
+as before — the public contract is unchanged. `decide`'s internal cascade-loop for facts that
+depend on an earlier fact's just-settled outcome (e.g. reshuffle-then-draw) is **deliberately not
+built yet** — M2 has no rule that needs it, so it is documented in `architecture.md` §3.1 and
+deferred to whichever milestone first does (M6's setup shuffles at the earliest, more likely M8's
+combat hooks). `LegalCommands` (the offer/accept instrument) lives in `engine.reduce`;
+`ViewProjector.viewFor` is a first-pass **non-redacting** passthrough (real per-player redaction is
+M3). The whole thing is driven by the trivial `Pass` order from the
+`GameStateBuilder.twoPlayerPlanningStart()` fixture.
 
-`./gradlew verify` is green (77 tests): layered per the plan — `PrngTest` (determinism), the
+`./gradlew verify` is green (83 tests): layered per the plan — `PrngTest` (determinism), the
 `legalCommands` property test (offered⇔accepted + "serializable-and-reloadable after every
-command"), and a **golden 2-command replay** that folds to a known final state (RNG advanced
-twice, exact event stream). Serialization round-trips cover every new shape. Coverage now
-honestly lights up exactly **RND-BG-020** (phase order) and **RND-BG-030** (turn taking) — the
-durable flow-machine rules, not phase *content*; the dashboard reports 2/345 implemented+tested.
-The Brood War entity maps (installations, leadership, guard tokens) remain deferred to M12. The
-immediate next step is **M3 — the Planning Phase** per `implementation-plan.md` §3 (real
-face-down order placement, the view projector earning its keep, `legalCommands` for placements).
+command"), dedicated `Applier` fold tests (`architecture.md` §3.1's new layered-test convention),
+and a **golden 2-command replay** that folds to a known final state (exact event stream; the
+`Rng` is carried untouched — the M2 walking skeleton has no rule that consumes it yet, the first
+real consumption arrives with M6's first shuffle). Serialization round-trips cover every new
+shape. Coverage now honestly lights up exactly **RND-BG-020** (phase order) and **RND-BG-030**
+(turn taking) — the durable flow-machine rules, not phase *content*; the dashboard reports
+2/345 implemented+tested. The Brood War entity maps (installations, leadership, guard tokens)
+remain deferred to M12. The immediate next step is **M3 — the Planning Phase** per
+`implementation-plan.md` §3 (real face-down order placement, the view projector earning its
+keep, `legalCommands` for placements).
 
 The M0 scaffolding remains: the Gradle project (Java 21, JUnit 5, PCollections) builds green,
 the `architecture.md §10` package skeleton exists as documented `package-info.java` files, the
@@ -105,10 +119,13 @@ These are the standing rules from `implementation-plan.md §2`:
   a typo won't compile.
 - **Purity discipline.** No I/O in `reduce`; no mutation of inputs; randomness only through the
   in-state `Rng`.
-- **Layered tests:** (1) unit tests per rule ID — the completeness backbone; (2) property tests
-  via `legalCommands` — every offered command is accepted and every accepted command was
-  offered, plus "state stays serializable-and-reloadable after every command"; (3) golden
-  replay tests — a recorded command log folds to a known final state.
+- **Layered tests:** (1) unit tests per rule ID against `Decider.decide` — the completeness
+  backbone; (2) property tests via `legalCommands` — every offered command is accepted and every
+  accepted command was offered, plus "state stays serializable-and-reloadable after every
+  command"; (3) golden replay tests — a recorded command log folds to a known final state; (4)
+  apply-fold tests against `Applier.apply` — given a state and an event, the exact expected next
+  state, independent of whether `decide` would ever legally produce that event
+  (`architecture.md §3.1`).
 - **Serialization is proven continuously.** Every new state shape gets a round-trip
   (serialize → deserialize → equals) test in the same milestone that introduces it.
 - **BG/BW as config from day one.** Even while only the base game is implemented, handlers gate
@@ -127,7 +144,8 @@ gameServer/
     state/         records: GameState, Entities, Flow, Rng, Ruleset, Visibility, entity records
     command/       sealed Command hierarchy + typed Rejection
     event/         sealed Event hierarchy (the deltas)
-    reduce/        the reducer + per-phase/step/frame handlers (the flow machine)
+    reduce/        Decider (decide: rule evaluation -> events|rejection) + Applier (apply: the
+                   deterministic event fold -> state) + per-phase/step/frame handlers
     rules/         pure predicates & value calculators (return typed results, cite rule IDs)
     query/         pure reads: adjacency, control, legal targets, order-placement legality
     effect/        hook points + card/keyword/module handler registry

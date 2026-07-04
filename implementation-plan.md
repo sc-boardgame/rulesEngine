@@ -70,6 +70,11 @@ These are not milestones; they are standing rules for *how* every milestone is b
   - *Golden replay tests* — a recorded command log folds to a known final state; re-folding the
     same log through a later (bug-fixed) reducer is the regression net and validates the
     command-log persistence model.
+  - *Apply-fold tests* — given a state and an event (or event sequence), `Applier.apply` produces
+    exactly the expected next state, independent of whether `Decider.decide` would ever legally
+    produce those events (`architecture.md` §3.1). This keeps the mechanical `Frame`-stack and
+    `Rng`-copy bookkeeping covered by its own small, direct test set rather than only exercised
+    incidentally through `decide`.
 - **Serialization is proven continuously, not at the end.** Every milestone's new state shape
   gets a round-trip (serialize → deserialize → equals) test, because "serializable snapshot" is
   a non-negotiable property, and drift is cheap to catch early and expensive to catch late.
@@ -113,22 +118,27 @@ logic** — plus a fixture builder that constructs legal states.
 **Exit:** a realistic two-player mid-game state can be built in a test and round-trips through
 serialization.
 
-### M2 — The facade, the reducer skeleton, and the flow stack
+### M2 — The facade, the decide/apply split, and the flow stack
 **Goal:** prove the interaction machine on one trivial order type, end to end. This is the single
 most important architectural validation in the project.
 - The `Engine` facade (`reduce` / `viewFor` / `legalCommands`) and `ReduceResult`
   (`architecture.md` §3).
 - Sealed `Command`, `Event`, and `Rejection` hierarchies (skeletal), and the `Flow` /
   sealed `Frame` types + `InputRequest` (`architecture.md` §5).
-- The reducer as an **exhaustive pattern-match** over frames/commands that pushes/pops frames,
-  emits events, and produces `InputRequest`s. Wire in the seeded `Rng` threading and a
-  first-pass `viewFor` (even if it redacts nothing yet).
+- `reduce` decomposed into `Decider.decide` (rule evaluation → events, or a typed rejection —
+  never state) and `Applier.apply` (the deterministic event fold → state, no rule evaluation),
+  composed by the facade (`architecture.md` §3.1). `Decider` is an **exhaustive pattern-match**
+  over frames/commands; `Applier` owns every push/pop/rewrite of the `Frame` stack, keyed on
+  event type — `decide` only ever reads the stack. A first-pass `viewFor` (even if it redacts
+  nothing yet).
 - Drive it with the **simplest possible order** (e.g. a no-op / pass) that pushes a frame,
   requests input, accepts a command, emits an event, and pops.
 
-**Exit:** a command flows through `reduce`, mutates state functionally, emits a typed event, and
-the flow stack advances/pops correctly; RNG advances in-state; a replay test folds a 2-command
-log to a known state.
+**Exit:** a command flows through `reduce` (`decide` then `apply`), mutates state functionally,
+emits a typed event, and the flow stack advances/pops correctly; the seeded `Rng` survives
+threading through `GameState` end to end (round-trips; the first real consumption — and the
+first `Event` to carry a `rngAfter` snapshot — arrives with the first shuffle, M6); a replay test
+folds a 2-command log to a known state.
 
 ### M3 — Planning Phase
 **Goal:** first real gameplay; first real exercise of hidden info + turn cycling + the view
@@ -179,6 +189,9 @@ RNG) are validated and combat can be taken on with confidence.
 - `SET-BG-*`: first player, faction choice, Event-deck assembly (`SET-BG-050`/`070` — Stage
   I/II/III, count-based removals `SET-BG-060`), Technology/Combat deck split, starting hands
   (`SET-BG-100`, incl. Terran 8-card hand). First real shuffles → seeded RNG (`SET-BG-100`).
+  This is the earliest point `decide` may need its private cascade-loop (`architecture.md` §3.1,
+  deferred at M2): a shuffle-then-deal is the first case where a later fact (which cards go to a
+  hand) depends on an earlier fact's random outcome (the shuffle order) already being settled.
 - `GAL-BG-*`: two-round planet placement, forced navigation-route placement (`GAL-BG-060`),
   z-axis routes (`GAL-BG-090`…`120`), base placement, starting units & workers, claiming
   Resource cards.
@@ -210,7 +223,9 @@ the effect system (bet 3) here, driven by real needs. This is the largest single
   clockwise-from-first-player otherwise).
 - Retreats & outcomes (`BTL-BG-250`…`320`).
 - `effect` package: the hook registry and the first handlers (initially just the structural
-  attack/health computation `BTL-BG-160`…`190`).
+  attack/health computation `BTL-BG-160`…`190`). Hook dispatch is naturally driven through
+  `decide`'s cascade-loop (`architecture.md` §3.1): each hook reaction is one more automatically-
+  implied fact, folded through `Applier.apply` before checking what fires next.
 
 **Exit:** a full battle resolves through all nine steps between two players, with correct
 targeting and retreats, driven by `InputRequest`s and the commit/reveal frame — using *plain*

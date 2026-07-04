@@ -7,7 +7,6 @@ import engine.Engine;
 import engine.command.Command;
 import engine.event.Event;
 import engine.reduce.ReduceOutcome.Accepted;
-import engine.rng.Prng;
 import engine.state.Flow;
 import engine.state.Frame;
 import engine.state.GameState;
@@ -56,10 +55,9 @@ class GoldenReplayTest {
                 List.copyOf(flow.stack()));
         assertEquals(List.of(new InputRequest.AwaitTurnAction(P1)), flow.open());
 
-        Rng expectedRng = Rng.seeded(0xCAFEBABEL);
-        expectedRng = Prng.nextLong(expectedRng).next();
-        expectedRng = Prng.nextLong(expectedRng).next();
-        assertEquals(expectedRng, state.rng());
+        // M2 has no rule that consumes the RNG yet (the first rngAfter-carrying event arrives at
+        // M6's setup shuffles), so it is carried untouched through this two-command log.
+        assertEquals(Rng.seeded(0xCAFEBABEL), state.rng());
 
         assertEquals(
                 List.of(new Event.TurnPassed(P1), new Event.TurnPassed(P2),

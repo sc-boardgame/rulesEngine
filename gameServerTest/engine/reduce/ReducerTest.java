@@ -9,7 +9,6 @@ import engine.command.Rejection;
 import engine.event.Event;
 import engine.reduce.ReduceOutcome.Accepted;
 import engine.reduce.ReduceOutcome.Rejected;
-import engine.rng.Prng;
 import engine.rules.RuleId;
 import engine.state.Flow;
 import engine.state.Frame;
@@ -25,10 +24,12 @@ import org.junit.jupiter.api.Test;
 import org.pcollections.TreePVector;
 
 /**
- * The reducer's core behavior at M2 (architecture.md §3, §5): the flow machine drives the
- * trivial {@code Pass} order end to end — push/pop the resolution stack, thread the seeded RNG,
- * emit typed events, and produce the next open {@link InputRequest}s — with purity preserved
- * throughout (CLAUDE.md "Non-negotiable properties").
+ * {@code Reducer.reduce} — the composed {@code decide} then {@code apply} pipeline
+ * (architecture.md §3, §3.1, §5) — at its M2 core: the flow machine drives the trivial
+ * {@code Pass} order end to end, push/pop the resolution stack, emit typed events, and produce
+ * the next open {@link InputRequest}s, with purity preserved throughout (CLAUDE.md "Non-negotiable
+ * properties"). The seeded RNG is carried untouched through this path — M2 has no rule that
+ * consumes it; the first event to carry an {@code rngAfter} snapshot arrives at M6.
  *
  * <p>Only {@link RuleId#RND_BG_020} (fixed phase order) and {@link RuleId#RND_BG_030} (turn
  * taking) are in scope at M2; this file cites no other {@code RuleId}.
@@ -60,7 +61,7 @@ class ReducerTest {
         assertEquals(expectedOpen, nextFlow.open());
         assertEquals(expectedOpen, result.requests());
 
-        assertEquals(Prng.nextLong(start.rng()).next(), result.state().rng());
+        assertEquals(start.rng(), result.state().rng());
 
         assertEquals(Phase.PLANNING, nextFlow.phase());
         assertEquals(1, nextFlow.round());
