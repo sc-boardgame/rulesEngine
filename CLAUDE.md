@@ -33,43 +33,47 @@ the relevant section (e.g. "`architecture.md §5`") rather than inventing a new 
 
 ## Current status
 
-**M2 complete — the flow machine, the decide/apply split, and the Engine facade are proven end
-to end; M3 is next.** The interaction machine now runs: `Flow` carries the `PStack<Frame> stack`
-(head = top) and `PVector<InputRequest> open` M1 deferred; a sealed `Frame` (`PhaseFrame` outer /
-`TurnFrame` inner) and sealed `InputRequest` (`AwaitTurnAction`) live in `engine.state` (kept free
-of any `engine.command` dependency). `Engine` (facade) + `DefaultEngine` expose the three
-operations; `reduce` is composed from two pure functions in `engine.reduce`
-(`architecture.md` §3.1): `Decider.decide` — an exhaustive pattern-match over the sealed
-`Frame`/`Command` types that reads (never rewrites) the `Flow` stack to decide *which* facts hold,
-returning a sealed `DecideOutcome` (`Decided` a `List<Event>` | `Refused` a `RuleId`-carrying
-`Rejection`) — and `Applier.apply`, the deterministic fold that owns every push/pop/rewrite of the
-`Frame` stack (popping the `TurnFrame`, advancing the `PhaseFrame` beneath — cycling players, or
-advancing the phase in the fixed `RND-BG-020` order when all have acted) and installs any `Rng`
-snapshot an event carries via `Event.rngAfter()` (`engine.rng.Prng`, SplitMix64) — `apply` itself
-never calls `Prng`. `Decider` never touches state directly, so every `Event` it emits (`TurnPassed`,
-`PhaseAdvanced`) is a genuine domain fact, not an implementation artifact. `Engine.reduce` composes
-`decide` then `apply` into the same public `ReduceOutcome` (`Accepted` `ReduceResult` | `Rejected`)
-as before — the public contract is unchanged. `decide`'s internal cascade-loop for facts that
-depend on an earlier fact's just-settled outcome (e.g. reshuffle-then-draw) is **deliberately not
-built yet** — M2 has no rule that needs it, so it is documented in `architecture.md` §3.1 and
-deferred to whichever milestone first does (M6's setup shuffles at the earliest, more likely M8's
-combat hooks). `LegalCommands` (the offer/accept instrument) lives in `engine.reduce`;
-`ViewProjector.viewFor` is a first-pass **non-redacting** passthrough (real per-player redaction is
-M3). The whole thing is driven by the trivial `Pass` order from the
-`GameStateBuilder.twoPlayerPlanningStart()` fixture.
+**M3 complete — the Planning Phase runs end to end: real face-down order placement, hidden-info
+redaction, and the first `engine.query` content; M4 (the Execution Phase) is next.** The M2 `Pass`
+walking skeleton is superseded (not extended): `Command.PlaceOrder(player, planet, type)`,
+`Event.OrderPlaced(id, owner, planet, type, stackPosition)`, and `InputRequest.AwaitOrderPlacement`
+replace `Pass`/`TurnPassed`/`AwaitTurnAction`, and `Rejection.NoFriendlyPresence` joins the typed
+hierarchy. No new `Frame` type: the `PhaseFrame`'s `pending` is seeded with the flat 8-turn cycle
+`[p1,p2,…]` and `pending.minus(player)` cycles it (four orders each, PLAN-BG-010/020). New entity
+IDs are minted deterministically from a monotonic `long nextOrderSeq` on `GameState` — `Decider`
+reads it (`"o"+seq`), `Applier` bumps it (the convention every future created-entity kind reuses).
+`Decider.decide` now evaluates a placement: wrong player → `NotActivePlayer` (RND-BG-030),
+`SPECIAL_*` → `UnexpectedCommand` (out of scope until M4, PLAN-BG-010), off-presence →
+`NoFriendlyPresence` (PLAN-BG-040), else `OrderPlaced` with `stackPosition` = current stack size,
+plus a paired `PhaseAdvanced` when the placement empties `pending`. `Applier.apply` owns the entity
+writes too now: it records the `Order`, appends it on top of the planet's `OrderStack`
+(PLAN-BG-050/080), bumps the counter, and cycles the turn; `applyPhaseAdvanced` is **phase-aware**
+and **parks** at the Execution boundary (pushes the new `PhaseFrame` only — no `TurnFrame`, no open
+request; Execution's turn structure is M4). `engine.query.OrderPlacement` (the package's first
+content) supplies the pure presence/adjacency reads (`hasPresence`/`isAdjacent`/`canPlaceOrder`,
+PLAN-BG-040) that both `Decider` and `LegalCommands` call through. `decide`'s internal
+cascade-loop is still **deliberately not built** — no M3 rule needs it (M6's shuffles at the
+earliest). The view projector now earns its keep: distinct **redacted view types** in
+`engine.view` (`OrderView`/`EventView`, chosen over Optional-nulled canonical records per
+`architecture.md` §6) — `PlayerView` exposes the public entity maps plus a redacted
+`PMap<OrderId, OrderView>` whose `face` is present iff the viewer owns the token (PLAN-BG-030/060),
+and `ViewProjector.redact` / `Engine.redact` produce per-player `EventView` deltas; `reduce` still
+returns full canonical events (log/applier truth), redaction is a separate on-the-way-out step.
+View types are **not** `Serializable` (`Optional` isn't, and views are transient projections, not
+persisted state). The whole thing is driven from the `twoPlayerPlanningStart()` fixture.
 
-`./gradlew verify` is green (83 tests): layered per the plan — `PrngTest` (determinism), the
-`legalCommands` property test (offered⇔accepted + "serializable-and-reloadable after every
-command"), dedicated `Applier` fold tests (`architecture.md` §3.1's new layered-test convention),
-and a **golden 2-command replay** that folds to a known final state (exact event stream; the
-`Rng` is carried untouched — the M2 walking skeleton has no rule that consumes it yet, the first
-real consumption arrives with M6's first shuffle). Serialization round-trips cover every new
-shape. Coverage now honestly lights up exactly **RND-BG-020** (phase order) and **RND-BG-030**
-(turn taking) — the durable flow-machine rules, not phase *content*; the dashboard reports
-2/345 implemented+tested. The Brood War entity maps (installations, leadership, guard tokens)
-remain deferred to M12. The immediate next step is **M3 — the Planning Phase** per
-`implementation-plan.md` §3 (real face-down order placement, the view projector earning its
-keep, `legalCommands` for placements).
+`./gradlew verify` is green (91 tests): layered per the plan — `decide` unit tests per rule ID
+(presence/adjacency placement, off-presence/wrong-player/`SPECIAL_*` rejections, stacking,
+8th-order phase advance), the `legalCommands` property test (offered⇔accepted +
+"serializable-and-reloadable after every command" across a full 8-placement game), `Applier` fold
+tests (order added / stack appended / counter bumped / turn cycled / parking `PhaseAdvanced`),
+a **golden 8-command replay** to a known final state (exact event stream, both stacks correct,
+parked at Execution, `Rng` carried untouched — first real consumption is M6's shuffle), and view
+tests that fail if redaction were a passthrough. Serialization round-trips cover every new
+persisted shape. Coverage now lights up exactly **RND-BG-020/030** plus **PLAN-BG-010/020/030/040/
+050/060/080** — 9/345 implemented+tested. The Brood War entity maps (installations, leadership,
+guard tokens) remain deferred to M12. The immediate next step is **M4 — the Execution Phase** per
+`implementation-plan.md` §4 (revealing and resolving the parked order stacks top-first).
 
 The M0 scaffolding remains: the Gradle project (Java 21, JUnit 5, PCollections) builds green,
 the `architecture.md §10` package skeleton exists as documented `package-info.java` files, the
