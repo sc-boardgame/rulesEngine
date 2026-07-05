@@ -22,8 +22,8 @@ naïve `(state, command) → newState` shape does not support (see `architecture
 1. The **flow/interaction machine** — long, multi-actor, resumable resolutions (the `Frame`
    stack + the commit/reveal primitive; "what's legal next" is read off the stack on demand via
    `legalCommands`, never accumulated into a stored request type).
-2. **Hidden information + deterministic randomness** — the per-player view projector and the
-   seeded RNG carried in state.
+2. **Hidden information + deterministic randomness** — per-player redaction (applied to both
+   the event stream and the bootstrap/reconnect snapshot) and the seeded RNG carried in state.
 3. The **effect/hook system** — data-driven card/keyword/module behavior instead of a monolith.
 
 Bets 1 and 2 underpin *everything*; if they are wrong, every rule written on top of them is
@@ -151,25 +151,28 @@ first `Event` to carry a `rngAfter` snapshot — arrives with the first shuffle,
 folds a 2-command log to a known state.
 
 ### M3 — Planning Phase
-**Goal:** first real gameplay; first real exercise of hidden info + turn cycling + the view
-projector + `legalCommands`.
+**Goal:** first real gameplay; first real exercise of hidden info + turn cycling + event
+redaction + `legalCommands`.
 - `PLAN-BG-*`: four face-down orders per player in clockwise cycles (`PLAN-BG-020`),
   order-placement legality (`PLAN-BG-040`, via the `query` package), stacking (`PLAN-BG-050`,
   `PLAN-BG-080`), face-down secrecy (`PLAN-BG-030`, `PLAN-BG-060`).
-- The **view projector** earns its keep here: opponents see order *backs* (faction + placement
-  order public, face hidden). Events are redacted the same way.
+- **Event redaction earns its keep here** — the steady-state channel this milestone proves: the
+  `OrderPlaced` event delivered to a non-owner strips the order's type, showing only the public
+  back (faction + placement order, per `PLAN-BG-060`). `viewFor` is built through the same
+  redaction and only needs a smoke test here — bootstrap/reconnect isn't this milestone's concern.
 - `legalCommands` returns legal order placements for the active player.
 
-**Exit:** two players place all eight orders in correct turn order; `viewFor(playerA)` hides
-player B's order faces but shows the stack shape; illegal placements are rejected with the rule
-ID that governs them.
+**Exit:** two players place all eight orders in correct turn order; each non-owner's copy of
+every `OrderPlaced` event hides that order's type while still showing the stack shape and
+placement order; a freshly-bootstrapped `viewFor` for either player agrees with what their event
+history already told them; illegal placements are rejected with the rule ID that governs them.
 
 ### M4 — Execution of a Build order
 **Goal:** the flow stack's first *multi-sub-step* resolution, plus resources — without combat.
 - `EXEC-BG-*`: reveal top-of-stack order (`EXEC-BG-020`/`030`), the must-execute rule
   (`EXEC-BG-040`), obstruction (`EXEC-BG-070`/`080`), and the **Event-card option**
   (`EXEC-BG-050`/`060`) — the first RNG draw from the (unshuffled) Event deck into face-down,
-  unread state (exercises the view projector on a second kind of hidden info).
+  unread state (exercises event redaction on a second kind of hidden info).
 - `BLD-BG-*`: the 3 fixed Build sub-steps (`BLD-BG-020`/`030`) as a `BuildFrame`, base/unit/
   worker/transport building with prerequisites (`BLD-BG-040`…`160`).
 - `RES-BG-*`: paying costs with workers, capacity, force mining, depletion (`RES-BG-020`…`100`).
