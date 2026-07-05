@@ -121,7 +121,9 @@ gameServer/
     state/         records: GameState, Flow, Rng, Ruleset, Player, Unit, Order, Base, Transport,
                    Planet, NavigationRoute, ResourceCard, EventCard, CardId, entity ids
     catalog/       static, non-serialized per-faction/unit/card/planet/technology definitions
-                   (CardDef, UnitDef, PlanetDef, ...), referenced by id from state
+                   (CardDef, UnitDef, PlanetDef, ...) aggregated in one Catalog root record,
+                   referenced by id from state; CatalogExporter (Catalog -> JSON for clients)
+                   lives here too — architecture.md §11
     command/       sealed Command hierarchy + typed Rejection
     event/         sealed Event hierarchy (the deltas)
     reduce/        Decider (decide: rule evaluation -> events|rejection) + Applier (apply: the

@@ -118,14 +118,21 @@ logic** — plus a minimal catalog and a fixture builder that constructs legal s
   — just enough printed-fact data (owner-neutral stats, `techName`, `TechnologyOutcome`) for the
   fixture builder below to hand out pre-existing, catalog-bound ids rather than invent new ones.
   This is the id convention from day one (`architecture.md` §4 principle 2): no monotonic counter
-  ever mints an id at runtime, in M1 or later.
+  ever mints an id at runtime, in M1 or later. The stub defs are aggregated in one `Catalog` root
+  record (§11), not looked up statically/globally.
+- **`CatalogExporter`** (`architecture.md` §11): the generic, reflection-based `Catalog` → JSON
+  exporter, wired to a `catalogExport` Gradle task and into `verify`, plus its golden-file
+  drift-check test. Built now, generically, against the M1 stub so it costs nothing extra when
+  M6/M9/M10/M12 add real catalog content later — this is the milestone where `catalog` is first
+  introduced, so it's also where its client-facing export boundary is proven.
 - A **`GameStateBuilder`** for tests: place planets/units/bases/orders directly using ids drawn
   from the M1 catalog stub, seed the RNG deterministically. This replaces interactive Setup until
   M6.
 - Serialization round-trip test for the whole state.
 
 **Exit:** a realistic two-player mid-game state can be built in a test (referencing only
-pre-existing catalog ids, never minting one) and round-trips through serialization.
+pre-existing catalog ids, never minting one) and round-trips through serialization; `catalogExport`
+runs clean and its drift-check test passes against the M1 catalog stub.
 
 ### M2 — The facade, the decide/apply split, and the flow stack
 **Goal:** prove the interaction machine on one trivial order type, end to end. This is the single

@@ -218,7 +218,8 @@ style):
    game* — RNG-derived, player-chosen, or otherwise contingent. A fact true regardless of which
    game you're looking at (a unit's printed stats, a card's printed values, a planet's fixed
    connector layout) belongs in a separate, non-serialized static **catalog**, referenced by id
-   (§10 adds a `catalog` package for this).
+   (§10 adds a `catalog` package for this; §11 covers how that same catalog data reaches a
+   client).
 2. **Ids are pre-existing and catalog-bound, never minted.** Every id is fixed before the game
    starts — drawn from a finite physical supply, exactly like the real components — and resolves
    through the catalog to its immutable facts (owner, type, printed values). No monotonic
@@ -786,7 +787,9 @@ gameServer/
                    Planet, NavigationRoute, ResourceCard, EventCard, CardId, and their entity ids
                    — §4
     catalog/       static, non-serialized per-faction/unit/card/planet/technology definitions
-                   (CardDef, UnitDef, PlanetDef, ...), referenced by id from state — §4 principle 1
+                   (CardDef, UnitDef, PlanetDef, ...), aggregated in one `Catalog` root record,
+                   referenced by id from state — §4 principle 1; CatalogExporter lives here too
+                   — §11
     command/       sealed Command hierarchy + typed Rejection
     event/         sealed Event hierarchy (the deltas)
     reduce/        Decider (decide: rule evaluation -> events|rejection) + Applier (apply: the
@@ -805,6 +808,99 @@ Dependency direction: `reduce` depends on `rules`, `query`, `effect`, and `catal
 `query` + `rules`. Nothing depends on `persistence` or `view` except the facade. Entities never
 depend on anything (pure data); `catalog` depends on nothing but is depended on by everything
 that needs a printed fact.
+
+---
+
+## 11. Catalog export — the client-facing data contract
+
+The catalog (§4 principle 1, §10) is authored as Java records because the engine needs it
+strongly typed — exhaustive `switch` over `TechnologyOutcome`, compile-time-checked field access
+from `rules`/`effect` handlers. A client, though, only ever sees opaque catalog ids through
+`viewFor` and redacted events (§6) — `CardId(47)` — and has no JVM to resolve that id back into
+"printed name, cost, ability text." Nothing about that resolution belongs in the reducer or the
+view projector; it's a one-time, ruleset-independent data dump, so it gets its own boundary
+rather than being bolted onto either.
+
+**`Catalog` is an explicit aggregate root, not static/global lookups.** Mirroring how `Rng` and
+`Ruleset` are explicit siblings in `GameState` rather than ambient services (§4, §6):
+
+```java
+public record Catalog(
+    Map<CardId, CardDef>        cards,
+    Map<UnitDefId, UnitDef>     units,
+    Map<PlanetDefId, PlanetDef> planets
+    // grows as later milestones add faction/technology/module definitions
+) {}
+```
+
+`Engine` is constructed with a `Catalog` instance; `CatalogExporter` (below) exports that exact
+same instance. There is deliberately no second, parallel copy of catalog data that could drift
+out of sync with what `Decider`/`rules`/`view` actually resolve ids against.
+
+One consequence worth stating explicitly: **the export is ruleset-independent.** Brood War adds
+new printed cards/units/planets; it never removes base-game ones. `Ruleset` (§4/§8) only ever
+selects which *rule text* governs a game — it has no bearing on which catalog entries exist. So
+`Catalog` always holds the full physical component library (base game + Brood War), and a client
+fetches it once, independent of which `Ruleset` any particular match is playing under.
+
+### Mechanism — generic, reflection-based, not per-type
+
+`CatalogExporter` (`gameServer/engine/catalog/CatalogExporter.java`, main sources — the same
+treatment as `RuleCoverageReport` in `engine.rules`, §9) walks a `Catalog` via
+`Class#getRecordComponents()` and produces JSON:
+
+- a **record** becomes a JSON object, one key per component, in declaration order;
+- a **sealed interface** (e.g. `TechnologyOutcome`) resolves to its concrete record and is
+  tagged as a union: `{"kind": "JoinsCombatDeck", ...}`;
+- an **enum** becomes its `name()` as a string;
+- a **`List`/`Set`** becomes a JSON array; a **`Map`** becomes an array of `{"id": ..., ...}`
+  entries (never a JSON object keyed by id — composite ids can't always flatten to one string,
+  and it sidesteps numeric-string-key surprises in non-Java consumers);
+- **id unwrap rule**: any single-component record wrapping a primitive/`String` (`CardId(int)`,
+  `UnitDefId(...)`, ...) serializes as the bare scalar — as a map entry's `"id"`, and as any
+  cross-reference field pointing at another catalog entry — never as a nested
+  `{"index": 47}` object.
+
+This is deliberately generic rather than one hand-written serializer per `*Def` type: the
+catalog's shape grows across M1/M6/M9/M10/M12 as new definitions and fields are added, and a
+hand-written serializer silently goes stale the moment a field is added and the export is
+forgotten. Reflection over record components makes that failure mode impossible — every
+component is included by construction, with no separate maintenance burden per catalog type.
+
+### Schema shape
+
+```json
+{
+  "schemaVersion": 1,
+  "cards":   [ { "id": 47, "kind": "CombatCard", "printedName": "...", "cost": 3, ... } ],
+  "units":   [ { "id": "zerg_zergling", ... } ],
+  "planets": [ { "id": "...", ... } ]
+}
+```
+
+One top-level array per catalog collection (named after the `Catalog` record's own component
+names), each entry an object carrying its unwrapped `"id"` plus its printed fields.
+
+### Versioning and drift protection
+
+`CATALOG_SCHEMA_VERSION` is a manually bumped constant. A golden-file test checks the exporter's
+output shape against a checked-in sample and fails the build the moment the *shape* changes —
+forcing a conscious "does this need a version bump" decision at review time, the same role
+`RuleIdRegistryTest` plays for `RuleId`/`reference/rules.md` parity (§9).
+
+### Build wiring
+
+A `catalogExport` Gradle `JavaExec` task (same pattern as `ruleCoverage`, §9) writes
+`build/generated/catalog/catalog.json` from the engine's own `Catalog` instance, and is wired
+into `verify` alongside it.
+
+### Explicitly out of scope
+
+How the generated file physically reaches a client build — copied into a client repo, published
+as a versioned artifact, served from a future API endpoint — is undecided on purpose. That
+question has no good answer until a client project exists to consume it; deciding it now would
+be a guess, the same reasoning that leaves `Order`'s own redaction shape an open point in §6.
+This section only commits to *generating* a correct, stable, versioned export.
 
 ---
 
