@@ -33,19 +33,30 @@ the relevant section (e.g. "`architecture.md §5`") rather than inventing a new 
 
 ## Current status
 
-**M0 and M1 done; M2 is next.** After the architecture reset (M0–M3's old implementation deleted
-and redesigned into the flattened `GameState` now in `architecture.md §4`/`§5`), M0 stood up the
-package skeleton and M1 filled in the whole `GameState` data model as dumb, serializable, ID-keyed
-records — `Flow`/`Frame`, `Ruleset`/`Variant`, `Player`/`WorkerPool`, `Unit`/`Order`/`Base`/
-`Transport`, `Planet` & the galaxy, `ResourceCard`, `EventCard`, and every entity id type — plus
-the minimal `engine.catalog` stub (`CardDef`/`UnitDef`/`PlanetDef`, the `Catalog` root),
+**M0, M1, and M2 done; M3 is next.** After the architecture reset (M0–M3's old implementation
+deleted and redesigned into the flattened `GameState` now in `architecture.md §4`/`§5`), M0 stood
+up the package skeleton, M1 filled in the whole `GameState` data model as dumb, serializable,
+ID-keyed records — `Flow`/`Frame`, `Ruleset`/`Variant`, `Player`/`WorkerPool`, `Unit`/`Order`/
+`Base`/`Transport`, `Planet` & the galaxy, `ResourceCard`, `EventCard`, and every entity id type —
+plus the minimal `engine.catalog` stub (`CardDef`/`UnitDef`/`PlanetDef`, the `Catalog` root),
 `CatalogExporter` (the generic reflection-based `Catalog` -> JSON export, §11), and a
 `GameStateBuilder` test fixture that assembles a realistic two-player mid-game state from
-pre-existing catalog ids. No logic lives in any of it yet — that's M2's `Decider`/`Applier` split.
+pre-existing catalog ids.
 
-`./gradlew verify` is green (25 tests) and the rule-coverage dashboard correctly still reports
-**0/345** rule IDs implemented and tested — M1 is pure data, so this is expected, not a regression.
-M2 is the first milestone that will move that number, per the milestone workflow below.
+M2 proved the interaction machine end to end on the trivial `Pass` order: skeletal sealed
+`Command`/`Event`/`Rejection` hierarchies (`engine.command`, `engine.event`), the
+`Decider.decide`/`Applier.apply` split (`architecture.md §3.1`) — `Decider` only ever reads
+`Flow.stack()`, `Applier` owns every push/rewrite/pop of the `PlanningFrame` — and the `Engine`
+facade (`EngineImpl`) composing them into `reduce`, `viewFor` (first-pass, non-redacting), and
+`legalCommands` (derived by trying each candidate command through `decide` itself, so offer and
+accept can never drift apart). A 2-command replay (`Pass(Kerrigan)`, `Pass(Raynor)`) folds back to
+the round-start flow state, proving the stack's push-then-pop round trip.
+
+`./gradlew verify` is green (36 tests) and the rule-coverage dashboard correctly still reports
+**0/345** rule IDs implemented and tested — M2, like M1, proves architecture rather than any
+`reference/rules.md` text (`implementation-plan.md`'s M2 section names no rule-ID prefix, unlike
+M3's `PLAN-BG-*`), so this is expected, not a regression. M3 is the first milestone that will move
+that number, per the milestone workflow below.
 
 ## Tech stack (decided)
 
