@@ -20,7 +20,8 @@ That is the wrong place to start. The evaluation below drives the whole plan.
 naïve `(state, command) → newState` shape does not support (see `architecture.md` §1):
 
 1. The **flow/interaction machine** — long, multi-actor, resumable resolutions (the `Frame`
-   stack + `InputRequest`s + the commit/reveal primitive).
+   stack + the commit/reveal primitive; "what's legal next" is read off the stack on demand via
+   `legalCommands`, never accumulated into a stored request type).
 2. **Hidden information + deterministic randomness** — the per-player view projector and the
    seeded RNG carried in state.
 3. The **effect/hook system** — data-driven card/keyword/module behavior instead of a monolith.
@@ -96,35 +97,44 @@ mechanism in place.
 - Build tooling (Gradle or Maven), **Java 21+** (records, sealed interfaces, pattern-matching
   `switch` are core to the design — see `architecture.md` §2), JUnit 5, a persistent-collections
   library (Vavr or PCollections).
-- Package skeleton per `architecture.md` §10 (`state`, `command`, `event`, `reduce`, `rules`,
-  `query`, `effect`, `view`, `rng`, `Engine`, `persistence`).
+- Package skeleton per `architecture.md` §10 (`state`, `catalog`, `command`, `event`, `reduce`,
+  `rules`, `query`, `effect`, `view`, `rng`, `Engine`, `persistence`).
 - The `RuleId` registry + coverage-report tooling (cross-cut §2).
 - CI running tests + the coverage report.
 
 **Exit:** an empty `Engine` implementation and one trivial passing test build in CI; the coverage
 report runs and lists all rule IDs as "unimplemented."
 
-### M1 — Domain types + state builder
+### M1 — Domain types + catalog stub + state builder
 **Goal:** the whole `GameState` data model as dumb, serializable, ID-keyed records — with **no
-logic** — plus a fixture builder that constructs legal states.
-- The entity records and ID types (`architecture.md` §4): `GameState`, `Entities`, `Flow`,
-  `Rng`, `Ruleset`, `Visibility`, and the entity records (`Player`, `Planet`, `Area`, `Unit`,
-  `Base`, `Transport`, `Order`, `OrderStack`, `ResourceCard`, `WorkerPool`, `CombatDeck`,
-  `EventDeck`, `ConquestTrack`, …). `CORE-BG-*` definitions live here as data shapes.
-- A **`GameStateBuilder`** for tests: place planets/areas/units/bases/orders directly, seed the
-  RNG deterministically. This replaces interactive Setup until M6.
+logic** — plus a minimal catalog and a fixture builder that constructs legal states.
+- The **flat** `GameState` and its entity records (`architecture.md` §4): `GameState`, `Flow`,
+  `Rng`, `Ruleset`, `Player`, `WorkerPool`, `Unit`, `Order`, `Base`, `Transport`, `Planet`,
+  `NavigationRoute`, `ResourceCard`, `EventCard`, `CardId`, and their id types. No `Entities`
+  wrapper, no `Visibility` type — redaction is a view-layer concern from day one (§6), and
+  `GameState` is flat at the top level with `Flow`/`Rng`/`Ruleset` as its only nested/sibling
+  records. `CORE-BG-*` definitions live here as data shapes.
+- A minimal **`catalog` package** (`architecture.md` §10): stub `CardDef`, `UnitDef`, `PlanetDef`
+  — just enough printed-fact data (owner-neutral stats, `techName`, `TechnologyOutcome`) for the
+  fixture builder below to hand out pre-existing, catalog-bound ids rather than invent new ones.
+  This is the id convention from day one (`architecture.md` §4 principle 2): no monotonic counter
+  ever mints an id at runtime, in M1 or later.
+- A **`GameStateBuilder`** for tests: place planets/units/bases/orders directly using ids drawn
+  from the M1 catalog stub, seed the RNG deterministically. This replaces interactive Setup until
+  M6.
 - Serialization round-trip test for the whole state.
 
-**Exit:** a realistic two-player mid-game state can be built in a test and round-trips through
-serialization.
+**Exit:** a realistic two-player mid-game state can be built in a test (referencing only
+pre-existing catalog ids, never minting one) and round-trips through serialization.
 
 ### M2 — The facade, the decide/apply split, and the flow stack
 **Goal:** prove the interaction machine on one trivial order type, end to end. This is the single
 most important architectural validation in the project.
 - The `Engine` facade (`reduce` / `viewFor` / `legalCommands`) and `ReduceResult`
   (`architecture.md` §3).
-- Sealed `Command`, `Event`, and `Rejection` hierarchies (skeletal), and the `Flow` /
-  sealed `Frame` types + `InputRequest` (`architecture.md` §5).
+- Sealed `Command`, `Event`, and `Rejection` hierarchies (skeletal), and the `Flow` / sealed
+  `Frame` types (`architecture.md` §5) — no `InputRequest` type: `decide` and `legalCommands`
+  read `stack` directly, so "what's legal next" is never a value `reduce` has to return.
 - `reduce` decomposed into `Decider.decide` (rule evaluation → events, or a typed rejection —
   never state) and `Applier.apply` (the deterministic event fold → state, no rule evaluation),
   composed by the facade (`architecture.md` §3.1). `Decider` is an **exhaustive pattern-match**
@@ -132,7 +142,7 @@ most important architectural validation in the project.
   event type — `decide` only ever reads the stack. A first-pass `viewFor` (even if it redacts
   nothing yet).
 - Drive it with the **simplest possible order** (e.g. a no-op / pass) that pushes a frame,
-  requests input, accepts a command, emits an event, and pops.
+  accepts a command that `legalCommands` currently offers, emits an event, and pops.
 
 **Exit:** a command flows through `reduce` (`decide` then `apply`), mutates state functionally,
 emits a typed event, and the flow stack advances/pops correctly; the seeded `Rng` survives
@@ -167,8 +177,8 @@ ID that governs them.
   destruction (`UNIT-BG-070`).
 
 **Exit:** a player reveals and resolves a Build order across its sub-steps, pays with workers,
-respects build/unit limits, and can instead take the Event-card option; all gated by
-`InputRequest`s.
+respects build/unit limits, and can instead take the Event-card option; every step is validated
+against `legalCommands`, not a stored request type.
 
 ### M5 — Regrouping Phase → **first vertical slice complete**
 **Goal:** close the round loop with the ordered-step machine and end-of-round bookkeeping.
@@ -176,13 +186,15 @@ respects build/unit limits, and can instead take the Event-card option; all gate
   resource cards, retrieve workers, gain conquest points, **check normal victory**
   (`REGR-BG-120` / `WIN-BG-020`/`030`), play Event cards (`REGR-BG-140`), discard to hand limit,
   pass first-player token (`REGR-BG-190`).
-- Normal-victory check + tiebreakers wired to the `ConquestTrack`.
+- Normal-victory check + tiebreakers computed directly over `Player.conquestPoints` — there is no
+  separate `ConquestTrack` entity; conquest points are already a plain field on `Player`
+  (`architecture.md` §4).
 
 **Exit — this is the architecture's proof-of-life:** a full **base-game, no-combat round runs
 end to end** (Planning → Build → Regrouping → next round's first player rotated), driven entirely
-by commands and `InputRequest`s, with correct redacted views and a re-foldable command log. If
-this holds, the three hardest structural pieces (interaction stack, redacted views, deterministic
-RNG) are validated and combat can be taken on with confidence.
+by commands, with correct redacted views and a re-foldable command log. If this holds, the three
+hardest structural pieces (interaction stack, redacted views, deterministic RNG) are validated
+and combat can be taken on with confidence.
 
 ### M6 — Setup & Galaxy (real game initialization)
 **Goal:** replace the M1 fixture builder with real interactive setup so genuine games can begin.
@@ -228,7 +240,7 @@ the effect system (bet 3) here, driven by real needs. This is the largest single
   implied fact, folded through `Applier.apply` before checking what fires next.
 
 **Exit:** a full battle resolves through all nine steps between two players, with correct
-targeting and retreats, driven by `InputRequest`s and the commit/reveal frame — using *plain*
+targeting and retreats, driven by `legalCommands` and the commit/reveal frame — using *plain*
 combat cards (no keywords yet).
 
 ### M9 — Combat cards & keywords (as hook handlers)
@@ -270,15 +282,15 @@ validating that the day-one BG/BW gating actually pays off.
   heroes, the new `MOD-BW-*` modules, `KEY-BW-*` keywords (Collateral Damage, Mind Control,
   Recharge, Sacrifice), `SPO-BW-*` Special Order Pool, `RES-BW-105` resource tokens.
 - Superseded base rules select via the `Ruleset` flag; base-only play is unaffected.
-- **Known gap to close in this milestone:** if a Leadership/Event card effect grants a player an
-  extra permanent resource (`CORE-BG-150`/`RES-BG-060` style — a `ResourceCard` with
-  `area == null`), `ResourceCard` needs a nullable provenance field (e.g. `grantedBy`, pointing
-  at the `LeadershipCardId`/source that created it). Without it the view projector (a pure
-  function of `GameState`, `architecture.md` §6) has no way to tell the frontend which physical
-  card a given permanent resource's workers should render against — that association must live
-  in state, not be inferred by the client from the order update events arrived in. Same pattern
-  already used for heroes (`HERO-BW-010`): the hero-ness is an explicit token on the unit, not
-  something reconstructed from history.
+- Installations, Leadership hands, and guard tokens are new state shapes not modeled before M12
+  (`architecture.md` §4 "Deferred"). A Leadership/Event-card effect granting a player an extra
+  permanent resource (`CORE-BG-150`/`RES-BG-060` style) needs **no new field** on `ResourceCard`:
+  it's a `PermanentResourceId(owner, index)` (already carries its owner directly, `architecture.md`
+  §4), and which Leadership card granted it is derived by reading the player's `LeadershipHand`
+  (modeled this milestone) against a card→resource catalog lookup — provenance is recomputed from
+  state, not stored redundantly on the resource itself.
+- Mind Control (`KEY-BW-260`) needs `Unit` to track an `originalOwner` alongside `controller`,
+  since a mind-controlled unit still draws from its original owner's Combat deck.
 
 **Exit:** a full Brood War game runs; toggling `Ruleset.broodWar` cleanly selects BG vs BW
 behavior on every superseded rule.
