@@ -177,8 +177,11 @@ history already told them; illegal placements are rejected with the rule ID that
 **Post-hoc correction:** M3 originally shipped without enforcing that each player owns only a
 fixed number of order tokens per type (two normal Build/Mobilize/Research each) — a player could
 place more orders of one type than physical tokens exist. Fixed pre-M4 by adding `PLAN-BG-015`
-(the token-count cap; the counts themselves are catalog data, `Catalog.orderTokens`) and threading
-`Catalog` into `Decider`/`Engine`, closing a gap in the original exit criterion.
+(the token-count cap; the counts themselves are catalog data, `Catalog.normalOrderTokenCounts`/
+`specialOrderTokenCounts`) and threading `Catalog` into `Decider`/`Engine`, closing a gap in the
+original exit criterion. `OrderId` also now carries `special` alongside `type`, so the state
+model can represent a special order token — inert until M10 wires `Command.PlaceOrder` to
+actually request one.
 
 ### M4 — Execution of a Build order
 **Goal:** the flow stack's first *multi-sub-step* resolution, plus resources — without combat.

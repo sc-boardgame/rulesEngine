@@ -18,6 +18,7 @@ public record Catalog(
         Map<CardId, CardDef> cards,
         Map<UnitDefId, UnitDef> units,
         Map<PlanetDefId, PlanetDef> planets,
-        Map<OrderType, OrderTokenDef> orderTokens
+        Map<OrderType, Integer> normalOrderTokenCounts,
+        Map<OrderType, Integer> specialOrderTokenCounts
 ) {
 }

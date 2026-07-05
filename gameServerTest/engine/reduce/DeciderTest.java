@@ -36,7 +36,7 @@ class DeciderTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(new Event.OrderPlaced(
-                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, 0), GameStateFixtures.CHAR, 0)),
+                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR, 0)),
                 decided.events());
     }
 
@@ -63,7 +63,7 @@ class DeciderTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(new Event.OrderPlaced(
-                        new OrderId(GameStateFixtures.RAYNOR, OrderType.MOBILIZE, 0), GameStateFixtures.TARSONIS, 0)),
+                        new OrderId(GameStateFixtures.RAYNOR, OrderType.MOBILIZE, false, 0), GameStateFixtures.TARSONIS, 0)),
                 decided.events());
     }
 
@@ -91,7 +91,7 @@ class DeciderTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(new Event.OrderPlaced(
-                        new OrderId(GameStateFixtures.RAYNOR, OrderType.MOBILIZE, 0), GameStateFixtures.CHAR, 1)),
+                        new OrderId(GameStateFixtures.RAYNOR, OrderType.MOBILIZE, false, 0), GameStateFixtures.CHAR, 1)),
                 decided.events());
     }
 
@@ -131,8 +131,8 @@ class DeciderTest {
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
                 .planet(GameStateFixtures.CHAR, 3)
                 .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0)
-                .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, 0), GameStateFixtures.CHAR, 0)
-                .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, 1), GameStateFixtures.CHAR, 1)
+                .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR, 0)
+                .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 1), GameStateFixtures.CHAR, 1)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
@@ -142,5 +142,29 @@ class DeciderTest {
         assertEquals(
                 new Rejection.OrderTypeExhausted(OrderType.BUILD, RuleId.PLAN_BG_015),
                 refused.rejection());
+    }
+
+    /**
+     * {@code OrderId.special} tracks a physically distinct pile: a pre-existing special Build
+     * order must not count against the two normal Build tokens' cap.
+     */
+    @Test
+    void aSpecialOrderDoesNotCountAgainstTheNormalCap() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.CHAR, 3)
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0)
+                .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, true, 0), GameStateFixtures.CHAR, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.CHAR));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.OrderPlaced(
+                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR, 1)),
+                decided.events());
     }
 }

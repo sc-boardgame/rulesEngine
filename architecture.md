@@ -394,7 +394,7 @@ zone currently holds them) is per-game state, already captured by `Player`'s fie
 ```java
 public record Unit(UnitId id, PlayerId controller, PlanetId planet, int areaIndex) {}
 
-public record OrderId(PlayerId owner, OrderType type, int index) {}
+public record OrderId(PlayerId owner, OrderType type, boolean special, int index) {}
 public record Order(OrderId id, PlanetId planet, int stackIndex) {}
 
 public record Base(BaseId id, PlanetId planet, int areaIndex) {}
@@ -405,19 +405,28 @@ public record Transport(TransportId id, RouteId route) {}
 Each is a thin id + location record; owner/type resolve via the id (Id & ownership conventions,
 above) except `Unit.controller`, which is genuinely mutable per-game state (Mind Control).
 Notice what's *not* here: no `Order.type` field on `Order` itself — it's baked into `OrderId`
-instead (`OrderId(owner, type, index)`), the exact same shape as `UnitId(type, index)`: a
-player's Build/Mobilize/Research order tokens are distinct physical pieces, just like distinct
-unit types, so `type` is part of the token's identity, not a separate mutable-looking field
-alongside it (M3, resolving the redaction open point below). There's also no `connectorSides` on
-`Planet` (derivable from `routes` + catalog, so it isn't stored — see below).
+instead (`OrderId(owner, type, special, index)`), the exact same shape as `UnitId(type, index)`
+plus one more dimension: a player's Build/Mobilize/Research order tokens are distinct physical
+pieces, just like distinct unit types, so `type` is part of the token's identity, not a separate
+mutable-looking field alongside it (M3, resolving the redaction open point below). `special` is
+part of that same identity for the same reason — a special Build token is a physically distinct
+piece from a normal Build token (`SPO-BG-*`/`SPO-BW-*`, out of scope until M10/M12) — and baking
+it into the id rather than a separate lookup means the view projector hides it for free: neither
+`RedactedOrder` nor `EventRedactor` ever destructures `OrderId` beyond `.owner()`, so a viewer who
+never sees `type` never sees `special` either, with no additional redaction code. There's also no
+`connectorSides` on `Planet` (derivable from `routes` + catalog, so it isn't stored — see below).
 
-*How many* tokens of each type a player owns, though, is a printed fact identical across every
-faction — two normal tokens each of Build/Mobilize/Research, plus one special token of each — so
-per principle 1 it lives in the catalog, not `GameState`: `Catalog.orderTokens`
-(`Map<OrderType, OrderTokenDef>`, §10/§11) backs `PLAN-BG-015`'s placement-time cap, which
-`Decider` checks against the same `state.orders()` count that already derives each new
-`OrderId`'s index (`Decider.placedCount`) — no extra state, since "how many has this player
-already placed this round" and "what's this next token's index" are the same fact.
+*How many* tokens of each `(type, special)` pile a player owns, though, is a printed fact
+identical across every faction — two normal tokens each of Build/Mobilize/Research, plus one
+special token of each — so per principle 1 it lives in the catalog, not `GameState`:
+`Catalog.normalOrderTokenCounts`/`specialOrderTokenCounts` (`Map<OrderType, Integer>`, §10/§11)
+back `PLAN-BG-015`'s placement-time cap, which `Decider` checks against the same
+`state.orders()` count that already derives each new `OrderId`'s index (`Decider.placedCount`,
+now keyed on `(type, special)` too) — no extra state, since "how many of this pile has this
+player already placed this round" and "what's this next token's index" are the same fact.
+`Command.PlaceOrder` has no way to request a special order yet, so `special` is always `false` in
+any state the engine can currently produce — inert until M10 wires that command surface up,
+exactly like `BuildingType`/`ModuleType` already sit inert on `Player`.
 
 
 
@@ -870,7 +879,8 @@ public record Catalog(
     Map<CardId, CardDef>            cards,
     Map<UnitDefId, UnitDef>         units,
     Map<PlanetDefId, PlanetDef>     planets,
-    Map<OrderType, OrderTokenDef>   orderTokens
+    Map<OrderType, Integer>         normalOrderTokenCounts,
+    Map<OrderType, Integer>         specialOrderTokenCounts
     // grows as later milestones add faction/technology/module definitions
 ) {}
 ```

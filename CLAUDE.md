@@ -73,12 +73,21 @@ type a player could place, so a player could place more Build orders than the tw
 tokens a Faction Sheet provides. `reference/rules.md` had no rule ID for this at all — per-faction
 token counts are physical component data, explicitly out of scope for that file — so the fix
 added a new rule, `PLAN-BG-015` (the general cap; the specific counts live as catalog data,
-`Catalog.orderTokens`/`OrderTokenDef`, `engine.catalog`), and finally wired `Catalog` into
-`Engine`/`Decider` (`EngineImpl(Catalog)`, `Decider.decide(state, catalog, command)`) as
-architecture.md §11 had already specified but M1–M3 never actually did.
+`Catalog.normalOrderTokenCounts`/`specialOrderTokenCounts`, `engine.catalog`), and finally wired
+`Catalog` into `Engine`/`Decider` (`EngineImpl(Catalog)`, `Decider.decide(state, catalog,
+command)`) as architecture.md §11 had already specified but M1–M3 never actually did.
 
-`./gradlew verify` is green (55 tests) and the rule-coverage dashboard now reports **10/346** rule
-IDs implemented and tested (`PLAN-BG-010/015/020/030/040/050/060/080`, `CORE-BG-030/050`) — the
+A follow-up then baked special/normal into `OrderId` itself (`OrderId(owner, type, special,
+index)`), the same reasoning that already bakes `type` in: a special Build token is a physically
+distinct piece from a normal one, not a mutable flag on a shared one. This is model-only —
+`Command.PlaceOrder` has no way to request a special order yet, so `Decider` always mints
+`special = false`; real special-order placement and the R&D-module prerequisite (`SPO-BG-020`/
+`SPO-BW-025`) stay M10/M12 scope, unaffected by this shape change. Redaction needed zero changes:
+`RedactedOrder`/`EventRedactor` already drop the whole `OrderId` beyond `.owner()`, so `special`
+is hidden for free, exactly like `type` already is.
+
+`./gradlew verify` is green (52 tests) and the rule-coverage dashboard still reports **10/346**
+rule IDs implemented and tested (`PLAN-BG-010/015/020/030/040/050/060/080`, `CORE-BG-030/050`) — the
 first real movement off zero, per the milestone workflow below.
 
 ## Tech stack (decided)

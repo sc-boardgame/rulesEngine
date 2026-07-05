@@ -34,7 +34,7 @@ public final class GameStateFixtures {
         return baseTwoPlayerSetup()
                 .stack(new Frame.PlanningFrame(TreePVector.from(List.of(
                         RAYNOR, KERRIGAN, RAYNOR, KERRIGAN, RAYNOR, KERRIGAN, RAYNOR))))
-                .order(new OrderId(KERRIGAN, OrderType.BUILD, 0), CHAR, 0)
+                .order(new OrderId(KERRIGAN, OrderType.BUILD, false, 0), CHAR, 0)
                 .build();
     }
 

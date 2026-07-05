@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "cards": [
     {
       "kind": "CombatCard",
@@ -39,21 +39,32 @@
       "areaCount": 4
     }
   ],
-  "orderTokens": [
+  "normalOrderTokenCounts": [
     {
       "id": "BUILD",
-      "normalCount": 2,
-      "specialCount": 1
+      "value": 2
     },
     {
       "id": "MOBILIZE",
-      "normalCount": 2,
-      "specialCount": 1
+      "value": 2
     },
     {
       "id": "RESEARCH",
-      "normalCount": 2,
-      "specialCount": 1
+      "value": 2
+    }
+  ],
+  "specialOrderTokenCounts": [
+    {
+      "id": "BUILD",
+      "value": 1
+    },
+    {
+      "id": "MOBILIZE",
+      "value": 1
+    },
+    {
+      "id": "RESEARCH",
+      "value": 1
     }
   ]
 }

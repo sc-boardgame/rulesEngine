@@ -55,13 +55,16 @@ public final class Decider {
             return new DecideOutcome.Refused(
                     new Rejection.NoFriendlyPresence(place.planet(), RuleId.PLAN_BG_040));
         }
-        int placed = placedCount(state, place.player(), place.type());
-        int max = catalog.orderTokens().get(place.type()).normalCount();
+        // Command has no way to request a special order yet — SPO-BG-*/SPO-BW-* placement and
+        // the R&D-module gate land at M10/M12.
+        boolean special = false;
+        int placed = placedCount(state, place.player(), place.type(), special);
+        int max = catalog.normalOrderTokenCounts().get(place.type());
         if (placed >= max) {
             return new DecideOutcome.Refused(
                     new Rejection.OrderTypeExhausted(place.type(), RuleId.PLAN_BG_015));
         }
-        OrderId id = new OrderId(place.player(), place.type(), placed);
+        OrderId id = new OrderId(place.player(), place.type(), special, placed);
         int stackIndex = stackHeight(state, place.planet());
         return new DecideOutcome.Decided(List.of(new Event.OrderPlaced(id, place.planet(), stackIndex)));
     }
@@ -81,15 +84,17 @@ public final class Decider {
     }
 
     /**
-     * How many of {@code player}'s tokens of {@code type} are currently placed (and thus both the
-     * next {@code OrderId}'s index and, against {@code Catalog.orderTokens}, whether any are left
-     * to place — {@code RuleId.PLAN_BG_015}) — a pure count over {@code state.orders()}, not a
-     * minted counter: order tokens return to a player's unused pile once executed (leaving the
-     * map), so a freed index/slot is naturally reused by whichever token is placed next.
+     * How many of {@code player}'s tokens of {@code (type, special)} are currently placed (and
+     * thus both the next {@code OrderId}'s index and, against {@code Catalog}'s per-pool token
+     * counts, whether any are left to place — {@code RuleId.PLAN_BG_015}) — a pure count over
+     * {@code state.orders()}, not a minted counter: order tokens return to a player's unused pile
+     * once executed (leaving the map), so a freed index/slot is naturally reused by whichever
+     * token is placed next. The normal and special pools of the same {@code type} are tracked
+     * independently, since they're physically distinct tokens ({@link OrderId#special}).
      */
-    private static int placedCount(GameState state, PlayerId player, OrderType type) {
+    private static int placedCount(GameState state, PlayerId player, OrderType type, boolean special) {
         return (int) state.orders().keySet().stream()
-                .filter(id -> id.owner().equals(player) && id.type() == type)
+                .filter(id -> id.owner().equals(player) && id.type() == type && id.special() == special)
                 .count();
     }
 

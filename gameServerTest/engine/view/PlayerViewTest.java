@@ -51,7 +51,7 @@ class PlayerViewTest {
     void aFreshlyBootstrappedViewAgreesWithTheRedactedEventHistory() {
         GameState state = GameStateFixtures.twoPlayerMidGame();
         Event.OrderPlaced placed = new Event.OrderPlaced(
-                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, 0), GameStateFixtures.CHAR, 0);
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR, 0);
 
         RedactedEvent.OrderPlaced fromEvent =
                 (RedactedEvent.OrderPlaced) EventRedactor.redact(placed, GameStateFixtures.RAYNOR);

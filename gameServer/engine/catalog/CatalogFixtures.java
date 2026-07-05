@@ -42,9 +42,14 @@ public final class CatalogFixtures {
                         TARSONIS, new PlanetDef(TARSONIS, "Tarsonis", 4)
                 ),
                 Map.of(
-                        OrderType.BUILD, new OrderTokenDef(OrderType.BUILD, 2, 1),
-                        OrderType.MOBILIZE, new OrderTokenDef(OrderType.MOBILIZE, 2, 1),
-                        OrderType.RESEARCH, new OrderTokenDef(OrderType.RESEARCH, 2, 1)
+                        OrderType.BUILD, 2,
+                        OrderType.MOBILIZE, 2,
+                        OrderType.RESEARCH, 2
+                ),
+                Map.of(
+                        OrderType.BUILD, 1,
+                        OrderType.MOBILIZE, 1,
+                        OrderType.RESEARCH, 1
                 )
         );
     }
