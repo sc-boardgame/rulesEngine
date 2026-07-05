@@ -337,11 +337,19 @@ public record WorkerPool(
     int unavailable,
     Map<ResourceCardId, Integer> working
 ) {}
+
+public enum BuildingType { FIRST, SECOND, THIRD }
 ```
 
 `buildingLevels`/`moduleCounts` are counts, not id-keyed maps, per principle 3 above: a
 base-game Building or Module is never individually targeted apart from its type, so there's
 nothing an id would buy beyond bookkeeping the count already gives for free.
+
+`BuildingType` is named by ordinal track position (`BLG-BG-010`'s "three different building
+types", `BLG-BG-020`'s own "first, second, or third" level naming) rather than by real name —
+the per-faction building names ("Command Center" and friends) are Faction Sheet data not yet
+transcribed anywhere this engine reads from. This is a placeholder until M10 (`BLG-BG-*`) models
+real per-faction building data.
 
 ### Card
 
@@ -402,7 +410,7 @@ it isn't stored — see below).
 ```java
 public record Planet(
     PlanetId id,
-    PlayerId inPlayerHand,
+    Optional<PlayerId> inPlayerHand,
     List<Depletion> depletion
 ) {}
 
@@ -427,6 +435,14 @@ calls out. `connectorSides` is deliberately absent: which sides of a planet have
 derivable from `routes` plus the planet's catalog entry, so storing it separately would be
 redundant state (principle 4).
 
+`inPlayerHand` is `Optional` because it's genuinely nullable: a drawn-but-not-yet-placed planet
+is held by exactly one player during the two-round placement dance (`GAL-BG-010`…`070`), but
+every planet reachable outside of Setup holds no one. Since `java.util.Optional` isn't itself
+`Serializable`, the implementation backs both this field and `ResourceCard.owner` below with a
+private serialization-proxy record (`writeReplace`/`readResolve`) that swaps `Optional<PlayerId>`
+for a nullable `PlayerId` on the wire — the standard serialization-proxy pattern — so the public
+accessor type stays `Optional<PlayerId>` as sketched here.
+
 ### `Resource Card`
 
 ```java
@@ -441,6 +457,9 @@ public record ResourceCard(AreaResourceCardId id, Optional<PlayerId> owner) {}
 `PermanentResourceId` carries `owner` directly, so it needs no catalog lookup for ownership and
 no `GameState` entry at all — it only ever appears as a key in `WorkerPool.working`. Only its
 `resourceType` (mineral/gas) resolves via catalog.
+
+`owner` is `Optional` because an area's Resource card genuinely starts unclaimed; see the
+serialization-proxy note under `Planet` above — the same pattern applies here.
 
 ### `Event Card`
 
