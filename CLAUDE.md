@@ -33,52 +33,25 @@ the relevant section (e.g. "`architecture.md §5`") rather than inventing a new 
 
 ## Current status
 
-**M3 complete — the Planning Phase runs end to end: real face-down order placement, hidden-info
-redaction, and the first `engine.query` content; M4 (the Execution Phase) is next.** The M2 `Pass`
-walking skeleton is superseded (not extended): `Command.PlaceOrder(player, planet, type)`,
-`Event.OrderPlaced(id, owner, planet, type, stackPosition)`, and `InputRequest.AwaitOrderPlacement`
-replace `Pass`/`TurnPassed`/`AwaitTurnAction`, and `Rejection.NoFriendlyPresence` joins the typed
-hierarchy. No new `Frame` type: the `PhaseFrame`'s `pending` is seeded with the flat 8-turn cycle
-`[p1,p2,…]` and `pending.minus(player)` cycles it (four orders each, PLAN-BG-010/020). New entity
-IDs are minted deterministically from a monotonic `long nextOrderSeq` on `GameState` — `Decider`
-reads it (`"o"+seq`), `Applier` bumps it (the convention every future created-entity kind reuses).
-`Decider.decide` now evaluates a placement: wrong player → `NotActivePlayer` (RND-BG-030),
-`SPECIAL_*` → `UnexpectedCommand` (out of scope until M4, PLAN-BG-010), off-presence →
-`NoFriendlyPresence` (PLAN-BG-040), else `OrderPlaced` with `stackPosition` = current stack size,
-plus a paired `PhaseAdvanced` when the placement empties `pending`. `Applier.apply` owns the entity
-writes too now: it records the `Order`, appends it on top of the planet's `OrderStack`
-(PLAN-BG-050/080), bumps the counter, and cycles the turn; `applyPhaseAdvanced` is **phase-aware**
-and **parks** at the Execution boundary (pushes the new `PhaseFrame` only — no `TurnFrame`, no open
-request; Execution's turn structure is M4). `engine.query.OrderPlacement` (the package's first
-content) supplies the pure presence/adjacency reads (`hasPresence`/`isAdjacent`/`canPlaceOrder`,
-PLAN-BG-040) that both `Decider` and `LegalCommands` call through. `decide`'s internal
-cascade-loop is still **deliberately not built** — no M3 rule needs it (M6's shuffles at the
-earliest). The view projector now earns its keep: distinct **redacted view types** in
-`engine.view` (`OrderView`/`EventView`, chosen over Optional-nulled canonical records per
-`architecture.md` §6) — `PlayerView` exposes the public entity maps plus a redacted
-`PMap<OrderId, OrderView>` whose `face` is present iff the viewer owns the token (PLAN-BG-030/060),
-and `ViewProjector.redact` / `Engine.redact` produce per-player `EventView` deltas; `reduce` still
-returns full canonical events (log/applier truth), redaction is a separate on-the-way-out step.
-View types are **not** `Serializable` (`Optional` isn't, and views are transient projections, not
-persisted state). The whole thing is driven from the `twoPlayerPlanningStart()` fixture.
+**Architecture reset — no engine code is implemented yet; M0 is next.** The shipped M0–M3
+implementation (91 tests, real Planning-Phase order placement and view-projector redaction) was
+deliberately deleted: its `GameState` shape had been AI-modeled without the user in the loop, and
+a full redesign session settled a different, finalized shape, now folded into `architecture.md
+§4`/`§5` (flattened `GameState` with no `Entities` wrapper, catalog-bound ids that are never
+minted at runtime, a narrower `Flow` with no `activePlayer`/`phase`/`InputRequest`, `Ruleset` and
+`CardId`/`CardDef` given their own sections). `architecture.md` and `implementation-plan.md` were
+rewritten to match this shape throughout, so the two documents and the (now-empty) codebase agree
+with each other again.
 
-`./gradlew verify` is green (91 tests): layered per the plan — `decide` unit tests per rule ID
-(presence/adjacency placement, off-presence/wrong-player/`SPECIAL_*` rejections, stacking,
-8th-order phase advance), the `legalCommands` property test (offered⇔accepted +
-"serializable-and-reloadable after every command" across a full 8-placement game), `Applier` fold
-tests (order added / stack appended / counter bumped / turn cycled / parking `PhaseAdvanced`),
-a **golden 8-command replay** to a known final state (exact event stream, both stacks correct,
-parked at Execution, `Rng` carried untouched — first real consumption is M6's shuffle), and view
-tests that fail if redaction were a passthrough. Serialization round-trips cover every new
-persisted shape. Coverage now lights up exactly **RND-BG-020/030** plus **PLAN-BG-010/020/030/040/
-050/060/080** — 9/345 implemented+tested. The Brood War entity maps (installations, leadership,
-guard tokens) remain deferred to M12. The immediate next step is **M4 — the Execution Phase** per
-`implementation-plan.md` §4 (revealing and resolving the parked order stacks top-first).
+What survives from the deleted implementation, because it never referenced the superseded shape:
+the `RuleId` traceability registry, the rule-coverage dashboard generator, the `rules.md`-parsing
+tests (`engine.rules`), and the seeded `Prng` stepper plus the `Rng(seed, state)` record it steps
+(`engine.rng`, `engine.state.Rng`) — `Rng`'s shape is unchanged by the redesign, so it's the one
+file left in `engine.state` until M1 rebuilds the rest of that package from scratch.
 
-The M0 scaffolding remains: the Gradle project (Java 21, JUnit 5, PCollections) builds green,
-the `architecture.md §10` package skeleton exists as documented `package-info.java` files, the
-`RuleId` traceability registry + coverage dashboard are live, and verification runs **locally**
-(no cloud CI) via the `verify` Gradle task and the git pre-push hook.
+`./gradlew verify` is green with only that kept tooling present, and the rule-coverage dashboard
+correctly reports **0/345** rule IDs implemented and tested — the honest starting line for the
+next "go implement M0" run, per the orchestration workflow below.
 
 ## Tech stack (decided)
 
@@ -145,7 +118,10 @@ Java sources live under `gameServer/` (per `architecture.md §10`):
 ```
 gameServer/
   engine/
-    state/         records: GameState, Entities, Flow, Rng, Ruleset, Visibility, entity records
+    state/         records: GameState, Flow, Rng, Ruleset, Player, Unit, Order, Base, Transport,
+                   Planet, NavigationRoute, ResourceCard, EventCard, CardId, entity ids
+    catalog/       static, non-serialized per-faction/unit/card/planet/technology definitions
+                   (CardDef, UnitDef, PlanetDef, ...), referenced by id from state
     command/       sealed Command hierarchy + typed Rejection
     event/         sealed Event hierarchy (the deltas)
     reduce/        Decider (decide: rule evaluation -> events|rejection) + Applier (apply: the
@@ -159,9 +135,10 @@ gameServer/
   persistence/     command log + in-memory state-stack cache (behind the facade)
 ```
 
-Dependency direction: `reduce` depends on `rules`, `query`, `effect`; `rules` and `query`
-depend only on `state`; `effect` handlers depend on `state` + `query` + `rules`. Nothing
-depends on `persistence` or `view` except the facade. Entities never depend on anything.
+Dependency direction: `reduce` depends on `rules`, `query`, `effect`, `catalog`; `rules` and
+`query` depend only on `state` and `catalog`; `effect` handlers depend on `state` + `catalog` +
+`query` + `rules`. Nothing depends on `persistence` or `view` except the facade. Entities never
+depend on anything; `catalog` depends on nothing.
 
 ## Build & test commands
 
