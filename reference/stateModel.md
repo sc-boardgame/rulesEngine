@@ -23,6 +23,7 @@ left untouched.
 record GameState(
     Flow flow,
     Rng rng,
+    Ruleset ruleset,
 
     Map<PlayerId, Player> players,
     Map<PlanetId, Planet> planets,
@@ -116,6 +117,55 @@ steps it — the resulting snapshot rides forward on whichever event reports the
 produced, so applying that event is just installing the snapshot, never calling the generator
 itself.
 
+## Ruleset
+
+```java
+record Ruleset(boolean broodWar, Set<Variant> variants) {}
+
+enum Variant {
+    GALACTIC_CONQUEST,           // VAR-BG-010..040
+    TEAM_PLAY,                   // VAR-BG-050..140
+    RANDOMIZED_FACTIONS,         // VAR-BW-160 (Brood War optional)
+    DISPOSABLE_SPECIAL_ORDERS,   // VAR-BW-170 (Brood War optional)
+    MORE_STARTING_PLANET_TOKENS, // VAR-BW-180 (Brood War optional)
+    LARGER_GALAXY,               // VAR-BW-185 (Brood War optional)
+    NO_LEADERSHIP_CARDS,         // VAR-BW-190 (Brood War optional)
+    SURVIVAL,                    // VAR-BW-200 (Brood War game mode)
+    SCENARIO                     // SCEN-BW-* (Brood War game mode)
+}
+```
+
+Resolved open gap. `reference/rules.md` interleaves base-game text that is struck through but
+still governs base-only play with the Brood War rule that supersedes it — e.g. `SPO-BG-020`/
+`SPO-BG-030` (special-order placement gated by R&D modules, no special orders in round 1) versus
+`SPO-BW-025`/`SPO-BW-035` (any number of special orders, gated instead by the Special Order Pool).
+Which text governs is not derivable from anything else in state — it is a choice made once, at
+game creation, exactly like a real table deciding "are we playing with the expansion" before the
+first card is dealt. `decide` must read it on every command that touches a superseded rule, and
+re-folding the command log must resolve it the same way every time, so it has to be a stored,
+replayed fact rather than an argument passed in from outside — the same reasoning that puts `rng`
+in state rather than treating it as an ambient service.
+
+`ruleset` sits as a top-level sibling of `flow` and `rng`, not nested inside `Flow`: unlike
+`round`/`firstPlayer`/`turnOrder`/`stack`, it never changes once the game starts, so it shares no
+lifecycle with the fields `Flow` groups together — unlike `rng`, which is also a fixed-since-creation
+choice in the sense that a game commits to a seed once but steps its `state` field on nearly every
+random rule; `ruleset`'s fields never step at all, they are read-only for the life of the game (a
+sibling of `rng` for the same "orthogonal to control flow" reason `rng` itself isn't nested in
+`Flow`).
+
+`broodWar` is a plain `boolean` rather than folded into `variants` because it isn't optional in the
+same sense — it's the base ruleset switch every `-BG-`/`-BW-` supersede pair in `rules.md` keys off,
+whereas `variants` are all genuinely optional add-ons layered on top of whichever base is chosen.
+`variants` is a `Set` because multiple can combine (`VAR-BG-040`: Galactic Conquest plus Team Play).
+Two constraints from `rules.md` are deliberately **not** encoded in the type — `VAR-BW-210`
+(`SURVIVAL`/`SCENARIO` can't combine with each other or with the `VAR-BW-160`..`190` optional
+rules, and `broodWar` must be `true` for any `VAR-BW-*` flag to be set at all) — these are exactly
+the kind of cross-field legality `decide`/setup validation exists to check, the same way an
+`Order`'s legality is a query over state rather than a type-level guarantee; a `Ruleset` value that
+violates them is illegal input, not an unrepresentable one, consistent with how the rest of this
+model prefers plain data plus a validating predicate over an over-constrained type.
+
 ## Player
 
 ```java
@@ -138,6 +188,53 @@ record WorkerPool(
     Map<ResourceCardId, Integer> working
 ) {}
 ```
+
+## Card
+
+```java
+record CardId(int index) {}
+```
+
+Resolved open gap. `CardId` was already used throughout `Player` (`combatCardDrawPile`, `hand`,
+`discardPile`, `technologyDeck`, `playAreaTechnologies`) but never given its own section. It is a
+direct, opaque catalog key — every Combat and Technology card is individually unique (no two
+cards share identical printed values, even when several carry the same printed name), so `CardId`
+resolves through the static card catalog to a `CardDef` (catalog data, not modeled here: cost,
+combat values, printed name, ability text). This is the same id/catalog split as `Unit`/`Order`/
+`Base`/`Transport`, and it needs no `GameState` map of its own for the same reason noted in
+"Id & ownership conventions" above: ownership isn't id-bound for these cards, it's expressed by
+which player's zone currently holds the id, so the id only ever appears as an element of the
+`List`/`Set<CardId>` fields already on `Player` — there is nothing left for a top-level
+`Map<CardId, Card>` to hold. (Contrast `EventCard`, which does need one, because two of its
+locations belong to no player.)
+
+`CardDef` carries a `techName` field — the printed name shared by every card of a named technology
+(e.g. every "Battlecruiser" Technology card). It is a **non-implying bundling tag**: `RCH-BG-050`'s
+"buy one technology, gain all Technology cards of that same name" is the only rule allowed to key
+off it. Nothing else may infer shared behavior from two cards having the same `techName` — same
+name never implies same cost, combat values, or effect text, so no code should group cards by it
+for any other purpose.
+
+```java
+// Catalog data (part of CardDef, not GameState) — sketched here because RCH-BG-060's purchase
+// handler branches on it directly.
+sealed interface TechnologyOutcome {
+    record JoinsCombatDeck() implements TechnologyOutcome {}
+    record PermanentPlayAreaEffect() implements TechnologyOutcome {}
+}
+```
+
+A purchased Technology card's `CardDef` carries one `TechnologyOutcome`, mirroring how
+`EventCardLocation` (below) is a sealed interface rather than a boolean, because "how do I file
+this card" is exactly a two-way sum type, not a flag: `RCH-BG-060` defaults every purchased
+Technology card to `JoinsCombatDeck` (moved into `Player.combatCardDrawPile`, shuffled in per
+`RCH-BG-070`, and thereafter indistinguishable from a plain Combat card) **unless the technology
+instructs otherwise**, in which case it is `PermanentPlayAreaEffect` and moves into
+`Player.playAreaTechnologies` instead, face-up, never entering the Combat deck at all. This is
+catalog data, not state, because it's a fixed printed fact about the card ("this technology is
+permanent") true regardless of which game it's played in — only *which* `CardId`s a player has
+purchased (and therefore which zone holds them right now) is per-game state, already captured by
+`Player`'s existing fields.
 
 ## Unit
 
