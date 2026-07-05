@@ -167,4 +167,105 @@ class DeciderTest {
                         new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR)),
                 decided.events());
     }
+
+    /** {@code RuleId.RND_BG_030}: placement is a Planning-Phase-only act. */
+    @Test
+    void placingAnOrderOnceTheExecutionPhaseHasStartedIsRefused() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.RESEARCH, GameStateFixtures.CHAR));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.WrongPhase(RuleId.RND_BG_030), refused.rejection());
+    }
+
+    /** {@code RuleId.RND_BG_040}: executing an order requires the Execution Phase to have started. */
+    @Test
+    void executingAnOrderBeforeTheExecutionPhaseHasStartedIsRefused() {
+        GameState state = GameStateFixtures.twoPlayerMidGame(); // still Planning
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.ExecuteOrder(GameStateFixtures.KERRIGAN,
+                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.WrongPhase(RuleId.RND_BG_040), refused.rejection());
+    }
+
+    /** Same {@code RuleId.RND_BG_040} guard, exercised against an empty stack (before any order is placed at all). */
+    @Test
+    void executingAnOrderBeforeAnyOrderHasBeenPlacedIsRefused() {
+        GameState state = GameStateFixtures.twoPlayerRoundStart(); // stack: empty
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.ExecuteOrder(GameStateFixtures.KERRIGAN,
+                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.WrongPhase(RuleId.RND_BG_040), refused.rejection());
+    }
+
+    /** {@code RuleId.EXEC_BG_010}/{@code RuleId.EXEC_BG_020}: the current player's top-of-stack order may execute. */
+    @Test
+    void theExecutionFramesCurrentPlayerMayExecuteTheirTopOfStackOrder() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // current: KERRIGAN, top of CHAR: index 3
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.ExecuteOrder(GameStateFixtures.KERRIGAN,
+                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3)));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.OrderExecuted(
+                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3), GameStateFixtures.CHAR)),
+                decided.events());
+    }
+
+    /** {@code RuleId.EXEC_BG_010}: acting out of turn is refused even with a genuinely executable order. */
+    @Test
+    void aPlayerActingOutOfTurnIsRefused() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // current: KERRIGAN
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.ExecuteOrder(GameStateFixtures.RAYNOR,
+                        new OrderId(GameStateFixtures.RAYNOR, OrderType.BUILD, false, 3)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.NotYourTurn(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR, RuleId.EXEC_BG_010),
+                refused.rejection());
+    }
+
+    /** {@code RuleId.EXEC_BG_020}: a buried order cannot execute until the ones above it are gone. */
+    @Test
+    void aBuriedOrderCannotBeExecutedUntilTheOnesAboveItAreGone() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // top of CHAR: index 3; index 2 buried beneath it
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.ExecuteOrder(GameStateFixtures.KERRIGAN,
+                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 2)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.OrderNotExecutable(
+                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 2), RuleId.EXEC_BG_020),
+                refused.rejection());
+    }
+
+    /** {@code RuleId.EXEC_BG_020}: a player may only execute his own orders, even on his own turn. */
+    @Test
+    void aPlayerMayNotExecuteAnotherPlayersOrderEvenWhileCurrent() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // current: KERRIGAN; top of TARSONIS: Raynor's index 3
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.ExecuteOrder(GameStateFixtures.KERRIGAN,
+                        new OrderId(GameStateFixtures.RAYNOR, OrderType.BUILD, false, 3)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.OrderNotExecutable(
+                        new OrderId(GameStateFixtures.RAYNOR, OrderType.BUILD, false, 3), RuleId.EXEC_BG_020),
+                refused.rejection());
+    }
 }

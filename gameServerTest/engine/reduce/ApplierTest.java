@@ -1,11 +1,14 @@
 package engine.reduce;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import engine.event.Event;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.GameStateBuilder;
 import engine.state.GameStateFixtures;
 import engine.state.Order;
 import engine.state.OrderId;
@@ -50,8 +53,13 @@ class ApplierTest {
         assertEquals(TreePVector.singleton(id), next.orderStacks().get(GameStateFixtures.CHAR));
     }
 
+    /**
+     * {@code RuleId.EXEC_BG_010}: fixes Gap 1 (m4-build-order-plan.md) — the last placement of
+     * the round no longer leaves the flow stack empty; it pushes the first {@code
+     * Frame.ExecutionFrame}, naming {@code turnOrder}'s first player as current.
+     */
     @Test
-    void theLastPendingPlacementPopsThePlanningFrame() {
+    void theLastPendingPlacementPushesTheExecutionFrame() {
         GameState state = GameStateFixtures.twoPlayerMidGame(); // pending: 7 remaining, head RAYNOR
         for (var player : java.util.List.of(
                 GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR,
@@ -64,7 +72,9 @@ class ApplierTest {
         GameState next = Applier.apply(state, new Event.OrderPlaced(
                 new OrderId(GameStateFixtures.RAYNOR, OrderType.BUILD, false, 100), GameStateFixtures.CHAR));
 
-        assertTrue(next.flow().stack().isEmpty());
+        assertEquals(1, next.flow().stack().size());
+        Frame.ExecutionFrame executionFrame = assertInstanceOf(Frame.ExecutionFrame.class, next.flow().stack().get(0));
+        assertEquals(GameStateFixtures.KERRIGAN, executionFrame.current());
     }
 
     @Test
@@ -93,5 +103,90 @@ class ApplierTest {
         assertEquals(state.ruleset(), next.ruleset());
         assertEquals(state.players(), next.players());
         assertEquals(state.units(), next.units());
+    }
+
+    /**
+     * {@code RuleId.EXEC_BG_030}: executing an order removes it from {@code GameState.orders} and
+     * pops it off its planet's stack, revealing the next order below.
+     */
+    @Test
+    void executingAnOrderRemovesItAndRevealsTheNextBelow() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // CHAR bottom-to-top: index 0,1,2,3
+
+        GameState next = Applier.apply(state, new Event.OrderExecuted(
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3), GameStateFixtures.CHAR));
+
+        assertFalse(next.orders().containsKey(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3)));
+        assertEquals(
+                TreePVector.from(java.util.List.of(
+                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0),
+                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 1),
+                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 2))),
+                next.orderStacks().get(GameStateFixtures.CHAR));
+    }
+
+    @Test
+    void executingTheLastOrderOnAPlanetLeavesAnEmptyStackThere() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase();
+        for (int i = 3; i >= 1; i--) {
+            state = Applier.apply(state, new Event.OrderExecuted(
+                    new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, i), GameStateFixtures.CHAR));
+        }
+
+        GameState next = Applier.apply(state, new Event.OrderExecuted(
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR));
+
+        assertTrue(next.orderStacks().get(GameStateFixtures.CHAR).isEmpty());
+    }
+
+    /** {@code RuleId.EXEC_BG_010}: execution hands the cursor to the next player in {@code turnOrder}. */
+    @Test
+    void executionAdvancesTheCursorToTheNextPlayerInTurnOrder() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // current: KERRIGAN
+
+        GameState next = Applier.apply(state, new Event.OrderExecuted(
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3), GameStateFixtures.CHAR));
+
+        Frame.ExecutionFrame executionFrame = assertInstanceOf(Frame.ExecutionFrame.class, next.flow().stack().get(0));
+        assertEquals(GameStateFixtures.RAYNOR, executionFrame.current());
+    }
+
+    /**
+     * {@code RuleId.EXEC_BG_080}: once a player has no orders left at all, he's never obstructed
+     * — his turn is simply skipped, with no obstruction logic (that's {@code EXEC-BG-070}, M4.3
+     * scope) involved.
+     */
+    @Test
+    void aPlayerWithNoOrdersLeftIsSkippedWithoutObstructionLogic() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.CHAR, 3)
+                .stack(new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN))
+                .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR)
+                .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 1), GameStateFixtures.CHAR)
+                .build(); // Raynor already has zero orders left; only Kerrigan has any remaining
+
+        GameState next = Applier.apply(state, new Event.OrderExecuted(
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 1), GameStateFixtures.CHAR));
+
+        Frame.ExecutionFrame executionFrame = assertInstanceOf(Frame.ExecutionFrame.class, next.flow().stack().get(0));
+        assertEquals(GameStateFixtures.KERRIGAN, executionFrame.current(),
+                "Raynor has no orders left at all, so EXEC-BG-080 skips straight back to Kerrigan");
+    }
+
+    @Test
+    void applyingOrderExecutedNeverMutatesTheInputState() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase();
+        var originalOrders = state.orders();
+        var originalOrderStacks = state.orderStacks();
+        Frame originalFrame = state.flow().stack().get(0);
+
+        Applier.apply(state, new Event.OrderExecuted(
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3), GameStateFixtures.CHAR));
+
+        assertEquals(originalOrders, state.orders());
+        assertEquals(originalOrderStacks, state.orderStacks());
+        assertEquals(originalFrame, state.flow().stack().get(0));
     }
 }

@@ -1,6 +1,7 @@
 package engine.command;
 
 import engine.rules.RuleId;
+import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
@@ -13,7 +14,9 @@ public sealed interface Rejection {
 
     /**
      * {@code actual} tried to place an order while the Planning Phase's turn schedule
-     * ({@code RuleId.PLAN_BG_020}) is still awaiting {@code expected}.
+     * ({@code RuleId.PLAN_BG_020}) is still awaiting {@code expected}, or tried to execute an
+     * order out of turn while the Execution Phase's cursor ({@code RuleId.EXEC_BG_010}) is still
+     * awaiting {@code expected}.
      */
     record NotYourTurn(PlayerId expected, PlayerId actual, RuleId rule) implements Rejection {
     }
@@ -24,5 +27,20 @@ public sealed interface Rejection {
 
     /** {@code player} has no unused {@code type} tokens left to place this round ({@code RuleId.PLAN_BG_015}). */
     record OrderTypeExhausted(OrderType type, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * A command was submitted for a phase other than the one {@code Flow.stack()}'s root frame
+     * says is active — e.g. {@code PlaceOrder} once the Execution Phase has started ({@code
+     * RuleId.RND_BG_030}), or {@code ExecuteOrder} before it has ({@code RuleId.RND_BG_040}).
+     */
+    record WrongPhase(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code order} is not currently the visible, top-of-stack token on its planet, or does not
+     * belong to the acting player ({@code RuleId.EXEC_BG_020}).
+     */
+    record OrderNotExecutable(OrderId order, RuleId rule) implements Rejection {
     }
 }

@@ -48,6 +48,23 @@ public final class GameStateFixtures {
         return baseTwoPlayerSetup().build();
     }
 
+    /**
+     * A two-player mid-round-1 Execution Phase snapshot (M4.2, {@code EXEC-BG-*}): each of
+     * Kerrigan's/Raynor's four Build orders already sits on their own home planet's stack, LIFO
+     * (bottom-to-top: index 0 through 3, so index 3 — the last one "placed" — is on top of each
+     * stack), keeping every player's own top-of-stack order reachable without ever obstructing
+     * the other ({@code EXEC-BG-070} obstruction is M4.3 scope, deliberately not exercised here).
+     * {@code ExecutionFrame.current} starts at Kerrigan, {@code turnOrder}'s first player.
+     */
+    public static GameState twoPlayerExecutionPhase() {
+        GameStateBuilder builder = baseTwoPlayerSetup().stack(new Frame.ExecutionFrame(KERRIGAN));
+        for (int i = 0; i < 4; i++) {
+            builder.order(new OrderId(KERRIGAN, OrderType.BUILD, false, i), CHAR);
+            builder.order(new OrderId(RAYNOR, OrderType.BUILD, false, i), TARSONIS);
+        }
+        return builder.build();
+    }
+
     private static GameStateBuilder baseTwoPlayerSetup() {
         RouteId charToTarsonis = new RouteId(0);
         BaseId kerriganBase = new BaseId(KERRIGAN, 0);

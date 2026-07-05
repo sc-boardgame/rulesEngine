@@ -33,7 +33,7 @@ the relevant section (e.g. "`architecture.md §5`") rather than inventing a new 
 
 ## Current status
 
-**M0, M1, M2, and M3 done; M4 is next.** After the architecture reset (M0–M3's old implementation
+**M0–M3 done; M4.2 done (of M4's six sub-milestones); M4.1/M4.3–M4.6 next.** After the architecture reset (M0–M3's old implementation
 deleted and redesigned into the flattened `GameState` now in `architecture.md §4`/`§5`), M0 stood
 up the package skeleton, M1 filled in the whole `GameState` data model as dumb, serializable,
 ID-keyed records — `Flow`/`Frame`, `Ruleset`/`Variant`, `Player`/`WorkerPool`, `Unit`/`Order`/
@@ -105,9 +105,39 @@ exactly the same regardless (`SPO-BW-025` places special orders into the same pe
 normal ones); only what happens to a token *after* it executes is new BW scope, untouched by this
 change.
 
-`./gradlew verify` is green (52 tests) and the rule-coverage dashboard still reports **10/346**
-rule IDs implemented and tested (`PLAN-BG-010/015/020/030/040/050/060/080`, `CORE-BG-030/050`) — the
-first real movement off zero, per the milestone workflow below.
+`./gradlew verify` was green (52 tests) with the rule-coverage dashboard at **10/346** rule IDs
+implemented and tested (`PLAN-BG-010/015/020/030/040/050/060/080`, `CORE-BG-030/050`) at the close
+of M3 — the first real movement off zero, per the milestone workflow below.
+
+**M4.2 — ExecutionFrame skeleton & bare order execution** (`EXEC-BG-010/020/030/040/080`; full
+detail and rationale in `m4-build-order-plan.md`, run out of sequence relative to M4.1 since the
+two sub-milestones are independent and M4.1 needs a real per-faction cost source not yet on hand)
+is done. `Frame` gained `ExecutionFrame(current: PlayerId)` — a cursor-only record per
+`architecture.md §5`'s already-stated intent, with "who still has orders" answered by a new pure
+query (`engine.query.ExecutionTurnQuery`) over `GameState.orders`, never a stored roster. This also
+closed Gap 1 the M4 planning doc flagged: `Applier.applyOrderPlaced`'s last fold of the Planning
+Phase (once `PlanningFrame.pending` empties) now pushes the first `ExecutionFrame` — naming
+`turnOrder`'s first player current — instead of leaving `Flow.stack()` empty, which would have
+violated `GameState`'s own "root frame is always present" invariant. `Command.ExecuteOrder(player,
+order)` and `Event.OrderExecuted(order, planet)` round out the Execution Phase's turn cycle
+(`EXEC-BG-010` turn order, `EXEC-BG-020` top-of-stack-only, `EXEC-BG-030` reveal-and-return);
+`Decider` also gained a `Rejection.WrongPhase` check on both `PlaceOrder` and `ExecuteOrder` now
+that two frame shapes coexist on the stack (`Decider.expectedPlacer`'s old hard cast to
+`PlanningFrame` would otherwise throw once an `ExecutionFrame` is on top — flagged as a risk in the
+M4 planning doc and fixed here). `EXEC-BG-080` ("never obstructed once all four orders are
+executed") falls out of `ExecutionTurnQuery.nextTurn`'s cycle skipping any player with zero orders
+left at all; `EXEC-BG-070`'s real obstruction (orders remaining but none reachable) stays M4.3
+scope, deliberately unhandled here — this milestone's own fixture
+(`GameStateFixtures.twoPlayerExecutionPhase`) keeps every order on its owner's own planet stack
+precisely so no test scenario needs it yet. `EXEC-BG-040` ("passing is not allowed") holds by
+construction: `Command` has no Pass/skip variant during Execution at all. Executing an order is
+the second structurally distinct kind of event redaction, and the opposite of M3's: `EXEC-BG-030`
+means executing *reveals* the order, so `RedactedEvent.OrderExecuted` exposes owner, type, and
+planet in full to every viewer, unlike the face-down `RedactedEvent.OrderPlaced`.
+
+`./gradlew verify` is green (68 tests) and the rule-coverage dashboard now reports **17/346** rule
+IDs implemented and tested (adding `EXEC-BG-010/020/030/040/080` and the two phase-gating rules
+`Decider` needed, `RND-BG-030/040`, to M3's ten).
 
 ## Tech stack (decided)
 

@@ -4,10 +4,12 @@ import engine.catalog.Catalog;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
+import engine.query.ExecutionTurnQuery;
 import engine.query.OrderPlacementQuery;
 import engine.rules.RuleId;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.Order;
 import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.PlayerId;
@@ -37,14 +39,22 @@ public final class Decider {
     public static DecideOutcome decide(GameState state, Catalog catalog, Command command) {
         return switch (command) {
             case Command.PlaceOrder place -> decidePlaceOrder(state, catalog, place);
+            case Command.ExecuteOrder execute -> decideExecuteOrder(state, execute);
         };
     }
 
     /**
      * {@code PLAN-BG-020} turn order, then {@code PLAN-BG-040} placement legality, then
-     * {@code PLAN-BG-015}'s fixed per-type token supply.
+     * {@code PLAN-BG-015}'s fixed per-type token supply. Refused outright, before any of that, if
+     * the Execution Phase has already started ({@code RuleId.RND_BG_030}: placement is a
+     * Planning-Phase-only act) — the root frame is by then a {@code Frame.ExecutionFrame}, not a
+     * {@code Frame.PlanningFrame}.
      */
     private static DecideOutcome decidePlaceOrder(GameState state, Catalog catalog, Command.PlaceOrder place) {
+        PVector<Frame> stack = state.flow().stack();
+        if (!stack.isEmpty() && !(stack.get(0) instanceof Frame.PlanningFrame)) {
+            return new DecideOutcome.Refused(new Rejection.WrongPhase(RuleId.RND_BG_030));
+        }
         PlayerId expected = expectedPlacer(state);
         if (!expected.equals(place.player())) {
             return new DecideOutcome.Refused(
@@ -65,6 +75,28 @@ public final class Decider {
         }
         OrderId id = new OrderId(place.player(), place.type(), special, placed);
         return new DecideOutcome.Decided(List.of(new Event.OrderPlaced(id, place.planet())));
+    }
+
+    /**
+     * {@code RuleId.EXEC_BG_010} (must be the Execution Phase, and {@code execute.player()}'s
+     * turn) then {@code RuleId.EXEC_BG_020} ({@code execute.order()} must belong to {@code
+     * execute.player()} and currently be the visible, top-of-stack token on its planet).
+     */
+    private static DecideOutcome decideExecuteOrder(GameState state, Command.ExecuteOrder execute) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.ExecutionFrame executionFrame)) {
+            return new DecideOutcome.Refused(new Rejection.WrongPhase(RuleId.RND_BG_040));
+        }
+        if (!executionFrame.current().equals(execute.player())) {
+            return new DecideOutcome.Refused(
+                    new Rejection.NotYourTurn(executionFrame.current(), execute.player(), RuleId.EXEC_BG_010));
+        }
+        OrderId id = execute.order();
+        if (!id.owner().equals(execute.player()) || !ExecutionTurnQuery.isTopOfStack(state, id)) {
+            return new DecideOutcome.Refused(new Rejection.OrderNotExecutable(id, RuleId.EXEC_BG_020));
+        }
+        Order order = state.orders().get(id);
+        return new DecideOutcome.Decided(List.of(new Event.OrderExecuted(id, order.planet())));
     }
 
     /**

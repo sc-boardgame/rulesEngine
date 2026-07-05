@@ -1,6 +1,7 @@
 package engine.reduce;
 
 import engine.event.Event;
+import engine.query.ExecutionTurnQuery;
 import engine.state.Flow;
 import engine.state.Frame;
 import engine.state.GameState;
@@ -35,6 +36,7 @@ public final class Applier {
     private static GameState applyEvent(GameState state, Event event) {
         return switch (event) {
             case Event.OrderPlaced placed -> applyOrderPlaced(state, placed);
+            case Event.OrderExecuted executed -> applyOrderExecuted(state, executed);
         };
     }
 
@@ -48,7 +50,10 @@ public final class Applier {
      * ({@code RuleId.PLAN_BG_010}) minus the slot this placement just filled. If a
      * {@code PlanningFrame} is already on top, the placer (already validated by {@code decide} as
      * its {@code pending} head) is removed from it; once {@code pending} empties, all eight (four
-     * each, two players) placements are done and the frame pops.
+     * each, two players) placements are done and the frame is replaced by a fresh
+     * {@code Frame.ExecutionFrame} naming {@code turnOrder}'s first player as current ({@code
+     * RuleId.EXEC_BG_010}) — {@code GameState}'s root frame is always present, never an empty
+     * stack, so this transitions in place rather than popping to nothing.
      */
     private static GameState applyOrderPlaced(GameState state, Event.OrderPlaced event) {
         Flow flow = state.flow();
@@ -64,7 +69,8 @@ public final class Applier {
 
         PVector<Frame> newStack;
         if (pending.isEmpty()) {
-            newStack = stack.isEmpty() ? stack : stack.minus(0);
+            Frame executionFrame = new Frame.ExecutionFrame(flow.turnOrder().get(0));
+            newStack = stack.isEmpty() ? stack.plus(0, executionFrame) : stack.with(0, executionFrame);
         } else {
             Frame.PlanningFrame newFrame = new Frame.PlanningFrame(pending);
             newStack = stack.isEmpty() ? stack.plus(0, newFrame) : stack.with(0, newFrame);
@@ -83,6 +89,33 @@ public final class Applier {
                         withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack)),
                         newOrders),
                 newOrderStacks);
+    }
+
+    /**
+     * Removes the executed order from {@code GameState.orders} and pops it off {@code planet}'s
+     * stack in {@code orderStacks} ({@code RuleId.EXEC_BG_030}: the token "returns to the play
+     * area", revealing the next order below), then advances the {@code Frame.ExecutionFrame}'s
+     * {@code current} to the next player in {@code Flow.turnOrder} who still has orders left
+     * ({@code RuleId.EXEC_BG_010}/{@code RuleId.EXEC_BG_080} — via {@code
+     * ExecutionTurnQuery.nextTurn}, evaluated against the state with this order already removed).
+     */
+    private static GameState applyOrderExecuted(GameState state, Event.OrderExecuted event) {
+        OrderId id = event.order();
+        PlanetId planet = event.planet();
+
+        PMap<OrderId, Order> newOrders = state.orders().minus(id);
+        PVector<OrderId> existingStack = state.orderStacks().get(planet);
+        PVector<OrderId> updatedStack = existingStack.minus(existingStack.size() - 1);
+        PMap<PlanetId, PVector<OrderId>> newOrderStacks = state.orderStacks().plus(planet, updatedStack);
+
+        GameState afterRemoval = withOrderStacks(withOrders(state, newOrders), newOrderStacks);
+
+        Frame.ExecutionFrame executionFrame = (Frame.ExecutionFrame) state.flow().stack().get(0);
+        PlayerId next = ExecutionTurnQuery.nextTurn(afterRemoval, executionFrame.current());
+        PVector<Frame> newStack = state.flow().stack().with(0, new Frame.ExecutionFrame(next));
+
+        Flow flow = state.flow();
+        return withFlow(afterRemoval, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
 
     /** The flattened, repeating clockwise cycle of every placement in the round ({@code RuleId.PLAN_BG_020}). */

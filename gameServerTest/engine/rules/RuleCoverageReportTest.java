@@ -17,24 +17,29 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * the dashboard off zero: the Planning Phase's {@code PLAN-BG-*} rules plus the
  * {@code CORE-BG-030}/{@code CORE-BG-050} presence/adjacency predicates they depend on.
  * {@code PLAN-BG-015} (the fixed per-type order-token supply) was added post-M3, correcting a
- * gap in M3's original order-placement enforcement.
+ * gap in M3's original order-placement enforcement. M4.2 (m4-build-order-plan.md) adds the
+ * Execution Phase's {@code EXEC-BG-*} turn-taking rules plus the {@code RND-BG-030}/{@code
+ * RND-BG-040} phase-gating checks {@code Decider} needed once both a {@code PlanningFrame} and an
+ * {@code ExecutionFrame} shape exist.
  */
 class RuleCoverageReportTest {
 
-    /** Exactly what M3 implements and tests — every {@code RuleId.PLAN_BG_*}/{@code CORE_BG_0{3,5}0} citation. */
-    private static final Set<String> M3_RULES = Set.of(
+    /** Exactly what M3 + M4.2 implement and test — every {@code RuleId.*} citation so far. */
+    private static final Set<String> IMPLEMENTED_RULES = Set.of(
             "CORE-BG-030", "CORE-BG-050",
             "PLAN-BG-010", "PLAN-BG-015", "PLAN-BG-020", "PLAN-BG-030", "PLAN-BG-040",
-            "PLAN-BG-050", "PLAN-BG-060", "PLAN-BG-080");
+            "PLAN-BG-050", "PLAN-BG-060", "PLAN-BG-080",
+            "RND-BG-030", "RND-BG-040",
+            "EXEC-BG-010", "EXEC-BG-020", "EXEC-BG-030", "EXEC-BG-040", "EXEC-BG-080");
 
     @Test
-    void m3RulesAreImplementedAndTestedAndNothingElseIsYet() {
+    void m3AndM42RulesAreImplementedAndTestedAndNothingElseIsYet() {
         RuleCoverageReport.Coverage coverage = RuleCoverageReport.compute();
 
         assertEquals(346, coverage.total());
-        assertEquals(M3_RULES, coverage.implementedIds());
-        assertEquals(M3_RULES, coverage.testedIds());
-        assertEquals(346 - M3_RULES.size(), coverage.unimplementedCount());
+        assertEquals(IMPLEMENTED_RULES, coverage.implementedIds());
+        assertEquals(IMPLEMENTED_RULES, coverage.testedIds());
+        assertEquals(346 - IMPLEMENTED_RULES.size(), coverage.unimplementedCount());
     }
 
     @Test

@@ -1,5 +1,6 @@
 package engine.view;
 
+import engine.state.OrderType;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
 
@@ -17,5 +18,12 @@ public sealed interface RedactedEvent {
      * too but implicit in list order (see {@code PlayerView.orderStacks}), not a field here.
      */
     record OrderPlaced(PlayerId owner, PlanetId planet) implements RedactedEvent {
+    }
+
+    /**
+     * {@code EXEC-BG-030}: executing an order reveals it — {@code owner}, {@code type}, and
+     * {@code planet} are all public for every viewer, unlike a face-down {@code OrderPlaced}.
+     */
+    record OrderExecuted(PlayerId owner, OrderType type, PlanetId planet) implements RedactedEvent {
     }
 }

@@ -7,6 +7,7 @@ import engine.reduce.Applier;
 import engine.reduce.Decider;
 import engine.reduce.Decider.DecideOutcome;
 import engine.state.GameState;
+import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
@@ -52,12 +53,23 @@ public final class EngineImpl implements Engine {
 
     /**
      * Tries every candidate command shape and offers only those {@code decide} itself would
-     * accept — the same predicates, so the two can never drift apart (architecture.md §3). At M3
-     * that's every {@code (OrderType, PlanetId)} combination; planets are iterated in a
-     * deterministic (name) order rather than the backing map's own order.
+     * accept — the same predicates, so the two can never drift apart (architecture.md §3). Every
+     * {@code (OrderType, PlanetId)} combination is tried for {@code PlaceOrder} (M3; planets in
+     * deterministic name order), and every one of {@code player}'s own currently-placed orders is
+     * tried for {@code ExecuteOrder} (M4.2; deterministic {@code (type, special, index)} order) —
+     * {@code decide} itself rejects whichever of the two command shapes doesn't match the phase
+     * currently on top of the flow stack, so offering both unconditionally still yields exactly
+     * the legal set.
      */
     @Override
     public List<Command> legalCommands(GameState state, PlayerId player) {
+        List<Command> legal = new ArrayList<>();
+        legal.addAll(legalPlaceOrders(state, player));
+        legal.addAll(legalExecuteOrders(state, player));
+        return legal;
+    }
+
+    private List<Command> legalPlaceOrders(GameState state, PlayerId player) {
         List<PlanetId> planets = state.planets().keySet().stream()
                 .sorted(Comparator.comparing(PlanetId::name))
                 .toList();
@@ -69,6 +81,24 @@ public final class EngineImpl implements Engine {
                 if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                     legal.add(candidate);
                 }
+            }
+        }
+        return legal;
+    }
+
+    private List<Command> legalExecuteOrders(GameState state, PlayerId player) {
+        List<OrderId> candidateIds = state.orders().keySet().stream()
+                .filter(id -> id.owner().equals(player))
+                .sorted(Comparator.comparing(OrderId::type)
+                        .thenComparing(OrderId::special)
+                        .thenComparingInt(OrderId::index))
+                .toList();
+
+        List<Command> legal = new ArrayList<>();
+        for (OrderId id : candidateIds) {
+            Command candidate = new Command.ExecuteOrder(player, id);
+            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                legal.add(candidate);
             }
         }
         return legal;

@@ -72,7 +72,10 @@ class EngineTest {
 
     @Test
     void legalCommandsOffersExactlyWhatDecideWouldAccept() {
-        for (GameState state : List.of(GameStateFixtures.twoPlayerRoundStart(), GameStateFixtures.twoPlayerMidGame())) {
+        for (GameState state : List.of(
+                GameStateFixtures.twoPlayerRoundStart(),
+                GameStateFixtures.twoPlayerMidGame(),
+                GameStateFixtures.twoPlayerExecutionPhase())) {
             for (PlayerId player : List.of(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)) {
                 List<Command> offered = engine.legalCommands(state, player);
                 Set<Command> offeredSet = new HashSet<>(offered);
@@ -91,8 +94,33 @@ class EngineTest {
                         }
                     }
                 }
+
+                for (OrderId id : state.orders().keySet()) {
+                    Command candidate = new Command.ExecuteOrder(player, id);
+                    if (!offeredSet.contains(candidate)) {
+                        assertInstanceOf(ReduceResult.Refused.class, engine.reduce(state, candidate),
+                                "a command legalCommands did not offer must not be accepted by reduce");
+                    }
+                }
             }
         }
+    }
+
+    /**
+     * {@code RuleId.EXEC_BG_040}: passing is not allowed. {@code Command} has no Pass/skip variant
+     * during the Execution Phase at all, so a player with an executable order is offered nothing
+     * but that order — there is no legal way to decline it.
+     */
+    @Test
+    void legalCommandsNeverOffersAWayToDeclineAnExecutableOrder() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // current: KERRIGAN, top of CHAR: index 3
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+
+        assertEquals(
+                List.of(new Command.ExecuteOrder(GameStateFixtures.KERRIGAN,
+                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3))),
+                offered);
     }
 
     /**
@@ -134,13 +162,17 @@ class EngineTest {
     }
 
     /**
-     * The M3 proof-of-life: eight commands (four clockwise cycles between two players) fold to a
-     * state where the Planning Phase's flow stack has closed back to empty
-     * ({@code RuleId.PLAN_BG_010}), each player placed exactly four orders, and each planet's
-     * stack reflects the placement order ({@code RuleId.PLAN_BG_050}/{@code RuleId.PLAN_BG_080}).
+     * The M3 proof-of-life (M4.2 updates its final assertion): eight commands (four clockwise
+     * cycles between two players) fold to a state where each player placed exactly four orders
+     * ({@code RuleId.PLAN_BG_010}), each planet's stack reflects the placement order ({@code
+     * RuleId.PLAN_BG_050}/{@code RuleId.PLAN_BG_080}), and the Planning Phase's {@code
+     * PlanningFrame} has been replaced by the first {@code Frame.ExecutionFrame} ({@code
+     * RuleId.EXEC_BG_010}) rather than leaving the
+     * flow stack empty — Gap 1's fix (m4-build-order-plan.md), superseding M3's original
+     * "closes back to empty" description of this same replay.
      */
     @Test
-    void anEightCommandLogPlacesAllOrdersAndClosesThePlanningPhase() {
+    void anEightCommandLogPlacesAllOrdersAndOpensTheExecutionPhase() {
         GameState state = GameStateFixtures.twoPlayerRoundStart();
         PlayerId kerrigan = GameStateFixtures.KERRIGAN;
         PlayerId raynor = GameStateFixtures.RAYNOR;
@@ -165,12 +197,55 @@ class EngineTest {
             state = reduced.state();
         }
 
-        assertTrue(state.flow().stack().isEmpty(), "the Planning Phase closes once all eight orders are placed");
+        assertEquals(1, state.flow().stack().size());
+        Frame.ExecutionFrame executionFrame = assertInstanceOf(Frame.ExecutionFrame.class, state.flow().stack().get(0));
+        assertEquals(kerrigan, executionFrame.current(), "turnOrder's first player executes first (EXEC-BG-010)");
         assertEquals(8, state.orders().size());
         assertEquals(4, ownersOf(state, char_).size());
         assertEquals(4, ownersOf(state, tarsonis).size());
         assertEquals(List.of(kerrigan, kerrigan, raynor, kerrigan), ownersOf(state, char_));
         assertEquals(List.of(raynor, raynor, kerrigan, raynor), ownersOf(state, tarsonis));
+    }
+
+    /**
+     * The M4.2 proof-of-life: from a hand-built Execution-Phase snapshot ({@code
+     * GameStateFixtures.twoPlayerExecutionPhase}), eight {@code ExecuteOrder} commands — strictly
+     * alternating per {@code RuleId.EXEC_BG_010}'s clockwise cycle — fold to a state where both
+     * planets' order stacks and {@code GameState.orders} have closed back to empty ({@code
+     * RuleId.EXEC_BG_030}), proving the Execution Phase's turn-taking end to end.
+     */
+    @Test
+    void anEightCommandExecutionLogExecutesAllOrdersAndClosesTheirStacks() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase();
+        PlayerId kerrigan = GameStateFixtures.KERRIGAN;
+        PlayerId raynor = GameStateFixtures.RAYNOR;
+        PlanetId char_ = GameStateFixtures.CHAR;
+        PlanetId tarsonis = GameStateFixtures.TARSONIS;
+
+        record Execution(PlayerId player, OrderId order) {
+        }
+        List<Execution> executions = List.of(
+                new Execution(kerrigan, new OrderId(kerrigan, OrderType.BUILD, false, 3)),
+                new Execution(raynor, new OrderId(raynor, OrderType.BUILD, false, 3)),
+                new Execution(kerrigan, new OrderId(kerrigan, OrderType.BUILD, false, 2)),
+                new Execution(raynor, new OrderId(raynor, OrderType.BUILD, false, 2)),
+                new Execution(kerrigan, new OrderId(kerrigan, OrderType.BUILD, false, 1)),
+                new Execution(raynor, new OrderId(raynor, OrderType.BUILD, false, 1)),
+                new Execution(kerrigan, new OrderId(kerrigan, OrderType.BUILD, false, 0)),
+                new Execution(raynor, new OrderId(raynor, OrderType.BUILD, false, 0)));
+
+        for (Execution execution : executions) {
+            ReduceResult.Reduced reduced = assertInstanceOf(ReduceResult.Reduced.class,
+                    engine.reduce(state, new Command.ExecuteOrder(execution.player(), execution.order())));
+            state = reduced.state();
+        }
+
+        assertTrue(state.orders().isEmpty());
+        assertTrue(state.orderStacks().get(char_).isEmpty());
+        assertTrue(state.orderStacks().get(tarsonis).isEmpty());
+        Frame.ExecutionFrame executionFrame = assertInstanceOf(Frame.ExecutionFrame.class, state.flow().stack().get(0));
+        assertEquals(raynor, executionFrame.current(),
+                "nobody has orders left, so the cursor's last hand-off (to Raynor, who just executed) sticks");
     }
 
     private static List<PlayerId> ownersOf(GameState state, PlanetId planet) {
