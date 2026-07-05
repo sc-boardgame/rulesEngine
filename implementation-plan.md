@@ -224,6 +224,11 @@ against `legalCommands`, not a stored request type.
 - Normal-victory check + tiebreakers computed directly over `Player.conquestPoints` — there is no
   separate `ConquestTrack` entity; conquest points are already a plain field on `Player`
   (`architecture.md` §4).
+- **Known gap to close here** (flagged post-M4.2, full detail in `m4-build-order-plan.md`'s Gap 1
+  correction note): starting the next round's Planning Phase must emit its own event, not rely on
+  `Applier.applyOrderPlaced`'s empty-stack branch silently pushing the first `PlanningFrame` the
+  way M1–M4 still do today — mirror the `Event.ExecutionPhaseBegan` pattern M4.2's follow-up fix
+  already established.
 
 **Exit — this is the architecture's proof-of-life:** a full **base-game, no-combat round runs
 end to end** (Planning → Build → Regrouping → next round's first player rotated), driven entirely
@@ -242,6 +247,9 @@ and combat can be taken on with confidence.
 - `GAL-BG-*`: two-round planet placement, forced navigation-route placement (`GAL-BG-060`),
   z-axis routes (`GAL-BG-090`…`120`), base placement, starting units & workers, claiming
   Resource cards.
+- **Same known gap as M5** applies to game start: the very first `PlanningFrame` of the game
+  should be pushed by an explicit event from Setup completing, not inferred from an empty stack
+  (see M5's note above and `m4-build-order-plan.md`'s Gap 1 correction note).
 
 **Exit:** a game can be created from scratch via commands (no fixture) and lands in a state the
 M3–M5 loop accepts.
