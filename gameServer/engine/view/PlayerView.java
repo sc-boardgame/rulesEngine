@@ -1,14 +1,10 @@
 package engine.view;
 
 import engine.state.GameState;
-import engine.state.Order;
+import engine.state.OrderId;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
 import org.pcollections.HashTreePMap;
 import org.pcollections.PMap;
 import org.pcollections.PVector;
@@ -20,12 +16,12 @@ import org.pcollections.TreePVector;
  * {@link EventRedactor}).
  *
  * <p>M3 redacts exactly one thing: face-down order tokens ({@code PLAN-BG-060}) — {@code state}'s
- * {@code orders} map is always empty here, and {@code orderStacks} carries the redacted
- * replacement (every planet's stack, bottom-to-top, as {@link RedactedOrder}s), uniformly for
- * every viewer, including the order's own owner. Every other field of {@code state} (hands,
- * decks, event cards, the seeded {@code Rng}) is exposed verbatim for now; redacting those is out
- * of scope until the milestone that actually needs to hide them (M4's Event-card draws, M6's
- * shuffles, ...).
+ * {@code orders} and {@code orderStacks} maps are always empty here, and this record's own
+ * {@code orderStacks} carries the redacted replacement (every planet's stack, bottom-to-top, as
+ * {@link RedactedOrder}s), uniformly for every viewer, including the order's own owner. Every
+ * other field of {@code state} (hands, decks, event cards, the seeded {@code Rng}) is exposed
+ * verbatim for now; redacting those is out of scope until the milestone that actually needs to
+ * hide them (M4's Event-card draws, M6's shuffles, ...).
  */
 public record PlayerView(
         PlayerId player,
@@ -47,6 +43,7 @@ public record PlayerView(
                 state.routes(),
                 state.units(),
                 HashTreePMap.empty(),
+                HashTreePMap.empty(),
                 state.bases(),
                 state.transports(),
                 state.resourceCards(),
@@ -54,20 +51,17 @@ public record PlayerView(
                 state.eventDeck());
     }
 
-    /** {@code PLAN-BG-080}: bottom-to-top order within each planet's stack. */
+    /**
+     * {@code PLAN-BG-080}: bottom-to-top order within each planet's stack — already the order
+     * {@code GameState.orderStacks} stores its {@code OrderId}s in, so this is a simple per-planet
+     * map, no grouping or sorting needed.
+     */
     private static PMap<PlanetId, PVector<RedactedOrder>> redactedOrderStacks(GameState state) {
-        Map<PlanetId, List<Order>> byPlanet = new TreeMap<>(Comparator.comparing(PlanetId::name));
-        for (Order order : state.orders().values()) {
-            byPlanet.computeIfAbsent(order.planet(), p -> new ArrayList<>()).add(order);
-        }
-
         PMap<PlanetId, PVector<RedactedOrder>> result = HashTreePMap.empty();
-        for (Map.Entry<PlanetId, List<Order>> entry : byPlanet.entrySet()) {
-            List<RedactedOrder> sorted = entry.getValue().stream()
-                    .sorted(Comparator.comparingInt(Order::stackIndex))
-                    .map(RedactedOrder::of)
-                    .toList();
-            result = result.plus(entry.getKey(), TreePVector.from(sorted));
+        for (Map.Entry<PlanetId, PVector<OrderId>> entry : state.orderStacks().entrySet()) {
+            PVector<RedactedOrder> redacted =
+                    TreePVector.from(entry.getValue().stream().map(RedactedOrder::of).toList());
+            result = result.plus(entry.getKey(), redacted);
         }
         return result;
     }

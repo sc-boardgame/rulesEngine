@@ -1,6 +1,8 @@
 package engine.state;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.pcollections.HashTreePMap;
@@ -36,6 +38,7 @@ public final class GameStateBuilder {
     private final Map<RouteId, NavigationRoute> routes = new LinkedHashMap<>();
     private final Map<UnitId, Unit> units = new LinkedHashMap<>();
     private final Map<OrderId, Order> orders = new LinkedHashMap<>();
+    private final Map<PlanetId, List<OrderId>> orderStacksByPlanet = new LinkedHashMap<>();
     private final Map<BaseId, Base> bases = new LinkedHashMap<>();
     private final Map<TransportId, Transport> transports = new LinkedHashMap<>();
     private final Map<ResourceCardId.AreaResourceCardId, ResourceCard> resourceCards = new LinkedHashMap<>();
@@ -117,8 +120,9 @@ public final class GameStateBuilder {
         return this;
     }
 
-    public GameStateBuilder order(OrderId id, PlanetId planet, int stackIndex) {
-        orders.put(id, new Order(id, planet, stackIndex));
+    public GameStateBuilder order(OrderId id, PlanetId planet) {
+        orders.put(id, new Order(id, planet));
+        orderStacksByPlanet.computeIfAbsent(planet, p -> new ArrayList<>()).add(id);
         return this;
     }
 
@@ -150,6 +154,7 @@ public final class GameStateBuilder {
                 pmapOf(routes),
                 pmapOf(units),
                 pmapOf(orders),
+                pvectorMapOf(orderStacksByPlanet),
                 pmapOf(bases),
                 pmapOf(transports),
                 pmapOf(resourceCards),
@@ -160,5 +165,13 @@ public final class GameStateBuilder {
 
     private static <K, V> PMap<K, V> pmapOf(Map<K, V> source) {
         return HashTreePMap.from(source);
+    }
+
+    private static <K, V> PMap<K, PVector<V>> pvectorMapOf(Map<K, List<V>> source) {
+        PMap<K, PVector<V>> result = HashTreePMap.empty();
+        for (Map.Entry<K, List<V>> entry : source.entrySet()) {
+            result = result.plus(entry.getKey(), TreePVector.from(entry.getValue()));
+        }
+        return result;
     }
 }

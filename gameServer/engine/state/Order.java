@@ -7,5 +7,5 @@ import java.io.Serializable;
  * Order, Base, Transport"). Notice what's absent: no {@code type} field — an order's type is
  * redacted structurally by the view projector, not stored as a hideable field (§6).
  */
-public record Order(OrderId id, PlanetId planet, int stackIndex) implements Serializable {
+public record Order(OrderId id, PlanetId planet) implements Serializable {
 }

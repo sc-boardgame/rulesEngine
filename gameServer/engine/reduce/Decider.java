@@ -10,7 +10,6 @@ import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.OrderId;
 import engine.state.OrderType;
-import engine.state.PlanetId;
 import engine.state.PlayerId;
 import java.util.List;
 import org.pcollections.PVector;
@@ -65,8 +64,7 @@ public final class Decider {
                     new Rejection.OrderTypeExhausted(place.type(), RuleId.PLAN_BG_015));
         }
         OrderId id = new OrderId(place.player(), place.type(), special, placed);
-        int stackIndex = stackHeight(state, place.planet());
-        return new DecideOutcome.Decided(List.of(new Event.OrderPlaced(id, place.planet(), stackIndex)));
+        return new DecideOutcome.Decided(List.of(new Event.OrderPlaced(id, place.planet())));
     }
 
     /**
@@ -95,13 +93,6 @@ public final class Decider {
     private static int placedCount(GameState state, PlayerId player, OrderType type, boolean special) {
         return (int) state.orders().keySet().stream()
                 .filter(id -> id.owner().equals(player) && id.type() == type && id.special() == special)
-                .count();
-    }
-
-    /** {@code RuleId.PLAN_BG_050}/{@code RuleId.PLAN_BG_080}: a new order stacks on top, at the current height. */
-    private static int stackHeight(GameState state, PlanetId planet) {
-        return (int) state.orders().values().stream()
-                .filter(order -> order.planet().equals(planet))
                 .count();
     }
 }

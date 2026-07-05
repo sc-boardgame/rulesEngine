@@ -31,8 +31,9 @@ class PlayerViewTest {
         PlayerView view = engine.viewFor(state, GameStateFixtures.RAYNOR);
 
         assertTrue(view.state().orders().isEmpty());
+        assertTrue(view.state().orderStacks().isEmpty());
         assertEquals(
-                TreePVector.singleton(new RedactedOrder(GameStateFixtures.KERRIGAN, 0)),
+                TreePVector.singleton(new RedactedOrder(GameStateFixtures.KERRIGAN)),
                 view.orderStacks().get(GameStateFixtures.CHAR));
     }
 
@@ -43,7 +44,7 @@ class PlayerViewTest {
         PlayerView view = engine.viewFor(state, GameStateFixtures.KERRIGAN);
 
         assertEquals(
-                TreePVector.singleton(new RedactedOrder(GameStateFixtures.KERRIGAN, 0)),
+                TreePVector.singleton(new RedactedOrder(GameStateFixtures.KERRIGAN)),
                 view.orderStacks().get(GameStateFixtures.CHAR));
     }
 
@@ -51,13 +52,13 @@ class PlayerViewTest {
     void aFreshlyBootstrappedViewAgreesWithTheRedactedEventHistory() {
         GameState state = GameStateFixtures.twoPlayerMidGame();
         Event.OrderPlaced placed = new Event.OrderPlaced(
-                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR, 0);
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR);
 
         RedactedEvent.OrderPlaced fromEvent =
                 (RedactedEvent.OrderPlaced) EventRedactor.redact(placed, GameStateFixtures.RAYNOR);
         RedactedOrder fromView = engine.viewFor(state, GameStateFixtures.RAYNOR)
                 .orderStacks().get(GameStateFixtures.CHAR).get(0);
 
-        assertEquals(new RedactedOrder(fromEvent.owner(), fromEvent.stackIndex()), fromView);
+        assertEquals(new RedactedOrder(fromEvent.owner()), fromView);
     }
 }

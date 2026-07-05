@@ -19,7 +19,7 @@ public final class EventRedactor {
     public static RedactedEvent redact(Event event, PlayerId viewer) {
         return switch (event) {
             case Event.OrderPlaced placed -> new RedactedEvent.OrderPlaced(
-                    placed.id().owner(), placed.planet(), placed.stackIndex());
+                    placed.id().owner(), placed.planet());
         };
     }
 }

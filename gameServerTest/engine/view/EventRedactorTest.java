@@ -16,14 +16,14 @@ import org.junit.jupiter.api.Test;
 class EventRedactorTest {
 
     private static final Event.OrderPlaced ORDER_PLACED = new Event.OrderPlaced(
-            new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR, 0);
+            new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR);
 
     @Test
     void aNonOwnerSeesOnlyTheOwnerAndStackPosition() {
         RedactedEvent redacted = EventRedactor.redact(ORDER_PLACED, GameStateFixtures.RAYNOR);
 
         assertEquals(
-                new RedactedEvent.OrderPlaced(GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0),
+                new RedactedEvent.OrderPlaced(GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR),
                 redacted);
     }
 
@@ -32,7 +32,7 @@ class EventRedactorTest {
         RedactedEvent redacted = EventRedactor.redact(ORDER_PLACED, GameStateFixtures.KERRIGAN);
 
         assertEquals(
-                new RedactedEvent.OrderPlaced(GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0),
+                new RedactedEvent.OrderPlaced(GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR),
                 redacted);
     }
 }

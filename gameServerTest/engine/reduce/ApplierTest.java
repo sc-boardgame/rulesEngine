@@ -27,7 +27,7 @@ class ApplierTest {
         GameState state = GameStateFixtures.twoPlayerRoundStart(); // stack: empty
 
         GameState next = Applier.apply(state, new Event.OrderPlaced(
-                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR, 0));
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR));
 
         assertEquals(1, next.flow().stack().size());
         Frame.PlanningFrame frame = (Frame.PlanningFrame) next.flow().stack().get(0);
@@ -44,9 +44,10 @@ class ApplierTest {
         GameState state = GameStateFixtures.twoPlayerRoundStart();
         OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
 
-        GameState next = Applier.apply(state, new Event.OrderPlaced(id, GameStateFixtures.CHAR, 0));
+        GameState next = Applier.apply(state, new Event.OrderPlaced(id, GameStateFixtures.CHAR));
 
-        assertEquals(new Order(id, GameStateFixtures.CHAR, 0), next.orders().get(id));
+        assertEquals(new Order(id, GameStateFixtures.CHAR), next.orders().get(id));
+        assertEquals(TreePVector.singleton(id), next.orderStacks().get(GameStateFixtures.CHAR));
     }
 
     @Test
@@ -56,12 +57,12 @@ class ApplierTest {
                 GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR,
                 GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN)) {
             state = Applier.apply(state, new Event.OrderPlaced(
-                    new OrderId(player, OrderType.BUILD, false, 99), GameStateFixtures.CHAR, 0));
+                    new OrderId(player, OrderType.BUILD, false, 99), GameStateFixtures.CHAR));
         }
         assertEquals(1, state.flow().stack().size()); // one placement left: RAYNOR
 
         GameState next = Applier.apply(state, new Event.OrderPlaced(
-                new OrderId(GameStateFixtures.RAYNOR, OrderType.BUILD, false, 100), GameStateFixtures.CHAR, 0));
+                new OrderId(GameStateFixtures.RAYNOR, OrderType.BUILD, false, 100), GameStateFixtures.CHAR));
 
         assertTrue(next.flow().stack().isEmpty());
     }
@@ -71,12 +72,14 @@ class ApplierTest {
         GameState state = GameStateFixtures.twoPlayerMidGame();
         Frame originalStack = state.flow().stack().get(0);
         var originalOrders = state.orders();
+        var originalOrderStacks = state.orderStacks();
 
         Applier.apply(state, new Event.OrderPlaced(
-                new OrderId(GameStateFixtures.RAYNOR, OrderType.BUILD, false, 0), GameStateFixtures.TARSONIS, 0));
+                new OrderId(GameStateFixtures.RAYNOR, OrderType.BUILD, false, 0), GameStateFixtures.TARSONIS));
 
         assertEquals(originalStack, state.flow().stack().get(0));
         assertEquals(originalOrders, state.orders());
+        assertEquals(originalOrderStacks, state.orderStacks());
     }
 
     @Test
@@ -84,7 +87,7 @@ class ApplierTest {
         GameState state = GameStateFixtures.twoPlayerMidGame();
 
         GameState next = Applier.apply(state, new Event.OrderPlaced(
-                new OrderId(GameStateFixtures.RAYNOR, OrderType.BUILD, false, 0), GameStateFixtures.TARSONIS, 0));
+                new OrderId(GameStateFixtures.RAYNOR, OrderType.BUILD, false, 0), GameStateFixtures.TARSONIS));
 
         assertEquals(state.rng(), next.rng());
         assertEquals(state.ruleset(), next.ruleset());

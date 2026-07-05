@@ -6,6 +6,7 @@ import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.Order;
 import engine.state.OrderId;
+import engine.state.PlanetId;
 import engine.state.PlayerId;
 import engine.state.Rng;
 import org.pcollections.PMap;
@@ -38,14 +39,16 @@ public final class Applier {
     }
 
     /**
-     * Inserts the placed {@link Order} and advances the {@code PlanningFrame}'s pending schedule
-     * ({@code RuleId.PLAN_BG_020}'s clockwise cycling). If the stack is empty, this is the
-     * round's first placement: pushes a fresh {@code PlanningFrame} whose {@code pending} is the
-     * full {@code turnOrder × 4} schedule ({@code RuleId.PLAN_BG_010}) minus the slot this
-     * placement just filled. If a {@code PlanningFrame} is already on top, the placer (already
-     * validated by {@code decide} as its {@code pending} head) is removed from it; once
-     * {@code pending} empties, all eight (four each, two players) placements are done and the
-     * frame pops.
+     * Records the placed {@link Order} and appends it to the top of {@code planet}'s stack in
+     * {@code orderStacks} ({@code RuleId.PLAN_BG_050}/{@code RuleId.PLAN_BG_080}: new orders
+     * always go on top, LIFO placement — a pure append, no height computation), and advances the
+     * {@code PlanningFrame}'s pending schedule ({@code RuleId.PLAN_BG_020}'s clockwise cycling).
+     * If the stack is empty, this is the round's first placement: pushes a fresh
+     * {@code PlanningFrame} whose {@code pending} is the full {@code turnOrder × 4} schedule
+     * ({@code RuleId.PLAN_BG_010}) minus the slot this placement just filled. If a
+     * {@code PlanningFrame} is already on top, the placer (already validated by {@code decide} as
+     * its {@code pending} head) is removed from it; once {@code pending} empties, all eight (four
+     * each, two players) placements are done and the frame pops.
      */
     private static GameState applyOrderPlaced(GameState state, Event.OrderPlaced event) {
         Flow flow = state.flow();
@@ -68,12 +71,18 @@ public final class Applier {
         }
 
         OrderId id = event.id();
-        PMap<OrderId, Order> newOrders = state.orders()
-                .plus(id, new Order(id, event.planet(), event.stackIndex()));
+        PlanetId planet = event.planet();
+        PMap<OrderId, Order> newOrders = state.orders().plus(id, new Order(id, planet));
+        PVector<OrderId> existingStack = state.orderStacks().get(planet);
+        PVector<OrderId> updatedStack =
+                (existingStack == null ? TreePVector.<OrderId>empty() : existingStack).plus(id);
+        PMap<PlanetId, PVector<OrderId>> newOrderStacks = state.orderStacks().plus(planet, updatedStack);
 
-        return withOrders(
-                withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack)),
-                newOrders);
+        return withOrderStacks(
+                withOrders(
+                        withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack)),
+                        newOrders),
+                newOrderStacks);
     }
 
     /** The flattened, repeating clockwise cycle of every placement in the round ({@code RuleId.PLAN_BG_020}). */
@@ -97,6 +106,7 @@ public final class Applier {
                 state.routes(),
                 state.units(),
                 state.orders(),
+                state.orderStacks(),
                 state.bases(),
                 state.transports(),
                 state.resourceCards(),
@@ -114,6 +124,25 @@ public final class Applier {
                 state.routes(),
                 state.units(),
                 orders,
+                state.orderStacks(),
+                state.bases(),
+                state.transports(),
+                state.resourceCards(),
+                state.eventCards(),
+                state.eventDeck());
+    }
+
+    private static GameState withOrderStacks(GameState state, PMap<PlanetId, PVector<OrderId>> orderStacks) {
+        return new GameState(
+                state.flow(),
+                state.rng(),
+                state.ruleset(),
+                state.players(),
+                state.planets(),
+                state.routes(),
+                state.units(),
+                state.orders(),
+                orderStacks,
                 state.bases(),
                 state.transports(),
                 state.resourceCards(),
@@ -131,6 +160,7 @@ public final class Applier {
                 state.routes(),
                 state.units(),
                 state.orders(),
+                state.orderStacks(),
                 state.bases(),
                 state.transports(),
                 state.resourceCards(),

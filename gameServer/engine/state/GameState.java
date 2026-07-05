@@ -29,6 +29,7 @@ public record GameState(
         PMap<RouteId, NavigationRoute> routes,
         PMap<UnitId, Unit> units,
         PMap<OrderId, Order> orders,
+        PMap<PlanetId, PVector<OrderId>> orderStacks,
         PMap<BaseId, Base> bases,
         PMap<TransportId, Transport> transports,
         PMap<ResourceCardId.AreaResourceCardId, ResourceCard> resourceCards,

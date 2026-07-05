@@ -14,7 +14,6 @@ import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
 import engine.state.GameStateFixtures;
-import engine.state.Order;
 import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.PlanetId;
@@ -51,7 +50,7 @@ class EngineTest {
         ReduceResult.Reduced reduced = assertInstanceOf(ReduceResult.Reduced.class, result);
         assertEquals(
                 List.of(new Event.OrderPlaced(
-                        new OrderId(GameStateFixtures.RAYNOR, OrderType.RESEARCH, false, 0), GameStateFixtures.TARSONIS, 0)),
+                        new OrderId(GameStateFixtures.RAYNOR, OrderType.RESEARCH, false, 0), GameStateFixtures.TARSONIS)),
                 reduced.events());
         Frame.PlanningFrame frame = assertInstanceOf(Frame.PlanningFrame.class, reduced.state().flow().stack().get(0));
         assertEquals(6, frame.pending().size()); // 7 remaining before this placement, minus RAYNOR's own slot
@@ -109,8 +108,8 @@ class EngineTest {
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
                 .planet(GameStateFixtures.CHAR, 3)
                 .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0)
-                .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR, 0)
-                .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 1), GameStateFixtures.CHAR, 1)
+                .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR)
+                .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 1), GameStateFixtures.CHAR)
                 .build();
 
         List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
@@ -175,11 +174,7 @@ class EngineTest {
     }
 
     private static List<PlayerId> ownersOf(GameState state, PlanetId planet) {
-        return state.orders().values().stream()
-                .filter(order -> order.planet().equals(planet))
-                .sorted(java.util.Comparator.comparingInt(Order::stackIndex))
-                .map(order -> order.id().owner())
-                .toList();
+        return state.orderStacks().get(planet).stream().map(OrderId::owner).toList();
     }
 
     private static GameState roundTrip(GameState state) {

@@ -12,7 +12,10 @@ import engine.state.PlayerId;
  */
 public sealed interface RedactedEvent {
 
-    /** {@code PLAN-BG-060}: only the owner and stack position are public, for every viewer. */
-    record OrderPlaced(PlayerId owner, PlanetId planet, int stackIndex) implements RedactedEvent {
+    /**
+     * {@code PLAN-BG-060}: only the owner is public, for every viewer; stack position is public
+     * too but implicit in list order (see {@code PlayerView.orderStacks}), not a field here.
+     */
+    record OrderPlaced(PlayerId owner, PlanetId planet) implements RedactedEvent {
     }
 }
