@@ -1,6 +1,7 @@
 package engine.state;
 
 import engine.catalog.CatalogFixtures;
+import java.util.List;
 import org.pcollections.HashTreePMap;
 import org.pcollections.HashTreePSet;
 import org.pcollections.TreePVector;
@@ -25,21 +26,23 @@ public final class GameStateFixtures {
     /**
      * A two-player mid-round-1 Planning Phase snapshot: each player has placed a base and a
      * starting unit on their home planet, connected by one navigation route; Kerrigan has
-     * already placed her first order and Raynor has not, matching {@code stack}'s
-     * {@code PlanningFrame(pending=[RAYNOR])}.
+     * already placed her first (of four) order, so {@code stack}'s {@code PlanningFrame.pending}
+     * is the full remaining {@code PLAN-BG-020} schedule — the other seven placements of the
+     * round's four clockwise cycles, starting with Raynor.
      */
     public static GameState twoPlayerMidGame() {
         return baseTwoPlayerSetup()
-                .stack(new Frame.PlanningFrame(TreePVector.singleton(RAYNOR)))
-                .order(new OrderId(KERRIGAN, 0), CHAR, 0)
+                .stack(new Frame.PlanningFrame(TreePVector.from(List.of(
+                        RAYNOR, KERRIGAN, RAYNOR, KERRIGAN, RAYNOR, KERRIGAN, RAYNOR))))
+                .order(new OrderId(KERRIGAN, OrderType.BUILD, 0), CHAR, 0)
                 .build();
     }
 
     /**
      * The same two-player setup as {@link #twoPlayerMidGame()}, but at the very start of round
      * 1's Planning Phase: no order has been placed yet, so the flow stack is empty and {@code
-     * Decider}/{@code Applier} (M2) treat {@code turnOrder}'s first player ({@link #KERRIGAN}) as
-     * the one a {@code Pass} is awaited from next.
+     * Decider}/{@code Applier} treat {@code turnOrder}'s first player ({@link #KERRIGAN}) as the
+     * one expected to place next.
      */
     public static GameState twoPlayerRoundStart() {
         return baseTwoPlayerSetup().build();

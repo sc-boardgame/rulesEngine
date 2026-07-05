@@ -3,10 +3,11 @@
  * and the typed {@code Rejection} hierarchy returned when a command is refused, each rejection
  * carrying the {@code RuleId} that governs it (architecture.md §3).
  *
- * <p>M2 introduces the skeletal sealed hierarchies ({@link engine.command.Command},
+ * <p>M2 introduced the skeletal sealed hierarchies ({@link engine.command.Command},
  * {@link engine.command.Rejection}) alongside {@code Engine} and the {@code Decider}/
- * {@code Applier} split, on the trivial {@code Pass} order. Later milestones grow both
- * hierarchies as real order types and their rejections arrive.
+ * {@code Applier} split, on a trivial scaffold order. M3 spends them on the Planning Phase's
+ * real {@code PlaceOrder} command and its {@code PLAN-BG-*}-citing rejections. Later milestones
+ * grow both hierarchies further as more order types and rejections arrive.
  *
  * <p>See architecture.md §10 for the full package layout and dependency-direction rationale.
  */

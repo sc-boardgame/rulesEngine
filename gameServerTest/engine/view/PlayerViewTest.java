@@ -1,0 +1,62 @@
+package engine.view;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import engine.Engine;
+import engine.EngineImpl;
+import engine.event.Event;
+import engine.state.GameState;
+import engine.state.GameStateFixtures;
+import engine.state.OrderId;
+import engine.state.OrderType;
+import org.junit.jupiter.api.Test;
+import org.pcollections.TreePVector;
+
+/**
+ * {@code viewFor} smoke test (implementation-plan.md M3): built through the same redaction
+ * mechanism as {@link EventRedactor}, so a freshly-bootstrapped view agrees with what the
+ * (redacted) event history already told a player — for either player, since
+ * {@code RuleId.PLAN_BG_060} redacts uniformly.
+ */
+class PlayerViewTest {
+
+    private final Engine engine = new EngineImpl();
+
+    @Test
+    void ordersAreExposedOnlyThroughTheRedactedStacksNeverTheRawState() {
+        GameState state = GameStateFixtures.twoPlayerMidGame(); // Kerrigan placed a BUILD order at CHAR#0
+
+        PlayerView view = engine.viewFor(state, GameStateFixtures.RAYNOR);
+
+        assertTrue(view.state().orders().isEmpty());
+        assertEquals(
+                TreePVector.singleton(new RedactedOrder(GameStateFixtures.KERRIGAN, 0)),
+                view.orderStacks().get(GameStateFixtures.CHAR));
+    }
+
+    @Test
+    void theOwnersOwnViewAlsoHidesTheOrdersType() {
+        GameState state = GameStateFixtures.twoPlayerMidGame();
+
+        PlayerView view = engine.viewFor(state, GameStateFixtures.KERRIGAN);
+
+        assertEquals(
+                TreePVector.singleton(new RedactedOrder(GameStateFixtures.KERRIGAN, 0)),
+                view.orderStacks().get(GameStateFixtures.CHAR));
+    }
+
+    @Test
+    void aFreshlyBootstrappedViewAgreesWithTheRedactedEventHistory() {
+        GameState state = GameStateFixtures.twoPlayerMidGame();
+        Event.OrderPlaced placed = new Event.OrderPlaced(
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, 0), GameStateFixtures.CHAR, 0);
+
+        RedactedEvent.OrderPlaced fromEvent =
+                (RedactedEvent.OrderPlaced) EventRedactor.redact(placed, GameStateFixtures.RAYNOR);
+        RedactedOrder fromView = engine.viewFor(state, GameStateFixtures.RAYNOR)
+                .orderStacks().get(GameStateFixtures.CHAR).get(0);
+
+        assertEquals(new RedactedOrder(fromEvent.owner(), fromEvent.stackIndex()), fromView);
+    }
+}

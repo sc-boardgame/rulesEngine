@@ -8,49 +8,63 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
+import engine.rules.RuleId;
+import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateFixtures;
+import engine.state.Order;
+import engine.state.OrderId;
+import engine.state.OrderType;
+import engine.state.PlanetId;
 import engine.state.PlayerId;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
- * M2 exit criterion (implementation-plan.md): a command flows through {@code reduce} ({@code
- * decide} then {@code apply}), mutates state functionally, emits a typed event, and the flow
- * stack advances/pops correctly; a replay test folds a 2-command log to a known final state.
- * Also the {@code legalCommands} accept/offer round-trip property and the "state stays
- * serializable-and-reloadable after every command" property (CLAUDE.md layered tests).
+ * M3 exit criterion (implementation-plan.md): two players place all eight orders in correct turn
+ * order via commands alone; illegal placements are rejected with the rule ID that governs them;
+ * the {@code legalCommands} accept/offer round-trip property and the "state stays
+ * serializable-and-reloadable after every command" property (CLAUDE.md layered tests) both hold
+ * for {@code PlaceOrder}.
  */
 class EngineTest {
 
     private final Engine engine = new EngineImpl();
 
     @Test
-    void passFlowsThroughReduceAdvancesTheStackAndEmitsAnEvent() {
-        GameState state = GameStateFixtures.twoPlayerMidGame(); // stack: PlanningFrame(pending=[RAYNOR])
+    void placeOrderFlowsThroughReduceAdvancesTheStackAndEmitsAnEvent() {
+        GameState state = GameStateFixtures.twoPlayerMidGame(); // pending head: RAYNOR
 
-        ReduceResult result = engine.reduce(state, new Command.Pass(GameStateFixtures.RAYNOR));
+        ReduceResult result = engine.reduce(state,
+                new Command.PlaceOrder(GameStateFixtures.RAYNOR, OrderType.RESEARCH, GameStateFixtures.TARSONIS));
 
         ReduceResult.Reduced reduced = assertInstanceOf(ReduceResult.Reduced.class, result);
-        assertEquals(List.of(new Event.PlayerPassed(GameStateFixtures.RAYNOR)), reduced.events());
-        assertTrue(reduced.state().flow().stack().isEmpty());
+        assertEquals(
+                List.of(new Event.OrderPlaced(
+                        new OrderId(GameStateFixtures.RAYNOR, OrderType.RESEARCH, 0), GameStateFixtures.TARSONIS, 0)),
+                reduced.events());
+        Frame.PlanningFrame frame = assertInstanceOf(Frame.PlanningFrame.class, reduced.state().flow().stack().get(0));
+        assertEquals(6, frame.pending().size()); // 7 remaining before this placement, minus RAYNOR's own slot
         assertNotSame(state, reduced.state());
     }
 
     @Test
-    void anIllegalPassIsRefusedWithTheTypedRejection() {
-        GameState state = GameStateFixtures.twoPlayerMidGame(); // stack: PlanningFrame(pending=[RAYNOR])
+    void anIllegalPlacementIsRefusedWithTheTypedRejection() {
+        GameState state = GameStateFixtures.twoPlayerMidGame(); // pending head: RAYNOR
 
-        ReduceResult result = engine.reduce(state, new Command.Pass(GameStateFixtures.KERRIGAN));
+        ReduceResult result = engine.reduce(state,
+                new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.CHAR));
 
         ReduceResult.Refused refused = assertInstanceOf(ReduceResult.Refused.class, result);
         assertEquals(
-                new Rejection.NotYourTurn(GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN),
+                new Rejection.NotYourTurn(GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN, RuleId.PLAN_BG_020),
                 refused.rejection());
     }
 
@@ -59,16 +73,21 @@ class EngineTest {
         for (GameState state : List.of(GameStateFixtures.twoPlayerRoundStart(), GameStateFixtures.twoPlayerMidGame())) {
             for (PlayerId player : List.of(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)) {
                 List<Command> offered = engine.legalCommands(state, player);
+                Set<Command> offeredSet = new HashSet<>(offered);
 
                 for (Command command : offered) {
                     assertInstanceOf(ReduceResult.Reduced.class, engine.reduce(state, command),
                             "every command legalCommands offers must be accepted by reduce");
                 }
-                if (offered.isEmpty()) {
-                    assertInstanceOf(ReduceResult.Refused.class, engine.reduce(state, new Command.Pass(player)),
-                            "a command legalCommands did not offer must not be accepted by reduce");
-                } else {
-                    assertEquals(List.of(new Command.Pass(player)), offered);
+
+                for (OrderType type : OrderType.values()) {
+                    for (PlanetId planet : state.planets().keySet()) {
+                        Command candidate = new Command.PlaceOrder(player, type, planet);
+                        if (!offeredSet.contains(candidate)) {
+                            assertInstanceOf(ReduceResult.Refused.class, engine.reduce(state, candidate),
+                                    "a command legalCommands did not offer must not be accepted by reduce");
+                        }
+                    }
                 }
             }
         }
@@ -79,31 +98,59 @@ class EngineTest {
         GameState state = GameStateFixtures.twoPlayerMidGame();
 
         ReduceResult.Reduced reduced = assertInstanceOf(ReduceResult.Reduced.class,
-                engine.reduce(state, new Command.Pass(GameStateFixtures.RAYNOR)));
+                engine.reduce(state, new Command.PlaceOrder(
+                        GameStateFixtures.RAYNOR, OrderType.RESEARCH, GameStateFixtures.TARSONIS)));
 
         GameState restored = roundTrip(reduced.state());
         assertEquals(reduced.state(), restored);
     }
 
+    /**
+     * The M3 proof-of-life: eight commands (four clockwise cycles between two players) fold to a
+     * state where the Planning Phase's flow stack has closed back to empty
+     * ({@code RuleId.PLAN_BG_010}), each player placed exactly four orders, and each planet's
+     * stack reflects the placement order ({@code RuleId.PLAN_BG_050}/{@code RuleId.PLAN_BG_080}).
+     */
     @Test
-    void aTwoCommandLogFoldsToAKnownFinalState() {
-        GameState state = GameStateFixtures.twoPlayerRoundStart(); // stack: empty
+    void anEightCommandLogPlacesAllOrdersAndClosesThePlanningPhase() {
+        GameState state = GameStateFixtures.twoPlayerRoundStart();
+        PlayerId kerrigan = GameStateFixtures.KERRIGAN;
+        PlayerId raynor = GameStateFixtures.RAYNOR;
+        PlanetId char_ = GameStateFixtures.CHAR;
+        PlanetId tarsonis = GameStateFixtures.TARSONIS;
 
-        ReduceResult.Reduced afterKerrigan = assertInstanceOf(ReduceResult.Reduced.class,
-                engine.reduce(state, new Command.Pass(GameStateFixtures.KERRIGAN)));
-        assertEquals(1, afterKerrigan.state().flow().stack().size());
+        record Placement(PlayerId player, OrderType type, PlanetId planet) {
+        }
+        List<Placement> placements = List.of(
+                new Placement(kerrigan, OrderType.BUILD, char_),
+                new Placement(raynor, OrderType.MOBILIZE, tarsonis),
+                new Placement(kerrigan, OrderType.RESEARCH, char_),
+                new Placement(raynor, OrderType.BUILD, tarsonis),
+                new Placement(kerrigan, OrderType.BUILD, tarsonis),
+                new Placement(raynor, OrderType.RESEARCH, char_),
+                new Placement(kerrigan, OrderType.MOBILIZE, char_),
+                new Placement(raynor, OrderType.MOBILIZE, tarsonis));
 
-        ReduceResult.Reduced afterRaynor = assertInstanceOf(ReduceResult.Reduced.class,
-                engine.reduce(afterKerrigan.state(), new Command.Pass(GameStateFixtures.RAYNOR)));
+        for (Placement placement : placements) {
+            ReduceResult.Reduced reduced = assertInstanceOf(ReduceResult.Reduced.class,
+                    engine.reduce(state, new Command.PlaceOrder(placement.player(), placement.type(), placement.planet())));
+            state = reduced.state();
+        }
 
-        GameState expected = GameStateFixtures.twoPlayerRoundStart(); // flow stack empty, same as round start
-        assertEquals(expected.flow(), afterRaynor.state().flow());
-        assertEquals(
-                List.of(new Event.PlayerPassed(GameStateFixtures.KERRIGAN)),
-                afterKerrigan.events());
-        assertEquals(
-                List.of(new Event.PlayerPassed(GameStateFixtures.RAYNOR)),
-                afterRaynor.events());
+        assertTrue(state.flow().stack().isEmpty(), "the Planning Phase closes once all eight orders are placed");
+        assertEquals(8, state.orders().size());
+        assertEquals(4, ownersOf(state, char_).size());
+        assertEquals(4, ownersOf(state, tarsonis).size());
+        assertEquals(List.of(kerrigan, kerrigan, raynor, kerrigan), ownersOf(state, char_));
+        assertEquals(List.of(raynor, raynor, kerrigan, raynor), ownersOf(state, tarsonis));
+    }
+
+    private static List<PlayerId> ownersOf(GameState state, PlanetId planet) {
+        return state.orders().values().stream()
+                .filter(order -> order.planet().equals(planet))
+                .sorted(java.util.Comparator.comparingInt(Order::stackIndex))
+                .map(order -> order.id().owner())
+                .toList();
     }
 
     private static GameState roundTrip(GameState state) {

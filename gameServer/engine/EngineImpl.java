@@ -6,8 +6,12 @@ import engine.reduce.Applier;
 import engine.reduce.Decider;
 import engine.reduce.Decider.DecideOutcome;
 import engine.state.GameState;
+import engine.state.OrderType;
+import engine.state.PlanetId;
 import engine.state.PlayerId;
 import engine.view.PlayerView;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -34,20 +38,30 @@ public final class EngineImpl implements Engine {
 
     @Override
     public PlayerView viewFor(GameState state, PlayerId player) {
-        return new PlayerView(player, state);
+        return PlayerView.of(state, player);
     }
 
     /**
      * Tries every candidate command shape and offers only those {@code decide} itself would
-     * accept — the same predicates, so the two can never drift apart (architecture.md §3). The
-     * only shape at M2 is {@code Pass(player)}.
+     * accept — the same predicates, so the two can never drift apart (architecture.md §3). At M3
+     * that's every {@code (OrderType, PlanetId)} combination; planets are iterated in a
+     * deterministic (name) order rather than the backing map's own order.
      */
     @Override
     public List<Command> legalCommands(GameState state, PlayerId player) {
-        Command candidate = new Command.Pass(player);
-        return switch (Decider.decide(state, candidate)) {
-            case DecideOutcome.Decided decided -> List.of(candidate);
-            case DecideOutcome.Refused refused -> List.of();
-        };
+        List<PlanetId> planets = state.planets().keySet().stream()
+                .sorted(Comparator.comparing(PlanetId::name))
+                .toList();
+
+        List<Command> legal = new ArrayList<>();
+        for (OrderType type : OrderType.values()) {
+            for (PlanetId planet : planets) {
+                Command candidate = new Command.PlaceOrder(player, type, planet);
+                if (Decider.decide(state, candidate) instanceof DecideOutcome.Decided) {
+                    legal.add(candidate);
+                }
+            }
+        }
+        return legal;
     }
 }

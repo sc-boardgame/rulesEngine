@@ -4,9 +4,13 @@ import engine.event.Event;
 import engine.state.Flow;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.Order;
+import engine.state.OrderId;
 import engine.state.PlayerId;
 import engine.state.Rng;
+import org.pcollections.PMap;
 import org.pcollections.PVector;
+import org.pcollections.TreePVector;
 
 /**
  * The deterministic fold: {@code state + event -> state'}, no rule evaluation, no I/O
@@ -15,6 +19,9 @@ import org.pcollections.PVector;
  * stack, never computes its next shape.
  */
 public final class Applier {
+
+    /** {@code RuleId.PLAN_BG_010}: each player places exactly four orders per round. */
+    private static final int ORDERS_PER_PLAYER = 4;
 
     private Applier() {
     }
@@ -26,32 +33,58 @@ public final class Applier {
 
     private static GameState applyEvent(GameState state, Event event) {
         return switch (event) {
-            case Event.PlayerPassed passed -> applyPlayerPassed(state, passed);
+            case Event.OrderPlaced placed -> applyOrderPlaced(state, placed);
         };
     }
 
     /**
-     * If the stack is empty, {@code player}'s pass is the round's first: pushes a fresh
-     * {@code PlanningFrame} whose {@code pending} is every other player in {@code turnOrder}. If a
-     * {@code PlanningFrame} is already on top, {@code player} (already validated by {@code decide}
-     * as its {@code pending} head) is removed from it; once {@code pending} empties, the frame
-     * pops entirely.
+     * Inserts the placed {@link Order} and advances the {@code PlanningFrame}'s pending schedule
+     * ({@code RuleId.PLAN_BG_020}'s clockwise cycling). If the stack is empty, this is the
+     * round's first placement: pushes a fresh {@code PlanningFrame} whose {@code pending} is the
+     * full {@code turnOrder × 4} schedule ({@code RuleId.PLAN_BG_010}) minus the slot this
+     * placement just filled. If a {@code PlanningFrame} is already on top, the placer (already
+     * validated by {@code decide} as its {@code pending} head) is removed from it; once
+     * {@code pending} empties, all eight (four each, two players) placements are done and the
+     * frame pops.
      */
-    private static GameState applyPlayerPassed(GameState state, Event.PlayerPassed event) {
+    private static GameState applyOrderPlaced(GameState state, Event.OrderPlaced event) {
         Flow flow = state.flow();
         PVector<Frame> stack = flow.stack();
 
-        PVector<Frame> newStack;
+        PVector<PlayerId> pending;
         if (stack.isEmpty()) {
-            PVector<PlayerId> pending = flow.turnOrder().subList(1, flow.turnOrder().size());
-            newStack = stack.plus(0, new Frame.PlanningFrame(pending));
+            pending = fullPlacementSchedule(flow.turnOrder()).minus(0);
         } else {
             Frame.PlanningFrame frame = (Frame.PlanningFrame) stack.get(0);
-            PVector<PlayerId> pending = frame.pending().minus(0);
-            newStack = pending.isEmpty() ? stack.minus(0) : stack.with(0, new Frame.PlanningFrame(pending));
+            pending = frame.pending().minus(0);
         }
 
-        return withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
+        PVector<Frame> newStack;
+        if (pending.isEmpty()) {
+            newStack = stack.isEmpty() ? stack : stack.minus(0);
+        } else {
+            Frame.PlanningFrame newFrame = new Frame.PlanningFrame(pending);
+            newStack = stack.isEmpty() ? stack.plus(0, newFrame) : stack.with(0, newFrame);
+        }
+
+        OrderId id = event.id();
+        PMap<OrderId, Order> newOrders = state.orders()
+                .plus(id, new Order(id, event.planet(), event.stackIndex()));
+
+        return withOrders(
+                withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack)),
+                newOrders);
+    }
+
+    /** The flattened, repeating clockwise cycle of every placement in the round ({@code RuleId.PLAN_BG_020}). */
+    private static PVector<PlayerId> fullPlacementSchedule(PVector<PlayerId> turnOrder) {
+        PVector<PlayerId> schedule = TreePVector.empty();
+        for (int cycle = 0; cycle < ORDERS_PER_PLAYER; cycle++) {
+            for (PlayerId player : turnOrder) {
+                schedule = schedule.plus(player);
+            }
+        }
+        return schedule;
     }
 
     private static GameState withFlow(GameState state, Flow flow) {
@@ -64,6 +97,23 @@ public final class Applier {
                 state.routes(),
                 state.units(),
                 state.orders(),
+                state.bases(),
+                state.transports(),
+                state.resourceCards(),
+                state.eventCards(),
+                state.eventDeck());
+    }
+
+    private static GameState withOrders(GameState state, PMap<OrderId, Order> orders) {
+        return new GameState(
+                state.flow(),
+                state.rng(),
+                state.ruleset(),
+                state.players(),
+                state.planets(),
+                state.routes(),
+                state.units(),
+                orders,
                 state.bases(),
                 state.transports(),
                 state.resourceCards(),

@@ -3,62 +3,123 @@ package engine.reduce;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
+import engine.catalog.CatalogFixtures;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.reduce.Decider.DecideOutcome;
+import engine.rules.RuleId;
 import engine.state.GameState;
+import engine.state.GameStateBuilder;
 import engine.state.GameStateFixtures;
+import engine.state.OrderId;
+import engine.state.OrderType;
+import engine.state.PlanetId;
+import engine.state.UnitId;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * Unit tests for {@link Decider#decide} against {@code Pass} (implementation-plan.md M2): the
- * "simplest possible order" proving the {@code Decider}/{@code Applier} split and the flow
- * stack's push/pop mechanics ahead of any real order type (architecture.md §3.1, §5).
+ * Unit tests for {@link Decider#decide} against {@code PlaceOrder} (implementation-plan.md M3):
+ * {@code PLAN-BG-020}'s turn schedule, {@code PLAN-BG-040}'s friendly-presence-or-adjacency
+ * legality, and {@code PLAN-BG-050}/{@code PLAN-BG-080}'s top-of-stack placement.
  */
 class DeciderTest {
 
     @Test
-    void firstPlayerInTurnOrderMayPassWhenTheStackIsEmpty() {
+    void firstPlayerInTurnOrderMayPlaceWhenTheStackIsEmpty() {
         GameState state = GameStateFixtures.twoPlayerRoundStart();
 
-        DecideOutcome outcome = Decider.decide(state, new Command.Pass(GameStateFixtures.KERRIGAN));
+        DecideOutcome outcome = Decider.decide(state,
+                new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.CHAR));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
-        assertEquals(java.util.List.of(new Event.PlayerPassed(GameStateFixtures.KERRIGAN)), decided.events());
+        assertEquals(
+                List.of(new Event.OrderPlaced(
+                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, 0), GameStateFixtures.CHAR, 0)),
+                decided.events());
     }
 
     @Test
     void anyoneButTheFirstPlayerIsRefusedWhenTheStackIsEmpty() {
         GameState state = GameStateFixtures.twoPlayerRoundStart();
 
-        DecideOutcome outcome = Decider.decide(state, new Command.Pass(GameStateFixtures.RAYNOR));
+        DecideOutcome outcome = Decider.decide(state,
+                new Command.PlaceOrder(GameStateFixtures.RAYNOR, OrderType.BUILD, GameStateFixtures.TARSONIS));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(
-                new Rejection.NotYourTurn(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR),
+                new Rejection.NotYourTurn(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR, RuleId.PLAN_BG_020),
                 refused.rejection());
     }
 
     @Test
-    void thePendingHeadOfAnActivePlanningFrameMayPass() {
-        GameState state = GameStateFixtures.twoPlayerMidGame(); // stack: PlanningFrame(pending=[RAYNOR])
+    void thePendingHeadOfAnActivePlanningFrameMayPlace() {
+        GameState state = GameStateFixtures.twoPlayerMidGame(); // pending head: RAYNOR
 
-        DecideOutcome outcome = Decider.decide(state, new Command.Pass(GameStateFixtures.RAYNOR));
+        DecideOutcome outcome = Decider.decide(state,
+                new Command.PlaceOrder(GameStateFixtures.RAYNOR, OrderType.MOBILIZE, GameStateFixtures.TARSONIS));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
-        assertEquals(java.util.List.of(new Event.PlayerPassed(GameStateFixtures.RAYNOR)), decided.events());
+        assertEquals(
+                List.of(new Event.OrderPlaced(
+                        new OrderId(GameStateFixtures.RAYNOR, OrderType.MOBILIZE, 0), GameStateFixtures.TARSONIS, 0)),
+                decided.events());
     }
 
     @Test
     void aPlayerNotAtThePendingHeadIsRefused() {
-        GameState state = GameStateFixtures.twoPlayerMidGame(); // stack: PlanningFrame(pending=[RAYNOR])
+        GameState state = GameStateFixtures.twoPlayerMidGame(); // pending head: RAYNOR
 
-        DecideOutcome outcome = Decider.decide(state, new Command.Pass(GameStateFixtures.KERRIGAN));
+        DecideOutcome outcome = Decider.decide(state,
+                new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.CHAR));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(
-                new Rejection.NotYourTurn(GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN),
+                new Rejection.NotYourTurn(GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN, RuleId.PLAN_BG_020),
                 refused.rejection());
+    }
+
+    /** {@code RuleId.PLAN_BG_050}/{@code RuleId.PLAN_BG_080}: a new order stacks on top. */
+    @Test
+    void placingOnTopOfAnExistingStackUsesTheCurrentStackHeight() {
+        GameState state = GameStateFixtures.twoPlayerMidGame(); // CHAR already holds Kerrigan's order at index 0
+
+        DecideOutcome outcome = Decider.decide(state,
+                new Command.PlaceOrder(GameStateFixtures.RAYNOR, OrderType.MOBILIZE, GameStateFixtures.CHAR));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.OrderPlaced(
+                        new OrderId(GameStateFixtures.RAYNOR, OrderType.MOBILIZE, 0), GameStateFixtures.CHAR, 1)),
+                decided.events());
+    }
+
+    @Test
+    void aPlanetWithNoFriendlyPresenceOrAdjacencyIsRefused() {
+        PlanetId marSara = new PlanetId("mar_sara");
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.CHAR, 3)
+                .planet(marSara, 2) // no route connects it to anything
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state,
+                new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.BUILD, marSara));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NoFriendlyPresence(marSara, RuleId.PLAN_BG_040), refused.rejection());
+    }
+
+    @Test
+    void aPlanetAdjacentToFriendlyPresenceIsLegal() {
+        GameState state = GameStateFixtures.twoPlayerRoundStart(); // Kerrigan has presence on CHAR only
+
+        DecideOutcome outcome = Decider.decide(state,
+                new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.RESEARCH, GameStateFixtures.TARSONIS));
+
+        assertInstanceOf(DecideOutcome.Decided.class, outcome);
     }
 }

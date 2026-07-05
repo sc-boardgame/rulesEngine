@@ -13,24 +13,26 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Tests the coverage dashboard's core logic directly (not only via {@code main}/exit code), per
- * CLAUDE.md "Rule-ID traceability". The architecture was reset onto a redesigned state model
- * (see CLAUDE.md "Current status"): the M0-era {@code state}/{@code command}/{@code event}/
- * {@code reduce}/{@code query}/{@code effect}/{@code view} packages were deleted along with the
- * M1-M3 implementation they held, so every rule ID is once again unimplemented — the expected,
- * asserted state until M0 is rebuilt against the new state model.
+ * CLAUDE.md "Rule-ID traceability". M3 (implementation-plan.md) is the first milestone to move
+ * the dashboard off zero: the Planning Phase's {@code PLAN-BG-*} rules plus the
+ * {@code CORE-BG-030}/{@code CORE-BG-050} presence/adjacency predicates they depend on.
  */
 class RuleCoverageReportTest {
 
-    private static final Set<String> NO_RULES = Set.of();
+    /** Exactly what M3 implements and tests — every {@code RuleId.PLAN_BG_*}/{@code CORE_BG_0{3,5}0} citation. */
+    private static final Set<String> M3_RULES = Set.of(
+            "CORE-BG-030", "CORE-BG-050",
+            "PLAN-BG-010", "PLAN-BG-020", "PLAN-BG-030", "PLAN-BG-040",
+            "PLAN-BG-050", "PLAN-BG-060", "PLAN-BG-080");
 
     @Test
-    void noRulesAreImplementedOrTestedAfterTheArchitectureReset() {
+    void m3RulesAreImplementedAndTestedAndNothingElseIsYet() {
         RuleCoverageReport.Coverage coverage = RuleCoverageReport.compute();
 
         assertEquals(345, coverage.total());
-        assertEquals(NO_RULES, coverage.implementedIds());
-        assertEquals(NO_RULES, coverage.testedIds());
-        assertEquals(345, coverage.unimplementedCount());
+        assertEquals(M3_RULES, coverage.implementedIds());
+        assertEquals(M3_RULES, coverage.testedIds());
+        assertEquals(345 - M3_RULES.size(), coverage.unimplementedCount());
     }
 
     @Test

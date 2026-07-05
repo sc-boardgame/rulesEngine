@@ -3,8 +3,13 @@ package engine.reduce;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
+import engine.query.OrderPlacementQuery;
+import engine.rules.RuleId;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.OrderId;
+import engine.state.OrderType;
+import engine.state.PlanetId;
 import engine.state.PlayerId;
 import java.util.List;
 import org.pcollections.PVector;
@@ -31,29 +36,57 @@ public final class Decider {
 
     public static DecideOutcome decide(GameState state, Command command) {
         return switch (command) {
-            case Command.Pass pass -> decidePass(state, pass);
+            case Command.PlaceOrder place -> decidePlaceOrder(state, place);
         };
     }
 
-    private static DecideOutcome decidePass(GameState state, Command.Pass pass) {
-        PlayerId expected = expectedPasser(state);
-        if (!expected.equals(pass.player())) {
-            return new DecideOutcome.Refused(new Rejection.NotYourTurn(expected, pass.player()));
+    /** {@code PLAN-BG-020} turn order, then {@code PLAN-BG-040} placement legality. */
+    private static DecideOutcome decidePlaceOrder(GameState state, Command.PlaceOrder place) {
+        PlayerId expected = expectedPlacer(state);
+        if (!expected.equals(place.player())) {
+            return new DecideOutcome.Refused(
+                    new Rejection.NotYourTurn(expected, place.player(), RuleId.PLAN_BG_020));
         }
-        return new DecideOutcome.Decided(List.of(new Event.PlayerPassed(pass.player())));
+        if (!OrderPlacementQuery.mayPlaceOrder(state, place.player(), place.planet())) {
+            return new DecideOutcome.Refused(
+                    new Rejection.NoFriendlyPresence(place.planet(), RuleId.PLAN_BG_040));
+        }
+        OrderId id = nextOrderId(state, place.player(), place.type());
+        int stackIndex = stackHeight(state, place.planet());
+        return new DecideOutcome.Decided(List.of(new Event.OrderPlaced(id, place.planet(), stackIndex)));
     }
 
     /**
-     * Whoever the flow stack is currently awaiting a {@code Pass} from: the head of the current
-     * {@code PlanningFrame}'s {@code pending}, or — if no frame is on the stack yet — the first
-     * player in {@code turnOrder}, whose {@code Pass} pushes the frame ({@link Applier}).
+     * Whoever the flow stack is currently awaiting a placement from: the head of the current
+     * {@code PlanningFrame}'s {@code pending} schedule, or — if no frame is on the stack yet —
+     * the first player in {@code turnOrder}, whose placement pushes the frame ({@link Applier}).
      */
-    private static PlayerId expectedPasser(GameState state) {
+    private static PlayerId expectedPlacer(GameState state) {
         PVector<Frame> stack = state.flow().stack();
         if (stack.isEmpty()) {
             return state.flow().turnOrder().get(0);
         }
         Frame.PlanningFrame frame = (Frame.PlanningFrame) stack.get(0);
         return frame.pending().get(0);
+    }
+
+    /**
+     * {@code index} disambiguates {@code player}'s currently-placed order tokens of {@code type}
+     * — a pure count over {@code state.orders()}, not a minted counter: order tokens return to a
+     * player's unused pile once executed (leaving the map), so a freed index is naturally reused
+     * by whichever token is placed next.
+     */
+    private static OrderId nextOrderId(GameState state, PlayerId player, OrderType type) {
+        long count = state.orders().keySet().stream()
+                .filter(id -> id.owner().equals(player) && id.type() == type)
+                .count();
+        return new OrderId(player, type, (int) count);
+    }
+
+    /** {@code RuleId.PLAN_BG_050}/{@code RuleId.PLAN_BG_080}: a new order stacks on top, at the current height. */
+    private static int stackHeight(GameState state, PlanetId planet) {
+        return (int) state.orders().values().stream()
+                .filter(order -> order.planet().equals(planet))
+                .count();
     }
 }

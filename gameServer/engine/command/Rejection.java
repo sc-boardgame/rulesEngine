@@ -1,16 +1,23 @@
 package engine.command;
 
+import engine.rules.RuleId;
+import engine.state.PlanetId;
 import engine.state.PlayerId;
 
 /**
  * Typed reasons a {@link Command} may be refused (architecture.md §3) — never a bare boolean, so
- * a client (and its logs) can always point at *why*. Skeletal at M2: {@code NotYourTurn} is the
- * only case {@code Pass} can hit; later milestones add rule-ID-carrying rejections (e.g. a
- * {@code NoFriendlyPresence} case citing {@code PLAN-BG-040}) as the rules they govern land.
+ * a client (and its logs) can always point at *why*, citing the {@link RuleId} that governs it.
  */
 public sealed interface Rejection {
 
-    /** {@code actual} tried to act while the flow stack is still awaiting {@code expected}. */
-    record NotYourTurn(PlayerId expected, PlayerId actual) implements Rejection {
+    /**
+     * {@code actual} tried to place an order while the Planning Phase's turn schedule
+     * ({@code RuleId.PLAN_BG_020}) is still awaiting {@code expected}.
+     */
+    record NotYourTurn(PlayerId expected, PlayerId actual, RuleId rule) implements Rejection {
+    }
+
+    /** {@code player} has no friendly presence on {@code planet} or an adjacent one ({@code RuleId.PLAN_BG_040}). */
+    record NoFriendlyPresence(PlanetId planet, RuleId rule) implements Rejection {
     }
 }

@@ -5,9 +5,11 @@
  * built on top of them (architecture.md §3.1, §5). Depends on {@code engine.rules},
  * {@code engine.query}, {@code engine.effect}, and {@code engine.catalog}.
  *
- * <p>M2 introduces the {@link engine.reduce.Decider}/{@link engine.reduce.Applier} split on the
- * trivial {@code Pass} order: {@code Decider} reads {@code Flow.stack()} to decide who may pass;
- * {@code Applier} owns pushing, rewriting, and popping the {@code PlanningFrame} in response.
+ * <p>M2 introduced the {@link engine.reduce.Decider}/{@link engine.reduce.Applier} split on a
+ * trivial scaffold order; M3 spends it on the Planning Phase's real {@code PlaceOrder}
+ * ({@code PLAN-BG-*}): {@code Decider} reads {@code Flow.stack()} to decide who may place next
+ * and whether the target planet is legal; {@code Applier} owns pushing, rewriting, and popping
+ * the {@code PlanningFrame} in response.
  *
  * <p>See architecture.md §10 for the full package layout and dependency-direction rationale.
  */

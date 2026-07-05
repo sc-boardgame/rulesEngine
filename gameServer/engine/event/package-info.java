@@ -5,9 +5,9 @@
  * architecture.md §6). Events that consume randomness carry the resulting {@code Rng} snapshot
  * on {@code rngAfter()} (architecture.md §3.1).
  *
- * <p>M2 introduces the skeletal sealed hierarchy ({@link engine.event.Event}) alongside
- * {@code Engine} and the {@code Decider}/{@code Applier} split, on the trivial {@code Pass}
- * order's {@code PlayerPassed} event.
+ * <p>M2 introduced the skeletal sealed hierarchy ({@link engine.event.Event}) alongside
+ * {@code Engine} and the {@code Decider}/{@code Applier} split, on a trivial scaffold event. M3
+ * spends it on the Planning Phase's real {@code OrderPlaced} event.
  *
  * <p>See architecture.md §10 for the full package layout and dependency-direction rationale.
  */
