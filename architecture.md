@@ -264,6 +264,7 @@ public record GameState(
     Map<RouteId, NavigationRoute>         routes,
     Map<UnitId, Unit>                     units,
     Map<OrderId, Order>                   orders,
+    Map<PlanetId, List<OrderId>>          orderStacks,
     Map<BaseId, Base>                     bases,
     Map<TransportId, Transport>           transports,
     Map<AreaResourceCardId, ResourceCard> resourceCards,
@@ -395,7 +396,7 @@ zone currently holds them) is per-game state, already captured by `Player`'s fie
 public record Unit(UnitId id, PlayerId controller, PlanetId planet, int areaIndex) {}
 
 public record OrderId(PlayerId owner, OrderType type, boolean special, int index) {}
-public record Order(OrderId id, PlanetId planet, int stackIndex) {}
+public record Order(OrderId id, PlanetId planet) {}
 
 public record Base(BaseId id, PlanetId planet, int areaIndex) {}
 
@@ -421,12 +422,32 @@ identical across every faction — two normal tokens each of Build/Mobilize/Rese
 special token of each — so per principle 1 it lives in the catalog, not `GameState`:
 `Catalog.normalOrderTokenCounts`/`specialOrderTokenCounts` (`Map<OrderType, Integer>`, §10/§11)
 back `PLAN-BG-015`'s placement-time cap, which `Decider` checks against the same
-`state.orders()` count that already derives each new `OrderId`'s index (`Decider.placedCount`,
-now keyed on `(type, special)` too) — no extra state, since "how many of this pile has this
-player already placed this round" and "what's this next token's index" are the same fact.
+`state.orders()` count (`Decider.placedCount`, keyed on `(type, special)` too).
 `Command.PlaceOrder` has no way to request a special order yet, so `special` is always `false` in
 any state the engine can currently produce — inert until M10 wires that command surface up,
 exactly like `BuildingType`/`ModuleType` already sit inert on `Player`.
+
+Notice what's *not* on `Order` either: no `stackIndex`. This is a different kind of design move
+than `type`/`special` above, worth not conflating: `type`/`special` are *identity* — a Build token
+is a physically distinct piece from a Research token, not a mutable flag on a shared one, so
+they're baked into `OrderId`. Stack position was never identity, only a placement-time fact, and
+every rule governing it (`PLAN-BG-050`/`080`, `EXEC-BG-020/030/070/080`, `BTL-BG-020`) says a new
+order always goes on top — never inserted elsewhere, never reordered, in either the base game or
+Brood War. So position doesn't need to be computed and stamped onto anything; it's implicit in
+list order in `GameState.orderStacks: Map<PlanetId, List<OrderId>>` (bottom-to-top per planet),
+and placing an order is a pure append to that list. `Applier` appends to `orderStacks` and records
+the `Order` itself in `orders` in the same step; `Decider` never computes a height.
+
+`Order` itself stays a live entity (not folded away into a bare `OrderId` living only in
+`orderStacks`) for a forward-compatibility reason: Brood War's Special Order Pool
+(`SPO-BW-035`/`REGR-BW-105`, M10/M12 scope) means an executed special order moves to a second
+named location — a holding pool on the Faction Sheet — before eventually returning to the unused
+pile. That's the same shape problem `EventCard`/`EventCardLocation` (below) already solves with an
+explicit `location` field on a kept entity. `Order.planet` is expected to generalize into
+`Order.location: OrderLocation` (an `InStack(PlanetId)`/`SpecialOrderPool()` sealed interface,
+mirroring `EventCardLocation`) once that milestone actually needs it — not built now, since a
+sealed interface with one variant today would be speculative, but flagged here so M10/M12 doesn't
+have to resurrect `Order` from scratch to make room for it.
 
 
 
@@ -658,9 +679,11 @@ could drift apart.
 
 `Order`'s own redaction mechanism (M3): a redacted `Order` **omits the id entirely** rather than
 exposing-then-hiding a `type` field — since `type` lives on `OrderId` (§4), hiding the id hides
-the type for free. The redacted shape a viewer receives (`RedactedOrder(owner, stackIndex)`,
-`engine.view`) carries only what `PLAN-BG-060` makes public: which faction the token belongs to
-and its position in the stack. This applies **uniformly to every viewer, including the order's
+the type for free. The redacted shape a viewer receives (`RedactedOrder(owner)`, `engine.view`)
+carries only what `PLAN-BG-060` makes public: which faction the token belongs to. Its position in
+the stack is public too, per the same rule, but is not a field on either the raw or redacted
+shape — it's implicit in list order (bottom-to-top), both in `GameState.orderStacks` and
+`PlayerView.orderStacks`. This applies **uniformly to every viewer, including the order's
 own owner**: `PLAN-BG-060` says a token's face "may not be looked at by **any** player" until
 executed, with no owner exception, so the engine never re-confirms a player's own already-placed
 order type to them either — a client already knows what it submitted locally (it authored the

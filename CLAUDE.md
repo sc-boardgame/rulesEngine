@@ -86,6 +86,25 @@ distinct piece from a normal one, not a mutable flag on a shared one. This is mo
 `RedactedOrder`/`EventRedactor` already drop the whole `OrderId` beyond `.owner()`, so `special`
 is hidden for free, exactly like `type` already is.
 
+A second follow-up asked why `Event.OrderPlaced` needed to carry a `stackIndex` at all, since
+placement is always a top-of-stack append (`PLAN-BG-050`/`PLAN-BG-080`), never an insertion or
+reorder — confirmed against every rule that touches stacking or top-of-stack execution
+(`EXEC-BG-020/030/070/080`, `BTL-BG-020`) and against Brood War, which never reorders or inserts
+mid-stack either. The answer: it shouldn't be a computed/stamped value at all. `GameState` gained
+`orderStacks: Map<PlanetId, List<OrderId>>` (bottom-to-top per planet), so placing an order is a
+pure append with no height computation; `Order`, `Event.OrderPlaced`, `RedactedOrder`, and
+`RedactedEvent.OrderPlaced` all drop `stackIndex`, with position now implicit in list order. This
+exactly mirrors the shape `PlayerView` had already independently arrived at for its own redacted
+projection, so the view projector's old grouping/sorting logic collapses to a direct per-planet
+map. `Order` itself was deliberately *not* deleted despite shrinking to `{id, planet}` — Brood
+War's Special Order Pool (`SPO-BW-035`/`REGR-BW-105`, M10/M12) will need a second named location
+for executed special orders, the same shape `EventCard`/`EventCardLocation` already solves, so
+`Order` stays alive as the natural place for `planet` to generalize into `location` at that
+milestone, rather than resurrecting the entity from scratch. Placing an order still stacks
+exactly the same regardless (`SPO-BW-025` places special orders into the same per-planet stack as
+normal ones); only what happens to a token *after* it executes is new BW scope, untouched by this
+change.
+
 `./gradlew verify` is green (52 tests) and the rule-coverage dashboard still reports **10/346**
 rule IDs implemented and tested (`PLAN-BG-010/015/020/030/040/050/060/080`, `CORE-BG-030/050`) — the
 first real movement off zero, per the milestone workflow below.
