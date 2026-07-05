@@ -57,11 +57,21 @@ val ruleCoverage = tasks.register<JavaExec>("ruleCoverage") {
     systemProperty("sc.rules.reference", rootProject.file("reference/rules.md").absolutePath)
 }
 
+// architecture.md §11: the client-facing Catalog -> JSON export, generic/reflection-based so it
+// costs nothing extra as the catalog grows across M6/M9/M10/M12. Golden-file drift is checked by
+// a test, not by this task; this task only produces the artifact.
+val catalogExport = tasks.register<JavaExec>("catalogExport") {
+    group = "verification"
+    description = "Writes build/generated/catalog/catalog.json from the engine's Catalog instance."
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("engine.catalog.CatalogExporter")
+}
+
 // The one local "CI" entry point: compile + all tests + the rule-coverage dashboard.
 // Run manually (`./gradlew verify`) and automatically by the git pre-push hook (.githooks/).
 // This project has no cloud CI by design — verification runs on the machine.
 tasks.register("verify") {
     group = "verification"
     description = "Local verification gate: full build (compile + tests) plus the rule-coverage dashboard."
-    dependsOn("build", ruleCoverage)
+    dependsOn("build", ruleCoverage, catalogExport)
 }

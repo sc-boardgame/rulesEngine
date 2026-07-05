@@ -1,0 +1,6 @@
+package engine.state;
+
+/** A planet's four connector sides (architecture.md §4 "Planet & the galaxy"). */
+public enum Side {
+    NORTH, EAST, SOUTH, WEST
+}
