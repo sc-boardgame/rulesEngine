@@ -85,7 +85,8 @@ public interface Engine {
     // Apply one command. Pure: no I/O, no mutation of the input.
     ReduceResult reduce(GameState state, Command command);
 
-    // Redacted view of the state for one player (hidden info removed).
+    // Redacted snapshot of the state for one player (hidden info removed). Scoped to
+    // bootstrap/reconnect — see §6, not the steady-state client channel.
     PlayerView viewFor(GameState state, PlayerId player);
 
     // What this player may legally do right now (drives UI, bots, validation, tests).
@@ -93,27 +94,34 @@ public interface Engine {
 }
 
 public record ReduceResult(
-    GameState state,             // the next state
-    List<Event> events,          // typed deltas describing what happened
-    List<InputRequest> requests  // who must act next, and what is legal
+    GameState state,    // the next state
+    List<Event> events  // typed deltas describing what happened
 ) {}
 ```
 
-Three things distinguish this from the naïve `(state, command) → newState`:
+Two things distinguish this from the naïve `(state, command) → newState`:
 
 - **`events`** — typed deltas describing *what happened* ("unit moved A→B", "combat card
   revealed", "base destroyed"). Clients animate events; they cannot reconstruct intent by
   diffing two normalized states (a move is indistinguishable from destroy-then-create in a
   diff). `reduce` **always** emits events, regardless of how state is persisted.
-- **`requests`** — the interaction backbone (see [§5](#5-the-flow-machine--interaction-model)).
-  After a command, the engine may still be mid-resolution and need more input. A request names
-  the player who must act and constrains what is legal.
-- **`legalCommands`** — first-class legal-move generation. Needed for validation anyway;
-  also drives the UI, enables bots, and makes property-based testing tractable.
+- **`legalCommands`** — first-class legal-move generation. Needed for validation anyway; also
+  drives the UI, enables bots, and makes property-based testing tractable.
 
-Validation lives at the boundary: a `Command` is accepted only if it satisfies an open
-`InputRequest` and passes the relevant rule predicates. Rejections are **typed**, never bare
-booleans:
+`ReduceResult` deliberately carries no `requests`/`InputRequest` list. The engine may still be
+mid-resolution after a command — a battle mid-skirmish, a Build order mid-substep — but "what's
+legal next" is never accumulated into `reduce`'s return value. It's always derivable on demand by
+reading `state.flow().stack()` directly: `decide` and `legalCommands` both already have full read
+access to it, so a stored "awaiting X" marker would just be a second copy of a fact those
+predicates already compute (`reference/stateModel.md`, "Flow"). Clients never consult `stack` at
+all — the only channel to a client is the events `reduce` emits plus whatever `legalCommands`
+returns for the player currently asking, so there was never a legitimate consumer on that side
+either that a translation type would serve. Whose turn it is and what phase it is are likewise
+read off `stack`'s head/root, never stored as separate `activePlayer`/`phase` fields — see §4.
+
+Validation lives at the boundary: a `Command` is accepted only if it appears in
+`legalCommands(state, player)` — the exact predicates `decide` itself evaluates, so the two can
+never drift apart. Rejections are **typed**, never bare booleans:
 
 ```java
 public sealed interface Rejection {
@@ -145,9 +153,10 @@ sealed interface DecideOutcome {
 GameState apply(GameState state, Event event);
 ```
 
-`reduce` is then just: `decide` the command; if refused, return the rejection; otherwise fold
-the returned events through `apply` once to get the next state, and report `state.flow().open()`
-as `requests`.
+`reduce` is then just: `decide` the command; if refused, return the rejection; otherwise fold the
+returned events through `apply` in order to get the next state. There is nothing further to
+report — no `requests` field to populate — because §3 already established that "what's legal
+next" is never part of `reduce`'s output; it's a separate, on-demand `legalCommands` call.
 
 The split exists because **an event is both the fact that changes state and the fact a client
 is told** (see [§6](#6-hidden-information--the-view-projector)). Keeping `decide` from ever
@@ -169,13 +178,13 @@ event type "should" imply): there is no convention the two sides have to keep in
 a value one side sets and the other copies.
 
 **`apply` owns every `Flow`/`Frame`-stack transition, keyed on event type.** `decide` reads the
-stack to know *which* facts currently hold — e.g. "the `PhaseFrame`'s pending list is now empty,
-so also assert `PhaseAdvanced`" is a judgment call `decide` makes by reading state — but it never
-computes the resulting stack shape itself. `apply` is the single place the push/pop/rewrite
-table for `PhaseFrame`/`TurnFrame`/`BattleFrame`/… lives, driven purely by the event it was
-handed and the prior `Flow`. This keeps the mechanical bookkeeping ("who goes next", "does a new
-frame get pushed") in exactly one place, regardless of how many rules end up deciding *whether*
-a transition happens.
+stack to know *which* facts currently hold — e.g. "`PlanningFrame`'s pending list is now empty,
+therefore the round has moved from Planning to Execution" is a judgment call `decide` makes by
+reading state — but it never computes the resulting stack shape itself. `apply` is the single
+place the push/pop/rewrite table for `PlanningFrame`/`ExecutionFrame`/`RegroupingFrame`/
+`BuildFrame`/`BattleFrame`/… lives, driven purely by the event it was handed and the prior `Flow`.
+This keeps the mechanical bookkeeping ("who goes next", "does a new frame get pushed") in exactly
+one place, regardless of how many rules end up deciding *whether* a transition happens.
 
 **A cascade-resolution step is deliberately not built yet.** Some future facts will only be
 decidable once an *earlier* fact in the same command is already settled — e.g. a deck-empty
@@ -195,54 +204,285 @@ computation, exactly as simple as the naïve version would have been.
 
 ## 4. State model
 
-State is one big immutable record composed of normalized entity collections plus control state
-plus the RNG plus the ruleset config. **All cross-entity relationships are IDs**, looked up in
-the collections — never object references. This is what makes the state a serializable snapshot
-and keeps replay simple.
+State is one big immutable record: **flat at the top level** (no `Entities` wrapper — see
+below), composed of normalized ID-keyed entity collections plus three cross-cutting siblings
+(`Flow`, `Rng`, `Ruleset`). **All cross-entity relationships are IDs**, looked up in these
+collections — never object references. This is what makes the state a serializable snapshot and
+keeps replay simple.
+
+Four design principles govern every decision below (worked out in full, with worked examples,
+in `reference/stateModel.md` — this section restates the outcome in architecture.md's own
+style):
+
+1. **Catalog vs. state.** A fact belongs in `GameState` only if it's true for *this specific
+   game* — RNG-derived, player-chosen, or otherwise contingent. A fact true regardless of which
+   game you're looking at (a unit's printed stats, a card's printed values, a planet's fixed
+   connector layout) belongs in a separate, non-serialized static **catalog**, referenced by id
+   (§10 adds a `catalog` package for this).
+2. **Ids are pre-existing and catalog-bound, never minted.** Every id is fixed before the game
+   starts — drawn from a finite physical supply, exactly like the real components — and resolves
+   through the catalog to its immutable facts (owner, type, printed values). No monotonic
+   counter mints a new id at runtime.
+3. **An entity earns its own id-keyed map in `GameState` only when** it lives in a
+   spatial/neutral container that legitimately mixes multiple owners (an area, an order stack),
+   or it needs a stable reference across a hidden→revealed boundary (commit/reveal), or it's
+   individually targeted/destroyed apart from same-type peers. Otherwise it's modeled as a count
+   (`WorkerPool`) or a catalog-bound id living inside a per-player collection, with no separate
+   state footprint (Combat/Technology cards — see "Card" below).
+4. **No redundant state.** If a fact is fully derivable from other stored state, it isn't
+   stored separately — it's derived. This is why there is no `activePlayer` field, no `phase`
+   field, no `Planet.connectorSides`, and no `InputRequest`/`Flow.open()` — see below and §5.
+
+### Id & ownership conventions
+
+- Every id is fixed at creation and never regenerated; it resolves through the catalog to its
+  immutable facts. Ids are opaque keys, never parsed.
+- `PlayerId` is the leader's name (e.g. `kerrigan`) — a player is identified by the leader they
+  are playing.
+- For `Unit`, `Order`, `Base`, `Transport`: owner is permanently bound to the id via catalog,
+  except `Unit.controller`, which is explicit mutable state (Mind Control, `KEY-BW-260`).
+- For Combat/Technology cards: ownership is not id-bound. These live entirely in per-player
+  zones on `Player` (below), so ownership is simply whichever player's collection currently
+  holds the id — a card never crosses into a zone owned by anyone else.
+- Event cards are the exception: they pass through zones that belong to *no* player (the shared
+  deck, the shared discard pile, the common play area), so they get their own top-level entity
+  map instead of living on `Player` — see "Event Card" below.
+
+### `GameState`
 
 ```java
 public record GameState(
-    Entities   entities,     // normalized, flat, ID-keyed collections
-    Flow       flow,         // the control state machine (phase/step/turn/interaction stack)
-    Rng        rng,          // seeded PRNG, advanced in-state — see §6
-    Ruleset    ruleset,      // BG/BW toggle + active variants/options — see §8
-    Visibility visibility    // per-entity ownership/secrecy metadata (or derived by projector)
-) {}
+    Flow    flow,     // the control state machine — see §5
+    Rng     rng,       // seeded PRNG, advanced in-state
+    Ruleset ruleset,    // BG/BW toggle + active variants — see below, and §8
 
-public record Entities(
-    Map<PlayerId, Player>          players,
-    Map<PlanetId, Planet>         planets,
-    Map<AreaId, Area>             areas,
-    Map<UnitId, Unit>             units,
-    Map<BaseId, Base>             bases,
-    Map<TransportId, Transport>   transports,
-    Map<InstallationId, Installation> installations,
-    Map<OrderId, Order>           orders,
-    Map<AreaId, OrderStack>       orderStacks,     // PLAN-BG-050, EXEC-BG-020
-    Map<ResourceCardId, ResourceCard> resourceCards,
-    Map<PlayerId, WorkerPool>     workerPools,
-    Map<PlayerId, CombatDeck>     combatDecks,     // draw pile + hand + discard (private)
-    EventDeck                     eventDeck,       // SET-BG-070: assembled, never reshuffled
-    Map<PlayerId, List<EventCardId>> drawnEventCards, // face-down, unread (EXEC-BG-060)
-    Map<PlayerId, LeadershipHand> leadership,      // Brood War
-    Map<AreaId, GuardToken>       guardTokens,     // Brood War, DEF-BW-*
-    ConquestTrack                 conquest
-    // ...
+    Map<PlayerId, Player>                 players,
+    Map<PlanetId, Planet>                 planets,
+    Map<RouteId, NavigationRoute>         routes,
+    Map<UnitId, Unit>                     units,
+    Map<OrderId, Order>                   orders,
+    Map<BaseId, Base>                     bases,
+    Map<TransportId, Transport>           transports,
+    Map<AreaResourceCardId, ResourceCard> resourceCards,
+    Map<EventCardId, EventCard>           eventCards,
+    List<EventCardId>                     eventDeck
 ) {}
 ```
 
-Notes:
+No `Entities` wrapper: earlier drafts of this design nested the entity maps inside a separate
+`Entities` record. That indirection bought nothing — every consumer that reads one entity map
+reads several, so grouping them didn't reduce coupling, it just added a level of unpacking to
+every call site. `Flow`/`Rng`/`Ruleset` *do* stay as separate nested/sibling types (below and
+§5), because each is read and changed as a unit for reasons the entity maps don't share.
 
-- **Areas belong to planets by ID; adjacency is a relation, not a pointer.** Two planets are
-  adjacent iff a navigation route connects them (`CORE-BG-050`); routes (normal and z-axis) are
-  their own entities. Areas within a planet are freely reachable (`CORE-BG-040`) — no
-  intra-planet adjacency graph is needed.
-- **Control is derived, not stored.** Whether a player controls an area (`CORE-BG-030`) is a
-  query over unit/base presence, never a stored field, so it can never drift out of sync.
-- **Private collections** (hands, deck order, face-down orders, unread Event cards) live in the
-  same state but are stripped by the view projector (see [§6](#6-hidden-information--the-view-projector)).
-- Entities are `record`s with no behavior. A `Unit` knows its type and owner and area *by
-  value/ID*; it does not know how to move or fight.
+No `activePlayer` field: it's always exactly whatever the top of `flow.stack()` names as current,
+so storing it separately would be a second copy of a fact the frame already owns. No `phase`
+field either, for the same reason: the root frame of `stack` is always exactly one of
+`PlanningFrame`/`ExecutionFrame`/`RegroupingFrame` (everything else nests under one of those —
+§5), which already maps 1:1 onto `RND-BG-020`'s three phases. Both are read off `stack`, never
+stored — see §5.
+
+Control is derived the same way everywhere it can be: whether a player controls an area
+(`CORE-BG-030`) is a query over unit/base presence, never a stored field, so it can never drift
+out of sync.
+
+### `Ruleset`
+
+```java
+public record Ruleset(boolean broodWar, Set<Variant> variants) {}
+
+public enum Variant {
+    GALACTIC_CONQUEST, TEAM_PLAY,                        // VAR-BG-*
+    RANDOMIZED_FACTIONS, DISPOSABLE_SPECIAL_ORDERS,       // VAR-BW-* optional
+    MORE_STARTING_PLANET_TOKENS, LARGER_GALAXY, NO_LEADERSHIP_CARDS,
+    SURVIVAL, SCENARIO                                     // VAR-BW-*/SCEN-BW-* game modes
+}
+```
+
+`reference/rules.md` interleaves base-game text that's struck through but still governs
+base-only play with the Brood War rule that supersedes it — e.g. `SPO-BG-020`/`SPO-BG-030`
+(special orders gated by R&D modules, none in round 1) versus `SPO-BW-025`/`SPO-BW-035` (any
+number of special orders, gated instead by the Special Order Pool). Which text governs a given
+game is not derivable from anything else in state — it's a choice made once, at creation, exactly
+like a real table deciding "are we playing with the expansion" before the first card is dealt —
+so it has to be a stored, replayed fact, the same reasoning that puts `rng` in state rather than
+treating it as an ambient service. `ruleset` sits as a top-level sibling of `flow`/`rng`, not
+nested inside `Flow`, because unlike `flow`'s fields it never changes once the game starts, so it
+shares no lifecycle with the fields `Flow` groups together. Handlers gate on `Ruleset` rather
+than branching into a separate code path — elaborated in §8. `VAR-BW-210`'s mutual-exclusivity
+constraints (`SURVIVAL`/`SCENARIO` can't combine with each other or with the optional-rule flags,
+and no `VAR-BW-*` flag is legal unless `broodWar` is `true`) are deliberately **not** encoded in
+the type — they're exactly the kind of cross-field legality `decide`/setup validation checks, the
+same way an `Order`'s legality is a query over state rather than a type-level guarantee.
+
+### `Player`
+
+```java
+public record Player(
+    PlayerId id,
+    int conquestPoints,
+    WorkerPool workerPool,
+    Map<BuildingType, Integer> buildingLevels,
+    Map<ModuleType, Integer>   moduleCounts,
+    List<CardId> combatCardDrawPile,
+    Set<CardId>  hand,
+    Set<CardId>  discardPile,
+    Set<CardId>  technologyDeck,
+    Set<CardId>  playAreaTechnologies
+) {}
+
+public record WorkerPool(
+    int available,
+    int unavailable,
+    Map<ResourceCardId, Integer> working
+) {}
+```
+
+`buildingLevels`/`moduleCounts` are counts, not id-keyed maps, per principle 3 above: a
+base-game Building or Module is never individually targeted apart from its type, so there's
+nothing an id would buy beyond bookkeeping the count already gives for free.
+
+### Card
+
+```java
+public record CardId(int index) {}
+```
+
+Every Combat and Technology card is individually unique — no two cards share identical printed
+values, even when several carry the same printed name — so `CardId` is a direct, opaque catalog
+key into a `CardDef` (catalog data: cost, combat values, printed name, ability text; not modeled
+here — see §10's `catalog` package). It needs no `GameState` map of its own, per the ownership
+convention above: these cards live entirely inside `Player`'s `List`/`Set<CardId>` fields, so
+there's nothing left for a top-level `Map<CardId, Card>` to hold (contrast `EventCard` below,
+which does need one).
+
+`CardDef` carries a `techName` field — the printed name shared by every card of a named
+technology (e.g. every "Battlecruiser" Technology card) — used *only* as a non-implying bundling
+tag for `RCH-BG-050`'s "buy one technology, gain all cards of that same name": same name never
+implies same cost or effect, so no other code may group cards by it for any other purpose.
+
+```java
+// Catalog data (part of CardDef) — sketched here because RCH-BG-060's purchase handler branches
+// on it directly.
+public sealed interface TechnologyOutcome {
+    record JoinsCombatDeck()         implements TechnologyOutcome {}
+    record PermanentPlayAreaEffect() implements TechnologyOutcome {}
+}
+```
+
+`RCH-BG-060` defaults every purchased Technology card to `JoinsCombatDeck` (moved into
+`combatCardDrawPile`, shuffled in per `RCH-BG-070`, thereafter indistinguishable from a plain
+Combat card) **unless the technology instructs otherwise**, in which case it's
+`PermanentPlayAreaEffect` and moves into `playAreaTechnologies` instead — face-up, never entering
+the Combat deck. This is catalog data, not state: it's a fixed printed fact about the card, true
+regardless of which game it's played in. Only *which* `CardId`s a player has purchased (and which
+zone currently holds them) is per-game state, already captured by `Player`'s fields above.
+
+### `Unit`, `Order`, `Base`, `Transport`
+
+```java
+public record Unit(UnitId id, PlayerId controller, PlanetId planet, int areaIndex) {}
+
+public record Order(OrderId id, PlanetId planet, int stackIndex) {}
+
+public record Base(BaseId id, PlanetId planet, int areaIndex) {}
+
+public record Transport(TransportId id, RouteId route) {}
+```
+
+Each is a thin id + location record; owner/type resolve via catalog (Id & ownership
+conventions, above) except `Unit.controller`, which is genuinely mutable per-game state (Mind
+Control). Notice what's *not* here: no `Order.type` (redacted structurally, not stored as a
+hideable field — §6), and no `connectorSides` on `Planet` (derivable from `routes` + catalog, so
+it isn't stored — see below).
+
+### `Planet` & the galaxy
+
+```java
+public record Planet(
+    PlanetId id,
+    PlayerId inPlayerHand,
+    List<Depletion> depletion
+) {}
+
+public enum Depletion { NONE, PARTIALLY_DEPLETED, FULLY_DEPLETED }
+
+public enum Side { NORTH, EAST, SOUTH, WEST }
+
+public record RouteEndpoint(PlanetId planet, Side side) {}
+
+public sealed interface NavigationRoute {
+    record NormalRoute(RouteId id, RouteEndpoint a, RouteEndpoint b) implements NavigationRoute {}
+    record ZAxisRoute(RouteId id, RouteEndpoint majorEnd, RouteEndpoint minorEnd) implements NavigationRoute {}
+}
+```
+
+Areas belong to planets by index, not by their own id-keyed entity map (`Unit.areaIndex`,
+`Base.areaIndex`): a planet's areas are freely reachable from one another (`CORE-BG-040`), so
+there is no intra-planet adjacency graph to hang an `Area` entity off. Two planets are adjacent
+iff a navigation route connects them (`CORE-BG-050`) — routes (normal and z-axis) are their own
+entities, since a route is exactly the kind of neutral, multi-owner-spanning fact principle 3
+calls out. `connectorSides` is deliberately absent: which sides of a planet have connectors is
+derivable from `routes` plus the planet's catalog entry, so storing it separately would be
+redundant state (principle 4).
+
+### `Resource Card`
+
+```java
+public sealed interface ResourceCardId {
+    record AreaResourceCardId(PlanetId planet, int areaIndex) implements ResourceCardId {}
+    record PermanentResourceId(PlayerId owner, int index)     implements ResourceCardId {}
+}
+
+public record ResourceCard(AreaResourceCardId id, Optional<PlayerId> owner) {}
+```
+
+`PermanentResourceId` carries `owner` directly, so it needs no catalog lookup for ownership and
+no `GameState` entry at all — it only ever appears as a key in `WorkerPool.working`. Only its
+`resourceType` (mineral/gas) resolves via catalog.
+
+### `Event Card`
+
+```java
+public record EventCard(EventCardId id, EventCardLocation location) {}
+
+public sealed interface EventCardLocation {
+    record DrawnUnread(PlayerId player) implements EventCardLocation {}
+    record InPlayArea(PlayerId player)  implements EventCardLocation {}
+    record InCommonPlayArea()           implements EventCardLocation {}
+    record Discarded()                  implements EventCardLocation {}
+}
+```
+
+`GameState.eventDeck` is the shared, ordered draw pile (drawn from the top; order matters for
+`WIN-BG-060`'s "top card is Stage III" check). Every Event card *not* currently in the deck has
+an entry in `eventCards` instead, naming exactly where it is:
+
+- `DrawnUnread` — drawn (`EXEC-BG-060`/`RCH-BG-030`) and held face-down in front of `player`.
+  Secret from **everyone, including `player` himself**, until Regrouping's Play Event Cards step
+  — stricter than an `Order`'s hidden face, which its own owner can always see.
+- `InPlayArea` — resolved and kept per the card's own text instead of being discarded
+  (`REGR-BG-150`).
+- `InCommonPlayArea` — a resolved "The End Draws Near" card, ownerless by rule (`REGR-BG-170`);
+  `WIN-BG-070`'s End-game Victory counts entries here directly.
+- `Discarded` — read but not executed, or executed with no keep-in-play-area instruction
+  (`REGR-BG-140`); also ownerless, since the discard pile is shared, not per-player.
+  `VAR-BG-030` reshuffles this location's Stage III cards into a fresh `eventDeck` when the deck
+  runs out.
+
+Event cards need this top-level treatment, unlike Combat/Technology cards, because two of their
+locations (`InCommonPlayArea`, `Discarded`) belong to no player — they don't fit "a card lives in
+exactly one player's zone," so they can't be modeled as `Set<EventCardId>` fields on `Player` the
+way Combat/Technology cards are.
+
+### Deferred (Brood War / M12)
+
+- Installations, Leadership hands, Guard tokens — not modeled yet.
+- Mind Control may need `Unit` to track an `originalOwner` alongside `controller` (`KEY-BW-260`:
+  a mind-controlled unit still draws from its original owner's Combat deck).
+- A Leadership/Event-card effect granting a player an extra permanent resource is a
+  `PermanentResourceId` derived from `LeadershipHand` state (once modeled) plus a card→resource
+  catalog lookup — no state-shape change needed here when it lands.
 
 ---
 
@@ -252,44 +492,65 @@ This is the subsystem the naïve `(state, command) → newState` shape lacks, an
 makes battles expressible.
 
 The game has strictly ordered, nested sequences: the round is Planning → Execution →
-Regrouping (`RND-BG-020`); Regrouping is 11 ordered steps (`REGR-BW-015`); a Build order is 3
-fixed sub-steps (`BLD-BG-020`); a battle is 9 ordered steps (`BTL-BG-010`), each with its own
-interleaved decisions. Control state must be **explicit and part of `GameState`**, so that "what
-may happen next" is a lookup, not scattered guard logic.
+Regrouping (`RND-BG-020`); Regrouping is an ordered sequence of steps (`REGR-BW-015`); a Build
+order is 3 fixed sub-steps (`BLD-BG-020`); a battle is 9 ordered steps (`BTL-BG-010`), each with
+its own interleaved decisions. Control state must be **explicit and part of `GameState`**, so
+that "what may happen next" is a lookup, not scattered guard logic. It lives in its own nested
+record, `Flow`, grouped separately from the entity maps because its fields change together and
+are read together by every phase/turn transition — a frame push/pop never has to restate the
+unrelated entity maps just to build the next state.
 
 ```java
 public record Flow(
-    Phase          phase,        // PLANNING | EXECUTION | REGROUPING
-    PlayerId       firstPlayer,  // rotates each round (REGR ...190 / passing token)
-    List<PlayerId> turnOrder,    // clockwise from first player
-    PlayerId       activePlayer,
-    Deque<Frame>   stack,        // nested resolution frames (the continuation)
-    List<InputRequest> open      // outstanding requests the next command must satisfy
+    int round,
+    PlayerId firstPlayer,
+    List<PlayerId> turnOrder,
+    List<Frame> stack
 ) {}
+```
 
+`rng` stays a sibling of `flow` on `GameState` (§4), not nested inside it: randomness steps for
+reasons entirely orthogonal to the frame stack's shape (a shuffle deep inside a nested
+`BuildFrame` doesn't change `stack` at all), so it isn't part of "control flow" in the sense this
+record captures. `firstPlayer` rotates each round (`REGR-BG-190`, passing to the player on the
+left) — genuinely stateful once player elimination (`WIN-BG-090`) can skip seats, so it can't be
+recomputed from `round` by formula. `round` itself isn't read by any base-game rule; it's carried
+for `SCEN-BW-050` (Brood War scenarios that last a fixed number of rounds).
+
+`stack` is the flow machine's continuation — its head is the frame currently being resolved.
+Pushing a frame means "to finish resolving what's on top, this sub-thing must resolve first";
+popping means that sub-thing is done, for good, and control returns to whatever is beneath it.
+
+```java
 public sealed interface Frame {
-    record PlanningFrame(...)   implements Frame {}   // PLAN-BG-020 cycles
-    record ExecutionFrame(...)  implements Frame {}   // EXEC-BG-010 turn taking
-    record RegroupingFrame(RegroupStep step) implements Frame {}  // REGR-BW-015
-    record BuildFrame(BuildSubStep step, PlanetId planet) implements Frame {} // BLD-BG-020
-    record BattleFrame(BattleStep step, AreaId contested,
-                       List<Skirmish> skirmishes, Side awaiting, ...) implements Frame {} // BTL-BG-010
-    record SkirmishFrame(...)   implements Frame {}
-    // ...
+    record PlanningFrame(List<PlayerId> pending) implements Frame {}  // PLAN-BG-020 cycles
+    // ExecutionFrame, RegroupingFrame, BuildFrame, BattleFrame, SkirmishFrame — deferred, below
 }
 ```
 
-How a battle flows through this model, concretely:
+`PlanningFrame.pending` is the flat, repeating cycle of whose turn is next (four orders per
+player, clockwise) — an independent schedule, because nothing else in state records "who still
+owes a placement" the way it does for, say, Execution's remaining orders (those are already
+implied by which `Order`s exist, so that phase's frame won't need a `pending` list of its own). A
+frame names its own current player directly — `pending.get(0)` here — rather than restating the
+same fact as a second `TurnFrame` layered on top; there is no such type. Likewise there is no
+`InputRequest`/"awaiting" type, and no field on `GameState` to hold one: every consumer that
+needs to know what's legal next already has full read access to `stack` and the entity maps
+directly (`decide`, `legalCommands`), so a stored "awaiting X" marker would just be a second copy
+of a fact those predicates already determine on demand — and clients never consult `stack` at
+all, they only ever see emitted events and whatever `legalCommands` returns for them, so there's
+no legitimate consumer on that side either that a translation type would serve (§3).
+
+How a battle flows through this model, concretely, once `BattleFrame` exists (M8):
 
 1. Player issues `ExecuteOrder(mobilizeOrderId)`. The reducer moves units (`MOB-BG-020` step 1).
    Movement ends in an enemy area (`MOB-BG-010`), so instead of finishing, it **pushes a
-   `BattleFrame`** onto the stack and returns an `InputRequest` for the next required decision
-   (e.g. start-of-battle abilities, `BTL-BG-030`).
+   `BattleFrame`** onto the stack.
 2. Subsequent commands (`UseStartOfBattleAbility`, `ArrangeSkirmishes`, `AssignSupport`,
-   `PlaceCombatCards`, …) each satisfy the current open request, advance the `BattleFrame`'s
-   `step`, and emit events. Whose input is needed (`awaiting`) alternates per the rules
-   (attacker arranges front line `BTL-BG-050`, then support assigned attacker-first
-   `BTL-BG-060`, etc.).
+   `PlaceCombatCards`, …) each pass `legalCommands`' current check, advance the `BattleFrame`'s
+   `step`, and emit events. Whose input is needed alternates per the rules (attacker arranges
+   front line `BTL-BG-050`, then support assigned attacker-first `BTL-BG-060`, etc.) — read off
+   the frame's own `awaiting` field, not a separate request type.
 3. When the battle resolves (retreats done, `BTL-BG-320`), the `BattleFrame` pops and control
    returns to the `ExecutionFrame`.
 
@@ -302,6 +563,19 @@ keyed purely on the event it is folding and the prior `Flow` — never inside `d
 only *reads* the stack to know which facts currently hold (e.g. whose turn it is, or whether a
 battle step's prerequisites are met); the mechanical question of what the stack looks like
 *after* a fact is asserted has exactly one home.
+
+### Deferred (later milestones)
+
+- `ExecutionFrame` — a cursor only (`current: PlayerId`); "who still has orders" is a query over
+  `orders`, not a stored roster (`EXEC-BG-*`).
+- `BuildFrame` — a monotonic sub-step cursor (`step` enum, 3 fixed steps, no reordering) for one
+  player's one Build order, nested under `ExecutionFrame` (`BLD-BG-020`/`030`).
+- `RegroupingFrame` — a monotonic step cursor over the fixed step order (`REGR-BG-010`/
+  `REGR-BW-015`).
+- `BattleFrame` / `SkirmishFrame` — step cursor plus `awaiting: Side` (attacker/defender
+  alternation), per `BTL-BG-010`.
+- A reusable simultaneous commit/reveal frame (below) — collects sealed submissions from an
+  outstanding *set* of players and only resolves once every required player has committed.
 
 ### Simultaneous secret choices — the commit/reveal primitive
 
@@ -317,26 +591,44 @@ used everywhere.
 ## 6. Hidden information & the view projector
 
 The authoritative `GameState` contains everything — all hands, deck orders, face-down order
-identities. The engine never ships that to a client. Instead:
+identities. The engine never ships that wholesale to a client during play. The primary channel to
+a connected client is the pair already established in §3: the **events** `reduce` emits, and
+whatever **`legalCommands`** currently offers that player — both computed per-request, and both
+need the same redaction applied before they leave the engine (a client must not see an opponent's
+face-down order type in an event feed any more than in a snapshot).
 
 ```java
 PlayerView viewFor(GameState state, PlayerId player);
 ```
 
-...produces a **redacted** projection: your own hand in full; opponents' hands as counts;
-face-down orders in a stack as backs only (faction + placement order are public per
-`PLAN-BG-060`, the face is not); unread Event cards as opaque tokens (`EXEC-BG-060`). Events are
-redacted the same way before being delivered as per-player deltas.
+`viewFor` produces a **redacted** projection of the *entire* state: your own hand in full;
+opponents' hands as counts; face-down orders in a stack as backs only (faction + placement order
+are public per `PLAN-BG-060`, the face is not); unread Event cards as opaque tokens
+(`EXEC-BG-060`). It is scoped explicitly to **bootstrap and reconnection** — the moment a client
+needs a full picture because it has no prior event history to have built one from — and not the
+steady-state channel: once bootstrapped, a client stays current by consuming redacted event
+deltas, not by re-polling `viewFor` after every command. Both are built through the same
+redaction mechanism, so there is exactly one place "who can see what" is decided, not two that
+could drift apart.
+
+`Order`'s own redaction mechanism is an explicitly **open point**, deferred to whichever
+milestone first builds the view layer against a real `Order` type: whether a non-owner's view of
+an `Order` hides its `type` field or omits the `id` entirely is a call best made once there's a
+concrete consumer to validate it against, not speculatively here.
 
 Two consequences for the rest of the design:
 
 - **Visibility is a projection concern, not a reducer concern.** The reducer operates on full
-  state; secrecy is applied on the way out. This keeps rules logic simple and centralizes the
-  "who can see what" policy in one place.
+  state; secrecy is applied on the way out, for both events and `viewFor`. This keeps rules
+  logic simple and centralizes the "who can see what" policy in one place. There is no generic
+  `Visibility`/`revealed` boolean field anywhere in `GameState` (§4) — hidden→revealed
+  transitions are either structural (an executed order simply leaves the hidden order-stack
+  structure; the view projector computes redaction by comparing viewer to owner at projection
+  time, not by reading a stored flag) or an explicit location change (`EventCardLocation`, §4).
 - **Randomness must be modeled explicitly** so replay is deterministic despite shuffles. The
-  `Rng` is a seeded PRNG carried *in state*; every shuffle/draw consumes from it and advances it
-  (`SET-BG-100`, `RCH-BG-080`, the deck reshuffle `RCH-BG-080`). Re-running the same seed and
-  the same command log reproduces the game exactly, including which cards were drawn.
+  `Rng` is a seeded PRNG carried *in state* (§4); every shuffle/draw consumes from it and
+  advances it (`SET-BG-100`, `RCH-BG-080`). Re-running the same seed and the same command log
+  reproduces the game exactly, including which cards were drawn.
 
 > Note: storing full-state snapshots would bake shuffle outcomes into the snapshot and *seem* to
 > remove the need for a seeded RNG. We keep the seeded RNG anyway, because the command log (not
@@ -368,7 +660,7 @@ that must be true from day one is that `reduce` emits events and threads RNG thr
 already required for other reasons.
 
 ```
-        commands ──▶ reduce ──▶ {state, events, requests}
+        commands ──▶ reduce ──▶ {state, events}
                         │
             ┌───────────┴────────────┐
             ▼                        ▼
@@ -378,6 +670,33 @@ already required for other reasons.
             ▼
    fold on load ──▶ rebuild state stack
 ```
+
+`ReduceResult` carries no `requests` field (§3), so the diagram above is the whole of what
+persistence ever needs to see: `{state, events}`.
+
+### O(1) undo — checkpoint on push, revert as a forward event
+
+M11's "O(1) undo" (the in-memory cache above) has a concrete design, settled this session:
+
+- **A checkpoint is taken when a revertible frame is pushed**, not on every command. Most
+  mid-resolution states (partway through a battle's nine steps, partway through a Build order's
+  three sub-steps) are *not* independently revertible — a player can't take back only the combat
+  card they placed without also unwinding the reveal it triggered. What's revertible is coarser:
+  "undo my last order placement," "undo my last Build sub-step before I committed to the next
+  one." The frame types that represent those undoable units are exactly the ones that snapshot a
+  checkpoint on push; frames that represent one atomic, already-committed step (a `BattleFrame`
+  mid-reveal) do not.
+- **Reverting is an explicit, forward-only event, never a log rewrite.** Undo does not delete
+  entries from the append-only command log — this document's durability guarantee ("the log is
+  the truth") would break if it could be edited after the fact. Instead, reverting emits a new
+  event (e.g. `OrderPlacementUndone`) whose `apply` handler installs the pre-checkpoint snapshot
+  as the next state. The log grows by one entry; it never shrinks or mutates. Replaying the full
+  log from scratch reproduces the undo exactly as it happened — the same replayability guarantee
+  every other event enjoys.
+- This slots into the existing hybrid cleanly: the in-memory state-stack cache already holds
+  exactly the sequence of states a checkpoint needs to reference; "take a checkpoint" is just
+  "remember which cache entry to jump back to," and "revert" is "install that cache entry as
+  current state, then log the event that says so."
 
 ---
 
@@ -415,21 +734,28 @@ This is also where **the two rulesets** are reconciled cleanly.
 
 `reference/rules.md` interleaves base game (`-BG-`) and Brood War (`-BW-`) with explicit
 supersede/replace semantics (a `-BW-` rule marked as replacing a struck-through `-BG-` rule).
-The engine mirrors that: `Ruleset` is a config chosen at game creation —
+The engine mirrors that: `Ruleset` is a config chosen at game creation and carried in `GameState`
+(§4) —
 
 ```java
 public record Ruleset(boolean broodWar, Set<Variant> variants) {}
-// Variant: TEAM_PLAY, GALACTIC_CONQUEST, SURVIVAL, SCENARIO,
-//          RANDOMIZED_FACTIONS, NO_LEADERSHIP_CARDS, LARGER_GALAXY, ...
+public enum Variant {
+    GALACTIC_CONQUEST, TEAM_PLAY,
+    RANDOMIZED_FACTIONS, DISPOSABLE_SPECIAL_ORDERS, MORE_STARTING_PLANET_TOKENS,
+    LARGER_GALAXY, NO_LEADERSHIP_CARDS, SURVIVAL, SCENARIO
+}
 ```
 
 Handlers and effects **gate on the ruleset** rather than being branched into a separate code
 path. Base-game-only play selects the `-BG-` handler; enabling Brood War selects the `-BW-`
-handler where one supersedes it (e.g. `SET-BG-060` → `SET-BW-065`, `GAL-BG-140` → `GAL-BW-145`,
-`REGR-BG-010` → `REGR-BW-015`). Team Play, Galactic Conquest, Survival, and Scenario modes
-(`VAR-*`, `SCEN-*`) are variant flags that toggle the relevant victory/elimination/setup rules.
-This is designed in **now**, while only the base game is implemented, so Brood War merges as data
-+ flags rather than a rewrite.
+handler where one supersedes it — e.g. `SPO-BG-020`/`SPO-BG-030` (special orders gated by R&D
+modules, none in round 1) versus `SPO-BW-025`/`SPO-BW-035` (any number of special orders, gated
+instead by the Special Order Pool), or `SET-BG-060` → `SET-BW-065`, `GAL-BG-140` → `GAL-BW-145`,
+`REGR-BG-010` → `REGR-BW-015`. Team Play, Galactic Conquest, Survival, and Scenario modes
+(`VAR-*`, `SCEN-*`) are variant flags that toggle the relevant victory/elimination/setup rules;
+`VAR-BW-210`'s mutual-exclusivity rules are enforced by setup validation, not the `Ruleset` type
+itself (§4). This is designed in **now**, while only the base game is implemented, so Brood War
+merges as data + flags rather than a rewrite.
 
 ---
 
@@ -456,7 +782,11 @@ rather than a judgement call.
 ```
 gameServer/
   engine/
-    state/         records: GameState, Entities, Flow, Rng, Ruleset, Visibility, entity records
+    state/         records: GameState, Flow, Rng, Ruleset, Player, Unit, Order, Base, Transport,
+                   Planet, NavigationRoute, ResourceCard, EventCard, CardId, and their entity ids
+                   — §4
+    catalog/       static, non-serialized per-faction/unit/card/planet/technology definitions
+                   (CardDef, UnitDef, PlanetDef, ...), referenced by id from state — §4 principle 1
     command/       sealed Command hierarchy + typed Rejection
     event/         sealed Event hierarchy (the deltas)
     reduce/        Decider (decide: rule evaluation -> events|rejection) + Applier (apply: the
@@ -464,15 +794,17 @@ gameServer/
     rules/         pure predicates & value calculators (return typed results, cite rule IDs)
     query/         pure reads: adjacency, control, legal targets, order-placement legality
     effect/        hook points + card/keyword/module handler registry
-    view/          the per-player view projector (redaction)
+    view/          the per-player view projector (redaction) — §6
     rng/           seeded PRNG
     Engine.java    the facade (reduce / viewFor / legalCommands)
-  persistence/     command log + in-memory state-stack cache (behind the facade)
+  persistence/     command log + in-memory state-stack cache (behind the facade) — §7
 ```
 
-Dependency direction: `reduce` depends on `rules`, `query`, and `effect`; `rules` and `query`
-depend only on `state`; `effect` handlers depend on `state` + `query` + `rules`. Nothing depends
-on `persistence` or `view` except the facade. Entities never depend on anything (pure data).
+Dependency direction: `reduce` depends on `rules`, `query`, `effect`, and `catalog`; `rules` and
+`query` depend only on `state` and `catalog`; `effect` handlers depend on `state` + `catalog` +
+`query` + `rules`. Nothing depends on `persistence` or `view` except the facade. Entities never
+depend on anything (pure data); `catalog` depends on nothing but is depended on by everything
+that needs a printed fact.
 
 ---
 
