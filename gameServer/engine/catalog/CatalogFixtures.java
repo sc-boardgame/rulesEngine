@@ -1,6 +1,7 @@
 package engine.catalog;
 
 import engine.state.CardId;
+import engine.state.OrderType;
 import java.util.Map;
 
 /**
@@ -39,6 +40,11 @@ public final class CatalogFixtures {
                 Map.of(
                         CHAR, new PlanetDef(CHAR, "Char", 3),
                         TARSONIS, new PlanetDef(TARSONIS, "Tarsonis", 4)
+                ),
+                Map.of(
+                        OrderType.BUILD, new OrderTokenDef(OrderType.BUILD, 2, 1),
+                        OrderType.MOBILIZE, new OrderTokenDef(OrderType.MOBILIZE, 2, 1),
+                        OrderType.RESEARCH, new OrderTokenDef(OrderType.RESEARCH, 2, 1)
                 )
         );
     }

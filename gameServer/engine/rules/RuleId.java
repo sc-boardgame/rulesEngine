@@ -74,6 +74,7 @@ public enum RuleId {
     RND_BG_040,
     RND_BG_050,
     PLAN_BG_010,
+    PLAN_BG_015,
     PLAN_BG_020,
     PLAN_BG_030,
     PLAN_BG_040,

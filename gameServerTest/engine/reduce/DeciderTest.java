@@ -30,7 +30,7 @@ class DeciderTest {
     void firstPlayerInTurnOrderMayPlaceWhenTheStackIsEmpty() {
         GameState state = GameStateFixtures.twoPlayerRoundStart();
 
-        DecideOutcome outcome = Decider.decide(state,
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
                 new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.CHAR));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
@@ -44,7 +44,7 @@ class DeciderTest {
     void anyoneButTheFirstPlayerIsRefusedWhenTheStackIsEmpty() {
         GameState state = GameStateFixtures.twoPlayerRoundStart();
 
-        DecideOutcome outcome = Decider.decide(state,
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
                 new Command.PlaceOrder(GameStateFixtures.RAYNOR, OrderType.BUILD, GameStateFixtures.TARSONIS));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
@@ -57,7 +57,7 @@ class DeciderTest {
     void thePendingHeadOfAnActivePlanningFrameMayPlace() {
         GameState state = GameStateFixtures.twoPlayerMidGame(); // pending head: RAYNOR
 
-        DecideOutcome outcome = Decider.decide(state,
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
                 new Command.PlaceOrder(GameStateFixtures.RAYNOR, OrderType.MOBILIZE, GameStateFixtures.TARSONIS));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
@@ -71,7 +71,7 @@ class DeciderTest {
     void aPlayerNotAtThePendingHeadIsRefused() {
         GameState state = GameStateFixtures.twoPlayerMidGame(); // pending head: RAYNOR
 
-        DecideOutcome outcome = Decider.decide(state,
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
                 new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.CHAR));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
@@ -85,7 +85,7 @@ class DeciderTest {
     void placingOnTopOfAnExistingStackUsesTheCurrentStackHeight() {
         GameState state = GameStateFixtures.twoPlayerMidGame(); // CHAR already holds Kerrigan's order at index 0
 
-        DecideOutcome outcome = Decider.decide(state,
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
                 new Command.PlaceOrder(GameStateFixtures.RAYNOR, OrderType.MOBILIZE, GameStateFixtures.CHAR));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
@@ -106,7 +106,7 @@ class DeciderTest {
                 .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0)
                 .build();
 
-        DecideOutcome outcome = Decider.decide(state,
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
                 new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.BUILD, marSara));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
@@ -117,9 +117,30 @@ class DeciderTest {
     void aPlanetAdjacentToFriendlyPresenceIsLegal() {
         GameState state = GameStateFixtures.twoPlayerRoundStart(); // Kerrigan has presence on CHAR only
 
-        DecideOutcome outcome = Decider.decide(state,
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
                 new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.RESEARCH, GameStateFixtures.TARSONIS));
 
         assertInstanceOf(DecideOutcome.Decided.class, outcome);
+    }
+
+    /** {@code RuleId.PLAN_BG_015}: only two normal Build tokens exist, so a third is refused. */
+    @Test
+    void placingAThirdOrderOfTheSameTypeIsRefusedOnceBothTokensAreAlreadyPlaced() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.CHAR, 3)
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0)
+                .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, 0), GameStateFixtures.CHAR, 0)
+                .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, 1), GameStateFixtures.CHAR, 1)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.CHAR));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.OrderTypeExhausted(OrderType.BUILD, RuleId.PLAN_BG_015),
+                refused.rejection());
     }
 }

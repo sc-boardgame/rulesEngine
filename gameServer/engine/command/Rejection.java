@@ -1,6 +1,7 @@
 package engine.command;
 
 import engine.rules.RuleId;
+import engine.state.OrderType;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
 
@@ -19,5 +20,9 @@ public sealed interface Rejection {
 
     /** {@code player} has no friendly presence on {@code planet} or an adjacent one ({@code RuleId.PLAN_BG_040}). */
     record NoFriendlyPresence(PlanetId planet, RuleId rule) implements Rejection {
+    }
+
+    /** {@code player} has no unused {@code type} tokens left to place this round ({@code RuleId.PLAN_BG_015}). */
+    record OrderTypeExhausted(OrderType type, RuleId rule) implements Rejection {
     }
 }

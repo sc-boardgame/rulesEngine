@@ -1,6 +1,7 @@
 package engine.catalog;
 
 import engine.state.CardId;
+import engine.state.OrderType;
 import java.util.Map;
 
 /**
@@ -16,6 +17,7 @@ import java.util.Map;
 public record Catalog(
         Map<CardId, CardDef> cards,
         Map<UnitDefId, UnitDef> units,
-        Map<PlanetDefId, PlanetDef> planets
+        Map<PlanetDefId, PlanetDef> planets,
+        Map<OrderType, OrderTokenDef> orderTokens
 ) {
 }

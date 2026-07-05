@@ -5,18 +5,21 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import engine.catalog.CatalogFixtures;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.rules.RuleId;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.GameStateBuilder;
 import engine.state.GameStateFixtures;
 import engine.state.Order;
 import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
+import engine.state.UnitId;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -36,7 +39,7 @@ import org.junit.jupiter.api.Test;
  */
 class EngineTest {
 
-    private final Engine engine = new EngineImpl();
+    private final Engine engine = new EngineImpl(CatalogFixtures.m1Stub());
 
     @Test
     void placeOrderFlowsThroughReduceAdvancesTheStackAndEmitsAnEvent() {
@@ -91,6 +94,32 @@ class EngineTest {
                 }
             }
         }
+    }
+
+    /**
+     * {@code RuleId.PLAN_BG_015}: once a player's two Build tokens are both already placed,
+     * {@code legalCommands} must stop offering {@code Build} for them — proving the cap is
+     * enforced through the same {@code decide} predicate {@code legalCommands} tries, not a
+     * separate check that could drift from it.
+     */
+    @Test
+    void legalCommandsStopsOfferingAnOrderTypeOnceItsTokensAreExhausted() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.CHAR, 3)
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0)
+                .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, 0), GameStateFixtures.CHAR, 0)
+                .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, 1), GameStateFixtures.CHAR, 1)
+                .build();
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+
+        assertTrue(offered.stream().noneMatch(command ->
+                        command instanceof Command.PlaceOrder place && place.type() == OrderType.BUILD),
+                "Build must not be offered once both of Kerrigan's Build tokens are placed: " + offered);
+        assertInstanceOf(ReduceResult.Refused.class, engine.reduce(state,
+                new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.CHAR)));
     }
 
     @Test

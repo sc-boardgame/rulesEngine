@@ -16,23 +16,25 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * CLAUDE.md "Rule-ID traceability". M3 (implementation-plan.md) is the first milestone to move
  * the dashboard off zero: the Planning Phase's {@code PLAN-BG-*} rules plus the
  * {@code CORE-BG-030}/{@code CORE-BG-050} presence/adjacency predicates they depend on.
+ * {@code PLAN-BG-015} (the fixed per-type order-token supply) was added post-M3, correcting a
+ * gap in M3's original order-placement enforcement.
  */
 class RuleCoverageReportTest {
 
     /** Exactly what M3 implements and tests — every {@code RuleId.PLAN_BG_*}/{@code CORE_BG_0{3,5}0} citation. */
     private static final Set<String> M3_RULES = Set.of(
             "CORE-BG-030", "CORE-BG-050",
-            "PLAN-BG-010", "PLAN-BG-020", "PLAN-BG-030", "PLAN-BG-040",
+            "PLAN-BG-010", "PLAN-BG-015", "PLAN-BG-020", "PLAN-BG-030", "PLAN-BG-040",
             "PLAN-BG-050", "PLAN-BG-060", "PLAN-BG-080");
 
     @Test
     void m3RulesAreImplementedAndTestedAndNothingElseIsYet() {
         RuleCoverageReport.Coverage coverage = RuleCoverageReport.compute();
 
-        assertEquals(345, coverage.total());
+        assertEquals(346, coverage.total());
         assertEquals(M3_RULES, coverage.implementedIds());
         assertEquals(M3_RULES, coverage.testedIds());
-        assertEquals(345 - M3_RULES.size(), coverage.unimplementedCount());
+        assertEquals(346 - M3_RULES.size(), coverage.unimplementedCount());
     }
 
     @Test

@@ -174,6 +174,12 @@ every `OrderPlaced` event hides that order's type while still showing the stack 
 placement order; a freshly-bootstrapped `viewFor` for either player agrees with what their event
 history already told them; illegal placements are rejected with the rule ID that governs them.
 
+**Post-hoc correction:** M3 originally shipped without enforcing that each player owns only a
+fixed number of order tokens per type (two normal Build/Mobilize/Research each) — a player could
+place more orders of one type than physical tokens exist. Fixed pre-M4 by adding `PLAN-BG-015`
+(the token-count cap; the counts themselves are catalog data, `Catalog.orderTokens`) and threading
+`Catalog` into `Decider`/`Engine`, closing a gap in the original exit criterion.
+
 ### M4 — Execution of a Build order
 **Goal:** the flow stack's first *multi-sub-step* resolution, plus resources — without combat.
 - `EXEC-BG-*`: reveal top-of-stack order (`EXEC-BG-020`/`030`), the must-execute rule

@@ -141,8 +141,10 @@ pure functions with sharply different jobs:
 
 ```java
 // Rule evaluation. Reads state, never produces it. Every rule predicate, every RuleId-carrying
-// Rejection, all randomness (via the in-state Rng) lives here.
-DecideOutcome decide(GameState state, Command command);
+// Rejection, all randomness (via the in-state Rng) lives here. `catalog` is the one fixed,
+// non-serialized dependency `decide` resolves catalog-bound facts against (e.g. PLAN-BG-015's
+// per-type order-token supply) — the same instance `Engine` was constructed with (§11).
+DecideOutcome decide(GameState state, Catalog catalog, Command command);
 sealed interface DecideOutcome {
     record Decided(List<Event> events)  implements DecideOutcome {}
     record Refused(Rejection rejection) implements DecideOutcome {}
@@ -408,6 +410,16 @@ player's Build/Mobilize/Research order tokens are distinct physical pieces, just
 unit types, so `type` is part of the token's identity, not a separate mutable-looking field
 alongside it (M3, resolving the redaction open point below). There's also no `connectorSides` on
 `Planet` (derivable from `routes` + catalog, so it isn't stored — see below).
+
+*How many* tokens of each type a player owns, though, is a printed fact identical across every
+faction — two normal tokens each of Build/Mobilize/Research, plus one special token of each — so
+per principle 1 it lives in the catalog, not `GameState`: `Catalog.orderTokens`
+(`Map<OrderType, OrderTokenDef>`, §10/§11) backs `PLAN-BG-015`'s placement-time cap, which
+`Decider` checks against the same `state.orders()` count that already derives each new
+`OrderId`'s index (`Decider.placedCount`) — no extra state, since "how many has this player
+already placed this round" and "what's this next token's index" are the same fact.
+
+
 
 ### `Planet` & the galaxy
 
@@ -855,16 +867,18 @@ rather than being bolted onto either.
 
 ```java
 public record Catalog(
-    Map<CardId, CardDef>        cards,
-    Map<UnitDefId, UnitDef>     units,
-    Map<PlanetDefId, PlanetDef> planets
+    Map<CardId, CardDef>            cards,
+    Map<UnitDefId, UnitDef>         units,
+    Map<PlanetDefId, PlanetDef>     planets,
+    Map<OrderType, OrderTokenDef>   orderTokens
     // grows as later milestones add faction/technology/module definitions
 ) {}
 ```
 
-`Engine` is constructed with a `Catalog` instance; `CatalogExporter` (below) exports that exact
-same instance. There is deliberately no second, parallel copy of catalog data that could drift
-out of sync with what `Decider`/`rules`/`view` actually resolve ids against.
+`Engine` is constructed with a `Catalog` instance (`EngineImpl(Catalog catalog)`); `CatalogExporter`
+(below) exports that exact same instance, and `Decider.decide` receives it as a parameter, so
+there is deliberately no second, parallel copy of catalog data that could drift out of sync with
+what `Decider`/`rules`/`view` actually resolve ids against.
 
 One consequence worth stating explicitly: **the export is ruleset-independent.** Brood War adds
 new printed cards/units/planets; it never removes base-game ones. `Ruleset` (§4/§8) only ever

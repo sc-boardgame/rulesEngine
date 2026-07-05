@@ -325,6 +325,11 @@ new subsystems.
 
 - **[PLAN-BG-010]** During the Planning Phase, each player places exactly four orders on game
   board planets.
+- **[PLAN-BG-015]** Each player owns a fixed number of order tokens per type, printed on his
+  Faction Sheet: two normal tokens each of Build, Mobilize, and Research, plus one special token
+  of each (usable per `SPO-BG-*`/`SPO-BW-*`, out of scope until M10/M12). A player may not place
+  more orders of a given type in a round than he currently has unused tokens of that type; an
+  executed token returns to his supply and becomes available again next round.
 - **[PLAN-BG-020]** The first player places one order first; then, proceeding clockwise, each
   player places one order. This repeats for four cycles, so every player places one order per
   cycle for a total of four each.

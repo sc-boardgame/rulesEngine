@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import engine.Engine;
 import engine.EngineImpl;
+import engine.catalog.CatalogFixtures;
 import engine.event.Event;
 import engine.state.GameState;
 import engine.state.GameStateFixtures;
@@ -21,7 +22,7 @@ import org.pcollections.TreePVector;
  */
 class PlayerViewTest {
 
-    private final Engine engine = new EngineImpl();
+    private final Engine engine = new EngineImpl(CatalogFixtures.m1Stub());
 
     @Test
     void ordersAreExposedOnlyThroughTheRedactedStacksNeverTheRawState() {

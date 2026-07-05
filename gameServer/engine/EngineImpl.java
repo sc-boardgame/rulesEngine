@@ -1,5 +1,6 @@
 package engine;
 
+import engine.catalog.Catalog;
 import engine.command.Command;
 import engine.event.Event;
 import engine.reduce.Applier;
@@ -18,13 +19,21 @@ import java.util.List;
  * The facade's only implementation (architecture.md §3): composes {@code Decider.decide} and
  * {@code Applier.apply} into {@code reduce} exactly as §3.1 describes — decide the command; if
  * refused, return the rejection; otherwise fold the returned events through {@code apply} in
- * order.
+ * order. Constructed with the one {@link Catalog} instance {@code decide} resolves catalog-bound
+ * facts (e.g. {@code PLAN-BG-015}'s per-type order-token supply) against — the same instance
+ * {@code CatalogExporter} exports, per architecture.md §11.
  */
 public final class EngineImpl implements Engine {
 
+    private final Catalog catalog;
+
+    public EngineImpl(Catalog catalog) {
+        this.catalog = catalog;
+    }
+
     @Override
     public ReduceResult reduce(GameState state, Command command) {
-        return switch (Decider.decide(state, command)) {
+        return switch (Decider.decide(state, catalog, command)) {
             case DecideOutcome.Refused refused -> new ReduceResult.Refused(refused.rejection());
             case DecideOutcome.Decided decided -> {
                 GameState next = state;
@@ -57,7 +66,7 @@ public final class EngineImpl implements Engine {
         for (OrderType type : OrderType.values()) {
             for (PlanetId planet : planets) {
                 Command candidate = new Command.PlaceOrder(player, type, planet);
-                if (Decider.decide(state, candidate) instanceof DecideOutcome.Decided) {
+                if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                     legal.add(candidate);
                 }
             }

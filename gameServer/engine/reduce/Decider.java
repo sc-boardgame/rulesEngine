@@ -1,5 +1,6 @@
 package engine.reduce;
 
+import engine.catalog.Catalog;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
@@ -34,14 +35,17 @@ public final class Decider {
         }
     }
 
-    public static DecideOutcome decide(GameState state, Command command) {
+    public static DecideOutcome decide(GameState state, Catalog catalog, Command command) {
         return switch (command) {
-            case Command.PlaceOrder place -> decidePlaceOrder(state, place);
+            case Command.PlaceOrder place -> decidePlaceOrder(state, catalog, place);
         };
     }
 
-    /** {@code PLAN-BG-020} turn order, then {@code PLAN-BG-040} placement legality. */
-    private static DecideOutcome decidePlaceOrder(GameState state, Command.PlaceOrder place) {
+    /**
+     * {@code PLAN-BG-020} turn order, then {@code PLAN-BG-040} placement legality, then
+     * {@code PLAN-BG-015}'s fixed per-type token supply.
+     */
+    private static DecideOutcome decidePlaceOrder(GameState state, Catalog catalog, Command.PlaceOrder place) {
         PlayerId expected = expectedPlacer(state);
         if (!expected.equals(place.player())) {
             return new DecideOutcome.Refused(
@@ -51,7 +55,13 @@ public final class Decider {
             return new DecideOutcome.Refused(
                     new Rejection.NoFriendlyPresence(place.planet(), RuleId.PLAN_BG_040));
         }
-        OrderId id = nextOrderId(state, place.player(), place.type());
+        int placed = placedCount(state, place.player(), place.type());
+        int max = catalog.orderTokens().get(place.type()).normalCount();
+        if (placed >= max) {
+            return new DecideOutcome.Refused(
+                    new Rejection.OrderTypeExhausted(place.type(), RuleId.PLAN_BG_015));
+        }
+        OrderId id = new OrderId(place.player(), place.type(), placed);
         int stackIndex = stackHeight(state, place.planet());
         return new DecideOutcome.Decided(List.of(new Event.OrderPlaced(id, place.planet(), stackIndex)));
     }
@@ -71,16 +81,16 @@ public final class Decider {
     }
 
     /**
-     * {@code index} disambiguates {@code player}'s currently-placed order tokens of {@code type}
-     * — a pure count over {@code state.orders()}, not a minted counter: order tokens return to a
-     * player's unused pile once executed (leaving the map), so a freed index is naturally reused
-     * by whichever token is placed next.
+     * How many of {@code player}'s tokens of {@code type} are currently placed (and thus both the
+     * next {@code OrderId}'s index and, against {@code Catalog.orderTokens}, whether any are left
+     * to place — {@code RuleId.PLAN_BG_015}) — a pure count over {@code state.orders()}, not a
+     * minted counter: order tokens return to a player's unused pile once executed (leaving the
+     * map), so a freed index/slot is naturally reused by whichever token is placed next.
      */
-    private static OrderId nextOrderId(GameState state, PlayerId player, OrderType type) {
-        long count = state.orders().keySet().stream()
+    private static int placedCount(GameState state, PlayerId player, OrderType type) {
+        return (int) state.orders().keySet().stream()
                 .filter(id -> id.owner().equals(player) && id.type() == type)
                 .count();
-        return new OrderId(player, type, (int) count);
     }
 
     /** {@code RuleId.PLAN_BG_050}/{@code RuleId.PLAN_BG_080}: a new order stacks on top, at the current height. */

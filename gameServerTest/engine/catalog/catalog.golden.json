@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "cards": [
     {
       "kind": "CombatCard",
@@ -37,6 +37,23 @@
       "id": "tarsonis",
       "printedName": "Tarsonis",
       "areaCount": 4
+    }
+  ],
+  "orderTokens": [
+    {
+      "id": "BUILD",
+      "normalCount": 2,
+      "specialCount": 1
+    },
+    {
+      "id": "MOBILIZE",
+      "normalCount": 2,
+      "specialCount": 1
+    },
+    {
+      "id": "RESEARCH",
+      "normalCount": 2,
+      "specialCount": 1
     }
   ]
 }

@@ -68,9 +68,18 @@ reading of `PLAN-BG-060`'s "may not be looked at by any player." An 8-command re
 four clockwise cycles each) closes the Planning Phase's flow stack back to empty, proving the
 round's turn-taking end to end.
 
-`./gradlew verify` is green (54 tests) and the rule-coverage dashboard now reports **9/345** rule
-IDs implemented and tested (`PLAN-BG-010/020/030/040/050/060/080`, `CORE-BG-030/050`) — the first
-real movement off zero, per the milestone workflow below.
+A post-M3 fix closed a gap the milestone shipped with: nothing capped how many orders of one
+type a player could place, so a player could place more Build orders than the two physical
+tokens a Faction Sheet provides. `reference/rules.md` had no rule ID for this at all — per-faction
+token counts are physical component data, explicitly out of scope for that file — so the fix
+added a new rule, `PLAN-BG-015` (the general cap; the specific counts live as catalog data,
+`Catalog.orderTokens`/`OrderTokenDef`, `engine.catalog`), and finally wired `Catalog` into
+`Engine`/`Decider` (`EngineImpl(Catalog)`, `Decider.decide(state, catalog, command)`) as
+architecture.md §11 had already specified but M1–M3 never actually did.
+
+`./gradlew verify` is green (55 tests) and the rule-coverage dashboard now reports **10/346** rule
+IDs implemented and tested (`PLAN-BG-010/015/020/030/040/050/060/080`, `CORE-BG-030/050`) — the
+first real movement off zero, per the milestone workflow below.
 
 ## Tech stack (decided)
 
