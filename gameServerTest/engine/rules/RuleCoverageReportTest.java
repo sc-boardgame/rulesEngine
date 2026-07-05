@@ -13,28 +13,24 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Tests the coverage dashboard's core logic directly (not only via {@code main}/exit code), per
- * CLAUDE.md "Rule-ID traceability". At M3 the flow machine plus the Planning Phase legitimately
- * implement and test exactly nine rule IDs — the two flow-machine rules from M2 (RND-BG-020,
- * RND-BG-030) plus the seven Planning Phase rules M3 adds (PLAN-BG-010, -020, -030, -040, -050,
- * -060, -080) — via {@code Decider}, {@code Applier}, {@code OrderPlacement}, and
- * {@code ViewProjector}; every other rule ID remains unimplemented, which is the expected,
- * asserted state for this milestone's scope.
+ * CLAUDE.md "Rule-ID traceability". The architecture was reset onto a redesigned state model
+ * (see CLAUDE.md "Current status"): the M0-era {@code state}/{@code command}/{@code event}/
+ * {@code reduce}/{@code query}/{@code effect}/{@code view} packages were deleted along with the
+ * M1-M3 implementation they held, so every rule ID is once again unimplemented — the expected,
+ * asserted state until M0 is rebuilt against the new state model.
  */
 class RuleCoverageReportTest {
 
-    private static final Set<String> M3_RULES = Set.of(
-            "RND-BG-020", "RND-BG-030",
-            "PLAN-BG-010", "PLAN-BG-020", "PLAN-BG-030", "PLAN-BG-040", "PLAN-BG-050",
-            "PLAN-BG-060", "PLAN-BG-080");
+    private static final Set<String> NO_RULES = Set.of();
 
     @Test
-    void m3ImplementsAndTestsPlanningPlusFlowRules() {
+    void noRulesAreImplementedOrTestedAfterTheArchitectureReset() {
         RuleCoverageReport.Coverage coverage = RuleCoverageReport.compute();
 
         assertEquals(345, coverage.total());
-        assertEquals(M3_RULES, coverage.implementedIds());
-        assertEquals(M3_RULES, coverage.testedIds());
-        assertEquals(336, coverage.unimplementedCount());
+        assertEquals(NO_RULES, coverage.implementedIds());
+        assertEquals(NO_RULES, coverage.testedIds());
+        assertEquals(345, coverage.unimplementedCount());
     }
 
     @Test
