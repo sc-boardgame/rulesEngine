@@ -224,6 +224,29 @@ is simply a case `Applier`'s existing fold was never finished for — the same e
 (`Event.OrderPlaced`, the *last* of the 8) needs to push a fresh `Frame.ExecutionFrame` instead of
 leaving the stack empty. No new mechanism, no cascade loop. **Assigned to M4.2.**
 
+**Correction (post-M4.2 fix):** the resolution above was wrong. M4.2 shipped it exactly as
+written — `Applier.applyOrderPlaced` itself detects `pending.isEmpty()` and pushes the
+`ExecutionFrame` inline — and that violates §3.1's own standard one paragraph up: *"an event is
+both the fact that changes state and the fact a client is told... never an implementation
+artifact like 'stack frame pushed'"*. `OrderPlaced`'s domain meaning is "a player placed an
+order"; it is not, itself, "the Execution phase began". A client watching only the event stream
+would have had no way to learn the phase changed. The actual fix (a follow-up after M4.2)
+required a new event after all: `decide` now checks whether the placement is the round's last
+(the current `PlanningFrame.pending` has exactly one slot left) and, if so, emits
+`Event.ExecutionPhaseBegan(firstPlayer)` alongside `Event.OrderPlaced`; `Applier` gained a plain
+`applyExecutionPhaseBegan` fold that does nothing but the mechanical stack rewrite. Still not a
+cascade — `decide` computes this purely from pre-command state, nothing depends on folding a
+prior event in the same list — just a second genuine domain fact riding the same command.
+
+**Related, still-open gap (not fixed by the above, tracked here so it isn't lost):**
+`Applier.applyOrderPlaced`'s `stack.isEmpty()` branch has the *same* anti-pattern for the
+opposite end of Planning: when the flow stack starts genuinely empty, the very first
+`Event.OrderPlaced` fold silently constructs and pushes the first-ever `PlanningFrame`, with no
+event announcing "the Planning Phase began" either. Confirmed with the user this recurs not just
+once at game start (M6 Setup) but **after every Regrouping Phase, once per round** (M5/M6
+territory) — so whatever event ends up covering it needs to be designed once Regrouping/Setup
+exist for real, not guessed at now. Left unfixed deliberately; revisit at M5/M6.
+
 ### Gap 2 — no cost data exists anywhere in the catalog
 
 `catalog/UnitDef.java` today:
@@ -337,9 +360,11 @@ sub-milestones — the earliest, most independent slice.
 **Rule IDs:** `EXEC-BG-010/020/030/040/080`
 
 Introduces `Frame.ExecutionFrame(current: PlayerId)` — cursor-only, per `architecture.md §5`'s
-already-stated intent. **Fixes Gap 1**: the last `Event.OrderPlaced` fold pushes the first
-`ExecutionFrame` instead of leaving the stack empty (a fix inside `Applier.applyOrderPlaced`'s
-existing `pending.isEmpty()` branch, not a new mechanism). Adds
+already-stated intent. **Fixes Gap 1**: the flow stack no longer goes empty once all 8
+placements are done. Shipped first as an `Applier`-only fix (the last `Event.OrderPlaced` fold
+pushing `ExecutionFrame` inline) that turned out to violate §3.1 — see Gap 1's correction note
+above — and was corrected in a follow-up to a dedicated `Event.ExecutionPhaseBegan`, emitted by
+`decide` alongside the round's last `OrderPlaced`. Adds
 `Command.ExecuteOrder(player, order)` and `Event.OrderExecuted(order)` — pops the order off its
 planet's `orderStacks` entry and out of `orders` (the token "returns to the play area" per
 `EXEC-BG-030`; leaving the hidden stack *is* the reveal, no separate reveal event needed), plus

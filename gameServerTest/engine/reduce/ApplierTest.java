@@ -54,12 +54,14 @@ class ApplierTest {
     }
 
     /**
-     * {@code RuleId.EXEC_BG_010}: fixes Gap 1 (m4-build-order-plan.md) — the last placement of
-     * the round no longer leaves the flow stack empty; it pushes the first {@code
-     * Frame.ExecutionFrame}, naming {@code turnOrder}'s first player as current.
+     * {@code decide}, not {@code Applier}, judges "the round's last placement" (architecture.md
+     * §3.1) — folding {@code Event.OrderPlaced} alone, even for the round's last pending slot,
+     * only ever advances the {@code PlanningFrame}'s pending schedule; it never pushes {@code
+     * Frame.ExecutionFrame} itself. That only happens once {@code Event.ExecutionPhaseBegan} is
+     * folded too, in a separate step (see {@link #executionPhaseBeganReplacesTheTopFrameWithAnExecutionFrame()}).
      */
     @Test
-    void theLastPendingPlacementPushesTheExecutionFrame() {
+    void theLastPendingPlacementLeavesAnEmptyPendingPlanningFrameNotAnExecutionFrame() {
         GameState state = GameStateFixtures.twoPlayerMidGame(); // pending: 7 remaining, head RAYNOR
         for (var player : java.util.List.of(
                 GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR,
@@ -71,6 +73,23 @@ class ApplierTest {
 
         GameState next = Applier.apply(state, new Event.OrderPlaced(
                 new OrderId(GameStateFixtures.RAYNOR, OrderType.BUILD, false, 100), GameStateFixtures.CHAR));
+
+        assertEquals(1, next.flow().stack().size());
+        Frame.PlanningFrame frame = assertInstanceOf(Frame.PlanningFrame.class, next.flow().stack().get(0));
+        assertTrue(frame.pending().isEmpty());
+    }
+
+    /**
+     * {@code RuleId.EXEC_BG_010}: fixes Gap 1 (m4-build-order-plan.md) properly this time —
+     * folding {@code Event.ExecutionPhaseBegan} is what pushes the first {@code
+     * Frame.ExecutionFrame}, naming {@code firstPlayer} as current, replacing whatever frame
+     * (an empty-pending {@code PlanningFrame} in real command processing) previously sat on top.
+     */
+    @Test
+    void executionPhaseBeganReplacesTheTopFrameWithAnExecutionFrame() {
+        GameState state = GameStateFixtures.twoPlayerMidGame();
+
+        GameState next = Applier.apply(state, new Event.ExecutionPhaseBegan(GameStateFixtures.KERRIGAN));
 
         assertEquals(1, next.flow().stack().size());
         Frame.ExecutionFrame executionFrame = assertInstanceOf(Frame.ExecutionFrame.class, next.flow().stack().get(0));

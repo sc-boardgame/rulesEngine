@@ -191,11 +191,19 @@ class EngineTest {
                 new Placement(kerrigan, OrderType.MOBILIZE, char_),
                 new Placement(raynor, OrderType.MOBILIZE, tarsonis));
 
+        ReduceResult.Reduced lastReduced = null;
         for (Placement placement : placements) {
-            ReduceResult.Reduced reduced = assertInstanceOf(ReduceResult.Reduced.class,
+            lastReduced = assertInstanceOf(ReduceResult.Reduced.class,
                     engine.reduce(state, new Command.PlaceOrder(placement.player(), placement.type(), placement.planet())));
-            state = reduced.state();
+            state = lastReduced.state();
         }
+
+        assertEquals(
+                List.of(
+                        new Event.OrderPlaced(new OrderId(raynor, OrderType.MOBILIZE, false, 1), tarsonis),
+                        new Event.ExecutionPhaseBegan(kerrigan)),
+                lastReduced.events(),
+                "decide, not Applier, announces the phase transition as its own event (architecture.md §3.1)");
 
         assertEquals(1, state.flow().stack().size());
         Frame.ExecutionFrame executionFrame = assertInstanceOf(Frame.ExecutionFrame.class, state.flow().stack().get(0));

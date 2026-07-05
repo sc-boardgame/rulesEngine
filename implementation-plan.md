@@ -194,8 +194,9 @@ Split into six sub-milestones (full rule text, codebase gap analysis, and design
   capacity). Pure catalog + query work, no new `Frame`/`Command`/`Event`.
 - **M4.2 — ExecutionFrame skeleton & bare order execution.** `EXEC-BG-010/020/030/040/080`. Adds
   `Frame.ExecutionFrame`, `Command.ExecuteOrder`, `Event.OrderExecuted`; also fixes the missing
-  Planning→Execution stack transition (`Applier` leaves the stack empty today instead of pushing
-  the first `ExecutionFrame`).
+  Planning→Execution stack transition via a dedicated `Event.ExecutionPhaseBegan` emitted by
+  `decide` — not `Applier` inferring the transition from an empty pending schedule, which would
+  leave the phase change untold to clients (architecture.md §3.1).
 - **M4.3 — Event-card option & obstruction.** `EXEC-BG-050/060/070`. Adds
   `Command.TakeEventCardOption`, `Event.EventCardDrawn` as a **deterministic pop** (the Event deck
   isn't shuffled until M6, so this is not an RNG draw yet, revising the original framing below).

@@ -9,6 +9,7 @@ import engine.command.Rejection;
 import engine.event.Event;
 import engine.reduce.Decider.DecideOutcome;
 import engine.rules.RuleId;
+import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
 import engine.state.GameStateFixtures;
@@ -18,6 +19,7 @@ import engine.state.PlanetId;
 import engine.state.UnitId;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.pcollections.TreePVector;
 
 /**
  * Unit tests for {@link Decider#decide} against {@code PlaceOrder} (implementation-plan.md M3):
@@ -165,6 +167,34 @@ class DeciderTest {
         assertEquals(
                 List.of(new Event.OrderPlaced(
                         new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR)),
+                decided.events());
+    }
+
+    /**
+     * {@code decide}, not {@code Applier}, makes the "Execution begins" judgment call
+     * (architecture.md §3.1): placing the round's last order emits {@code
+     * Event.ExecutionPhaseBegan} alongside {@code Event.OrderPlaced}, naming {@code turnOrder}'s
+     * first player as who executes first ({@code RuleId.EXEC_BG_010}).
+     */
+    @Test
+    void placingTheRoundsLastOrderAlsoEmitsExecutionPhaseBegan() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.CHAR, 3)
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0)
+                .stack(new Frame.PlanningFrame(TreePVector.singleton(GameStateFixtures.KERRIGAN)))
+                .build(); // one placement left in the round: Kerrigan's
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.CHAR));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.OrderPlaced(
+                                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR),
+                        new Event.ExecutionPhaseBegan(GameStateFixtures.KERRIGAN)),
                 decided.events());
     }
 

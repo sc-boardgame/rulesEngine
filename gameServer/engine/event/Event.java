@@ -2,6 +2,7 @@ package engine.event;
 
 import engine.state.OrderId;
 import engine.state.PlanetId;
+import engine.state.PlayerId;
 import engine.state.Rng;
 import java.util.Optional;
 
@@ -23,14 +24,27 @@ public sealed interface Event {
      * {@code id}'s owner placed a face-down order on {@code planet} ({@code
      * PLAN-BG-010/020/030/050/080}). {@code Applier} appends {@code id} to {@code planet}'s stack
      * in {@code GameState.orderStacks} (and records the {@code Order} itself in {@code
-     * GameState.orders}) and advances/pops the {@code PlanningFrame}'s pending schedule — the
-     * *last* placement of the round pushes the first {@code Frame.ExecutionFrame} instead of
-     * leaving the stack empty ({@code EXEC-BG-010}). The view projector redacts this to {@code
+     * GameState.orders}) and advances/pops the {@code PlanningFrame}'s pending schedule. When this
+     * is the round's last placement, {@code decide} also emits {@link ExecutionPhaseBegan}
+     * alongside this event, rather than {@code Applier} inferring the phase change from an empty
+     * pending schedule (architecture.md §3.1). The view projector redacts this to {@code
      * RedactedOrder(owner)} for every viewer, including {@code id}'s own owner ({@code
      * PLAN-BG-060} — architecture.md §6); position is implicit in the stack's list order, not
      * carried as a field.
      */
     record OrderPlaced(OrderId id, PlanetId planet) implements Event {
+    }
+
+    /**
+     * The Planning Phase has ended and the Execution Phase begins, with {@code firstPlayer}
+     * (always {@code Flow.turnOrder()}'s first player, {@code EXEC-BG-010}) as the first to act.
+     * Emitted by {@code decide} alongside the round's last {@link OrderPlaced} — the phase
+     * transition is a genuine, self-sufficient domain fact in its own right, not something a
+     * client should have to infer from the absence of further placements (architecture.md §3.1).
+     * {@code Applier} replaces the top of the flow stack with a fresh {@code Frame.ExecutionFrame}.
+     * Fully visible to every viewer: whose turn it is is always public.
+     */
+    record ExecutionPhaseBegan(PlayerId firstPlayer) implements Event {
     }
 
     /**

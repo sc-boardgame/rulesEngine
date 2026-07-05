@@ -37,6 +37,7 @@ public final class Applier {
         return switch (event) {
             case Event.OrderPlaced placed -> applyOrderPlaced(state, placed);
             case Event.OrderExecuted executed -> applyOrderExecuted(state, executed);
+            case Event.ExecutionPhaseBegan began -> applyExecutionPhaseBegan(state, began);
         };
     }
 
@@ -49,11 +50,11 @@ public final class Applier {
      * {@code PlanningFrame} whose {@code pending} is the full {@code turnOrder × 4} schedule
      * ({@code RuleId.PLAN_BG_010}) minus the slot this placement just filled. If a
      * {@code PlanningFrame} is already on top, the placer (already validated by {@code decide} as
-     * its {@code pending} head) is removed from it; once {@code pending} empties, all eight (four
-     * each, two players) placements are done and the frame is replaced by a fresh
-     * {@code Frame.ExecutionFrame} naming {@code turnOrder}'s first player as current ({@code
-     * RuleId.EXEC_BG_010}) — {@code GameState}'s root frame is always present, never an empty
-     * stack, so this transitions in place rather than popping to nothing.
+     * its {@code pending} head) is removed from it. This never pushes {@code Frame.ExecutionFrame}
+     * itself, even when {@code pending} ends up empty — {@code decide} is the one that judges "the
+     * round's last placement" and emits a separate {@code Event.ExecutionPhaseBegan} for
+     * {@link #applyExecutionPhaseBegan} to fold (architecture.md §3.1); in real command processing
+     * that event is always folded immediately after this one, in the same command's event list.
      */
     private static GameState applyOrderPlaced(GameState state, Event.OrderPlaced event) {
         Flow flow = state.flow();
@@ -67,14 +68,8 @@ public final class Applier {
             pending = frame.pending().minus(0);
         }
 
-        PVector<Frame> newStack;
-        if (pending.isEmpty()) {
-            Frame executionFrame = new Frame.ExecutionFrame(flow.turnOrder().get(0));
-            newStack = stack.isEmpty() ? stack.plus(0, executionFrame) : stack.with(0, executionFrame);
-        } else {
-            Frame.PlanningFrame newFrame = new Frame.PlanningFrame(pending);
-            newStack = stack.isEmpty() ? stack.plus(0, newFrame) : stack.with(0, newFrame);
-        }
+        Frame.PlanningFrame newFrame = new Frame.PlanningFrame(pending);
+        PVector<Frame> newStack = stack.isEmpty() ? stack.plus(0, newFrame) : stack.with(0, newFrame);
 
         OrderId id = event.id();
         PlanetId planet = event.planet();
@@ -89,6 +84,21 @@ public final class Applier {
                         withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack)),
                         newOrders),
                 newOrderStacks);
+    }
+
+    /**
+     * Replaces the top of the flow stack with a fresh {@code Frame.ExecutionFrame} naming {@code
+     * event.firstPlayer()} as current ({@code RuleId.EXEC_BG_010}) — {@code GameState}'s root
+     * frame is always present, never an empty stack, so this transitions in place rather than
+     * popping to nothing. Purely mechanical: the judgment that Execution begins was already made
+     * by {@code decide} when it emitted this event (architecture.md §3.1).
+     */
+    private static GameState applyExecutionPhaseBegan(GameState state, Event.ExecutionPhaseBegan event) {
+        Flow flow = state.flow();
+        PVector<Frame> stack = flow.stack();
+        Frame executionFrame = new Frame.ExecutionFrame(event.firstPlayer());
+        PVector<Frame> newStack = stack.isEmpty() ? stack.plus(0, executionFrame) : stack.with(0, executionFrame);
+        return withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
 
     /**

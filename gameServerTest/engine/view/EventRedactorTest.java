@@ -53,4 +53,18 @@ class EventRedactorTest {
         assertEquals(expected, forNonOwner);
         assertEquals(expected, forOwner);
     }
+
+    /** {@code RuleId.EXEC_BG_010}: whose turn it is to execute first is always public. */
+    @Test
+    void executionPhaseBeganIsFullyVisibleToEveryViewer() {
+        Event.ExecutionPhaseBegan began = new Event.ExecutionPhaseBegan(GameStateFixtures.KERRIGAN);
+
+        RedactedEvent forNonFirstPlayer = EventRedactor.redact(began, GameStateFixtures.RAYNOR);
+        RedactedEvent forFirstPlayer = EventRedactor.redact(began, GameStateFixtures.KERRIGAN);
+
+        RedactedEvent.ExecutionPhaseBegan expected =
+                new RedactedEvent.ExecutionPhaseBegan(GameStateFixtures.KERRIGAN);
+        assertEquals(expected, forNonFirstPlayer);
+        assertEquals(expected, forFirstPlayer);
+    }
 }

@@ -26,4 +26,10 @@ public sealed interface RedactedEvent {
      */
     record OrderExecuted(PlayerId owner, OrderType type, PlanetId planet) implements RedactedEvent {
     }
+
+    /**
+     * {@code EXEC-BG-010}: whose turn it is to execute first is always public for every viewer.
+     */
+    record ExecutionPhaseBegan(PlayerId firstPlayer) implements RedactedEvent {
+    }
 }

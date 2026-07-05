@@ -48,7 +48,11 @@ public final class Decider {
      * {@code PLAN-BG-015}'s fixed per-type token supply. Refused outright, before any of that, if
      * the Execution Phase has already started ({@code RuleId.RND_BG_030}: placement is a
      * Planning-Phase-only act) — the root frame is by then a {@code Frame.ExecutionFrame}, not a
-     * {@code Frame.PlanningFrame}.
+     * {@code Frame.PlanningFrame}. If this placement is the round's last (the current
+     * {@code PlanningFrame}'s {@code pending} schedule has exactly one slot left), also emits
+     * {@code Event.ExecutionPhaseBegan} alongside {@code Event.OrderPlaced} — {@code decide}, not
+     * {@code Applier}, is the one that reads state to make the "Execution begins" judgment call
+     * (architecture.md §3.1).
      */
     private static DecideOutcome decidePlaceOrder(GameState state, Catalog catalog, Command.PlaceOrder place) {
         PVector<Frame> stack = state.flow().stack();
@@ -74,7 +78,28 @@ public final class Decider {
                     new Rejection.OrderTypeExhausted(place.type(), RuleId.PLAN_BG_015));
         }
         OrderId id = new OrderId(place.player(), place.type(), special, placed);
-        return new DecideOutcome.Decided(List.of(new Event.OrderPlaced(id, place.planet())));
+        Event.OrderPlaced orderPlaced = new Event.OrderPlaced(id, place.planet());
+        if (isLastPlacementOfRound(state)) {
+            PlayerId firstPlayer = state.flow().turnOrder().get(0);
+            return new DecideOutcome.Decided(
+                    List.of(orderPlaced, new Event.ExecutionPhaseBegan(firstPlayer)));
+        }
+        return new DecideOutcome.Decided(List.of(orderPlaced));
+    }
+
+    /**
+     * Whether {@code place} (already validated as the current pending head) is the round's last
+     * placement — the sole reason {@code decide}, not {@code Applier}, can tell "Execution begins"
+     * is a fact of this command at all: a fresh {@code PlanningFrame} (stack empty) is always at
+     * least the round's first placement, never its last.
+     */
+    private static boolean isLastPlacementOfRound(GameState state) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty()) {
+            return false;
+        }
+        Frame.PlanningFrame frame = (Frame.PlanningFrame) stack.get(0);
+        return frame.pending().size() == 1;
     }
 
     /**

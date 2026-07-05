@@ -115,11 +115,10 @@ two sub-milestones are independent and M4.1 needs a real per-faction cost source
 is done. `Frame` gained `ExecutionFrame(current: PlayerId)` — a cursor-only record per
 `architecture.md §5`'s already-stated intent, with "who still has orders" answered by a new pure
 query (`engine.query.ExecutionTurnQuery`) over `GameState.orders`, never a stored roster. This also
-closed Gap 1 the M4 planning doc flagged: `Applier.applyOrderPlaced`'s last fold of the Planning
-Phase (once `PlanningFrame.pending` empties) now pushes the first `ExecutionFrame` — naming
-`turnOrder`'s first player current — instead of leaving `Flow.stack()` empty, which would have
-violated `GameState`'s own "root frame is always present" invariant. `Command.ExecuteOrder(player,
-order)` and `Event.OrderExecuted(order, planet)` round out the Execution Phase's turn cycle
+closed Gap 1 the M4 planning doc flagged — `Flow.stack()` no longer goes empty once all 8
+placements are done, instead of violating `GameState`'s own "root frame is always present"
+invariant — though the first cut of that fix had its own bug, corrected below.
+`Command.ExecuteOrder(player, order)` and `Event.OrderExecuted(order, planet)` round out the Execution Phase's turn cycle
 (`EXEC-BG-010` turn order, `EXEC-BG-020` top-of-stack-only, `EXEC-BG-030` reveal-and-return);
 `Decider` also gained a `Rejection.WrongPhase` check on both `PlaceOrder` and `ExecuteOrder` now
 that two frame shapes coexist on the stack (`Decider.expectedPlacer`'s old hard cast to
@@ -135,9 +134,36 @@ the second structurally distinct kind of event redaction, and the opposite of M3
 means executing *reveals* the order, so `RedactedEvent.OrderExecuted` exposes owner, type, and
 planet in full to every viewer, unlike the face-down `RedactedEvent.OrderPlaced`.
 
-`./gradlew verify` is green (68 tests) and the rule-coverage dashboard now reports **17/346** rule
+`./gradlew verify` was green (68 tests) and the rule-coverage dashboard reported **17/346** rule
 IDs implemented and tested (adding `EXEC-BG-010/020/030/040/080` and the two phase-gating rules
-`Decider` needed, `RND-BG-030/040`, to M3's ten).
+`Decider` needed, `RND-BG-030/040`, to M3's ten) at the initial close of M4.2.
+
+A follow-up fix then corrected that Gap 1 fix itself: it had put the Planning→Execution judgment
+call inside `Applier.applyOrderPlaced` — folding the round's last `Event.OrderPlaced` made
+`Applier` itself notice `pending.isEmpty()` and push the `ExecutionFrame`, with no event actually
+telling a client the phase had changed. This violates `architecture.md §3.1`'s own standard: *"an
+event is both the fact that changes state and the fact a client is told... never an
+implementation artifact like 'stack frame pushed'"* — `OrderPlaced`'s domain meaning is "a player
+placed an order", not "Execution began". The fix: `decide` now checks whether a placement is the
+round's last (the current `PlanningFrame.pending` has exactly one slot left) and, if so, emits a
+new `Event.ExecutionPhaseBegan(firstPlayer)` alongside `Event.OrderPlaced` — the judgment call
+`decide` is supposed to make by reading state, per §3.1 — and `Applier.applyOrderPlaced` now only
+ever advances the `PlanningFrame`'s pending schedule, never pushing `ExecutionFrame` itself; a new
+`applyExecutionPhaseBegan` does that one purely mechanical rewrite instead.
+`RedactedEvent.ExecutionPhaseBegan`/`EventRedactor` expose it fully to every viewer, same as
+`OrderExecuted` — whose turn it is to execute first is always public. Not a cascade: `decide`
+computes this purely from pre-command state, independent of folding any prior event in the same
+list, so `EngineImpl.reduce`'s existing "fold a `List<Event>` in order" loop already supports it
+with no facade change. A second, structurally identical instance of the same anti-pattern — the
+very first `Event.OrderPlaced` fold, from a genuinely empty flow stack, silently pushes the
+first-ever `PlanningFrame` with no announcing event — was deliberately left unfixed: it recurs not
+just once at game start (M6 Setup) but after every Regrouping Phase (M5/M6, once per round), so
+it needs a real Setup/Regrouping design before inventing that event, not a guess now. Tracked in
+`m4-build-order-plan.md`'s Gap 1 section for M5/M6 to pick up.
+
+`./gradlew verify` is green (71 tests) and the rule-coverage dashboard still reports **17/346**
+rule IDs implemented and tested — this fix reuses `RuleId.EXEC_BG_010` rather than adding a new
+ID.
 
 ## Tech stack (decided)
 
