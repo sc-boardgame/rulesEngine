@@ -33,25 +33,19 @@ the relevant section (e.g. "`architecture.md §5`") rather than inventing a new 
 
 ## Current status
 
-**Architecture reset — no engine code is implemented yet; M0 is next.** The shipped M0–M3
-implementation (91 tests, real Planning-Phase order placement and view-projector redaction) was
-deliberately deleted: its `GameState` shape had been AI-modeled without the user in the loop, and
-a full redesign session settled a different, finalized shape, now folded into `architecture.md
-§4`/`§5` (flattened `GameState` with no `Entities` wrapper, catalog-bound ids that are never
-minted at runtime, a narrower `Flow` with no `activePlayer`/`phase`/`InputRequest`, `Ruleset` and
-`CardId`/`CardDef` given their own sections). `architecture.md` and `implementation-plan.md` were
-rewritten to match this shape throughout, so the two documents and the (now-empty) codebase agree
-with each other again.
+**M0 and M1 done; M2 is next.** After the architecture reset (M0–M3's old implementation deleted
+and redesigned into the flattened `GameState` now in `architecture.md §4`/`§5`), M0 stood up the
+package skeleton and M1 filled in the whole `GameState` data model as dumb, serializable, ID-keyed
+records — `Flow`/`Frame`, `Ruleset`/`Variant`, `Player`/`WorkerPool`, `Unit`/`Order`/`Base`/
+`Transport`, `Planet` & the galaxy, `ResourceCard`, `EventCard`, and every entity id type — plus
+the minimal `engine.catalog` stub (`CardDef`/`UnitDef`/`PlanetDef`, the `Catalog` root),
+`CatalogExporter` (the generic reflection-based `Catalog` -> JSON export, §11), and a
+`GameStateBuilder` test fixture that assembles a realistic two-player mid-game state from
+pre-existing catalog ids. No logic lives in any of it yet — that's M2's `Decider`/`Applier` split.
 
-What survives from the deleted implementation, because it never referenced the superseded shape:
-the `RuleId` traceability registry, the rule-coverage dashboard generator, the `rules.md`-parsing
-tests (`engine.rules`), and the seeded `Prng` stepper plus the `Rng(seed, state)` record it steps
-(`engine.rng`, `engine.state.Rng`) — `Rng`'s shape is unchanged by the redesign, so it's the one
-file left in `engine.state` until M1 rebuilds the rest of that package from scratch.
-
-`./gradlew verify` is green with only that kept tooling present, and the rule-coverage dashboard
-correctly reports **0/345** rule IDs implemented and tested — the honest starting line for the
-next "go implement M0" run, per the milestone workflow below.
+`./gradlew verify` is green (25 tests) and the rule-coverage dashboard correctly still reports
+**0/345** rule IDs implemented and tested — M1 is pure data, so this is expected, not a regression.
+M2 is the first milestone that will move that number, per the milestone workflow below.
 
 ## Tech stack (decided)
 
