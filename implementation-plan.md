@@ -185,15 +185,30 @@ actually request one.
 
 ### M4 — Execution of a Build order
 **Goal:** the flow stack's first *multi-sub-step* resolution, plus resources — without combat.
-- `EXEC-BG-*`: reveal top-of-stack order (`EXEC-BG-020`/`030`), the must-execute rule
-  (`EXEC-BG-040`), obstruction (`EXEC-BG-070`/`080`), and the **Event-card option**
-  (`EXEC-BG-050`/`060`) — the first RNG draw from the (unshuffled) Event deck into face-down,
-  unread state (exercises event redaction on a second kind of hidden info).
-- `BLD-BG-*`: the 3 fixed Build sub-steps (`BLD-BG-020`/`030`) as a `BuildFrame`, base/unit/
-  worker/transport building with prerequisites (`BLD-BG-040`…`160`).
-- `RES-BG-*`: paying costs with workers, capacity, force mining, depletion (`RES-BG-020`…`100`).
-- `UNIT-BG-*`: unit limits (`UNIT-BG-010`), unit build limit (`UNIT-BG-030`/`080`), voluntary
-  destruction (`UNIT-BG-070`).
+Split into six sub-milestones (full rule text, codebase gap analysis, and design rationale in
+`m4-build-order-plan.md` at repo root — read that file before implementing any of these).
+
+- **M4.1 — Catalog cost data & the resource-payment core.** `CORE-BG-100`…`150`, `RES-BG-010`…
+  `100`. Adds real per-faction costs to `UnitDef` (currently has none) and to new catalog records
+  for workers/transports/bases/buildings/modules, plus a new `ResourceCardDef` (mineral/gas type,
+  capacity). Pure catalog + query work, no new `Frame`/`Command`/`Event`.
+- **M4.2 — ExecutionFrame skeleton & bare order execution.** `EXEC-BG-010/020/030/040/080`. Adds
+  `Frame.ExecutionFrame`, `Command.ExecuteOrder`, `Event.OrderExecuted`; also fixes the missing
+  Planning→Execution stack transition (`Applier` leaves the stack empty today instead of pushing
+  the first `ExecutionFrame`).
+- **M4.3 — Event-card option & obstruction.** `EXEC-BG-050/060/070`. Adds
+  `Command.TakeEventCardOption`, `Event.EventCardDrawn` as a **deterministic pop** (the Event deck
+  isn't shuffled until M6, so this is not an RNG draw yet, revising the original framing below).
+- **M4.4 — BuildFrame skeleton: the 3 fixed sub-steps.** `BLD-BG-010/020/030/040/050/060/070`.
+  Adds `Frame.BuildFrame`, `BuildStep`, `Command.PassBuildStep` (explicit sub-step advance),
+  prerequisite gating. Content-free (stub action only).
+- **M4.5 — Build sub-step content: construction, purchase, limits.** `BLD-BG-080`…`160`,
+  `UNIT-BG-010/020/030/040(stubbed, deferred to M10)/080(stubbed, deferred to M6)`. Real atomic
+  construction/purchase commands joining M4.1's payment primitive with M4.4's frame.
+- **M4.6 — Voluntary destruction.** `UNIT-BG-070` (implemented); `UNIT-BG-050/060` (documented as
+  deferred — no per-faction physical-component-count data exists yet).
+
+Suggested order: M4.1 → M4.2 → M4.3 → M4.4 → M4.5 → M4.6, each run as its own solo-mode milestone.
 
 **Exit:** a player reveals and resolves a Build order across its sub-steps, pays with workers,
 respects build/unit limits, and can instead take the Event-card option; every step is validated
