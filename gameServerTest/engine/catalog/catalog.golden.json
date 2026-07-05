@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "cards": [
+    {
+      "kind": "CombatCard",
+      "id": 1,
+      "printedName": "Assault"
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 2,
+      "printedName": "Battlecruiser",
+      "techName": "Battlecruiser",
+      "cost": 4,
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      }
+    }
+  ],
+  "units": [
+    {
+      "id": "terran_marine",
+      "printedName": "Marine"
+    },
+    {
+      "id": "zerg_zergling",
+      "printedName": "Zergling"
+    }
+  ],
+  "planets": [
+    {
+      "id": "char",
+      "printedName": "Char",
+      "areaCount": 3
+    },
+    {
+      "id": "tarsonis",
+      "printedName": "Tarsonis",
+      "areaCount": 4
+    }
+  ]
+}
