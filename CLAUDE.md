@@ -51,7 +51,7 @@ file left in `engine.state` until M1 rebuilds the rest of that package from scra
 
 `./gradlew verify` is green with only that kept tooling present, and the rule-coverage dashboard
 correctly reports **0/345** rule IDs implemented and tested — the honest starting line for the
-next "go implement M0" run, per the orchestration workflow below.
+next "go implement M0" run, per the milestone workflow below.
 
 ## Tech stack (decided)
 
@@ -176,16 +176,54 @@ citations to report what is implemented and tested. If you add or renumber a rul
   sequencing is the whole point of the plan (`§1`, `§4`).
 - Each milestone ends feature-complete and tested for its scope, with rule-ID coverage as the
   objective progress metric.
-- **Run every milestone with the orchestration workflow below.** When the user says something
-  like "go implement M1", that is the whole brief — plan and execute it that way without asking
-  for more.
+- **Run every milestone with the workflow below.** When the user says something like "go
+  implement M1", that is the whole brief — plan and execute it that way without asking for more.
+  Default to solo mode; switch to orchestration mode only when the user asks for it by name.
 
-## Running a milestone (orchestration workflow)
+## Running a milestone
 
-This is how milestones are implemented in this repo. The user's standing expectation is: they
-say **"go implement M\<n\>"** and you take it from there, in this exact style, **without asking
-follow-up questions unless something is genuinely blocking** (a real ambiguity or an
-irreversible/outward-facing action — not a choice you can make from the design docs).
+Two modes are available for turning a milestone brief into committed, tested code. **Solo mode
+is the default.** When the user says **"go implement M\<n\>"**, that is the whole brief — plan
+and execute it in solo mode **without asking follow-up questions unless something is genuinely
+blocking** (a real ambiguity or an irreversible/outward-facing action — not a choice you can make
+from the design docs). Switch to orchestration mode only when the user explicitly asks for it
+(e.g. "go implement M\<n\> with orchestration", "...with subagents").
+
+Whichever mode is used, the bar is the same: the milestone must be planned against the design
+docs, implemented, tested with the full layered test suite, and reviewed against the standing
+conventions before it's committed. The modes differ only in *who* does the work, not in how
+thoroughly it's checked.
+
+### Solo mode (default)
+
+You implement the milestone yourself, in the currently selected agent/model, with no subagents
+spawned. You are doing all six of the orchestration-mode roles below in your own context instead
+of delegating them — nothing about planning, testing, or review gets skipped or abbreviated
+because no subagents are involved.
+
+1. **Plan.** Read the milestone's section in `implementation-plan.md`, the rule IDs it covers in
+   `reference/rules.md`, and the relevant `architecture.md` sections. Restate the goal, the rules
+   in scope, and the exit criterion before writing code. Don't re-derive the design — cite it.
+2. **Implement.** Write the code, citing rule IDs (`RuleId.<CONST>`) per the traceability
+   convention, keeping purity discipline and the package dependency direction (`architecture.md
+   §10`) intact as you go.
+3. **Test.** Write the full layered test suite per rule ID (`Decider.decide` unit tests,
+   `legalCommands` property tests, golden replay tests, `Applier.apply` fold tests) plus a
+   serialization round-trip test for any new state shape, per the standing conventions above.
+4. **Verify.** Run a clean `./gradlew verify` yourself. Don't trust "it compiles" — read back the
+   load-bearing code and exercise both the success and failure paths of anything that gates (a
+   test that should fail must actually fail).
+5. **Review.** Re-read your own diff as if reviewing someone else's PR: rule-ID coverage, purity,
+   BG/BW gating, dependency direction, the standing conventions above. Fix anything you find
+   rather than letting it ride.
+6. **Commit & report.** Commit directly to `main` in logically-scoped commits and end with a
+   detailed report, per "Closing out a milestone" below.
+
+### Orchestration mode (opt-in, ask for it by name)
+
+Reach for this when a milestone is large enough, or has enough independent/parallelizable
+subtasks, that spreading the implementation across subagents is worth the coordination overhead
+— or whenever the user asks for it explicitly.
 
 **Six roles, one loop.** You (the strong/Opus model) are always the **Orchestrator** and never
 disappear into implementation work yourself. Every other role is a delegation — most are
