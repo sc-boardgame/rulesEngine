@@ -392,6 +392,7 @@ zone currently holds them) is per-game state, already captured by `Player`'s fie
 ```java
 public record Unit(UnitId id, PlayerId controller, PlanetId planet, int areaIndex) {}
 
+public record OrderId(PlayerId owner, OrderType type, int index) {}
 public record Order(OrderId id, PlanetId planet, int stackIndex) {}
 
 public record Base(BaseId id, PlanetId planet, int areaIndex) {}
@@ -399,11 +400,14 @@ public record Base(BaseId id, PlanetId planet, int areaIndex) {}
 public record Transport(TransportId id, RouteId route) {}
 ```
 
-Each is a thin id + location record; owner/type resolve via catalog (Id & ownership
-conventions, above) except `Unit.controller`, which is genuinely mutable per-game state (Mind
-Control). Notice what's *not* here: no `Order.type` (redacted structurally, not stored as a
-hideable field — §6), and no `connectorSides` on `Planet` (derivable from `routes` + catalog, so
-it isn't stored — see below).
+Each is a thin id + location record; owner/type resolve via the id (Id & ownership conventions,
+above) except `Unit.controller`, which is genuinely mutable per-game state (Mind Control).
+Notice what's *not* here: no `Order.type` field on `Order` itself — it's baked into `OrderId`
+instead (`OrderId(owner, type, index)`), the exact same shape as `UnitId(type, index)`: a
+player's Build/Mobilize/Research order tokens are distinct physical pieces, just like distinct
+unit types, so `type` is part of the token's identity, not a separate mutable-looking field
+alongside it (M3, resolving the redaction open point below). There's also no `connectorSides` on
+`Planet` (derivable from `routes` + catalog, so it isn't stored — see below).
 
 ### `Planet` & the galaxy
 
@@ -631,10 +635,16 @@ deltas, not by re-polling `viewFor` after every command. Both are built through 
 redaction mechanism, so there is exactly one place "who can see what" is decided, not two that
 could drift apart.
 
-`Order`'s own redaction mechanism is an explicitly **open point**, deferred to whichever
-milestone first builds the view layer against a real `Order` type: whether a non-owner's view of
-an `Order` hides its `type` field or omits the `id` entirely is a call best made once there's a
-concrete consumer to validate it against, not speculatively here.
+`Order`'s own redaction mechanism (M3): a redacted `Order` **omits the id entirely** rather than
+exposing-then-hiding a `type` field — since `type` lives on `OrderId` (§4), hiding the id hides
+the type for free. The redacted shape a viewer receives (`RedactedOrder(owner, stackIndex)`,
+`engine.view`) carries only what `PLAN-BG-060` makes public: which faction the token belongs to
+and its position in the stack. This applies **uniformly to every viewer, including the order's
+own owner**: `PLAN-BG-060` says a token's face "may not be looked at by **any** player" until
+executed, with no owner exception, so the engine never re-confirms a player's own already-placed
+order type to them either — a client already knows what it submitted locally (it authored the
+command), so nothing is lost by the server not echoing it back, and reconnect/`viewFor` honors
+the same memory element the physical game has.
 
 Two consequences for the rest of the design:
 
