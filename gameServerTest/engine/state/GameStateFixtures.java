@@ -29,6 +29,23 @@ public final class GameStateFixtures {
      * {@code PlanningFrame(pending=[RAYNOR])}.
      */
     public static GameState twoPlayerMidGame() {
+        return baseTwoPlayerSetup()
+                .stack(new Frame.PlanningFrame(TreePVector.singleton(RAYNOR)))
+                .order(new OrderId(KERRIGAN, 0), CHAR, 0)
+                .build();
+    }
+
+    /**
+     * The same two-player setup as {@link #twoPlayerMidGame()}, but at the very start of round
+     * 1's Planning Phase: no order has been placed yet, so the flow stack is empty and {@code
+     * Decider}/{@code Applier} (M2) treat {@code turnOrder}'s first player ({@link #KERRIGAN}) as
+     * the one a {@code Pass} is awaited from next.
+     */
+    public static GameState twoPlayerRoundStart() {
+        return baseTwoPlayerSetup().build();
+    }
+
+    private static GameStateBuilder baseTwoPlayerSetup() {
         RouteId charToTarsonis = new RouteId(0);
         BaseId kerriganBase = new BaseId(KERRIGAN, 0);
         BaseId raynorBase = new BaseId(RAYNOR, 0);
@@ -64,7 +81,6 @@ public final class GameStateFixtures {
                 .round(1)
                 .firstPlayer(KERRIGAN)
                 .turnOrder(KERRIGAN, RAYNOR)
-                .stack(new Frame.PlanningFrame(TreePVector.singleton(RAYNOR)))
                 .seed(42L)
                 .player(kerrigan)
                 .player(raynor)
@@ -77,11 +93,9 @@ public final class GameStateFixtures {
                 .base(raynorBase, TARSONIS, 0)
                 .unit(zergling, KERRIGAN, CHAR, 0)
                 .unit(marine, RAYNOR, TARSONIS, 0)
-                .order(new OrderId(KERRIGAN, 0), CHAR, 0)
                 .resourceCard(charResource, KERRIGAN)
                 .resourceCard(tarsonisResource, RAYNOR)
                 .eventCard(new EventCardId(2), new EventCardLocation.DrawnUnread(KERRIGAN))
-                .eventDeck(new EventCardId(0), new EventCardId(1))
-                .build();
+                .eventDeck(new EventCardId(0), new EventCardId(1));
     }
 }
