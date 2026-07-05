@@ -33,7 +33,7 @@ the relevant section (e.g. "`architecture.md §5`") rather than inventing a new 
 
 ## Current status
 
-**M0, M1, and M2 done; M3 is next.** After the architecture reset (M0–M3's old implementation
+**M0, M1, M2, and M3 done; M4 is next.** After the architecture reset (M0–M3's old implementation
 deleted and redesigned into the flattened `GameState` now in `architecture.md §4`/`§5`), M0 stood
 up the package skeleton, M1 filled in the whole `GameState` data model as dumb, serializable,
 ID-keyed records — `Flow`/`Frame`, `Ruleset`/`Variant`, `Player`/`WorkerPool`, `Unit`/`Order`/
@@ -52,11 +52,25 @@ facade (`EngineImpl`) composing them into `reduce`, `viewFor` (first-pass, non-r
 accept can never drift apart). A 2-command replay (`Pass(Kerrigan)`, `Pass(Raynor)`) folds back to
 the round-start flow state, proving the stack's push-then-pop round trip.
 
-`./gradlew verify` is green (36 tests) and the rule-coverage dashboard correctly still reports
-**0/345** rule IDs implemented and tested — M2, like M1, proves architecture rather than any
-`reference/rules.md` text (`implementation-plan.md`'s M2 section names no rule-ID prefix, unlike
-M3's `PLAN-BG-*`), so this is expected, not a regression. M3 is the first milestone that will move
-that number, per the milestone workflow below.
+M3 retired that scaffold `Pass` and spent the same machinery on the real Planning Phase
+(`PLAN-BG-*`): `Command.PlaceOrder(player, type, planet)`, `Event.OrderPlaced`, and
+`OrderPlacementQuery` (`engine.query`) for friendly-presence-or-adjacency legality
+(`CORE-BG-030`/`CORE-BG-050`). One state-model gap surfaced and was resolved with the user before
+implementation: `OrderType` is baked into `OrderId` (`OrderId(owner, type, index)`), mirroring
+`UnitId`, rather than a separate `Order.type` field — `architecture.md §4`/`§6` were updated to
+match. `PlanningFrame.pending` is the flattened `turnOrder × 4` schedule (`PLAN-BG-010`/`020`),
+consumed one placement at a time; `Decider` derives each `OrderId`'s index and the placed order's
+`stackIndex` (`PLAN-BG-050`/`080`) as pure functions of existing state, never a minted counter.
+M3 is also the first real exercise of redaction (`architecture.md §6`): `engine.view` gained
+`RedactedOrder`/`RedactedEvent`/`EventRedactor` and a rewritten `PlayerView`, hiding a face-down
+order's type **uniformly for every viewer, including its own owner** — a deliberate, confirmed
+reading of `PLAN-BG-060`'s "may not be looked at by any player." An 8-command replay (two players,
+four clockwise cycles each) closes the Planning Phase's flow stack back to empty, proving the
+round's turn-taking end to end.
+
+`./gradlew verify` is green (54 tests) and the rule-coverage dashboard now reports **9/345** rule
+IDs implemented and tested (`PLAN-BG-010/020/030/040/050/060/080`, `CORE-BG-030/050`) — the first
+real movement off zero, per the milestone workflow below.
 
 ## Tech stack (decided)
 
