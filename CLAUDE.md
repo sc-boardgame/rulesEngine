@@ -33,7 +33,7 @@ the relevant section (e.g. "`architecture.md §5`") rather than inventing a new 
 
 ## Current status
 
-**M0–M3 done; M4.1/M4.2 done (of M4's six sub-milestones); M4.3–M4.6 next.** After the architecture reset (M0–M3's old implementation
+**M0–M3 done; M4.1/M4.2/M4.3 done (of M4's six sub-milestones); M4.4–M4.6 next.** After the architecture reset (M0–M3's old implementation
 deleted and redesigned into the flattened `GameState` now in `architecture.md §4`/`§5`), M0 stood
 up the package skeleton, M1 filled in the whole `GameState` data model as dumb, serializable,
 ID-keyed records — `Flow`/`Frame`, `Ruleset`/`Variant`, `Player`/`WorkerPool`, `Unit`/`Order`/
@@ -215,6 +215,55 @@ stays green (88 tests, same count — no new events or rule IDs, this was a fold
 only); rule coverage is unchanged at 33/346. M4.5 still owns the real refusal path (`decide`
 refusing a command outright when a card classifies `ILLEGAL`) and the event that will carry the
 per-card outcome map — neither exists until a real construction command does.
+
+**M4.3 — Event-card option & obstruction** (`EXEC-BG-050/060/070`; full detail in
+`m4-build-order-plan.md`) is done. `Command.TakeEventCardOption(player, order: Optional<OrderId>)`
+is the voluntary alternative to `ExecuteOrder`: `order` names the specific top-of-stack order being
+forfeited instead of executed (`EXEC-BG-050`) — its token still returns to the play area exactly
+like execution does (removed from `orders`, popped off its planet's stack), since otherwise that
+order would block the round from ever closing, but its type is never revealed to any viewer, unlike
+a real execution. `order` is empty exactly for `EXEC-BG-070`'s obstructed, involuntary form —
+`engine.query.ExecutionTurnQuery` gained `isObstructed` (a player has orders left but none
+top-of-stack); `decide` refuses a present-but-buried order the same way `ExecuteOrder` does
+(`Rejection.OrderNotExecutable`) and refuses an absent order when the player isn't actually
+obstructed (`Rejection.NotObstructed`, new). `Event.EventCardDrawn(player, card, returnedOrder,
+next)` is a **deterministic pop** off `GameState.eventDeck` (Decision 4: the deck isn't shuffled
+until M6's Setup, so this revises M4's original "first RNG draw" framing), filing `card` into
+`EventCardLocation.DrawnUnread(player)` (already modeled since M1, reused rather than reinvented).
+`EngineImpl.legalCommands` tries every one of a player's orders as the voluntary form plus the
+no-order form unconditionally — the same "offer everything, let `decide` filter" house style as
+`legalPlaceOrders`/`legalExecuteOrders` — so an obstructed player is naturally offered only the
+no-order draw, and a player with a reachable order is offered *both* `ExecuteOrder` and the
+voluntary draw for it (`EXEC-BG-040`'s "passing is not allowed" still holds: neither is a no-op).
+
+This milestone also closed a gap M4.2 shipped with and left deliberately deferred
+(m4-build-order-plan.md's Gap-1 sibling): `Applier.applyOrderExecuted` called
+`ExecutionTurnQuery.nextTurn` — a `EXEC-BG-010`/`080` rule evaluation — directly inside the fold,
+the same §3.1 anti-pattern Gap 1 and Gap 3 had already been fixed for elsewhere. Rather than
+compounding the same violation into the new `EventCardDrawn` fold, `ExecutionTurnQuery.nextTurn`
+gained a `removing: Optional<OrderId>` parameter so `decide` can compute "who's next" against the
+*pre-fold* state (treating the order this command is about to remove as already gone — a pure
+read, no mutation needed) and stamp the result on the event as a new `next: PlayerId` field, on
+both `Event.OrderExecuted` and `Event.EventCardDrawn`. `Applier` now only ever installs `next`
+verbatim (`withExecutionFrameCurrent`), never recomputing it — proven by apply-fold tests that
+deliberately supply a `next` value `decide` would never actually produce, confirming `Applier`
+performs no independent computation. `RedactedEvent.OrderExecuted`/`RedactedEvent.EventCardDrawn`
+now expose `next` too, since whose turn is next is always public (`EXEC-BG-010`), the same
+precedent `ExecutionPhaseBegan` already set. `RedactedEvent.EventCardDrawn` otherwise stays
+opaque — the drawn card's identity and whether an order was forfeited to draw it are hidden from
+every viewer, including the drawer, the second structurally distinct kind of hidden information
+after the face-down `OrderPlaced`.
+
+`PlayerView` also redacts `DrawnUnread` Event cards now, closing the gap its own M3 javadoc had
+flagged ("out of scope until the milestone that actually needs to hide them"): a new
+`drawnEventCardCounts: PMap<PlayerId, Integer>` field replaces raw card identity with a per-holder
+count, uniformly for every viewer including the holder — the same "hidden from its own owner too"
+treatment `RedactedOrder` established for face-down orders. `GameState.eventDeck`'s remaining
+composition/order stays exposed verbatim in `PlayerView`, a deliberate scope line: no `EXEC-BG-*`
+rule cites deck-order secrecy, only the drawn card itself (`EXEC-BG-060`).
+
+`./gradlew verify` is green (103 tests) and the rule-coverage dashboard now reports **36/346** rule
+IDs implemented and tested, adding `EXEC-BG-050/060/070` to M3/M4.1/M4.2's thirty-three.
 
 ## Tech stack (decided)
 

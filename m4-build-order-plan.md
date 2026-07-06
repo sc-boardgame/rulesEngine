@@ -336,14 +336,19 @@ of relying on the primitive to classify — a truer apply-fold test per `CLAUDE.
 1–3: the real refusal path and the event that carries the per-card outcome map don't exist until a
 real construction command does.
 
-**Related, still-open gap (deliberately deferred, not part of this fix — tracked here so it isn't
-lost):** `Applier.applyOrderExecuted` has the identical anti-pattern already, shipped in M4.2 and
-not yet corrected — it calls `ExecutionTurnQuery.nextTurn` (`EXEC-BG-010`/`080`'s turn-cycling
-rule) directly inside the fold to compute `Frame.ExecutionFrame`'s next `current`, and
-`Event.OrderExecuted` carries no "who's next" field for a client to read instead. Unlike Gap 3,
-this one is user-deferred rather than scheduled into M4.5 — revisit it as its own follow-up
-(likely alongside M4.3's obstruction logic, since `EXEC-BG-070` also touches whose turn is next)
-rather than folding it into the resource-payment fix.
+**Related gap, resolved at M4.3:** `Applier.applyOrderExecuted` had the identical anti-pattern
+already, shipped in M4.2 and left deliberately deferred through M4.1/M4.2 — it called
+`ExecutionTurnQuery.nextTurn` (`EXEC-BG-010`/`080`'s turn-cycling rule) directly inside the fold to
+compute `Frame.ExecutionFrame`'s next `current`, and `Event.OrderExecuted` carried no "who's next"
+field for a client to read instead. M4.3 fixed this rather than compounding it into the new
+`Event.EventCardDrawn` (which needs the identical "who's next" fact for its own turn-cycling,
+`EXEC-BG-070`): `ExecutionTurnQuery.nextTurn` gained a `removing: Optional<OrderId>` parameter so
+it can be evaluated against the *pre-fold* state (treating the order this command is about to
+remove as already gone) — a pure read, no mutation needed. Both `Event.OrderExecuted` and
+`Event.EventCardDrawn` now carry a `next: PlayerId` field that `decide` computes this way and
+`Applier` only ever installs verbatim (`Applier.withExecutionFrameCurrent`), never recomputing it.
+`RedactedEvent.OrderExecuted`/`RedactedEvent.EventCardDrawn` expose `next` too, since whose turn is
+next is always public (`EXEC-BG-010`), the same precedent `ExecutionPhaseBegan` already set.
 
 ### Other current-code facts relevant to M4
 
@@ -488,6 +493,28 @@ executing, drawing the deck's top card into a face-down per-player location ever
 offered only the draw, never a pass.
 
 **Dependencies:** M4.2 (`ExecutionFrame`, the turn cursor, "current top-of-stack order").
+
+**As implemented, refined from the sketch above:** `Command.TakeEventCardOption(player,
+order: Optional<OrderId>)` carries the order explicitly rather than being order-less — the
+voluntary form (`EXEC-BG-050`) still needs to name which top-of-stack order returns unexecuted
+(the token genuinely leaves `orders`/`orderStacks`, exactly like `ExecuteOrder`, since otherwise
+that order would block the round from ever closing); `order` is empty exactly for the obstructed,
+involuntary form (`EXEC-BG-070`), where nothing returns. `decide` refuses a present-but-buried
+order the same way `ExecuteOrder` does (`Rejection.OrderNotExecutable`, `EXEC-BG-020`) and refuses
+an absent order when the player isn't actually obstructed (new `Rejection.NotObstructed`,
+`EXEC-BG-070`) — obstruction itself is a new pure query, `ExecutionTurnQuery.isObstructed`.
+`Event.EventCardDrawn(player, card, returnedOrder, next)` carries the same `returnedOrder` shape;
+see the Gap-1-sibling fix above for `next`. `EngineImpl.legalCommands` tries every one of the
+player's orders as the voluntary form plus the no-order form unconditionally, same "let `decide`
+filter" house style as `legalPlaceOrders`/`legalExecuteOrders` — an obstructed player is thus
+naturally offered only the no-order draw, and a player with a reachable order is offered *both*
+`ExecuteOrder` and the voluntary draw for it (`EXEC-BG-040`'s "passing is not allowed" still holds:
+neither is a no-op, both consume the order). `PlayerView` also redacts `DrawnUnread` Event cards
+now (M4.3, not deferred further): a new `drawnEventCardCounts: PMap<PlayerId, Integer>` field
+replaces raw card identity with a per-holder count, uniformly for every viewer including the
+holder — the same "hidden from its own owner too" treatment `RedactedOrder` established. Deck
+composition/order itself stays exposed verbatim in `PlayerView`, a deliberate scope line: no
+`EXEC-BG-*` rule cites deck-order secrecy, only the drawn card itself (`EXEC-BG-060`).
 
 ### M4.4 — BuildFrame skeleton: the 3 fixed sub-steps
 **Rule IDs:** `BLD-BG-010/020/030/040/050/060/070`

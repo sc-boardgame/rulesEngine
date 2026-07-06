@@ -203,8 +203,12 @@ Split into six sub-milestones (full rule text, codebase gap analysis, and design
   `decide` — not `Applier` inferring the transition from an empty pending schedule, which would
   leave the phase change untold to clients (architecture.md §3.1).
 - **M4.3 — Event-card option & obstruction.** `EXEC-BG-050/060/070`. Adds
-  `Command.TakeEventCardOption`, `Event.EventCardDrawn` as a **deterministic pop** (the Event deck
-  isn't shuffled until M6, so this is not an RNG draw yet, revising the original framing below).
+  `Command.TakeEventCardOption(player, Optional<OrderId>)`, `Event.EventCardDrawn` as a
+  **deterministic pop** (the Event deck isn't shuffled until M6, so this is not an RNG draw yet,
+  revising the original framing below); `order`/`returnedOrder` is empty exactly for
+  `EXEC-BG-070`'s obstructed, involuntary draw. Also closes a gap M4.2 shipped with: `decide`, not
+  `Applier`, now computes "who's next" for both `OrderExecuted` and `EventCardDrawn` (a `next`
+  field on each), per architecture.md §3.1 — `Applier` only ever installs it.
 - **M4.4 — BuildFrame skeleton: the 3 fixed sub-steps.** `BLD-BG-010/020/030/040/050/060/070`.
   Adds `Frame.BuildFrame`, `BuildStep`, `Command.PassBuildStep` (explicit sub-step advance),
   prerequisite gating. Content-free (stub action only).
