@@ -248,10 +248,12 @@ class DeciderTest {
                         new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3)));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
         assertEquals(
-                List.of(new Event.OrderExecuted(
-                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3), GameStateFixtures.CHAR,
-                        GameStateFixtures.RAYNOR)),
+                List.of(
+                        new Event.OrderRevealed(id, GameStateFixtures.CHAR),
+                        new Event.OrderReturned(id, GameStateFixtures.CHAR),
+                        new Event.ExecutionTurnAdvanced(GameStateFixtures.RAYNOR)),
                 decided.events());
     }
 
@@ -276,10 +278,12 @@ class DeciderTest {
                         new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 1)));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 1);
         assertEquals(
-                List.of(new Event.OrderExecuted(
-                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 1), GameStateFixtures.CHAR,
-                        GameStateFixtures.KERRIGAN)),
+                List.of(
+                        new Event.OrderRevealed(id, GameStateFixtures.CHAR),
+                        new Event.OrderReturned(id, GameStateFixtures.CHAR),
+                        new Event.ExecutionTurnAdvanced(GameStateFixtures.KERRIGAN)),
                 decided.events(),
                 "Raynor has no orders left at all, so EXEC-BG-080 skips straight back to Kerrigan");
     }
@@ -341,10 +345,13 @@ class DeciderTest {
                         Optional.of(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3))));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
         assertEquals(
-                List.of(new Event.EventCardDrawn(GameStateFixtures.KERRIGAN, new EventCardId(0),
-                        Optional.of(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3)),
-                        GameStateFixtures.RAYNOR)),
+                List.of(
+                        new Event.OrderRevealed(id, GameStateFixtures.CHAR),
+                        new Event.EventCardDrawn(GameStateFixtures.KERRIGAN, new EventCardId(0)),
+                        new Event.OrderReturned(id, GameStateFixtures.CHAR),
+                        new Event.ExecutionTurnAdvanced(GameStateFixtures.RAYNOR)),
                 decided.events());
     }
 
@@ -358,8 +365,9 @@ class DeciderTest {
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
-                List.of(new Event.EventCardDrawn(GameStateFixtures.KERRIGAN, new EventCardId(0), Optional.empty(),
-                        GameStateFixtures.RAYNOR)),
+                List.of(
+                        new Event.EventCardDrawn(GameStateFixtures.KERRIGAN, new EventCardId(0)),
+                        new Event.ExecutionTurnAdvanced(GameStateFixtures.RAYNOR)),
                 decided.events(),
                 "obstruction still hands the turn onward (EXEC-BG-070): Raynor's order is untouched and top-of-stack");
     }

@@ -301,7 +301,7 @@ class EngineTest {
         ReduceResult.Reduced afterDraw = assertInstanceOf(ReduceResult.Reduced.class,
                 engine.reduce(state, new Command.TakeEventCardOption(kerrigan, Optional.empty())));
         assertEquals(
-                List.of(new Event.EventCardDrawn(kerrigan, new EventCardId(0), Optional.empty(), raynor)),
+                List.of(new Event.EventCardDrawn(kerrigan, new EventCardId(0)), new Event.ExecutionTurnAdvanced(raynor)),
                 afterDraw.events());
         Frame.ExecutionFrame afterDrawFrame =
                 assertInstanceOf(Frame.ExecutionFrame.class, afterDraw.state().flow().stack().get(0));

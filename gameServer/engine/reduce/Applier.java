@@ -38,8 +38,10 @@ public final class Applier {
     private static GameState applyEvent(GameState state, Event event) {
         return switch (event) {
             case Event.OrderPlaced placed -> applyOrderPlaced(state, placed);
-            case Event.OrderExecuted executed -> applyOrderExecuted(state, executed);
             case Event.ExecutionPhaseBegan began -> applyExecutionPhaseBegan(state, began);
+            case Event.OrderRevealed revealed -> applyOrderRevealed(state, revealed);
+            case Event.OrderReturned returned -> applyOrderReturned(state, returned);
+            case Event.ExecutionTurnAdvanced advanced -> applyExecutionTurnAdvanced(state, advanced);
             case Event.EventCardDrawn drawn -> applyEventCardDrawn(state, drawn);
         };
     }
@@ -105,40 +107,54 @@ public final class Applier {
     }
 
     /**
-     * Removes the executed order from {@code GameState.orders} and pops it off {@code planet}'s
-     * stack in {@code orderStacks} ({@code RuleId.EXEC_BG_030}: the token "returns to the play
-     * area", revealing the next order below), then installs {@code event.next()} as
-     * {@code Frame.ExecutionFrame.current} — {@code decide} already computed "who's next"
-     * ({@code RuleId.EXEC_BG_010}/{@code RuleId.EXEC_BG_080}), so this is a mechanical install,
-     * never a query call (architecture.md §3.1).
+     * Inert today — no order type carries real execution content yet, so revealing an order
+     * changes nothing about {@code GameState} on its own ({@code RuleId.EXEC_BG_030}'s reveal is
+     * purely informational to a client at this stage). This is the seam a future type-specific
+     * frame push (e.g. {@code Frame.BuildFrame}, M4.4, conditioned on {@code
+     * event.order().type()}) will extend — the order stays in {@code GameState.orders}/{@code
+     * orderStacks} untouched either way, since it's still top-of-stack and in progress until a
+     * later {@link #applyOrderReturned}.
      */
-    private static GameState applyOrderExecuted(GameState state, Event.OrderExecuted event) {
-        GameState afterRemoval = removeOrderToken(state, event.order());
-        return withExecutionFrameCurrent(afterRemoval, event.next());
+    private static GameState applyOrderRevealed(GameState state, Event.OrderRevealed event) {
+        return state;
+    }
+
+    /**
+     * Removes the returned order from {@code GameState.orders} and pops it off {@code planet}'s
+     * stack in {@code orderStacks} ({@code RuleId.EXEC_BG_030}/{@code RuleId.EXEC_BG_050}: the
+     * token "returns to the play area", revealing the next order below) — always folded after the
+     * matching {@link #applyOrderRevealed}, possibly with an {@link #applyEventCardDrawn} in
+     * between for the voluntary-forfeiture case.
+     */
+    private static GameState applyOrderReturned(GameState state, Event.OrderReturned event) {
+        return removeOrderToken(state, event.order());
+    }
+
+    /**
+     * Installs {@code event.next()} as {@code Frame.ExecutionFrame.current} — {@code decide}
+     * already computed "who's next" ({@code RuleId.EXEC_BG_010}/{@code RuleId.EXEC_BG_080}), so
+     * this is a mechanical install, never a query call (architecture.md §3.1). Shared by every way
+     * an order's (or a no-order obstructed draw's) turn concludes — real execution, voluntary
+     * Event-card forfeiture, and involuntary obstruction ({@code RuleId.EXEC_BG_070}: "play
+     * continues") all fold this same event.
+     */
+    private static GameState applyExecutionTurnAdvanced(GameState state, Event.ExecutionTurnAdvanced event) {
+        return withExecutionFrameCurrent(state, event.next());
     }
 
     /**
      * Files {@code event.card()} into {@code GameState.eventCards} at {@code
      * EventCardLocation.DrawnUnread(event.player())} ({@code RuleId.EXEC_BG_060}), popping it off
-     * the top of {@code eventDeck}. If {@code event.returnedOrder()} is present (the voluntary
-     * form, {@code RuleId.EXEC_BG_050}), also removes that order exactly like
-     * {@link #applyOrderExecuted} does, without revealing its type anywhere. Either way, installs
-     * {@code event.next()} as {@code Frame.ExecutionFrame.current} — already computed by
-     * {@code decide} ({@code RuleId.EXEC_BG_010}/{@code RuleId.EXEC_BG_080}), never recomputed
-     * here — an obstructed player's turn (no order returns) still passes onward
-     * ({@code RuleId.EXEC_BG_070}: "play continues").
+     * the top of {@code eventDeck}. Never touches {@code orders}/{@code orderStacks} or {@code
+     * Frame.ExecutionFrame} itself — those are the separate {@link #applyOrderReturned}/
+     * {@link #applyExecutionTurnAdvanced} folds, whether or not this draw is accompanied by an
+     * order forfeiture.
      */
     private static GameState applyEventCardDrawn(GameState state, Event.EventCardDrawn event) {
         PVector<EventCardId> newDeck = state.eventDeck().minus(0);
         PMap<EventCardId, EventCard> newEventCards = state.eventCards().plus(
                 event.card(), new EventCard(event.card(), new EventCardLocation.DrawnUnread(event.player())));
-        GameState afterDraw = withEventDeck(withEventCards(state, newEventCards), newDeck);
-
-        GameState afterOrderReturn = event.returnedOrder()
-                .map(id -> removeOrderToken(afterDraw, id))
-                .orElse(afterDraw);
-
-        return withExecutionFrameCurrent(afterOrderReturn, event.next());
+        return withEventDeck(withEventCards(state, newEventCards), newDeck);
     }
 
     /**

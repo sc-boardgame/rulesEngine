@@ -7,7 +7,6 @@ import engine.state.EventCardId;
 import engine.state.GameStateFixtures;
 import engine.state.OrderId;
 import engine.state.OrderType;
-import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -39,20 +38,40 @@ class EventRedactorTest {
     }
 
     /**
-     * {@code RuleId.EXEC_BG_030}: unlike a face-down {@code OrderPlaced}, executing an order
-     * reveals it — every viewer, owner included, sees the real type.
+     * {@code RuleId.EXEC_BG_030}: unlike a face-down {@code OrderPlaced}, revealing an order
+     * exposes it — every viewer, owner included, sees the real type. Public even if the order goes
+     * on to be discarded via the voluntary Event-card option rather than genuinely executed
+     * ({@code EXEC-BG-050}'s "instead of executing a <em>revealed</em> order's ability").
      */
     @Test
-    void executingAnOrderRevealsItsTypeToEveryViewer() {
-        Event.OrderExecuted executed = new Event.OrderExecuted(
-                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR,
-                GameStateFixtures.RAYNOR);
+    void revealingAnOrderExposesItsTypeToEveryViewer() {
+        Event.OrderRevealed revealed = new Event.OrderRevealed(
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR);
 
-        RedactedEvent forNonOwner = EventRedactor.redact(executed, GameStateFixtures.RAYNOR);
-        RedactedEvent forOwner = EventRedactor.redact(executed, GameStateFixtures.KERRIGAN);
+        RedactedEvent forNonOwner = EventRedactor.redact(revealed, GameStateFixtures.RAYNOR);
+        RedactedEvent forOwner = EventRedactor.redact(revealed, GameStateFixtures.KERRIGAN);
 
-        RedactedEvent.OrderExecuted expected = new RedactedEvent.OrderExecuted(
-                GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.CHAR, GameStateFixtures.RAYNOR);
+        RedactedEvent.OrderRevealed expected = new RedactedEvent.OrderRevealed(
+                GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.CHAR);
+        assertEquals(expected, forNonOwner);
+        assertEquals(expected, forOwner);
+    }
+
+    /**
+     * {@code RuleId.EXEC_BG_030}: an order's token returning to the play area is public for every
+     * viewer — the type itself was already made public by the preceding
+     * {@code RedactedEvent.OrderRevealed}, so this doesn't restate it.
+     */
+    @Test
+    void orderReturnedExposesOwnerAndPlanetToEveryViewer() {
+        Event.OrderReturned returned = new Event.OrderReturned(
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR);
+
+        RedactedEvent forNonOwner = EventRedactor.redact(returned, GameStateFixtures.RAYNOR);
+        RedactedEvent forOwner = EventRedactor.redact(returned, GameStateFixtures.KERRIGAN);
+
+        RedactedEvent.OrderReturned expected =
+                new RedactedEvent.OrderReturned(GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR);
         assertEquals(expected, forNonOwner);
         assertEquals(expected, forOwner);
     }
@@ -71,22 +90,34 @@ class EventRedactorTest {
         assertEquals(expected, forFirstPlayer);
     }
 
+    /** {@code RuleId.EXEC_BG_010}/{@code RuleId.EXEC_BG_080}: whose turn is next is always public. */
+    @Test
+    void executionTurnAdvancedIsFullyVisibleToEveryViewer() {
+        Event.ExecutionTurnAdvanced advanced = new Event.ExecutionTurnAdvanced(GameStateFixtures.RAYNOR);
+
+        RedactedEvent forNonNextPlayer = EventRedactor.redact(advanced, GameStateFixtures.KERRIGAN);
+        RedactedEvent forNextPlayer = EventRedactor.redact(advanced, GameStateFixtures.RAYNOR);
+
+        RedactedEvent.ExecutionTurnAdvanced expected =
+                new RedactedEvent.ExecutionTurnAdvanced(GameStateFixtures.RAYNOR);
+        assertEquals(expected, forNonNextPlayer);
+        assertEquals(expected, forNextPlayer);
+    }
+
     /**
-     * {@code RuleId.EXEC_BG_060}: a drawn Event card is opaque to every viewer, including the
-     * drawer — neither the card's identity nor whether an order was forfeited to draw it is ever
-     * exposed.
+     * {@code RuleId.EXEC_BG_060}: a drawn Event card's identity is opaque to every viewer,
+     * including the drawer. Whether an order was forfeited to draw it is a separate,
+     * already-public fact carried by {@code RedactedEvent.OrderRevealed}/{@code OrderReturned}
+     * when present, not this event's concern.
      */
     @Test
     void eventCardDrawnIsOpaqueToEveryViewerIncludingTheDrawer() {
-        Event.EventCardDrawn drawn = new Event.EventCardDrawn(GameStateFixtures.KERRIGAN, new EventCardId(0),
-                Optional.of(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3)),
-                GameStateFixtures.RAYNOR);
+        Event.EventCardDrawn drawn = new Event.EventCardDrawn(GameStateFixtures.KERRIGAN, new EventCardId(0));
 
         RedactedEvent forNonDrawer = EventRedactor.redact(drawn, GameStateFixtures.RAYNOR);
         RedactedEvent forDrawer = EventRedactor.redact(drawn, GameStateFixtures.KERRIGAN);
 
-        RedactedEvent.EventCardDrawn expected =
-                new RedactedEvent.EventCardDrawn(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR);
+        RedactedEvent.EventCardDrawn expected = new RedactedEvent.EventCardDrawn(GameStateFixtures.KERRIGAN);
         assertEquals(expected, forNonDrawer);
         assertEquals(expected, forDrawer);
     }

@@ -21,11 +21,21 @@ public sealed interface RedactedEvent {
     }
 
     /**
-     * {@code EXEC-BG-030}: executing an order reveals it — {@code owner}, {@code type}, and
-     * {@code planet} are all public for every viewer, unlike a face-down {@code OrderPlaced}.
-     * {@code next} is public too — whose turn it is next is always public ({@code EXEC-BG-010}).
+     * {@code EXEC-BG-030}: revealing an order makes {@code owner}, {@code type}, and
+     * {@code planet} all public for every viewer, unlike a face-down {@code OrderPlaced} — even
+     * when the order goes on to be discarded via the voluntary Event-card option rather than
+     * genuinely executed ({@code EXEC-BG-050}'s "instead of executing a <em>revealed</em> order's
+     * ability").
      */
-    record OrderExecuted(PlayerId owner, OrderType type, PlanetId planet, PlayerId next) implements RedactedEvent {
+    record OrderRevealed(PlayerId owner, OrderType type, PlanetId planet) implements RedactedEvent {
+    }
+
+    /**
+     * {@code EXEC-BG-030}/{@code EXEC-BG-050}: an order's token returns to its owner's play area —
+     * {@code owner} and {@code planet} are public; the type was already made public by the
+     * preceding {@code RedactedEvent.OrderRevealed}, so this doesn't restate it.
+     */
+    record OrderReturned(PlayerId owner, PlanetId planet) implements RedactedEvent {
     }
 
     /**
@@ -35,13 +45,20 @@ public sealed interface RedactedEvent {
     }
 
     /**
+     * {@code EXEC-BG-010}/{@code EXEC-BG-080}: the Execution Phase's turn cursor moving to
+     * {@code next} is always public for every viewer — shared by every way an order's (or a
+     * no-order obstructed draw's) turn concludes.
+     */
+    record ExecutionTurnAdvanced(PlayerId next) implements RedactedEvent {
+    }
+
+    /**
      * {@code EXEC-BG-060}: a drawn Event card is opaque to every viewer, including {@code player}
      * himself — the second structurally distinct kind of hidden information after the face-down
-     * {@code OrderPlaced}. Which card was drawn, and whether an order was forfeited to draw it
-     * ({@code EXEC-BG-050}) versus obstruction forcing it ({@code EXEC-BG-070}), are never
-     * exposed. {@code next} is public, though — whose turn is next is always public
-     * ({@code EXEC-BG-010}).
+     * {@code OrderPlaced}. Only which card was drawn is hidden here; whether an order was
+     * forfeited to draw it is a separate, already-public fact carried by
+     * {@code RedactedEvent.OrderRevealed}/{@code OrderReturned} when present.
      */
-    record EventCardDrawn(PlayerId player, PlayerId next) implements RedactedEvent {
+    record EventCardDrawn(PlayerId player) implements RedactedEvent {
     }
 }

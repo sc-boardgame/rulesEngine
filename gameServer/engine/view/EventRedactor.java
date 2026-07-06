@@ -9,11 +9,12 @@ import engine.state.PlayerId;
  * apart. {@code viewer} is threaded through for future event types whose redaction genuinely
  * depends on who's asking (e.g. a hand-size reveal); {@code OrderPlaced} doesn't need it today —
  * {@code PLAN-BG-060} hides a face-down order's type from every viewer uniformly, including its
- * own owner (architecture.md §6). {@code OrderExecuted} doesn't need it either — {@code
- * EXEC-BG-030} reveals it fully for every viewer. Nor does {@code ExecutionPhaseBegan} — whose
- * turn it is to execute first is always public. {@code EventCardDrawn} doesn't need it either —
- * {@code EXEC-BG-060} hides the drawn card from every viewer uniformly, including the drawer
- * himself, the same "hidden from its own owner too" treatment {@code OrderPlaced} gets.
+ * own owner (architecture.md §6). {@code OrderRevealed}/{@code OrderReturned} don't need it
+ * either — {@code EXEC-BG-030} reveals the order fully for every viewer. Nor does {@code
+ * ExecutionPhaseBegan}/{@code ExecutionTurnAdvanced} — whose turn it is is always public. {@code
+ * EventCardDrawn} doesn't need it either — {@code EXEC-BG-060} hides the drawn card from every
+ * viewer uniformly, including the drawer himself, the same "hidden from its own owner too"
+ * treatment {@code OrderPlaced} gets.
  */
 public final class EventRedactor {
 
@@ -24,11 +25,15 @@ public final class EventRedactor {
         return switch (event) {
             case Event.OrderPlaced placed -> new RedactedEvent.OrderPlaced(
                     placed.id().owner(), placed.planet());
-            case Event.OrderExecuted executed -> new RedactedEvent.OrderExecuted(
-                    executed.order().owner(), executed.order().type(), executed.planet(), executed.next());
             case Event.ExecutionPhaseBegan began -> new RedactedEvent.ExecutionPhaseBegan(
                     began.firstPlayer());
-            case Event.EventCardDrawn drawn -> new RedactedEvent.EventCardDrawn(drawn.player(), drawn.next());
+            case Event.OrderRevealed revealed -> new RedactedEvent.OrderRevealed(
+                    revealed.order().owner(), revealed.order().type(), revealed.planet());
+            case Event.OrderReturned returned -> new RedactedEvent.OrderReturned(
+                    returned.order().owner(), returned.planet());
+            case Event.ExecutionTurnAdvanced advanced -> new RedactedEvent.ExecutionTurnAdvanced(
+                    advanced.next());
+            case Event.EventCardDrawn drawn -> new RedactedEvent.EventCardDrawn(drawn.player());
         };
     }
 }

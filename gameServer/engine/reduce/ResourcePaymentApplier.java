@@ -21,8 +21,8 @@ import org.pcollections.PVector;
  * on {@link Applier} itself — {@code Applier}'s own contract is one public method per
  * {@code Event} case, and this primitive folds no event of its own (M4.1 adds none per
  * {@code m4-build-order-plan.md}'s scope boundary). It exists to be called from inside a future
- * real construction command's event fold (M4.5), the same way {@link Applier#applyOrderExecuted}
- * already calls into {@code engine.query} directly for its own bookkeeping.
+ * real construction command's event fold (M4.5), the same way {@link Applier#applyOrderReturned}
+ * already does its own mechanical order-removal bookkeeping.
  *
  * <p>Takes each card's payment as an already-decided {@link CardPayment} — a future
  * {@code Decider.decide} classifies every card via {@code ResourcePaymentQuery.classify} first,

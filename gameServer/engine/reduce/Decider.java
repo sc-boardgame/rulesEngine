@@ -13,6 +13,7 @@ import engine.state.GameState;
 import engine.state.Order;
 import engine.state.OrderId;
 import engine.state.OrderType;
+import engine.state.PlanetId;
 import engine.state.PlayerId;
 import java.util.List;
 import java.util.Optional;
@@ -108,10 +109,15 @@ public final class Decider {
     /**
      * {@code RuleId.EXEC_BG_010} (must be the Execution Phase, and {@code execute.player()}'s
      * turn) then {@code RuleId.EXEC_BG_020} ({@code execute.order()} must belong to {@code
-     * execute.player()} and currently be the visible, top-of-stack token on its planet). Also
-     * computes the round's next actor via {@code ExecutionTurnQuery.nextTurn} (treating
-     * {@code id} as already gone) and stamps it on the event — {@code decide}, not
-     * {@code Applier}, judges "who's next" (architecture.md §3.1).
+     * execute.player()} and currently be the visible, top-of-stack token on its planet). Emits
+     * {@code Event.OrderRevealed} then, since no order type carries real execution content yet
+     * (M4.4's {@code Frame.BuildFrame} will eventually sit between reveal and return for Build
+     * orders — architecture.md §3.1's reason these are three separate events, not one), the same
+     * command immediately also emits {@code Event.OrderReturned} and {@code
+     * Event.ExecutionTurnAdvanced}. Also computes the round's next actor via {@code
+     * ExecutionTurnQuery.nextTurn} (treating {@code id} as already gone) and stamps it on the
+     * turn-advance event — {@code decide}, not {@code Applier}, judges "who's next"
+     * (architecture.md §3.1).
      */
     private static DecideOutcome decideExecuteOrder(GameState state, Command.ExecuteOrder execute) {
         PVector<Frame> stack = state.flow().stack();
@@ -128,7 +134,10 @@ public final class Decider {
         }
         Order order = state.orders().get(id);
         PlayerId next = ExecutionTurnQuery.nextTurn(state, executionFrame.current(), Optional.of(id));
-        return new DecideOutcome.Decided(List.of(new Event.OrderExecuted(id, order.planet(), next)));
+        return new DecideOutcome.Decided(List.of(
+                new Event.OrderRevealed(id, order.planet()),
+                new Event.OrderReturned(id, order.planet()),
+                new Event.ExecutionTurnAdvanced(next)));
     }
 
     /**
@@ -140,7 +149,11 @@ public final class Decider {
      * pass: the deck running out (Galactic Conquest's {@code VAR-BG-030} reshuffle) is variant/M12
      * scope, out of reach within M4. Also computes the round's next actor the same way
      * {@code decideExecuteOrder} does (treating {@code order}, if present, as already gone) and
-     * stamps it on the event.
+     * stamps it on {@code Event.ExecutionTurnAdvanced}. The voluntary form ({@code order} present)
+     * emits {@code Event.OrderRevealed} first and {@code Event.OrderReturned} after the draw —
+     * {@code EXEC-BG-050}'s "instead of executing a <em>revealed</em> order's ability" means the
+     * type becomes public even though it's discarded, unlike the involuntary obstructed form
+     * ({@code order} absent), which has no order to reveal or return at all.
      */
     private static DecideOutcome decideTakeEventCardOption(GameState state, Command.TakeEventCardOption take) {
         PVector<Frame> stack = state.flow().stack();
@@ -162,7 +175,15 @@ public final class Decider {
         }
         EventCardId card = state.eventDeck().get(0);
         PlayerId next = ExecutionTurnQuery.nextTurn(state, executionFrame.current(), order);
-        return new DecideOutcome.Decided(List.of(new Event.EventCardDrawn(take.player(), card, order, next)));
+        Event.EventCardDrawn drawn = new Event.EventCardDrawn(take.player(), card);
+        Event.ExecutionTurnAdvanced advanced = new Event.ExecutionTurnAdvanced(next);
+        if (order.isPresent()) {
+            OrderId id = order.get();
+            PlanetId planet = state.orders().get(id).planet();
+            return new DecideOutcome.Decided(
+                    List.of(new Event.OrderRevealed(id, planet), drawn, new Event.OrderReturned(id, planet), advanced));
+        }
+        return new DecideOutcome.Decided(List.of(drawn, advanced));
     }
 
     /**
