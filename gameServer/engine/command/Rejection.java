@@ -32,23 +32,33 @@ public sealed interface Rejection {
     /**
      * A command was submitted for a phase other than the one {@code Flow.stack()}'s root frame
      * says is active — e.g. {@code PlaceOrder} once the Execution Phase has started ({@code
-     * RuleId.RND_BG_030}), or {@code ExecuteOrder} before it has ({@code RuleId.RND_BG_040}).
+     * RuleId.RND_BG_030}), or {@code RevealOrder}/{@code ExecuteOrder}/{@code
+     * TakeEventCardOption} before it has ({@code RuleId.RND_BG_040}).
      */
     record WrongPhase(RuleId rule) implements Rejection {
     }
 
     /**
-     * {@code order} is not currently the visible, top-of-stack token on its planet, or does not
-     * belong to the acting player ({@code RuleId.EXEC_BG_020}).
+     * {@code Command.RevealOrder}'s {@code order} is not currently the visible, top-of-stack
+     * token on its planet, or does not belong to the acting player ({@code RuleId.EXEC_BG_020}).
      */
-    record OrderNotExecutable(OrderId order, RuleId rule) implements Rejection {
+    record OrderNotRevealable(OrderId order, RuleId rule) implements Rejection {
     }
 
     /**
-     * {@code player} submitted the involuntary, no-order form of the Event-card option
-     * ({@code Command.TakeEventCardOption} with no order named) while not actually obstructed —
-     * they still have at least one top-of-stack order of their own ({@code RuleId.EXEC_BG_070}).
+     * {@code Command.ExecuteOrder}/{@code Command.TakeEventCardOption} named {@code order}, but
+     * it is not the order currently revealed for the acting player — either nothing has been
+     * revealed yet this turn, or a different order was named ({@code RuleId.EXEC_BG_030}: a
+     * player may only resolve an order once it has actually been revealed).
      */
-    record NotObstructed(PlayerId player, RuleId rule) implements Rejection {
+    record OrderNotRevealed(OrderId order, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.RevealOrder} was submitted while {@code revealed} is already pending
+     * resolution for the acting player ({@code RuleId.EXEC_BG_030}: only one order may be
+     * revealed-and-awaiting-resolution at a time).
+     */
+    record OrderAlreadyRevealed(OrderId revealed, RuleId rule) implements Rejection {
     }
 }

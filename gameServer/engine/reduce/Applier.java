@@ -12,6 +12,7 @@ import engine.state.OrderId;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
 import engine.state.Rng;
+import java.util.Optional;
 import org.pcollections.PMap;
 import org.pcollections.PVector;
 import org.pcollections.TreePVector;
@@ -101,22 +102,26 @@ public final class Applier {
     private static GameState applyExecutionPhaseBegan(GameState state, Event.ExecutionPhaseBegan event) {
         Flow flow = state.flow();
         PVector<Frame> stack = flow.stack();
-        Frame executionFrame = new Frame.ExecutionFrame(event.firstPlayer());
+        Frame executionFrame = new Frame.ExecutionFrame(event.firstPlayer(), Optional.empty());
         PVector<Frame> newStack = stack.isEmpty() ? stack.plus(0, executionFrame) : stack.with(0, executionFrame);
         return withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
 
     /**
-     * Inert today — no order type carries real execution content yet, so revealing an order
-     * changes nothing about {@code GameState} on its own ({@code RuleId.EXEC_BG_030}'s reveal is
-     * purely informational to a client at this stage). This is the seam a future type-specific
-     * frame push (e.g. {@code Frame.BuildFrame}, M4.4, conditioned on {@code
-     * event.order().type()}) will extend — the order stays in {@code GameState.orders}/{@code
-     * orderStacks} untouched either way, since it's still top-of-stack and in progress until a
-     * later {@link #applyOrderReturned}.
+     * Installs {@code event.order()} as {@code Frame.ExecutionFrame.revealed} for the current
+     * player — the gate that makes {@code Command.ExecuteOrder}/{@code TakeEventCardOption} legal
+     * for exactly this order and nothing else ({@code RuleId.EXEC_BG_030}). Does not otherwise
+     * touch {@code GameState.orders}/{@code orderStacks}: the order stays top-of-stack and in
+     * progress until a later {@link #applyOrderReturned}. This is also the seam a future
+     * type-specific frame push (e.g. {@code Frame.BuildFrame}, M4.4, conditioned on {@code
+     * event.order().type()}) will extend.
      */
     private static GameState applyOrderRevealed(GameState state, Event.OrderRevealed event) {
-        return state;
+        PVector<Frame> stack = state.flow().stack();
+        Frame.ExecutionFrame frame = (Frame.ExecutionFrame) stack.get(0);
+        PVector<Frame> newStack = stack.with(0, new Frame.ExecutionFrame(frame.current(), Optional.of(event.order())));
+        Flow flow = state.flow();
+        return withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
 
     /**
@@ -131,12 +136,11 @@ public final class Applier {
     }
 
     /**
-     * Installs {@code event.next()} as {@code Frame.ExecutionFrame.current} — {@code decide}
-     * already computed "who's next" ({@code RuleId.EXEC_BG_010}/{@code RuleId.EXEC_BG_080}), so
-     * this is a mechanical install, never a query call (architecture.md §3.1). Shared by every way
-     * an order's (or a no-order obstructed draw's) turn concludes — real execution, voluntary
-     * Event-card forfeiture, and involuntary obstruction ({@code RuleId.EXEC_BG_070}: "play
-     * continues") all fold this same event.
+     * Installs {@code event.next()} as {@code Frame.ExecutionFrame.current}, clearing {@code
+     * revealed} back to empty — {@code decide} already computed "who's next" ({@code
+     * RuleId.EXEC_BG_010}/{@code RuleId.EXEC_BG_080}), so this is a mechanical install, never a
+     * query call (architecture.md §3.1). Shared by every way an order's turn concludes — real
+     * execution and voluntary Event-card forfeiture alike.
      */
     private static GameState applyExecutionTurnAdvanced(GameState state, Event.ExecutionTurnAdvanced event) {
         return withExecutionFrameCurrent(state, event.next());
@@ -160,7 +164,7 @@ public final class Applier {
     /**
      * Removes {@code id} from {@code GameState.orders} and pops it off its planet's
      * {@code orderStacks} entry — the token "returns to the play area", revealing the next order
-     * below (if any). Shared by {@code OrderExecuted} ({@code RuleId.EXEC_BG_030}) and the
+     * below (if any). Shared by {@code OrderReturned} ({@code RuleId.EXEC_BG_030}) and the
      * Event-card option's voluntary form ({@code RuleId.EXEC_BG_050}).
      */
     private static GameState removeOrderToken(GameState state, OrderId id) {
@@ -173,12 +177,13 @@ public final class Applier {
     }
 
     /**
-     * Installs {@code next} as {@code Frame.ExecutionFrame.current}, replacing whatever frame is
-     * currently on top. {@code decide} is always the one that computed {@code next} (architecture.md
-     * §3.1); this is purely mechanical, never re-deriving it via a query.
+     * Installs {@code next} as {@code Frame.ExecutionFrame.current} with {@code revealed} cleared
+     * to empty, replacing whatever frame is currently on top. {@code decide} is always the one
+     * that computed {@code next} (architecture.md §3.1); this is purely mechanical, never
+     * re-deriving it via a query.
      */
     private static GameState withExecutionFrameCurrent(GameState state, PlayerId next) {
-        PVector<Frame> newStack = state.flow().stack().with(0, new Frame.ExecutionFrame(next));
+        PVector<Frame> newStack = state.flow().stack().with(0, new Frame.ExecutionFrame(next, Optional.empty()));
         Flow flow = state.flow();
         return withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }

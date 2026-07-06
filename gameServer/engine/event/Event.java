@@ -54,19 +54,22 @@ public sealed interface Event {
      * originally one atomic {@code OrderExecuted} event because M4.4's {@code Frame.BuildFrame}
      * needs a real pause to sit between reveal and return (a Build order's sub-steps span
      * multiple commands, so the order cannot both stay revealed-and-in-progress and already have
-     * handed the turn to the next player). {@code Applier} does not remove {@code order} from
-     * {@code GameState.orders}/{@code orderStacks} here, and does not touch {@code
-     * Frame.ExecutionFrame.current} — the token stays face-up, still top-of-stack, blocking
-     * anything beneath it ({@code EXEC-BG-020}), until a later {@link OrderReturned}. This is also
-     * the future seam where a type-specific frame (e.g. {@code Frame.BuildFrame}, not implemented
-     * yet) gets pushed, conditioned on {@code order.type()} — today, with no order type carrying
-     * real execution content, {@code Applier}'s fold for this event is inert. Emitted whenever an
-     * order is named, whether it goes on to be genuinely executed ({@link OrderReturned} follows
-     * directly) or discarded via the voluntary Event-card option ({@link EventCardDrawn} follows
-     * first) — {@code EXEC-BG-050}'s "instead of executing a <em>revealed</em> order's ability"
-     * wording means the type becomes public either way. The view projector redacts this to
-     * {@code RedactedEvent.OrderRevealed(owner, type, planet)} for every viewer, publicly visible
-     * in full, unlike the face-down {@code OrderPlaced}.
+     * handed the turn to the next player). Emitted only by {@code Command.RevealOrder}, the
+     * player's mandatory first act each turn — {@code Command.ExecuteOrder}/{@code
+     * TakeEventCardOption} no longer emit this themselves, they only ever resolve an order this
+     * event already revealed. {@code Applier} installs {@code order} as {@code
+     * Frame.ExecutionFrame.revealed} (the gate that makes those two follow-ups legal for exactly
+     * this order); it does not remove {@code order} from {@code GameState.orders}/{@code
+     * orderStacks}, and does not touch {@code current} — the token stays face-up, still
+     * top-of-stack, blocking anything beneath it ({@code EXEC-BG-020}), until a later
+     * {@link OrderReturned}. This is also the future seam where a type-specific frame (e.g.
+     * {@code Frame.BuildFrame}, not implemented yet) gets pushed, conditioned on {@code
+     * order.type()}. Emitted whenever an order is named, whether it goes on to be genuinely
+     * executed ({@link OrderReturned} follows directly) or discarded via the voluntary Event-card
+     * option ({@link EventCardDrawn} follows first) — {@code EXEC-BG-050}'s "instead of executing
+     * a <em>revealed</em> order's ability" wording means the type becomes public either way. The
+     * view projector redacts this to {@code RedactedEvent.OrderRevealed(owner, type, planet)} for
+     * every viewer, publicly visible in full, unlike the face-down {@code OrderPlaced}.
      */
     record OrderRevealed(OrderId order, PlanetId planet) implements Event {
     }
@@ -89,16 +92,17 @@ public sealed interface Event {
 
     /**
      * The Execution Phase's turn cursor moves to {@code next} ({@code EXEC-BG-010}/{@code
-     * EXEC-BG-080}) — {@code Applier} installs it on {@code Frame.ExecutionFrame.current}.
-     * {@code decide}, not {@code Applier}, computes {@code next} via
-     * {@code ExecutionTurnQuery.nextTurn} against the pre-fold state, per architecture.md §3.1:
-     * "who's next" is a rule evaluation, not a mechanical fold. Shared by every way an order's (or
-     * a no-order obstructed draw's) turn concludes — real execution, voluntary Event-card
-     * forfeiture, and involuntary obstruction all end with this same event, rather than each
-     * carrying its own redundant copy of {@code next} (the conflation the original
-     * {@code OrderExecuted}/{@code EventCardDrawn} shapes had). The view projector redacts this to
-     * {@code RedactedEvent.ExecutionTurnAdvanced(next)} for every viewer — whose turn is next is
-     * always public.
+     * EXEC-BG-080}) — {@code Applier} installs it on {@code Frame.ExecutionFrame.current},
+     * clearing {@code revealed} back to empty. {@code decide}, not {@code Applier}, computes
+     * {@code next} via {@code ExecutionTurnQuery.nextTurn} against the pre-fold state, per
+     * architecture.md §3.1: "who's next" is a rule evaluation, not a mechanical fold. Shared by
+     * every way an order's turn concludes — real execution and voluntary Event-card forfeiture
+     * alike, rather than each carrying its own redundant copy of {@code next} (the conflation the
+     * original {@code OrderExecuted}/{@code EventCardDrawn} shapes had). Involuntary obstruction
+     * (`EXEC-BG-070`) is deferred (see {@code m4-build-order-plan.md}'s M4.7) and does not fold
+     * this event today. The view projector redacts this to {@code
+     * RedactedEvent.ExecutionTurnAdvanced(next)} for every viewer — whose turn is next is always
+     * public.
      */
     record ExecutionTurnAdvanced(PlayerId next) implements Event {
     }
@@ -109,17 +113,17 @@ public sealed interface Event {
      * (this revises M4's original "first RNG draw" framing). {@code Applier} files {@code card}
      * into {@code GameState.eventCards} at {@code EventCardLocation.DrawnUnread(player)} ({@code
      * EXEC-BG-060}: secret from everyone, including {@code player} himself). The bare draw fact,
-     * with no order or turn-advance baggage — reused identically for both {@code EXEC-BG-050}'s
-     * voluntary Event-card option (preceded by an {@link OrderRevealed} and followed by an
-     * {@link OrderReturned} for the forfeited order) and {@code EXEC-BG-070}'s involuntary
-     * obstructed draw (neither surrounding event exists, since there's no order to reveal or
-     * return); which case occurred is already evident from what does or doesn't accompany this
-     * event, so no extra field distinguishes them. This shape is also what a future Research
-     * order's {@code RCH-BG-030} step will need — the same bare card-draw fact, with neither an
-     * order nor a turn-advance attached. The view projector redacts this to {@code
-     * RedactedEvent.EventCardDrawn(player)} for every viewer — {@code player} is public, but which
-     * card was drawn is opaque even to {@code player} himself, the second structurally distinct
-     * kind of hidden information after the face-down {@code OrderPlaced}.
+     * with no order or turn-advance baggage — today emitted only by {@code EXEC-BG-050}'s
+     * voluntary Event-card option, always preceded (in an earlier command) by an
+     * {@link OrderRevealed} and followed in the same command by an {@link OrderReturned} for the
+     * forfeited order. {@code EXEC-BG-070}'s involuntary obstructed draw is deferred (see
+     * {@code m4-build-order-plan.md}'s M4.7) and does not fold this event today, but is expected
+     * to reuse it unaccompanied by either surrounding event when it lands. This shape is also
+     * what a future Research order's {@code RCH-BG-030} step will need — the same bare card-draw
+     * fact, with neither an order nor a turn-advance attached. The view projector redacts this to
+     * {@code RedactedEvent.EventCardDrawn(player)} for every viewer — {@code player} is public,
+     * but which card was drawn is opaque even to {@code player} himself, the second structurally
+     * distinct kind of hidden information after the face-down {@code OrderPlaced}.
      */
     record EventCardDrawn(PlayerId player, EventCardId card) implements Event {
     }

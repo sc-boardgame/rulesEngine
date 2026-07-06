@@ -238,10 +238,24 @@ class DeciderTest {
         assertEquals(new Rejection.WrongPhase(RuleId.RND_BG_040), refused.rejection());
     }
 
-    /** {@code RuleId.EXEC_BG_010}/{@code RuleId.EXEC_BG_020}: the current player's top-of-stack order may execute. */
+    /** {@code RuleId.EXEC_BG_010}/{@code RuleId.EXEC_BG_020}: the current player's top-of-stack order may be revealed. */
     @Test
-    void theExecutionFramesCurrentPlayerMayExecuteTheirTopOfStackOrder() {
+    void theExecutionFramesCurrentPlayerMayRevealTheirTopOfStackOrder() {
         GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // current: KERRIGAN, top of CHAR: index 3
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.RevealOrder(GameStateFixtures.KERRIGAN,
+                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3)));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
+        assertEquals(List.of(new Event.OrderRevealed(id, GameStateFixtures.CHAR)), decided.events());
+    }
+
+    /** {@code RuleId.EXEC_BG_030}: an order already revealed for the player may be resolved by {@code ExecuteOrder}. */
+    @Test
+    void theExecutionFramesCurrentPlayerMayExecuteTheirRevealedOrder() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansOrderRevealed(); // current: KERRIGAN
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
                 new Command.ExecuteOrder(GameStateFixtures.KERRIGAN,
@@ -251,10 +265,38 @@ class DeciderTest {
         OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
         assertEquals(
                 List.of(
-                        new Event.OrderRevealed(id, GameStateFixtures.CHAR),
                         new Event.OrderReturned(id, GameStateFixtures.CHAR),
                         new Event.ExecutionTurnAdvanced(GameStateFixtures.RAYNOR)),
                 decided.events());
+    }
+
+    /**
+     * {@code RuleId.EXEC_BG_030}: {@code ExecuteOrder} is refused before any order has been
+     * revealed for the acting player this turn, even if it names their genuine top-of-stack order.
+     */
+    @Test
+    void executingAnOrderThatHasNotBeenRevealedYetIsRefused() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // nothing revealed yet
+        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.ExecuteOrder(GameStateFixtures.KERRIGAN, id));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.OrderNotRevealed(id, RuleId.EXEC_BG_030), refused.rejection());
+    }
+
+    /** {@code RuleId.EXEC_BG_030}: {@code ExecuteOrder} is refused when it names a different order than the revealed one. */
+    @Test
+    void executingAnOrderOtherThanTheOneRevealedIsRefused() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansOrderRevealed(); // revealed: index 3
+        OrderId wrong = new OrderId(GameStateFixtures.KERRIGAN, OrderType.RESEARCH, false, 0);
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.ExecuteOrder(GameStateFixtures.KERRIGAN, wrong));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.OrderNotRevealed(wrong, RuleId.EXEC_BG_030), refused.rejection());
     }
 
     /**
@@ -264,31 +306,29 @@ class DeciderTest {
      */
     @Test
     void executingAPlayersLastOrderSkipsAnOpponentWithNoOrdersLeftAtAll() {
+        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 1);
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
                 .planet(GameStateFixtures.CHAR, 3)
-                .stack(new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN))
+                .stack(new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(id)))
                 .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR)
-                .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 1), GameStateFixtures.CHAR)
+                .order(id, GameStateFixtures.CHAR)
                 .build(); // Raynor already has zero orders left; only Kerrigan has any remaining
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
-                new Command.ExecuteOrder(GameStateFixtures.KERRIGAN,
-                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 1)));
+                new Command.ExecuteOrder(GameStateFixtures.KERRIGAN, id));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
-        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 1);
         assertEquals(
                 List.of(
-                        new Event.OrderRevealed(id, GameStateFixtures.CHAR),
                         new Event.OrderReturned(id, GameStateFixtures.CHAR),
                         new Event.ExecutionTurnAdvanced(GameStateFixtures.KERRIGAN)),
                 decided.events(),
                 "Raynor has no orders left at all, so EXEC-BG-080 skips straight back to Kerrigan");
     }
 
-    /** {@code RuleId.EXEC_BG_010}: acting out of turn is refused even with a genuinely executable order. */
+    /** {@code RuleId.EXEC_BG_010}: acting out of turn is refused even with a genuinely resolvable order. */
     @Test
     void aPlayerActingOutOfTurnIsRefused() {
         GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // current: KERRIGAN
@@ -303,100 +343,109 @@ class DeciderTest {
                 refused.rejection());
     }
 
-    /** {@code RuleId.EXEC_BG_020}: a buried order cannot execute until the ones above it are gone. */
+    /** {@code RuleId.EXEC_BG_010}: revealing out of turn is refused even with a genuinely revealable order. */
     @Test
-    void aBuriedOrderCannotBeExecutedUntilTheOnesAboveItAreGone() {
-        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // top of CHAR: index 3; index 2 buried beneath it
+    void revealingAnOrderOutOfTurnIsRefused() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // current: KERRIGAN
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
-                new Command.ExecuteOrder(GameStateFixtures.KERRIGAN,
-                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 2)));
-
-        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
-        assertEquals(
-                new Rejection.OrderNotExecutable(
-                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 2), RuleId.EXEC_BG_020),
-                refused.rejection());
-    }
-
-    /** {@code RuleId.EXEC_BG_020}: a player may only execute his own orders, even on his own turn. */
-    @Test
-    void aPlayerMayNotExecuteAnotherPlayersOrderEvenWhileCurrent() {
-        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // current: KERRIGAN; top of TARSONIS: Raynor's index 3
-
-        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
-                new Command.ExecuteOrder(GameStateFixtures.KERRIGAN,
+                new Command.RevealOrder(GameStateFixtures.RAYNOR,
                         new OrderId(GameStateFixtures.RAYNOR, OrderType.BUILD, false, 3)));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(
-                new Rejection.OrderNotExecutable(
+                new Rejection.NotYourTurn(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR, RuleId.EXEC_BG_010),
+                refused.rejection());
+    }
+
+    /** {@code RuleId.RND_BG_040}: revealing an order requires the Execution Phase to have started. */
+    @Test
+    void revealingAnOrderBeforeTheExecutionPhaseHasStartedIsRefused() {
+        GameState state = GameStateFixtures.twoPlayerMidGame(); // still Planning
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.RevealOrder(GameStateFixtures.KERRIGAN,
+                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.WrongPhase(RuleId.RND_BG_040), refused.rejection());
+    }
+
+    /** {@code RuleId.EXEC_BG_030}: only one order may be revealed-and-awaiting-resolution at a time. */
+    @Test
+    void revealingAnOrderWhenOneIsAlreadyRevealedIsRefused() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansOrderRevealed(); // revealed: index 3
+        OrderId revealed = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.RevealOrder(GameStateFixtures.KERRIGAN, revealed));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.OrderAlreadyRevealed(revealed, RuleId.EXEC_BG_030), refused.rejection());
+    }
+
+    /** {@code RuleId.EXEC_BG_020}: a buried order cannot be revealed until the ones above it are gone. */
+    @Test
+    void aBuriedOrderCannotBeRevealedUntilTheOnesAboveItAreGone() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // top of CHAR: index 3; index 2 buried beneath it
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.RevealOrder(GameStateFixtures.KERRIGAN,
+                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 2)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.OrderNotRevealable(
+                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 2), RuleId.EXEC_BG_020),
+                refused.rejection());
+    }
+
+    /** {@code RuleId.EXEC_BG_020}: a player may only reveal his own orders, even on his own turn. */
+    @Test
+    void aPlayerMayNotRevealAnotherPlayersOrderEvenWhileCurrent() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // current: KERRIGAN; top of TARSONIS: Raynor's index 3
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.RevealOrder(GameStateFixtures.KERRIGAN,
+                        new OrderId(GameStateFixtures.RAYNOR, OrderType.BUILD, false, 3)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.OrderNotRevealable(
                         new OrderId(GameStateFixtures.RAYNOR, OrderType.BUILD, false, 3), RuleId.EXEC_BG_020),
                 refused.rejection());
     }
 
-    /** {@code RuleId.EXEC_BG_050}: the voluntary Event-card option names a top-of-stack order and draws. */
+    /** {@code RuleId.EXEC_BG_050}: the Event-card option resolves the already-revealed order by drawing instead. */
     @Test
-    void takingTheEventCardOptionOnATopOfStackOrderDrawsAndNamesTheOrder() {
-        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // current: KERRIGAN, top of CHAR: index 3
+    void takingTheEventCardOptionOnTheRevealedOrderDrawsAndReturnsIt() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansOrderRevealed(); // revealed: index 3
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
                 new Command.TakeEventCardOption(GameStateFixtures.KERRIGAN,
-                        Optional.of(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3))));
+                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3)));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
         assertEquals(
                 List.of(
-                        new Event.OrderRevealed(id, GameStateFixtures.CHAR),
                         new Event.EventCardDrawn(GameStateFixtures.KERRIGAN, new EventCardId(0)),
                         new Event.OrderReturned(id, GameStateFixtures.CHAR),
                         new Event.ExecutionTurnAdvanced(GameStateFixtures.RAYNOR)),
                 decided.events());
     }
 
-    /** {@code RuleId.EXEC_BG_070}: an obstructed player's only legal draw is the no-order form. */
+    /** {@code RuleId.EXEC_BG_030}: the Event-card option is refused before any order has been revealed. */
     @Test
-    void anObstructedPlayerMayDrawWithNoOrderNamed() {
-        GameState state = GameStateFixtures.twoPlayerObstructedExecutionPhase(); // current: KERRIGAN, obstructed
+    void takingTheEventCardOptionOnAnOrderThatHasNotBeenRevealedYetIsRefused() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // nothing revealed yet
+        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
-                new Command.TakeEventCardOption(GameStateFixtures.KERRIGAN, Optional.empty()));
-
-        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
-        assertEquals(
-                List.of(
-                        new Event.EventCardDrawn(GameStateFixtures.KERRIGAN, new EventCardId(0)),
-                        new Event.ExecutionTurnAdvanced(GameStateFixtures.RAYNOR)),
-                decided.events(),
-                "obstruction still hands the turn onward (EXEC-BG-070): Raynor's order is untouched and top-of-stack");
-    }
-
-    /** {@code RuleId.EXEC_BG_070}: naming a buried order is refused the same way as {@code ExecuteOrder}. */
-    @Test
-    void anObstructedPlayerNamingTheirBuriedOrderIsRefused() {
-        GameState state = GameStateFixtures.twoPlayerObstructedExecutionPhase();
-        OrderId buried = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
-
-        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
-                new Command.TakeEventCardOption(GameStateFixtures.KERRIGAN, Optional.of(buried)));
+                new Command.TakeEventCardOption(GameStateFixtures.KERRIGAN, id));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
-        assertEquals(new Rejection.OrderNotExecutable(buried, RuleId.EXEC_BG_020), refused.rejection());
-    }
-
-    /** {@code RuleId.EXEC_BG_070}: the no-order form is refused when the player isn't actually obstructed. */
-    @Test
-    void aNonObstructedPlayerMayNotDrawWithNoOrderNamed() {
-        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // current: KERRIGAN, has a top-of-stack order
-
-        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
-                new Command.TakeEventCardOption(GameStateFixtures.KERRIGAN, Optional.empty()));
-
-        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
-        assertEquals(
-                new Rejection.NotObstructed(GameStateFixtures.KERRIGAN, RuleId.EXEC_BG_070),
-                refused.rejection());
+        assertEquals(new Rejection.OrderNotRevealed(id, RuleId.EXEC_BG_030), refused.rejection());
     }
 
     /** Same {@code RuleId.EXEC_BG_010} turn guard {@code ExecuteOrder} uses applies to the Event-card option too. */
@@ -406,7 +455,7 @@ class DeciderTest {
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
                 new Command.TakeEventCardOption(GameStateFixtures.RAYNOR,
-                        Optional.of(new OrderId(GameStateFixtures.RAYNOR, OrderType.BUILD, false, 3))));
+                        new OrderId(GameStateFixtures.RAYNOR, OrderType.BUILD, false, 3)));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(
@@ -420,7 +469,8 @@ class DeciderTest {
         GameState state = GameStateFixtures.twoPlayerMidGame(); // still Planning
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
-                new Command.TakeEventCardOption(GameStateFixtures.KERRIGAN, Optional.empty()));
+                new Command.TakeEventCardOption(GameStateFixtures.KERRIGAN,
+                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0)));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.WrongPhase(RuleId.RND_BG_040), refused.rejection());

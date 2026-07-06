@@ -42,6 +42,7 @@ public final class Decider {
     public static DecideOutcome decide(GameState state, Catalog catalog, Command command) {
         return switch (command) {
             case Command.PlaceOrder place -> decidePlaceOrder(state, catalog, place);
+            case Command.RevealOrder reveal -> decideRevealOrder(state, reveal);
             case Command.ExecuteOrder execute -> decideExecuteOrder(state, execute);
             case Command.TakeEventCardOption take -> decideTakeEventCardOption(state, take);
         };
@@ -107,17 +108,42 @@ public final class Decider {
     }
 
     /**
-     * {@code RuleId.EXEC_BG_010} (must be the Execution Phase, and {@code execute.player()}'s
-     * turn) then {@code RuleId.EXEC_BG_020} ({@code execute.order()} must belong to {@code
-     * execute.player()} and currently be the visible, top-of-stack token on its planet). Emits
-     * {@code Event.OrderRevealed} then, since no order type carries real execution content yet
-     * (M4.4's {@code Frame.BuildFrame} will eventually sit between reveal and return for Build
-     * orders — architecture.md §3.1's reason these are three separate events, not one), the same
-     * command immediately also emits {@code Event.OrderReturned} and {@code
-     * Event.ExecutionTurnAdvanced}. Also computes the round's next actor via {@code
-     * ExecutionTurnQuery.nextTurn} (treating {@code id} as already gone) and stamps it on the
-     * turn-advance event — {@code decide}, not {@code Applier}, judges "who's next"
-     * (architecture.md §3.1).
+     * {@code RuleId.EXEC_BG_010} (must be the Execution Phase, and {@code reveal.player()}'s
+     * turn), then {@code Rejection.OrderAlreadyRevealed} if a reveal is already pending for that
+     * player, then {@code RuleId.EXEC_BG_020} ({@code reveal.order()} must belong to {@code
+     * reveal.player()} and currently be the visible, top-of-stack token on its planet). Emits
+     * only {@code Event.OrderRevealed} — no return, no turn advance; those are
+     * {@code decideExecuteOrder}/{@code decideTakeEventCardOption}'s job once the player picks
+     * one of the two follow-ups.
+     */
+    private static DecideOutcome decideRevealOrder(GameState state, Command.RevealOrder reveal) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.ExecutionFrame executionFrame)) {
+            return new DecideOutcome.Refused(new Rejection.WrongPhase(RuleId.RND_BG_040));
+        }
+        if (!executionFrame.current().equals(reveal.player())) {
+            return new DecideOutcome.Refused(
+                    new Rejection.NotYourTurn(executionFrame.current(), reveal.player(), RuleId.EXEC_BG_010));
+        }
+        if (executionFrame.revealed().isPresent()) {
+            return new DecideOutcome.Refused(
+                    new Rejection.OrderAlreadyRevealed(executionFrame.revealed().get(), RuleId.EXEC_BG_030));
+        }
+        OrderId id = reveal.order();
+        if (!id.owner().equals(reveal.player()) || !ExecutionTurnQuery.isTopOfStack(state, id)) {
+            return new DecideOutcome.Refused(new Rejection.OrderNotRevealable(id, RuleId.EXEC_BG_020));
+        }
+        Order order = state.orders().get(id);
+        return new DecideOutcome.Decided(List.of(new Event.OrderRevealed(id, order.planet())));
+    }
+
+    /**
+     * {@code RuleId.EXEC_BG_010} phase/turn guard, then {@code Rejection.OrderNotRevealed} unless
+     * {@code execute.order()} is exactly the order already revealed for {@code execute.player()}
+     * ({@code RuleId.EXEC_BG_030}: an order must be revealed before it can be resolved). Computes
+     * the round's next actor via {@code ExecutionTurnQuery.nextTurn} (treating {@code id} as
+     * already gone) and stamps it on the turn-advance event — {@code decide}, not {@code
+     * Applier}, judges "who's next" (architecture.md §3.1).
      */
     private static DecideOutcome decideExecuteOrder(GameState state, Command.ExecuteOrder execute) {
         PVector<Frame> stack = state.flow().stack();
@@ -129,31 +155,28 @@ public final class Decider {
                     new Rejection.NotYourTurn(executionFrame.current(), execute.player(), RuleId.EXEC_BG_010));
         }
         OrderId id = execute.order();
-        if (!id.owner().equals(execute.player()) || !ExecutionTurnQuery.isTopOfStack(state, id)) {
-            return new DecideOutcome.Refused(new Rejection.OrderNotExecutable(id, RuleId.EXEC_BG_020));
+        if (!executionFrame.revealed().equals(Optional.of(id))) {
+            return new DecideOutcome.Refused(new Rejection.OrderNotRevealed(id, RuleId.EXEC_BG_030));
         }
         Order order = state.orders().get(id);
         PlayerId next = ExecutionTurnQuery.nextTurn(state, executionFrame.current(), Optional.of(id));
         return new DecideOutcome.Decided(List.of(
-                new Event.OrderRevealed(id, order.planet()),
                 new Event.OrderReturned(id, order.planet()),
                 new Event.ExecutionTurnAdvanced(next)));
     }
 
     /**
-     * Same {@code RuleId.EXEC_BG_010} phase/turn guard as {@code decideExecuteOrder}, then either
-     * {@code RuleId.EXEC_BG_020} — {@code take.order()}, when present, must belong to
-     * {@code take.player()} and currently be top-of-stack, the voluntary form ({@code
-     * EXEC-BG-050}) — or {@code RuleId.EXEC_BG_070} — an absent order is legal only when {@code
-     * take.player()} is genuinely obstructed. Drawing itself is always legal once those checks
-     * pass: the deck running out (Galactic Conquest's {@code VAR-BG-030} reshuffle) is variant/M12
-     * scope, out of reach within M4. Also computes the round's next actor the same way
-     * {@code decideExecuteOrder} does (treating {@code order}, if present, as already gone) and
-     * stamps it on {@code Event.ExecutionTurnAdvanced}. The voluntary form ({@code order} present)
-     * emits {@code Event.OrderRevealed} first and {@code Event.OrderReturned} after the draw —
-     * {@code EXEC-BG-050}'s "instead of executing a <em>revealed</em> order's ability" means the
-     * type becomes public even though it's discarded, unlike the involuntary obstructed form
-     * ({@code order} absent), which has no order to reveal or return at all.
+     * Same {@code RuleId.EXEC_BG_010} phase/turn guard and {@code Rejection.OrderNotRevealed}
+     * gate as {@code decideExecuteOrder}: {@code take.order()} must be exactly the order already
+     * revealed for {@code take.player()} ({@code EXEC-BG-050}, the voluntary form — obstruction,
+     * {@code EXEC-BG-070}, is deferred, see {@code m4-build-order-plan.md}'s M4.7). Drawing itself
+     * is always legal once that check passes: the deck running out (Galactic Conquest's
+     * {@code VAR-BG-030} reshuffle) is variant/M12 scope, out of reach within M4. Computes the
+     * round's next actor the same way {@code decideExecuteOrder} does and stamps it on
+     * {@code Event.ExecutionTurnAdvanced}. The order was already revealed by a prior
+     * {@code Command.RevealOrder}, so this command only emits the draw, the return, and the
+     * advance — {@code EXEC-BG-050}'s "instead of executing a <em>revealed</em> order's ability"
+     * is exactly this: the type is already public, the ability is simply never used.
      */
     private static DecideOutcome decideTakeEventCardOption(GameState state, Command.TakeEventCardOption take) {
         PVector<Frame> stack = state.flow().stack();
@@ -164,26 +187,17 @@ public final class Decider {
             return new DecideOutcome.Refused(
                     new Rejection.NotYourTurn(executionFrame.current(), take.player(), RuleId.EXEC_BG_010));
         }
-        Optional<OrderId> order = take.order();
-        if (order.isPresent()) {
-            OrderId id = order.get();
-            if (!id.owner().equals(take.player()) || !ExecutionTurnQuery.isTopOfStack(state, id)) {
-                return new DecideOutcome.Refused(new Rejection.OrderNotExecutable(id, RuleId.EXEC_BG_020));
-            }
-        } else if (!ExecutionTurnQuery.isObstructed(state, take.player())) {
-            return new DecideOutcome.Refused(new Rejection.NotObstructed(take.player(), RuleId.EXEC_BG_070));
+        OrderId id = take.order();
+        if (!executionFrame.revealed().equals(Optional.of(id))) {
+            return new DecideOutcome.Refused(new Rejection.OrderNotRevealed(id, RuleId.EXEC_BG_030));
         }
+        PlanetId planet = state.orders().get(id).planet();
+        PlayerId next = ExecutionTurnQuery.nextTurn(state, executionFrame.current(), Optional.of(id));
         EventCardId card = state.eventDeck().get(0);
-        PlayerId next = ExecutionTurnQuery.nextTurn(state, executionFrame.current(), order);
-        Event.EventCardDrawn drawn = new Event.EventCardDrawn(take.player(), card);
-        Event.ExecutionTurnAdvanced advanced = new Event.ExecutionTurnAdvanced(next);
-        if (order.isPresent()) {
-            OrderId id = order.get();
-            PlanetId planet = state.orders().get(id).planet();
-            return new DecideOutcome.Decided(
-                    List.of(new Event.OrderRevealed(id, planet), drawn, new Event.OrderReturned(id, planet), advanced));
-        }
-        return new DecideOutcome.Decided(List.of(drawn, advanced));
+        return new DecideOutcome.Decided(List.of(
+                new Event.EventCardDrawn(take.player(), card),
+                new Event.OrderReturned(id, planet),
+                new Event.ExecutionTurnAdvanced(next)));
     }
 
     /**

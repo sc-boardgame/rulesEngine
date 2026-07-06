@@ -16,6 +16,7 @@ import engine.state.GameStateFixtures;
 import engine.state.Order;
 import engine.state.OrderId;
 import engine.state.OrderType;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.pcollections.TreePVector;
 
@@ -128,20 +129,24 @@ class ApplierTest {
     }
 
     /**
-     * {@code RuleId.EXEC_BG_030}: revealing an order is inert on its own today — no order type
-     * carries real execution content yet, so the token stays exactly where it was, still
-     * top-of-stack, until a later {@code OrderReturned}.
+     * {@code RuleId.EXEC_BG_030}: revealing an order installs it as {@code
+     * Frame.ExecutionFrame.revealed} — the gate that makes {@code ExecuteOrder}/{@code
+     * TakeEventCardOption} legal for exactly this order. {@code GameState.orders}/{@code
+     * orderStacks} stay untouched: the token is still top-of-stack and in progress until a later
+     * {@code OrderReturned}.
      */
     @Test
-    void revealingAnOrderLeavesStateUnchanged() {
+    void revealingAnOrderSetsTheFramesRevealedField() {
         GameState state = GameStateFixtures.twoPlayerExecutionPhase();
+        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
 
-        GameState next = Applier.apply(state, new Event.OrderRevealed(
-                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3), GameStateFixtures.CHAR));
+        GameState next = Applier.apply(state, new Event.OrderRevealed(id, GameStateFixtures.CHAR));
 
         assertEquals(state.orders(), next.orders());
         assertEquals(state.orderStacks(), next.orderStacks());
-        assertEquals(state.flow(), next.flow());
+        Frame.ExecutionFrame executionFrame = assertInstanceOf(Frame.ExecutionFrame.class, next.flow().stack().get(0));
+        assertEquals(GameStateFixtures.KERRIGAN, executionFrame.current());
+        assertEquals(Optional.of(id), executionFrame.revealed());
     }
 
     /**
@@ -195,16 +200,18 @@ class ApplierTest {
      * {@code RuleId.EXEC_BG_010}: installs whatever {@code next} the event carries verbatim —
      * {@code decide}, not {@code Applier}, computes "who's next" (architecture.md §3.1). Using
      * Kerrigan herself here (a value {@code decide} would never actually produce for this
-     * scenario) proves {@code Applier} performs no independent computation of its own.
+     * scenario) proves {@code Applier} performs no independent computation of its own. Also
+     * clears {@code revealed} back to empty, starting from a state where an order is revealed.
      */
     @Test
-    void executionTurnAdvancedInstallsWhateverNextTheEventCarriesVerbatim() {
-        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // current: KERRIGAN
+    void executionTurnAdvancedInstallsWhateverNextTheEventCarriesVerbatimAndClearsRevealed() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansOrderRevealed(); // current: KERRIGAN
 
         GameState next = Applier.apply(state, new Event.ExecutionTurnAdvanced(GameStateFixtures.KERRIGAN));
 
         Frame.ExecutionFrame executionFrame = assertInstanceOf(Frame.ExecutionFrame.class, next.flow().stack().get(0));
         assertEquals(GameStateFixtures.KERRIGAN, executionFrame.current());
+        assertEquals(Optional.empty(), executionFrame.revealed());
     }
 
     @Test

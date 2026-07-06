@@ -2,6 +2,7 @@ package engine.state;
 
 import engine.catalog.CatalogFixtures;
 import java.util.List;
+import java.util.Optional;
 import org.pcollections.HashTreePMap;
 import org.pcollections.HashTreePSet;
 import org.pcollections.TreePVector;
@@ -53,32 +54,33 @@ public final class GameStateFixtures {
      * Kerrigan's/Raynor's four Build orders already sits on their own home planet's stack, LIFO
      * (bottom-to-top: index 0 through 3, so index 3 — the last one "placed" — is on top of each
      * stack), keeping every player's own top-of-stack order reachable without ever obstructing
-     * the other ({@code EXEC-BG-070} obstruction is M4.3 scope, deliberately not exercised here).
-     * {@code ExecutionFrame.current} starts at Kerrigan, {@code turnOrder}'s first player.
-     * {@code EXEC-BG-070} obstruction is deliberately not exercised here — see
-     * {@link #twoPlayerObstructedExecutionPhase()} for that.
+     * the other. Obstruction (`EXEC-BG-070`) is deferred entirely (see
+     * {@code m4-build-order-plan.md}'s M4.7) — no fixture here ever puts a player in that state.
+     * {@code ExecutionFrame.current} starts at Kerrigan, {@code turnOrder}'s first player, with
+     * nothing yet revealed ({@code Command.RevealOrder} is the only legal command).
      */
     public static GameState twoPlayerExecutionPhase() {
-        GameStateBuilder builder = baseTwoPlayerSetup().stack(new Frame.ExecutionFrame(KERRIGAN));
+        return twoPlayerExecutionPhaseBuilder(Optional.empty()).build();
+    }
+
+    /**
+     * The same snapshot as {@link #twoPlayerExecutionPhase()}, but with Kerrigan's top-of-stack
+     * order (index 3, on CHAR) already revealed — the precondition {@code Command.ExecuteOrder}/
+     * {@code Command.TakeEventCardOption} need, since both are legal only for the order currently
+     * revealed for the acting player.
+     */
+    public static GameState twoPlayerExecutionPhaseWithKerrigansOrderRevealed() {
+        OrderId revealed = new OrderId(KERRIGAN, OrderType.BUILD, false, 3);
+        return twoPlayerExecutionPhaseBuilder(Optional.of(revealed)).build();
+    }
+
+    private static GameStateBuilder twoPlayerExecutionPhaseBuilder(Optional<OrderId> revealed) {
+        GameStateBuilder builder = baseTwoPlayerSetup().stack(new Frame.ExecutionFrame(KERRIGAN, revealed));
         for (int i = 0; i < 4; i++) {
             builder.order(new OrderId(KERRIGAN, OrderType.BUILD, false, i), CHAR);
             builder.order(new OrderId(RAYNOR, OrderType.BUILD, false, i), TARSONIS);
         }
-        return builder.build();
-    }
-
-    /**
-     * A two-player Execution Phase snapshot with Kerrigan obstructed ({@code EXEC-BG-070}, M4.3):
-     * her one remaining order sits at the bottom of CHAR's stack, buried under Raynor's (placed on
-     * top of the same stack), so neither is reachable by {@code ExecuteOrder} until Raynor's is
-     * gone. {@code ExecutionFrame.current} starts at Kerrigan, {@code turnOrder}'s first player.
-     */
-    public static GameState twoPlayerObstructedExecutionPhase() {
-        return baseTwoPlayerSetup()
-                .stack(new Frame.ExecutionFrame(KERRIGAN))
-                .order(new OrderId(KERRIGAN, OrderType.BUILD, false, 0), CHAR)
-                .order(new OrderId(RAYNOR, OrderType.BUILD, false, 0), CHAR)
-                .build();
+        return builder;
     }
 
     private static GameStateBuilder baseTwoPlayerSetup() {

@@ -23,21 +23,24 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@code ExecutionFrame} shape exist. M4.1 (m4-build-order-plan.md) adds the resource-payment
  * core: {@code RES-BG-010}…{@code 100} and the Resource-card definitions {@code CORE-BG-100}…
  * {@code 150}, via {@code ResourcePaymentQuery}/{@code ResourcePaymentApplier}. M4.3
- * (m4-build-order-plan.md) adds the Event-card option and obstruction: {@code EXEC-BG-050}
- * (voluntary draw instead of executing), {@code EXEC-BG-060} (the drawn card's secrecy), and
- * {@code EXEC-BG-070} (obstruction's involuntary draw), via {@code Command.TakeEventCardOption}/
- * {@code Event.EventCardDrawn}.
+ * (m4-build-order-plan.md) adds the Event-card option: {@code EXEC-BG-050} (voluntary draw
+ * instead of executing) and {@code EXEC-BG-060} (the drawn card's secrecy), via {@code
+ * Command.RevealOrder}/{@code Command.TakeEventCardOption}/{@code Event.EventCardDrawn}.
+ * {@code EXEC-BG-070} (obstruction) was implemented and then deliberately dropped again in the
+ * M4.3 correction that split {@code Command.RevealOrder} out of {@code ExecuteOrder}/{@code
+ * TakeEventCardOption} — a real architecture change (permitting command-less, engine-driven
+ * turns) that's deferred to its own sub-milestone, M4.7 (m4-build-order-plan.md).
  */
 class RuleCoverageReportTest {
 
-    /** Exactly what M3 + M4.1 + M4.2 + M4.3 implement and test — every {@code RuleId.*} citation so far. */
+    /** Exactly what M3 + M4.1 + M4.2 + M4.3 (post-correction) implement and test. */
     private static final Set<String> IMPLEMENTED_RULES = Set.of(
             "CORE-BG-030", "CORE-BG-050",
             "PLAN-BG-010", "PLAN-BG-015", "PLAN-BG-020", "PLAN-BG-030", "PLAN-BG-040",
             "PLAN-BG-050", "PLAN-BG-060", "PLAN-BG-080",
             "RND-BG-030", "RND-BG-040",
             "EXEC-BG-010", "EXEC-BG-020", "EXEC-BG-030", "EXEC-BG-040", "EXEC-BG-050",
-            "EXEC-BG-060", "EXEC-BG-070", "EXEC-BG-080",
+            "EXEC-BG-060", "EXEC-BG-080",
             "CORE-BG-100", "CORE-BG-110", "CORE-BG-120", "CORE-BG-130", "CORE-BG-140", "CORE-BG-150",
             "RES-BG-010", "RES-BG-020", "RES-BG-030", "RES-BG-040", "RES-BG-050",
             "RES-BG-060", "RES-BG-070", "RES-BG-080", "RES-BG-090", "RES-BG-100");

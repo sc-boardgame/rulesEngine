@@ -46,8 +46,8 @@ public sealed interface RedactedEvent {
 
     /**
      * {@code EXEC-BG-010}/{@code EXEC-BG-080}: the Execution Phase's turn cursor moving to
-     * {@code next} is always public for every viewer — shared by every way an order's (or a
-     * no-order obstructed draw's) turn concludes.
+     * {@code next} is always public for every viewer — shared by every way an order's turn
+     * concludes.
      */
     record ExecutionTurnAdvanced(PlayerId next) implements RedactedEvent {
     }
