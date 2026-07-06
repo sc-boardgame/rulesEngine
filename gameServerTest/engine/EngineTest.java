@@ -1,6 +1,7 @@
 package engine;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -135,6 +136,22 @@ class EngineTest {
                                 "a command legalCommands did not offer must not be accepted by reduce");
                     }
                 }
+
+                for (UnitId id : state.units().keySet()) {
+                    Command destroyCandidate = new Command.DestroyUnit(player, id);
+                    if (!offeredSet.contains(destroyCandidate)) {
+                        assertInstanceOf(ReduceResult.Refused.class, engine.reduce(state, destroyCandidate),
+                                "a command legalCommands did not offer must not be accepted by reduce");
+                    }
+                }
+
+                for (BaseId id : state.bases().keySet()) {
+                    Command destroyCandidate = new Command.DestroyBase(player, id);
+                    if (!offeredSet.contains(destroyCandidate)) {
+                        assertInstanceOf(ReduceResult.Refused.class, engine.reduce(state, destroyCandidate),
+                                "a command legalCommands did not offer must not be accepted by reduce");
+                    }
+                }
             }
         }
     }
@@ -165,7 +182,11 @@ class EngineTest {
                 "order-level commands must not be offered while a BuildFrame is open: " + offered);
     }
 
-    /** {@code RuleId.EXEC_BG_030}: before anything is revealed, only {@code RevealOrder} is offered. */
+    /**
+     * {@code RuleId.EXEC_BG_030}: before anything is revealed, {@code RevealOrder} is the only
+     * order-level command offered — {@code RuleId.UNIT_BG_070}'s voluntary destruction is still
+     * offered alongside it, though, since destruction never depends on anything being revealed.
+     */
     @Test
     void legalCommandsOffersOnlyRevealWhenNothingRevealedYet() {
         GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // current: KERRIGAN, top of CHAR: index 3
@@ -174,7 +195,9 @@ class EngineTest {
 
         assertEquals(
                 List.of(new Command.RevealOrder(
-                        GameStateFixtures.KERRIGAN, new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3))),
+                                GameStateFixtures.KERRIGAN, new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3)),
+                        new Command.DestroyUnit(GameStateFixtures.KERRIGAN, new UnitId(CatalogFixtures.ZERG_ZERGLING, 0)),
+                        new Command.DestroyBase(GameStateFixtures.KERRIGAN, new BaseId(GameStateFixtures.KERRIGAN, 0))),
                 offered);
     }
 
@@ -183,7 +206,8 @@ class EngineTest {
      * variant during the Execution Phase, so a player with a revealed order is offered no true
      * no-op. {@code RuleId.EXEC_BG_050}'s Event-card option is a legitimate alternative to
      * executing, so both shapes are offered for the same revealed order, and {@code RevealOrder}
-     * is not (something is already revealed).
+     * is not (something is already revealed). {@code RuleId.UNIT_BG_070}'s voluntary destruction
+     * is offered too, independent of what's revealed.
      */
     @Test
     void legalCommandsOffersBothExecutingAndTheEventCardOptionForAnExecutableOrder() {
@@ -194,7 +218,9 @@ class EngineTest {
 
         assertEquals(
                 List.of(new Command.ExecuteOrder(GameStateFixtures.KERRIGAN, order),
-                        new Command.TakeEventCardOption(GameStateFixtures.KERRIGAN, order)),
+                        new Command.TakeEventCardOption(GameStateFixtures.KERRIGAN, order),
+                        new Command.DestroyUnit(GameStateFixtures.KERRIGAN, new UnitId(CatalogFixtures.ZERG_ZERGLING, 0)),
+                        new Command.DestroyBase(GameStateFixtures.KERRIGAN, new BaseId(GameStateFixtures.KERRIGAN, 0))),
                 offered);
     }
 
@@ -424,6 +450,30 @@ class EngineTest {
         assertEquals(1, state.flow().stack().size(), "BuildFrame popped once the order's last sub-step closed");
         WorkerPool finalPool = state.players().get(kerrigan).workerPool();
         assertEquals(2, finalPool.available(), "5 available minus 2 (module) minus 1 (base)");
+    }
+
+    /**
+     * M4.6's exit criterion, end to end through the real facade: Kerrigan voluntarily destroys her
+     * own unit ({@code RuleId.UNIT_BG_070}) while a {@code Frame.BuildFrame} for a completely
+     * different order sits open above her {@code Frame.ExecutionFrame} — proving destruction is
+     * legal independent of whether a Build order is mid-flight, and that it disturbs nothing else
+     * (the frame, the order stacks, the turn cursor) since it isn't tied to any order at all.
+     */
+    @Test
+    void aPlayerVoluntarilyDestroysAUnitWhileAnUnrelatedBuildFrameIsOpen() {
+        PlayerId kerrigan = GameStateFixtures.KERRIGAN;
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.UNITS);
+        UnitId zergling = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
+        Frame stackBefore = state.flow().stack().get(0);
+
+        ReduceResult.Reduced destroyed = assertInstanceOf(ReduceResult.Reduced.class,
+                engine.reduce(state, new Command.DestroyUnit(kerrigan, zergling)));
+
+        assertEquals(List.of(new Event.UnitDestroyed(kerrigan, zergling)), destroyed.events());
+        GameState next = destroyed.state();
+        assertFalse(next.units().containsKey(zergling), "the unit is gone from state");
+        assertEquals(stackBefore, next.flow().stack().get(0), "the open BuildFrame is untouched");
+        assertEquals(8, next.orders().size(), "no order was revealed, executed, or returned");
     }
 
     private static List<PlayerId> ownersOf(GameState state, PlanetId planet) {

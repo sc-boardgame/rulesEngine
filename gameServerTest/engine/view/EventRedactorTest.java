@@ -2,12 +2,16 @@ package engine.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import engine.catalog.UnitDefId;
 import engine.event.Event;
+import engine.state.BaseId;
 import engine.state.BuildStep;
 import engine.state.EventCardId;
 import engine.state.GameStateFixtures;
 import engine.state.OrderId;
 import engine.state.OrderType;
+import engine.state.TransportId;
+import engine.state.UnitId;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -149,6 +153,51 @@ class EventRedactorTest {
 
         RedactedEvent.BuildStepAdvanced expected =
                 new RedactedEvent.BuildStepAdvanced(GameStateFixtures.KERRIGAN, BuildStep.UPGRADES);
+        assertEquals(expected, forNonOwner);
+        assertEquals(expected, forOwner);
+    }
+
+    /** {@code RuleId.UNIT_BG_070}: voluntarily destroying a unit is a physical act, visible to every viewer. */
+    @Test
+    void unitDestroyedIsFullyVisibleToEveryViewer() {
+        Event.UnitDestroyed destroyed =
+                new Event.UnitDestroyed(GameStateFixtures.KERRIGAN, new UnitId(new UnitDefId("zerg_zergling"), 0));
+
+        RedactedEvent forNonOwner = EventRedactor.redact(destroyed, GameStateFixtures.RAYNOR);
+        RedactedEvent forOwner = EventRedactor.redact(destroyed, GameStateFixtures.KERRIGAN);
+
+        RedactedEvent.UnitDestroyed expected = new RedactedEvent.UnitDestroyed(
+                GameStateFixtures.KERRIGAN, new UnitId(new UnitDefId("zerg_zergling"), 0));
+        assertEquals(expected, forNonOwner);
+        assertEquals(expected, forOwner);
+    }
+
+    /** {@code RuleId.UNIT_BG_070}: voluntarily destroying a base is a physical act, visible to every viewer. */
+    @Test
+    void baseDestroyedIsFullyVisibleToEveryViewer() {
+        Event.BaseDestroyed destroyed =
+                new Event.BaseDestroyed(GameStateFixtures.KERRIGAN, new BaseId(GameStateFixtures.KERRIGAN, 0));
+
+        RedactedEvent forNonOwner = EventRedactor.redact(destroyed, GameStateFixtures.RAYNOR);
+        RedactedEvent forOwner = EventRedactor.redact(destroyed, GameStateFixtures.KERRIGAN);
+
+        RedactedEvent.BaseDestroyed expected =
+                new RedactedEvent.BaseDestroyed(GameStateFixtures.KERRIGAN, new BaseId(GameStateFixtures.KERRIGAN, 0));
+        assertEquals(expected, forNonOwner);
+        assertEquals(expected, forOwner);
+    }
+
+    /** {@code RuleId.UNIT_BG_070}: voluntarily destroying a transport is a physical act, visible to every viewer. */
+    @Test
+    void transportDestroyedIsFullyVisibleToEveryViewer() {
+        Event.TransportDestroyed destroyed =
+                new Event.TransportDestroyed(GameStateFixtures.KERRIGAN, new TransportId(GameStateFixtures.KERRIGAN, 0));
+
+        RedactedEvent forNonOwner = EventRedactor.redact(destroyed, GameStateFixtures.RAYNOR);
+        RedactedEvent forOwner = EventRedactor.redact(destroyed, GameStateFixtures.KERRIGAN);
+
+        RedactedEvent.TransportDestroyed expected = new RedactedEvent.TransportDestroyed(
+                GameStateFixtures.KERRIGAN, new TransportId(GameStateFixtures.KERRIGAN, 0));
         assertEquals(expected, forNonOwner);
         assertEquals(expected, forOwner);
     }

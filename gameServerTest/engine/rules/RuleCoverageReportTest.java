@@ -40,11 +40,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * UNIT-BG-010}/{@code 020} (real per-area unit limits) and {@code UNIT-BG-040}/{@code 080}
  * (faction-gated unit types, Zerg's build-limit alternative) stay deliberately unimplemented —
  * documented gaps (missing catalog data, missing faction identity), not silent omissions; see
- * {@code engine.query.ConstructionQuery}'s Javadoc.
+ * {@code engine.query.ConstructionQuery}'s Javadoc. M4.6 (m4-build-order-plan.md) adds voluntary
+ * destruction, {@code UNIT-BG-070}, via {@code Command.DestroyUnit}/{@code DestroyBase}/{@code
+ * DestroyTransport}; {@code UNIT-BG-050}/{@code 060} (physical component-count limits) and the
+ * battle exclusion (no {@code Frame.BattleFrame} exists until M8) stay deliberately unimplemented,
+ * same documented-gap treatment - see {@code Command.DestroyUnit}'s Javadoc.
  */
 class RuleCoverageReportTest {
 
-    /** Exactly what M3 + M4.1 + M4.2 + M4.3 + M4.4 + M4.5 (post-correction) implement and test. */
+    /** Exactly what M3 + M4.1 + M4.2 + M4.3 + M4.4 + M4.5 + M4.6 (post-correction) implement and test. */
     private static final Set<String> IMPLEMENTED_RULES = Set.of(
             "CORE-BG-030", "CORE-BG-050",
             "PLAN-BG-010", "PLAN-BG-015", "PLAN-BG-020", "PLAN-BG-030", "PLAN-BG-040",
@@ -58,10 +62,10 @@ class RuleCoverageReportTest {
             "BLD-BG-010", "BLD-BG-020", "BLD-BG-030", "BLD-BG-040", "BLD-BG-050",
             "BLD-BG-060", "BLD-BG-070", "BLD-BG-080", "BLD-BG-090", "BLD-BG-100",
             "BLD-BG-110", "BLD-BG-120", "BLD-BG-130", "BLD-BG-140", "BLD-BG-150", "BLD-BG-160",
-            "UNIT-BG-030", "MOD-BG-020");
+            "UNIT-BG-030", "MOD-BG-020", "UNIT-BG-070");
 
     @Test
-    void m3AndM41AndM42AndM43AndM44AndM45RulesAreImplementedAndTestedAndNothingElseIsYet() {
+    void m3AndM41AndM42AndM43AndM44AndM45AndM46RulesAreImplementedAndTestedAndNothingElseIsYet() {
         RuleCoverageReport.Coverage coverage = RuleCoverageReport.compute();
 
         assertEquals(346, coverage.total());

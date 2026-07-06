@@ -452,4 +452,44 @@ class ApplierTest {
         Frame.BuildFrame frame = assertInstanceOf(Frame.BuildFrame.class, next.flow().stack().get(0));
         assertTrue(frame.modulePurchased());
     }
+
+    /** {@code RuleId.UNIT_BG_070}: removes the unit from {@code GameState.units()}; nothing else changes. */
+    @Test
+    void unitDestroyedRemovesTheUnit() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase();
+        UnitId zergling = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
+
+        GameState next = Applier.apply(state, new Event.UnitDestroyed(GameStateFixtures.KERRIGAN, zergling));
+
+        assertFalse(next.units().containsKey(zergling));
+        assertEquals(state.flow(), next.flow(), "destruction is not tied to any order or frame");
+    }
+
+    /** {@code RuleId.UNIT_BG_070}: removes the base from {@code GameState.bases()}. */
+    @Test
+    void baseDestroyedRemovesTheBase() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase();
+        BaseId kerriganBase = new BaseId(GameStateFixtures.KERRIGAN, 0);
+
+        GameState next = Applier.apply(state, new Event.BaseDestroyed(GameStateFixtures.KERRIGAN, kerriganBase));
+
+        assertFalse(next.bases().containsKey(kerriganBase));
+    }
+
+    /** {@code RuleId.UNIT_BG_070}: removes the transport from {@code GameState.transports()}. */
+    @Test
+    void transportDestroyedRemovesTheTransport() {
+        RouteId route = new RouteId(0);
+        TransportId transportId = new TransportId(GameStateFixtures.KERRIGAN, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .stack(new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.empty()))
+                .transport(transportId, route)
+                .build();
+
+        GameState next = Applier.apply(state, new Event.TransportDestroyed(GameStateFixtures.KERRIGAN, transportId));
+
+        assertFalse(next.transports().containsKey(transportId));
+    }
 }

@@ -1134,6 +1134,159 @@ class DeciderTest {
                 refused.rejection());
     }
 
+    /** {@code RuleId.UNIT_BG_070}: the active player may voluntarily destroy his own unit. */
+    @Test
+    void destroyUnitByItsControllerIsAccepted() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // current: KERRIGAN
+        UnitId zergling = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
+
+        DecideOutcome outcome = Decider.decide(
+                state, CatalogFixtures.m1Stub(), new Command.DestroyUnit(GameStateFixtures.KERRIGAN, zergling));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(List.of(new Event.UnitDestroyed(GameStateFixtures.KERRIGAN, zergling)), decided.events());
+    }
+
+    /** {@code RuleId.UNIT_BG_070}: the active player may voluntarily destroy his own base. */
+    @Test
+    void destroyBaseByItsOwnerIsAccepted() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // current: KERRIGAN
+        BaseId kerriganBase = new BaseId(GameStateFixtures.KERRIGAN, 0);
+
+        DecideOutcome outcome = Decider.decide(
+                state, CatalogFixtures.m1Stub(), new Command.DestroyBase(GameStateFixtures.KERRIGAN, kerriganBase));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(List.of(new Event.BaseDestroyed(GameStateFixtures.KERRIGAN, kerriganBase)), decided.events());
+    }
+
+    /** {@code RuleId.UNIT_BG_070}: the active player may voluntarily destroy his own transport. */
+    @Test
+    void destroyTransportByItsOwnerIsAccepted() {
+        RouteId route = new RouteId(0);
+        TransportId transportId = new TransportId(GameStateFixtures.KERRIGAN, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .stack(new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.empty()))
+                .transport(transportId, route)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CatalogFixtures.m1Stub(), new Command.DestroyTransport(GameStateFixtures.KERRIGAN, transportId));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.TransportDestroyed(GameStateFixtures.KERRIGAN, transportId)), decided.events());
+    }
+
+    /**
+     * {@code RuleId.UNIT_BG_070}: destruction is legal any time the acting player is {@code
+     * Frame.ExecutionFrame.current} — independent of whether a {@code Frame.BuildFrame} also
+     * happens to be open above it, and even though the destroyed unit has nothing to do with the
+     * order that BuildFrame belongs to.
+     */
+    @Test
+    void destroyUnitIsLegalWhileAnUnrelatedBuildFrameIsOpen() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.UNITS);
+        UnitId zergling = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
+
+        DecideOutcome outcome = Decider.decide(
+                state, CatalogFixtures.m1Stub(), new Command.DestroyUnit(GameStateFixtures.KERRIGAN, zergling));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(List.of(new Event.UnitDestroyed(GameStateFixtures.KERRIGAN, zergling)), decided.events());
+    }
+
+    /** {@code RuleId.UNIT_BG_070}: destroying a unit controlled by someone else is refused. */
+    @Test
+    void destroyUnitNotControlledByThePlayerIsRefused() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // current: KERRIGAN
+        UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0); // Raynor's
+
+        DecideOutcome outcome = Decider.decide(
+                state, CatalogFixtures.m1Stub(), new Command.DestroyUnit(GameStateFixtures.KERRIGAN, marine));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.UnitNotOwnedByPlayer(marine, RuleId.UNIT_BG_070), refused.rejection());
+    }
+
+    /** {@code RuleId.UNIT_BG_070}: naming a unit id that doesn't exist at all is refused the same way. */
+    @Test
+    void destroyUnitThatDoesNotExistIsRefused() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // current: KERRIGAN
+        UnitId phantom = new UnitId(CatalogFixtures.ZERG_ZERGLING, 99);
+
+        DecideOutcome outcome = Decider.decide(
+                state, CatalogFixtures.m1Stub(), new Command.DestroyUnit(GameStateFixtures.KERRIGAN, phantom));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.UnitNotOwnedByPlayer(phantom, RuleId.UNIT_BG_070), refused.rejection());
+    }
+
+    /** {@code RuleId.UNIT_BG_070}: destroying a base owned by someone else is refused. */
+    @Test
+    void destroyBaseNotOwnedByThePlayerIsRefused() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // current: KERRIGAN
+        BaseId raynorBase = new BaseId(GameStateFixtures.RAYNOR, 0);
+
+        DecideOutcome outcome = Decider.decide(
+                state, CatalogFixtures.m1Stub(), new Command.DestroyBase(GameStateFixtures.KERRIGAN, raynorBase));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.BaseNotOwnedByPlayer(raynorBase, RuleId.UNIT_BG_070), refused.rejection());
+    }
+
+    /** {@code RuleId.UNIT_BG_070}: destroying a transport owned by someone else is refused. */
+    @Test
+    void destroyTransportNotOwnedByThePlayerIsRefused() {
+        RouteId route = new RouteId(0);
+        TransportId raynorTransport = new TransportId(GameStateFixtures.RAYNOR, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .stack(new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.empty()))
+                .transport(raynorTransport, route)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.DestroyTransport(GameStateFixtures.KERRIGAN, raynorTransport));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.TransportNotOwnedByPlayer(raynorTransport, RuleId.UNIT_BG_070), refused.rejection());
+    }
+
+    /** {@code RuleId.EXEC_BG_010}: destroying while it's not the player's turn is refused. */
+    @Test
+    void destroyUnitOutOfTurnIsRefused() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // current: KERRIGAN
+        UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0); // Raynor's own unit
+
+        DecideOutcome outcome = Decider.decide(
+                state, CatalogFixtures.m1Stub(), new Command.DestroyUnit(GameStateFixtures.RAYNOR, marine));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.NotYourTurn(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR, RuleId.EXEC_BG_010),
+                refused.rejection());
+    }
+
+    /**
+     * {@code RuleId.RND_BG_040}: voluntary destruction is an Execution-Phase act — refused outright
+     * while still in the Planning Phase, before any {@code Frame.ExecutionFrame} exists.
+     */
+    @Test
+    void destroyUnitBeforeTheExecutionPhaseHasBegunIsRefused() {
+        GameState state = GameStateFixtures.twoPlayerMidGame(); // still Planning Phase
+        UnitId zergling = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
+
+        DecideOutcome outcome = Decider.decide(
+                state, CatalogFixtures.m1Stub(), new Command.DestroyUnit(GameStateFixtures.KERRIGAN, zergling));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.WrongPhase(RuleId.RND_BG_040), refused.rejection());
+    }
+
     /**
      * A minimal Execution-Phase snapshot with Kerrigan's Build {@code order}'s {@code
      * Frame.BuildFrame} open at {@code step}, a friendly unit at CHAR's area 0 (so area-level
