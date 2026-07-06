@@ -335,6 +335,18 @@ These are the standing rules from `implementation-plan.md §2`:
   Brood War milestone (M12) is a data/flag merge, not a rewrite.
 - **`legalCommands` is a testing instrument, not an afterthought.** Implement it alongside each
   phase; it powers the property tests above and makes bots/UI free later.
+- **Event granularity: split only on evidence, not speculation.** Before bundling several facts
+  into one `Event` record (or leaving them bundled), check whether `reference/rules.md` already
+  names a second rule ID or a concrete future milestone that needs part of the fact
+  independently — with a different value, or no value, for the rest. Split along that seam when
+  such evidence exists (e.g. `Event.EventCardDrawn`'s `next` field duplicates
+  `Event.OrderExecuted`'s, and the future Research order's `RCH-BG-030` draw needs the bare card
+  fact without either `next` or `EXEC-BG-050`'s order-forfeiture field — real, named evidence to
+  extract a shared turn-advance event and slim the draw event down). Do not atomize a record
+  whose sub-facts are always produced together by the same one rule with no known second
+  producer (e.g. `OrderPlaced`'s stack-append and schedule-advance) — that's designing for a
+  hypothetical, not the real second use, the same over-engineering CLAUDE.md's top-level
+  guidance already warns against.
 
 ## Package layout
 
