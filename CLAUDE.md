@@ -33,305 +33,32 @@ the relevant section (e.g. "`architecture.md §5`") rather than inventing a new 
 
 ## Current status
 
-**M0–M3 done; M4.1/M4.2/M4.3 done (of M4's now-seven sub-milestones); M4.4–M4.7 next.** After the architecture reset (M0–M3's old implementation
-deleted and redesigned into the flattened `GameState` now in `architecture.md §4`/`§5`), M0 stood
-up the package skeleton, M1 filled in the whole `GameState` data model as dumb, serializable,
-ID-keyed records — `Flow`/`Frame`, `Ruleset`/`Variant`, `Player`/`WorkerPool`, `Unit`/`Order`/
-`Base`/`Transport`, `Planet` & the galaxy, `ResourceCard`, `EventCard`, and every entity id type —
-plus the minimal `engine.catalog` stub (`CardDef`/`UnitDef`/`PlanetDef`, the `Catalog` root),
-`CatalogExporter` (the generic reflection-based `Catalog` -> JSON export, §11), and a
-`GameStateBuilder` test fixture that assembles a realistic two-player mid-game state from
-pre-existing catalog ids.
+**M0–M3 done. M4 in progress: M4.1–M4.3 done (of 7 sub-milestones), M4.4–M4.7 next.**
 
-M2 proved the interaction machine end to end on the trivial `Pass` order: skeletal sealed
-`Command`/`Event`/`Rejection` hierarchies (`engine.command`, `engine.event`), the
-`Decider.decide`/`Applier.apply` split (`architecture.md §3.1`) — `Decider` only ever reads
-`Flow.stack()`, `Applier` owns every push/rewrite/pop of the `PlanningFrame` — and the `Engine`
-facade (`EngineImpl`) composing them into `reduce`, `viewFor` (first-pass, non-redacting), and
-`legalCommands` (derived by trying each candidate command through `decide` itself, so offer and
-accept can never drift apart). A 2-command replay (`Pass(Kerrigan)`, `Pass(Raynor)`) folds back to
-the round-start flow state, proving the stack's push-then-pop round trip.
+- **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
+- **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
+  `CatalogExporter`, and the `GameStateBuilder` test fixture. See `architecture.md §4`/`§11`.
+- **M2** — `Engine` facade, the `Decider.decide`/`Applier.apply` split, and the flow stack proven
+  end-to-end on a trivial `Pass` order. See `architecture.md §3.1`/`§5`.
+- **M3** — Planning Phase (`PLAN-BG-*`) and the view projector's first real redaction. Also added
+  `PLAN-BG-015` (order-token cap), baked `type`/`special` into `OrderId`, and replaced
+  `Order.stackIndex` with `orderStacks` list order — all reflected directly in `architecture.md
+  §4`/`§6`, not just here.
+- **M4.1** — catalog cost data + the resource-payment core (`CORE-BG-100`–`150`, `RES-BG-*`).
+- **M4.2** — `ExecutionFrame` and the bare `ExecuteOrder` turn cycle (`EXEC-BG-010/020/030/040/080`).
+- **M4.3** — the Event-card option, later split into `RevealOrder`/`ExecuteOrder`/
+  `TakeEventCardOption` and `OrderRevealed`/`OrderReturned`/`ExecutionTurnAdvanced` events.
+  Obstruction (`EXEC-BG-070`) was dropped and deferred to a new **M4.7**, since it needs a
+  command-less engine-driven transition that doesn't fit the current facade shape.
 
-M3 retired that scaffold `Pass` and spent the same machinery on the real Planning Phase
-(`PLAN-BG-*`): `Command.PlaceOrder(player, type, planet)`, `Event.OrderPlaced`, and
-`OrderPlacementQuery` (`engine.query`) for friendly-presence-or-adjacency legality
-(`CORE-BG-030`/`CORE-BG-050`). One state-model gap surfaced and was resolved with the user before
-implementation: `OrderType` is baked into `OrderId` (`OrderId(owner, type, index)`), mirroring
-`UnitId`, rather than a separate `Order.type` field — `architecture.md §4`/`§6` were updated to
-match. `PlanningFrame.pending` is the flattened `turnOrder × 4` schedule (`PLAN-BG-010`/`020`),
-consumed one placement at a time; `Decider` derives each `OrderId`'s index and the placed order's
-`stackIndex` (`PLAN-BG-050`/`080`) as pure functions of existing state, never a minted counter.
-M3 is also the first real exercise of redaction (`architecture.md §6`): `engine.view` gained
-`RedactedOrder`/`RedactedEvent`/`EventRedactor` and a rewritten `PlayerView`, hiding a face-down
-order's type **uniformly for every viewer, including its own owner** — a deliberate, confirmed
-reading of `PLAN-BG-060`'s "may not be looked at by any player." An 8-command replay (two players,
-four clockwise cycles each) closes the Planning Phase's flow stack back to empty, proving the
-round's turn-taking end to end.
+**For the full rule-by-rule history, every gap/correction, and the design rationale behind each
+M4 sub-milestone, read `m4-build-order-plan.md` — it is the source of truth for that detail, not
+this file.** `implementation-plan.md`'s M4 section carries the condensed, current-state version of
+the same sub-milestone list (M4.1–M4.7).
 
-A post-M3 fix closed a gap the milestone shipped with: nothing capped how many orders of one
-type a player could place, so a player could place more Build orders than the two physical
-tokens a Faction Sheet provides. `reference/rules.md` had no rule ID for this at all — per-faction
-token counts are physical component data, explicitly out of scope for that file — so the fix
-added a new rule, `PLAN-BG-015` (the general cap; the specific counts live as catalog data,
-`Catalog.normalOrderTokenCounts`/`specialOrderTokenCounts`, `engine.catalog`), and finally wired
-`Catalog` into `Engine`/`Decider` (`EngineImpl(Catalog)`, `Decider.decide(state, catalog,
-command)`) as architecture.md §11 had already specified but M1–M3 never actually did.
-
-A follow-up then baked special/normal into `OrderId` itself (`OrderId(owner, type, special,
-index)`), the same reasoning that already bakes `type` in: a special Build token is a physically
-distinct piece from a normal one, not a mutable flag on a shared one. This is model-only —
-`Command.PlaceOrder` has no way to request a special order yet, so `Decider` always mints
-`special = false`; real special-order placement and the R&D-module prerequisite (`SPO-BG-020`/
-`SPO-BW-025`) stay M10/M12 scope, unaffected by this shape change. Redaction needed zero changes:
-`RedactedOrder`/`EventRedactor` already drop the whole `OrderId` beyond `.owner()`, so `special`
-is hidden for free, exactly like `type` already is.
-
-A second follow-up asked why `Event.OrderPlaced` needed to carry a `stackIndex` at all, since
-placement is always a top-of-stack append (`PLAN-BG-050`/`PLAN-BG-080`), never an insertion or
-reorder — confirmed against every rule that touches stacking or top-of-stack execution
-(`EXEC-BG-020/030/070/080`, `BTL-BG-020`) and against Brood War, which never reorders or inserts
-mid-stack either. The answer: it shouldn't be a computed/stamped value at all. `GameState` gained
-`orderStacks: Map<PlanetId, List<OrderId>>` (bottom-to-top per planet), so placing an order is a
-pure append with no height computation; `Order`, `Event.OrderPlaced`, `RedactedOrder`, and
-`RedactedEvent.OrderPlaced` all drop `stackIndex`, with position now implicit in list order. This
-exactly mirrors the shape `PlayerView` had already independently arrived at for its own redacted
-projection, so the view projector's old grouping/sorting logic collapses to a direct per-planet
-map. `Order` itself was deliberately *not* deleted despite shrinking to `{id, planet}` — Brood
-War's Special Order Pool (`SPO-BW-035`/`REGR-BW-105`, M10/M12) will need a second named location
-for executed special orders, the same shape `EventCard`/`EventCardLocation` already solves, so
-`Order` stays alive as the natural place for `planet` to generalize into `location` at that
-milestone, rather than resurrecting the entity from scratch. Placing an order still stacks
-exactly the same regardless (`SPO-BW-025` places special orders into the same per-planet stack as
-normal ones); only what happens to a token *after* it executes is new BW scope, untouched by this
-change.
-
-`./gradlew verify` was green (52 tests) with the rule-coverage dashboard at **10/346** rule IDs
-implemented and tested (`PLAN-BG-010/015/020/030/040/050/060/080`, `CORE-BG-030/050`) at the close
-of M3 — the first real movement off zero, per the milestone workflow below.
-
-**M4.2 — ExecutionFrame skeleton & bare order execution** (`EXEC-BG-010/020/030/040/080`; full
-detail and rationale in `m4-build-order-plan.md`, run out of sequence relative to M4.1 since the
-two sub-milestones are independent and M4.1 needs a real per-faction cost source not yet on hand)
-is done. `Frame` gained `ExecutionFrame(current: PlayerId)` — a cursor-only record per
-`architecture.md §5`'s already-stated intent, with "who still has orders" answered by a new pure
-query (`engine.query.ExecutionTurnQuery`) over `GameState.orders`, never a stored roster. This also
-closed Gap 1 the M4 planning doc flagged — `Flow.stack()` no longer goes empty once all 8
-placements are done, instead of violating `GameState`'s own "root frame is always present"
-invariant — though the first cut of that fix had its own bug, corrected below.
-`Command.ExecuteOrder(player, order)` and `Event.OrderExecuted(order, planet)` round out the Execution Phase's turn cycle
-(`EXEC-BG-010` turn order, `EXEC-BG-020` top-of-stack-only, `EXEC-BG-030` reveal-and-return);
-`Decider` also gained a `Rejection.WrongPhase` check on both `PlaceOrder` and `ExecuteOrder` now
-that two frame shapes coexist on the stack (`Decider.expectedPlacer`'s old hard cast to
-`PlanningFrame` would otherwise throw once an `ExecutionFrame` is on top — flagged as a risk in the
-M4 planning doc and fixed here). `EXEC-BG-080` ("never obstructed once all four orders are
-executed") falls out of `ExecutionTurnQuery.nextTurn`'s cycle skipping any player with zero orders
-left at all; `EXEC-BG-070`'s real obstruction (orders remaining but none reachable) stays M4.3
-scope, deliberately unhandled here — this milestone's own fixture
-(`GameStateFixtures.twoPlayerExecutionPhase`) keeps every order on its owner's own planet stack
-precisely so no test scenario needs it yet. `EXEC-BG-040` ("passing is not allowed") holds by
-construction: `Command` has no Pass/skip variant during Execution at all. Executing an order is
-the second structurally distinct kind of event redaction, and the opposite of M3's: `EXEC-BG-030`
-means executing *reveals* the order, so `RedactedEvent.OrderExecuted` exposes owner, type, and
-planet in full to every viewer, unlike the face-down `RedactedEvent.OrderPlaced`.
-
-`./gradlew verify` was green (68 tests) and the rule-coverage dashboard reported **17/346** rule
-IDs implemented and tested (adding `EXEC-BG-010/020/030/040/080` and the two phase-gating rules
-`Decider` needed, `RND-BG-030/040`, to M3's ten) at the initial close of M4.2.
-
-A follow-up fix then corrected that Gap 1 fix itself: it had put the Planning→Execution judgment
-call inside `Applier.applyOrderPlaced` — folding the round's last `Event.OrderPlaced` made
-`Applier` itself notice `pending.isEmpty()` and push the `ExecutionFrame`, with no event actually
-telling a client the phase had changed. This violates `architecture.md §3.1`'s own standard: *"an
-event is both the fact that changes state and the fact a client is told... never an
-implementation artifact like 'stack frame pushed'"* — `OrderPlaced`'s domain meaning is "a player
-placed an order", not "Execution began". The fix: `decide` now checks whether a placement is the
-round's last (the current `PlanningFrame.pending` has exactly one slot left) and, if so, emits a
-new `Event.ExecutionPhaseBegan(firstPlayer)` alongside `Event.OrderPlaced` — the judgment call
-`decide` is supposed to make by reading state, per §3.1 — and `Applier.applyOrderPlaced` now only
-ever advances the `PlanningFrame`'s pending schedule, never pushing `ExecutionFrame` itself; a new
-`applyExecutionPhaseBegan` does that one purely mechanical rewrite instead.
-`RedactedEvent.ExecutionPhaseBegan`/`EventRedactor` expose it fully to every viewer, same as
-`OrderExecuted` — whose turn it is to execute first is always public. Not a cascade: `decide`
-computes this purely from pre-command state, independent of folding any prior event in the same
-list, so `EngineImpl.reduce`'s existing "fold a `List<Event>` in order" loop already supports it
-with no facade change. A second, structurally identical instance of the same anti-pattern — the
-very first `Event.OrderPlaced` fold, from a genuinely empty flow stack, silently pushes the
-first-ever `PlanningFrame` with no announcing event — was deliberately left unfixed: it recurs not
-just once at game start (M6 Setup) but after every Regrouping Phase (M5/M6, once per round), so
-it needs a real Setup/Regrouping design before inventing that event, not a guess now. Tracked in
-`m4-build-order-plan.md`'s Gap 1 section for M5/M6 to pick up.
-
-`./gradlew verify` is green (71 tests) and the rule-coverage dashboard still reports **17/346**
-rule IDs implemented and tested — this fix reuses `RuleId.EXEC_BG_010` rather than adding a new
-ID.
-
-**M4.1 — Catalog cost data & the resource-payment core** (`CORE-BG-100`–`150`, `RES-BG-010`–`100`;
-full detail in `m4-build-order-plan.md`) is now done, closing out in two commits. The first shipped
-just the catalog-data half: real per-faction unit/worker/transport/base/building/module costs
-(`Cost`, `Faction`, `WorkerDef`, `TransportDef`, `BaseDef`, `BuildingDef`/`BuildingDefId`,
-`ModuleDef`/`ModuleDefId`, `UnitDef` grown to carry `faction`/`cost`/`componentCount`) — deliberately
-incomplete, per its own commit message, since it cited zero `RES-BG-*`/`CORE-BG-1xx` rule IDs. This
-second pass adds the rest: a new `ResourceCardDef` (`ResourceType` + printed `capacity`,
-`CORE-BG-100`/`110`/`120`) and two new `Catalog` fields — `resourceCards`, keyed directly by
-`engine.state.ResourceCardId.AreaResourceCardId` rather than a fresh catalog-only `*DefId` (that id
-already names fixed, printed-per-copy-of-the-game identity, the same category `PlanetDef` uses, so
-a duplicate-shape key would buy nothing), and `permanentResources`, a generic (not per-`Faction`)
-`PVector` of two entries (`CORE-BG-150`) — since `Player` has no `faction` field yet (M6), the same
-deferral category as `UNIT-BG-030`'s stub formula. `engine.query.ResourcePaymentQuery` mirrors
-`OrderPlacementQuery`'s house style: `availableResourceCards` (`RES-BG-030`), `capacityOf`
-(`RES-BG-110`), and `classify` — the force-mine classifier, keyed off however many workers a
-player already has `working` on a card (`RES-BG-040`, since an earlier command this round may have
-parked some there) plus the proposed additional workers, against the card's `Depletion`. A second
-force mine — whether in the same command as the first (`RES-BG-100`) or a later one (`RES-BG-090`)
-— folds identically. A new `engine.reduce.ResourcePaymentApplier` holds the event-free "pay N
-resources" fold primitive — deliberately *not* a method on `Applier` itself, since `Applier`'s own
-contract is one public method per `Event` case and this folds no event of its own (M4.1 adds no new
-`Frame`/`Command`/`Event`, per `m4-build-order-plan.md`'s scope boundary); M4.5 will call it from
-inside its own future construction-command event folds. `GameStateBuilder` gained `depleteArea` to
-let tests start a fixture with an area already `PARTIALLY_DEPLETED`.
-
-`./gradlew verify` is green (88 tests) and the rule-coverage dashboard now reports **33/346** rule
-IDs implemented and tested, adding all of `CORE-BG-100`–`150` and `RES-BG-010`–`100` to M3/M4.2's
-seventeen.
-
-A follow-up fix then corrected a §3.1 violation the milestone shipped with (`m4-build-order-plan.md`'s
-Gap 3): as first written, `ResourcePaymentApplier.applyResourcePayment` called
-`ResourcePaymentQuery.classify` itself, per card, inside the fold — rule evaluation running on
-`apply`'s side of the split, the same anti-pattern Gap 1's correction had already fixed once for
-Planning→Execution. The fix didn't need to wait for M4.5's real construction command after all:
-the primitive now takes a `Map<ResourceCardId, ResourcePaymentQuery.CardPayment>` — each card's
-already-decided `additionalWorkers` count plus a new `LegalPaymentOutcome` (`NORMAL`/
-`SINGLE_FORCE_MINE`/`DOUBLE_FORCE_MINE_FULL_DEPLETE`, deliberately no `ILLEGAL` member) — instead
-of a raw worker-count map plus `Catalog`, and never calls `classify`. Baking "already legal" into
-the parameter type itself (the same move `OrderId` already made for type/special) means the fold's
-switch is exhaustive over exactly the three foldable outcomes with no default/defensive throw,
-rather than a structurally-unreachable `ILLEGAL` case kept "just in case." Both new types live in
-`engine.query.ResourcePaymentQuery`, not `engine.reduce`, preserving the package dependency
-direction — M4.5's future `decide` will build a `CardPayment` per card from its own `classify` call
-and hand the map to this primitive. `ResourcePaymentApplierTest`'s four apply-fold tests now
-hardcode each scenario's `CardPayment` rather than relying on the primitive to classify internally,
-which is a truer apply-fold test per this file's own layered-testing convention. `./gradlew verify`
-stays green (88 tests, same count — no new events or rule IDs, this was a fold-primitive reshape
-only); rule coverage is unchanged at 33/346. M4.5 still owns the real refusal path (`decide`
-refusing a command outright when a card classifies `ILLEGAL`) and the event that will carry the
-per-card outcome map — neither exists until a real construction command does.
-
-**M4.3 — Event-card option & obstruction** (`EXEC-BG-050/060/070`; full detail in
-`m4-build-order-plan.md`) is done. `Command.TakeEventCardOption(player, order: Optional<OrderId>)`
-is the voluntary alternative to `ExecuteOrder`: `order` names the specific top-of-stack order being
-forfeited instead of executed (`EXEC-BG-050`) — its token still returns to the play area exactly
-like execution does (removed from `orders`, popped off its planet's stack), since otherwise that
-order would block the round from ever closing, but its type is never revealed to any viewer, unlike
-a real execution. `order` is empty exactly for `EXEC-BG-070`'s obstructed, involuntary form —
-`engine.query.ExecutionTurnQuery` gained `isObstructed` (a player has orders left but none
-top-of-stack); `decide` refuses a present-but-buried order the same way `ExecuteOrder` does
-(`Rejection.OrderNotExecutable`) and refuses an absent order when the player isn't actually
-obstructed (`Rejection.NotObstructed`, new). `Event.EventCardDrawn(player, card, returnedOrder,
-next)` is a **deterministic pop** off `GameState.eventDeck` (Decision 4: the deck isn't shuffled
-until M6's Setup, so this revises M4's original "first RNG draw" framing), filing `card` into
-`EventCardLocation.DrawnUnread(player)` (already modeled since M1, reused rather than reinvented).
-`EngineImpl.legalCommands` tries every one of a player's orders as the voluntary form plus the
-no-order form unconditionally — the same "offer everything, let `decide` filter" house style as
-`legalPlaceOrders`/`legalExecuteOrders` — so an obstructed player is naturally offered only the
-no-order draw, and a player with a reachable order is offered *both* `ExecuteOrder` and the
-voluntary draw for it (`EXEC-BG-040`'s "passing is not allowed" still holds: neither is a no-op).
-
-This milestone also closed a gap M4.2 shipped with and left deliberately deferred
-(m4-build-order-plan.md's Gap-1 sibling): `Applier.applyOrderExecuted` called
-`ExecutionTurnQuery.nextTurn` — a `EXEC-BG-010`/`080` rule evaluation — directly inside the fold,
-the same §3.1 anti-pattern Gap 1 and Gap 3 had already been fixed for elsewhere. Rather than
-compounding the same violation into the new `EventCardDrawn` fold, `ExecutionTurnQuery.nextTurn`
-gained a `removing: Optional<OrderId>` parameter so `decide` can compute "who's next" against the
-*pre-fold* state (treating the order this command is about to remove as already gone — a pure
-read, no mutation needed) and stamp the result on the event as a new `next: PlayerId` field, on
-both `Event.OrderExecuted` and `Event.EventCardDrawn`. `Applier` now only ever installs `next`
-verbatim (`withExecutionFrameCurrent`), never recomputing it — proven by apply-fold tests that
-deliberately supply a `next` value `decide` would never actually produce, confirming `Applier`
-performs no independent computation. `RedactedEvent.OrderExecuted`/`RedactedEvent.EventCardDrawn`
-now expose `next` too, since whose turn is next is always public (`EXEC-BG-010`), the same
-precedent `ExecutionPhaseBegan` already set. `RedactedEvent.EventCardDrawn` otherwise stays
-opaque — the drawn card's identity and whether an order was forfeited to draw it are hidden from
-every viewer, including the drawer, the second structurally distinct kind of hidden information
-after the face-down `OrderPlaced`.
-
-`PlayerView` also redacts `DrawnUnread` Event cards now, closing the gap its own M3 javadoc had
-flagged ("out of scope until the milestone that actually needs to hide them"): a new
-`drawnEventCardCounts: PMap<PlayerId, Integer>` field replaces raw card identity with a per-holder
-count, uniformly for every viewer including the holder — the same "hidden from its own owner too"
-treatment `RedactedOrder` established for face-down orders. `GameState.eventDeck`'s remaining
-composition/order stays exposed verbatim in `PlayerView`, a deliberate scope line: no `EXEC-BG-*`
-rule cites deck-order secrecy, only the drawn card itself (`EXEC-BG-060`).
-
-`./gradlew verify` is green (103 tests) and the rule-coverage dashboard now reports **36/346** rule
-IDs implemented and tested, adding `EXEC-BG-050/060/070` to M3/M4.1/M4.2's thirty-three.
-
-A follow-up then corrected a conflation M4.2/M4.3 shipped with, caught before any `BuildFrame`
-code exists: `EXEC-BG-030` describes three distinct facts — a top-of-stack order is **revealed**
-(its type becomes known), **executed** (the type-specific ability resolves), and **returns to the
-play area** (removed from `orders`/`orderStacks`, handing the turn to the next player) — that
-`Event.OrderExecuted`/`Event.EventCardDrawn` collapsed into one atomic event per command. Harmless
-while "execute" was a no-op stub, but M4.4's own planning doc already says `Frame.BuildFrame` is
-"pushed by `Event.OrderExecuted`" — the same event that, as shipped, also removed the order and
-advanced `Frame.ExecutionFrame.current` in the same fold. Left as-is, the instant a Build order is
-revealed, `ExecutionFrame.current` would already point at the next player while the revealing
-player's `BuildFrame` sat open with unresolved sub-steps, letting two players' turns interleave —
-exactly what `EXEC-BG-010`/`030` don't permit. The fix: `Event.OrderExecuted` is retired in favor
-of three events — `Event.OrderRevealed(order, planet)`, `Event.OrderReturned(order, planet)`, and
-`Event.ExecutionTurnAdvanced(next)` — and `Event.EventCardDrawn` slims to `(player, card)`. Today,
-with no order type carrying real execution content yet, `decideExecuteOrder` still emits all three
-in one command (`[OrderRevealed, OrderReturned, ExecutionTurnAdvanced]`); `decideTakeEventCardOption`
-emits `[EventCardDrawn, ExecutionTurnAdvanced]` for the obstructed form and `[OrderRevealed,
-EventCardDrawn, OrderReturned, ExecutionTurnAdvanced]` for the voluntary form — a
-behavior-preserving shape change, not new game logic. `EventCardDrawn` is one shared event type
-reused identically for both the obstructed (`EXEC-BG-070`) and voluntary (`EXEC-BG-050`) draws,
-directly fulfilling this file's own "Event granularity" convention below (the `next` field
-duplication between the old `OrderExecuted`/`EventCardDrawn` was exactly the evidence that
-convention already named). A resolved side question: a voluntarily-discarded order's type is now
-public too — `OrderRevealed` fires uniformly whether an order goes on to be genuinely executed or
-discarded for a card, matching `EXEC-BG-050`'s literal wording ("Instead of executing a *revealed*
-order's ability..."), rather than staying opaque forever as the original `EventCardDrawn` had it.
-`Applier` gains `applyOrderRevealed` (inert today — the explicit seam for a future conditional
-`BuildFrame` push once that exists), `applyOrderReturned`/`applyExecutionTurnAdvanced` (both reuse
-the pre-existing `removeOrderToken`/`withExecutionFrameCurrent` helpers verbatim), and a shrunk
-`applyEventCardDrawn`. No `RuleId` was added, removed, or renumbered — every existing
-`EXEC-BG-*`/`RND-BG-*` citation is reused, just from different call sites.
-
-`./gradlew verify` is green (105 tests) and the rule-coverage dashboard is unchanged at **36/346**
-rule IDs implemented and tested — this was a pure event-shape correction, not new rule coverage.
-
-A further follow-up then corrected the *commands*, not just the events: the event-split fix above
-still let `decideExecuteOrder`/`decideTakeEventCardOption` emit reveal bundled atomically with
-return-and-advance in one command, which would have silently broken M4.4's own plan — the instant
-a Build order is revealed and its `BuildFrame` pushed, that same command would already return the
-order and advance the turn, closing the frame before it could ever hold open across
-`PassBuildStep`/construction commands. `reference/rules.md` itself already treats reveal as a
-distinct prior step (`EXEC-BG-050`: "instead of executing a *revealed* order's ability..."). The
-fix: `Command.RevealOrder(player, order)` is now the mandatory first command each Execution-Phase
-turn, legal only when nothing is already revealed for the player and only for their own
-top-of-stack order; it emits just `Event.OrderRevealed`. `Command.ExecuteOrder`/
-`Command.TakeEventCardOption` no longer reveal at all — both are legal only when their named
-`order` is exactly the one already revealed, refused with a new `Rejection.OrderNotRevealed`
-otherwise, and now emit only the return-and-advance (plus the draw, for the Event-card option).
-`Frame.ExecutionFrame` grew a `revealed: Optional<OrderId>` field as the gate `Applier` installs
-on `OrderRevealed` and clears on `ExecutionTurnAdvanced`; since `java.util.Optional` isn't
-`Serializable`, `ExecutionFrame` picked up the same serialization-proxy pattern `Planet`/
-`ResourceCard` already use rather than weakening the field's type.
-
-Obstruction (`EXEC-BG-070`) was dropped in the same pass, not just disabled: `Rejection.
-NotObstructed`, `ExecutionTurnQuery.isObstructed`/`hasRemainingOrders`, `TakeEventCardOption`'s
-`Optional<OrderId>` no-order form, `EngineImpl.legalTakeEventCardOptions`'s unconditional no-order
-probe, the obstructed test fixture, and every test exercising any of it are all removed rather
-than patched. The reason: once `RevealOrder` is required first, an obstructed player (no order of
-theirs top-of-stack) has no legal command at all — modeling "the engine acts on its own, no
-command involved" properly needs `reduce`/`decide`/`apply` to permit some form of engine-driven,
-command-less looping (potentially cascading across several obstructed players in a row), a real
-facade/architecture change that doesn't belong bolted onto a command-shape fix. This is tracked as
-a new sub-milestone, `M4.7 — Obstruction & forced draw` (`m4-build-order-plan.md`), appended after
-the already-planned M4.4–M4.6, rather than guessed at here.
-
-`./gradlew verify` is green (108 tests) and the rule-coverage dashboard now reports **35/346** rule
-IDs implemented and tested — a deliberate regression from 36 (`EXEC-BG-070` stays defined in
-`reference/rules.md`, just unimplemented again until M4.7 lands), not new coverage.
+**Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
+ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of
+this doc's last snapshot.
 
 ## Tech stack (decided)
 
