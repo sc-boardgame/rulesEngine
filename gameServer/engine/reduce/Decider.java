@@ -7,6 +7,7 @@ import engine.event.Event;
 import engine.query.ExecutionTurnQuery;
 import engine.query.OrderPlacementQuery;
 import engine.rules.RuleId;
+import engine.state.EventCardId;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.Order;
@@ -14,6 +15,7 @@ import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.PlayerId;
 import java.util.List;
+import java.util.Optional;
 import org.pcollections.PVector;
 
 /**
@@ -40,6 +42,7 @@ public final class Decider {
         return switch (command) {
             case Command.PlaceOrder place -> decidePlaceOrder(state, catalog, place);
             case Command.ExecuteOrder execute -> decideExecuteOrder(state, execute);
+            case Command.TakeEventCardOption take -> decideTakeEventCardOption(state, take);
         };
     }
 
@@ -105,7 +108,10 @@ public final class Decider {
     /**
      * {@code RuleId.EXEC_BG_010} (must be the Execution Phase, and {@code execute.player()}'s
      * turn) then {@code RuleId.EXEC_BG_020} ({@code execute.order()} must belong to {@code
-     * execute.player()} and currently be the visible, top-of-stack token on its planet).
+     * execute.player()} and currently be the visible, top-of-stack token on its planet). Also
+     * computes the round's next actor via {@code ExecutionTurnQuery.nextTurn} (treating
+     * {@code id} as already gone) and stamps it on the event — {@code decide}, not
+     * {@code Applier}, judges "who's next" (architecture.md §3.1).
      */
     private static DecideOutcome decideExecuteOrder(GameState state, Command.ExecuteOrder execute) {
         PVector<Frame> stack = state.flow().stack();
@@ -121,7 +127,42 @@ public final class Decider {
             return new DecideOutcome.Refused(new Rejection.OrderNotExecutable(id, RuleId.EXEC_BG_020));
         }
         Order order = state.orders().get(id);
-        return new DecideOutcome.Decided(List.of(new Event.OrderExecuted(id, order.planet())));
+        PlayerId next = ExecutionTurnQuery.nextTurn(state, executionFrame.current(), Optional.of(id));
+        return new DecideOutcome.Decided(List.of(new Event.OrderExecuted(id, order.planet(), next)));
+    }
+
+    /**
+     * Same {@code RuleId.EXEC_BG_010} phase/turn guard as {@code decideExecuteOrder}, then either
+     * {@code RuleId.EXEC_BG_020} — {@code take.order()}, when present, must belong to
+     * {@code take.player()} and currently be top-of-stack, the voluntary form ({@code
+     * EXEC-BG-050}) — or {@code RuleId.EXEC_BG_070} — an absent order is legal only when {@code
+     * take.player()} is genuinely obstructed. Drawing itself is always legal once those checks
+     * pass: the deck running out (Galactic Conquest's {@code VAR-BG-030} reshuffle) is variant/M12
+     * scope, out of reach within M4. Also computes the round's next actor the same way
+     * {@code decideExecuteOrder} does (treating {@code order}, if present, as already gone) and
+     * stamps it on the event.
+     */
+    private static DecideOutcome decideTakeEventCardOption(GameState state, Command.TakeEventCardOption take) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.ExecutionFrame executionFrame)) {
+            return new DecideOutcome.Refused(new Rejection.WrongPhase(RuleId.RND_BG_040));
+        }
+        if (!executionFrame.current().equals(take.player())) {
+            return new DecideOutcome.Refused(
+                    new Rejection.NotYourTurn(executionFrame.current(), take.player(), RuleId.EXEC_BG_010));
+        }
+        Optional<OrderId> order = take.order();
+        if (order.isPresent()) {
+            OrderId id = order.get();
+            if (!id.owner().equals(take.player()) || !ExecutionTurnQuery.isTopOfStack(state, id)) {
+                return new DecideOutcome.Refused(new Rejection.OrderNotExecutable(id, RuleId.EXEC_BG_020));
+            }
+        } else if (!ExecutionTurnQuery.isObstructed(state, take.player())) {
+            return new DecideOutcome.Refused(new Rejection.NotObstructed(take.player(), RuleId.EXEC_BG_070));
+        }
+        EventCardId card = state.eventDeck().get(0);
+        PlayerId next = ExecutionTurnQuery.nextTurn(state, executionFrame.current(), order);
+        return new DecideOutcome.Decided(List.of(new Event.EventCardDrawn(take.player(), card, order, next)));
     }
 
     /**

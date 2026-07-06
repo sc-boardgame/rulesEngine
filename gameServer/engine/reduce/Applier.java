@@ -1,7 +1,9 @@
 package engine.reduce;
 
 import engine.event.Event;
-import engine.query.ExecutionTurnQuery;
+import engine.state.EventCard;
+import engine.state.EventCardId;
+import engine.state.EventCardLocation;
 import engine.state.Flow;
 import engine.state.Frame;
 import engine.state.GameState;
@@ -38,6 +40,7 @@ public final class Applier {
             case Event.OrderPlaced placed -> applyOrderPlaced(state, placed);
             case Event.OrderExecuted executed -> applyOrderExecuted(state, executed);
             case Event.ExecutionPhaseBegan began -> applyExecutionPhaseBegan(state, began);
+            case Event.EventCardDrawn drawn -> applyEventCardDrawn(state, drawn);
         };
     }
 
@@ -104,28 +107,64 @@ public final class Applier {
     /**
      * Removes the executed order from {@code GameState.orders} and pops it off {@code planet}'s
      * stack in {@code orderStacks} ({@code RuleId.EXEC_BG_030}: the token "returns to the play
-     * area", revealing the next order below), then advances the {@code Frame.ExecutionFrame}'s
-     * {@code current} to the next player in {@code Flow.turnOrder} who still has orders left
-     * ({@code RuleId.EXEC_BG_010}/{@code RuleId.EXEC_BG_080} — via {@code
-     * ExecutionTurnQuery.nextTurn}, evaluated against the state with this order already removed).
+     * area", revealing the next order below), then installs {@code event.next()} as
+     * {@code Frame.ExecutionFrame.current} — {@code decide} already computed "who's next"
+     * ({@code RuleId.EXEC_BG_010}/{@code RuleId.EXEC_BG_080}), so this is a mechanical install,
+     * never a query call (architecture.md §3.1).
      */
     private static GameState applyOrderExecuted(GameState state, Event.OrderExecuted event) {
-        OrderId id = event.order();
-        PlanetId planet = event.planet();
+        GameState afterRemoval = removeOrderToken(state, event.order());
+        return withExecutionFrameCurrent(afterRemoval, event.next());
+    }
 
+    /**
+     * Files {@code event.card()} into {@code GameState.eventCards} at {@code
+     * EventCardLocation.DrawnUnread(event.player())} ({@code RuleId.EXEC_BG_060}), popping it off
+     * the top of {@code eventDeck}. If {@code event.returnedOrder()} is present (the voluntary
+     * form, {@code RuleId.EXEC_BG_050}), also removes that order exactly like
+     * {@link #applyOrderExecuted} does, without revealing its type anywhere. Either way, installs
+     * {@code event.next()} as {@code Frame.ExecutionFrame.current} — already computed by
+     * {@code decide} ({@code RuleId.EXEC_BG_010}/{@code RuleId.EXEC_BG_080}), never recomputed
+     * here — an obstructed player's turn (no order returns) still passes onward
+     * ({@code RuleId.EXEC_BG_070}: "play continues").
+     */
+    private static GameState applyEventCardDrawn(GameState state, Event.EventCardDrawn event) {
+        PVector<EventCardId> newDeck = state.eventDeck().minus(0);
+        PMap<EventCardId, EventCard> newEventCards = state.eventCards().plus(
+                event.card(), new EventCard(event.card(), new EventCardLocation.DrawnUnread(event.player())));
+        GameState afterDraw = withEventDeck(withEventCards(state, newEventCards), newDeck);
+
+        GameState afterOrderReturn = event.returnedOrder()
+                .map(id -> removeOrderToken(afterDraw, id))
+                .orElse(afterDraw);
+
+        return withExecutionFrameCurrent(afterOrderReturn, event.next());
+    }
+
+    /**
+     * Removes {@code id} from {@code GameState.orders} and pops it off its planet's
+     * {@code orderStacks} entry — the token "returns to the play area", revealing the next order
+     * below (if any). Shared by {@code OrderExecuted} ({@code RuleId.EXEC_BG_030}) and the
+     * Event-card option's voluntary form ({@code RuleId.EXEC_BG_050}).
+     */
+    private static GameState removeOrderToken(GameState state, OrderId id) {
+        PlanetId planet = state.orders().get(id).planet();
         PMap<OrderId, Order> newOrders = state.orders().minus(id);
         PVector<OrderId> existingStack = state.orderStacks().get(planet);
         PVector<OrderId> updatedStack = existingStack.minus(existingStack.size() - 1);
         PMap<PlanetId, PVector<OrderId>> newOrderStacks = state.orderStacks().plus(planet, updatedStack);
+        return withOrderStacks(withOrders(state, newOrders), newOrderStacks);
+    }
 
-        GameState afterRemoval = withOrderStacks(withOrders(state, newOrders), newOrderStacks);
-
-        Frame.ExecutionFrame executionFrame = (Frame.ExecutionFrame) state.flow().stack().get(0);
-        PlayerId next = ExecutionTurnQuery.nextTurn(afterRemoval, executionFrame.current());
+    /**
+     * Installs {@code next} as {@code Frame.ExecutionFrame.current}, replacing whatever frame is
+     * currently on top. {@code decide} is always the one that computed {@code next} (architecture.md
+     * §3.1); this is purely mechanical, never re-deriving it via a query.
+     */
+    private static GameState withExecutionFrameCurrent(GameState state, PlayerId next) {
         PVector<Frame> newStack = state.flow().stack().with(0, new Frame.ExecutionFrame(next));
-
         Flow flow = state.flow();
-        return withFlow(afterRemoval, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
+        return withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
 
     /** The flattened, repeating clockwise cycle of every placement in the round ({@code RuleId.PLAN_BG_020}). */
@@ -191,6 +230,42 @@ public final class Applier {
                 state.resourceCards(),
                 state.eventCards(),
                 state.eventDeck());
+    }
+
+    private static GameState withEventCards(GameState state, PMap<EventCardId, EventCard> eventCards) {
+        return new GameState(
+                state.flow(),
+                state.rng(),
+                state.ruleset(),
+                state.players(),
+                state.planets(),
+                state.routes(),
+                state.units(),
+                state.orders(),
+                state.orderStacks(),
+                state.bases(),
+                state.transports(),
+                state.resourceCards(),
+                eventCards,
+                state.eventDeck());
+    }
+
+    private static GameState withEventDeck(GameState state, PVector<EventCardId> eventDeck) {
+        return new GameState(
+                state.flow(),
+                state.rng(),
+                state.ruleset(),
+                state.players(),
+                state.planets(),
+                state.routes(),
+                state.units(),
+                state.orders(),
+                state.orderStacks(),
+                state.bases(),
+                state.transports(),
+                state.resourceCards(),
+                state.eventCards(),
+                eventDeck);
     }
 
     private static GameState withRng(GameState state, Rng rng) {

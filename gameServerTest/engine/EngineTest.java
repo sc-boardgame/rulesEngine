@@ -10,6 +10,7 @@ import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.rules.RuleId;
+import engine.state.EventCardId;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
@@ -26,6 +27,7 @@ import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
@@ -75,7 +77,8 @@ class EngineTest {
         for (GameState state : List.of(
                 GameStateFixtures.twoPlayerRoundStart(),
                 GameStateFixtures.twoPlayerMidGame(),
-                GameStateFixtures.twoPlayerExecutionPhase())) {
+                GameStateFixtures.twoPlayerExecutionPhase(),
+                GameStateFixtures.twoPlayerObstructedExecutionPhase())) {
             for (PlayerId player : List.of(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)) {
                 List<Command> offered = engine.legalCommands(state, player);
                 Set<Command> offeredSet = new HashSet<>(offered);
@@ -96,30 +99,56 @@ class EngineTest {
                 }
 
                 for (OrderId id : state.orders().keySet()) {
-                    Command candidate = new Command.ExecuteOrder(player, id);
-                    if (!offeredSet.contains(candidate)) {
-                        assertInstanceOf(ReduceResult.Refused.class, engine.reduce(state, candidate),
+                    Command executeCandidate = new Command.ExecuteOrder(player, id);
+                    if (!offeredSet.contains(executeCandidate)) {
+                        assertInstanceOf(ReduceResult.Refused.class, engine.reduce(state, executeCandidate),
                                 "a command legalCommands did not offer must not be accepted by reduce");
                     }
+
+                    Command drawCandidate = new Command.TakeEventCardOption(player, Optional.of(id));
+                    if (!offeredSet.contains(drawCandidate)) {
+                        assertInstanceOf(ReduceResult.Refused.class, engine.reduce(state, drawCandidate),
+                                "a command legalCommands did not offer must not be accepted by reduce");
+                    }
+                }
+
+                Command noOrderDrawCandidate = new Command.TakeEventCardOption(player, Optional.empty());
+                if (!offeredSet.contains(noOrderDrawCandidate)) {
+                    assertInstanceOf(ReduceResult.Refused.class, engine.reduce(state, noOrderDrawCandidate),
+                            "a command legalCommands did not offer must not be accepted by reduce");
                 }
             }
         }
     }
 
     /**
-     * {@code RuleId.EXEC_BG_040}: passing is not allowed. {@code Command} has no Pass/skip variant
-     * during the Execution Phase at all, so a player with an executable order is offered nothing
-     * but that order — there is no legal way to decline it.
+     * {@code RuleId.EXEC_BG_040}: passing is not allowed — {@code Command} has no bare Pass/skip
+     * variant during the Execution Phase, so a player with an executable order is offered no true
+     * no-op. {@code RuleId.EXEC_BG_050}'s Event-card option is a legitimate alternative to
+     * executing, though (M4.3), so both shapes are offered for the same order.
      */
     @Test
-    void legalCommandsNeverOffersAWayToDeclineAnExecutableOrder() {
+    void legalCommandsOffersBothExecutingAndTheEventCardOptionForAnExecutableOrder() {
         GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // current: KERRIGAN, top of CHAR: index 3
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
 
         List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
 
         assertEquals(
-                List.of(new Command.ExecuteOrder(GameStateFixtures.KERRIGAN,
-                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3))),
+                List.of(new Command.ExecuteOrder(GameStateFixtures.KERRIGAN, order),
+                        new Command.TakeEventCardOption(GameStateFixtures.KERRIGAN, Optional.of(order))),
+                offered);
+    }
+
+    /** {@code RuleId.EXEC_BG_070}: an obstructed player is offered only the no-order draw, never a pass. */
+    @Test
+    void legalCommandsOffersOnlyTheDrawWhenObstructed() {
+        GameState state = GameStateFixtures.twoPlayerObstructedExecutionPhase(); // current: KERRIGAN, obstructed
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+
+        assertEquals(
+                List.of(new Command.TakeEventCardOption(GameStateFixtures.KERRIGAN, Optional.empty())),
                 offered);
     }
 
@@ -254,6 +283,43 @@ class EngineTest {
         Frame.ExecutionFrame executionFrame = assertInstanceOf(Frame.ExecutionFrame.class, state.flow().stack().get(0));
         assertEquals(raynor, executionFrame.current(),
                 "nobody has orders left, so the cursor's last hand-off (to Raynor, who just executed) sticks");
+    }
+
+    /**
+     * The M4.3 proof-of-life: Kerrigan's only order sits buried beneath Raynor's on the same
+     * planet stack ({@code GameStateFixtures.twoPlayerObstructedExecutionPhase}). Obstructed
+     * ({@code EXEC-BG-070}), she draws instead of executing; play continues to Raynor, whose
+     * execution reveals Kerrigan's order beneath his, un-obstructing her for her next turn.
+     */
+    @Test
+    void anObstructedPlayerDrawsThenTheirOrderBecomesExecutableOnceUnburied() {
+        GameState state = GameStateFixtures.twoPlayerObstructedExecutionPhase();
+        PlayerId kerrigan = GameStateFixtures.KERRIGAN;
+        PlayerId raynor = GameStateFixtures.RAYNOR;
+        PlanetId char_ = GameStateFixtures.CHAR;
+
+        ReduceResult.Reduced afterDraw = assertInstanceOf(ReduceResult.Reduced.class,
+                engine.reduce(state, new Command.TakeEventCardOption(kerrigan, Optional.empty())));
+        assertEquals(
+                List.of(new Event.EventCardDrawn(kerrigan, new EventCardId(0), Optional.empty(), raynor)),
+                afterDraw.events());
+        Frame.ExecutionFrame afterDrawFrame =
+                assertInstanceOf(Frame.ExecutionFrame.class, afterDraw.state().flow().stack().get(0));
+        assertEquals(raynor, afterDrawFrame.current(), "obstruction still hands the turn onward (EXEC-BG-070)");
+
+        OrderId raynorOrder = new OrderId(raynor, OrderType.BUILD, false, 0);
+        ReduceResult.Reduced afterRaynor = assertInstanceOf(ReduceResult.Reduced.class,
+                engine.reduce(afterDraw.state(), new Command.ExecuteOrder(raynor, raynorOrder)));
+        Frame.ExecutionFrame afterRaynorFrame =
+                assertInstanceOf(Frame.ExecutionFrame.class, afterRaynor.state().flow().stack().get(0));
+        assertEquals(kerrigan, afterRaynorFrame.current(), "Kerrigan's order is now on top, so play returns to her");
+
+        OrderId kerriganOrder = new OrderId(kerrigan, OrderType.BUILD, false, 0);
+        ReduceResult.Reduced afterKerrigan = assertInstanceOf(ReduceResult.Reduced.class,
+                engine.reduce(afterRaynor.state(), new Command.ExecuteOrder(kerrigan, kerriganOrder)));
+
+        assertTrue(afterKerrigan.state().orders().isEmpty());
+        assertTrue(afterKerrigan.state().orderStacks().get(char_).isEmpty());
     }
 
     private static List<PlayerId> ownersOf(GameState state, PlanetId planet) {

@@ -7,6 +7,7 @@ import engine.Engine;
 import engine.EngineImpl;
 import engine.catalog.CatalogFixtures;
 import engine.event.Event;
+import engine.state.EventCardLocation;
 import engine.state.GameState;
 import engine.state.GameStateFixtures;
 import engine.state.OrderId;
@@ -60,5 +61,32 @@ class PlayerViewTest {
                 .orderStacks().get(GameStateFixtures.CHAR).get(0);
 
         assertEquals(new RedactedOrder(fromEvent.owner()), fromView);
+    }
+
+    /**
+     * {@code RuleId.EXEC_BG_060}: a non-owner never sees a {@code DrawnUnread} card's identity —
+     * only an opaque per-holder count. {@code baseTwoPlayerSetup} already seeds Kerrigan with one.
+     */
+    @Test
+    void drawnEventCardsAreExposedOnlyAsOpaqueCountsNeverTheirIdentity() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase();
+
+        PlayerView view = engine.viewFor(state, GameStateFixtures.RAYNOR);
+
+        assertTrue(view.state().eventCards().values().stream()
+                .noneMatch(card -> card.location() instanceof EventCardLocation.DrawnUnread));
+        assertEquals(1, view.drawnEventCardCounts().getOrDefault(GameStateFixtures.KERRIGAN, 0));
+    }
+
+    /** {@code RuleId.EXEC_BG_060}: secret from everyone, including the holder himself. */
+    @Test
+    void theHoldersOwnViewAlsoHidesWhichCardTheyDrew() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase();
+
+        PlayerView view = engine.viewFor(state, GameStateFixtures.KERRIGAN);
+
+        assertTrue(view.state().eventCards().values().stream()
+                .noneMatch(card -> card.location() instanceof EventCardLocation.DrawnUnread));
+        assertEquals(1, view.drawnEventCardCounts().getOrDefault(GameStateFixtures.KERRIGAN, 0));
     }
 }

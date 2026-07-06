@@ -1,9 +1,13 @@
 package engine.view;
 
+import engine.state.EventCard;
+import engine.state.EventCardId;
+import engine.state.EventCardLocation;
 import engine.state.GameState;
 import engine.state.OrderId;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import org.pcollections.HashTreePMap;
 import org.pcollections.PMap;
@@ -15,22 +19,32 @@ import org.pcollections.TreePVector;
  * (architecture.md §6) — not the steady-state client channel, which is redacted events (see
  * {@link EventRedactor}).
  *
- * <p>M3 redacts exactly one thing: face-down order tokens ({@code PLAN-BG-060}) — {@code state}'s
- * {@code orders} and {@code orderStacks} maps are always empty here, and this record's own
- * {@code orderStacks} carries the redacted replacement (every planet's stack, bottom-to-top, as
- * {@link RedactedOrder}s), uniformly for every viewer, including the order's own owner. Every
- * other field of {@code state} (hands, decks, event cards, the seeded {@code Rng}) is exposed
- * verbatim for now; redacting those is out of scope until the milestone that actually needs to
- * hide them (M4's Event-card draws, M6's shuffles, ...).
+ * <p>M3 redacts face-down order tokens ({@code PLAN-BG-060}) — {@code state}'s {@code orders} and
+ * {@code orderStacks} maps are always empty here, and this record's own {@code orderStacks}
+ * carries the redacted replacement (every planet's stack, bottom-to-top, as {@link RedactedOrder}
+ * s), uniformly for every viewer, including the order's own owner. M4.3 adds drawn-but-unread
+ * Event cards ({@code EXEC-BG-060}): {@code state.eventCards()} here never contains a
+ * {@code DrawnUnread} entry (other locations — resolved/discarded cards — are public and stay),
+ * and {@code drawnEventCardCounts} carries the opaque replacement, one count per holder, uniformly
+ * for every viewer including the holder himself (identical treatment to hidden orders). Every
+ * other field of {@code state} (hands, the remaining {@code eventDeck}'s order/composition, the
+ * seeded {@code Rng}) is exposed verbatim for now; redacting those is out of scope until the
+ * milestone that actually needs to hide them (M6's shuffles, ...) — no {@code EXEC-BG-*} rule cites
+ * deck-order secrecy specifically, only the drawn card itself ({@code EXEC-BG-060}).
  */
 public record PlayerView(
         PlayerId player,
         GameState state,
-        PMap<PlanetId, PVector<RedactedOrder>> orderStacks
+        PMap<PlanetId, PVector<RedactedOrder>> orderStacks,
+        PMap<PlayerId, Integer> drawnEventCardCounts
 ) {
 
     public static PlayerView of(GameState state, PlayerId player) {
-        return new PlayerView(player, withoutOrders(state), redactedOrderStacks(state));
+        return new PlayerView(
+                player,
+                withoutDrawnEventCards(withoutOrders(state)),
+                redactedOrderStacks(state),
+                drawnEventCardCounts(state));
     }
 
     private static GameState withoutOrders(GameState state) {
@@ -49,6 +63,46 @@ public record PlayerView(
                 state.resourceCards(),
                 state.eventCards(),
                 state.eventDeck());
+    }
+
+    /** {@code RuleId.EXEC_BG_060}: strips every {@code DrawnUnread} entry; every other location stays, since it's public. */
+    private static GameState withoutDrawnEventCards(GameState state) {
+        PMap<EventCardId, EventCard> visible = HashTreePMap.empty();
+        for (Map.Entry<EventCardId, EventCard> entry : state.eventCards().entrySet()) {
+            if (!(entry.getValue().location() instanceof EventCardLocation.DrawnUnread)) {
+                visible = visible.plus(entry.getKey(), entry.getValue());
+            }
+        }
+        return new GameState(
+                state.flow(),
+                state.rng(),
+                state.ruleset(),
+                state.players(),
+                state.planets(),
+                state.routes(),
+                state.units(),
+                state.orders(),
+                state.orderStacks(),
+                state.bases(),
+                state.transports(),
+                state.resourceCards(),
+                visible,
+                state.eventDeck());
+    }
+
+    /**
+     * {@code RuleId.EXEC_BG_060}'s opaque replacement for {@code DrawnUnread} cards: how many
+     * face-down cards each player currently holds, uniformly for every viewer including the
+     * holder — never which cards, since they're indistinguishable until read.
+     */
+    private static PMap<PlayerId, Integer> drawnEventCardCounts(GameState state) {
+        Map<PlayerId, Integer> counts = new LinkedHashMap<>();
+        for (EventCard card : state.eventCards().values()) {
+            if (card.location() instanceof EventCardLocation.DrawnUnread drawn) {
+                counts.merge(drawn.player(), 1, Integer::sum);
+            }
+        }
+        return HashTreePMap.from(counts);
     }
 
     /**

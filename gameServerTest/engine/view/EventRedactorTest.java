@@ -3,9 +3,11 @@ package engine.view;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import engine.event.Event;
+import engine.state.EventCardId;
 import engine.state.GameStateFixtures;
 import engine.state.OrderId;
 import engine.state.OrderType;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -43,13 +45,14 @@ class EventRedactorTest {
     @Test
     void executingAnOrderRevealsItsTypeToEveryViewer() {
         Event.OrderExecuted executed = new Event.OrderExecuted(
-                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR);
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR,
+                GameStateFixtures.RAYNOR);
 
         RedactedEvent forNonOwner = EventRedactor.redact(executed, GameStateFixtures.RAYNOR);
         RedactedEvent forOwner = EventRedactor.redact(executed, GameStateFixtures.KERRIGAN);
 
         RedactedEvent.OrderExecuted expected = new RedactedEvent.OrderExecuted(
-                GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.CHAR);
+                GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.CHAR, GameStateFixtures.RAYNOR);
         assertEquals(expected, forNonOwner);
         assertEquals(expected, forOwner);
     }
@@ -66,5 +69,25 @@ class EventRedactorTest {
                 new RedactedEvent.ExecutionPhaseBegan(GameStateFixtures.KERRIGAN);
         assertEquals(expected, forNonFirstPlayer);
         assertEquals(expected, forFirstPlayer);
+    }
+
+    /**
+     * {@code RuleId.EXEC_BG_060}: a drawn Event card is opaque to every viewer, including the
+     * drawer — neither the card's identity nor whether an order was forfeited to draw it is ever
+     * exposed.
+     */
+    @Test
+    void eventCardDrawnIsOpaqueToEveryViewerIncludingTheDrawer() {
+        Event.EventCardDrawn drawn = new Event.EventCardDrawn(GameStateFixtures.KERRIGAN, new EventCardId(0),
+                Optional.of(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3)),
+                GameStateFixtures.RAYNOR);
+
+        RedactedEvent forNonDrawer = EventRedactor.redact(drawn, GameStateFixtures.RAYNOR);
+        RedactedEvent forDrawer = EventRedactor.redact(drawn, GameStateFixtures.KERRIGAN);
+
+        RedactedEvent.EventCardDrawn expected =
+                new RedactedEvent.EventCardDrawn(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR);
+        assertEquals(expected, forNonDrawer);
+        assertEquals(expected, forDrawer);
     }
 }

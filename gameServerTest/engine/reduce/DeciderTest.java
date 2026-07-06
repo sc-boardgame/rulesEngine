@@ -9,6 +9,7 @@ import engine.command.Rejection;
 import engine.event.Event;
 import engine.reduce.Decider.DecideOutcome;
 import engine.rules.RuleId;
+import engine.state.EventCardId;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
@@ -18,6 +19,7 @@ import engine.state.OrderType;
 import engine.state.PlanetId;
 import engine.state.UnitId;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.pcollections.TreePVector;
 
@@ -248,8 +250,38 @@ class DeciderTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(new Event.OrderExecuted(
-                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3), GameStateFixtures.CHAR)),
+                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3), GameStateFixtures.CHAR,
+                        GameStateFixtures.RAYNOR)),
                 decided.events());
+    }
+
+    /**
+     * {@code RuleId.EXEC_BG_080}: once Raynor has no orders left at all, he's never obstructed —
+     * {@code decide} computes "who's next" (architecture.md §3.1) skipping straight back to
+     * Kerrigan, with no obstruction logic ({@code EXEC-BG-070}) involved.
+     */
+    @Test
+    void executingAPlayersLastOrderSkipsAnOpponentWithNoOrdersLeftAtAll() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.CHAR, 3)
+                .stack(new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN))
+                .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR)
+                .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 1), GameStateFixtures.CHAR)
+                .build(); // Raynor already has zero orders left; only Kerrigan has any remaining
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.ExecuteOrder(GameStateFixtures.KERRIGAN,
+                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 1)));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.OrderExecuted(
+                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 1), GameStateFixtures.CHAR,
+                        GameStateFixtures.KERRIGAN)),
+                decided.events(),
+                "Raynor has no orders left at all, so EXEC-BG-080 skips straight back to Kerrigan");
     }
 
     /** {@code RuleId.EXEC_BG_010}: acting out of turn is refused even with a genuinely executable order. */
@@ -297,5 +329,92 @@ class DeciderTest {
                 new Rejection.OrderNotExecutable(
                         new OrderId(GameStateFixtures.RAYNOR, OrderType.BUILD, false, 3), RuleId.EXEC_BG_020),
                 refused.rejection());
+    }
+
+    /** {@code RuleId.EXEC_BG_050}: the voluntary Event-card option names a top-of-stack order and draws. */
+    @Test
+    void takingTheEventCardOptionOnATopOfStackOrderDrawsAndNamesTheOrder() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // current: KERRIGAN, top of CHAR: index 3
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.TakeEventCardOption(GameStateFixtures.KERRIGAN,
+                        Optional.of(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3))));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.EventCardDrawn(GameStateFixtures.KERRIGAN, new EventCardId(0),
+                        Optional.of(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3)),
+                        GameStateFixtures.RAYNOR)),
+                decided.events());
+    }
+
+    /** {@code RuleId.EXEC_BG_070}: an obstructed player's only legal draw is the no-order form. */
+    @Test
+    void anObstructedPlayerMayDrawWithNoOrderNamed() {
+        GameState state = GameStateFixtures.twoPlayerObstructedExecutionPhase(); // current: KERRIGAN, obstructed
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.TakeEventCardOption(GameStateFixtures.KERRIGAN, Optional.empty()));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.EventCardDrawn(GameStateFixtures.KERRIGAN, new EventCardId(0), Optional.empty(),
+                        GameStateFixtures.RAYNOR)),
+                decided.events(),
+                "obstruction still hands the turn onward (EXEC-BG-070): Raynor's order is untouched and top-of-stack");
+    }
+
+    /** {@code RuleId.EXEC_BG_070}: naming a buried order is refused the same way as {@code ExecuteOrder}. */
+    @Test
+    void anObstructedPlayerNamingTheirBuriedOrderIsRefused() {
+        GameState state = GameStateFixtures.twoPlayerObstructedExecutionPhase();
+        OrderId buried = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.TakeEventCardOption(GameStateFixtures.KERRIGAN, Optional.of(buried)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.OrderNotExecutable(buried, RuleId.EXEC_BG_020), refused.rejection());
+    }
+
+    /** {@code RuleId.EXEC_BG_070}: the no-order form is refused when the player isn't actually obstructed. */
+    @Test
+    void aNonObstructedPlayerMayNotDrawWithNoOrderNamed() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // current: KERRIGAN, has a top-of-stack order
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.TakeEventCardOption(GameStateFixtures.KERRIGAN, Optional.empty()));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.NotObstructed(GameStateFixtures.KERRIGAN, RuleId.EXEC_BG_070),
+                refused.rejection());
+    }
+
+    /** Same {@code RuleId.EXEC_BG_010} turn guard {@code ExecuteOrder} uses applies to the Event-card option too. */
+    @Test
+    void takingTheEventCardOptionOutOfTurnIsRefused() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // current: KERRIGAN
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.TakeEventCardOption(GameStateFixtures.RAYNOR,
+                        Optional.of(new OrderId(GameStateFixtures.RAYNOR, OrderType.BUILD, false, 3))));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.NotYourTurn(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR, RuleId.EXEC_BG_010),
+                refused.rejection());
+    }
+
+    /** Same {@code RuleId.RND_BG_040} guard {@code ExecuteOrder} uses applies to the Event-card option too. */
+    @Test
+    void takingTheEventCardOptionBeforeTheExecutionPhaseHasStartedIsRefused() {
+        GameState state = GameStateFixtures.twoPlayerMidGame(); // still Planning
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.TakeEventCardOption(GameStateFixtures.KERRIGAN, Optional.empty()));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.WrongPhase(RuleId.RND_BG_040), refused.rejection());
     }
 }

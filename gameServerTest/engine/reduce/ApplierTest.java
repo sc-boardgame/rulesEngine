@@ -6,6 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import engine.event.Event;
+import engine.state.EventCard;
+import engine.state.EventCardId;
+import engine.state.EventCardLocation;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
@@ -13,6 +16,7 @@ import engine.state.GameStateFixtures;
 import engine.state.Order;
 import engine.state.OrderId;
 import engine.state.OrderType;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.pcollections.TreePVector;
 
@@ -133,7 +137,8 @@ class ApplierTest {
         GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // CHAR bottom-to-top: index 0,1,2,3
 
         GameState next = Applier.apply(state, new Event.OrderExecuted(
-                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3), GameStateFixtures.CHAR));
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3), GameStateFixtures.CHAR,
+                GameStateFixtures.RAYNOR));
 
         assertFalse(next.orders().containsKey(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3)));
         assertEquals(
@@ -149,49 +154,33 @@ class ApplierTest {
         GameState state = GameStateFixtures.twoPlayerExecutionPhase();
         for (int i = 3; i >= 1; i--) {
             state = Applier.apply(state, new Event.OrderExecuted(
-                    new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, i), GameStateFixtures.CHAR));
+                    new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, i), GameStateFixtures.CHAR,
+                    GameStateFixtures.RAYNOR));
         }
 
         GameState next = Applier.apply(state, new Event.OrderExecuted(
-                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR));
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR,
+                GameStateFixtures.RAYNOR));
 
         assertTrue(next.orderStacks().get(GameStateFixtures.CHAR).isEmpty());
     }
 
-    /** {@code RuleId.EXEC_BG_010}: execution hands the cursor to the next player in {@code turnOrder}. */
+    /**
+     * {@code RuleId.EXEC_BG_010}: installs whatever {@code next} the event carries verbatim —
+     * {@code decide}, not {@code Applier}, computes "who's next" (architecture.md §3.1). Using
+     * Kerrigan herself here (a value {@code decide} would never actually produce for this
+     * scenario) proves {@code Applier} performs no independent computation of its own.
+     */
     @Test
-    void executionAdvancesTheCursorToTheNextPlayerInTurnOrder() {
+    void orderExecutedInstallsWhateverNextTheEventCarriesVerbatim() {
         GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // current: KERRIGAN
 
         GameState next = Applier.apply(state, new Event.OrderExecuted(
-                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3), GameStateFixtures.CHAR));
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3), GameStateFixtures.CHAR,
+                GameStateFixtures.KERRIGAN));
 
         Frame.ExecutionFrame executionFrame = assertInstanceOf(Frame.ExecutionFrame.class, next.flow().stack().get(0));
-        assertEquals(GameStateFixtures.RAYNOR, executionFrame.current());
-    }
-
-    /**
-     * {@code RuleId.EXEC_BG_080}: once a player has no orders left at all, he's never obstructed
-     * — his turn is simply skipped, with no obstruction logic (that's {@code EXEC-BG-070}, M4.3
-     * scope) involved.
-     */
-    @Test
-    void aPlayerWithNoOrdersLeftIsSkippedWithoutObstructionLogic() {
-        GameState state = new GameStateBuilder()
-                .firstPlayer(GameStateFixtures.KERRIGAN)
-                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
-                .planet(GameStateFixtures.CHAR, 3)
-                .stack(new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN))
-                .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR)
-                .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 1), GameStateFixtures.CHAR)
-                .build(); // Raynor already has zero orders left; only Kerrigan has any remaining
-
-        GameState next = Applier.apply(state, new Event.OrderExecuted(
-                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 1), GameStateFixtures.CHAR));
-
-        Frame.ExecutionFrame executionFrame = assertInstanceOf(Frame.ExecutionFrame.class, next.flow().stack().get(0));
-        assertEquals(GameStateFixtures.KERRIGAN, executionFrame.current(),
-                "Raynor has no orders left at all, so EXEC-BG-080 skips straight back to Kerrigan");
+        assertEquals(GameStateFixtures.KERRIGAN, executionFrame.current());
     }
 
     @Test
@@ -202,10 +191,86 @@ class ApplierTest {
         Frame originalFrame = state.flow().stack().get(0);
 
         Applier.apply(state, new Event.OrderExecuted(
-                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3), GameStateFixtures.CHAR));
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3), GameStateFixtures.CHAR,
+                GameStateFixtures.RAYNOR));
 
         assertEquals(originalOrders, state.orders());
         assertEquals(originalOrderStacks, state.orderStacks());
         assertEquals(originalFrame, state.flow().stack().get(0));
+    }
+
+    /**
+     * {@code RuleId.EXEC_BG_050}/{@code RuleId.EXEC_BG_060}: the voluntary form removes the named
+     * order (exactly like {@code OrderExecuted}) and files the drawn card away, unread.
+     */
+    @Test
+    void takingTheEventCardOptionWithANamedOrderRemovesItAndFilesTheDrawnCard() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // CHAR top: Kerrigan's index 3; deck top: EventCardId(0)
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
+
+        GameState next = Applier.apply(state, new Event.EventCardDrawn(
+                GameStateFixtures.KERRIGAN, new EventCardId(0), Optional.of(order), GameStateFixtures.RAYNOR));
+
+        assertFalse(next.orders().containsKey(order));
+        assertEquals(
+                TreePVector.from(java.util.List.of(
+                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0),
+                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 1),
+                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 2))),
+                next.orderStacks().get(GameStateFixtures.CHAR));
+        assertEquals(
+                new EventCard(new EventCardId(0), new EventCardLocation.DrawnUnread(GameStateFixtures.KERRIGAN)),
+                next.eventCards().get(new EventCardId(0)));
+        assertEquals(TreePVector.singleton(new EventCardId(1)), next.eventDeck());
+    }
+
+    /** {@code RuleId.EXEC_BG_070}: the obstructed, no-order form draws without touching any order. */
+    @Test
+    void takingTheEventCardOptionWithNoOrderNamedLeavesOrdersUntouched() {
+        GameState state = GameStateFixtures.twoPlayerObstructedExecutionPhase(); // current: KERRIGAN, obstructed
+
+        GameState next = Applier.apply(state, new Event.EventCardDrawn(
+                GameStateFixtures.KERRIGAN, new EventCardId(0), Optional.empty(), GameStateFixtures.RAYNOR));
+
+        assertEquals(state.orders(), next.orders());
+        assertEquals(state.orderStacks(), next.orderStacks());
+        assertEquals(
+                new EventCard(new EventCardId(0), new EventCardLocation.DrawnUnread(GameStateFixtures.KERRIGAN)),
+                next.eventCards().get(new EventCardId(0)));
+    }
+
+    /**
+     * {@code RuleId.EXEC_BG_010}: installs whatever {@code next} the event carries verbatim,
+     * exactly like {@code OrderExecuted} — again using a value {@code decide} would never
+     * actually produce here (Kerrigan, though she's obstructed and thus not "next") to prove
+     * {@code Applier} never recomputes it.
+     */
+    @Test
+    void eventCardDrawnInstallsWhateverNextTheEventCarriesVerbatim() {
+        GameState state = GameStateFixtures.twoPlayerObstructedExecutionPhase(); // current: KERRIGAN, obstructed
+
+        GameState next = Applier.apply(state, new Event.EventCardDrawn(
+                GameStateFixtures.KERRIGAN, new EventCardId(0), Optional.empty(), GameStateFixtures.KERRIGAN));
+
+        Frame.ExecutionFrame executionFrame = assertInstanceOf(Frame.ExecutionFrame.class, next.flow().stack().get(0));
+        assertEquals(GameStateFixtures.KERRIGAN, executionFrame.current());
+    }
+
+    @Test
+    void applyingEventCardDrawnNeverMutatesTheInputState() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase();
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
+        var originalOrders = state.orders();
+        var originalOrderStacks = state.orderStacks();
+        var originalEventCards = state.eventCards();
+        var originalEventDeck = state.eventDeck();
+
+        Applier.apply(state, new Event.EventCardDrawn(
+                GameStateFixtures.KERRIGAN, new EventCardId(0), Optional.of(order), GameStateFixtures.RAYNOR));
+
+        assertEquals(originalOrders, state.orders());
+        assertEquals(originalOrderStacks, state.orderStacks());
+        assertEquals(originalEventCards, state.eventCards());
+        assertEquals(originalEventDeck, state.eventDeck());
     }
 }

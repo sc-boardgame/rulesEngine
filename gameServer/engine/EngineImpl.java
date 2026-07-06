@@ -15,6 +15,7 @@ import engine.view.PlayerView;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * The facade's only implementation (architecture.md §3): composes {@code Decider.decide} and
@@ -55,17 +56,20 @@ public final class EngineImpl implements Engine {
      * Tries every candidate command shape and offers only those {@code decide} itself would
      * accept — the same predicates, so the two can never drift apart (architecture.md §3). Every
      * {@code (OrderType, PlanetId)} combination is tried for {@code PlaceOrder} (M3; planets in
-     * deterministic name order), and every one of {@code player}'s own currently-placed orders is
-     * tried for {@code ExecuteOrder} (M4.2; deterministic {@code (type, special, index)} order) —
-     * {@code decide} itself rejects whichever of the two command shapes doesn't match the phase
-     * currently on top of the flow stack, so offering both unconditionally still yields exactly
-     * the legal set.
+     * deterministic name order), every one of {@code player}'s own currently-placed orders is
+     * tried for {@code ExecuteOrder} (M4.2; deterministic {@code (type, special, index)} order)
+     * and again for the Event-card option's voluntary form (M4.3), and the Event-card option's
+     * no-order form is always tried once more (legal only when {@code player} is obstructed) —
+     * {@code decide} itself rejects whichever command shape doesn't match the phase currently on
+     * top of the flow stack, or the current player, or an order's ownership/reachability, so
+     * offering all of these unconditionally still yields exactly the legal set.
      */
     @Override
     public List<Command> legalCommands(GameState state, PlayerId player) {
         List<Command> legal = new ArrayList<>();
         legal.addAll(legalPlaceOrders(state, player));
         legal.addAll(legalExecuteOrders(state, player));
+        legal.addAll(legalTakeEventCardOptions(state, player));
         return legal;
     }
 
@@ -100,6 +104,34 @@ public final class EngineImpl implements Engine {
             if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                 legal.add(candidate);
             }
+        }
+        return legal;
+    }
+
+    /**
+     * Every one of {@code player}'s own orders is tried as the voluntary Event-card option's named
+     * order (deterministic {@code (type, special, index)} order, matching {@link
+     * #legalExecuteOrders}), and the no-order (obstructed) form is always tried once too —
+     * {@code decide} accepts the latter only when {@code player} is genuinely obstructed.
+     */
+    private List<Command> legalTakeEventCardOptions(GameState state, PlayerId player) {
+        List<OrderId> candidateIds = state.orders().keySet().stream()
+                .filter(id -> id.owner().equals(player))
+                .sorted(Comparator.comparing(OrderId::type)
+                        .thenComparing(OrderId::special)
+                        .thenComparingInt(OrderId::index))
+                .toList();
+
+        List<Command> legal = new ArrayList<>();
+        for (OrderId id : candidateIds) {
+            Command candidate = new Command.TakeEventCardOption(player, Optional.of(id));
+            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                legal.add(candidate);
+            }
+        }
+        Command obstructedCandidate = new Command.TakeEventCardOption(player, Optional.empty());
+        if (Decider.decide(state, catalog, obstructedCandidate) instanceof DecideOutcome.Decided) {
+            legal.add(obstructedCandidate);
         }
         return legal;
     }

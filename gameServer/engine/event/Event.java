@@ -1,5 +1,6 @@
 package engine.event;
 
+import engine.state.EventCardId;
 import engine.state.OrderId;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
@@ -51,14 +52,43 @@ public sealed interface Event {
      * {@code order}'s owner revealed and executed it on {@code planet} ({@code EXEC-BG-030}).
      * {@code Applier} removes it from {@code GameState.orders} and pops it off {@code planet}'s
      * stack in {@code orderStacks} (the token "returns to the play area"; popping the stack entry
-     * is the reveal of the next order below, if any), then advances {@code
-     * Frame.ExecutionFrame.current} to the next player in {@code Flow.turnOrder} who still has
-     * any orders left ({@code EXEC-BG-010}/{@code EXEC-BG-080} — obstruction, {@code
-     * EXEC-BG-070}, is M4.3 scope, not handled here). The view projector redacts this to {@code
-     * RedactedEvent.OrderExecuted(owner, type, planet)} for every viewer — publicly visible in
-     * full, since executing an order means revealing it face-up (unlike {@code OrderPlaced},
-     * hidden from everyone including its own owner).
+     * is the reveal of the next order below, if any), then installs {@code next} as
+     * {@code Frame.ExecutionFrame.current} — {@code decide}, not {@code Applier}, computes {@code
+     * next} via {@code ExecutionTurnQuery.nextTurn} against the pre-fold state (treating
+     * {@code order} as already gone), per architecture.md §3.1: "who's next" is a rule evaluation,
+     * not a mechanical fold. The view projector redacts this to {@code
+     * RedactedEvent.OrderExecuted(owner, type, planet, next)} for every viewer — publicly visible
+     * in full, since executing an order means revealing it face-up (unlike {@code OrderPlaced},
+     * hidden from everyone including its own owner), and whose turn is next is always public too
+     * ({@code EXEC-BG-010}).
      */
-    record OrderExecuted(OrderId order, PlanetId planet) implements Event {
+    record OrderExecuted(OrderId order, PlanetId planet, PlayerId next) implements Event {
+    }
+
+    /**
+     * {@code player} drew {@code card} from the top of {@code GameState.eventDeck} — a
+     * deterministic pop, not an {@code Rng} draw, since the deck isn't shuffled until M6's Setup
+     * (this revises M4's original "first RNG draw" framing). Covers both {@code EXEC-BG-050}'s
+     * voluntary Event-card option and {@code EXEC-BG-070}'s involuntary obstructed draw — the
+     * same event either way, per architecture.md §3.1. {@code returnedOrder}, when present, is
+     * the specific top-of-stack order {@code player} forfeited instead of executing:
+     * {@code Applier} removes it from {@code GameState.orders} and pops it off its planet's stack
+     * exactly like {@link OrderExecuted} does, but its type is never revealed to any viewer.
+     * Empty exactly for the obstructed case, where no order returns. {@code Applier} files
+     * {@code card} into {@code GameState.eventCards} at
+     * {@code EventCardLocation.DrawnUnread(player)} ({@code EXEC-BG-060}: secret from everyone,
+     * including {@code player} himself) and installs {@code next} as
+     * {@code Frame.ExecutionFrame.current} — computed by {@code decide}, not {@code Applier}, the
+     * same way {@link OrderExecuted} does (treating {@code returnedOrder}, if any, as already
+     * gone), per architecture.md §3.1: "who's next" is a rule evaluation, not a mechanical fold.
+     * An obstructed player's turn still passes onward ({@code EXEC-BG-070}: "play continues"). The
+     * view projector redacts this to {@code RedactedEvent.EventCardDrawn(player, next)} for every
+     * viewer — {@code player} and whose turn is next are both public, but which card was drawn,
+     * and which order (if any) was forfeited to draw it, are opaque even to {@code player}
+     * himself, the second structurally distinct kind of hidden information after the face-down
+     * {@code OrderPlaced}.
+     */
+    record EventCardDrawn(PlayerId player, EventCardId card, Optional<OrderId> returnedOrder, PlayerId next)
+            implements Event {
     }
 }

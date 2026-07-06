@@ -4,6 +4,7 @@ import engine.state.GameState;
 import engine.state.Order;
 import engine.state.OrderId;
 import engine.state.PlayerId;
+import java.util.Optional;
 import org.pcollections.PVector;
 
 /**
@@ -33,20 +34,40 @@ public final class ExecutionTurnQuery {
     }
 
     /**
+     * {@code RuleId.EXEC_BG_070}: {@code player} has at least one order left un-executed, but none
+     * of them are currently the visible, top-of-stack token on their planet — every one is buried
+     * beneath an opponent's. {@code Decider.decideTakeEventCardOption} is the command such a
+     * player uses instead of executing (M4.3).
+     */
+    public static boolean isObstructed(GameState state, PlayerId player) {
+        return hasRemainingOrders(state, player)
+                && state.orders().keySet().stream()
+                        .filter(id -> id.owner().equals(player))
+                        .noneMatch(id -> isTopOfStack(state, id));
+    }
+
+    /**
      * {@code RuleId.EXEC_BG_010}'s clockwise cycle, skipping any player with zero orders left at
      * all ({@code RuleId.EXEC_BG_080}: "never obstructed... his turn is simply skipped"). This
-     * does *not* skip a player who has orders remaining but none reachable (obstruction, {@code
-     * EXEC-BG-070}, is M4.3 scope — M4.2 has no command such a player could use instead of
-     * executing). If nobody has any orders left, returns {@code current} unchanged; the Execution
-     * Phase's actual end (a {@code Frame.RegroupingFrame} push) is M5 scope.
+     * does *not* skip a player who has orders remaining but none reachable ({@code
+     * isObstructed}, {@code EXEC-BG-070}) — that player is still due a turn, they simply draw
+     * instead of executing (M4.3's {@code Command.TakeEventCardOption}); "play continues" per the
+     * rule. {@code removing}, when present, is the order this command is about to remove — {@code
+     * Decider} calls this against the *pre-fold* state, treating it as already gone, so "who's
+     * next" can be computed and stamped on the event before any state actually changes
+     * (architecture.md §3.1); {@code Applier} only ever installs the result, never recomputes it.
+     * If nobody has any orders left, returns {@code current} unchanged; the Execution Phase's
+     * actual end (a {@code Frame.RegroupingFrame} push) is M5 scope.
      */
-    public static PlayerId nextTurn(GameState state, PlayerId current) {
+    public static PlayerId nextTurn(GameState state, PlayerId current, Optional<OrderId> removing) {
         PVector<PlayerId> turnOrder = state.flow().turnOrder();
         int start = turnOrder.indexOf(current);
         int n = turnOrder.size();
         for (int step = 1; step <= n; step++) {
             PlayerId candidate = turnOrder.get((start + step) % n);
-            if (hasRemainingOrders(state, candidate)) {
+            boolean hasRemaining = state.orders().keySet().stream()
+                    .anyMatch(id -> id.owner().equals(candidate) && !removing.equals(Optional.of(id)));
+            if (hasRemaining) {
                 return candidate;
             }
         }

@@ -43,4 +43,12 @@ public sealed interface Rejection {
      */
     record OrderNotExecutable(OrderId order, RuleId rule) implements Rejection {
     }
+
+    /**
+     * {@code player} submitted the involuntary, no-order form of the Event-card option
+     * ({@code Command.TakeEventCardOption} with no order named) while not actually obstructed —
+     * they still have at least one top-of-stack order of their own ({@code RuleId.EXEC_BG_070}).
+     */
+    record NotObstructed(PlayerId player, RuleId rule) implements Rejection {
+    }
 }

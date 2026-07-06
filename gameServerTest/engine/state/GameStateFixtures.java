@@ -55,6 +55,8 @@ public final class GameStateFixtures {
      * stack), keeping every player's own top-of-stack order reachable without ever obstructing
      * the other ({@code EXEC-BG-070} obstruction is M4.3 scope, deliberately not exercised here).
      * {@code ExecutionFrame.current} starts at Kerrigan, {@code turnOrder}'s first player.
+     * {@code EXEC-BG-070} obstruction is deliberately not exercised here — see
+     * {@link #twoPlayerObstructedExecutionPhase()} for that.
      */
     public static GameState twoPlayerExecutionPhase() {
         GameStateBuilder builder = baseTwoPlayerSetup().stack(new Frame.ExecutionFrame(KERRIGAN));
@@ -63,6 +65,20 @@ public final class GameStateFixtures {
             builder.order(new OrderId(RAYNOR, OrderType.BUILD, false, i), TARSONIS);
         }
         return builder.build();
+    }
+
+    /**
+     * A two-player Execution Phase snapshot with Kerrigan obstructed ({@code EXEC-BG-070}, M4.3):
+     * her one remaining order sits at the bottom of CHAR's stack, buried under Raynor's (placed on
+     * top of the same stack), so neither is reachable by {@code ExecuteOrder} until Raynor's is
+     * gone. {@code ExecutionFrame.current} starts at Kerrigan, {@code turnOrder}'s first player.
+     */
+    public static GameState twoPlayerObstructedExecutionPhase() {
+        return baseTwoPlayerSetup()
+                .stack(new Frame.ExecutionFrame(KERRIGAN))
+                .order(new OrderId(KERRIGAN, OrderType.BUILD, false, 0), CHAR)
+                .order(new OrderId(RAYNOR, OrderType.BUILD, false, 0), CHAR)
+                .build();
     }
 
     private static GameStateBuilder baseTwoPlayerSetup() {

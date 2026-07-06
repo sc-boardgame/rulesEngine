@@ -23,13 +23,25 @@ public sealed interface RedactedEvent {
     /**
      * {@code EXEC-BG-030}: executing an order reveals it — {@code owner}, {@code type}, and
      * {@code planet} are all public for every viewer, unlike a face-down {@code OrderPlaced}.
+     * {@code next} is public too — whose turn it is next is always public ({@code EXEC-BG-010}).
      */
-    record OrderExecuted(PlayerId owner, OrderType type, PlanetId planet) implements RedactedEvent {
+    record OrderExecuted(PlayerId owner, OrderType type, PlanetId planet, PlayerId next) implements RedactedEvent {
     }
 
     /**
      * {@code EXEC-BG-010}: whose turn it is to execute first is always public for every viewer.
      */
     record ExecutionPhaseBegan(PlayerId firstPlayer) implements RedactedEvent {
+    }
+
+    /**
+     * {@code EXEC-BG-060}: a drawn Event card is opaque to every viewer, including {@code player}
+     * himself — the second structurally distinct kind of hidden information after the face-down
+     * {@code OrderPlaced}. Which card was drawn, and whether an order was forfeited to draw it
+     * ({@code EXEC-BG-050}) versus obstruction forcing it ({@code EXEC-BG-070}), are never
+     * exposed. {@code next} is public, though — whose turn is next is always public
+     * ({@code EXEC-BG-010}).
+     */
+    record EventCardDrawn(PlayerId player, PlayerId next) implements RedactedEvent {
     }
 }
