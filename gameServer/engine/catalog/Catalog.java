@@ -2,7 +2,9 @@ package engine.catalog;
 
 import engine.state.CardId;
 import engine.state.OrderType;
+import engine.state.ResourceCardId;
 import java.util.Map;
+import org.pcollections.PVector;
 
 /**
  * The explicit catalog aggregate root (architecture.md §11) — an ordinary, non-serialized data
@@ -13,6 +15,17 @@ import java.util.Map;
  *
  * <p>Ruleset-independent by design (§11): grows as later milestones add faction/technology/
  * module definitions, but never shrinks or forks per {@code Ruleset}.
+ *
+ * <p>{@code resourceCards} is keyed directly by {@link ResourceCardId.AreaResourceCardId} — the
+ * *state* id type, not a fresh catalog-only {@code *DefId} — since that id already names a fixed,
+ * printed-per-copy-of-the-game planet+area (the same "no instance-specific data" identity
+ * {@link PlanetDef} uses), so a duplicate-shape key would buy nothing ({@code RuleId.CORE_BG_100}/
+ * {@code RuleId.CORE_BG_110}). {@code permanentResources} is generic across all factions
+ * (index-aligned with {@link ResourceCardId.PermanentResourceId#index()}, size 2 per
+ * {@code RuleId.CORE_BG_150}), not keyed by {@link Faction}: {@code engine.state.Player} has no
+ * {@code faction} field yet (deferred to M6), so per-faction permanent-resource data can't be
+ * looked up today — the same deferral category as the {@code UNIT-BG-030} faction-agnostic stub
+ * formula.
  */
 public record Catalog(
         Map<CardId, CardDef> cards,
@@ -24,6 +37,8 @@ public record Catalog(
         Map<Faction, WorkerDef> workers,
         Map<Faction, TransportDef> transports,
         Map<Faction, BaseDef> bases,
-        Map<ModuleDefId, ModuleDef> modules
+        Map<ModuleDefId, ModuleDef> modules,
+        Map<ResourceCardId.AreaResourceCardId, ResourceCardDef> resourceCards,
+        PVector<ResourceCardDef> permanentResources
 ) {
 }

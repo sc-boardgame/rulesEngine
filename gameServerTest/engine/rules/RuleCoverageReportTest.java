@@ -20,20 +20,25 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * gap in M3's original order-placement enforcement. M4.2 (m4-build-order-plan.md) adds the
  * Execution Phase's {@code EXEC-BG-*} turn-taking rules plus the {@code RND-BG-030}/{@code
  * RND-BG-040} phase-gating checks {@code Decider} needed once both a {@code PlanningFrame} and an
- * {@code ExecutionFrame} shape exist.
+ * {@code ExecutionFrame} shape exist. M4.1 (m4-build-order-plan.md) adds the resource-payment
+ * core: {@code RES-BG-010}…{@code 100} and the Resource-card definitions {@code CORE-BG-100}…
+ * {@code 150}, via {@code ResourcePaymentQuery}/{@code ResourcePaymentApplier}.
  */
 class RuleCoverageReportTest {
 
-    /** Exactly what M3 + M4.2 implement and test — every {@code RuleId.*} citation so far. */
+    /** Exactly what M3 + M4.2 + M4.1 implement and test — every {@code RuleId.*} citation so far. */
     private static final Set<String> IMPLEMENTED_RULES = Set.of(
             "CORE-BG-030", "CORE-BG-050",
             "PLAN-BG-010", "PLAN-BG-015", "PLAN-BG-020", "PLAN-BG-030", "PLAN-BG-040",
             "PLAN-BG-050", "PLAN-BG-060", "PLAN-BG-080",
             "RND-BG-030", "RND-BG-040",
-            "EXEC-BG-010", "EXEC-BG-020", "EXEC-BG-030", "EXEC-BG-040", "EXEC-BG-080");
+            "EXEC-BG-010", "EXEC-BG-020", "EXEC-BG-030", "EXEC-BG-040", "EXEC-BG-080",
+            "CORE-BG-100", "CORE-BG-110", "CORE-BG-120", "CORE-BG-130", "CORE-BG-140", "CORE-BG-150",
+            "RES-BG-010", "RES-BG-020", "RES-BG-030", "RES-BG-040", "RES-BG-050",
+            "RES-BG-060", "RES-BG-070", "RES-BG-080", "RES-BG-090", "RES-BG-100");
 
     @Test
-    void m3AndM42RulesAreImplementedAndTestedAndNothingElseIsYet() {
+    void m3AndM42AndM41RulesAreImplementedAndTestedAndNothingElseIsYet() {
         RuleCoverageReport.Coverage coverage = RuleCoverageReport.compute();
 
         assertEquals(346, coverage.total());

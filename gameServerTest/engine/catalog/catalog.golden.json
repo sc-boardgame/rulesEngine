@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "cards": [
     {
       "kind": "CombatCard",
@@ -696,6 +696,36 @@
         "gas": 0
       },
       "componentCount": 3
+    }
+  ],
+  "resourceCards": [
+    {
+      "id": {
+        "kind": "AreaResourceCardId",
+        "planet": "char",
+        "areaIndex": 0
+      },
+      "type": "MINERAL",
+      "capacity": 3
+    },
+    {
+      "id": {
+        "kind": "AreaResourceCardId",
+        "planet": "tarsonis",
+        "areaIndex": 0
+      },
+      "type": "GAS",
+      "capacity": 3
+    }
+  ],
+  "permanentResources": [
+    {
+      "type": "MINERAL",
+      "capacity": 2
+    },
+    {
+      "type": "GAS",
+      "capacity": 2
     }
   ]
 }

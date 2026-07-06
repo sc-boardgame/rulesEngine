@@ -95,6 +95,13 @@ public final class GameStateBuilder {
         return this;
     }
 
+    /** Overrides one already-added planet's area to a non-default {@link Depletion} status. */
+    public GameStateBuilder depleteArea(PlanetId id, int areaIndex, Depletion depletion) {
+        Planet planet = planets.get(id);
+        planets.put(id, new Planet(planet.id(), planet.inPlayerHand(), planet.depletion().with(areaIndex, depletion)));
+        return this;
+    }
+
     public GameStateBuilder route(RouteId id, RouteEndpoint a, RouteEndpoint b) {
         routes.put(id, new NavigationRoute.NormalRoute(id, a, b));
         return this;

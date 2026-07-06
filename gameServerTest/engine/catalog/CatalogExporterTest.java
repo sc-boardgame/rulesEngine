@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.pcollections.TreePVector;
 
 /**
  * Verifies the generic, reflection-based {@code Catalog} → JSON export (architecture.md §11):
@@ -38,7 +39,8 @@ class CatalogExporterTest {
         CardId id = new CardId(47);
         Catalog catalog = new Catalog(
                 Map.of(id, new CardDef.CombatCard(id, "Assault")),
-                Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of());
+                Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(),
+                Map.of(), TreePVector.empty());
 
         String json = CatalogExporter.toJson(catalog);
 
@@ -51,7 +53,8 @@ class CatalogExporterTest {
         CardId id = new CardId(1);
         Catalog catalog = new Catalog(
                 Map.of(id, new CardDef.CombatCard(id, "Assault")),
-                Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of());
+                Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(),
+                Map.of(), TreePVector.empty());
 
         String json = CatalogExporter.toJson(catalog);
 
@@ -74,7 +77,9 @@ class CatalogExporterTest {
                 Map.of(),
                 Map.of(),
                 Map.of(),
-                Map.of());
+                Map.of(),
+                Map.of(),
+                TreePVector.empty());
 
         String json = CatalogExporter.toJson(catalog);
 

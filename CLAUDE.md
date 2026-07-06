@@ -33,7 +33,7 @@ the relevant section (e.g. "`architecture.md §5`") rather than inventing a new 
 
 ## Current status
 
-**M0–M3 done; M4.2 done (of M4's six sub-milestones); M4.1/M4.3–M4.6 next.** After the architecture reset (M0–M3's old implementation
+**M0–M3 done; M4.1/M4.2 done (of M4's six sub-milestones); M4.3–M4.6 next.** After the architecture reset (M0–M3's old implementation
 deleted and redesigned into the flattened `GameState` now in `architecture.md §4`/`§5`), M0 stood
 up the package skeleton, M1 filled in the whole `GameState` data model as dumb, serializable,
 ID-keyed records — `Flow`/`Frame`, `Ruleset`/`Variant`, `Player`/`WorkerPool`, `Unit`/`Order`/
@@ -164,6 +164,35 @@ it needs a real Setup/Regrouping design before inventing that event, not a guess
 `./gradlew verify` is green (71 tests) and the rule-coverage dashboard still reports **17/346**
 rule IDs implemented and tested — this fix reuses `RuleId.EXEC_BG_010` rather than adding a new
 ID.
+
+**M4.1 — Catalog cost data & the resource-payment core** (`CORE-BG-100`–`150`, `RES-BG-010`–`100`;
+full detail in `m4-build-order-plan.md`) is now done, closing out in two commits. The first shipped
+just the catalog-data half: real per-faction unit/worker/transport/base/building/module costs
+(`Cost`, `Faction`, `WorkerDef`, `TransportDef`, `BaseDef`, `BuildingDef`/`BuildingDefId`,
+`ModuleDef`/`ModuleDefId`, `UnitDef` grown to carry `faction`/`cost`/`componentCount`) — deliberately
+incomplete, per its own commit message, since it cited zero `RES-BG-*`/`CORE-BG-1xx` rule IDs. This
+second pass adds the rest: a new `ResourceCardDef` (`ResourceType` + printed `capacity`,
+`CORE-BG-100`/`110`/`120`) and two new `Catalog` fields — `resourceCards`, keyed directly by
+`engine.state.ResourceCardId.AreaResourceCardId` rather than a fresh catalog-only `*DefId` (that id
+already names fixed, printed-per-copy-of-the-game identity, the same category `PlanetDef` uses, so
+a duplicate-shape key would buy nothing), and `permanentResources`, a generic (not per-`Faction`)
+`PVector` of two entries (`CORE-BG-150`) — since `Player` has no `faction` field yet (M6), the same
+deferral category as `UNIT-BG-030`'s stub formula. `engine.query.ResourcePaymentQuery` mirrors
+`OrderPlacementQuery`'s house style: `availableResourceCards` (`RES-BG-030`), `capacityOf`
+(`RES-BG-110`), and `classify` — the force-mine classifier, keyed off however many workers a
+player already has `working` on a card (`RES-BG-040`, since an earlier command this round may have
+parked some there) plus the proposed additional workers, against the card's `Depletion`. A second
+force mine — whether in the same command as the first (`RES-BG-100`) or a later one (`RES-BG-090`)
+— folds identically. A new `engine.reduce.ResourcePaymentApplier` holds the event-free "pay N
+resources" fold primitive — deliberately *not* a method on `Applier` itself, since `Applier`'s own
+contract is one public method per `Event` case and this folds no event of its own (M4.1 adds no new
+`Frame`/`Command`/`Event`, per `m4-build-order-plan.md`'s scope boundary); M4.5 will call it from
+inside its own future construction-command event folds. `GameStateBuilder` gained `depleteArea` to
+let tests start a fixture with an area already `PARTIALLY_DEPLETED`.
+
+`./gradlew verify` is green (88 tests) and the rule-coverage dashboard now reports **33/346** rule
+IDs implemented and tested, adding all of `CORE-BG-100`–`150` and `RES-BG-010`–`100` to M3/M4.2's
+seventeen.
 
 ## Tech stack (decided)
 

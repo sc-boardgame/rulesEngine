@@ -3,7 +3,12 @@ package engine.catalog;
 import engine.state.CardId;
 import engine.state.ModuleType;
 import engine.state.OrderType;
+import engine.state.PlanetId;
+import engine.state.ResourceCardId;
+import java.util.List;
 import java.util.Map;
+import org.pcollections.PVector;
+import org.pcollections.TreePVector;
 
 /**
  * The M1 stub catalog (implementation-plan.md M1), grown incrementally as later milestones add
@@ -110,7 +115,9 @@ public final class CatalogFixtures {
                 workers(),
                 transports(),
                 bases(),
-                modules()
+                modules(),
+                resourceCards(),
+                permanentResources()
         );
     }
 
@@ -219,5 +226,33 @@ public final class CatalogFixtures {
                 Map.entry(terranSupply, new ModuleDef(terranSupply, new Cost(1, 0), 4)),
                 Map.entry(protossSupply, new ModuleDef(protossSupply, new Cost(1, 0), 3))
         );
+    }
+
+    /**
+     * Illustrative area Resource card defs for {@link #CHAR}/{@link #TARSONIS}'s area 0 — the
+     * areas {@code GameStateFixtures} already builds Resource cards for. Capacities are chosen
+     * {@code >=} those fixtures' existing {@code WorkerPool.working} counts (Kerrigan already has
+     * 2 workers parked on Char's area-0 card, Raynor 1 on Tarsonis's) so existing fixtures stay
+     * internally consistent. Real per-planet board capacities are M6 scope, same deferral as
+     * {@link PlanetDef}'s own Javadoc for connector layout/resource types.
+     */
+    private static Map<ResourceCardId.AreaResourceCardId, ResourceCardDef> resourceCards() {
+        PlanetId charPlanet = new PlanetId(CHAR.name());
+        PlanetId tarsonisPlanet = new PlanetId(TARSONIS.name());
+        return Map.of(
+                new ResourceCardId.AreaResourceCardId(charPlanet, 0), new ResourceCardDef(ResourceType.MINERAL, 3),
+                new ResourceCardId.AreaResourceCardId(tarsonisPlanet, 0), new ResourceCardDef(ResourceType.GAS, 3)
+        );
+    }
+
+    /**
+     * The two permanent resources every faction has ({@code CORE-BG-150}), generic across
+     * factions — see {@link Catalog}'s Javadoc for why this isn't {@code Map<Faction, ...>} yet.
+     */
+    private static PVector<ResourceCardDef> permanentResources() {
+        return TreePVector.from(List.of(
+                new ResourceCardDef(ResourceType.MINERAL, 2),
+                new ResourceCardDef(ResourceType.GAS, 2)
+        ));
     }
 }
