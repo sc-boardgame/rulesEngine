@@ -586,9 +586,17 @@ not a gap.
 ### M4.4 — BuildFrame skeleton: the 3 fixed sub-steps
 **Rule IDs:** `BLD-BG-010/020/030/040/050/060/070`
 
-Adds `Frame.BuildFrame(step: BuildStep, player, order: OrderId, planet)` nested under
+Adds `Frame.BuildFrame(step: BuildStep, order: OrderId, planet)` nested under
 `ExecutionFrame`, per `architecture.md §5`'s stated intent: a monotonic sub-step cursor, 3 fixed
-steps, never reordered. `order` (not just `planet`) is required per the post-M4.3 event-split
+steps, never reordered. **No separate `player` field:** `BuildFrame`'s entire lifetime (pushed by
+`OrderRevealed`, popped by `OrderReturned`) is bounded within one player's turn — the enclosing
+`ExecutionFrame.current` never changes while a `BuildFrame` is open, since `current` only advances
+via `Event.ExecutionTurnAdvanced`, which fires exactly alongside the same `OrderReturned` that pops
+the frame. Storing `player` again on `BuildFrame` would duplicate `ExecutionFrame.current` with
+nothing enforcing the two stay in sync — the same "cursor, not stored roster" property
+`ExecutionFrame` itself was already designed around (architecture.md §5). Anything folding/
+deciding against `BuildFrame` reads "which player" off the enclosing `ExecutionFrame.current` on
+the stack instead. `order` (not just `planet`) is required per the post-M4.3 event-split
 correction above: `BuildFrame` is pushed by `Event.OrderRevealed`'s apply-fold, conditioned on the
 revealed order's type being `BUILD` (replacing M4.2's no-op stub for Build orders only —
 Mobilize/Research stay no-ops until M7/M10), and needs `order` so a later `Event.OrderReturned`
