@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "cards": [
     {
       "kind": "CombatCard",
@@ -19,12 +19,244 @@
   ],
   "units": [
     {
+      "id": "protoss_arbiter",
+      "faction": "PROTOSS",
+      "printedName": "Arbiter",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "componentCount": 3
+    },
+    {
+      "id": "protoss_carrier",
+      "faction": "PROTOSS",
+      "printedName": "Carrier",
+      "cost": {
+        "mineral": 3,
+        "gas": 2
+      },
+      "componentCount": 3
+    },
+    {
+      "id": "protoss_dragoon",
+      "faction": "PROTOSS",
+      "printedName": "Dragoon",
+      "cost": {
+        "mineral": 2,
+        "gas": 1
+      },
+      "componentCount": 3
+    },
+    {
+      "id": "protoss_high_templar",
+      "faction": "PROTOSS",
+      "printedName": "High Templar",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "componentCount": 3
+    },
+    {
+      "id": "protoss_reaver",
+      "faction": "PROTOSS",
+      "printedName": "Reaver",
+      "cost": {
+        "mineral": 2,
+        "gas": 2
+      },
+      "componentCount": 3
+    },
+    {
+      "id": "protoss_scout",
+      "faction": "PROTOSS",
+      "printedName": "Scout",
+      "cost": {
+        "mineral": 2,
+        "gas": 2
+      },
+      "componentCount": 3
+    },
+    {
+      "id": "protoss_zealot",
+      "faction": "PROTOSS",
+      "printedName": "Zealot",
+      "cost": {
+        "mineral": 2,
+        "gas": 0
+      },
+      "componentCount": 6
+    },
+    {
+      "id": "terran_battlecruiser",
+      "faction": "TERRAN",
+      "printedName": "Battlecruiser",
+      "cost": {
+        "mineral": 3,
+        "gas": 2
+      },
+      "componentCount": 3
+    },
+    {
+      "id": "terran_firebat",
+      "faction": "TERRAN",
+      "printedName": "Firebat",
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "componentCount": 3
+    },
+    {
+      "id": "terran_ghost",
+      "faction": "TERRAN",
+      "printedName": "Ghost",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "componentCount": 3
+    },
+    {
+      "id": "terran_goliath",
+      "faction": "TERRAN",
+      "printedName": "Goliath",
+      "cost": {
+        "mineral": 2,
+        "gas": 1
+      },
+      "componentCount": 3
+    },
+    {
       "id": "terran_marine",
-      "printedName": "Marine"
+      "faction": "TERRAN",
+      "printedName": "Marine",
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "componentCount": 6
+    },
+    {
+      "id": "terran_science_vessel",
+      "faction": "TERRAN",
+      "printedName": "Science Vessel",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "componentCount": 3
+    },
+    {
+      "id": "terran_siege_tank",
+      "faction": "TERRAN",
+      "printedName": "Siege Tank",
+      "cost": {
+        "mineral": 2,
+        "gas": 2
+      },
+      "componentCount": 3
+    },
+    {
+      "id": "terran_vulture",
+      "faction": "TERRAN",
+      "printedName": "Vulture",
+      "cost": {
+        "mineral": 2,
+        "gas": 0
+      },
+      "componentCount": 3
+    },
+    {
+      "id": "terran_wraith",
+      "faction": "TERRAN",
+      "printedName": "Wraith",
+      "cost": {
+        "mineral": 2,
+        "gas": 1
+      },
+      "componentCount": 3
+    },
+    {
+      "id": "zerg_defiler",
+      "faction": "ZERG",
+      "printedName": "Defiler",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "componentCount": 3
+    },
+    {
+      "id": "zerg_guardian",
+      "faction": "ZERG",
+      "printedName": "Guardian",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "componentCount": 3
+    },
+    {
+      "id": "zerg_hydralisk",
+      "faction": "ZERG",
+      "printedName": "Hydralisk",
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "componentCount": 6
+    },
+    {
+      "id": "zerg_mutalisk",
+      "faction": "ZERG",
+      "printedName": "Mutalisk",
+      "cost": {
+        "mineral": 2,
+        "gas": 1
+      },
+      "componentCount": 3
+    },
+    {
+      "id": "zerg_queen",
+      "faction": "ZERG",
+      "printedName": "Queen",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "componentCount": 3
+    },
+    {
+      "id": "zerg_scourge",
+      "faction": "ZERG",
+      "printedName": "Scourge",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "componentCount": 3
+    },
+    {
+      "id": "zerg_ultralisk",
+      "faction": "ZERG",
+      "printedName": "Ultralisk",
+      "cost": {
+        "mineral": 2,
+        "gas": 2
+      },
+      "componentCount": 3
     },
     {
       "id": "zerg_zergling",
-      "printedName": "Zergling"
+      "faction": "ZERG",
+      "printedName": "Zergling",
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "componentCount": 9
     }
   ],
   "planets": [
@@ -65,6 +297,405 @@
     {
       "id": "RESEARCH",
       "value": 1
+    }
+  ],
+  "buildings": [
+    {
+      "id": "protoss_gateway_2",
+      "faction": "PROTOSS",
+      "printedName": "Gateway",
+      "level": 2,
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "unlocksUnit": "protoss_dragoon"
+    },
+    {
+      "id": "protoss_gateway_3",
+      "faction": "PROTOSS",
+      "printedName": "Gateway",
+      "level": 3,
+      "cost": {
+        "mineral": 2,
+        "gas": 0
+      },
+      "unlocksUnit": "protoss_high_templar"
+    },
+    {
+      "id": "protoss_robotics_bay_1",
+      "faction": "PROTOSS",
+      "printedName": "Robotics Bay",
+      "level": 1,
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "unlocksUnit": "protoss_reaver"
+    },
+    {
+      "id": "protoss_stargate_1",
+      "faction": "PROTOSS",
+      "printedName": "Stargate",
+      "level": 1,
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "unlocksUnit": "protoss_scout"
+    },
+    {
+      "id": "protoss_stargate_2",
+      "faction": "PROTOSS",
+      "printedName": "Stargate",
+      "level": 2,
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "unlocksUnit": "protoss_arbiter"
+    },
+    {
+      "id": "protoss_stargate_3",
+      "faction": "PROTOSS",
+      "printedName": "Stargate",
+      "level": 3,
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "unlocksUnit": "protoss_carrier"
+    },
+    {
+      "id": "terran_barracks_2",
+      "faction": "TERRAN",
+      "printedName": "Barracks",
+      "level": 2,
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "unlocksUnit": "terran_firebat"
+    },
+    {
+      "id": "terran_barracks_3",
+      "faction": "TERRAN",
+      "printedName": "Barracks",
+      "level": 3,
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "unlocksUnit": "terran_ghost"
+    },
+    {
+      "id": "terran_factory_1",
+      "faction": "TERRAN",
+      "printedName": "Factory",
+      "level": 1,
+      "cost": {
+        "mineral": 2,
+        "gas": 0
+      },
+      "unlocksUnit": "terran_vulture"
+    },
+    {
+      "id": "terran_factory_2",
+      "faction": "TERRAN",
+      "printedName": "Factory",
+      "level": 2,
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "unlocksUnit": "terran_goliath"
+    },
+    {
+      "id": "terran_factory_3",
+      "faction": "TERRAN",
+      "printedName": "Factory",
+      "level": 3,
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "unlocksUnit": "terran_siege_tank"
+    },
+    {
+      "id": "terran_starport_1",
+      "faction": "TERRAN",
+      "printedName": "Starport",
+      "level": 1,
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "unlocksUnit": "terran_wraith"
+    },
+    {
+      "id": "terran_starport_2",
+      "faction": "TERRAN",
+      "printedName": "Starport",
+      "level": 2,
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "unlocksUnit": "terran_science_vessel"
+    },
+    {
+      "id": "terran_starport_3",
+      "faction": "TERRAN",
+      "printedName": "Starport",
+      "level": 3,
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "unlocksUnit": "terran_battlecruiser"
+    },
+    {
+      "id": "zerg_queens_nest_1",
+      "faction": "ZERG",
+      "printedName": "Queen's Nest",
+      "level": 1,
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "unlocksUnit": "zerg_queen"
+    },
+    {
+      "id": "zerg_queens_nest_2",
+      "faction": "ZERG",
+      "printedName": "Queen's Nest",
+      "level": 2,
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "unlocksUnit": "zerg_defiler"
+    },
+    {
+      "id": "zerg_spawning_pool_2",
+      "faction": "ZERG",
+      "printedName": "Spawning Pool",
+      "level": 2,
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "unlocksUnit": "zerg_hydralisk"
+    },
+    {
+      "id": "zerg_spawning_pool_3",
+      "faction": "ZERG",
+      "printedName": "Spawning Pool",
+      "level": 3,
+      "cost": {
+        "mineral": 2,
+        "gas": 0
+      },
+      "unlocksUnit": "zerg_ultralisk"
+    },
+    {
+      "id": "zerg_spire_1",
+      "faction": "ZERG",
+      "printedName": "Spire",
+      "level": 1,
+      "cost": {
+        "mineral": 2,
+        "gas": 0
+      },
+      "unlocksUnit": "zerg_scourge"
+    },
+    {
+      "id": "zerg_spire_2",
+      "faction": "ZERG",
+      "printedName": "Spire",
+      "level": 2,
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "unlocksUnit": "zerg_mutalisk"
+    }
+  ],
+  "workers": [
+    {
+      "id": "PROTOSS",
+      "faction": "PROTOSS",
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "componentCount": 15
+    },
+    {
+      "id": "TERRAN",
+      "faction": "TERRAN",
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "componentCount": 15
+    },
+    {
+      "id": "ZERG",
+      "faction": "ZERG",
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "componentCount": 15
+    }
+  ],
+  "transports": [
+    {
+      "id": "PROTOSS",
+      "faction": "PROTOSS",
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "componentCount": 7
+    },
+    {
+      "id": "TERRAN",
+      "faction": "TERRAN",
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "componentCount": 7
+    },
+    {
+      "id": "ZERG",
+      "faction": "ZERG",
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "componentCount": 7
+    }
+  ],
+  "bases": [
+    {
+      "id": "PROTOSS",
+      "faction": "PROTOSS",
+      "cost": {
+        "mineral": 2,
+        "gas": 0
+      },
+      "componentCount": 6
+    },
+    {
+      "id": "TERRAN",
+      "faction": "TERRAN",
+      "cost": {
+        "mineral": 2,
+        "gas": 0
+      },
+      "componentCount": 6
+    },
+    {
+      "id": "ZERG",
+      "faction": "ZERG",
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "componentCount": 6
+    }
+  ],
+  "modules": [
+    {
+      "id": {
+        "faction": "PROTOSS",
+        "type": "AIR_SUPPORT"
+      },
+      "cost": {
+        "mineral": 3,
+        "gas": 0
+      },
+      "componentCount": 1
+    },
+    {
+      "id": {
+        "faction": "PROTOSS",
+        "type": "RESEARCH_AND_DEVELOPMENT"
+      },
+      "cost": {
+        "mineral": 2,
+        "gas": 0
+      },
+      "componentCount": 3
+    },
+    {
+      "id": {
+        "faction": "PROTOSS",
+        "type": "SUPPLY"
+      },
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "componentCount": 3
+    },
+    {
+      "id": {
+        "faction": "TERRAN",
+        "type": "AIR_SUPPORT"
+      },
+      "cost": {
+        "mineral": 3,
+        "gas": 0
+      },
+      "componentCount": 1
+    },
+    {
+      "id": {
+        "faction": "TERRAN",
+        "type": "RESEARCH_AND_DEVELOPMENT"
+      },
+      "cost": {
+        "mineral": 2,
+        "gas": 0
+      },
+      "componentCount": 3
+    },
+    {
+      "id": {
+        "faction": "TERRAN",
+        "type": "SUPPLY"
+      },
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "componentCount": 4
+    },
+    {
+      "id": {
+        "faction": "ZERG",
+        "type": "AIR_SUPPORT"
+      },
+      "cost": {
+        "mineral": 3,
+        "gas": 0
+      },
+      "componentCount": 1
+    },
+    {
+      "id": {
+        "faction": "ZERG",
+        "type": "RESEARCH_AND_DEVELOPMENT"
+      },
+      "cost": {
+        "mineral": 2,
+        "gas": 0
+      },
+      "componentCount": 3
     }
   ]
 }

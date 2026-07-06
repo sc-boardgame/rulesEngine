@@ -19,6 +19,11 @@ public record Catalog(
         Map<UnitDefId, UnitDef> units,
         Map<PlanetDefId, PlanetDef> planets,
         Map<OrderType, Integer> normalOrderTokenCounts,
-        Map<OrderType, Integer> specialOrderTokenCounts
+        Map<OrderType, Integer> specialOrderTokenCounts,
+        Map<BuildingDefId, BuildingDef> buildings,
+        Map<Faction, WorkerDef> workers,
+        Map<Faction, TransportDef> transports,
+        Map<Faction, BaseDef> bases,
+        Map<ModuleDefId, ModuleDef> modules
 ) {
 }
