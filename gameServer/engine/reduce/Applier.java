@@ -44,6 +44,8 @@ public final class Applier {
             case Event.OrderReturned returned -> applyOrderReturned(state, returned);
             case Event.ExecutionTurnAdvanced advanced -> applyExecutionTurnAdvanced(state, advanced);
             case Event.EventCardDrawn drawn -> applyEventCardDrawn(state, drawn);
+            case Event.BuildFrameOpened opened -> applyBuildFrameOpened(state, opened);
+            case Event.BuildStepAdvanced advanced -> applyBuildStepAdvanced(state, advanced);
         };
     }
 
@@ -112,9 +114,10 @@ public final class Applier {
      * player — the gate that makes {@code Command.ExecuteOrder}/{@code TakeEventCardOption} legal
      * for exactly this order and nothing else ({@code RuleId.EXEC_BG_030}). Does not otherwise
      * touch {@code GameState.orders}/{@code orderStacks}: the order stays top-of-stack and in
-     * progress until a later {@link #applyOrderReturned}. This is also the seam a future
-     * type-specific frame push (e.g. {@code Frame.BuildFrame}, M4.4, conditioned on {@code
-     * event.order().type()}) will extend.
+     * progress until a later {@link #applyOrderReturned}. Never itself pushes {@code
+     * Frame.BuildFrame} — that only happens once {@code Command.ExecuteOrder} actually commits to
+     * executing (see {@link #applyBuildFrameOpened}), since the Event-card option must still be
+     * reachable after the type is public.
      */
     private static GameState applyOrderRevealed(GameState state, Event.OrderRevealed event) {
         PVector<Frame> stack = state.flow().stack();
@@ -129,10 +132,50 @@ public final class Applier {
      * stack in {@code orderStacks} ({@code RuleId.EXEC_BG_030}/{@code RuleId.EXEC_BG_050}: the
      * token "returns to the play area", revealing the next order below) — always folded after the
      * matching {@link #applyOrderRevealed}, possibly with an {@link #applyEventCardDrawn} in
-     * between for the voluntary-forfeiture case.
+     * between for the voluntary-forfeiture case. Also pops a {@code Frame.BuildFrame} for this
+     * same order if one is open on top of the stack ({@code RuleId.BLD_BG_030}) — mechanically, by
+     * id match alone, regardless of which sub-step the frame had reached; a Build order can only
+     * ever return once its frame (if any was ever opened) has nothing reachable left.
      */
     private static GameState applyOrderReturned(GameState state, Event.OrderReturned event) {
-        return removeOrderToken(state, event.order());
+        return removeOrderToken(popMatchingBuildFrame(state, event.order()), event.order());
+    }
+
+    /**
+     * Pushes {@code Frame.BuildFrame(event.step(), event.order(), event.planet())} above whatever
+     * frame is currently on top ({@code RuleId.BLD_BG_020}) — {@code decide} already computed
+     * {@code step} as the order's first reachable sub-step (architecture.md §3.1); this is a
+     * mechanical push, never a re-derivation.
+     */
+    private static GameState applyBuildFrameOpened(GameState state, Event.BuildFrameOpened event) {
+        PVector<Frame> stack = state.flow().stack();
+        PVector<Frame> newStack = stack.plus(0, new Frame.BuildFrame(event.step(), event.order(), event.planet()));
+        Flow flow = state.flow();
+        return withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
+    }
+
+    /**
+     * Replaces the open {@code Frame.BuildFrame}'s {@code step} with {@code event.step()} ({@code
+     * RuleId.BLD_BG_030}) — {@code decide} already computed it as the next reachable sub-step
+     * (architecture.md §3.1); this is a mechanical install, never a re-derivation.
+     */
+    private static GameState applyBuildStepAdvanced(GameState state, Event.BuildStepAdvanced event) {
+        PVector<Frame> stack = state.flow().stack();
+        Frame.BuildFrame frame = (Frame.BuildFrame) stack.get(0);
+        PVector<Frame> newStack = stack.with(0, new Frame.BuildFrame(event.step(), frame.order(), frame.planet()));
+        Flow flow = state.flow();
+        return withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
+    }
+
+    /** Pops the top-of-stack {@code Frame.BuildFrame} if (and only if) it belongs to {@code order}. */
+    private static GameState popMatchingBuildFrame(GameState state, OrderId order) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.BuildFrame buildFrame)
+                || !buildFrame.order().equals(order)) {
+            return state;
+        }
+        Flow flow = state.flow();
+        return withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), stack.minus(0)));
     }
 
     /**

@@ -56,12 +56,12 @@ public final class EngineImpl implements Engine {
      * accept — the same predicates, so the two can never drift apart (architecture.md §3). Every
      * {@code (OrderType, PlanetId)} combination is tried for {@code PlaceOrder} (M3; planets in
      * deterministic name order); every one of {@code player}'s own currently-placed orders is
-     * tried for {@code RevealOrder}, {@code ExecuteOrder}, and {@code TakeEventCardOption}
-     * (deterministic {@code (type, special, index)} order) — {@code decide} itself rejects
-     * whichever command shape doesn't match the phase currently on top of the flow stack, the
-     * current player, an order's ownership/reachability, or (for the latter two) whether that
-     * order is the one currently revealed, so offering all of these unconditionally still yields
-     * exactly the legal set.
+     * tried for {@code RevealOrder}, {@code ExecuteOrder}, {@code TakeEventCardOption}, and
+     * {@code PassBuildStep} (deterministic {@code (type, special, index)} order) — {@code decide}
+     * itself rejects whichever command shape doesn't match the phase currently on top of the flow
+     * stack, the current player, an order's ownership/reachability, whether that order is the one
+     * currently revealed, or (for {@code PassBuildStep}) whether its {@code Frame.BuildFrame} is
+     * open, so offering all of these unconditionally still yields exactly the legal set.
      */
     @Override
     public List<Command> legalCommands(GameState state, PlayerId player) {
@@ -70,6 +70,7 @@ public final class EngineImpl implements Engine {
         legal.addAll(legalRevealOrders(state, player));
         legal.addAll(legalExecuteOrders(state, player));
         legal.addAll(legalTakeEventCardOptions(state, player));
+        legal.addAll(legalPassBuildSteps(state, player));
         return legal;
     }
 
@@ -142,6 +143,29 @@ public final class EngineImpl implements Engine {
         List<Command> legal = new ArrayList<>();
         for (OrderId id : candidateIds) {
             Command candidate = new Command.TakeEventCardOption(player, id);
+            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                legal.add(candidate);
+            }
+        }
+        return legal;
+    }
+
+    /**
+     * Every one of {@code player}'s own orders is tried as {@code PassBuildStep}'s named order
+     * (same deterministic order as {@link #legalExecuteOrders}); {@code decide} accepts only the
+     * one whose {@code Frame.BuildFrame} is currently open for {@code player}.
+     */
+    private List<Command> legalPassBuildSteps(GameState state, PlayerId player) {
+        List<OrderId> candidateIds = state.orders().keySet().stream()
+                .filter(id -> id.owner().equals(player))
+                .sorted(Comparator.comparing(OrderId::type)
+                        .thenComparing(OrderId::special)
+                        .thenComparingInt(OrderId::index))
+                .toList();
+
+        List<Command> legal = new ArrayList<>();
+        for (OrderId id : candidateIds) {
+            Command candidate = new Command.PassBuildStep(player, id);
             if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                 legal.add(candidate);
             }

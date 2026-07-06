@@ -6,8 +6,8 @@ import org.pcollections.PVector;
 
 /**
  * The flow machine's continuation (architecture.md §5): {@code Flow.stack()}'s head is the frame
- * currently being resolved. {@code RegroupingFrame}, {@code BuildFrame}, {@code BattleFrame},
- * {@code SkirmishFrame} arrive with the milestones that need them (M4/M5/M8).
+ * currently being resolved. {@code RegroupingFrame}, {@code BattleFrame}, {@code SkirmishFrame}
+ * arrive with the milestones that need them (M5/M8).
  */
 public sealed interface Frame extends Serializable {
 
@@ -39,5 +39,24 @@ public sealed interface Frame extends Serializable {
                 return new ExecutionFrame(current, Optional.ofNullable(revealed));
             }
         }
+    }
+
+    /**
+     * A Build order's monotonic sub-step cursor ({@code BLD-BG-020}/{@code BLD-BG-030}), pushed
+     * above the {@code ExecutionFrame} it belongs to by {@code Event.BuildFrameOpened} (once
+     * {@code Command.ExecuteOrder} commits to executing a Build order whose sub-steps are opened)
+     * and popped by {@code Event.OrderReturned}, whenever this order's turn concludes. {@code step}
+     * only ever advances forward ({@code Event.BuildStepAdvanced}), never back.
+     *
+     * <p>No {@code player} field: this frame's entire lifetime is bounded within one player's
+     * turn — the enclosing {@code ExecutionFrame.current} never changes while it's open, since
+     * {@code current} only advances via {@code Event.ExecutionTurnAdvanced}, which fires exactly
+     * alongside the same {@code Event.OrderReturned} that pops this frame. Storing {@code player}
+     * again here would duplicate {@code ExecutionFrame.current} with nothing enforcing the two
+     * stay in sync — the same "cursor, not stored roster" property {@code ExecutionFrame} itself
+     * is already designed around. Anything folding/deciding against this frame reads "which
+     * player" off the enclosing {@code ExecutionFrame} on the stack instead.
+     */
+    record BuildFrame(BuildStep step, OrderId order, PlanetId planet) implements Frame {
     }
 }

@@ -61,4 +61,12 @@ public sealed interface Rejection {
      */
     record OrderAlreadyRevealed(OrderId revealed, RuleId rule) implements Rejection {
     }
+
+    /**
+     * {@code Command.PassBuildStep} named {@code order}, but no {@code Frame.BuildFrame} for
+     * exactly that order is currently open for the acting player ({@code RuleId.BLD_BG_020}) —
+     * either nothing is being built at all right now, or a different order's frame is.
+     */
+    record NoBuildInProgress(OrderId order, RuleId rule) implements Rejection {
+    }
 }

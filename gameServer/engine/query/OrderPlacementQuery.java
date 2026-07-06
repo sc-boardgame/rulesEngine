@@ -30,11 +30,17 @@ public final class OrderPlacementQuery {
 
     /** {@code RuleId.CORE_BG_030}: friendly presence via a controlled unit or an owned base. */
     public static boolean hasFriendlyPresence(GameState state, PlayerId player, PlanetId planet) {
-        boolean unitPresent = state.units().values().stream()
+        return hasFriendlyUnit(state, player, planet) || hasFriendlyBase(state, player, planet);
+    }
+
+    /** Whether {@code player} controls at least one unit on {@code planet}, ignoring area. */
+    public static boolean hasFriendlyUnit(GameState state, PlayerId player, PlanetId planet) {
+        return state.units().values().stream()
                 .anyMatch(unit -> unit.controller().equals(player) && unit.planet().equals(planet));
-        if (unitPresent) {
-            return true;
-        }
+    }
+
+    /** Whether {@code player} owns at least one base on {@code planet}, ignoring area. */
+    public static boolean hasFriendlyBase(GameState state, PlayerId player, PlanetId planet) {
         return state.bases().values().stream()
                 .anyMatch(base -> base.id().owner().equals(player) && base.planet().equals(planet));
     }

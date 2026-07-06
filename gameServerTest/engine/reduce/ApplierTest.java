@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import engine.event.Event;
+import engine.state.BuildStep;
 import engine.state.EventCard;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
@@ -194,6 +195,62 @@ class ApplierTest {
 
         assertEquals(originalOrders, state.orders());
         assertEquals(originalOrderStacks, state.orderStacks());
+    }
+
+    /**
+     * {@code RuleId.BLD_BG_020}: pushes {@code Frame.BuildFrame} above the {@code
+     * Frame.ExecutionFrame}, leaving {@code orders}/{@code orderStacks} untouched — the order
+     * stays revealed and in progress.
+     */
+    @Test
+    void buildFrameOpenedPushesAFrameAboveTheExecutionFrame() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansOrderRevealed();
+        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
+
+        GameState next = Applier.apply(state,
+                new Event.BuildFrameOpened(id, GameStateFixtures.CHAR, BuildStep.UNITS));
+
+        assertEquals(2, next.flow().stack().size());
+        Frame.BuildFrame buildFrame = assertInstanceOf(Frame.BuildFrame.class, next.flow().stack().get(0));
+        assertEquals(BuildStep.UNITS, buildFrame.step());
+        assertEquals(id, buildFrame.order());
+        assertEquals(GameStateFixtures.CHAR, buildFrame.planet());
+        Frame.ExecutionFrame executionFrame = assertInstanceOf(Frame.ExecutionFrame.class, next.flow().stack().get(1));
+        assertEquals(GameStateFixtures.KERRIGAN, executionFrame.current());
+        assertEquals(state.orders(), next.orders());
+        assertEquals(state.orderStacks(), next.orderStacks());
+    }
+
+    /** {@code RuleId.BLD_BG_030}: replaces the open frame's {@code step}, keeping {@code order}/{@code planet}. */
+    @Test
+    void buildStepAdvancedReplacesTheFramesStep() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.UNITS);
+        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
+
+        GameState next = Applier.apply(state, new Event.BuildStepAdvanced(id, BuildStep.UPGRADES));
+
+        assertEquals(2, next.flow().stack().size());
+        Frame.BuildFrame buildFrame = assertInstanceOf(Frame.BuildFrame.class, next.flow().stack().get(0));
+        assertEquals(BuildStep.UPGRADES, buildFrame.step());
+        assertEquals(id, buildFrame.order());
+        assertEquals(GameStateFixtures.CHAR, buildFrame.planet());
+    }
+
+    /**
+     * {@code RuleId.BLD_BG_030}: returning a Build order whose frame is open also pops that frame,
+     * regardless of which sub-step it had reached — the caveat noted in m4-build-order-plan.md's
+     * M4.4 section.
+     */
+    @Test
+    void orderReturnedAlsoPopsAMatchingOpenBuildFrame() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.UPGRADES);
+        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
+
+        GameState next = Applier.apply(state, new Event.OrderReturned(id, GameStateFixtures.CHAR));
+
+        assertEquals(1, next.flow().stack().size());
+        assertInstanceOf(Frame.ExecutionFrame.class, next.flow().stack().get(0));
+        assertFalse(next.orders().containsKey(id));
     }
 
     /**

@@ -4,9 +4,11 @@ import engine.catalog.Catalog;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
+import engine.query.BuildOrderQuery;
 import engine.query.ExecutionTurnQuery;
 import engine.query.OrderPlacementQuery;
 import engine.rules.RuleId;
+import engine.state.BuildStep;
 import engine.state.EventCardId;
 import engine.state.Frame;
 import engine.state.GameState;
@@ -45,6 +47,7 @@ public final class Decider {
             case Command.RevealOrder reveal -> decideRevealOrder(state, reveal);
             case Command.ExecuteOrder execute -> decideExecuteOrder(state, execute);
             case Command.TakeEventCardOption take -> decideTakeEventCardOption(state, take);
+            case Command.PassBuildStep pass -> decidePassBuildStep(state, pass);
         };
     }
 
@@ -140,10 +143,14 @@ public final class Decider {
     /**
      * {@code RuleId.EXEC_BG_010} phase/turn guard, then {@code Rejection.OrderNotRevealed} unless
      * {@code execute.order()} is exactly the order already revealed for {@code execute.player()}
-     * ({@code RuleId.EXEC_BG_030}: an order must be revealed before it can be resolved). Computes
-     * the round's next actor via {@code ExecutionTurnQuery.nextTurn} (treating {@code id} as
-     * already gone) and stamps it on the turn-advance event — {@code decide}, not {@code
-     * Applier}, judges "who's next" (architecture.md §3.1).
+     * ({@code RuleId.EXEC_BG_030}: an order must be revealed before it can be resolved). A Build
+     * order ({@code RuleId.BLD_BG_020}) with at least one reachable sub-step instead commits to
+     * building: emits only {@code Event.BuildFrameOpened}, leaving the order revealed and in
+     * progress rather than returning it immediately. Every other case — Mobilize/Research, or a
+     * Build order with neither a friendly base nor unit at all ({@code RuleId.BLD_BG_070}) —
+     * computes the round's next actor via {@code ExecutionTurnQuery.nextTurn} (treating
+     * {@code id} as already gone) and stamps it on the turn-advance event, the ordinary no-op
+     * shape — {@code decide}, not {@code Applier}, judges "who's next" (architecture.md §3.1).
      */
     private static DecideOutcome decideExecuteOrder(GameState state, Command.ExecuteOrder execute) {
         PVector<Frame> stack = state.flow().stack();
@@ -159,10 +166,50 @@ public final class Decider {
             return new DecideOutcome.Refused(new Rejection.OrderNotRevealed(id, RuleId.EXEC_BG_030));
         }
         Order order = state.orders().get(id);
+        if (id.type() == OrderType.BUILD) {
+            Optional<BuildStep> firstStep = BuildOrderQuery.firstReachableStep(state, id.owner(), order.planet());
+            if (firstStep.isPresent()) {
+                return new DecideOutcome.Decided(
+                        List.of(new Event.BuildFrameOpened(id, order.planet(), firstStep.get())));
+            }
+        }
         PlayerId next = ExecutionTurnQuery.nextTurn(state, executionFrame.current(), Optional.of(id));
         return new DecideOutcome.Decided(List.of(
                 new Event.OrderReturned(id, order.planet()),
                 new Event.ExecutionTurnAdvanced(next)));
+    }
+
+    /**
+     * {@code RuleId.BLD_BG_020} phase guard: legal only when a {@code Frame.BuildFrame} is open on
+     * top of the stack (else {@code Rejection.NoBuildInProgress}), belonging to the acting player
+     * (else {@code Rejection.NotYourTurn}, reading "current" off the {@code ExecutionFrame} the
+     * build frame always sits directly above) and naming exactly the order it's open for (else
+     * {@code Rejection.NoBuildInProgress}). {@code RuleId.BLD_BG_030}: if another sub-step is
+     * still reachable after the frame's current one, emits {@code Event.BuildStepAdvanced}; if
+     * none is, this was the order's last reachable sub-step, so it closes out exactly like a
+     * non-Build {@code Command.ExecuteOrder} would — {@code Event.OrderReturned}/{@code
+     * ExecutionTurnAdvanced}, computed via {@code ExecutionTurnQuery.nextTurn} the same way.
+     */
+    private static DecideOutcome decidePassBuildStep(GameState state, Command.PassBuildStep pass) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.BuildFrame buildFrame)
+                || !buildFrame.order().equals(pass.order())) {
+            return new DecideOutcome.Refused(new Rejection.NoBuildInProgress(pass.order(), RuleId.BLD_BG_020));
+        }
+        Frame.ExecutionFrame executionFrame = (Frame.ExecutionFrame) stack.get(1);
+        if (!executionFrame.current().equals(pass.player())) {
+            return new DecideOutcome.Refused(
+                    new Rejection.NotYourTurn(executionFrame.current(), pass.player(), RuleId.EXEC_BG_010));
+        }
+        Optional<BuildStep> next = BuildOrderQuery.nextReachableStep(
+                state, pass.player(), buildFrame.planet(), buildFrame.step());
+        if (next.isPresent()) {
+            return new DecideOutcome.Decided(List.of(new Event.BuildStepAdvanced(pass.order(), next.get())));
+        }
+        PlayerId nextPlayer = ExecutionTurnQuery.nextTurn(state, pass.player(), Optional.of(pass.order()));
+        return new DecideOutcome.Decided(List.of(
+                new Event.OrderReturned(pass.order(), buildFrame.planet()),
+                new Event.ExecutionTurnAdvanced(nextPlayer)));
     }
 
     /**

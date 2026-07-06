@@ -29,11 +29,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@code EXEC-BG-070} (obstruction) was implemented and then deliberately dropped again in the
  * M4.3 correction that split {@code Command.RevealOrder} out of {@code ExecuteOrder}/{@code
  * TakeEventCardOption} — a real architecture change (permitting command-less, engine-driven
- * turns) that's deferred to its own sub-milestone, M4.7 (m4-build-order-plan.md).
+ * turns) that's deferred to its own sub-milestone, M4.7 (m4-build-order-plan.md). M4.4
+ * (m4-build-order-plan.md) adds the Build order's 3 fixed sub-steps: {@code BLD-BG-010}…
+ * {@code 070}, via {@code Frame.BuildFrame}, {@code Command.PassBuildStep}, and
+ * {@code engine.query.BuildOrderQuery}'s per-step reachability predicates.
  */
 class RuleCoverageReportTest {
 
-    /** Exactly what M3 + M4.1 + M4.2 + M4.3 (post-correction) implement and test. */
+    /** Exactly what M3 + M4.1 + M4.2 + M4.3 + M4.4 (post-correction) implement and test. */
     private static final Set<String> IMPLEMENTED_RULES = Set.of(
             "CORE-BG-030", "CORE-BG-050",
             "PLAN-BG-010", "PLAN-BG-015", "PLAN-BG-020", "PLAN-BG-030", "PLAN-BG-040",
@@ -43,10 +46,12 @@ class RuleCoverageReportTest {
             "EXEC-BG-060", "EXEC-BG-080",
             "CORE-BG-100", "CORE-BG-110", "CORE-BG-120", "CORE-BG-130", "CORE-BG-140", "CORE-BG-150",
             "RES-BG-010", "RES-BG-020", "RES-BG-030", "RES-BG-040", "RES-BG-050",
-            "RES-BG-060", "RES-BG-070", "RES-BG-080", "RES-BG-090", "RES-BG-100");
+            "RES-BG-060", "RES-BG-070", "RES-BG-080", "RES-BG-090", "RES-BG-100",
+            "BLD-BG-010", "BLD-BG-020", "BLD-BG-030", "BLD-BG-040", "BLD-BG-050",
+            "BLD-BG-060", "BLD-BG-070");
 
     @Test
-    void m3AndM41AndM42AndM43RulesAreImplementedAndTestedAndNothingElseIsYet() {
+    void m3AndM41AndM42AndM43AndM44RulesAreImplementedAndTestedAndNothingElseIsYet() {
         RuleCoverageReport.Coverage coverage = RuleCoverageReport.compute();
 
         assertEquals(346, coverage.total());

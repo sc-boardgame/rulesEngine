@@ -14,10 +14,11 @@ import org.pcollections.PVector;
  * grouping them didn't reduce coupling, it just added a level of unpacking to every call site.
  *
  * <p>No {@code activePlayer} field: it's always exactly whatever the top of {@code flow.stack()}
- * names as current. No {@code phase} field either: the root frame of {@code stack} is always
- * exactly one of {@code PlanningFrame}/{@code ExecutionFrame}/{@code RegroupingFrame}, which
- * already maps 1:1 onto {@code RND-BG-020}'s three phases. Both are read off {@code stack},
- * never stored (§5).
+ * names as current. No {@code phase} field either: the bottom-most phase frame in {@code stack}
+ * is always exactly one of {@code PlanningFrame}/{@code ExecutionFrame}/{@code RegroupingFrame},
+ * which already maps 1:1 onto {@code RND-BG-020}'s three phases — a sub-frame like {@code
+ * BuildFrame} may sit above it while one player's Build order is open (M4.4), but the phase frame
+ * itself is never more than one level down. Both are read off {@code stack}, never stored (§5).
  */
 public record GameState(
         Flow flow,

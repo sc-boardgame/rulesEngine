@@ -1,5 +1,6 @@
 package engine.event;
 
+import engine.state.BuildStep;
 import engine.state.EventCardId;
 import engine.state.OrderId;
 import engine.state.PlanetId;
@@ -51,27 +52,63 @@ public sealed interface Event {
     /**
      * {@code order}'s owner revealed it on {@code planet} — the first of {@code EXEC-BG-030}'s
      * three distinct facts (reveal, execute, return-and-advance), split apart from what was
-     * originally one atomic {@code OrderExecuted} event because M4.4's {@code Frame.BuildFrame}
-     * needs a real pause to sit between reveal and return (a Build order's sub-steps span
-     * multiple commands, so the order cannot both stay revealed-and-in-progress and already have
-     * handed the turn to the next player). Emitted only by {@code Command.RevealOrder}, the
-     * player's mandatory first act each turn — {@code Command.ExecuteOrder}/{@code
-     * TakeEventCardOption} no longer emit this themselves, they only ever resolve an order this
-     * event already revealed. {@code Applier} installs {@code order} as {@code
-     * Frame.ExecutionFrame.revealed} (the gate that makes those two follow-ups legal for exactly
-     * this order); it does not remove {@code order} from {@code GameState.orders}/{@code
-     * orderStacks}, and does not touch {@code current} — the token stays face-up, still
+     * originally one atomic {@code OrderExecuted} event because a Build order's sub-steps
+     * (M4.4's {@code Frame.BuildFrame}) span multiple commands, so the order cannot both stay
+     * revealed-and-in-progress and already have handed the turn to the next player. Emitted only
+     * by {@code Command.RevealOrder}, the player's mandatory first act each turn — {@code
+     * Command.ExecuteOrder}/{@code TakeEventCardOption} no longer emit this themselves, they only
+     * ever resolve an order this event already revealed. {@code Applier} installs {@code order}
+     * as {@code Frame.ExecutionFrame.revealed} (the gate that makes those two follow-ups legal
+     * for exactly this order); it does not remove {@code order} from {@code GameState.orders}/
+     * {@code orderStacks}, and does not touch {@code current} — the token stays face-up, still
      * top-of-stack, blocking anything beneath it ({@code EXEC-BG-020}), until a later
-     * {@link OrderReturned}. This is also the future seam where a type-specific frame (e.g.
-     * {@code Frame.BuildFrame}, not implemented yet) gets pushed, conditioned on {@code
-     * order.type()}. Emitted whenever an order is named, whether it goes on to be genuinely
-     * executed ({@link OrderReturned} follows directly) or discarded via the voluntary Event-card
-     * option ({@link EventCardDrawn} follows first) — {@code EXEC-BG-050}'s "instead of executing
-     * a <em>revealed</em> order's ability" wording means the type becomes public either way. The
-     * view projector redacts this to {@code RedactedEvent.OrderRevealed(owner, type, planet)} for
-     * every viewer, publicly visible in full, unlike the face-down {@code OrderPlaced}.
+     * {@link OrderReturned}. Never itself pushes {@code Frame.BuildFrame} — that only happens once
+     * {@code Command.ExecuteOrder} actually commits to executing (see {@link BuildFrameOpened}),
+     * since {@code EXEC-BG-050}'s Event-card option must still be a real, reachable alternative
+     * after the type is public. Emitted whenever an order is named, whether it goes on to be
+     * genuinely executed ({@link OrderReturned} follows, possibly via a {@link BuildFrameOpened}
+     * detour) or discarded via the voluntary Event-card option ({@link EventCardDrawn} follows
+     * first) — {@code EXEC-BG-050}'s "instead of executing a <em>revealed</em> order's ability"
+     * wording means the type becomes public either way. The view projector redacts this to
+     * {@code RedactedEvent.OrderRevealed(owner, type, planet)} for every viewer, publicly visible
+     * in full, unlike the face-down {@code OrderPlaced}.
      */
     record OrderRevealed(OrderId order, PlanetId planet) implements Event {
+    }
+
+    /**
+     * {@code order}'s owner committed to executing it via {@code Command.ExecuteOrder}, and it has
+     * at least one reachable {@link BuildStep} ({@code BLD-BG-020}/{@code BLD-BG-040}/{@code
+     * BLD-BG-050}/{@code BLD-BG-060}) — {@code decide} computes {@code step} (the first reachable
+     * one, per {@code engine.query.BuildOrderQuery}) since "which step is reachable" is a rule
+     * evaluation, never {@code Applier}'s job (architecture.md §3.1). {@code Applier} pushes
+     * {@code Frame.BuildFrame(step, order, planet)} above the enclosing {@code
+     * Frame.ExecutionFrame}, leaving {@code orders}/{@code orderStacks} and {@code
+     * ExecutionFrame.current} untouched — the order stays revealed and in progress until a much
+     * later {@link OrderReturned}, once every reachable sub-step has been passed ({@code
+     * Command.PassBuildStep}). Not emitted at all when neither a friendly base nor a friendly unit
+     * is present on the active planet at all ({@code BLD-BG-070}: the order has no effect, so
+     * {@code decideExecuteOrder} falls through to the ordinary no-op {@link OrderReturned}/
+     * {@link ExecutionTurnAdvanced} pair instead). The view projector redacts this to {@code
+     * RedactedEvent.BuildFrameOpened(owner, planet, step)} for every viewer — the order's type was
+     * already made public by the preceding {@code OrderRevealed}, and committing to build is
+     * itself a public act.
+     */
+    record BuildFrameOpened(OrderId order, PlanetId planet, BuildStep step) implements Event {
+    }
+
+    /**
+     * The open {@code Frame.BuildFrame} for {@code order} advances to {@code step}, the next
+     * reachable sub-step after the frame's current one ({@code BLD-BG-030}: fixed order, no
+     * revisiting) — {@code decide} (via {@code engine.query.BuildOrderQuery.nextReachableStep})
+     * computes which step that is; {@code Applier} only ever installs it. Emitted by {@code
+     * Command.PassBuildStep} exactly when a next reachable step still exists; when none does,
+     * {@code PassBuildStep} instead emits {@link OrderReturned}/{@link ExecutionTurnAdvanced} to
+     * close the order out, popping the frame. The view projector redacts this to {@code
+     * RedactedEvent.BuildStepAdvanced(owner, step)} for every viewer — always public, the same
+     * treatment {@link BuildFrameOpened} gets.
+     */
+    record BuildStepAdvanced(OrderId order, BuildStep step) implements Event {
     }
 
     /**

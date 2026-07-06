@@ -9,6 +9,7 @@ import engine.command.Rejection;
 import engine.event.Event;
 import engine.reduce.Decider.DecideOutcome;
 import engine.rules.RuleId;
+import engine.state.BuildStep;
 import engine.state.EventCardId;
 import engine.state.Frame;
 import engine.state.GameState;
@@ -252,7 +253,11 @@ class DeciderTest {
         assertEquals(List.of(new Event.OrderRevealed(id, GameStateFixtures.CHAR)), decided.events());
     }
 
-    /** {@code RuleId.EXEC_BG_030}: an order already revealed for the player may be resolved by {@code ExecuteOrder}. */
+    /**
+     * {@code RuleId.EXEC_BG_030}/{@code RuleId.BLD_BG_020}: committing to execute a revealed Build
+     * order pushes {@code Frame.BuildFrame} rather than immediately returning the token — Kerrigan
+     * has both a base and a unit on CHAR, so {@code BuildStep.UNITS} (the first step) is reachable.
+     */
     @Test
     void theExecutionFramesCurrentPlayerMayExecuteTheirRevealedOrder() {
         GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansOrderRevealed(); // current: KERRIGAN
@@ -264,10 +269,170 @@ class DeciderTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
         assertEquals(
+                List.of(new Event.BuildFrameOpened(id, GameStateFixtures.CHAR, BuildStep.UNITS)),
+                decided.events());
+    }
+
+    /**
+     * {@code RuleId.EXEC_BG_030}: executing a revealed Mobilize/Research order is still the
+     * ordinary no-op — only Build orders with a reachable sub-step push a frame.
+     */
+    @Test
+    void executingARevealedNonBuildOrderStillReturnsItImmediately() {
+        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.RESEARCH, false, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.CHAR, 3)
+                .stack(new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(id)))
+                .order(id, GameStateFixtures.CHAR)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.ExecuteOrder(GameStateFixtures.KERRIGAN, id));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.OrderReturned(id, GameStateFixtures.CHAR),
+                        new Event.ExecutionTurnAdvanced(GameStateFixtures.KERRIGAN)),
+                decided.events());
+    }
+
+    /**
+     * {@code RuleId.BLD_BG_070}: a Build order resolves to nothing, immediately, when the acting
+     * player has neither a friendly base nor a friendly unit on the active planet at all — no
+     * {@code Frame.BuildFrame} is ever pushed. Raynor has no orders left at all here, so ({@code
+     * RuleId.EXEC_BG_080}) the turn cursor skips straight back to Kerrigan.
+     */
+    @Test
+    void executingABuildOrderWithNeitherBaseNorUnitReturnsItImmediately() {
+        PlanetId empty = new PlanetId("mar_sara");
+        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(empty, 2)
+                .stack(new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(id)))
+                .order(id, empty)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.ExecuteOrder(GameStateFixtures.KERRIGAN, id));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.OrderReturned(id, empty),
+                        new Event.ExecutionTurnAdvanced(GameStateFixtures.KERRIGAN)),
+                decided.events());
+    }
+
+    /**
+     * {@code RuleId.BLD_BG_070}: with only a friendly unit and no base, sub-step 1 is skipped
+     * ({@code RuleId.BLD_BG_040}), so the frame opens directly at {@code BuildStep.UPGRADES} (still
+     * reachable via the unit, {@code RuleId.BLD_BG_050}), not {@code BuildStep.BASE} — a reachable
+     * step is never skipped just because the player might not want to use it.
+     */
+    @Test
+    void executingABuildOrderWithOnlyAUnitOpensTheFrameAtUpgradesNotUnits() {
+        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.CHAR, 3)
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0)
+                .stack(new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(id)))
+                .order(id, GameStateFixtures.CHAR)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.ExecuteOrder(GameStateFixtures.KERRIGAN, id));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.BuildFrameOpened(id, GameStateFixtures.CHAR, BuildStep.UPGRADES)),
+                decided.events());
+    }
+
+    /**
+     * {@code RuleId.BLD_BG_030}: from an open {@code BuildFrame} at {@code UNITS}, {@code
+     * PassBuildStep} advances to the next reachable step, {@code UPGRADES} — Kerrigan has a base
+     * on CHAR, so {@code BASE} (which needs a unit but no base) will never be reachable for her.
+     */
+    @Test
+    void passBuildStepAdvancesToTheNextReachableStep() {
+        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.UNITS);
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.PassBuildStep(GameStateFixtures.KERRIGAN, id));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(List.of(new Event.BuildStepAdvanced(id, BuildStep.UPGRADES)), decided.events());
+    }
+
+    /**
+     * {@code RuleId.BLD_BG_030}: from {@code UPGRADES}, with {@code BASE} unreachable ({@code
+     * RuleId.BLD_BG_060} requires a friendly unit and no base already present — Kerrigan already
+     * has a base on CHAR), {@code PassBuildStep} closes the order out exactly like a non-Build
+     * {@code ExecuteOrder} would — {@code OrderReturned}/{@code ExecutionTurnAdvanced}.
+     */
+    @Test
+    void passBuildStepClosesTheOrderWhenNoFurtherStepIsReachable() {
+        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.UPGRADES);
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.PassBuildStep(GameStateFixtures.KERRIGAN, id));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
                 List.of(
                         new Event.OrderReturned(id, GameStateFixtures.CHAR),
                         new Event.ExecutionTurnAdvanced(GameStateFixtures.RAYNOR)),
                 decided.events());
+    }
+
+    /** {@code RuleId.BLD_BG_020}: naming an order with no open {@code BuildFrame} at all is refused. */
+    @Test
+    void passBuildStepWithNoBuildFrameOpenIsRefused() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansOrderRevealed();
+        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.PassBuildStep(GameStateFixtures.KERRIGAN, id));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NoBuildInProgress(id, RuleId.BLD_BG_020), refused.rejection());
+    }
+
+    /** {@code RuleId.BLD_BG_020}: naming a different order than the one the open {@code BuildFrame} belongs to is refused. */
+    @Test
+    void passBuildStepNamingTheWrongOrderIsRefused() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.UNITS);
+        OrderId wrong = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 2);
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.PassBuildStep(GameStateFixtures.KERRIGAN, wrong));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NoBuildInProgress(wrong, RuleId.BLD_BG_020), refused.rejection());
+    }
+
+    /** {@code RuleId.EXEC_BG_010}: acting on someone else's open {@code BuildFrame} is refused. */
+    @Test
+    void passBuildStepOutOfTurnIsRefused() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.UNITS);
+        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.PassBuildStep(GameStateFixtures.RAYNOR, id));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.NotYourTurn(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR, RuleId.EXEC_BG_010),
+                refused.rejection());
     }
 
     /**

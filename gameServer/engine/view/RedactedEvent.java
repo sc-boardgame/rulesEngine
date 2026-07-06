@@ -1,5 +1,6 @@
 package engine.view;
 
+import engine.state.BuildStep;
 import engine.state.OrderType;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
@@ -60,5 +61,18 @@ public sealed interface RedactedEvent {
      * {@code RedactedEvent.OrderRevealed}/{@code OrderReturned} when present.
      */
     record EventCardDrawn(PlayerId player) implements RedactedEvent {
+    }
+
+    /**
+     * {@code BLD-BG-020}: committing to execute a Build order and opening its {@code
+     * Frame.BuildFrame} is a public act, always at {@code step}'s first reachable sub-step —
+     * {@code owner} and {@code planet} were already made public by the preceding
+     * {@code RedactedEvent.OrderRevealed}.
+     */
+    record BuildFrameOpened(PlayerId owner, PlanetId planet, BuildStep step) implements RedactedEvent {
+    }
+
+    /** {@code BLD-BG-030}: the open Build order's sub-step cursor advancing is always public. */
+    record BuildStepAdvanced(PlayerId owner, BuildStep step) implements RedactedEvent {
     }
 }

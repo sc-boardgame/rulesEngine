@@ -3,6 +3,7 @@ package engine.view;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import engine.event.Event;
+import engine.state.BuildStep;
 import engine.state.EventCardId;
 import engine.state.GameStateFixtures;
 import engine.state.OrderId;
@@ -120,5 +121,35 @@ class EventRedactorTest {
         RedactedEvent.EventCardDrawn expected = new RedactedEvent.EventCardDrawn(GameStateFixtures.KERRIGAN);
         assertEquals(expected, forNonDrawer);
         assertEquals(expected, forDrawer);
+    }
+
+    /** {@code RuleId.BLD_BG_020}: committing to a Build order and opening its frame is always public. */
+    @Test
+    void buildFrameOpenedIsFullyVisibleToEveryViewer() {
+        Event.BuildFrameOpened opened = new Event.BuildFrameOpened(
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR, BuildStep.UNITS);
+
+        RedactedEvent forNonOwner = EventRedactor.redact(opened, GameStateFixtures.RAYNOR);
+        RedactedEvent forOwner = EventRedactor.redact(opened, GameStateFixtures.KERRIGAN);
+
+        RedactedEvent.BuildFrameOpened expected = new RedactedEvent.BuildFrameOpened(
+                GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, BuildStep.UNITS);
+        assertEquals(expected, forNonOwner);
+        assertEquals(expected, forOwner);
+    }
+
+    /** {@code RuleId.BLD_BG_030}: the open Build order's sub-step cursor advancing is always public. */
+    @Test
+    void buildStepAdvancedIsFullyVisibleToEveryViewer() {
+        Event.BuildStepAdvanced advanced = new Event.BuildStepAdvanced(
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), BuildStep.UPGRADES);
+
+        RedactedEvent forNonOwner = EventRedactor.redact(advanced, GameStateFixtures.RAYNOR);
+        RedactedEvent forOwner = EventRedactor.redact(advanced, GameStateFixtures.KERRIGAN);
+
+        RedactedEvent.BuildStepAdvanced expected =
+                new RedactedEvent.BuildStepAdvanced(GameStateFixtures.KERRIGAN, BuildStep.UPGRADES);
+        assertEquals(expected, forNonOwner);
+        assertEquals(expected, forOwner);
     }
 }

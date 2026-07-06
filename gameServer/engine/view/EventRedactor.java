@@ -14,7 +14,9 @@ import engine.state.PlayerId;
  * ExecutionPhaseBegan}/{@code ExecutionTurnAdvanced} — whose turn it is is always public. {@code
  * EventCardDrawn} doesn't need it either — {@code EXEC-BG-060} hides the drawn card from every
  * viewer uniformly, including the drawer himself, the same "hidden from its own owner too"
- * treatment {@code OrderPlaced} gets.
+ * treatment {@code OrderPlaced} gets. Nor do {@code BuildFrameOpened}/{@code BuildStepAdvanced} —
+ * {@code BLD-BG-020}/{@code BLD-BG-030} make committing to a Build order and its sub-step cursor
+ * fully public for every viewer, same as the order's own reveal.
  */
 public final class EventRedactor {
 
@@ -34,6 +36,10 @@ public final class EventRedactor {
             case Event.ExecutionTurnAdvanced advanced -> new RedactedEvent.ExecutionTurnAdvanced(
                     advanced.next());
             case Event.EventCardDrawn drawn -> new RedactedEvent.EventCardDrawn(drawn.player());
+            case Event.BuildFrameOpened opened -> new RedactedEvent.BuildFrameOpened(
+                    opened.order().owner(), opened.planet(), opened.step());
+            case Event.BuildStepAdvanced advanced -> new RedactedEvent.BuildStepAdvanced(
+                    advanced.order().owner(), advanced.step());
         };
     }
 }

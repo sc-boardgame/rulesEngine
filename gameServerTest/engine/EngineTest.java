@@ -10,6 +10,7 @@ import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.rules.RuleId;
+import engine.state.BuildStep;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
@@ -76,7 +77,8 @@ class EngineTest {
                 GameStateFixtures.twoPlayerRoundStart(),
                 GameStateFixtures.twoPlayerMidGame(),
                 GameStateFixtures.twoPlayerExecutionPhase(),
-                GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansOrderRevealed())) {
+                GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansOrderRevealed(),
+                GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.UNITS))) {
             for (PlayerId player : List.of(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)) {
                 List<Command> offered = engine.legalCommands(state, player);
                 Set<Command> offeredSet = new HashSet<>(offered);
@@ -114,9 +116,32 @@ class EngineTest {
                         assertInstanceOf(ReduceResult.Refused.class, engine.reduce(state, drawCandidate),
                                 "a command legalCommands did not offer must not be accepted by reduce");
                     }
+
+                    Command passCandidate = new Command.PassBuildStep(player, id);
+                    if (!offeredSet.contains(passCandidate)) {
+                        assertInstanceOf(ReduceResult.Refused.class, engine.reduce(state, passCandidate),
+                                "a command legalCommands did not offer must not be accepted by reduce");
+                    }
                 }
             }
         }
+    }
+
+    /**
+     * {@code RuleId.BLD_BG_030}: once a Build order's frame is open, {@code PassBuildStep} is the
+     * only legal command — {@code RevealOrder}/{@code ExecuteOrder}/{@code TakeEventCardOption}
+     * all require {@code Frame.ExecutionFrame} directly on top of the stack, which no longer holds.
+     */
+    @Test
+    void legalCommandsOffersOnlyPassBuildStepWhileABuildFrameIsOpen() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.UNITS);
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+
+        assertEquals(
+                List.of(new Command.PassBuildStep(
+                        GameStateFixtures.KERRIGAN, new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3))),
+                offered);
     }
 
     /** {@code RuleId.EXEC_BG_030}: before anything is revealed, only {@code RevealOrder} is offered. */
@@ -245,13 +270,17 @@ class EngineTest {
     }
 
     /**
-     * The M4.2 proof-of-life, updated for the {@code RevealOrder}/{@code ExecuteOrder} split:
-     * from a hand-built Execution-Phase snapshot ({@code GameStateFixtures.twoPlayerExecutionPhase}),
-     * sixteen commands — a {@code RevealOrder} immediately followed by the matching
-     * {@code ExecuteOrder}, eight times, strictly alternating players per {@code
-     * RuleId.EXEC_BG_010}'s clockwise cycle — fold to a state where both planets' order stacks and
-     * {@code GameState.orders} have closed back to empty ({@code RuleId.EXEC_BG_030}), proving the
-     * Execution Phase's turn-taking end to end.
+     * The M4.2 proof-of-life, updated for M4.4's {@code BuildFrame}: from a hand-built
+     * Execution-Phase snapshot ({@code GameStateFixtures.twoPlayerExecutionPhase}), every one of
+     * the eight placed Build orders is revealed, committed via {@code ExecuteOrder} (which opens
+     * its {@code Frame.BuildFrame} at {@code BuildStep.UNITS} — both players have a base on their
+     * own planet), then passed through its two reachable sub-steps via {@code PassBuildStep}
+     * ({@code BuildStep.BASE} is never reachable for either player, since each already has a base)
+     * — {@code RuleId.EXEC_BG_010}'s clockwise cycle holds throughout, strictly alternating
+     * players, since the turn cursor never advances until an order's frame fully closes. Folds to
+     * a state where both planets' order stacks and {@code GameState.orders} have closed back to
+     * empty ({@code RuleId.EXEC_BG_030}/{@code RuleId.BLD_BG_030}), proving the Execution Phase's
+     * turn-taking, including a full {@code BuildFrame} lifecycle, end to end.
      */
     @Test
     void anEightCommandExecutionLogExecutesAllOrdersAndClosesTheirStacks() {
@@ -281,6 +310,14 @@ class EngineTest {
             ReduceResult.Reduced executed = assertInstanceOf(ReduceResult.Reduced.class,
                     engine.reduce(state, new Command.ExecuteOrder(execution.player(), execution.order())));
             state = executed.state();
+
+            ReduceResult.Reduced advancedToUpgrades = assertInstanceOf(ReduceResult.Reduced.class,
+                    engine.reduce(state, new Command.PassBuildStep(execution.player(), execution.order())));
+            state = advancedToUpgrades.state();
+
+            ReduceResult.Reduced closed = assertInstanceOf(ReduceResult.Reduced.class,
+                    engine.reduce(state, new Command.PassBuildStep(execution.player(), execution.order())));
+            state = closed.state();
         }
 
         assertTrue(state.orders().isEmpty());

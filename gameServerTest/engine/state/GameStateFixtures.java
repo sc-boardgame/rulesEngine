@@ -74,6 +74,26 @@ public final class GameStateFixtures {
         return twoPlayerExecutionPhaseBuilder(Optional.of(revealed)).build();
     }
 
+    /**
+     * The same snapshot as {@link #twoPlayerExecutionPhaseWithKerrigansOrderRevealed()}, but
+     * Kerrigan has already committed to executing her revealed Build order (index 3, on CHAR, one
+     * of {@code RuleId.BLD_BG_010}'s three things a Build order may do), so its
+     * {@code Frame.BuildFrame} sits open at {@code step} above her {@code ExecutionFrame} (M4.4,
+     * {@code RuleId.BLD_BG_020}/{@code RuleId.BLD_BG_030}) — the precondition
+     * {@code Command.PassBuildStep} needs.
+     */
+    public static GameState twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep step) {
+        OrderId order = new OrderId(KERRIGAN, OrderType.BUILD, false, 3);
+        GameStateBuilder builder = baseTwoPlayerSetup().stack(
+                new Frame.BuildFrame(step, order, CHAR),
+                new Frame.ExecutionFrame(KERRIGAN, Optional.of(order)));
+        for (int i = 0; i < 4; i++) {
+            builder.order(new OrderId(KERRIGAN, OrderType.BUILD, false, i), CHAR);
+            builder.order(new OrderId(RAYNOR, OrderType.BUILD, false, i), TARSONIS);
+        }
+        return builder.build();
+    }
+
     private static GameStateBuilder twoPlayerExecutionPhaseBuilder(Optional<OrderId> revealed) {
         GameStateBuilder builder = baseTwoPlayerSetup().stack(new Frame.ExecutionFrame(KERRIGAN, revealed));
         for (int i = 0; i < 4; i++) {
