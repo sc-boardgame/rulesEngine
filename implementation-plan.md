@@ -294,6 +294,14 @@ and combat can be taken on with confidence.
 - `GAL-BG-*`: two-round planet placement, forced navigation-route placement (`GAL-BG-060`),
   z-axis routes (`GAL-BG-090`…`120`), base placement, starting units & workers, claiming
   Resource cards.
+- **Reclaim M4.5's deferred `UNIT-BG-*` rules.** M4.5 stubbed unit-build-limit/area-limit
+  legality because the data they need didn't exist before real Setup/Galaxy: `UNIT-BG-010`/
+  `020` (real per-area unit limits — needs real planet catalog data, not M1's illustrative
+  stub) and `UNIT-BG-040`/`080` (faction-gated unit types + Zerg's building-type-count build
+  limit — needs a real `Faction` per player, which this milestone's faction choice
+  (`SET-BG-020`) is what finally supplies). Once this milestone lands real planets and
+  per-player factions, go back and replace M4.5's stubs with the real rules — don't assume
+  it happens automatically as a side effect of this milestone's own bullets above.
 - **Same known gap as M5** applies to game start: the very first `PlanningFrame` of the game
   should be pushed by an explicit event from Setup completing, not inferred from an empty stack
   (see M5's note above and `m4-build-order-plan.md`'s Gap 1 correction note).
