@@ -185,7 +185,7 @@ actually request one.
 
 ### M4 — Execution of a Build order
 **Goal:** the flow stack's first *multi-sub-step* resolution, plus resources — without combat.
-Split into six sub-milestones (full rule text, codebase gap analysis, and design rationale in
+Split into seven sub-milestones (full rule text, codebase gap analysis, and design rationale in
 `m4-build-order-plan.md` at repo root — read that file before implementing any of these).
 
 - **M4.1 — Catalog cost data & the resource-payment core.** `CORE-BG-100`…`150`, `RES-BG-010`…
@@ -204,15 +204,19 @@ Split into six sub-milestones (full rule text, codebase gap analysis, and design
   leave the phase change untold to clients (architecture.md §3.1). (`Event.OrderExecuted` was
   later split into `OrderRevealed`/`OrderReturned`/`ExecutionTurnAdvanced`, a post-M4.3
   event-granularity correction ahead of M4.4 — see CLAUDE.md.)
-- **M4.3 — Event-card option & obstruction.** `EXEC-BG-050/060/070`. Adds
-  `Command.TakeEventCardOption(player, Optional<OrderId>)`, `Event.EventCardDrawn` as a
-  **deterministic pop** (the Event deck isn't shuffled until M6, so this is not an RNG draw yet,
-  revising the original framing below); `order`/`returnedOrder` is empty exactly for
-  `EXEC-BG-070`'s obstructed, involuntary draw. Also closes a gap M4.2 shipped with: `decide`, not
-  `Applier`, now computes "who's next" for both `OrderExecuted` and `EventCardDrawn` (a `next`
-  field on each), per architecture.md §3.1 — `Applier` only ever installs it. (`Event.EventCardDrawn`
-  was later slimmed to just `(player, card)` in the same correction, with `next` moving to the new
-  shared `ExecutionTurnAdvanced` event.)
+- **M4.3 — Event-card option, later refined to drop obstruction.** `EXEC-BG-050/060`
+  (`EXEC-BG-070` deferred to M4.7). `decide`, not `Applier`, computes "who's next" (a `next` field,
+  per architecture.md §3.1). Went through two post-hoc corrections, both recorded in
+  `m4-build-order-plan.md`: (1) the event-granularity split — one atomic `OrderExecuted`/
+  `EventCardDrawn` became `OrderRevealed`/`OrderReturned`/`ExecutionTurnAdvanced` plus a slimmed
+  `EventCardDrawn(player, card)`, since a Build order's future `BuildFrame` (M4.4) needs reveal and
+  return-and-advance to be separable events; (2) the `Command.RevealOrder` split — reveal became
+  its own mandatory first-act command, `ExecuteOrder`/`TakeEventCardOption` now only resolve an
+  already-revealed order. Obstruction (`EXEC-BG-070`) was dropped in the same pass, not just
+  disabled: as of the `RevealOrder` split, an obstructed player has no legal command whatsoever
+  (`RevealOrder` needs a top-of-stack order to name), so it can no longer be modeled as a
+  pseudo-command at all — it needs a real command-less, engine-driven transition. Moved to its own
+  M4.7 rather than bolted onto this command-shape fix.
 - **M4.4 — BuildFrame skeleton: the 3 fixed sub-steps.** `BLD-BG-010/020/030/040/050/060/070`.
   Adds `Frame.BuildFrame`, `BuildStep`, `Command.PassBuildStep` (explicit sub-step advance),
   prerequisite gating. Content-free (stub action only).
@@ -223,12 +227,27 @@ Split into six sub-milestones (full rule text, codebase gap analysis, and design
   correction), emitting the per-card outcome map only once the whole assignment is legal.
 - **M4.6 — Voluntary destruction.** `UNIT-BG-070` (implemented); `UNIT-BG-050/060` (documented as
   deferred — no per-faction physical-component-count data exists yet).
+- **M4.7 — Obstruction & forced draw.** `EXEC-BG-070`. Restores obstruction as a command-less,
+  engine-driven transition rather than a pseudo-command: a single private helper in `Decider`
+  (`resolveObstruction`, or `react` per architecture.md §3.1's own name for this seam), called from
+  **one seam** — the top of the public `decide` dispatcher, not from inside each phase-ending
+  branch — folds a command's own decided events against a local, scratch copy of state, checks
+  whether the newly-current player is obstructed (`ExecutionTurnQuery.isObstructed`, restored from
+  the dead code M4.3's correction deleted), and if so synthesizes that player's forced
+  `Event.EventCardDrawn` + `Event.ExecutionTurnAdvanced`, folding and repeating until landing on a
+  genuinely reachable player — cascading through any number of consecutively-obstructed players
+  within one `reduce` call. Termination is provable (some planet's top order always has a
+  non-obstructed owner, bounding the cascade at `turnOrder.size()` steps), not just assumed. Full
+  design rationale in `m4-build-order-plan.md`.
 
-Suggested order: M4.1 → M4.2 → M4.3 → M4.4 → M4.5 → M4.6, each run as its own solo-mode milestone.
+Suggested order: M4.1 → M4.2 → M4.3 → M4.4 → M4.5 → M4.6 → M4.7, each run as its own solo-mode
+milestone. M4.7 is last regardless of dependency order — it's the one sub-milestone that changes
+`decide`'s internal shape (the `react`/cascade seam) rather than adding a `Command`/`Event`/`Frame`
+within the existing one.
 
 **Exit:** a player reveals and resolves a Build order across its sub-steps, pays with workers,
-respects build/unit limits, and can instead take the Event-card option; every step is validated
-against `legalCommands`, not a stored request type.
+respects build/unit limits, can instead take the Event-card option, and is automatically drawn
+past when obstructed — all validated against `legalCommands`, not a stored request type.
 
 ### M5 — Regrouping Phase → **first vertical slice complete**
 **Goal:** close the round loop with the ordered-step machine and end-of-round bookkeeping.

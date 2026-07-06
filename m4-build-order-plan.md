@@ -679,21 +679,68 @@ requires a top-of-stack order, and nothing is revealed yet for them to `ExecuteO
 `TakeEventCardOption` on. Every fixture/test since the split has deliberately avoided this state
 for exactly this reason.
 
-This needs a real, scoped design (not sketched further here) for how `reduce`/`decide`/`apply`
-permit an engine-driven, command-less transition: when the flow stack's current player is
-obstructed, something must fold `Event.EventCardDrawn` + `Event.ExecutionTurnAdvanced` on their
-behalf with no incoming `Command` triggering it — and, since the next player could themselves be
-obstructed, this may need to cascade rather than fire once. Candidate shapes to weigh when this
-milestone starts: `EngineImpl.reduce` looping internally after folding a real command's events,
-checking obstruction and self-generating further event batches until a non-obstructed player is
-current or no orders remain; or a distinct explicit "resolve obstruction" step the facade calls
-before/after `reduce` proper. Either way this is a facade/architecture change, not just a new
-`Command`/`Event` pair, which is why it was deferred rather than forced into the M4.3 correction.
+**Design, decided.** `architecture.md §3.1` already names the exact mechanism needed, just scoped
+narrowly around a different future need (deck-empty-reshuffle, `RCH-BG-080`): "`decide` grows a
+private loop: compute one fact, fold it through `apply` against a local, never-externally-visible
+copy of state, then check whether another fact is now implied, repeating until nothing more is
+automatically implied." This is that seam's first real trigger — except the chain here runs
+*across separate players' turns* (A's order returns → B is obstructed and forced-draws → C is
+obstructed too → ... → eventually someone, possibly A again, has a real top-of-stack order), not
+within one player's own command. Same shape, though: `decide` — never the facade, never
+`Applier` — is the one that resolves it, using a local fold purely as internal bookkeeping that
+`reduce` never sees.
+
+**Where it lives.** One private helper in `Decider` — call it `resolveObstruction(GameState state,
+List<Event> decided) -> List<Event>` (or `react`, matching architecture.md's own name for the
+seam; a naming call to make when this milestone starts) — called from exactly **one seam**: the
+top of the public `decide` dispatcher, wrapping whichever branch's `DecideOutcome` came back. Not
+called from inside `decidePlaceOrder`/`decideExecuteOrder`/`decideTakeEventCardOption`
+individually. This is the direct answer to "the same thing has to happen regardless of which
+command started it": every branch that can hand control to a new current player already ends its
+own event list with either `Event.ExecutionPhaseBegan` (Planning → Execution) or
+`Event.ExecutionTurnAdvanced` (every other turn conclusion) — so the dispatcher folds
+`decided.events()` against a **local, scratch** copy of state (`Decider` and `Applier` share a
+package, so calling `Applier.apply` here is an ordinary intra-package call, not a layering
+violation), reads whichever player is now current, and checks
+`ExecutionTurnQuery.isObstructed`. If true, it appends `Event.EventCardDrawn(current, topOfDeck)` +
+`Event.ExecutionTurnAdvanced(next)`, folds those locally too, and repeats — cascading through any
+number of consecutively-obstructed players — until landing on a player who genuinely has a
+top-of-stack order (or the flow stack isn't in Execution yet at all: still Planning, no
+`ExecutionFrame` exists, the check is a no-op). **Centralizing at the dispatcher, instead of
+teaching each phase-ending branch to call the helper itself, is what keeps this from becoming
+three (soon four, once M4.4's `PassBuildStep` closes a Build order) separate copies of the same
+cascade logic** — one seam, hit by construction, not by every future branch's author remembering
+to call it.
+
+**Why the local fold is load-bearing, not just tidy.** A returning order can un-obstruct someone
+else: if A's returned order was on top of a shared planet stack with B's order buried underneath,
+popping A's off makes B's newly top-of-stack — so `isObstructed(_, B)` must be evaluated *after*
+folding A's `OrderReturned`/`ExecutionTurnAdvanced` locally, never against the pre-command state.
+The same holds one level deeper: after synthesizing B's forced `EventCardDrawn`/
+`ExecutionTurnAdvanced`, those must be folded locally too before checking whether C is obstructed.
+
+**Termination is provable, not just empirically likely.** Every planet stack with any orders left
+has a well-defined top order, owned by someone — that owner is, by definition, not obstructed
+(`isObstructed` requires *every* order of theirs to be buried). So as long as any order remains
+anywhere, at least one player is reachable; the cascade can run at most `turnOrder.size()`
+synthesized steps before landing on that player (worst case, back to whoever's order just returned
+control). Worth a dedicated property test asserting the loop always terminates within
+`turnOrder.size()` steps, alongside a golden replay test driving 2+ consecutively-obstructed
+players through a single `reduce` call.
+
+**Restores what M4.3's correction deleted as dead code.** `ExecutionTurnQuery.isObstructed`/
+`hasRemainingOrders` (removed when obstruction was dropped from the `RevealOrder` split) come back,
+now genuinely load-bearing. No new `Command` — obstruction was never modelable as one — and no
+change to `Event.EventCardDrawn`'s already-slimmed `(player, card)` shape; it's simply invoked by
+the cascade helper instead of by a `Command.TakeEventCardOption` no-order variant that no longer
+exists.
 
 **Exit criterion:** an obstructed player's turn resolves automatically (Event card drawn, turn
 advances) with no command from any client; a chain of multiple consecutively-obstructed players
-all resolve within one `reduce` call; coverage report shows `EXEC-BG-070` implemented-and-tested
-again.
+all resolves within one `reduce` call, including the case where the very first player of Execution
+(`Event.ExecutionPhaseBegan`) is obstructed from turn one; a non-obstructed transition produces no
+synthesized events at all (no regression on M4.2/M4.3's existing golden replays); coverage report
+shows `EXEC-BG-070` implemented-and-tested again.
 
 **Dependencies:** M4.2 (`ExecutionFrame`), the `RevealOrder` split above. Independent of
 `BuildFrame`/M4.4–M4.6, but placed last since it's the riskiest, most architecture-touching piece.
