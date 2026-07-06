@@ -64,7 +64,7 @@ the relevant section (e.g. "`architecture.md §5`") rather than inventing a new 
   leader name, not by adding a field to `Player`; (2) `legalCommands` can't enumerate every valid
   worker-to-Resource-card payment (an unbounded space, unlike every other command's parameters) —
   it offers one canonical, non-force-mining payment per construction candidate instead
-  (`EngineImpl.canonicalPayment`), documented as a scoped simplification, with the "every accepted
+  (`LegalCommandGenerator.canonicalPayment`), documented as a scoped simplification, with the "every accepted
   command was offered" property test narrowed accordingly. Real per-area unit limits
   (`UNIT-BG-010`/`020`) and faction-gated unit types (`UNIT-BG-040`/`080`) stay deliberately
   unimplemented — no catalog data for the former, no faction identity for a legality check on the
