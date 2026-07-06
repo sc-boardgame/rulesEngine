@@ -169,6 +169,15 @@ fewer distinct event shapes than there are rule IDs, so it stays a thin, exhaust
 rather than growing alongside the ~200-rule completeness checklist the way `decide`'s handlers
 do.
 
+**This is non-negotiable** (`CLAUDE.md`'s "Non-negotiable properties" lists it alongside
+determinism/serializability/replayability/redaction): no query call that evaluates a rule —
+classifies an outcome, computes whose turn is next, judges whether a threshold was crossed —
+may run inside `apply`/`Applier`, ever, including from a helper primitive `Applier` delegates to
+(e.g. a per-command `*Applier` class like `ResourcePaymentApplier`). If `apply` needs such a
+fact, `decide` computes it and puts it on the event; `apply` only ever installs what the event
+already carries. This does not get relaxed for convenience or "just this once" — only the user,
+asked explicitly and in the specific instance, can set it aside.
+
 **Randomness crosses the boundary on the event, not through a side channel.** `decide` is the
 only place that ever calls the seeded `Prng` (`engine.rng`); when a decision needs one (a
 shuffle, a draw), the resulting `Rng` snapshot rides along on the event that reports the

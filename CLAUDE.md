@@ -219,8 +219,21 @@ Every change must preserve these (from `architecture.md §1`):
 - **Replayable** — the command log re-folds through the reducer to regenerate state.
 - **Per-player visibility** — hidden info is stripped on the way out by the view projector, not
   handled in the reducer. The reducer always operates on full state.
+- **All domain logic lives in `decide`; `apply` is a mechanical fold.** `decide` is the only
+  place a rule is evaluated, and it must emit events expressive enough that a client can update
+  its UI from the event alone, without recomputing any game logic itself. `apply`/`Applier` may
+  only install what an event already carries — no query call that evaluates a rule (classifies
+  an outcome, computes "who's next", judges whether a threshold was crossed) may live inside
+  `apply`. If `apply` needs a fact like that, `decide` computes it first and puts it on the
+  event. See `architecture.md §3.1`.
 
-If a change would break one of these, stop and reconsider — they underpin everything downstream.
+**This list is absolute.** None of these five may be relaxed, worked around, or quietly
+narrowed "just for this milestone" — not by inventing an exception, not because a shortcut is
+more convenient, not even if existing code already violates one (flag the violation instead of
+matching it). The only way any of these is ever set aside is if the user explicitly asks to
+relax this specific property, in this specific instance, after being told what breaks. Silence,
+an ambiguous request, or "the user probably wants this to ship faster" is never consent. If you
+are about to write code that would violate one of these, stop and ask first.
 
 ## Conventions (uphold on every milestone)
 

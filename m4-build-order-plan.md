@@ -268,6 +268,63 @@ workers/transports/bases/buildings/modules, and a **new, separate** `ResourceCar
 (mineral-or-gas type + capacity) that doesn't touch `PlanetDef`. **Assigned to M4.1**, as the
 explicit central catalog change of that sub-milestone (not incidental to it).
 
+### Gap 3 — `ResourcePaymentApplier` classifies inside `apply`, violating §3.1
+
+M4.1 shipped `ResourcePaymentQuery.classify` (the `NORMAL`/`SINGLE_FORCE_MINE`/
+`DOUBLE_FORCE_MINE_FULL_DEPLETE`/`ILLEGAL` classifier, `RES-BG-050`–`100`, `CORE-BG-130`/`140`) as
+a pure query, correctly. But `ResourcePaymentApplier.applyResourcePayment`
+(`gameServer/engine/reduce/ResourcePaymentApplier.java`) — the "pay N resources" fold primitive —
+calls `classify` **itself**, per card, inside the fold:
+
+```java
+PaymentOutcome outcome = ResourcePaymentQuery.classify(state, catalog, playerId, card, additionalWorkers);
+switch (outcome) { ... }
+```
+
+This is rule evaluation running inside `apply`'s side of the split, the same anti-pattern Gap 1's
+correction already fixed once for the Planning→Execution transition (§3.1: *"an event is both the
+fact that changes state and the fact a client is told"*). No `Event` is wired to this primitive
+yet — M4.1 deliberately added none, since it cited no new `Frame`/`Command`/`Event` — so nothing
+is *currently* under-described to a client. But the primitive's shape (`Catalog` + raw
+`assignment` in, re-classifying internally) is exactly what M4.5 was going to call directly from a
+construction command's event fold, which would repeat the mistake for real: the event would carry
+only the raw assignment, and a client would have to re-run `classify` itself (duplicating rule
+logic, and impossible for a redacted client without full state) to know whether a card force-mined
+or fully depleted.
+
+**Resolution, assigned to M4.5** (not touched now — M4.1's committed code doesn't yet fold any
+event through this primitive, so there's nothing to fix until M4.5 wires it up):
+
+1. `decide`, for whichever construction/purchase command is being decided, calls
+   `ResourcePaymentQuery.classify` (or `isLegalAssignment`, which is built from it) per card in the
+   proposed assignment **before** deciding anything else.
+2. **If any card classifies `ILLEGAL`, `decide` returns `DecideOutcome.Refused(...)` with a typed
+   `Rejection`** citing the relevant rule ID — exactly the existing refusal shape every other
+   command uses (`Rejection.NoFriendlyPresence`, `Rejection.OrderTypeExhausted`, etc.). No event is
+   emitted in this case, same as any other refusal path in the engine.
+3. Only once every card classifies legally does `decide` emit an event that carries the per-card
+   outcomes explicitly — e.g. `Event.ResourcesPaid(PlayerId, PMap<ResourceCardId, PaymentOutcome>)`
+   or folded into whichever construction event is appropriate — so the event itself says which
+   cards paid normally, which force-mined, and which fully depleted.
+4. `ResourcePaymentApplier.applyResourcePayment` stops calling `classify` (and drops its `Catalog`
+   parameter, no longer needed): it takes the already-decided outcome map from the event and purely
+   pattern-matches to move workers / flip `Depletion` / remove cards. The `ILLEGAL` branch becomes
+   structurally unreachable and should be dropped rather than kept as a defensive throw.
+5. Test impact: `ResourcePaymentQuery.classify`/`isLegalAssignment` unit tests stay as-is (still
+   legitimate pure-query tests). New `Decider.decide` tests are needed for the refusal path
+   (illegal assignment → `Refused`, no state change) and the accepted path (event carries the
+   correct per-card outcome map); the existing apply-fold tests need updating to fold a given
+   outcome map rather than a raw assignment, without calling `classify`.
+
+**Related, still-open gap (deliberately deferred, not part of this fix — tracked here so it isn't
+lost):** `Applier.applyOrderExecuted` has the identical anti-pattern already, shipped in M4.2 and
+not yet corrected — it calls `ExecutionTurnQuery.nextTurn` (`EXEC-BG-010`/`080`'s turn-cycling
+rule) directly inside the fold to compute `Frame.ExecutionFrame`'s next `current`, and
+`Event.OrderExecuted` carries no "who's next" field for a client to read instead. Unlike Gap 3,
+this one is user-deferred rather than scheduled into M4.5 — revisit it as its own follow-up
+(likely alongside M4.3's obstruction logic, since `EXEC-BG-070` also touches whose turn is next)
+rather than folding it into the resource-payment fix.
+
 ### Other current-code facts relevant to M4
 
 - `state/Frame.java`: sealed interface with **only** `PlanningFrame` today. Javadoc already says
@@ -346,6 +403,14 @@ normal payment, one force-mine, or a full-deplete-in-one-action (`RES-BG-070`–
 `Applier`-side effects (worker movement between `WorkerPool.available`/`working`/`unavailable`,
 `ResourceCard` flip/removal, `Planet.depletion` transition) as one tested "pay N resources"
 primitive that M4.5 calls rather than reimplementing per construction command.
+
+**Correction (Gap 3, found post-M4.1, fix assigned to M4.5):** as shipped, this primitive
+(`ResourcePaymentApplier.applyResourcePayment`) calls `ResourcePaymentQuery.classify` itself,
+per card, inside the fold — rule evaluation running on the `apply` side of the §3.1 split. No
+event exists yet to be under-described by this, so M4.1's own code isn't touched to fix it, but
+M4.5 must **not** call this primitive as-is. See Gap 3 below for the corrected shape: `decide`
+classifies every card first (refusing outright, no events, if any card is `ILLEGAL`) and hands
+the primitive an already-decided outcome map to apply mechanically.
 
 **Exit criterion:** given a hand-built `GameState` with known Resource cards/capacities/worker
 counts, the payment query correctly accepts/rejects proposed assignments and correctly classifies
@@ -428,9 +493,14 @@ deferred)/080 (stubbed, deferred)`
 The join point: real, atomic construction commands, one per constructible thing (mirroring
 `PlaceOrder`'s specificity) — `Command.BuildWorkers`, `Command.BuildTransport`,
 `Command.BuildUnit`, `Command.BuildBase`, `Command.PurchaseBuildingOrModule` — each carrying what
-+ where + its full payment breakdown per Decision 5 (atomic commands). Corresponding events fold
++ where + its full payment breakdown per Decision 5 (atomic commands). `decide` classifies the
+proposed payment per card via `ResourcePaymentQuery.classify` **before** deciding anything else,
+refusing the whole command (no events) if any card classifies `ILLEGAL` (Gap 3's corrected
+shape) — only once every card is legal does it emit an event carrying the per-card outcome map
+alongside the construction fact. Corresponding events fold
 both entity creation (new `Unit`/`Base`/`Transport` records, `Player.buildingLevels`/
-`moduleCounts` increment) and M4.1's resource-payment primitive in one step. Area unit-limit
+`moduleCounts` increment) and M4.1's resource-payment primitive — now driven by the
+already-decided outcome map, not re-classifying inside the fold — in one step. Area unit-limit
 enforcement (`UNIT-BG-010`/`020`, bases exempt) as a reusable query. Unit build limit
 (`UNIT-BG-030`, stubbed to the Terran/Protoss formula per Decision 6, Supply modules add +1 each)
 — `UNIT-BG-080`'s Zerg alternative cited as deferred. `UNIT-BG-040` stubbed to always-allow per

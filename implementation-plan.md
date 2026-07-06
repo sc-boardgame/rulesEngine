@@ -192,6 +192,11 @@ Split into six sub-milestones (full rule text, codebase gap analysis, and design
   `100`. Adds real per-faction costs to `UnitDef` (currently has none) and to new catalog records
   for workers/transports/bases/buildings/modules, plus a new `ResourceCardDef` (mineral/gas type,
   capacity). Pure catalog + query work, no new `Frame`/`Command`/`Event`.
+  **Known gap (post-M4.1, `m4-build-order-plan.md`'s Gap 3):** the payment fold primitive
+  (`ResourcePaymentApplier`) classifies each card's outcome itself instead of `decide` doing so —
+  a §3.1 violation not yet reachable by any event, but M4.5 must not call it as shipped; fix at
+  M4.5 per Gap 3's corrected shape (`decide` classifies and refuses illegal assignments outright,
+  emits the per-card outcome map on the event, `apply` only installs it).
 - **M4.2 — ExecutionFrame skeleton & bare order execution.** `EXEC-BG-010/020/030/040/080`. Adds
   `Frame.ExecutionFrame`, `Command.ExecuteOrder`, `Event.OrderExecuted`; also fixes the missing
   Planning→Execution stack transition via a dedicated `Event.ExecutionPhaseBegan` emitted by
@@ -205,7 +210,9 @@ Split into six sub-milestones (full rule text, codebase gap analysis, and design
   prerequisite gating. Content-free (stub action only).
 - **M4.5 — Build sub-step content: construction, purchase, limits.** `BLD-BG-080`…`160`,
   `UNIT-BG-010/020/030/040(stubbed, deferred to M10)/080(stubbed, deferred to M6)`. Real atomic
-  construction/purchase commands joining M4.1's payment primitive with M4.4's frame.
+  construction/purchase commands joining M4.1's payment primitive with M4.4's frame — `decide`
+  classifies the proposed payment and refuses outright on any illegal card (M4.1's Gap 3
+  correction), emitting the per-card outcome map only once the whole assignment is legal.
 - **M4.6 — Voluntary destruction.** `UNIT-BG-070` (implemented); `UNIT-BG-050/060` (documented as
   deferred — no per-faction physical-component-count data exists yet).
 
