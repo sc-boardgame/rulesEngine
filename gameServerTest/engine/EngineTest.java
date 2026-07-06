@@ -146,8 +146,9 @@ class EngineTest {
      * {@code PassBuildStep} and (since M4.5) whichever construction commands the open {@code
      * BuildStep.UNITS} sub-step and Kerrigan's resources make reachable are offered instead. This
      * no longer asserts the full offered list verbatim (M4.5 added real construction candidates
-     * whose count depends on exact resource math, per {@code EngineImpl.canonicalPayment}) — only
-     * the order-level/sub-step-level distinction this test is actually about.
+     * whose count depends on exact resource math, per {@code
+     * LegalCommandGenerator.canonicalPayment}) — only the order-level/sub-step-level distinction
+     * this test is actually about.
      */
     @Test
     void legalCommandsOffersOnlyPassBuildStepWhileABuildFrameIsOpen() {
