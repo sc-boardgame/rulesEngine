@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 5,
+  "schemaVersion": 6,
   "cards": [
     {
       "kind": "CombatCard",
@@ -309,7 +309,8 @@
         "mineral": 1,
         "gas": 0
       },
-      "unlocksUnit": "protoss_dragoon"
+      "unlocksUnit": "protoss_dragoon",
+      "track": "FIRST"
     },
     {
       "id": "protoss_gateway_3",
@@ -320,7 +321,8 @@
         "mineral": 2,
         "gas": 0
       },
-      "unlocksUnit": "protoss_high_templar"
+      "unlocksUnit": "protoss_high_templar",
+      "track": "FIRST"
     },
     {
       "id": "protoss_robotics_bay_1",
@@ -331,7 +333,8 @@
         "mineral": 1,
         "gas": 1
       },
-      "unlocksUnit": "protoss_reaver"
+      "unlocksUnit": "protoss_reaver",
+      "track": "SECOND"
     },
     {
       "id": "protoss_stargate_1",
@@ -342,7 +345,8 @@
         "mineral": 1,
         "gas": 1
       },
-      "unlocksUnit": "protoss_scout"
+      "unlocksUnit": "protoss_scout",
+      "track": "THIRD"
     },
     {
       "id": "protoss_stargate_2",
@@ -353,7 +357,8 @@
         "mineral": 1,
         "gas": 1
       },
-      "unlocksUnit": "protoss_arbiter"
+      "unlocksUnit": "protoss_arbiter",
+      "track": "THIRD"
     },
     {
       "id": "protoss_stargate_3",
@@ -364,7 +369,8 @@
         "mineral": 1,
         "gas": 1
       },
-      "unlocksUnit": "protoss_carrier"
+      "unlocksUnit": "protoss_carrier",
+      "track": "THIRD"
     },
     {
       "id": "terran_barracks_2",
@@ -375,7 +381,8 @@
         "mineral": 1,
         "gas": 1
       },
-      "unlocksUnit": "terran_firebat"
+      "unlocksUnit": "terran_firebat",
+      "track": "FIRST"
     },
     {
       "id": "terran_barracks_3",
@@ -386,7 +393,8 @@
         "mineral": 1,
         "gas": 0
       },
-      "unlocksUnit": "terran_ghost"
+      "unlocksUnit": "terran_ghost",
+      "track": "FIRST"
     },
     {
       "id": "terran_factory_1",
@@ -397,7 +405,8 @@
         "mineral": 2,
         "gas": 0
       },
-      "unlocksUnit": "terran_vulture"
+      "unlocksUnit": "terran_vulture",
+      "track": "SECOND"
     },
     {
       "id": "terran_factory_2",
@@ -408,7 +417,8 @@
         "mineral": 1,
         "gas": 1
       },
-      "unlocksUnit": "terran_goliath"
+      "unlocksUnit": "terran_goliath",
+      "track": "SECOND"
     },
     {
       "id": "terran_factory_3",
@@ -419,7 +429,8 @@
         "mineral": 1,
         "gas": 1
       },
-      "unlocksUnit": "terran_siege_tank"
+      "unlocksUnit": "terran_siege_tank",
+      "track": "SECOND"
     },
     {
       "id": "terran_starport_1",
@@ -430,7 +441,8 @@
         "mineral": 1,
         "gas": 1
       },
-      "unlocksUnit": "terran_wraith"
+      "unlocksUnit": "terran_wraith",
+      "track": "THIRD"
     },
     {
       "id": "terran_starport_2",
@@ -441,7 +453,8 @@
         "mineral": 1,
         "gas": 1
       },
-      "unlocksUnit": "terran_science_vessel"
+      "unlocksUnit": "terran_science_vessel",
+      "track": "THIRD"
     },
     {
       "id": "terran_starport_3",
@@ -452,7 +465,8 @@
         "mineral": 1,
         "gas": 1
       },
-      "unlocksUnit": "terran_battlecruiser"
+      "unlocksUnit": "terran_battlecruiser",
+      "track": "THIRD"
     },
     {
       "id": "zerg_queens_nest_1",
@@ -463,7 +477,8 @@
         "mineral": 0,
         "gas": 1
       },
-      "unlocksUnit": "zerg_queen"
+      "unlocksUnit": "zerg_queen",
+      "track": "SECOND"
     },
     {
       "id": "zerg_queens_nest_2",
@@ -474,7 +489,8 @@
         "mineral": 0,
         "gas": 2
       },
-      "unlocksUnit": "zerg_defiler"
+      "unlocksUnit": "zerg_defiler",
+      "track": "SECOND"
     },
     {
       "id": "zerg_spawning_pool_2",
@@ -485,7 +501,8 @@
         "mineral": 1,
         "gas": 0
       },
-      "unlocksUnit": "zerg_hydralisk"
+      "unlocksUnit": "zerg_hydralisk",
+      "track": "FIRST"
     },
     {
       "id": "zerg_spawning_pool_3",
@@ -496,7 +513,8 @@
         "mineral": 2,
         "gas": 0
       },
-      "unlocksUnit": "zerg_ultralisk"
+      "unlocksUnit": "zerg_ultralisk",
+      "track": "FIRST"
     },
     {
       "id": "zerg_spire_1",
@@ -507,7 +525,8 @@
         "mineral": 2,
         "gas": 0
       },
-      "unlocksUnit": "zerg_scourge"
+      "unlocksUnit": "zerg_scourge",
+      "track": "THIRD"
     },
     {
       "id": "zerg_spire_2",
@@ -518,7 +537,8 @@
         "mineral": 1,
         "gas": 1
       },
-      "unlocksUnit": "zerg_mutalisk"
+      "unlocksUnit": "zerg_mutalisk",
+      "track": "THIRD"
     }
   ],
   "workers": [
@@ -726,6 +746,32 @@
     {
       "type": "GAS",
       "capacity": 2
+    }
+  ],
+  "leaders": [
+    {
+      "id": "aldaris",
+      "value": "PROTOSS"
+    },
+    {
+      "id": "kerrigan",
+      "value": "ZERG"
+    },
+    {
+      "id": "mengsk",
+      "value": "TERRAN"
+    },
+    {
+      "id": "overmind",
+      "value": "ZERG"
+    },
+    {
+      "id": "raynor",
+      "value": "TERRAN"
+    },
+    {
+      "id": "tassadar",
+      "value": "PROTOSS"
     }
   ]
 }

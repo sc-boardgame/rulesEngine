@@ -6,20 +6,27 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import engine.catalog.CatalogFixtures;
+import engine.catalog.Faction;
+import engine.catalog.ModuleDefId;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.rules.RuleId;
+import engine.state.BaseId;
 import engine.state.BuildStep;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
 import engine.state.GameStateFixtures;
+import engine.state.ModuleType;
 import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.PlanetId;
+import engine.state.Player;
 import engine.state.PlayerId;
+import engine.state.ResourceCardId;
 import engine.state.UnitId;
+import engine.state.WorkerPool;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -27,8 +34,13 @@ import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.pcollections.HashTreePMap;
+import org.pcollections.HashTreePSet;
+import org.pcollections.TreePVector;
 
 /**
  * M3 exit criterion (implementation-plan.md): two players place all eight orders in correct turn
@@ -128,20 +140,28 @@ class EngineTest {
     }
 
     /**
-     * {@code RuleId.BLD_BG_030}: once a Build order's frame is open, {@code PassBuildStep} is the
-     * only legal command — {@code RevealOrder}/{@code ExecuteOrder}/{@code TakeEventCardOption}
-     * all require {@code Frame.ExecutionFrame} directly on top of the stack, which no longer holds.
+     * {@code RuleId.BLD_BG_030}: once a Build order's frame is open, the order-level commands
+     * disappear — {@code RevealOrder}/{@code ExecuteOrder}/{@code TakeEventCardOption} all require
+     * {@code Frame.ExecutionFrame} directly on top of the stack, which no longer holds — while
+     * {@code PassBuildStep} and (since M4.5) whichever construction commands the open {@code
+     * BuildStep.UNITS} sub-step and Kerrigan's resources make reachable are offered instead. This
+     * no longer asserts the full offered list verbatim (M4.5 added real construction candidates
+     * whose count depends on exact resource math, per {@code EngineImpl.canonicalPayment}) — only
+     * the order-level/sub-step-level distinction this test is actually about.
      */
     @Test
     void legalCommandsOffersOnlyPassBuildStepWhileABuildFrameIsOpen() {
         GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.UNITS);
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
 
         List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
 
-        assertEquals(
-                List.of(new Command.PassBuildStep(
-                        GameStateFixtures.KERRIGAN, new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3))),
-                offered);
+        assertTrue(offered.contains(new Command.PassBuildStep(GameStateFixtures.KERRIGAN, order)));
+        assertTrue(offered.stream().noneMatch(command ->
+                        command instanceof Command.RevealOrder
+                                || command instanceof Command.ExecuteOrder
+                                || command instanceof Command.TakeEventCardOption),
+                "order-level commands must not be offered while a BuildFrame is open: " + offered);
     }
 
     /** {@code RuleId.EXEC_BG_030}: before anything is revealed, only {@code RevealOrder} is offered. */
@@ -326,6 +346,83 @@ class EngineTest {
         Frame.ExecutionFrame executionFrame = assertInstanceOf(Frame.ExecutionFrame.class, state.flow().stack().get(0));
         assertEquals(raynor, executionFrame.current(),
                 "nobody has orders left, so the cursor's last hand-off (to Raynor, who just executed) sticks");
+    }
+
+    /**
+     * M4.5's exit criterion, end to end through the real facade: Kerrigan has only a unit (no
+     * base) on CHAR, so her Build order's frame opens directly at {@code BuildStep.UPGRADES}
+     * ({@code RuleId.BLD_BG_070}/{@code BLD_BG_040}: sub-step 1 needs a base) — she purchases a
+     * module there, advances to {@code BuildStep.BASE} (still reachable: a unit and no base),
+     * founds a base, then closes the order out. Exercises real construction commands joining
+     * M4.1's payment primitive with M4.4's frame for the first time, across two different
+     * Resource cards (a permanent resource for the module, an area card for the base) so the same
+     * permanent resource isn't asked to cover more than {@code RES-BG-060} ever allows (permanent
+     * resources can never be force mined).
+     */
+    @Test
+    void aBuildOrderPurchasesAModuleThenFoundsABaseAcrossItsSubSteps() {
+        PlayerId kerrigan = GameStateFixtures.KERRIGAN;
+        PlayerId raynor = GameStateFixtures.RAYNOR;
+        PlanetId char_ = GameStateFixtures.CHAR;
+        OrderId order = new OrderId(kerrigan, OrderType.BUILD, false, 0);
+        ResourceCardId permanentMineral = new ResourceCardId.PermanentResourceId(kerrigan, 0);
+        ResourceCardId.AreaResourceCardId areaMineral =
+                new ResourceCardId.AreaResourceCardId(char_, 0); // catalog: MINERAL, capacity 3
+
+        Player kerriganPlayer = new Player(
+                kerrigan, 0,
+                new WorkerPool(5, 0, HashTreePMap.empty()),
+                HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+        GameState state = new GameStateBuilder()
+                .firstPlayer(kerrigan)
+                .turnOrder(kerrigan, raynor)
+                .planet(char_, 3)
+                .player(kerriganPlayer)
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), kerrigan, char_, 0)
+                .resourceCard(areaMineral, kerrigan)
+                .stack(new Frame.ExecutionFrame(kerrigan, Optional.of(order)))
+                .order(order, char_)
+                .build();
+
+        ReduceResult.Reduced executed = assertInstanceOf(ReduceResult.Reduced.class,
+                engine.reduce(state, new Command.ExecuteOrder(kerrigan, order)));
+        assertEquals(
+                List.of(new Event.BuildingStarted(order, char_, BuildStep.UPGRADES)),
+                executed.events());
+        state = executed.state();
+
+        ModuleDefId module = new ModuleDefId(Faction.ZERG, ModuleType.RESEARCH_AND_DEVELOPMENT);
+        ReduceResult.Reduced purchased = assertInstanceOf(ReduceResult.Reduced.class,
+                engine.reduce(state, new Command.PurchaseBuildingOrModule(kerrigan, order,
+                        new Command.PurchaseBuildingOrModule.Upgrade.Module(module),
+                        Map.of(permanentMineral, 2))));
+        state = purchased.state();
+        assertEquals(1, state.players().get(kerrigan).moduleCounts().get(ModuleType.RESEARCH_AND_DEVELOPMENT));
+
+        ReduceResult.Reduced advancedToBase = assertInstanceOf(ReduceResult.Reduced.class,
+                engine.reduce(state, new Command.PassBuildStep(kerrigan, order)));
+        assertEquals(List.of(new Event.BuildStepAdvanced(order, BuildStep.BASE)), advancedToBase.events());
+        state = advancedToBase.state();
+
+        BaseId newBase = new BaseId(kerrigan, 0);
+        ReduceResult.Reduced built = assertInstanceOf(ReduceResult.Reduced.class,
+                engine.reduce(state, new Command.BuildBase(kerrigan, order, 0, Map.of(areaMineral, 1))));
+        state = built.state();
+        assertEquals(new engine.state.Base(newBase, char_, 0), state.bases().get(newBase));
+
+        ReduceResult.Reduced closed = assertInstanceOf(ReduceResult.Reduced.class,
+                engine.reduce(state, new Command.PassBuildStep(kerrigan, order)));
+        assertEquals(
+                List.of(new Event.OrderReturned(order, char_), new Event.ExecutionTurnAdvanced(kerrigan)),
+                closed.events(),
+                "no other order exists anywhere, so the turn cursor's last hand-off sticks (ExecutionTurnQuery.nextTurn)");
+        state = closed.state();
+
+        assertTrue(state.orders().isEmpty());
+        assertEquals(1, state.flow().stack().size(), "BuildFrame popped once the order's last sub-step closed");
+        WorkerPool finalPool = state.players().get(kerrigan).workerPool();
+        assertEquals(2, finalPool.available(), "5 available minus 2 (module) minus 1 (base)");
     }
 
     private static List<PlayerId> ownersOf(GameState state, PlanetId planet) {

@@ -2,6 +2,7 @@ package engine.query;
 
 import engine.catalog.Catalog;
 import engine.catalog.ResourceCardDef;
+import engine.catalog.ResourceType;
 import engine.state.Depletion;
 import engine.state.GameState;
 import engine.state.Planet;
@@ -50,6 +51,15 @@ public final class ResourcePaymentQuery {
     /** The printed capacity of {@code card} ({@code RuleId.CORE_BG_110}), or empty if unknown to the catalog. */
     public static Optional<Integer> capacityOf(Catalog catalog, ResourceCardId card) {
         return defOf(catalog, card).map(ResourceCardDef::capacity);
+    }
+
+    /**
+     * Which resource {@code card} produces ({@code RuleId.CORE_BG_100}) — {@code RuleId.RES_BG_020}:
+     * "each worker placed pays one resource (mineral or gas, matching the card)", so a construction
+     * command's total payment must be split by this type to check against a printed {@code Cost}.
+     */
+    public static Optional<ResourceType> typeOf(Catalog catalog, ResourceCardId card) {
+        return defOf(catalog, card).map(ResourceCardDef::type);
     }
 
     private static Optional<ResourceCardDef> defOf(Catalog catalog, ResourceCardId card) {

@@ -1,9 +1,15 @@
 package engine.command;
 
+import engine.catalog.BuildingDefId;
+import engine.catalog.ModuleDefId;
+import engine.catalog.UnitDefId;
 import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
+import engine.state.ResourceCardId;
+import engine.state.RouteId;
+import java.util.Map;
 
 /**
  * Player intent submitted to {@link engine.Engine#reduce} (architecture.md §3). {@code
@@ -72,5 +78,78 @@ public sealed interface Command {
      * frame and advancing the Execution Phase's turn cursor.
      */
     record PassBuildStep(PlayerId player, OrderId order) implements Command {
+    }
+
+    /**
+     * {@code player} builds {@code count} workers on his revealed Build {@code order}'s active
+     * planet ({@code BLD-BG-080}: any number may be built), paying via {@code payment} — a raw
+     * worker-to-Resource-card assignment ({@code engine.query.ResourcePaymentQuery}'s input
+     * shape), atomic with the construction itself per M4.5's Decision 5: no partially-paid
+     * intermediate state can exist. Legal only while a {@code Frame.BuildFrame} for exactly this
+     * {@code order} is open at {@link engine.state.BuildStep#UNITS}. New workers arrive in {@code
+     * WorkerPool.unavailable}, not {@code available} — they're already spent this round.
+     */
+    record BuildWorkers(PlayerId player, OrderId order, int count, Map<ResourceCardId, Integer> payment)
+            implements Command {
+    }
+
+    /**
+     * {@code player} builds one transport on {@code route} ({@code BLD-BG-090}: {@code route}
+     * must connect to the order's active planet; {@code BLD-BG-100}: at most one of the player's
+     * own transports per route), paying via {@code payment}. Legal only while a {@code
+     * Frame.BuildFrame} for exactly this {@code order} is open at {@link
+     * engine.state.BuildStep#UNITS}.
+     */
+    record BuildTransport(PlayerId player, OrderId order, RouteId route, Map<ResourceCardId, Integer> payment)
+            implements Command {
+    }
+
+    /**
+     * {@code player} builds one {@code unit} in {@code areaIndex} of the order's active planet
+     * ({@code BLD-BG-110}: up to {@code RuleId.UNIT_BG_030}'s unit build limit across however many
+     * {@code BuildUnit} commands this order issues, into a friendly-or-empty area), paying via
+     * {@code payment}. One unit per command, mirroring {@code PlaceOrder}'s one-order-at-a-time
+     * granularity — building several means issuing this command several times while {@code
+     * Frame.BuildFrame} stays open at {@link engine.state.BuildStep#UNITS}.
+     */
+    record BuildUnit(
+            PlayerId player, OrderId order, UnitDefId unit, int areaIndex, Map<ResourceCardId, Integer> payment)
+            implements Command {
+    }
+
+    /**
+     * {@code player} builds one base in {@code areaIndex} of the order's active planet ({@code
+     * BLD-BG-120}: the area must already hold a friendly unit; {@code BLD-BG-130}: at most one
+     * base per planet, ever; {@code BLD-BG-140}: no enemy base already in {@code areaIndex}),
+     * paying via {@code payment}. Legal only while a {@code Frame.BuildFrame} for exactly this
+     * {@code order} is open at {@link engine.state.BuildStep#BASE}, and only once per order
+     * ({@code BLD-BG-120}).
+     */
+    record BuildBase(PlayerId player, OrderId order, int areaIndex, Map<ResourceCardId, Integer> payment)
+            implements Command {
+    }
+
+    /**
+     * {@code player} purchases one base upgrade — either a building level ({@code upgrade} names
+     * a {@link BuildingDefId}) or a module ({@code upgrade} names a {@link ModuleDefId}), never
+     * both in the same command — paying via {@code payment} ({@code BLD-BG-150}: at most one
+     * building <em>and</em> one module per order, tracked independently, so this command may be
+     * issued up to twice per order — once naming a building, once a module). Legal only while a
+     * {@code Frame.BuildFrame} for exactly this {@code order} is open at {@link
+     * engine.state.BuildStep#UPGRADES}. {@code BLD-BG-160}: the upgrade applies to all of {@code
+     * player}'s bases, present and future — {@code Applier} folds it onto {@code Player}
+     * directly, not per-base.
+     */
+    record PurchaseBuildingOrModule(PlayerId player, OrderId order, Upgrade upgrade, Map<ResourceCardId, Integer> payment)
+            implements Command {
+
+        /** Which of the two purchasable upgrade kinds {@code PurchaseBuildingOrModule} names. */
+        public sealed interface Upgrade {
+            record Building(BuildingDefId id) implements Upgrade {
+            }
+
+            record Module(ModuleDefId id) implements Upgrade {
+            }
+        }
     }
 }

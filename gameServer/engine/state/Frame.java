@@ -56,7 +56,27 @@ public sealed interface Frame extends Serializable {
      * stay in sync — the same "cursor, not stored roster" property {@code ExecutionFrame} itself
      * is already designed around. Anything folding/deciding against this frame reads "which
      * player" off the enclosing {@code ExecutionFrame} on the stack instead.
+     *
+     * <p>{@code unitsBuilt}/{@code baseBuilt}/{@code buildingPurchased}/{@code modulePurchased}
+     * (M4.5) are this order's running per-sub-step tallies — facts with no other home, since
+     * none of {@code Unit}/{@code Base}/{@code Player.buildingLevels}/{@code Player.moduleCounts}
+     * record *which order* built them. {@code unitsBuilt} bounds {@code RuleId.UNIT_BG_030}'s
+     * unit build limit across however many {@code Command.BuildUnit}s this order issues while
+     * {@code step} is {@code BuildStep.UNITS}; {@code baseBuilt}/{@code buildingPurchased}/
+     * {@code modulePurchased} enforce {@code RuleId.BLD_BG_120}/{@code BLD_BG_150}'s "at most one
+     * base, one building, and one module per order" independently of each other. All four start
+     * at their zero value when {@code Event.BuildingStarted} pushes this frame and only ever move
+     * forward, mirroring {@code step} itself; {@code Event.BuildStepAdvanced} carries them over
+     * unchanged.
      */
-    record BuildFrame(BuildStep step, OrderId order, PlanetId planet) implements Frame {
+    record BuildFrame(
+            BuildStep step,
+            OrderId order,
+            PlanetId planet,
+            int unitsBuilt,
+            boolean baseBuilt,
+            boolean buildingPurchased,
+            boolean modulePurchased
+    ) implements Frame {
     }
 }

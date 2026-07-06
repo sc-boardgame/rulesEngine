@@ -85,7 +85,7 @@ public final class GameStateFixtures {
     public static GameState twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep step) {
         OrderId order = new OrderId(KERRIGAN, OrderType.BUILD, false, 3);
         GameStateBuilder builder = baseTwoPlayerSetup().stack(
-                new Frame.BuildFrame(step, order, CHAR),
+                new Frame.BuildFrame(step, order, CHAR, 0, false, false, false),
                 new Frame.ExecutionFrame(KERRIGAN, Optional.of(order)));
         for (int i = 0; i < 4; i++) {
             builder.order(new OrderId(KERRIGAN, OrderType.BUILD, false, i), CHAR);

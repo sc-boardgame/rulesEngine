@@ -1,9 +1,19 @@
 package engine.view;
 
+import engine.catalog.BuildingDefId;
+import engine.catalog.ModuleDefId;
+import engine.query.ResourcePaymentQuery.CardPayment;
+import engine.state.BaseId;
 import engine.state.BuildStep;
+import engine.state.BuildingType;
 import engine.state.OrderType;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
+import engine.state.ResourceCardId;
+import engine.state.RouteId;
+import engine.state.TransportId;
+import engine.state.UnitId;
+import java.util.Map;
 
 /**
  * The redacted, client-facing shape of an {@link engine.event.Event} — what a specific viewer is
@@ -74,5 +84,50 @@ public sealed interface RedactedEvent {
 
     /** {@code BLD-BG-030}: the open Build order's sub-step cursor advancing is always public. */
     record BuildStepAdvanced(PlayerId owner, BuildStep step) implements RedactedEvent {
+    }
+
+    /**
+     * {@code BLD-BG-080}: building workers is fully public, including {@code payments} — worker-
+     * to-Resource-card assignment has no hidden component ({@code RES-BG-*}), so a viewer needs
+     * the per-card outcome to correctly update its own copy of {@code WorkerPool}/{@code Planet}
+     * depletion without re-deriving the payment rule itself (architecture.md §6: a client "stays
+     * current by consuming redacted event deltas," not by re-polling {@code viewFor}).
+     */
+    record WorkersBuilt(PlayerId owner, int count, Map<ResourceCardId, CardPayment> payments)
+            implements RedactedEvent {
+    }
+
+    /** {@code BLD-BG-090}/{@code BLD-BG-100}: building a transport is fully public. */
+    record TransportBuilt(
+            PlayerId owner, TransportId transport, RouteId route, Map<ResourceCardId, CardPayment> payments)
+            implements RedactedEvent {
+    }
+
+    /**
+     * {@code BLD-BG-110}: building a unit is fully public — {@code unitsBuiltThisOrder} lets a
+     * viewer track the order's running tally against {@code RuleId.UNIT_BG_030}'s build limit
+     * without re-deriving it.
+     */
+    record UnitBuilt(
+            PlayerId owner, UnitId unit, PlanetId planet, int areaIndex, int unitsBuiltThisOrder,
+            Map<ResourceCardId, CardPayment> payments)
+            implements RedactedEvent {
+    }
+
+    /** {@code BLD-BG-120}: building a base is fully public. */
+    record BaseBuilt(PlayerId owner, BaseId base, PlanetId planet, int areaIndex, Map<ResourceCardId, CardPayment> payments)
+            implements RedactedEvent {
+    }
+
+    /** {@code BLD-BG-150}/{@code BLD-BG-160}: purchasing a building is fully public. */
+    record BuildingPurchased(
+            PlayerId owner, BuildingDefId building, BuildingType track, int level,
+            Map<ResourceCardId, CardPayment> payments)
+            implements RedactedEvent {
+    }
+
+    /** {@code BLD-BG-150}: purchasing a module is fully public. */
+    record ModulePurchased(PlayerId owner, ModuleDefId module, Map<ResourceCardId, CardPayment> payments)
+            implements RedactedEvent {
     }
 }

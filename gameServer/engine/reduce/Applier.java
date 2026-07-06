@@ -1,17 +1,27 @@
 package engine.reduce;
 
 import engine.event.Event;
+import engine.state.Base;
+import engine.state.BaseId;
+import engine.state.BuildingType;
 import engine.state.EventCard;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
 import engine.state.Flow;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.ModuleType;
 import engine.state.Order;
 import engine.state.OrderId;
 import engine.state.PlanetId;
+import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.Rng;
+import engine.state.Transport;
+import engine.state.TransportId;
+import engine.state.Unit;
+import engine.state.UnitId;
+import engine.state.WorkerPool;
 import java.util.Optional;
 import org.pcollections.PMap;
 import org.pcollections.PVector;
@@ -46,6 +56,12 @@ public final class Applier {
             case Event.EventCardDrawn drawn -> applyEventCardDrawn(state, drawn);
             case Event.BuildingStarted started -> applyBuildingStarted(state, started);
             case Event.BuildStepAdvanced advanced -> applyBuildStepAdvanced(state, advanced);
+            case Event.WorkersBuilt built -> applyWorkersBuilt(state, built);
+            case Event.TransportBuilt built -> applyTransportBuilt(state, built);
+            case Event.UnitBuilt built -> applyUnitBuilt(state, built);
+            case Event.BaseBuilt built -> applyBaseBuilt(state, built);
+            case Event.BuildingPurchased purchased -> applyBuildingPurchased(state, purchased);
+            case Event.ModulePurchased purchased -> applyModulePurchased(state, purchased);
         };
     }
 
@@ -149,7 +165,8 @@ public final class Applier {
      */
     private static GameState applyBuildingStarted(GameState state, Event.BuildingStarted event) {
         PVector<Frame> stack = state.flow().stack();
-        PVector<Frame> newStack = stack.plus(0, new Frame.BuildFrame(event.step(), event.order(), event.planet()));
+        PVector<Frame> newStack = stack.plus(0,
+                new Frame.BuildFrame(event.step(), event.order(), event.planet(), 0, false, false, false));
         Flow flow = state.flow();
         return withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
@@ -157,12 +174,15 @@ public final class Applier {
     /**
      * Replaces the open {@code Frame.BuildFrame}'s {@code step} with {@code event.step()} ({@code
      * RuleId.BLD_BG_030}) — {@code decide} already computed it as the next reachable sub-step
-     * (architecture.md §3.1); this is a mechanical install, never a re-derivation.
+     * (architecture.md §3.1); this is a mechanical install, never a re-derivation. The frame's
+     * per-order tallies carry over unchanged.
      */
     private static GameState applyBuildStepAdvanced(GameState state, Event.BuildStepAdvanced event) {
         PVector<Frame> stack = state.flow().stack();
         Frame.BuildFrame frame = (Frame.BuildFrame) stack.get(0);
-        PVector<Frame> newStack = stack.with(0, new Frame.BuildFrame(event.step(), frame.order(), frame.planet()));
+        PVector<Frame> newStack = stack.with(0, new Frame.BuildFrame(
+                event.step(), frame.order(), frame.planet(),
+                frame.unitsBuilt(), frame.baseBuilt(), frame.buildingPurchased(), frame.modulePurchased()));
         Flow flow = state.flow();
         return withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
@@ -176,6 +196,128 @@ public final class Applier {
         }
         Flow flow = state.flow();
         return withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), stack.minus(0)));
+    }
+
+    /**
+     * {@code RuleId.BLD_BG_080}: folds {@code event.payments()} via {@link
+     * ResourcePaymentApplier}, then places {@code event.count()} brand-new workers directly into
+     * {@code WorkerPool.unavailable} (already spent this round) — a separate mutation from the
+     * payment fold, since the payment moves <em>existing</em> workers between pool buckets while
+     * these are freshly built ones with no prior bucket at all.
+     */
+    private static GameState applyWorkersBuilt(GameState state, Event.WorkersBuilt event) {
+        PlayerId owner = event.order().owner();
+        GameState afterPayment = ResourcePaymentApplier.applyResourcePayment(state, owner, event.payments());
+        Player player = afterPayment.players().get(owner);
+        WorkerPool pool = player.workerPool();
+        WorkerPool updatedPool = new WorkerPool(pool.available(), pool.unavailable() + event.count(), pool.working());
+        return withPlayers(afterPayment, afterPayment.players().plus(owner, withWorkerPool(player, updatedPool)));
+    }
+
+    /**
+     * {@code RuleId.BLD_BG_090}: folds {@code event.payments()}, then installs the new {@link
+     * Transport} on {@code event.route()} — {@code decide} already minted {@code
+     * event.transport()}'s id (architecture.md §4 principle 2).
+     */
+    private static GameState applyTransportBuilt(GameState state, Event.TransportBuilt event) {
+        GameState afterPayment =
+                ResourcePaymentApplier.applyResourcePayment(state, event.order().owner(), event.payments());
+        PMap<TransportId, Transport> transports =
+                afterPayment.transports().plus(event.transport(), new Transport(event.transport(), event.route()));
+        return withTransports(afterPayment, transports);
+    }
+
+    /**
+     * {@code RuleId.BLD_BG_110}: folds {@code event.payments()}, installs the new {@link Unit} in
+     * {@code event.areaIndex()} of {@code event.planet()}, and installs {@code
+     * event.unitsBuiltThisOrder()} onto the open {@code Frame.BuildFrame.unitsBuilt} — {@code
+     * decide} already computed both the unit's id and the running tally (architecture.md §3.1).
+     */
+    private static GameState applyUnitBuilt(GameState state, Event.UnitBuilt event) {
+        GameState afterPayment =
+                ResourcePaymentApplier.applyResourcePayment(state, event.order().owner(), event.payments());
+        Unit unit = new Unit(event.unit(), event.order().owner(), event.planet(), event.areaIndex());
+        GameState afterUnit = withUnits(afterPayment, afterPayment.units().plus(event.unit(), unit));
+
+        PVector<Frame> stack = afterUnit.flow().stack();
+        Frame.BuildFrame frame = (Frame.BuildFrame) stack.get(0);
+        PVector<Frame> newStack = stack.with(0, new Frame.BuildFrame(
+                frame.step(), frame.order(), frame.planet(),
+                event.unitsBuiltThisOrder(), frame.baseBuilt(), frame.buildingPurchased(), frame.modulePurchased()));
+        Flow flow = afterUnit.flow();
+        return withFlow(afterUnit, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
+    }
+
+    /**
+     * {@code RuleId.BLD_BG_120}: folds {@code event.payments()}, installs the new {@link Base} in
+     * {@code event.areaIndex()} of {@code event.planet()}, and marks the open {@code
+     * Frame.BuildFrame.baseBuilt = true} ({@code RuleId.BLD_BG_120}'s at-most-one-per-order cap).
+     */
+    private static GameState applyBaseBuilt(GameState state, Event.BaseBuilt event) {
+        GameState afterPayment =
+                ResourcePaymentApplier.applyResourcePayment(state, event.order().owner(), event.payments());
+        Base base = new Base(event.base(), event.planet(), event.areaIndex());
+        GameState afterBase = withBases(afterPayment, afterPayment.bases().plus(event.base(), base));
+
+        PVector<Frame> stack = afterBase.flow().stack();
+        Frame.BuildFrame frame = (Frame.BuildFrame) stack.get(0);
+        PVector<Frame> newStack = stack.with(0, new Frame.BuildFrame(
+                frame.step(), frame.order(), frame.planet(),
+                frame.unitsBuilt(), true, frame.buildingPurchased(), frame.modulePurchased()));
+        Flow flow = afterBase.flow();
+        return withFlow(afterBase, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
+    }
+
+    /**
+     * {@code RuleId.BLD_BG_150}/{@code BLD_BG_160}: folds {@code event.payments()}, installs
+     * {@code event.level()} into {@code Player.buildingLevels.get(event.track())} (applying to all
+     * of the owner's bases, present and future, per {@code RuleId.BLD_BG_160} — a {@code Player}
+     * fact, never per-{@code Base}), and marks the open {@code Frame.BuildFrame.buildingPurchased
+     * = true}. {@code decide} already looked up {@code track}/{@code level} from the catalog
+     * (architecture.md §3.1); this never re-derives them.
+     */
+    private static GameState applyBuildingPurchased(GameState state, Event.BuildingPurchased event) {
+        PlayerId owner = event.order().owner();
+        GameState afterPayment = ResourcePaymentApplier.applyResourcePayment(state, owner, event.payments());
+        Player player = afterPayment.players().get(owner);
+        Player updatedPlayer = withBuildingLevels(player, player.buildingLevels().plus(event.track(), event.level()));
+        GameState afterPurchase =
+                withPlayers(afterPayment, afterPayment.players().plus(owner, updatedPlayer));
+
+        PVector<Frame> stack = afterPurchase.flow().stack();
+        Frame.BuildFrame frame = (Frame.BuildFrame) stack.get(0);
+        PVector<Frame> newStack = stack.with(0, new Frame.BuildFrame(
+                frame.step(), frame.order(), frame.planet(),
+                frame.unitsBuilt(), frame.baseBuilt(), true, frame.modulePurchased()));
+        Flow flow = afterPurchase.flow();
+        return withFlow(afterPurchase, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
+    }
+
+    /**
+     * {@code RuleId.BLD_BG_150}: folds {@code event.payments()}, increments {@code
+     * Player.moduleCounts.get(event.module().type())} by one, and marks the open {@code
+     * Frame.BuildFrame.modulePurchased = true}. {@code RuleId.MOD_BG_020}'s Supply build-limit
+     * bump is a derived read over this count ({@code engine.query.ConstructionQuery}), not
+     * separately stored.
+     */
+    private static GameState applyModulePurchased(GameState state, Event.ModulePurchased event) {
+        PlayerId owner = event.order().owner();
+        GameState afterPayment = ResourcePaymentApplier.applyResourcePayment(state, owner, event.payments());
+        Player player = afterPayment.players().get(owner);
+        ModuleType type = event.module().type();
+        Integer existing = player.moduleCounts().get(type);
+        int updatedCount = (existing == null ? 0 : existing) + 1;
+        Player updatedPlayer = withModuleCounts(player, player.moduleCounts().plus(type, updatedCount));
+        GameState afterPurchase =
+                withPlayers(afterPayment, afterPayment.players().plus(owner, updatedPlayer));
+
+        PVector<Frame> stack = afterPurchase.flow().stack();
+        Frame.BuildFrame frame = (Frame.BuildFrame) stack.get(0);
+        PVector<Frame> newStack = stack.with(0, new Frame.BuildFrame(
+                frame.step(), frame.order(), frame.planet(),
+                frame.unitsBuilt(), frame.baseBuilt(), frame.buildingPurchased(), true));
+        Flow flow = afterPurchase.flow();
+        return withFlow(afterPurchase, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
 
     /**
@@ -294,6 +436,120 @@ public final class Applier {
                 state.resourceCards(),
                 state.eventCards(),
                 state.eventDeck());
+    }
+
+    private static GameState withPlayers(GameState state, PMap<PlayerId, Player> players) {
+        return new GameState(
+                state.flow(),
+                state.rng(),
+                state.ruleset(),
+                players,
+                state.planets(),
+                state.routes(),
+                state.units(),
+                state.orders(),
+                state.orderStacks(),
+                state.bases(),
+                state.transports(),
+                state.resourceCards(),
+                state.eventCards(),
+                state.eventDeck());
+    }
+
+    private static GameState withUnits(GameState state, PMap<UnitId, Unit> units) {
+        return new GameState(
+                state.flow(),
+                state.rng(),
+                state.ruleset(),
+                state.players(),
+                state.planets(),
+                state.routes(),
+                units,
+                state.orders(),
+                state.orderStacks(),
+                state.bases(),
+                state.transports(),
+                state.resourceCards(),
+                state.eventCards(),
+                state.eventDeck());
+    }
+
+    private static GameState withBases(GameState state, PMap<BaseId, Base> bases) {
+        return new GameState(
+                state.flow(),
+                state.rng(),
+                state.ruleset(),
+                state.players(),
+                state.planets(),
+                state.routes(),
+                state.units(),
+                state.orders(),
+                state.orderStacks(),
+                bases,
+                state.transports(),
+                state.resourceCards(),
+                state.eventCards(),
+                state.eventDeck());
+    }
+
+    private static GameState withTransports(GameState state, PMap<TransportId, Transport> transports) {
+        return new GameState(
+                state.flow(),
+                state.rng(),
+                state.ruleset(),
+                state.players(),
+                state.planets(),
+                state.routes(),
+                state.units(),
+                state.orders(),
+                state.orderStacks(),
+                state.bases(),
+                transports,
+                state.resourceCards(),
+                state.eventCards(),
+                state.eventDeck());
+    }
+
+    private static Player withWorkerPool(Player player, WorkerPool pool) {
+        return new Player(
+                player.id(),
+                player.conquestPoints(),
+                pool,
+                player.buildingLevels(),
+                player.moduleCounts(),
+                player.combatCardDrawPile(),
+                player.hand(),
+                player.discardPile(),
+                player.technologyDeck(),
+                player.playAreaTechnologies());
+    }
+
+    private static Player withBuildingLevels(Player player, PMap<BuildingType, Integer> buildingLevels) {
+        return new Player(
+                player.id(),
+                player.conquestPoints(),
+                player.workerPool(),
+                buildingLevels,
+                player.moduleCounts(),
+                player.combatCardDrawPile(),
+                player.hand(),
+                player.discardPile(),
+                player.technologyDeck(),
+                player.playAreaTechnologies());
+    }
+
+    private static Player withModuleCounts(Player player, PMap<ModuleType, Integer> moduleCounts) {
+        return new Player(
+                player.id(),
+                player.conquestPoints(),
+                player.workerPool(),
+                player.buildingLevels(),
+                moduleCounts,
+                player.combatCardDrawPile(),
+                player.hand(),
+                player.discardPile(),
+                player.technologyDeck(),
+                player.playAreaTechnologies());
     }
 
     private static GameState withEventCards(GameState state, PMap<EventCardId, EventCard> eventCards) {

@@ -16,7 +16,10 @@ import engine.state.PlayerId;
  * viewer uniformly, including the drawer himself, the same "hidden from its own owner too"
  * treatment {@code OrderPlaced} gets. Nor do {@code BuildingStarted}/{@code BuildStepAdvanced} —
  * {@code BLD-BG-020}/{@code BLD-BG-030} make committing to a Build order and its sub-step cursor
- * fully public for every viewer, same as the order's own reveal.
+ * fully public for every viewer, same as the order's own reveal. Nor do any of M4.5's construction
+ * events ({@code WorkersBuilt}/{@code TransportBuilt}/{@code UnitBuilt}/{@code BaseBuilt}/{@code
+ * BuildingPurchased}/{@code ModulePurchased}) — {@code RES-BG-*} worker-to-Resource-card payment
+ * has no hidden component, so every field, including the per-card payment outcome, is public.
  */
 public final class EventRedactor {
 
@@ -40,6 +43,20 @@ public final class EventRedactor {
                     started.order().owner(), started.planet(), started.step());
             case Event.BuildStepAdvanced advanced -> new RedactedEvent.BuildStepAdvanced(
                     advanced.order().owner(), advanced.step());
+            case Event.WorkersBuilt built -> new RedactedEvent.WorkersBuilt(
+                    built.order().owner(), built.count(), built.payments());
+            case Event.TransportBuilt built -> new RedactedEvent.TransportBuilt(
+                    built.order().owner(), built.transport(), built.route(), built.payments());
+            case Event.UnitBuilt built -> new RedactedEvent.UnitBuilt(
+                    built.order().owner(), built.unit(), built.planet(), built.areaIndex(),
+                    built.unitsBuiltThisOrder(), built.payments());
+            case Event.BaseBuilt built -> new RedactedEvent.BaseBuilt(
+                    built.order().owner(), built.base(), built.planet(), built.areaIndex(), built.payments());
+            case Event.BuildingPurchased purchased -> new RedactedEvent.BuildingPurchased(
+                    purchased.order().owner(), purchased.building(), purchased.track(), purchased.level(),
+                    purchased.payments());
+            case Event.ModulePurchased purchased -> new RedactedEvent.ModulePurchased(
+                    purchased.order().owner(), purchased.module(), purchased.payments());
         };
     }
 }

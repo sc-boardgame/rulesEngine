@@ -1,10 +1,14 @@
 package engine.command;
 
+import engine.catalog.Cost;
 import engine.rules.RuleId;
+import engine.state.BuildStep;
 import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
+import engine.state.ResourceCardId;
+import engine.state.RouteId;
 
 /**
  * Typed reasons a {@link Command} may be refused (architecture.md §3) — never a bare boolean, so
@@ -68,5 +72,99 @@ public sealed interface Rejection {
      * either nothing is being built at all right now, or a different order's frame is.
      */
     record NoBuildInProgress(OrderId order, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * A construction command named an {@code order} whose {@code Frame.BuildFrame} is open, but
+     * at a sub-step ({@code actual}) other than the one this command belongs to ({@code
+     * RuleId.BLD_BG_030}: fixed order, e.g. {@code Command.BuildUnit} while the frame is at
+     * {@link BuildStep#UPGRADES}).
+     */
+    record WrongBuildStep(BuildStep actual, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * A construction command's proposed worker-to-Resource-card {@code payment} classifies
+     * {@code card} as illegal ({@code engine.query.ResourcePaymentQuery.PaymentOutcome#ILLEGAL},
+     * {@code RuleId.RES_BG_050}…{@code 100}) — refused outright, before anything is built, with no
+     * events (M4.1's Gap 3 corrected shape: {@code decide} classifies and refuses, {@code apply}
+     * never sees an illegal outcome).
+     */
+    record IllegalResourcePayment(ResourceCardId card, RuleId rule) implements Rejection {
+    }
+
+    /** A construction command's proposed payment would spend more workers than {@code available} ({@code RuleId.RES_BG_020}). */
+    record InsufficientWorkers(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * A construction command's proposed payment, split by each card's mineral/gas type, doesn't
+     * exactly match the printed {@code cost} of what's being built/purchased ({@code
+     * RuleId.RES_BG_020}: "each worker placed pays one resource, matching the card").
+     */
+    record IncorrectResourcePayment(Cost cost, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.BuildUnit} would push this Build order's running tally past {@code limit}
+     * ({@code RuleId.UNIT_BG_030}: the unit build limit).
+     */
+    record UnitBuildLimitExceeded(int limit, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * A unit ({@code RuleId.BLD_BG_110}) or base ({@code RuleId.BLD_BG_140}) was aimed at an area
+     * containing another player's unit or base ({@code RuleId.CORE_BG_030}: an enemy area).
+     */
+    record AreaOccupiedByEnemy(PlanetId planet, int areaIndex, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.BuildBase} named an area with no friendly unit present ({@code
+     * RuleId.BLD_BG_120}: a base must be founded where the player already has a unit).
+     */
+    record NoFriendlyUnitInArea(PlanetId planet, int areaIndex, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.BuildBase} named a planet where {@code player} already has a base ({@code
+     * RuleId.BLD_BG_130}: only one base per planet, unless the prior one was destroyed).
+     */
+    record BaseAlreadyOnPlanet(PlanetId planet, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.BuildBase} named an order that has already built a base this Build order
+     * ({@code RuleId.BLD_BG_120}: at most one base per order).
+     */
+    record BaseAlreadyBuiltThisOrder(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.BuildTransport} named a {@code route} that does not connect to the order's
+     * active planet ({@code RuleId.BLD_BG_090}).
+     */
+    record RouteNotConnected(RouteId route, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.BuildTransport} named a {@code route} where {@code player} already has one
+     * of his own transports ({@code RuleId.BLD_BG_100}).
+     */
+    record TransportAlreadyOnRoute(RouteId route, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.PurchaseBuildingOrModule} named a building, but this Build order has already
+     * purchased one ({@code RuleId.BLD_BG_150}: at most one building per order).
+     */
+    record BuildingAlreadyPurchasedThisOrder(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.PurchaseBuildingOrModule} named a module, but this Build order has already
+     * purchased one ({@code RuleId.BLD_BG_150}: at most one module per order).
+     */
+    record ModuleAlreadyPurchasedThisOrder(RuleId rule) implements Rejection {
     }
 }

@@ -2,6 +2,7 @@ package engine.catalog;
 
 import engine.state.CardId;
 import engine.state.OrderType;
+import engine.state.PlayerId;
 import engine.state.ResourceCardId;
 import java.util.Map;
 import org.pcollections.PVector;
@@ -22,10 +23,17 @@ import org.pcollections.PVector;
  * {@link PlanetDef} uses), so a duplicate-shape key would buy nothing ({@code RuleId.CORE_BG_100}/
  * {@code RuleId.CORE_BG_110}). {@code permanentResources} is generic across all factions
  * (index-aligned with {@link ResourceCardId.PermanentResourceId#index()}, size 2 per
- * {@code RuleId.CORE_BG_150}), not keyed by {@link Faction}: {@code engine.state.Player} has no
- * {@code faction} field yet (deferred to M6), so per-faction permanent-resource data can't be
- * looked up today — the same deferral category as the {@code UNIT-BG-030} faction-agnostic stub
- * formula.
+ * {@code RuleId.CORE_BG_150}) — the printed amount happens to be faction-independent, unlike
+ * {@code workers}/{@code transports}/{@code bases} below.
+ *
+ * <p>{@code leaders} resolves a {@link PlayerId} to the {@link Faction} its leader belongs to
+ * (e.g. {@code kerrigan}/{@code overmind} → {@code ZERG}) — {@code engine.state.Player} itself
+ * still has no {@code faction} field (a leader's identity is a fixed printed fact, not per-game
+ * state, principle 1), but {@code decide} needs a faction to resolve {@code workers}/
+ * {@code transports}/{@code bases}' per-faction cost (M4.5, {@code RuleId.BLD_BG_080}/{@code 090}/
+ * {@code 120}) — reusing {@link PlayerId} directly rather than minting a duplicate-shape key,
+ * since a leader name already *is* the faction-determining fact (the same "no duplicate-shape
+ * key" reasoning {@code resourceCards} already follows).
  */
 public record Catalog(
         Map<CardId, CardDef> cards,
@@ -39,6 +47,7 @@ public record Catalog(
         Map<Faction, BaseDef> bases,
         Map<ModuleDefId, ModuleDef> modules,
         Map<ResourceCardId.AreaResourceCardId, ResourceCardDef> resourceCards,
-        PVector<ResourceCardDef> permanentResources
+        PVector<ResourceCardDef> permanentResources,
+        Map<PlayerId, Faction> leaders
 ) {
 }

@@ -1,11 +1,21 @@
 package engine.event;
 
+import engine.catalog.BuildingDefId;
+import engine.catalog.ModuleDefId;
+import engine.query.ResourcePaymentQuery.CardPayment;
+import engine.state.BaseId;
 import engine.state.BuildStep;
+import engine.state.BuildingType;
 import engine.state.EventCardId;
 import engine.state.OrderId;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
+import engine.state.ResourceCardId;
 import engine.state.Rng;
+import engine.state.RouteId;
+import engine.state.TransportId;
+import engine.state.UnitId;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -163,5 +173,91 @@ public sealed interface Event {
      * distinct kind of hidden information after the face-down {@code OrderPlaced}.
      */
     record EventCardDrawn(PlayerId player, EventCardId card) implements Event {
+    }
+
+    /**
+     * {@code order}'s owner built {@code count} workers ({@code RuleId.BLD_BG_080}: any number
+     * may be built) while {@code Frame.BuildFrame} sits at {@link BuildStep#UNITS}, paying via
+     * {@code payments} — {@code decide} already classified every card via {@code
+     * engine.query.ResourcePaymentQuery#classify} (M4.1's Gap 3 corrected shape), so {@code
+     * Applier} only ever installs the outcome, never re-classifying. New workers arrive directly
+     * in {@code WorkerPool.unavailable} (already spent this round), not {@code available}. The
+     * view projector redacts this to {@code RedactedEvent.WorkersBuilt(owner, count)} for every
+     * viewer — building is a public act.
+     */
+    record WorkersBuilt(OrderId order, int count, Map<ResourceCardId, CardPayment> payments) implements Event {
+    }
+
+    /**
+     * {@code order}'s owner built {@code transport} on {@code route} ({@code RuleId.BLD_BG_090}/
+     * {@code BLD_BG_100}) while {@code Frame.BuildFrame} sits at {@link BuildStep#UNITS}, paying
+     * via {@code payments}. {@code decide} mints {@code transport}'s id (the next unused index
+     * for this owner, architecture.md §4 principle 2) since that's a derived fact, never
+     * player-chosen. The view projector redacts this to {@code RedactedEvent.TransportBuilt(owner,
+     * transport, route)} for every viewer.
+     */
+    record TransportBuilt(OrderId order, TransportId transport, RouteId route, Map<ResourceCardId, CardPayment> payments)
+            implements Event {
+    }
+
+    /**
+     * {@code order}'s owner built {@code unit} in {@code areaIndex} of {@code planet} ({@code
+     * RuleId.BLD_BG_110}) while {@code Frame.BuildFrame} sits at {@link BuildStep#UNITS}, paying
+     * via {@code payments}. {@code decide} mints {@code unit}'s id and computes {@code
+     * unitsBuiltThisOrder} — the Build order's running tally after this construction, bounding
+     * {@code RuleId.UNIT_BG_030}'s build limit — since both are rule evaluation, never {@code
+     * Applier}'s job (architecture.md §3.1). {@code Applier} installs {@code unitsBuiltThisOrder}
+     * onto {@code Frame.BuildFrame.unitsBuilt} directly. The view projector redacts this to
+     * {@code RedactedEvent.UnitBuilt(owner, unit, planet, areaIndex)} for every viewer.
+     */
+    record UnitBuilt(
+            OrderId order, UnitId unit, PlanetId planet, int areaIndex, int unitsBuiltThisOrder,
+            Map<ResourceCardId, CardPayment> payments)
+            implements Event {
+    }
+
+    /**
+     * {@code order}'s owner built {@code base} in {@code areaIndex} of {@code planet} ({@code
+     * RuleId.BLD_BG_120}) while {@code Frame.BuildFrame} sits at {@link BuildStep#BASE}, paying
+     * via {@code payments} — legal only once per order ({@code Frame.BuildFrame.baseBuilt}) and
+     * once per planet, ever ({@code RuleId.BLD_BG_130}). {@code decide} mints {@code base}'s id.
+     * {@code Applier} installs the new {@code Base} and sets {@code
+     * Frame.BuildFrame.baseBuilt = true}. The view projector redacts this to {@code
+     * RedactedEvent.BaseBuilt(owner, base, planet, areaIndex)} for every viewer.
+     */
+    record BaseBuilt(OrderId order, BaseId base, PlanetId planet, int areaIndex, Map<ResourceCardId, CardPayment> payments)
+            implements Event {
+    }
+
+    /**
+     * {@code order}'s owner purchased {@code building} ({@code RuleId.BLD_BG_150}: at most one
+     * building per order, tracked via {@code Frame.BuildFrame.buildingPurchased}) while {@code
+     * Frame.BuildFrame} sits at {@link BuildStep#UPGRADES}, paying via {@code payments}. {@code
+     * decide} looks up {@code building}'s {@code track}/{@code level} from the catalog and stamps
+     * both here so {@code Applier} can install {@code Player.buildingLevels.put(track, level)}
+     * without a {@code Catalog} dependency of its own (architecture.md §3.1) — {@code
+     * RuleId.BLD_BG_160}: the upgrade applies to all of the owner's bases, present and future, so
+     * this is folded onto {@code Player} directly, never per-{@code Base}. The view projector
+     * redacts this to {@code RedactedEvent.BuildingPurchased(owner, building, track, level)} for
+     * every viewer.
+     */
+    record BuildingPurchased(
+            OrderId order, BuildingDefId building, BuildingType track, int level,
+            Map<ResourceCardId, CardPayment> payments)
+            implements Event {
+    }
+
+    /**
+     * {@code order}'s owner purchased {@code module} ({@code RuleId.BLD_BG_150}: at most one
+     * module per order, tracked via {@code Frame.BuildFrame.modulePurchased}) while {@code
+     * Frame.BuildFrame} sits at {@link BuildStep#UPGRADES}, paying via {@code payments}. {@code
+     * Applier} increments {@code Player.moduleCounts.get(module.type())} by one — {@code
+     * RuleId.MOD_BG_020}'s Supply-module build-limit bump is a derived read
+     * ({@code engine.query.ConstructionQuery#unitBuildLimit}) over this count, not a separately
+     * stored fact. The view projector redacts this to {@code RedactedEvent.ModulePurchased(owner,
+     * module)} for every viewer.
+     */
+    record ModulePurchased(OrderId order, ModuleDefId module, Map<ResourceCardId, CardPayment> payments)
+            implements Event {
     }
 }

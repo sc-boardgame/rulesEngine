@@ -4,24 +4,44 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 import engine.catalog.CatalogFixtures;
+import engine.catalog.Cost;
+import engine.catalog.Faction;
+import engine.catalog.ModuleDefId;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
+import engine.query.ResourcePaymentQuery.CardPayment;
+import engine.query.ResourcePaymentQuery.LegalPaymentOutcome;
 import engine.reduce.Decider.DecideOutcome;
 import engine.rules.RuleId;
+import engine.state.BaseId;
 import engine.state.BuildStep;
+import engine.state.BuildingType;
 import engine.state.EventCardId;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
 import engine.state.GameStateFixtures;
+import engine.state.ModuleType;
 import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.PlanetId;
+import engine.state.Player;
+import engine.state.PlayerId;
+import engine.state.ResourceCardId;
+import engine.state.RouteEndpoint;
+import engine.state.RouteId;
+import engine.state.Side;
+import engine.state.TransportId;
 import engine.state.UnitId;
+import engine.state.WorkerPool;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.pcollections.HashTreePMap;
+import org.pcollections.HashTreePSet;
+import org.pcollections.PMap;
 import org.pcollections.TreePVector;
 
 /**
@@ -639,5 +659,526 @@ class DeciderTest {
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.WrongPhase(RuleId.RND_BG_040), refused.rejection());
+    }
+
+    // -- M4.5: BLD-BG-080..160, UNIT-BG-030 --
+
+    private static final ResourceCardId KERRIGAN_MINERAL =
+            new ResourceCardId.PermanentResourceId(GameStateFixtures.KERRIGAN, 0);
+    private static final ResourceCardId KERRIGAN_GAS =
+            new ResourceCardId.PermanentResourceId(GameStateFixtures.KERRIGAN, 1);
+
+    @Test
+    void buildWorkersPaysAndBuildsThem() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState state = buildFrameState(BuildStep.UNITS, order, kerrigan(3, 0, HashTreePMap.empty()));
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildWorkers(
+                GameStateFixtures.KERRIGAN, order, 2, Map.of(KERRIGAN_MINERAL, 2)));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.WorkersBuilt(order, 2, Map.of(
+                        KERRIGAN_MINERAL, new CardPayment(2, LegalPaymentOutcome.NORMAL)))),
+                decided.events());
+    }
+
+    /** {@code RuleId.RES_BG_050}: assigning more workers than a card's capacity plus two is illegal outright. */
+    @Test
+    void buildWorkersWithAnIllegalPaymentIsRefused() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState state = buildFrameState(BuildStep.UNITS, order, kerrigan(20, 0, HashTreePMap.empty()));
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildWorkers(
+                GameStateFixtures.KERRIGAN, order, 10, Map.of(KERRIGAN_MINERAL, 10)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.IllegalResourcePayment(KERRIGAN_MINERAL, RuleId.RES_BG_050), refused.rejection());
+    }
+
+    /** {@code RuleId.RES_BG_020}: "each worker placed pays one resource" — the total must exactly match the cost. */
+    @Test
+    void buildWorkersWithAPaymentNotMatchingTheCostIsRefused() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState state = buildFrameState(BuildStep.UNITS, order, kerrigan(3, 0, HashTreePMap.empty()));
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildWorkers(
+                GameStateFixtures.KERRIGAN, order, 2, Map.of(KERRIGAN_MINERAL, 1)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.IncorrectResourcePayment(new Cost(2, 0), RuleId.RES_BG_020),
+                refused.rejection());
+    }
+
+    /** {@code RuleId.RES_BG_020}: a fully legal, cost-matching payment is still refused if it spends more workers than are available. */
+    @Test
+    void buildWorkersSpendingMoreWorkersThanAvailableIsRefused() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState state = buildFrameState(BuildStep.UNITS, order, kerrigan(1, 0, HashTreePMap.empty()));
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildWorkers(
+                GameStateFixtures.KERRIGAN, order, 2, Map.of(KERRIGAN_MINERAL, 2)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.InsufficientWorkers(RuleId.RES_BG_020), refused.rejection());
+    }
+
+    @Test
+    void buildTransportBuildsOnAConnectedRoute() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        RouteId route = new RouteId(0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.CHAR, 3)
+                .planet(GameStateFixtures.TARSONIS, 3)
+                .route(route, new RouteEndpoint(GameStateFixtures.CHAR, Side.NORTH),
+                        new RouteEndpoint(GameStateFixtures.TARSONIS, Side.SOUTH))
+                .player(kerrigan(3, 0, HashTreePMap.empty()))
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.CHAR, 0, false, false, false),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.CHAR)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildTransport(
+                GameStateFixtures.KERRIGAN, order, route, Map.of(KERRIGAN_MINERAL, 1)));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.TransportBuilt(order, new TransportId(GameStateFixtures.KERRIGAN, 0), route,
+                        Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)))),
+                decided.events());
+    }
+
+    /** {@code RuleId.BLD_BG_090}: a route touching neither endpoint of the order's active planet is refused. */
+    @Test
+    void buildTransportOnADisconnectedRouteIsRefused() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        RouteId route = new RouteId(0);
+        PlanetId elsewhere = new PlanetId("mar_sara");
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.CHAR, 3)
+                .planet(elsewhere, 2)
+                .route(route, new RouteEndpoint(elsewhere, Side.NORTH), new RouteEndpoint(elsewhere, Side.SOUTH))
+                .player(kerrigan(3, 0, HashTreePMap.empty()))
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.CHAR, 0, false, false, false),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.CHAR)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildTransport(
+                GameStateFixtures.KERRIGAN, order, route, Map.of(KERRIGAN_MINERAL, 1)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.RouteNotConnected(route, RuleId.BLD_BG_090), refused.rejection());
+    }
+
+    /** {@code RuleId.BLD_BG_100}: a second transport of the player's own on the same route is refused. */
+    @Test
+    void buildTransportOnARouteAlreadyHoldingOnesOwnTransportIsRefused() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        RouteId route = new RouteId(0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.CHAR, 3)
+                .planet(GameStateFixtures.TARSONIS, 3)
+                .route(route, new RouteEndpoint(GameStateFixtures.CHAR, Side.NORTH),
+                        new RouteEndpoint(GameStateFixtures.TARSONIS, Side.SOUTH))
+                .transport(new TransportId(GameStateFixtures.KERRIGAN, 0), route)
+                .player(kerrigan(3, 0, HashTreePMap.empty()))
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.CHAR, 0, false, false, false),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.CHAR)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildTransport(
+                GameStateFixtures.KERRIGAN, order, route, Map.of(KERRIGAN_MINERAL, 1)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.TransportAlreadyOnRoute(route, RuleId.BLD_BG_100), refused.rejection());
+    }
+
+    @Test
+    void buildUnitPlacesItInAFriendlyArea() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState state = buildFrameState(BuildStep.UNITS, order, kerrigan(3, 0, HashTreePMap.empty()));
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 0, Map.of(KERRIGAN_MINERAL, 1)));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                // index 1: buildFrameState already places one Zergling (index 0) at CHAR area 0
+                // to establish the "friendly area" default.
+                List.of(new Event.UnitBuilt(order, new UnitId(CatalogFixtures.ZERG_ZERGLING, 1),
+                        GameStateFixtures.CHAR, 0, 1,
+                        Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)))),
+                decided.events());
+    }
+
+    /** {@code RuleId.BLD_BG_110}/{@code RuleId.CORE_BG_030}: an area holding an enemy unit is not friendly-or-empty. */
+    @Test
+    void buildUnitInAnEnemyOccupiedAreaIsRefused() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.CHAR, 3)
+                .player(kerrigan(3, 0, HashTreePMap.empty()))
+                .unit(new UnitId(CatalogFixtures.TERRAN_MARINE, 0), GameStateFixtures.RAYNOR, GameStateFixtures.CHAR, 1)
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.CHAR, 0, false, false, false),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.CHAR)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 1, Map.of(KERRIGAN_MINERAL, 1)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.AreaOccupiedByEnemy(GameStateFixtures.CHAR, 1, RuleId.BLD_BG_110),
+                refused.rejection());
+    }
+
+    /** {@code RuleId.UNIT_BG_030}: the stubbed build-limit-of-2 refuses a third unit in the same order. */
+    @Test
+    void buildUnitPastTheBuildLimitIsRefused() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.CHAR, 3)
+                .player(kerrigan(3, 0, HashTreePMap.empty()))
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.CHAR, 2, false, false, false),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.CHAR)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 0, Map.of(KERRIGAN_MINERAL, 1)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.UnitBuildLimitExceeded(2, RuleId.UNIT_BG_030), refused.rejection());
+    }
+
+    /**
+     * {@code RuleId.MOD_BG_020}: each Supply module raises {@code RuleId.UNIT_BG_030}'s build
+     * limit by one — with one Supply module, a third unit (which the base limit of two alone
+     * would refuse, per {@link #buildUnitPastTheBuildLimitIsRefused}) is legal.
+     */
+    @Test
+    void buildUnitWithASupplyModuleRaisesTheBuildLimit() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.CHAR, 3)
+                .player(kerriganWithSupplyModule(3, 1))
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.CHAR, 2, false, false, false),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.CHAR)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 0, Map.of(KERRIGAN_MINERAL, 1)));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.UnitBuilt(order, new UnitId(CatalogFixtures.ZERG_ZERGLING, 0),
+                        GameStateFixtures.CHAR, 0, 3,
+                        Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)))),
+                decided.events());
+    }
+
+    @Test
+    void buildBaseFoundsANewBase() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.CHAR, 3)
+                .player(kerrigan(3, 0, HashTreePMap.empty()))
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0)
+                .stack(new Frame.BuildFrame(BuildStep.BASE, order, GameStateFixtures.CHAR, 0, false, false, false),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.CHAR)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildBase(
+                GameStateFixtures.KERRIGAN, order, 0, Map.of(KERRIGAN_MINERAL, 1)));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.BaseBuilt(order, new BaseId(GameStateFixtures.KERRIGAN, 0), GameStateFixtures.CHAR, 0,
+                        Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)))),
+                decided.events());
+    }
+
+    /** {@code RuleId.BLD_BG_120}: the named area must itself hold a friendly unit. */
+    @Test
+    void buildBaseWithoutAFriendlyUnitInTheAreaIsRefused() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.CHAR, 3)
+                .player(kerrigan(3, 0, HashTreePMap.empty()))
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0)
+                .stack(new Frame.BuildFrame(BuildStep.BASE, order, GameStateFixtures.CHAR, 0, false, false, false),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.CHAR)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildBase(
+                GameStateFixtures.KERRIGAN, order, 1, Map.of(KERRIGAN_MINERAL, 1)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NoFriendlyUnitInArea(GameStateFixtures.CHAR, 1, RuleId.BLD_BG_120), refused.rejection());
+    }
+
+    /** {@code RuleId.BLD_BG_130}: a player may have only one base per planet at a time. */
+    @Test
+    void buildBaseWhenAlreadyHasABaseOnThePlanetIsRefused() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.CHAR, 3)
+                .player(kerrigan(3, 0, HashTreePMap.empty()))
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 1)
+                .base(new BaseId(GameStateFixtures.KERRIGAN, 0), GameStateFixtures.CHAR, 0)
+                .stack(new Frame.BuildFrame(BuildStep.BASE, order, GameStateFixtures.CHAR, 0, false, false, false),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.CHAR)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildBase(
+                GameStateFixtures.KERRIGAN, order, 1, Map.of(KERRIGAN_MINERAL, 1)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.BaseAlreadyOnPlanet(GameStateFixtures.CHAR, RuleId.BLD_BG_130), refused.rejection());
+    }
+
+    /** {@code RuleId.BLD_BG_120}: at most one base per Build order, even across two different areas. */
+    @Test
+    void buildBaseTwiceInTheSameOrderIsRefused() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.CHAR, 3)
+                .player(kerrigan(3, 0, HashTreePMap.empty()))
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 1)
+                .stack(new Frame.BuildFrame(BuildStep.BASE, order, GameStateFixtures.CHAR, 0, true, false, false),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.CHAR)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildBase(
+                GameStateFixtures.KERRIGAN, order, 1, Map.of(KERRIGAN_MINERAL, 1)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.BaseAlreadyBuiltThisOrder(RuleId.BLD_BG_120), refused.rejection());
+    }
+
+    /** {@code RuleId.BLD_BG_140}: an enemy base in the target area refuses, even alongside a friendly unit there. */
+    @Test
+    void buildBaseInAnAreaWithAnEnemyBaseIsRefused() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.CHAR, 3)
+                .player(kerrigan(3, 0, HashTreePMap.empty()))
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 1)
+                .base(new BaseId(GameStateFixtures.RAYNOR, 0), GameStateFixtures.CHAR, 1)
+                .stack(new Frame.BuildFrame(BuildStep.BASE, order, GameStateFixtures.CHAR, 0, false, false, false),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.CHAR)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildBase(
+                GameStateFixtures.KERRIGAN, order, 1, Map.of(KERRIGAN_MINERAL, 1)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.AreaOccupiedByEnemy(GameStateFixtures.CHAR, 1, RuleId.BLD_BG_140), refused.rejection());
+    }
+
+    @Test
+    void purchaseBuildingBuysABuildingLevel() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState state = buildFrameState(BuildStep.UPGRADES, order, kerrigan(3, 0, HashTreePMap.empty()));
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.PurchaseBuildingOrModule(
+                GameStateFixtures.KERRIGAN, order,
+                new Command.PurchaseBuildingOrModule.Upgrade.Building(CatalogFixtures.ZERG_SPAWNING_POOL_2),
+                Map.of(KERRIGAN_MINERAL, 1)));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.BuildingPurchased(order, CatalogFixtures.ZERG_SPAWNING_POOL_2, BuildingType.FIRST, 2,
+                        Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)))),
+                decided.events());
+    }
+
+    /** {@code RuleId.BLD_BG_150}: at most one building purchase per order. */
+    @Test
+    void purchaseBuildingTwiceInTheSameOrderIsRefused() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.CHAR, 3)
+                .player(kerrigan(3, 0, HashTreePMap.empty()))
+                .stack(new Frame.BuildFrame(BuildStep.UPGRADES, order, GameStateFixtures.CHAR, 0, false, true, false),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.CHAR)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.PurchaseBuildingOrModule(
+                GameStateFixtures.KERRIGAN, order,
+                new Command.PurchaseBuildingOrModule.Upgrade.Building(CatalogFixtures.ZERG_SPAWNING_POOL_2),
+                Map.of(KERRIGAN_MINERAL, 1)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.BuildingAlreadyPurchasedThisOrder(RuleId.BLD_BG_150), refused.rejection());
+    }
+
+    @Test
+    void purchaseModuleBuysAModule() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState state = buildFrameState(BuildStep.UPGRADES, order, kerrigan(3, 0, HashTreePMap.empty()));
+        ModuleDefId module = new ModuleDefId(Faction.ZERG, ModuleType.RESEARCH_AND_DEVELOPMENT);
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.PurchaseBuildingOrModule(
+                GameStateFixtures.KERRIGAN, order,
+                new Command.PurchaseBuildingOrModule.Upgrade.Module(module),
+                Map.of(KERRIGAN_MINERAL, 2)));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.ModulePurchased(order, module,
+                        Map.of(KERRIGAN_MINERAL, new CardPayment(2, LegalPaymentOutcome.NORMAL)))),
+                decided.events());
+    }
+
+    /** {@code RuleId.BLD_BG_150}: at most one module purchase per order. */
+    @Test
+    void purchaseModuleTwiceInTheSameOrderIsRefused() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.CHAR, 3)
+                .player(kerrigan(3, 0, HashTreePMap.empty()))
+                .stack(new Frame.BuildFrame(BuildStep.UPGRADES, order, GameStateFixtures.CHAR, 0, false, false, true),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.CHAR)
+                .build();
+        ModuleDefId module = new ModuleDefId(Faction.ZERG, ModuleType.RESEARCH_AND_DEVELOPMENT);
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.PurchaseBuildingOrModule(
+                GameStateFixtures.KERRIGAN, order,
+                new Command.PurchaseBuildingOrModule.Upgrade.Module(module),
+                Map.of(KERRIGAN_MINERAL, 2)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.ModuleAlreadyPurchasedThisOrder(RuleId.BLD_BG_150), refused.rejection());
+    }
+
+    /**
+     * {@code RuleId.BLD_BG_020}: shared by every construction command — naming an order with no
+     * open {@code Frame.BuildFrame} at all is refused, tested once via {@code BuildUnit} since the
+     * precondition is identical code across all five (see {@code Decider.buildFramePrecondition}).
+     */
+    @Test
+    void constructionCommandWithNoBuildFrameOpenIsRefused() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansOrderRevealed();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 0, Map.of(KERRIGAN_MINERAL, 1)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NoBuildInProgress(order, RuleId.BLD_BG_020), refused.rejection());
+    }
+
+    /** {@code RuleId.BLD_BG_030}: a construction command aimed at the wrong currently-open sub-step is refused. */
+    @Test
+    void constructionCommandAtTheWrongStepIsRefused() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState state = buildFrameState(BuildStep.UPGRADES, order, kerrigan(3, 0, HashTreePMap.empty()));
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 0, Map.of(KERRIGAN_MINERAL, 1)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.WrongBuildStep(BuildStep.UPGRADES, RuleId.BLD_BG_030), refused.rejection());
+    }
+
+    /** {@code RuleId.EXEC_BG_010}: acting on someone else's open {@code BuildFrame} is refused. */
+    @Test
+    void constructionCommandOutOfTurnIsRefused() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState state = buildFrameState(BuildStep.UNITS, order, kerrigan(3, 0, HashTreePMap.empty()));
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
+                GameStateFixtures.RAYNOR, order, CatalogFixtures.ZERG_ZERGLING, 0, Map.of(KERRIGAN_MINERAL, 1)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.NotYourTurn(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR, RuleId.EXEC_BG_010),
+                refused.rejection());
+    }
+
+    /**
+     * A minimal Execution-Phase snapshot with Kerrigan's Build {@code order}'s {@code
+     * Frame.BuildFrame} open at {@code step}, a friendly unit at CHAR's area 0 (so area-level
+     * checks default to "friendly"), and no pre-existing base — the shared shape most of M4.5's
+     * tests build on; a handful of refusal tests still assemble their own state directly where
+     * they need a different area layout.
+     */
+    private static GameState buildFrameState(BuildStep step, OrderId order, Player player) {
+        return new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.CHAR, 3)
+                .player(player)
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0)
+                .stack(new Frame.BuildFrame(step, order, GameStateFixtures.CHAR, 0, false, false, false),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.CHAR)
+                .build();
+    }
+
+    private static Player kerrigan(int available, int unavailable, PMap<ResourceCardId, Integer> working) {
+        return new Player(
+                GameStateFixtures.KERRIGAN,
+                0,
+                new WorkerPool(available, unavailable, working),
+                HashTreePMap.empty(),
+                HashTreePMap.empty(),
+                TreePVector.empty(),
+                HashTreePSet.empty(),
+                HashTreePSet.empty(),
+                HashTreePSet.empty(),
+                HashTreePSet.empty());
+    }
+
+    private static Player kerriganWithSupplyModule(int available, int supplyModules) {
+        return new Player(
+                GameStateFixtures.KERRIGAN,
+                0,
+                new WorkerPool(available, 0, HashTreePMap.empty()),
+                HashTreePMap.empty(),
+                HashTreePMap.singleton(ModuleType.SUPPLY, supplyModules),
+                TreePVector.empty(),
+                HashTreePSet.empty(),
+                HashTreePSet.empty(),
+                HashTreePSet.empty(),
+                HashTreePSet.empty());
     }
 }

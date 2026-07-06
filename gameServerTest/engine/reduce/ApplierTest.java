@@ -5,8 +5,16 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import engine.catalog.CatalogFixtures;
+import engine.catalog.Faction;
+import engine.catalog.ModuleDefId;
 import engine.event.Event;
+import engine.query.ResourcePaymentQuery.CardPayment;
+import engine.query.ResourcePaymentQuery.LegalPaymentOutcome;
+import engine.state.Base;
+import engine.state.BaseId;
 import engine.state.BuildStep;
+import engine.state.BuildingType;
 import engine.state.EventCard;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
@@ -14,9 +22,19 @@ import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
 import engine.state.GameStateFixtures;
+import engine.state.ModuleType;
 import engine.state.Order;
 import engine.state.OrderId;
 import engine.state.OrderType;
+import engine.state.Player;
+import engine.state.ResourceCardId;
+import engine.state.RouteId;
+import engine.state.Transport;
+import engine.state.TransportId;
+import engine.state.Unit;
+import engine.state.UnitId;
+import engine.state.WorkerPool;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.pcollections.TreePVector;
@@ -314,5 +332,124 @@ class ApplierTest {
         assertEquals(originalOrderStacks, state.orderStacks());
         assertEquals(originalEventCards, state.eventCards());
         assertEquals(originalEventDeck, state.eventDeck());
+    }
+
+    // -- M4.5: BLD-BG-080..160 --
+
+    private static final ResourceCardId KERRIGAN_MINERAL =
+            new ResourceCardId.PermanentResourceId(GameStateFixtures.KERRIGAN, 0);
+
+    /**
+     * {@code RuleId.BLD_BG_080}: folds the resource payment (moving 2 workers out of {@code
+     * available} and onto {@code KERRIGAN_MINERAL}), then separately places the 2 brand-new
+     * workers directly into {@code unavailable} — the fixture's Kerrigan starts at {@code
+     * WorkerPool(3, 1, {charResource: 2})}.
+     */
+    @Test
+    void workersBuiltPaysAndAddsThemToUnavailable() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.UNITS);
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
+
+        GameState next = Applier.apply(state, new Event.WorkersBuilt(order, 2,
+                Map.of(KERRIGAN_MINERAL, new CardPayment(2, LegalPaymentOutcome.NORMAL))));
+
+        WorkerPool pool = next.players().get(GameStateFixtures.KERRIGAN).workerPool();
+        assertEquals(1, pool.available());
+        assertEquals(3, pool.unavailable());
+        assertEquals(2, pool.working().get(KERRIGAN_MINERAL));
+    }
+
+    /** {@code RuleId.BLD_BG_090}: folds the payment and installs the new {@code Transport} on {@code route}. */
+    @Test
+    void transportBuiltPaysAndAddsTheTransport() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.UNITS);
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
+        TransportId transportId = new TransportId(GameStateFixtures.KERRIGAN, 0);
+        RouteId route = new RouteId(0); // char <-> tarsonis, from baseTwoPlayerSetup
+
+        GameState next = Applier.apply(state, new Event.TransportBuilt(order, transportId, route,
+                Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL))));
+
+        assertEquals(new Transport(transportId, route), next.transports().get(transportId));
+        WorkerPool pool = next.players().get(GameStateFixtures.KERRIGAN).workerPool();
+        assertEquals(2, pool.available());
+        assertEquals(1, pool.working().get(KERRIGAN_MINERAL));
+    }
+
+    /**
+     * {@code RuleId.BLD_BG_110}: folds the payment, installs the new {@code Unit}, and installs
+     * {@code event.unitsBuiltThisOrder()} onto the open {@code Frame.BuildFrame.unitsBuilt}.
+     */
+    @Test
+    void unitBuiltAddsTheUnitAndUpdatesTheFramesTally() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.UNITS);
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
+        UnitId unitId = new UnitId(CatalogFixtures.ZERG_ZERGLING, 1);
+
+        GameState next = Applier.apply(state, new Event.UnitBuilt(order, unitId, GameStateFixtures.CHAR, 0, 1,
+                Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL))));
+
+        assertEquals(new Unit(unitId, GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0), next.units().get(unitId));
+        Frame.BuildFrame frame = assertInstanceOf(Frame.BuildFrame.class, next.flow().stack().get(0));
+        assertEquals(1, frame.unitsBuilt());
+        assertEquals(BuildStep.UNITS, frame.step());
+    }
+
+    /**
+     * {@code RuleId.BLD_BG_120}: folds the payment, installs the new {@code Base}, and marks
+     * {@code Frame.BuildFrame.baseBuilt = true}.
+     */
+    @Test
+    void baseBuiltAddsTheBaseAndMarksTheFrame() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.BASE);
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
+        BaseId baseId = new BaseId(GameStateFixtures.KERRIGAN, 1);
+
+        GameState next = Applier.apply(state, new Event.BaseBuilt(order, baseId, GameStateFixtures.CHAR, 1,
+                Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL))));
+
+        assertEquals(new Base(baseId, GameStateFixtures.CHAR, 1), next.bases().get(baseId));
+        Frame.BuildFrame frame = assertInstanceOf(Frame.BuildFrame.class, next.flow().stack().get(0));
+        assertTrue(frame.baseBuilt());
+    }
+
+    /**
+     * {@code RuleId.BLD_BG_150}/{@code RuleId.BLD_BG_160}: folds the payment, installs {@code
+     * level} into {@code Player.buildingLevels.get(track)} (a {@code Player} fact, applying to
+     * every base), and marks {@code Frame.BuildFrame.buildingPurchased = true}.
+     */
+    @Test
+    void buildingPurchasedUpdatesPlayerBuildingLevelsAndMarksTheFrame() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.UPGRADES);
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
+
+        GameState next = Applier.apply(state, new Event.BuildingPurchased(
+                order, CatalogFixtures.ZERG_SPAWNING_POOL_2, BuildingType.FIRST, 2,
+                Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL))));
+
+        Player player = next.players().get(GameStateFixtures.KERRIGAN);
+        assertEquals(2, player.buildingLevels().get(BuildingType.FIRST));
+        Frame.BuildFrame frame = assertInstanceOf(Frame.BuildFrame.class, next.flow().stack().get(0));
+        assertTrue(frame.buildingPurchased());
+    }
+
+    /**
+     * {@code RuleId.BLD_BG_150}: folds the payment, increments {@code
+     * Player.moduleCounts.get(module.type())} (starting from absent, i.e. zero), and marks {@code
+     * Frame.BuildFrame.modulePurchased = true}.
+     */
+    @Test
+    void modulePurchasedIncrementsPlayerModuleCountsAndMarksTheFrame() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.UPGRADES);
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
+        ModuleDefId module = new ModuleDefId(Faction.ZERG, ModuleType.RESEARCH_AND_DEVELOPMENT);
+
+        GameState next = Applier.apply(state, new Event.ModulePurchased(order, module,
+                Map.of(KERRIGAN_MINERAL, new CardPayment(2, LegalPaymentOutcome.NORMAL))));
+
+        Player player = next.players().get(GameStateFixtures.KERRIGAN);
+        assertEquals(1, player.moduleCounts().get(ModuleType.RESEARCH_AND_DEVELOPMENT));
+        Frame.BuildFrame frame = assertInstanceOf(Frame.BuildFrame.class, next.flow().stack().get(0));
+        assertTrue(frame.modulePurchased());
     }
 }
