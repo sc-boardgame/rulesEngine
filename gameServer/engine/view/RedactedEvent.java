@@ -69,7 +69,7 @@ public sealed interface RedactedEvent {
      * {@code owner} and {@code planet} were already made public by the preceding
      * {@code RedactedEvent.OrderRevealed}.
      */
-    record BuildFrameOpened(PlayerId owner, PlanetId planet, BuildStep step) implements RedactedEvent {
+    record BuildingStarted(PlayerId owner, PlanetId planet, BuildStep step) implements RedactedEvent {
     }
 
     /** {@code BLD-BG-030}: the open Build order's sub-step cursor advancing is always public. */

@@ -123,16 +123,16 @@ class EventRedactorTest {
         assertEquals(expected, forDrawer);
     }
 
-    /** {@code RuleId.BLD_BG_020}: committing to a Build order and opening its frame is always public. */
+    /** {@code RuleId.BLD_BG_020}: committing to a Build order and starting it is always public. */
     @Test
-    void buildFrameOpenedIsFullyVisibleToEveryViewer() {
-        Event.BuildFrameOpened opened = new Event.BuildFrameOpened(
+    void buildingStartedIsFullyVisibleToEveryViewer() {
+        Event.BuildingStarted started = new Event.BuildingStarted(
                 new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR, BuildStep.UNITS);
 
-        RedactedEvent forNonOwner = EventRedactor.redact(opened, GameStateFixtures.RAYNOR);
-        RedactedEvent forOwner = EventRedactor.redact(opened, GameStateFixtures.KERRIGAN);
+        RedactedEvent forNonOwner = EventRedactor.redact(started, GameStateFixtures.RAYNOR);
+        RedactedEvent forOwner = EventRedactor.redact(started, GameStateFixtures.KERRIGAN);
 
-        RedactedEvent.BuildFrameOpened expected = new RedactedEvent.BuildFrameOpened(
+        RedactedEvent.BuildingStarted expected = new RedactedEvent.BuildingStarted(
                 GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, BuildStep.UNITS);
         assertEquals(expected, forNonOwner);
         assertEquals(expected, forOwner);

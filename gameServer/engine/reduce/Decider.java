@@ -145,7 +145,7 @@ public final class Decider {
      * {@code execute.order()} is exactly the order already revealed for {@code execute.player()}
      * ({@code RuleId.EXEC_BG_030}: an order must be revealed before it can be resolved). A Build
      * order ({@code RuleId.BLD_BG_020}) with at least one reachable sub-step instead commits to
-     * building: emits only {@code Event.BuildFrameOpened}, leaving the order revealed and in
+     * building: emits only {@code Event.BuildingStarted}, leaving the order revealed and in
      * progress rather than returning it immediately. Every other case — Mobilize/Research, or a
      * Build order with neither a friendly base nor unit at all ({@code RuleId.BLD_BG_070}) —
      * computes the round's next actor via {@code ExecutionTurnQuery.nextTurn} (treating
@@ -170,7 +170,7 @@ public final class Decider {
             Optional<BuildStep> firstStep = BuildOrderQuery.firstReachableStep(state, id.owner(), order.planet());
             if (firstStep.isPresent()) {
                 return new DecideOutcome.Decided(
-                        List.of(new Event.BuildFrameOpened(id, order.planet(), firstStep.get())));
+                        List.of(new Event.BuildingStarted(id, order.planet(), firstStep.get())));
             }
         }
         PlayerId next = ExecutionTurnQuery.nextTurn(state, executionFrame.current(), Optional.of(id));

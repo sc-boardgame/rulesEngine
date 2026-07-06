@@ -269,7 +269,7 @@ class DeciderTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
         assertEquals(
-                List.of(new Event.BuildFrameOpened(id, GameStateFixtures.CHAR, BuildStep.UNITS)),
+                List.of(new Event.BuildingStarted(id, GameStateFixtures.CHAR, BuildStep.UNITS)),
                 decided.events());
     }
 
@@ -351,7 +351,7 @@ class DeciderTest {
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
-                List.of(new Event.BuildFrameOpened(id, GameStateFixtures.CHAR, BuildStep.UPGRADES)),
+                List.of(new Event.BuildingStarted(id, GameStateFixtures.CHAR, BuildStep.UPGRADES)),
                 decided.events());
     }
 

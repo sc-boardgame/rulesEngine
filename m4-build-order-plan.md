@@ -631,7 +631,7 @@ have collapsed `EXEC-BG-050`'s voluntary Event-card option into a false choice f
 already had it — the type becomes public, and nothing else. The real trigger is
 `Command.ExecuteOrder`: `decideExecuteOrder` now branches on `id.type() == BUILD`, computing
 `BuildOrderQuery.firstReachableStep` (empty exactly when `BLD-BG-070`'s "neither base nor unit at
-all" applies); if a step is reachable, it emits only `Event.BuildFrameOpened(order, planet, step)`
+all" applies); if a step is reachable, it emits only `Event.BuildingStarted(order, planet, step)`
 — the token stays revealed and in progress, no return, no turn advance — instead of the ordinary
 no-op `[OrderReturned, ExecutionTurnAdvanced]` pair every other case still falls through to. This
 preserves `EXEC-BG-050` correctly: `Command.TakeEventCardOption` remains a real, reachable

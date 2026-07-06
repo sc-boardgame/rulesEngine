@@ -203,12 +203,12 @@ class ApplierTest {
      * stays revealed and in progress.
      */
     @Test
-    void buildFrameOpenedPushesAFrameAboveTheExecutionFrame() {
+    void buildingStartedPushesAFrameAboveTheExecutionFrame() {
         GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansOrderRevealed();
         OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
 
         GameState next = Applier.apply(state,
-                new Event.BuildFrameOpened(id, GameStateFixtures.CHAR, BuildStep.UNITS));
+                new Event.BuildingStarted(id, GameStateFixtures.CHAR, BuildStep.UNITS));
 
         assertEquals(2, next.flow().stack().size());
         Frame.BuildFrame buildFrame = assertInstanceOf(Frame.BuildFrame.class, next.flow().stack().get(0));

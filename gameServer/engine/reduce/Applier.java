@@ -44,7 +44,7 @@ public final class Applier {
             case Event.OrderReturned returned -> applyOrderReturned(state, returned);
             case Event.ExecutionTurnAdvanced advanced -> applyExecutionTurnAdvanced(state, advanced);
             case Event.EventCardDrawn drawn -> applyEventCardDrawn(state, drawn);
-            case Event.BuildFrameOpened opened -> applyBuildFrameOpened(state, opened);
+            case Event.BuildingStarted started -> applyBuildingStarted(state, started);
             case Event.BuildStepAdvanced advanced -> applyBuildStepAdvanced(state, advanced);
         };
     }
@@ -116,7 +116,7 @@ public final class Applier {
      * touch {@code GameState.orders}/{@code orderStacks}: the order stays top-of-stack and in
      * progress until a later {@link #applyOrderReturned}. Never itself pushes {@code
      * Frame.BuildFrame} — that only happens once {@code Command.ExecuteOrder} actually commits to
-     * executing (see {@link #applyBuildFrameOpened}), since the Event-card option must still be
+     * executing (see {@link #applyBuildingStarted}), since the Event-card option must still be
      * reachable after the type is public.
      */
     private static GameState applyOrderRevealed(GameState state, Event.OrderRevealed event) {
@@ -147,7 +147,7 @@ public final class Applier {
      * {@code step} as the order's first reachable sub-step (architecture.md §3.1); this is a
      * mechanical push, never a re-derivation.
      */
-    private static GameState applyBuildFrameOpened(GameState state, Event.BuildFrameOpened event) {
+    private static GameState applyBuildingStarted(GameState state, Event.BuildingStarted event) {
         PVector<Frame> stack = state.flow().stack();
         PVector<Frame> newStack = stack.plus(0, new Frame.BuildFrame(event.step(), event.order(), event.planet()));
         Flow flow = state.flow();

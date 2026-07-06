@@ -43,7 +43,7 @@ public sealed interface Frame extends Serializable {
 
     /**
      * A Build order's monotonic sub-step cursor ({@code BLD-BG-020}/{@code BLD-BG-030}), pushed
-     * above the {@code ExecutionFrame} it belongs to by {@code Event.BuildFrameOpened} (once
+     * above the {@code ExecutionFrame} it belongs to by {@code Event.BuildingStarted} (once
      * {@code Command.ExecuteOrder} commits to executing a Build order whose sub-steps are opened)
      * and popped by {@code Event.OrderReturned}, whenever this order's turn concludes. {@code step}
      * only ever advances forward ({@code Event.BuildStepAdvanced}), never back.
