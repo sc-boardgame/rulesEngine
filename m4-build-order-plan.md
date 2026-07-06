@@ -316,6 +316,26 @@ event through this primitive, so there's nothing to fix until M4.5 wires it up):
    correct per-card outcome map); the existing apply-fold tests need updating to fold a given
    outcome map rather than a raw assignment, without calling `classify`.
 
+**Correction (fixed in M4.1 after all, not deferred to M4.5):** points 4 and 5 above didn't
+actually need to wait on a real `Command`/`Event` to land — only points 1–3 (the refusal path)
+do, since those need a real construction command to refuse. The primitive's own shape was fixable
+immediately: `ResourcePaymentApplier.applyResourcePayment` now takes a
+`Map<ResourceCardId, ResourcePaymentQuery.CardPayment>` — `CardPayment(additionalWorkers,
+LegalPaymentOutcome outcome)` — instead of a raw `Map<ResourceCardId, Integer>` plus `Catalog`, and
+never calls `classify` itself. `LegalPaymentOutcome` is a new, narrower enum
+(`NORMAL`/`SINGLE_FORCE_MINE`/`DOUBLE_FORCE_MINE_FULL_DEPLETE`, no `ILLEGAL` member at all) so the
+fold's `switch` is exhaustive over exactly the three foldable outcomes with no default/defensive
+throw — `ILLEGAL` isn't merely unreachable at runtime, it's unrepresentable in the parameter type,
+the same "bake the invariant into the type" move the codebase already used for `OrderId`. Both new
+types live in `engine.query.ResourcePaymentQuery`, not `engine.reduce`, since `query` must stay
+depended-on rather than depending (M4.5's future `decide` builds a `CardPayment` per card from its
+own `classify` call and hands the map to this primitive, exactly as originally planned). The four
+apply-fold tests in `ResourcePaymentApplierTest` now hardcode each scenario's `CardPayment` instead
+of relying on the primitive to classify — a truer apply-fold test per `CLAUDE.md`'s own convention
+("independent of whether `decide` would ever legally produce that event"). M4.5 still owns points
+1–3: the real refusal path and the event that carries the per-card outcome map don't exist until a
+real construction command does.
+
 **Related, still-open gap (deliberately deferred, not part of this fix — tracked here so it isn't
 lost):** `Applier.applyOrderExecuted` has the identical anti-pattern already, shipped in M4.2 and
 not yet corrected — it calls `ExecutionTurnQuery.nextTurn` (`EXEC-BG-010`/`080`'s turn-cycling
@@ -404,13 +424,16 @@ normal payment, one force-mine, or a full-deplete-in-one-action (`RES-BG-070`–
 `ResourceCard` flip/removal, `Planet.depletion` transition) as one tested "pay N resources"
 primitive that M4.5 calls rather than reimplementing per construction command.
 
-**Correction (Gap 3, found post-M4.1, fix assigned to M4.5):** as shipped, this primitive
-(`ResourcePaymentApplier.applyResourcePayment`) calls `ResourcePaymentQuery.classify` itself,
-per card, inside the fold — rule evaluation running on the `apply` side of the §3.1 split. No
-event exists yet to be under-described by this, so M4.1's own code isn't touched to fix it, but
-M4.5 must **not** call this primitive as-is. See Gap 3 below for the corrected shape: `decide`
-classifies every card first (refusing outright, no events, if any card is `ILLEGAL`) and hands
-the primitive an already-decided outcome map to apply mechanically.
+**Correction (Gap 3, found post-M4.1, fixed in M4.1 after all):** as first shipped, this primitive
+(`ResourcePaymentApplier.applyResourcePayment`) called `ResourcePaymentQuery.classify` itself,
+per card, inside the fold — rule evaluation running on the `apply` side of the §3.1 split. A
+follow-up fixed the primitive's own shape immediately rather than waiting for M4.5: it now takes a
+`Map<ResourceCardId, ResourcePaymentQuery.CardPayment>` (each card's already-decided
+`additionalWorkers` + a new `LegalPaymentOutcome` with no `ILLEGAL` member at all, so the fold's
+switch is exhaustive with no defensive default) instead of a raw assignment plus `Catalog`, and
+never calls `classify`. See Gap 3 below for the full before/after and what still waits on M4.5
+(the real refusal path and the event that carries the outcome map — no construction command exists
+yet to decide or refuse).
 
 **Exit criterion:** given a hand-built `GameState` with known Resource cards/capacities/worker
 counts, the payment query correctly accepts/rejects proposed assignments and correctly classifies

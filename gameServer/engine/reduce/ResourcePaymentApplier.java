@@ -1,8 +1,7 @@
 package engine.reduce;
 
-import engine.catalog.Catalog;
-import engine.query.ResourcePaymentQuery;
-import engine.query.ResourcePaymentQuery.PaymentOutcome;
+import engine.query.ResourcePaymentQuery.CardPayment;
+import engine.query.ResourcePaymentQuery.LegalPaymentOutcome;
 import engine.state.Depletion;
 import engine.state.GameState;
 import engine.state.Planet;
@@ -25,9 +24,13 @@ import org.pcollections.PVector;
  * real construction command's event fold (M4.5), the same way {@link Applier#applyOrderExecuted}
  * already calls into {@code engine.query} directly for its own bookkeeping.
  *
- * <p>Assumes {@code assignment} already passed {@link ResourcePaymentQuery#isLegalAssignment} —
- * no re-validation here, mirroring how {@code Applier.apply} never re-checks what {@code Decider}
- * already validated.
+ * <p>Takes each card's payment as an already-decided {@link CardPayment} — a future
+ * {@code Decider.decide} classifies every card via {@code ResourcePaymentQuery.classify} first,
+ * refusing the whole command with no events if any card is illegal, and only ever hands this fold
+ * the per-card outcome once every card is legal (architecture.md §3.1: rule evaluation is
+ * {@code decide}'s job, never {@code apply}'s). This primitive itself never calls {@code classify}
+ * and never sees an illegal outcome — {@link ResourcePaymentQuery.LegalPaymentOutcome} has no
+ * member for it — so it has no {@code Catalog} dependency either.
  */
 public final class ResourcePaymentApplier {
 
@@ -36,17 +39,17 @@ public final class ResourcePaymentApplier {
 
     /**
      * Applies one player's worker-to-Resource-card payment: for each card, moves
-     * {@code additionalWorkers} out of {@link WorkerPool#available()} and, per its
-     * {@link PaymentOutcome}, either into {@link WorkerPool#working()} (normal payment or a single
-     * force mine, {@code RuleId.RES_BG_020}/{@code RuleId.RES_BG_070}/{@code RuleId.RES_BG_080})
-     * or — together with whatever was already {@code working} there — into
-     * {@link WorkerPool#unavailable()} while removing the card entirely and marking its area fully
-     * depleted ({@code RuleId.RES_BG_090}/{@code RuleId.RES_BG_100}, {@code RuleId.CORE_BG_130}).
-     * A single force mine also flips the area's {@link Depletion}
+     * {@code CardPayment.additionalWorkers()} out of {@link WorkerPool#available()} and, per its
+     * {@link LegalPaymentOutcome}, either into {@link WorkerPool#working()} (normal payment or a
+     * single force mine, {@code RuleId.RES_BG_020}/{@code RuleId.RES_BG_070}/
+     * {@code RuleId.RES_BG_080}) or — together with whatever was already {@code working} there —
+     * into {@link WorkerPool#unavailable()} while removing the card entirely and marking its area
+     * fully depleted ({@code RuleId.RES_BG_090}/{@code RuleId.RES_BG_100},
+     * {@code RuleId.CORE_BG_130}). A single force mine also flips the area's {@link Depletion}
      * from {@code NONE} to {@code PARTIALLY_DEPLETED} ({@code RuleId.CORE_BG_140}).
      */
     public static GameState applyResourcePayment(
-            GameState state, Catalog catalog, PlayerId playerId, Map<ResourceCardId, Integer> assignment) {
+            GameState state, PlayerId playerId, Map<ResourceCardId, CardPayment> payments) {
         Player player = state.players().get(playerId);
         WorkerPool pool = player.workerPool();
         int available = pool.available();
@@ -55,12 +58,11 @@ public final class ResourcePaymentApplier {
         PMap<PlanetId, Planet> planets = state.planets();
         PMap<ResourceCardId.AreaResourceCardId, ResourceCard> resourceCards = state.resourceCards();
 
-        for (Map.Entry<ResourceCardId, Integer> entry : assignment.entrySet()) {
+        for (Map.Entry<ResourceCardId, CardPayment> entry : payments.entrySet()) {
             ResourceCardId card = entry.getKey();
-            int additionalWorkers = entry.getValue();
-            PaymentOutcome outcome = ResourcePaymentQuery.classify(state, catalog, playerId, card, additionalWorkers);
+            int additionalWorkers = entry.getValue().additionalWorkers();
 
-            switch (outcome) {
+            switch (entry.getValue().outcome()) {
                 case NORMAL -> {
                     available -= additionalWorkers;
                     working = working.plus(card, workingOn(working, card) + additionalWorkers);
@@ -79,9 +81,6 @@ public final class ResourcePaymentApplier {
                     planets = withDepletion(planets, area, Depletion.FULLY_DEPLETED);
                     resourceCards = resourceCards.minus(area);
                 }
-                case ILLEGAL -> throw new IllegalArgumentException(
-                        "Illegal resource assignment for " + card + " — caller must validate with "
-                                + "ResourcePaymentQuery.isLegalAssignment first");
             }
         }
 

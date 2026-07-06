@@ -194,6 +194,28 @@ let tests start a fixture with an area already `PARTIALLY_DEPLETED`.
 IDs implemented and tested, adding all of `CORE-BG-100`–`150` and `RES-BG-010`–`100` to M3/M4.2's
 seventeen.
 
+A follow-up fix then corrected a §3.1 violation the milestone shipped with (`m4-build-order-plan.md`'s
+Gap 3): as first written, `ResourcePaymentApplier.applyResourcePayment` called
+`ResourcePaymentQuery.classify` itself, per card, inside the fold — rule evaluation running on
+`apply`'s side of the split, the same anti-pattern Gap 1's correction had already fixed once for
+Planning→Execution. The fix didn't need to wait for M4.5's real construction command after all:
+the primitive now takes a `Map<ResourceCardId, ResourcePaymentQuery.CardPayment>` — each card's
+already-decided `additionalWorkers` count plus a new `LegalPaymentOutcome` (`NORMAL`/
+`SINGLE_FORCE_MINE`/`DOUBLE_FORCE_MINE_FULL_DEPLETE`, deliberately no `ILLEGAL` member) — instead
+of a raw worker-count map plus `Catalog`, and never calls `classify`. Baking "already legal" into
+the parameter type itself (the same move `OrderId` already made for type/special) means the fold's
+switch is exhaustive over exactly the three foldable outcomes with no default/defensive throw,
+rather than a structurally-unreachable `ILLEGAL` case kept "just in case." Both new types live in
+`engine.query.ResourcePaymentQuery`, not `engine.reduce`, preserving the package dependency
+direction — M4.5's future `decide` will build a `CardPayment` per card from its own `classify` call
+and hand the map to this primitive. `ResourcePaymentApplierTest`'s four apply-fold tests now
+hardcode each scenario's `CardPayment` rather than relying on the primitive to classify internally,
+which is a truer apply-fold test per this file's own layered-testing convention. `./gradlew verify`
+stays green (88 tests, same count — no new events or rule IDs, this was a fold-primitive reshape
+only); rule coverage is unchanged at 33/346. M4.5 still owns the real refusal path (`decide`
+refusing a command outright when a card classifies `ILLEGAL`) and the event that will carry the
+per-card outcome map — neither exists until a real construction command does.
+
 ## Tech stack (decided)
 
 - **Java 21+** — the design leans hard on `record` types (dumb immutable entities),

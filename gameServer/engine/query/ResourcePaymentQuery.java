@@ -158,4 +158,25 @@ public final class ResourcePaymentQuery {
     public enum PaymentOutcome {
         NORMAL, SINGLE_FORCE_MINE, DOUBLE_FORCE_MINE_FULL_DEPLETE, ILLEGAL
     }
+
+    /**
+     * The subset of {@link PaymentOutcome} {@link engine.reduce.ResourcePaymentApplier} can
+     * actually fold. {@link PaymentOutcome#ILLEGAL} has no member here by construction: a caller
+     * (eventually {@code Decider.decide}) must classify and refuse an illegal assignment before
+     * the applier is ever reached, so the applier's own fold has no illegal case to handle —
+     * exhaustive over exactly the three outcomes that can occur, no defensive default needed.
+     */
+    public enum LegalPaymentOutcome {
+        NORMAL, SINGLE_FORCE_MINE, DOUBLE_FORCE_MINE_FULL_DEPLETE
+    }
+
+    /**
+     * One Resource card's already-decided payment: how many additional workers are assigned, and
+     * how that assignment classifies. This is the shape a future {@code Event} carries per card
+     * (architecture.md §3.1: {@code decide} classifies and the event states the fact; {@code
+     * apply} only ever installs what the event already carries) — {@link
+     * engine.reduce.ResourcePaymentApplier} takes a map of these rather than re-classifying.
+     */
+    public record CardPayment(int additionalWorkers, LegalPaymentOutcome outcome) {
+    }
 }
