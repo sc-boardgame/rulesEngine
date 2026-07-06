@@ -3,12 +3,15 @@ package engine.command;
 import engine.catalog.BuildingDefId;
 import engine.catalog.ModuleDefId;
 import engine.catalog.UnitDefId;
+import engine.state.BaseId;
 import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
 import engine.state.ResourceCardId;
 import engine.state.RouteId;
+import engine.state.TransportId;
+import engine.state.UnitId;
 import java.util.Map;
 
 /**
@@ -151,5 +154,26 @@ public sealed interface Command {
             record Module(ModuleDefId id) implements Upgrade {
             }
         }
+    }
+
+    /**
+     * {@code player} voluntarily destroys his own {@code unit} ({@code RuleId.UNIT_BG_070}) —
+     * legal any time {@code player} is {@code Frame.ExecutionFrame.current}, independent of
+     * whether a {@code Frame.BuildFrame} also happens to be open for him (e.g. to make room under
+     * an area's unit limit before a later {@code Command.BuildUnit} in the same Build order — see
+     * the {@code UNIT-BG-070} example in {@code reference/rules.md}). No physical-component-count
+     * enforcement ({@code UNIT-BG-050}/{@code UNIT-BG-060}) and no battle-exclusion check ({@code
+     * Frame.BattleFrame} doesn't exist until M8, so "except during a battle" is vacuously true
+     * today) — both deferred, same category of gap as {@code UNIT-BG-040}.
+     */
+    record DestroyUnit(PlayerId player, UnitId unit) implements Command {
+    }
+
+    /** {@code player} voluntarily destroys his own {@code base} ({@code RuleId.UNIT_BG_070}); see {@link DestroyUnit}. */
+    record DestroyBase(PlayerId player, BaseId base) implements Command {
+    }
+
+    /** {@code player} voluntarily destroys his own {@code transport} ({@code RuleId.UNIT_BG_070}); see {@link DestroyUnit}. */
+    record DestroyTransport(PlayerId player, TransportId transport) implements Command {
     }
 }

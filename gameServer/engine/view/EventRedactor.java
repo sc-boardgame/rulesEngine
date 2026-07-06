@@ -19,7 +19,10 @@ import engine.state.PlayerId;
  * fully public for every viewer, same as the order's own reveal. Nor do any of M4.5's construction
  * events ({@code WorkersBuilt}/{@code TransportBuilt}/{@code UnitBuilt}/{@code BaseBuilt}/{@code
  * BuildingPurchased}/{@code ModulePurchased}) — {@code RES-BG-*} worker-to-Resource-card payment
- * has no hidden component, so every field, including the per-card payment outcome, is public.
+ * has no hidden component, so every field, including the per-card payment outcome, is public. Nor
+ * do M4.6's destroy events ({@code UnitDestroyed}/{@code BaseDestroyed}/{@code
+ * TransportDestroyed}) — {@code UNIT-BG-070} voluntary destruction is a physical token leaving the
+ * board, visible to every viewer uniformly.
  */
 public final class EventRedactor {
 
@@ -57,6 +60,12 @@ public final class EventRedactor {
                     purchased.payments());
             case Event.ModulePurchased purchased -> new RedactedEvent.ModulePurchased(
                     purchased.order().owner(), purchased.module(), purchased.payments());
+            case Event.UnitDestroyed destroyed -> new RedactedEvent.UnitDestroyed(
+                    destroyed.player(), destroyed.unit());
+            case Event.BaseDestroyed destroyed -> new RedactedEvent.BaseDestroyed(
+                    destroyed.player(), destroyed.base());
+            case Event.TransportDestroyed destroyed -> new RedactedEvent.TransportDestroyed(
+                    destroyed.player(), destroyed.transport());
         };
     }
 }

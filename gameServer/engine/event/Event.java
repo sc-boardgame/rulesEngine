@@ -260,4 +260,32 @@ public sealed interface Event {
     record ModulePurchased(OrderId order, ModuleDefId module, Map<ResourceCardId, CardPayment> payments)
             implements Event {
     }
+
+    /**
+     * {@code player} voluntarily destroyed his own {@code unit} ({@code RuleId.UNIT_BG_070}) — not
+     * tied to any order, unlike every M4.5 construction event, so this carries {@code player}
+     * directly rather than deriving it from an {@code order.owner()}, the same bare-fact shape
+     * {@link EventCardDrawn} uses. {@code Applier} removes {@code unit} from {@code
+     * GameState.units()}; nothing else in state changes. The view projector redacts this to
+     * {@code RedactedEvent.UnitDestroyed(player, unit)} for every viewer — a physical token leaving
+     * the board is always public.
+     */
+    record UnitDestroyed(PlayerId player, UnitId unit) implements Event {
+    }
+
+    /**
+     * {@code player} voluntarily destroyed his own {@code base} ({@code RuleId.UNIT_BG_070}) —
+     * see {@link UnitDestroyed}. {@code Applier} removes {@code base} from {@code
+     * GameState.bases()}.
+     */
+    record BaseDestroyed(PlayerId player, BaseId base) implements Event {
+    }
+
+    /**
+     * {@code player} voluntarily destroyed his own {@code transport} ({@code RuleId.UNIT_BG_070})
+     * — see {@link UnitDestroyed}. {@code Applier} removes {@code transport} from {@code
+     * GameState.transports()}.
+     */
+    record TransportDestroyed(PlayerId player, TransportId transport) implements Event {
+    }
 }

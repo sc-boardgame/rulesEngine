@@ -62,6 +62,9 @@ public final class Applier {
             case Event.BaseBuilt built -> applyBaseBuilt(state, built);
             case Event.BuildingPurchased purchased -> applyBuildingPurchased(state, purchased);
             case Event.ModulePurchased purchased -> applyModulePurchased(state, purchased);
+            case Event.UnitDestroyed destroyed -> applyUnitDestroyed(state, destroyed);
+            case Event.BaseDestroyed destroyed -> applyBaseDestroyed(state, destroyed);
+            case Event.TransportDestroyed destroyed -> applyTransportDestroyed(state, destroyed);
         };
     }
 
@@ -318,6 +321,24 @@ public final class Applier {
                 frame.unitsBuilt(), frame.baseBuilt(), frame.buildingPurchased(), true));
         Flow flow = afterPurchase.flow();
         return withFlow(afterPurchase, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
+    }
+
+    /**
+     * {@code RuleId.UNIT_BG_070}: removes {@code event.unit()} from {@code GameState.units()} —
+     * not tied to any order or {@code Frame}, so nothing else in state changes.
+     */
+    private static GameState applyUnitDestroyed(GameState state, Event.UnitDestroyed event) {
+        return withUnits(state, state.units().minus(event.unit()));
+    }
+
+    /** {@code RuleId.UNIT_BG_070}: removes {@code event.base()} from {@code GameState.bases()}. */
+    private static GameState applyBaseDestroyed(GameState state, Event.BaseDestroyed event) {
+        return withBases(state, state.bases().minus(event.base()));
+    }
+
+    /** {@code RuleId.UNIT_BG_070}: removes {@code event.transport()} from {@code GameState.transports()}. */
+    private static GameState applyTransportDestroyed(GameState state, Event.TransportDestroyed event) {
+        return withTransports(state, state.transports().minus(event.transport()));
     }
 
     /**

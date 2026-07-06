@@ -130,4 +130,16 @@ public sealed interface RedactedEvent {
     record ModulePurchased(PlayerId owner, ModuleDefId module, Map<ResourceCardId, CardPayment> payments)
             implements RedactedEvent {
     }
+
+    /** {@code UNIT-BG-070}: voluntarily destroying a unit is fully public. */
+    record UnitDestroyed(PlayerId player, UnitId unit) implements RedactedEvent {
+    }
+
+    /** {@code UNIT-BG-070}: voluntarily destroying a base is fully public. */
+    record BaseDestroyed(PlayerId player, BaseId base) implements RedactedEvent {
+    }
+
+    /** {@code UNIT-BG-070}: voluntarily destroying a transport is fully public. */
+    record TransportDestroyed(PlayerId player, TransportId transport) implements RedactedEvent {
+    }
 }

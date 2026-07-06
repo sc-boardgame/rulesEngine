@@ -2,6 +2,7 @@ package engine.command;
 
 import engine.catalog.Cost;
 import engine.rules.RuleId;
+import engine.state.BaseId;
 import engine.state.BuildStep;
 import engine.state.OrderId;
 import engine.state.OrderType;
@@ -9,6 +10,8 @@ import engine.state.PlanetId;
 import engine.state.PlayerId;
 import engine.state.ResourceCardId;
 import engine.state.RouteId;
+import engine.state.TransportId;
+import engine.state.UnitId;
 
 /**
  * Typed reasons a {@link Command} may be refused (architecture.md §3) — never a bare boolean, so
@@ -37,7 +40,8 @@ public sealed interface Rejection {
      * A command was submitted for a phase other than the one {@code Flow.stack()}'s root frame
      * says is active — e.g. {@code PlaceOrder} once the Execution Phase has started ({@code
      * RuleId.RND_BG_030}), or {@code RevealOrder}/{@code ExecuteOrder}/{@code
-     * TakeEventCardOption} before it has ({@code RuleId.RND_BG_040}).
+     * TakeEventCardOption}/{@code DestroyUnit}/{@code DestroyBase}/{@code DestroyTransport}
+     * before it has ({@code RuleId.RND_BG_040}).
      */
     record WrongPhase(RuleId rule) implements Rejection {
     }
@@ -166,5 +170,27 @@ public sealed interface Rejection {
      * purchased one ({@code RuleId.BLD_BG_150}: at most one module per order).
      */
     record ModuleAlreadyPurchasedThisOrder(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.DestroyUnit} named a {@code unit} that either doesn't exist or isn't
+     * controlled by the acting player ({@code RuleId.UNIT_BG_070}: only your own units may be
+     * voluntarily destroyed).
+     */
+    record UnitNotOwnedByPlayer(UnitId unit, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.DestroyBase} named a {@code base} that either doesn't exist or isn't owned by
+     * the acting player ({@code RuleId.UNIT_BG_070}).
+     */
+    record BaseNotOwnedByPlayer(BaseId base, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.DestroyTransport} named a {@code transport} that either doesn't exist or
+     * isn't owned by the acting player ({@code RuleId.UNIT_BG_070}).
+     */
+    record TransportNotOwnedByPlayer(TransportId transport, RuleId rule) implements Rejection {
     }
 }

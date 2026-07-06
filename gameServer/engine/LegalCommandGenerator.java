@@ -13,6 +13,7 @@ import engine.command.Command;
 import engine.query.ResourcePaymentQuery;
 import engine.reduce.Decider;
 import engine.reduce.Decider.DecideOutcome;
+import engine.state.BaseId;
 import engine.state.BuildStep;
 import engine.state.Frame;
 import engine.state.GameState;
@@ -24,6 +25,9 @@ import engine.state.PlanetId;
 import engine.state.ResourceCard;
 import engine.state.ResourceCardId;
 import engine.state.RouteId;
+import engine.state.TransportId;
+import engine.state.Unit;
+import engine.state.UnitId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -44,7 +48,11 @@ import org.pcollections.PVector;
  * match the phase currently on top of the flow stack, the current player, an order's
  * ownership/reachability, whether that order is the one currently revealed, or (for {@code
  * PassBuildStep}) whether its {@code Frame.BuildFrame} is open, so offering all of these
- * unconditionally still yields exactly the legal set.
+ * unconditionally still yields exactly the legal set. M4.6's three destroy commands ({@code
+ * DestroyUnit}/{@code DestroyBase}/{@code DestroyTransport}) follow the same unconditional-try
+ * shape: every unit/base/transport {@code player} owns is tried, in deterministic id order,
+ * without regard to whether a {@code Frame.BuildFrame} happens to also be open; {@code decide}
+ * itself enforces {@code RuleId.UNIT_BG_070}'s "any time during the active player's turn".
  *
  * <p><b>M4.5's five construction commands are a documented exception</b> to "every candidate
  * shape is tried": each carries a {@code payment: Map<ResourceCardId, Integer>} — an unbounded
@@ -80,6 +88,9 @@ final class LegalCommandGenerator {
         legal.addAll(legalBuildUnit(state, player));
         legal.addAll(legalBuildBase(state, player));
         legal.addAll(legalPurchaseBuildingOrModule(state, player));
+        legal.addAll(legalDestroyUnits(state, player));
+        legal.addAll(legalDestroyBases(state, player));
+        legal.addAll(legalDestroyTransports(state, player));
         return legal;
     }
 
@@ -317,6 +328,63 @@ final class LegalCommandGenerator {
             }
             Command candidate = new Command.PurchaseBuildingOrModule(
                     player, frame.order(), new Command.PurchaseBuildingOrModule.Upgrade.Module(id), payment.get());
+            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                legal.add(candidate);
+            }
+        }
+        return legal;
+    }
+
+    /**
+     * {@code RuleId.UNIT_BG_070}: every unit {@code player} controls is tried, in deterministic
+     * {@code (type, index)} order — legal any time he's {@code Frame.ExecutionFrame.current},
+     * independent of any open {@code Frame.BuildFrame}, unlike every other Execution-Phase
+     * command tried here.
+     */
+    private List<Command> legalDestroyUnits(GameState state, PlayerId player) {
+        List<UnitId> candidateIds = state.units().values().stream()
+                .filter(unit -> unit.controller().equals(player))
+                .map(Unit::id)
+                .sorted(Comparator.comparing((UnitId id) -> id.type().key()).thenComparingInt(UnitId::index))
+                .toList();
+
+        List<Command> legal = new ArrayList<>();
+        for (UnitId id : candidateIds) {
+            Command candidate = new Command.DestroyUnit(player, id);
+            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                legal.add(candidate);
+            }
+        }
+        return legal;
+    }
+
+    /** {@code RuleId.UNIT_BG_070}: every base {@code player} owns is tried, in {@code index} order. */
+    private List<Command> legalDestroyBases(GameState state, PlayerId player) {
+        List<BaseId> candidateIds = state.bases().keySet().stream()
+                .filter(id -> id.owner().equals(player))
+                .sorted(Comparator.comparingInt(BaseId::index))
+                .toList();
+
+        List<Command> legal = new ArrayList<>();
+        for (BaseId id : candidateIds) {
+            Command candidate = new Command.DestroyBase(player, id);
+            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                legal.add(candidate);
+            }
+        }
+        return legal;
+    }
+
+    /** {@code RuleId.UNIT_BG_070}: every transport {@code player} owns is tried, in {@code index} order. */
+    private List<Command> legalDestroyTransports(GameState state, PlayerId player) {
+        List<TransportId> candidateIds = state.transports().keySet().stream()
+                .filter(id -> id.owner().equals(player))
+                .sorted(Comparator.comparingInt(TransportId::index))
+                .toList();
+
+        List<Command> legal = new ArrayList<>();
+        for (TransportId id : candidateIds) {
+            Command candidate = new Command.DestroyTransport(player, id);
             if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                 legal.add(candidate);
             }

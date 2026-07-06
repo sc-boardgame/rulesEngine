@@ -19,6 +19,7 @@ import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.query.ResourcePaymentQuery.LegalPaymentOutcome;
 import engine.query.ResourcePaymentQuery.PaymentOutcome;
 import engine.rules.RuleId;
+import engine.state.Base;
 import engine.state.BaseId;
 import engine.state.BuildStep;
 import engine.state.EventCardId;
@@ -31,7 +32,9 @@ import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.ResourceCardId;
+import engine.state.Transport;
 import engine.state.TransportId;
+import engine.state.Unit;
 import engine.state.UnitId;
 import java.util.HashMap;
 import java.util.List;
@@ -72,6 +75,9 @@ public final class Decider {
             case Command.BuildUnit build -> decideBuildUnit(state, catalog, build);
             case Command.BuildBase build -> decideBuildBase(state, catalog, build);
             case Command.PurchaseBuildingOrModule purchase -> decidePurchaseBuildingOrModule(state, catalog, purchase);
+            case Command.DestroyUnit destroy -> decideDestroyUnit(state, destroy);
+            case Command.DestroyBase destroy -> decideDestroyBase(state, destroy);
+            case Command.DestroyTransport destroy -> decideDestroyTransport(state, destroy);
         };
     }
 
@@ -409,6 +415,89 @@ public final class Decider {
                         List.of(new Event.ModulePurchased(purchase.order(), module.id(), payments)));
             }
         };
+    }
+
+    /**
+     * {@code RuleId.UNIT_BG_070}: {@code player} voluntarily destroys his own {@code unit} — legal
+     * any time he is {@code Frame.ExecutionFrame.current}, whether or not a {@code
+     * Frame.BuildFrame} also happens to be open for him.
+     */
+    private static DecideOutcome decideDestroyUnit(GameState state, Command.DestroyUnit destroy) {
+        Optional<Rejection> precondition = destroyPrecondition(state, destroy.player());
+        if (precondition.isPresent()) {
+            return new DecideOutcome.Refused(precondition.get());
+        }
+        Unit unit = state.units().get(destroy.unit());
+        if (unit == null || !unit.controller().equals(destroy.player())) {
+            return new DecideOutcome.Refused(
+                    new Rejection.UnitNotOwnedByPlayer(destroy.unit(), RuleId.UNIT_BG_070));
+        }
+        return new DecideOutcome.Decided(List.of(new Event.UnitDestroyed(destroy.player(), destroy.unit())));
+    }
+
+    /** {@code RuleId.UNIT_BG_070}: {@code player} voluntarily destroys his own {@code base}; see {@link #decideDestroyUnit}. */
+    private static DecideOutcome decideDestroyBase(GameState state, Command.DestroyBase destroy) {
+        Optional<Rejection> precondition = destroyPrecondition(state, destroy.player());
+        if (precondition.isPresent()) {
+            return new DecideOutcome.Refused(precondition.get());
+        }
+        Base base = state.bases().get(destroy.base());
+        if (base == null || !destroy.base().owner().equals(destroy.player())) {
+            return new DecideOutcome.Refused(
+                    new Rejection.BaseNotOwnedByPlayer(destroy.base(), RuleId.UNIT_BG_070));
+        }
+        return new DecideOutcome.Decided(List.of(new Event.BaseDestroyed(destroy.player(), destroy.base())));
+    }
+
+    /** {@code RuleId.UNIT_BG_070}: {@code player} voluntarily destroys his own {@code transport}; see {@link #decideDestroyUnit}. */
+    private static DecideOutcome decideDestroyTransport(GameState state, Command.DestroyTransport destroy) {
+        Optional<Rejection> precondition = destroyPrecondition(state, destroy.player());
+        if (precondition.isPresent()) {
+            return new DecideOutcome.Refused(precondition.get());
+        }
+        Transport transport = state.transports().get(destroy.transport());
+        if (transport == null || !destroy.transport().owner().equals(destroy.player())) {
+            return new DecideOutcome.Refused(
+                    new Rejection.TransportNotOwnedByPlayer(destroy.transport(), RuleId.UNIT_BG_070));
+        }
+        return new DecideOutcome.Decided(
+                List.of(new Event.TransportDestroyed(destroy.player(), destroy.transport())));
+    }
+
+    /**
+     * The shared precondition every voluntary-destruction command needs ({@code
+     * RuleId.UNIT_BG_070}): the Execution Phase must be underway at all (else {@code
+     * Rejection.WrongPhase}, {@code RuleId.RND_BG_040}) and {@code player} must be {@code
+     * Frame.ExecutionFrame.current} (else {@code Rejection.NotYourTurn}, {@code
+     * RuleId.EXEC_BG_010}). Unlike every other Execution-Phase command, this does not require the
+     * {@code ExecutionFrame} to sit directly on top of the stack — {@link #currentExecutionFrame}
+     * looks past an open {@code Frame.BuildFrame} to find it, since destruction is legal
+     * independent of whether one is open.
+     */
+    private static Optional<Rejection> destroyPrecondition(GameState state, PlayerId player) {
+        Optional<Frame.ExecutionFrame> executionFrame = currentExecutionFrame(state);
+        if (executionFrame.isEmpty()) {
+            return Optional.of(new Rejection.WrongPhase(RuleId.RND_BG_040));
+        }
+        if (!executionFrame.get().current().equals(player)) {
+            return Optional.of(
+                    new Rejection.NotYourTurn(executionFrame.get().current(), player, RuleId.EXEC_BG_010));
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * The {@code Frame.ExecutionFrame} currently on the flow stack, if the Execution Phase has
+     * begun — found by scanning the stack rather than assuming it's on top, since {@code
+     * Frame.BuildFrame} is the one frame shape that can currently sit above it (M4.4).
+     */
+    private static Optional<Frame.ExecutionFrame> currentExecutionFrame(GameState state) {
+        for (Frame frame : state.flow().stack()) {
+            if (frame instanceof Frame.ExecutionFrame executionFrame) {
+                return Optional.of(executionFrame);
+            }
+        }
+        return Optional.empty();
     }
 
     /**
