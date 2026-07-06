@@ -33,7 +33,7 @@ the relevant section (e.g. "`architecture.md §5`") rather than inventing a new 
 
 ## Current status
 
-**M0–M3 done. M4 in progress: M4.1–M4.3 done (of 7 sub-milestones), M4.4–M4.7 next.**
+**M0–M3 done. M4 in progress: M4.1–M4.4 done (of 7 sub-milestones), M4.5–M4.7 next.**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
@@ -50,6 +50,10 @@ the relevant section (e.g. "`architecture.md §5`") rather than inventing a new 
   `TakeEventCardOption` and `OrderRevealed`/`OrderReturned`/`ExecutionTurnAdvanced` events.
   Obstruction (`EXEC-BG-070`) was dropped and deferred to a new **M4.7**, since it needs a
   command-less engine-driven transition that doesn't fit the current facade shape.
+- **M4.4** — `Frame.BuildFrame`, the `BuildStep` enum, and `Command.PassBuildStep`
+  (`BLD-BG-010`–`070`), content-free. `Command.ExecuteOrder` — not `RevealOrder` — is what pushes
+  the frame, so `EXEC-BG-050`'s Event-card option stays a real alternative right up to the moment
+  a Build order is actually committed to.
 
 **For the full rule-by-rule history, every gap/correction, and the design rationale behind each
 M4 sub-milestone, read `m4-build-order-plan.md` — it is the source of truth for that detail, not

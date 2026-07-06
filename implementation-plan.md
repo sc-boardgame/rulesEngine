@@ -219,7 +219,10 @@ Split into seven sub-milestones (full rule text, codebase gap analysis, and desi
   M4.7 rather than bolted onto this command-shape fix.
 - **M4.4 — BuildFrame skeleton: the 3 fixed sub-steps.** `BLD-BG-010/020/030/040/050/060/070`.
   Adds `Frame.BuildFrame`, `BuildStep`, `Command.PassBuildStep` (explicit sub-step advance),
-  prerequisite gating. Content-free (stub action only).
+  prerequisite gating. Content-free (stub action only). `Command.ExecuteOrder` — not
+  `RevealOrder` — pushes the frame: a Build order's frame only opens once the player actually
+  commits to executing, so `EXEC-BG-050`'s Event-card option stays available for it right up to
+  that point, exactly like every other order type.
 - **M4.5 — Build sub-step content: construction, purchase, limits.** `BLD-BG-080`…`160`,
   `UNIT-BG-010/020/030/040(stubbed, deferred to M10)/080(stubbed, deferred to M6)`. Real atomic
   construction/purchase commands joining M4.1's payment primitive with M4.4's frame — `decide`

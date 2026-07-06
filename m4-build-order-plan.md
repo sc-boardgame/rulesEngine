@@ -624,6 +624,36 @@ base skips straight to sub-step 3; `PassBuildStep` is the only way to advance.
 **Dependencies:** M4.2 (`ExecutionFrame`), the post-M4.3 event-split correction
 (`Event.OrderRevealed`/`OrderReturned`). Independent of M4.1/M4.3.
 
+**As implemented, corrected from the sketch above:** the sketch's "`BuildFrame` is pushed by
+`Event.OrderRevealed`'s apply-fold" was wrong — caught before any code was written, since it would
+have collapsed `EXEC-BG-050`'s voluntary Event-card option into a false choice for Build orders.
+`Command.RevealOrder` only ever emits `Event.OrderRevealed`, exactly as the post-M4.3 correction
+already had it — the type becomes public, and nothing else. The real trigger is
+`Command.ExecuteOrder`: `decideExecuteOrder` now branches on `id.type() == BUILD`, computing
+`BuildOrderQuery.firstReachableStep` (empty exactly when `BLD-BG-070`'s "neither base nor unit at
+all" applies); if a step is reachable, it emits only `Event.BuildFrameOpened(order, planet, step)`
+— the token stays revealed and in progress, no return, no turn advance — instead of the ordinary
+no-op `[OrderReturned, ExecutionTurnAdvanced]` pair every other case still falls through to. This
+preserves `EXEC-BG-050` correctly: `Command.TakeEventCardOption` remains a real, reachable
+alternative to `ExecuteOrder` for a revealed Build order, right up until the moment `ExecuteOrder`
+is actually issued and commits to it — matching "instead of executing a *revealed* order's
+ability" literally, rather than folding the commitment into the reveal itself.
+`Command.PassBuildStep` advances the open frame (`Event.BuildStepAdvanced`, via
+`BuildOrderQuery.nextReachableStep`) or, once no further step is reachable, closes the order out
+with the same `[OrderReturned, ExecutionTurnAdvanced]` shape non-Build orders use, which is also
+what pops the frame (`Applier.applyOrderReturned` now pops any `Frame.BuildFrame` matching
+`event.order()` as part of the same fold). One direct consequence: the "revealed then immediately
+discarded via the Event-card option" caveat above no longer applies at all — since a `BuildFrame`
+is never pushed until `ExecuteOrder` commits, and `TakeEventCardOption` is a separate, later
+command, there is no same-command push-then-pop to worry about; `RevealOrder` immediately followed
+by `TakeEventCardOption` in two separate commands simply never creates a frame in the first place.
+`Rejection.NoBuildInProgress(order, rule)` is the one new rejection type, covering both
+`PassBuildStep` naming an order with no open frame at all and naming a different order than the one
+that is open — `Decider` never needs to distinguish the two. `RevealOrder`/`ExecuteOrder`/
+`TakeEventCardOption` are all naturally refused (`Rejection.WrongPhase`) the instant a `BuildFrame`
+sits on top of the stack, since their existing `stack.get(0) instanceof Frame.ExecutionFrame` guard
+already fails once anything else is pushed above it — no new gating code needed for that.
+
 ### M4.5 — Build sub-step content: construction, purchase, limits
 **Rule IDs:** `BLD-BG-080/090/100/110/120/130/140/150/160`, `UNIT-BG-010/020/030/040 (stubbed,
 deferred)/080 (stubbed, deferred)`
