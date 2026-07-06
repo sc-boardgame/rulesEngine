@@ -265,6 +265,40 @@ rule cites deck-order secrecy, only the drawn card itself (`EXEC-BG-060`).
 `./gradlew verify` is green (103 tests) and the rule-coverage dashboard now reports **36/346** rule
 IDs implemented and tested, adding `EXEC-BG-050/060/070` to M3/M4.1/M4.2's thirty-three.
 
+A follow-up then corrected a conflation M4.2/M4.3 shipped with, caught before any `BuildFrame`
+code exists: `EXEC-BG-030` describes three distinct facts — a top-of-stack order is **revealed**
+(its type becomes known), **executed** (the type-specific ability resolves), and **returns to the
+play area** (removed from `orders`/`orderStacks`, handing the turn to the next player) — that
+`Event.OrderExecuted`/`Event.EventCardDrawn` collapsed into one atomic event per command. Harmless
+while "execute" was a no-op stub, but M4.4's own planning doc already says `Frame.BuildFrame` is
+"pushed by `Event.OrderExecuted`" — the same event that, as shipped, also removed the order and
+advanced `Frame.ExecutionFrame.current` in the same fold. Left as-is, the instant a Build order is
+revealed, `ExecutionFrame.current` would already point at the next player while the revealing
+player's `BuildFrame` sat open with unresolved sub-steps, letting two players' turns interleave —
+exactly what `EXEC-BG-010`/`030` don't permit. The fix: `Event.OrderExecuted` is retired in favor
+of three events — `Event.OrderRevealed(order, planet)`, `Event.OrderReturned(order, planet)`, and
+`Event.ExecutionTurnAdvanced(next)` — and `Event.EventCardDrawn` slims to `(player, card)`. Today,
+with no order type carrying real execution content yet, `decideExecuteOrder` still emits all three
+in one command (`[OrderRevealed, OrderReturned, ExecutionTurnAdvanced]`); `decideTakeEventCardOption`
+emits `[EventCardDrawn, ExecutionTurnAdvanced]` for the obstructed form and `[OrderRevealed,
+EventCardDrawn, OrderReturned, ExecutionTurnAdvanced]` for the voluntary form — a
+behavior-preserving shape change, not new game logic. `EventCardDrawn` is one shared event type
+reused identically for both the obstructed (`EXEC-BG-070`) and voluntary (`EXEC-BG-050`) draws,
+directly fulfilling this file's own "Event granularity" convention below (the `next` field
+duplication between the old `OrderExecuted`/`EventCardDrawn` was exactly the evidence that
+convention already named). A resolved side question: a voluntarily-discarded order's type is now
+public too — `OrderRevealed` fires uniformly whether an order goes on to be genuinely executed or
+discarded for a card, matching `EXEC-BG-050`'s literal wording ("Instead of executing a *revealed*
+order's ability..."), rather than staying opaque forever as the original `EventCardDrawn` had it.
+`Applier` gains `applyOrderRevealed` (inert today — the explicit seam for a future conditional
+`BuildFrame` push once that exists), `applyOrderReturned`/`applyExecutionTurnAdvanced` (both reuse
+the pre-existing `removeOrderToken`/`withExecutionFrameCurrent` helpers verbatim), and a shrunk
+`applyEventCardDrawn`. No `RuleId` was added, removed, or renumbered — every existing
+`EXEC-BG-*`/`RND-BG-*` citation is reused, just from different call sites.
+
+`./gradlew verify` is green (105 tests) and the rule-coverage dashboard is unchanged at **36/346**
+rule IDs implemented and tested — this was a pure event-shape correction, not new rule coverage.
+
 ## Tech stack (decided)
 
 - **Java 21+** — the design leans hard on `record` types (dumb immutable entities),

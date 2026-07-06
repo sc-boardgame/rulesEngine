@@ -475,6 +475,11 @@ with no obstruction logic involved (`EXEC-BG-080`); a golden replay of all 8 `Ex
 
 **Dependencies:** M3 (`orders`, `orderStacks`, `turnOrder`). Independent of M4.1.
 
+**Superseded, post-M4.3 (see M4.3's "Further refined" note below):** `Event.OrderExecuted` no
+longer exists. `EXEC-BG-030`'s reveal/execute/return-and-advance were bundled into one atomic
+event here, which turned out to conflict with M4.4's own plan for `BuildFrame` below — split into
+`Event.OrderRevealed`/`OrderReturned`/`ExecutionTurnAdvanced` instead.
+
 ### M4.3 — Event-card option & obstruction
 **Rule IDs:** `EXEC-BG-050/060/070`
 
@@ -516,25 +521,61 @@ holder — the same "hidden from its own owner too" treatment `RedactedOrder` es
 composition/order itself stays exposed verbatim in `PlayerView`, a deliberate scope line: no
 `EXEC-BG-*` rule cites deck-order secrecy, only the drawn card itself (`EXEC-BG-060`).
 
+**Further refined (event-split correction, post-M4.3):** `EXEC-BG-030` actually describes three
+distinct facts — reveal, execute, return-and-advance — that `Event.OrderExecuted`/
+`Event.EventCardDrawn` bundled into one atomic event per command. Harmless while "execute" was a
+no-op, but this M4.4 section's own plan (below) has `BuildFrame` "pushed by `Event.OrderExecuted`"
+— the same event that also removed the order and advanced `ExecutionFrame.current` in one step.
+Left uncorrected, the instant a Build order is revealed, `ExecutionFrame.current` would already
+point at the next player while the revealing player's `BuildFrame` sat open with unresolved
+sub-steps, letting two players' turns interleave — caught and fixed before any `BuildFrame` code
+exists. `Event.OrderExecuted` is retired; `Event.OrderRevealed(order, planet)` now fires when an
+order is named (leaving `orders`/`orderStacks` and `ExecutionFrame.current` untouched — the future
+seam a type-specific frame push extends), `Event.OrderReturned(order, planet)` does the actual
+token removal, and `Event.ExecutionTurnAdvanced(next)` does the turn-cursor install, shared by
+every way a turn concludes. `Event.EventCardDrawn` slims to `(player, card)`, reused identically
+for the obstructed and voluntary forms. Today (no order type has real content), `decide` still
+emits `[OrderRevealed, OrderReturned, ExecutionTurnAdvanced]` for `ExecuteOrder` in one command,
+and `[EventCardDrawn, ExecutionTurnAdvanced]` (obstructed) or `[OrderRevealed, EventCardDrawn,
+OrderReturned, ExecutionTurnAdvanced]` (voluntary) for `TakeEventCardOption` — a behavior-preserving
+shape change. Side effect, confirmed with the user: a voluntarily-discarded order's type is now
+public too (`OrderRevealed` fires before either outcome), matching `EXEC-BG-050`'s "instead of
+executing a *revealed* order's ability" wording, rather than staying opaque forever as originally
+shipped. No `RuleId` added or removed. See M4.4's shape below for the direct consequence to
+`BuildFrame`'s own planned trigger and field list.
+
 ### M4.4 — BuildFrame skeleton: the 3 fixed sub-steps
 **Rule IDs:** `BLD-BG-010/020/030/040/050/060/070`
 
-Adds `Frame.BuildFrame(step: BuildStep, player, planet)` nested under `ExecutionFrame`, per
-`architecture.md §5`'s stated intent: a monotonic sub-step cursor, 3 fixed steps, never reordered.
-Pushed by `Event.OrderExecuted` specifically when the revealed order's type is `BUILD` (replacing
-M4.2's no-op stub for Build orders only — Mobilize/Research stay no-ops until M7/M10). Adds the
-`BuildStep` enum and `Command.PassBuildStep` (Decision 7 — explicit advance). Prerequisite gating
-as pure queries: friendly base required for sub-step 1 (`BLD-BG-040`, skipped entirely if absent
-per `BLD-BG-070`), friendly unit-or-base for sub-step 2 (`BLD-BG-050`), friendly unit-but-no-base
-for sub-step 3 (`BLD-BG-060`). Still deliberately content-free: proven against a trivial
+Adds `Frame.BuildFrame(step: BuildStep, player, order: OrderId, planet)` nested under
+`ExecutionFrame`, per `architecture.md §5`'s stated intent: a monotonic sub-step cursor, 3 fixed
+steps, never reordered. `order` (not just `planet`) is required per the post-M4.3 event-split
+correction above: `BuildFrame` is pushed by `Event.OrderRevealed`'s apply-fold, conditioned on the
+revealed order's type being `BUILD` (replacing M4.2's no-op stub for Build orders only —
+Mobilize/Research stay no-ops until M7/M10), and needs `order` so a later `Event.OrderReturned`
+fold has a mechanical id to match against when popping the frame, rather than a query call inside
+`apply` inferring which order it was (architecture.md §3.1). Adds the `BuildStep` enum and
+`Command.PassBuildStep` (Decision 7 — explicit advance). Prerequisite gating as pure queries:
+friendly base required for sub-step 1 (`BLD-BG-040`, skipped entirely if absent per `BLD-BG-070`),
+friendly unit-or-base for sub-step 2 (`BLD-BG-050`), friendly unit-but-no-base for sub-step 3
+(`BLD-BG-060`). Still deliberately content-free: proven against a trivial
 always-legal-when-gated-open stub action, deferring real construction to M4.5.
+
+**Caveat for this milestone's implementer:** a Build order revealed and then immediately discarded
+via the voluntary Event-card option (`[OrderRevealed, EventCardDrawn, OrderReturned,
+ExecutionTurnAdvanced]`, all in one command) will push then immediately pop a `BuildFrame` within
+that single command's fold — never externally observable, since `Applier.apply` folds a whole
+command's event list before `reduce` returns anything. But the pop-by-`order`-match logic in the
+future `applyOrderReturned` must not assume the frame's sub-steps were ever visited; it should
+simply remove any `BuildFrame` matching `event.order()`, regardless of `step`.
 
 **Exit criterion:** revealing a Build order pushes a `BuildFrame`; its 3 sub-steps are only ever
 visited in fixed order, never revisited; a player with neither base nor unit on the active planet
 has the order resolve to nothing (frame pushes and immediately pops); a player with a unit but no
 base skips straight to sub-step 3; `PassBuildStep` is the only way to advance.
 
-**Dependencies:** M4.2 (`ExecutionFrame`, `OrderExecuted`). Independent of M4.1/M4.3.
+**Dependencies:** M4.2 (`ExecutionFrame`), the post-M4.3 event-split correction
+(`Event.OrderRevealed`/`OrderReturned`). Independent of M4.1/M4.3.
 
 ### M4.5 — Build sub-step content: construction, purchase, limits
 **Rule IDs:** `BLD-BG-080/090/100/110/120/130/140/150/160`, `UNIT-BG-010/020/030/040 (stubbed,
