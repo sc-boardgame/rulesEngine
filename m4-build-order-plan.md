@@ -544,6 +544,45 @@ executing a *revealed* order's ability" wording, rather than staying opaque fore
 shipped. No `RuleId` added or removed. See M4.4's shape below for the direct consequence to
 `BuildFrame`'s own planned trigger and field list.
 
+**Further refined (`RevealOrder` split + obstruction deferral, post-event-split correction):** the
+event-split correction above only split the *events* — the *commands* still bundled reveal with
+resolution atomically: `decideExecuteOrder` emitted `[OrderRevealed, OrderReturned,
+ExecutionTurnAdvanced]` in one shot, and `decideTakeEventCardOption`'s voluntary branch emitted
+`[OrderRevealed, EventCardDrawn, OrderReturned, ExecutionTurnAdvanced]` in one shot. Left as-is,
+the same interleaving bug the event split just fixed would resurface one layer up: M4.4's
+`BuildFrame`, pushed on `OrderRevealed`'s fold, is meant to stay open across several later commands
+(`PassBuildStep`, real construction commands) — but the very command that pushes it would also
+immediately fire the return-and-advance meant to close it. `reference/rules.md` itself already
+treats reveal as a distinct prior step (`EXEC-BG-050`: "instead of executing a *revealed* order's
+ability..."), and `EXEC-BW-055` (Brood War, special orders) also hinges on "a revealed order,"
+confirming reveal is a real, separately-observable fact, not an artifact of this fix.
+
+The correction: `Command.RevealOrder(player, order)` is now the mandatory first command each turn
+— legal only when nothing is already revealed for `player`, and only for their own top-of-stack
+order (`Rejection.OrderNotRevealable`, `EXEC-BG-020`); it emits only `[OrderRevealed]`.
+`Command.ExecuteOrder`/`Command.TakeEventCardOption` no longer perform the reveal at all — both
+are legal only when their named `order` is exactly the one already revealed for the acting player
+(`Rejection.OrderNotRevealed`, `EXEC-BG-030`), and now emit `[OrderReturned,
+ExecutionTurnAdvanced]` / `[EventCardDrawn, OrderReturned, ExecutionTurnAdvanced]` respectively.
+`Frame.ExecutionFrame` grew a `revealed: Optional<OrderId>` field as the gate; `Applier`'s
+`applyOrderRevealed` is no longer inert — it installs `revealed`, and `applyExecutionTurnAdvanced`
+clears it back to empty. `java.util.Optional` isn't `Serializable`, so `ExecutionFrame` picked up
+the same serialization-proxy pattern `Planet`/`ResourceCard` already use, rather than weakening
+the field's type.
+
+Obstruction (`EXEC-BG-070`) is dropped in the same pass, not just disabled: `Rejection.
+NotObstructed`, `ExecutionTurnQuery.isObstructed`/`hasRemainingOrders`, `TakeEventCardOption`'s
+`Optional<OrderId>` no-order form, `EngineImpl.legalTakeEventCardOptions`'s unconditional
+no-order probe, `GameStateFixtures.twoPlayerObstructedExecutionPhase()`, and every test exercising
+any of that are all removed. Obstruction is a forced, command-less transition ("draws one Event
+card... and play continues") that the removed design faked as a pseudo-command; modeling it
+properly needs `reduce`/`decide`/`apply` to permit some form of engine-driven, command-less
+looping (possibly cascading across several obstructed players in a row) — a real architecture
+change, deferred to its own sub-milestone below rather than bolted onto this command-shape fix.
+The rule-coverage dashboard regresses from 36 to 35 as a result (`EXEC-BG-070` stays defined in
+`reference/rules.md`, just unimplemented until M4.7 lands) — a deliberate, documented regression,
+not a gap.
+
 ### M4.4 — BuildFrame skeleton: the 3 fixed sub-steps
 **Rule IDs:** `BLD-BG-010/020/030/040/050/060/070`
 
@@ -629,12 +668,44 @@ their Execution-phase turn, whether or not a `BuildFrame` is open; coverage repo
 **Dependencies:** M4.2 (`ExecutionFrame.current`) only — independent of `BuildFrame`, which is why
 it's last rather than folded into M4.5.
 
+### M4.7 — Obstruction & forced draw
+**Rule IDs:** `EXEC-BG-070`
+
+Restores obstruction, dropped from M4.3 in the `RevealOrder` split correction above because it
+can't be modeled as a command at all: `EXEC-BG-070` says an obstructed player (no order of theirs
+is top-of-stack) "draws one Event card... and play continues" with no player choice involved. As
+of the `RevealOrder` split, an obstructed player has no legal command whatsoever — `RevealOrder`
+requires a top-of-stack order, and nothing is revealed yet for them to `ExecuteOrder`/
+`TakeEventCardOption` on. Every fixture/test since the split has deliberately avoided this state
+for exactly this reason.
+
+This needs a real, scoped design (not sketched further here) for how `reduce`/`decide`/`apply`
+permit an engine-driven, command-less transition: when the flow stack's current player is
+obstructed, something must fold `Event.EventCardDrawn` + `Event.ExecutionTurnAdvanced` on their
+behalf with no incoming `Command` triggering it — and, since the next player could themselves be
+obstructed, this may need to cascade rather than fire once. Candidate shapes to weigh when this
+milestone starts: `EngineImpl.reduce` looping internally after folding a real command's events,
+checking obstruction and self-generating further event batches until a non-obstructed player is
+current or no orders remain; or a distinct explicit "resolve obstruction" step the facade calls
+before/after `reduce` proper. Either way this is a facade/architecture change, not just a new
+`Command`/`Event` pair, which is why it was deferred rather than forced into the M4.3 correction.
+
+**Exit criterion:** an obstructed player's turn resolves automatically (Event card drawn, turn
+advances) with no command from any client; a chain of multiple consecutively-obstructed players
+all resolve within one `reduce` call; coverage report shows `EXEC-BG-070` implemented-and-tested
+again.
+
+**Dependencies:** M4.2 (`ExecutionFrame`), the `RevealOrder` split above. Independent of
+`BuildFrame`/M4.4–M4.6, but placed last since it's the riskiest, most architecture-touching piece.
+
 ## Suggested execution order
 
-M4.1 → M4.2 → M4.3 → M4.4 → M4.5 → M4.6, each run as its own solo-mode milestone
+M4.1 → M4.2 → M4.3 → M4.4 → M4.5 → M4.6 → M4.7, each run as its own solo-mode milestone
 (plan/implement/test/verify/review/commit per `CLAUDE.md`'s "Running a milestone" workflow), rather
-than one six-part commit. M4.1 and M4.2 have no dependency on each other and could swap order, but
-M4.1 is the more self-contained infrastructure piece and unblocks M4.5 earliest.
+than one seven-part commit. M4.1 and M4.2 have no dependency on each other and could swap order,
+but M4.1 is the more self-contained infrastructure piece and unblocks M4.5 earliest. M4.7 is last
+regardless of dependency order, since it's the one sub-milestone that changes the facade's own
+`reduce` contract rather than adding a `Command`/`Event`/`Frame` within the existing shape.
 
 ## Verification (applies to every sub-milestone when implemented)
 

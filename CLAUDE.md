@@ -33,7 +33,7 @@ the relevant section (e.g. "`architecture.md §5`") rather than inventing a new 
 
 ## Current status
 
-**M0–M3 done; M4.1/M4.2/M4.3 done (of M4's six sub-milestones); M4.4–M4.6 next.** After the architecture reset (M0–M3's old implementation
+**M0–M3 done; M4.1/M4.2/M4.3 done (of M4's now-seven sub-milestones); M4.4–M4.7 next.** After the architecture reset (M0–M3's old implementation
 deleted and redesigned into the flattened `GameState` now in `architecture.md §4`/`§5`), M0 stood
 up the package skeleton, M1 filled in the whole `GameState` data model as dumb, serializable,
 ID-keyed records — `Flow`/`Frame`, `Ruleset`/`Variant`, `Player`/`WorkerPool`, `Unit`/`Order`/
@@ -298,6 +298,40 @@ the pre-existing `removeOrderToken`/`withExecutionFrameCurrent` helpers verbatim
 
 `./gradlew verify` is green (105 tests) and the rule-coverage dashboard is unchanged at **36/346**
 rule IDs implemented and tested — this was a pure event-shape correction, not new rule coverage.
+
+A further follow-up then corrected the *commands*, not just the events: the event-split fix above
+still let `decideExecuteOrder`/`decideTakeEventCardOption` emit reveal bundled atomically with
+return-and-advance in one command, which would have silently broken M4.4's own plan — the instant
+a Build order is revealed and its `BuildFrame` pushed, that same command would already return the
+order and advance the turn, closing the frame before it could ever hold open across
+`PassBuildStep`/construction commands. `reference/rules.md` itself already treats reveal as a
+distinct prior step (`EXEC-BG-050`: "instead of executing a *revealed* order's ability..."). The
+fix: `Command.RevealOrder(player, order)` is now the mandatory first command each Execution-Phase
+turn, legal only when nothing is already revealed for the player and only for their own
+top-of-stack order; it emits just `Event.OrderRevealed`. `Command.ExecuteOrder`/
+`Command.TakeEventCardOption` no longer reveal at all — both are legal only when their named
+`order` is exactly the one already revealed, refused with a new `Rejection.OrderNotRevealed`
+otherwise, and now emit only the return-and-advance (plus the draw, for the Event-card option).
+`Frame.ExecutionFrame` grew a `revealed: Optional<OrderId>` field as the gate `Applier` installs
+on `OrderRevealed` and clears on `ExecutionTurnAdvanced`; since `java.util.Optional` isn't
+`Serializable`, `ExecutionFrame` picked up the same serialization-proxy pattern `Planet`/
+`ResourceCard` already use rather than weakening the field's type.
+
+Obstruction (`EXEC-BG-070`) was dropped in the same pass, not just disabled: `Rejection.
+NotObstructed`, `ExecutionTurnQuery.isObstructed`/`hasRemainingOrders`, `TakeEventCardOption`'s
+`Optional<OrderId>` no-order form, `EngineImpl.legalTakeEventCardOptions`'s unconditional no-order
+probe, the obstructed test fixture, and every test exercising any of it are all removed rather
+than patched. The reason: once `RevealOrder` is required first, an obstructed player (no order of
+theirs top-of-stack) has no legal command at all — modeling "the engine acts on its own, no
+command involved" properly needs `reduce`/`decide`/`apply` to permit some form of engine-driven,
+command-less looping (potentially cascading across several obstructed players in a row), a real
+facade/architecture change that doesn't belong bolted onto a command-shape fix. This is tracked as
+a new sub-milestone, `M4.7 — Obstruction & forced draw` (`m4-build-order-plan.md`), appended after
+the already-planned M4.4–M4.6, rather than guessed at here.
+
+`./gradlew verify` is green (108 tests) and the rule-coverage dashboard now reports **35/346** rule
+IDs implemented and tested — a deliberate regression from 36 (`EXEC-BG-070` stays defined in
+`reference/rules.md`, just unimplemented again until M4.7 lands), not new coverage.
 
 ## Tech stack (decided)
 
