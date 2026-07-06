@@ -313,6 +313,12 @@ spawned. You are doing all six of the orchestration-mode roles below in your own
 of delegating them — nothing about planning, testing, or review gets skipped or abbreviated
 because no subagents are involved.
 
+**Track these six steps with the task tools (`TaskCreate`/`TaskUpdate`), every time — one task
+per step below, created before you start step 1 and marked in-progress/completed as you move
+through them.** This is not optional bookkeeping: it's how progress through a milestone stays
+legible mid-run and after a context compaction. Do this even though you're not delegating to
+subagents.
+
 1. **Plan.** Read the milestone's section in `implementation-plan.md`, the rule IDs it covers in
    `reference/rules.md`, and the relevant `architecture.md` sections. Restate the goal, the rules
    in scope, and the exit criterion before writing code. Don't re-derive the design — cite it.
