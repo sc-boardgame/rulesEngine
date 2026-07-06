@@ -33,7 +33,7 @@ the relevant section (e.g. "`architecture.md §5`") rather than inventing a new 
 
 ## Current status
 
-**M0–M3 done. M4 in progress: M4.1–M4.5 done (of 7 sub-milestones), M4.6–M4.7 next.**
+**M0–M3 done. M4 in progress: M4.1–M4.6 done (of 7 sub-milestones), M4.7 next.**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
@@ -69,6 +69,18 @@ the relevant section (e.g. "`architecture.md §5`") rather than inventing a new 
   (`UNIT-BG-010`/`020`) and faction-gated unit types (`UNIT-BG-040`/`080`) stay deliberately
   unimplemented — no catalog data for the former, no faction identity for a legality check on the
   latter — same "documented gap" treatment M3 gave special orders.
+- **M4.6** — voluntary destruction (`UNIT-BG-070`): three commands, `DestroyUnit`/`DestroyBase`/
+  `DestroyTransport` (a design choice made explicitly with the user, over one polymorphic command,
+  mirroring M4.5's separate `BuildUnit`/`BuildBase`/`BuildTransport` rather than
+  `PurchaseBuildingOrModule`'s single-command-plus-sealed-variant shape, since destruction shares
+  no frame state across the three entity kinds the way the two purchase kinds do). Legal any time
+  the acting player is `Frame.ExecutionFrame.current`, found by scanning past an open
+  `Frame.BuildFrame` rather than requiring the `ExecutionFrame` on top — independent of whether a
+  Build order happens to be mid-flight, and not tied to any order at all. `UNIT-BG-050`/`060`
+  (physical component-count limits) and the battle exclusion stay deliberately unimplemented — no
+  component-count catalog data for the former, no `Frame.BattleFrame` at all until M8 for the
+  latter (so "except during a battle" is vacuously true today) — same "documented gap" treatment
+  M4.5 gave `UNIT-BG-010`/`020`/`040`/`080`.
 
 **For the full rule-by-rule history, every gap/correction, and the design rationale behind each
 M4 sub-milestone, read `m4-build-order-plan.md` — it is the source of truth for that detail, not

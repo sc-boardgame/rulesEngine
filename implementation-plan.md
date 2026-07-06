@@ -239,7 +239,14 @@ Split into seven sub-milestones (full rule text, codebase gap analysis, and desi
   unbounded space); it offers one canonical, non-force-mining payment per construction candidate
   instead, a documented simplification. Full rationale for all three in `m4-build-order-plan.md`.
 - **M4.6 — Voluntary destruction.** `UNIT-BG-070` (implemented); `UNIT-BG-050/060` (documented as
-  deferred — no per-faction physical-component-count data exists yet).
+  deferred — no per-faction physical-component-count data exists yet). Three commands
+  (`DestroyUnit`/`DestroyBase`/`DestroyTransport`), decided with the user over one polymorphic
+  command — mirrors M4.5's separate `BuildUnit`/`BuildBase`/`BuildTransport`, since destruction
+  shares no frame state across the three entity kinds the way `PurchaseBuildingOrModule`'s two
+  purchase kinds do. Legal any time the acting player is `Frame.ExecutionFrame.current` —
+  `Decider` scans past an open `Frame.BuildFrame` rather than requiring it on top, so destruction
+  stays legal mid-Build-order and isn't tied to any order at all. The battle exclusion is
+  vacuously satisfied today: no `Frame.BattleFrame` exists until M8.
 - **M4.7 — Obstruction & forced draw.** `EXEC-BG-070`. Restores obstruction as a command-less,
   engine-driven transition rather than a pseudo-command: a single private helper in `Decider`
   (`resolveObstruction`, or `react` per architecture.md §3.1's own name for this seam), called from

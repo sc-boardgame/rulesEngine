@@ -756,6 +756,18 @@ their Execution-phase turn, whether or not a `BuildFrame` is open; coverage repo
 **Dependencies:** M4.2 (`ExecutionFrame.current`) only — independent of `BuildFrame`, which is why
 it's last rather than folded into M4.5.
 
+**Decision made during implementation (M4.6), asked of the user rather than guessed, per this
+session's explicit "ask if anything is unclear" instruction:** three separate commands
+(`Command.DestroyUnit`/`DestroyBase`/`DestroyTransport`, each with its own event) over one
+polymorphic `DestroyOwnedEntity(player, Target)` with a sealed `Target`. Mirrors M4.5's own choice
+to keep `BuildUnit`/`BuildTransport`/`BuildBase` as three separate commands rather than one — the
+codebase only collapses two shapes into one (`PurchaseBuildingOrModule`'s `Upgrade`) when they
+share a gating step and are tracked by the same pair of frame flags; destruction of the three
+entity kinds shares no such frame state, so there was no analogous reason to introduce the
+indirection. `Decider`'s shared `destroyPrecondition`/`currentExecutionFrame` helpers keep the
+three `decide*` branches thin despite being separate cases, so the "one polymorphic command keeps
+the switch cleaner" concern the plan text raised above didn't end up mattering in practice.
+
 ### M4.7 — Obstruction & forced draw
 **Rule IDs:** `EXEC-BG-070`
 
