@@ -33,7 +33,7 @@ the relevant section (e.g. "`architecture.md §5`") rather than inventing a new 
 
 ## Current status
 
-**M0–M3 done. M4 in progress: M4.1–M4.4 done (of 7 sub-milestones), M4.5–M4.7 next.**
+**M0–M3 done. M4 in progress: M4.1–M4.5 done (of 7 sub-milestones), M4.6–M4.7 next.**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
@@ -54,6 +54,21 @@ the relevant section (e.g. "`architecture.md §5`") rather than inventing a new 
   (`BLD-BG-010`–`070`), content-free. `Command.ExecuteOrder` — not `RevealOrder` — is what pushes
   the frame, so `EXEC-BG-050`'s Event-card option stays a real alternative right up to the moment
   a Build order is actually committed to.
+- **M4.5** — real construction/purchase content (`BLD-BG-080`–`160`, stubbed `UNIT-BG-030` and,
+  as a side effect of its formula, `MOD-BG-020`): five atomic commands (`BuildWorkers`,
+  `BuildTransport`, `BuildUnit`, `BuildBase`, `PurchaseBuildingOrModule`) joining M4.1's payment
+  primitive with M4.4's frame, plus a new `engine.query.ConstructionQuery` for area/route/base
+  legality. Two corrections made mid-milestone, discovered by walking the design through with the
+  user rather than guessing: (1) per-faction costs need a `Faction` per player, but `Player` has
+  none (deferred to M6) — resolved via a new `Catalog.leaders(): Map<PlayerId, Faction>` keyed by
+  leader name, not by adding a field to `Player`; (2) `legalCommands` can't enumerate every valid
+  worker-to-Resource-card payment (an unbounded space, unlike every other command's parameters) —
+  it offers one canonical, non-force-mining payment per construction candidate instead
+  (`EngineImpl.canonicalPayment`), documented as a scoped simplification, with the "every accepted
+  command was offered" property test narrowed accordingly. Real per-area unit limits
+  (`UNIT-BG-010`/`020`) and faction-gated unit types (`UNIT-BG-040`/`080`) stay deliberately
+  unimplemented — no catalog data for the former, no faction identity for a legality check on the
+  latter — same "documented gap" treatment M3 gave special orders.
 
 **For the full rule-by-rule history, every gap/correction, and the design rationale behind each
 M4 sub-milestone, read `m4-build-order-plan.md` — it is the source of truth for that detail, not

@@ -687,6 +687,56 @@ together with real construction for the first time.
 **Dependencies:** M4.4 (`BuildFrame`, gating, `PassBuildStep`) **and** M4.1 (cost data, payment
 primitive) — the two independent skeleton/infrastructure sub-milestones converge here.
 
+**Corrections made during implementation (M4.5), each surfaced by walking the design through with
+the user before writing code, per this session's explicit "ask before hallucinating" instruction:**
+
+1. **Per-faction costs need a `Faction` per player; `Player` has none.** `Catalog.workers()`/
+   `transports()`/`bases()` are all `Map<Faction, ...>` (Zerg's base costs less than Terran/
+   Protoss's, e.g.) — `decide` cannot resolve the right entry without knowing the acting player's
+   faction, but `engine.state.Player` deliberately has no `faction` field (deferred to M6, per
+   that record's own Javadoc). Resolved without touching `Player`: a new
+   `Catalog.leaders(): Map<PlayerId, Faction>`, keyed directly by `PlayerId` (reusing the existing
+   id rather than minting a duplicate-shape key, the same reasoning `resourceCards` already
+   follows), naming the six base-game leaders (`overmind`/`kerrigan` → Zerg, `raynor`/`mengsk` →
+   Terran, `tassadar`/`aldaris` → Protoss). `decide` calls `catalog.leaders().get(player)`
+   wherever a per-faction catalog entry needs resolving; `Player`'s own shape is untouched.
+2. **`UNIT-BG-010`/`020` (real per-area unit limits) turned out to need catalog data that was
+   never planned for M4.** The original text above says "area unit-limit enforcement... as a
+   reusable query," implying real numeric enforcement — but no per-area unit-limit field exists
+   anywhere in the catalog (`PlanetDef` only carries `areaCount`; connector layout and other
+   per-area printed data are explicitly M6 scope per that record's own Javadoc), and inventing a
+   number would violate CLAUDE.md's "do not invent numbers" rule (the same category as Decision
+   1's cost-source requirement). Confirmed with the user: deferred to M6's real Galaxy/Setup,
+   documented exactly like `UNIT-BG-040`/`080` rather than silently omitted. `engine.query.
+   ConstructionQuery` still enforces the fully-derivable, non-numeric half of area legality (no
+   *enemy* unit/base in the target area, `CORE-BG-030`) — only the specific printed capacity
+   number is missing.
+3. **`legalCommands` cannot enumerate every valid payment for the five new commands.** Every
+   existing command's parameter space is small enough to brute-force (every `(OrderType,
+   PlanetId)` pair, every one of a player's own orders); a construction command's `payment:
+   Map<ResourceCardId, Integer>` is an unbounded worker-to-Resource-card assignment with no such
+   small space. Resolved by offering one deterministic, non-force-mining canonical payment per
+   construction candidate (`EngineImpl.canonicalPayment`: permanent resources first, then owned
+   area cards, planet/area order) rather than searching the full space — documented as a
+   simplification, not silently narrowed. A real client is not limited to this canonical
+   payment: it composes its own choice via the same `ResourcePaymentQuery` reads and submits it
+   directly to `Engine.reduce`, which `Decider.decide` validates independently of anything
+   `legalCommands` ever offered — the same way a human player assigns workers at the table and
+   the rules are checked after the fact. The standing "every accepted command was offered"
+   property test (`EngineTest`) is scoped to exclude these five commands' `payment` field for
+   exactly this reason.
+
+Also worth noting: `BuildingDef` gained a `track: BuildingType` field (which of `Player.
+buildingLevels`' three slots a building family occupies, e.g. every "Spawning Pool" `BuildingDefId`
+shares one track) — a mechanical necessity to fold `Event.BuildingPurchased` at all, not a rule
+decision. Assigned arbitrarily-but-consistently per family, the same "placeholder pending real
+Faction Sheet data" treatment `BuildingType` itself already carries. `Frame.BuildFrame` also grew
+four per-order tallies (`unitsBuilt`/`baseBuilt`/`buildingPurchased`/`modulePurchased`) — facts
+with no other home, since none of `Unit`/`Base`/`Player.buildingLevels`/`moduleCounts` record
+*which order* built them, needed to enforce `UNIT-BG-030`'s cumulative build limit and
+`BLD-BG-120`/`150`'s at-most-one-per-order caps across however many construction commands one
+Build order issues.
+
 ### M4.6 — Voluntary destruction
 **Rule IDs:** `UNIT-BG-070` (implemented); `UNIT-BG-050/060` (documented as deferred, not
 implemented)

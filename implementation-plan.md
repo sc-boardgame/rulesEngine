@@ -223,11 +223,21 @@ Split into seven sub-milestones (full rule text, codebase gap analysis, and desi
   `RevealOrder` — pushes the frame: a Build order's frame only opens once the player actually
   commits to executing, so `EXEC-BG-050`'s Event-card option stays available for it right up to
   that point, exactly like every other order type.
-- **M4.5 — Build sub-step content: construction, purchase, limits.** `BLD-BG-080`…`160`,
-  `UNIT-BG-010/020/030/040(stubbed, deferred to M10)/080(stubbed, deferred to M6)`. Real atomic
-  construction/purchase commands joining M4.1's payment primitive with M4.4's frame — `decide`
-  classifies the proposed payment and refuses outright on any illegal card (M4.1's Gap 3
-  correction), emitting the per-card outcome map only once the whole assignment is legal.
+- **M4.5 — Build sub-step content: construction, purchase, limits.** `BLD-BG-080`…`160`, stubbed
+  `UNIT-BG-030` (Zerg's real `UNIT-BG-080` alternative deferred to M6, same as `UNIT-BG-040`).
+  Five atomic construction commands (`BuildWorkers`/`BuildTransport`/`BuildUnit`/`BuildBase`/
+  `PurchaseBuildingOrModule`) joining M4.1's payment primitive with M4.4's frame — `decide`
+  classifies the proposed payment and refuses outright on any illegal or cost-mismatched card
+  (M4.1's Gap 3 correction), emitting the per-card outcome map only once the whole assignment is
+  legal. A new `engine.query.ConstructionQuery` supplies area/route/base legality and the stubbed
+  build-limit formula. `UNIT-BG-010`/`020` (real per-area unit limits) turned out to need catalog
+  data that doesn't exist yet (planets are still M1's illustrative stub) — deferred to M6's real
+  Galaxy/Setup, discovered and confirmed with the user rather than invented. Per-faction costs
+  also needed a `Faction` per player that `Player` doesn't have (deferred to M6) — resolved with a
+  new `Catalog.leaders(): Map<PlayerId, Faction>` keyed by leader name instead of adding the field
+  to `Player`. `legalCommands` cannot enumerate every valid worker-to-Resource-card payment (an
+  unbounded space); it offers one canonical, non-force-mining payment per construction candidate
+  instead, a documented simplification. Full rationale for all three in `m4-build-order-plan.md`.
 - **M4.6 — Voluntary destruction.** `UNIT-BG-070` (implemented); `UNIT-BG-050/060` (documented as
   deferred — no per-faction physical-component-count data exists yet).
 - **M4.7 — Obstruction & forced draw.** `EXEC-BG-070`. Restores obstruction as a command-less,
