@@ -136,8 +136,12 @@ Every change must preserve these (from `docs/architecture.md §1`):
 - **Per-player visibility** — hidden info is stripped on the way out by the view projector, not
   handled in the reducer. The reducer always operates on full state.
 - **All domain logic lives in `decide`; `apply` is a mechanical fold.** `decide` is the only
-  place a rule is evaluated, and it must emit events expressive enough that a client can update
-  its UI from the event alone, without recomputing any game logic itself. `apply`/`Applier` may
+  place a rule is evaluated, and it must emit events expressive enough that a client *could*
+  update its UI from the event alone, without recomputing any game logic itself — this is a
+  bar for event *expressiveness*, not a mandate that a future client's rendering must be
+  event-sourced rather than treating the redacted view (`docs/architecture.md §6`) as its
+  source of truth and events as animation cues; that consumption choice is deferred to the UI
+  milestone. `apply`/`Applier` may
   only install what an event already carries — no query call that evaluates a rule (classifies
   an outcome, computes "who's next", judges whether a threshold was crossed) may live inside
   `apply`. If `apply` needs a fact like that, `decide` computes it first and puts it on the

@@ -686,6 +686,15 @@ deltas, not by re-polling `viewFor` after every command. Both are built through 
 redaction mechanism, so there is exactly one place "who can see what" is decided, not two that
 could drift apart.
 
+> **Open question for the future UI/client milestone:** the above describes the engine's output
+> contract, not a mandate on how a client must consume it. A client is free to treat `viewFor`'s
+> redacted snapshot as its authoritative state on every update (refetching or diffing against it)
+> and use the event stream purely to drive animation/transition cues, rather than folding events
+> into local state itself — trading the steady-state efficiency described above for immunity to
+> client-side state drift and trivial reconnect/resync. Either consumption pattern is compatible
+> with what the engine emits today; which one the client adopts is a decision for when the UI
+> layer is actually designed, not one this document makes.
+
 `Order`'s own redaction mechanism (M3): a redacted `Order` **omits the id entirely** rather than
 exposing-then-hiding a `type` field — since `type` lives on `OrderId` (§4), hiding the id hides
 the type for free. The redacted shape a viewer receives (`RedactedOrder(owner)`, `engine.view`)
