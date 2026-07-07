@@ -269,10 +269,16 @@ new shapes:
    `BuildStepAdvanced`'s existing shape), `EventCardsRevealedToOwner(player, cards)` (the private,
    owner-only reveal — see #7), `EventCardExecuted(player, card, kept)`,
    `EventCardsDiscardedUnexecuted(player, cards)`, `CombatCardsDiscarded(player, cards)`,
-   `FirstPlayerPassed(next)`, `PlanningPhaseBegan(firstPlayer)` (closing this milestone's version of
-   the "next round's Planning Phase needs its own explicit event" gap flagged in
+   `FirstPlayerPassed(next)`, `PlanningPhaseBegan(firstPlayer, pending)` (closing this milestone's
+   version of the "next round's Planning Phase needs its own explicit event" gap flagged in
    `docs/implementation-plan.md`'s M5 entry — the M6 entry's game-start version of the same gap is out
-   of scope here), `GameEnded(kind, winners)` (folds `Frame.GameOverFrame`).
+   of scope here). `pending` is `decide`'s freshly-computed full placement schedule for the new round
+   (seating order rotated to `firstPlayer`, cycled `Catalog.ordersPerRound` times — a new `PLAN-BG-010`
+   catalog fact, replacing today's hardcoded `Applier.ORDERS_PER_PLAYER`/`fullPlacementSchedule`), so
+   `Applier` installs `Frame.PlanningFrame(event.pending())` verbatim with zero `Catalog` dependency of
+   its own — closing the standing violation where `Applier.applyOrderPlaced`'s empty-stack branch
+   re-derives this schedule itself instead of installing a fact `decide` already computed.
+   `GameEnded(kind, winners)` (folds `Frame.GameOverFrame`).
 7. **The Event-card step (`REGR-BG-140`) does *not* need `docs/architecture.md` §5's general reusable
    commit/reveal frame**, despite being one of that section's own three named examples. On
    inspection, nothing here requires synchronizing *between* players: the "simultaneous secret
@@ -445,9 +451,22 @@ card ends the game via `WIN-BG-070`.
   `firstPlayer` (M5.1's rotation fix makes this meaningful for the first time).
   `Applier` updates `Flow.firstPlayer`.
 - Closing the `docs/implementation-plan.md`-flagged gap: `decide` emits `Event.PlanningPhaseBegan
-  (firstPlayer)` alongside `FirstPlayerPassed`, mirroring `ExecutionPhaseBegan`'s existing
+  (firstPlayer, pending)` alongside `FirstPlayerPassed`, mirroring `ExecutionPhaseBegan`'s existing
   precedent, rather than `Applier` inferring the new round's `PlanningFrame` from an empty stack.
-  `Applier` pops `RegroupingFrame` and pushes a fresh `PlanningFrame` at this event.
+  `Applier` pops `RegroupingFrame` and pushes `Frame.PlanningFrame(event.pending())` at this event.
+- **Also fixes a standing violation, not just the missing-event gap:** today `Applier.applyOrderPlaced`'s
+  empty-stack branch re-derives the fresh round's placement schedule itself
+  (`Applier.ORDERS_PER_PLAYER` + `fullPlacementSchedule`, `Applier.java:40-41`/`429-438`) — `Applier`
+  evaluating `PLAN-BG-010` on its own rather than installing a fact `decide` computed, the same kind
+  of violation CLAUDE.md's "apply is a mechanical fold" property forbids elsewhere. Fix alongside the
+  event addition: promote "orders per player per round" to a new `Catalog.ordersPerRound` fact (not
+  derivable from `normalOrderTokenCounts`, which sums to 6 — 2 each of Build/Mobilize/Research per
+  `PLAN-BG-015` — a genuinely separate number, constant across BG/BW per `SPO-BW-025`'s "still no more
+  than four orders total"); `decide` computes the schedule (`RoundQuery.seatingOrder` ×
+  `catalog.ordersPerRound()`) and stamps it onto `Event.PlanningPhaseBegan.pending`; delete
+  `Applier.ORDERS_PER_PLAYER`/`fullPlacementSchedule` and the `RoundQuery` import from `Applier`
+  entirely — `Applier.applyOrderPlaced` no longer has an empty-stack branch to worry about, since
+  `PlanningFrame` is now always pushed by `PlanningPhaseBegan`, never inferred from an empty stack.
 
 **Exit — this sub-milestone is where `docs/implementation-plan.md`'s M5 exit criterion is actually
 met:** a full base-game, no-combat round runs end to end (Planning → Build → Regrouping → next

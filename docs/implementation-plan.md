@@ -321,9 +321,16 @@ into seven sub-milestones (full rule text, codebase gap analysis, and design rat
 - **M5.6 — Steps 9–10: hand-limit discard, first-player pass, next round's Planning Phase.**
   `REGR-BG-180`/`190`. A bespoke `PSet<PlayerId>` discard roster (order genuinely doesn't matter
   here, unlike M5.5's turn order), not the general primitive either. Closes this milestone's own
-  version of the Planning-phase-transition gap: `decide` emits `Event.PlanningPhaseBegan`
-  alongside `FirstPlayerPassed`, mirroring `ExecutionPhaseBegan`'s existing precedent, instead of
-  `Applier` inferring the next round's fresh `PlanningFrame` from an empty stack. **This is the
+  version of the Planning-phase-transition gap: `decide` emits `Event.PlanningPhaseBegan
+  (firstPlayer, pending)` alongside `FirstPlayerPassed`, mirroring `ExecutionPhaseBegan`'s existing
+  precedent, instead of `Applier` inferring the next round's fresh `PlanningFrame` from an empty
+  stack. Also retires the standing violation this gap was hiding: `Applier.applyOrderPlaced`
+  today re-derives the fresh schedule itself (`ORDERS_PER_PLAYER`/`fullPlacementSchedule`,
+  `RuleId.PLAN_BG_010`) instead of installing a `decide`-computed fact — fixed by promoting
+  "orders per player per round" to a new `Catalog.ordersPerRound` fact (independent of
+  `normalOrderTokenCounts`, which sums to 6 per `PLAN-BG-015`) that `decide` reads to build
+  `pending` (`RoundQuery.seatingOrder` × `catalog.ordersPerRound()`); `Applier` just installs it,
+  losing its `ORDERS_PER_PLAYER` constant and its only `RoundQuery` dependency entirely. **This is the
   sub-milestone where the milestone's exit criterion (below) is actually met** — M5.7 is
   additional hardening on top of an already-complete round loop.
 - **M5.7 — Elimination (`WIN-BG-090`/`100`) & Elimination Victory (`WIN-BG-080`), continuous.**
@@ -364,7 +371,9 @@ and combat can be taken on with confidence.
   it happens automatically as a side effect of this milestone's own bullets above.
 - **Same known gap as M5** applies to game start: the very first `PlanningFrame` of the game
   should be pushed by an explicit event from Setup completing, not inferred from an empty stack
-  (see M5's note above and `docs/plans/m4-build-order-plan.md`'s Gap 1 correction note).
+  (see M5's note above and `docs/plans/m4-build-order-plan.md`'s Gap 1 correction note). Reuses
+  M5.6's `Catalog.ordersPerRound` fact to build that first schedule the same way — no separate
+  "round 1" constant.
 
 **Exit:** a game can be created from scratch via commands (no fixture) and lands in a state the
 M3–M5 loop accepts.
