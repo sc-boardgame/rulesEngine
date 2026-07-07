@@ -275,19 +275,67 @@ respects build/unit limits, can instead take the Event-card option, and is autom
 past when obstructed — all validated against `legalCommands`, not a stored request type.
 
 ### M5 — Regrouping Phase → **first vertical slice complete**
-**Goal:** close the round loop with the ordered-step machine and end-of-round bookkeeping.
-- `REGR-BG-*` (base-game 10-step order per `REGR-BG-010`): destroy bases/transports, lose/gain
-  resource cards, retrieve workers, gain conquest points, **check normal victory**
-  (`REGR-BG-120` / `WIN-BG-020`/`030`), play Event cards (`REGR-BG-140`), discard to hand limit,
-  pass first-player token (`REGR-BG-190`).
-- Normal-victory check + tiebreakers computed directly over `Player.conquestPoints` — there is no
-  separate `ConquestTrack` entity; conquest points are already a plain field on `Player`
-  (`architecture.md` §4).
-- **Known gap to close here** (flagged post-M4.2, full detail in `m4-build-order-plan.md`'s Gap 1
-  correction note): starting the next round's Planning Phase must emit its own event, not rely on
-  `Applier.applyOrderPlaced`'s empty-stack branch silently pushing the first `PlanningFrame` the
-  way M1–M4 still do today — mirror the `Event.ExecutionPhaseBegan` pattern M4.2's follow-up fix
-  already established.
+**Goal:** close the round loop with the ordered-step machine and end-of-round bookkeeping. Split
+into seven sub-milestones (full rule text, codebase gap analysis, and design rationale in
+`m5-regrouping-plan.md` at repo root — read that file before implementing any of these).
+
+- **M5.1 — Catalog data & the `Flow.firstPlayer` fix.** No new rule IDs directly, but unblocks
+  everything downstream: per-area conquest-point values on `PlanetDef`, a minimal real
+  `EventCardDef` (`kind`/`stage`/`keepInPlayArea`), per-faction `combatCardHandLimit`. Also fixes a
+  latent bug found while planning this milestone: `Flow.firstPlayer` has been a fully inert field
+  since M2 — every "who starts this cycle" computation (`Decider.decidePlaceOrder`/
+  `expectedPlacer`, `Applier.applyOrderPlaced`'s `fullPlacementSchedule`) hardcodes
+  `turnOrder().get(0)` instead of resolving from `firstPlayer`'s index, harmless only because no
+  fixture has ever made the two differ. `REGR-BG-190`'s rotation (M5.6) would otherwise do
+  nothing.
+- **M5.2 — `RegroupingFrame`/`GameOverFrame` skeletons & the Execution→Regrouping transition.**
+  `REGR-BG-010`, the phase-transition half of `RND-BG-020`. A new `Frame.RegroupingFrame` (a
+  content-free step cursor, mirroring `BuildFrame`'s shape) and a new terminal
+  `Frame.GameOverFrame(VictoryKind, Set<PlayerId> winners)` — introduced now even though nothing
+  pushes it until M5.4, with `Decider`'s dispatch refusing every command once it's the stack top
+  (`Rejection.GameOver`), the same seam `resolveObstruction` (M4.7) already occupies.
+- **M5.3 — Steps 1–4: the automatic destroy/lose/gain/retrieve cascade.** `REGR-BG-020`…`100`. All
+  four steps fold automatically inside one `decide` call once Regrouping opens — no player command
+  needed at all, since each step is a pure function of the state Regrouping was entered with. This
+  is the first real use of `architecture.md` §3.1's predicted-but-unbuilt `react()` cascade loop,
+  earlier than that section guessed (M6/M8) — the same local-fold-and-recheck shape
+  `resolveObstruction` established, applied to a step sequence instead of a repeated check. Reuses
+  M4.6's `UnitDestroyed`/`BaseDestroyed`/`TransportDestroyed` events for the rule-driven (not
+  voluntary) destruction, generalizing their Javadoc rather than minting parallel event types.
+- **M5.4 — Steps 5–7: conquest points, Normal Victory, Special Victory (stub) → `GameOverFrame`.**
+  `REGR-BG-110`/`120`/`130`, `WIN-BG-010`/`020`/`030`/`050`/`060`/`110`/`120`/`130`. Full
+  `WIN-BG-030` tiebreaker chain implemented for real. Special Victory (`WIN-BG-040`) runs as a
+  documented no-op — no catalog data models a faction's objective yet, same deferral category
+  M4.5 gave `UNIT-BG-040`/`080`. Aldaris's threshold/End-game exceptions are cheaper than they
+  look: Aldaris is already a fixture-registered base-game leader (`CatalogFixtures.leaders()`),
+  so "is Aldaris in play" is just a `PlayerId` lookup, no new catalog data.
+- **M5.5 — Step 8: Play Event Cards.** `REGR-BG-140`/`150`/`160`/`170`, `WIN-BG-070`. Deliberately
+  does **not** build `architecture.md` §5's general reusable commit/reveal frame, despite being
+  one of that section's own three named examples — the "simultaneous secret read" is really N
+  independent, order-irrelevant private reveals that auto-cascade like M5.3's steps, and what
+  follows is a strictly sequential public turn cycle (a `PlayerId` queue cursor, the same shape
+  `PlanningFrame`/`ExecutionFrame` already use), not a multi-player synchronized commit at all.
+  Building the general primitive for a call site that doesn't need synchronization would be the
+  exact speculative abstraction CLAUDE.md warns against — deferred to whenever a genuine second
+  consumer (face-down combat cards, M8; Leadership selection, M12) needs it.
+- **M5.6 — Steps 9–10: hand-limit discard, first-player pass, next round's Planning Phase.**
+  `REGR-BG-180`/`190`. A bespoke `PSet<PlayerId>` discard roster (order genuinely doesn't matter
+  here, unlike M5.5's turn order), not the general primitive either. Closes this milestone's own
+  version of the Planning-phase-transition gap: `decide` emits `Event.PlanningPhaseBegan`
+  alongside `FirstPlayerPassed`, mirroring `ExecutionPhaseBegan`'s existing precedent, instead of
+  `Applier` inferring the next round's fresh `PlanningFrame` from an empty stack. **This is the
+  sub-milestone where the milestone's exit criterion (below) is actually met** — M5.7 is
+  additional hardening on top of an already-complete round loop.
+- **M5.7 — Elimination (`WIN-BG-090`/`100`) & Elimination Victory (`WIN-BG-080`), continuous.**
+  Sequenced last, deliberately, mirroring M4.7's own late sequencing — the one sub-milestone that
+  changes `decide`'s dispatch shape (a private `resolveElimination` cascade, checked after every
+  command across every phase) rather than adding content inside `RegroupingFrame`. Needed because
+  M4.6's voluntary `DestroyUnit`/`DestroyBase`/`DestroyTransport` can already zero a player out
+  today, mid-Execution-Phase, un-flagged by anything currently in the engine.
+
+Suggested order: M5.1 → M5.2 → M5.3 → M5.4 → M5.5 → M5.6 → M5.7, each run as its own solo-mode
+milestone, for the same reasons M4's sub-milestones were sequenced this way — see
+`m5-regrouping-plan.md`.
 
 **Exit — this is the architecture's proof-of-life:** a full **base-game, no-combat round runs
 end to end** (Planning → Build → Regrouping → next round's first player rotated), driven entirely
