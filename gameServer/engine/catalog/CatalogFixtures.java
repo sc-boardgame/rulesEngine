@@ -2,6 +2,7 @@ package engine.catalog;
 
 import engine.state.BuildingType;
 import engine.state.CardId;
+import engine.state.EventCardId;
 import engine.state.ModuleType;
 import engine.state.OrderType;
 import engine.state.PlanetId;
@@ -83,6 +84,10 @@ public final class CatalogFixtures {
     public static final CardId COMBAT_CARD_1 = new CardId(1);
     public static final CardId TECH_CARD_1 = new CardId(2);
 
+    public static final EventCardId EVENT_CARD_NORMAL = new EventCardId(1);
+    public static final EventCardId EVENT_CARD_END_IS_NEAR = new EventCardId(2);
+    public static final EventCardId EVENT_CARD_END_DRAWS_NEAR = new EventCardId(3);
+
     private CatalogFixtures() {
     }
 
@@ -100,8 +105,8 @@ public final class CatalogFixtures {
                 ),
                 units(),
                 Map.of(
-                        CHAR, new PlanetDef(CHAR, "Char", 3),
-                        TARSONIS, new PlanetDef(TARSONIS, "Tarsonis", 4)
+                        CHAR, new PlanetDef(CHAR, "Char", 3, List.of(1, 0, 2)),
+                        TARSONIS, new PlanetDef(TARSONIS, "Tarsonis", 4, List.of(0, 1, 1, 2))
                 ),
                 Map.of(
                         OrderType.BUILD, 2,
@@ -120,7 +125,9 @@ public final class CatalogFixtures {
                 modules(),
                 resourceCards(),
                 permanentResources(),
-                leaders()
+                leaders(),
+                eventCards(),
+                combatCardHandLimit()
         );
     }
 
@@ -197,6 +204,29 @@ public final class CatalogFixtures {
                 new PlayerId("mengsk"), Faction.TERRAN,
                 new PlayerId("tassadar"), Faction.PROTOSS,
                 new PlayerId("aldaris"), Faction.PROTOSS
+        );
+    }
+
+    /**
+     * One illustrative card of each {@link EventCardKind}, real-shaped per M5.1's "Decisions
+     * locked in" #2 (m5-regrouping-plan.md) even though the effect text itself stays unmodeled
+     * until M8+. Stage is chosen so all three {@link Stage} values are exercised across the
+     * catalog's cards taken together, not because any one card's real printed stage is known yet.
+     */
+    private static Map<EventCardId, EventCardDef> eventCards() {
+        return Map.of(
+                EVENT_CARD_NORMAL, new EventCardDef(EventCardKind.NORMAL, Stage.I, false),
+                EVENT_CARD_END_IS_NEAR, new EventCardDef(EventCardKind.END_IS_NEAR, Stage.II, false),
+                EVENT_CARD_END_DRAWS_NEAR, new EventCardDef(EventCardKind.END_DRAWS_NEAR, Stage.III, false)
+        );
+    }
+
+    /** {@code REGR-BG-180} (M5.6): six for Zerg/Protoss, eight for Terran. */
+    private static Map<Faction, Integer> combatCardHandLimit() {
+        return Map.of(
+                Faction.ZERG, 6,
+                Faction.TERRAN, 8,
+                Faction.PROTOSS, 6
         );
     }
 

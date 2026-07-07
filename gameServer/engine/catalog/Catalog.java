@@ -1,6 +1,7 @@
 package engine.catalog;
 
 import engine.state.CardId;
+import engine.state.EventCardId;
 import engine.state.OrderType;
 import engine.state.PlayerId;
 import engine.state.ResourceCardId;
@@ -34,6 +35,12 @@ import org.pcollections.PVector;
  * {@code 120}) — reusing {@link PlayerId} directly rather than minting a duplicate-shape key,
  * since a leader name already *is* the faction-determining fact (the same "no duplicate-shape
  * key" reasoning {@code resourceCards} already follows).
+ *
+ * <p>{@code eventCards} is keyed by {@link EventCardId} — the state id type, following the same
+ * "no duplicate-shape key" reasoning as {@code resourceCards}/{@code leaders} above, since an
+ * Event card's id already names one fixed, printed physical card. {@code combatCardHandLimit} is
+ * {@code REGR-BG-180}'s (M5.6) per-faction printed hand limit (six, eight for Terran) — the same
+ * per-faction-printed-number shape {@code normalOrderTokenCounts} already established.
  */
 public record Catalog(
         Map<CardId, CardDef> cards,
@@ -48,6 +55,8 @@ public record Catalog(
         Map<ModuleDefId, ModuleDef> modules,
         Map<ResourceCardId.AreaResourceCardId, ResourceCardDef> resourceCards,
         PVector<ResourceCardDef> permanentResources,
-        Map<PlayerId, Faction> leaders
+        Map<PlayerId, Faction> leaders,
+        Map<EventCardId, EventCardDef> eventCards,
+        Map<Faction, Integer> combatCardHandLimit
 ) {
 }

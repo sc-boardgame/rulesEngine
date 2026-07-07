@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 6,
+  "schemaVersion": 7,
   "cards": [
     {
       "kind": "CombatCard",
@@ -263,12 +263,23 @@
     {
       "id": "char",
       "printedName": "Char",
-      "areaCount": 3
+      "areaCount": 3,
+      "conquestPointValues": [
+        1,
+        0,
+        2
+      ]
     },
     {
       "id": "tarsonis",
       "printedName": "Tarsonis",
-      "areaCount": 4
+      "areaCount": 4,
+      "conquestPointValues": [
+        0,
+        1,
+        1,
+        2
+      ]
     }
   ],
   "normalOrderTokenCounts": [
@@ -772,6 +783,40 @@
     {
       "id": "tassadar",
       "value": "PROTOSS"
+    }
+  ],
+  "eventCards": [
+    {
+      "id": 1,
+      "kind": "NORMAL",
+      "stage": "I",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 2,
+      "kind": "END_IS_NEAR",
+      "stage": "II",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 3,
+      "kind": "END_DRAWS_NEAR",
+      "stage": "III",
+      "keepInPlayArea": false
+    }
+  ],
+  "combatCardHandLimit": [
+    {
+      "id": "PROTOSS",
+      "value": 6
+    },
+    {
+      "id": "TERRAN",
+      "value": 8
+    },
+    {
+      "id": "ZERG",
+      "value": 6
     }
   ]
 }
