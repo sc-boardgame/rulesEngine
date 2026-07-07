@@ -1,0 +1,344 @@
+package engine.reduce;
+
+import engine.catalog.BuildingDef;
+import engine.catalog.Catalog;
+import engine.catalog.Cost;
+import engine.catalog.Faction;
+import engine.catalog.ModuleDef;
+import engine.catalog.UnitDef;
+import engine.catalog.UnitDefId;
+import engine.command.Command;
+import engine.command.Rejection;
+import engine.event.Event;
+import engine.query.BuildOrderQuery;
+import engine.query.ConstructionQuery;
+import engine.query.OrderPlacementQuery;
+import engine.query.ResourcePaymentQuery;
+import engine.query.ResourcePaymentQuery.CardPayment;
+import engine.query.ResourcePaymentQuery.LegalPaymentOutcome;
+import engine.query.ResourcePaymentQuery.PaymentOutcome;
+import engine.rules.RuleId;
+import engine.state.BaseId;
+import engine.state.BuildStep;
+import engine.state.Frame;
+import engine.state.GameState;
+import engine.state.OrderId;
+import engine.state.Player;
+import engine.state.PlayerId;
+import engine.state.ResourceCardId;
+import engine.state.TransportId;
+import engine.state.UnitId;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import org.pcollections.PVector;
+
+/**
+ * Build-order construction/purchase content ({@code BLD-BG-*}, {@code UNIT-BG-030}, {@code
+ * MOD-BG-020}): the five commands available while a {@code Frame.BuildFrame} is open, plus the
+ * step-advance/close-out command that walks the frame through its fixed step order. Closing out
+ * a Build order reaches the same turn-advance tail ordinary order resolution does — see {@link
+ * ExecutionDecider#returnOrderAndAdvance}.
+ */
+final class BuildDecider {
+
+    private BuildDecider() {
+    }
+
+    /**
+     * {@code RuleId.BLD_BG_020} phase guard: legal only when a {@code Frame.BuildFrame} is open on
+     * top of the stack (else {@code Rejection.NoBuildInProgress}), belonging to the acting player
+     * (else {@code Rejection.NotYourTurn}, reading "current" off the {@code ExecutionFrame} the
+     * build frame always sits directly above) and naming exactly the order it's open for (else
+     * {@code Rejection.NoBuildInProgress}). {@code RuleId.BLD_BG_030}: if another sub-step is
+     * still reachable after the frame's current one, emits {@code Event.BuildStepAdvanced}; if
+     * none is, this was the order's last reachable sub-step, so it closes out exactly like a
+     * non-Build {@code Command.ExecuteOrder} would — {@code Event.OrderReturned}/{@code
+     * ExecutionTurnAdvanced}, computed via {@code ExecutionTurnQuery.nextTurn} the same way.
+     */
+    static Decider.DecideOutcome decidePassBuildStep(GameState state, Command.PassBuildStep pass) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.BuildFrame buildFrame)
+                || !buildFrame.order().equals(pass.order())) {
+            return new Decider.DecideOutcome.Refused(new Rejection.NoBuildInProgress(pass.order(), RuleId.BLD_BG_020));
+        }
+        Frame.ExecutionFrame executionFrame = (Frame.ExecutionFrame) stack.get(1);
+        if (!executionFrame.current().equals(pass.player())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NotYourTurn(executionFrame.current(), pass.player(), RuleId.EXEC_BG_010));
+        }
+        Optional<BuildStep> next = BuildOrderQuery.nextReachableStep(
+                state, pass.player(), buildFrame.planet(), buildFrame.step());
+        if (next.isPresent()) {
+            return new Decider.DecideOutcome.Decided(List.of(new Event.BuildStepAdvanced(pass.order(), next.get())));
+        }
+        return new Decider.DecideOutcome.Decided(
+                ExecutionDecider.returnOrderAndAdvance(state, pass.player(), pass.order(), buildFrame.planet(), List.of()));
+    }
+
+    /**
+     * {@code RuleId.BLD_BG_080}: pay {@code count} workers' worth of cost and build them, while
+     * {@code Frame.BuildFrame} sits at {@link BuildStep#UNITS}. Any number may be built, so the
+     * only refusal paths are the shared Build-frame precondition and an illegal/incorrect payment
+     * (M4.1's Gap 3 corrected shape: {@code decide} classifies the whole proposed assignment
+     * before deciding anything else, refusing with no events on the first illegal card).
+     */
+    static Decider.DecideOutcome decideBuildWorkers(GameState state, Catalog catalog, Command.BuildWorkers build) {
+        Optional<Rejection> precondition =
+                buildFramePrecondition(state, build.player(), build.order(), BuildStep.UNITS);
+        if (precondition.isPresent()) {
+            return new Decider.DecideOutcome.Refused(precondition.get());
+        }
+        Faction faction = catalog.leaders().get(build.player());
+        Cost perWorker = catalog.workers().get(faction).cost();
+        Cost totalCost = new Cost(perWorker.mineral() * build.count(), perWorker.gas() * build.count());
+        return switch (classifyPayment(state, catalog, build.player(), build.payment(), totalCost)) {
+            case PaymentResult.Failed failed -> new Decider.DecideOutcome.Refused(failed.rejection());
+            case PaymentResult.Ok ok -> new Decider.DecideOutcome.Decided(
+                    List.of(new Event.WorkersBuilt(build.order(), build.count(), ok.payments())));
+        };
+    }
+
+    /**
+     * {@code RuleId.BLD_BG_090}/{@code BLD_BG_100}: {@code route} must connect to the order's
+     * active planet, and {@code player} must not already have one of his own transports there,
+     * while {@code Frame.BuildFrame} sits at {@link BuildStep#UNITS}.
+     */
+    static Decider.DecideOutcome decideBuildTransport(GameState state, Catalog catalog, Command.BuildTransport build) {
+        Optional<Rejection> precondition =
+                buildFramePrecondition(state, build.player(), build.order(), BuildStep.UNITS);
+        if (precondition.isPresent()) {
+            return new Decider.DecideOutcome.Refused(precondition.get());
+        }
+        Frame.BuildFrame frame = (Frame.BuildFrame) state.flow().stack().get(0);
+        if (!ConstructionQuery.routeConnectsToPlanet(state, build.route(), frame.planet())) {
+            return new Decider.DecideOutcome.Refused(new Rejection.RouteNotConnected(build.route(), RuleId.BLD_BG_090));
+        }
+        if (ConstructionQuery.hasOwnTransportOnRoute(state, build.player(), build.route())) {
+            return new Decider.DecideOutcome.Refused(new Rejection.TransportAlreadyOnRoute(build.route(), RuleId.BLD_BG_100));
+        }
+        Faction faction = catalog.leaders().get(build.player());
+        Cost cost = catalog.transports().get(faction).cost();
+        TransportId id = new TransportId(build.player(), nextTransportIndex(state, build.player()));
+        return switch (classifyPayment(state, catalog, build.player(), build.payment(), cost)) {
+            case PaymentResult.Failed failed -> new Decider.DecideOutcome.Refused(failed.rejection());
+            case PaymentResult.Ok ok -> new Decider.DecideOutcome.Decided(
+                    List.of(new Event.TransportBuilt(build.order(), id, build.route(), ok.payments())));
+        };
+    }
+
+    /**
+     * {@code RuleId.BLD_BG_110}: the target area must be friendly-or-empty, and {@code
+     * RuleId.UNIT_BG_030}: this Build order's running tally (plus this unit) must not exceed the
+     * player's unit build limit, while {@code Frame.BuildFrame} sits at {@link BuildStep#UNITS}.
+     */
+    static Decider.DecideOutcome decideBuildUnit(GameState state, Catalog catalog, Command.BuildUnit build) {
+        Optional<Rejection> precondition =
+                buildFramePrecondition(state, build.player(), build.order(), BuildStep.UNITS);
+        if (precondition.isPresent()) {
+            return new Decider.DecideOutcome.Refused(precondition.get());
+        }
+        Frame.BuildFrame frame = (Frame.BuildFrame) state.flow().stack().get(0);
+        Player player = state.players().get(build.player());
+        int limit = ConstructionQuery.unitBuildLimit(player);
+        if (frame.unitsBuilt() + 1 > limit) {
+            return new Decider.DecideOutcome.Refused(new Rejection.UnitBuildLimitExceeded(limit, RuleId.UNIT_BG_030));
+        }
+        if (!ConstructionQuery.isFriendlyOrEmptyArea(state, build.player(), frame.planet(), build.areaIndex())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.AreaOccupiedByEnemy(frame.planet(), build.areaIndex(), RuleId.BLD_BG_110));
+        }
+        UnitDef unitDef = catalog.units().get(build.unit());
+        UnitId id = new UnitId(build.unit(), nextUnitIndex(state, build.unit()));
+        int unitsBuiltThisOrder = frame.unitsBuilt() + 1;
+        return switch (classifyPayment(state, catalog, build.player(), build.payment(), unitDef.cost())) {
+            case PaymentResult.Failed failed -> new Decider.DecideOutcome.Refused(failed.rejection());
+            case PaymentResult.Ok ok -> new Decider.DecideOutcome.Decided(List.of(new Event.UnitBuilt(
+                    build.order(), id, frame.planet(), build.areaIndex(), unitsBuiltThisOrder, ok.payments())));
+        };
+    }
+
+    /**
+     * {@code RuleId.BLD_BG_120}: at most one base per order, in an area with a friendly unit;
+     * {@code RuleId.BLD_BG_130}: at most one base per planet, ever; {@code RuleId.BLD_BG_140}: no
+     * enemy base already in the target area — while {@code Frame.BuildFrame} sits at
+     * {@link BuildStep#BASE}.
+     */
+    static Decider.DecideOutcome decideBuildBase(GameState state, Catalog catalog, Command.BuildBase build) {
+        Optional<Rejection> precondition =
+                buildFramePrecondition(state, build.player(), build.order(), BuildStep.BASE);
+        if (precondition.isPresent()) {
+            return new Decider.DecideOutcome.Refused(precondition.get());
+        }
+        Frame.BuildFrame frame = (Frame.BuildFrame) state.flow().stack().get(0);
+        if (frame.baseBuilt()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.BaseAlreadyBuiltThisOrder(RuleId.BLD_BG_120));
+        }
+        if (OrderPlacementQuery.hasFriendlyBase(state, build.player(), frame.planet())) {
+            return new Decider.DecideOutcome.Refused(new Rejection.BaseAlreadyOnPlanet(frame.planet(), RuleId.BLD_BG_130));
+        }
+        if (!ConstructionQuery.hasFriendlyUnitInArea(state, build.player(), frame.planet(), build.areaIndex())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NoFriendlyUnitInArea(frame.planet(), build.areaIndex(), RuleId.BLD_BG_120));
+        }
+        if (ConstructionQuery.hasEnemyBaseInArea(state, build.player(), frame.planet(), build.areaIndex())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.AreaOccupiedByEnemy(frame.planet(), build.areaIndex(), RuleId.BLD_BG_140));
+        }
+        Faction faction = catalog.leaders().get(build.player());
+        Cost cost = catalog.bases().get(faction).cost();
+        BaseId id = new BaseId(build.player(), nextBaseIndex(state, build.player()));
+        return switch (classifyPayment(state, catalog, build.player(), build.payment(), cost)) {
+            case PaymentResult.Failed failed -> new Decider.DecideOutcome.Refused(failed.rejection());
+            case PaymentResult.Ok ok -> new Decider.DecideOutcome.Decided(List.of(
+                    new Event.BaseBuilt(build.order(), id, frame.planet(), build.areaIndex(), ok.payments())));
+        };
+    }
+
+    /**
+     * {@code RuleId.BLD_BG_150}: at most one building purchase and one module purchase per order,
+     * tracked independently via {@code Frame.BuildFrame.buildingPurchased}/{@code
+     * modulePurchased}, while the frame sits at {@link BuildStep#UPGRADES}. Looks up {@code
+     * upgrade}'s track/level from the catalog so the resulting event carries it — {@code Applier}
+     * never re-derives it (docs/architecture.md §3.1).
+     */
+    static Decider.DecideOutcome decidePurchaseBuildingOrModule(
+            GameState state, Catalog catalog, Command.PurchaseBuildingOrModule purchase) {
+        Optional<Rejection> precondition =
+                buildFramePrecondition(state, purchase.player(), purchase.order(), BuildStep.UPGRADES);
+        if (precondition.isPresent()) {
+            return new Decider.DecideOutcome.Refused(precondition.get());
+        }
+        Frame.BuildFrame frame = (Frame.BuildFrame) state.flow().stack().get(0);
+        return switch (purchase.upgrade()) {
+            case Command.PurchaseBuildingOrModule.Upgrade.Building building -> {
+                if (frame.buildingPurchased()) {
+                    yield new Decider.DecideOutcome.Refused(
+                            new Rejection.BuildingAlreadyPurchasedThisOrder(RuleId.BLD_BG_150));
+                }
+                BuildingDef def = catalog.buildings().get(building.id());
+                yield switch (classifyPayment(state, catalog, purchase.player(), purchase.payment(), def.cost())) {
+                    case PaymentResult.Failed failed -> new Decider.DecideOutcome.Refused(failed.rejection());
+                    case PaymentResult.Ok ok -> new Decider.DecideOutcome.Decided(List.of(new Event.BuildingPurchased(
+                            purchase.order(), building.id(), def.track(), def.level(), ok.payments())));
+                };
+            }
+            case Command.PurchaseBuildingOrModule.Upgrade.Module module -> {
+                if (frame.modulePurchased()) {
+                    yield new Decider.DecideOutcome.Refused(
+                            new Rejection.ModuleAlreadyPurchasedThisOrder(RuleId.BLD_BG_150));
+                }
+                ModuleDef def = catalog.modules().get(module.id());
+                yield switch (classifyPayment(state, catalog, purchase.player(), purchase.payment(), def.cost())) {
+                    case PaymentResult.Failed failed -> new Decider.DecideOutcome.Refused(failed.rejection());
+                    case PaymentResult.Ok ok -> new Decider.DecideOutcome.Decided(
+                            List.of(new Event.ModulePurchased(purchase.order(), module.id(), ok.payments())));
+                };
+            }
+        };
+    }
+
+    /**
+     * The shared precondition every construction command needs: a {@code Frame.BuildFrame} for
+     * exactly {@code order} is open (else {@code Rejection.NoBuildInProgress}, {@code
+     * RuleId.BLD_BG_020}), belonging to the acting player (else {@code Rejection.NotYourTurn},
+     * {@code RuleId.EXEC_BG_010}), currently at {@code expectedStep} (else {@code
+     * Rejection.WrongBuildStep}, {@code RuleId.BLD_BG_030}: fixed order, e.g. a unit-construction
+     * command while the frame has already moved on to {@code UPGRADES}/{@code BASE}).
+     */
+    private static Optional<Rejection> buildFramePrecondition(
+            GameState state, PlayerId player, OrderId order, BuildStep expectedStep) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.BuildFrame buildFrame)
+                || !buildFrame.order().equals(order)) {
+            return Optional.of(new Rejection.NoBuildInProgress(order, RuleId.BLD_BG_020));
+        }
+        Frame.ExecutionFrame executionFrame = (Frame.ExecutionFrame) stack.get(1);
+        if (!executionFrame.current().equals(player)) {
+            return Optional.of(new Rejection.NotYourTurn(executionFrame.current(), player, RuleId.EXEC_BG_010));
+        }
+        if (buildFrame.step() != expectedStep) {
+            return Optional.of(new Rejection.WrongBuildStep(buildFrame.step(), RuleId.BLD_BG_030));
+        }
+        return Optional.empty();
+    }
+
+    /** Rule evaluation's result for a proposed resource payment: the per-card outcome map, or why it was refused. */
+    private sealed interface PaymentResult {
+        record Ok(Map<ResourceCardId, CardPayment> payments) implements PaymentResult {
+        }
+
+        record Failed(Rejection rejection) implements PaymentResult {
+        }
+    }
+
+    /**
+     * {@code RuleId.RES_BG_010}…{@code 100}: classifies every card in {@code assignment} via
+     * {@code ResourcePaymentQuery.classify} before deciding anything else (M4.1's Gap 3 corrected
+     * shape) — refuses with no events on the first card that isn't {@code player}'s to assign to,
+     * or that classifies {@code ILLEGAL}, or if the total spends more workers than {@code
+     * player} has available ({@code RuleId.RES_BG_020}), or if the resulting mineral/gas totals
+     * (split by each card's {@code ResourceType}) don't exactly match {@code cost} ({@code
+     * RuleId.RES_BG_020}: "each worker placed pays one resource, matching the card"). Only once
+     * every check passes does it return the per-card outcome map a construction event carries.
+     */
+    private static PaymentResult classifyPayment(
+            GameState state, Catalog catalog, PlayerId player, Map<ResourceCardId, Integer> assignment, Cost cost) {
+        Set<ResourceCardId> available = ResourcePaymentQuery.availableResourceCards(state, player);
+        Map<ResourceCardId, CardPayment> payments = new HashMap<>();
+        int totalWorkers = 0;
+        int mineralsPaid = 0;
+        int gasPaid = 0;
+        for (Map.Entry<ResourceCardId, Integer> entry : assignment.entrySet()) {
+            ResourceCardId card = entry.getKey();
+            int additionalWorkers = entry.getValue();
+            if (!available.contains(card)) {
+                return new PaymentResult.Failed(new Rejection.IllegalResourcePayment(card, RuleId.RES_BG_030));
+            }
+            PaymentOutcome outcome = ResourcePaymentQuery.classify(state, catalog, player, card, additionalWorkers);
+            if (outcome == PaymentOutcome.ILLEGAL) {
+                return new PaymentResult.Failed(new Rejection.IllegalResourcePayment(card, RuleId.RES_BG_050));
+            }
+            payments.put(card, new CardPayment(additionalWorkers, toLegalOutcome(outcome)));
+            totalWorkers += additionalWorkers;
+            switch (ResourcePaymentQuery.typeOf(catalog, card).orElseThrow()) {
+                case MINERAL -> mineralsPaid += additionalWorkers;
+                case GAS -> gasPaid += additionalWorkers;
+            }
+        }
+        Player p = state.players().get(player);
+        if (totalWorkers > p.workerPool().available()) {
+            return new PaymentResult.Failed(new Rejection.InsufficientWorkers(RuleId.RES_BG_020));
+        }
+        if (mineralsPaid != cost.mineral() || gasPaid != cost.gas()) {
+            return new PaymentResult.Failed(new Rejection.IncorrectResourcePayment(cost, RuleId.RES_BG_020));
+        }
+        return new PaymentResult.Ok(payments);
+    }
+
+    private static LegalPaymentOutcome toLegalOutcome(PaymentOutcome outcome) {
+        return switch (outcome) {
+            case NORMAL -> LegalPaymentOutcome.NORMAL;
+            case SINGLE_FORCE_MINE -> LegalPaymentOutcome.SINGLE_FORCE_MINE;
+            case DOUBLE_FORCE_MINE_FULL_DEPLETE -> LegalPaymentOutcome.DOUBLE_FORCE_MINE_FULL_DEPLETE;
+            case ILLEGAL -> throw new IllegalStateException("ILLEGAL must be filtered out before this call");
+        };
+    }
+
+    /** The next unused per-type index for a newly built unit (docs/architecture.md §4 principle 2). */
+    private static int nextUnitIndex(GameState state, UnitDefId type) {
+        return (int) state.units().keySet().stream().filter(id -> id.type().equals(type)).count();
+    }
+
+    /** The next unused per-owner index for a newly built base. */
+    private static int nextBaseIndex(GameState state, PlayerId owner) {
+        return (int) state.bases().keySet().stream().filter(id -> id.owner().equals(owner)).count();
+    }
+
+    /** The next unused per-owner index for a newly built transport. */
+    private static int nextTransportIndex(GameState state, PlayerId owner) {
+        return (int) state.transports().keySet().stream().filter(id -> id.owner().equals(owner)).count();
+    }
+}
