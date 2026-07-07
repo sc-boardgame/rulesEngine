@@ -257,8 +257,13 @@ Split into seven sub-milestones (full rule text, codebase gap analysis, and desi
   `Event.EventCardDrawn` + `Event.ExecutionTurnAdvanced`, folding and repeating until landing on a
   genuinely reachable player — cascading through any number of consecutively-obstructed players
   within one `reduce` call. Termination is provable (some planet's top order always has a
-  non-obstructed owner, bounding the cascade at `turnOrder.size()` steps), not just assumed. Full
-  design rationale in `m4-build-order-plan.md`.
+  non-obstructed owner, bounding the cascade at `turnOrder.size()` steps), not just assumed.
+  Composes with `EXEC-BG-080` (already implemented since M4.2, `ExecutionTurnQuery.nextTurn`'s
+  silent skip of a player with zero orders left): `isObstructed` must itself require the player
+  have at least one remaining order, not just "none on top of a stack," or it reads as vacuously
+  obstructed for someone who's simply finished — a real bug the milestone review caught, guarded
+  by a dedicated mixed-cascade test (an obstructed player and a finished player interleaved in one
+  `reduce` call). Full design rationale in `m4-build-order-plan.md`.
 
 Suggested order: M4.1 → M4.2 → M4.3 → M4.4 → M4.5 → M4.6 → M4.7, each run as its own solo-mode
 milestone. M4.7 is last regardless of dependency order — it's the one sub-milestone that changes

@@ -769,7 +769,7 @@ three `decide*` branches thin despite being separate cases, so the "one polymorp
 the switch cleaner" concern the plan text raised above didn't end up mattering in practice.
 
 ### M4.7 — Obstruction & forced draw
-**Rule IDs:** `EXEC-BG-070`
+**Rule IDs:** `EXEC-BG-070`, composing with the already-implemented `EXEC-BG-080`
 
 Restores obstruction, dropped from M4.3 in the `RevealOrder` split correction above because it
 can't be modeled as a command at all: `EXEC-BG-070` says an obstructed player (no order of theirs
@@ -812,6 +812,25 @@ three (soon four, once M4.4's `PassBuildStep` closes a Build order) separate cop
 cascade logic** — one seam, hit by construction, not by every future branch's author remembering
 to call it.
 
+**Composing with `EXEC-BG-080` (already implemented, since M4.2).** `ExecutionTurnQuery.nextTurn`
+already skips any player with zero orders left at all when computing "who's next" — silently, no
+event — and that's how a finished player is bypassed on the *normal* (non-cascade) turn advance
+today. But the cascade must not lean on "current always arrives via `nextTurn`" as its only
+safeguard, because `nextTurn` has one fallback that breaks that assumption: "if nobody has any
+orders left, returns `current` unchanged" (its own Javadoc, for the Execution-phase-end case that's
+M5 scope). If every remaining order in the game is buried and nobody has one on top — or, in the
+limit, if the last player standing has just finished their own last order — `nextTurn` hands back a
+`current` who may themselves have zero orders. `isObstructed` must therefore be defined as **"has
+at least one order remaining in `state.orders()`, and none of them is top-of-stack"** — not just
+the latter half — so a finished player (`EXEC-BG-080`) reads as `false`, never vacuously `true`.
+Get this wrong (define `isObstructed` as only "none of his orders are on top of a stack," which is
+vacuously true for a player with zero orders) and the cascade fires a spurious `EventCardDrawn` for
+someone who should simply be left alone — the exact failure mode flagged when this milestone's plan
+was reviewed. With the guard in place, `isObstructed` composes correctly wherever it's
+called from, not only when its caller happens to have gone through `nextTurn`'s filter first — and
+the "everyone in Execution has finished all their orders" edge case degrades to the same true no-op
+the non-cascade path already gives it, rather than one spurious extra draw.
+
 **Why the local fold is load-bearing, not just tidy.** A returning order can un-obstruct someone
 else: if A's returned order was on top of a shared planet stack with B's order buried underneath,
 popping A's off makes B's newly top-of-stack — so `isObstructed(_, B)` must be evaluated *after*
@@ -821,12 +840,17 @@ The same holds one level deeper: after synthesizing B's forced `EventCardDrawn`/
 
 **Termination is provable, not just empirically likely.** Every planet stack with any orders left
 has a well-defined top order, owned by someone — that owner is, by definition, not obstructed
-(`isObstructed` requires *every* order of theirs to be buried). So as long as any order remains
-anywhere, at least one player is reachable; the cascade can run at most `turnOrder.size()`
-synthesized steps before landing on that player (worst case, back to whoever's order just returned
-control). Worth a dedicated property test asserting the loop always terminates within
-`turnOrder.size()` steps, alongside a golden replay test driving 2+ consecutively-obstructed
-players through a single `reduce` call.
+(`isObstructed` requires *every* order of theirs to be buried, and requires they have orders at
+all). So as long as any order remains anywhere, at least one player is reachable; the cascade can
+run at most `turnOrder.size()` synthesized steps before landing on that player (worst case, back to
+whoever's order just returned control). If no order remains anywhere, `isObstructed` is false for
+everyone (the zero-orders guard above) and the cascade halts immediately as a no-op, leaving the
+M5-scoped phase-end transition untouched. Worth a dedicated property test asserting the loop always
+terminates within `turnOrder.size()` steps, alongside two golden replay tests: 2+
+consecutively-obstructed players resolved within one `reduce` call, and a **mixed** cascade —
+one obstructed player and one player who has already executed all four orders, interleaved in
+turn order — proving the finished player is bypassed with no synthesized event while the obstructed
+one still gets a forced draw.
 
 **Restores what M4.3's correction deleted as dead code.** `ExecutionTurnQuery.isObstructed`/
 `hasRemainingOrders` (removed when obstruction was dropped from the `RevealOrder` split) come back,
@@ -839,8 +863,12 @@ exists.
 advances) with no command from any client; a chain of multiple consecutively-obstructed players
 all resolves within one `reduce` call, including the case where the very first player of Execution
 (`Event.ExecutionPhaseBegan`) is obstructed from turn one; a non-obstructed transition produces no
-synthesized events at all (no regression on M4.2/M4.3's existing golden replays); coverage report
-shows `EXEC-BG-070` implemented-and-tested again.
+synthesized events at all (no regression on M4.2/M4.3's existing golden replays); a cascade mixing
+an obstructed player with a player who has already executed all four orders correctly draws for the
+former and silently bypasses the latter with no synthesized event (`EXEC-BG-080`, already
+implemented since M4.2 — this milestone proves it composes with the new cascade rather than
+reimplementing it); coverage report shows `EXEC-BG-070` implemented-and-tested again, and
+`EXEC-BG-080` still covered with a test exercising it under the cascade specifically.
 
 **Dependencies:** M4.2 (`ExecutionFrame`), the `RevealOrder` split above. Independent of
 `BuildFrame`/M4.4–M4.6, but placed last since it's the riskiest, most architecture-touching piece.
