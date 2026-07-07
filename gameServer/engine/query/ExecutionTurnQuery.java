@@ -29,11 +29,34 @@ public final class ExecutionTurnQuery {
     }
 
     /**
+     * {@code RuleId.EXEC_BG_070}: {@code player} is obstructed if he has at least one order
+     * remaining ({@link #hasRemainingOrders}) and none of them is currently top-of-stack. The
+     * "has at least one order remaining" half is load-bearing, not redundant: without it, a
+     * player who has simply finished all four orders ({@code RuleId.EXEC_BG_080}) would read as
+     * vacuously obstructed (zero orders trivially satisfies "none is top-of-stack"), spuriously
+     * firing {@code Decider}'s obstruction cascade for someone who should just be skipped. Called
+     * by that cascade against a locally-folded scratch state, so it composes correctly regardless
+     * of whether {@code player} arrived at "current" via {@link #nextTurn}'s own zero-orders skip
+     * or via the cascade's own turn-advance.
+     */
+    public static boolean isObstructed(GameState state, PlayerId player) {
+        return hasRemainingOrders(state, player)
+                && state.orders().keySet().stream()
+                        .filter(id -> id.owner().equals(player))
+                        .noneMatch(id -> isTopOfStack(state, id));
+    }
+
+    /** Whether {@code player} has at least one order left anywhere in {@code state.orders()}. */
+    public static boolean hasRemainingOrders(GameState state, PlayerId player) {
+        return state.orders().keySet().stream().anyMatch(id -> id.owner().equals(player));
+    }
+
+    /**
      * {@code RuleId.EXEC_BG_010}'s clockwise cycle, skipping any player with zero orders left at
      * all ({@code RuleId.EXEC_BG_080}: "never obstructed... his turn is simply skipped"). This
      * does *not* skip a player who has orders remaining but none reachable ({@code EXEC-BG-070},
-     * obstruction) — that case is deferred entirely (see {@code m4-build-order-plan.md}'s M4.7);
-     * fixtures/tests must not put a player in that state until M4.7 lands. {@code removing}, when
+     * obstruction) — {@code Decider}'s obstruction cascade (M4.7) handles that case separately,
+     * after this method's result is folded, by checking {@link #isObstructed} itself. {@code removing}, when
      * present, is the order this command is about to remove — {@code Decider} calls this against
      * the *pre-fold* state, treating it as already gone, so "who's next" can be computed and
      * stamped on the event before any state actually changes (architecture.md §3.1); {@code

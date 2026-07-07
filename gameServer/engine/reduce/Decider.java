@@ -36,6 +36,7 @@ import engine.state.Transport;
 import engine.state.TransportId;
 import engine.state.Unit;
 import engine.state.UnitId;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -63,7 +64,23 @@ public final class Decider {
         }
     }
 
+    /**
+     * The public entry point: dispatches {@code command} to its rule evaluation, then — exactly
+     * once, at this one seam, regardless of which branch handled it — resolves any obstruction
+     * ({@code RuleId.EXEC_BG_070}) the command's own events hand control into (M4.7). Centralizing
+     * here, rather than teaching each phase-ending branch to call {@link #resolveObstruction}
+     * itself, is what keeps this from becoming a separate copy of the same cascade logic in every
+     * branch that can advance the Execution Phase's turn cursor.
+     */
     public static DecideOutcome decide(GameState state, Catalog catalog, Command command) {
+        DecideOutcome outcome = dispatch(state, catalog, command);
+        if (outcome instanceof DecideOutcome.Decided decided) {
+            return new DecideOutcome.Decided(resolveObstruction(state, decided.events()));
+        }
+        return outcome;
+    }
+
+    private static DecideOutcome dispatch(GameState state, Catalog catalog, Command command) {
         return switch (command) {
             case Command.PlaceOrder place -> decidePlaceOrder(state, catalog, place);
             case Command.RevealOrder reveal -> decideRevealOrder(state, reveal);
@@ -79,6 +96,45 @@ public final class Decider {
             case Command.DestroyBase destroy -> decideDestroyBase(state, destroy);
             case Command.DestroyTransport destroy -> decideDestroyTransport(state, destroy);
         };
+    }
+
+    /**
+     * {@code RuleId.EXEC_BG_070}: folds {@code events} against a local, never-externally-visible
+     * copy of {@code preState} (architecture.md §3.1's cascade seam, first used here), then checks
+     * whether the resulting current player is obstructed — repeating, appending a synthesized
+     * {@code Event.EventCardDrawn}/{@code Event.ExecutionTurnAdvanced} pair each time, until
+     * landing on a player who genuinely has a top-of-stack order (or the stack isn't in the
+     * Execution Phase at all, a no-op). The check only ever fires when the stack's top frame is
+     * exactly a {@code Frame.ExecutionFrame} — mid-Build ({@code Frame.BuildFrame} on top) means no
+     * turn transition has happened yet, so there is nothing to check. A returning order can
+     * un-obstruct someone else (popping it exposes a buried order underneath on a shared planet
+     * stack), which is exactly why this folds locally step by step rather than judging every
+     * player's obstruction against the pre-command state at once. Termination is provable, not
+     * just empirically likely: every order remaining anywhere has a top-of-stack owner who is, by
+     * definition, not obstructed, so the cascade can run at most {@code turnOrder.size()}
+     * synthesized steps before landing on that player; if no order remains anywhere, {@code
+     * isObstructed} is false for everyone (its own zero-orders guard) and this loop halts
+     * immediately as a no-op.
+     */
+    private static List<Event> resolveObstruction(GameState preState, List<Event> events) {
+        List<Event> result = new ArrayList<>(events);
+        GameState state = preState;
+        for (Event event : events) {
+            state = Applier.apply(state, event);
+        }
+        while (!state.flow().stack().isEmpty()
+                && state.flow().stack().get(0) instanceof Frame.ExecutionFrame executionFrame
+                && ExecutionTurnQuery.isObstructed(state, executionFrame.current())) {
+            PlayerId current = executionFrame.current();
+            EventCardId card = state.eventDeck().get(0);
+            PlayerId next = ExecutionTurnQuery.nextTurn(state, current, Optional.empty());
+            Event.EventCardDrawn drawn = new Event.EventCardDrawn(current, card);
+            Event.ExecutionTurnAdvanced advanced = new Event.ExecutionTurnAdvanced(next);
+            result.add(drawn);
+            result.add(advanced);
+            state = Applier.apply(Applier.apply(state, drawn), advanced);
+        }
+        return result;
     }
 
     /**
