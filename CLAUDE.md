@@ -33,7 +33,7 @@ the relevant section (e.g. "`docs/architecture.md §5`") rather than inventing a
 
 ## Current status
 
-**M0–M4 done. M5 next.**
+**M0–M4 done. M5 in progress (M5.1–M5.2 done, M5.3 next).**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
@@ -100,6 +100,22 @@ the relevant section (e.g. "`docs/architecture.md §5`") rather than inventing a
   three-player fixture chaining two consecutively-obstructed players, plus a mixed fixture proving
   a finished player is bypassed silently (no synthesized event) while a genuinely obstructed one
   still draws in the same cascade.
+- **M5.1** — catalog data and the `Flow.firstPlayer` fix (`docs/plans/m5-regrouping-plan.md`'s
+  M5.1): per-area conquest-point values on `PlanetDef` (`REGR-BG-110`/`WIN-BG-020`), a real
+  `EventCardDef` (`kind`/`stage`/`keepInPlayArea`), and per-faction `Catalog.combatCardHandLimit`
+  (`REGR-BG-180`) — infrastructure the rest of M5 depends on, no rule IDs cited as implemented yet.
+  Also fixes `Flow.firstPlayer`, inert since M2 (every "who starts this cycle" call hardcoded
+  `turnOrder.get(0)`): new `RoundQuery.seatingOrder` rotates `turnOrder` to start at `firstPlayer`,
+  used by `Decider.decidePlaceOrder`/`expectedPlacer` and `Applier.applyOrderPlaced`.
+- **M5.2** — `Frame.RegroupingFrame`/`Frame.GameOverFrame` skeletons and the Execution→Regrouping
+  transition (`REGR-BG-010`, the phase-transition half of `RND-BG-020`). The Execution Phase's last
+  order returning now emits `Event.RegroupingPhaseBegan` (mirroring `ExecutionPhaseBegan`) across
+  all three closing branches (`ExecuteOrder`'s no-op return, `PassBuildStep`'s last sub-step,
+  `TakeEventCardOption`'s forfeiture); `Applier` folds it into a content-free `RegroupingFrame` at
+  the first of ten fixed steps, with `Event.RegroupingStepAdvanced` to advance through the rest once
+  M5.3+ fill them in. `Frame.GameOverFrame(VictoryKind, PSet<PlayerId>)` and its `WIN-BG-010`
+  refuse-everything dispatch guard (`Rejection.GameOver`) land now too, at the same seam
+  `resolveObstruction` occupies, even though nothing pushes the frame for real until M5.4/M5.5/M5.7.
 
 **For the full rule-by-rule history, every gap/correction, and the design rationale behind each
 M4 sub-milestone, read `docs/plans/m4-build-order-plan.md` — it is the source of truth for that detail, not
