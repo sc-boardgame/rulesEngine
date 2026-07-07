@@ -1,0 +1,310 @@
+package engine.reduce.applier;
+
+import engine.event.Event;
+import engine.state.Base;
+import engine.state.BaseId;
+import engine.state.BuildingType;
+import engine.state.EventCard;
+import engine.state.EventCardId;
+import engine.state.Flow;
+import engine.state.GameState;
+import engine.state.ModuleType;
+import engine.state.Order;
+import engine.state.OrderId;
+import engine.state.PlanetId;
+import engine.state.Player;
+import engine.state.PlayerId;
+import engine.state.Rng;
+import engine.state.Transport;
+import engine.state.TransportId;
+import engine.state.Unit;
+import engine.state.UnitId;
+import engine.state.WorkerPool;
+import org.pcollections.PMap;
+import org.pcollections.PVector;
+
+/**
+ * The deterministic fold: {@code state + event -> state'}, no rule evaluation, no I/O
+ * (docs/architecture.md §3.1). Owns the shared dispatch seam, the small voluntary-destruction
+ * folds, and the {@link GameState}/{@link Player} copy-constructor helpers every sibling needs —
+ * the bulk of per-phase content lives in sibling per-phase handlers in this same package —
+ * {@link PlanningApplier}, {@link ExecutionApplier}, {@link BuildApplier} — mirroring {@code
+ * engine.reduce.decider}'s {@code Decider}/{@code PlanningDecider}/{@code ExecutionDecider}/{@code
+ * BuildDecider} split (docs/architecture.md §10). The {@code withXxx} helpers below are
+ * package-private, not private, precisely so those siblings can install what their event already
+ * carries without re-deriving it.
+ */
+public final class Applier {
+
+    private Applier() {
+    }
+
+    public static GameState apply(GameState state, Event event) {
+        GameState next = applyEvent(state, event);
+        return event.rngAfter().map(rng -> withRng(next, rng)).orElse(next);
+    }
+
+    private static GameState applyEvent(GameState state, Event event) {
+        return switch (event) {
+            case Event.OrderPlaced placed -> PlanningApplier.applyOrderPlaced(state, placed);
+            case Event.ExecutionPhaseBegan began -> PlanningApplier.applyExecutionPhaseBegan(state, began);
+            case Event.OrderRevealed revealed -> ExecutionApplier.applyOrderRevealed(state, revealed);
+            case Event.OrderReturned returned -> ExecutionApplier.applyOrderReturned(state, returned);
+            case Event.ExecutionTurnAdvanced advanced -> ExecutionApplier.applyExecutionTurnAdvanced(state, advanced);
+            case Event.EventCardDrawn drawn -> ExecutionApplier.applyEventCardDrawn(state, drawn);
+            case Event.BuildingStarted started -> BuildApplier.applyBuildingStarted(state, started);
+            case Event.BuildStepAdvanced advanced -> BuildApplier.applyBuildStepAdvanced(state, advanced);
+            case Event.WorkersBuilt built -> BuildApplier.applyWorkersBuilt(state, built);
+            case Event.TransportBuilt built -> BuildApplier.applyTransportBuilt(state, built);
+            case Event.UnitBuilt built -> BuildApplier.applyUnitBuilt(state, built);
+            case Event.BaseBuilt built -> BuildApplier.applyBaseBuilt(state, built);
+            case Event.BuildingPurchased purchased -> BuildApplier.applyBuildingPurchased(state, purchased);
+            case Event.ModulePurchased purchased -> BuildApplier.applyModulePurchased(state, purchased);
+            case Event.UnitDestroyed destroyed -> applyUnitDestroyed(state, destroyed);
+            case Event.BaseDestroyed destroyed -> applyBaseDestroyed(state, destroyed);
+            case Event.TransportDestroyed destroyed -> applyTransportDestroyed(state, destroyed);
+            case Event.RegroupingPhaseBegan began -> ExecutionApplier.applyRegroupingPhaseBegan(state, began);
+            case Event.RegroupingStepAdvanced advanced -> ExecutionApplier.applyRegroupingStepAdvanced(state, advanced);
+        };
+    }
+
+    /**
+     * {@code RuleId.UNIT_BG_070}: removes {@code event.unit()} from {@code GameState.units()} —
+     * not tied to any order or {@code Frame}, so nothing else in state changes.
+     */
+    private static GameState applyUnitDestroyed(GameState state, Event.UnitDestroyed event) {
+        return withUnits(state, state.units().minus(event.unit()));
+    }
+
+    /** {@code RuleId.UNIT_BG_070}: removes {@code event.base()} from {@code GameState.bases()}. */
+    private static GameState applyBaseDestroyed(GameState state, Event.BaseDestroyed event) {
+        return withBases(state, state.bases().minus(event.base()));
+    }
+
+    /** {@code RuleId.UNIT_BG_070}: removes {@code event.transport()} from {@code GameState.transports()}. */
+    private static GameState applyTransportDestroyed(GameState state, Event.TransportDestroyed event) {
+        return withTransports(state, state.transports().minus(event.transport()));
+    }
+
+    static GameState withFlow(GameState state, Flow flow) {
+        return new GameState(
+                flow,
+                state.rng(),
+                state.ruleset(),
+                state.players(),
+                state.planets(),
+                state.routes(),
+                state.units(),
+                state.orders(),
+                state.orderStacks(),
+                state.bases(),
+                state.transports(),
+                state.resourceCards(),
+                state.eventCards(),
+                state.eventDeck());
+    }
+
+    static GameState withOrders(GameState state, PMap<OrderId, Order> orders) {
+        return new GameState(
+                state.flow(),
+                state.rng(),
+                state.ruleset(),
+                state.players(),
+                state.planets(),
+                state.routes(),
+                state.units(),
+                orders,
+                state.orderStacks(),
+                state.bases(),
+                state.transports(),
+                state.resourceCards(),
+                state.eventCards(),
+                state.eventDeck());
+    }
+
+    static GameState withOrderStacks(GameState state, PMap<PlanetId, PVector<OrderId>> orderStacks) {
+        return new GameState(
+                state.flow(),
+                state.rng(),
+                state.ruleset(),
+                state.players(),
+                state.planets(),
+                state.routes(),
+                state.units(),
+                state.orders(),
+                orderStacks,
+                state.bases(),
+                state.transports(),
+                state.resourceCards(),
+                state.eventCards(),
+                state.eventDeck());
+    }
+
+    static GameState withPlayers(GameState state, PMap<PlayerId, Player> players) {
+        return new GameState(
+                state.flow(),
+                state.rng(),
+                state.ruleset(),
+                players,
+                state.planets(),
+                state.routes(),
+                state.units(),
+                state.orders(),
+                state.orderStacks(),
+                state.bases(),
+                state.transports(),
+                state.resourceCards(),
+                state.eventCards(),
+                state.eventDeck());
+    }
+
+    static GameState withUnits(GameState state, PMap<UnitId, Unit> units) {
+        return new GameState(
+                state.flow(),
+                state.rng(),
+                state.ruleset(),
+                state.players(),
+                state.planets(),
+                state.routes(),
+                units,
+                state.orders(),
+                state.orderStacks(),
+                state.bases(),
+                state.transports(),
+                state.resourceCards(),
+                state.eventCards(),
+                state.eventDeck());
+    }
+
+    static GameState withBases(GameState state, PMap<BaseId, Base> bases) {
+        return new GameState(
+                state.flow(),
+                state.rng(),
+                state.ruleset(),
+                state.players(),
+                state.planets(),
+                state.routes(),
+                state.units(),
+                state.orders(),
+                state.orderStacks(),
+                bases,
+                state.transports(),
+                state.resourceCards(),
+                state.eventCards(),
+                state.eventDeck());
+    }
+
+    static GameState withTransports(GameState state, PMap<TransportId, Transport> transports) {
+        return new GameState(
+                state.flow(),
+                state.rng(),
+                state.ruleset(),
+                state.players(),
+                state.planets(),
+                state.routes(),
+                state.units(),
+                state.orders(),
+                state.orderStacks(),
+                state.bases(),
+                transports,
+                state.resourceCards(),
+                state.eventCards(),
+                state.eventDeck());
+    }
+
+    static Player withWorkerPool(Player player, WorkerPool pool) {
+        return new Player(
+                player.id(),
+                player.conquestPoints(),
+                pool,
+                player.buildingLevels(),
+                player.moduleCounts(),
+                player.combatCardDrawPile(),
+                player.hand(),
+                player.discardPile(),
+                player.technologyDeck(),
+                player.playAreaTechnologies());
+    }
+
+    static Player withBuildingLevels(Player player, PMap<BuildingType, Integer> buildingLevels) {
+        return new Player(
+                player.id(),
+                player.conquestPoints(),
+                player.workerPool(),
+                buildingLevels,
+                player.moduleCounts(),
+                player.combatCardDrawPile(),
+                player.hand(),
+                player.discardPile(),
+                player.technologyDeck(),
+                player.playAreaTechnologies());
+    }
+
+    static Player withModuleCounts(Player player, PMap<ModuleType, Integer> moduleCounts) {
+        return new Player(
+                player.id(),
+                player.conquestPoints(),
+                player.workerPool(),
+                player.buildingLevels(),
+                moduleCounts,
+                player.combatCardDrawPile(),
+                player.hand(),
+                player.discardPile(),
+                player.technologyDeck(),
+                player.playAreaTechnologies());
+    }
+
+    static GameState withEventCards(GameState state, PMap<EventCardId, EventCard> eventCards) {
+        return new GameState(
+                state.flow(),
+                state.rng(),
+                state.ruleset(),
+                state.players(),
+                state.planets(),
+                state.routes(),
+                state.units(),
+                state.orders(),
+                state.orderStacks(),
+                state.bases(),
+                state.transports(),
+                state.resourceCards(),
+                eventCards,
+                state.eventDeck());
+    }
+
+    static GameState withEventDeck(GameState state, PVector<EventCardId> eventDeck) {
+        return new GameState(
+                state.flow(),
+                state.rng(),
+                state.ruleset(),
+                state.players(),
+                state.planets(),
+                state.routes(),
+                state.units(),
+                state.orders(),
+                state.orderStacks(),
+                state.bases(),
+                state.transports(),
+                state.resourceCards(),
+                state.eventCards(),
+                eventDeck);
+    }
+
+    private static GameState withRng(GameState state, Rng rng) {
+        return new GameState(
+                state.flow(),
+                rng,
+                state.ruleset(),
+                state.players(),
+                state.planets(),
+                state.routes(),
+                state.units(),
+                state.orders(),
+                state.orderStacks(),
+                state.bases(),
+                state.transports(),
+                state.resourceCards(),
+                state.eventCards(),
+                state.eventDeck());
+    }
+}

@@ -170,7 +170,7 @@ public final class ResourcePaymentQuery {
     }
 
     /**
-     * The subset of {@link PaymentOutcome} {@link engine.reduce.ResourcePaymentApplier} can
+     * The subset of {@link PaymentOutcome} {@link engine.reduce.applier.ResourcePaymentApplier} can
      * actually fold. {@link PaymentOutcome#ILLEGAL} has no member here by construction: a caller
      * (eventually {@code Decider.decide}) must classify and refuse an illegal assignment before
      * the applier is ever reached, so the applier's own fold has no illegal case to handle —
@@ -185,7 +185,7 @@ public final class ResourcePaymentQuery {
      * how that assignment classifies. This is the shape a future {@code Event} carries per card
      * (docs/architecture.md §3.1: {@code decide} classifies and the event states the fact; {@code
      * apply} only ever installs what the event already carries) — {@link
-     * engine.reduce.ResourcePaymentApplier} takes a map of these rather than re-classifying.
+     * engine.reduce.applier.ResourcePaymentApplier} takes a map of these rather than re-classifying.
      */
     public record CardPayment(int additionalWorkers, LegalPaymentOutcome outcome) {
     }

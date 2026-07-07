@@ -1,4 +1,4 @@
-package engine.reduce;
+package engine.reduce.decider;
 
 import engine.command.Command;
 import engine.command.Rejection;

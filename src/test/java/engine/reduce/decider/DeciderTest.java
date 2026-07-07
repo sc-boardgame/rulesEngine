@@ -1,4 +1,4 @@
-package engine.reduce;
+package engine.reduce.decider;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -12,7 +12,7 @@ import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.query.ResourcePaymentQuery.LegalPaymentOutcome;
-import engine.reduce.Decider.DecideOutcome;
+import engine.reduce.decider.Decider.DecideOutcome;
 import engine.rules.RuleId;
 import engine.state.BaseId;
 import engine.state.BuildStep;

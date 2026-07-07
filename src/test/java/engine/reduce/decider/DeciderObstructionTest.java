@@ -1,4 +1,4 @@
-package engine.reduce;
+package engine.reduce.decider;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import engine.catalog.CatalogFixtures;
 import engine.command.Command;
 import engine.event.Event;
-import engine.reduce.Decider.DecideOutcome;
+import engine.reduce.decider.Decider.DecideOutcome;
 import engine.state.EventCardId;
 import engine.state.GameState;
 import engine.state.GameStateFixtures;

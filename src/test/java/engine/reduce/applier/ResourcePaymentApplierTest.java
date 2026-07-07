@@ -1,4 +1,4 @@
-package engine.reduce;
+package engine.reduce.applier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;

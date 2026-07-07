@@ -1,4 +1,4 @@
-package engine.reduce;
+package engine.reduce.applier;
 
 import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.query.ResourcePaymentQuery.LegalPaymentOutcome;
@@ -21,7 +21,7 @@ import org.pcollections.PVector;
  * on {@link Applier} itself — {@code Applier}'s own contract is one public method per
  * {@code Event} case, and this primitive folds no event of its own (M4.1 adds none per
  * {@code docs/plans/m4-build-order-plan.md}'s scope boundary). It exists to be called from inside a future
- * real construction command's event fold (M4.5), the same way {@link Applier#applyOrderReturned}
+ * real construction command's event fold (M4.5), the same way {@link ExecutionApplier#applyOrderReturned}
  * already does its own mechanical order-removal bookkeeping.
  *
  * <p>Takes each card's payment as an already-decided {@link CardPayment} — a future

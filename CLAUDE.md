@@ -208,8 +208,12 @@ src/main/java/
                    lives here too — docs/architecture.md §11
     command/       sealed Command hierarchy + typed Rejection
     event/         sealed Event hierarchy (the deltas)
-    reduce/        Decider (decide: rule evaluation -> events|rejection) + Applier (apply: the
-                   deterministic event fold -> state) + per-phase/step/frame handlers
+    reduce/
+      decider/     Decider (decide: rule evaluation -> events|rejection) + one per-phase sibling
+                   per Frame-producing phase (PlanningDecider, ExecutionDecider, BuildDecider)
+      applier/     Applier (apply: the deterministic event fold -> state) + one per-phase sibling
+                   mirroring decider/ (PlanningApplier, ExecutionApplier, BuildApplier), plus
+                   ResourcePaymentApplier (a shared fold primitive, not tied to one phase)
     rules/         pure predicates & value calculators (return typed results, cite rule IDs)
     query/         pure reads: adjacency, control, legal targets, order-placement legality
     effect/        hook points + card/keyword/module handler registry

@@ -874,8 +874,12 @@ src/main/java/
                    — §11
     command/       sealed Command hierarchy + typed Rejection
     event/         sealed Event hierarchy (the deltas)
-    reduce/        Decider (decide: rule evaluation -> events|rejection) + Applier (apply: the
-                   deterministic event fold -> state) + per-phase/step/frame handlers (§3.1, §5)
+    reduce/
+      decider/     Decider (decide: rule evaluation -> events|rejection) + one per-phase sibling
+                   per Frame-producing phase (PlanningDecider, ExecutionDecider, BuildDecider) (§3.1, §5)
+      applier/     Applier (apply: the deterministic event fold -> state) + one per-phase sibling
+                   mirroring decider/ (PlanningApplier, ExecutionApplier, BuildApplier), plus
+                   ResourcePaymentApplier (a shared fold primitive, not tied to one phase)
     rules/         pure predicates & value calculators (return typed results, cite rule IDs)
     query/         pure reads: adjacency, control, legal targets, order-placement legality
     effect/        hook points + card/keyword/module handler registry
@@ -889,7 +893,9 @@ Dependency direction: `reduce` depends on `rules`, `query`, `effect`, and `catal
 `query` depend only on `state` and `catalog`; `effect` handlers depend on `state` + `catalog` +
 `query` + `rules`. Nothing depends on `persistence` or `view` except the facade. Entities never
 depend on anything (pure data); `catalog` depends on nothing but is depended on by everything
-that needs a printed fact.
+that needs a printed fact. Within `reduce`, the dependency runs one way only: `reduce.decider`
+depends on `reduce.applier` (`Decider`'s obstruction cascade folds locally through `Applier.apply`
+to check who becomes current next — see §3.1); `reduce.applier` never depends on `reduce.decider`.
 
 ---
 

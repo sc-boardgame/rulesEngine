@@ -1,4 +1,4 @@
-package engine.reduce;
+package engine.reduce.decider;
 
 import engine.catalog.BuildingDef;
 import engine.catalog.Catalog;

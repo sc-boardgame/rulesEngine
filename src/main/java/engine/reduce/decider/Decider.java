@@ -1,10 +1,11 @@
-package engine.reduce;
+package engine.reduce.decider;
 
 import engine.catalog.Catalog;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.ExecutionTurnQuery;
+import engine.reduce.applier.Applier;
 import engine.rules.RuleId;
 import engine.state.Base;
 import engine.state.EventCardId;

@@ -1,4 +1,4 @@
-package engine.reduce;
+package engine.reduce.applier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -43,7 +43,7 @@ import org.pcollections.TreePVector;
 /**
  * Apply-fold tests (CLAUDE.md layered tests, docs/architecture.md §3.1): given a state and an event,
  * {@link Applier#apply} produces exactly the expected next state, independent of whether {@link
- * Decider#decide} would ever legally produce that event. Covers {@code Applier}'s ownership of
+ * engine.reduce.decider.Decider#decide} would ever legally produce that event. Covers {@code Applier}'s ownership of
  * every push/pop/rewrite of the {@code Flow} stack for {@code OrderPlaced} ({@code PLAN-BG-010}/
  * {@code PLAN-BG-020}).
  */
