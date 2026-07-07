@@ -16,6 +16,7 @@ public final class GameStateFixtures {
 
     public static final PlayerId KERRIGAN = new PlayerId("kerrigan");
     public static final PlayerId RAYNOR = new PlayerId("raynor");
+    public static final PlayerId TASSADAR = new PlayerId("tassadar");
 
     /** {@link PlanetId} shares {@link engine.catalog.PlanetDefId}'s printed-name namespace. */
     public static final PlanetId CHAR = new PlanetId(CatalogFixtures.CHAR.name());
@@ -92,6 +93,129 @@ public final class GameStateFixtures {
             builder.order(new OrderId(RAYNOR, OrderType.BUILD, false, i), TARSONIS);
         }
         return builder.build();
+    }
+
+    /**
+     * A two-player Execution-Phase snapshot (M4.7, {@code EXEC-BG-070}) built for a single
+     * obstruction that resolves without cascading further: CHAR's order stack, bottom-to-top, is
+     * {@code [RAYNOR's order, KERRIGAN's BUILD order, KERRIGAN's MOBILIZE order]} — Kerrigan's
+     * MOBILIZE order (top, already revealed) is the one under test. Executing it returns and pops
+     * only that top order, exposing Kerrigan's own BUILD order as CHAR's new top — leaving
+     * Raynor's order still buried, so Raynor reads as obstructed the instant the turn cursor
+     * reaches him, and the forced draw's turn-advance then lands back on Kerrigan (whose BUILD
+     * order is CHAR's top, not obstructed).
+     */
+    public static GameState twoPlayerExecutionPhaseWithSingleObstruction() {
+        OrderId raynorOrder = new OrderId(RAYNOR, OrderType.BUILD, false, 0);
+        OrderId kerriganBuild = new OrderId(KERRIGAN, OrderType.BUILD, false, 0);
+        OrderId kerriganMobilize = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        return baseTwoPlayerSetup()
+                .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(kerriganMobilize)))
+                .order(raynorOrder, CHAR)
+                .order(kerriganBuild, CHAR)
+                .order(kerriganMobilize, CHAR)
+                .eventDeck(new EventCardId(10), new EventCardId(11))
+                .build();
+    }
+
+    /**
+     * A three-player Execution-Phase snapshot (M4.7) with Raynor and Tassadar both obstructed on
+     * CHAR behind Kerrigan's two orders — {@code turnOrder} is {@code [KERRIGAN, RAYNOR,
+     * TASSADAR]}, and CHAR's stack, bottom-to-top, is {@code [Raynor's order, Tassadar's order,
+     * Kerrigan's BUILD order, Kerrigan's MOBILIZE order]}. Kerrigan's MOBILIZE order (top, already
+     * revealed) is the one under test: executing it exposes Kerrigan's own BUILD order as the new
+     * top, so both Raynor and Tassadar stay buried — a chain of two consecutively-obstructed
+     * players resolving within one {@code Decider.decide} call before landing back on Kerrigan.
+     */
+    public static GameState threePlayerExecutionPhaseWithConsecutiveObstruction() {
+        OrderId raynorOrder = new OrderId(RAYNOR, OrderType.BUILD, false, 0);
+        OrderId tassadarOrder = new OrderId(TASSADAR, OrderType.BUILD, false, 0);
+        OrderId kerriganBuild = new OrderId(KERRIGAN, OrderType.BUILD, false, 0);
+        OrderId kerriganMobilize = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        return new GameStateBuilder()
+                .round(1)
+                .firstPlayer(KERRIGAN)
+                .turnOrder(KERRIGAN, RAYNOR, TASSADAR)
+                .seed(42L)
+                .player(minimalPlayer(KERRIGAN))
+                .player(minimalPlayer(RAYNOR))
+                .player(minimalPlayer(TASSADAR))
+                .planet(CHAR, 3)
+                .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(kerriganMobilize)))
+                .order(raynorOrder, CHAR)
+                .order(tassadarOrder, CHAR)
+                .order(kerriganBuild, CHAR)
+                .order(kerriganMobilize, CHAR)
+                .eventDeck(new EventCardId(10), new EventCardId(11), new EventCardId(12))
+                .build();
+    }
+
+    /**
+     * A three-player Execution-Phase snapshot (M4.7) mixing one obstructed player with one who has
+     * already executed all four of his orders ({@code EXEC-BG-080}) — {@code turnOrder} is
+     * {@code [KERRIGAN, RAYNOR, TASSADAR]}; Raynor has no orders left anywhere (finished); CHAR's
+     * stack, bottom-to-top, is {@code [Tassadar's order, Kerrigan's BUILD order]}; TARSONIS's stack
+     * is just {@code [Kerrigan's MOBILIZE order]} (top, already revealed, the one under test).
+     * Executing Kerrigan's MOBILIZE order returns it and hands the turn to whoever's next: Raynor
+     * is skipped silently ({@code nextTurn}'s own zero-orders filter, not the obstruction cascade),
+     * landing on Tassadar, who reads as obstructed (his order stays buried under Kerrigan's BUILD
+     * order on CHAR) and is forced to draw before the turn finally lands back on Kerrigan.
+     */
+    public static GameState threePlayerExecutionPhaseMixedWithFinishedPlayer() {
+        OrderId tassadarOrder = new OrderId(TASSADAR, OrderType.BUILD, false, 0);
+        OrderId kerriganBuild = new OrderId(KERRIGAN, OrderType.BUILD, false, 0);
+        OrderId kerriganMobilize = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        return new GameStateBuilder()
+                .round(1)
+                .firstPlayer(KERRIGAN)
+                .turnOrder(KERRIGAN, RAYNOR, TASSADAR)
+                .seed(42L)
+                .player(minimalPlayer(KERRIGAN))
+                .player(minimalPlayer(RAYNOR))
+                .player(minimalPlayer(TASSADAR))
+                .planet(CHAR, 3)
+                .planet(TARSONIS, 4)
+                .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(kerriganMobilize)))
+                .order(tassadarOrder, CHAR)
+                .order(kerriganBuild, CHAR)
+                .order(kerriganMobilize, TARSONIS)
+                .eventDeck(new EventCardId(10), new EventCardId(11))
+                .build();
+    }
+
+    /**
+     * A two-player round-start snapshot (M4.7) one placement away from Execution beginning, with
+     * every one of the round's other seven orders already stacked on the single planet CHAR,
+     * alternating owners: bottom-to-top, {@code [K1, R1, K2, R2, K3, R3, K4]} — so Kerrigan
+     * ({@code turnOrder}'s first player) has all four of his orders buried the instant Raynor's
+     * eighth and last placement (also on CHAR) begins the Execution Phase, obstructing the very
+     * first player from turn one.
+     */
+    public static GameState twoPlayerRoundStartWithFirstPlayerObstructedAtRoundEnd() {
+        GameStateBuilder builder = baseTwoPlayerSetup()
+                .stack(new Frame.PlanningFrame(TreePVector.from(List.of(RAYNOR))))
+                .order(new OrderId(KERRIGAN, OrderType.BUILD, false, 0), CHAR)
+                .order(new OrderId(RAYNOR, OrderType.BUILD, false, 0), CHAR)
+                .order(new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0), CHAR)
+                .order(new OrderId(RAYNOR, OrderType.MOBILIZE, false, 0), CHAR)
+                .order(new OrderId(KERRIGAN, OrderType.RESEARCH, false, 0), CHAR)
+                .order(new OrderId(RAYNOR, OrderType.RESEARCH, false, 0), CHAR)
+                .order(new OrderId(KERRIGAN, OrderType.BUILD, false, 1), CHAR);
+        return builder.build();
+    }
+
+    /** A bare-minimum {@link Player} for M4.7 obstruction fixtures, where no resource payment is exercised. */
+    private static Player minimalPlayer(PlayerId id) {
+        return new Player(
+                id, 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()),
+                HashTreePMap.empty(),
+                HashTreePMap.empty(),
+                TreePVector.empty(),
+                HashTreePSet.empty(),
+                HashTreePSet.empty(),
+                HashTreePSet.empty(),
+                HashTreePSet.empty());
     }
 
     private static GameStateBuilder twoPlayerExecutionPhaseBuilder(Optional<OrderId> revealed) {

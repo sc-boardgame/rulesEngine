@@ -15,6 +15,7 @@ import engine.event.Event;
 import engine.rules.RuleId;
 import engine.state.BaseId;
 import engine.state.BuildStep;
+import engine.state.EventCardLocation;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
@@ -474,6 +475,43 @@ class EngineTest {
         assertFalse(next.units().containsKey(zergling), "the unit is gone from state");
         assertEquals(stackBefore, next.flow().stack().get(0), "the open BuildFrame is untouched");
         assertEquals(8, next.orders().size(), "no order was revealed, executed, or returned");
+    }
+
+    /**
+     * M4.7's exit criterion, end to end through the real facade ({@code EXEC-BG-070}, composing
+     * with the already-implemented {@code EXEC-BG-080}): a chain of two consecutively-obstructed
+     * players (Raynor, then Tassadar) is drawn past automatically, with no command from any
+     * client, folding all the way through {@code Applier} rather than only asserting the decided
+     * event list — both drawn cards land face-down in {@code eventCards} at
+     * {@code EventCardLocation.DrawnUnread}, both planets' order stacks reflect the single real
+     * return, and the turn cursor ends up back on Kerrigan.
+     */
+    @Test
+    void aChainOfObstructedPlayersIsDrawnPastAutomaticallyThroughTheRealFacade() {
+        PlayerId kerrigan = GameStateFixtures.KERRIGAN;
+        PlayerId raynor = GameStateFixtures.RAYNOR;
+        PlayerId tassadar = GameStateFixtures.TASSADAR;
+        GameState state = GameStateFixtures.threePlayerExecutionPhaseWithConsecutiveObstruction();
+        OrderId kerriganMobilize = new OrderId(kerrigan, OrderType.MOBILIZE, false, 0);
+
+        ReduceResult.Reduced reduced = assertInstanceOf(ReduceResult.Reduced.class,
+                engine.reduce(state, new Command.ExecuteOrder(kerrigan, kerriganMobilize)));
+
+        assertEquals(6, reduced.events().size(),
+                "OrderReturned + 2x(EventCardDrawn, ExecutionTurnAdvanced) + the command's own ExecutionTurnAdvanced");
+        GameState next = reduced.state();
+        Frame.ExecutionFrame executionFrame = assertInstanceOf(Frame.ExecutionFrame.class, next.flow().stack().get(0));
+        assertEquals(kerrigan, executionFrame.current(), "the cascade lands back on the only non-obstructed player");
+        assertTrue(next.eventCards().values().stream()
+                        .anyMatch(card -> card.location() instanceof EventCardLocation.DrawnUnread drawn
+                                && drawn.player().equals(raynor)),
+                "Raynor's forced draw was filed face-down");
+        assertTrue(next.eventCards().values().stream()
+                        .anyMatch(card -> card.location() instanceof EventCardLocation.DrawnUnread drawn
+                                && drawn.player().equals(tassadar)),
+                "Tassadar's forced draw was filed face-down");
+        assertFalse(next.orders().containsKey(kerriganMobilize), "the one real execution actually returned its token");
+        assertEquals(3, next.orders().size(), "Raynor's and Tassadar's buried orders are untouched by the cascade");
     }
 
     private static List<PlayerId> ownersOf(GameState state, PlanetId planet) {

@@ -44,18 +44,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * destruction, {@code UNIT-BG-070}, via {@code Command.DestroyUnit}/{@code DestroyBase}/{@code
  * DestroyTransport}; {@code UNIT-BG-050}/{@code 060} (physical component-count limits) and the
  * battle exclusion (no {@code Frame.BattleFrame} exists until M8) stay deliberately unimplemented,
- * same documented-gap treatment - see {@code Command.DestroyUnit}'s Javadoc.
+ * same documented-gap treatment - see {@code Command.DestroyUnit}'s Javadoc. M4.7
+ * (m4-build-order-plan.md) restores {@code EXEC-BG-070} (obstruction) for good: a command-less,
+ * engine-driven cascade resolved entirely inside {@code Decider.decide}'s one dispatcher seam
+ * (architecture.md §3.1's cascade mechanism, its first real trigger), via the restored
+ * {@code engine.query.ExecutionTurnQuery#isObstructed}.
  */
 class RuleCoverageReportTest {
 
-    /** Exactly what M3 + M4.1 + M4.2 + M4.3 + M4.4 + M4.5 + M4.6 (post-correction) implement and test. */
+    /** Exactly what M3 + M4.1 + M4.2 + M4.3 + M4.4 + M4.5 + M4.6 + M4.7 (post-correction) implement and test. */
     private static final Set<String> IMPLEMENTED_RULES = Set.of(
             "CORE-BG-030", "CORE-BG-050",
             "PLAN-BG-010", "PLAN-BG-015", "PLAN-BG-020", "PLAN-BG-030", "PLAN-BG-040",
             "PLAN-BG-050", "PLAN-BG-060", "PLAN-BG-080",
             "RND-BG-030", "RND-BG-040",
             "EXEC-BG-010", "EXEC-BG-020", "EXEC-BG-030", "EXEC-BG-040", "EXEC-BG-050",
-            "EXEC-BG-060", "EXEC-BG-080",
+            "EXEC-BG-060", "EXEC-BG-070", "EXEC-BG-080",
             "CORE-BG-100", "CORE-BG-110", "CORE-BG-120", "CORE-BG-130", "CORE-BG-140", "CORE-BG-150",
             "RES-BG-010", "RES-BG-020", "RES-BG-030", "RES-BG-040", "RES-BG-050",
             "RES-BG-060", "RES-BG-070", "RES-BG-080", "RES-BG-090", "RES-BG-100",
@@ -65,7 +69,7 @@ class RuleCoverageReportTest {
             "UNIT-BG-030", "MOD-BG-020", "UNIT-BG-070");
 
     @Test
-    void m3AndM41AndM42AndM43AndM44AndM45AndM46RulesAreImplementedAndTestedAndNothingElseIsYet() {
+    void m3ThroughM47RulesAreImplementedAndTestedAndNothingElseIsYet() {
         RuleCoverageReport.Coverage coverage = RuleCoverageReport.compute();
 
         assertEquals(346, coverage.total());
