@@ -1,0 +1,154 @@
+package engine.view;
+
+import engine.catalog.BuildingDefId;
+import engine.catalog.ModuleDefId;
+import engine.query.ResourcePaymentQuery.CardPayment;
+import engine.state.BaseId;
+import engine.state.BuildStep;
+import engine.state.BuildingType;
+import engine.state.OrderType;
+import engine.state.PlanetId;
+import engine.state.PlayerId;
+import engine.state.RegroupingStep;
+import engine.state.ResourceCardId;
+import engine.state.RouteId;
+import engine.state.TransportId;
+import engine.state.UnitId;
+import java.util.Map;
+
+/**
+ * The redacted, client-facing shape of an {@link engine.event.Event} — what a specific viewer is
+ * allowed to see, produced by {@link EventRedactor} (docs/architecture.md §6). Distinct from
+ * {@code Event} itself so the domain event stays a genuine, full-fidelity fact (replayable,
+ * usable by {@code Applier}) while the wire representation carries only what the current viewer
+ * may know.
+ */
+public sealed interface RedactedEvent {
+
+    /**
+     * {@code PLAN-BG-060}: only the owner is public, for every viewer; stack position is public
+     * too but implicit in list order (see {@code PlayerView.orderStacks}), not a field here.
+     */
+    record OrderPlaced(PlayerId owner, PlanetId planet) implements RedactedEvent {
+    }
+
+    /**
+     * {@code EXEC-BG-030}: revealing an order makes {@code owner}, {@code type}, and
+     * {@code planet} all public for every viewer, unlike a face-down {@code OrderPlaced} — even
+     * when the order goes on to be discarded via the voluntary Event-card option rather than
+     * genuinely executed ({@code EXEC-BG-050}'s "instead of executing a <em>revealed</em> order's
+     * ability").
+     */
+    record OrderRevealed(PlayerId owner, OrderType type, PlanetId planet) implements RedactedEvent {
+    }
+
+    /**
+     * {@code EXEC-BG-030}/{@code EXEC-BG-050}: an order's token returns to its owner's play area —
+     * {@code owner} and {@code planet} are public; the type was already made public by the
+     * preceding {@code RedactedEvent.OrderRevealed}, so this doesn't restate it.
+     */
+    record OrderReturned(PlayerId owner, PlanetId planet) implements RedactedEvent {
+    }
+
+    /**
+     * {@code EXEC-BG-010}: whose turn it is to execute first is always public for every viewer.
+     */
+    record ExecutionPhaseBegan(PlayerId firstPlayer) implements RedactedEvent {
+    }
+
+    /**
+     * {@code EXEC-BG-010}/{@code EXEC-BG-080}: the Execution Phase's turn cursor moving to
+     * {@code next} is always public for every viewer — shared by every way an order's turn
+     * concludes.
+     */
+    record ExecutionTurnAdvanced(PlayerId next) implements RedactedEvent {
+    }
+
+    /**
+     * {@code EXEC-BG-060}: a drawn Event card is opaque to every viewer, including {@code player}
+     * himself — the second structurally distinct kind of hidden information after the face-down
+     * {@code OrderPlaced}. Only which card was drawn is hidden here; whether an order was
+     * forfeited to draw it is a separate, already-public fact carried by
+     * {@code RedactedEvent.OrderRevealed}/{@code OrderReturned} when present.
+     */
+    record EventCardDrawn(PlayerId player) implements RedactedEvent {
+    }
+
+    /**
+     * {@code BLD-BG-020}: committing to execute a Build order and opening its {@code
+     * Frame.BuildFrame} is a public act, always at {@code step}'s first reachable sub-step —
+     * {@code owner} and {@code planet} were already made public by the preceding
+     * {@code RedactedEvent.OrderRevealed}.
+     */
+    record BuildingStarted(PlayerId owner, PlanetId planet, BuildStep step) implements RedactedEvent {
+    }
+
+    /** {@code BLD-BG-030}: the open Build order's sub-step cursor advancing is always public. */
+    record BuildStepAdvanced(PlayerId owner, BuildStep step) implements RedactedEvent {
+    }
+
+    /**
+     * {@code BLD-BG-080}: building workers is fully public, including {@code payments} — worker-
+     * to-Resource-card assignment has no hidden component ({@code RES-BG-*}), so a viewer needs
+     * the per-card outcome to correctly update its own copy of {@code WorkerPool}/{@code Planet}
+     * depletion without re-deriving the payment rule itself (docs/architecture.md §6: a client "stays
+     * current by consuming redacted event deltas," not by re-polling {@code viewFor}).
+     */
+    record WorkersBuilt(PlayerId owner, int count, Map<ResourceCardId, CardPayment> payments)
+            implements RedactedEvent {
+    }
+
+    /** {@code BLD-BG-090}/{@code BLD-BG-100}: building a transport is fully public. */
+    record TransportBuilt(
+            PlayerId owner, TransportId transport, RouteId route, Map<ResourceCardId, CardPayment> payments)
+            implements RedactedEvent {
+    }
+
+    /**
+     * {@code BLD-BG-110}: building a unit is fully public — {@code unitsBuiltThisOrder} lets a
+     * viewer track the order's running tally against {@code RuleId.UNIT_BG_030}'s build limit
+     * without re-deriving it.
+     */
+    record UnitBuilt(
+            PlayerId owner, UnitId unit, PlanetId planet, int areaIndex, int unitsBuiltThisOrder,
+            Map<ResourceCardId, CardPayment> payments)
+            implements RedactedEvent {
+    }
+
+    /** {@code BLD-BG-120}: building a base is fully public. */
+    record BaseBuilt(PlayerId owner, BaseId base, PlanetId planet, int areaIndex, Map<ResourceCardId, CardPayment> payments)
+            implements RedactedEvent {
+    }
+
+    /** {@code BLD-BG-150}/{@code BLD-BG-160}: purchasing a building is fully public. */
+    record BuildingPurchased(
+            PlayerId owner, BuildingDefId building, BuildingType track, int level,
+            Map<ResourceCardId, CardPayment> payments)
+            implements RedactedEvent {
+    }
+
+    /** {@code BLD-BG-150}: purchasing a module is fully public. */
+    record ModulePurchased(PlayerId owner, ModuleDefId module, Map<ResourceCardId, CardPayment> payments)
+            implements RedactedEvent {
+    }
+
+    /** {@code UNIT-BG-070}: voluntarily destroying a unit is fully public. */
+    record UnitDestroyed(PlayerId player, UnitId unit) implements RedactedEvent {
+    }
+
+    /** {@code UNIT-BG-070}: voluntarily destroying a base is fully public. */
+    record BaseDestroyed(PlayerId player, BaseId base) implements RedactedEvent {
+    }
+
+    /** {@code UNIT-BG-070}: voluntarily destroying a transport is fully public. */
+    record TransportDestroyed(PlayerId player, TransportId transport) implements RedactedEvent {
+    }
+
+    /** {@code RND-BG-020}: the Execution Phase ending and the Regrouping Phase beginning is always public. */
+    record RegroupingPhaseBegan() implements RedactedEvent {
+    }
+
+    /** {@code REGR-BG-010}: the Regrouping Phase's step cursor advancing is always public. */
+    record RegroupingStepAdvanced(RegroupingStep step) implements RedactedEvent {
+    }
+}

@@ -1,0 +1,134 @@
+package engine.rules;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Tests the coverage dashboard's core logic directly (not only via {@code main}/exit code), per
+ * CLAUDE.md "Rule-ID traceability". M3 (docs/implementation-plan.md) is the first milestone to move
+ * the dashboard off zero: the Planning Phase's {@code PLAN-BG-*} rules plus the
+ * {@code CORE-BG-030}/{@code CORE-BG-050} presence/adjacency predicates they depend on.
+ * {@code PLAN-BG-015} (the fixed per-type order-token supply) was added post-M3, correcting a
+ * gap in M3's original order-placement enforcement. M4.2 (docs/plans/m4-build-order-plan.md) adds the
+ * Execution Phase's {@code EXEC-BG-*} turn-taking rules plus the {@code RND-BG-030}/{@code
+ * RND-BG-040} phase-gating checks {@code Decider} needed once both a {@code PlanningFrame} and an
+ * {@code ExecutionFrame} shape exist. M4.1 (docs/plans/m4-build-order-plan.md) adds the resource-payment
+ * core: {@code RES-BG-010}…{@code 100} and the Resource-card definitions {@code CORE-BG-100}…
+ * {@code 150}, via {@code ResourcePaymentQuery}/{@code ResourcePaymentApplier}. M4.3
+ * (docs/plans/m4-build-order-plan.md) adds the Event-card option: {@code EXEC-BG-050} (voluntary draw
+ * instead of executing) and {@code EXEC-BG-060} (the drawn card's secrecy), via {@code
+ * Command.RevealOrder}/{@code Command.TakeEventCardOption}/{@code Event.EventCardDrawn}.
+ * {@code EXEC-BG-070} (obstruction) was implemented and then deliberately dropped again in the
+ * M4.3 correction that split {@code Command.RevealOrder} out of {@code ExecuteOrder}/{@code
+ * TakeEventCardOption} — a real architecture change (permitting command-less, engine-driven
+ * turns) that's deferred to its own sub-milestone, M4.7 (docs/plans/m4-build-order-plan.md). M4.4
+ * (docs/plans/m4-build-order-plan.md) adds the Build order's 3 fixed sub-steps: {@code BLD-BG-010}…
+ * {@code 070}, via {@code Frame.BuildFrame}, {@code Command.PassBuildStep}, and
+ * {@code engine.query.BuildOrderQuery}'s per-step reachability predicates. M4.5
+ * (docs/plans/m4-build-order-plan.md) adds real construction/purchase content: {@code BLD-BG-080}…
+ * {@code 160} and the stubbed unit build limit {@code UNIT-BG-030} (plus, as a side effect of
+ * that stub's formula, the Supply module's build-limit bump {@code MOD-BG-020}), via the five new
+ * construction commands joining M4.1's payment primitive with M4.4's frame. {@code
+ * UNIT-BG-010}/{@code 020} (real per-area unit limits) and {@code UNIT-BG-040}/{@code 080}
+ * (faction-gated unit types, Zerg's build-limit alternative) stay deliberately unimplemented —
+ * documented gaps (missing catalog data, missing faction identity), not silent omissions; see
+ * {@code engine.query.ConstructionQuery}'s Javadoc. M4.6 (docs/plans/m4-build-order-plan.md) adds voluntary
+ * destruction, {@code UNIT-BG-070}, via {@code Command.DestroyUnit}/{@code DestroyBase}/{@code
+ * DestroyTransport}; {@code UNIT-BG-050}/{@code 060} (physical component-count limits) and the
+ * battle exclusion (no {@code Frame.BattleFrame} exists until M8) stay deliberately unimplemented,
+ * same documented-gap treatment - see {@code Command.DestroyUnit}'s Javadoc. M4.7
+ * (docs/plans/m4-build-order-plan.md) restores {@code EXEC-BG-070} (obstruction) for good: a command-less,
+ * engine-driven cascade resolved entirely inside {@code Decider.decide}'s one dispatcher seam
+ * (docs/architecture.md §3.1's cascade mechanism, its first real trigger), via the restored
+ * {@code engine.query.ExecutionTurnQuery#isObstructed}. M5.2 (docs/plans/m5-regrouping-plan.md) adds the
+ * Execution→Regrouping phase transition ({@code REGR-BG-010}, the phase-transition half of
+ * {@code RND-BG-020}) via {@code Event.RegroupingPhaseBegan}/{@code Frame.RegroupingFrame}
+ * (content-free: the ten-step cursor exists, but no step has real content until M5.3+), plus
+ * {@code Frame.GameOverFrame}'s refuse-everything dispatch guard ({@code WIN-BG-010}, {@code
+ * Rejection.GameOver}) and the {@code VictoryKind}-to-rule mapping it cites for each of the three
+ * kinds the guard can already name ({@code WIN-BG-020}/{@code 070}/{@code 080}) — even though
+ * nothing yet pushes {@code Frame.GameOverFrame} for real (that's M5.4/M5.5/M5.7).
+ */
+class RuleCoverageReportTest {
+
+    /** Exactly what M3 + M4.1 + M4.2 + M4.3 + M4.4 + M4.5 + M4.6 + M4.7 + M5.2 implement and test. */
+    private static final Set<String> IMPLEMENTED_RULES = Set.of(
+            "CORE-BG-030", "CORE-BG-050",
+            "PLAN-BG-010", "PLAN-BG-015", "PLAN-BG-020", "PLAN-BG-030", "PLAN-BG-040",
+            "PLAN-BG-050", "PLAN-BG-060", "PLAN-BG-080",
+            "RND-BG-020", "RND-BG-030", "RND-BG-040",
+            "EXEC-BG-010", "EXEC-BG-020", "EXEC-BG-030", "EXEC-BG-040", "EXEC-BG-050",
+            "EXEC-BG-060", "EXEC-BG-070", "EXEC-BG-080",
+            "CORE-BG-100", "CORE-BG-110", "CORE-BG-120", "CORE-BG-130", "CORE-BG-140", "CORE-BG-150",
+            "RES-BG-010", "RES-BG-020", "RES-BG-030", "RES-BG-040", "RES-BG-050",
+            "RES-BG-060", "RES-BG-070", "RES-BG-080", "RES-BG-090", "RES-BG-100",
+            "BLD-BG-010", "BLD-BG-020", "BLD-BG-030", "BLD-BG-040", "BLD-BG-050",
+            "BLD-BG-060", "BLD-BG-070", "BLD-BG-080", "BLD-BG-090", "BLD-BG-100",
+            "BLD-BG-110", "BLD-BG-120", "BLD-BG-130", "BLD-BG-140", "BLD-BG-150", "BLD-BG-160",
+            "UNIT-BG-030", "MOD-BG-020", "UNIT-BG-070",
+            "REGR-BG-010", "WIN-BG-010", "WIN-BG-020", "WIN-BG-070", "WIN-BG-080");
+
+    @Test
+    void m3ThroughM52RulesAreImplementedAndTestedAndNothingElseIsYet() {
+        RuleCoverageReport.Coverage coverage = RuleCoverageReport.compute();
+
+        assertEquals(346, coverage.total());
+        assertEquals(IMPLEMENTED_RULES, coverage.implementedIds());
+        assertEquals(IMPLEMENTED_RULES, coverage.testedIds());
+        assertEquals(346 - IMPLEMENTED_RULES.size(), coverage.unimplementedCount());
+    }
+
+    @Test
+    void enumAndReferenceFileAreInParity() {
+        RuleCoverageReport.Coverage coverage = RuleCoverageReport.compute();
+        Set<String> problems = RuleCoverageReport.checkParity(coverage.allRules());
+        assertTrue(problems.isEmpty(), () -> "parity problems: " + problems);
+    }
+
+    /**
+     * Proves the scanner actually finds {@code RuleId.<CONST>} tokens (so the dashboard isn't
+     * silently always-zero) by pointing it at a small in-memory/temp source snippet — entirely
+     * separate from the real {@code src/main/java}/{@code src/test/java} trees, so this doesn't
+     * affect the "everything unimplemented" assertion above.
+     */
+    @Test
+    void scannerFindsRuleIdTokensInASourceSnippet(@TempDir Path tempDir) throws IOException {
+        Path snippet = tempDir.resolve("SomeHandler.java");
+        Files.writeString(snippet, """
+                package example;
+
+                class SomeHandler {
+                    void handle() {
+                        if (!condition()) {
+                            reject(RuleId.CORE_BG_010);
+                        }
+                    }
+
+                    private boolean condition() { return true; }
+                    private void reject(Object id) { }
+                }
+                """);
+
+        Set<String> found = RuleCoverageReport.scanReferences(tempDir, Set.of());
+
+        assertTrue(found.contains("CORE_BG_010"));
+    }
+
+    @Test
+    void scannerIgnoresExcludedFiles(@TempDir Path tempDir) throws IOException {
+        Path snippet = tempDir.resolve("Excluded.java");
+        Files.writeString(snippet, "class Excluded { Object x = RuleId.CORE_BG_010; }");
+
+        Set<String> found = RuleCoverageReport.scanReferences(tempDir, Set.of("Excluded.java"));
+
+        assertTrue(found.isEmpty());
+    }
+}

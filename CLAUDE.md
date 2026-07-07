@@ -16,20 +16,20 @@ exists yet.
 
 The design is already worked out in depth. Do not re-derive it — read the source of truth:
 
-- **`reference/rules.md`** — every hard rule, restated concisely and **ID-tagged**
+- **`docs/rules.md`** — every hard rule, restated concisely and **ID-tagged**
   (`PLAN-BG-040`, `BTL-BG-010`, …). ~200 atomic, individually-enforceable rules. This is the
   **completeness checklist** the whole project is measured against. Base game is captured now;
   Brood War (`-BW-`) rules interleave into the same file with explicit supersede/replace
   semantics (a struck-through `-BG-` ID points to its `-BW-` replacement; both texts are kept).
-- **`architecture.md`** — *what* the engine is: the state model, the `Engine` facade, the flow
+- **`docs/architecture.md`** — *what* the engine is: the state model, the `Engine` facade, the flow
   machine, the view projector, the effect/hook system, persistence. Rule IDs are cited
   throughout and should be cited from code and tests the same way.
-- **`implementation-plan.md`** — *what to build first, in what order, and why*: milestones
+- **`docs/implementation-plan.md`** — *what to build first, in what order, and why*: milestones
   M0–M13, walking-skeleton-first. **This is the roadmap — consult it to know what milestone
   we're in and what's in/out of scope for the current work.**
 
 When a design question comes up, the answer is very likely already in one of these three. Cite
-the relevant section (e.g. "`architecture.md §5`") rather than inventing a new approach.
+the relevant section (e.g. "`docs/architecture.md §5`") rather than inventing a new approach.
 
 ## Current status
 
@@ -37,12 +37,12 @@ the relevant section (e.g. "`architecture.md §5`") rather than inventing a new 
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
-  `CatalogExporter`, and the `GameStateBuilder` test fixture. See `architecture.md §4`/`§11`.
+  `CatalogExporter`, and the `GameStateBuilder` test fixture. See `docs/architecture.md §4`/`§11`.
 - **M2** — `Engine` facade, the `Decider.decide`/`Applier.apply` split, and the flow stack proven
-  end-to-end on a trivial `Pass` order. See `architecture.md §3.1`/`§5`.
+  end-to-end on a trivial `Pass` order. See `docs/architecture.md §3.1`/`§5`.
 - **M3** — Planning Phase (`PLAN-BG-*`) and the view projector's first real redaction. Also added
   `PLAN-BG-015` (order-token cap), baked `type`/`special` into `OrderId`, and replaced
-  `Order.stackIndex` with `orderStacks` list order — all reflected directly in `architecture.md
+  `Order.stackIndex` with `orderStacks` list order — all reflected directly in `docs/architecture.md
   §4`/`§6`, not just here.
 - **M4.1** — catalog cost data + the resource-payment core (`CORE-BG-100`–`150`, `RES-BG-*`).
 - **M4.2** — `ExecutionFrame` and the bare `ExecuteOrder` turn cycle (`EXEC-BG-010/020/030/040/080`).
@@ -102,8 +102,8 @@ the relevant section (e.g. "`architecture.md §5`") rather than inventing a new 
   still draws in the same cascade.
 
 **For the full rule-by-rule history, every gap/correction, and the design rationale behind each
-M4 sub-milestone, read `m4-build-order-plan.md` — it is the source of truth for that detail, not
-this file.** `implementation-plan.md`'s M4 section carries the condensed, current-state version of
+M4 sub-milestone, read `docs/plans/m4-build-order-plan.md` — it is the source of truth for that detail, not
+this file.** `docs/implementation-plan.md`'s M4 section carries the condensed, current-state version of
 the same sub-milestone list (M4.1–M4.7).
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
@@ -114,7 +114,7 @@ this doc's last snapshot.
 
 - **Java 21+** — the design leans hard on `record` types (dumb immutable entities),
   `sealed interface` + pattern-matching `switch` (exhaustive handling of every `Command` /
-  `Event` / `Frame`), so these are non-negotiable. See `architecture.md §2`.
+  `Event` / `Frame`), so these are non-negotiable. See `docs/architecture.md §2`.
 - **Gradle with the Kotlin DSL** (`build.gradle.kts`).
 - **JUnit 5** for tests.
 - **PCollections** for the normalized state maps — *persistent* (structure-sharing immutable)
@@ -125,7 +125,7 @@ this doc's last snapshot.
 
 ## Non-negotiable properties
 
-Every change must preserve these (from `architecture.md §1`):
+Every change must preserve these (from `docs/architecture.md §1`):
 
 - **Deterministic** — `reduce` is a pure function; no I/O, never mutates its input. All
   randomness flows through a **seeded `Rng` carried in state**, never `Math.random()` or
@@ -141,7 +141,7 @@ Every change must preserve these (from `architecture.md §1`):
   only install what an event already carries — no query call that evaluates a rule (classifies
   an outcome, computes "who's next", judges whether a threshold was crossed) may live inside
   `apply`. If `apply` needs a fact like that, `decide` computes it first and puts it on the
-  event. See `architecture.md §3.1`.
+  event. See `docs/architecture.md §3.1`.
 
 **This list is absolute.** None of these five may be relaxed, worked around, or quietly
 narrowed "just for this milestone" — not by inventing an exception, not because a shortcut is
@@ -153,13 +153,13 @@ are about to write code that would violate one of these, stop and ask first.
 
 ## Conventions (uphold on every milestone)
 
-These are the standing rules from `implementation-plan.md §2`:
+These are the standing rules from `docs/implementation-plan.md §2`:
 
 - **Rule-ID traceability.** Every reducer branch, rule predicate, and effect handler cites the
   rule ID(s) it implements; every test is tagged with the ID(s) it exercises. The mechanism is
-  a **generated/checked `RuleId` enum** (one constant per ID in `reference/rules.md`), and IDs
+  a **generated/checked `RuleId` enum** (one constant per ID in `docs/rules.md`), and IDs
   are **cited by passing those typed constants around in code** — into typed `Rejection`s
-  (e.g. `new NoFriendlyPresence(RuleId.PLAN_BG_040)`, as in `architecture.md §3`), into handler
+  (e.g. `new NoFriendlyPresence(RuleId.PLAN_BG_040)`, as in `docs/architecture.md §3`), into handler
   registrations, and referenced by value in tests. A **coverage report** cross-checks the enum
   against `rules.md` and reports which IDs have an implementation reference and a test — this is
   the project's progress dashboard. Prefer the typed constant over a bare string or comment so
@@ -172,16 +172,16 @@ These are the standing rules from `implementation-plan.md §2`:
   command"; (3) golden replay tests — a recorded command log folds to a known final state; (4)
   apply-fold tests against `Applier.apply` — given a state and an event, the exact expected next
   state, independent of whether `decide` would ever legally produce that event
-  (`architecture.md §3.1`).
+  (`docs/architecture.md §3.1`).
 - **Serialization is proven continuously.** Every new state shape gets a round-trip
   (serialize → deserialize → equals) test in the same milestone that introduces it.
 - **BG/BW as config from day one.** Even while only the base game is implemented, handlers gate
-  on `Ruleset` (see `architecture.md §8`) rather than hard-coding base-game assumptions, so the
+  on `Ruleset` (see `docs/architecture.md §8`) rather than hard-coding base-game assumptions, so the
   Brood War milestone (M12) is a data/flag merge, not a rewrite.
 - **`legalCommands` is a testing instrument, not an afterthought.** Implement it alongside each
   phase; it powers the property tests above and makes bots/UI free later.
 - **Event granularity: split only on evidence, not speculation.** Before bundling several facts
-  into one `Event` record (or leaving them bundled), check whether `reference/rules.md` already
+  into one `Event` record (or leaving them bundled), check whether `docs/rules.md` already
   names a second rule ID or a concrete future milestone that needs part of the fact
   independently — with a different value, or no value, for the rest. Split along that seam when
   such evidence exists (e.g. `Event.EventCardDrawn`'s `next` field duplicates
@@ -195,17 +195,17 @@ These are the standing rules from `implementation-plan.md §2`:
 
 ## Package layout
 
-Java sources live under `gameServer/` (per `architecture.md §10`):
+Java sources live under `src/main/java/` (per `docs/architecture.md §10`):
 
 ```
-gameServer/
+src/main/java/
   engine/
     state/         records: GameState, Flow, Rng, Ruleset, Player, Unit, Order, Base, Transport,
                    Planet, NavigationRoute, ResourceCard, EventCard, CardId, entity ids
     catalog/       static, non-serialized per-faction/unit/card/planet/technology definitions
                    (CardDef, UnitDef, PlanetDef, ...) aggregated in one Catalog root record,
                    referenced by id from state; CatalogExporter (Catalog -> JSON for clients)
-                   lives here too — architecture.md §11
+                   lives here too — docs/architecture.md §11
     command/       sealed Command hierarchy + typed Rejection
     event/         sealed Event hierarchy (the deltas)
     reduce/        Decider (decide: rule evaluation -> events|rejection) + Applier (apply: the
@@ -226,8 +226,8 @@ depend on anything; `catalog` depends on nothing.
 
 ## Build & test commands
 
-Gradle (Kotlin DSL) with the committed wrapper. Java main sources live under `gameServer/`
-(that directory is the source root); tests live under `gameServerTest/`.
+Gradle (Kotlin DSL) with the committed wrapper, using the standard Maven/Gradle source layout:
+Java main sources live under `src/main/java/`; tests live under `src/test/java/`.
 
 ```
 ./gradlew verify        # THE gate: compile + all tests + rule-coverage dashboard (run this)
@@ -243,17 +243,17 @@ automatically from the `.githooks/pre-push` hook. The hook is activated per-clon
 with `git push --no-verify`.
 
 **Rule-ID traceability is enforced by the build.** `RuleId` (in `engine.rules`) is a generated
-enum with one constant per ID in `reference/rules.md`; `RuleIdRegistryTest` fails the build if
+enum with one constant per ID in `docs/rules.md`; `RuleIdRegistryTest` fails the build if
 the enum and the reference file ever drift. Cite rules from code and tests with the typed
 constants (e.g. `RuleId.CORE_BG_010`) — the coverage report counts those `RuleId.<CONST>`
 citations to report what is implemented and tested. If you add or renumber a rule in
-`reference/rules.md`, regenerate `RuleId.java` via `engine.rules.RuleIdSourceGenerator`
-(its `main` in `gameServerTest/`).
+`docs/rules.md`, regenerate `RuleId.java` via `engine.rules.RuleIdSourceGenerator`
+(its `main` in `src/test/java/`).
 
 ## Working style
 
 - **Commit directly to `main`** — no feature branches for this project.
-- Follow the milestone order in `implementation-plan.md`. Don't skip ahead to the interesting
+- Follow the milestone order in `docs/implementation-plan.md`. Don't skip ahead to the interesting
   rules (combat) before the risky spine (flow machine + hidden-info/RNG) is proven — that
   sequencing is the whole point of the plan (`§1`, `§4`).
 - Each milestone ends feature-complete and tested for its scope, with rule-ID coverage as the
@@ -289,11 +289,11 @@ through them.** This is not optional bookkeeping: it's how progress through a mi
 legible mid-run and after a context compaction. Do this even though you're not delegating to
 subagents.
 
-1. **Plan.** Read the milestone's section in `implementation-plan.md`, the rule IDs it covers in
-   `reference/rules.md`, and the relevant `architecture.md` sections. Restate the goal, the rules
+1. **Plan.** Read the milestone's section in `docs/implementation-plan.md`, the rule IDs it covers in
+   `docs/rules.md`, and the relevant `docs/architecture.md` sections. Restate the goal, the rules
    in scope, and the exit criterion before writing code. Don't re-derive the design — cite it.
 2. **Implement.** Write the code, citing rule IDs (`RuleId.<CONST>`) per the traceability
-   convention, keeping purity discipline and the package dependency direction (`architecture.md
+   convention, keeping purity discipline and the package dependency direction (`docs/architecture.md
    §10`) intact as you go.
 3. **Test.** Write the full layered test suite per rule ID (`Decider.decide` unit tests,
    `legalCommands` property tests, golden replay tests, `Applier.apply` fold tests) plus a
@@ -328,8 +328,8 @@ finite: do not pour bulk implementation into your own context.
 
 2. **Planner** (you, or a `Plan`-type subagent for a large/ambiguous milestone)
    Converts the milestone brief into an implementation plan and a **task graph**: read the
-   milestone's section in `implementation-plan.md` plus the rule IDs it covers in
-   `reference/rules.md` and the relevant `architecture.md` sections; restate the goal, the rules
+   milestone's section in `docs/implementation-plan.md` plus the rule IDs it covers in
+   `docs/rules.md` and the relevant `docs/architecture.md` sections; restate the goal, the rules
    in scope, and the exit criterion; then decompose into scoped subtasks with explicit
    dependencies and file ownership (which subtasks can run in parallel because they touch
    disjoint files, which must be sequenced because they share one). Don't re-derive the design —
@@ -339,7 +339,7 @@ finite: do not pour bulk implementation into your own context.
 
 3. **Context Builder** (you, or an `Explore`/`general-purpose` subagent per task)
    For each task node, prepares the minimal, self-contained brief its Coding Worker needs: the
-   layout facts (sources under `gameServer/`, tests under `gameServerTest/`), the exact files to
+   layout facts (sources under `src/main/java/`, tests under `src/test/java/`), the exact files to
    create or touch, the rule IDs in scope and how to cite them (`RuleId.<CONST>`), the existing
    types/signatures it must interoperate with, the tests expected, and a crisp definition of
    done. Coding Workers start cold with none of this conversation's context, so under-specifying
@@ -357,7 +357,7 @@ finite: do not pour bulk implementation into your own context.
 5. **Integrator (you)**
    Once a batch of Coding Workers reports back, merge their changes into one coherent tree:
    check for edits that collided or drifted from their brief, confirm the package dependency
-   direction (`reduce → rules/query/effect`, etc., per `architecture.md §10`) still holds, and
+   direction (`reduce → rules/query/effect`, etc., per `docs/architecture.md §10`) still holds, and
    reconcile any two workers' output that touches a shared boundary (e.g. both extending the
    same sealed interface). This is where you catch integration bugs no single worker could see.
 
@@ -373,7 +373,7 @@ finite: do not pour bulk implementation into your own context.
 **Closing out a milestone:**
 
 - **Commit directly to `main` in logically-scoped commits** (one concern per commit), each
-  message citing the relevant `architecture.md`/rule references, with the standard
+  message citing the relevant `docs/architecture.md`/rule references, with the standard
   `Co-Authored-By` trailer. Keep the working tree clean.
 - **End with a detailed report** of what changed, how it was verified, any corrections made
   during the Integrator/Verifier passes, and what the next milestone is.

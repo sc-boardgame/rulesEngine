@@ -1,0 +1,552 @@
+package engine.reduce;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import engine.catalog.CatalogFixtures;
+import engine.catalog.Faction;
+import engine.catalog.ModuleDefId;
+import engine.event.Event;
+import engine.query.ResourcePaymentQuery.CardPayment;
+import engine.query.ResourcePaymentQuery.LegalPaymentOutcome;
+import engine.state.Base;
+import engine.state.BaseId;
+import engine.state.BuildStep;
+import engine.state.BuildingType;
+import engine.state.EventCard;
+import engine.state.EventCardId;
+import engine.state.EventCardLocation;
+import engine.state.Frame;
+import engine.state.GameState;
+import engine.state.GameStateBuilder;
+import engine.state.GameStateFixtures;
+import engine.state.ModuleType;
+import engine.state.Order;
+import engine.state.OrderId;
+import engine.state.OrderType;
+import engine.state.Player;
+import engine.state.RegroupingStep;
+import engine.state.ResourceCardId;
+import engine.state.RouteId;
+import engine.state.Transport;
+import engine.state.TransportId;
+import engine.state.Unit;
+import engine.state.UnitId;
+import engine.state.WorkerPool;
+import java.util.Map;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+import org.pcollections.TreePVector;
+
+/**
+ * Apply-fold tests (CLAUDE.md layered tests, docs/architecture.md §3.1): given a state and an event,
+ * {@link Applier#apply} produces exactly the expected next state, independent of whether {@link
+ * Decider#decide} would ever legally produce that event. Covers {@code Applier}'s ownership of
+ * every push/pop/rewrite of the {@code Flow} stack for {@code OrderPlaced} ({@code PLAN-BG-010}/
+ * {@code PLAN-BG-020}).
+ */
+class ApplierTest {
+
+    @Test
+    void firstPlacementOfTheRoundPushesTheFullFourCycleScheduleMinusTheFirstSlot() {
+        GameState state = GameStateFixtures.twoPlayerRoundStart(); // stack: empty
+
+        GameState next = Applier.apply(state, new Event.OrderPlaced(
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR));
+
+        assertEquals(1, next.flow().stack().size());
+        Frame.PlanningFrame frame = (Frame.PlanningFrame) next.flow().stack().get(0);
+        assertEquals(
+                TreePVector.from(java.util.List.of(
+                        GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR,
+                        GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN,
+                        GameStateFixtures.RAYNOR)),
+                frame.pending());
+    }
+
+    /**
+     * docs/plans/m5-regrouping-plan.md Finding 1: the full round's placement schedule is built from {@code
+     * Flow.firstPlayer}'s seating order ({@code RoundQuery.seatingOrder}), not {@code
+     * turnOrder} unrotated — a regression test using a fixture where {@code firstPlayer} genuinely
+     * differs from {@code turnOrder.get(0)}.
+     */
+    @Test
+    void firstPlacementOfTheRoundRotatesTheScheduleToStartAtFirstPlayerWhenTurnOrderDiffers() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.RAYNOR)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.CHAR, 3)
+                .build();
+
+        GameState next = Applier.apply(state, new Event.OrderPlaced(
+                new OrderId(GameStateFixtures.RAYNOR, OrderType.BUILD, false, 0), GameStateFixtures.CHAR));
+
+        assertEquals(1, next.flow().stack().size());
+        Frame.PlanningFrame frame = (Frame.PlanningFrame) next.flow().stack().get(0);
+        assertEquals(
+                TreePVector.from(java.util.List.of(
+                        GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN,
+                        GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR,
+                        GameStateFixtures.KERRIGAN)),
+                frame.pending());
+    }
+
+    @Test
+    void placingInsertsTheOrderIntoState() {
+        GameState state = GameStateFixtures.twoPlayerRoundStart();
+        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+
+        GameState next = Applier.apply(state, new Event.OrderPlaced(id, GameStateFixtures.CHAR));
+
+        assertEquals(new Order(id, GameStateFixtures.CHAR), next.orders().get(id));
+        assertEquals(TreePVector.singleton(id), next.orderStacks().get(GameStateFixtures.CHAR));
+    }
+
+    /**
+     * {@code decide}, not {@code Applier}, judges "the round's last placement" (docs/architecture.md
+     * §3.1) — folding {@code Event.OrderPlaced} alone, even for the round's last pending slot,
+     * only ever advances the {@code PlanningFrame}'s pending schedule; it never pushes {@code
+     * Frame.ExecutionFrame} itself. That only happens once {@code Event.ExecutionPhaseBegan} is
+     * folded too, in a separate step (see {@link #executionPhaseBeganReplacesTheTopFrameWithAnExecutionFrame()}).
+     */
+    @Test
+    void theLastPendingPlacementLeavesAnEmptyPendingPlanningFrameNotAnExecutionFrame() {
+        GameState state = GameStateFixtures.twoPlayerMidGame(); // pending: 7 remaining, head RAYNOR
+        for (var player : java.util.List.of(
+                GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR,
+                GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN)) {
+            state = Applier.apply(state, new Event.OrderPlaced(
+                    new OrderId(player, OrderType.BUILD, false, 99), GameStateFixtures.CHAR));
+        }
+        assertEquals(1, state.flow().stack().size()); // one placement left: RAYNOR
+
+        GameState next = Applier.apply(state, new Event.OrderPlaced(
+                new OrderId(GameStateFixtures.RAYNOR, OrderType.BUILD, false, 100), GameStateFixtures.CHAR));
+
+        assertEquals(1, next.flow().stack().size());
+        Frame.PlanningFrame frame = assertInstanceOf(Frame.PlanningFrame.class, next.flow().stack().get(0));
+        assertTrue(frame.pending().isEmpty());
+    }
+
+    /**
+     * {@code RuleId.EXEC_BG_010}: fixes Gap 1 (docs/plans/m4-build-order-plan.md) properly this time —
+     * folding {@code Event.ExecutionPhaseBegan} is what pushes the first {@code
+     * Frame.ExecutionFrame}, naming {@code firstPlayer} as current, replacing whatever frame
+     * (an empty-pending {@code PlanningFrame} in real command processing) previously sat on top.
+     */
+    @Test
+    void executionPhaseBeganReplacesTheTopFrameWithAnExecutionFrame() {
+        GameState state = GameStateFixtures.twoPlayerMidGame();
+
+        GameState next = Applier.apply(state, new Event.ExecutionPhaseBegan(GameStateFixtures.KERRIGAN));
+
+        assertEquals(1, next.flow().stack().size());
+        Frame.ExecutionFrame executionFrame = assertInstanceOf(Frame.ExecutionFrame.class, next.flow().stack().get(0));
+        assertEquals(GameStateFixtures.KERRIGAN, executionFrame.current());
+    }
+
+    @Test
+    void applyNeverMutatesTheInputState() {
+        GameState state = GameStateFixtures.twoPlayerMidGame();
+        Frame originalStack = state.flow().stack().get(0);
+        var originalOrders = state.orders();
+        var originalOrderStacks = state.orderStacks();
+
+        Applier.apply(state, new Event.OrderPlaced(
+                new OrderId(GameStateFixtures.RAYNOR, OrderType.BUILD, false, 0), GameStateFixtures.TARSONIS));
+
+        assertEquals(originalStack, state.flow().stack().get(0));
+        assertEquals(originalOrders, state.orders());
+        assertEquals(originalOrderStacks, state.orderStacks());
+    }
+
+    @Test
+    void applyLeavesEveryOtherFieldOfStateUntouched() {
+        GameState state = GameStateFixtures.twoPlayerMidGame();
+
+        GameState next = Applier.apply(state, new Event.OrderPlaced(
+                new OrderId(GameStateFixtures.RAYNOR, OrderType.BUILD, false, 0), GameStateFixtures.TARSONIS));
+
+        assertEquals(state.rng(), next.rng());
+        assertEquals(state.ruleset(), next.ruleset());
+        assertEquals(state.players(), next.players());
+        assertEquals(state.units(), next.units());
+    }
+
+    /**
+     * {@code RuleId.EXEC_BG_030}: revealing an order installs it as {@code
+     * Frame.ExecutionFrame.revealed} — the gate that makes {@code ExecuteOrder}/{@code
+     * TakeEventCardOption} legal for exactly this order. {@code GameState.orders}/{@code
+     * orderStacks} stay untouched: the token is still top-of-stack and in progress until a later
+     * {@code OrderReturned}.
+     */
+    @Test
+    void revealingAnOrderSetsTheFramesRevealedField() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase();
+        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
+
+        GameState next = Applier.apply(state, new Event.OrderRevealed(id, GameStateFixtures.CHAR));
+
+        assertEquals(state.orders(), next.orders());
+        assertEquals(state.orderStacks(), next.orderStacks());
+        Frame.ExecutionFrame executionFrame = assertInstanceOf(Frame.ExecutionFrame.class, next.flow().stack().get(0));
+        assertEquals(GameStateFixtures.KERRIGAN, executionFrame.current());
+        assertEquals(Optional.of(id), executionFrame.revealed());
+    }
+
+    /**
+     * {@code RuleId.EXEC_BG_030}: returning an order removes it from {@code GameState.orders} and
+     * pops it off its planet's stack, revealing the next order below.
+     */
+    @Test
+    void returningAnOrderRemovesItAndRevealsTheNextBelow() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // CHAR bottom-to-top: index 0,1,2,3
+
+        GameState next = Applier.apply(state, new Event.OrderReturned(
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3), GameStateFixtures.CHAR));
+
+        assertFalse(next.orders().containsKey(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3)));
+        assertEquals(
+                TreePVector.from(java.util.List.of(
+                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0),
+                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 1),
+                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 2))),
+                next.orderStacks().get(GameStateFixtures.CHAR));
+    }
+
+    @Test
+    void returningTheLastOrderOnAPlanetLeavesAnEmptyStackThere() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase();
+        for (int i = 3; i >= 1; i--) {
+            state = Applier.apply(state, new Event.OrderReturned(
+                    new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, i), GameStateFixtures.CHAR));
+        }
+
+        GameState next = Applier.apply(state, new Event.OrderReturned(
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR));
+
+        assertTrue(next.orderStacks().get(GameStateFixtures.CHAR).isEmpty());
+    }
+
+    @Test
+    void applyingOrderReturnedNeverMutatesTheInputState() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase();
+        var originalOrders = state.orders();
+        var originalOrderStacks = state.orderStacks();
+
+        Applier.apply(state, new Event.OrderReturned(
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3), GameStateFixtures.CHAR));
+
+        assertEquals(originalOrders, state.orders());
+        assertEquals(originalOrderStacks, state.orderStacks());
+    }
+
+    /**
+     * {@code RuleId.BLD_BG_020}: pushes {@code Frame.BuildFrame} above the {@code
+     * Frame.ExecutionFrame}, leaving {@code orders}/{@code orderStacks} untouched — the order
+     * stays revealed and in progress.
+     */
+    @Test
+    void buildingStartedPushesAFrameAboveTheExecutionFrame() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansOrderRevealed();
+        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
+
+        GameState next = Applier.apply(state,
+                new Event.BuildingStarted(id, GameStateFixtures.CHAR, BuildStep.UNITS));
+
+        assertEquals(2, next.flow().stack().size());
+        Frame.BuildFrame buildFrame = assertInstanceOf(Frame.BuildFrame.class, next.flow().stack().get(0));
+        assertEquals(BuildStep.UNITS, buildFrame.step());
+        assertEquals(id, buildFrame.order());
+        assertEquals(GameStateFixtures.CHAR, buildFrame.planet());
+        Frame.ExecutionFrame executionFrame = assertInstanceOf(Frame.ExecutionFrame.class, next.flow().stack().get(1));
+        assertEquals(GameStateFixtures.KERRIGAN, executionFrame.current());
+        assertEquals(state.orders(), next.orders());
+        assertEquals(state.orderStacks(), next.orderStacks());
+    }
+
+    /** {@code RuleId.BLD_BG_030}: replaces the open frame's {@code step}, keeping {@code order}/{@code planet}. */
+    @Test
+    void buildStepAdvancedReplacesTheFramesStep() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.UNITS);
+        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
+
+        GameState next = Applier.apply(state, new Event.BuildStepAdvanced(id, BuildStep.UPGRADES));
+
+        assertEquals(2, next.flow().stack().size());
+        Frame.BuildFrame buildFrame = assertInstanceOf(Frame.BuildFrame.class, next.flow().stack().get(0));
+        assertEquals(BuildStep.UPGRADES, buildFrame.step());
+        assertEquals(id, buildFrame.order());
+        assertEquals(GameStateFixtures.CHAR, buildFrame.planet());
+    }
+
+    /**
+     * {@code RuleId.BLD_BG_030}: returning a Build order whose frame is open also pops that frame,
+     * regardless of which sub-step it had reached — the caveat noted in docs/plans/m4-build-order-plan.md's
+     * M4.4 section.
+     */
+    @Test
+    void orderReturnedAlsoPopsAMatchingOpenBuildFrame() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.UPGRADES);
+        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
+
+        GameState next = Applier.apply(state, new Event.OrderReturned(id, GameStateFixtures.CHAR));
+
+        assertEquals(1, next.flow().stack().size());
+        assertInstanceOf(Frame.ExecutionFrame.class, next.flow().stack().get(0));
+        assertFalse(next.orders().containsKey(id));
+    }
+
+    /**
+     * {@code RuleId.EXEC_BG_010}: installs whatever {@code next} the event carries verbatim —
+     * {@code decide}, not {@code Applier}, computes "who's next" (docs/architecture.md §3.1). Using
+     * Kerrigan herself here (a value {@code decide} would never actually produce for this
+     * scenario) proves {@code Applier} performs no independent computation of its own. Also
+     * clears {@code revealed} back to empty, starting from a state where an order is revealed.
+     */
+    @Test
+    void executionTurnAdvancedInstallsWhateverNextTheEventCarriesVerbatimAndClearsRevealed() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansOrderRevealed(); // current: KERRIGAN
+
+        GameState next = Applier.apply(state, new Event.ExecutionTurnAdvanced(GameStateFixtures.KERRIGAN));
+
+        Frame.ExecutionFrame executionFrame = assertInstanceOf(Frame.ExecutionFrame.class, next.flow().stack().get(0));
+        assertEquals(GameStateFixtures.KERRIGAN, executionFrame.current());
+        assertEquals(Optional.empty(), executionFrame.revealed());
+    }
+
+    @Test
+    void applyingExecutionTurnAdvancedNeverMutatesTheInputState() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase();
+        Frame originalFrame = state.flow().stack().get(0);
+
+        Applier.apply(state, new Event.ExecutionTurnAdvanced(GameStateFixtures.RAYNOR));
+
+        assertEquals(originalFrame, state.flow().stack().get(0));
+    }
+
+    /**
+     * {@code RuleId.EXEC_BG_060}: files the drawn card away, unread, and never touches
+     * {@code orders}/{@code orderStacks} itself — order removal is the separate
+     * {@code OrderReturned} fold, whether or not this draw is accompanied by one.
+     */
+    @Test
+    void takingTheEventCardOptionFilesTheDrawnCardAsUnreadAndLeavesOrdersUntouched() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // deck top: EventCardId(0)
+
+        GameState next = Applier.apply(state, new Event.EventCardDrawn(GameStateFixtures.KERRIGAN, new EventCardId(0)));
+
+        assertEquals(state.orders(), next.orders());
+        assertEquals(state.orderStacks(), next.orderStacks());
+        assertEquals(
+                new EventCard(new EventCardId(0), new EventCardLocation.DrawnUnread(GameStateFixtures.KERRIGAN)),
+                next.eventCards().get(new EventCardId(0)));
+        assertEquals(TreePVector.singleton(new EventCardId(1)), next.eventDeck());
+    }
+
+    @Test
+    void applyingEventCardDrawnNeverMutatesTheInputState() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase();
+        var originalOrders = state.orders();
+        var originalOrderStacks = state.orderStacks();
+        var originalEventCards = state.eventCards();
+        var originalEventDeck = state.eventDeck();
+
+        Applier.apply(state, new Event.EventCardDrawn(GameStateFixtures.KERRIGAN, new EventCardId(0)));
+
+        assertEquals(originalOrders, state.orders());
+        assertEquals(originalOrderStacks, state.orderStacks());
+        assertEquals(originalEventCards, state.eventCards());
+        assertEquals(originalEventDeck, state.eventDeck());
+    }
+
+    // -- M4.5: BLD-BG-080..160 --
+
+    private static final ResourceCardId KERRIGAN_MINERAL =
+            new ResourceCardId.PermanentResourceId(GameStateFixtures.KERRIGAN, 0);
+
+    /**
+     * {@code RuleId.BLD_BG_080}: folds the resource payment (moving 2 workers out of {@code
+     * available} and onto {@code KERRIGAN_MINERAL}), then separately places the 2 brand-new
+     * workers directly into {@code unavailable} — the fixture's Kerrigan starts at {@code
+     * WorkerPool(3, 1, {charResource: 2})}.
+     */
+    @Test
+    void workersBuiltPaysAndAddsThemToUnavailable() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.UNITS);
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
+
+        GameState next = Applier.apply(state, new Event.WorkersBuilt(order, 2,
+                Map.of(KERRIGAN_MINERAL, new CardPayment(2, LegalPaymentOutcome.NORMAL))));
+
+        WorkerPool pool = next.players().get(GameStateFixtures.KERRIGAN).workerPool();
+        assertEquals(1, pool.available());
+        assertEquals(3, pool.unavailable());
+        assertEquals(2, pool.working().get(KERRIGAN_MINERAL));
+    }
+
+    /** {@code RuleId.BLD_BG_090}: folds the payment and installs the new {@code Transport} on {@code route}. */
+    @Test
+    void transportBuiltPaysAndAddsTheTransport() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.UNITS);
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
+        TransportId transportId = new TransportId(GameStateFixtures.KERRIGAN, 0);
+        RouteId route = new RouteId(0); // char <-> tarsonis, from baseTwoPlayerSetup
+
+        GameState next = Applier.apply(state, new Event.TransportBuilt(order, transportId, route,
+                Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL))));
+
+        assertEquals(new Transport(transportId, route), next.transports().get(transportId));
+        WorkerPool pool = next.players().get(GameStateFixtures.KERRIGAN).workerPool();
+        assertEquals(2, pool.available());
+        assertEquals(1, pool.working().get(KERRIGAN_MINERAL));
+    }
+
+    /**
+     * {@code RuleId.BLD_BG_110}: folds the payment, installs the new {@code Unit}, and installs
+     * {@code event.unitsBuiltThisOrder()} onto the open {@code Frame.BuildFrame.unitsBuilt}.
+     */
+    @Test
+    void unitBuiltAddsTheUnitAndUpdatesTheFramesTally() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.UNITS);
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
+        UnitId unitId = new UnitId(CatalogFixtures.ZERG_ZERGLING, 1);
+
+        GameState next = Applier.apply(state, new Event.UnitBuilt(order, unitId, GameStateFixtures.CHAR, 0, 1,
+                Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL))));
+
+        assertEquals(new Unit(unitId, GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0), next.units().get(unitId));
+        Frame.BuildFrame frame = assertInstanceOf(Frame.BuildFrame.class, next.flow().stack().get(0));
+        assertEquals(1, frame.unitsBuilt());
+        assertEquals(BuildStep.UNITS, frame.step());
+    }
+
+    /**
+     * {@code RuleId.BLD_BG_120}: folds the payment, installs the new {@code Base}, and marks
+     * {@code Frame.BuildFrame.baseBuilt = true}.
+     */
+    @Test
+    void baseBuiltAddsTheBaseAndMarksTheFrame() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.BASE);
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
+        BaseId baseId = new BaseId(GameStateFixtures.KERRIGAN, 1);
+
+        GameState next = Applier.apply(state, new Event.BaseBuilt(order, baseId, GameStateFixtures.CHAR, 1,
+                Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL))));
+
+        assertEquals(new Base(baseId, GameStateFixtures.CHAR, 1), next.bases().get(baseId));
+        Frame.BuildFrame frame = assertInstanceOf(Frame.BuildFrame.class, next.flow().stack().get(0));
+        assertTrue(frame.baseBuilt());
+    }
+
+    /**
+     * {@code RuleId.BLD_BG_150}/{@code RuleId.BLD_BG_160}: folds the payment, installs {@code
+     * level} into {@code Player.buildingLevels.get(track)} (a {@code Player} fact, applying to
+     * every base), and marks {@code Frame.BuildFrame.buildingPurchased = true}.
+     */
+    @Test
+    void buildingPurchasedUpdatesPlayerBuildingLevelsAndMarksTheFrame() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.UPGRADES);
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
+
+        GameState next = Applier.apply(state, new Event.BuildingPurchased(
+                order, CatalogFixtures.ZERG_SPAWNING_POOL_2, BuildingType.FIRST, 2,
+                Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL))));
+
+        Player player = next.players().get(GameStateFixtures.KERRIGAN);
+        assertEquals(2, player.buildingLevels().get(BuildingType.FIRST));
+        Frame.BuildFrame frame = assertInstanceOf(Frame.BuildFrame.class, next.flow().stack().get(0));
+        assertTrue(frame.buildingPurchased());
+    }
+
+    /**
+     * {@code RuleId.BLD_BG_150}: folds the payment, increments {@code
+     * Player.moduleCounts.get(module.type())} (starting from absent, i.e. zero), and marks {@code
+     * Frame.BuildFrame.modulePurchased = true}.
+     */
+    @Test
+    void modulePurchasedIncrementsPlayerModuleCountsAndMarksTheFrame() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.UPGRADES);
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
+        ModuleDefId module = new ModuleDefId(Faction.ZERG, ModuleType.RESEARCH_AND_DEVELOPMENT);
+
+        GameState next = Applier.apply(state, new Event.ModulePurchased(order, module,
+                Map.of(KERRIGAN_MINERAL, new CardPayment(2, LegalPaymentOutcome.NORMAL))));
+
+        Player player = next.players().get(GameStateFixtures.KERRIGAN);
+        assertEquals(1, player.moduleCounts().get(ModuleType.RESEARCH_AND_DEVELOPMENT));
+        Frame.BuildFrame frame = assertInstanceOf(Frame.BuildFrame.class, next.flow().stack().get(0));
+        assertTrue(frame.modulePurchased());
+    }
+
+    /** {@code RuleId.UNIT_BG_070}: removes the unit from {@code GameState.units()}; nothing else changes. */
+    @Test
+    void unitDestroyedRemovesTheUnit() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase();
+        UnitId zergling = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
+
+        GameState next = Applier.apply(state, new Event.UnitDestroyed(GameStateFixtures.KERRIGAN, zergling));
+
+        assertFalse(next.units().containsKey(zergling));
+        assertEquals(state.flow(), next.flow(), "destruction is not tied to any order or frame");
+    }
+
+    /** {@code RuleId.UNIT_BG_070}: removes the base from {@code GameState.bases()}. */
+    @Test
+    void baseDestroyedRemovesTheBase() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase();
+        BaseId kerriganBase = new BaseId(GameStateFixtures.KERRIGAN, 0);
+
+        GameState next = Applier.apply(state, new Event.BaseDestroyed(GameStateFixtures.KERRIGAN, kerriganBase));
+
+        assertFalse(next.bases().containsKey(kerriganBase));
+    }
+
+    /** {@code RuleId.UNIT_BG_070}: removes the transport from {@code GameState.transports()}. */
+    @Test
+    void transportDestroyedRemovesTheTransport() {
+        RouteId route = new RouteId(0);
+        TransportId transportId = new TransportId(GameStateFixtures.KERRIGAN, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .stack(new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.empty()))
+                .transport(transportId, route)
+                .build();
+
+        GameState next = Applier.apply(state, new Event.TransportDestroyed(GameStateFixtures.KERRIGAN, transportId));
+
+        assertFalse(next.transports().containsKey(transportId));
+    }
+
+    /**
+     * {@code RuleId.REGR_BG_010}: replaces the top of the flow stack with a fresh {@code
+     * Frame.RegroupingFrame} at its first step — mirrors {@code executionPhaseBeganReplacesTheTopFrameWithAnExecutionFrame}.
+     */
+    @Test
+    void regroupingPhaseBeganReplacesTheTopFrameWithARegroupingFrame() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase();
+
+        GameState next = Applier.apply(state, new Event.RegroupingPhaseBegan());
+
+        assertEquals(1, next.flow().stack().size());
+        Frame.RegroupingFrame regroupingFrame =
+                assertInstanceOf(Frame.RegroupingFrame.class, next.flow().stack().get(0));
+        assertEquals(RegroupingStep.DESTROY_BASES_AND_TRANSPORTS, regroupingFrame.step());
+    }
+
+    /** {@code RuleId.REGR_BG_010}: replaces the open frame's {@code step}, mirrors {@code buildStepAdvancedReplacesTheFramesStep}. */
+    @Test
+    void regroupingStepAdvancedReplacesTheFramesStep() {
+        GameState state = GameStateFixtures.twoPlayerRegroupingPhase();
+
+        GameState next = Applier.apply(state, new Event.RegroupingStepAdvanced(RegroupingStep.LOSE_RESOURCE_CARDS));
+
+        assertEquals(1, next.flow().stack().size());
+        Frame.RegroupingFrame regroupingFrame =
+                assertInstanceOf(Frame.RegroupingFrame.class, next.flow().stack().get(0));
+        assertEquals(RegroupingStep.LOSE_RESOURCE_CARDS, regroupingFrame.step());
+    }
+}
