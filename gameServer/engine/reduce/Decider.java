@@ -66,6 +66,54 @@ public final class Decider {
     }
 
     /**
+     * The shared precondition every Execution-Phase command needs when it requires the {@code
+     * Frame.ExecutionFrame} to sit directly on top of the stack (unlike {@link #destroyPrecondition},
+     * which deliberately scans past an open {@code Frame.BuildFrame}): the phase must be underway at
+     * all ({@code RuleId.RND_BG_040}), and the acting player must be {@code
+     * Frame.ExecutionFrame.current} ({@code RuleId.EXEC_BG_010}).
+     */
+    private sealed interface TurnCheck {
+        record Ok(Frame.ExecutionFrame frame) implements TurnCheck {
+        }
+
+        record Refused(Rejection rejection) implements TurnCheck {
+        }
+    }
+
+    private static TurnCheck currentPlayerExecutionFrame(GameState state, PlayerId player) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.ExecutionFrame executionFrame)) {
+            return new TurnCheck.Refused(new Rejection.WrongPhase(RuleId.RND_BG_040));
+        }
+        if (!executionFrame.current().equals(player)) {
+            return new TurnCheck.Refused(
+                    new Rejection.NotYourTurn(executionFrame.current(), player, RuleId.EXEC_BG_010));
+        }
+        return new TurnCheck.Ok(executionFrame);
+    }
+
+    /**
+     * The shared tail every order-resolving Execution-Phase command needs: return {@code id} (with
+     * any {@code leading} events, e.g. {@code EventCardDrawn}, ahead of it), then either end the
+     * phase ({@code Event.RegroupingPhaseBegan}, {@code RuleId.RND_BG_020}) if {@code id} was the
+     * last order anywhere, or hand the turn to whoever's next ({@code
+     * Event.ExecutionTurnAdvanced}) via {@code ExecutionTurnQuery.nextTurn} — {@code decide}, not
+     * {@code Applier}, judges "who's next" (architecture.md §3.1).
+     */
+    private static List<Event> returnOrderAndAdvance(
+            GameState state, PlayerId currentPlayer, OrderId id, PlanetId planet, List<Event> leading) {
+        List<Event> events = new ArrayList<>(leading);
+        events.add(new Event.OrderReturned(id, planet));
+        if (isLastOrderOfExecutionPhase(state, id)) {
+            events.add(new Event.RegroupingPhaseBegan());
+        } else {
+            events.add(new Event.ExecutionTurnAdvanced(
+                    ExecutionTurnQuery.nextTurn(state, currentPlayer, Optional.of(id))));
+        }
+        return events;
+    }
+
+    /**
      * The public entry point: refuses every command outright once {@code Frame.GameOverFrame} sits
      * on top of the flow stack ({@code RuleId.WIN_BG_010}, {@code Rejection.GameOver} — M5.2's
      * "Decisions locked in" #1), checked before any command-specific branch runs; otherwise
@@ -221,14 +269,11 @@ public final class Decider {
      * one of the two follow-ups.
      */
     private static DecideOutcome decideRevealOrder(GameState state, Command.RevealOrder reveal) {
-        PVector<Frame> stack = state.flow().stack();
-        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.ExecutionFrame executionFrame)) {
-            return new DecideOutcome.Refused(new Rejection.WrongPhase(RuleId.RND_BG_040));
+        TurnCheck check = currentPlayerExecutionFrame(state, reveal.player());
+        if (check instanceof TurnCheck.Refused refused) {
+            return new DecideOutcome.Refused(refused.rejection());
         }
-        if (!executionFrame.current().equals(reveal.player())) {
-            return new DecideOutcome.Refused(
-                    new Rejection.NotYourTurn(executionFrame.current(), reveal.player(), RuleId.EXEC_BG_010));
-        }
+        Frame.ExecutionFrame executionFrame = ((TurnCheck.Ok) check).frame();
         if (executionFrame.revealed().isPresent()) {
             return new DecideOutcome.Refused(
                     new Rejection.OrderAlreadyRevealed(executionFrame.revealed().get(), RuleId.EXEC_BG_030));
@@ -254,14 +299,11 @@ public final class Decider {
      * shape — {@code decide}, not {@code Applier}, judges "who's next" (architecture.md §3.1).
      */
     private static DecideOutcome decideExecuteOrder(GameState state, Command.ExecuteOrder execute) {
-        PVector<Frame> stack = state.flow().stack();
-        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.ExecutionFrame executionFrame)) {
-            return new DecideOutcome.Refused(new Rejection.WrongPhase(RuleId.RND_BG_040));
+        TurnCheck check = currentPlayerExecutionFrame(state, execute.player());
+        if (check instanceof TurnCheck.Refused refused) {
+            return new DecideOutcome.Refused(refused.rejection());
         }
-        if (!executionFrame.current().equals(execute.player())) {
-            return new DecideOutcome.Refused(
-                    new Rejection.NotYourTurn(executionFrame.current(), execute.player(), RuleId.EXEC_BG_010));
-        }
+        Frame.ExecutionFrame executionFrame = ((TurnCheck.Ok) check).frame();
         OrderId id = execute.order();
         if (!executionFrame.revealed().equals(Optional.of(id))) {
             return new DecideOutcome.Refused(new Rejection.OrderNotRevealed(id, RuleId.EXEC_BG_030));
@@ -274,15 +316,8 @@ public final class Decider {
                         List.of(new Event.BuildingStarted(id, order.planet(), firstStep.get())));
             }
         }
-        if (isLastOrderOfExecutionPhase(state, id)) {
-            return new DecideOutcome.Decided(List.of(
-                    new Event.OrderReturned(id, order.planet()),
-                    new Event.RegroupingPhaseBegan()));
-        }
-        PlayerId next = ExecutionTurnQuery.nextTurn(state, executionFrame.current(), Optional.of(id));
-        return new DecideOutcome.Decided(List.of(
-                new Event.OrderReturned(id, order.planet()),
-                new Event.ExecutionTurnAdvanced(next)));
+        return new DecideOutcome.Decided(
+                returnOrderAndAdvance(state, executionFrame.current(), id, order.planet(), List.of()));
     }
 
     /**
@@ -323,15 +358,8 @@ public final class Decider {
         if (next.isPresent()) {
             return new DecideOutcome.Decided(List.of(new Event.BuildStepAdvanced(pass.order(), next.get())));
         }
-        if (isLastOrderOfExecutionPhase(state, pass.order())) {
-            return new DecideOutcome.Decided(List.of(
-                    new Event.OrderReturned(pass.order(), buildFrame.planet()),
-                    new Event.RegroupingPhaseBegan()));
-        }
-        PlayerId nextPlayer = ExecutionTurnQuery.nextTurn(state, pass.player(), Optional.of(pass.order()));
-        return new DecideOutcome.Decided(List.of(
-                new Event.OrderReturned(pass.order(), buildFrame.planet()),
-                new Event.ExecutionTurnAdvanced(nextPlayer)));
+        return new DecideOutcome.Decided(
+                returnOrderAndAdvance(state, pass.player(), pass.order(), buildFrame.planet(), List.of()));
     }
 
     /**
@@ -350,12 +378,11 @@ public final class Decider {
         Faction faction = catalog.leaders().get(build.player());
         Cost perWorker = catalog.workers().get(faction).cost();
         Cost totalCost = new Cost(perWorker.mineral() * build.count(), perWorker.gas() * build.count());
-        PaymentResult payment = classifyPayment(state, catalog, build.player(), build.payment(), totalCost);
-        if (payment instanceof PaymentResult.Failed failed) {
-            return new DecideOutcome.Refused(failed.rejection());
-        }
-        Map<ResourceCardId, CardPayment> payments = ((PaymentResult.Ok) payment).payments();
-        return new DecideOutcome.Decided(List.of(new Event.WorkersBuilt(build.order(), build.count(), payments)));
+        return switch (classifyPayment(state, catalog, build.player(), build.payment(), totalCost)) {
+            case PaymentResult.Failed failed -> new DecideOutcome.Refused(failed.rejection());
+            case PaymentResult.Ok ok -> new DecideOutcome.Decided(
+                    List.of(new Event.WorkersBuilt(build.order(), build.count(), ok.payments())));
+        };
     }
 
     /**
@@ -378,14 +405,12 @@ public final class Decider {
         }
         Faction faction = catalog.leaders().get(build.player());
         Cost cost = catalog.transports().get(faction).cost();
-        PaymentResult payment = classifyPayment(state, catalog, build.player(), build.payment(), cost);
-        if (payment instanceof PaymentResult.Failed failed) {
-            return new DecideOutcome.Refused(failed.rejection());
-        }
-        Map<ResourceCardId, CardPayment> payments = ((PaymentResult.Ok) payment).payments();
         TransportId id = new TransportId(build.player(), nextTransportIndex(state, build.player()));
-        return new DecideOutcome.Decided(
-                List.of(new Event.TransportBuilt(build.order(), id, build.route(), payments)));
+        return switch (classifyPayment(state, catalog, build.player(), build.payment(), cost)) {
+            case PaymentResult.Failed failed -> new DecideOutcome.Refused(failed.rejection());
+            case PaymentResult.Ok ok -> new DecideOutcome.Decided(
+                    List.of(new Event.TransportBuilt(build.order(), id, build.route(), ok.payments())));
+        };
     }
 
     /**
@@ -410,15 +435,13 @@ public final class Decider {
                     new Rejection.AreaOccupiedByEnemy(frame.planet(), build.areaIndex(), RuleId.BLD_BG_110));
         }
         UnitDef unitDef = catalog.units().get(build.unit());
-        PaymentResult payment = classifyPayment(state, catalog, build.player(), build.payment(), unitDef.cost());
-        if (payment instanceof PaymentResult.Failed failed) {
-            return new DecideOutcome.Refused(failed.rejection());
-        }
-        Map<ResourceCardId, CardPayment> payments = ((PaymentResult.Ok) payment).payments();
         UnitId id = new UnitId(build.unit(), nextUnitIndex(state, build.unit()));
         int unitsBuiltThisOrder = frame.unitsBuilt() + 1;
-        return new DecideOutcome.Decided(List.of(new Event.UnitBuilt(
-                build.order(), id, frame.planet(), build.areaIndex(), unitsBuiltThisOrder, payments)));
+        return switch (classifyPayment(state, catalog, build.player(), build.payment(), unitDef.cost())) {
+            case PaymentResult.Failed failed -> new DecideOutcome.Refused(failed.rejection());
+            case PaymentResult.Ok ok -> new DecideOutcome.Decided(List.of(new Event.UnitBuilt(
+                    build.order(), id, frame.planet(), build.areaIndex(), unitsBuiltThisOrder, ok.payments())));
+        };
     }
 
     /**
@@ -450,14 +473,12 @@ public final class Decider {
         }
         Faction faction = catalog.leaders().get(build.player());
         Cost cost = catalog.bases().get(faction).cost();
-        PaymentResult payment = classifyPayment(state, catalog, build.player(), build.payment(), cost);
-        if (payment instanceof PaymentResult.Failed failed) {
-            return new DecideOutcome.Refused(failed.rejection());
-        }
-        Map<ResourceCardId, CardPayment> payments = ((PaymentResult.Ok) payment).payments();
         BaseId id = new BaseId(build.player(), nextBaseIndex(state, build.player()));
-        return new DecideOutcome.Decided(
-                List.of(new Event.BaseBuilt(build.order(), id, frame.planet(), build.areaIndex(), payments)));
+        return switch (classifyPayment(state, catalog, build.player(), build.payment(), cost)) {
+            case PaymentResult.Failed failed -> new DecideOutcome.Refused(failed.rejection());
+            case PaymentResult.Ok ok -> new DecideOutcome.Decided(List.of(
+                    new Event.BaseBuilt(build.order(), id, frame.planet(), build.areaIndex(), ok.payments())));
+        };
     }
 
     /**
@@ -482,14 +503,11 @@ public final class Decider {
                             new Rejection.BuildingAlreadyPurchasedThisOrder(RuleId.BLD_BG_150));
                 }
                 BuildingDef def = catalog.buildings().get(building.id());
-                PaymentResult payment =
-                        classifyPayment(state, catalog, purchase.player(), purchase.payment(), def.cost());
-                if (payment instanceof PaymentResult.Failed failed) {
-                    yield new DecideOutcome.Refused(failed.rejection());
-                }
-                Map<ResourceCardId, CardPayment> payments = ((PaymentResult.Ok) payment).payments();
-                yield new DecideOutcome.Decided(List.of(new Event.BuildingPurchased(
-                        purchase.order(), building.id(), def.track(), def.level(), payments)));
+                yield switch (classifyPayment(state, catalog, purchase.player(), purchase.payment(), def.cost())) {
+                    case PaymentResult.Failed failed -> new DecideOutcome.Refused(failed.rejection());
+                    case PaymentResult.Ok ok -> new DecideOutcome.Decided(List.of(new Event.BuildingPurchased(
+                            purchase.order(), building.id(), def.track(), def.level(), ok.payments())));
+                };
             }
             case Command.PurchaseBuildingOrModule.Upgrade.Module module -> {
                 if (frame.modulePurchased()) {
@@ -497,14 +515,11 @@ public final class Decider {
                             new Rejection.ModuleAlreadyPurchasedThisOrder(RuleId.BLD_BG_150));
                 }
                 ModuleDef def = catalog.modules().get(module.id());
-                PaymentResult payment =
-                        classifyPayment(state, catalog, purchase.player(), purchase.payment(), def.cost());
-                if (payment instanceof PaymentResult.Failed failed) {
-                    yield new DecideOutcome.Refused(failed.rejection());
-                }
-                Map<ResourceCardId, CardPayment> payments = ((PaymentResult.Ok) payment).payments();
-                yield new DecideOutcome.Decided(
-                        List.of(new Event.ModulePurchased(purchase.order(), module.id(), payments)));
+                yield switch (classifyPayment(state, catalog, purchase.player(), purchase.payment(), def.cost())) {
+                    case PaymentResult.Failed failed -> new DecideOutcome.Refused(failed.rejection());
+                    case PaymentResult.Ok ok -> new DecideOutcome.Decided(
+                            List.of(new Event.ModulePurchased(purchase.order(), module.id(), ok.payments())));
+                };
             }
         };
     }
@@ -708,31 +723,19 @@ public final class Decider {
      * is exactly this: the type is already public, the ability is simply never used.
      */
     private static DecideOutcome decideTakeEventCardOption(GameState state, Command.TakeEventCardOption take) {
-        PVector<Frame> stack = state.flow().stack();
-        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.ExecutionFrame executionFrame)) {
-            return new DecideOutcome.Refused(new Rejection.WrongPhase(RuleId.RND_BG_040));
+        TurnCheck check = currentPlayerExecutionFrame(state, take.player());
+        if (check instanceof TurnCheck.Refused refused) {
+            return new DecideOutcome.Refused(refused.rejection());
         }
-        if (!executionFrame.current().equals(take.player())) {
-            return new DecideOutcome.Refused(
-                    new Rejection.NotYourTurn(executionFrame.current(), take.player(), RuleId.EXEC_BG_010));
-        }
+        Frame.ExecutionFrame executionFrame = ((TurnCheck.Ok) check).frame();
         OrderId id = take.order();
         if (!executionFrame.revealed().equals(Optional.of(id))) {
             return new DecideOutcome.Refused(new Rejection.OrderNotRevealed(id, RuleId.EXEC_BG_030));
         }
         PlanetId planet = state.orders().get(id).planet();
         EventCardId card = state.eventDeck().get(0);
-        if (isLastOrderOfExecutionPhase(state, id)) {
-            return new DecideOutcome.Decided(List.of(
-                    new Event.EventCardDrawn(take.player(), card),
-                    new Event.OrderReturned(id, planet),
-                    new Event.RegroupingPhaseBegan()));
-        }
-        PlayerId next = ExecutionTurnQuery.nextTurn(state, executionFrame.current(), Optional.of(id));
-        return new DecideOutcome.Decided(List.of(
-                new Event.EventCardDrawn(take.player(), card),
-                new Event.OrderReturned(id, planet),
-                new Event.ExecutionTurnAdvanced(next)));
+        return new DecideOutcome.Decided(returnOrderAndAdvance(
+                state, executionFrame.current(), id, planet, List.of(new Event.EventCardDrawn(take.player(), card))));
     }
 
     /**
