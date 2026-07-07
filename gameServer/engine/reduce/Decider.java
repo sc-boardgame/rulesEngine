@@ -174,9 +174,8 @@ public final class Decider {
         OrderId id = new OrderId(place.player(), place.type(), special, placed);
         Event.OrderPlaced orderPlaced = new Event.OrderPlaced(id, place.planet());
         if (isLastPlacementOfRound(state)) {
-            PlayerId firstPlayer = state.flow().turnOrder().get(0);
             return new DecideOutcome.Decided(
-                    List.of(orderPlaced, new Event.ExecutionPhaseBegan(firstPlayer)));
+                    List.of(orderPlaced, new Event.ExecutionPhaseBegan(state.flow().firstPlayer())));
         }
         return new DecideOutcome.Decided(List.of(orderPlaced));
     }
@@ -696,12 +695,12 @@ public final class Decider {
     /**
      * Whoever the flow stack is currently awaiting a placement from: the head of the current
      * {@code PlanningFrame}'s {@code pending} schedule, or — if no frame is on the stack yet —
-     * the first player in {@code turnOrder}, whose placement pushes the frame ({@link Applier}).
+     * {@code Flow.firstPlayer}, whose placement pushes the frame ({@link Applier}).
      */
     private static PlayerId expectedPlacer(GameState state) {
         PVector<Frame> stack = state.flow().stack();
         if (stack.isEmpty()) {
-            return state.flow().turnOrder().get(0);
+            return state.flow().firstPlayer();
         }
         Frame.PlanningFrame frame = (Frame.PlanningFrame) stack.get(0);
         return frame.pending().get(0);

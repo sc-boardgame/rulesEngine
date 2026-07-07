@@ -78,6 +78,35 @@ class DeciderTest {
                 refused.rejection());
     }
 
+    /**
+     * m5-regrouping-plan.md Finding 1: {@code Flow.firstPlayer}, not {@code turnOrder.get(0)},
+     * governs who may place the round's first order — a regression test for the fix, using a
+     * fixture where the two genuinely differ (impossible to distinguish in any fixture where they
+     * happen to coincide, as every M1–M4 fixture did).
+     */
+    @Test
+    void firstPlayerGovernsTheEmptyStackExpectedPlacerEvenWhenTurnOrderDiffers() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.RAYNOR)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.CHAR, 3)
+                .planet(GameStateFixtures.TARSONIS, 4)
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0)
+                .unit(new UnitId(CatalogFixtures.TERRAN_MARINE, 0), GameStateFixtures.RAYNOR, GameStateFixtures.TARSONIS, 0)
+                .build();
+
+        DecideOutcome kerriganAttempt = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.CHAR));
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, kerriganAttempt);
+        assertEquals(
+                new Rejection.NotYourTurn(GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN, RuleId.PLAN_BG_020),
+                refused.rejection());
+
+        DecideOutcome raynorAttempt = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.PlaceOrder(GameStateFixtures.RAYNOR, OrderType.BUILD, GameStateFixtures.TARSONIS));
+        assertInstanceOf(DecideOutcome.Decided.class, raynorAttempt);
+    }
+
     @Test
     void thePendingHeadOfAnActivePlanningFrameMayPlace() {
         GameState state = GameStateFixtures.twoPlayerMidGame(); // pending head: RAYNOR
@@ -196,8 +225,8 @@ class DeciderTest {
     /**
      * {@code decide}, not {@code Applier}, makes the "Execution begins" judgment call
      * (architecture.md §3.1): placing the round's last order emits {@code
-     * Event.ExecutionPhaseBegan} alongside {@code Event.OrderPlaced}, naming {@code turnOrder}'s
-     * first player as who executes first ({@code RuleId.EXEC_BG_010}).
+     * Event.ExecutionPhaseBegan} alongside {@code Event.OrderPlaced}, naming {@code
+     * Flow.firstPlayer} as who executes first ({@code RuleId.EXEC_BG_010}).
      */
     @Test
     void placingTheRoundsLastOrderAlsoEmitsExecutionPhaseBegan() {
@@ -218,6 +247,33 @@ class DeciderTest {
                         new Event.OrderPlaced(
                                 new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR),
                         new Event.ExecutionPhaseBegan(GameStateFixtures.KERRIGAN)),
+                decided.events());
+    }
+
+    /**
+     * m5-regrouping-plan.md Finding 1's regression test for the same fix, but on the
+     * {@code ExecutionPhaseBegan} side: {@code firstPlayer} names who executes first even when
+     * {@code turnOrder.get(0)} is a different player.
+     */
+    @Test
+    void executionPhaseBeganNamesFirstPlayerNotTurnOrdersHeadWhenTheyDiffer() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.RAYNOR)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.CHAR, 3)
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0)
+                .stack(new Frame.PlanningFrame(TreePVector.singleton(GameStateFixtures.KERRIGAN)))
+                .build(); // one placement left in the round: Kerrigan's
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.CHAR));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.OrderPlaced(
+                                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR),
+                        new Event.ExecutionPhaseBegan(GameStateFixtures.RAYNOR)),
                 decided.events());
     }
 

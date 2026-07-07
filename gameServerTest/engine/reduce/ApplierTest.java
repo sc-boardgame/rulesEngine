@@ -65,6 +65,33 @@ class ApplierTest {
                 frame.pending());
     }
 
+    /**
+     * m5-regrouping-plan.md Finding 1: the full round's placement schedule is built from {@code
+     * Flow.firstPlayer}'s seating order ({@code RoundQuery.seatingOrder}), not {@code
+     * turnOrder} unrotated — a regression test using a fixture where {@code firstPlayer} genuinely
+     * differs from {@code turnOrder.get(0)}.
+     */
+    @Test
+    void firstPlacementOfTheRoundRotatesTheScheduleToStartAtFirstPlayerWhenTurnOrderDiffers() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.RAYNOR)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.CHAR, 3)
+                .build();
+
+        GameState next = Applier.apply(state, new Event.OrderPlaced(
+                new OrderId(GameStateFixtures.RAYNOR, OrderType.BUILD, false, 0), GameStateFixtures.CHAR));
+
+        assertEquals(1, next.flow().stack().size());
+        Frame.PlanningFrame frame = (Frame.PlanningFrame) next.flow().stack().get(0);
+        assertEquals(
+                TreePVector.from(java.util.List.of(
+                        GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN,
+                        GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR,
+                        GameStateFixtures.KERRIGAN)),
+                frame.pending());
+    }
+
     @Test
     void placingInsertsTheOrderIntoState() {
         GameState state = GameStateFixtures.twoPlayerRoundStart();

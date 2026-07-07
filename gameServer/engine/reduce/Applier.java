@@ -1,6 +1,7 @@
 package engine.reduce;
 
 import engine.event.Event;
+import engine.query.RoundQuery;
 import engine.state.Base;
 import engine.state.BaseId;
 import engine.state.BuildingType;
@@ -74,8 +75,10 @@ public final class Applier {
      * always go on top, LIFO placement — a pure append, no height computation), and advances the
      * {@code PlanningFrame}'s pending schedule ({@code RuleId.PLAN_BG_020}'s clockwise cycling).
      * If the stack is empty, this is the round's first placement: pushes a fresh
-     * {@code PlanningFrame} whose {@code pending} is the full {@code turnOrder × 4} schedule
-     * ({@code RuleId.PLAN_BG_010}) minus the slot this placement just filled. If a
+     * {@code PlanningFrame} whose {@code pending} is the full {@code seatingOrder × 4} schedule
+     * ({@code RuleId.PLAN_BG_010}), {@code seatingOrder} being {@code turnOrder} rotated to begin
+     * at {@code Flow.firstPlayer} ({@link engine.query.RoundQuery#seatingOrder}), minus the slot
+     * this placement just filled. If a
      * {@code PlanningFrame} is already on top, the placer (already validated by {@code decide} as
      * its {@code pending} head) is removed from it. This never pushes {@code Frame.ExecutionFrame}
      * itself, even when {@code pending} ends up empty — {@code decide} is the one that judges "the
@@ -89,7 +92,7 @@ public final class Applier {
 
         PVector<PlayerId> pending;
         if (stack.isEmpty()) {
-            pending = fullPlacementSchedule(flow.turnOrder()).minus(0);
+            pending = fullPlacementSchedule(RoundQuery.seatingOrder(state)).minus(0);
         } else {
             Frame.PlanningFrame frame = (Frame.PlanningFrame) stack.get(0);
             pending = frame.pending().minus(0);
@@ -395,10 +398,10 @@ public final class Applier {
     }
 
     /** The flattened, repeating clockwise cycle of every placement in the round ({@code RuleId.PLAN_BG_020}). */
-    private static PVector<PlayerId> fullPlacementSchedule(PVector<PlayerId> turnOrder) {
+    private static PVector<PlayerId> fullPlacementSchedule(PVector<PlayerId> seatingOrder) {
         PVector<PlayerId> schedule = TreePVector.empty();
         for (int cycle = 0; cycle < ORDERS_PER_PLAYER; cycle++) {
-            for (PlayerId player : turnOrder) {
+            for (PlayerId player : seatingOrder) {
                 schedule = schedule.plus(player);
             }
         }
