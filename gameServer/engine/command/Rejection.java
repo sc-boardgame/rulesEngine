@@ -193,4 +193,15 @@ public sealed interface Rejection {
      */
     record TransportNotOwnedByPlayer(TransportId transport, RuleId rule) implements Rejection {
     }
+
+    /**
+     * Every command is refused once {@code Frame.GameOverFrame} sits on top of the flow stack
+     * ({@code RuleId.WIN_BG_010}: the game has already ended) — checked once, at the very top of
+     * {@code Decider.decide}'s public dispatcher, before any command-specific branch runs. {@code
+     * rule} names whichever {@code WIN-BG-*} rule actually ended the game ({@code
+     * Frame.GameOverFrame.kind}: {@code RuleId.WIN_BG_020} for {@code VictoryKind.NORMAL}, {@code
+     * RuleId.WIN_BG_070} for {@code END_GAME}, {@code RuleId.WIN_BG_080} for {@code ELIMINATION}).
+     */
+    record GameOver(RuleId rule) implements Rejection {
+    }
 }

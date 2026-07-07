@@ -17,6 +17,7 @@ import engine.state.OrderId;
 import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
+import engine.state.RegroupingStep;
 import engine.state.Rng;
 import engine.state.Transport;
 import engine.state.TransportId;
@@ -66,6 +67,8 @@ public final class Applier {
             case Event.UnitDestroyed destroyed -> applyUnitDestroyed(state, destroyed);
             case Event.BaseDestroyed destroyed -> applyBaseDestroyed(state, destroyed);
             case Event.TransportDestroyed destroyed -> applyTransportDestroyed(state, destroyed);
+            case Event.RegroupingPhaseBegan began -> applyRegroupingPhaseBegan(state, began);
+            case Event.RegroupingStepAdvanced advanced -> applyRegroupingStepAdvanced(state, advanced);
         };
     }
 
@@ -342,6 +345,32 @@ public final class Applier {
     /** {@code RuleId.UNIT_BG_070}: removes {@code event.transport()} from {@code GameState.transports()}. */
     private static GameState applyTransportDestroyed(GameState state, Event.TransportDestroyed event) {
         return withTransports(state, state.transports().minus(event.transport()));
+    }
+
+    /**
+     * Replaces the top of the flow stack with a fresh {@code Frame.RegroupingFrame} at its first
+     * step ({@code RuleId.REGR_BG_010}) — mirrors {@link #applyExecutionPhaseBegan}'s shape exactly.
+     * Purely mechanical: the judgment that the Execution Phase's last order just returned was
+     * already made by {@code decide} when it emitted this event (architecture.md §3.1).
+     */
+    private static GameState applyRegroupingPhaseBegan(GameState state, Event.RegroupingPhaseBegan event) {
+        Flow flow = state.flow();
+        PVector<Frame> stack = flow.stack();
+        Frame regroupingFrame = new Frame.RegroupingFrame(RegroupingStep.DESTROY_BASES_AND_TRANSPORTS);
+        PVector<Frame> newStack = stack.isEmpty() ? stack.plus(0, regroupingFrame) : stack.with(0, regroupingFrame);
+        return withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
+    }
+
+    /**
+     * Replaces the open {@code Frame.RegroupingFrame}'s {@code step} with {@code event.step()}
+     * ({@code RuleId.REGR_BG_010}) — mirrors {@link #applyBuildStepAdvanced}'s shape; {@code decide}
+     * already computed the next step, so this is a mechanical install, never a re-derivation.
+     */
+    private static GameState applyRegroupingStepAdvanced(GameState state, Event.RegroupingStepAdvanced event) {
+        PVector<Frame> stack = state.flow().stack();
+        PVector<Frame> newStack = stack.with(0, new Frame.RegroupingFrame(event.step()));
+        Flow flow = state.flow();
+        return withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
 
     /**

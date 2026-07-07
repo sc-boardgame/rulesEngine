@@ -22,7 +22,9 @@ import engine.state.PlayerId;
  * has no hidden component, so every field, including the per-card payment outcome, is public. Nor
  * do M4.6's destroy events ({@code UnitDestroyed}/{@code BaseDestroyed}/{@code
  * TransportDestroyed}) — {@code UNIT-BG-070} voluntary destruction is a physical token leaving the
- * board, visible to every viewer uniformly.
+ * board, visible to every viewer uniformly. Nor do M5.2's {@code RegroupingPhaseBegan}/{@code
+ * RegroupingStepAdvanced} — a phase transition and its step cursor are always public, the same
+ * treatment {@code ExecutionPhaseBegan}/{@code BuildStepAdvanced} already get.
  */
 public final class EventRedactor {
 
@@ -66,6 +68,9 @@ public final class EventRedactor {
                     destroyed.player(), destroyed.base());
             case Event.TransportDestroyed destroyed -> new RedactedEvent.TransportDestroyed(
                     destroyed.player(), destroyed.transport());
+            case Event.RegroupingPhaseBegan ignored -> new RedactedEvent.RegroupingPhaseBegan();
+            case Event.RegroupingStepAdvanced advanced -> new RedactedEvent.RegroupingStepAdvanced(
+                    advanced.step());
         };
     }
 }

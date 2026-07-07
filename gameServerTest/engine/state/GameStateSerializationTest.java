@@ -49,6 +49,28 @@ class GameStateSerializationTest {
         assertEquals(original, restored);
     }
 
+    /** {@code Frame.RegroupingFrame} (M5.2): every new state shape gets this treatment. */
+    @Test
+    void twoPlayerRegroupingPhaseRoundTripsThroughSerialization() {
+        GameState original = GameStateFixtures.twoPlayerRegroupingPhase();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+    }
+
+    /** {@code Frame.GameOverFrame} (M5.2): every new state shape gets this treatment. */
+    @Test
+    void twoPlayerGameOverRoundTripsThroughSerialization() {
+        GameState original = GameStateFixtures.twoPlayerGameOver();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+    }
+
     @Test
     void restoredStateIsNotAliasedToTheOriginal() {
         // Resource card ownership uses java.util.Optional under a serialization proxy

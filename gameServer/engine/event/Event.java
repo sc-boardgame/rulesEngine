@@ -10,6 +10,7 @@ import engine.state.EventCardId;
 import engine.state.OrderId;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
+import engine.state.RegroupingStep;
 import engine.state.ResourceCardId;
 import engine.state.Rng;
 import engine.state.RouteId;
@@ -287,5 +288,31 @@ public sealed interface Event {
      * GameState.transports()}.
      */
     record TransportDestroyed(PlayerId player, TransportId transport) implements Event {
+    }
+
+    /**
+     * The Execution Phase's last order has returned and the Regrouping Phase begins ({@code
+     * RND-BG-020}) — emitted by {@code decide} alongside whichever event closes out that final
+     * order ({@link OrderReturned}, possibly preceded by {@link EventCardDrawn} for the
+     * Event-card-option case), mirroring {@link ExecutionPhaseBegan}'s existing precedent exactly:
+     * the phase transition is its own self-sufficient domain fact, not something a client should
+     * infer from the absence of a following {@link ExecutionTurnAdvanced}. {@code Applier} replaces
+     * the top of the flow stack with a fresh {@code Frame.RegroupingFrame} at its first step
+     * ({@code RuleId.REGR_BG_010}). Fully visible to every viewer — a phase change is always public.
+     */
+    record RegroupingPhaseBegan() implements Event {
+    }
+
+    /**
+     * The open {@code Frame.RegroupingFrame} advances to {@code step}, the next of {@code
+     * RuleId.REGR_BG_010}'s ten fixed steps ({@code decide} computes which; {@code Applier} only
+     * ever installs it) — mirrors {@link BuildStepAdvanced}'s shape, minus an owning order, since no
+     * step of the Regrouping Phase belongs to any one order. Content-free at M5.2: nothing yet
+     * decides to emit this (every step is currently a stub with no automatic advance), but the
+     * event/fold shape is ready for M5.3's automatic Steps 1–4 cascade and beyond to produce it for
+     * real. The view projector redacts this to {@code RedactedEvent.RegroupingStepAdvanced(step)}
+     * for every viewer — always public, the same treatment {@link BuildStepAdvanced} gets.
+     */
+    record RegroupingStepAdvanced(RegroupingStep step) implements Event {
     }
 }

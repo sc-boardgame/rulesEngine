@@ -204,6 +204,72 @@ public final class GameStateFixtures {
         return builder.build();
     }
 
+    /**
+     * A two-player Execution-Phase snapshot (M5.2, {@code RND-BG-020}) one order away from ending
+     * the phase: Raynor has already executed all four of his orders (finished, {@code
+     * RuleId.EXEC_BG_080}); Kerrigan has exactly one order left — a revealed non-Build MOBILIZE
+     * order on CHAR — so returning it (via {@code ExecuteOrder} or {@code TakeEventCardOption})
+     * leaves {@code state.orders()} empty, the precondition {@code Decider.isLastOrderOfExecutionPhase}
+     * checks.
+     */
+    public static GameState twoPlayerExecutionPhaseWithOnlyOneOrderLeft() {
+        OrderId kerriganMobilize = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        return baseTwoPlayerSetup()
+                .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(kerriganMobilize)))
+                .order(kerriganMobilize, CHAR)
+                .eventDeck(new EventCardId(10))
+                .build();
+    }
+
+    /**
+     * The same shape as {@link #twoPlayerExecutionPhaseWithOnlyOneOrderLeft()}, but Kerrigan's one
+     * remaining order is a Build order whose {@code Frame.BuildFrame} is already open at {@link
+     * BuildStep#BASE} — the fixed order's last enum value, so {@code
+     * BuildOrderQuery.nextReachableStep} is always empty regardless of board state, making {@code
+     * Command.PassBuildStep} close the order out unconditionally. Exercises the same
+     * last-order-of-Execution-Phase transition via a different Decider branch than {@link
+     * #twoPlayerExecutionPhaseWithOnlyOneOrderLeft()}.
+     */
+    public static GameState twoPlayerExecutionPhaseWithKerrigansOnlyOrderInBuildFrameAtBaseStep() {
+        OrderId kerriganBuild = new OrderId(KERRIGAN, OrderType.BUILD, false, 0);
+        return baseTwoPlayerSetup()
+                .stack(
+                        new Frame.BuildFrame(BuildStep.BASE, kerriganBuild, CHAR, 0, false, false, false),
+                        new Frame.ExecutionFrame(KERRIGAN, Optional.of(kerriganBuild)))
+                .order(kerriganBuild, CHAR)
+                .build();
+    }
+
+    /**
+     * A two-player Regrouping-Phase snapshot (M5.2, {@code RuleId.REGR_BG_010}): otherwise the same
+     * board as {@link #twoPlayerMidGame()}, but the flow stack's top frame is a content-free {@code
+     * Frame.RegroupingFrame} at its first step. No orders remain anywhere, matching the state the
+     * Execution Phase's last return actually leaves behind.
+     */
+    public static GameState twoPlayerRegroupingPhase() {
+        return baseTwoPlayerSetup()
+                .stack(new Frame.RegroupingFrame(RegroupingStep.DESTROY_BASES_AND_TRANSPORTS))
+                .build();
+    }
+
+    /** {@link #twoPlayerGameOver(VictoryKind)} defaulted to {@code VictoryKind.NORMAL}. */
+    public static GameState twoPlayerGameOver() {
+        return twoPlayerGameOver(VictoryKind.NORMAL);
+    }
+
+    /**
+     * A two-player terminal snapshot (M5.2, {@code RuleId.WIN_BG_010}): the flow stack's top frame
+     * is {@code Frame.GameOverFrame}, naming Kerrigan the sole winner of {@code kind} — nothing in
+     * the engine can produce this state yet (that's M5.4/M5.5/M5.7, one per {@code VictoryKind}),
+     * but {@code Decider}'s refuse-everything guard must already hold against it, citing whichever
+     * {@code WIN-BG-*} rule {@code kind} maps to.
+     */
+    public static GameState twoPlayerGameOver(VictoryKind kind) {
+        return baseTwoPlayerSetup()
+                .stack(new Frame.GameOverFrame(kind, HashTreePSet.singleton(KERRIGAN)))
+                .build();
+    }
+
     /** A bare-minimum {@link Player} for M4.7 obstruction fixtures, where no resource payment is exercised. */
     private static Player minimalPlayer(PlayerId id) {
         return new Player(

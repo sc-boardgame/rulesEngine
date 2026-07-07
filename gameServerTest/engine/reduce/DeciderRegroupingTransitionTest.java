@@ -1,0 +1,167 @@
+package engine.reduce;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+
+import engine.catalog.CatalogFixtures;
+import engine.catalog.Faction;
+import engine.catalog.ModuleDefId;
+import engine.command.Command;
+import engine.command.Rejection;
+import engine.event.Event;
+import engine.reduce.Decider.DecideOutcome;
+import engine.rules.RuleId;
+import engine.state.BaseId;
+import engine.state.EventCardId;
+import engine.state.GameState;
+import engine.state.GameStateFixtures;
+import engine.state.ModuleType;
+import engine.state.OrderId;
+import engine.state.OrderType;
+import engine.state.ResourceCardId;
+import engine.state.RouteId;
+import engine.state.TransportId;
+import engine.state.UnitId;
+import engine.state.VictoryKind;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+/**
+ * M5.2 ({@code RuleId.RND_BG_020}, {@code RuleId.REGR_BG_010}, {@code RuleId.WIN_BG_010}): the
+ * Execution Phase's last order returning ends the phase and begins Regrouping, and {@code
+ * Frame.GameOverFrame} refuses every command outright — both new, command-less/dispatch-guard
+ * behaviors added to {@code Decider}, per m5-regrouping-plan.md's M5.2.
+ */
+class DeciderRegroupingTransitionTest {
+
+    private static final OrderId KERRIGAN_MOBILIZE =
+            new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0);
+    private static final OrderId KERRIGAN_BUILD =
+            new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+
+    /**
+     * {@code Command.ExecuteOrder}'s ordinary no-op close-out path (Mobilize, no reachable Build
+     * sub-step) emits {@code Event.RegroupingPhaseBegan} instead of {@code
+     * Event.ExecutionTurnAdvanced} once this order is the very last one left anywhere.
+     */
+    @Test
+    void executingTheLastOrderOfTheExecutionPhaseEndsItAndBeginsRegrouping() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithOnlyOneOrderLeft();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.ExecuteOrder(GameStateFixtures.KERRIGAN, KERRIGAN_MOBILIZE));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.OrderReturned(KERRIGAN_MOBILIZE, GameStateFixtures.CHAR),
+                        new Event.RegroupingPhaseBegan()),
+                decided.events());
+    }
+
+    /**
+     * {@code Command.TakeEventCardOption}'s voluntary-forfeiture path also ends the phase, with
+     * the forced draw still preceding the return, exactly like the ordinary case.
+     */
+    @Test
+    void takingTheEventCardOptionOnTheLastOrderEndsExecutionAndBeginsRegrouping() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithOnlyOneOrderLeft();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.TakeEventCardOption(GameStateFixtures.KERRIGAN, KERRIGAN_MOBILIZE));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.EventCardDrawn(GameStateFixtures.KERRIGAN, new EventCardId(10)),
+                        new Event.OrderReturned(KERRIGAN_MOBILIZE, GameStateFixtures.CHAR),
+                        new Event.RegroupingPhaseBegan()),
+                decided.events());
+    }
+
+    /**
+     * {@code Command.PassBuildStep}'s last-reachable-sub-step close-out path (the frame already at
+     * {@code BuildStep.BASE}, the fixed order's last step) ends the phase the same way.
+     */
+    @Test
+    void passingTheLastBuildStepOfTheLastOrderEndsExecutionAndBeginsRegrouping() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansOnlyOrderInBuildFrameAtBaseStep();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.PassBuildStep(GameStateFixtures.KERRIGAN, KERRIGAN_BUILD));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.OrderReturned(KERRIGAN_BUILD, GameStateFixtures.CHAR),
+                        new Event.RegroupingPhaseBegan()),
+                decided.events());
+    }
+
+    /**
+     * {@code Rejection.GameOver}: once {@code Frame.GameOverFrame} sits on top of the stack, every
+     * {@code Command} variant is refused, checked once at the very top of {@code decide}'s public
+     * dispatcher — even though nothing in the engine can push this frame until M5.4.
+     */
+    @Test
+    void gameOverFrameRefusesEveryCommandVariant() {
+        GameState state = GameStateFixtures.twoPlayerGameOver();
+
+        for (Command command : everyCommandVariant()) {
+            DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), command);
+            Rejection.GameOver rejection = assertInstanceOf(
+                    Rejection.GameOver.class,
+                    assertInstanceOf(DecideOutcome.Refused.class, outcome, command.getClass().getSimpleName())
+                            .rejection(),
+                    command.getClass().getSimpleName());
+            assertEquals(RuleId.WIN_BG_020, rejection.rule(), command.getClass().getSimpleName());
+        }
+    }
+
+    /**
+     * {@code Rejection.GameOver.rule()} names whichever {@code WIN-BG-*} rule actually produced
+     * {@code Frame.GameOverFrame.kind} — exercises all three of {@code Decider}'s private {@code
+     * victoryRuleId} mapping's branches, not just {@code VictoryKind.NORMAL}.
+     */
+    @Test
+    void gameOverFrameCitesTheRuleThatEndedTheGameForEachVictoryKind() {
+        assertVictoryRule(VictoryKind.NORMAL, RuleId.WIN_BG_020);
+        assertVictoryRule(VictoryKind.END_GAME, RuleId.WIN_BG_070);
+        assertVictoryRule(VictoryKind.ELIMINATION, RuleId.WIN_BG_080);
+    }
+
+    private static void assertVictoryRule(VictoryKind kind, RuleId expected) {
+        GameState state = GameStateFixtures.twoPlayerGameOver(kind);
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.ExecuteOrder(GameStateFixtures.KERRIGAN, KERRIGAN_MOBILIZE));
+
+        Rejection.GameOver rejection = assertInstanceOf(Rejection.GameOver.class,
+                assertInstanceOf(DecideOutcome.Refused.class, outcome).rejection());
+        assertEquals(expected, rejection.rule(), kind.toString());
+    }
+
+    private static List<Command> everyCommandVariant() {
+        var kerrigan = GameStateFixtures.KERRIGAN;
+        var char_ = GameStateFixtures.CHAR;
+        Map<ResourceCardId, Integer> noPayment = Map.of();
+        return List.of(
+                new Command.PlaceOrder(kerrigan, OrderType.MOBILIZE, char_),
+                new Command.RevealOrder(kerrigan, KERRIGAN_MOBILIZE),
+                new Command.ExecuteOrder(kerrigan, KERRIGAN_MOBILIZE),
+                new Command.TakeEventCardOption(kerrigan, KERRIGAN_MOBILIZE),
+                new Command.PassBuildStep(kerrigan, KERRIGAN_BUILD),
+                new Command.BuildWorkers(kerrigan, KERRIGAN_BUILD, 1, noPayment),
+                new Command.BuildTransport(kerrigan, KERRIGAN_BUILD, new RouteId(0), noPayment),
+                new Command.BuildUnit(kerrigan, KERRIGAN_BUILD, CatalogFixtures.ZERG_ZERGLING, 0, noPayment),
+                new Command.BuildBase(kerrigan, KERRIGAN_BUILD, 0, noPayment),
+                new Command.PurchaseBuildingOrModule(kerrigan, KERRIGAN_BUILD,
+                        new Command.PurchaseBuildingOrModule.Upgrade.Module(
+                                new ModuleDefId(Faction.ZERG, ModuleType.RESEARCH_AND_DEVELOPMENT)),
+                        noPayment),
+                new Command.DestroyUnit(kerrigan, new UnitId(CatalogFixtures.ZERG_ZERGLING, 0)),
+                new Command.DestroyBase(kerrigan, new BaseId(kerrigan, 0)),
+                new Command.DestroyTransport(kerrigan, new TransportId(kerrigan, 0)));
+    }
+}

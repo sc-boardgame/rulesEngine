@@ -48,16 +48,23 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * (m4-build-order-plan.md) restores {@code EXEC-BG-070} (obstruction) for good: a command-less,
  * engine-driven cascade resolved entirely inside {@code Decider.decide}'s one dispatcher seam
  * (architecture.md §3.1's cascade mechanism, its first real trigger), via the restored
- * {@code engine.query.ExecutionTurnQuery#isObstructed}.
+ * {@code engine.query.ExecutionTurnQuery#isObstructed}. M5.2 (m5-regrouping-plan.md) adds the
+ * Execution→Regrouping phase transition ({@code REGR-BG-010}, the phase-transition half of
+ * {@code RND-BG-020}) via {@code Event.RegroupingPhaseBegan}/{@code Frame.RegroupingFrame}
+ * (content-free: the ten-step cursor exists, but no step has real content until M5.3+), plus
+ * {@code Frame.GameOverFrame}'s refuse-everything dispatch guard ({@code WIN-BG-010}, {@code
+ * Rejection.GameOver}) and the {@code VictoryKind}-to-rule mapping it cites for each of the three
+ * kinds the guard can already name ({@code WIN-BG-020}/{@code 070}/{@code 080}) — even though
+ * nothing yet pushes {@code Frame.GameOverFrame} for real (that's M5.4/M5.5/M5.7).
  */
 class RuleCoverageReportTest {
 
-    /** Exactly what M3 + M4.1 + M4.2 + M4.3 + M4.4 + M4.5 + M4.6 + M4.7 (post-correction) implement and test. */
+    /** Exactly what M3 + M4.1 + M4.2 + M4.3 + M4.4 + M4.5 + M4.6 + M4.7 + M5.2 implement and test. */
     private static final Set<String> IMPLEMENTED_RULES = Set.of(
             "CORE-BG-030", "CORE-BG-050",
             "PLAN-BG-010", "PLAN-BG-015", "PLAN-BG-020", "PLAN-BG-030", "PLAN-BG-040",
             "PLAN-BG-050", "PLAN-BG-060", "PLAN-BG-080",
-            "RND-BG-030", "RND-BG-040",
+            "RND-BG-020", "RND-BG-030", "RND-BG-040",
             "EXEC-BG-010", "EXEC-BG-020", "EXEC-BG-030", "EXEC-BG-040", "EXEC-BG-050",
             "EXEC-BG-060", "EXEC-BG-070", "EXEC-BG-080",
             "CORE-BG-100", "CORE-BG-110", "CORE-BG-120", "CORE-BG-130", "CORE-BG-140", "CORE-BG-150",
@@ -66,10 +73,11 @@ class RuleCoverageReportTest {
             "BLD-BG-010", "BLD-BG-020", "BLD-BG-030", "BLD-BG-040", "BLD-BG-050",
             "BLD-BG-060", "BLD-BG-070", "BLD-BG-080", "BLD-BG-090", "BLD-BG-100",
             "BLD-BG-110", "BLD-BG-120", "BLD-BG-130", "BLD-BG-140", "BLD-BG-150", "BLD-BG-160",
-            "UNIT-BG-030", "MOD-BG-020", "UNIT-BG-070");
+            "UNIT-BG-030", "MOD-BG-020", "UNIT-BG-070",
+            "REGR-BG-010", "WIN-BG-010", "WIN-BG-020", "WIN-BG-070", "WIN-BG-080");
 
     @Test
-    void m3ThroughM47RulesAreImplementedAndTestedAndNothingElseIsYet() {
+    void m3ThroughM52RulesAreImplementedAndTestedAndNothingElseIsYet() {
         RuleCoverageReport.Coverage coverage = RuleCoverageReport.compute();
 
         assertEquals(346, coverage.total());

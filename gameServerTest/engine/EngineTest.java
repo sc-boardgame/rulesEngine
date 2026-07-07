@@ -26,6 +26,7 @@ import engine.state.OrderType;
 import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
+import engine.state.RegroupingStep;
 import engine.state.ResourceCardId;
 import engine.state.UnitId;
 import engine.state.WorkerPool;
@@ -371,9 +372,10 @@ class EngineTest {
         assertTrue(state.orders().isEmpty());
         assertTrue(state.orderStacks().get(char_).isEmpty());
         assertTrue(state.orderStacks().get(tarsonis).isEmpty());
-        Frame.ExecutionFrame executionFrame = assertInstanceOf(Frame.ExecutionFrame.class, state.flow().stack().get(0));
-        assertEquals(raynor, executionFrame.current(),
-                "nobody has orders left, so the cursor's last hand-off (to Raynor, who just executed) sticks");
+        Frame.RegroupingFrame regroupingFrame =
+                assertInstanceOf(Frame.RegroupingFrame.class, state.flow().stack().get(0),
+                        "the round's last order returning ends the Execution Phase (M5.2, RND-BG-020)");
+        assertEquals(RegroupingStep.DESTROY_BASES_AND_TRANSPORTS, regroupingFrame.step());
     }
 
     /**
@@ -442,13 +444,14 @@ class EngineTest {
         ReduceResult.Reduced closed = assertInstanceOf(ReduceResult.Reduced.class,
                 engine.reduce(state, new Command.PassBuildStep(kerrigan, order)));
         assertEquals(
-                List.of(new Event.OrderReturned(order, char_), new Event.ExecutionTurnAdvanced(kerrigan)),
+                List.of(new Event.OrderReturned(order, char_), new Event.RegroupingPhaseBegan()),
                 closed.events(),
-                "no other order exists anywhere, so the turn cursor's last hand-off sticks (ExecutionTurnQuery.nextTurn)");
+                "no other order exists anywhere, so this was the Execution Phase's last order (M5.2, RND-BG-020)");
         state = closed.state();
 
         assertTrue(state.orders().isEmpty());
         assertEquals(1, state.flow().stack().size(), "BuildFrame popped once the order's last sub-step closed");
+        assertInstanceOf(Frame.RegroupingFrame.class, state.flow().stack().get(0));
         WorkerPool finalPool = state.players().get(kerrigan).workerPool();
         assertEquals(2, finalPool.available(), "5 available minus 2 (module) minus 1 (base)");
     }

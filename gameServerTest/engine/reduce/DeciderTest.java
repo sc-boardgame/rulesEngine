@@ -351,7 +351,10 @@ class DeciderTest {
 
     /**
      * {@code RuleId.EXEC_BG_030}: executing a revealed Mobilize/Research order is still the
-     * ordinary no-op — only Build orders with a reachable sub-step push a frame.
+     * ordinary no-op — only Build orders with a reachable sub-step push a frame. This is also the
+     * Execution Phase's only remaining order anywhere, so ({@code RuleId.RND_BG_020}, M5.2) its
+     * return ends the phase: {@code Event.RegroupingPhaseBegan}, not {@code
+     * Event.ExecutionTurnAdvanced}.
      */
     @Test
     void executingARevealedNonBuildOrderStillReturnsItImmediately() {
@@ -371,15 +374,16 @@ class DeciderTest {
         assertEquals(
                 List.of(
                         new Event.OrderReturned(id, GameStateFixtures.CHAR),
-                        new Event.ExecutionTurnAdvanced(GameStateFixtures.KERRIGAN)),
+                        new Event.RegroupingPhaseBegan()),
                 decided.events());
     }
 
     /**
      * {@code RuleId.BLD_BG_070}: a Build order resolves to nothing, immediately, when the acting
      * player has neither a friendly base nor a friendly unit on the active planet at all — no
-     * {@code Frame.BuildFrame} is ever pushed. Raynor has no orders left at all here, so ({@code
-     * RuleId.EXEC_BG_080}) the turn cursor skips straight back to Kerrigan.
+     * {@code Frame.BuildFrame} is ever pushed. Raynor has no orders left at all here, and this is
+     * the only order remaining anywhere, so ({@code RuleId.RND_BG_020}, M5.2) its return ends the
+     * Execution Phase outright rather than merely handing the turn back to Kerrigan.
      */
     @Test
     void executingABuildOrderWithNeitherBaseNorUnitReturnsItImmediately() {
@@ -400,7 +404,7 @@ class DeciderTest {
         assertEquals(
                 List.of(
                         new Event.OrderReturned(id, empty),
-                        new Event.ExecutionTurnAdvanced(GameStateFixtures.KERRIGAN)),
+                        new Event.RegroupingPhaseBegan()),
                 decided.events());
     }
 

@@ -2,6 +2,7 @@ package engine.state;
 
 import java.io.Serializable;
 import java.util.Optional;
+import org.pcollections.PSet;
 import org.pcollections.PVector;
 
 /**
@@ -78,5 +79,35 @@ public sealed interface Frame extends Serializable {
             boolean buildingPurchased,
             boolean modulePurchased
     ) implements Frame {
+    }
+
+    /**
+     * {@code RND-BG-020}'s third phase, replacing the {@code ExecutionFrame} once the Execution
+     * Phase's last order returns ({@code Event.RegroupingPhaseBegan}) — {@code RuleId.REGR_BG_010}'s
+     * monotonic ten-step cursor, mirroring {@code BuildFrame}'s "current step" role. Content-free at
+     * M5.2: {@code step} starts at {@link RegroupingStep#DESTROY_BASES_AND_TRANSPORTS} and only ever
+     * advances forward ({@code Event.RegroupingStepAdvanced}), same as {@code BuildFrame.step}, but
+     * nothing yet enforces any step's actual rule content — that arrives with M5.3–M5.7. No
+     * {@code player} field: unlike {@code ExecutionFrame}/{@code PlanningFrame}, Regrouping's
+     * automatic steps (1–7) are not any one player's turn at all (m5-regrouping-plan.md Finding 6),
+     * and the two interactive steps (8's Event cards, 9's hand-limit discard) each track their own
+     * per-step cursor/roster once they land (M5.5/M5.6) rather than reusing this field.
+     */
+    record RegroupingFrame(RegroupingStep step) implements Frame {
+    }
+
+    /**
+     * The terminal frame ({@code WIN-BG-010}): pushed the instant any victory condition fires,
+     * replacing whatever was on top of the stack. {@code winners} is a {@code PSet}, not a single
+     * {@code PlayerId}, so it covers both {@code WIN-BG-030}'s "tied players share the victory" and
+     * {@code WIN-BG-080}'s single-survivor Elimination Victory with the same shape
+     * (m5-regrouping-plan.md's "Decisions locked in" #1). Once this is the stack's top frame, {@code
+     * Decider.decide} refuses every command with {@code Rejection.GameOver}, checked once at the top
+     * of the public dispatcher — the same seam {@code resolveObstruction} (M4.7) already occupies —
+     * before any command-specific branch runs. Introduced at M5.2 even though nothing pushes it
+     * until M5.4, so every later sub-milestone can rely on the guard already being live (the same
+     * reasoning M4.2 introduced {@code ExecutionFrame} before M4.3–M4.7 filled in its real behavior).
+     */
+    record GameOverFrame(VictoryKind kind, PSet<PlayerId> winners) implements Frame {
     }
 }

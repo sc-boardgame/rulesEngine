@@ -9,6 +9,7 @@ import engine.state.BuildingType;
 import engine.state.OrderType;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
+import engine.state.RegroupingStep;
 import engine.state.ResourceCardId;
 import engine.state.RouteId;
 import engine.state.TransportId;
@@ -141,5 +142,13 @@ public sealed interface RedactedEvent {
 
     /** {@code UNIT-BG-070}: voluntarily destroying a transport is fully public. */
     record TransportDestroyed(PlayerId player, TransportId transport) implements RedactedEvent {
+    }
+
+    /** {@code RND-BG-020}: the Execution Phase ending and the Regrouping Phase beginning is always public. */
+    record RegroupingPhaseBegan() implements RedactedEvent {
+    }
+
+    /** {@code REGR-BG-010}: the Regrouping Phase's step cursor advancing is always public. */
+    record RegroupingStepAdvanced(RegroupingStep step) implements RedactedEvent {
     }
 }

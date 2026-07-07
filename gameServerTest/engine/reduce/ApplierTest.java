@@ -27,6 +27,7 @@ import engine.state.Order;
 import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.Player;
+import engine.state.RegroupingStep;
 import engine.state.ResourceCardId;
 import engine.state.RouteId;
 import engine.state.Transport;
@@ -518,5 +519,34 @@ class ApplierTest {
         GameState next = Applier.apply(state, new Event.TransportDestroyed(GameStateFixtures.KERRIGAN, transportId));
 
         assertFalse(next.transports().containsKey(transportId));
+    }
+
+    /**
+     * {@code RuleId.REGR_BG_010}: replaces the top of the flow stack with a fresh {@code
+     * Frame.RegroupingFrame} at its first step — mirrors {@code executionPhaseBeganReplacesTheTopFrameWithAnExecutionFrame}.
+     */
+    @Test
+    void regroupingPhaseBeganReplacesTheTopFrameWithARegroupingFrame() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase();
+
+        GameState next = Applier.apply(state, new Event.RegroupingPhaseBegan());
+
+        assertEquals(1, next.flow().stack().size());
+        Frame.RegroupingFrame regroupingFrame =
+                assertInstanceOf(Frame.RegroupingFrame.class, next.flow().stack().get(0));
+        assertEquals(RegroupingStep.DESTROY_BASES_AND_TRANSPORTS, regroupingFrame.step());
+    }
+
+    /** {@code RuleId.REGR_BG_010}: replaces the open frame's {@code step}, mirrors {@code buildStepAdvancedReplacesTheFramesStep}. */
+    @Test
+    void regroupingStepAdvancedReplacesTheFramesStep() {
+        GameState state = GameStateFixtures.twoPlayerRegroupingPhase();
+
+        GameState next = Applier.apply(state, new Event.RegroupingStepAdvanced(RegroupingStep.LOSE_RESOURCE_CARDS));
+
+        assertEquals(1, next.flow().stack().size());
+        Frame.RegroupingFrame regroupingFrame =
+                assertInstanceOf(Frame.RegroupingFrame.class, next.flow().stack().get(0));
+        assertEquals(RegroupingStep.LOSE_RESOURCE_CARDS, regroupingFrame.step());
     }
 }

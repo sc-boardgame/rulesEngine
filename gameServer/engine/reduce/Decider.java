@@ -36,6 +36,7 @@ import engine.state.Transport;
 import engine.state.TransportId;
 import engine.state.Unit;
 import engine.state.UnitId;
+import engine.state.VictoryKind;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -65,19 +66,34 @@ public final class Decider {
     }
 
     /**
-     * The public entry point: dispatches {@code command} to its rule evaluation, then — exactly
-     * once, at this one seam, regardless of which branch handled it — resolves any obstruction
-     * ({@code RuleId.EXEC_BG_070}) the command's own events hand control into (M4.7). Centralizing
-     * here, rather than teaching each phase-ending branch to call {@link #resolveObstruction}
-     * itself, is what keeps this from becoming a separate copy of the same cascade logic in every
-     * branch that can advance the Execution Phase's turn cursor.
+     * The public entry point: refuses every command outright once {@code Frame.GameOverFrame} sits
+     * on top of the flow stack ({@code RuleId.WIN_BG_010}, {@code Rejection.GameOver} — M5.2's
+     * "Decisions locked in" #1), checked before any command-specific branch runs; otherwise
+     * dispatches {@code command} to its rule evaluation, then — exactly once, at this one seam,
+     * regardless of which branch handled it — resolves any obstruction ({@code RuleId.EXEC_BG_070})
+     * the command's own events hand control into (M4.7). Centralizing both checks here, rather than
+     * teaching every phase-ending branch to perform them itself, is what keeps this from becoming a
+     * separate copy of the same logic in every branch that can end a phase.
      */
     public static DecideOutcome decide(GameState state, Catalog catalog, Command command) {
+        PVector<Frame> stack = state.flow().stack();
+        if (!stack.isEmpty() && stack.get(0) instanceof Frame.GameOverFrame gameOver) {
+            return new DecideOutcome.Refused(new Rejection.GameOver(victoryRuleId(gameOver.kind())));
+        }
         DecideOutcome outcome = dispatch(state, catalog, command);
         if (outcome instanceof DecideOutcome.Decided decided) {
             return new DecideOutcome.Decided(resolveObstruction(state, decided.events()));
         }
         return outcome;
+    }
+
+    /** {@code Frame.GameOverFrame.kind} to the {@code WIN-BG-*} rule that produced it (see {@code Rejection.GameOver}). */
+    private static RuleId victoryRuleId(VictoryKind kind) {
+        return switch (kind) {
+            case NORMAL -> RuleId.WIN_BG_020;
+            case END_GAME -> RuleId.WIN_BG_070;
+            case ELIMINATION -> RuleId.WIN_BG_080;
+        };
     }
 
     private static DecideOutcome dispatch(GameState state, Catalog catalog, Command command) {
@@ -258,10 +274,26 @@ public final class Decider {
                         List.of(new Event.BuildingStarted(id, order.planet(), firstStep.get())));
             }
         }
+        if (isLastOrderOfExecutionPhase(state, id)) {
+            return new DecideOutcome.Decided(List.of(
+                    new Event.OrderReturned(id, order.planet()),
+                    new Event.RegroupingPhaseBegan()));
+        }
         PlayerId next = ExecutionTurnQuery.nextTurn(state, executionFrame.current(), Optional.of(id));
         return new DecideOutcome.Decided(List.of(
                 new Event.OrderReturned(id, order.planet()),
                 new Event.ExecutionTurnAdvanced(next)));
+    }
+
+    /**
+     * {@code RuleId.RND_BG_020}: whether {@code returning} is the very last order left anywhere in {@code
+     * state.orders()} — i.e. this order's return ends the Execution Phase outright, rather than
+     * merely handing the turn to another player. {@code decide} checks this on the pre-fold state,
+     * the same "judge on what's about to change" timing {@code ExecutionTurnQuery.nextTurn} already
+     * uses for {@code removing}.
+     */
+    private static boolean isLastOrderOfExecutionPhase(GameState state, OrderId returning) {
+        return state.orders().size() == 1 && state.orders().containsKey(returning);
     }
 
     /**
@@ -290,6 +322,11 @@ public final class Decider {
                 state, pass.player(), buildFrame.planet(), buildFrame.step());
         if (next.isPresent()) {
             return new DecideOutcome.Decided(List.of(new Event.BuildStepAdvanced(pass.order(), next.get())));
+        }
+        if (isLastOrderOfExecutionPhase(state, pass.order())) {
+            return new DecideOutcome.Decided(List.of(
+                    new Event.OrderReturned(pass.order(), buildFrame.planet()),
+                    new Event.RegroupingPhaseBegan()));
         }
         PlayerId nextPlayer = ExecutionTurnQuery.nextTurn(state, pass.player(), Optional.of(pass.order()));
         return new DecideOutcome.Decided(List.of(
@@ -684,8 +721,14 @@ public final class Decider {
             return new DecideOutcome.Refused(new Rejection.OrderNotRevealed(id, RuleId.EXEC_BG_030));
         }
         PlanetId planet = state.orders().get(id).planet();
-        PlayerId next = ExecutionTurnQuery.nextTurn(state, executionFrame.current(), Optional.of(id));
         EventCardId card = state.eventDeck().get(0);
+        if (isLastOrderOfExecutionPhase(state, id)) {
+            return new DecideOutcome.Decided(List.of(
+                    new Event.EventCardDrawn(take.player(), card),
+                    new Event.OrderReturned(id, planet),
+                    new Event.RegroupingPhaseBegan()));
+        }
+        PlayerId next = ExecutionTurnQuery.nextTurn(state, executionFrame.current(), Optional.of(id));
         return new DecideOutcome.Decided(List.of(
                 new Event.EventCardDrawn(take.player(), card),
                 new Event.OrderReturned(id, planet),
