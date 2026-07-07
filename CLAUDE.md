@@ -33,7 +33,7 @@ the relevant section (e.g. "`architecture.md §5`") rather than inventing a new 
 
 ## Current status
 
-**M0–M3 done. M4 in progress: M4.1–M4.6 done (of 7 sub-milestones), M4.7 next.**
+**M0–M4 done. M5 next.**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
@@ -81,6 +81,25 @@ the relevant section (e.g. "`architecture.md §5`") rather than inventing a new 
   component-count catalog data for the former, no `Frame.BattleFrame` at all until M8 for the
   latter (so "except during a battle" is vacuously true today) — same "documented gap" treatment
   M4.5 gave `UNIT-BG-010`/`020`/`040`/`080`.
+- **M4.7** — obstruction restored for good (`EXEC-BG-070`, composing with the already-implemented
+  `EXEC-BG-080`): a command-less, engine-driven cascade, not a pseudo-command. One private helper,
+  `Decider.resolveObstruction`, is called from exactly one seam — the top of the public `decide`
+  dispatcher, wrapping whatever `DecideOutcome` the real command produced — folding the command's
+  own decided events against a local, never-externally-visible scratch copy of state (`Applier.apply`,
+  an ordinary intra-package call since `Decider`/`Applier` share a package), then checking whether
+  the newly-current player is obstructed (`ExecutionTurnQuery.isObstructed`, restored from the dead
+  code M4.3's `RevealOrder` split deleted). If so, it synthesizes that player's forced
+  `Event.EventCardDrawn` + `Event.ExecutionTurnAdvanced`, folds those locally too, and repeats —
+  cascading through any number of consecutively-obstructed players within one `reduce` call, until
+  landing on a player who genuinely has a top-of-stack order. `isObstructed` requires the player
+  have at least one order *remaining*, not just "none on top of a stack" — without that guard a
+  player who has simply finished all four orders (`EXEC-BG-080`) would read as vacuously
+  obstructed, a bug this milestone's own design review caught before any code shipped. Termination
+  is provable, not just observed: every order remaining anywhere has a non-obstructed top-of-stack
+  owner, bounding the cascade at `turnOrder.size()` synthesized steps; tested directly with a
+  three-player fixture chaining two consecutively-obstructed players, plus a mixed fixture proving
+  a finished player is bypassed silently (no synthesized event) while a genuinely obstructed one
+  still draws in the same cascade.
 
 **For the full rule-by-rule history, every gap/correction, and the design rationale behind each
 M4 sub-milestone, read `m4-build-order-plan.md` — it is the source of truth for that detail, not

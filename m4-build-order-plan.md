@@ -873,6 +873,23 @@ reimplementing it); coverage report shows `EXEC-BG-070` implemented-and-tested a
 **Dependencies:** M4.2 (`ExecutionFrame`), the `RevealOrder` split above. Independent of
 `BuildFrame`/M4.4–M4.6, but placed last since it's the riskiest, most architecture-touching piece.
 
+**As implemented — no corrections needed, the design above shipped as planned.** `resolveObstruction`
+(the plan's own suggested name, not `react`) wraps `decide`'s dispatcher at the one seam described;
+`isObstructed`/`hasRemainingOrders` came back to `ExecutionTurnQuery` exactly as before, with the
+zero-orders guard folded into `isObstructed` itself from the start (the plan's own worked example of
+the bug to avoid). Test fixtures: a two-player single-obstruction case (`GameStateFixtures
+.twoPlayerExecutionPhaseWithSingleObstruction`), a new three-player fixture pair for the
+multi-player cascade and mixed-with-a-finished-player cases (`threePlayerExecutionPhase
+WithConsecutiveObstruction`/`MixedWithFinishedPlayer`, introducing `GameStateFixtures.TASSADAR`),
+and a round-end fixture stacking all eight of a round's orders onto one planet so the very first
+player of Execution is obstructed the instant `Event.ExecutionPhaseBegan` fires
+(`twoPlayerRoundStartWithFirstPlayerObstructedAtRoundEnd`). `DeciderObstructionTest` covers all four
+cascade shapes plus the "no synthesized events on a non-obstructed transition" regression check;
+`ExecutionTurnQueryTest` covers `isObstructed` as a pure predicate directly; `EngineTest` adds one
+full-facade test folding the three-player chain all the way through `Applier` (both forced draws
+filed as `EventCardLocation.DrawnUnread`, the turn cursor landing back on the sole non-obstructed
+player) so the cascade is proven through the real facade, not just `Decider.decide` in isolation.
+
 ## Suggested execution order
 
 M4.1 → M4.2 → M4.3 → M4.4 → M4.5 → M4.6 → M4.7, each run as its own solo-mode milestone
