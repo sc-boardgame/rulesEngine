@@ -18,11 +18,13 @@ import engine.state.GameStateFixtures;
 import engine.state.ModuleType;
 import engine.state.OrderId;
 import engine.state.OrderType;
+import engine.state.RegroupingStep;
 import engine.state.ResourceCardId;
 import engine.state.RouteId;
 import engine.state.TransportId;
 import engine.state.UnitId;
 import engine.state.VictoryKind;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -41,6 +43,23 @@ class DeciderRegroupingTransitionTest {
             new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
 
     /**
+     * M5.3's Steps 1–4 cascade, folded automatically the instant {@code RegroupingPhaseBegan}
+     * fires, for {@code baseTwoPlayerSetup}'s board: no base/transport loses a defender (Step 1),
+     * both players already hold their own area's card (Step 2/3 no-ops), and both have something to
+     * retrieve in Step 4 (Kerrigan's spent worker plus both players' working assignments) —
+     * {@code engine.reduce.decider.RegroupingDeciderTest} exercises each step's actual content on
+     * its own; this fixture just proves the seam fires inline with whatever ended the Execution
+     * Phase.
+     */
+    private static final List<Event> REGROUPING_CASCADE = List.of(
+            new Event.RegroupingStepAdvanced(RegroupingStep.LOSE_RESOURCE_CARDS),
+            new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_RESOURCE_CARDS),
+            new Event.RegroupingStepAdvanced(RegroupingStep.RETRIEVE_WORKERS),
+            new Event.WorkersRetrieved(GameStateFixtures.KERRIGAN),
+            new Event.WorkersRetrieved(GameStateFixtures.RAYNOR),
+            new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS));
+
+    /**
      * {@code Command.ExecuteOrder}'s ordinary no-op close-out path (Mobilize, no reachable Build
      * sub-step) emits {@code Event.RegroupingPhaseBegan} instead of {@code
      * Event.ExecutionTurnAdvanced} once this order is the very last one left anywhere.
@@ -53,11 +72,11 @@ class DeciderRegroupingTransitionTest {
                 new Command.ExecuteOrder(GameStateFixtures.KERRIGAN, KERRIGAN_MOBILIZE));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
-        assertEquals(
-                List.of(
-                        new Event.OrderReturned(KERRIGAN_MOBILIZE, GameStateFixtures.CHAR),
-                        new Event.RegroupingPhaseBegan()),
-                decided.events());
+        List<Event> expected = new ArrayList<>(List.of(
+                new Event.OrderReturned(KERRIGAN_MOBILIZE, GameStateFixtures.CHAR),
+                new Event.RegroupingPhaseBegan()));
+        expected.addAll(REGROUPING_CASCADE);
+        assertEquals(expected, decided.events());
     }
 
     /**
@@ -72,12 +91,12 @@ class DeciderRegroupingTransitionTest {
                 new Command.TakeEventCardOption(GameStateFixtures.KERRIGAN, KERRIGAN_MOBILIZE));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
-        assertEquals(
-                List.of(
-                        new Event.EventCardDrawn(GameStateFixtures.KERRIGAN, new EventCardId(10)),
-                        new Event.OrderReturned(KERRIGAN_MOBILIZE, GameStateFixtures.CHAR),
-                        new Event.RegroupingPhaseBegan()),
-                decided.events());
+        List<Event> expected = new ArrayList<>(List.of(
+                new Event.EventCardDrawn(GameStateFixtures.KERRIGAN, new EventCardId(10)),
+                new Event.OrderReturned(KERRIGAN_MOBILIZE, GameStateFixtures.CHAR),
+                new Event.RegroupingPhaseBegan()));
+        expected.addAll(REGROUPING_CASCADE);
+        assertEquals(expected, decided.events());
     }
 
     /**
@@ -92,11 +111,11 @@ class DeciderRegroupingTransitionTest {
                 new Command.PassBuildStep(GameStateFixtures.KERRIGAN, KERRIGAN_BUILD));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
-        assertEquals(
-                List.of(
-                        new Event.OrderReturned(KERRIGAN_BUILD, GameStateFixtures.CHAR),
-                        new Event.RegroupingPhaseBegan()),
-                decided.events());
+        List<Event> expected = new ArrayList<>(List.of(
+                new Event.OrderReturned(KERRIGAN_BUILD, GameStateFixtures.CHAR),
+                new Event.RegroupingPhaseBegan()));
+        expected.addAll(REGROUPING_CASCADE);
+        assertEquals(expected, decided.events());
     }
 
     /**

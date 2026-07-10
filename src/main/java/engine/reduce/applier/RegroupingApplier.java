@@ -1,0 +1,104 @@
+package engine.reduce.applier;
+
+import engine.event.Event;
+import engine.state.Flow;
+import engine.state.Frame;
+import engine.state.GameState;
+import engine.state.Player;
+import engine.state.PlayerId;
+import engine.state.RegroupingStep;
+import engine.state.ResourceCard;
+import engine.state.ResourceCardId;
+import engine.state.WorkerPool;
+import java.util.Optional;
+import org.pcollections.HashTreePMap;
+import org.pcollections.PMap;
+import org.pcollections.PVector;
+
+/**
+ * The Regrouping Phase's own state transitions ({@code REGR-BG-*}): the phase-began/step-advance
+ * cursor folds (M5.2) and Steps 1–4's cascade folds (M5.3) — mirrors {@code
+ * engine.reduce.decider.RegroupingDecider}'s rule evaluation, this class only ever installs what
+ * the event already carries (docs/architecture.md §3.1). {@link Applier} still owns the shared
+ * voluntary-destruction folds ({@code UnitDestroyed}/{@code BaseDestroyed}/{@code
+ * TransportDestroyed}) Step 1 reuses, since those are not Regrouping-specific.
+ */
+final class RegroupingApplier {
+
+    private RegroupingApplier() {
+    }
+
+    /**
+     * Replaces the top of the flow stack with a fresh {@code Frame.RegroupingFrame} at its first
+     * step ({@code RuleId.REGR_BG_010}) — mirrors {@code PlanningApplier#applyExecutionPhaseBegan}'s
+     * shape exactly. Purely mechanical: the judgment that the Execution Phase's last order just
+     * returned was already made by {@code decide} when it emitted this event
+     * (docs/architecture.md §3.1).
+     */
+    static GameState applyRegroupingPhaseBegan(GameState state, Event.RegroupingPhaseBegan event) {
+        Flow flow = state.flow();
+        PVector<Frame> stack = flow.stack();
+        Frame regroupingFrame = new Frame.RegroupingFrame(RegroupingStep.DESTROY_BASES_AND_TRANSPORTS);
+        PVector<Frame> newStack = stack.isEmpty() ? stack.plus(0, regroupingFrame) : stack.with(0, regroupingFrame);
+        return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
+    }
+
+    /**
+     * Replaces the open {@code Frame.RegroupingFrame}'s {@code step} with {@code event.step()}
+     * ({@code RuleId.REGR_BG_010}) — mirrors {@code BuildApplier#applyBuildStepAdvanced}'s shape;
+     * {@code decide} already computed the next step, so this is a mechanical install, never a
+     * re-derivation.
+     */
+    static GameState applyRegroupingStepAdvanced(GameState state, Event.RegroupingStepAdvanced event) {
+        PVector<Frame> stack = state.flow().stack();
+        PVector<Frame> newStack = stack.with(0, new Frame.RegroupingFrame(event.step()));
+        Flow flow = state.flow();
+        return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
+    }
+
+    /**
+     * {@code RuleId.REGR_BG_040}/{@code RuleId.REGR_BG_050}: sets {@code event.card()}'s owner back
+     * to empty (the card stays on the table — only full depletion, {@code RuleId.CORE_BG_130},
+     * removes an entry outright) and discards ({@code RuleId.REGR_BG_060}) any workers {@code
+     * event.player()} had working it — removed from {@code WorkerPool.working()} without moving
+     * them anywhere, unlike Step 4's retrieval.
+     */
+    static GameState applyResourceCardLost(GameState state, Event.ResourceCardLost event) {
+        ResourceCardId.AreaResourceCardId card = event.card();
+        PMap<ResourceCardId.AreaResourceCardId, ResourceCard> resourceCards =
+                state.resourceCards().plus(card, new ResourceCard(card, Optional.empty()));
+        Player player = state.players().get(event.player());
+        WorkerPool pool = player.workerPool();
+        WorkerPool newPool = new WorkerPool(pool.available(), pool.unavailable(), pool.working().minus(card));
+        PMap<PlayerId, Player> newPlayers =
+                state.players().plus(event.player(), Applier.withWorkerPool(player, newPool));
+        return Applier.withResourceCards(Applier.withPlayers(state, newPlayers), resourceCards);
+    }
+
+    /**
+     * {@code RuleId.REGR_BG_070}/{@code RuleId.REGR_BG_080}: sets {@code event.card()}'s owner to
+     * {@code event.player()}, creating the entry if none existed yet.
+     */
+    static GameState applyResourceCardGained(GameState state, Event.ResourceCardGained event) {
+        ResourceCardId.AreaResourceCardId card = event.card();
+        ResourceCard newCard = new ResourceCard(card, Optional.of(event.player()));
+        return Applier.withResourceCards(state, state.resourceCards().plus(card, newCard));
+    }
+
+    /**
+     * {@code RuleId.REGR_BG_100}: moves {@code event.player()}'s {@code WorkerPool.unavailable()}
+     * plus every {@code WorkerPool.working()} count into {@code WorkerPool.available()}, clearing
+     * both — an unconditional, purely mechanical move; {@code decide} only ever emits this event for
+     * a player who actually has something to retrieve, but the fold itself doesn't need to check.
+     */
+    static GameState applyWorkersRetrieved(GameState state, Event.WorkersRetrieved event) {
+        Player player = state.players().get(event.player());
+        WorkerPool pool = player.workerPool();
+        int retrieved = pool.unavailable();
+        for (int count : pool.working().values()) {
+            retrieved += count;
+        }
+        WorkerPool newPool = new WorkerPool(pool.available() + retrieved, 0, HashTreePMap.empty());
+        return Applier.withPlayers(state, state.players().plus(event.player(), Applier.withWorkerPool(player, newPool)));
+    }
+}

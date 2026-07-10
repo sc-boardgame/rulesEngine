@@ -151,4 +151,16 @@ public sealed interface RedactedEvent {
     /** {@code REGR-BG-010}: the Regrouping Phase's step cursor advancing is always public. */
     record RegroupingStepAdvanced(RegroupingStep step) implements RedactedEvent {
     }
+
+    /** {@code REGR-BG-040}/{@code REGR-BG-050}: losing a Resource card is always public. */
+    record ResourceCardLost(PlayerId player, ResourceCardId.AreaResourceCardId card) implements RedactedEvent {
+    }
+
+    /** {@code REGR-BG-070}/{@code REGR-BG-080}: gaining a Resource card is always public. */
+    record ResourceCardGained(PlayerId player, ResourceCardId.AreaResourceCardId card) implements RedactedEvent {
+    }
+
+    /** {@code REGR-BG-100}: retrieving workers to the Worker Pool is always public. */
+    record WorkersRetrieved(PlayerId player) implements RedactedEvent {
+    }
 }

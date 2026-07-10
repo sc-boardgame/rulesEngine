@@ -11,19 +11,17 @@ import engine.state.Order;
 import engine.state.OrderId;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
-import engine.state.RegroupingStep;
 import java.util.Optional;
 import org.pcollections.PMap;
 import org.pcollections.PVector;
 
 /**
  * The Execution-Phase order-resolution cycle's state transitions ({@code EXEC-BG-*}): reveal,
- * return, turn-advance, the Event-card draw, and the Execution-to-Regrouping handoff. See {@code
- * engine.reduce.decider.ExecutionDecider} for the rule evaluation these events already passed —
- * this class only ever installs what the event already carries (docs/architecture.md §3.1).
- * {@code Frame.RegroupingFrame}'s own step-advance fold lives here too, alongside the phase-began
- * fold that installs it — the Regrouping Phase has no decider sibling of its own yet, so its
- * Applier-side fold has nowhere more specific to live.
+ * return, turn-advance, and the Event-card draw. See {@code engine.reduce.decider.ExecutionDecider}
+ * for the rule evaluation these events already passed — this class only ever installs what the
+ * event already carries (docs/architecture.md §3.1). The Execution-to-Regrouping handoff itself
+ * ({@code Event.RegroupingPhaseBegan}) folds in {@link RegroupingApplier} alongside the rest of
+ * the Regrouping Phase's own transitions (M5.3).
  */
 final class ExecutionApplier {
 
@@ -124,33 +122,5 @@ final class ExecutionApplier {
         PMap<EventCardId, EventCard> newEventCards = state.eventCards().plus(
                 event.card(), new EventCard(event.card(), new EventCardLocation.DrawnUnread(event.player())));
         return Applier.withEventDeck(Applier.withEventCards(state, newEventCards), newDeck);
-    }
-
-    /**
-     * Replaces the top of the flow stack with a fresh {@code Frame.RegroupingFrame} at its first
-     * step ({@code RuleId.REGR_BG_010}) — mirrors {@link PlanningApplier#applyExecutionPhaseBegan}'s
-     * shape exactly. Purely mechanical: the judgment that the Execution Phase's last order just
-     * returned was already made by {@code decide} when it emitted this event
-     * (docs/architecture.md §3.1).
-     */
-    static GameState applyRegroupingPhaseBegan(GameState state, Event.RegroupingPhaseBegan event) {
-        Flow flow = state.flow();
-        PVector<Frame> stack = flow.stack();
-        Frame regroupingFrame = new Frame.RegroupingFrame(RegroupingStep.DESTROY_BASES_AND_TRANSPORTS);
-        PVector<Frame> newStack = stack.isEmpty() ? stack.plus(0, regroupingFrame) : stack.with(0, regroupingFrame);
-        return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
-    }
-
-    /**
-     * Replaces the open {@code Frame.RegroupingFrame}'s {@code step} with {@code event.step()}
-     * ({@code RuleId.REGR_BG_010}) — mirrors {@link BuildApplier#applyBuildStepAdvanced}'s shape;
-     * {@code decide} already computed the next step, so this is a mechanical install, never a
-     * re-derivation.
-     */
-    static GameState applyRegroupingStepAdvanced(GameState state, Event.RegroupingStepAdvanced event) {
-        PVector<Frame> stack = state.flow().stack();
-        PVector<Frame> newStack = stack.with(0, new Frame.RegroupingFrame(event.step()));
-        Flow flow = state.flow();
-        return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
 }

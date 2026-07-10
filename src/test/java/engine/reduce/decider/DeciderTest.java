@@ -28,6 +28,7 @@ import engine.state.OrderType;
 import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
+import engine.state.RegroupingStep;
 import engine.state.ResourceCardId;
 import engine.state.RouteEndpoint;
 import engine.state.RouteId;
@@ -35,6 +36,7 @@ import engine.state.Side;
 import engine.state.TransportId;
 import engine.state.UnitId;
 import engine.state.WorkerPool;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -363,6 +365,8 @@ class DeciderTest {
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
                 .planet(GameStateFixtures.CHAR, 3)
+                .player(emptyPlayer(GameStateFixtures.KERRIGAN))
+                .player(emptyPlayer(GameStateFixtures.RAYNOR))
                 .stack(new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(id)))
                 .order(id, GameStateFixtures.CHAR)
                 .build();
@@ -371,11 +375,11 @@ class DeciderTest {
                 new Command.ExecuteOrder(GameStateFixtures.KERRIGAN, id));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
-        assertEquals(
-                List.of(
-                        new Event.OrderReturned(id, GameStateFixtures.CHAR),
-                        new Event.RegroupingPhaseBegan()),
-                decided.events());
+        List<Event> expected = new ArrayList<>(List.of(
+                new Event.OrderReturned(id, GameStateFixtures.CHAR),
+                new Event.RegroupingPhaseBegan()));
+        expected.addAll(EMPTY_REGROUPING_CASCADE);
+        assertEquals(expected, decided.events());
     }
 
     /**
@@ -393,6 +397,8 @@ class DeciderTest {
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
                 .planet(empty, 2)
+                .player(emptyPlayer(GameStateFixtures.KERRIGAN))
+                .player(emptyPlayer(GameStateFixtures.RAYNOR))
                 .stack(new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(id)))
                 .order(id, empty)
                 .build();
@@ -401,11 +407,11 @@ class DeciderTest {
                 new Command.ExecuteOrder(GameStateFixtures.KERRIGAN, id));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
-        assertEquals(
-                List.of(
-                        new Event.OrderReturned(id, empty),
-                        new Event.RegroupingPhaseBegan()),
-                decided.events());
+        List<Event> expected = new ArrayList<>(List.of(
+                new Event.OrderReturned(id, empty),
+                new Event.RegroupingPhaseBegan()));
+        expected.addAll(EMPTY_REGROUPING_CASCADE);
+        assertEquals(expected, decided.events());
     }
 
     /**
@@ -1366,6 +1372,32 @@ class DeciderTest {
                 .order(order, GameStateFixtures.CHAR)
                 .build();
     }
+
+    /**
+     * A bare-minimum {@link Player} with an empty {@code WorkerPool} — every {@code turnOrder}
+     * member needs a real {@code Player} entry once a fixture's last order returns and ends the
+     * Execution Phase, since M5.3's Steps 1–4 cascade folds inline and Step 4 reads every
+     * seated player's pool ({@code RuleId.REGR_BG_100}). A truly empty pool never earns an
+     * {@code Event.WorkersRetrieved}, so this never affects any board-content-free fixture's
+     * expected events.
+     */
+    private static Player emptyPlayer(PlayerId id) {
+        return new Player(
+                id, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+    }
+
+    /**
+     * M5.3's Steps 1–4 cascade tail for a board with no bases/transports/Resource cards/worker
+     * pools to act on — every step still advances (the cursor moves regardless of content), just
+     * with no destroy/lose/gain/retrieve events in between.
+     */
+    private static final List<Event> EMPTY_REGROUPING_CASCADE = List.of(
+            new Event.RegroupingStepAdvanced(RegroupingStep.LOSE_RESOURCE_CARDS),
+            new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_RESOURCE_CARDS),
+            new Event.RegroupingStepAdvanced(RegroupingStep.RETRIEVE_WORKERS),
+            new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS));
 
     private static Player kerrigan(int available, int unavailable, PMap<ResourceCardId, Integer> working) {
         return new Player(

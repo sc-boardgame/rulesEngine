@@ -375,7 +375,9 @@ class EngineTest {
         Frame.RegroupingFrame regroupingFrame =
                 assertInstanceOf(Frame.RegroupingFrame.class, state.flow().stack().get(0),
                         "the round's last order returning ends the Execution Phase (M5.2, RND-BG-020)");
-        assertEquals(RegroupingStep.DESTROY_BASES_AND_TRANSPORTS, regroupingFrame.step());
+        assertEquals(
+                RegroupingStep.GAIN_CONQUEST_POINTS, regroupingFrame.step(),
+                "M5.3's Steps 1-4 cascade fold automatically inline, landing the frame past them");
     }
 
     /**
@@ -404,11 +406,17 @@ class EngineTest {
                 new WorkerPool(5, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+        Player raynorPlayer = new Player(
+                raynor, 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()),
+                HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(kerrigan)
                 .turnOrder(kerrigan, raynor)
                 .planet(char_, 3)
                 .player(kerriganPlayer)
+                .player(raynorPlayer)
                 .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), kerrigan, char_, 0)
                 .resourceCard(areaMineral, kerrigan)
                 .stack(new Frame.ExecutionFrame(kerrigan, Optional.of(order)))
@@ -444,16 +452,29 @@ class EngineTest {
         ReduceResult.Reduced closed = assertInstanceOf(ReduceResult.Reduced.class,
                 engine.reduce(state, new Command.PassBuildStep(kerrigan, order)));
         assertEquals(
-                List.of(new Event.OrderReturned(order, char_), new Event.RegroupingPhaseBegan()),
+                List.of(
+                        new Event.OrderReturned(order, char_),
+                        new Event.RegroupingPhaseBegan(),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.LOSE_RESOURCE_CARDS),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_RESOURCE_CARDS),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.RETRIEVE_WORKERS),
+                        new Event.WorkersRetrieved(kerrigan),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS)),
                 closed.events(),
-                "no other order exists anywhere, so this was the Execution Phase's last order (M5.2, RND-BG-020)");
+                "no other order exists anywhere, so this was the Execution Phase's last order (M5.2, RND-BG-020);"
+                        + " M5.3's Steps 1-4 cascade fold automatically right after, retrieving Kerrigan's"
+                        + " module/base payment workers since nothing lost her their controlled area/planet");
         state = closed.state();
 
         assertTrue(state.orders().isEmpty());
         assertEquals(1, state.flow().stack().size(), "BuildFrame popped once the order's last sub-step closed");
         assertInstanceOf(Frame.RegroupingFrame.class, state.flow().stack().get(0));
         WorkerPool finalPool = state.players().get(kerrigan).workerPool();
-        assertEquals(2, finalPool.available(), "5 available minus 2 (module) minus 1 (base)");
+        assertEquals(5, finalPool.available(),
+                "5 available minus 2 (module) minus 1 (base), all retrieved back by Step 4 (REGR-BG-100)"
+                        + " since Kerrigan still controls CHAR");
+        assertTrue(finalPool.working().isEmpty());
+        assertEquals(0, finalPool.unavailable());
     }
 
     /**

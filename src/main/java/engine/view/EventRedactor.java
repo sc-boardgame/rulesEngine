@@ -24,7 +24,10 @@ import engine.state.PlayerId;
  * TransportDestroyed}) — {@code UNIT-BG-070} voluntary destruction is a physical token leaving the
  * board, visible to every viewer uniformly. Nor do M5.2's {@code RegroupingPhaseBegan}/{@code
  * RegroupingStepAdvanced} — a phase transition and its step cursor are always public, the same
- * treatment {@code ExecutionPhaseBegan}/{@code BuildStepAdvanced} already get.
+ * treatment {@code ExecutionPhaseBegan}/{@code BuildStepAdvanced} already get. Nor do M5.3's {@code
+ * ResourceCardLost}/{@code ResourceCardGained}/{@code WorkersRetrieved} — a Resource card changing
+ * hands and workers returning to a pool are both physically visible on the board, the same
+ * treatment the destroy events above get.
  */
 public final class EventRedactor {
 
@@ -71,6 +74,9 @@ public final class EventRedactor {
             case Event.RegroupingPhaseBegan ignored -> new RedactedEvent.RegroupingPhaseBegan();
             case Event.RegroupingStepAdvanced advanced -> new RedactedEvent.RegroupingStepAdvanced(
                     advanced.step());
+            case Event.ResourceCardLost lost -> new RedactedEvent.ResourceCardLost(lost.player(), lost.card());
+            case Event.ResourceCardGained gained -> new RedactedEvent.ResourceCardGained(gained.player(), gained.card());
+            case Event.WorkersRetrieved retrieved -> new RedactedEvent.WorkersRetrieved(retrieved.player());
         };
     }
 }

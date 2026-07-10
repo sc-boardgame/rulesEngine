@@ -59,7 +59,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class RuleCoverageReportTest {
 
-    /** Exactly what M3 + M4.1 + M4.2 + M4.3 + M4.4 + M4.5 + M4.6 + M4.7 + M5.2 implement and test. */
+    /** Exactly what M3 + M4.1 + M4.2 + M4.3 + M4.4 + M4.5 + M4.6 + M4.7 + M5.1 + M5.2 + M5.3 implement and test. */
     private static final Set<String> IMPLEMENTED_RULES = Set.of(
             "CORE-BG-030", "CORE-BG-050",
             "PLAN-BG-010", "PLAN-BG-015", "PLAN-BG-020", "PLAN-BG-030", "PLAN-BG-040",
@@ -74,10 +74,12 @@ class RuleCoverageReportTest {
             "BLD-BG-060", "BLD-BG-070", "BLD-BG-080", "BLD-BG-090", "BLD-BG-100",
             "BLD-BG-110", "BLD-BG-120", "BLD-BG-130", "BLD-BG-140", "BLD-BG-150", "BLD-BG-160",
             "UNIT-BG-030", "MOD-BG-020", "UNIT-BG-070",
-            "REGR-BG-010", "WIN-BG-010", "WIN-BG-020", "WIN-BG-070", "WIN-BG-080");
+            "REGR-BG-010", "WIN-BG-010", "WIN-BG-020", "WIN-BG-070", "WIN-BG-080",
+            "REGR-BG-020", "REGR-BG-030", "REGR-BG-040", "REGR-BG-050", "REGR-BG-060",
+            "REGR-BG-070", "REGR-BG-080", "REGR-BG-090", "REGR-BG-100");
 
     @Test
-    void m3ThroughM52RulesAreImplementedAndTestedAndNothingElseIsYet() {
+    void m3ThroughM53RulesAreImplementedAndTestedAndNothingElseIsYet() {
         RuleCoverageReport.Coverage coverage = RuleCoverageReport.compute();
 
         assertEquals(346, coverage.total());

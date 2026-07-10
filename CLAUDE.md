@@ -33,7 +33,7 @@ the relevant section (e.g. "`docs/architecture.md §5`") rather than inventing a
 
 ## Current status
 
-**M0–M4 done. M5 in progress (M5.1–M5.2 done, M5.3 next).**
+**M0–M4 done. M5 in progress (M5.1–M5.3 done, M5.4 next).**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
@@ -116,6 +116,30 @@ the relevant section (e.g. "`docs/architecture.md §5`") rather than inventing a
   M5.3+ fill them in. `Frame.GameOverFrame(VictoryKind, PSet<PlayerId>)` and its `WIN-BG-010`
   refuse-everything dispatch guard (`Rejection.GameOver`) land now too, at the same seam
   `resolveObstruction` occupies, even though nothing pushes the frame for real until M5.4/M5.5/M5.7.
+- **M5.3** — Steps 1–4's automatic destroy/lose/gain/retrieve cascade (`REGR-BG-020`–`100`), the
+  first real use of the predicted-but-unbuilt cascade-loop seam (`docs/architecture.md §3.1`)
+  applied to a fixed step *sequence* rather than `resolveObstruction`'s own repeated single check.
+  New `engine.query.RegroupingQuery` (per-area friendly/enemy/empty/sole-base-holder predicates,
+  mirroring `ConstructionQuery`'s house style) and new sibling `RegroupingDecider`/
+  `RegroupingApplier` classes (promoted out of `Decider`/`ExecutionApplier`, where M5.2 had
+  temporarily parked the phase-began/step-advance folds for lack of a sibling yet) — `Decider`'s
+  public `decide` seam folds `RegroupingDecider.resolveSteps1Through4` in immediately once a
+  command's own events leave the flow stack on a freshly-opened `RegroupingFrame` at its first
+  step, so the whole cascade completes inside the same `reduce` call that ended the Execution
+  Phase. Reuses M4.6's `UnitDestroyed`/`BaseDestroyed`/`TransportDestroyed` for Step 1's
+  rule-driven (not voluntary) destruction; three new events — `ResourceCardLost`/
+  `ResourceCardGained`/`WorkersRetrieved` — cover Steps 2–4, all fully public per the view
+  projector (a Resource card changing hands or workers returning to a pool are physically visible
+  on the board). `REGR-BG-090`'s partially-depleted-side fact needn't be carried on
+  `ResourceCardGained` at all — it's already `Planet.depletion`, read directly wherever a card's
+  yield matters, never duplicated onto the card itself (an `ApplierTest` fold test proves the
+  event's fold never touches `Planet.depletion`). `Event.WorkersRetrieved` is only ever emitted for
+  a player who actually has something to retrieve (an `unavailable` count or a non-empty
+  `working` map), matching the codebase's standing precedent against emitting no-op events
+  (`resolveObstruction`, M4.6's destroy events) — never emitted just to restate that nothing
+  changed. Step 3's gain iterates catalog-defined Resource cards only (`Catalog.resourceCards()`
+  keys), not every area `0..areaCount-1` of a planet — `CORE-BG-100` means not every area has a
+  Resource card at all, illustrated by M1's stub catalog only defining one area per planet.
 
 **For the full rule-by-rule history, every gap/correction, and the design rationale behind each
 M4 sub-milestone, read `docs/plans/m4-build-order-plan.md` — it is the source of truth for that detail, not

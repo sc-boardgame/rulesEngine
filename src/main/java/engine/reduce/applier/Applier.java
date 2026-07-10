@@ -14,6 +14,8 @@ import engine.state.OrderId;
 import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
+import engine.state.ResourceCard;
+import engine.state.ResourceCardId;
 import engine.state.Rng;
 import engine.state.Transport;
 import engine.state.TransportId;
@@ -63,8 +65,11 @@ public final class Applier {
             case Event.UnitDestroyed destroyed -> applyUnitDestroyed(state, destroyed);
             case Event.BaseDestroyed destroyed -> applyBaseDestroyed(state, destroyed);
             case Event.TransportDestroyed destroyed -> applyTransportDestroyed(state, destroyed);
-            case Event.RegroupingPhaseBegan began -> ExecutionApplier.applyRegroupingPhaseBegan(state, began);
-            case Event.RegroupingStepAdvanced advanced -> ExecutionApplier.applyRegroupingStepAdvanced(state, advanced);
+            case Event.RegroupingPhaseBegan began -> RegroupingApplier.applyRegroupingPhaseBegan(state, began);
+            case Event.RegroupingStepAdvanced advanced -> RegroupingApplier.applyRegroupingStepAdvanced(state, advanced);
+            case Event.ResourceCardLost lost -> RegroupingApplier.applyResourceCardLost(state, lost);
+            case Event.ResourceCardGained gained -> RegroupingApplier.applyResourceCardGained(state, gained);
+            case Event.WorkersRetrieved retrieved -> RegroupingApplier.applyWorkersRetrieved(state, retrieved);
         };
     }
 
@@ -208,6 +213,25 @@ public final class Applier {
                 state.bases(),
                 transports,
                 state.resourceCards(),
+                state.eventCards(),
+                state.eventDeck());
+    }
+
+    static GameState withResourceCards(
+            GameState state, PMap<ResourceCardId.AreaResourceCardId, ResourceCard> resourceCards) {
+        return new GameState(
+                state.flow(),
+                state.rng(),
+                state.ruleset(),
+                state.players(),
+                state.planets(),
+                state.routes(),
+                state.units(),
+                state.orders(),
+                state.orderStacks(),
+                state.bases(),
+                state.transports(),
+                resourceCards,
                 state.eventCards(),
                 state.eventDeck());
     }

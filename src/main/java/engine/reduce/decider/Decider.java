@@ -12,6 +12,7 @@ import engine.state.EventCardId;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.PlayerId;
+import engine.state.RegroupingStep;
 import engine.state.Transport;
 import engine.state.Unit;
 import engine.state.VictoryKind;
@@ -28,11 +29,12 @@ import org.pcollections.PVector;
  *
  * <p>This class owns the shared dispatch/cascade seam and the small voluntary-destruction
  * commands; the bulk of per-phase content lives in sibling per-phase handlers in this same
- * package — {@link PlanningDecider}, {@link ExecutionDecider}, {@link BuildDecider} — each
- * exposing package-private static methods {@link #dispatch} routes to, mirroring {@code
- * docs/architecture.md §10}'s "per-phase/step/frame handlers" alongside {@code Decider}/{@code
- * Applier}. Future phases (Regrouping, Setup, Mobilize, Battle, Research) are expected to land as
- * further siblings here, not as further growth of this file.
+ * package — {@link PlanningDecider}, {@link ExecutionDecider}, {@link BuildDecider}, {@code
+ * RegroupingDecider} — each exposing package-private static methods {@link #dispatch} (or, for
+ * {@code RegroupingDecider}'s command-less cascade, {@link #resolveRegroupingCascade}) routes to,
+ * mirroring {@code docs/architecture.md §10}'s "per-phase/step/frame handlers" alongside {@code
+ * Decider}/{@code Applier}. Future phases (Setup, Mobilize, Battle, Research) are expected to land
+ * as further siblings here, not as further growth of this file.
  */
 public final class Decider {
 
@@ -65,7 +67,8 @@ public final class Decider {
         }
         DecideOutcome outcome = dispatch(state, catalog, command);
         if (outcome instanceof DecideOutcome.Decided decided) {
-            return new DecideOutcome.Decided(resolveObstruction(state, decided.events()));
+            List<Event> afterObstruction = resolveObstruction(state, decided.events());
+            return new DecideOutcome.Decided(resolveRegroupingCascade(state, catalog, afterObstruction));
         }
         return outcome;
     }
@@ -134,6 +137,31 @@ public final class Decider {
             result.add(advanced);
             state = Applier.apply(Applier.apply(state, drawn), advanced);
         }
+        return result;
+    }
+
+    /**
+     * {@code RuleId.REGR_BG_010}'s Steps 1–4: once {@code events} (already folded through {@link
+     * #resolveObstruction}) leave the flow stack's top frame as a fresh {@code
+     * Frame.RegroupingFrame} still at its very first step ({@code
+     * RegroupingStep.DESTROY_BASES_AND_TRANSPORTS} — the one moment this is true, since {@code
+     * RegroupingDecider}'s own cascade always advances past it before returning), folds {@code
+     * RegroupingDecider.resolveSteps1Through4} in and appends its events. A no-op otherwise (mid-
+     * Build, mid-Execution, or any other frame shape), the same guarded-seam shape {@code
+     * resolveObstruction} uses for its own Execution-Phase-only check.
+     */
+    private static List<Event> resolveRegroupingCascade(GameState preState, Catalog catalog, List<Event> events) {
+        GameState state = preState;
+        for (Event event : events) {
+            state = Applier.apply(state, event);
+        }
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.RegroupingFrame regroupingFrame)
+                || regroupingFrame.step() != RegroupingStep.DESTROY_BASES_AND_TRANSPORTS) {
+            return events;
+        }
+        List<Event> result = new ArrayList<>(events);
+        result.addAll(RegroupingDecider.resolveSteps1Through4(state, catalog));
         return result;
     }
 

@@ -15,6 +15,7 @@ import engine.state.Base;
 import engine.state.BaseId;
 import engine.state.BuildStep;
 import engine.state.BuildingType;
+import engine.state.Depletion;
 import engine.state.EventCard;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
@@ -548,5 +549,77 @@ class ApplierTest {
         Frame.RegroupingFrame regroupingFrame =
                 assertInstanceOf(Frame.RegroupingFrame.class, next.flow().stack().get(0));
         assertEquals(RegroupingStep.LOSE_RESOURCE_CARDS, regroupingFrame.step());
+    }
+
+    /**
+     * {@code RuleId.REGR_BG_040}/{@code RuleId.REGR_BG_060}: sets the card's owner back to empty
+     * and discards the owner's workers that were working it — {@code available} stays exactly
+     * where it was despite the two working workers vanishing, proving they're destroyed
+     * ({@code REGR-BG-060}), not returned to the pool (contrast {@link
+     * #workersRetrievedMovesUnavailableAndWorkingIntoAvailable}, which does return them).
+     */
+    @Test
+    void resourceCardLostClearsOwnershipAndDestroysWorkersWorkingIt() {
+        GameState state = GameStateFixtures.twoPlayerRegroupingPhase();
+        ResourceCardId.AreaResourceCardId charResource = new ResourceCardId.AreaResourceCardId(GameStateFixtures.CHAR, 0);
+
+        GameState next = Applier.apply(state, new Event.ResourceCardLost(GameStateFixtures.KERRIGAN, charResource));
+
+        assertEquals(Optional.empty(), next.resourceCards().get(charResource).owner());
+        WorkerPool pool = next.players().get(GameStateFixtures.KERRIGAN).workerPool();
+        assertFalse(pool.working().containsKey(charResource));
+        assertEquals(3, pool.available(), "the two lost working workers are destroyed, not returned");
+        assertEquals(1, pool.unavailable());
+    }
+
+    /** {@code RuleId.REGR_BG_070}/{@code RuleId.REGR_BG_080}: creates or reassigns the card's owner to the gaining player. */
+    @Test
+    void resourceCardGainedSetsTheCardsOwner() {
+        GameState state = GameStateFixtures.twoPlayerRegroupingPhase();
+        ResourceCardId.AreaResourceCardId newCard = new ResourceCardId.AreaResourceCardId(GameStateFixtures.CHAR, 1);
+
+        GameState next = Applier.apply(state, new Event.ResourceCardGained(GameStateFixtures.RAYNOR, newCard));
+
+        assertEquals(Optional.of(GameStateFixtures.RAYNOR), next.resourceCards().get(newCard).owner());
+    }
+
+    /**
+     * {@code RuleId.REGR_BG_090}: a gained card's partially-depleted-side fact is never carried by
+     * this event or written by its fold — it's already {@code Planet.depletion}, read directly
+     * wherever a card's yield matters. Proven here by gaining a card for an already-partially-
+     * depleted area and observing {@code Planet.depletion} is untouched by the fold.
+     */
+    @Test
+    void resourceCardGainedNeverTouchesPlanetDepletion() {
+        ResourceCardId.AreaResourceCardId depletedCard = new ResourceCardId.AreaResourceCardId(GameStateFixtures.CHAR, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .stack(new Frame.RegroupingFrame(RegroupingStep.GAIN_RESOURCE_CARDS))
+                .planet(GameStateFixtures.CHAR, 1)
+                .depleteArea(GameStateFixtures.CHAR, 0, Depletion.PARTIALLY_DEPLETED)
+                .build();
+
+        GameState next = Applier.apply(state, new Event.ResourceCardGained(GameStateFixtures.KERRIGAN, depletedCard));
+
+        assertEquals(Depletion.PARTIALLY_DEPLETED, next.planets().get(GameStateFixtures.CHAR).depletion().get(0));
+    }
+
+    /**
+     * {@code RuleId.REGR_BG_100}: moves both {@code unavailable} and every {@code working} count
+     * into {@code available}, clearing both — contrast {@link
+     * #resourceCardLostClearsOwnershipAndDestroysWorkersWorkingIt}, where working workers vanish
+     * instead of returning.
+     */
+    @Test
+    void workersRetrievedMovesUnavailableAndWorkingIntoAvailable() {
+        GameState state = GameStateFixtures.twoPlayerRegroupingPhase();
+
+        GameState next = Applier.apply(state, new Event.WorkersRetrieved(GameStateFixtures.KERRIGAN));
+
+        WorkerPool pool = next.players().get(GameStateFixtures.KERRIGAN).workerPool();
+        assertEquals(6, pool.available(), "3 already available + 1 unavailable + 2 working");
+        assertEquals(0, pool.unavailable());
+        assertTrue(pool.working().isEmpty());
     }
 }

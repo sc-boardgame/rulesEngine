@@ -315,4 +315,45 @@ public sealed interface Event {
      */
     record RegroupingStepAdvanced(RegroupingStep step) implements Event {
     }
+
+    /**
+     * Step 2 ({@code RuleId.REGR_BG_040}/{@code RuleId.REGR_BG_050}): {@code player} loses {@code
+     * card} because he no longer has a base on its planet, or an enemy now shares its area — folded
+     * automatically inside {@code RegroupingDecider}'s Steps 1–4 cascade, never by a player command.
+     * {@code Applier} sets {@code GameState.resourceCards().get(card).owner()} back to empty (the
+     * card stays "on the table", per {@code RuleId.CORE_BG_100}'s one-card-per-area printed fact —
+     * only a separate {@code RuleId.CORE_BG_130} full depletion ever removes the entry outright) and
+     * discards any workers {@code player} had working it ({@code RuleId.REGR_BG_060}: destroyed, not
+     * returned to his pool). The view projector redacts this to {@code
+     * RedactedEvent.ResourceCardLost(player, card)} for every viewer — a Resource card changing
+     * hands is always public.
+     */
+    record ResourceCardLost(PlayerId player, ResourceCardId.AreaResourceCardId card) implements Event {
+    }
+
+    /**
+     * Step 3 ({@code RuleId.REGR_BG_070}/{@code RuleId.REGR_BG_080}): {@code player} gains {@code
+     * card} — either a friendly area's own card, or (if {@code player} is the planet's sole base
+     * holder) an empty area's card — folded automatically inside the same cascade as {@link
+     * ResourceCardLost}. {@code Applier} sets {@code card}'s owner to {@code player}, creating the
+     * entry if none existed yet. {@code RuleId.REGR_BG_090}'s partially-depleted-side fact needs no
+     * separate field here: it's already carried by {@code Planet.depletion}, read directly wherever
+     * a card's yield matters, not duplicated onto the card itself. The view projector redacts this
+     * to {@code RedactedEvent.ResourceCardGained(player, card)} for every viewer.
+     */
+    record ResourceCardGained(PlayerId player, ResourceCardId.AreaResourceCardId card) implements Event {
+    }
+
+    /**
+     * Step 4 ({@code RuleId.REGR_BG_100}): {@code player}'s unavailable workers and every worker
+     * still working a Resource card (including permanent resources) return to his Worker Pool —
+     * folded automatically inside the same cascade, only for a player who actually has something to
+     * retrieve. {@code Applier} moves {@code WorkerPool.unavailable()} plus every {@code
+     * WorkerPool.working()} count into {@code WorkerPool.available()}, clearing both — a purely
+     * mechanical, unconditional move, so unlike {@link ResourceCardLost}/{@link ResourceCardGained}
+     * this event carries no extra fact for {@code Applier} to install. The view projector redacts
+     * this to {@code RedactedEvent.WorkersRetrieved(player)} for every viewer.
+     */
+    record WorkersRetrieved(PlayerId player) implements Event {
+    }
 }
