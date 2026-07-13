@@ -376,8 +376,8 @@ class EngineTest {
                 assertInstanceOf(Frame.RegroupingFrame.class, state.flow().stack().get(0),
                         "the round's last order returning ends the Execution Phase (M5.2, RND-BG-020)");
         assertEquals(
-                RegroupingStep.GAIN_CONQUEST_POINTS, regroupingFrame.step(),
-                "M5.3's Steps 1-4 cascade fold automatically inline, landing the frame past them");
+                RegroupingStep.PLAY_EVENT_CARDS, regroupingFrame.step(),
+                "M5.3/M5.4's Steps 1-7 cascade fold automatically inline, landing the frame past them");
     }
 
     /**
@@ -459,11 +459,17 @@ class EngineTest {
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_RESOURCE_CARDS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.RETRIEVE_WORKERS),
                         new Event.WorkersRetrieved(kerrigan),
-                        new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS)),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
+                        new Event.ConquestPointsGained(kerrigan, 1),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS)),
                 closed.events(),
                 "no other order exists anywhere, so this was the Execution Phase's last order (M5.2, RND-BG-020);"
-                        + " M5.3's Steps 1-4 cascade fold automatically right after, retrieving Kerrigan's"
-                        + " module/base payment workers since nothing lost her their controlled area/planet");
+                        + " M5.3/M5.4's Steps 1-7 cascade fold automatically right after, retrieving Kerrigan's"
+                        + " module/base payment workers, crediting her CHAR area 0's conquest-point value (1,"
+                        + " worth via CatalogFixtures.m1Stub) since nothing lost her that controlled area/planet,"
+                        + " and continuing past Step 6/7 since 1 point is nowhere near Normal Victory's threshold");
         state = closed.state();
 
         assertTrue(state.orders().isEmpty());

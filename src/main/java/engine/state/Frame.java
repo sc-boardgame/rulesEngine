@@ -104,9 +104,11 @@ public sealed interface Frame extends Serializable {
      * (docs/plans/m5-regrouping-plan.md's "Decisions locked in" #1). Once this is the stack's top frame, {@code
      * Decider.decide} refuses every command with {@code Rejection.GameOver}, checked once at the top
      * of the public dispatcher — the same seam {@code resolveObstruction} (M4.7) already occupies —
-     * before any command-specific branch runs. Introduced at M5.2 even though nothing pushes it
-     * until M5.4, so every later sub-milestone can rely on the guard already being live (the same
-     * reasoning M4.2 introduced {@code ExecutionFrame} before M4.3–M4.7 filled in its real behavior).
+     * before any command-specific branch runs. Introduced at M5.2 even though nothing pushed it for
+     * real until M5.4's Normal Victory check (Steps 5–7 fold {@code Event.GameEnded} directly into
+     * this frame once a player crosses the conquest-point threshold) — every later sub-milestone
+     * (End-game Victory, Elimination Victory) can rely on the guard already being live, the same
+     * reasoning M4.2 introduced {@code ExecutionFrame} before M4.3–M4.7 filled in its real behavior.
      */
     record GameOverFrame(VictoryKind kind, PSet<PlayerId> winners) implements Frame {
     }

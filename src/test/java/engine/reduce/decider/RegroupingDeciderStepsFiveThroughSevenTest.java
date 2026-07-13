@@ -1,0 +1,155 @@
+package engine.reduce.decider;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+
+import engine.catalog.Catalog;
+import engine.catalog.CatalogFixtures;
+import engine.command.Command;
+import engine.event.Event;
+import engine.reduce.decider.Decider.DecideOutcome;
+import engine.state.BaseId;
+import engine.state.Frame;
+import engine.state.GameState;
+import engine.state.GameStateBuilder;
+import engine.state.GameStateFixtures;
+import engine.state.OrderId;
+import engine.state.OrderType;
+import engine.state.Player;
+import engine.state.PlayerId;
+import engine.state.PlanetId;
+import engine.state.RegroupingStep;
+import engine.state.VictoryKind;
+import engine.state.WorkerPool;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Consumer;
+import org.junit.jupiter.api.Test;
+import org.pcollections.HashTreePMap;
+import org.pcollections.HashTreePSet;
+import org.pcollections.TreePVector;
+
+/**
+ * M5.4 ({@code RuleId.REGR_BG_110}…{@code RuleId.REGR_BG_130}, {@code RuleId.WIN_BG_010}…{@code
+ * RuleId.WIN_BG_030}, {@code RuleId.WIN_BG_110}): Steps 5–7's conquest-point gain, Normal Victory
+ * check, and Special Victory's documented no-op — the continuation of {@code
+ * RegroupingDeciderTest}'s M5.3 coverage, proving {@code RegroupingDecider} actually calls into
+ * {@code engine.query.WinQuery} (which {@code WinQueryTest} exercises directly). Every fixture
+ * closes out Kerrigan's one remaining order (a Mobilize order on CHAR) via {@code
+ * Command.ExecuteOrder}, then asserts the cascade tail from {@code
+ * RegroupingStep.GAIN_CONQUEST_POINTS} onward.
+ */
+class RegroupingDeciderStepsFiveThroughSevenTest {
+
+    private static final PlanetId CHAR = GameStateFixtures.CHAR;
+    private static final PlanetId TARSONIS = GameStateFixtures.TARSONIS;
+    private static final PlayerId KERRIGAN = GameStateFixtures.KERRIGAN;
+    private static final PlayerId RAYNOR = GameStateFixtures.RAYNOR;
+    private static final PlayerId ALDARIS = new PlayerId("aldaris");
+    private static final OrderId KERRIGAN_MOBILIZE = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+
+    private static GameState withBoard(List<PlayerId> turnOrder, List<Player> players, Consumer<GameStateBuilder> board) {
+        GameStateBuilder builder = new GameStateBuilder()
+                .firstPlayer(turnOrder.get(0))
+                .turnOrder(turnOrder.toArray(new PlayerId[0]))
+                .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(KERRIGAN_MOBILIZE)))
+                .order(KERRIGAN_MOBILIZE, CHAR);
+        for (Player player : players) {
+            builder.player(player);
+        }
+        board.accept(builder);
+        return builder.build();
+    }
+
+    private static Player player(PlayerId id, int conquestPoints) {
+        return new Player(
+                id, conquestPoints, new WorkerPool(0, 0, HashTreePMap.empty()),
+                HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+    }
+
+    /** Everything from Step 5's {@code Event.RegroupingStepAdvanced} marker onward. */
+    private static List<Event> stepsFiveOnward(GameState state) {
+        return stepsFiveOnward(state, CatalogFixtures.m1Stub());
+    }
+
+    private static List<Event> stepsFiveOnward(GameState state, Catalog catalog) {
+        DecideOutcome outcome = Decider.decide(state, catalog, new Command.ExecuteOrder(KERRIGAN, KERRIGAN_MOBILIZE));
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        List<Event> events = decided.events();
+        int index = events.indexOf(new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS));
+        return events.subList(index, events.size());
+    }
+
+    /** {@code RuleId.REGR_BG_110}: a player's conquest-point gain sums every controlled area, across planets. */
+    @Test
+    void conquestPointsGainedSumsEveryControlledAreaAcrossPlanets() {
+        GameState state = withBoard(List.of(KERRIGAN, RAYNOR), List.of(player(KERRIGAN, 0), player(RAYNOR, 0)), b -> b
+                .planet(CHAR, 3)
+                .planet(TARSONIS, 4)
+                // CHAR's areas 0/2 are worth 1/2; TARSONIS's area 3 is worth 2 (CatalogFixtures.m1Stub).
+                .base(new BaseId(KERRIGAN, 0), CHAR, 0)
+                .base(new BaseId(KERRIGAN, 1), CHAR, 2)
+                .base(new BaseId(KERRIGAN, 2), TARSONIS, 3));
+
+        assertEquals(
+                List.of(
+                        new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
+                        new Event.ConquestPointsGained(KERRIGAN, 5),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS)),
+                stepsFiveOnward(state));
+    }
+
+    /**
+     * {@code RuleId.REGR_BG_120}/{@code RuleId.WIN_BG_020}: reaching the 15-point threshold ends
+     * the game immediately — the cascade stops at {@code Event.GameEnded}, never reaching Step 7.
+     */
+    @Test
+    void normalVictoryEndsTheGameTheInstantAPlayerReachesTheThreshold() {
+        GameState state = withBoard(List.of(KERRIGAN, RAYNOR), List.of(player(KERRIGAN, 14), player(RAYNOR, 0)), b -> b
+                .planet(CHAR, 1)
+                .base(new BaseId(KERRIGAN, 0), CHAR, 0));
+
+        assertEquals(
+                List.of(
+                        new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
+                        new Event.ConquestPointsGained(KERRIGAN, 1),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
+                        new Event.GameEnded(VictoryKind.NORMAL, HashTreePSet.singleton(KERRIGAN))),
+                stepsFiveOnward(state));
+    }
+
+    /**
+     * {@code RuleId.WIN_BG_110}: Aldaris's own threshold stays 15 while every other player needs
+     * 20 — Aldaris's 15 total triggers the check, but {@code RuleId.WIN_BG_020}'s winner is
+     * whichever player has the most conquest points overall, even one who hasn't personally
+     * crossed his own (raised) threshold this check.
+     */
+    @Test
+    void normalVictoryWinnerIsTheMostConquestPointsEvenIfTheTriggeringPlayerIsNotTheLeader() {
+        GameState state = withBoard(List.of(KERRIGAN, ALDARIS), List.of(player(KERRIGAN, 18), player(ALDARIS, 15)), b -> { });
+
+        assertEquals(
+                List.of(
+                        new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
+                        new Event.GameEnded(VictoryKind.NORMAL, HashTreePSet.singleton(KERRIGAN))),
+                stepsFiveOnward(state));
+    }
+
+    /** {@code RuleId.REGR_BG_130}/{@code RuleId.WIN_BG_040}: Step 7 always advances — Special Victory can never fire. */
+    @Test
+    void belowThresholdContinuesCleanlyThroughStepsSixAndSevenWithoutEndingTheGame() {
+        GameState state = withBoard(List.of(KERRIGAN, RAYNOR), List.of(player(KERRIGAN, 0), player(RAYNOR, 0)), b -> { });
+
+        assertEquals(
+                List.of(
+                        new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS)),
+                stepsFiveOnward(state));
+    }
+}

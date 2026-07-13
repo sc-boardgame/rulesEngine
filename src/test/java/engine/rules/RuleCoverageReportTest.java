@@ -55,11 +55,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@code Frame.GameOverFrame}'s refuse-everything dispatch guard ({@code WIN-BG-010}, {@code
  * Rejection.GameOver}) and the {@code VictoryKind}-to-rule mapping it cites for each of the three
  * kinds the guard can already name ({@code WIN-BG-020}/{@code 070}/{@code 080}) — even though
- * nothing yet pushes {@code Frame.GameOverFrame} for real (that's M5.4/M5.5/M5.7).
+ * nothing yet pushes {@code Frame.GameOverFrame} for real (that's M5.4/M5.5/M5.7). M5.4
+ * (docs/plans/m5-regrouping-plan.md) adds Steps 5–7: conquest-point gain ({@code REGR-BG-110}),
+ * the Normal Victory check and its full tiebreaker chain ({@code REGR-BG-120}, {@code
+ * WIN-BG-020}/{@code 030}/{@code 110}) — the first real push of {@code Frame.GameOverFrame} — and
+ * Special Victory's documented no-op ({@code REGR-BG-130}, {@code WIN-BG-040}/{@code 060}), via
+ * {@code engine.query.WinQuery}. {@code WIN-BG-120}/{@code 130} (Aldaris's End-game Victory
+ * override, and Aldaris not affecting other factions' Special Victory/Elimination) stay
+ * uncited — real work for M5.5/M5.7, whichever milestone actually reads them.
  */
 class RuleCoverageReportTest {
 
-    /** Exactly what M3 + M4.1 + M4.2 + M4.3 + M4.4 + M4.5 + M4.6 + M4.7 + M5.1 + M5.2 + M5.3 implement and test. */
+    /** Exactly what M3 + M4.1 + M4.2 + M4.3 + M4.4 + M4.5 + M4.6 + M4.7 + M5.1 + M5.2 + M5.3 + M5.4 implement and test. */
     private static final Set<String> IMPLEMENTED_RULES = Set.of(
             "CORE-BG-030", "CORE-BG-050",
             "PLAN-BG-010", "PLAN-BG-015", "PLAN-BG-020", "PLAN-BG-030", "PLAN-BG-040",
@@ -74,12 +81,14 @@ class RuleCoverageReportTest {
             "BLD-BG-060", "BLD-BG-070", "BLD-BG-080", "BLD-BG-090", "BLD-BG-100",
             "BLD-BG-110", "BLD-BG-120", "BLD-BG-130", "BLD-BG-140", "BLD-BG-150", "BLD-BG-160",
             "UNIT-BG-030", "MOD-BG-020", "UNIT-BG-070",
-            "REGR-BG-010", "WIN-BG-010", "WIN-BG-020", "WIN-BG-070", "WIN-BG-080",
+            "REGR-BG-010", "WIN-BG-010", "WIN-BG-020", "WIN-BG-030", "WIN-BG-040", "WIN-BG-060",
+            "WIN-BG-070", "WIN-BG-080", "WIN-BG-110",
             "REGR-BG-020", "REGR-BG-030", "REGR-BG-040", "REGR-BG-050", "REGR-BG-060",
-            "REGR-BG-070", "REGR-BG-080", "REGR-BG-090", "REGR-BG-100");
+            "REGR-BG-070", "REGR-BG-080", "REGR-BG-090", "REGR-BG-100",
+            "REGR-BG-110", "REGR-BG-120", "REGR-BG-130");
 
     @Test
-    void m3ThroughM53RulesAreImplementedAndTestedAndNothingElseIsYet() {
+    void m3ThroughM54RulesAreImplementedAndTestedAndNothingElseIsYet() {
         RuleCoverageReport.Coverage coverage = RuleCoverageReport.compute();
 
         assertEquals(346, coverage.total());

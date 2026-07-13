@@ -14,7 +14,9 @@ import engine.state.ResourceCardId;
 import engine.state.RouteId;
 import engine.state.TransportId;
 import engine.state.UnitId;
+import engine.state.VictoryKind;
 import java.util.Map;
+import org.pcollections.PSet;
 
 /**
  * The redacted, client-facing shape of an {@link engine.event.Event} — what a specific viewer is
@@ -162,5 +164,13 @@ public sealed interface RedactedEvent {
 
     /** {@code REGR-BG-100}: retrieving workers to the Worker Pool is always public. */
     record WorkersRetrieved(PlayerId player) implements RedactedEvent {
+    }
+
+    /** {@code REGR-BG-110}: gaining conquest points is always public. */
+    record ConquestPointsGained(PlayerId player, int amount) implements RedactedEvent {
+    }
+
+    /** {@code WIN-BG-010}: how and who a game ends is always public. */
+    record GameEnded(VictoryKind kind, PSet<PlayerId> winners) implements RedactedEvent {
     }
 }

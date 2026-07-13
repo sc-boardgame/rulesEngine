@@ -1389,15 +1389,19 @@ class DeciderTest {
     }
 
     /**
-     * M5.3's Steps 1–4 cascade tail for a board with no bases/transports/Resource cards/worker
-     * pools to act on — every step still advances (the cursor moves regardless of content), just
-     * with no destroy/lose/gain/retrieve events in between.
+     * M5.3/M5.4's Steps 1–7 cascade tail for a board with no bases/transports/Resource cards/
+     * worker pools/controlled areas to act on — every step still advances (the cursor moves
+     * regardless of content), just with no destroy/lose/gain/retrieve/conquest-point events in
+     * between, and nowhere near Normal Victory's threshold.
      */
     private static final List<Event> EMPTY_REGROUPING_CASCADE = List.of(
             new Event.RegroupingStepAdvanced(RegroupingStep.LOSE_RESOURCE_CARDS),
             new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_RESOURCE_CARDS),
             new Event.RegroupingStepAdvanced(RegroupingStep.RETRIEVE_WORKERS),
-            new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS));
+            new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
+            new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
+            new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
+            new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS));
 
     private static Player kerrigan(int available, int unavailable, PMap<ResourceCardId, Integer> working) {
         return new Player(

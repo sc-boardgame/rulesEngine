@@ -51,7 +51,7 @@ public final class Applier {
      * Folds {@code events} onto {@code state} in order, one {@link #apply} call per event — the
      * shared shape every local-cascade-and-recheck seam in {@code engine.reduce.decider} needs
      * (docs/architecture.md §3.1: {@code Decider.resolveObstruction}, {@code
-     * Decider.resolveRegroupingCascade}, {@code RegroupingDecider.resolveSteps1Through4}) to see
+     * Decider.resolveRegroupingCascade}, {@code RegroupingDecider.resolveSteps1Through7}) to see
      * what state its own just-decided events would produce before deciding anything further.
      */
     public static GameState applyAll(GameState state, List<Event> events) {
@@ -86,6 +86,8 @@ public final class Applier {
             case Event.ResourceCardLost lost -> RegroupingApplier.applyResourceCardLost(state, lost);
             case Event.ResourceCardGained gained -> RegroupingApplier.applyResourceCardGained(state, gained);
             case Event.WorkersRetrieved retrieved -> RegroupingApplier.applyWorkersRetrieved(state, retrieved);
+            case Event.ConquestPointsGained gained -> RegroupingApplier.applyConquestPointsGained(state, gained);
+            case Event.GameEnded ended -> RegroupingApplier.applyGameEnded(state, ended);
         };
     }
 
@@ -250,6 +252,20 @@ public final class Applier {
                 resourceCards,
                 state.eventCards(),
                 state.eventDeck());
+    }
+
+    static Player withConquestPoints(Player player, int conquestPoints) {
+        return new Player(
+                player.id(),
+                conquestPoints,
+                player.workerPool(),
+                player.buildingLevels(),
+                player.moduleCounts(),
+                player.combatCardDrawPile(),
+                player.hand(),
+                player.discardPile(),
+                player.technologyDeck(),
+                player.playAreaTechnologies());
     }
 
     static Player withWorkerPool(Player player, WorkerPool pool) {

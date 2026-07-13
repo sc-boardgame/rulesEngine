@@ -17,7 +17,8 @@ import org.pcollections.PVector;
 
 /**
  * The Regrouping Phase's own state transitions ({@code REGR-BG-*}): the phase-began/step-advance
- * cursor folds (M5.2) and Steps 1–4's cascade folds (M5.3) — mirrors {@code
+ * cursor folds (M5.2), Steps 1–4's cascade folds (M5.3), and Step 5's conquest-point gain plus
+ * {@code WIN-BG-*}'s game-ending fold (M5.4) — mirrors {@code
  * engine.reduce.decider.RegroupingDecider}'s rule evaluation, this class only ever installs what
  * the event already carries (docs/architecture.md §3.1). {@link Applier} still owns the shared
  * voluntary-destruction folds ({@code UnitDestroyed}/{@code BaseDestroyed}/{@code
@@ -100,5 +101,30 @@ final class RegroupingApplier {
         }
         WorkerPool newPool = new WorkerPool(pool.available() + retrieved, 0, HashTreePMap.empty());
         return Applier.withPlayers(state, state.players().plus(event.player(), Applier.withWorkerPool(player, newPool)));
+    }
+
+    /**
+     * {@code RuleId.REGR_BG_110}: adds {@code event.amount()} onto {@code event.player()}'s
+     * accumulated {@code Player.conquestPoints} — {@code decide} already computed the amount, so
+     * this is a mechanical add, never a re-derivation of which areas he controls.
+     */
+    static GameState applyConquestPointsGained(GameState state, Event.ConquestPointsGained event) {
+        Player player = state.players().get(event.player());
+        Player updated = Applier.withConquestPoints(player, player.conquestPoints() + event.amount());
+        return Applier.withPlayers(state, state.players().plus(event.player(), updated));
+    }
+
+    /**
+     * {@code RuleId.WIN_BG_010}: installs {@code Frame.GameOverFrame(event.kind(), event.winners())}
+     * as the flow stack's sole remaining frame — {@code decide} already computed the winner set;
+     * {@code Applier} only ever installs it, replacing whatever was open when the game ended (the
+     * same "replace the top" shape every other Regrouping transition here uses).
+     */
+    static GameState applyGameEnded(GameState state, Event.GameEnded event) {
+        Flow flow = state.flow();
+        PVector<Frame> stack = flow.stack();
+        Frame gameOverFrame = new Frame.GameOverFrame(event.kind(), event.winners());
+        PVector<Frame> newStack = stack.isEmpty() ? stack.plus(0, gameOverFrame) : stack.with(0, gameOverFrame);
+        return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
 }

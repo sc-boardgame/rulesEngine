@@ -138,12 +138,12 @@ public final class Decider {
     }
 
     /**
-     * {@code RuleId.REGR_BG_010}'s Steps 1–4: once {@code events} (already folded through {@link
+     * {@code RuleId.REGR_BG_010}'s Steps 1–7: once {@code events} (already folded through {@link
      * #resolveObstruction}) leave the flow stack's top frame as a fresh {@code
      * Frame.RegroupingFrame} still at its very first step ({@code
      * RegroupingStep.DESTROY_BASES_AND_TRANSPORTS} — the one moment this is true, since {@code
      * RegroupingDecider}'s own cascade always advances past it before returning), folds {@code
-     * RegroupingDecider.resolveSteps1Through4} in and appends its events. A no-op otherwise (mid-
+     * RegroupingDecider.resolveSteps1Through7} in and appends its events. A no-op otherwise (mid-
      * Build, mid-Execution, or any other frame shape), the same guarded-seam shape {@code
      * resolveObstruction} uses for its own Execution-Phase-only check.
      */
@@ -155,7 +155,7 @@ public final class Decider {
             return events;
         }
         List<Event> result = new ArrayList<>(events);
-        result.addAll(RegroupingDecider.resolveSteps1Through4(state, catalog));
+        result.addAll(RegroupingDecider.resolveSteps1Through7(state, catalog));
         return result;
     }
 

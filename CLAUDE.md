@@ -33,7 +33,7 @@ the relevant section (e.g. "`docs/architecture.md §5`") rather than inventing a
 
 ## Current status
 
-**M0–M4 done. M5 in progress (M5.1–M5.3 done, M5.4 next).**
+**M0–M4 done. M5 in progress (M5.1–M5.4 done, M5.5 next).**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
@@ -140,6 +140,35 @@ the relevant section (e.g. "`docs/architecture.md §5`") rather than inventing a
   changed. Step 3's gain iterates catalog-defined Resource cards only (`Catalog.resourceCards()`
   keys), not every area `0..areaCount-1` of a planet — `CORE-BG-100` means not every area has a
   Resource card at all, illustrated by M1's stub catalog only defining one area per planet.
+- **M5.4** — Steps 5–7: conquest-point gain, the Normal Victory check with its full tiebreaker
+  chain, and Special Victory's documented no-op (`REGR-BG-110`–`130`, `WIN-BG-010`/`020`/`030`/
+  `040`/`060`/`110`) — the first real push of `Frame.GameOverFrame`. `RegroupingDecider`'s M5.3
+  cascade method is renamed `resolveSteps1Through4` → `resolveSteps1Through7`, continuing the same
+  local-fold-and-recheck seam through the three new steps rather than adding a second cascade
+  entry point. New `engine.query.WinQuery` (mirrors `RegroupingQuery`'s house style): Aldaris's
+  presence (`WIN-BG-110`, a bare `PlayerId` lookup per M5's Finding 5), the per-player Normal
+  Victory threshold (15, or 20 for everyone but Aldaris while Aldaris is in play), and
+  `WIN-BG-030`'s four-deep tiebreaker chain (most conquest points → most total resources → most
+  areas controlled → most bases in play → most workers in the Worker Pool → share the victory).
+  Two new events: `Event.ConquestPointsGained(player, amount)` (skipped for a zero contribution,
+  the same no-op-skip precedent `WorkersRetrieved` set) and `Event.GameEnded(kind, winners)`,
+  which `Applier` folds into `Frame.GameOverFrame` as the flow stack's sole remaining frame.
+  `WIN-BG-020`'s winner is whoever has the most conquest points overall once the game ends — not
+  gated by whether that specific player crossed their own threshold, since `WIN-BG-110`'s raised
+  Aldaris threshold only governs *whether* the game ends, not *who* wins it (a design point one of
+  `RegroupingDeciderStepsFiveThroughSevenTest`'s fixtures exercises directly: Aldaris crosses her
+  own 15-point threshold while a non-Aldaris player, still under his own 20-point threshold, holds
+  more total points and wins). "Total resources" (`WIN-BG-030`'s first tiebreaker) is defined as
+  `ResourceCardDef.capacity()` summed over every Resource card a player owns plus his two
+  permanent resources — confirmed with the user as the only quantity that's actually meaningful at
+  the point Step 6 checks it, since Step 4 has already retrieved every working worker back to the
+  pool by then. `WIN-BG-060`'s Stage III gate (`WinQuery.isTopEventCardStageIII`) is implemented
+  for real and unit-tested directly but not called from Step 7 — `WIN-BG-040`'s Special Victory has
+  no catalog-modeled per-faction objective yet (same documented-gap category M4.5 gave
+  `UNIT-BG-010`/`020`/`040`/`080`), so the step can never fire. `WIN-BG-120`/`130` (Aldaris's
+  End-game Victory override; Aldaris not affecting other factions' Special Victory/Elimination)
+  stay deliberately uncited — real work for M5.5/M5.7, whichever milestone actually reads them,
+  not a speculative citation now.
 
 **For the full rule-by-rule history, every gap/correction, and the design rationale behind each
 M4 sub-milestone, read `docs/plans/m4-build-order-plan.md` — it is the source of truth for that detail, not

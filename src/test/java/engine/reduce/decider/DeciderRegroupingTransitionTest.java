@@ -43,13 +43,15 @@ class DeciderRegroupingTransitionTest {
             new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
 
     /**
-     * M5.3's Steps 1–4 cascade, folded automatically the instant {@code RegroupingPhaseBegan}
-     * fires, for {@code baseTwoPlayerSetup}'s board: no base/transport loses a defender (Step 1),
-     * both players already hold their own area's card (Step 2/3 no-ops), and both have something to
-     * retrieve in Step 4 (Kerrigan's spent worker plus both players' working assignments) —
-     * {@code engine.reduce.decider.RegroupingDeciderTest} exercises each step's actual content on
-     * its own; this fixture just proves the seam fires inline with whatever ended the Execution
-     * Phase.
+     * M5.3's Steps 1–4 cascade plus M5.4's Steps 5–7, folded automatically the instant {@code
+     * RegroupingPhaseBegan} fires, for {@code baseTwoPlayerSetup}'s board: no base/transport loses
+     * a defender (Step 1), both players already hold their own area's card (Step 2/3 no-ops), both
+     * have something to retrieve in Step 4 (Kerrigan's spent worker plus both players' working
+     * assignments), only Kerrigan's controlled area (CHAR's area 0, worth 1 per {@code
+     * CatalogFixtures.m1Stub}) is worth any conquest points in Step 5 (Raynor's TARSONIS area 0 is
+     * worth 0), and nobody is anywhere near Step 6's 15-point threshold — {@code
+     * engine.reduce.decider.RegroupingDeciderTest} exercises each step's actual content on its own;
+     * this fixture just proves the seam fires inline with whatever ended the Execution Phase.
      */
     private static final List<Event> REGROUPING_CASCADE = List.of(
             new Event.RegroupingStepAdvanced(RegroupingStep.LOSE_RESOURCE_CARDS),
@@ -57,7 +59,11 @@ class DeciderRegroupingTransitionTest {
             new Event.RegroupingStepAdvanced(RegroupingStep.RETRIEVE_WORKERS),
             new Event.WorkersRetrieved(GameStateFixtures.KERRIGAN),
             new Event.WorkersRetrieved(GameStateFixtures.RAYNOR),
-            new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS));
+            new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
+            new Event.ConquestPointsGained(GameStateFixtures.KERRIGAN, 1),
+            new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
+            new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
+            new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS));
 
     /**
      * {@code Command.ExecuteOrder}'s ordinary no-op close-out path (Mobilize, no reachable Build

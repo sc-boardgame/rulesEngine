@@ -16,8 +16,10 @@ import engine.state.Rng;
 import engine.state.RouteId;
 import engine.state.TransportId;
 import engine.state.UnitId;
+import engine.state.VictoryKind;
 import java.util.Map;
 import java.util.Optional;
+import org.pcollections.PSet;
 
 /**
  * Typed deltas describing what happened (docs/architecture.md §3.1) — emitted by {@code Decider},
@@ -355,5 +357,37 @@ public sealed interface Event {
      * this to {@code RedactedEvent.WorkersRetrieved(player)} for every viewer.
      */
     record WorkersRetrieved(PlayerId player) implements Event {
+    }
+
+    /**
+     * Step 5 ({@code RuleId.REGR_BG_110}): {@code player} gains {@code amount} conquest points —
+     * the sum of catalog conquest-point values ({@code PlanetDef.conquestPointValues}) over every
+     * area he controls ({@code RuleId.CORE_BG_030}), folded automatically inside the same Steps
+     * 1–7 cascade {@code RegroupingDecider} runs. {@code decide} computes {@code amount} (a rule
+     * evaluation, never {@code Applier}'s job); {@code Applier} simply adds it onto {@code
+     * Player.conquestPoints} — a running total across rounds, not a per-round snapshot, since
+     * {@code RuleId.WIN_BG_020}/{@code RuleId.REGR_BG_120} check the accumulated total against a
+     * threshold. Never emitted for a player whose contribution this round is zero, the same
+     * skip-the-no-op treatment {@link WorkersRetrieved} already gets. The view projector redacts
+     * this to {@code RedactedEvent.ConquestPointsGained(player, amount)} for every viewer —
+     * conquest points are always public.
+     */
+    record ConquestPointsGained(PlayerId player, int amount) implements Event {
+    }
+
+    /**
+     * The game has ended ({@code RuleId.WIN_BG_010}): {@code kind} names which of Normal/
+     * End-game/Elimination Victory fired ({@code Special} has no catalog-modeled objective yet,
+     * so {@link VictoryKind} carries no such variant), {@code winners} the player(s) who won —
+     * a {@code PSet}, not a single {@code PlayerId}, since {@code RuleId.WIN_BG_030}'s tiebreaker
+     * chain can end in a shared victory. {@code decide} computes both the trigger and the winner
+     * set (a rule evaluation); {@code Applier} installs {@code Frame.GameOverFrame(kind, winners)}
+     * as the flow stack's sole remaining frame, replacing whatever was open when the game ended —
+     * from that point on, {@code Decider}'s top-of-dispatch guard (M5.2) refuses every further
+     * command with {@code Rejection.GameOver}. The view projector redacts this to {@code
+     * RedactedEvent.GameEnded(kind, winners)} for every viewer — how and who a game ends is always
+     * public.
+     */
+    record GameEnded(VictoryKind kind, PSet<PlayerId> winners) implements Event {
     }
 }

@@ -35,10 +35,12 @@ import engine.state.Transport;
 import engine.state.TransportId;
 import engine.state.Unit;
 import engine.state.UnitId;
+import engine.state.VictoryKind;
 import engine.state.WorkerPool;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.pcollections.HashTreePSet;
 import org.pcollections.TreePVector;
 
 /**
@@ -621,5 +623,34 @@ class ApplierTest {
         assertEquals(6, pool.available(), "3 already available + 1 unavailable + 2 working");
         assertEquals(0, pool.unavailable());
         assertTrue(pool.working().isEmpty());
+    }
+
+    /** {@code RuleId.REGR_BG_110}: adds onto, rather than replaces, the player's running conquest-point total. */
+    @Test
+    void conquestPointsGainedAccumulatesOntoThePlayersRunningTotal() {
+        GameState state = GameStateFixtures.twoPlayerRegroupingPhase();
+
+        GameState once = Applier.apply(state, new Event.ConquestPointsGained(GameStateFixtures.KERRIGAN, 3));
+        GameState twice = Applier.apply(once, new Event.ConquestPointsGained(GameStateFixtures.KERRIGAN, 2));
+
+        assertEquals(3, once.players().get(GameStateFixtures.KERRIGAN).conquestPoints());
+        assertEquals(5, twice.players().get(GameStateFixtures.KERRIGAN).conquestPoints());
+    }
+
+    /**
+     * {@code RuleId.WIN_BG_010}: installs {@code Frame.GameOverFrame} as the flow stack's sole
+     * remaining frame, replacing whatever was open (here, {@code Frame.RegroupingFrame}).
+     */
+    @Test
+    void gameEndedInstallsGameOverFrameAsTheStacksSoleFrame() {
+        GameState state = GameStateFixtures.twoPlayerRegroupingPhase();
+
+        GameState next = Applier.apply(state, new Event.GameEnded(
+                VictoryKind.NORMAL, HashTreePSet.singleton(GameStateFixtures.KERRIGAN)));
+
+        assertEquals(1, next.flow().stack().size());
+        Frame.GameOverFrame gameOverFrame = assertInstanceOf(Frame.GameOverFrame.class, next.flow().stack().get(0));
+        assertEquals(VictoryKind.NORMAL, gameOverFrame.kind());
+        assertEquals(HashTreePSet.singleton(GameStateFixtures.KERRIGAN), gameOverFrame.winners());
     }
 }

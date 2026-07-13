@@ -41,11 +41,16 @@ import org.pcollections.TreePVector;
 /**
  * M5.3 ({@code RuleId.REGR_BG_020}…{@code RuleId.REGR_BG_100}): Steps 1–4's automatic destroy/
  * lose/gain/retrieve cascade, folded inline the instant a command's own events end the Execution
- * Phase — see {@code RegroupingDecider.resolveSteps1Through4} and {@code
+ * Phase — see {@code RegroupingDecider.resolveSteps1Through7} and {@code
  * Decider.resolveRegroupingCascade}. Every fixture here closes out Kerrigan's one remaining order
  * (a Mobilize order on CHAR) via {@code Command.ExecuteOrder}, then asserts the cascade tail that
  * follows {@code Event.OrderReturned}/{@code Event.RegroupingPhaseBegan} — the leading two events
- * {@code DeciderRegroupingTransitionTest} already covers.
+ * {@code DeciderRegroupingTransitionTest} already covers. Every fixture's expected tail now also
+ * carries M5.4's Steps 5–7 continuation (see {@code RegroupingDeciderStepsFiveThroughSevenTest}
+ * for that milestone's own dedicated coverage): {@code CatalogFixtures.m1Stub}'s CHAR/TARSONIS
+ * conquest-point values mean a fixture leaving a player in sole control of CHAR's area 0 emits an
+ * {@code Event.ConquestPointsGained} here too (worth 1; TARSONIS's area 0 is worth 0), and every
+ * fixture is far below Step 6's 15-point threshold, so none of them ever end the game.
  */
 class RegroupingDeciderTest {
 
@@ -111,7 +116,11 @@ class RegroupingDeciderTest {
                         new Event.RegroupingStepAdvanced(RegroupingStep.LOSE_RESOURCE_CARDS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_RESOURCE_CARDS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.RETRIEVE_WORKERS),
-                        new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS)),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
+                        new Event.ConquestPointsGained(RAYNOR, 1),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS)),
                 cascadeTail(state));
     }
 
@@ -132,7 +141,10 @@ class RegroupingDeciderTest {
                         new Event.RegroupingStepAdvanced(RegroupingStep.LOSE_RESOURCE_CARDS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_RESOURCE_CARDS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.RETRIEVE_WORKERS),
-                        new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS)),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS)),
                 cascadeTail(state));
     }
 
@@ -159,7 +171,10 @@ class RegroupingDeciderTest {
                         new Event.RegroupingStepAdvanced(RegroupingStep.LOSE_RESOURCE_CARDS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_RESOURCE_CARDS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.RETRIEVE_WORKERS),
-                        new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS)),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS)),
                 cascadeTail(state));
     }
 
@@ -177,7 +192,10 @@ class RegroupingDeciderTest {
                         new Event.ResourceCardLost(KERRIGAN, card),
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_RESOURCE_CARDS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.RETRIEVE_WORKERS),
-                        new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS)),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS)),
                 cascadeTail(state));
     }
 
@@ -204,7 +222,10 @@ class RegroupingDeciderTest {
                         new Event.ResourceCardLost(KERRIGAN, card),
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_RESOURCE_CARDS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.RETRIEVE_WORKERS),
-                        new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS)),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS)),
                 cascadeTail(state));
     }
 
@@ -228,7 +249,10 @@ class RegroupingDeciderTest {
                         new Event.ResourceCardLost(KERRIGAN, area1),
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_RESOURCE_CARDS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.RETRIEVE_WORKERS),
-                        new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS)),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS)),
                 cascadeTail(state));
     }
 
@@ -249,7 +273,10 @@ class RegroupingDeciderTest {
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_RESOURCE_CARDS),
                         new Event.ResourceCardGained(RAYNOR, card),
                         new Event.RegroupingStepAdvanced(RegroupingStep.RETRIEVE_WORKERS),
-                        new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS)),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS)),
                 cascadeTail(state));
     }
 
@@ -274,7 +301,10 @@ class RegroupingDeciderTest {
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_RESOURCE_CARDS),
                         new Event.ResourceCardGained(KERRIGAN, emptyAreaCard),
                         new Event.RegroupingStepAdvanced(RegroupingStep.RETRIEVE_WORKERS),
-                        new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS)),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS)),
                 cascadeTail(state, catalog));
     }
 
@@ -295,7 +325,10 @@ class RegroupingDeciderTest {
                         new Event.RegroupingStepAdvanced(RegroupingStep.LOSE_RESOURCE_CARDS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_RESOURCE_CARDS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.RETRIEVE_WORKERS),
-                        new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS)),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS)),
                 cascadeTail(state, catalog));
     }
 
@@ -315,7 +348,10 @@ class RegroupingDeciderTest {
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_RESOURCE_CARDS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.RETRIEVE_WORKERS),
                         new Event.WorkersRetrieved(KERRIGAN),
-                        new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS)),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS)),
                 cascadeTail(state));
     }
 }

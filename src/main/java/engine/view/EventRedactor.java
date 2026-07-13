@@ -27,7 +27,8 @@ import engine.state.PlayerId;
  * treatment {@code ExecutionPhaseBegan}/{@code BuildStepAdvanced} already get. Nor do M5.3's {@code
  * ResourceCardLost}/{@code ResourceCardGained}/{@code WorkersRetrieved} — a Resource card changing
  * hands and workers returning to a pool are both physically visible on the board, the same
- * treatment the destroy events above get.
+ * treatment the destroy events above get. Nor do M5.4's {@code ConquestPointsGained}/{@code
+ * GameEnded} — conquest points and how/who a game ends are both always public.
  */
 public final class EventRedactor {
 
@@ -77,6 +78,9 @@ public final class EventRedactor {
             case Event.ResourceCardLost lost -> new RedactedEvent.ResourceCardLost(lost.player(), lost.card());
             case Event.ResourceCardGained gained -> new RedactedEvent.ResourceCardGained(gained.player(), gained.card());
             case Event.WorkersRetrieved retrieved -> new RedactedEvent.WorkersRetrieved(retrieved.player());
+            case Event.ConquestPointsGained gained -> new RedactedEvent.ConquestPointsGained(
+                    gained.player(), gained.amount());
+            case Event.GameEnded ended -> new RedactedEvent.GameEnded(ended.kind(), ended.winners());
         };
     }
 }

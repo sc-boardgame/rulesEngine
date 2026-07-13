@@ -1,5 +1,7 @@
 package engine.query;
 
+import engine.catalog.Catalog;
+import engine.catalog.PlanetDef;
 import engine.state.Base;
 import engine.state.GameState;
 import engine.state.NavigationRoute;
@@ -9,10 +11,13 @@ import engine.state.RouteEndpoint;
 import engine.state.Unit;
 
 /**
- * Pure reads over {@link GameState} for the Regrouping Phase's Steps 1–4 cascade ({@code
- * REGR-BG-020}…{@code 100}) — mirrors {@link ConstructionQuery}'s house style. Refusal (there is
- * none here — Steps 1–4 are a command-less cascade) and stack transitions stay {@code Decider}'s
- * and {@code Applier}'s jobs, not this class's.
+ * Pure reads over {@link GameState} for the Regrouping Phase's Steps 1–5 cascade ({@code
+ * REGR-BG-020}…{@code 110}) — mirrors {@link ConstructionQuery}'s house style. Refusal (there is
+ * none here — Steps 1–5 are a command-less cascade) and stack transitions stay {@code Decider}'s
+ * and {@code Applier}'s jobs, not this class's. {@link #controlledAreaCount}, added for Step 5,
+ * is also reused by {@code engine.query.WinQuery} for {@code RuleId.WIN_BG_030}'s "most areas
+ * controlled" tiebreaker — the same galaxy-wide {@link #controlsArea} scan, just counted instead
+ * of weighted by conquest-point value.
  */
 public final class RegroupingQuery {
 
@@ -105,6 +110,44 @@ public final class RegroupingQuery {
             }
         }
         return true;
+    }
+
+    /**
+     * {@code RuleId.REGR_BG_110}: the conquest points {@code player} gains this Step 5 — the sum of
+     * {@code PlanetDef.conquestPointValues} over every area of every catalog-defined planet he
+     * controls ({@link #controlsArea}). Iterates every catalog planet/area pair, not just areas
+     * already touched by state (a fully empty, uncontested area contributes zero either way).
+     */
+    public static int conquestPointsControlled(GameState state, Catalog catalog, PlayerId player) {
+        int total = 0;
+        for (PlanetDef def : catalog.planets().values()) {
+            PlanetId planet = new PlanetId(def.id().name());
+            for (int areaIndex = 0; areaIndex < def.areaCount(); areaIndex++) {
+                if (controlsArea(state, player, planet, areaIndex)) {
+                    total += def.conquestPointValues().get(areaIndex);
+                }
+            }
+        }
+        return total;
+    }
+
+    /**
+     * {@code RuleId.WIN_BG_030}'s "most areas controlled" tiebreaker: the count of areas (over
+     * every catalog-defined planet) {@code player} controls ({@link #controlsArea}) — the same
+     * galaxy-wide scan {@link #conquestPointsControlled} uses, just counted rather than summed by
+     * value.
+     */
+    public static int controlledAreaCount(GameState state, Catalog catalog, PlayerId player) {
+        int count = 0;
+        for (PlanetDef def : catalog.planets().values()) {
+            PlanetId planet = new PlanetId(def.id().name());
+            for (int areaIndex = 0; areaIndex < def.areaCount(); areaIndex++) {
+                if (controlsArea(state, player, planet, areaIndex)) {
+                    count++;
+                }
+            }
+        }
+        return count;
     }
 
     /** The two planets a {@link NavigationRoute} connects, regardless of normal/z-axis shape. */
