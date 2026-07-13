@@ -59,16 +59,11 @@ final class BuildDecider {
      * ExecutionTurnAdvanced}, computed via {@code ExecutionTurnQuery.nextTurn} the same way.
      */
     static Decider.DecideOutcome decidePassBuildStep(GameState state, Command.PassBuildStep pass) {
-        PVector<Frame> stack = state.flow().stack();
-        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.BuildFrame buildFrame)
-                || !buildFrame.order().equals(pass.order())) {
-            return new Decider.DecideOutcome.Refused(new Rejection.NoBuildInProgress(pass.order(), RuleId.BLD_BG_020));
+        BuildFrameCheck check = currentBuildFrame(state, pass.player(), pass.order());
+        if (check instanceof BuildFrameCheck.Refused refused) {
+            return new Decider.DecideOutcome.Refused(refused.rejection());
         }
-        Frame.ExecutionFrame executionFrame = (Frame.ExecutionFrame) stack.get(1);
-        if (!executionFrame.current().equals(pass.player())) {
-            return new Decider.DecideOutcome.Refused(
-                    new Rejection.NotYourTurn(executionFrame.current(), pass.player(), RuleId.EXEC_BG_010));
-        }
+        Frame.BuildFrame buildFrame = ((BuildFrameCheck.Ok) check).frame();
         Optional<BuildStep> next = BuildOrderQuery.nextReachableStep(
                 state, pass.player(), buildFrame.planet(), buildFrame.step());
         if (next.isPresent()) {
@@ -250,19 +245,48 @@ final class BuildDecider {
      */
     private static Optional<Rejection> buildFramePrecondition(
             GameState state, PlayerId player, OrderId order, BuildStep expectedStep) {
-        PVector<Frame> stack = state.flow().stack();
-        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.BuildFrame buildFrame)
-                || !buildFrame.order().equals(order)) {
-            return Optional.of(new Rejection.NoBuildInProgress(order, RuleId.BLD_BG_020));
+        BuildFrameCheck check = currentBuildFrame(state, player, order);
+        if (check instanceof BuildFrameCheck.Refused refused) {
+            return Optional.of(refused.rejection());
         }
-        Frame.ExecutionFrame executionFrame = (Frame.ExecutionFrame) stack.get(1);
-        if (!executionFrame.current().equals(player)) {
-            return Optional.of(new Rejection.NotYourTurn(executionFrame.current(), player, RuleId.EXEC_BG_010));
-        }
+        Frame.BuildFrame buildFrame = ((BuildFrameCheck.Ok) check).frame();
         if (buildFrame.step() != expectedStep) {
             return Optional.of(new Rejection.WrongBuildStep(buildFrame.step(), RuleId.BLD_BG_030));
         }
         return Optional.empty();
+    }
+
+    /** Rule evaluation's result for locating the open build frame: the frame itself, or why there isn't one. */
+    private sealed interface BuildFrameCheck {
+        record Ok(Frame.BuildFrame frame) implements BuildFrameCheck {
+        }
+
+        record Refused(Rejection rejection) implements BuildFrameCheck {
+        }
+    }
+
+    /**
+     * The shared frame-lookup every Build-Phase command needs, independent of which step it
+     * expects: a {@code Frame.BuildFrame} for exactly {@code order} is open on top of the stack
+     * (else {@code Rejection.NoBuildInProgress}, {@code RuleId.BLD_BG_020}), belonging to {@code
+     * player} (else {@code Rejection.NotYourTurn}, {@code RuleId.EXEC_BG_010}, reading "current"
+     * off the {@code ExecutionFrame} the build frame always sits directly above). Callers that
+     * need a specific step layer that check on top themselves — see {@link
+     * #buildFramePrecondition} and {@link #decidePassBuildStep}, which don't know the expected
+     * step until after this check passes.
+     */
+    private static BuildFrameCheck currentBuildFrame(GameState state, PlayerId player, OrderId order) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.BuildFrame buildFrame)
+                || !buildFrame.order().equals(order)) {
+            return new BuildFrameCheck.Refused(new Rejection.NoBuildInProgress(order, RuleId.BLD_BG_020));
+        }
+        Frame.ExecutionFrame executionFrame = (Frame.ExecutionFrame) stack.get(1);
+        if (!executionFrame.current().equals(player)) {
+            return new BuildFrameCheck.Refused(
+                    new Rejection.NotYourTurn(executionFrame.current(), player, RuleId.EXEC_BG_010));
+        }
+        return new BuildFrameCheck.Ok(buildFrame);
     }
 
     /** Rule evaluation's result for a proposed resource payment: the per-card outcome map, or why it was refused. */

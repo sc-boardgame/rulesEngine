@@ -52,7 +52,7 @@ final class RegroupingDecider {
 
         List<Event> step1 = destroyBasesAndTransports(state);
         events.addAll(step1);
-        state = foldAll(state, step1);
+        state = Applier.applyAll(state, step1);
 
         Event advanceToStep2 = new Event.RegroupingStepAdvanced(RegroupingStep.LOSE_RESOURCE_CARDS);
         events.add(advanceToStep2);
@@ -60,7 +60,7 @@ final class RegroupingDecider {
 
         List<Event> step2 = loseResourceCards(state);
         events.addAll(step2);
-        state = foldAll(state, step2);
+        state = Applier.applyAll(state, step2);
 
         Event advanceToStep3 = new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_RESOURCE_CARDS);
         events.add(advanceToStep3);
@@ -68,7 +68,7 @@ final class RegroupingDecider {
 
         List<Event> step3 = gainResourceCards(state, catalog);
         events.addAll(step3);
-        state = foldAll(state, step3);
+        state = Applier.applyAll(state, step3);
 
         Event advanceToStep4 = new Event.RegroupingStepAdvanced(RegroupingStep.RETRIEVE_WORKERS);
         events.add(advanceToStep4);
@@ -80,14 +80,6 @@ final class RegroupingDecider {
         events.add(new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS));
 
         return events;
-    }
-
-    private static GameState foldAll(GameState state, List<Event> events) {
-        GameState result = state;
-        for (Event event : events) {
-            result = Applier.apply(result, event);
-        }
-        return result;
     }
 
     /**
@@ -103,7 +95,7 @@ final class RegroupingDecider {
                 events.add(new Event.BaseDestroyed(base.id().owner(), base.id()));
             }
         }
-        GameState postBases = foldAll(state, events);
+        GameState postBases = Applier.applyAll(state, events);
         for (Transport transport : postBases.transports().values()) {
             RoutePlanets planets = RegroupingQuery.routePlanets(postBases.routes().get(transport.route()));
             PlayerId owner = transport.id().owner();

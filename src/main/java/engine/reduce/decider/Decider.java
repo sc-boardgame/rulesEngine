@@ -121,10 +121,7 @@ public final class Decider {
      */
     private static List<Event> resolveObstruction(GameState preState, List<Event> events) {
         List<Event> result = new ArrayList<>(events);
-        GameState state = preState;
-        for (Event event : events) {
-            state = Applier.apply(state, event);
-        }
+        GameState state = Applier.applyAll(preState, events);
         while (!state.flow().stack().isEmpty()
                 && state.flow().stack().get(0) instanceof Frame.ExecutionFrame executionFrame
                 && ExecutionTurnQuery.isObstructed(state, executionFrame.current())) {
@@ -151,10 +148,7 @@ public final class Decider {
      * resolveObstruction} uses for its own Execution-Phase-only check.
      */
     private static List<Event> resolveRegroupingCascade(GameState preState, Catalog catalog, List<Event> events) {
-        GameState state = preState;
-        for (Event event : events) {
-            state = Applier.apply(state, event);
-        }
+        GameState state = Applier.applyAll(preState, events);
         PVector<Frame> stack = state.flow().stack();
         if (stack.isEmpty() || !(stack.get(0) instanceof Frame.RegroupingFrame regroupingFrame)
                 || regroupingFrame.step() != RegroupingStep.DESTROY_BASES_AND_TRANSPORTS) {

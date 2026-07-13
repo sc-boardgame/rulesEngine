@@ -22,6 +22,7 @@ import engine.state.TransportId;
 import engine.state.Unit;
 import engine.state.UnitId;
 import engine.state.WorkerPool;
+import java.util.List;
 import org.pcollections.PMap;
 import org.pcollections.PVector;
 
@@ -44,6 +45,21 @@ public final class Applier {
     public static GameState apply(GameState state, Event event) {
         GameState next = applyEvent(state, event);
         return event.rngAfter().map(rng -> withRng(next, rng)).orElse(next);
+    }
+
+    /**
+     * Folds {@code events} onto {@code state} in order, one {@link #apply} call per event — the
+     * shared shape every local-cascade-and-recheck seam in {@code engine.reduce.decider} needs
+     * (docs/architecture.md §3.1: {@code Decider.resolveObstruction}, {@code
+     * Decider.resolveRegroupingCascade}, {@code RegroupingDecider.resolveSteps1Through4}) to see
+     * what state its own just-decided events would produce before deciding anything further.
+     */
+    public static GameState applyAll(GameState state, List<Event> events) {
+        GameState result = state;
+        for (Event event : events) {
+            result = apply(result, event);
+        }
+        return result;
     }
 
     private static GameState applyEvent(GameState state, Event event) {
