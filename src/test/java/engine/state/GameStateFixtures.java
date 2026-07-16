@@ -270,6 +270,27 @@ public final class GameStateFixtures {
                 .build();
     }
 
+    /**
+     * A two-player Regrouping Step 8 snapshot (M5.5, {@code RuleId.REGR_BG_140}), built fresh
+     * rather than layered on {@link #baseTwoPlayerSetup()} to avoid that fixture's own leftover
+     * {@code DrawnUnread} card: the flow stack's top frame is a {@code Frame.RegroupingFrame} at
+     * {@code RegroupingStep.PLAY_EVENT_CARDS}, with Kerrigan already holding one {@code
+     * EventCardLocation.Revealed} card ({@code engine.catalog.CatalogFixtures.EVENT_CARD_NORMAL})
+     * — Raynor holds none, so {@code EventCardTurnQuery.currentPlayer} names Kerrigan.
+     */
+    public static GameState twoPlayerRegroupingStepEight() {
+        return new GameStateBuilder()
+                .firstPlayer(KERRIGAN)
+                .turnOrder(KERRIGAN, RAYNOR)
+                .player(minimalPlayer(KERRIGAN))
+                .player(minimalPlayer(RAYNOR))
+                .stack(new Frame.RegroupingFrame(RegroupingStep.PLAY_EVENT_CARDS))
+                .eventCard(
+                        engine.catalog.CatalogFixtures.EVENT_CARD_NORMAL,
+                        new EventCardLocation.Revealed(KERRIGAN))
+                .build();
+    }
+
     /** A bare-minimum {@link Player} for M4.7 obstruction fixtures, where no resource payment is exercised. */
     private static Player minimalPlayer(PlayerId id) {
         return new Player(

@@ -4,6 +4,7 @@ import engine.catalog.Cost;
 import engine.rules.RuleId;
 import engine.state.BaseId;
 import engine.state.BuildStep;
+import engine.state.EventCardId;
 import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.PlanetId;
@@ -203,5 +204,30 @@ public sealed interface Rejection {
      * RuleId.WIN_BG_070} for {@code END_GAME}, {@code RuleId.WIN_BG_080} for {@code ELIMINATION}).
      */
     record GameOver(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.PlayEventCard}/{@code Command.DeclineEventCards} submitted while nobody
+     * currently owes a Regrouping Step 8 turn ({@code RuleId.REGR_BG_140}) — either the Regrouping
+     * Phase hasn't reached Step 8 yet, or every player's turn there has already concluded.
+     */
+    record NoEventCardTurnPending(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.PlayEventCard} named a {@code card} that is not currently
+     * {@code EventCardLocation.Revealed} for the acting player ({@code RuleId.REGR_BG_140}: a
+     * player may only execute one of his own currently-held cards).
+     */
+    record EventCardNotHeld(EventCardId card, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.DeclineEventCards} was submitted while the acting player still holds one or
+     * more "The End is Near" cards, or {@code Command.PlayEventCard} named a card other than one of
+     * those while he holds any ({@code RuleId.REGR_BG_160}: those must be played, not declined or
+     * skipped in favor of another card).
+     */
+    record EndIsNearCardMustBePlayedFirst(RuleId rule) implements Rejection {
     }
 }

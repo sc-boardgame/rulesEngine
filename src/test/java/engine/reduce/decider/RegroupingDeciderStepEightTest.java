@@ -1,0 +1,338 @@
+package engine.reduce.decider;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+
+import engine.catalog.Catalog;
+import engine.catalog.CatalogFixtures;
+import engine.catalog.EventCardDef;
+import engine.catalog.EventCardKind;
+import engine.catalog.Stage;
+import engine.command.Command;
+import engine.command.Rejection;
+import engine.event.Event;
+import engine.query.EventCardTurnQuery;
+import engine.reduce.applier.Applier;
+import engine.reduce.decider.Decider.DecideOutcome;
+import engine.rules.RuleId;
+import engine.state.EventCardId;
+import engine.state.EventCardLocation;
+import engine.state.Frame;
+import engine.state.GameState;
+import engine.state.GameStateBuilder;
+import engine.state.GameStateFixtures;
+import engine.state.OrderId;
+import engine.state.OrderType;
+import engine.state.Player;
+import engine.state.PlayerId;
+import engine.state.RegroupingStep;
+import engine.state.VictoryKind;
+import engine.state.WorkerPool;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+import org.pcollections.HashTreePMap;
+import org.pcollections.HashTreePSet;
+import org.pcollections.TreePVector;
+
+/**
+ * M5.5 ({@code RuleId.REGR_BG_140}…{@code RuleId.REGR_BG_170}, {@code RuleId.WIN_BG_070}/{@code
+ * RuleId.WIN_BG_120}, {@code RuleId.RND_BG_050}): Regrouping Step 8's private reveal cascade and
+ * command-driven "play or decline" turn cycle. Mirrors {@code RegroupingDeciderTest}/{@code
+ * RegroupingDeciderStepsFiveThroughSevenTest}'s house style: direct calls to {@code Decider.decide}
+ * against hand-built states, threading {@code Applier.applyAll} between successive commands to
+ * prove the turn cursor actually advances.
+ */
+class RegroupingDeciderStepEightTest {
+
+    private static final PlayerId KERRIGAN = GameStateFixtures.KERRIGAN;
+    private static final PlayerId RAYNOR = GameStateFixtures.RAYNOR;
+    private static final PlayerId TASSADAR = GameStateFixtures.TASSADAR;
+    private static final PlayerId ALDARIS = new PlayerId("aldaris");
+
+    private static Player player(PlayerId id) {
+        return player(id, 0);
+    }
+
+    private static Player player(PlayerId id, int conquestPoints) {
+        return new Player(
+                id, conquestPoints, new WorkerPool(0, 0, HashTreePMap.empty()),
+                HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+    }
+
+    private static Catalog catalogWithEventCards(Map<EventCardId, EventCardDef> defs) {
+        Catalog base = CatalogFixtures.m1Stub();
+        return new Catalog(
+                base.cards(), base.units(), base.planets(), base.normalOrderTokenCounts(),
+                base.specialOrderTokenCounts(), base.buildings(), base.workers(), base.transports(), base.bases(),
+                base.modules(), base.resourceCards(), base.permanentResources(), base.leaders(), defs,
+                base.combatCardHandLimit());
+    }
+
+    /**
+     * {@code RuleId.REGR_BG_140}'s opening reveal: fires once per player (seating order) who holds
+     * a {@code DrawnUnread} card, skipped entirely for a player with nothing drawn this round —
+     * exercised via the real cascade seam ({@code Decider.decide} on the round's last order).
+     */
+    @Test
+    void revealsOnlyPlayersWithDrawnCardsInSeatingOrderAndSkipsEveryoneElse() {
+        OrderId kerriganMobilize = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        EventCardId kerriganCard = new EventCardId(101);
+        EventCardId tassadarCard = new EventCardId(104);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(KERRIGAN)
+                .turnOrder(KERRIGAN, RAYNOR, TASSADAR)
+                .player(player(KERRIGAN)).player(player(RAYNOR)).player(player(TASSADAR))
+                .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(kerriganMobilize)))
+                .order(kerriganMobilize, GameStateFixtures.CHAR)
+                .eventCard(kerriganCard, new EventCardLocation.DrawnUnread(KERRIGAN))
+                .eventCard(tassadarCard, new EventCardLocation.DrawnUnread(TASSADAR))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CatalogFixtures.m1Stub(), new Command.ExecuteOrder(KERRIGAN, kerriganMobilize));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        List<Event> events = decided.events();
+        int index = events.indexOf(new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS));
+        List<Event> reveals = events.subList(index + 1, events.size());
+        assertEquals(
+                List.of(
+                        new Event.EventCardsRevealedToOwner(KERRIGAN, HashTreePSet.singleton(kerriganCard)),
+                        new Event.EventCardsRevealedToOwner(TASSADAR, HashTreePSet.singleton(tassadarCard))),
+                reveals);
+    }
+
+    /**
+     * The M5.5 exit criterion: a three-player clockwise cycle where one player executes a normal
+     * card and keeps it, one is forced through his mandatory "The End is Near" card(s) (his other
+     * card force-discarded alongside), and one declines entirely (his one card revealed-and-
+     * discarded) — the turn cursor ({@code EventCardTurnQuery.currentPlayer}) advances correctly
+     * after each command and empties once everyone has gone.
+     */
+    @Test
+    void executesTheFullClockwiseCycleAcrossAThreePlayerRound() {
+        EventCardId kerriganNormalKept = new EventCardId(111);
+        EventCardId raynorMandatory = new EventCardId(112);
+        EventCardId raynorExtra = new EventCardId(113);
+        EventCardId tassadarCard = new EventCardId(114);
+        Catalog catalog = catalogWithEventCards(Map.of(
+                kerriganNormalKept, new EventCardDef(EventCardKind.NORMAL, Stage.I, true),
+                raynorMandatory, new EventCardDef(EventCardKind.END_IS_NEAR, Stage.II, false),
+                raynorExtra, new EventCardDef(EventCardKind.NORMAL, Stage.I, false),
+                tassadarCard, new EventCardDef(EventCardKind.NORMAL, Stage.I, false)));
+        GameState state = new GameStateBuilder()
+                .firstPlayer(KERRIGAN)
+                .turnOrder(KERRIGAN, RAYNOR, TASSADAR)
+                .player(player(KERRIGAN)).player(player(RAYNOR)).player(player(TASSADAR))
+                .stack(new Frame.RegroupingFrame(RegroupingStep.PLAY_EVENT_CARDS))
+                .eventCard(kerriganNormalKept, new EventCardLocation.Revealed(KERRIGAN))
+                .eventCard(raynorMandatory, new EventCardLocation.Revealed(RAYNOR))
+                .eventCard(raynorExtra, new EventCardLocation.Revealed(RAYNOR))
+                .eventCard(tassadarCard, new EventCardLocation.Revealed(TASSADAR))
+                .build();
+
+        DecideOutcome.Decided kerriganDecided = assertInstanceOf(DecideOutcome.Decided.class,
+                Decider.decide(state, catalog, new Command.PlayEventCard(KERRIGAN, kerriganNormalKept)));
+        assertEquals(
+                List.of(new Event.EventCardExecuted(
+                        KERRIGAN, kerriganNormalKept, new EventCardLocation.InPlayArea(KERRIGAN))),
+                kerriganDecided.events());
+        GameState afterKerrigan = Applier.applyAll(state, kerriganDecided.events());
+        assertEquals(Optional.of(RAYNOR), EventCardTurnQuery.currentPlayer(afterKerrigan));
+
+        DecideOutcome.Decided raynorDecided = assertInstanceOf(DecideOutcome.Decided.class,
+                Decider.decide(afterKerrigan, catalog, new Command.PlayEventCard(RAYNOR, raynorMandatory)));
+        assertEquals(
+                List.of(
+                        new Event.EventCardExecuted(RAYNOR, raynorMandatory, new EventCardLocation.Discarded()),
+                        new Event.EventCardsDiscardedUnexecuted(RAYNOR, HashTreePSet.singleton(raynorExtra))),
+                raynorDecided.events());
+        GameState afterRaynor = Applier.applyAll(afterKerrigan, raynorDecided.events());
+        assertEquals(Optional.of(TASSADAR), EventCardTurnQuery.currentPlayer(afterRaynor));
+
+        DecideOutcome.Decided tassadarDecided = assertInstanceOf(DecideOutcome.Decided.class,
+                Decider.decide(afterRaynor, catalog, new Command.DeclineEventCards(TASSADAR)));
+        assertEquals(
+                List.of(new Event.EventCardsDiscardedUnexecuted(TASSADAR, HashTreePSet.singleton(tassadarCard))),
+                tassadarDecided.events());
+        GameState afterTassadar = Applier.applyAll(afterRaynor, tassadarDecided.events());
+        assertEquals(Optional.empty(), EventCardTurnQuery.currentPlayer(afterTassadar));
+    }
+
+    /**
+     * {@code RuleId.WIN_BG_070}: the first resolved "The End Draws Near" card doesn't end the
+     * game; the second (a different player, same round) does, via {@code RuleId.WIN_BG_030}'s
+     * ordinary tiebreaker chain since Aldaris isn't in this game.
+     */
+    @Test
+    void secondEndDrawsNearCardEndsTheGameWithoutAldaris() {
+        EventCardId kerriganCard = new EventCardId(121);
+        EventCardId raynorCard = new EventCardId(122);
+        Catalog catalog = catalogWithEventCards(Map.of(
+                kerriganCard, new EventCardDef(EventCardKind.END_DRAWS_NEAR, Stage.III, false),
+                raynorCard, new EventCardDef(EventCardKind.END_DRAWS_NEAR, Stage.III, false)));
+        GameState state = new GameStateBuilder()
+                .firstPlayer(KERRIGAN)
+                .turnOrder(KERRIGAN, RAYNOR)
+                .player(player(KERRIGAN, 5)).player(player(RAYNOR, 2))
+                .stack(new Frame.RegroupingFrame(RegroupingStep.PLAY_EVENT_CARDS))
+                .eventCard(kerriganCard, new EventCardLocation.Revealed(KERRIGAN))
+                .eventCard(raynorCard, new EventCardLocation.Revealed(RAYNOR))
+                .build();
+
+        DecideOutcome.Decided kerriganDecided = assertInstanceOf(DecideOutcome.Decided.class,
+                Decider.decide(state, catalog, new Command.PlayEventCard(KERRIGAN, kerriganCard)));
+        assertEquals(
+                List.of(new Event.EventCardExecuted(KERRIGAN, kerriganCard, new EventCardLocation.InCommonPlayArea())),
+                kerriganDecided.events());
+        GameState afterKerrigan = Applier.applyAll(state, kerriganDecided.events());
+
+        DecideOutcome.Decided raynorDecided = assertInstanceOf(DecideOutcome.Decided.class,
+                Decider.decide(afterKerrigan, catalog, new Command.PlayEventCard(RAYNOR, raynorCard)));
+        assertEquals(
+                List.of(
+                        new Event.EventCardExecuted(RAYNOR, raynorCard, new EventCardLocation.InCommonPlayArea()),
+                        new Event.GameEnded(VictoryKind.END_GAME, HashTreePSet.singleton(KERRIGAN))),
+                raynorDecided.events());
+    }
+
+    /**
+     * {@code RuleId.WIN_BG_120}: while Aldaris is in play, the second "The End Draws Near" card
+     * hands Aldaris the End-game Victory outright — Kerrigan's much larger conquest-point total is
+     * irrelevant.
+     */
+    @Test
+    void endGameVictoryGoesToAldarisRegardlessOfConquestPointsWhenAldarisIsInPlay() {
+        EventCardId kerriganCard = new EventCardId(123);
+        EventCardId raynorCard = new EventCardId(124);
+        Catalog catalog = catalogWithEventCards(Map.of(
+                kerriganCard, new EventCardDef(EventCardKind.END_DRAWS_NEAR, Stage.III, false),
+                raynorCard, new EventCardDef(EventCardKind.END_DRAWS_NEAR, Stage.III, false)));
+        GameState state = new GameStateBuilder()
+                .firstPlayer(KERRIGAN)
+                .turnOrder(KERRIGAN, RAYNOR, ALDARIS)
+                .player(player(KERRIGAN, 50)).player(player(RAYNOR, 0)).player(player(ALDARIS, 0))
+                .stack(new Frame.RegroupingFrame(RegroupingStep.PLAY_EVENT_CARDS))
+                .eventCard(kerriganCard, new EventCardLocation.Revealed(KERRIGAN))
+                .eventCard(raynorCard, new EventCardLocation.Revealed(RAYNOR))
+                .build();
+
+        GameState afterKerrigan = Applier.applyAll(state, assertInstanceOf(DecideOutcome.Decided.class,
+                Decider.decide(state, catalog, new Command.PlayEventCard(KERRIGAN, kerriganCard))).events());
+
+        DecideOutcome.Decided raynorDecided = assertInstanceOf(DecideOutcome.Decided.class,
+                Decider.decide(afterKerrigan, catalog, new Command.PlayEventCard(RAYNOR, raynorCard)));
+        assertEquals(
+                List.of(
+                        new Event.EventCardExecuted(RAYNOR, raynorCard, new EventCardLocation.InCommonPlayArea()),
+                        new Event.GameEnded(VictoryKind.END_GAME, HashTreePSet.singleton(ALDARIS))),
+                raynorDecided.events());
+    }
+
+    /** {@code RuleId.REGR_BG_140}: refused when it's a different player's turn. */
+    @Test
+    void playEventCardRefusesWhenItIsNotThatPlayersTurn() {
+        GameState state = GameStateFixtures.twoPlayerRegroupingStepEight();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.PlayEventCard(RAYNOR, CatalogFixtures.EVENT_CARD_NORMAL));
+
+        Rejection.NotYourTurn rejection = assertInstanceOf(Rejection.NotYourTurn.class,
+                assertInstanceOf(DecideOutcome.Refused.class, outcome).rejection());
+        assertEquals(KERRIGAN, rejection.expected());
+        assertEquals(RuleId.REGR_BG_140, rejection.rule());
+    }
+
+    /** {@code RuleId.REGR_BG_140}: refused once every player's Step 8 turn has concluded. */
+    @Test
+    void noEventCardTurnPendingOnceEveryPlayersTurnHasConcluded() {
+        GameState state = GameStateFixtures.twoPlayerRegroupingStepEight();
+        GameState afterDecline = Applier.applyAll(state, assertInstanceOf(DecideOutcome.Decided.class,
+                Decider.decide(state, CatalogFixtures.m1Stub(), new Command.DeclineEventCards(KERRIGAN))).events());
+
+        DecideOutcome outcome = Decider.decide(
+                afterDecline, CatalogFixtures.m1Stub(), new Command.DeclineEventCards(RAYNOR));
+
+        Rejection.NoEventCardTurnPending rejection = assertInstanceOf(Rejection.NoEventCardTurnPending.class,
+                assertInstanceOf(DecideOutcome.Refused.class, outcome).rejection());
+        assertEquals(RuleId.REGR_BG_140, rejection.rule());
+    }
+
+    /** {@code RuleId.RND_BG_050}: refused outright outside the Regrouping Phase's Step 8. */
+    @Test
+    void playEventCardRefusedOutsideRegroupingStepEight() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.PlayEventCard(KERRIGAN, CatalogFixtures.EVENT_CARD_NORMAL));
+
+        Rejection.WrongPhase rejection = assertInstanceOf(Rejection.WrongPhase.class,
+                assertInstanceOf(DecideOutcome.Refused.class, outcome).rejection());
+        assertEquals(RuleId.RND_BG_050, rejection.rule());
+    }
+
+    /** {@code RuleId.REGR_BG_140}: refused when the named card isn't one of the acting player's own. */
+    @Test
+    void playEventCardRefusesACardTheActingPlayerDoesNotHold() {
+        GameState state = GameStateFixtures.twoPlayerRegroupingStepEight();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.PlayEventCard(KERRIGAN, CatalogFixtures.EVENT_CARD_END_IS_NEAR));
+
+        Rejection.EventCardNotHeld rejection = assertInstanceOf(Rejection.EventCardNotHeld.class,
+                assertInstanceOf(DecideOutcome.Refused.class, outcome).rejection());
+        assertEquals(CatalogFixtures.EVENT_CARD_END_IS_NEAR, rejection.card());
+        assertEquals(RuleId.REGR_BG_140, rejection.rule());
+    }
+
+    /** {@code RuleId.REGR_BG_160}: a mandatory "The End is Near" card cannot be declined away. */
+    @Test
+    void declineIsRefusedWhilePlayerHoldsAnEndIsNearCard() {
+        EventCardId mandatory = new EventCardId(131);
+        Catalog catalog = catalogWithEventCards(
+                Map.of(mandatory, new EventCardDef(EventCardKind.END_IS_NEAR, Stage.II, false)));
+        GameState state = new GameStateBuilder()
+                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
+                .player(player(KERRIGAN)).player(player(RAYNOR))
+                .stack(new Frame.RegroupingFrame(RegroupingStep.PLAY_EVENT_CARDS))
+                .eventCard(mandatory, new EventCardLocation.Revealed(KERRIGAN))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, catalog, new Command.DeclineEventCards(KERRIGAN));
+
+        Rejection.EndIsNearCardMustBePlayedFirst rejection = assertInstanceOf(
+                Rejection.EndIsNearCardMustBePlayedFirst.class,
+                assertInstanceOf(DecideOutcome.Refused.class, outcome).rejection());
+        assertEquals(RuleId.REGR_BG_160, rejection.rule());
+    }
+
+    /**
+     * {@code RuleId.REGR_BG_160}: while a mandatory "The End is Near" card is held, naming a
+     * different (non-mandatory) card is refused the same way.
+     */
+    @Test
+    void playEventCardRefusesANonMandatoryCardWhilePlayerHoldsAnEndIsNearCard() {
+        EventCardId mandatory = new EventCardId(132);
+        EventCardId normal = new EventCardId(133);
+        Catalog catalog = catalogWithEventCards(Map.of(
+                mandatory, new EventCardDef(EventCardKind.END_IS_NEAR, Stage.II, false),
+                normal, new EventCardDef(EventCardKind.NORMAL, Stage.I, false)));
+        GameState state = new GameStateBuilder()
+                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
+                .player(player(KERRIGAN)).player(player(RAYNOR))
+                .stack(new Frame.RegroupingFrame(RegroupingStep.PLAY_EVENT_CARDS))
+                .eventCard(mandatory, new EventCardLocation.Revealed(KERRIGAN))
+                .eventCard(normal, new EventCardLocation.Revealed(KERRIGAN))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, catalog, new Command.PlayEventCard(KERRIGAN, normal));
+
+        Rejection.EndIsNearCardMustBePlayedFirst rejection = assertInstanceOf(
+                Rejection.EndIsNearCardMustBePlayedFirst.class,
+                assertInstanceOf(DecideOutcome.Refused.class, outcome).rejection());
+        assertEquals(RuleId.REGR_BG_160, rejection.rule());
+    }
+}

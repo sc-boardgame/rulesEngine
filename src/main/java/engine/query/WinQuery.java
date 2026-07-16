@@ -150,4 +150,17 @@ public final class WinQuery {
         EventCardDef def = catalog.eventCards().get(top);
         return def != null && def.stage() == Stage.III;
     }
+
+    /**
+     * {@code RuleId.WIN_BG_070}/{@code RuleId.WIN_BG_120}: End-game Victory's winner(s) — Aldaris
+     * alone, if Aldaris is in play, regardless of conquest points ({@code RuleId.WIN_BG_120}'s
+     * override); otherwise {@link #resolveNormalVictoryWinners}'s same {@code RuleId.WIN_BG_030}
+     * tiebreaker chain, per {@code RuleId.WIN_BG_070}'s "Normal Victory tiebreakers apply".
+     */
+    public static PSet<PlayerId> resolveEndGameVictoryWinners(GameState state, Catalog catalog) {
+        if (isAldarisInPlay(state)) {
+            return HashTreePSet.singleton(ALDARIS);
+        }
+        return resolveNormalVictoryWinners(state, catalog);
+    }
 }

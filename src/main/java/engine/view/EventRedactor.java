@@ -2,12 +2,16 @@ package engine.view;
 
 import engine.event.Event;
 import engine.state.PlayerId;
+import org.pcollections.HashTreePSet;
 
 /**
  * Redacts an {@link Event} for {@code viewer} (docs/architecture.md §6) — the same "who can see what"
  * mechanism {@link PlayerView} uses for bootstrap/reconnect, so the two channels can never drift
- * apart. {@code viewer} is threaded through for future event types whose redaction genuinely
- * depends on who's asking (e.g. a hand-size reveal); {@code OrderPlaced} doesn't need it today —
+ * apart. {@code viewer} was threaded through from M3 onward for exactly this eventual first real
+ * consumer: M5.5's {@code Event.EventCardsRevealedToOwner} (Regrouping Step 8's private read,
+ * {@code REGR-BG-140}) is the first event whose redaction genuinely depends on who's asking — full
+ * card identities for {@code viewer} when he is the event's own {@code player}, empty otherwise.
+ * {@code OrderPlaced} doesn't need it —
  * {@code PLAN-BG-060} hides a face-down order's type from every viewer uniformly, including its
  * own owner (docs/architecture.md §6). {@code OrderRevealed}/{@code OrderReturned} don't need it
  * either — {@code EXEC-BG-030} reveals the order fully for every viewer. Nor does {@code
@@ -81,6 +85,12 @@ public final class EventRedactor {
             case Event.ConquestPointsGained gained -> new RedactedEvent.ConquestPointsGained(
                     gained.player(), gained.amount());
             case Event.GameEnded ended -> new RedactedEvent.GameEnded(ended.kind(), ended.winners());
+            case Event.EventCardsRevealedToOwner revealed -> new RedactedEvent.EventCardsRevealedToOwner(
+                    revealed.player(), revealed.player().equals(viewer) ? revealed.cards() : HashTreePSet.empty());
+            case Event.EventCardExecuted executed -> new RedactedEvent.EventCardExecuted(
+                    executed.player(), executed.card(), executed.resultLocation());
+            case Event.EventCardsDiscardedUnexecuted discarded -> new RedactedEvent.EventCardsDiscardedUnexecuted(
+                    discarded.player(), discarded.cards());
         };
     }
 }

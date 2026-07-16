@@ -88,6 +88,11 @@ public final class Applier {
             case Event.WorkersRetrieved retrieved -> RegroupingApplier.applyWorkersRetrieved(state, retrieved);
             case Event.ConquestPointsGained gained -> RegroupingApplier.applyConquestPointsGained(state, gained);
             case Event.GameEnded ended -> RegroupingApplier.applyGameEnded(state, ended);
+            case Event.EventCardsRevealedToOwner revealed ->
+                    RegroupingApplier.applyEventCardsRevealedToOwner(state, revealed);
+            case Event.EventCardExecuted executed -> RegroupingApplier.applyEventCardExecuted(state, executed);
+            case Event.EventCardsDiscardedUnexecuted discarded ->
+                    RegroupingApplier.applyEventCardsDiscardedUnexecuted(state, discarded);
         };
     }
 

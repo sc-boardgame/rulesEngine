@@ -1,0 +1,91 @@
+package engine.query;
+
+import engine.catalog.Catalog;
+import engine.catalog.EventCardDef;
+import engine.catalog.EventCardKind;
+import engine.state.EventCard;
+import engine.state.EventCardId;
+import engine.state.EventCardLocation;
+import engine.state.GameState;
+import engine.state.PlayerId;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * Pure reads over {@link GameState} for Regrouping Step 8's turn cycle ({@code RuleId.REGR_BG_140}
+ * …{@code RuleId.REGR_BG_170}, M5.5) — mirrors {@link RegroupingQuery}/{@link WinQuery}'s house
+ * style. Deliberately mirrors {@code ExecutionTurnQuery}'s "derive, don't materialize" shape rather
+ * than {@code Frame.PlanningFrame}'s stored-schedule one: whose turn it is in Step 8 is always
+ * recomputable from {@code state.eventCards()} alone (whoever, in {@code RoundQuery.seatingOrder}
+ * order, still holds at least one {@code EventCardLocation.Revealed} card), so {@code
+ * Frame.RegroupingFrame} needs no extra field at all to track it — the same reasoning that already
+ * keeps {@code Frame.ExecutionFrame} from storing a full turn-order vector.
+ */
+public final class EventCardTurnQuery {
+
+    private EventCardTurnQuery() {
+    }
+
+    /**
+     * Whoever, in seating order from {@code Flow.firstPlayer}, currently holds at least one
+     * {@code EventCardLocation.Revealed} card — empty once every player's Step 8 turn has
+     * concluded (nobody holds a {@code Revealed} card anywhere).
+     */
+    public static Optional<PlayerId> currentPlayer(GameState state) {
+        for (PlayerId player : RoundQuery.seatingOrder(state)) {
+            if (!heldRevealedCards(state, player).isEmpty()) {
+                return Optional.of(player);
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** Every {@code EventCardId} currently {@code Revealed(player)}, in deterministic id order. */
+    public static List<EventCardId> heldRevealedCards(GameState state, PlayerId player) {
+        return state.eventCards().values().stream()
+                .filter(card -> card.location() instanceof EventCardLocation.Revealed revealed
+                        && revealed.player().equals(player))
+                .map(EventCard::id)
+                .sorted(Comparator.comparingInt(EventCardId::index))
+                .toList();
+    }
+
+    /**
+     * {@code RuleId.REGR_BG_160}: the subset of {@link #heldRevealedCards} that are "The End is
+     * Near" cards — {@code player} must resolve every one of these this Step 8 turn, in the same
+     * command, before any other card of his may be discarded.
+     */
+    public static List<EventCardId> mandatoryCards(GameState state, Catalog catalog, PlayerId player) {
+        return heldRevealedCards(state, player).stream()
+                .filter(id -> catalog.eventCards().get(id).kind() == EventCardKind.END_IS_NEAR)
+                .toList();
+    }
+
+    /**
+     * {@code RuleId.WIN_BG_070}: how many resolved "The End Draws Near" cards currently sit in the
+     * common play area, across every player.
+     */
+    public static int commonPlayAreaCount(GameState state) {
+        int count = 0;
+        for (EventCard card : state.eventCards().values()) {
+            if (card.location() instanceof EventCardLocation.InCommonPlayArea) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /**
+     * {@code RuleId.REGR_BG_140}: the location {@code card} moves to once executed — {@code
+     * InCommonPlayArea} for a resolved "The End Draws Near" card ({@code RuleId.REGR_BG_170},
+     * overriding its own {@code keepInPlayArea} either way), otherwise {@code InPlayArea(player)}
+     * or {@code Discarded} per {@link EventCardDef#keepInPlayArea} ({@code RuleId.REGR_BG_150}).
+     */
+    public static EventCardLocation resultLocationForExecution(EventCardDef def, PlayerId player) {
+        if (def.kind() == EventCardKind.END_DRAWS_NEAR) {
+            return new EventCardLocation.InCommonPlayArea();
+        }
+        return def.keepInPlayArea() ? new EventCardLocation.InPlayArea(player) : new EventCardLocation.Discarded();
+    }
+}

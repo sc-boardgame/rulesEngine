@@ -15,6 +15,7 @@ import engine.event.Event;
 import engine.rules.RuleId;
 import engine.state.BaseId;
 import engine.state.BuildStep;
+import engine.state.EventCardId;
 import engine.state.EventCardLocation;
 import engine.state.Frame;
 import engine.state.GameState;
@@ -93,7 +94,8 @@ class EngineTest {
                 GameStateFixtures.twoPlayerMidGame(),
                 GameStateFixtures.twoPlayerExecutionPhase(),
                 GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansOrderRevealed(),
-                GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.UNITS))) {
+                GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.UNITS),
+                GameStateFixtures.twoPlayerRegroupingStepEight())) {
             for (PlayerId player : List.of(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)) {
                 List<Command> offered = engine.legalCommands(state, player);
                 Set<Command> offeredSet = new HashSet<>(offered);
@@ -153,6 +155,23 @@ class EngineTest {
                         assertInstanceOf(ReduceResult.Refused.class, engine.reduce(state, destroyCandidate),
                                 "a command legalCommands did not offer must not be accepted by reduce");
                     }
+                }
+
+                for (EventCardId id : List.of(
+                        CatalogFixtures.EVENT_CARD_NORMAL,
+                        CatalogFixtures.EVENT_CARD_END_IS_NEAR,
+                        CatalogFixtures.EVENT_CARD_END_DRAWS_NEAR)) {
+                    Command playCandidate = new Command.PlayEventCard(player, id);
+                    if (!offeredSet.contains(playCandidate)) {
+                        assertInstanceOf(ReduceResult.Refused.class, engine.reduce(state, playCandidate),
+                                "a command legalCommands did not offer must not be accepted by reduce");
+                    }
+                }
+
+                Command declineCandidate = new Command.DeclineEventCards(player);
+                if (!offeredSet.contains(declineCandidate)) {
+                    assertInstanceOf(ReduceResult.Refused.class, engine.reduce(state, declineCandidate),
+                            "a command legalCommands did not offer must not be accepted by reduce");
                 }
             }
         }
@@ -262,6 +281,21 @@ class EngineTest {
 
         GameState restored = roundTrip(reduced.state());
         assertEquals(reduced.state(), restored);
+    }
+
+    /**
+     * M5.5's new state shape: {@code EventCardLocation.Revealed} — round-tripped directly (not via
+     * {@code reduce}, since nothing yet drives a real game to Regrouping Step 8 through commands
+     * alone), per CLAUDE.md's "every new state shape gets a round-trip test in the same milestone
+     * that introduces it."
+     */
+    @Test
+    void stateWithARevealedEventCardStaysSerializableAndReloadable() {
+        GameState state = GameStateFixtures.twoPlayerRegroupingStepEight();
+
+        GameState restored = roundTrip(state);
+
+        assertEquals(state, restored);
     }
 
     /**

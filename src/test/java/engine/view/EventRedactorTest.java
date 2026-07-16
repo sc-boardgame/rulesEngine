@@ -7,12 +7,14 @@ import engine.event.Event;
 import engine.state.BaseId;
 import engine.state.BuildStep;
 import engine.state.EventCardId;
+import engine.state.EventCardLocation;
 import engine.state.GameStateFixtures;
 import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.TransportId;
 import engine.state.UnitId;
 import org.junit.jupiter.api.Test;
+import org.pcollections.HashTreePSet;
 
 /**
  * {@code RuleId.PLAN_BG_060}: a face-down ({@code RuleId.PLAN_BG_030}) order's type is redacted
@@ -198,6 +200,60 @@ class EventRedactorTest {
 
         RedactedEvent.TransportDestroyed expected = new RedactedEvent.TransportDestroyed(
                 GameStateFixtures.KERRIGAN, new TransportId(GameStateFixtures.KERRIGAN, 0));
+        assertEquals(expected, forNonOwner);
+        assertEquals(expected, forOwner);
+    }
+
+    /**
+     * {@code RuleId.REGR_BG_140}: the first event whose redaction genuinely depends on who's
+     * asking — full card identities for the owner himself, empty for every other viewer.
+     */
+    @Test
+    void eventCardsRevealedToOwnerIsFullOnlyForTheOwnerHimself() {
+        Event.EventCardsRevealedToOwner revealed = new Event.EventCardsRevealedToOwner(
+                GameStateFixtures.KERRIGAN, HashTreePSet.singleton(new EventCardId(2)));
+
+        RedactedEvent forNonOwner = EventRedactor.redact(revealed, GameStateFixtures.RAYNOR);
+        RedactedEvent forOwner = EventRedactor.redact(revealed, GameStateFixtures.KERRIGAN);
+
+        assertEquals(
+                new RedactedEvent.EventCardsRevealedToOwner(GameStateFixtures.KERRIGAN, HashTreePSet.empty()),
+                forNonOwner);
+        assertEquals(
+                new RedactedEvent.EventCardsRevealedToOwner(
+                        GameStateFixtures.KERRIGAN, HashTreePSet.singleton(new EventCardId(2))),
+                forOwner);
+    }
+
+    /**
+     * {@code RuleId.REGR_BG_140}/{@code RuleId.REGR_BG_150}/{@code RuleId.REGR_BG_170}: executing
+     * an Event card is itself the act of revealing and playing it, fully public for every viewer.
+     */
+    @Test
+    void eventCardExecutedIsFullyVisibleToEveryViewer() {
+        Event.EventCardExecuted executed = new Event.EventCardExecuted(
+                GameStateFixtures.KERRIGAN, new EventCardId(2), new EventCardLocation.Discarded());
+
+        RedactedEvent forNonOwner = EventRedactor.redact(executed, GameStateFixtures.RAYNOR);
+        RedactedEvent forOwner = EventRedactor.redact(executed, GameStateFixtures.KERRIGAN);
+
+        RedactedEvent.EventCardExecuted expected = new RedactedEvent.EventCardExecuted(
+                GameStateFixtures.KERRIGAN, new EventCardId(2), new EventCardLocation.Discarded());
+        assertEquals(expected, forNonOwner);
+        assertEquals(expected, forOwner);
+    }
+
+    /** {@code RuleId.REGR_BG_140}: a player's leftover, unexecuted cards are revealed to everyone. */
+    @Test
+    void eventCardsDiscardedUnexecutedIsFullyVisibleToEveryViewer() {
+        Event.EventCardsDiscardedUnexecuted discarded = new Event.EventCardsDiscardedUnexecuted(
+                GameStateFixtures.KERRIGAN, HashTreePSet.singleton(new EventCardId(2)));
+
+        RedactedEvent forNonOwner = EventRedactor.redact(discarded, GameStateFixtures.RAYNOR);
+        RedactedEvent forOwner = EventRedactor.redact(discarded, GameStateFixtures.KERRIGAN);
+
+        RedactedEvent.EventCardsDiscardedUnexecuted expected = new RedactedEvent.EventCardsDiscardedUnexecuted(
+                GameStateFixtures.KERRIGAN, HashTreePSet.singleton(new EventCardId(2)));
         assertEquals(expected, forNonOwner);
         assertEquals(expected, forOwner);
     }

@@ -1,6 +1,9 @@
 package engine.reduce.applier;
 
 import engine.event.Event;
+import engine.state.EventCard;
+import engine.state.EventCardId;
+import engine.state.EventCardLocation;
 import engine.state.Flow;
 import engine.state.Frame;
 import engine.state.GameState;
@@ -126,5 +129,44 @@ final class RegroupingApplier {
         Frame gameOverFrame = new Frame.GameOverFrame(event.kind(), event.winners());
         PVector<Frame> newStack = stack.isEmpty() ? stack.plus(0, gameOverFrame) : stack.with(0, gameOverFrame);
         return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
+    }
+
+    /**
+     * {@code RuleId.REGR_BG_140}: moves each of {@code event.cards()} from {@code
+     * DrawnUnread(event.player())} to {@code EventCardLocation.Revealed(event.player())} — {@code
+     * decide} already determined these are exactly the cards {@code event.player()} drew this
+     * round, so this is a mechanical install, never a re-scan of {@code state.eventCards()}.
+     */
+    static GameState applyEventCardsRevealedToOwner(GameState state, Event.EventCardsRevealedToOwner event) {
+        PMap<EventCardId, EventCard> eventCards = state.eventCards();
+        for (EventCardId id : event.cards()) {
+            eventCards = eventCards.plus(id, new EventCard(id, new EventCardLocation.Revealed(event.player())));
+        }
+        return Applier.withEventCards(state, eventCards);
+    }
+
+    /**
+     * {@code RuleId.REGR_BG_140}/{@code RuleId.REGR_BG_150}/{@code RuleId.REGR_BG_170}: moves
+     * {@code event.card()} to {@code event.resultLocation()} — {@code decide} already classified
+     * which location that is ({@code engine.query.EventCardTurnQuery#resultLocationForExecution}),
+     * so {@code Applier} needs no {@code Catalog} of its own to fold this event.
+     */
+    static GameState applyEventCardExecuted(GameState state, Event.EventCardExecuted event) {
+        PMap<EventCardId, EventCard> eventCards =
+                state.eventCards().plus(event.card(), new EventCard(event.card(), event.resultLocation()));
+        return Applier.withEventCards(state, eventCards);
+    }
+
+    /**
+     * {@code RuleId.REGR_BG_140}'s second half: moves each of {@code event.cards()} to {@code
+     * EventCardLocation.Discarded} — {@code decide} already determined these are exactly {@code
+     * event.player()}'s leftover, unexecuted cards.
+     */
+    static GameState applyEventCardsDiscardedUnexecuted(GameState state, Event.EventCardsDiscardedUnexecuted event) {
+        PMap<EventCardId, EventCard> eventCards = state.eventCards();
+        for (EventCardId id : event.cards()) {
+            eventCards = eventCards.plus(id, new EventCard(id, new EventCardLocation.Discarded()));
+        }
+        return Applier.withEventCards(state, eventCards);
     }
 }

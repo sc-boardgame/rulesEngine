@@ -7,11 +7,15 @@ import engine.Engine;
 import engine.EngineImpl;
 import engine.catalog.CatalogFixtures;
 import engine.event.Event;
+import engine.state.EventCard;
 import engine.state.EventCardLocation;
+import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.GameStateBuilder;
 import engine.state.GameStateFixtures;
 import engine.state.OrderId;
 import engine.state.OrderType;
+import engine.state.RegroupingStep;
 import org.junit.jupiter.api.Test;
 import org.pcollections.TreePVector;
 
@@ -88,5 +92,49 @@ class PlayerViewTest {
         assertTrue(view.state().eventCards().values().stream()
                 .noneMatch(card -> card.location() instanceof EventCardLocation.DrawnUnread));
         assertEquals(1, view.drawnEventCardCounts().getOrDefault(GameStateFixtures.KERRIGAN, 0));
+    }
+
+    /**
+     * {@code RuleId.REGR_BG_140}: once Step 8 opens, a {@code Revealed} card's identity is exposed
+     * to its own holder — the first asymmetric case, unlike {@code DrawnUnread}'s uniform hiding.
+     */
+    @Test
+    void theOwnersOwnViewExposesHisRevealedCardsIdentity() {
+        GameState state = twoPlayerRegroupingStepEightWithKerriganHoldingOneRevealedCard();
+
+        PlayerView view = engine.viewFor(state, GameStateFixtures.KERRIGAN);
+
+        assertEquals(
+                new EventCard(
+                        CatalogFixtures.EVENT_CARD_NORMAL,
+                        new EventCardLocation.Revealed(GameStateFixtures.KERRIGAN)),
+                view.state().eventCards().get(CatalogFixtures.EVENT_CARD_NORMAL));
+        assertEquals(0, view.drawnEventCardCounts().getOrDefault(GameStateFixtures.KERRIGAN, 0));
+    }
+
+    /**
+     * {@code RuleId.REGR_BG_140}: a non-owner sees only an opaque count for the same {@code
+     * Revealed} card — indistinguishable from a still-unread one.
+     */
+    @Test
+    void aNonOwnersViewHidesAnotherPlayersRevealedCardBehindAnOpaqueCount() {
+        GameState state = twoPlayerRegroupingStepEightWithKerriganHoldingOneRevealedCard();
+
+        PlayerView view = engine.viewFor(state, GameStateFixtures.RAYNOR);
+
+        assertTrue(view.state().eventCards().values().stream()
+                .noneMatch(card -> card.location() instanceof EventCardLocation.Revealed));
+        assertEquals(1, view.drawnEventCardCounts().getOrDefault(GameStateFixtures.KERRIGAN, 0));
+    }
+
+    private static GameState twoPlayerRegroupingStepEightWithKerriganHoldingOneRevealedCard() {
+        return new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .stack(new Frame.RegroupingFrame(RegroupingStep.PLAY_EVENT_CARDS))
+                .eventCard(
+                        CatalogFixtures.EVENT_CARD_NORMAL,
+                        new EventCardLocation.Revealed(GameStateFixtures.KERRIGAN))
+                .build();
     }
 }

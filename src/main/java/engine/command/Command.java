@@ -4,6 +4,7 @@ import engine.catalog.BuildingDefId;
 import engine.catalog.ModuleDefId;
 import engine.catalog.UnitDefId;
 import engine.state.BaseId;
+import engine.state.EventCardId;
 import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.PlanetId;
@@ -175,5 +176,32 @@ public sealed interface Command {
 
     /** {@code player} voluntarily destroys his own {@code transport} ({@code RuleId.UNIT_BG_070}); see {@link DestroyUnit}. */
     record DestroyTransport(PlayerId player, TransportId transport) implements Command {
+    }
+
+    /**
+     * Regrouping Step 8 ({@code RuleId.REGR_BG_140}): {@code player}, whose turn it currently is
+     * (clockwise from {@code Flow.firstPlayer}, {@code engine.query.EventCardTurnQuery.currentPlayer}),
+     * executes {@code card} — one of his own currently-{@code EventCardLocation.Revealed} cards.
+     * If {@code player} holds one or more "The End is Near" cards ({@code RuleId.REGR_BG_160}),
+     * {@code card} must name one of those; resolving it resolves <em>every</em> such card he holds
+     * in the same command (he has no real choice about any of them, so there is nothing to gain by
+     * spreading their resolution across several commands — see {@code RegroupingDecider}). Every
+     * other card {@code player} still holds once this command's execution(s) conclude is
+     * force-discarded unexecuted ({@code Event.EventCardsDiscardedUnexecuted}), and his Step 8 turn
+     * ends. Otherwise (no mandatory card held), this is {@code REGR-BG-140}'s ordinary "may execute
+     * one" case: {@code card} is the one card {@code player} chooses to resolve, and every other
+     * card he holds is force-discarded the same way.
+     */
+    record PlayEventCard(PlayerId player, EventCardId card) implements Command {
+    }
+
+    /**
+     * Regrouping Step 8 ({@code RuleId.REGR_BG_140}): {@code player}, whose turn it currently is,
+     * declines to execute any of his currently-held Event cards — all of them are force-discarded
+     * unexecuted ({@code Event.EventCardsDiscardedUnexecuted}) and his turn ends. Refused outright
+     * ({@code RuleId.REGR_BG_160}) if {@code player} holds one or more "The End is Near" cards —
+     * those must be played, never declined.
+     */
+    record DeclineEventCards(PlayerId player) implements Command {
     }
 }

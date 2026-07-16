@@ -17,6 +17,19 @@ public sealed interface EventCardLocation extends Serializable {
     record DrawnUnread(PlayerId player) implements EventCardLocation {
     }
 
+    /**
+     * {@code player} has read {@code card} the instant Step 8 opened ({@code
+     * Event.EventCardsRevealedToOwner}, {@code RuleId.REGR_BG_140}'s "simultaneously and secretly
+     * read") but has not yet resolved or discarded it — known to {@code player}, still secret from
+     * every other viewer, the same asymmetric-visibility shape a face-down order never gets
+     * ({@code PLAN-BG-060}) but a drawn Event card, uniquely, does. Every card still in this
+     * location the moment {@code player}'s Step 8 turn concludes moves to {@link Discarded} via
+     * {@code Event.EventCardsDiscardedUnexecuted}, so by the time Step 8 as a whole finishes, no
+     * {@code Revealed} entries remain.
+     */
+    record Revealed(PlayerId player) implements EventCardLocation {
+    }
+
     /** Resolved and kept per the card's own text instead of being discarded ({@code REGR-BG-150}). */
     record InPlayArea(PlayerId player) implements EventCardLocation {
     }

@@ -208,6 +208,34 @@ class WinQueryTest {
         assertEquals(HashTreePSet.from(java.util.List.of(KERRIGAN, RAYNOR)), winners);
     }
 
+    /**
+     * {@code RuleId.WIN_BG_070}: with no Aldaris in play, End-game Victory falls back to {@code
+     * RuleId.WIN_BG_030}'s ordinary Normal Victory tiebreaker chain.
+     */
+    @Test
+    void resolveEndGameVictoryWinnersFallsBackToNormalVictoryTiebreakersWithoutAldaris() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
+                .player(player(KERRIGAN, 15)).player(player(RAYNOR, 10))
+                .build();
+
+        assertEquals(HashTreePSet.singleton(KERRIGAN), WinQuery.resolveEndGameVictoryWinners(state, CATALOG));
+    }
+
+    /**
+     * {@code RuleId.WIN_BG_120}: Aldaris alone wins an End-game Victory whenever he's in play,
+     * regardless of conquest points — Kerrigan's higher total is irrelevant here.
+     */
+    @Test
+    void resolveEndGameVictoryWinnersIsAldarisAloneWheneverAldarisIsInPlay() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, ALDARIS)
+                .player(player(KERRIGAN, 30)).player(player(ALDARIS, 1))
+                .build();
+
+        assertEquals(HashTreePSet.singleton(ALDARIS), WinQuery.resolveEndGameVictoryWinners(state, CATALOG));
+    }
+
     /** {@code RuleId.WIN_BG_060}: real, tested, but not wired to anything since Special Victory has no live objective yet. */
     @Test
     void isTopEventCardStageIIIReflectsTheEventDecksTopCard() {

@@ -84,14 +84,20 @@ public sealed interface Frame extends Serializable {
     /**
      * {@code RND-BG-020}'s third phase, replacing the {@code ExecutionFrame} once the Execution
      * Phase's last order returns ({@code Event.RegroupingPhaseBegan}) — {@code RuleId.REGR_BG_010}'s
-     * monotonic ten-step cursor, mirroring {@code BuildFrame}'s "current step" role. Content-free at
-     * M5.2: {@code step} starts at {@link RegroupingStep#DESTROY_BASES_AND_TRANSPORTS} and only ever
-     * advances forward ({@code Event.RegroupingStepAdvanced}), same as {@code BuildFrame.step}, but
-     * nothing yet enforces any step's actual rule content — that arrives with M5.3–M5.7. No
-     * {@code player} field: unlike {@code ExecutionFrame}/{@code PlanningFrame}, Regrouping's
-     * automatic steps (1–7) are not any one player's turn at all (docs/plans/m5-regrouping-plan.md Finding 6),
-     * and the two interactive steps (8's Event cards, 9's hand-limit discard) each track their own
-     * per-step cursor/roster once they land (M5.5/M5.6) rather than reusing this field.
+     * monotonic ten-step cursor, mirroring {@code BuildFrame}'s "current step" role. {@code step}
+     * starts at {@link RegroupingStep#DESTROY_BASES_AND_TRANSPORTS} and only ever advances forward
+     * ({@code Event.RegroupingStepAdvanced}), same as {@code BuildFrame.step}. No {@code player}
+     * field: unlike {@code ExecutionFrame}/{@code PlanningFrame}, Regrouping's automatic steps
+     * (1–7) are not any one player's turn at all (docs/plans/m5-regrouping-plan.md Finding 6).
+     * Step 8's turn cycle (M5.5, {@code RuleId.REGR_BG_140}) doesn't add a stored cursor field
+     * here either, despite being genuinely interactive: whose turn it is is always exactly
+     * whoever, in seating order, still holds an {@code EventCardLocation.Revealed} card
+     * ({@code engine.query.EventCardTurnQuery#currentPlayer}) — fully derivable from {@code
+     * GameState.eventCards()} alone, the same "derive, don't materialize" reasoning that already
+     * keeps {@code ExecutionFrame} from storing a full turn-order vector. Step 9's hand-limit
+     * discard roster (M5.6) is expected to need a real stored field, since "who still owes a
+     * discard" is not recoverable from any other state once a player's hand already sits under
+     * his limit.
      */
     record RegroupingFrame(RegroupingStep step) implements Frame {
     }

@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.pcollections.HashTreePSet;
 
 /**
  * M5.2 ({@code RuleId.RND_BG_020}, {@code RuleId.REGR_BG_010}, {@code RuleId.WIN_BG_010}): the
@@ -52,6 +53,10 @@ class DeciderRegroupingTransitionTest {
      * worth 0), and nobody is anywhere near Step 6's 15-point threshold — {@code
      * engine.reduce.decider.RegroupingDeciderTest} exercises each step's actual content on its own;
      * this fixture just proves the seam fires inline with whatever ended the Execution Phase.
+     * Excludes Step 8's opening {@code Event.EventCardsRevealedToOwner} — {@code
+     * baseTwoPlayerSetup} seeds Kerrigan with one {@code DrawnUnread} card (index 2), but which
+     * other cards he also holds by the time Step 8 opens differs per fixture below (the
+     * Event-card-option path draws a second), so each test appends its own.
      */
     private static final List<Event> REGROUPING_CASCADE = List.of(
             new Event.RegroupingStepAdvanced(RegroupingStep.LOSE_RESOURCE_CARDS),
@@ -82,6 +87,8 @@ class DeciderRegroupingTransitionTest {
                 new Event.OrderReturned(KERRIGAN_MOBILIZE, GameStateFixtures.CHAR),
                 new Event.RegroupingPhaseBegan()));
         expected.addAll(REGROUPING_CASCADE);
+        expected.add(new Event.EventCardsRevealedToOwner(
+                GameStateFixtures.KERRIGAN, HashTreePSet.singleton(new EventCardId(2))));
         assertEquals(expected, decided.events());
     }
 
@@ -102,6 +109,8 @@ class DeciderRegroupingTransitionTest {
                 new Event.OrderReturned(KERRIGAN_MOBILIZE, GameStateFixtures.CHAR),
                 new Event.RegroupingPhaseBegan()));
         expected.addAll(REGROUPING_CASCADE);
+        expected.add(new Event.EventCardsRevealedToOwner(
+                GameStateFixtures.KERRIGAN, HashTreePSet.from(List.of(new EventCardId(2), new EventCardId(10)))));
         assertEquals(expected, decided.events());
     }
 
@@ -121,6 +130,8 @@ class DeciderRegroupingTransitionTest {
                 new Event.OrderReturned(KERRIGAN_BUILD, GameStateFixtures.CHAR),
                 new Event.RegroupingPhaseBegan()));
         expected.addAll(REGROUPING_CASCADE);
+        expected.add(new Event.EventCardsRevealedToOwner(
+                GameStateFixtures.KERRIGAN, HashTreePSet.singleton(new EventCardId(2))));
         assertEquals(expected, decided.events());
     }
 
@@ -187,6 +198,8 @@ class DeciderRegroupingTransitionTest {
                         noPayment),
                 new Command.DestroyUnit(kerrigan, new UnitId(CatalogFixtures.ZERG_ZERGLING, 0)),
                 new Command.DestroyBase(kerrigan, new BaseId(kerrigan, 0)),
-                new Command.DestroyTransport(kerrigan, new TransportId(kerrigan, 0)));
+                new Command.DestroyTransport(kerrigan, new TransportId(kerrigan, 0)),
+                new Command.PlayEventCard(kerrigan, new EventCardId(2)),
+                new Command.DeclineEventCards(kerrigan));
     }
 }

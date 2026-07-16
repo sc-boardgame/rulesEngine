@@ -33,7 +33,7 @@ the relevant section (e.g. "`docs/architecture.md §5`") rather than inventing a
 
 ## Current status
 
-**M0–M4 done. M5 in progress (M5.1–M5.4 done, M5.5 next).**
+**M0–M4 done. M5 in progress (M5.1–M5.5 done, M5.6 next).**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
@@ -192,6 +192,45 @@ corrected today's types. `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 7→8 (
 `"faction"` key on unit/building/worker/transport/base/module defs is now `"race"`, and `leaders`
 now exports each player's real six-value faction instead of its race) with the golden file
 regenerated to match.
+
+- **M5.5** — Step 8: Play Event Cards (`REGR-BG-140`–`170`, `WIN-BG-070`/`120`). The private
+  "simultaneously and secretly read" reveal (`REGR-BG-140`'s first half) folds automatically into
+  `RegroupingDecider.resolveSteps1Through7`'s existing cascade the instant it lands on
+  `RegroupingStep.PLAY_EVENT_CARDS`: one `Event.EventCardsRevealedToOwner` per player (seating
+  order) who currently holds a `DrawnUnread` card, folded by `Applier` into a new
+  `EventCardLocation.Revealed(player)` — a third structurally distinct kind of hidden information,
+  after face-down orders (M3) and the opaque `DrawnUnread` draw itself (M4.3), and the first whose
+  redaction genuinely depends on who's asking (`EventRedactor`/`PlayerView` both branch on
+  `viewer` for it, for the first time). The turn-order half of `REGR-BG-140` — "clockwise from the
+  first player, each player may execute one" — is a new `engine.query.EventCardTurnQuery` derived
+  entirely from `state.eventCards()` (whoever, in seating order, still holds a `Revealed` card),
+  not a stored roster on `Frame.RegroupingFrame`: mirrors `Frame.ExecutionFrame.current`'s own
+  "derive, don't materialize" shape rather than `Frame.PlanningFrame.pending`'s stored-schedule
+  one, a deliberate deviation from `docs/plans/m5-regrouping-plan.md`'s own sketch of a stored
+  `eventCardTurnOrder` field — the derived shape needs no new `Frame.RegroupingFrame` field at all
+  and sidesteps the awkward "when exactly does the cursor pop" question a stored field would raise
+  for `RuleId.REGR_BG_160`'s multi-card mandatory case (below). Two new commands,
+  `Command.PlayEventCard`/`Command.DeclineEventCards`, both resolve a player's *entire* Step 8 turn
+  atomically in one command — including every mandatory "The End is Near" card he holds
+  (`RuleId.REGR_BG_160`: "if he holds more than one, he resolves all of them one at a time" is
+  read as flavor text about the resulting event sequence, not a mandate for one command per card,
+  since a player has no real choice about any of them and their effects are content-free no-ops
+  until the hook system, M8+) — followed by force-discarding whatever he still holds
+  (`Event.EventCardsDiscardedUnexecuted`). Three new events cover this:
+  `Event.EventCardsRevealedToOwner` (above), `Event.EventCardExecuted(player, card,
+  resultLocation)` (carrying the already-classified `EventCardLocation` — `InCommonPlayArea` for
+  a resolved "The End Draws Near" card per `RuleId.REGR_BG_170`, overriding its own
+  `keepInPlayArea`; otherwise `InPlayArea(player)`/`Discarded` per `EventCardDef.keepInPlayArea`,
+  `RuleId.REGR_BG_150` — reusing the existing `EventCardLocation` sealed type rather than a bare
+  `kept: boolean`, since a boolean can't express three outcomes), and
+  `Event.EventCardsDiscardedUnexecuted(player, cards)`. `RuleId.WIN_BG_070`'s End-game Victory
+  check runs inline in `RegroupingDecider.decidePlayEventCard` right after an optional (non-
+  mandatory) "The End Draws Near" card resolves — the only case that can ever move a card into the
+  common play area — via a new `WinQuery.resolveEndGameVictoryWinners` (`RuleId.WIN_BG_120`:
+  Aldaris alone, regardless of conquest points, whenever Aldaris is in play; otherwise
+  `WIN-BG-030`'s ordinary tiebreaker chain). `RuleId.RND_BG_050` (Regrouping-Phase-active phase
+  gating) is cited for the first time, the same role `RND-BG-030`/`040` already play for
+  Planning/Execution.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

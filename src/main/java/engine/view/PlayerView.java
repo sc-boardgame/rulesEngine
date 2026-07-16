@@ -26,11 +26,16 @@ import org.pcollections.TreePVector;
  * Event cards ({@code EXEC-BG-060}): {@code state.eventCards()} here never contains a
  * {@code DrawnUnread} entry (other locations — resolved/discarded cards — are public and stay),
  * and {@code drawnEventCardCounts} carries the opaque replacement, one count per holder, uniformly
- * for every viewer including the holder himself (identical treatment to hidden orders). Every
- * other field of {@code state} (hands, the remaining {@code eventDeck}'s order/composition, the
- * seeded {@code Rng}) is exposed verbatim for now; redacting those is out of scope until the
- * milestone that actually needs to hide them (M6's shuffles, ...) — no {@code EXEC-BG-*} rule cites
- * deck-order secrecy specifically, only the drawn card itself ({@code EXEC-BG-060}).
+ * for every viewer including the holder himself (identical treatment to hidden orders). M5.5 adds
+ * {@code EventCardLocation.Revealed} — asymmetric, unlike every location before it: a
+ * {@code Revealed(holder)} entry stays in {@code state.eventCards()} verbatim when {@code player}
+ * (this view's own viewer) is that holder, but is folded into {@code drawnEventCardCounts} exactly
+ * like a still-unread card for every other viewer, since nobody but the holder himself may know
+ * which cards he's read ({@code RuleId.REGR_BG_140}). Every other field of {@code state} (hands,
+ * the remaining {@code eventDeck}'s order/composition, the seeded {@code Rng}) is exposed verbatim
+ * for now; redacting those is out of scope until the milestone that actually needs to hide them
+ * (M6's shuffles, ...) — no {@code EXEC-BG-*} rule cites deck-order secrecy specifically, only the
+ * drawn card itself ({@code EXEC-BG-060}).
  */
 public record PlayerView(
         PlayerId player,
@@ -42,9 +47,9 @@ public record PlayerView(
     public static PlayerView of(GameState state, PlayerId player) {
         return new PlayerView(
                 player,
-                withoutDrawnEventCards(withoutOrders(state)),
+                withoutHiddenEventCards(withoutOrders(state), player),
                 redactedOrderStacks(state),
-                drawnEventCardCounts(state));
+                drawnEventCardCounts(state, player));
     }
 
     private static GameState withoutOrders(GameState state) {
@@ -65,11 +70,20 @@ public record PlayerView(
                 state.eventDeck());
     }
 
-    /** {@code RuleId.EXEC_BG_060}: strips every {@code DrawnUnread} entry; every other location stays, since it's public. */
-    private static GameState withoutDrawnEventCards(GameState state) {
+    /**
+     * {@code RuleId.EXEC_BG_060}/{@code RuleId.REGR_BG_140}: strips every {@code DrawnUnread} entry
+     * (hidden from every viewer, including its own holder) and every {@code Revealed} entry whose
+     * holder is not {@code viewer} (hidden from everyone except the player who read it); every
+     * other location — resolved/discarded/kept cards, and {@code viewer}'s own {@code Revealed}
+     * cards — stays, since it's public or already known to {@code viewer} himself.
+     */
+    private static GameState withoutHiddenEventCards(GameState state, PlayerId viewer) {
         PMap<EventCardId, EventCard> visible = HashTreePMap.empty();
         for (Map.Entry<EventCardId, EventCard> entry : state.eventCards().entrySet()) {
-            if (!(entry.getValue().location() instanceof EventCardLocation.DrawnUnread)) {
+            EventCardLocation location = entry.getValue().location();
+            boolean hidden = location instanceof EventCardLocation.DrawnUnread
+                    || (location instanceof EventCardLocation.Revealed revealed && !revealed.player().equals(viewer));
+            if (!hidden) {
                 visible = visible.plus(entry.getKey(), entry.getValue());
             }
         }
@@ -93,13 +107,28 @@ public record PlayerView(
     /**
      * {@code RuleId.EXEC_BG_060}'s opaque replacement for {@code DrawnUnread} cards: how many
      * face-down cards each player currently holds, uniformly for every viewer including the
-     * holder — never which cards, since they're indistinguishable until read.
+     * holder — never which cards, since they're indistinguishable until read. {@code
+     * RuleId.REGR_BG_140} extends this the same way to every other player's {@code Revealed}
+     * cards once Step 8 opens: {@code viewer} sees an opaque count for a holder who isn't himself,
+     * same as before he read them, but his own {@code Revealed} cards are omitted here — they're
+     * already visible in full via {@code state.eventCards()} (see {@link #withoutHiddenEventCards}).
      */
-    private static PMap<PlayerId, Integer> drawnEventCardCounts(GameState state) {
+    private static PMap<PlayerId, Integer> drawnEventCardCounts(GameState state, PlayerId viewer) {
         Map<PlayerId, Integer> counts = new LinkedHashMap<>();
         for (EventCard card : state.eventCards().values()) {
-            if (card.location() instanceof EventCardLocation.DrawnUnread drawn) {
-                counts.merge(drawn.player(), 1, Integer::sum);
+            switch (card.location()) {
+                case EventCardLocation.DrawnUnread drawn -> counts.merge(drawn.player(), 1, Integer::sum);
+                case EventCardLocation.Revealed revealed -> {
+                    if (!revealed.player().equals(viewer)) {
+                        counts.merge(revealed.player(), 1, Integer::sum);
+                    }
+                }
+                case EventCardLocation.InPlayArea ignored -> {
+                }
+                case EventCardLocation.InCommonPlayArea ignored -> {
+                }
+                case EventCardLocation.Discarded ignored -> {
+                }
             }
         }
         return HashTreePMap.from(counts);

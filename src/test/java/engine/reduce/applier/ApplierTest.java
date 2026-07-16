@@ -653,4 +653,88 @@ class ApplierTest {
         assertEquals(VictoryKind.NORMAL, gameOverFrame.kind());
         assertEquals(HashTreePSet.singleton(GameStateFixtures.KERRIGAN), gameOverFrame.winners());
     }
+
+    /**
+     * {@code RuleId.REGR_BG_140}: moves every named card from {@code DrawnUnread(player)} to
+     * {@code Revealed(player)} — {@code twoPlayerRegroupingPhase} seeds Kerrigan with exactly one
+     * {@code DrawnUnread} card (index 2).
+     */
+    @Test
+    void eventCardsRevealedToOwnerMovesTheNamedCardsFromDrawnUnreadToRevealed() {
+        GameState state = GameStateFixtures.twoPlayerRegroupingPhase();
+
+        GameState next = Applier.apply(state, new Event.EventCardsRevealedToOwner(
+                GameStateFixtures.KERRIGAN, HashTreePSet.singleton(new EventCardId(2))));
+
+        assertEquals(
+                new EventCard(new EventCardId(2), new EventCardLocation.Revealed(GameStateFixtures.KERRIGAN)),
+                next.eventCards().get(new EventCardId(2)));
+    }
+
+    @Test
+    void applyingEventCardsRevealedToOwnerNeverMutatesTheInputState() {
+        GameState state = GameStateFixtures.twoPlayerRegroupingPhase();
+        var originalEventCards = state.eventCards();
+
+        Applier.apply(state, new Event.EventCardsRevealedToOwner(
+                GameStateFixtures.KERRIGAN, HashTreePSet.singleton(new EventCardId(2))));
+
+        assertEquals(originalEventCards, state.eventCards());
+    }
+
+    /**
+     * {@code RuleId.REGR_BG_150}/{@code RuleId.REGR_BG_170}: installs {@code event.resultLocation()}
+     * verbatim, whichever of the three shapes {@code decide} already classified.
+     */
+    @Test
+    void eventCardExecutedInstallsWhicheverResultLocationTheEventCarries() {
+        GameState state = GameStateFixtures.twoPlayerRegroupingPhase();
+        EventCardId card = new EventCardId(2);
+
+        GameState discarded = Applier.apply(state, new Event.EventCardExecuted(
+                GameStateFixtures.KERRIGAN, card, new EventCardLocation.Discarded()));
+        GameState keptInPlayArea = Applier.apply(state, new Event.EventCardExecuted(
+                GameStateFixtures.KERRIGAN, card, new EventCardLocation.InPlayArea(GameStateFixtures.KERRIGAN)));
+        GameState commonPlayArea = Applier.apply(state, new Event.EventCardExecuted(
+                GameStateFixtures.KERRIGAN, card, new EventCardLocation.InCommonPlayArea()));
+
+        assertEquals(new EventCardLocation.Discarded(), discarded.eventCards().get(card).location());
+        assertEquals(
+                new EventCardLocation.InPlayArea(GameStateFixtures.KERRIGAN),
+                keptInPlayArea.eventCards().get(card).location());
+        assertEquals(new EventCardLocation.InCommonPlayArea(), commonPlayArea.eventCards().get(card).location());
+    }
+
+    @Test
+    void applyingEventCardExecutedNeverMutatesTheInputState() {
+        GameState state = GameStateFixtures.twoPlayerRegroupingPhase();
+        var originalEventCards = state.eventCards();
+
+        Applier.apply(state, new Event.EventCardExecuted(
+                GameStateFixtures.KERRIGAN, new EventCardId(2), new EventCardLocation.Discarded()));
+
+        assertEquals(originalEventCards, state.eventCards());
+    }
+
+    /** {@code RuleId.REGR_BG_140}'s second half: moves every named card to {@code Discarded}. */
+    @Test
+    void eventCardsDiscardedUnexecutedMovesEveryNamedCardToDiscarded() {
+        GameState state = GameStateFixtures.twoPlayerRegroupingPhase();
+
+        GameState next = Applier.apply(state, new Event.EventCardsDiscardedUnexecuted(
+                GameStateFixtures.KERRIGAN, HashTreePSet.singleton(new EventCardId(2))));
+
+        assertEquals(new EventCardLocation.Discarded(), next.eventCards().get(new EventCardId(2)).location());
+    }
+
+    @Test
+    void applyingEventCardsDiscardedUnexecutedNeverMutatesTheInputState() {
+        GameState state = GameStateFixtures.twoPlayerRegroupingPhase();
+        var originalEventCards = state.eventCards();
+
+        Applier.apply(state, new Event.EventCardsDiscardedUnexecuted(
+                GameStateFixtures.KERRIGAN, HashTreePSet.singleton(new EventCardId(2))));
+
+        assertEquals(originalEventCards, state.eventCards());
+    }
 }

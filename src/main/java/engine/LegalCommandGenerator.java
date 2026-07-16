@@ -10,11 +10,13 @@ import engine.catalog.PlanetDefId;
 import engine.catalog.ResourceType;
 import engine.catalog.UnitDefId;
 import engine.command.Command;
+import engine.query.EventCardTurnQuery;
 import engine.query.ResourcePaymentQuery;
 import engine.reduce.decider.Decider;
 import engine.reduce.decider.Decider.DecideOutcome;
 import engine.state.BaseId;
 import engine.state.BuildStep;
+import engine.state.EventCardId;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.Player;
@@ -91,6 +93,8 @@ final class LegalCommandGenerator {
         legal.addAll(legalDestroyUnits(state, player));
         legal.addAll(legalDestroyBases(state, player));
         legal.addAll(legalDestroyTransports(state, player));
+        legal.addAll(legalPlayEventCards(state, player));
+        legal.addAll(legalDeclineEventCards(state, player));
         return legal;
     }
 
@@ -390,6 +394,30 @@ final class LegalCommandGenerator {
             }
         }
         return legal;
+    }
+
+    /**
+     * {@code RuleId.REGR_BG_140}: every one of {@code player}'s own currently-{@code Revealed}
+     * cards is tried, in deterministic id order; {@code decide} accepts only the one(s) legal for
+     * his current Step 8 turn (any one card if he holds no mandatory "The End is Near" cards, or
+     * exactly one of those if he does — see {@code RegroupingDecider.decidePlayEventCard}).
+     */
+    private List<Command> legalPlayEventCards(GameState state, PlayerId player) {
+        List<Command> legal = new ArrayList<>();
+        for (EventCardId id : EventCardTurnQuery.heldRevealedCards(state, player)) {
+            Command candidate = new Command.PlayEventCard(player, id);
+            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                legal.add(candidate);
+            }
+        }
+        return legal;
+    }
+
+    /** {@code RuleId.REGR_BG_140}: tried unconditionally; {@code decide} refuses it if {@code player} holds a mandatory card. */
+    private List<Command> legalDeclineEventCards(GameState state, PlayerId player) {
+        Command candidate = new Command.DeclineEventCards(player);
+        return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided
+                ? List.of(candidate) : List.of();
     }
 
     /** The open {@code Frame.BuildFrame} belonging to {@code player}, if any, currently at {@code step}. */

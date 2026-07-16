@@ -6,6 +6,8 @@ import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.state.BaseId;
 import engine.state.BuildStep;
 import engine.state.BuildingType;
+import engine.state.EventCardId;
+import engine.state.EventCardLocation;
 import engine.state.OrderType;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
@@ -172,5 +174,21 @@ public sealed interface RedactedEvent {
 
     /** {@code WIN-BG-010}: how and who a game ends is always public. */
     record GameEnded(VictoryKind kind, PSet<PlayerId> winners) implements RedactedEvent {
+    }
+
+    /**
+     * {@code REGR-BG-140}: {@code cards} is full for {@code player} himself, empty for every other
+     * viewer — the first {@code RedactedEvent} whose shape genuinely depends on who's asking.
+     */
+    record EventCardsRevealedToOwner(PlayerId player, PSet<EventCardId> cards) implements RedactedEvent {
+    }
+
+    /** {@code REGR-BG-140}/{@code 150}/{@code 160}/{@code 170}: executing an Event card is fully public. */
+    record EventCardExecuted(PlayerId player, EventCardId card, EventCardLocation resultLocation)
+            implements RedactedEvent {
+    }
+
+    /** {@code REGR-BG-140}: a player's leftover, unexecuted Event cards are revealed to everyone when discarded. */
+    record EventCardsDiscardedUnexecuted(PlayerId player, PSet<EventCardId> cards) implements RedactedEvent {
     }
 }

@@ -98,6 +98,8 @@ public final class Decider {
             case Command.DestroyUnit destroy -> decideDestroyUnit(state, destroy);
             case Command.DestroyBase destroy -> decideDestroyBase(state, destroy);
             case Command.DestroyTransport destroy -> decideDestroyTransport(state, destroy);
+            case Command.PlayEventCard play -> RegroupingDecider.decidePlayEventCard(state, catalog, play);
+            case Command.DeclineEventCards decline -> RegroupingDecider.decideDeclineEventCards(state, catalog, decline);
         };
     }
 

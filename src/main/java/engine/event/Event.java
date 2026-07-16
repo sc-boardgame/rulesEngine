@@ -7,6 +7,7 @@ import engine.state.BaseId;
 import engine.state.BuildStep;
 import engine.state.BuildingType;
 import engine.state.EventCardId;
+import engine.state.EventCardLocation;
 import engine.state.OrderId;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
@@ -389,5 +390,54 @@ public sealed interface Event {
      * public.
      */
     record GameEnded(VictoryKind kind, PSet<PlayerId> winners) implements Event {
+    }
+
+    /**
+     * Regrouping Step 8 opens ({@code RuleId.REGR_BG_140}'s "simultaneously and secretly read"):
+     * {@code player} reads {@code cards}, every Event card he currently holds at {@code
+     * EventCardLocation.DrawnUnread} — auto-cascaded once per player who holds at least one such
+     * card, the instant the Regrouping cascade reaches Step 8 (no command needed, mirroring Steps
+     * 1–7's own automatic folds). {@code Applier} moves each of {@code cards} from {@code
+     * DrawnUnread(player)} to {@code EventCardLocation.Revealed(player)} — known to {@code player}
+     * from this moment on, still secret from every other viewer. Never emitted for a player with
+     * nothing drawn this round, the same no-op skip {@link WorkersRetrieved} already established.
+     * The view projector redacts {@code cards} to empty for every non-owner viewer, full identities
+     * for {@code player} himself — the third structurally distinct kind of hidden information,
+     * after the face-down {@link engine.event.Event.OrderPlaced} (hidden from everyone uniformly)
+     * and the opaque {@link EventCardDrawn} (hidden from its own owner too): this is the first
+     * event whose redaction genuinely depends on who's asking.
+     */
+    record EventCardsRevealedToOwner(PlayerId player, PSet<EventCardId> cards) implements Event {
+    }
+
+    /**
+     * Regrouping Step 8 ({@code RuleId.REGR_BG_140}/{@code RuleId.REGR_BG_150}/{@code
+     * RuleId.REGR_BG_160}/{@code RuleId.REGR_BG_170}): {@code player} executes {@code card} — one
+     * of his own currently-{@code EventCardLocation.Revealed} cards, named by {@code
+     * Command.PlayEventCard}. {@code decide} already classifies where {@code card} ends up
+     * ({@code resultLocation}: {@code EventCardLocation.InCommonPlayArea} for a resolved "The End
+     * Draws Near" card, per {@code RuleId.REGR_BG_170}; otherwise {@code InPlayArea(player)} or
+     * {@code Discarded}, per whether {@code engine.catalog.EventCardDef.keepInPlayArea} — {@code
+     * RuleId.REGR_BG_150}) — the same "decide computes, apply only installs" split M4.5's {@code
+     * BuildingPurchased} already established for a catalog-derived fact, so {@code Applier} never
+     * needs a {@code Catalog} of its own to fold this event. Executing a card is itself the
+     * physical act of revealing and playing it, so this is fully public — unlike the private
+     * {@link EventCardsRevealedToOwner} that precedes it.
+     */
+    record EventCardExecuted(PlayerId player, EventCardId card, EventCardLocation resultLocation) implements Event {
+    }
+
+    /**
+     * Regrouping Step 8 ({@code RuleId.REGR_BG_140}'s second half): {@code player}'s Step 8 turn
+     * concludes with {@code cards} — every {@code EventCardLocation.Revealed} card he still held
+     * beyond whichever one(s) {@link EventCardExecuted} just resolved — revealed to everyone and
+     * discarded without effect. Emitted by both {@code Command.PlayEventCard} (when {@code player}
+     * has leftover cards after his execution(s)) and {@code Command.DeclineEventCards} (naming
+     * every card he holds, since none were executed) — never emitted for a player with nothing left
+     * over, the same no-op skip {@link WorkersRetrieved}/{@link EventCardsRevealedToOwner} already
+     * establish. {@code Applier} moves each of {@code cards} to {@code EventCardLocation.Discarded}.
+     * Fully public — revealing these cards is the whole point of this rule.
+     */
+    record EventCardsDiscardedUnexecuted(PlayerId player, PSet<EventCardId> cards) implements Event {
     }
 }
