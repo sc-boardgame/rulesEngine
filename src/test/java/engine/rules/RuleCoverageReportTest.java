@@ -70,7 +70,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Aldaris override) via {@code WinQuery#resolveEndGameVictoryWinners}. {@code RND-BG-050}
  * (Regrouping-Phase-active phase gating) is cited for the first time by {@code
  * RegroupingDecider}'s Step 8 precondition, the same role {@code RND-BG-030}/{@code 040} already
- * play for Planning/Execution.
+ * play for Planning/Execution. M5.6 (docs/plans/m5-regrouping-plan.md) adds Steps 9–10, closing
+ * the round loop: the hand-limit assessment/discard cycle ({@code REGR-BG-180}) via {@code
+ * Command.DiscardCombatCards} and {@code RegroupingDecider#assessHandLimits}, and the
+ * first-player pass into the next round's Planning Phase ({@code REGR-BG-190}) via {@code
+ * Event.FirstPlayerPassed}/{@code Event.PlanningPhaseBegan} — the continuation {@code
+ * RegroupingDecider#resolveStepConclusions} folds in once Step 8 (and then Step 9) genuinely has
+ * nothing left pending.
  */
 class RuleCoverageReportTest {
 
@@ -97,10 +103,11 @@ class RuleCoverageReportTest {
             "REGR-BG-020", "REGR-BG-030", "REGR-BG-040", "REGR-BG-050", "REGR-BG-060",
             "REGR-BG-070", "REGR-BG-080", "REGR-BG-090", "REGR-BG-100",
             "REGR-BG-110", "REGR-BG-120", "REGR-BG-130",
-            "REGR-BG-140", "REGR-BG-150", "REGR-BG-160", "REGR-BG-170");
+            "REGR-BG-140", "REGR-BG-150", "REGR-BG-160", "REGR-BG-170",
+            "REGR-BG-180", "REGR-BG-190");
 
     @Test
-    void m3ThroughM55RulesAreImplementedAndTestedAndNothingElseIsYet() {
+    void m3ThroughM56RulesAreImplementedAndTestedAndNothingElseIsYet() {
         RuleCoverageReport.Coverage coverage = RuleCoverageReport.compute();
 
         assertEquals(346, coverage.total());

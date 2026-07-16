@@ -6,6 +6,7 @@ import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.state.BaseId;
 import engine.state.BuildStep;
 import engine.state.BuildingType;
+import engine.state.CardId;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
 import engine.state.OrderId;
@@ -21,6 +22,7 @@ import engine.state.VictoryKind;
 import java.util.Map;
 import java.util.Optional;
 import org.pcollections.PSet;
+import org.pcollections.PVector;
 
 /**
  * Typed deltas describing what happened (docs/architecture.md §3.1) — emitted by {@code Decider},
@@ -439,5 +441,72 @@ public sealed interface Event {
      * Fully public — revealing these cards is the whole point of this rule.
      */
     record EventCardsDiscardedUnexecuted(PlayerId player, PSet<EventCardId> cards) implements Event {
+    }
+
+    /**
+     * Regrouping Step 9 opens ({@code RuleId.REGR_BG_180}): {@code player}'s Combat-card hand
+     * exceeds his faction's hand limit ({@code Catalog.combatCardHandLimit}, keyed by {@code
+     * Faction.race()}) — folded automatically, once per over-limit player (seating order), the
+     * instant the cascade reaches {@code RegroupingStep.DISCARD_COMBAT_CARDS}, mirroring Steps
+     * 1–8's own no-op-skip precedent ({@link WorkersRetrieved} et al.): never emitted for a player
+     * already at or under his limit. {@code Applier} adds {@code player} to the open {@code
+     * Frame.RegroupingFrame.owesDiscard} roster — {@code decide} already classified who belongs on
+     * it, so this is a mechanical add, never a re-derivation.
+     */
+    record HandLimitExceeded(PlayerId player) implements Event {
+    }
+
+    /**
+     * {@code RuleId.REGR_BG_180}: {@code player} discards {@code cards} from his Combat-card hand
+     * to his discard pile, via {@code Command.DiscardCombatCards} — legal only while {@code player}
+     * is still on the open {@code Frame.RegroupingFrame.owesDiscard} roster. Never emitted for an
+     * empty {@code cards} (a player may submit a no-op command, but {@code decide} skips this event
+     * when there is nothing to move, the same no-op-skip precedent every other Regrouping step
+     * event follows). Fully public — a physical card moving to a discard pile is always visible,
+     * the same treatment {@code UnitDestroyed}/{@code BaseDestroyed} already get.
+     */
+    record CombatCardsDiscarded(PlayerId player, PSet<CardId> cards) implements Event {
+    }
+
+    /**
+     * {@code RuleId.REGR_BG_180}: {@code player}'s hand is now at or under his limit — {@code
+     * decide} computes this fact immediately after folding {@link CombatCardsDiscarded} locally
+     * (docs/architecture.md §3.1: whether a threshold was crossed is a rule evaluation, never
+     * {@code Applier}'s job), so {@code Applier} only ever removes {@code player} from {@code
+     * Frame.RegroupingFrame.owesDiscard} here, never re-checking his hand size itself. Not emitted
+     * if {@code player} still exceeds his limit after this command (he remains on the roster,
+     * owing a further {@code Command.DiscardCombatCards}).
+     */
+    record HandLimitSatisfied(PlayerId player) implements Event {
+    }
+
+    /**
+     * Step 10 ({@code RuleId.REGR_BG_190}): the first player token passes to {@code next} — whoever
+     * follows the current {@code Flow.firstPlayer} in {@code Flow.turnOrder} — folded automatically
+     * the instant Step 9's {@code owesDiscard} roster empties out (every player already at or under
+     * his limit, or the last {@link HandLimitSatisfied} just cleared it). {@code Applier} installs
+     * {@code next} onto {@code Flow.firstPlayer} directly. Always emitted alongside {@link
+     * PlanningPhaseBegan} in the same batch — {@code RuleId.RND_BG_020}'s next round begins the
+     * instant this round's last Regrouping step concludes. Fully public — passing the first player
+     * token is always visible.
+     */
+    record FirstPlayerPassed(PlayerId next) implements Event {
+    }
+
+    /**
+     * A fresh round's Planning Phase begins ({@code RuleId.PLAN_BG_010}/{@code RuleId.RND_BG_020}):
+     * {@code firstPlayer} (always {@link FirstPlayerPassed}'s own {@code next}, restated here so a
+     * client can update its UI from this event alone, mirroring {@link ExecutionPhaseBegan}'s own
+     * self-sufficient shape) starts the new round's clockwise placement cycle, and {@code pending}
+     * is {@code decide}'s already-computed full schedule ({@code RoundQuery.seatingOrder} rotated to
+     * {@code firstPlayer}, cycled {@code Catalog.ordersPerRound} times) — {@code Applier} installs
+     * {@code Frame.PlanningFrame(pending)} verbatim, replacing the closing {@code
+     * Frame.RegroupingFrame}, with no {@code Catalog} dependency of its own. Closes the standing gap
+     * {@code docs/implementation-plan.md}'s M5 entry flagged: the next round's {@code
+     * Frame.PlanningFrame} is now always pushed by this explicit event, never inferred by {@code
+     * Applier} from an empty flow stack. Fully public — a phase transition is always public, the
+     * same treatment {@link ExecutionPhaseBegan}/{@link RegroupingPhaseBegan} already get.
+     */
+    record PlanningPhaseBegan(PlayerId firstPlayer, PVector<PlayerId> pending) implements Event {
     }
 }

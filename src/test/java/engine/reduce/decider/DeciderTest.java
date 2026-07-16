@@ -54,7 +54,7 @@ import org.pcollections.TreePVector;
 class DeciderTest {
 
     @Test
-    void firstPlayerInTurnOrderMayPlaceWhenTheStackIsEmpty() {
+    void firstPlayerInTurnOrderMayPlaceAtTheStartOfTheRound() {
         GameState state = GameStateFixtures.twoPlayerRoundStart();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
@@ -68,7 +68,7 @@ class DeciderTest {
     }
 
     @Test
-    void anyoneButTheFirstPlayerIsRefusedWhenTheStackIsEmpty() {
+    void anyoneButTheFirstPlayerIsRefusedAtTheStartOfTheRound() {
         GameState state = GameStateFixtures.twoPlayerRoundStart();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
@@ -87,7 +87,7 @@ class DeciderTest {
      * happen to coincide, as every M1–M4 fixture did).
      */
     @Test
-    void firstPlayerGovernsTheEmptyStackExpectedPlacerEvenWhenTurnOrderDiffers() {
+    void firstPlayerGovernsTheExpectedPlacerEvenWhenTurnOrderDiffers() {
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.RAYNOR)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
@@ -95,6 +95,10 @@ class DeciderTest {
                 .planet(GameStateFixtures.TARSONIS, 4)
                 .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0)
                 .unit(new UnitId(CatalogFixtures.TERRAN_MARINE, 0), GameStateFixtures.RAYNOR, GameStateFixtures.TARSONIS, 0)
+                .stack(new Frame.PlanningFrame(TreePVector.from(List.of(
+                        GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR,
+                        GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN,
+                        GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN))))
                 .build();
 
         DecideOutcome kerriganAttempt = Decider.decide(state, CatalogFixtures.m1Stub(),
@@ -160,6 +164,10 @@ class DeciderTest {
                 .planet(GameStateFixtures.CHAR, 3)
                 .planet(marSara, 2) // no route connects it to anything
                 .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0)
+                .stack(new Frame.PlanningFrame(TreePVector.from(List.of(
+                        GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN,
+                        GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR,
+                        GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR))))
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
@@ -189,6 +197,7 @@ class DeciderTest {
                 .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0)
                 .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR)
                 .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 1), GameStateFixtures.CHAR)
+                .stack(new Frame.PlanningFrame(TreePVector.singleton(GameStateFixtures.KERRIGAN)))
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
@@ -212,6 +221,8 @@ class DeciderTest {
                 .planet(GameStateFixtures.CHAR, 3)
                 .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0)
                 .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, true, 0), GameStateFixtures.CHAR)
+                .stack(new Frame.PlanningFrame(
+                        TreePVector.from(List.of(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR))))
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
@@ -1498,7 +1509,11 @@ class DeciderTest {
      * M5.3/M5.4's Steps 1–7 cascade tail for a board with no bases/transports/Resource cards/
      * worker pools/controlled areas to act on — every step still advances (the cursor moves
      * regardless of content), just with no destroy/lose/gain/retrieve/conquest-point events in
-     * between, and nowhere near Normal Victory's threshold.
+     * between, and nowhere near Normal Victory's threshold. Both fixtures using this also seed
+     * empty hands and draw no Event cards, so M5.6's cascade continuation falls straight through
+     * Steps 8–10 in the same beat: nobody owes an Event-card turn or a Combat-card discard, so the
+     * round closes out immediately (Kerrigan/Raynor's {@code turnOrder}, first player Kerrigan,
+     * means Raynor is next and the fresh round's schedule starts with him).
      */
     private static final List<Event> EMPTY_REGROUPING_CASCADE = List.of(
             new Event.RegroupingStepAdvanced(RegroupingStep.LOSE_RESOURCE_CARDS),
@@ -1507,7 +1522,13 @@ class DeciderTest {
             new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
             new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
             new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
-            new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS));
+            new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS),
+            new Event.RegroupingStepAdvanced(RegroupingStep.DISCARD_COMBAT_CARDS),
+            new Event.FirstPlayerPassed(GameStateFixtures.RAYNOR),
+            new Event.PlanningPhaseBegan(GameStateFixtures.RAYNOR, TreePVector.from(List.of(
+                    GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR,
+                    GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN,
+                    GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN))));
 
     private static Player kerrigan(int available, int unavailable, PMap<ResourceCardId, Integer> working) {
         return new Player(

@@ -1,6 +1,7 @@
 package engine.reduce.applier;
 
 import engine.event.Event;
+import engine.state.CardId;
 import engine.state.EventCard;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
@@ -14,8 +15,10 @@ import engine.state.ResourceCard;
 import engine.state.ResourceCardId;
 import engine.state.WorkerPool;
 import java.util.Optional;
+import java.util.function.UnaryOperator;
 import org.pcollections.HashTreePMap;
 import org.pcollections.PMap;
+import org.pcollections.PSet;
 import org.pcollections.PVector;
 
 /**
@@ -168,5 +171,73 @@ final class RegroupingApplier {
             eventCards = eventCards.plus(id, new EventCard(id, new EventCardLocation.Discarded()));
         }
         return Applier.withEventCards(state, eventCards);
+    }
+
+    /**
+     * {@code RuleId.REGR_BG_180}: adds {@code event.player()} to the open {@code
+     * Frame.RegroupingFrame.owesDiscard} roster — {@code decide} already judged his hand exceeds
+     * his limit, so this is a mechanical add, never a re-check of his hand size.
+     */
+    static GameState applyHandLimitExceeded(GameState state, Event.HandLimitExceeded event) {
+        return withOwesDiscard(state,
+                frame -> new Frame.RegroupingFrame(frame.step(), frame.owesDiscard().plus(event.player())));
+    }
+
+    /**
+     * {@code RuleId.REGR_BG_180}: moves each of {@code event.cards()} from {@code event.player()}'s
+     * {@code Player.hand} to his {@code Player.discardPile}.
+     */
+    static GameState applyCombatCardsDiscarded(GameState state, Event.CombatCardsDiscarded event) {
+        Player player = state.players().get(event.player());
+        PSet<CardId> hand = player.hand();
+        PSet<CardId> discardPile = player.discardPile();
+        for (CardId card : event.cards()) {
+            hand = hand.minus(card);
+            discardPile = discardPile.plus(card);
+        }
+        Player updated = Applier.withHandAndDiscardPile(player, hand, discardPile);
+        return Applier.withPlayers(state, state.players().plus(event.player(), updated));
+    }
+
+    /**
+     * {@code RuleId.REGR_BG_180}: removes {@code event.player()} from the open {@code
+     * Frame.RegroupingFrame.owesDiscard} roster — {@code decide} already judged his hand is now at
+     * or under his limit.
+     */
+    static GameState applyHandLimitSatisfied(GameState state, Event.HandLimitSatisfied event) {
+        return withOwesDiscard(state,
+                frame -> new Frame.RegroupingFrame(frame.step(), frame.owesDiscard().minus(event.player())));
+    }
+
+    /** Rewrites the open {@code Frame.RegroupingFrame}'s {@code owesDiscard} field via {@code update}. */
+    private static GameState withOwesDiscard(GameState state, UnaryOperator<Frame.RegroupingFrame> update) {
+        Flow flow = state.flow();
+        PVector<Frame> stack = flow.stack();
+        Frame.RegroupingFrame frame = (Frame.RegroupingFrame) stack.get(0);
+        PVector<Frame> newStack = stack.with(0, update.apply(frame));
+        return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
+    }
+
+    /**
+     * {@code RuleId.REGR_BG_190}: installs {@code event.next()} onto {@code Flow.firstPlayer} —
+     * {@code decide} already computed who follows the current first player in {@code turnOrder}.
+     */
+    static GameState applyFirstPlayerPassed(GameState state, Event.FirstPlayerPassed event) {
+        Flow flow = state.flow();
+        return Applier.withFlow(state, new Flow(flow.round(), event.next(), flow.turnOrder(), flow.stack()));
+    }
+
+    /**
+     * {@code RuleId.PLAN_BG_010}/{@code RuleId.RND_BG_020}: replaces the closing {@code
+     * Frame.RegroupingFrame} with a fresh {@code Frame.PlanningFrame(event.pending())} — {@code
+     * decide} already computed the new round's full placement schedule, so this installs it
+     * verbatim, with no {@code Catalog} dependency of its own.
+     */
+    static GameState applyPlanningPhaseBegan(GameState state, Event.PlanningPhaseBegan event) {
+        Flow flow = state.flow();
+        PVector<Frame> stack = flow.stack();
+        Frame planningFrame = new Frame.PlanningFrame(event.pending());
+        PVector<Frame> newStack = stack.with(0, planningFrame);
+        return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
 }

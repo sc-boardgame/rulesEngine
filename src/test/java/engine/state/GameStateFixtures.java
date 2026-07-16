@@ -1,6 +1,7 @@
 package engine.state;
 
 import engine.catalog.CatalogFixtures;
+import engine.query.RoundQuery;
 import java.util.List;
 import java.util.Optional;
 import org.pcollections.HashTreePMap;
@@ -42,12 +43,18 @@ public final class GameStateFixtures {
 
     /**
      * The same two-player setup as {@link #twoPlayerMidGame()}, but at the very start of round
-     * 1's Planning Phase: no order has been placed yet, so the flow stack is empty and {@code
-     * Decider}/{@code Applier} treat {@code turnOrder}'s first player ({@link #KERRIGAN}) as the
-     * one expected to place next.
+     * 1's Planning Phase: no order has been placed yet, so the flow stack carries a fresh {@code
+     * Frame.PlanningFrame} whose {@code pending} is the round's full {@code
+     * RuleId.PLAN_BG_010} schedule ({@code seatingOrder × Catalog.ordersPerRound}) — standing in
+     * for real Setup pushing that same frame (M6), per {@code GameStateBuilder}'s own "M1 stand-in
+     * for real Setup" role (M5.6 retired {@code Applier}'s old empty-stack inference of this same
+     * schedule as a standing violation of "apply is a mechanical fold").
      */
     public static GameState twoPlayerRoundStart() {
-        return baseTwoPlayerSetup().build();
+        return baseTwoPlayerSetup()
+                .stack(new Frame.PlanningFrame(RoundQuery.fullPlacementSchedule(
+                        TreePVector.from(List.of(KERRIGAN, RAYNOR)), CatalogFixtures.ORDERS_PER_ROUND)))
+                .build();
     }
 
     /**

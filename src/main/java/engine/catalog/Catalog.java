@@ -41,6 +41,15 @@ import org.pcollections.PVector;
  * Event card's id already names one fixed, printed physical card. {@code combatCardHandLimit} is
  * {@code REGR-BG-180}'s (M5.6) per-race printed hand limit (six, eight for Terran) — the same
  * per-race-printed-number shape {@code normalOrderTokenCounts} already established.
+ *
+ * <p>{@code ordersPerRound} is {@code PLAN-BG-010}'s "each player places exactly four orders on
+ * game turns" — a genuinely separate fact from {@code normalOrderTokenCounts}, which sums to a
+ * different number (2 Build + 2 Mobilize + 2 Research = 6 per {@code PLAN-BG-015}'s token cap, not
+ * 4) and is constant across BG/BW ({@code SPO-BW-025}'s "still no more than four orders total").
+ * {@code RegroupingDecider}'s Step 10 reads it (via {@code RoundQuery.seatingOrder}) to build each
+ * new round's full placement schedule — the fact {@code Applier} used to re-derive on its own
+ * from a hardcoded constant before this field existed, a standing violation of "apply is a
+ * mechanical fold" this milestone closes.
  */
 public record Catalog(
         Map<CardId, CardDef> cards,
@@ -57,6 +66,7 @@ public record Catalog(
         PVector<ResourceCardDef> permanentResources,
         Map<PlayerId, Faction> leaders,
         Map<EventCardId, EventCardDef> eventCards,
-        Map<Race, Integer> combatCardHandLimit
+        Map<Race, Integer> combatCardHandLimit,
+        int ordersPerRound
 ) {
 }

@@ -1,7 +1,6 @@
 package engine.reduce.applier;
 
 import engine.event.Event;
-import engine.query.RoundQuery;
 import engine.state.Flow;
 import engine.state.Frame;
 import engine.state.GameState;
@@ -23,9 +22,6 @@ import org.pcollections.TreePVector;
  */
 final class PlanningApplier {
 
-    /** {@code RuleId.PLAN_BG_010}: each player places exactly four orders per round. */
-    private static final int ORDERS_PER_PLAYER = 4;
-
     private PlanningApplier() {
     }
 
@@ -33,33 +29,30 @@ final class PlanningApplier {
      * Records the placed {@link Order} and appends it to the top of {@code planet}'s stack in
      * {@code orderStacks} ({@code RuleId.PLAN_BG_050}/{@code RuleId.PLAN_BG_080}: new orders
      * always go on top, LIFO placement — a pure append, no height computation), and advances the
-     * {@code PlanningFrame}'s pending schedule ({@code RuleId.PLAN_BG_020}'s clockwise cycling).
-     * If the stack is empty, this is the round's first placement: pushes a fresh
-     * {@code PlanningFrame} whose {@code pending} is the full {@code seatingOrder × 4} schedule
-     * ({@code RuleId.PLAN_BG_010}), {@code seatingOrder} being {@code turnOrder} rotated to begin
-     * at {@code Flow.firstPlayer} ({@link engine.query.RoundQuery#seatingOrder}), minus the slot
-     * this placement just filled. If a
-     * {@code PlanningFrame} is already on top, the placer (already validated by {@code decide} as
-     * its {@code pending} head) is removed from it. This never pushes {@code Frame.ExecutionFrame}
-     * itself, even when {@code pending} ends up empty — {@code decide} is the one that judges "the
-     * round's last placement" and emits a separate {@code Event.ExecutionPhaseBegan} for
-     * {@link #applyExecutionPhaseBegan} to fold (docs/architecture.md §3.1); in real command processing
-     * that event is always folded immediately after this one, in the same command's event list.
+     * already-open {@code PlanningFrame}'s pending schedule ({@code RuleId.PLAN_BG_020}'s
+     * clockwise cycling) by removing the placer (already validated by {@code decide} as its {@code
+     * pending} head). A {@code Frame.PlanningFrame} is always already on top by the time this
+     * folds — either the previous round's {@code Event.PlanningPhaseBegan} pushed it, or (for the
+     * very first round of the game, until M6's real Setup lands) a test fixture stood in for that
+     * event directly ({@code engine.state.GameStateBuilder}'s own "M1 stand-in for real Setup"
+     * role) — so this never re-derives {@code RuleId.PLAN_BG_010}'s schedule itself the way it once
+     * did for an empty stack; that violation ({@code Applier} evaluating a rule instead of
+     * installing a fact {@code decide} computed) is exactly what M5.6 closed, promoting the
+     * schedule to {@code Catalog.ordersPerRound} and {@code Event.PlanningPhaseBegan.pending}. This
+     * never pushes {@code Frame.ExecutionFrame} itself, even when {@code pending} ends up empty —
+     * {@code decide} is the one that judges "the round's last placement" and emits a separate
+     * {@code Event.ExecutionPhaseBegan} for {@link #applyExecutionPhaseBegan} to fold
+     * (docs/architecture.md §3.1); in real command processing that event is always folded
+     * immediately after this one, in the same command's event list.
      */
     static GameState applyOrderPlaced(GameState state, Event.OrderPlaced event) {
         Flow flow = state.flow();
         PVector<Frame> stack = flow.stack();
-
-        PVector<PlayerId> pending;
-        if (stack.isEmpty()) {
-            pending = fullPlacementSchedule(RoundQuery.seatingOrder(state)).minus(0);
-        } else {
-            Frame.PlanningFrame frame = (Frame.PlanningFrame) stack.get(0);
-            pending = frame.pending().minus(0);
-        }
+        Frame.PlanningFrame frame = (Frame.PlanningFrame) stack.get(0);
+        PVector<PlayerId> pending = frame.pending().minus(0);
 
         Frame.PlanningFrame newFrame = new Frame.PlanningFrame(pending);
-        PVector<Frame> newStack = stack.isEmpty() ? stack.plus(0, newFrame) : stack.with(0, newFrame);
+        PVector<Frame> newStack = stack.with(0, newFrame);
 
         OrderId id = event.id();
         PlanetId planet = event.planet();
@@ -89,16 +82,5 @@ final class PlanningApplier {
         Frame executionFrame = new Frame.ExecutionFrame(event.firstPlayer(), Optional.empty());
         PVector<Frame> newStack = stack.isEmpty() ? stack.plus(0, executionFrame) : stack.with(0, executionFrame);
         return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
-    }
-
-    /** The flattened, repeating clockwise cycle of every placement in the round ({@code RuleId.PLAN_BG_020}). */
-    private static PVector<PlayerId> fullPlacementSchedule(PVector<PlayerId> seatingOrder) {
-        PVector<PlayerId> schedule = TreePVector.empty();
-        for (int cycle = 0; cycle < ORDERS_PER_PLAYER; cycle++) {
-            for (PlayerId player : seatingOrder) {
-                schedule = schedule.plus(player);
-            }
-        }
-        return schedule;
     }
 }

@@ -90,6 +90,25 @@ class RegroupingDeciderTest {
         return decided.events().subList(2, decided.events().size());
     }
 
+    /**
+     * Every fixture here seeds empty hands and draws no Event card this round, so M5.6's cascade
+     * continuation falls straight through Steps 8–10 the instant Step 7 lands on {@code
+     * PLAY_EVENT_CARDS}: nobody owes an Event-card turn or a Combat-card discard, so the round
+     * closes out immediately in the same {@code decide} call ({@code turnOrder} is {@code
+     * [KERRIGAN, RAYNOR]}, first player Kerrigan, so Raynor is next and the fresh round's schedule
+     * starts with him).
+     */
+    private static List<Event> withRoundClosing(List<Event> leading) {
+        List<Event> events = new java.util.ArrayList<>(leading);
+        events.add(new Event.RegroupingStepAdvanced(RegroupingStep.DISCARD_COMBAT_CARDS));
+        events.add(new Event.FirstPlayerPassed(RAYNOR));
+        events.add(new Event.PlanningPhaseBegan(RAYNOR, NEW_ROUND_SCHEDULE));
+        return events;
+    }
+
+    private static final org.pcollections.PVector<PlayerId> NEW_ROUND_SCHEDULE = TreePVector.from(List.of(
+            RAYNOR, KERRIGAN, RAYNOR, KERRIGAN, RAYNOR, KERRIGAN, RAYNOR, KERRIGAN));
+
     private static Catalog catalogWithResourceCards(ResourceCardId.AreaResourceCardId... ids) {
         Map<ResourceCardId.AreaResourceCardId, ResourceCardDef> defs = new LinkedHashMap<>();
         for (ResourceCardId.AreaResourceCardId id : ids) {
@@ -97,7 +116,7 @@ class RegroupingDeciderTest {
         }
         return new Catalog(
                 Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(),
-                Map.of(), defs, TreePVector.empty(), Map.of(), Map.of(), Map.of());
+                Map.of(), defs, TreePVector.empty(), Map.of(), Map.of(), Map.of(), 4);
     }
 
     /** {@code RuleId.REGR_BG_020}: a base sharing its area with an enemy unit is destroyed. */
@@ -111,7 +130,7 @@ class RegroupingDeciderTest {
                 .unit(raynorMarine, RAYNOR, CHAR, 0));
 
         assertEquals(
-                List.of(
+                withRoundClosing(List.of(
                         new Event.BaseDestroyed(KERRIGAN, kerriganBase),
                         new Event.RegroupingStepAdvanced(RegroupingStep.LOSE_RESOURCE_CARDS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_RESOURCE_CARDS),
@@ -120,7 +139,7 @@ class RegroupingDeciderTest {
                         new Event.ConquestPointsGained(RAYNOR, 1),
                         new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
                         new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
-                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS)),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS))),
                 cascadeTail(state));
     }
 
@@ -136,7 +155,7 @@ class RegroupingDeciderTest {
                 .transport(kerriganTransport, route));
 
         assertEquals(
-                List.of(
+                withRoundClosing(List.of(
                         new Event.TransportDestroyed(KERRIGAN, kerriganTransport),
                         new Event.RegroupingStepAdvanced(RegroupingStep.LOSE_RESOURCE_CARDS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_RESOURCE_CARDS),
@@ -144,7 +163,7 @@ class RegroupingDeciderTest {
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
                         new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
-                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS)),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS))),
                 cascadeTail(state));
     }
 
@@ -167,14 +186,14 @@ class RegroupingDeciderTest {
                 .resourceCard(tarsonisCard, KERRIGAN));
 
         assertEquals(
-                List.of(
+                withRoundClosing(List.of(
                         new Event.RegroupingStepAdvanced(RegroupingStep.LOSE_RESOURCE_CARDS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_RESOURCE_CARDS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.RETRIEVE_WORKERS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
                         new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
-                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS)),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS))),
                 cascadeTail(state));
     }
 
@@ -187,7 +206,7 @@ class RegroupingDeciderTest {
                 .resourceCard(card, KERRIGAN));
 
         assertEquals(
-                List.of(
+                withRoundClosing(List.of(
                         new Event.RegroupingStepAdvanced(RegroupingStep.LOSE_RESOURCE_CARDS),
                         new Event.ResourceCardLost(KERRIGAN, card),
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_RESOURCE_CARDS),
@@ -195,7 +214,7 @@ class RegroupingDeciderTest {
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
                         new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
-                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS)),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS))),
                 cascadeTail(state));
     }
 
@@ -217,7 +236,7 @@ class RegroupingDeciderTest {
                 .resourceCard(card, KERRIGAN));
 
         assertEquals(
-                List.of(
+                withRoundClosing(List.of(
                         new Event.RegroupingStepAdvanced(RegroupingStep.LOSE_RESOURCE_CARDS),
                         new Event.ResourceCardLost(KERRIGAN, card),
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_RESOURCE_CARDS),
@@ -225,7 +244,7 @@ class RegroupingDeciderTest {
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
                         new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
-                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS)),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS))),
                 cascadeTail(state));
     }
 
@@ -243,7 +262,7 @@ class RegroupingDeciderTest {
                 .resourceCard(area1, KERRIGAN));
 
         assertEquals(
-                List.of(
+                withRoundClosing(List.of(
                         new Event.RegroupingStepAdvanced(RegroupingStep.LOSE_RESOURCE_CARDS),
                         new Event.ResourceCardLost(KERRIGAN, area0),
                         new Event.ResourceCardLost(KERRIGAN, area1),
@@ -252,7 +271,7 @@ class RegroupingDeciderTest {
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
                         new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
-                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS)),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS))),
                 cascadeTail(state));
     }
 
@@ -268,7 +287,7 @@ class RegroupingDeciderTest {
                 .unit(raynorMarine, RAYNOR, TARSONIS, 0));
 
         assertEquals(
-                List.of(
+                withRoundClosing(List.of(
                         new Event.RegroupingStepAdvanced(RegroupingStep.LOSE_RESOURCE_CARDS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_RESOURCE_CARDS),
                         new Event.ResourceCardGained(RAYNOR, card),
@@ -276,7 +295,7 @@ class RegroupingDeciderTest {
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
                         new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
-                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS)),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS))),
                 cascadeTail(state));
     }
 
@@ -296,7 +315,7 @@ class RegroupingDeciderTest {
                 .base(kerriganBase, CHAR, 0));
 
         assertEquals(
-                List.of(
+                withRoundClosing(List.of(
                         new Event.RegroupingStepAdvanced(RegroupingStep.LOSE_RESOURCE_CARDS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_RESOURCE_CARDS),
                         new Event.ResourceCardGained(KERRIGAN, emptyAreaCard),
@@ -304,7 +323,7 @@ class RegroupingDeciderTest {
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
                         new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
-                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS)),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS))),
                 cascadeTail(state, catalog));
     }
 
@@ -321,14 +340,14 @@ class RegroupingDeciderTest {
                 .base(raynorBase, CHAR, 2));
 
         assertEquals(
-                List.of(
+                withRoundClosing(List.of(
                         new Event.RegroupingStepAdvanced(RegroupingStep.LOSE_RESOURCE_CARDS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_RESOURCE_CARDS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.RETRIEVE_WORKERS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
                         new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
-                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS)),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS))),
                 cascadeTail(state, catalog));
     }
 
@@ -343,7 +362,7 @@ class RegroupingDeciderTest {
         GameState state = withBoard(b -> b.planet(CHAR, 1).player(kerrigan));
 
         assertEquals(
-                List.of(
+                withRoundClosing(List.of(
                         new Event.RegroupingStepAdvanced(RegroupingStep.LOSE_RESOURCE_CARDS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_RESOURCE_CARDS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.RETRIEVE_WORKERS),
@@ -351,7 +370,7 @@ class RegroupingDeciderTest {
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
                         new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
-                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS)),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS))),
                 cascadeTail(state));
     }
 }

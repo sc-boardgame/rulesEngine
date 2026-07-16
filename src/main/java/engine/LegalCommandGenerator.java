@@ -16,6 +16,7 @@ import engine.reduce.decider.Decider;
 import engine.reduce.decider.Decider.DecideOutcome;
 import engine.state.BaseId;
 import engine.state.BuildStep;
+import engine.state.CardId;
 import engine.state.EventCardId;
 import engine.state.Frame;
 import engine.state.GameState;
@@ -33,9 +34,11 @@ import engine.state.UnitId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.pcollections.PVector;
 
 /**
@@ -95,6 +98,7 @@ final class LegalCommandGenerator {
         legal.addAll(legalDestroyTransports(state, player));
         legal.addAll(legalPlayEventCards(state, player));
         legal.addAll(legalDeclineEventCards(state, player));
+        legal.addAll(legalDiscardCombatCards(state, player));
         return legal;
     }
 
@@ -416,6 +420,33 @@ final class LegalCommandGenerator {
     /** {@code RuleId.REGR_BG_140}: tried unconditionally; {@code decide} refuses it if {@code player} holds a mandatory card. */
     private List<Command> legalDeclineEventCards(GameState state, PlayerId player) {
         Command candidate = new Command.DeclineEventCards(player);
+        return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided
+                ? List.of(candidate) : List.of();
+    }
+
+    /**
+     * {@code RuleId.REGR_BG_180}: like the five construction commands (see this class's {@code
+     * generate} javadoc), {@code Command.DiscardCombatCards}' own {@code cards} field is an
+     * unbounded choice — any subset of a player's hand — so only one canonical, non-exhaustive
+     * discard is offered per player still on the open {@code Frame.RegroupingFrame.owesDiscard}
+     * roster: his lowest-{@code CardId} cards, exactly as many as needed to reach his hand limit,
+     * never more.
+     */
+    private List<Command> legalDiscardCombatCards(GameState state, PlayerId player) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.RegroupingFrame frame)
+                || !frame.owesDiscard().contains(player)) {
+            return List.of();
+        }
+        Player p = state.players().get(player);
+        int limit = catalog.combatCardHandLimit().get(catalog.leaders().get(player).race());
+        int toDiscard = p.hand().size() - limit;
+        if (toDiscard <= 0) {
+            return List.of();
+        }
+        List<CardId> sortedHand = p.hand().stream().sorted(Comparator.comparingInt(CardId::index)).toList();
+        Set<CardId> cards = new LinkedHashSet<>(sortedHand.subList(0, toDiscard));
+        Command candidate = new Command.DiscardCombatCards(player, cards);
         return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided
                 ? List.of(candidate) : List.of();
     }

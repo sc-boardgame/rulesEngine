@@ -4,6 +4,7 @@ import engine.catalog.Cost;
 import engine.rules.RuleId;
 import engine.state.BaseId;
 import engine.state.BuildStep;
+import engine.state.CardId;
 import engine.state.EventCardId;
 import engine.state.OrderId;
 import engine.state.OrderType;
@@ -229,5 +230,21 @@ public sealed interface Rejection {
      * skipped in favor of another card).
      */
     record EndIsNearCardMustBePlayedFirst(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.DiscardCombatCards} submitted by a {@code player} not currently on the open
+     * {@code Frame.RegroupingFrame.owesDiscard} roster ({@code RuleId.REGR_BG_180}) — either his
+     * hand was never over his limit this round, or an earlier command already brought it back
+     * within it.
+     */
+    record NoDiscardOwed(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.DiscardCombatCards} named a {@code card} not currently in the acting player's
+     * hand ({@code RuleId.REGR_BG_180}: only cards actually held may be discarded).
+     */
+    record CardNotInHand(CardId card, RuleId rule) implements Rejection {
     }
 }

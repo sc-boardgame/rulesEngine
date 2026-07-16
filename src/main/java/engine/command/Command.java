@@ -4,6 +4,7 @@ import engine.catalog.BuildingDefId;
 import engine.catalog.ModuleDefId;
 import engine.catalog.UnitDefId;
 import engine.state.BaseId;
+import engine.state.CardId;
 import engine.state.EventCardId;
 import engine.state.OrderId;
 import engine.state.OrderType;
@@ -14,6 +15,7 @@ import engine.state.RouteId;
 import engine.state.TransportId;
 import engine.state.UnitId;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Player intent submitted to {@link engine.Engine#reduce} (docs/architecture.md §3). {@code
@@ -203,5 +205,17 @@ public sealed interface Command {
      * those must be played, never declined.
      */
     record DeclineEventCards(PlayerId player) implements Command {
+    }
+
+    /**
+     * Regrouping Step 9 ({@code RuleId.REGR_BG_180}): {@code player} discards {@code cards} — his
+     * own choice, from his current Combat-card hand — to his discard pile. Legal only while {@code
+     * player} is still on the open {@code Frame.RegroupingFrame.owesDiscard} roster (someone
+     * already at or under his hand limit has nothing to discard and isn't on it at all). May take
+     * more than one command to bring an especially large hand down to the limit — a player remains
+     * on the roster, and may submit this again, until his hand is at or under it; a single
+     * correctly-sized submission is the common case. {@code cards} may be empty (a legal no-op).
+     */
+    record DiscardCombatCards(PlayerId player, Set<CardId> cards) implements Command {
     }
 }

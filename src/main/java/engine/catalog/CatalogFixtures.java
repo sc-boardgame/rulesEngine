@@ -88,6 +88,9 @@ public final class CatalogFixtures {
     public static final EventCardId EVENT_CARD_END_IS_NEAR = new EventCardId(2);
     public static final EventCardId EVENT_CARD_END_DRAWS_NEAR = new EventCardId(3);
 
+    /** {@code RuleId.PLAN_BG_010}: four orders per player per round, constant across BG/BW. */
+    public static final int ORDERS_PER_ROUND = 4;
+
     private CatalogFixtures() {
     }
 
@@ -127,7 +130,8 @@ public final class CatalogFixtures {
                 permanentResources(),
                 leaders(),
                 eventCards(),
-                combatCardHandLimit()
+                combatCardHandLimit(),
+                ORDERS_PER_ROUND
         );
     }
 

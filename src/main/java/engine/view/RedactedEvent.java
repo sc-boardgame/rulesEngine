@@ -6,6 +6,7 @@ import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.state.BaseId;
 import engine.state.BuildStep;
 import engine.state.BuildingType;
+import engine.state.CardId;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
 import engine.state.OrderType;
@@ -19,6 +20,7 @@ import engine.state.UnitId;
 import engine.state.VictoryKind;
 import java.util.Map;
 import org.pcollections.PSet;
+import org.pcollections.PVector;
 
 /**
  * The redacted, client-facing shape of an {@link engine.event.Event} — what a specific viewer is
@@ -190,5 +192,25 @@ public sealed interface RedactedEvent {
 
     /** {@code REGR-BG-140}: a player's leftover, unexecuted Event cards are revealed to everyone when discarded. */
     record EventCardsDiscardedUnexecuted(PlayerId player, PSet<EventCardId> cards) implements RedactedEvent {
+    }
+
+    /** {@code REGR-BG-180}: a hand exceeding the printed limit is always public. */
+    record HandLimitExceeded(PlayerId player) implements RedactedEvent {
+    }
+
+    /** {@code REGR-BG-180}: discarding Combat cards to a discard pile is always public. */
+    record CombatCardsDiscarded(PlayerId player, PSet<CardId> cards) implements RedactedEvent {
+    }
+
+    /** {@code REGR-BG-180}: a hand returning to at or under the limit is always public. */
+    record HandLimitSatisfied(PlayerId player) implements RedactedEvent {
+    }
+
+    /** {@code REGR-BG-190}: passing the first player token is always public. */
+    record FirstPlayerPassed(PlayerId next) implements RedactedEvent {
+    }
+
+    /** {@code PLAN-BG-010}/{@code RND-BG-020}: a fresh round's Planning Phase beginning is always public. */
+    record PlanningPhaseBegan(PlayerId firstPlayer, PVector<PlayerId> pending) implements RedactedEvent {
     }
 }

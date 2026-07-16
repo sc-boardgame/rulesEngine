@@ -3,6 +3,7 @@ package engine.reduce.decider;
 import engine.catalog.Catalog;
 import engine.catalog.EventCardDef;
 import engine.catalog.EventCardKind;
+import engine.catalog.Race;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
@@ -15,9 +16,11 @@ import engine.query.WinQuery;
 import engine.reduce.applier.Applier;
 import engine.rules.RuleId;
 import engine.state.Base;
+import engine.state.CardId;
 import engine.state.EventCard;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
+import engine.state.Flow;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.PlanetId;
@@ -36,15 +39,20 @@ import java.util.Optional;
 import java.util.Set;
 import org.pcollections.HashTreePSet;
 import org.pcollections.PSet;
+import org.pcollections.PVector;
 
 /**
  * Regrouping-Phase rule evaluation ({@code REGR-BG-*}): Steps 1–4's automatic destroy/lose/gain/
  * retrieve cascade (M5.3), Steps 5–7's conquest-point/Normal-Victory/Special-Victory-stub cascade
  * (M5.4) — the first real use of docs/architecture.md §3.1's predicted cascade seam applied to a
  * fixed step *sequence* rather than {@code Decider.resolveObstruction}'s own repeated single check
- * — plus Step 8's private reveal cascade and its command-driven "play or decline" turn cycle
- * (M5.5). See {@code engine.reduce.applier.RegroupingApplier} for the mechanical fold these events
- * install.
+ * — Step 8's private reveal cascade and its command-driven "play or decline" turn cycle (M5.5),
+ * and Step 9's hand-limit assessment/discard cycle plus Step 10's round-closing first-player pass
+ * (M5.6, {@link #resolveStepConclusions}) — the continuation {@code Decider}'s cascade seam folds
+ * in once Step 8 (and then Step 9) genuinely has nothing left pending, closing the round loop
+ * {@link #resolveSteps1Through7} itself falls straight through to when nobody drew any Event card
+ * at all this round. See {@code engine.reduce.applier.RegroupingApplier} for the mechanical fold
+ * these events install.
  */
 final class RegroupingDecider {
 
@@ -155,6 +163,155 @@ final class RegroupingDecider {
             }
         }
         return events;
+    }
+
+    /**
+     * {@code Decider}'s cascade seam calls this after every command, once its own events (and any
+     * {@code resolveObstruction}/Steps-1-through-7 cascade) have already folded — a cheap no-op
+     * unless the resulting state is genuinely at rest at exactly one of two junctures. First: Step
+     * 8 concluded ({@code EventCardTurnQuery.currentPlayer} empty — either everyone's turn there
+     * has run out, or nobody drew any Event card at all this round, the case {@link
+     * #resolveSteps1Through7} itself falls into immediately) — advances to {@code
+     * RegroupingStep.DISCARD_COMBAT_CARDS} and folds in Step 9's opening hand-limit assessment
+     * ({@code RuleId.REGR_BG_180}). Second (checked against whatever state the first branch just
+     * produced, so a Step-9-roster-already-empty result falls through to it in the same call): Step
+     * 9 concluded ({@code Frame.RegroupingFrame.owesDiscard} empty — either nobody's hand exceeded
+     * their limit, or the last {@code Command.DiscardCombatCards} just satisfied the final player
+     * on the roster) — folds in Step 10's first-player pass and the next round's {@code
+     * Event.PlanningPhaseBegan} ({@code RuleId.REGR_BG_190}). Mirrors {@code
+     * Decider.resolveObstruction}'s own "checked once, cheap no-op otherwise" seam philosophy.
+     */
+    static List<Event> resolveStepConclusions(GameState state, Catalog catalog) {
+        List<Event> events = new ArrayList<>();
+        GameState current = state;
+
+        PVector<Frame> stack = current.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.RegroupingFrame frame)) {
+            return events;
+        }
+
+        if (frame.step() == RegroupingStep.PLAY_EVENT_CARDS
+                && EventCardTurnQuery.currentPlayer(current).isEmpty()) {
+            Event advanceToStep9 = new Event.RegroupingStepAdvanced(RegroupingStep.DISCARD_COMBAT_CARDS);
+            events.add(advanceToStep9);
+            current = Applier.apply(current, advanceToStep9);
+
+            List<Event> assessed = assessHandLimits(current, catalog);
+            events.addAll(assessed);
+            current = Applier.applyAll(current, assessed);
+        }
+
+        PVector<Frame> stackAfterStep8 = current.flow().stack();
+        if (!stackAfterStep8.isEmpty()
+                && stackAfterStep8.get(0) instanceof Frame.RegroupingFrame frameAtStep9
+                && frameAtStep9.step() == RegroupingStep.DISCARD_COMBAT_CARDS
+                && frameAtStep9.owesDiscard().isEmpty()) {
+            events.addAll(resolveStep10(current, catalog));
+        }
+
+        return events;
+    }
+
+    /**
+     * Step 9 opens ({@code RuleId.REGR_BG_180}): every player (seating order) whose Combat-card
+     * hand exceeds his faction's hand limit ({@code Catalog.combatCardHandLimit}, keyed by {@code
+     * Faction.race()}) is added to the fresh {@code Frame.RegroupingFrame.owesDiscard} roster —
+     * skipped entirely for a player with an empty hand (never over any limit), the same no-op-skip
+     * precedent {@link #retrieveWorkers} already establishes; this also sidesteps a {@code
+     * Catalog.leaders()} lookup a player with nothing to check never needs.
+     */
+    private static List<Event> assessHandLimits(GameState state, Catalog catalog) {
+        List<Event> events = new ArrayList<>();
+        for (PlayerId playerId : RoundQuery.seatingOrder(state)) {
+            Player player = state.players().get(playerId);
+            if (player.hand().isEmpty()) {
+                continue;
+            }
+            Race race = catalog.leaders().get(playerId).race();
+            int limit = catalog.combatCardHandLimit().get(race);
+            if (player.hand().size() > limit) {
+                events.add(new Event.HandLimitExceeded(playerId));
+            }
+        }
+        return events;
+    }
+
+    /**
+     * Step 10 ({@code RuleId.REGR_BG_190}): the first player token passes to whoever follows the
+     * current {@code Flow.firstPlayer} in {@code Flow.turnOrder}, and the next round's Planning
+     * Phase opens in the same beat ({@code RuleId.PLAN_BG_010}/{@code RuleId.RND_BG_020}) — {@code
+     * decide} computes both the next first player and the fresh round's full placement schedule
+     * ({@code RoundQuery.seatingOrder}, rotated to the new first player, cycled {@code
+     * Catalog.ordersPerRound} times), so {@code Applier} only ever installs them, closing the
+     * standing gap {@code docs/implementation-plan.md}'s M5 entry flagged.
+     */
+    private static List<Event> resolveStep10(GameState state, Catalog catalog) {
+        Flow flow = state.flow();
+        PVector<PlayerId> turnOrder = flow.turnOrder();
+        int currentIndex = turnOrder.indexOf(flow.firstPlayer());
+        PlayerId next = turnOrder.get((currentIndex + 1) % turnOrder.size());
+
+        Event.FirstPlayerPassed passed = new Event.FirstPlayerPassed(next);
+        GameState afterPass = Applier.apply(state, passed);
+        PVector<PlayerId> pending =
+                RoundQuery.fullPlacementSchedule(RoundQuery.seatingOrder(afterPass), catalog.ordersPerRound());
+        Event.PlanningPhaseBegan began = new Event.PlanningPhaseBegan(next, pending);
+
+        return List.of(passed, began);
+    }
+
+    /**
+     * {@code Command.DiscardCombatCards} ({@code RuleId.REGR_BG_180}): {@code command.player()} —
+     * still on the open {@code Frame.RegroupingFrame.owesDiscard} roster — discards {@code
+     * command.cards()} (a subset of his current hand) to his discard pile. {@code decide} checks
+     * his resulting hand size against his faction's limit right here (a rule evaluation, never
+     * {@code Applier}'s job) and emits {@code Event.HandLimitSatisfied} alongside the discard
+     * whenever that brings him back to it — he may otherwise still owe a further command.
+     */
+    static Decider.DecideOutcome decideDiscardCombatCards(GameState state, Catalog catalog, Command.DiscardCombatCards command) {
+        Optional<Rejection> precondition = step9Precondition(state, command.player());
+        if (precondition.isPresent()) {
+            return new Decider.DecideOutcome.Refused(precondition.get());
+        }
+        Player player = state.players().get(command.player());
+        for (CardId card : command.cards()) {
+            if (!player.hand().contains(card)) {
+                return new Decider.DecideOutcome.Refused(new Rejection.CardNotInHand(card, RuleId.REGR_BG_180));
+            }
+        }
+
+        List<Event> events = new ArrayList<>();
+        if (!command.cards().isEmpty()) {
+            events.add(new Event.CombatCardsDiscarded(command.player(), HashTreePSet.from(command.cards())));
+        }
+
+        int newHandSize = player.hand().size() - command.cards().size();
+        Race race = catalog.leaders().get(command.player()).race();
+        int limit = catalog.combatCardHandLimit().get(race);
+        if (newHandSize <= limit) {
+            events.add(new Event.HandLimitSatisfied(command.player()));
+        }
+
+        return new Decider.DecideOutcome.Decided(events);
+    }
+
+    /**
+     * The shared precondition {@code Command.DiscardCombatCards} needs: a {@code
+     * Frame.RegroupingFrame} at {@code RegroupingStep.DISCARD_COMBAT_CARDS} must be open ({@code
+     * Rejection.WrongPhase}, {@code RuleId.RND_BG_050}), and {@code player} must still be on its
+     * {@code owesDiscard} roster ({@code Rejection.NoDiscardOwed} otherwise — either his hand was
+     * never over his limit this round, or an earlier command already brought it back within it).
+     */
+    private static Optional<Rejection> step9Precondition(GameState state, PlayerId player) {
+        var stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.RegroupingFrame regroupingFrame)
+                || regroupingFrame.step() != RegroupingStep.DISCARD_COMBAT_CARDS) {
+            return Optional.of(new Rejection.WrongPhase(RuleId.RND_BG_050));
+        }
+        if (!regroupingFrame.owesDiscard().contains(player)) {
+            return Optional.of(new Rejection.NoDiscardOwed(RuleId.REGR_BG_180));
+        }
+        return Optional.empty();
     }
 
     /**

@@ -68,7 +68,7 @@ class RegroupingDeciderStepEightTest {
                 base.cards(), base.units(), base.planets(), base.normalOrderTokenCounts(),
                 base.specialOrderTokenCounts(), base.buildings(), base.workers(), base.transports(), base.bases(),
                 base.modules(), base.resourceCards(), base.permanentResources(), base.leaders(), defs,
-                base.combatCardHandLimit());
+                base.combatCardHandLimit(), base.ordersPerRound());
     }
 
     /**
@@ -155,8 +155,17 @@ class RegroupingDeciderStepEightTest {
 
         DecideOutcome.Decided tassadarDecided = assertInstanceOf(DecideOutcome.Decided.class,
                 Decider.decide(afterRaynor, catalog, new Command.DeclineEventCards(TASSADAR)));
+        // Everyone's hand here is empty (the player() helper), so M5.6's cascade continuation
+        // falls straight through Steps 9/10 the instant Tassadar's decline closes out Step 8:
+        // turnOrder is [KERRIGAN, RAYNOR, TASSADAR], first player Kerrigan, so Raynor is next.
         assertEquals(
-                List.of(new Event.EventCardsDiscardedUnexecuted(TASSADAR, HashTreePSet.singleton(tassadarCard))),
+                List.of(
+                        new Event.EventCardsDiscardedUnexecuted(TASSADAR, HashTreePSet.singleton(tassadarCard)),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.DISCARD_COMBAT_CARDS),
+                        new Event.FirstPlayerPassed(RAYNOR),
+                        new Event.PlanningPhaseBegan(RAYNOR, TreePVector.from(List.of(
+                                RAYNOR, TASSADAR, KERRIGAN, RAYNOR, TASSADAR, KERRIGAN,
+                                RAYNOR, TASSADAR, KERRIGAN, RAYNOR, TASSADAR, KERRIGAN)))),
                 tassadarDecided.events());
         GameState afterTassadar = Applier.applyAll(afterRaynor, tassadarDecided.events());
         assertEquals(Optional.empty(), EventCardTurnQuery.currentPlayer(afterTassadar));
@@ -246,15 +255,24 @@ class RegroupingDeciderStepEightTest {
         assertEquals(RuleId.REGR_BG_140, rejection.rule());
     }
 
-    /** {@code RuleId.REGR_BG_140}: refused once every player's Step 8 turn has concluded. */
+    /**
+     * {@code RuleId.REGR_BG_140}: refused once every player's Step 8 turn has concluded — built
+     * directly at that juncture (nobody holding a {@code Revealed} card at all) rather than reached
+     * by actually playing through Step 8 via {@code Decider.decide}: since M5.6, the instant the
+     * last such turn concludes for real, the cascade continuation falls straight through to Steps
+     * 9/10 and pops the {@code Frame.RegroupingFrame} entirely, so this exact precondition-refusal
+     * state is only reachable as a hand-built fixture, never as a real post-command result.
+     */
     @Test
     void noEventCardTurnPendingOnceEveryPlayersTurnHasConcluded() {
-        GameState state = GameStateFixtures.twoPlayerRegroupingStepEight();
-        GameState afterDecline = Applier.applyAll(state, assertInstanceOf(DecideOutcome.Decided.class,
-                Decider.decide(state, CatalogFixtures.m1Stub(), new Command.DeclineEventCards(KERRIGAN))).events());
+        GameState state = new GameStateBuilder()
+                .firstPlayer(KERRIGAN)
+                .turnOrder(KERRIGAN, RAYNOR)
+                .player(player(KERRIGAN)).player(player(RAYNOR))
+                .stack(new Frame.RegroupingFrame(RegroupingStep.PLAY_EVENT_CARDS))
+                .build();
 
-        DecideOutcome outcome = Decider.decide(
-                afterDecline, CatalogFixtures.m1Stub(), new Command.DeclineEventCards(RAYNOR));
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.DeclineEventCards(RAYNOR));
 
         Rejection.NoEventCardTurnPending rejection = assertInstanceOf(Rejection.NoEventCardTurnPending.class,
                 assertInstanceOf(DecideOutcome.Refused.class, outcome).rejection());

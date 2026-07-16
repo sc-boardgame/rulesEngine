@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 8,
+  "schemaVersion": 9,
   "cards": [
     {
       "kind": "CombatCard",
@@ -818,5 +818,6 @@
       "id": "ZERG",
       "value": 6
     }
-  ]
+  ],
+  "ordersPerRound": 4
 }

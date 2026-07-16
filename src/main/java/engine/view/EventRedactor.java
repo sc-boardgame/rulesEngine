@@ -32,7 +32,11 @@ import org.pcollections.HashTreePSet;
  * ResourceCardLost}/{@code ResourceCardGained}/{@code WorkersRetrieved} — a Resource card changing
  * hands and workers returning to a pool are both physically visible on the board, the same
  * treatment the destroy events above get. Nor do M5.4's {@code ConquestPointsGained}/{@code
- * GameEnded} — conquest points and how/who a game ends are both always public.
+ * GameEnded} — conquest points and how/who a game ends are both always public. Nor do M5.6's
+ * {@code HandLimitExceeded}/{@code CombatCardsDiscarded}/{@code HandLimitSatisfied}/{@code
+ * FirstPlayerPassed}/{@code PlanningPhaseBegan} — a hand limit, a Combat card moving to a discard
+ * pile, the first-player token passing, and a new round's Planning Phase beginning are all always
+ * public, the same treatment every other physically-visible or phase-transition event above gets.
  */
 public final class EventRedactor {
 
@@ -91,6 +95,13 @@ public final class EventRedactor {
                     executed.player(), executed.card(), executed.resultLocation());
             case Event.EventCardsDiscardedUnexecuted discarded -> new RedactedEvent.EventCardsDiscardedUnexecuted(
                     discarded.player(), discarded.cards());
+            case Event.HandLimitExceeded exceeded -> new RedactedEvent.HandLimitExceeded(exceeded.player());
+            case Event.CombatCardsDiscarded discarded -> new RedactedEvent.CombatCardsDiscarded(
+                    discarded.player(), discarded.cards());
+            case Event.HandLimitSatisfied satisfied -> new RedactedEvent.HandLimitSatisfied(satisfied.player());
+            case Event.FirstPlayerPassed passed -> new RedactedEvent.FirstPlayerPassed(passed.next());
+            case Event.PlanningPhaseBegan began -> new RedactedEvent.PlanningPhaseBegan(
+                    began.firstPlayer(), began.pending());
         };
     }
 }

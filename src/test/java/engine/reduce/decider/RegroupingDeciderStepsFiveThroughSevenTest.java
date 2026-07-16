@@ -81,6 +81,21 @@ class RegroupingDeciderStepsFiveThroughSevenTest {
         return events.subList(index, events.size());
     }
 
+    /**
+     * Both fixtures reaching Step 8 here seed empty hands and draw no Event card, so M5.6's
+     * cascade continuation falls straight through Steps 8–10 the instant Step 7 lands on {@code
+     * PLAY_EVENT_CARDS} — {@code turnOrder} is {@code [KERRIGAN, RAYNOR]}, first player Kerrigan,
+     * so Raynor is next and the fresh round's schedule starts with him.
+     */
+    private static List<Event> withRoundClosing(List<Event> leading) {
+        List<Event> events = new java.util.ArrayList<>(leading);
+        events.add(new Event.RegroupingStepAdvanced(RegroupingStep.DISCARD_COMBAT_CARDS));
+        events.add(new Event.FirstPlayerPassed(RAYNOR));
+        events.add(new Event.PlanningPhaseBegan(RAYNOR, TreePVector.from(List.of(
+                RAYNOR, KERRIGAN, RAYNOR, KERRIGAN, RAYNOR, KERRIGAN, RAYNOR, KERRIGAN))));
+        return events;
+    }
+
     /** {@code RuleId.REGR_BG_110}: a player's conquest-point gain sums every controlled area, across planets. */
     @Test
     void conquestPointsGainedSumsEveryControlledAreaAcrossPlanets() {
@@ -93,12 +108,12 @@ class RegroupingDeciderStepsFiveThroughSevenTest {
                 .base(new BaseId(KERRIGAN, 2), TARSONIS, 3));
 
         assertEquals(
-                List.of(
+                withRoundClosing(List.of(
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
                         new Event.ConquestPointsGained(KERRIGAN, 5),
                         new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
                         new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
-                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS)),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS))),
                 stepsFiveOnward(state));
     }
 
@@ -145,11 +160,11 @@ class RegroupingDeciderStepsFiveThroughSevenTest {
         GameState state = withBoard(List.of(KERRIGAN, RAYNOR), List.of(player(KERRIGAN, 0), player(RAYNOR, 0)), b -> { });
 
         assertEquals(
-                List.of(
+                withRoundClosing(List.of(
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
                         new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
-                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS)),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS))),
                 stepsFiveOnward(state));
     }
 }

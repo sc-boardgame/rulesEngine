@@ -2,6 +2,7 @@ package engine.state;
 
 import java.io.Serializable;
 import java.util.Optional;
+import org.pcollections.HashTreePSet;
 import org.pcollections.PSet;
 import org.pcollections.PVector;
 
@@ -95,11 +96,19 @@ public sealed interface Frame extends Serializable {
      * ({@code engine.query.EventCardTurnQuery#currentPlayer}) — fully derivable from {@code
      * GameState.eventCards()} alone, the same "derive, don't materialize" reasoning that already
      * keeps {@code ExecutionFrame} from storing a full turn-order vector. Step 9's hand-limit
-     * discard roster (M5.6) is expected to need a real stored field, since "who still owes a
-     * discard" is not recoverable from any other state once a player's hand already sits under
-     * his limit.
+     * discard roster ({@code owesDiscard}, M5.6) is the one exception: unlike Step 8's turn
+     * cursor, "who still owes a discard" is not recoverable from any other state once a player's
+     * hand already sits at or under his limit — {@code RegroupingDecider} computes the roster once
+     * (per {@code Catalog.combatCardHandLimit}) the instant Step 9 opens, and it can only ever
+     * shrink from there ({@code Command.DiscardCombatCards}/{@code Event.HandLimitSatisfied}).
+     * Meaningless (always empty) at every other step; the single-argument constructor below is the
+     * convenience every caller outside Step 9 itself uses.
      */
-    record RegroupingFrame(RegroupingStep step) implements Frame {
+    record RegroupingFrame(RegroupingStep step, PSet<PlayerId> owesDiscard) implements Frame {
+
+        public RegroupingFrame(RegroupingStep step) {
+            this(step, HashTreePSet.empty());
+        }
     }
 
     /**

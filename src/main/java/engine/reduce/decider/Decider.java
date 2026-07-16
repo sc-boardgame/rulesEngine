@@ -100,6 +100,7 @@ public final class Decider {
             case Command.DestroyTransport destroy -> decideDestroyTransport(state, destroy);
             case Command.PlayEventCard play -> RegroupingDecider.decidePlayEventCard(state, catalog, play);
             case Command.DeclineEventCards decline -> RegroupingDecider.decideDeclineEventCards(state, catalog, decline);
+            case Command.DiscardCombatCards discard -> RegroupingDecider.decideDiscardCombatCards(state, catalog, discard);
         };
     }
 
@@ -140,24 +141,33 @@ public final class Decider {
     }
 
     /**
-     * {@code RuleId.REGR_BG_010}'s Steps 1–7: once {@code events} (already folded through {@link
-     * #resolveObstruction}) leave the flow stack's top frame as a fresh {@code
-     * Frame.RegroupingFrame} still at its very first step ({@code
+     * {@code RuleId.REGR_BG_010}'s full ten-step cascade, in two parts. First: once {@code events}
+     * (already folded through {@link #resolveObstruction}) leave the flow stack's top frame as a
+     * fresh {@code Frame.RegroupingFrame} still at its very first step ({@code
      * RegroupingStep.DESTROY_BASES_AND_TRANSPORTS} — the one moment this is true, since {@code
      * RegroupingDecider}'s own cascade always advances past it before returning), folds {@code
-     * RegroupingDecider.resolveSteps1Through7} in and appends its events. A no-op otherwise (mid-
-     * Build, mid-Execution, or any other frame shape), the same guarded-seam shape {@code
-     * resolveObstruction} uses for its own Execution-Phase-only check.
+     * RegroupingDecider.resolveSteps1Through7} in. Second — unconditionally, regardless of whether
+     * the first part just ran — folds {@code RegroupingDecider.resolveStepConclusions}, which
+     * itself is a cheap no-op unless the state is genuinely at rest at Step 8's or Step 9's own
+     * conclusion (M5.6): this is what lets Steps 9/10 fire the instant Step 8 has nothing left
+     * pending (whether that's because the first part's own Step 8 opening act drew no cards for
+     * anyone this round, or because a later {@code Command.PlayEventCard}/{@code
+     * Command.DeclineEventCards}/{@code Command.DiscardCombatCards} just closed out the last
+     * player's turn there). A no-op otherwise (mid-Build, mid-Execution, or any other frame shape),
+     * the same guarded-seam shape {@code resolveObstruction} uses for its own Execution-Phase-only
+     * check.
      */
     private static List<Event> resolveRegroupingCascade(GameState preState, Catalog catalog, List<Event> events) {
-        GameState state = Applier.applyAll(preState, events);
-        PVector<Frame> stack = state.flow().stack();
-        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.RegroupingFrame regroupingFrame)
-                || regroupingFrame.step() != RegroupingStep.DESTROY_BASES_AND_TRANSPORTS) {
-            return events;
-        }
         List<Event> result = new ArrayList<>(events);
-        result.addAll(RegroupingDecider.resolveSteps1Through7(state, catalog));
+        GameState state = Applier.applyAll(preState, events);
+        if (!state.flow().stack().isEmpty()
+                && state.flow().stack().get(0) instanceof Frame.RegroupingFrame regroupingFrame
+                && regroupingFrame.step() == RegroupingStep.DESTROY_BASES_AND_TRANSPORTS) {
+            List<Event> steps1Through7 = RegroupingDecider.resolveSteps1Through7(state, catalog);
+            result.addAll(steps1Through7);
+            state = Applier.applyAll(state, steps1Through7);
+        }
+        result.addAll(RegroupingDecider.resolveStepConclusions(state, catalog));
         return result;
     }
 

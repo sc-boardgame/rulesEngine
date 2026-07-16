@@ -4,6 +4,7 @@ import engine.event.Event;
 import engine.state.Base;
 import engine.state.BaseId;
 import engine.state.BuildingType;
+import engine.state.CardId;
 import engine.state.EventCard;
 import engine.state.EventCardId;
 import engine.state.Flow;
@@ -24,6 +25,7 @@ import engine.state.UnitId;
 import engine.state.WorkerPool;
 import java.util.List;
 import org.pcollections.PMap;
+import org.pcollections.PSet;
 import org.pcollections.PVector;
 
 /**
@@ -93,6 +95,11 @@ public final class Applier {
             case Event.EventCardExecuted executed -> RegroupingApplier.applyEventCardExecuted(state, executed);
             case Event.EventCardsDiscardedUnexecuted discarded ->
                     RegroupingApplier.applyEventCardsDiscardedUnexecuted(state, discarded);
+            case Event.HandLimitExceeded exceeded -> RegroupingApplier.applyHandLimitExceeded(state, exceeded);
+            case Event.CombatCardsDiscarded discarded -> RegroupingApplier.applyCombatCardsDiscarded(state, discarded);
+            case Event.HandLimitSatisfied satisfied -> RegroupingApplier.applyHandLimitSatisfied(state, satisfied);
+            case Event.FirstPlayerPassed passed -> RegroupingApplier.applyFirstPlayerPassed(state, passed);
+            case Event.PlanningPhaseBegan began -> RegroupingApplier.applyPlanningPhaseBegan(state, began);
         };
     }
 
@@ -297,6 +304,21 @@ public final class Applier {
                 player.combatCardDrawPile(),
                 player.hand(),
                 player.discardPile(),
+                player.technologyDeck(),
+                player.playAreaTechnologies());
+    }
+
+    /** {@code RuleId.REGR_BG_180}: installs a new hand/discard-pile pair, e.g. after a Combat-card discard. */
+    static Player withHandAndDiscardPile(Player player, PSet<CardId> hand, PSet<CardId> discardPile) {
+        return new Player(
+                player.id(),
+                player.conquestPoints(),
+                player.workerPool(),
+                player.buildingLevels(),
+                player.moduleCounts(),
+                player.combatCardDrawPile(),
+                hand,
+                discardPile,
                 player.technologyDeck(),
                 player.playAreaTechnologies());
     }

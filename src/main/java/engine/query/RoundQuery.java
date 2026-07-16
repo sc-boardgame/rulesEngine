@@ -34,4 +34,24 @@ public final class RoundQuery {
         }
         return rotated;
     }
+
+    /**
+     * {@code RuleId.PLAN_BG_010}/{@code RuleId.PLAN_BG_020}: the flattened, repeating clockwise
+     * cycle of every placement a round has — {@code seatingOrder} repeated {@code ordersPerRound}
+     * times. Not a rule-evaluating read (no legality judgment, just a repeated index walk over
+     * already-given values), so — like {@link #seatingOrder} itself — it's safe to call from both
+     * {@code Decider} (Step 10's fresh-round schedule) and test fixtures standing in for real Setup
+     * (docs/architecture.md's "apply is a mechanical fold" property only forbids rule-evaluating
+     * query calls from {@code apply}, and this milestone's fix means {@code Applier} itself never
+     * calls this at all).
+     */
+    public static PVector<PlayerId> fullPlacementSchedule(PVector<PlayerId> seatingOrder, int ordersPerRound) {
+        PVector<PlayerId> schedule = TreePVector.empty();
+        for (int cycle = 0; cycle < ordersPerRound; cycle++) {
+            for (PlayerId player : seatingOrder) {
+                schedule = schedule.plus(player);
+            }
+        }
+        return schedule;
+    }
 }

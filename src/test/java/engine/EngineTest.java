@@ -13,8 +13,10 @@ import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.rules.RuleId;
+import engine.query.RoundQuery;
 import engine.state.BaseId;
 import engine.state.BuildStep;
+import engine.state.CardId;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
 import engine.state.Frame;
@@ -260,15 +262,60 @@ class EngineTest {
                 .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0)
                 .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR)
                 .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 1), GameStateFixtures.CHAR)
+                .stack(new Frame.PlanningFrame(TreePVector.singleton(GameStateFixtures.KERRIGAN)))
                 .build();
 
         List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
 
+        assertTrue(offered.stream().anyMatch(command ->
+                        command instanceof Command.PlaceOrder place && place.type() == OrderType.MOBILIZE),
+                "Mobilize must still be offered: " + offered);
         assertTrue(offered.stream().noneMatch(command ->
                         command instanceof Command.PlaceOrder place && place.type() == OrderType.BUILD),
                 "Build must not be offered once both of Kerrigan's Build tokens are placed: " + offered);
         assertInstanceOf(ReduceResult.Refused.class, engine.reduce(state,
                 new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.CHAR)));
+    }
+
+    /**
+     * {@code RuleId.REGR_BG_180}: {@code legalCommands} offers {@code Command.DiscardCombatCards}
+     * only for a player still on the open {@code Frame.RegroupingFrame.owesDiscard} roster — never
+     * for one who never owed a discard at all.
+     */
+    @Test
+    void discardCombatCardsIsOfferedOnlyForAPlayerWhoStillOwesOne() {
+        PlayerId kerrigan = GameStateFixtures.KERRIGAN;
+        PlayerId raynor = GameStateFixtures.RAYNOR;
+        Player kerriganPlayer = new Player(
+                kerrigan, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
+                HashTreePSet.from(List.of(
+                        new CardId(1), new CardId(2), new CardId(3), new CardId(4),
+                        new CardId(5), new CardId(6), new CardId(7))),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+        Player raynorPlayer = new Player(
+                raynor, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+        GameState state = new GameStateBuilder()
+                .firstPlayer(kerrigan)
+                .turnOrder(kerrigan, raynor)
+                .player(kerriganPlayer)
+                .player(raynorPlayer)
+                .stack(new Frame.RegroupingFrame(RegroupingStep.DISCARD_COMBAT_CARDS, HashTreePSet.singleton(kerrigan)))
+                .build();
+
+        List<Command> kerriganOffered = engine.legalCommands(state, kerrigan);
+        assertTrue(kerriganOffered.stream().anyMatch(c -> c instanceof Command.DiscardCombatCards),
+                "Kerrigan still owes a discard: " + kerriganOffered);
+        for (Command command : kerriganOffered) {
+            assertInstanceOf(ReduceResult.Reduced.class, engine.reduce(state, command),
+                    "every command legalCommands offers must be accepted by reduce");
+        }
+
+        List<Command> raynorOffered = engine.legalCommands(state, raynor);
+        assertTrue(raynorOffered.stream().noneMatch(c -> c instanceof Command.DiscardCombatCards),
+                "Raynor never owed a discard: " + raynorOffered);
     }
 
     @Test
@@ -284,10 +331,11 @@ class EngineTest {
     }
 
     /**
-     * M5.5's new state shape: {@code EventCardLocation.Revealed} — round-tripped directly (not via
-     * {@code reduce}, since nothing yet drives a real game to Regrouping Step 8 through commands
-     * alone), per CLAUDE.md's "every new state shape gets a round-trip test in the same milestone
-     * that introduces it."
+     * M5.5's new state shape: {@code EventCardLocation.Revealed} — round-tripped directly against a
+     * hand-built fixture (simpler than driving a real game to Regrouping Step 8 through commands,
+     * which {@link #aFullRoundClosesOutAndOpensTheNextRoundsPlanningPhase()} does separately, for a
+     * different reason), per CLAUDE.md's "every new state shape gets a round-trip test in the same
+     * milestone that introduces it."
      */
     @Test
     void stateWithARevealedEventCardStaysSerializableAndReloadable() {
@@ -415,6 +463,137 @@ class EngineTest {
     }
 
     /**
+     * {@code docs/implementation-plan.md}'s M5 exit criterion, end to end through the real facade
+     * and no other: a full base-game, no-combat round — Planning's eight placements, Execution's
+     * eight turns (one via the Event-card option, so Step 8 has a real card to resolve), and
+     * Regrouping's automatic Steps 1–7 plus its two remaining interactive steps — closes out via
+     * commands alone and opens the next round's Planning Phase, first player rotated ({@code
+     * RuleId.REGR_BG_190}) and Kerrigan's seeded seven-card hand (one over Zerg's six-card limit)
+     * brought back within it via {@code Command.DiscardCombatCards} ({@code RuleId.REGR_BG_180}).
+     * Every order is Mobilize/Research (never Build), so every execution is the ordinary immediate
+     * no-op return — this test's whole point is the round *loop*, not construction content.
+     */
+    @Test
+    void aFullRoundClosesOutAndOpensTheNextRoundsPlanningPhase() {
+        PlayerId kerrigan = GameStateFixtures.KERRIGAN;
+        PlayerId raynor = GameStateFixtures.RAYNOR;
+        PlanetId char_ = GameStateFixtures.CHAR;
+        PlanetId tarsonis = GameStateFixtures.TARSONIS;
+
+        List<CardId> kerriganHand = List.of(
+                new CardId(11), new CardId(12), new CardId(13), new CardId(14),
+                new CardId(15), new CardId(16), new CardId(17)); // 7 cards: one over Zerg's limit of 6
+        Player kerriganPlayer = new Player(
+                kerrigan, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
+                HashTreePSet.from(kerriganHand), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+        Player raynorPlayer = new Player(
+                raynor, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+
+        var seatingOrder = TreePVector.from(List.of(kerrigan, raynor));
+        GameState state = new GameStateBuilder()
+                .firstPlayer(kerrigan)
+                .turnOrder(kerrigan, raynor)
+                .player(kerriganPlayer)
+                .player(raynorPlayer)
+                .planet(char_, 1)
+                .planet(tarsonis, 1)
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), kerrigan, char_, 0)
+                .unit(new UnitId(CatalogFixtures.TERRAN_MARINE, 0), raynor, tarsonis, 0)
+                .stack(new Frame.PlanningFrame(
+                        RoundQuery.fullPlacementSchedule(seatingOrder, CatalogFixtures.ORDERS_PER_ROUND)))
+                .eventDeck(CatalogFixtures.EVENT_CARD_NORMAL)
+                .build();
+
+        // Planning: 8 placements in schedule order (Kerrigan, Raynor, ...), 2 Mobilize + 2 Research each.
+        for (OrderType type : List.of(OrderType.MOBILIZE, OrderType.RESEARCH, OrderType.MOBILIZE, OrderType.RESEARCH)) {
+            state = reduced(engine.reduce(state, new Command.PlaceOrder(kerrigan, type, char_)));
+            state = reduced(engine.reduce(state, new Command.PlaceOrder(raynor, type, tarsonis)));
+        }
+        assertInstanceOf(Frame.ExecutionFrame.class, state.flow().stack().get(0));
+
+        // Execution: 4 turns each, alternating Kerrigan/Raynor, top-of-stack first (LIFO placement
+        // order reversed) — Kerrigan's first turn takes the Event-card option instead of executing.
+        List<OrderId> kerriganExecOrder = List.of(
+                new OrderId(kerrigan, OrderType.RESEARCH, false, 1),
+                new OrderId(kerrigan, OrderType.MOBILIZE, false, 1),
+                new OrderId(kerrigan, OrderType.RESEARCH, false, 0),
+                new OrderId(kerrigan, OrderType.MOBILIZE, false, 0));
+        List<OrderId> raynorExecOrder = List.of(
+                new OrderId(raynor, OrderType.RESEARCH, false, 1),
+                new OrderId(raynor, OrderType.MOBILIZE, false, 1),
+                new OrderId(raynor, OrderType.RESEARCH, false, 0),
+                new OrderId(raynor, OrderType.MOBILIZE, false, 0));
+        for (int turn = 0; turn < 4; turn++) {
+            OrderId ko = kerriganExecOrder.get(turn);
+            state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, ko)));
+            state = reduced(engine.reduce(state, turn == 0
+                    ? new Command.TakeEventCardOption(kerrigan, ko)
+                    : new Command.ExecuteOrder(kerrigan, ko)));
+
+            OrderId ro = raynorExecOrder.get(turn);
+            state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, ro)));
+            state = reduced(engine.reduce(state, new Command.ExecuteOrder(raynor, ro)));
+        }
+
+        // Regrouping: Steps 1-7 and Step 8's opening reveal already folded automatically into the
+        // last ExecuteOrder above; Kerrigan alone holds a Revealed card (her forced draw).
+        Frame.RegroupingFrame atStepEight =
+                assertInstanceOf(Frame.RegroupingFrame.class, state.flow().stack().get(0));
+        assertEquals(RegroupingStep.PLAY_EVENT_CARDS, atStepEight.step());
+
+        ReduceResult.Reduced declined = assertInstanceOf(ReduceResult.Reduced.class,
+                engine.reduce(state, new Command.DeclineEventCards(kerrigan)));
+        assertEquals(
+                List.of(
+                        new Event.EventCardsDiscardedUnexecuted(kerrigan, HashTreePSet.singleton(CatalogFixtures.EVENT_CARD_NORMAL)),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.DISCARD_COMBAT_CARDS),
+                        new Event.HandLimitExceeded(kerrigan)),
+                declined.events(),
+                "Step 8 concludes (Raynor never drew), Step 9 opens, and only Kerrigan's seven-card hand exceeds her limit");
+        state = declined.state();
+        Frame.RegroupingFrame atStepNine =
+                assertInstanceOf(Frame.RegroupingFrame.class, state.flow().stack().get(0));
+        assertEquals(RegroupingStep.DISCARD_COMBAT_CARDS, atStepNine.step());
+        assertEquals(HashTreePSet.singleton(kerrigan), atStepNine.owesDiscard());
+
+        ReduceResult.Reduced discarded = assertInstanceOf(ReduceResult.Reduced.class,
+                engine.reduce(state, new Command.DiscardCombatCards(kerrigan, Set.of(new CardId(11)))));
+        var freshSchedule = RoundQuery.fullPlacementSchedule(
+                TreePVector.from(List.of(raynor, kerrigan)), CatalogFixtures.ORDERS_PER_ROUND);
+        assertEquals(
+                List.of(
+                        new Event.CombatCardsDiscarded(kerrigan, HashTreePSet.singleton(new CardId(11))),
+                        new Event.HandLimitSatisfied(kerrigan),
+                        new Event.FirstPlayerPassed(raynor),
+                        new Event.PlanningPhaseBegan(raynor, freshSchedule)),
+                discarded.events(),
+                "the last remaining discard closes Step 9, so Step 10 fires in the same beat (RuleId.REGR_BG_190)");
+        state = discarded.state();
+
+        assertEquals(1, state.flow().stack().size());
+        Frame.PlanningFrame nextRoundFrame =
+                assertInstanceOf(Frame.PlanningFrame.class, state.flow().stack().get(0));
+        assertEquals(freshSchedule, nextRoundFrame.pending());
+        assertEquals(raynor, state.flow().firstPlayer());
+        assertEquals(6, state.players().get(kerrigan).hand().size());
+        assertEquals(HashTreePSet.singleton(new CardId(11)), state.players().get(kerrigan).discardPile());
+
+        // "Correct redacted views" and "a re-foldable command log" (docs/implementation-plan.md's
+        // M5 exit criterion): the final state still projects a per-player view without error, and
+        // still round-trips through serialization.
+        engine.viewFor(state, kerrigan);
+        engine.viewFor(state, raynor);
+        assertEquals(state, roundTrip(state));
+    }
+
+    private static GameState reduced(ReduceResult result) {
+        return assertInstanceOf(ReduceResult.Reduced.class, result).state();
+    }
+
+    /**
      * M4.5's exit criterion, end to end through the real facade: Kerrigan has only a unit (no
      * base) on CHAR, so her Build order's frame opens directly at {@code BuildStep.UPGRADES}
      * ({@code RuleId.BLD_BG_070}/{@code BLD_BG_040}: sub-step 1 needs a base) — she purchases a
@@ -497,18 +676,24 @@ class EngineTest {
                         new Event.ConquestPointsGained(kerrigan, 1),
                         new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
                         new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
-                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS)),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.DISCARD_COMBAT_CARDS),
+                        new Event.FirstPlayerPassed(raynor),
+                        new Event.PlanningPhaseBegan(raynor, TreePVector.from(List.of(
+                                raynor, kerrigan, raynor, kerrigan, raynor, kerrigan, raynor, kerrigan)))),
                 closed.events(),
                 "no other order exists anywhere, so this was the Execution Phase's last order (M5.2, RND-BG-020);"
                         + " M5.3/M5.4's Steps 1-7 cascade fold automatically right after, retrieving Kerrigan's"
                         + " module/base payment workers, crediting her CHAR area 0's conquest-point value (1,"
                         + " worth via CatalogFixtures.m1Stub) since nothing lost her that controlled area/planet,"
-                        + " and continuing past Step 6/7 since 1 point is nowhere near Normal Victory's threshold");
+                        + " continuing past Step 6/7 since 1 point is nowhere near Normal Victory's threshold, and"
+                        + " (M5.6) closing the round out immediately since both empty-handed players owe neither"
+                        + " an Event-card turn nor a Combat-card discard this round");
         state = closed.state();
 
         assertTrue(state.orders().isEmpty());
-        assertEquals(1, state.flow().stack().size(), "BuildFrame popped once the order's last sub-step closed");
-        assertInstanceOf(Frame.RegroupingFrame.class, state.flow().stack().get(0));
+        assertEquals(1, state.flow().stack().size(), "RegroupingFrame replaced by the next round's PlanningFrame");
+        assertInstanceOf(Frame.PlanningFrame.class, state.flow().stack().get(0));
         WorkerPool finalPool = state.players().get(kerrigan).workerPool();
         assertEquals(5, finalPool.available(),
                 "5 available minus 2 (module) minus 1 (base), all retrieved back by Step 4 (REGR-BG-100)"
