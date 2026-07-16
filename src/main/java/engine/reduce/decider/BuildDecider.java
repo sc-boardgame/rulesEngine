@@ -351,18 +351,33 @@ final class BuildDecider {
         };
     }
 
-    /** The next unused per-type index for a newly built unit (docs/architecture.md §4 principle 2). */
+    /**
+     * The next unused per-type index for a newly built unit (docs/architecture.md §4 principle 2).
+     * Monotonic (max-live + 1), not a live count: a destroyed unit's index is never reused, so a
+     * later build can't collide with a surviving unit that kept a higher index.
+     */
     private static int nextUnitIndex(GameState state, UnitDefId type) {
-        return (int) state.units().keySet().stream().filter(id -> id.type().equals(type)).count();
+        return state.units().keySet().stream()
+                .filter(id -> id.type().equals(type))
+                .mapToInt(UnitId::index)
+                .max().orElse(-1) + 1;
     }
 
-    /** The next unused per-owner index for a newly built base. */
+    /** The next unused per-owner index for a newly built base. See {@link #nextUnitIndex} for why
+     * this is max-live + 1 rather than a live count. */
     private static int nextBaseIndex(GameState state, PlayerId owner) {
-        return (int) state.bases().keySet().stream().filter(id -> id.owner().equals(owner)).count();
+        return state.bases().keySet().stream()
+                .filter(id -> id.owner().equals(owner))
+                .mapToInt(BaseId::index)
+                .max().orElse(-1) + 1;
     }
 
-    /** The next unused per-owner index for a newly built transport. */
+    /** The next unused per-owner index for a newly built transport. See {@link #nextUnitIndex} for
+     * why this is max-live + 1 rather than a live count. */
     private static int nextTransportIndex(GameState state, PlayerId owner) {
-        return (int) state.transports().keySet().stream().filter(id -> id.owner().equals(owner)).count();
+        return state.transports().keySet().stream()
+                .filter(id -> id.owner().equals(owner))
+                .mapToInt(TransportId::index)
+                .max().orElse(-1) + 1;
     }
 }

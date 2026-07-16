@@ -816,6 +816,43 @@ class DeciderTest {
                 decided.events());
     }
 
+    /**
+     * A destroyed transport's index is never reused (docs/architecture.md §4 principle 2): with
+     * indices {0,2} already live for Kerrigan (index 1 gone, e.g. to an earlier {@code
+     * RuleId.UNIT_BG_070} destruction), the next build mints 3 rather than recomputing a live
+     * count that would collide with the survivor at index 2.
+     */
+    @Test
+    void buildTransportIndexSkipsPastAGapLeftByAnEarlierDestroy() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        RouteId route = new RouteId(0);
+        RouteId otherRouteA = new RouteId(1);
+        RouteId otherRouteB = new RouteId(2);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.CHAR, 3)
+                .planet(GameStateFixtures.TARSONIS, 3)
+                .route(route, new RouteEndpoint(GameStateFixtures.CHAR, Side.NORTH),
+                        new RouteEndpoint(GameStateFixtures.TARSONIS, Side.SOUTH))
+                .transport(new TransportId(GameStateFixtures.KERRIGAN, 0), otherRouteA)
+                .transport(new TransportId(GameStateFixtures.KERRIGAN, 2), otherRouteB)
+                .player(kerrigan(3, 0, HashTreePMap.empty()))
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.CHAR, 0, false, false, false),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.CHAR)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildTransport(
+                GameStateFixtures.KERRIGAN, order, route, Map.of(KERRIGAN_MINERAL, 1)));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.TransportBuilt(order, new TransportId(GameStateFixtures.KERRIGAN, 3), route,
+                        Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)))),
+                decided.events());
+    }
+
     /** {@code RuleId.BLD_BG_090}: a route touching neither endpoint of the order's active planet is refused. */
     @Test
     void buildTransportOnADisconnectedRouteIsRefused() {
@@ -880,6 +917,38 @@ class DeciderTest {
                 // index 1: buildFrameState already places one Zergling (index 0) at CHAR area 0
                 // to establish the "friendly area" default.
                 List.of(new Event.UnitBuilt(order, new UnitId(CatalogFixtures.ZERG_ZERGLING, 1),
+                        GameStateFixtures.CHAR, 0, 1,
+                        Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)))),
+                decided.events());
+    }
+
+    /**
+     * A destroyed unit's index is never reused (docs/architecture.md §4 principle 2): with
+     * Zergling indices {0,2} already live (index 1 gone, e.g. to an earlier {@code
+     * RuleId.UNIT_BG_070} destruction), the next build mints 3 rather than recomputing a live
+     * count that would collide with the survivor at index 2.
+     */
+    @Test
+    void buildUnitIndexSkipsPastAGapLeftByAnEarlierDestroy() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.CHAR, 3)
+                .player(kerrigan(3, 0, HashTreePMap.empty()))
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0)
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 2), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0)
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.CHAR, 0, false, false, false),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.CHAR)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 0, Map.of(KERRIGAN_MINERAL, 1)));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.UnitBuilt(order, new UnitId(CatalogFixtures.ZERG_ZERGLING, 3),
                         GameStateFixtures.CHAR, 0, 1,
                         Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)))),
                 decided.events());
@@ -979,6 +1048,43 @@ class DeciderTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(new Event.BaseBuilt(order, new BaseId(GameStateFixtures.KERRIGAN, 0), GameStateFixtures.CHAR, 0,
+                        Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)))),
+                decided.events());
+    }
+
+    /**
+     * A destroyed base's index is never reused (docs/architecture.md §4 principle 2): with
+     * indices {0,2} already live for Kerrigan (index 1 gone, e.g. to an earlier {@code
+     * RuleId.UNIT_BG_070} destruction), the next build mints 3 rather than recomputing a live
+     * count that would collide with the survivor at index 2. The two surviving bases sit on other
+     * planets, not CHAR, since {@code RuleId.BLD_BG_130} caps a player at one base per planet.
+     */
+    @Test
+    void buildBaseIndexSkipsPastAGapLeftByAnEarlierDestroy() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        PlanetId otherPlanetA = new PlanetId("mar_sara");
+        PlanetId otherPlanetB = new PlanetId("aiur");
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.CHAR, 3)
+                .planet(otherPlanetA, 1)
+                .planet(otherPlanetB, 1)
+                .player(kerrigan(3, 0, HashTreePMap.empty()))
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0)
+                .base(new BaseId(GameStateFixtures.KERRIGAN, 0), otherPlanetA, 0)
+                .base(new BaseId(GameStateFixtures.KERRIGAN, 2), otherPlanetB, 0)
+                .stack(new Frame.BuildFrame(BuildStep.BASE, order, GameStateFixtures.CHAR, 0, false, false, false),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.CHAR)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildBase(
+                GameStateFixtures.KERRIGAN, order, 0, Map.of(KERRIGAN_MINERAL, 1)));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.BaseBuilt(order, new BaseId(GameStateFixtures.KERRIGAN, 3), GameStateFixtures.CHAR, 0,
                         Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)))),
                 decided.events());
     }
