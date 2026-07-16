@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import engine.catalog.CatalogFixtures;
-import engine.catalog.Faction;
+import engine.catalog.Race;
 import engine.catalog.ModuleDefId;
 import engine.event.Event;
 import engine.query.ResourcePaymentQuery.CardPayment;
@@ -473,7 +473,7 @@ class ApplierTest {
     void modulePurchasedIncrementsPlayerModuleCountsAndMarksTheFrame() {
         GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.UPGRADES);
         OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
-        ModuleDefId module = new ModuleDefId(Faction.ZERG, ModuleType.RESEARCH_AND_DEVELOPMENT);
+        ModuleDefId module = new ModuleDefId(Race.ZERG, ModuleType.RESEARCH_AND_DEVELOPMENT);
 
         GameState next = Applier.apply(state, new Event.ModulePurchased(order, module,
                 Map.of(KERRIGAN_MINERAL, new CardPayment(2, LegalPaymentOutcome.NORMAL))));

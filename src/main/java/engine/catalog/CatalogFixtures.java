@@ -134,76 +134,76 @@ public final class CatalogFixtures {
     private static Map<UnitDefId, UnitDef> units() {
         return Map.ofEntries(
                 // Zerg
-                Map.entry(ZERG_ZERGLING, new UnitDef(ZERG_ZERGLING, Faction.ZERG, "Zergling", new Cost(1, 0), 9)),
-                Map.entry(ZERG_HYDRALISK, new UnitDef(ZERG_HYDRALISK, Faction.ZERG, "Hydralisk", new Cost(1, 1), 6)),
-                Map.entry(ZERG_ULTRALISK, new UnitDef(ZERG_ULTRALISK, Faction.ZERG, "Ultralisk", new Cost(2, 2), 3)),
-                Map.entry(ZERG_QUEEN, new UnitDef(ZERG_QUEEN, Faction.ZERG, "Queen", new Cost(0, 1), 3)),
-                Map.entry(ZERG_DEFILER, new UnitDef(ZERG_DEFILER, Faction.ZERG, "Defiler", new Cost(0, 2), 3)),
-                Map.entry(ZERG_SCOURGE, new UnitDef(ZERG_SCOURGE, Faction.ZERG, "Scourge", new Cost(0, 2), 3)),
-                Map.entry(ZERG_MUTALISK, new UnitDef(ZERG_MUTALISK, Faction.ZERG, "Mutalisk", new Cost(2, 1), 3)),
-                Map.entry(ZERG_GUARDIAN, new UnitDef(ZERG_GUARDIAN, Faction.ZERG, "Guardian", new Cost(0, 1), 3)),
+                Map.entry(ZERG_ZERGLING, new UnitDef(ZERG_ZERGLING, Race.ZERG, "Zergling", new Cost(1, 0), 9)),
+                Map.entry(ZERG_HYDRALISK, new UnitDef(ZERG_HYDRALISK, Race.ZERG, "Hydralisk", new Cost(1, 1), 6)),
+                Map.entry(ZERG_ULTRALISK, new UnitDef(ZERG_ULTRALISK, Race.ZERG, "Ultralisk", new Cost(2, 2), 3)),
+                Map.entry(ZERG_QUEEN, new UnitDef(ZERG_QUEEN, Race.ZERG, "Queen", new Cost(0, 1), 3)),
+                Map.entry(ZERG_DEFILER, new UnitDef(ZERG_DEFILER, Race.ZERG, "Defiler", new Cost(0, 2), 3)),
+                Map.entry(ZERG_SCOURGE, new UnitDef(ZERG_SCOURGE, Race.ZERG, "Scourge", new Cost(0, 2), 3)),
+                Map.entry(ZERG_MUTALISK, new UnitDef(ZERG_MUTALISK, Race.ZERG, "Mutalisk", new Cost(2, 1), 3)),
+                Map.entry(ZERG_GUARDIAN, new UnitDef(ZERG_GUARDIAN, Race.ZERG, "Guardian", new Cost(0, 1), 3)),
                 // Terran
-                Map.entry(TERRAN_MARINE, new UnitDef(TERRAN_MARINE, Faction.TERRAN, "Marine", new Cost(1, 0), 6)),
-                Map.entry(TERRAN_FIREBAT, new UnitDef(TERRAN_FIREBAT, Faction.TERRAN, "Firebat", new Cost(1, 1), 3)),
-                Map.entry(TERRAN_GHOST, new UnitDef(TERRAN_GHOST, Faction.TERRAN, "Ghost", new Cost(0, 2), 3)),
-                Map.entry(TERRAN_VULTURE, new UnitDef(TERRAN_VULTURE, Faction.TERRAN, "Vulture", new Cost(2, 0), 3)),
-                Map.entry(TERRAN_GOLIATH, new UnitDef(TERRAN_GOLIATH, Faction.TERRAN, "Goliath", new Cost(2, 1), 3)),
-                Map.entry(TERRAN_SIEGE_TANK, new UnitDef(TERRAN_SIEGE_TANK, Faction.TERRAN, "Siege Tank", new Cost(2, 2), 3)),
-                Map.entry(TERRAN_WRAITH, new UnitDef(TERRAN_WRAITH, Faction.TERRAN, "Wraith", new Cost(2, 1), 3)),
-                Map.entry(TERRAN_SCIENCE_VESSEL, new UnitDef(TERRAN_SCIENCE_VESSEL, Faction.TERRAN, "Science Vessel", new Cost(0, 2), 3)),
-                Map.entry(TERRAN_BATTLECRUISER, new UnitDef(TERRAN_BATTLECRUISER, Faction.TERRAN, "Battlecruiser", new Cost(3, 2), 3)),
+                Map.entry(TERRAN_MARINE, new UnitDef(TERRAN_MARINE, Race.TERRAN, "Marine", new Cost(1, 0), 6)),
+                Map.entry(TERRAN_FIREBAT, new UnitDef(TERRAN_FIREBAT, Race.TERRAN, "Firebat", new Cost(1, 1), 3)),
+                Map.entry(TERRAN_GHOST, new UnitDef(TERRAN_GHOST, Race.TERRAN, "Ghost", new Cost(0, 2), 3)),
+                Map.entry(TERRAN_VULTURE, new UnitDef(TERRAN_VULTURE, Race.TERRAN, "Vulture", new Cost(2, 0), 3)),
+                Map.entry(TERRAN_GOLIATH, new UnitDef(TERRAN_GOLIATH, Race.TERRAN, "Goliath", new Cost(2, 1), 3)),
+                Map.entry(TERRAN_SIEGE_TANK, new UnitDef(TERRAN_SIEGE_TANK, Race.TERRAN, "Siege Tank", new Cost(2, 2), 3)),
+                Map.entry(TERRAN_WRAITH, new UnitDef(TERRAN_WRAITH, Race.TERRAN, "Wraith", new Cost(2, 1), 3)),
+                Map.entry(TERRAN_SCIENCE_VESSEL, new UnitDef(TERRAN_SCIENCE_VESSEL, Race.TERRAN, "Science Vessel", new Cost(0, 2), 3)),
+                Map.entry(TERRAN_BATTLECRUISER, new UnitDef(TERRAN_BATTLECRUISER, Race.TERRAN, "Battlecruiser", new Cost(3, 2), 3)),
                 // Protoss
-                Map.entry(PROTOSS_ZEALOT, new UnitDef(PROTOSS_ZEALOT, Faction.PROTOSS, "Zealot", new Cost(2, 0), 6)),
-                Map.entry(PROTOSS_DRAGOON, new UnitDef(PROTOSS_DRAGOON, Faction.PROTOSS, "Dragoon", new Cost(2, 1), 3)),
-                Map.entry(PROTOSS_HIGH_TEMPLAR, new UnitDef(PROTOSS_HIGH_TEMPLAR, Faction.PROTOSS, "High Templar", new Cost(0, 1), 3)),
-                Map.entry(PROTOSS_REAVER, new UnitDef(PROTOSS_REAVER, Faction.PROTOSS, "Reaver", new Cost(2, 2), 3)),
-                Map.entry(PROTOSS_SCOUT, new UnitDef(PROTOSS_SCOUT, Faction.PROTOSS, "Scout", new Cost(2, 2), 3)),
-                Map.entry(PROTOSS_ARBITER, new UnitDef(PROTOSS_ARBITER, Faction.PROTOSS, "Arbiter", new Cost(0, 2), 3)),
-                Map.entry(PROTOSS_CARRIER, new UnitDef(PROTOSS_CARRIER, Faction.PROTOSS, "Carrier", new Cost(3, 2), 3))
+                Map.entry(PROTOSS_ZEALOT, new UnitDef(PROTOSS_ZEALOT, Race.PROTOSS, "Zealot", new Cost(2, 0), 6)),
+                Map.entry(PROTOSS_DRAGOON, new UnitDef(PROTOSS_DRAGOON, Race.PROTOSS, "Dragoon", new Cost(2, 1), 3)),
+                Map.entry(PROTOSS_HIGH_TEMPLAR, new UnitDef(PROTOSS_HIGH_TEMPLAR, Race.PROTOSS, "High Templar", new Cost(0, 1), 3)),
+                Map.entry(PROTOSS_REAVER, new UnitDef(PROTOSS_REAVER, Race.PROTOSS, "Reaver", new Cost(2, 2), 3)),
+                Map.entry(PROTOSS_SCOUT, new UnitDef(PROTOSS_SCOUT, Race.PROTOSS, "Scout", new Cost(2, 2), 3)),
+                Map.entry(PROTOSS_ARBITER, new UnitDef(PROTOSS_ARBITER, Race.PROTOSS, "Arbiter", new Cost(0, 2), 3)),
+                Map.entry(PROTOSS_CARRIER, new UnitDef(PROTOSS_CARRIER, Race.PROTOSS, "Carrier", new Cost(3, 2), 3))
         );
     }
 
     private static Map<BuildingDefId, BuildingDef> buildings() {
         return Map.ofEntries(
                 // Zerg
-                Map.entry(ZERG_SPAWNING_POOL_2, new BuildingDef(ZERG_SPAWNING_POOL_2, Faction.ZERG, "Spawning Pool", 2, new Cost(1, 0), ZERG_HYDRALISK, BuildingType.FIRST)),
-                Map.entry(ZERG_SPAWNING_POOL_3, new BuildingDef(ZERG_SPAWNING_POOL_3, Faction.ZERG, "Spawning Pool", 3, new Cost(2, 0), ZERG_ULTRALISK, BuildingType.FIRST)),
-                Map.entry(ZERG_QUEENS_NEST_1, new BuildingDef(ZERG_QUEENS_NEST_1, Faction.ZERG, "Queen's Nest", 1, new Cost(0, 1), ZERG_QUEEN, BuildingType.SECOND)),
-                Map.entry(ZERG_QUEENS_NEST_2, new BuildingDef(ZERG_QUEENS_NEST_2, Faction.ZERG, "Queen's Nest", 2, new Cost(0, 2), ZERG_DEFILER, BuildingType.SECOND)),
-                Map.entry(ZERG_SPIRE_1, new BuildingDef(ZERG_SPIRE_1, Faction.ZERG, "Spire", 1, new Cost(2, 0), ZERG_SCOURGE, BuildingType.THIRD)),
-                Map.entry(ZERG_SPIRE_2, new BuildingDef(ZERG_SPIRE_2, Faction.ZERG, "Spire", 2, new Cost(1, 1), ZERG_MUTALISK, BuildingType.THIRD)),
+                Map.entry(ZERG_SPAWNING_POOL_2, new BuildingDef(ZERG_SPAWNING_POOL_2, Race.ZERG, "Spawning Pool", 2, new Cost(1, 0), ZERG_HYDRALISK, BuildingType.FIRST)),
+                Map.entry(ZERG_SPAWNING_POOL_3, new BuildingDef(ZERG_SPAWNING_POOL_3, Race.ZERG, "Spawning Pool", 3, new Cost(2, 0), ZERG_ULTRALISK, BuildingType.FIRST)),
+                Map.entry(ZERG_QUEENS_NEST_1, new BuildingDef(ZERG_QUEENS_NEST_1, Race.ZERG, "Queen's Nest", 1, new Cost(0, 1), ZERG_QUEEN, BuildingType.SECOND)),
+                Map.entry(ZERG_QUEENS_NEST_2, new BuildingDef(ZERG_QUEENS_NEST_2, Race.ZERG, "Queen's Nest", 2, new Cost(0, 2), ZERG_DEFILER, BuildingType.SECOND)),
+                Map.entry(ZERG_SPIRE_1, new BuildingDef(ZERG_SPIRE_1, Race.ZERG, "Spire", 1, new Cost(2, 0), ZERG_SCOURGE, BuildingType.THIRD)),
+                Map.entry(ZERG_SPIRE_2, new BuildingDef(ZERG_SPIRE_2, Race.ZERG, "Spire", 2, new Cost(1, 1), ZERG_MUTALISK, BuildingType.THIRD)),
                 // Terran
-                Map.entry(TERRAN_BARRACKS_2, new BuildingDef(TERRAN_BARRACKS_2, Faction.TERRAN, "Barracks", 2, new Cost(1, 1), TERRAN_FIREBAT, BuildingType.FIRST)),
-                Map.entry(TERRAN_BARRACKS_3, new BuildingDef(TERRAN_BARRACKS_3, Faction.TERRAN, "Barracks", 3, new Cost(1, 0), TERRAN_GHOST, BuildingType.FIRST)),
-                Map.entry(TERRAN_FACTORY_1, new BuildingDef(TERRAN_FACTORY_1, Faction.TERRAN, "Factory", 1, new Cost(2, 0), TERRAN_VULTURE, BuildingType.SECOND)),
-                Map.entry(TERRAN_FACTORY_2, new BuildingDef(TERRAN_FACTORY_2, Faction.TERRAN, "Factory", 2, new Cost(1, 1), TERRAN_GOLIATH, BuildingType.SECOND)),
-                Map.entry(TERRAN_FACTORY_3, new BuildingDef(TERRAN_FACTORY_3, Faction.TERRAN, "Factory", 3, new Cost(1, 1), TERRAN_SIEGE_TANK, BuildingType.SECOND)),
-                Map.entry(TERRAN_STARPORT_1, new BuildingDef(TERRAN_STARPORT_1, Faction.TERRAN, "Starport", 1, new Cost(1, 1), TERRAN_WRAITH, BuildingType.THIRD)),
-                Map.entry(TERRAN_STARPORT_2, new BuildingDef(TERRAN_STARPORT_2, Faction.TERRAN, "Starport", 2, new Cost(1, 1), TERRAN_SCIENCE_VESSEL, BuildingType.THIRD)),
-                Map.entry(TERRAN_STARPORT_3, new BuildingDef(TERRAN_STARPORT_3, Faction.TERRAN, "Starport", 3, new Cost(1, 1), TERRAN_BATTLECRUISER, BuildingType.THIRD)),
+                Map.entry(TERRAN_BARRACKS_2, new BuildingDef(TERRAN_BARRACKS_2, Race.TERRAN, "Barracks", 2, new Cost(1, 1), TERRAN_FIREBAT, BuildingType.FIRST)),
+                Map.entry(TERRAN_BARRACKS_3, new BuildingDef(TERRAN_BARRACKS_3, Race.TERRAN, "Barracks", 3, new Cost(1, 0), TERRAN_GHOST, BuildingType.FIRST)),
+                Map.entry(TERRAN_FACTORY_1, new BuildingDef(TERRAN_FACTORY_1, Race.TERRAN, "Factory", 1, new Cost(2, 0), TERRAN_VULTURE, BuildingType.SECOND)),
+                Map.entry(TERRAN_FACTORY_2, new BuildingDef(TERRAN_FACTORY_2, Race.TERRAN, "Factory", 2, new Cost(1, 1), TERRAN_GOLIATH, BuildingType.SECOND)),
+                Map.entry(TERRAN_FACTORY_3, new BuildingDef(TERRAN_FACTORY_3, Race.TERRAN, "Factory", 3, new Cost(1, 1), TERRAN_SIEGE_TANK, BuildingType.SECOND)),
+                Map.entry(TERRAN_STARPORT_1, new BuildingDef(TERRAN_STARPORT_1, Race.TERRAN, "Starport", 1, new Cost(1, 1), TERRAN_WRAITH, BuildingType.THIRD)),
+                Map.entry(TERRAN_STARPORT_2, new BuildingDef(TERRAN_STARPORT_2, Race.TERRAN, "Starport", 2, new Cost(1, 1), TERRAN_SCIENCE_VESSEL, BuildingType.THIRD)),
+                Map.entry(TERRAN_STARPORT_3, new BuildingDef(TERRAN_STARPORT_3, Race.TERRAN, "Starport", 3, new Cost(1, 1), TERRAN_BATTLECRUISER, BuildingType.THIRD)),
                 // Protoss
-                Map.entry(PROTOSS_GATEWAY_2, new BuildingDef(PROTOSS_GATEWAY_2, Faction.PROTOSS, "Gateway", 2, new Cost(1, 0), PROTOSS_DRAGOON, BuildingType.FIRST)),
-                Map.entry(PROTOSS_GATEWAY_3, new BuildingDef(PROTOSS_GATEWAY_3, Faction.PROTOSS, "Gateway", 3, new Cost(2, 0), PROTOSS_HIGH_TEMPLAR, BuildingType.FIRST)),
-                Map.entry(PROTOSS_ROBOTICS_BAY_1, new BuildingDef(PROTOSS_ROBOTICS_BAY_1, Faction.PROTOSS, "Robotics Bay", 1, new Cost(1, 1), PROTOSS_REAVER, BuildingType.SECOND)),
-                Map.entry(PROTOSS_STARGATE_1, new BuildingDef(PROTOSS_STARGATE_1, Faction.PROTOSS, "Stargate", 1, new Cost(1, 1), PROTOSS_SCOUT, BuildingType.THIRD)),
-                Map.entry(PROTOSS_STARGATE_2, new BuildingDef(PROTOSS_STARGATE_2, Faction.PROTOSS, "Stargate", 2, new Cost(1, 1), PROTOSS_ARBITER, BuildingType.THIRD)),
-                Map.entry(PROTOSS_STARGATE_3, new BuildingDef(PROTOSS_STARGATE_3, Faction.PROTOSS, "Stargate", 3, new Cost(1, 1), PROTOSS_CARRIER, BuildingType.THIRD))
+                Map.entry(PROTOSS_GATEWAY_2, new BuildingDef(PROTOSS_GATEWAY_2, Race.PROTOSS, "Gateway", 2, new Cost(1, 0), PROTOSS_DRAGOON, BuildingType.FIRST)),
+                Map.entry(PROTOSS_GATEWAY_3, new BuildingDef(PROTOSS_GATEWAY_3, Race.PROTOSS, "Gateway", 3, new Cost(2, 0), PROTOSS_HIGH_TEMPLAR, BuildingType.FIRST)),
+                Map.entry(PROTOSS_ROBOTICS_BAY_1, new BuildingDef(PROTOSS_ROBOTICS_BAY_1, Race.PROTOSS, "Robotics Bay", 1, new Cost(1, 1), PROTOSS_REAVER, BuildingType.SECOND)),
+                Map.entry(PROTOSS_STARGATE_1, new BuildingDef(PROTOSS_STARGATE_1, Race.PROTOSS, "Stargate", 1, new Cost(1, 1), PROTOSS_SCOUT, BuildingType.THIRD)),
+                Map.entry(PROTOSS_STARGATE_2, new BuildingDef(PROTOSS_STARGATE_2, Race.PROTOSS, "Stargate", 2, new Cost(1, 1), PROTOSS_ARBITER, BuildingType.THIRD)),
+                Map.entry(PROTOSS_STARGATE_3, new BuildingDef(PROTOSS_STARGATE_3, Race.PROTOSS, "Stargate", 3, new Cost(1, 1), PROTOSS_CARRIER, BuildingType.THIRD))
         );
     }
 
     /**
-     * {@code RuleId.BLD_BG_080}/{@code 090}/{@code 120}'s per-faction cost lookups need a
-     * player's faction; the six base-game leaders, permanently tied to one faction each (a
-     * printed fact, per {@link Catalog}'s own Javadoc).
+     * {@code RuleId.BLD_BG_080}/{@code 090}/{@code 120}'s per-race cost lookups need a player's
+     * race, resolved via a player's {@link Faction}; the six base-game leaders, permanently tied
+     * to one faction each (a printed fact, per {@link Catalog}'s own Javadoc).
      */
     private static Map<PlayerId, Faction> leaders() {
         return Map.of(
-                new PlayerId("overmind"), Faction.ZERG,
-                new PlayerId("kerrigan"), Faction.ZERG,
-                new PlayerId("raynor"), Faction.TERRAN,
-                new PlayerId("mengsk"), Faction.TERRAN,
-                new PlayerId("tassadar"), Faction.PROTOSS,
-                new PlayerId("aldaris"), Faction.PROTOSS
+                new PlayerId("overmind"), Faction.OVERMIND,
+                new PlayerId("kerrigan"), Faction.KERRIGAN,
+                new PlayerId("raynor"), Faction.RAYNOR,
+                new PlayerId("mengsk"), Faction.MENGSK,
+                new PlayerId("tassadar"), Faction.TASSADAR,
+                new PlayerId("aldaris"), Faction.ALDARIS
         );
     }
 
@@ -222,48 +222,48 @@ public final class CatalogFixtures {
     }
 
     /** {@code REGR-BG-180} (M5.6): six for Zerg/Protoss, eight for Terran. */
-    private static Map<Faction, Integer> combatCardHandLimit() {
+    private static Map<Race, Integer> combatCardHandLimit() {
         return Map.of(
-                Faction.ZERG, 6,
-                Faction.TERRAN, 8,
-                Faction.PROTOSS, 6
+                Race.ZERG, 6,
+                Race.TERRAN, 8,
+                Race.PROTOSS, 6
         );
     }
 
-    private static Map<Faction, WorkerDef> workers() {
+    private static Map<Race, WorkerDef> workers() {
         return Map.of(
-                Faction.ZERG, new WorkerDef(Faction.ZERG, new Cost(1, 0), 15),
-                Faction.TERRAN, new WorkerDef(Faction.TERRAN, new Cost(1, 0), 15),
-                Faction.PROTOSS, new WorkerDef(Faction.PROTOSS, new Cost(1, 0), 15)
+                Race.ZERG, new WorkerDef(Race.ZERG, new Cost(1, 0), 15),
+                Race.TERRAN, new WorkerDef(Race.TERRAN, new Cost(1, 0), 15),
+                Race.PROTOSS, new WorkerDef(Race.PROTOSS, new Cost(1, 0), 15)
         );
     }
 
-    private static Map<Faction, TransportDef> transports() {
+    private static Map<Race, TransportDef> transports() {
         return Map.of(
-                Faction.ZERG, new TransportDef(Faction.ZERG, new Cost(1, 0), 7),
-                Faction.TERRAN, new TransportDef(Faction.TERRAN, new Cost(1, 0), 7),
-                Faction.PROTOSS, new TransportDef(Faction.PROTOSS, new Cost(1, 0), 7)
+                Race.ZERG, new TransportDef(Race.ZERG, new Cost(1, 0), 7),
+                Race.TERRAN, new TransportDef(Race.TERRAN, new Cost(1, 0), 7),
+                Race.PROTOSS, new TransportDef(Race.PROTOSS, new Cost(1, 0), 7)
         );
     }
 
-    private static Map<Faction, BaseDef> bases() {
+    private static Map<Race, BaseDef> bases() {
         return Map.of(
-                Faction.ZERG, new BaseDef(Faction.ZERG, new Cost(1, 0), 6),
-                Faction.TERRAN, new BaseDef(Faction.TERRAN, new Cost(2, 0), 6),
-                Faction.PROTOSS, new BaseDef(Faction.PROTOSS, new Cost(2, 0), 6)
+                Race.ZERG, new BaseDef(Race.ZERG, new Cost(1, 0), 6),
+                Race.TERRAN, new BaseDef(Race.TERRAN, new Cost(2, 0), 6),
+                Race.PROTOSS, new BaseDef(Race.PROTOSS, new Cost(2, 0), 6)
         );
     }
 
     private static Map<ModuleDefId, ModuleDef> modules() {
-        ModuleDefId zergResearch = new ModuleDefId(Faction.ZERG, ModuleType.RESEARCH_AND_DEVELOPMENT);
-        ModuleDefId terranResearch = new ModuleDefId(Faction.TERRAN, ModuleType.RESEARCH_AND_DEVELOPMENT);
-        ModuleDefId protossResearch = new ModuleDefId(Faction.PROTOSS, ModuleType.RESEARCH_AND_DEVELOPMENT);
-        ModuleDefId zergAirSupport = new ModuleDefId(Faction.ZERG, ModuleType.AIR_SUPPORT);
-        ModuleDefId terranAirSupport = new ModuleDefId(Faction.TERRAN, ModuleType.AIR_SUPPORT);
-        ModuleDefId protossAirSupport = new ModuleDefId(Faction.PROTOSS, ModuleType.AIR_SUPPORT);
+        ModuleDefId zergResearch = new ModuleDefId(Race.ZERG, ModuleType.RESEARCH_AND_DEVELOPMENT);
+        ModuleDefId terranResearch = new ModuleDefId(Race.TERRAN, ModuleType.RESEARCH_AND_DEVELOPMENT);
+        ModuleDefId protossResearch = new ModuleDefId(Race.PROTOSS, ModuleType.RESEARCH_AND_DEVELOPMENT);
+        ModuleDefId zergAirSupport = new ModuleDefId(Race.ZERG, ModuleType.AIR_SUPPORT);
+        ModuleDefId terranAirSupport = new ModuleDefId(Race.TERRAN, ModuleType.AIR_SUPPORT);
+        ModuleDefId protossAirSupport = new ModuleDefId(Race.PROTOSS, ModuleType.AIR_SUPPORT);
         // No ModuleDefId(ZERG, SUPPLY): Zerg factions have no Supply module (UNIT-BG-080).
-        ModuleDefId terranSupply = new ModuleDefId(Faction.TERRAN, ModuleType.SUPPLY);
-        ModuleDefId protossSupply = new ModuleDefId(Faction.PROTOSS, ModuleType.SUPPLY);
+        ModuleDefId terranSupply = new ModuleDefId(Race.TERRAN, ModuleType.SUPPLY);
+        ModuleDefId protossSupply = new ModuleDefId(Race.PROTOSS, ModuleType.SUPPLY);
 
         return Map.ofEntries(
                 Map.entry(zergResearch, new ModuleDef(zergResearch, new Cost(2, 0), 3)),
@@ -296,7 +296,7 @@ public final class CatalogFixtures {
 
     /**
      * The two permanent resources every faction has ({@code CORE-BG-150}), generic across
-     * factions — see {@link Catalog}'s Javadoc for why this isn't {@code Map<Faction, ...>} yet.
+     * races — see {@link Catalog}'s Javadoc for why this isn't {@code Map<Race, ...>} yet.
      */
     private static PVector<ResourceCardDef> permanentResources() {
         return TreePVector.from(List.of(

@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 import engine.catalog.CatalogFixtures;
 import engine.catalog.Cost;
-import engine.catalog.Faction;
+import engine.catalog.Race;
 import engine.catalog.ModuleDefId;
 import engine.command.Command;
 import engine.command.Rejection;
@@ -1223,7 +1223,7 @@ class DeciderTest {
     void purchaseModuleBuysAModule() {
         OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
         GameState state = buildFrameState(BuildStep.UPGRADES, order, kerrigan(3, 0, HashTreePMap.empty()));
-        ModuleDefId module = new ModuleDefId(Faction.ZERG, ModuleType.RESEARCH_AND_DEVELOPMENT);
+        ModuleDefId module = new ModuleDefId(Race.ZERG, ModuleType.RESEARCH_AND_DEVELOPMENT);
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.PurchaseBuildingOrModule(
                 GameStateFixtures.KERRIGAN, order,
@@ -1250,7 +1250,7 @@ class DeciderTest {
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
                 .order(order, GameStateFixtures.CHAR)
                 .build();
-        ModuleDefId module = new ModuleDefId(Faction.ZERG, ModuleType.RESEARCH_AND_DEVELOPMENT);
+        ModuleDefId module = new ModuleDefId(Race.ZERG, ModuleType.RESEARCH_AND_DEVELOPMENT);
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.PurchaseBuildingOrModule(
                 GameStateFixtures.KERRIGAN, order,

@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 import engine.catalog.CatalogFixtures;
-import engine.catalog.Faction;
+import engine.catalog.Race;
 import engine.catalog.ModuleDefId;
 import engine.command.Command;
 import engine.command.Rejection;
@@ -183,7 +183,7 @@ class DeciderRegroupingTransitionTest {
                 new Command.BuildBase(kerrigan, KERRIGAN_BUILD, 0, noPayment),
                 new Command.PurchaseBuildingOrModule(kerrigan, KERRIGAN_BUILD,
                         new Command.PurchaseBuildingOrModule.Upgrade.Module(
-                                new ModuleDefId(Faction.ZERG, ModuleType.RESEARCH_AND_DEVELOPMENT)),
+                                new ModuleDefId(Race.ZERG, ModuleType.RESEARCH_AND_DEVELOPMENT)),
                         noPayment),
                 new Command.DestroyUnit(kerrigan, new UnitId(CatalogFixtures.ZERG_ZERGLING, 0)),
                 new Command.DestroyBase(kerrigan, new BaseId(kerrigan, 0)),

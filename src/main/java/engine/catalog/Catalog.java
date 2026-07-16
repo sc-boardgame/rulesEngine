@@ -27,20 +27,20 @@ import org.pcollections.PVector;
  * {@code RuleId.CORE_BG_150}) — the printed amount happens to be faction-independent, unlike
  * {@code workers}/{@code transports}/{@code bases} below.
  *
- * <p>{@code leaders} resolves a {@link PlayerId} to the {@link Faction} its leader belongs to
- * (e.g. {@code kerrigan}/{@code overmind} → {@code ZERG}) — {@code engine.state.Player} itself
- * still has no {@code faction} field (a leader's identity is a fixed printed fact, not per-game
- * state, principle 1), but {@code decide} needs a faction to resolve {@code workers}/
- * {@code transports}/{@code bases}' per-faction cost (M4.5, {@code RuleId.BLD_BG_080}/{@code 090}/
- * {@code 120}) — reusing {@link PlayerId} directly rather than minting a duplicate-shape key,
- * since a leader name already *is* the faction-determining fact (the same "no duplicate-shape
- * key" reasoning {@code resourceCards} already follows).
+ * <p>{@code leaders} resolves a {@link PlayerId} to the {@link Faction} its leader is (e.g.
+ * {@code kerrigan} → {@code Faction.KERRIGAN}) — {@code engine.state.Player} itself still has no
+ * {@code faction} field (a leader's identity is a fixed printed fact, not per-game state,
+ * principle 1), but {@code decide} needs a faction to resolve {@code workers}/{@code transports}/
+ * {@code bases}' per-race cost via {@code Faction.race()} (M4.5, {@code RuleId.BLD_BG_080}/
+ * {@code 090}/{@code 120}) — reusing {@link PlayerId} directly rather than minting a
+ * duplicate-shape key, since a leader name already *is* the faction-determining fact (the same
+ * "no duplicate-shape key" reasoning {@code resourceCards} already follows).
  *
  * <p>{@code eventCards} is keyed by {@link EventCardId} — the state id type, following the same
  * "no duplicate-shape key" reasoning as {@code resourceCards}/{@code leaders} above, since an
  * Event card's id already names one fixed, printed physical card. {@code combatCardHandLimit} is
- * {@code REGR-BG-180}'s (M5.6) per-faction printed hand limit (six, eight for Terran) — the same
- * per-faction-printed-number shape {@code normalOrderTokenCounts} already established.
+ * {@code REGR-BG-180}'s (M5.6) per-race printed hand limit (six, eight for Terran) — the same
+ * per-race-printed-number shape {@code normalOrderTokenCounts} already established.
  */
 public record Catalog(
         Map<CardId, CardDef> cards,
@@ -49,14 +49,14 @@ public record Catalog(
         Map<OrderType, Integer> normalOrderTokenCounts,
         Map<OrderType, Integer> specialOrderTokenCounts,
         Map<BuildingDefId, BuildingDef> buildings,
-        Map<Faction, WorkerDef> workers,
-        Map<Faction, TransportDef> transports,
-        Map<Faction, BaseDef> bases,
+        Map<Race, WorkerDef> workers,
+        Map<Race, TransportDef> transports,
+        Map<Race, BaseDef> bases,
         Map<ModuleDefId, ModuleDef> modules,
         Map<ResourceCardId.AreaResourceCardId, ResourceCardDef> resourceCards,
         PVector<ResourceCardDef> permanentResources,
         Map<PlayerId, Faction> leaders,
         Map<EventCardId, EventCardDef> eventCards,
-        Map<Faction, Integer> combatCardHandLimit
+        Map<Race, Integer> combatCardHandLimit
 ) {
 }

@@ -68,8 +68,8 @@ class CatalogExporterTest {
         Catalog catalog = new Catalog(
                 Map.of(),
                 Map.of(
-                        z, new UnitDef(z, Faction.TERRAN, "Z", new Cost(1, 0), 1),
-                        a, new UnitDef(a, Faction.TERRAN, "A", new Cost(1, 0), 1)),
+                        z, new UnitDef(z, Race.TERRAN, "Z", new Cost(1, 0), 1),
+                        a, new UnitDef(a, Race.TERRAN, "A", new Cost(1, 0), 1)),
                 Map.of(),
                 Map.of(),
                 Map.of(),

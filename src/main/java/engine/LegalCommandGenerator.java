@@ -203,7 +203,7 @@ final class LegalCommandGenerator {
             return List.of();
         }
         Faction faction = catalog.leaders().get(player);
-        Cost cost = catalog.workers().get(faction).cost();
+        Cost cost = catalog.workers().get(faction.race()).cost();
         Optional<Map<ResourceCardId, Integer>> payment = canonicalPayment(state, player, cost);
         if (payment.isEmpty()) {
             return List.of();
@@ -220,7 +220,7 @@ final class LegalCommandGenerator {
             return List.of();
         }
         Faction faction = catalog.leaders().get(player);
-        Cost cost = catalog.transports().get(faction).cost();
+        Cost cost = catalog.transports().get(faction.race()).cost();
         Optional<Map<ResourceCardId, Integer>> payment = canonicalPayment(state, player, cost);
         if (payment.isEmpty()) {
             return List.of();
@@ -275,7 +275,7 @@ final class LegalCommandGenerator {
         }
         Frame.BuildFrame frame = frameOpt.get();
         Faction faction = catalog.leaders().get(player);
-        Cost cost = catalog.bases().get(faction).cost();
+        Cost cost = catalog.bases().get(faction.race()).cost();
         Optional<Map<ResourceCardId, Integer>> payment = canonicalPayment(state, player, cost);
         if (payment.isEmpty()) {
             return List.of();
@@ -318,7 +318,7 @@ final class LegalCommandGenerator {
         }
 
         List<ModuleDefId> moduleIds = catalog.modules().keySet().stream()
-                .sorted(Comparator.comparing(ModuleDefId::faction).thenComparing(ModuleDefId::type))
+                .sorted(Comparator.comparing(ModuleDefId::race).thenComparing(ModuleDefId::type))
                 .toList();
         for (ModuleDefId id : moduleIds) {
             Optional<Map<ResourceCardId, Integer>> payment =

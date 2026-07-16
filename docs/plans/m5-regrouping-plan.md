@@ -188,8 +188,8 @@ is the same pattern, not a new one.
 ### Finding 5 — Aldaris is already a modeled base-game leader; `WIN-BG-110`/`120` are cheaper than
 they look
 
-`CatalogFixtures.leaders()` already maps `aldaris` → `Faction.PROTOSS`, one of the six base-game
-leaders (two per faction) already fixture-registered — Aldaris is **not** Brood War content in
+`CatalogFixtures.leaders()` already maps `aldaris` → `Faction.ALDARIS`, one of the six base-game
+leaders (two per race) already fixture-registered — Aldaris is **not** Brood War content in
 this codebase's own catalog, contrary to a first-glance assumption. Since `PlayerId` **is** the
 leader's name (`docs/architecture.md` §4's id convention), "is Aldaris in play" is just
 `state.players().containsKey(new PlayerId("aldaris"))` — no new catalog data needed at all.

@@ -175,6 +175,24 @@ M4 sub-milestone, read `docs/plans/m4-build-order-plan.md` — it is the source 
 this file.** `docs/implementation-plan.md`'s M4 section carries the condensed, current-state version of
 the same sub-milestone list (M4.1–M4.7).
 
+**Standalone fix (between M5.4 and M5.5) — Faction/Race terminology.** `engine.catalog.Faction`
+had been a 3-value enum (`ZERG`/`TERRAN`/`PROTOSS`) since M1, actually modeling **race**;
+`docs/rules.md` reserves "faction" for the six individual playable leaders (two share each race —
+`CORE-BG-020`), a distinction the catalog never had a type for. `Catalog.leaders(): Map<PlayerId,
+Faction>` collapsed all six leaders straight to their race, so Kerrigan and Overmind were, as
+implemented, indistinguishable. Fixed by renaming the old enum to `Race` (every def record/field
+that was actually race-scoped — `WorkerDef`/`TransportDef`/`BaseDef`/`UnitDef`/`BuildingDef`/
+`ModuleDefId`, plus `Catalog.workers`/`transports`/`bases`/`combatCardHandLimit` — follows), and
+introducing a real 6-value `Faction` enum (`OVERMIND`/`KERRIGAN`/`RAYNOR`/`MENGSK`/`TASSADAR`/
+`ALDARIS`, base game only; Brood War's roster is deferred to M12), each exposing its `Race` via
+`race()`. `Catalog.leaders()` is now `Map<PlayerId, Faction>` for real; `BuildDecider`/
+`LegalCommandGenerator`'s per-race cost lookups go through `faction.race()`. `engine.state.Player`
+still gets no `faction` field — that stays M6 scope exactly as already documented, this fix only
+corrected today's types. `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 7→8 (the exported
+`"faction"` key on unit/building/worker/transport/base/module defs is now `"race"`, and `leaders`
+now exports each player's real six-value faction instead of its race) with the golden file
+regenerated to match.
+
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of
 this doc's last snapshot.

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 7,
+  "schemaVersion": 8,
   "cards": [
     {
       "kind": "CombatCard",
@@ -20,7 +20,7 @@
   "units": [
     {
       "id": "protoss_arbiter",
-      "faction": "PROTOSS",
+      "race": "PROTOSS",
       "printedName": "Arbiter",
       "cost": {
         "mineral": 0,
@@ -30,7 +30,7 @@
     },
     {
       "id": "protoss_carrier",
-      "faction": "PROTOSS",
+      "race": "PROTOSS",
       "printedName": "Carrier",
       "cost": {
         "mineral": 3,
@@ -40,7 +40,7 @@
     },
     {
       "id": "protoss_dragoon",
-      "faction": "PROTOSS",
+      "race": "PROTOSS",
       "printedName": "Dragoon",
       "cost": {
         "mineral": 2,
@@ -50,7 +50,7 @@
     },
     {
       "id": "protoss_high_templar",
-      "faction": "PROTOSS",
+      "race": "PROTOSS",
       "printedName": "High Templar",
       "cost": {
         "mineral": 0,
@@ -60,7 +60,7 @@
     },
     {
       "id": "protoss_reaver",
-      "faction": "PROTOSS",
+      "race": "PROTOSS",
       "printedName": "Reaver",
       "cost": {
         "mineral": 2,
@@ -70,7 +70,7 @@
     },
     {
       "id": "protoss_scout",
-      "faction": "PROTOSS",
+      "race": "PROTOSS",
       "printedName": "Scout",
       "cost": {
         "mineral": 2,
@@ -80,7 +80,7 @@
     },
     {
       "id": "protoss_zealot",
-      "faction": "PROTOSS",
+      "race": "PROTOSS",
       "printedName": "Zealot",
       "cost": {
         "mineral": 2,
@@ -90,7 +90,7 @@
     },
     {
       "id": "terran_battlecruiser",
-      "faction": "TERRAN",
+      "race": "TERRAN",
       "printedName": "Battlecruiser",
       "cost": {
         "mineral": 3,
@@ -100,7 +100,7 @@
     },
     {
       "id": "terran_firebat",
-      "faction": "TERRAN",
+      "race": "TERRAN",
       "printedName": "Firebat",
       "cost": {
         "mineral": 1,
@@ -110,7 +110,7 @@
     },
     {
       "id": "terran_ghost",
-      "faction": "TERRAN",
+      "race": "TERRAN",
       "printedName": "Ghost",
       "cost": {
         "mineral": 0,
@@ -120,7 +120,7 @@
     },
     {
       "id": "terran_goliath",
-      "faction": "TERRAN",
+      "race": "TERRAN",
       "printedName": "Goliath",
       "cost": {
         "mineral": 2,
@@ -130,7 +130,7 @@
     },
     {
       "id": "terran_marine",
-      "faction": "TERRAN",
+      "race": "TERRAN",
       "printedName": "Marine",
       "cost": {
         "mineral": 1,
@@ -140,7 +140,7 @@
     },
     {
       "id": "terran_science_vessel",
-      "faction": "TERRAN",
+      "race": "TERRAN",
       "printedName": "Science Vessel",
       "cost": {
         "mineral": 0,
@@ -150,7 +150,7 @@
     },
     {
       "id": "terran_siege_tank",
-      "faction": "TERRAN",
+      "race": "TERRAN",
       "printedName": "Siege Tank",
       "cost": {
         "mineral": 2,
@@ -160,7 +160,7 @@
     },
     {
       "id": "terran_vulture",
-      "faction": "TERRAN",
+      "race": "TERRAN",
       "printedName": "Vulture",
       "cost": {
         "mineral": 2,
@@ -170,7 +170,7 @@
     },
     {
       "id": "terran_wraith",
-      "faction": "TERRAN",
+      "race": "TERRAN",
       "printedName": "Wraith",
       "cost": {
         "mineral": 2,
@@ -180,7 +180,7 @@
     },
     {
       "id": "zerg_defiler",
-      "faction": "ZERG",
+      "race": "ZERG",
       "printedName": "Defiler",
       "cost": {
         "mineral": 0,
@@ -190,7 +190,7 @@
     },
     {
       "id": "zerg_guardian",
-      "faction": "ZERG",
+      "race": "ZERG",
       "printedName": "Guardian",
       "cost": {
         "mineral": 0,
@@ -200,7 +200,7 @@
     },
     {
       "id": "zerg_hydralisk",
-      "faction": "ZERG",
+      "race": "ZERG",
       "printedName": "Hydralisk",
       "cost": {
         "mineral": 1,
@@ -210,7 +210,7 @@
     },
     {
       "id": "zerg_mutalisk",
-      "faction": "ZERG",
+      "race": "ZERG",
       "printedName": "Mutalisk",
       "cost": {
         "mineral": 2,
@@ -220,7 +220,7 @@
     },
     {
       "id": "zerg_queen",
-      "faction": "ZERG",
+      "race": "ZERG",
       "printedName": "Queen",
       "cost": {
         "mineral": 0,
@@ -230,7 +230,7 @@
     },
     {
       "id": "zerg_scourge",
-      "faction": "ZERG",
+      "race": "ZERG",
       "printedName": "Scourge",
       "cost": {
         "mineral": 0,
@@ -240,7 +240,7 @@
     },
     {
       "id": "zerg_ultralisk",
-      "faction": "ZERG",
+      "race": "ZERG",
       "printedName": "Ultralisk",
       "cost": {
         "mineral": 2,
@@ -250,7 +250,7 @@
     },
     {
       "id": "zerg_zergling",
-      "faction": "ZERG",
+      "race": "ZERG",
       "printedName": "Zergling",
       "cost": {
         "mineral": 1,
@@ -313,7 +313,7 @@
   "buildings": [
     {
       "id": "protoss_gateway_2",
-      "faction": "PROTOSS",
+      "race": "PROTOSS",
       "printedName": "Gateway",
       "level": 2,
       "cost": {
@@ -325,7 +325,7 @@
     },
     {
       "id": "protoss_gateway_3",
-      "faction": "PROTOSS",
+      "race": "PROTOSS",
       "printedName": "Gateway",
       "level": 3,
       "cost": {
@@ -337,7 +337,7 @@
     },
     {
       "id": "protoss_robotics_bay_1",
-      "faction": "PROTOSS",
+      "race": "PROTOSS",
       "printedName": "Robotics Bay",
       "level": 1,
       "cost": {
@@ -349,7 +349,7 @@
     },
     {
       "id": "protoss_stargate_1",
-      "faction": "PROTOSS",
+      "race": "PROTOSS",
       "printedName": "Stargate",
       "level": 1,
       "cost": {
@@ -361,7 +361,7 @@
     },
     {
       "id": "protoss_stargate_2",
-      "faction": "PROTOSS",
+      "race": "PROTOSS",
       "printedName": "Stargate",
       "level": 2,
       "cost": {
@@ -373,7 +373,7 @@
     },
     {
       "id": "protoss_stargate_3",
-      "faction": "PROTOSS",
+      "race": "PROTOSS",
       "printedName": "Stargate",
       "level": 3,
       "cost": {
@@ -385,7 +385,7 @@
     },
     {
       "id": "terran_barracks_2",
-      "faction": "TERRAN",
+      "race": "TERRAN",
       "printedName": "Barracks",
       "level": 2,
       "cost": {
@@ -397,7 +397,7 @@
     },
     {
       "id": "terran_barracks_3",
-      "faction": "TERRAN",
+      "race": "TERRAN",
       "printedName": "Barracks",
       "level": 3,
       "cost": {
@@ -409,7 +409,7 @@
     },
     {
       "id": "terran_factory_1",
-      "faction": "TERRAN",
+      "race": "TERRAN",
       "printedName": "Factory",
       "level": 1,
       "cost": {
@@ -421,7 +421,7 @@
     },
     {
       "id": "terran_factory_2",
-      "faction": "TERRAN",
+      "race": "TERRAN",
       "printedName": "Factory",
       "level": 2,
       "cost": {
@@ -433,7 +433,7 @@
     },
     {
       "id": "terran_factory_3",
-      "faction": "TERRAN",
+      "race": "TERRAN",
       "printedName": "Factory",
       "level": 3,
       "cost": {
@@ -445,7 +445,7 @@
     },
     {
       "id": "terran_starport_1",
-      "faction": "TERRAN",
+      "race": "TERRAN",
       "printedName": "Starport",
       "level": 1,
       "cost": {
@@ -457,7 +457,7 @@
     },
     {
       "id": "terran_starport_2",
-      "faction": "TERRAN",
+      "race": "TERRAN",
       "printedName": "Starport",
       "level": 2,
       "cost": {
@@ -469,7 +469,7 @@
     },
     {
       "id": "terran_starport_3",
-      "faction": "TERRAN",
+      "race": "TERRAN",
       "printedName": "Starport",
       "level": 3,
       "cost": {
@@ -481,7 +481,7 @@
     },
     {
       "id": "zerg_queens_nest_1",
-      "faction": "ZERG",
+      "race": "ZERG",
       "printedName": "Queen's Nest",
       "level": 1,
       "cost": {
@@ -493,7 +493,7 @@
     },
     {
       "id": "zerg_queens_nest_2",
-      "faction": "ZERG",
+      "race": "ZERG",
       "printedName": "Queen's Nest",
       "level": 2,
       "cost": {
@@ -505,7 +505,7 @@
     },
     {
       "id": "zerg_spawning_pool_2",
-      "faction": "ZERG",
+      "race": "ZERG",
       "printedName": "Spawning Pool",
       "level": 2,
       "cost": {
@@ -517,7 +517,7 @@
     },
     {
       "id": "zerg_spawning_pool_3",
-      "faction": "ZERG",
+      "race": "ZERG",
       "printedName": "Spawning Pool",
       "level": 3,
       "cost": {
@@ -529,7 +529,7 @@
     },
     {
       "id": "zerg_spire_1",
-      "faction": "ZERG",
+      "race": "ZERG",
       "printedName": "Spire",
       "level": 1,
       "cost": {
@@ -541,7 +541,7 @@
     },
     {
       "id": "zerg_spire_2",
-      "faction": "ZERG",
+      "race": "ZERG",
       "printedName": "Spire",
       "level": 2,
       "cost": {
@@ -555,7 +555,7 @@
   "workers": [
     {
       "id": "PROTOSS",
-      "faction": "PROTOSS",
+      "race": "PROTOSS",
       "cost": {
         "mineral": 1,
         "gas": 0
@@ -564,7 +564,7 @@
     },
     {
       "id": "TERRAN",
-      "faction": "TERRAN",
+      "race": "TERRAN",
       "cost": {
         "mineral": 1,
         "gas": 0
@@ -573,7 +573,7 @@
     },
     {
       "id": "ZERG",
-      "faction": "ZERG",
+      "race": "ZERG",
       "cost": {
         "mineral": 1,
         "gas": 0
@@ -584,7 +584,7 @@
   "transports": [
     {
       "id": "PROTOSS",
-      "faction": "PROTOSS",
+      "race": "PROTOSS",
       "cost": {
         "mineral": 1,
         "gas": 0
@@ -593,7 +593,7 @@
     },
     {
       "id": "TERRAN",
-      "faction": "TERRAN",
+      "race": "TERRAN",
       "cost": {
         "mineral": 1,
         "gas": 0
@@ -602,7 +602,7 @@
     },
     {
       "id": "ZERG",
-      "faction": "ZERG",
+      "race": "ZERG",
       "cost": {
         "mineral": 1,
         "gas": 0
@@ -613,7 +613,7 @@
   "bases": [
     {
       "id": "PROTOSS",
-      "faction": "PROTOSS",
+      "race": "PROTOSS",
       "cost": {
         "mineral": 2,
         "gas": 0
@@ -622,7 +622,7 @@
     },
     {
       "id": "TERRAN",
-      "faction": "TERRAN",
+      "race": "TERRAN",
       "cost": {
         "mineral": 2,
         "gas": 0
@@ -631,7 +631,7 @@
     },
     {
       "id": "ZERG",
-      "faction": "ZERG",
+      "race": "ZERG",
       "cost": {
         "mineral": 1,
         "gas": 0
@@ -642,7 +642,7 @@
   "modules": [
     {
       "id": {
-        "faction": "PROTOSS",
+        "race": "PROTOSS",
         "type": "AIR_SUPPORT"
       },
       "cost": {
@@ -653,7 +653,7 @@
     },
     {
       "id": {
-        "faction": "PROTOSS",
+        "race": "PROTOSS",
         "type": "RESEARCH_AND_DEVELOPMENT"
       },
       "cost": {
@@ -664,7 +664,7 @@
     },
     {
       "id": {
-        "faction": "PROTOSS",
+        "race": "PROTOSS",
         "type": "SUPPLY"
       },
       "cost": {
@@ -675,7 +675,7 @@
     },
     {
       "id": {
-        "faction": "TERRAN",
+        "race": "TERRAN",
         "type": "AIR_SUPPORT"
       },
       "cost": {
@@ -686,7 +686,7 @@
     },
     {
       "id": {
-        "faction": "TERRAN",
+        "race": "TERRAN",
         "type": "RESEARCH_AND_DEVELOPMENT"
       },
       "cost": {
@@ -697,7 +697,7 @@
     },
     {
       "id": {
-        "faction": "TERRAN",
+        "race": "TERRAN",
         "type": "SUPPLY"
       },
       "cost": {
@@ -708,7 +708,7 @@
     },
     {
       "id": {
-        "faction": "ZERG",
+        "race": "ZERG",
         "type": "AIR_SUPPORT"
       },
       "cost": {
@@ -719,7 +719,7 @@
     },
     {
       "id": {
-        "faction": "ZERG",
+        "race": "ZERG",
         "type": "RESEARCH_AND_DEVELOPMENT"
       },
       "cost": {
@@ -762,27 +762,27 @@
   "leaders": [
     {
       "id": "aldaris",
-      "value": "PROTOSS"
+      "value": "ALDARIS"
     },
     {
       "id": "kerrigan",
-      "value": "ZERG"
+      "value": "KERRIGAN"
     },
     {
       "id": "mengsk",
-      "value": "TERRAN"
+      "value": "MENGSK"
     },
     {
       "id": "overmind",
-      "value": "ZERG"
+      "value": "OVERMIND"
     },
     {
       "id": "raynor",
-      "value": "TERRAN"
+      "value": "RAYNOR"
     },
     {
       "id": "tassadar",
-      "value": "PROTOSS"
+      "value": "TASSADAR"
     }
   ],
   "eventCards": [

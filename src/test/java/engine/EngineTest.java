@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import engine.catalog.CatalogFixtures;
-import engine.catalog.Faction;
+import engine.catalog.Race;
 import engine.catalog.ModuleDefId;
 import engine.command.Command;
 import engine.command.Rejection;
@@ -430,7 +430,7 @@ class EngineTest {
                 executed.events());
         state = executed.state();
 
-        ModuleDefId module = new ModuleDefId(Faction.ZERG, ModuleType.RESEARCH_AND_DEVELOPMENT);
+        ModuleDefId module = new ModuleDefId(Race.ZERG, ModuleType.RESEARCH_AND_DEVELOPMENT);
         ReduceResult.Reduced purchased = assertInstanceOf(ReduceResult.Reduced.class,
                 engine.reduce(state, new Command.PurchaseBuildingOrModule(kerrigan, order,
                         new Command.PurchaseBuildingOrModule.Upgrade.Module(module),

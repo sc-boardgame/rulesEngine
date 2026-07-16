@@ -4,12 +4,12 @@ import engine.state.BuildingType;
 import java.io.Serializable;
 
 /**
- * Printed, owner-neutral facts about one faction's building at one level ({@code BLG-BG-010}/
- * {@code 020}: three building types per faction, levels one-to-three). {@code unlocksUnit} is the
- * one unit type that level enables ({@code BLG-BG-*}'s building→unit reference table); the real
- * per-faction building identity/level-progression enforcement (first-level-before-higher,
- * {@code BLG-BG-030}/{@code 040}) is M10 scope — this is only the printed cost/unlock pair M4.1
- * needs.
+ * Printed, owner-neutral facts about one race's building at one level ({@code BLG-BG-010}/
+ * {@code 020}: three building types per race, levels one-to-three — see the "Race | Building |
+ * Enables" reference table in {@code docs/rules.md}). {@code unlocksUnit} is the one unit type
+ * that level enables ({@code BLG-BG-*}'s building→unit reference table); the real per-faction
+ * building identity/level-progression enforcement (first-level-before-higher, {@code BLG-BG-030}/
+ * {@code 040}) is M10 scope — this is only the printed cost/unlock pair M4.1 needs.
  *
  * <p>{@code track} names which of {@code engine.state.Player#buildingLevels}' three
  * {@link BuildingType} slots this building's family occupies (e.g. every "Spawning Pool"
@@ -21,7 +21,7 @@ import java.io.Serializable;
  */
 public record BuildingDef(
         BuildingDefId id,
-        Faction faction,
+        Race race,
         String printedName,
         int level,
         Cost cost,
