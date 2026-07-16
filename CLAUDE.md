@@ -33,7 +33,7 @@ the relevant section (e.g. "`docs/architecture.md §5`") rather than inventing a
 
 ## Current status
 
-**M0–M4 done. M5 in progress (M5.1–M5.5 done, M5.6 next).**
+**M0–M4 done. M5 in progress (M5.1–M5.6 done, M5.7 next).**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
@@ -231,6 +231,42 @@ regenerated to match.
   `WIN-BG-030`'s ordinary tiebreaker chain). `RuleId.RND_BG_050` (Regrouping-Phase-active phase
   gating) is cited for the first time, the same role `RND-BG-030`/`040` already play for
   Planning/Execution.
+
+- **M5.6** — Steps 9–10: hand-limit discard, first-player pass, next round's Planning Phase
+  (`REGR-BG-180`/`190`) — **the sub-milestone where `docs/implementation-plan.md`'s M5 exit
+  criterion is actually met**: a full base-game, no-combat round now runs end to end (Planning →
+  Execution → Regrouping → next round's first player rotated and a fresh Planning Phase open),
+  driven entirely by commands. `Frame.RegroupingFrame` grows a `PSet<PlayerId> owesDiscard`
+  roster (order genuinely doesn't matter here, unlike Step 8's turn order) — a bespoke shape, not
+  `docs/architecture.md` §5's general commit/reveal primitive, per the same reasoning M5.5 gave
+  Step 8's own turn cycle. Step 9 opens by folding one `Event.HandLimitExceeded` per player
+  (seating order) whose Combat-card hand exceeds his faction's `Catalog.combatCardHandLimit`
+  (keyed by `Faction.race()`), skipped for an empty hand (never over any limit) — the same
+  no-op-skip precedent every other Regrouping step already establishes; a new
+  `Command.DiscardCombatCards(player, Set<CardId>)` lets a still-owing player discard down to it
+  (possibly across several commands for an especially large hand), emitting
+  `Event.CombatCardsDiscarded` and, once his hand is back at or under his limit,
+  `Event.HandLimitSatisfied` to drop him off the roster — `decide`, not `Applier`, judges the
+  threshold crossing. `RegroupingDecider.resolveStepConclusions` is the new cascade continuation,
+  folded in from `Decider`'s existing cascade seam after *every* command (mirroring
+  `resolveObstruction`'s "cheap no-op unless genuinely at this juncture" shape): once Step 8
+  genuinely has nothing left pending — nobody drew any Event card this round at all, or the last
+  player's turn there just concluded — it opens Step 9's assessment; once Step 9's roster empties
+  out the same way, it folds Step 10 (`Event.FirstPlayerPassed(next)`, `next` being whoever
+  follows `Flow.firstPlayer` in `Flow.turnOrder`) and, in the same beat, the new round's
+  `Event.PlanningPhaseBegan(firstPlayer, pending)` — mirroring `Event.ExecutionPhaseBegan`'s own
+  self-sufficient phase-transition shape. This also closes the standing violation the M5 plan
+  flagged from the start: `Applier.applyOrderPlaced`'s old empty-stack branch used to re-derive
+  `PLAN-BG-010`'s placement schedule itself (a hardcoded `ORDERS_PER_PLAYER` constant), evaluating
+  a rule inside `apply` rather than installing a fact `decide` already computed. Fixed by
+  promoting "orders per player per round" to a new `Catalog.ordersPerRound` fact (4, genuinely
+  separate from `normalOrderTokenCounts`'s 6-token sum) and a new `RoundQuery.fullPlacementSchedule`
+  helper; `decide` (via `resolveStep10`, and — until M6's real Setup lands — test fixtures
+  standing in for it, per `GameStateBuilder`'s own "M1 stand-in for real Setup" role) is now the
+  only place that ever builds this schedule, so `Applier.applyOrderPlaced` always finds a
+  `Frame.PlanningFrame` already on top and just advances its `pending` — never inferring one from
+  an empty stack. `PlanningDecider.decidePlaceOrder` was simplified the same way (an empty stack
+  is now just another wrong-frame-shape refusal, no separate "first placement" case).
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of
