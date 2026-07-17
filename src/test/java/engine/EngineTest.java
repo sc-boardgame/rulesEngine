@@ -881,19 +881,22 @@ class EngineTest {
     }
 
     /**
-     * {@code GAL-BG-030}…{@code 120}/{@code 130} (M6.5/M6.6), end to end through the real facade:
-     * from a freshly bootstrapped 2-player game (both factions already chosen, cascaded straight
-     * through to {@code SetupStep.PLACE_PLANETS_ROUND_1}), repeatedly takes whichever command
-     * {@code legalCommands} offers first to whichever seat currently has anything legal to do —
-     * proving the whole turn-order/forced-route/base-decision machinery lands correctly through
-     * both placement rounds and the z-axis route step, reaching {@code
-     * SetupStep.PLACE_STARTING_FORCES} with each player owning exactly one base, no planet left in
-     * anyone's hand, every player's own z-axis-route turn resolved (placed or bounced per {@code
-     * GAL-BG-120} alike, per the now-empty {@code pendingZAxisRoutePlacement}), and every route a
-     * real {@code NavigationRoute.NormalRoute} or {@code NavigationRoute.ZAxisRoute}.
+     * {@code GAL-BG-030}…{@code 160} (M6.5/M6.6/M6.7), end to end through the real facade: from a
+     * freshly bootstrapped 2-player game (both factions already chosen, cascaded straight through
+     * to {@code SetupStep.PLACE_PLANETS_ROUND_1}), repeatedly takes whichever command {@code
+     * legalCommands} offers first to whichever seat currently has anything legal to do — proving
+     * the whole turn-order/forced-route/base-decision/starting-forces machinery lands correctly
+     * through both placement rounds, the z-axis route step, and starting-forces placement,
+     * reaching {@code SetupStep.SPLIT_DECKS} (M6.8's own gap, so the loop stops there) with each
+     * player owning exactly one base, no planet left in anyone's hand, every player's own
+     * z-axis-route turn resolved (placed or bounced per {@code GAL-BG-120} alike, per the
+     * now-empty {@code pendingZAxisRoutePlacement}), every route a real {@code
+     * NavigationRoute.NormalRoute} or {@code NavigationRoute.ZAxisRoute}, and every player owning
+     * his faction's full starting-unit roster, exactly one transport, and his race's starting
+     * Worker Pool.
      */
     @Test
-    void twoPlayerGalaxyPlacementRunsEndToEndThroughZAxisRoutesToPlaceStartingForces() {
+    void twoPlayerGalaxyPlacementRunsEndToEndThroughStartingForcesToSplitDecks() {
         PlayerId player1 = new PlayerId("player1");
         PlayerId player2 = new PlayerId("player2");
         GameState state = GameState.newGame(
@@ -908,7 +911,7 @@ class EngineTest {
 
         int guard = 0;
         while (!(state.flow().stack().get(0) instanceof Frame.SetupFrame currentFrame)
-                || currentFrame.step() != SetupStep.PLACE_STARTING_FORCES) {
+                || currentFrame.step() != SetupStep.SPLIT_DECKS) {
             assertTrue(++guard < 300, "runaway loop driving galaxy placement");
             List<Command> offered = engine.legalCommands(state, player1);
             if (offered.isEmpty()) {
@@ -923,8 +926,17 @@ class EngineTest {
         assertFalse(state.routes().isEmpty());
         assertTrue(state.routes().values().stream()
                 .allMatch(r -> r instanceof NavigationRoute.NormalRoute || r instanceof NavigationRoute.ZAxisRoute));
-        Frame.SetupFrame finalFrame = assertInstanceOf(Frame.SetupFrame.class, state.flow().stack().get(0));
-        assertTrue(finalFrame.pendingZAxisRoutePlacement().isEmpty());
+        for (PlayerId player : List.of(player1, player2)) {
+            Player p = state.players().get(player);
+            long unitCount = state.units().values().stream().filter(u -> u.controller().equals(player)).count();
+            assertEquals(CatalogFixtures.m1Stub().startingUnits().get(p.faction()).size(), unitCount);
+            long transportCount =
+                    state.transports().keySet().stream().filter(id -> id.owner().equals(player)).count();
+            assertEquals(1, transportCount, "each player ends with exactly one starting transport");
+            assertEquals(
+                    CatalogFixtures.m1Stub().startingWorkers().get(p.faction().race()),
+                    p.workerPool().available());
+        }
         engine.viewFor(state, player1);
         engine.viewFor(state, player2);
         assertEquals(state, roundTrip(state));

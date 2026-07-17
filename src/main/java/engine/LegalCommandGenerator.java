@@ -10,12 +10,14 @@ import engine.catalog.PlanetDefId;
 import engine.catalog.ResourceType;
 import engine.catalog.UnitDefId;
 import engine.command.Command;
+import engine.query.ConstructionQuery;
 import engine.query.EventCardTurnQuery;
 import engine.query.GalaxyPlacementQuery;
 import engine.query.ResourcePaymentQuery;
 import engine.query.SetupQuery;
 import engine.reduce.decider.Decider;
 import engine.reduce.decider.Decider.DecideOutcome;
+import engine.state.Base;
 import engine.state.BaseId;
 import engine.state.BuildStep;
 import engine.state.CardId;
@@ -93,6 +95,7 @@ final class LegalCommandGenerator {
         legal.addAll(legalPlaceBases(state, player));
         legal.addAll(legalDeclineBasePlacements(state, player));
         legal.addAll(legalPlaceZAxisRoutes(state, player));
+        legal.addAll(legalPlaceStartingForces(state, player));
         legal.addAll(legalPlaceOrders(state, player));
         legal.addAll(legalRevealOrders(state, player));
         legal.addAll(legalExecuteOrders(state, player));
@@ -229,6 +232,63 @@ final class LegalCommandGenerator {
             }
         }
         return legal;
+    }
+
+    /**
+     * {@code RuleId.GAL_BG_140}/{@code 160}: only tried when {@code player} is currently {@code
+     * SetupQuery.currentStartingForcesPlacer}. Every navigation route connected to the planet
+     * holding his base, crossed with every area-index assignment for his faction's starting-unit
+     * roster (a small, fully enumerable cross product — today's stub roster is two units, like
+     * {@code legalPlacePlanets}/{@code legalPlaceZAxisRoutes}'s own small enumerable spaces, unlike
+     * M4.5's payment fields), is tried.
+     */
+    private List<Command> legalPlaceStartingForces(GameState state, PlayerId player) {
+        if (SetupQuery.currentStartingForcesPlacer(state).filter(player::equals).isEmpty()) {
+            return List.of();
+        }
+        Player p = state.players().get(player);
+        PVector<UnitDefId> roster = catalog.startingUnits().get(p.faction());
+        Optional<PlanetId> basePlanet = state.bases().values().stream()
+                .filter(base -> base.id().owner().equals(player))
+                .map(Base::planet)
+                .findFirst();
+        if (basePlanet.isEmpty()) {
+            return List.of();
+        }
+        PlanetDef def = catalog.planets().get(new PlanetDefId(basePlanet.get().name()));
+        List<RouteId> connectedRoutes = state.routes().keySet().stream()
+                .filter(route -> ConstructionQuery.routeConnectsToPlanet(state, route, basePlanet.get()))
+                .sorted(Comparator.comparingInt(RouteId::index))
+                .toList();
+
+        List<Command> legal = new ArrayList<>();
+        for (RouteId route : connectedRoutes) {
+            for (List<Integer> areaIndexes : areaIndexCombinations(roster.size(), def.areaCount())) {
+                Command command = new Command.PlaceStartingForces(player, areaIndexes, route);
+                if (Decider.decide(state, catalog, command) instanceof DecideOutcome.Decided) {
+                    legal.add(command);
+                }
+            }
+        }
+        return legal;
+    }
+
+    /** Every length-{@code size} list whose entries each range over {@code [0, areaCount)} — a small, fully enumerable space. */
+    private static List<List<Integer>> areaIndexCombinations(int size, int areaCount) {
+        List<List<Integer>> combinations = new ArrayList<>();
+        combinations.add(List.of());
+        for (int i = 0; i < size; i++) {
+            List<List<Integer>> next = new ArrayList<>();
+            for (List<Integer> partial : combinations) {
+                for (int area = 0; area < areaCount; area++) {
+                    List<Integer> extended = new ArrayList<>(partial);
+                    extended.add(area);
+                    next.add(extended);
+                }
+            }
+            combinations = next;
+        }
+        return combinations;
     }
 
     private List<Command> legalPlaceOrders(GameState state, PlayerId player) {

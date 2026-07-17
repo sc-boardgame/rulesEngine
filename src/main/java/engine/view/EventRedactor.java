@@ -49,7 +49,10 @@ import org.pcollections.HashTreePSet;
  * above gets. Nor do M6.6's {@code ZAxisRoutePlacementBegan}/{@code ZAxisRouteCreated}/{@code
  * ZAxisRouteUnplaceable} — whose turn it is, a route appearing on the table, and an empty-handed
  * turn are all equally open and physically visible, the same treatment M6.5's own turn-cursor and
- * route events already get. {@code EventDeckAssembled} is the first
+ * route events already get. Nor does M6.7's {@code StartingForcesPlaced} — starting units and a
+ * transport taking the field, and workers joining a pool, are all open, physical acts at the
+ * table, the same treatment every other physically-visible Setup event above gets. {@code
+ * EventDeckAssembled} is the first
  * event that genuinely does need nonzero-but-partial redaction: its full {@code deckOrder} (and
  * the {@code Rng} draw that produced it) must never reach a client at all — unlike {@code
  * EventCardDrawn}'s single opaque card, exposing an entire deck's future order would let any
@@ -147,6 +150,9 @@ public final class EventRedactor {
                     created.route(), created.majorEnd(), created.minorEnd(), created.player());
             case Event.ZAxisRouteUnplaceable unplaceable ->
                     new RedactedEvent.ZAxisRouteUnplaceable(unplaceable.player());
+            case Event.StartingForcesPlaced placed -> new RedactedEvent.StartingForcesPlaced(
+                    placed.player(), placed.planet(), placed.unitAreas(), placed.transport(), placed.route(),
+                    placed.workersGranted());
         };
     }
 }

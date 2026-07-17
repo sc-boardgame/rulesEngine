@@ -290,4 +290,14 @@ public sealed interface RedactedEvent {
     /** {@code GAL-BG-120}: an empty-handed z-axis-route turn is always public. */
     record ZAxisRouteUnplaceable(PlayerId player) implements RedactedEvent {
     }
+
+    /**
+     * {@code GAL-BG-140}/{@code 150}/{@code 160}: starting units and a transport taking the field,
+     * and workers joining a pool, are always public.
+     */
+    record StartingForcesPlaced(
+            PlayerId player, PlanetId planet, Map<UnitId, Integer> unitAreas, TransportId transport, RouteId route,
+            int workersGranted)
+            implements RedactedEvent {
+    }
 }

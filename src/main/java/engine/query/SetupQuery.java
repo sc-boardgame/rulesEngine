@@ -103,6 +103,33 @@ public final class SetupQuery {
         return pending.isEmpty() ? Optional.empty() : Optional.of(pending.get(0));
     }
 
+    /**
+     * {@code RuleId.GAL_BG_140} (M6.7): whoever, in seating order from {@code Flow.firstPlayer},
+     * owns no {@link engine.state.Transport} yet — empty once every seat has placed his starting
+     * forces, or while the stack's root frame isn't a {@code Frame.SetupFrame} at {@code
+     * SetupStep.PLACE_STARTING_FORCES} at all. Unlike {@link #currentZAxisRoutePlacer}, this needs
+     * no stored queue: {@code GAL-BG-140} grants each player exactly one starting transport, and
+     * nothing before this step can ever create one, so "owns a transport" is exactly "has already
+     * taken his turn here" — the same "derive, don't materialize" reasoning {@link
+     * #currentFactionChooser} already established for this same reason (a per-seat fact that
+     * either holds or doesn't, with no partial-progress state to track).
+     */
+    public static Optional<PlayerId> currentStartingForcesPlacer(GameState state) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.SetupFrame setupFrame)
+                || setupFrame.step() != SetupStep.PLACE_STARTING_FORCES) {
+            return Optional.empty();
+        }
+        for (PlayerId player : RoundQuery.seatingOrder(state)) {
+            boolean hasTransport = state.transports().keySet().stream()
+                    .anyMatch(id -> id.owner().equals(player));
+            if (!hasTransport) {
+                return Optional.of(player);
+            }
+        }
+        return Optional.empty();
+    }
+
     /** How many of {@code player}'s originally-drawn planets are still in his hand (unplaced). */
     public static int planetsStillInHand(GameState state, PlayerId player) {
         int count = 0;

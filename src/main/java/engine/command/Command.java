@@ -17,6 +17,7 @@ import engine.state.RouteId;
 import engine.catalog.Side;
 import engine.state.TransportId;
 import engine.state.UnitId;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -311,5 +312,22 @@ public sealed interface Command {
      * choice" reasoning M5.7 used for elimination's forced discards.
      */
     record PlaceZAxisRoute(PlayerId player, RouteEndpoint majorEnd, RouteEndpoint minorEnd) implements Command {
+    }
+
+    /**
+     * {@code GAL-BG-140}/{@code GAL-BG-160} (M6.7): {@code player} — currently {@code
+     * engine.query.SetupQuery.currentStartingForcesPlacer} — places every unit in his faction's
+     * starting roster ({@code Catalog.startingUnits().get(player.faction())}) onto areas of the
+     * planet holding his base, one entry per {@code unitAreaIndexes}, index-aligned with the
+     * roster's own fixed order (never player-named per unit, unlike {@code Command.BuildUnit} —
+     * the roster's composition is catalog data, not a choice), plus his single starting transport
+     * on {@code transportRoute}, a navigation route already connected to that planet. {@code
+     * GAL-BG-150}'s worker-pool grant is not a player choice at all, so it carries no field here —
+     * {@code decide} computes it from {@code Catalog.startingWorkers()} and folds it onto the same
+     * event as an automatic side effect, the same "no separate command for an automatic grant"
+     * shape {@code Command.PlaceBase}'s Resource-card claim already established.
+     */
+    record PlaceStartingForces(PlayerId player, List<Integer> unitAreaIndexes, RouteId transportRoute)
+            implements Command {
     }
 }

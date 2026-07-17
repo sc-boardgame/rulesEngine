@@ -118,6 +118,7 @@ public final class Applier {
             case Event.ZAxisRoutePlacementBegan began -> SetupApplier.applyZAxisRoutePlacementBegan(state, began);
             case Event.ZAxisRouteCreated created -> SetupApplier.applyZAxisRouteCreated(state, created);
             case Event.ZAxisRouteUnplaceable unplaceable -> SetupApplier.applyZAxisRouteUnplaceable(state, unplaceable);
+            case Event.StartingForcesPlaced placed -> SetupApplier.applyStartingForcesPlaced(state, placed);
         };
     }
 

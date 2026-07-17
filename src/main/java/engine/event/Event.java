@@ -789,4 +789,25 @@ public sealed interface Event {
      */
     record ZAxisRouteUnplaceable(PlayerId player) implements Event {
     }
+
+    /**
+     * {@code RuleId.GAL_BG_140}/{@code RuleId.GAL_BG_150}/{@code RuleId.GAL_BG_160} (M6.7): {@code
+     * player} places his faction's starting units — {@code unitAreas} pairs each freshly-minted
+     * {@code UnitId} (the next unused index per type, docs/architecture.md §4 principle 2, the same
+     * "decide mints, apply installs" convention {@code Event.UnitBuilt} already established, since
+     * {@code Applier} has no {@code Catalog} of its own to look the roster up) with the area it
+     * lands in — plus {@code transport} on {@code route}, and grants {@code workersGranted} workers
+     * into his Worker Pool ({@code GAL-BG-150}, {@code Catalog.startingWorkers()}). {@code planet}
+     * is the planet holding {@code player}'s base, carried explicitly for the same reason. {@code
+     * Applier} installs every {@code Unit}, the new {@code Transport}, and adds {@code
+     * workersGranted} onto {@code Player.workerPool.available} — a mechanical fold, since {@code
+     * decide} already validated {@code GAL-BG-160}'s per-area unit limit. Fully public — starting
+     * units and a transport taking the field, and workers joining a pool, are all open, physical
+     * acts at the table.
+     */
+    record StartingForcesPlaced(
+            PlayerId player, PlanetId planet, Map<UnitId, Integer> unitAreas, TransportId transport, RouteId route,
+            int workersGranted)
+            implements Event {
+    }
 }

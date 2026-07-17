@@ -680,6 +680,31 @@ engine (a placement command exceeding an area's real unit limit is rejected); `U
 legal by construction (a faction's own Faction Sheet units are always buildable per its own
 starting building), so this step doesn't need the general rule; that comes in M6.9.
 
+**As implemented:** one bundled command, not two — `Command.PlaceStartingForces(player,
+List<Integer> unitAreaIndexes, RouteId transportRoute)`, index-aligned with
+`Catalog.startingUnits().get(player.faction())`'s own fixed roster order. A separate
+`PlaceStartingTransport` would have bought nothing: `GAL-BG-140`'s own text already describes one
+player turn placing units *and* the transport together, and unlike Build order's sub-steps there's
+no partial-progress state worth tracking mid-turn (no player ever "commits" to units without also
+naming a route in the same act at the table). `GAL-BG-150`'s worker grant rides the same
+`Event.StartingForcesPlaced` as planned. Legality, in order: phase/step guard, turn ownership
+(`SetupQuery.currentStartingForcesPlacer` — derived, like `currentFactionChooser`, from "does this
+player already own a transport," since `GAL-BG-140` grants exactly one and nothing earlier can ever
+create one — no stored cursor needed), roster-length match (`Rejection.StartingUnitCountMismatch`),
+per-entry area-index range, `GAL-BG-160`'s per-area running total against
+`PlanetDef.unitLimitPerArea` (new `ConstructionQuery.unitCountInArea`, `Rejection
+.AreaUnitLimitExceeded` — `RuleId.UNIT_BG_010`/`020` cited for the first time anywhere, exactly as
+planned; `BLD-BG-110`'s ordinary Build-order use remains deferred, not this milestone's job), then
+route connectivity (`ConstructionQuery.routeConnectsToPlanet`, reused as-is). `decide` mints every
+`UnitId` (looping the roster, bumping a per-type counter for repeated types within the same
+command) and the one `TransportId`, mirroring `Event.UnitBuilt`/`Event.TransportBuilt`'s own
+"decide mints, apply installs" split. `SetupDecider.resolveAutoSteps` gained one more case,
+advancing to `SPLIT_DECKS` the instant `currentStartingForcesPlacer` is empty.
+`LegalCommandGenerator` tries every base-connected route crossed with every roster-length area-index
+combination (a full cross product, same "small enumerable space" reasoning as
+`legalPlacePlanets`/`legalPlaceZAxisRoutes` — today's two-unit stub roster keeps it tiny regardless
+of area count).
+
 ### M6.8 — Post-galaxy `SET-BG` steps: deck split, starting hands, → `PlanningFrame`
 
 **Goal:** close `SetupFrame` out and hand off to the game's first real Planning Phase — **this is

@@ -12,7 +12,9 @@ import engine.state.GameStateBuilder;
 import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
+import engine.state.RouteId;
 import engine.state.SetupStep;
+import engine.state.TransportId;
 import engine.state.WorkerPool;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -235,5 +237,54 @@ class SetupQueryTest {
                 .build();
 
         assertEquals(Optional.empty(), SetupQuery.currentZAxisRoutePlacer(state));
+    }
+
+    // -- GAL-BG-140: currentStartingForcesPlacer --
+
+    @Test
+    void currentStartingForcesPlacerIsFirstPlayerWhenNobodyHasPlacedYet() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(PLAYER_1)
+                .turnOrder(PLAYER_1, PLAYER_2)
+                .stack(new Frame.SetupFrame(SetupStep.PLACE_STARTING_FORCES))
+                .build();
+
+        assertEquals(Optional.of(PLAYER_1), SetupQuery.currentStartingForcesPlacer(state));
+    }
+
+    @Test
+    void currentStartingForcesPlacerSkipsWhoeverAlreadyOwnsATransport() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(PLAYER_1)
+                .turnOrder(PLAYER_1, PLAYER_2)
+                .stack(new Frame.SetupFrame(SetupStep.PLACE_STARTING_FORCES))
+                .transport(new TransportId(PLAYER_1, 0), new RouteId(0))
+                .build();
+
+        assertEquals(Optional.of(PLAYER_2), SetupQuery.currentStartingForcesPlacer(state));
+    }
+
+    @Test
+    void currentStartingForcesPlacerIsEmptyOnceEverySeatHasPlaced() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(PLAYER_1)
+                .turnOrder(PLAYER_1, PLAYER_2)
+                .stack(new Frame.SetupFrame(SetupStep.PLACE_STARTING_FORCES))
+                .transport(new TransportId(PLAYER_1, 0), new RouteId(0))
+                .transport(new TransportId(PLAYER_2, 0), new RouteId(0))
+                .build();
+
+        assertEquals(Optional.empty(), SetupQuery.currentStartingForcesPlacer(state));
+    }
+
+    @Test
+    void currentStartingForcesPlacerIsEmptyOutsideTheStartingForcesStep() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(PLAYER_1)
+                .turnOrder(PLAYER_1, PLAYER_2)
+                .stack(new Frame.SetupFrame(SetupStep.PLACE_Z_AXIS_ROUTES))
+                .build();
+
+        assertEquals(Optional.empty(), SetupQuery.currentStartingForcesPlacer(state));
     }
 }

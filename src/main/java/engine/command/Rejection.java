@@ -340,4 +340,21 @@ public sealed interface Rejection {
      */
     record ZAxisEndpointsShareSamePlanet(PlanetId planet, RuleId rule) implements Rejection {
     }
+
+    /**
+     * {@code Command.PlaceStartingForces}'s {@code unitAreaIndexes} did not have exactly one entry
+     * per {@code Catalog.startingUnits().get(player.faction())} roster slot ({@code
+     * RuleId.GAL_BG_140}).
+     */
+    record StartingUnitCountMismatch(int expected, int actual, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.PlaceStartingForces} would push {@code areaIndex} of {@code planet} past its
+     * printed {@code limit} ({@code RuleId.UNIT_BG_010}/{@code RuleId.GAL_BG_160}: bases don't
+     * count toward it, {@code RuleId.UNIT_BG_020}, but every unit already there plus every one
+     * this command assigns there does).
+     */
+    record AreaUnitLimitExceeded(PlanetId planet, int areaIndex, int limit, RuleId rule) implements Rejection {
+    }
 }

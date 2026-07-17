@@ -44,7 +44,7 @@ doc for everything else. If a standalone fix happened between milestones, fold i
 milestone's own bullet (or the next one's) in one sentence — its full account goes in the plan
 doc's own "Standalone fixes" section, not inline here.
 
-**M0–M5 done. M6.1–M6.6 done; M6.7 next.**
+**M0–M5 done. M6.1–M6.7 done; M6.8 next.**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
@@ -70,17 +70,20 @@ doc's own "Standalone fixes" section, not inline here.
   Elimination/Elimination Victory. A standalone fix corrected `Faction`/`Race` terminology
   (`Catalog.leaders()` had conflated the two since M1).
   Full history: `docs/plans/m5-regrouping-plan.md`.
-- **M6.1–M6.6** — Setup and the galaxy, through z-axis route placement: catalog & state schema
+- **M6.1–M6.7** — Setup and the galaxy, through starting forces: catalog & state schema
   (`Player.faction`, real galaxy data); `Frame.SetupFrame` and the `GameState.newGame` bootstrap
   factory; first-player determination, faction choice, and Event-deck assembly; the planet-token
   draw; the two-round planet+base placement with forced navigation routes and automatic
-  Resource-card claiming; and `Command.PlaceZAxisRoute`'s open-slot legality (`GAL-BG-090`–`120`),
-  via a new `Frame.SetupFrame.pendingZAxisRoutePlacement` — the one Setup turn cursor that's
-  genuinely stored rather than derived, since `GAL-BG-120`'s forced bounce leaves no state to
-  derive "already attempted" from. Two standalone fixes corrected the planet connector-side model:
-  printed per-side connectors (not a summed slot count) and BFS-derived (not stored) orientation.
-  Full history: `docs/plans/m6-setup-galaxy-plan.md`. **M6.7 (starting units/transport/workers)
-  next.**
+  Resource-card claiming; `Command.PlaceZAxisRoute`'s open-slot legality (`GAL-BG-090`–`120`), via a
+  new `Frame.SetupFrame.pendingZAxisRoutePlacement` — the one Setup turn cursor that's genuinely
+  stored rather than derived, since `GAL-BG-120`'s forced bounce leaves no state to derive "already
+  attempted" from; and `Command.PlaceStartingForces` (`GAL-BG-140`/`150`/`160`) — one bundled
+  command placing a player's whole starting-unit roster, transport, and worker grant together,
+  the first real consumer anywhere in the engine of `PlanetDef.unitLimitPerArea`
+  (`UNIT-BG-010`/`020`, via new `ConstructionQuery.unitCountInArea`). Two standalone fixes
+  corrected the planet connector-side model: printed per-side connectors (not a summed slot count)
+  and BFS-derived (not stored) orientation. Full history: `docs/plans/m6-setup-galaxy-plan.md`.
+  **M6.8 (deck split, starting hands, → first `PlanningFrame`) next.**
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

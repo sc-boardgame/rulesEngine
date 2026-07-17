@@ -6,9 +6,11 @@ import engine.catalog.PlanetDef;
 import engine.catalog.PlanetDefId;
 import engine.catalog.Side;
 import engine.catalog.Stage;
+import engine.catalog.UnitDefId;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
+import engine.query.ConstructionQuery;
 import engine.query.GalaxyPlacementQuery;
 import engine.query.GridCoordinate;
 import engine.query.RoundQuery;
@@ -16,21 +18,26 @@ import engine.query.SetupQuery;
 import engine.reduce.applier.Applier;
 import engine.rng.Prng;
 import engine.rules.RuleId;
+import engine.state.Base;
 import engine.state.BaseId;
 import engine.state.EventCardId;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.Planet;
 import engine.state.PlanetId;
+import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.ResourceCardId;
 import engine.state.Rng;
 import engine.state.RouteEndpoint;
 import engine.state.RouteId;
 import engine.state.SetupStep;
+import engine.state.TransportId;
+import engine.state.UnitId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -138,6 +145,7 @@ final class SetupDecider {
                 case PLACE_PLANETS_ROUND_2 ->
                         maybeAdvancePastRound(current, setupFrame, 0, SetupStep.PLACE_Z_AXIS_ROUTES);
                 case PLACE_Z_AXIS_ROUTES -> resolveZAxisRouteStep(current, catalog, setupFrame);
+                case PLACE_STARTING_FORCES -> resolveStartingForcesStep(current);
                 default -> null;
             };
             if (step == null) {
@@ -280,6 +288,19 @@ final class SetupDecider {
             return null;
         }
         return List.of(new Event.ZAxisRouteUnplaceable(pending.get(0)));
+    }
+
+    /**
+     * {@code RuleId.GAL_BG_140} (M6.7): {@code null} while {@code
+     * SetupQuery.currentStartingForcesPlacer} still names someone — the same "awaiting a command"
+     * no-op every other {@code resolveAutoSteps} branch returns. Otherwise every seat has placed
+     * his starting forces, so advances the step cursor to {@code SetupStep.SPLIT_DECKS}.
+     */
+    private static List<Event> resolveStartingForcesStep(GameState state) {
+        if (SetupQuery.currentStartingForcesPlacer(state).isPresent()) {
+            return null;
+        }
+        return List.of(new Event.SetupStepAdvanced(SetupStep.SPLIT_DECKS));
     }
 
     /**
@@ -501,6 +522,83 @@ final class SetupDecider {
                 new RouteId(nextRouteIndex(state)), majorEnd, minorEnd, command.player())));
     }
 
+    /**
+     * {@code RuleId.GAL_BG_140}/{@code RuleId.GAL_BG_150}/{@code RuleId.GAL_BG_160}: {@code
+     * command.player()} — currently {@code SetupQuery.currentStartingForcesPlacer} — places his
+     * faction's starting-unit roster onto areas of the planet holding his base, one entry per
+     * {@code command.unitAreaIndexes()} index-aligned with {@code
+     * Catalog.startingUnits().get(player.faction())}, plus his one starting transport on {@code
+     * command.transportRoute()}. {@code GAL-BG-160}'s area unit limit is checked against each
+     * area's running total across every one of {@code command}'s own assignments together with
+     * whatever units are already there (never nonzero at this point in a real game, but checked in
+     * full generality regardless). {@code GAL-BG-150}'s worker grant rides along automatically.
+     */
+    static Decider.DecideOutcome decidePlaceStartingForces(
+            GameState state, Catalog catalog, Command.PlaceStartingForces command) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.SetupFrame setupFrame)) {
+            return new Decider.DecideOutcome.Refused(new Rejection.WrongPhase(RuleId.GAL_BG_140));
+        }
+        if (setupFrame.step() != SetupStep.PLACE_STARTING_FORCES) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.WrongSetupStep(setupFrame.step(), RuleId.GAL_BG_140));
+        }
+        Optional<PlayerId> expected = SetupQuery.currentStartingForcesPlacer(state);
+        if (expected.isEmpty() || !expected.get().equals(command.player())) {
+            PlayerId who = expected.orElse(command.player());
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NotYourTurn(who, command.player(), RuleId.GAL_BG_140));
+        }
+        Player player = state.players().get(command.player());
+        PVector<UnitDefId> roster = catalog.startingUnits().get(player.faction());
+        if (roster.size() != command.unitAreaIndexes().size()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.StartingUnitCountMismatch(
+                    roster.size(), command.unitAreaIndexes().size(), RuleId.GAL_BG_140));
+        }
+        Base ownBase = state.bases().values().stream()
+                .filter(base -> base.id().owner().equals(command.player()))
+                .findFirst()
+                .orElseThrow();
+        PlanetId planet = ownBase.planet();
+        PlanetDef planetDef = catalog.planets().get(new PlanetDefId(planet.name()));
+
+        Map<Integer, Integer> newUnitsByArea = new HashMap<>();
+        for (int areaIndex : command.unitAreaIndexes()) {
+            if (areaIndex < 0 || areaIndex >= planetDef.areaCount()) {
+                return new Decider.DecideOutcome.Refused(
+                        new Rejection.AreaIndexOutOfRange(planet, areaIndex, RuleId.GAL_BG_160));
+            }
+            newUnitsByArea.merge(areaIndex, 1, Integer::sum);
+        }
+        for (Map.Entry<Integer, Integer> entry : newUnitsByArea.entrySet()) {
+            int areaIndex = entry.getKey();
+            int limit = planetDef.unitLimitPerArea().get(areaIndex);
+            int projected = ConstructionQuery.unitCountInArea(state, planet, areaIndex) + entry.getValue();
+            if (projected > limit) {
+                return new Decider.DecideOutcome.Refused(
+                        new Rejection.AreaUnitLimitExceeded(planet, areaIndex, limit, RuleId.GAL_BG_160));
+            }
+        }
+        if (!ConstructionQuery.routeConnectsToPlanet(state, command.transportRoute(), planet)) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.RouteNotConnected(command.transportRoute(), RuleId.GAL_BG_140));
+        }
+
+        Map<UnitId, Integer> unitAreas = new LinkedHashMap<>();
+        Map<UnitDefId, Integer> nextIndexByType = new HashMap<>();
+        for (int i = 0; i < roster.size(); i++) {
+            UnitDefId type = roster.get(i);
+            int index = nextIndexByType.getOrDefault(type, nextUnitIndex(state, type));
+            nextIndexByType.put(type, index + 1);
+            unitAreas.put(new UnitId(type, index), command.unitAreaIndexes().get(i));
+        }
+        TransportId transportId = new TransportId(command.player(), nextTransportIndex(state, command.player()));
+        int workersGranted = catalog.startingWorkers().get(player.faction().race());
+
+        return new Decider.DecideOutcome.Decided(List.of(new Event.StartingForcesPlaced(
+                command.player(), planet, unitAreas, transportId, command.transportRoute(), workersGranted)));
+    }
+
     /** The next unused global {@code RouteId} index (max-live + 1, docs/architecture.md §4 principle 2 as extended for build-time ids). */
     private static int nextRouteIndex(GameState state) {
         return state.routes().keySet().stream().mapToInt(RouteId::index).max().orElse(-1) + 1;
@@ -511,6 +609,22 @@ final class SetupDecider {
         return state.bases().keySet().stream()
                 .filter(id -> id.owner().equals(owner))
                 .mapToInt(BaseId::index)
+                .max().orElse(-1) + 1;
+    }
+
+    /** The next unused global {@code UnitId} index for {@code type} — mirrors {@code BuildDecider}'s own helper. */
+    private static int nextUnitIndex(GameState state, UnitDefId type) {
+        return state.units().keySet().stream()
+                .filter(id -> id.type().equals(type))
+                .mapToInt(UnitId::index)
+                .max().orElse(-1) + 1;
+    }
+
+    /** The next unused per-owner {@code TransportId} index — mirrors {@code BuildDecider}'s own helper. */
+    private static int nextTransportIndex(GameState state, PlayerId owner) {
+        return state.transports().keySet().stream()
+                .filter(id -> id.owner().equals(owner))
+                .mapToInt(TransportId::index)
                 .max().orElse(-1) + 1;
     }
 

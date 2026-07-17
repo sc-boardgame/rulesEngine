@@ -117,13 +117,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * GAL-BG-110} (the same-planet exclusion), and {@code GAL-BG-120} itself (the automatic bounce,
  * folded by {@code SetupDecider#resolveAutoSteps} as {@code Event.ZAxisRouteUnplaceable} the
  * instant zero legal placements remain for the current placer, via a new {@code
- * GalaxyPlacementQuery#anyZAxisPlacementPossible}).
+ * GalaxyPlacementQuery#anyZAxisPlacementPossible}). M6.7 (docs/plans/m6-setup-galaxy-plan.md)
+ * closes out the galaxy's own content: {@code GAL-BG-140}/{@code 150}/{@code 160} (starting
+ * units, the single starting transport, and the starting Worker Pool grant, via {@code
+ * Command.PlaceStartingForces} and a new {@code SetupQuery#currentStartingForcesPlacer} — derived,
+ * like {@code #currentFactionChooser}, from a structural fact rather than a stored cursor, since
+ * {@code GAL-BG-140} grants exactly one transport per player and nothing before this step can ever
+ * create one), and {@code UNIT-BG-010}/{@code 020} (the per-area unit limit — the first real
+ * consumer anywhere in the engine of {@code PlanetDef.unitLimitPerArea}, M6.1's real catalog data,
+ * via a new {@code ConstructionQuery#unitCountInArea}; ordinary Build-order construction's own
+ * numeric check, {@code BLD-BG-110}, remains deferred for a later milestone).
  */
 class RuleCoverageReportTest {
 
     /**
      * Exactly what M3 + M4.1 + M4.2 + M4.3 + M4.4 + M4.5 + M4.6 + M4.7 + M5.1 + M5.2 + M5.3 + M5.4
-     * + M5.5 + M5.6 + M5.7 + M6.3 + M6.4 + M6.5 + M6.6 implement and test.
+     * + M5.5 + M5.6 + M5.7 + M6.3 + M6.4 + M6.5 + M6.6 + M6.7 implement and test.
      */
     private static final Set<String> IMPLEMENTED_RULES = Set.of(
             "CORE-BG-030", "CORE-BG-050",
@@ -149,10 +158,11 @@ class RuleCoverageReportTest {
             "SET-BG-010", "SET-BG-020", "BLG-BG-060", "SET-BG-050", "SET-BG-060", "SET-BG-070",
             "GAL-BG-010", "GAL-BG-020",
             "GAL-BG-030", "GAL-BG-040", "GAL-BG-050", "GAL-BG-060", "GAL-BG-070", "GAL-BG-080", "GAL-BG-130",
-            "GAL-BG-090", "GAL-BG-100", "GAL-BG-110", "GAL-BG-120");
+            "GAL-BG-090", "GAL-BG-100", "GAL-BG-110", "GAL-BG-120",
+            "GAL-BG-140", "GAL-BG-150", "GAL-BG-160", "UNIT-BG-010", "UNIT-BG-020");
 
     @Test
-    void m3ThroughM66RulesAreImplementedAndTestedAndNothingElseIsYet() {
+    void m3ThroughM67RulesAreImplementedAndTestedAndNothingElseIsYet() {
         RuleCoverageReport.Coverage coverage = RuleCoverageReport.compute();
 
         assertEquals(346, coverage.total());

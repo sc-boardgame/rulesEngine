@@ -1,0 +1,269 @@
+package engine.reduce.decider;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+
+import engine.catalog.Catalog;
+import engine.catalog.CatalogFixtures;
+import engine.catalog.Faction;
+import engine.catalog.Side;
+import engine.command.Command;
+import engine.command.Rejection;
+import engine.event.Event;
+import engine.reduce.decider.Decider.DecideOutcome;
+import engine.rules.RuleId;
+import engine.state.BaseId;
+import engine.state.BuildingType;
+import engine.state.Frame;
+import engine.state.GameState;
+import engine.state.GameStateBuilder;
+import engine.state.PlanetId;
+import engine.state.Player;
+import engine.state.PlayerId;
+import engine.state.RouteEndpoint;
+import engine.state.RouteId;
+import engine.state.SetupStep;
+import engine.state.TransportId;
+import engine.state.UnitId;
+import engine.state.WorkerPool;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.pcollections.HashTreePMap;
+import org.pcollections.HashTreePSet;
+import org.pcollections.TreePVector;
+
+/**
+ * {@code GAL-BG-140}/{@code GAL-BG-150}/{@code GAL-BG-160}, {@code UNIT-BG-010}/{@code UNIT-BG-020}
+ * (M6.7, docs/plans/m6-setup-galaxy-plan.md): {@code Command.PlaceStartingForces}'s legality, and
+ * {@code SetupDecider#resolveAutoSteps}'s own step conclusion. Fixtures are built directly with
+ * {@link GameStateBuilder}, the same "hand-placed geometry" convention {@code
+ * ZAxisRouteDeciderTest}/{@code GalaxyPlacementDeciderTest} already use.
+ */
+class StartingForcesDeciderTest {
+
+    private static final Catalog CATALOG = CatalogFixtures.m1Stub();
+
+    private static final PlayerId PLAYER_1 = new PlayerId("player1");
+    private static final PlayerId PLAYER_2 = new PlayerId("player2");
+
+    // Abaddon: areaCount 2, connectorSides {EAST, WEST}, unitLimitPerArea [3, 4].
+    private static final PlanetId ABADDON = new PlanetId("abaddon");
+    // Torus: areaCount 4, connectorSides {NORTH, EAST, SOUTH, WEST}, unitLimitPerArea [2, 4, 2, 2].
+    private static final PlanetId TORUS = new PlanetId("torus");
+    // Vyctor V: areaCount 2, connectorSides {EAST, SOUTH, WEST} — used only as an unconnected planet.
+    private static final PlanetId VYCTOR_V = new PlanetId("vyctor_v");
+
+    private static Player player(PlayerId id, Faction faction) {
+        return new Player(
+                id, faction, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                HashTreePMap.<BuildingType, Integer>empty().plus(BuildingType.FIRST, 1), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+    }
+
+    // -- GAL-BG-140/150/160: Command.PlaceStartingForces legality --
+
+    @Test
+    void aLegalPlacementFoldsAStartingForcesPlacedEvent() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(PLAYER_1)
+                .turnOrder(PLAYER_1, PLAYER_2)
+                .stack(new Frame.SetupFrame(SetupStep.PLACE_STARTING_FORCES))
+                .player(player(PLAYER_1, Faction.OVERMIND))
+                .player(player(PLAYER_2, Faction.RAYNOR))
+                .planet(ABADDON, 2)
+                .planet(TORUS, 4)
+                .base(new BaseId(PLAYER_1, 0), ABADDON, 0)
+                .route(new RouteId(0), new RouteEndpoint(ABADDON, Side.EAST), new RouteEndpoint(TORUS, Side.WEST))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.PlaceStartingForces(PLAYER_1, List.of(0, 0), new RouteId(0)));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.StartingForcesPlaced(
+                        PLAYER_1, ABADDON,
+                        Map.of(
+                                new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), 0,
+                                new UnitId(CatalogFixtures.ZERG_ZERGLING, 1), 0),
+                        new TransportId(PLAYER_1, 0), new RouteId(0), 5)),
+                decided.events());
+    }
+
+    @Test
+    void onlyTheCurrentPlacerMayPlaceStartingForces() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(PLAYER_1)
+                .turnOrder(PLAYER_1, PLAYER_2)
+                .stack(new Frame.SetupFrame(SetupStep.PLACE_STARTING_FORCES))
+                .player(player(PLAYER_1, Faction.OVERMIND))
+                .player(player(PLAYER_2, Faction.RAYNOR))
+                .planet(ABADDON, 2)
+                .planet(TORUS, 4)
+                .base(new BaseId(PLAYER_2, 0), TORUS, 0)
+                .route(new RouteId(0), new RouteEndpoint(ABADDON, Side.EAST), new RouteEndpoint(TORUS, Side.WEST))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.PlaceStartingForces(PLAYER_2, List.of(0, 0), new RouteId(0)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NotYourTurn(PLAYER_1, PLAYER_2, RuleId.GAL_BG_140), refused.rejection());
+    }
+
+    @Test
+    void wrongSetupStepIsRefused() {
+        // PLACE_PLANETS_ROUND_1, not PLACE_Z_AXIS_ROUTES: an empty pendingZAxisRoutePlacement
+        // would itself look "concluded" to decide's pre-dispatch cascade (see SetupDecider's
+        // Javadoc) and auto-advance straight past the step under test before dispatch ever runs.
+        GameState state = new GameStateBuilder()
+                .firstPlayer(PLAYER_1)
+                .turnOrder(PLAYER_1, PLAYER_2)
+                .stack(new Frame.SetupFrame(SetupStep.PLACE_PLANETS_ROUND_1))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.PlaceStartingForces(PLAYER_1, List.of(0, 0), new RouteId(0)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.WrongSetupStep(SetupStep.PLACE_PLANETS_ROUND_1, RuleId.GAL_BG_140), refused.rejection());
+    }
+
+    @Test
+    void wrongPhaseIsRefusedOutsideSetup() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(PLAYER_1)
+                .turnOrder(PLAYER_1, PLAYER_2)
+                .stack(new Frame.PlanningFrame(TreePVector.empty()))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.PlaceStartingForces(PLAYER_1, List.of(0, 0), new RouteId(0)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.WrongPhase(RuleId.GAL_BG_140), refused.rejection());
+    }
+
+    @Test
+    void aRosterCountMismatchIsRefused() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(PLAYER_1)
+                .turnOrder(PLAYER_1, PLAYER_2)
+                .stack(new Frame.SetupFrame(SetupStep.PLACE_STARTING_FORCES))
+                .player(player(PLAYER_1, Faction.OVERMIND))
+                .player(player(PLAYER_2, Faction.RAYNOR))
+                .planet(ABADDON, 2)
+                .planet(TORUS, 4)
+                .base(new BaseId(PLAYER_1, 0), ABADDON, 0)
+                .route(new RouteId(0), new RouteEndpoint(ABADDON, Side.EAST), new RouteEndpoint(TORUS, Side.WEST))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.PlaceStartingForces(PLAYER_1, List.of(0), new RouteId(0)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.StartingUnitCountMismatch(2, 1, RuleId.GAL_BG_140), refused.rejection());
+    }
+
+    @Test
+    void anOutOfRangeAreaIndexIsRefused() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(PLAYER_1)
+                .turnOrder(PLAYER_1, PLAYER_2)
+                .stack(new Frame.SetupFrame(SetupStep.PLACE_STARTING_FORCES))
+                .player(player(PLAYER_1, Faction.OVERMIND))
+                .player(player(PLAYER_2, Faction.RAYNOR))
+                .planet(ABADDON, 2)
+                .planet(TORUS, 4)
+                .base(new BaseId(PLAYER_1, 0), ABADDON, 0)
+                .route(new RouteId(0), new RouteEndpoint(ABADDON, Side.EAST), new RouteEndpoint(TORUS, Side.WEST))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.PlaceStartingForces(PLAYER_1, List.of(0, 5), new RouteId(0)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.AreaIndexOutOfRange(ABADDON, 5, RuleId.GAL_BG_160), refused.rejection());
+    }
+
+    /**
+     * {@code RuleId.UNIT_BG_010}/{@code RuleId.UNIT_BG_020}: an already-present unit (never a base)
+     * counts toward the area's printed limit alongside this command's own assignments.
+     */
+    @Test
+    void exceedingTheAreaUnitLimitIsRefused() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(PLAYER_1)
+                .turnOrder(PLAYER_1, PLAYER_2)
+                .stack(new Frame.SetupFrame(SetupStep.PLACE_STARTING_FORCES))
+                .player(player(PLAYER_1, Faction.OVERMIND))
+                .player(player(PLAYER_2, Faction.RAYNOR))
+                .planet(ABADDON, 2)
+                .planet(TORUS, 4)
+                .base(new BaseId(PLAYER_1, 0), TORUS, 0) // Torus area 0's limit is 2
+                .unit(new UnitId(CatalogFixtures.TERRAN_MARINE, 0), PLAYER_2, TORUS, 0)
+                .route(new RouteId(0), new RouteEndpoint(TORUS, Side.NORTH), new RouteEndpoint(ABADDON, Side.EAST))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.PlaceStartingForces(PLAYER_1, List.of(0, 0), new RouteId(0)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.AreaUnitLimitExceeded(TORUS, 0, 2, RuleId.GAL_BG_160), refused.rejection());
+    }
+
+    @Test
+    void aRouteNotConnectedToTheBasePlanetIsRefused() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(PLAYER_1)
+                .turnOrder(PLAYER_1, PLAYER_2)
+                .stack(new Frame.SetupFrame(SetupStep.PLACE_STARTING_FORCES))
+                .player(player(PLAYER_1, Faction.OVERMIND))
+                .player(player(PLAYER_2, Faction.RAYNOR))
+                .planet(ABADDON, 2)
+                .planet(TORUS, 4)
+                .planet(VYCTOR_V, 2)
+                .base(new BaseId(PLAYER_1, 0), ABADDON, 0)
+                .route(new RouteId(0), new RouteEndpoint(TORUS, Side.NORTH), new RouteEndpoint(VYCTOR_V, Side.EAST))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.PlaceStartingForces(PLAYER_1, List.of(0, 0), new RouteId(0)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.RouteNotConnected(new RouteId(0), RuleId.GAL_BG_140), refused.rejection());
+    }
+
+    // -- GAL-BG-140: resolveAutoSteps concludes the step once everyone has placed --
+
+    @Test
+    void resolveAutoStepsDoesNothingWhileAPlayerStillOwesStartingForces() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(PLAYER_1)
+                .turnOrder(PLAYER_1, PLAYER_2)
+                .stack(new Frame.SetupFrame(SetupStep.PLACE_STARTING_FORCES))
+                .build();
+
+        List<Event> events = SetupDecider.resolveAutoSteps(state, CATALOG);
+
+        assertEquals(List.of(), events);
+    }
+
+    @Test
+    void resolveAutoStepsAdvancesToSplitDecksOnceEverySeatHasPlaced() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(PLAYER_1)
+                .turnOrder(PLAYER_1, PLAYER_2)
+                .stack(new Frame.SetupFrame(SetupStep.PLACE_STARTING_FORCES))
+                .transport(new TransportId(PLAYER_1, 0), new RouteId(0))
+                .transport(new TransportId(PLAYER_2, 0), new RouteId(0))
+                .build();
+
+        List<Event> events = SetupDecider.resolveAutoSteps(state, CATALOG);
+
+        assertEquals(List.of(new Event.SetupStepAdvanced(SetupStep.SPLIT_DECKS)), events);
+    }
+}

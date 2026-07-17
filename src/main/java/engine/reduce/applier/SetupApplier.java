@@ -15,6 +15,9 @@ import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.ResourceCard;
 import engine.state.ResourceCardId;
+import engine.state.Transport;
+import engine.state.Unit;
+import engine.state.UnitId;
 import engine.state.WorkerPool;
 import java.util.Map;
 import java.util.Optional;
@@ -228,5 +231,28 @@ final class SetupApplier {
                 setupFrame.step(), setupFrame.pendingBaseDecision(), pendingZAxisRoutePlacement);
         PVector<Frame> newStack = flow.stack().with(0, updated);
         return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
+    }
+
+    /**
+     * {@code RuleId.GAL_BG_140}/{@code RuleId.GAL_BG_150}/{@code RuleId.GAL_BG_160}: installs every
+     * {@code Unit} in {@code event.unitAreas()}, the new {@code Transport} on {@code event.route()},
+     * and adds {@code event.workersGranted()} onto {@code event.player()}'s {@code
+     * WorkerPool.available} — {@code decide} already validated everything, so this is a mechanical
+     * install.
+     */
+    static GameState applyStartingForcesPlaced(GameState state, Event.StartingForcesPlaced event) {
+        PMap<UnitId, Unit> units = state.units();
+        for (Map.Entry<UnitId, Integer> entry : event.unitAreas().entrySet()) {
+            units = units.plus(entry.getKey(), new Unit(entry.getKey(), event.player(), event.planet(), entry.getValue()));
+        }
+        GameState withUnits = Applier.withUnits(state, units);
+        Transport transport = new Transport(event.transport(), event.route());
+        GameState withTransport = Applier.withTransports(withUnits, withUnits.transports().plus(event.transport(), transport));
+
+        Player player = withTransport.players().get(event.player());
+        WorkerPool pool = player.workerPool();
+        WorkerPool newPool = new WorkerPool(pool.available() + event.workersGranted(), pool.unavailable(), pool.working());
+        Player updatedPlayer = Applier.withWorkerPool(player, newPool);
+        return Applier.withPlayers(withTransport, withTransport.players().plus(event.player(), updatedPlayer));
     }
 }

@@ -946,6 +946,7 @@ class ApplierTest {
 
     private static final PlanetId ABADDON = new PlanetId("abaddon");
     private static final PlanetId ANTIGA_PRIME = new PlanetId("antiga_prime");
+    private static final PlanetId TORUS = new PlanetId("torus");
 
     /** {@code RuleId.GAL_BG_030}/{@code 040}/{@code 070}: clears {@code Planet.inPlayerHand} back to empty. */
     @Test
@@ -1130,5 +1131,48 @@ class ApplierTest {
         Frame.SetupFrame frame = assertInstanceOf(Frame.SetupFrame.class, next.flow().stack().get(0));
         assertEquals(SetupStep.PLACE_Z_AXIS_ROUTES, frame.step());
         assertEquals(pending, frame.pendingZAxisRoutePlacement());
+    }
+
+    // -- M6.7: StartingForcesPlaced --
+
+    /**
+     * {@code RuleId.GAL_BG_140}/{@code RuleId.GAL_BG_150}/{@code RuleId.GAL_BG_160}: installs every
+     * unit named in {@code event.unitAreas()}, the new transport, and adds {@code
+     * event.workersGranted()} onto the player's {@code WorkerPool.available} — leaving {@code
+     * unavailable}/{@code working} untouched.
+     */
+    @Test
+    void startingForcesPlacedInstallsUnitsTransportAndWorkers() {
+        Player kerrigan = new Player(
+                GameStateFixtures.KERRIGAN, Faction.KERRIGAN, 0,
+                new WorkerPool(0, 2, HashTreePMap.empty()),
+                HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .stack(new Frame.SetupFrame(SetupStep.PLACE_STARTING_FORCES))
+                .player(kerrigan)
+                .planet(ABADDON, 2)
+                .planet(TORUS, 4)
+                .base(new BaseId(GameStateFixtures.KERRIGAN, 0), ABADDON, 0)
+                .route(new RouteId(0), new RouteEndpoint(ABADDON, Side.EAST), new RouteEndpoint(TORUS, Side.WEST))
+                .build();
+        UnitId zergling0 = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId zergling1 = new UnitId(CatalogFixtures.ZERG_ZERGLING, 1);
+        TransportId transport = new TransportId(GameStateFixtures.KERRIGAN, 0);
+
+        GameState next = Applier.apply(state, new Event.StartingForcesPlaced(
+                GameStateFixtures.KERRIGAN, ABADDON,
+                Map.of(zergling0, 0, zergling1, 1),
+                transport, new RouteId(0), 5));
+
+        assertEquals(new Unit(zergling0, GameStateFixtures.KERRIGAN, ABADDON, 0), next.units().get(zergling0));
+        assertEquals(new Unit(zergling1, GameStateFixtures.KERRIGAN, ABADDON, 1), next.units().get(zergling1));
+        assertEquals(new Transport(transport, new RouteId(0)), next.transports().get(transport));
+        WorkerPool pool = next.players().get(GameStateFixtures.KERRIGAN).workerPool();
+        assertEquals(5, pool.available());
+        assertEquals(2, pool.unavailable());
+        assertTrue(pool.working().isEmpty());
     }
 }

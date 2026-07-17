@@ -17,14 +17,13 @@ import engine.state.Unit;
  * {@code Rejection}) stays {@code Decider}'s job, not this class's.
  *
  * <p>Area-level "friendly or enemy" ({@code RuleId.CORE_BG_030}) is fully derivable from
- * {@code GameState.units()}/{@code bases()} alone — no catalog data needed. The one piece this
- * class deliberately does <b>not</b> provide is a numeric per-area unit-limit check
- * (rules {@code UNIT-BG-010}/{@code UNIT-BG-020}): no catalog data for real per-area limits
- * exists yet (planets are still M1's illustrative stub, per {@code PlanetDef}'s own Javadoc —
- * connector layout and per-area printed data arrive with M6's real Galaxy/Setup). Deferred
- * exactly like rule {@code UNIT-BG-040}/{@code UNIT-BG-080}, not silently omitted — deliberately
- * not cited as {@code RuleId.<CONST>} tokens here, so the coverage scanner doesn't mistake this
- * prose mention for an implementation.
+ * {@code GameState.units()}/{@code bases()} alone — no catalog data needed. {@link
+ * #unitCountInArea} (M6.7) is the first real consumer of {@code PlanetDef.unitLimitPerArea} (real
+ * per-area data since M6.1) anywhere in the engine — {@code SetupDecider}'s {@code
+ * Command.PlaceStartingForces} compares it against the limit for {@code GAL-BG-160}. Ordinary
+ * Build-order unit construction ({@code BLD-BG-110}) does not yet call it — that numeric check
+ * remains deferred there, exactly like rule {@code UNIT-BG-040}/{@code UNIT-BG-080}, until a later
+ * milestone wires it in.
  */
 public final class ConstructionQuery {
 
@@ -51,6 +50,21 @@ public final class ConstructionQuery {
             }
         }
         return false;
+    }
+
+    /**
+     * {@code RuleId.UNIT_BG_010}/{@code RuleId.UNIT_BG_020} (M6.7): the number of units — never
+     * bases, {@code UNIT-BG-020} — any player currently controls in this exact area, the raw count
+     * {@code GAL-BG-160} compares against {@code PlanetDef.unitLimitPerArea.get(areaIndex)}.
+     */
+    public static int unitCountInArea(GameState state, PlanetId planet, int areaIndex) {
+        int count = 0;
+        for (Unit unit : state.units().values()) {
+            if (unit.planet().equals(planet) && unit.areaIndex() == areaIndex) {
+                count++;
+            }
+        }
+        return count;
     }
 
     /**
