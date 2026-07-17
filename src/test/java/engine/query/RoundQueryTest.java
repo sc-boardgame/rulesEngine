@@ -46,4 +46,32 @@ class RoundQueryTest {
                 TreePVector.from(java.util.List.of(TASSADAR, KERRIGAN, RAYNOR)),
                 RoundQuery.seatingOrder(state));
     }
+
+    /** {@code RuleId.GAL_BG_070}: "the last player to place now places first, then continues counter-clockwise." */
+    @Test
+    void reverseSeatingOrderReversesSeatingOrder() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(KERRIGAN)
+                .turnOrder(KERRIGAN, RAYNOR, TASSADAR)
+                .planet(PRIDEWATER, 3)
+                .build();
+
+        assertEquals(
+                TreePVector.from(java.util.List.of(TASSADAR, RAYNOR, KERRIGAN)),
+                RoundQuery.reverseSeatingOrder(state));
+    }
+
+    @Test
+    void reverseSeatingOrderRespectsFirstPlayerRotationFirst() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(TASSADAR)
+                .turnOrder(KERRIGAN, RAYNOR, TASSADAR)
+                .planet(PRIDEWATER, 3)
+                .build();
+
+        // seatingOrder is [TASSADAR, KERRIGAN, RAYNOR]; reversed is [RAYNOR, KERRIGAN, TASSADAR].
+        assertEquals(
+                TreePVector.from(java.util.List.of(RAYNOR, KERRIGAN, TASSADAR)),
+                RoundQuery.reverseSeatingOrder(state));
+    }
 }

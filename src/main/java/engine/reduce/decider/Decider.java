@@ -109,6 +109,9 @@ public final class Decider {
     private static DecideOutcome dispatch(GameState state, Catalog catalog, Command command) {
         return switch (command) {
             case Command.ChooseFaction choose -> SetupDecider.decideChooseFaction(state, catalog, choose);
+            case Command.PlacePlanet placePlanet -> SetupDecider.decidePlacePlanet(state, catalog, placePlanet);
+            case Command.PlaceBase placeBase -> SetupDecider.decidePlaceBase(state, catalog, placeBase);
+            case Command.DeclineBasePlacement decline -> SetupDecider.decideDeclineBasePlacement(state, decline);
             case Command.PlaceOrder place -> PlanningDecider.decidePlaceOrder(state, catalog, place);
             case Command.RevealOrder reveal -> ExecutionDecider.decideRevealOrder(state, reveal);
             case Command.ExecuteOrder execute -> ExecutionDecider.decideExecuteOrder(state, execute);

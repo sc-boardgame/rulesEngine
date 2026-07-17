@@ -13,9 +13,11 @@ import engine.state.PlanetId;
 import engine.state.PlayerId;
 import engine.state.ResourceCardId;
 import engine.state.RouteId;
+import engine.state.Side;
 import engine.state.TransportId;
 import engine.state.UnitId;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -232,5 +234,49 @@ public sealed interface Command {
      * correctly-sized submission is the common case. {@code cards} may be empty (a legal no-op).
      */
     record DiscardCombatCards(PlayerId player, Set<CardId> cards) implements Command {
+    }
+
+    /**
+     * {@code GAL-BG-030}/{@code 040}/{@code 050}/{@code 060}/{@code 070} (M6.5): {@code player},
+     * whose turn it currently is ({@code engine.query.SetupQuery.currentPlanetPlacer} — seating
+     * order in round 1, reverse seating order in round 2, {@code RoundQuery.reverseSeatingOrder}),
+     * places one of his two still-in-hand planets, {@code planet}. {@code attachment} is {@code
+     * Optional.empty()} only for the very first placement of the game ({@code GAL-BG-030}'s
+     * center planet, pinned at the derived-position origin); every later placement must name one
+     * ({@code GAL-BG-050}), anchoring the new planet immediately in the direction of {@code
+     * existingSide} from {@code existingPlanet}'s own derived position ({@code
+     * engine.query.GalaxyPlacementQuery}) — the new planet's own reciprocal side is always the
+     * geometric opposite under the engine's fixed galaxy-wide direction-vector convention (
+     * {@code docs/plans/m6-setup-galaxy-plan.md}'s Finding 3), so it is derived, never a second
+     * player-chosen field (carrying it separately would duplicate a fact with no second source of
+     * truth). {@code decide} also auto-detects and folds {@code GAL-BG-060}'s forced extra routes
+     * to any other already-placed planet the resulting position happens to be grid-adjacent to —
+     * the player never names those.
+     */
+    record PlacePlanet(PlayerId player, PlanetId planet, Optional<Attachment> attachment) implements Command {
+
+        /** Anchors {@code PlacePlanet}'s new planet to {@code existingSide} of {@code existingPlanet}. */
+        public record Attachment(PlanetId existingPlanet, Side existingSide) {
+        }
+    }
+
+    /**
+     * {@code GAL-BG-030}/{@code 040}/{@code 080} (M6.5): {@code player} founds his base in {@code
+     * areaIndex} of {@code planet} — legal only while {@code Frame.SetupFrame.pendingBaseDecision}
+     * currently names exactly this {@code (player, planet)} pair (his own most recent {@code
+     * PlacePlanet}, unresolved). Automatically claims every Resource card printed on {@code
+     * planet} ({@code GAL-BG-130}) as part of the same event, non-depleted side up — no separate
+     * command or step for the claim, a pure side effect of founding the base.
+     */
+    record PlaceBase(PlayerId player, PlanetId planet, int areaIndex) implements Command {
+    }
+
+    /**
+     * {@code GAL-BG-030}/{@code 040} (M6.5): {@code player} declines to found a base on the
+     * planet he just placed — legal only in round 1 ({@code Frame.SetupFrame.pendingBaseDecision}
+     * naming {@code player}, {@code SetupStep.PLACE_PLANETS_ROUND_1}); refused in round 2, where
+     * {@code GAL-BG-080} makes the decision mandatory for anyone who still has no base.
+     */
+    record DeclineBasePlacement(PlayerId player) implements Command {
     }
 }

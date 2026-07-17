@@ -11,7 +11,9 @@ import engine.catalog.ResourceType;
 import engine.catalog.UnitDefId;
 import engine.command.Command;
 import engine.query.EventCardTurnQuery;
+import engine.query.GalaxyPlacementQuery;
 import engine.query.ResourcePaymentQuery;
+import engine.query.SetupQuery;
 import engine.reduce.decider.Decider;
 import engine.reduce.decider.Decider.DecideOutcome;
 import engine.state.BaseId;
@@ -20,6 +22,7 @@ import engine.state.CardId;
 import engine.state.EventCardId;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.Planet;
 import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.OrderId;
@@ -28,6 +31,7 @@ import engine.state.PlanetId;
 import engine.state.ResourceCard;
 import engine.state.ResourceCardId;
 import engine.state.RouteId;
+import engine.state.Side;
 import engine.state.TransportId;
 import engine.state.Unit;
 import engine.state.UnitId;
@@ -84,6 +88,9 @@ final class LegalCommandGenerator {
     List<Command> generate(GameState state, PlayerId player) {
         List<Command> legal = new ArrayList<>();
         legal.addAll(legalChooseFactions(state, player));
+        legal.addAll(legalPlacePlanets(state, player));
+        legal.addAll(legalPlaceBases(state, player));
+        legal.addAll(legalDeclineBasePlacements(state, player));
         legal.addAll(legalPlaceOrders(state, player));
         legal.addAll(legalRevealOrders(state, player));
         legal.addAll(legalExecuteOrders(state, player));
@@ -112,6 +119,75 @@ final class LegalCommandGenerator {
             }
         }
         return legal;
+    }
+
+    /**
+     * {@code RuleId.GAL_BG_030}/{@code 040}/{@code 050}/{@code 070}: only tried when {@code
+     * player} is currently {@code SetupQuery.currentPlanetPlacer}. Every one of his own still-in-
+     * hand planets is tried; for the game's very first placement, only the no-attachment shape is
+     * tried, otherwise every {@code (existingPlanet, existingSide)} pair over every already-placed
+     * planet's four sides — a small, fully enumerable space (unlike M4.5's payment fields), so no
+     * canonical-candidate exception is needed here.
+     */
+    private List<Command> legalPlacePlanets(GameState state, PlayerId player) {
+        if (SetupQuery.currentPlanetPlacer(state).filter(player::equals).isEmpty()) {
+            return List.of();
+        }
+        List<PlanetId> hand = state.planets().values().stream()
+                .filter(p -> p.inPlayerHand().equals(Optional.of(player)))
+                .map(Planet::id)
+                .sorted(Comparator.comparing(PlanetId::name))
+                .toList();
+        List<PlanetId> placed = GalaxyPlacementQuery.placedPlanets(state).stream()
+                .sorted(Comparator.comparing(PlanetId::name))
+                .toList();
+
+        List<Command> legal = new ArrayList<>();
+        for (PlanetId candidate : hand) {
+            if (placed.isEmpty()) {
+                Command command = new Command.PlacePlanet(player, candidate, Optional.empty());
+                if (Decider.decide(state, catalog, command) instanceof DecideOutcome.Decided) {
+                    legal.add(command);
+                }
+                continue;
+            }
+            for (PlanetId existing : placed) {
+                for (Side side : Side.values()) {
+                    Command command = new Command.PlacePlanet(
+                            player, candidate, Optional.of(new Command.PlacePlanet.Attachment(existing, side)));
+                    if (Decider.decide(state, catalog, command) instanceof DecideOutcome.Decided) {
+                        legal.add(command);
+                    }
+                }
+            }
+        }
+        return legal;
+    }
+
+    /** {@code RuleId.GAL_BG_030}/{@code 040}/{@code 080}: every area of the pending planet is tried, when {@code player} currently owes a base decision. */
+    private List<Command> legalPlaceBases(GameState state, PlayerId player) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.SetupFrame setupFrame)
+                || setupFrame.pendingBaseDecision().isEmpty()
+                || !setupFrame.pendingBaseDecision().get().player().equals(player)) {
+            return List.of();
+        }
+        PlanetId planet = setupFrame.pendingBaseDecision().get().planet();
+        PlanetDef def = catalog.planets().get(new PlanetDefId(planet.name()));
+        List<Command> legal = new ArrayList<>();
+        for (int area = 0; area < def.areaCount(); area++) {
+            Command command = new Command.PlaceBase(player, planet, area);
+            if (Decider.decide(state, catalog, command) instanceof DecideOutcome.Decided) {
+                legal.add(command);
+            }
+        }
+        return legal;
+    }
+
+    /** {@code RuleId.GAL_BG_030}/{@code 040}: tried unconditionally; {@code decide} refuses it outside round 1 or with nothing pending. */
+    private List<Command> legalDeclineBasePlacements(GameState state, PlayerId player) {
+        Command command = new Command.DeclineBasePlacement(player);
+        return Decider.decide(state, catalog, command) instanceof DecideOutcome.Decided ? List.of(command) : List.of();
     }
 
     private List<Command> legalPlaceOrders(GameState state, PlayerId player) {

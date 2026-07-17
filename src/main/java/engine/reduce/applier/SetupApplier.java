@@ -2,15 +2,19 @@ package engine.reduce.applier;
 
 import engine.catalog.PlanetDefId;
 import engine.event.Event;
+import engine.state.Base;
 import engine.state.BuildingType;
 import engine.state.Depletion;
 import engine.state.Flow;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.NavigationRoute;
 import engine.state.Planet;
 import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
+import engine.state.ResourceCard;
+import engine.state.ResourceCardId;
 import engine.state.WorkerPool;
 import java.util.Map;
 import java.util.Optional;
@@ -111,5 +115,64 @@ final class SetupApplier {
             }
         }
         return Applier.withPlanets(state, planets);
+    }
+
+    /**
+     * {@code RuleId.GAL_BG_030}/{@code RuleId.GAL_BG_040}/{@code RuleId.GAL_BG_070}: clears {@code
+     * event.planet()}'s {@code Planet.inPlayerHand} back to empty — a placed planet belongs to no
+     * one.
+     */
+    static GameState applyPlanetPlaced(GameState state, Event.PlanetPlaced event) {
+        Planet planet = state.planets().get(event.planet());
+        Planet placed = new Planet(planet.id(), Optional.empty(), planet.depletion());
+        return Applier.withPlanets(state, state.planets().plus(event.planet(), placed));
+    }
+
+    /** {@code RuleId.GAL_BG_050}/{@code RuleId.GAL_BG_060}: installs a fresh {@code NavigationRoute.NormalRoute}. */
+    static GameState applyNavigationRouteCreated(GameState state, Event.NavigationRouteCreated event) {
+        NavigationRoute route = new NavigationRoute.NormalRoute(event.route(), event.a(), event.b());
+        return Applier.withRoutes(state, state.routes().plus(event.route(), route));
+    }
+
+    /**
+     * {@code RuleId.GAL_BG_030}/{@code RuleId.GAL_BG_040}/{@code RuleId.GAL_BG_080}: installs
+     * {@code Frame.PendingBaseDecision(event.player(), event.planet())} onto the open {@code
+     * Frame.SetupFrame.pendingBaseDecision}.
+     */
+    static GameState applyBaseDecisionPending(GameState state, Event.BaseDecisionPending event) {
+        return withPendingBaseDecision(
+                state, Optional.of(new Frame.PendingBaseDecision(event.player(), event.planet())));
+    }
+
+    /**
+     * {@code RuleId.GAL_BG_030}/{@code RuleId.GAL_BG_040}/{@code RuleId.GAL_BG_080}/{@code
+     * RuleId.GAL_BG_130}: installs the new {@code Base}, sets every claimed Resource card's owner
+     * to {@code event.player()} (creating the entry, non-depleted, if none existed yet — mirroring
+     * {@code RegroupingApplier.applyResourceCardGained}'s own fold), and clears {@code
+     * Frame.SetupFrame.pendingBaseDecision} back to empty.
+     */
+    static GameState applyBasePlaced(GameState state, Event.BasePlaced event) {
+        Base base = new Base(event.base(), event.planet(), event.areaIndex());
+        GameState next = Applier.withBases(state, state.bases().plus(event.base(), base));
+        PMap<ResourceCardId.AreaResourceCardId, ResourceCard> cards = next.resourceCards();
+        for (ResourceCardId.AreaResourceCardId cardId : event.claimedResourceCards()) {
+            cards = cards.plus(cardId, new ResourceCard(cardId, Optional.of(event.player())));
+        }
+        next = Applier.withResourceCards(next, cards);
+        return withPendingBaseDecision(next, Optional.empty());
+    }
+
+    /** {@code RuleId.GAL_BG_030}/{@code RuleId.GAL_BG_040}: clears {@code Frame.SetupFrame.pendingBaseDecision} back to empty. */
+    static GameState applyBasePlacementDeclined(GameState state, Event.BasePlacementDeclined event) {
+        return withPendingBaseDecision(state, Optional.empty());
+    }
+
+    private static GameState withPendingBaseDecision(
+            GameState state, Optional<Frame.PendingBaseDecision> pendingBaseDecision) {
+        Flow flow = state.flow();
+        Frame.SetupFrame setupFrame = (Frame.SetupFrame) flow.stack().get(0);
+        Frame.SetupFrame updated = new Frame.SetupFrame(setupFrame.step(), pendingBaseDecision);
+        PVector<Frame> newStack = flow.stack().with(0, updated);
+        return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
 }

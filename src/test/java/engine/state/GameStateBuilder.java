@@ -95,6 +95,16 @@ public final class GameStateBuilder {
         return this;
     }
 
+    /** {@code GAL-BG-010}: a drawn-but-not-yet-placed planet, still held in {@code owner}'s hand. */
+    public GameStateBuilder planetInHand(PlanetId id, int areaCount, PlayerId owner) {
+        PVector<Depletion> depletion = TreePVector.empty();
+        for (int i = 0; i < areaCount; i++) {
+            depletion = depletion.plus(Depletion.NONE);
+        }
+        planets.put(id, new Planet(id, Optional.of(owner), depletion));
+        return this;
+    }
+
     /** Overrides one already-added planet's area to a non-default {@link Depletion} status. */
     public GameStateBuilder depleteArea(PlanetId id, int areaIndex, Depletion depletion) {
         Planet planet = planets.get(id);

@@ -16,6 +16,7 @@ import engine.state.PlanetId;
 import engine.state.PlayerId;
 import engine.state.RegroupingStep;
 import engine.state.ResourceCardId;
+import engine.state.RouteEndpoint;
 import engine.state.RouteId;
 import engine.state.SetupStep;
 import engine.state.TransportId;
@@ -249,5 +250,28 @@ public sealed interface RedactedEvent {
      * shuffle draw.
      */
     record PlanetsDrawn(Map<PlayerId, PVector<PlanetDefId>> hands) implements RedactedEvent {
+    }
+
+    /** {@code GAL-BG-030}/{@code 040}/{@code 070}: placing a planet tile on the table is always public. */
+    record PlanetPlaced(PlayerId player, PlanetId planet) implements RedactedEvent {
+    }
+
+    /** {@code GAL-BG-050}/{@code 060}: a navigation route appearing on the table is always public. */
+    record NavigationRouteCreated(RouteId route, RouteEndpoint a, RouteEndpoint b) implements RedactedEvent {
+    }
+
+    /** {@code GAL-BG-030}/{@code 040}/{@code 080}: whose turn it is to decide on a base is always public. */
+    record BaseDecisionPending(PlayerId player, PlanetId planet) implements RedactedEvent {
+    }
+
+    /** {@code GAL-BG-030}/{@code 040}/{@code 080}/{@code 130}: founding a base and claiming its Resource cards are always public. */
+    record BasePlaced(
+            PlayerId player, BaseId base, PlanetId planet, int areaIndex,
+            PSet<ResourceCardId.AreaResourceCardId> claimedResourceCards)
+            implements RedactedEvent {
+    }
+
+    /** {@code GAL-BG-030}/{@code 040}: declining to found a base is always public. */
+    record BasePlacementDeclined(PlayerId player, PlanetId planet) implements RedactedEvent {
     }
 }

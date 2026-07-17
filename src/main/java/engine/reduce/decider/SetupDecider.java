@@ -2,22 +2,32 @@ package engine.reduce.decider;
 
 import engine.catalog.Catalog;
 import engine.catalog.EventCardDef;
+import engine.catalog.PlanetDef;
 import engine.catalog.PlanetDefId;
 import engine.catalog.Stage;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
+import engine.query.GalaxyPlacementQuery;
+import engine.query.GridCoordinate;
 import engine.query.RoundQuery;
 import engine.query.SetupQuery;
 import engine.reduce.applier.Applier;
 import engine.rng.Prng;
 import engine.rules.RuleId;
+import engine.state.BaseId;
 import engine.state.EventCardId;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.Planet;
+import engine.state.PlanetId;
 import engine.state.PlayerId;
+import engine.state.ResourceCardId;
 import engine.state.Rng;
+import engine.state.RouteEndpoint;
+import engine.state.RouteId;
 import engine.state.SetupStep;
+import engine.state.Side;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -25,16 +35,20 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.pcollections.HashTreePSet;
+import org.pcollections.PSet;
 import org.pcollections.PVector;
 import org.pcollections.TreePVector;
 
 /**
- * Setup-Phase rule evaluation, pre-galaxy through the galaxy's first zero-agency step ({@code
- * SET-BG-*}/{@code GAL-BG-010}/{@code 020}, docs/plans/m6-setup-galaxy-plan.md's M6.3/M6.4):
- * {@code SetupStep.DETERMINE_FIRST_PLAYER}/{@code ASSEMBLE_EVENT_DECK}/{@code DRAW_PLANETS} are
- * all zero-player-agency auto-cascades, mirroring {@code RegroupingDecider}'s Steps 1–4 (M5.3);
- * {@code CHOOSE_FACTIONS} is the phase's one genuinely interactive step, driven by {@link
- * Command.ChooseFaction}.
+ * Setup-Phase rule evaluation ({@code SET-BG-*}/{@code GAL-BG-*}, docs/plans/m6-setup-galaxy-plan
+ * .md's M6.3/M6.4/M6.5): {@code SetupStep.DETERMINE_FIRST_PLAYER}/{@code ASSEMBLE_EVENT_DECK}/
+ * {@code DRAW_PLANETS} are all zero-player-agency auto-cascades, mirroring {@code
+ * RegroupingDecider}'s Steps 1–4 (M5.3); {@code CHOOSE_FACTIONS} is interactive, driven by {@link
+ * Command.ChooseFaction}; {@code PLACE_PLANETS_ROUND_1}/{@code PLACE_PLANETS_ROUND_2} (M6.5) are
+ * interactive turn cycles driven by {@link Command.PlacePlanet}/{@link Command.PlaceBase}/{@link
+ * Command.DeclineBasePlacement}, with only their own round-completion transition auto-folded (see
+ * {@link #maybeAdvancePastRound}).
  *
  * <p>Unlike every prior phase's own auto-cascade, {@link #resolveAutoSteps} is folded in from
  * {@link Decider#decide}'s dispatch seam <em>both before and after</em> the command-specific
@@ -100,10 +114,14 @@ final class SetupDecider {
 
     /**
      * Folds every zero-player-agency Setup step currently open, in order, until landing on {@code
-     * CHOOSE_FACTIONS} (awaiting commands) or past this milestone's own scope ({@code
-     * PLACE_PLANETS_ROUND_1}, M6.5) — a no-op the instant the stack's root frame isn't a {@code
-     * Frame.SetupFrame} at one of those auto-steps at all, the same "cheap no-op unless genuinely
-     * at this juncture" shape every other cascade seam in this package uses.
+     * CHOOSE_FACTIONS} (awaiting commands) or a step past this milestone's own scope — a no-op the
+     * instant the stack's root frame isn't a {@code Frame.SetupFrame} at one of those auto-steps at
+     * all, the same "cheap no-op unless genuinely at this juncture" shape every other cascade seam
+     * in this package uses. {@code PLACE_PLANETS_ROUND_1}/{@code PLACE_PLANETS_ROUND_2} (M6.5) are
+     * genuinely interactive steps, not auto-steps — {@link #maybeAdvancePastRound} only ever
+     * produces the step-cursor transition itself, the instant every player has finished the round
+     * (including any pending base decision), and otherwise returns {@code null} just like every
+     * other case here, awaiting a command.
      */
     static List<Event> resolveAutoSteps(GameState state, Catalog catalog) {
         List<Event> events = new ArrayList<>();
@@ -114,6 +132,10 @@ final class SetupDecider {
                 case DETERMINE_FIRST_PLAYER -> determineFirstPlayer(current);
                 case ASSEMBLE_EVENT_DECK -> assembleEventDeck(current, catalog);
                 case DRAW_PLANETS -> drawPlanets(current, catalog);
+                case PLACE_PLANETS_ROUND_1 ->
+                        maybeAdvancePastRound(current, setupFrame, 1, SetupStep.PLACE_PLANETS_ROUND_2);
+                case PLACE_PLANETS_ROUND_2 ->
+                        maybeAdvancePastRound(current, setupFrame, 0, SetupStep.PLACE_Z_AXIS_ROUTES);
                 default -> null;
             };
             if (step == null) {
@@ -208,6 +230,180 @@ final class SetupDecider {
 
         Event.PlanetsDrawn drawn = new Event.PlanetsDrawn(hands, areaCounts, shuffled.next());
         return List.of(drawn, new Event.SetupStepAdvanced(SetupStep.PLACE_PLANETS_ROUND_1));
+    }
+
+    /**
+     * {@code RuleId.GAL_BG_070}/{@code RuleId.GAL_BG_080}: {@code null} unless {@code setupFrame}'s
+     * round is genuinely finished — no {@code Frame.SetupFrame.pendingBaseDecision} pending, and
+     * every seated player currently holds exactly {@code expectedRemainingInHand} of his originally
+     * -drawn planets still unplaced (1 after round 1, 0 after round 2). Otherwise the same "awaiting
+     * a command" no-op every other {@code resolveAutoSteps} branch returns.
+     */
+    private static List<Event> maybeAdvancePastRound(
+            GameState state, Frame.SetupFrame setupFrame, int expectedRemainingInHand, SetupStep nextStep) {
+        if (setupFrame.pendingBaseDecision().isPresent()) {
+            return null;
+        }
+        for (PlayerId player : state.flow().turnOrder()) {
+            if (SetupQuery.planetsStillInHand(state, player) != expectedRemainingInHand) {
+                return null;
+            }
+        }
+        return List.of(new Event.SetupStepAdvanced(nextStep));
+    }
+
+    /**
+     * {@code RuleId.GAL_BG_030}/{@code RuleId.GAL_BG_040}/{@code RuleId.GAL_BG_050}/{@code
+     * RuleId.GAL_BG_060}/{@code RuleId.GAL_BG_070}: {@code command.player()}, whose turn it
+     * currently is ({@code SetupQuery.currentPlanetPlacer}), places {@code command.planet()} — one
+     * of his two still-in-hand planets. {@code command.attachment()} must be empty for the game's
+     * very first placement and present for every one after it; when present, anchors the new
+     * planet's derived position to {@code existingSide} of {@code existingPlanet}
+     * ({@code GalaxyPlacementQuery}), folding one {@code Event.NavigationRouteCreated} for the
+     * anchor itself plus one per {@code GAL-BG-060} forced extra connection the resulting position
+     * turns out to be grid-adjacent to. Also folds {@code Event.BaseDecisionPending} immediately
+     * after, unless {@code command.player()} already has a base from an earlier placement.
+     */
+    static Decider.DecideOutcome decidePlacePlanet(GameState state, Catalog catalog, Command.PlacePlanet command) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.SetupFrame setupFrame)) {
+            return new Decider.DecideOutcome.Refused(new Rejection.WrongPhase(RuleId.GAL_BG_030));
+        }
+        if (setupFrame.step() != SetupStep.PLACE_PLANETS_ROUND_1 && setupFrame.step() != SetupStep.PLACE_PLANETS_ROUND_2) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.WrongSetupStep(setupFrame.step(), RuleId.GAL_BG_030));
+        }
+        Optional<PlayerId> expected = SetupQuery.currentPlanetPlacer(state);
+        if (expected.isEmpty() || !expected.get().equals(command.player())) {
+            PlayerId who = expected.orElse(command.player());
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NotYourTurn(who, command.player(), RuleId.GAL_BG_040));
+        }
+        Planet planet = state.planets().get(command.planet());
+        if (planet == null || !planet.inPlayerHand().equals(Optional.of(command.player()))) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.PlanetNotInHand(command.planet(), RuleId.GAL_BG_030));
+        }
+        boolean isFirstPlacement = GalaxyPlacementQuery.placedPlanets(state).isEmpty();
+        if (isFirstPlacement != command.attachment().isEmpty()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.AttachmentRequired(RuleId.GAL_BG_050));
+        }
+
+        List<Event> events = new ArrayList<>();
+        events.add(new Event.PlanetPlaced(command.player(), command.planet()));
+
+        if (command.attachment().isPresent()) {
+            Command.PlacePlanet.Attachment attachment = command.attachment().get();
+            if (!GalaxyPlacementQuery.placedPlanets(state).contains(attachment.existingPlanet())) {
+                return new Decider.DecideOutcome.Refused(
+                        new Rejection.PlanetNotYetPlaced(attachment.existingPlanet(), RuleId.GAL_BG_050));
+            }
+            if (GalaxyPlacementQuery.usedSides(state, attachment.existingPlanet()).contains(attachment.existingSide())) {
+                return new Decider.DecideOutcome.Refused(new Rejection.ConnectorSideOccupied(
+                        attachment.existingPlanet(), attachment.existingSide(), RuleId.GAL_BG_050));
+            }
+            Map<PlanetId, GridCoordinate> positions = GalaxyPlacementQuery.derivePositions(state);
+            GridCoordinate targetPosition =
+                    GalaxyPlacementQuery.translate(positions.get(attachment.existingPlanet()), attachment.existingSide());
+            if (positions.containsValue(targetPosition)) {
+                return new Decider.DecideOutcome.Refused(new Rejection.TargetPositionOccupied(RuleId.GAL_BG_050));
+            }
+            List<GalaxyPlacementQuery.ForcedConnection> forced =
+                    GalaxyPlacementQuery.forcedConnections(state, targetPosition, attachment.existingPlanet());
+            PlanetDef newPlanetDef = catalog.planets().get(new PlanetDefId(command.planet().name()));
+            int needed = 1 + forced.size();
+            if (needed > newPlanetDef.connectorSlotCount()) {
+                return new Decider.DecideOutcome.Refused(new Rejection.InsufficientConnectorSlots(
+                        command.planet(), needed, newPlanetDef.connectorSlotCount(), RuleId.GAL_BG_050));
+            }
+            int nextIndex = nextRouteIndex(state);
+            Side newPlanetAnchorSide = GalaxyPlacementQuery.opposite(attachment.existingSide());
+            events.add(new Event.NavigationRouteCreated(
+                    new RouteId(nextIndex++),
+                    new RouteEndpoint(attachment.existingPlanet(), attachment.existingSide()),
+                    new RouteEndpoint(command.planet(), newPlanetAnchorSide)));
+            for (GalaxyPlacementQuery.ForcedConnection connection : forced) {
+                events.add(new Event.NavigationRouteCreated(
+                        new RouteId(nextIndex++),
+                        new RouteEndpoint(connection.neighbor(), connection.neighborSide()),
+                        new RouteEndpoint(command.planet(), connection.newPlanetSide())));
+            }
+        }
+
+        boolean alreadyHasBase = state.bases().keySet().stream().anyMatch(id -> id.owner().equals(command.player()));
+        if (!alreadyHasBase) {
+            events.add(new Event.BaseDecisionPending(command.player(), command.planet()));
+        }
+        return new Decider.DecideOutcome.Decided(events);
+    }
+
+    /**
+     * {@code RuleId.GAL_BG_030}/{@code RuleId.GAL_BG_040}/{@code RuleId.GAL_BG_080}/{@code
+     * RuleId.GAL_BG_130}: {@code command.player()} founds a base in {@code command.areaIndex()} of
+     * {@code command.planet()} — legal only while {@code Frame.SetupFrame.pendingBaseDecision}
+     * names exactly this {@code (player, planet)} pair. Also computes {@code GAL-BG-130}'s
+     * automatic Resource-card claim ({@code catalog.resourceCards()} entries printed on this
+     * planet), since {@code Applier} has no {@code Catalog} of its own.
+     */
+    static Decider.DecideOutcome decidePlaceBase(GameState state, Catalog catalog, Command.PlaceBase command) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.SetupFrame setupFrame)) {
+            return new Decider.DecideOutcome.Refused(new Rejection.WrongPhase(RuleId.GAL_BG_030));
+        }
+        Optional<Frame.PendingBaseDecision> pending = setupFrame.pendingBaseDecision();
+        if (pending.isEmpty() || !pending.get().player().equals(command.player())
+                || !pending.get().planet().equals(command.planet())) {
+            return new Decider.DecideOutcome.Refused(new Rejection.NoBaseDecisionPending(RuleId.GAL_BG_030));
+        }
+        PlanetDef def = catalog.planets().get(new PlanetDefId(command.planet().name()));
+        if (command.areaIndex() < 0 || command.areaIndex() >= def.areaCount()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.AreaIndexOutOfRange(command.planet(), command.areaIndex(), RuleId.GAL_BG_030));
+        }
+        BaseId id = new BaseId(command.player(), nextBaseIndex(state, command.player()));
+        PSet<ResourceCardId.AreaResourceCardId> claimed = HashTreePSet.empty();
+        for (ResourceCardId.AreaResourceCardId cardId : catalog.resourceCards().keySet()) {
+            if (cardId.planet().equals(command.planet())) {
+                claimed = claimed.plus(cardId);
+            }
+        }
+        return new Decider.DecideOutcome.Decided(List.of(
+                new Event.BasePlaced(command.player(), id, command.planet(), command.areaIndex(), claimed)));
+    }
+
+    /**
+     * {@code RuleId.GAL_BG_030}/{@code RuleId.GAL_BG_040}: {@code command.player()} declines to
+     * found a base on the planet he just placed — legal only in round 1, since {@code
+     * RuleId.GAL_BG_080} makes the decision mandatory (never declinable) by round 2.
+     */
+    static Decider.DecideOutcome decideDeclineBasePlacement(GameState state, Command.DeclineBasePlacement command) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.SetupFrame setupFrame)) {
+            return new Decider.DecideOutcome.Refused(new Rejection.WrongPhase(RuleId.GAL_BG_030));
+        }
+        if (setupFrame.step() == SetupStep.PLACE_PLANETS_ROUND_2) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.WrongSetupStep(setupFrame.step(), RuleId.GAL_BG_080));
+        }
+        Optional<Frame.PendingBaseDecision> pending = setupFrame.pendingBaseDecision();
+        if (pending.isEmpty() || !pending.get().player().equals(command.player())) {
+            return new Decider.DecideOutcome.Refused(new Rejection.NoBaseDecisionPending(RuleId.GAL_BG_030));
+        }
+        return new Decider.DecideOutcome.Decided(
+                List.of(new Event.BasePlacementDeclined(command.player(), pending.get().planet())));
+    }
+
+    /** The next unused global {@code RouteId} index (max-live + 1, docs/architecture.md §4 principle 2 as extended for build-time ids). */
+    private static int nextRouteIndex(GameState state) {
+        return state.routes().keySet().stream().mapToInt(RouteId::index).max().orElse(-1) + 1;
+    }
+
+    /** The next unused per-owner {@code BaseId} index — mirrors {@code BuildDecider}'s own helper. */
+    private static int nextBaseIndex(GameState state, PlayerId owner) {
+        return state.bases().keySet().stream()
+                .filter(id -> id.owner().equals(owner))
+                .mapToInt(BaseId::index)
+                .max().orElse(-1) + 1;
     }
 
     /** A shuffled copy of {@code items} plus the {@link Rng} advanced past every draw the shuffle consumed. */

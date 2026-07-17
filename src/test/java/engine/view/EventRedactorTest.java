@@ -14,8 +14,13 @@ import engine.state.EventCardLocation;
 import engine.state.GameStateFixtures;
 import engine.state.OrderId;
 import engine.state.OrderType;
+import engine.state.PlanetId;
 import engine.state.PlayerId;
+import engine.state.ResourceCardId;
 import engine.state.Rng;
+import engine.state.RouteEndpoint;
+import engine.state.RouteId;
+import engine.state.Side;
 import engine.state.TransportId;
 import engine.state.UnitId;
 import java.util.List;
@@ -340,5 +345,61 @@ class EventRedactorTest {
         RedactedEvent.PlanetsDrawn expected = new RedactedEvent.PlanetsDrawn(hands);
         assertEquals(expected, forNonOwner);
         assertEquals(expected, forOwner);
+    }
+
+    // -- M6.5: galaxy graph placement events are all fully public --
+
+    private static final PlanetId ABADDON = new PlanetId("abaddon");
+
+    @Test
+    void planetPlacedIsFullyPublic() {
+        Event.PlanetPlaced placed = new Event.PlanetPlaced(GameStateFixtures.KERRIGAN, ABADDON);
+
+        assertEquals(
+                new RedactedEvent.PlanetPlaced(GameStateFixtures.KERRIGAN, ABADDON),
+                EventRedactor.redact(placed, GameStateFixtures.RAYNOR));
+    }
+
+    @Test
+    void navigationRouteCreatedIsFullyPublic() {
+        RouteEndpoint a = new RouteEndpoint(ABADDON, Side.NORTH);
+        RouteEndpoint b = new RouteEndpoint(GameStateFixtures.PRIDEWATER, Side.SOUTH);
+        Event.NavigationRouteCreated created = new Event.NavigationRouteCreated(new RouteId(0), a, b);
+
+        assertEquals(
+                new RedactedEvent.NavigationRouteCreated(new RouteId(0), a, b),
+                EventRedactor.redact(created, GameStateFixtures.RAYNOR));
+    }
+
+    @Test
+    void baseDecisionPendingIsFullyPublic() {
+        Event.BaseDecisionPending pending = new Event.BaseDecisionPending(GameStateFixtures.KERRIGAN, ABADDON);
+
+        assertEquals(
+                new RedactedEvent.BaseDecisionPending(GameStateFixtures.KERRIGAN, ABADDON),
+                EventRedactor.redact(pending, GameStateFixtures.RAYNOR));
+    }
+
+    @Test
+    void basePlacedIsFullyPublicIncludingClaimedResourceCards() {
+        ResourceCardId.AreaResourceCardId card = new ResourceCardId.AreaResourceCardId(ABADDON, 0);
+        Event.BasePlaced placed = new Event.BasePlaced(
+                GameStateFixtures.KERRIGAN, new BaseId(GameStateFixtures.KERRIGAN, 0), ABADDON, 0,
+                HashTreePSet.singleton(card));
+
+        assertEquals(
+                new RedactedEvent.BasePlaced(
+                        GameStateFixtures.KERRIGAN, new BaseId(GameStateFixtures.KERRIGAN, 0), ABADDON, 0,
+                        HashTreePSet.singleton(card)),
+                EventRedactor.redact(placed, GameStateFixtures.RAYNOR));
+    }
+
+    @Test
+    void basePlacementDeclinedIsFullyPublic() {
+        Event.BasePlacementDeclined declined = new Event.BasePlacementDeclined(GameStateFixtures.KERRIGAN, ABADDON);
+
+        assertEquals(
+                new RedactedEvent.BasePlacementDeclined(GameStateFixtures.KERRIGAN, ABADDON),
+                EventRedactor.redact(declined, GameStateFixtures.RAYNOR));
     }
 }

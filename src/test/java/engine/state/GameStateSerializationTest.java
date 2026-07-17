@@ -101,6 +101,29 @@ class GameStateSerializationTest {
         assertEquals(original, restored);
     }
 
+    /** {@code Frame.SetupFrame.pendingBaseDecision} (M6.5): a present {@code Optional} round-trips too. */
+    @Test
+    void setupFrameWithAPendingBaseDecisionRoundTripsThroughSerialization() {
+        PlayerId player1 = new PlayerId("player1");
+        GameState original = new GameStateBuilder()
+                .firstPlayer(player1)
+                .turnOrder(player1, new PlayerId("player2"))
+                .stack(new Frame.SetupFrame(
+                        SetupStep.PLACE_PLANETS_ROUND_1,
+                        java.util.Optional.of(new Frame.PendingBaseDecision(player1, new PlanetId("abaddon")))))
+                .planet(new PlanetId("abaddon"), 2)
+                .build();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        Frame.SetupFrame frame = (Frame.SetupFrame) restored.flow().stack().get(0);
+        assertEquals(
+                java.util.Optional.of(new Frame.PendingBaseDecision(player1, new PlanetId("abaddon"))),
+                frame.pendingBaseDecision());
+    }
+
     @Test
     void restoredStateIsNotAliasedToTheOriginal() {
         // Resource card ownership uses java.util.Optional under a serialization proxy

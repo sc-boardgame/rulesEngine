@@ -6,10 +6,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import engine.catalog.Faction;
 import engine.state.BuildingType;
+import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
+import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
+import engine.state.SetupStep;
 import engine.state.WorkerPool;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -99,5 +102,101 @@ class SetupQueryTest {
 
         assertTrue(SetupQuery.isFactionClaimed(state, Faction.OVERMIND));
         assertFalse(SetupQuery.isFactionClaimed(state, Faction.KERRIGAN));
+    }
+
+    // -- GAL-BG-030/040/070: currentPlanetPlacer / planetsStillInHand --
+
+    private static final PlanetId ABADDON = new PlanetId("abaddon");
+    private static final PlanetId ANTIGA_PRIME = new PlanetId("antiga_prime");
+    private static final PlanetId HELIOS = new PlanetId("helios");
+    private static final PlanetId TORUS = new PlanetId("torus");
+
+    @Test
+    void currentPlanetPlacerIsFirstPlayerAtTheStartOfRound1() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(PLAYER_1)
+                .turnOrder(PLAYER_1, PLAYER_2)
+                .stack(new Frame.SetupFrame(SetupStep.PLACE_PLANETS_ROUND_1))
+                .planetInHand(ABADDON, 2, PLAYER_1)
+                .planetInHand(ANTIGA_PRIME, 3, PLAYER_1)
+                .planetInHand(HELIOS, 4, PLAYER_2)
+                .planetInHand(TORUS, 4, PLAYER_2)
+                .build();
+
+        assertEquals(Optional.of(PLAYER_1), SetupQuery.currentPlanetPlacer(state));
+    }
+
+    @Test
+    void currentPlanetPlacerSkipsWhoeverAlreadyPlacedThisRound() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(PLAYER_1)
+                .turnOrder(PLAYER_1, PLAYER_2)
+                .stack(new Frame.SetupFrame(SetupStep.PLACE_PLANETS_ROUND_1))
+                .planetInHand(ANTIGA_PRIME, 3, PLAYER_1) // player1 already placed one of his two
+                .planetInHand(HELIOS, 4, PLAYER_2)
+                .planetInHand(TORUS, 4, PLAYER_2)
+                .planet(ABADDON, 2) // player1's already-placed planet
+                .build();
+
+        assertEquals(Optional.of(PLAYER_2), SetupQuery.currentPlanetPlacer(state));
+    }
+
+    @Test
+    void currentPlanetPlacerUsesReverseSeatingOrderInRound2() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(PLAYER_1)
+                .turnOrder(PLAYER_1, PLAYER_2, PLAYER_3)
+                .stack(new Frame.SetupFrame(SetupStep.PLACE_PLANETS_ROUND_2))
+                .planetInHand(ANTIGA_PRIME, 3, PLAYER_1)
+                .planetInHand(HELIOS, 4, PLAYER_2)
+                .planetInHand(TORUS, 4, PLAYER_3)
+                .build();
+
+        // reverseSeatingOrder from PLAYER_1 is [PLAYER_3, PLAYER_2, PLAYER_1] (GAL-BG-070).
+        assertEquals(Optional.of(PLAYER_3), SetupQuery.currentPlanetPlacer(state));
+    }
+
+    @Test
+    void currentPlanetPlacerIsEmptyWhileABaseDecisionIsPending() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(PLAYER_1)
+                .turnOrder(PLAYER_1, PLAYER_2)
+                .stack(new Frame.SetupFrame(
+                        SetupStep.PLACE_PLANETS_ROUND_1,
+                        Optional.of(new Frame.PendingBaseDecision(PLAYER_1, ABADDON))))
+                .planetInHand(ANTIGA_PRIME, 3, PLAYER_1)
+                .planetInHand(HELIOS, 4, PLAYER_2)
+                .planetInHand(TORUS, 4, PLAYER_2)
+                .planet(ABADDON, 2)
+                .build();
+
+        assertEquals(Optional.empty(), SetupQuery.currentPlanetPlacer(state));
+    }
+
+    @Test
+    void currentPlanetPlacerIsEmptyOutsidePlanetPlacementSteps() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(PLAYER_1)
+                .turnOrder(PLAYER_1, PLAYER_2)
+                .stack(new Frame.SetupFrame(SetupStep.PLACE_Z_AXIS_ROUTES))
+                .build();
+
+        assertEquals(Optional.empty(), SetupQuery.currentPlanetPlacer(state));
+    }
+
+    @Test
+    void planetsStillInHandCountsOnlyThatPlayersUnplacedPlanets() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(PLAYER_1)
+                .turnOrder(PLAYER_1, PLAYER_2)
+                .planetInHand(ABADDON, 2, PLAYER_1)
+                .planetInHand(ANTIGA_PRIME, 3, PLAYER_1)
+                .planetInHand(HELIOS, 4, PLAYER_2)
+                .planet(TORUS, 4)
+                .build();
+
+        assertEquals(2, SetupQuery.planetsStillInHand(state, PLAYER_1));
+        assertEquals(1, SetupQuery.planetsStillInHand(state, PLAYER_2));
+        assertEquals(0, SetupQuery.planetsStillInHand(state, PLAYER_3));
     }
 }

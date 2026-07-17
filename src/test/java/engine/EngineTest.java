@@ -30,9 +30,11 @@ import engine.state.OrderType;
 import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
+import engine.state.NavigationRoute;
 import engine.state.RegroupingStep;
 import engine.state.ResourceCardId;
 import engine.state.Ruleset;
+import engine.state.SetupStep;
 import engine.state.UnitId;
 import engine.state.WorkerPool;
 import java.io.ByteArrayInputStream;
@@ -876,6 +878,50 @@ class EngineTest {
         assertTrue(offered.stream().noneMatch(command ->
                 command instanceof Command.ChooseFaction choose && choose.faction() == Faction.OVERMIND));
         assertEquals(Faction.values().length - 1, offered.size());
+    }
+
+    /**
+     * {@code GAL-BG-030}…{@code 080}/{@code 130} (M6.5), end to end through the real facade: from a
+     * freshly bootstrapped 2-player game (both factions already chosen, cascaded straight through
+     * to {@code SetupStep.PLACE_PLANETS_ROUND_1}), repeatedly takes whichever command {@code
+     * legalCommands} offers first to whichever seat currently has anything legal to do — proving
+     * the whole turn-order/forced-route/base-decision machinery lands correctly on {@code
+     * SetupStep.PLACE_Z_AXIS_ROUTES} with each player owning exactly one base, no planet left in
+     * anyone's hand, and every route a real {@code NavigationRoute.NormalRoute}.
+     */
+    @Test
+    void twoPlayerGalaxyPlacementRunsEndToEndThroughBothRoundsToPlaceZAxisRoutes() {
+        PlayerId player1 = new PlayerId("player1");
+        PlayerId player2 = new PlayerId("player2");
+        GameState state = GameState.newGame(
+                TreePVector.from(List.of(player1, player2)), new Ruleset(false, HashTreePSet.empty()), 5L);
+        PlayerId firstChooser = engine.legalCommands(state, player1).isEmpty() ? player2 : player1;
+        PlayerId secondChooser = firstChooser.equals(player1) ? player2 : player1;
+        state = reduced(engine.reduce(state, new Command.ChooseFaction(firstChooser, Faction.OVERMIND)));
+        state = reduced(engine.reduce(state, new Command.ChooseFaction(secondChooser, Faction.RAYNOR)));
+
+        Frame.SetupFrame afterDraw = assertInstanceOf(Frame.SetupFrame.class, state.flow().stack().get(0));
+        assertEquals(SetupStep.PLACE_PLANETS_ROUND_1, afterDraw.step());
+
+        int guard = 0;
+        while (!(state.flow().stack().get(0) instanceof Frame.SetupFrame currentFrame)
+                || currentFrame.step() != SetupStep.PLACE_Z_AXIS_ROUTES) {
+            assertTrue(++guard < 200, "runaway loop driving galaxy placement");
+            List<Command> offered = engine.legalCommands(state, player1);
+            if (offered.isEmpty()) {
+                offered = engine.legalCommands(state, player2);
+            }
+            assertFalse(offered.isEmpty(), "someone must have something legal to do while Setup is incomplete");
+            state = reduced(engine.reduce(state, offered.get(0)));
+        }
+
+        assertEquals(2, state.bases().size(), "each player ends with exactly one base");
+        assertEquals(0, state.planets().values().stream().filter(p -> p.inPlayerHand().isPresent()).count());
+        assertFalse(state.routes().isEmpty());
+        assertTrue(state.routes().values().stream().allMatch(r -> r instanceof NavigationRoute.NormalRoute));
+        engine.viewFor(state, player1);
+        engine.viewFor(state, player2);
+        assertEquals(state, roundTrip(state));
     }
 
     private static List<PlayerId> ownersOf(GameState state, PlanetId planet) {

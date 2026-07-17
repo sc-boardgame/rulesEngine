@@ -17,6 +17,7 @@ import engine.state.PlayerId;
 import engine.state.RegroupingStep;
 import engine.state.ResourceCardId;
 import engine.state.Rng;
+import engine.state.RouteEndpoint;
 import engine.state.RouteId;
 import engine.state.SetupStep;
 import engine.state.TransportId;
@@ -656,5 +657,84 @@ public sealed interface Event {
         public Optional<Rng> rngAfter() {
             return Optional.of(rng);
         }
+    }
+
+    /**
+     * {@code RuleId.GAL_BG_030}/{@code RuleId.GAL_BG_040}/{@code RuleId.GAL_BG_070}: {@code
+     * player} placed {@code planet} on the table via {@code Command.PlacePlanet} — the very first
+     * placement of the game (round 1's center planet) or a later one (either round). {@code
+     * Applier} clears {@code planet}'s {@code Planet.inPlayerHand} back to empty — a placed planet
+     * belongs to no one, the same "never minted/owned beyond what's real" discipline every other
+     * Setup entity already follows. Always the leading event of the command's own result; zero or
+     * more {@link NavigationRouteCreated} follow in the same command (none only for the game's
+     * very first placement, which has nothing yet to connect to). The view projector treats this
+     * as fully public — physically placing a planet tile on the table is an open act.
+     */
+    record PlanetPlaced(PlayerId player, PlanetId planet) implements Event {
+    }
+
+    /**
+     * {@code RuleId.GAL_BG_050}/{@code RuleId.GAL_BG_060} (M6.5): a normal navigation route,
+     * {@code route}, now connects {@code a} and {@code b} — either the intentional anchor a {@code
+     * Command.PlacePlanet} named, or one of {@code GAL-BG-060}'s automatically-forced extra
+     * connections {@code decide} detected (both fold through this same event shape, since a client
+     * doesn't need to distinguish the two once the route exists). {@code decide} mints {@code
+     * route}'s id (the next unused index, docs/architecture.md §4 principle 2 as already extended
+     * for build-time ids) and both endpoints' sides — a new planet's own side is always the
+     * geometric opposite of whichever side it connects through, under the engine's fixed
+     * direction-vector convention ({@code engine.query.GalaxyPlacementQuery}), so {@code Applier}
+     * never re-derives it. {@code Applier} installs a fresh {@code
+     * NavigationRoute.NormalRoute(route, a, b)}. Fully public — a navigation route appearing on
+     * the table is always visible.
+     */
+    record NavigationRouteCreated(RouteId route, RouteEndpoint a, RouteEndpoint b) implements Event {
+    }
+
+    /**
+     * {@code RuleId.GAL_BG_030}/{@code RuleId.GAL_BG_040}/{@code RuleId.GAL_BG_080} (M6.5): {@code
+     * player} placed {@code planet} and has not yet founded a base anywhere — folded immediately
+     * alongside {@link PlanetPlaced} whenever {@code decide} finds the placer still baseless
+     * ({@code state.bases()} has no entry he owns), never when he already has one (each player
+     * ends Setup with exactly one base, {@code GAL-BG-080}). {@code Applier} installs {@code
+     * Frame.PendingBaseDecision(player, planet)} onto the open {@code
+     * Frame.SetupFrame.pendingBaseDecision}, blocking every other player's own {@code
+     * Command.PlacePlanet} until {@link BasePlaced}/{@link BasePlacementDeclined} resolves it.
+     * Fully public — whose turn it is to decide is always visible, the same treatment every other
+     * turn-cursor event in this engine gets.
+     */
+    record BaseDecisionPending(PlayerId player, PlanetId planet) implements Event {
+    }
+
+    /**
+     * {@code RuleId.GAL_BG_030}/{@code RuleId.GAL_BG_040}/{@code RuleId.GAL_BG_080}/{@code
+     * RuleId.GAL_BG_130} (M6.5): {@code player} founded {@code base} in {@code areaIndex} of
+     * {@code planet}, via {@code Command.PlaceBase} — legal only while {@code
+     * Frame.SetupFrame.pendingBaseDecision} names exactly this pair. {@code decide} also computes
+     * {@code claimedResourceCards} — every Resource card printed on {@code planet} ({@code
+     * engine.catalog.Catalog#resourceCards}, {@code GAL-BG-130}'s automatic claim) — since {@code
+     * Applier} has no {@code Catalog} of its own to look that up itself (docs/architecture.md
+     * §3.1, the same reason {@link engine.event.Event.PlanetsDrawn}'s {@code areaCounts} rides
+     * along). {@code Applier} installs the new {@code Base}, sets each claimed card's owner to
+     * {@code player} (creating the entry non-depleted if none existed yet, mirroring {@code
+     * ResourceCardGained}'s own "creates the entry if none existed yet" fold), and clears {@code
+     * Frame.SetupFrame.pendingBaseDecision} back to empty. Fully public — founding a base and
+     * claiming its planet's Resource cards are both open, physical acts.
+     */
+    record BasePlaced(
+            PlayerId player, BaseId base, PlanetId planet, int areaIndex,
+            PSet<ResourceCardId.AreaResourceCardId> claimedResourceCards)
+            implements Event {
+    }
+
+    /**
+     * {@code RuleId.GAL_BG_030}/{@code RuleId.GAL_BG_040} (M6.5): {@code player} declined to found
+     * a base on {@code planet} via {@code Command.DeclineBasePlacement} — legal only in round 1
+     * ({@code GAL-BG-080} makes the decision mandatory, not declinable, by round 2). {@code
+     * Applier} clears {@code Frame.SetupFrame.pendingBaseDecision} back to empty; nothing else in
+     * state changes — declining leaves no other footprint (round 2 later re-offers the decision as
+     * mandatory on {@code player}'s second planet, per a fresh {@link BaseDecisionPending}). Fully
+     * public — declining at the table is an open act.
+     */
+    record BasePlacementDeclined(PlayerId player, PlanetId planet) implements Event {
     }
 }

@@ -14,6 +14,7 @@ import engine.state.PlayerId;
 import engine.state.ResourceCardId;
 import engine.state.RouteId;
 import engine.state.SetupStep;
+import engine.state.Side;
 import engine.state.TransportId;
 import engine.state.UnitId;
 
@@ -265,5 +266,65 @@ public sealed interface Rejection {
      * an earlier chooser cannot be taken again).
      */
     record FactionAlreadyClaimed(Faction faction, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.PlacePlanet} named a {@code planet} not currently one of the acting player's
+     * two still-in-hand planets ({@code RuleId.GAL_BG_030}) — either never drawn to him at all, or
+     * already placed.
+     */
+    record PlanetNotInHand(PlanetId planet, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.PlacePlanet}'s {@code attachment} didn't match what this placement requires
+     * ({@code RuleId.GAL_BG_050}): present for the game's very first placement (which has none, by
+     * definition — {@code GAL-BG-030}'s center planet), or absent for every placement after it
+     * (which must name one, {@code GAL-BG-050}).
+     */
+    record AttachmentRequired(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.PlacePlanet}'s {@code attachment} named an {@code existingPlanet} not
+     * currently placed on the table ({@code RuleId.GAL_BG_050}: a new planet may only connect to
+     * one already there).
+     */
+    record PlanetNotYetPlaced(PlanetId planet, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.PlacePlanet}'s {@code attachment} named a {@code side} of {@code planet}
+     * already occupied by another route's endpoint ({@code RuleId.GAL_BG_050}).
+     */
+    record ConnectorSideOccupied(PlanetId planet, Side side, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.PlacePlanet}'s derived target grid position already holds another placed
+     * planet ({@code RuleId.GAL_BG_050}).
+     */
+    record TargetPositionOccupied(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.PlacePlanet}'s new planet would need more open connector slots than its
+     * printed {@code engine.catalog.PlanetDef#connectorSlotCount} allows, once the intentional
+     * anchor and every {@code RuleId.GAL_BG_060} forced extra route are counted together
+     * ({@code needed > available}).
+     */
+    record InsufficientConnectorSlots(PlanetId planet, int needed, int available, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.PlaceBase}/{@code Command.DeclineBasePlacement} was submitted by a player (or
+     * naming a planet) that doesn't match the acting player's own currently-pending {@code
+     * Frame.SetupFrame.pendingBaseDecision}, or there is none at all ({@code RuleId.GAL_BG_030}).
+     */
+    record NoBaseDecisionPending(RuleId rule) implements Rejection {
+    }
+
+    /** {@code Command.PlaceBase} named an {@code areaIndex} outside {@code planet}'s printed area count ({@code RuleId.GAL_BG_030}). */
+    record AreaIndexOutOfRange(PlanetId planet, int areaIndex, RuleId rule) implements Rejection {
     }
 }

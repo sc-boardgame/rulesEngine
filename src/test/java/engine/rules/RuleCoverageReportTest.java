@@ -99,12 +99,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 020} (the planet-token draw: shuffle the full pool, deal two consecutive planets per player in
  * seating order, undrawn planets get no {@code Planet} entity at all) — another zero-agency
  * auto-cascade folded into {@code SetupDecider#resolveAutoSteps}, via {@code Event.PlanetsDrawn}.
+ * M6.5 (docs/plans/m6-setup-galaxy-plan.md) adds the galaxy graph itself: two-round planet
+ * placement ({@code GAL-BG-030}/{@code 040}/{@code 070}, via {@code Command.PlacePlanet} and a
+ * newly-derived {@code SetupQuery#currentPlanetPlacer}/{@code RoundQuery#reverseSeatingOrder} for
+ * round 2's reversed turn cycle), position/orientation and forced-route legality ({@code
+ * GAL-BG-050}/{@code 060}, via the new {@code engine.query.GalaxyPlacementQuery}'s BFS position
+ * derivation over {@code NavigationRoute.NormalRoute} edges — no position is ever stored), and the
+ * optional-then-mandatory base decision with its automatic Resource-card claim ({@code
+ * GAL-BG-080}/{@code 130}, via {@code Command.PlaceBase}/{@code Command.DeclineBasePlacement} and
+ * a new {@code Frame.SetupFrame.pendingBaseDecision} blocking every other player's own placement
+ * until the current placer resolves it, mirroring {@code Frame.ExecutionFrame.revealed}).
  */
 class RuleCoverageReportTest {
 
     /**
      * Exactly what M3 + M4.1 + M4.2 + M4.3 + M4.4 + M4.5 + M4.6 + M4.7 + M5.1 + M5.2 + M5.3 + M5.4
-     * + M5.5 + M5.6 + M5.7 + M6.3 + M6.4 implement and test.
+     * + M5.5 + M5.6 + M5.7 + M6.3 + M6.4 + M6.5 implement and test.
      */
     private static final Set<String> IMPLEMENTED_RULES = Set.of(
             "CORE-BG-030", "CORE-BG-050",
@@ -128,10 +138,11 @@ class RuleCoverageReportTest {
             "REGR-BG-140", "REGR-BG-150", "REGR-BG-160", "REGR-BG-170",
             "REGR-BG-180", "REGR-BG-190",
             "SET-BG-010", "SET-BG-020", "BLG-BG-060", "SET-BG-050", "SET-BG-060", "SET-BG-070",
-            "GAL-BG-010", "GAL-BG-020");
+            "GAL-BG-010", "GAL-BG-020",
+            "GAL-BG-030", "GAL-BG-040", "GAL-BG-050", "GAL-BG-060", "GAL-BG-070", "GAL-BG-080", "GAL-BG-130");
 
     @Test
-    void m3ThroughM64RulesAreImplementedAndTestedAndNothingElseIsYet() {
+    void m3ThroughM65RulesAreImplementedAndTestedAndNothingElseIsYet() {
         RuleCoverageReport.Coverage coverage = RuleCoverageReport.compute();
 
         assertEquals(346, coverage.total());

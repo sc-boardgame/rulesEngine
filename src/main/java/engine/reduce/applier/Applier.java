@@ -10,6 +10,7 @@ import engine.state.EventCardId;
 import engine.state.Flow;
 import engine.state.GameState;
 import engine.state.ModuleType;
+import engine.state.NavigationRoute;
 import engine.state.Order;
 import engine.state.OrderId;
 import engine.state.Planet;
@@ -19,6 +20,7 @@ import engine.state.PlayerId;
 import engine.state.ResourceCard;
 import engine.state.ResourceCardId;
 import engine.state.Rng;
+import engine.state.RouteId;
 import engine.state.Transport;
 import engine.state.TransportId;
 import engine.state.Unit;
@@ -108,6 +110,11 @@ public final class Applier {
             case Event.FactionChosen chosen -> SetupApplier.applyFactionChosen(state, chosen);
             case Event.EventDeckAssembled assembled -> SetupApplier.applyEventDeckAssembled(state, assembled);
             case Event.PlanetsDrawn drawn -> SetupApplier.applyPlanetsDrawn(state, drawn);
+            case Event.PlanetPlaced placed -> SetupApplier.applyPlanetPlaced(state, placed);
+            case Event.NavigationRouteCreated created -> SetupApplier.applyNavigationRouteCreated(state, created);
+            case Event.BaseDecisionPending pending -> SetupApplier.applyBaseDecisionPending(state, pending);
+            case Event.BasePlaced placed -> SetupApplier.applyBasePlaced(state, placed);
+            case Event.BasePlacementDeclined declined -> SetupApplier.applyBasePlacementDeclined(state, declined);
         };
     }
 
@@ -220,6 +227,24 @@ public final class Applier {
                 state.players(),
                 planets,
                 state.routes(),
+                state.units(),
+                state.orders(),
+                state.orderStacks(),
+                state.bases(),
+                state.transports(),
+                state.resourceCards(),
+                state.eventCards(),
+                state.eventDeck());
+    }
+
+    static GameState withRoutes(GameState state, PMap<RouteId, NavigationRoute> routes) {
+        return new GameState(
+                state.flow(),
+                state.rng(),
+                state.ruleset(),
+                state.players(),
+                state.planets(),
+                routes,
                 state.units(),
                 state.orders(),
                 state.orderStacks(),

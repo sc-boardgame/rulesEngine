@@ -27,8 +27,45 @@ public sealed interface Frame extends Serializable {
      * Content-free at M6.2: nothing yet decides to emit {@code Event.SetupStepAdvanced} (every
      * step is currently a stub with no automatic advance), the same "skeleton before content"
      * shape {@code RegroupingFrame} had the instant M5.2 landed it — M6.3–M6.8 fill each step in.
+     *
+     * <p>{@code pendingBaseDecision} (M6.5, {@code GAL-BG-030}/{@code 040}/{@code 080}): present
+     * only while {@link SetupStep#PLACE_PLANETS_ROUND_1}/{@link SetupStep#PLACE_PLANETS_ROUND_2}
+     * are genuinely mid-turn — the instant a player's {@code Command.PlacePlanet} resolves and he
+     * has no base yet, this names him and the planet he just placed, blocking every other
+     * player's own {@code Command.PlacePlanet} (mirrors {@code Frame.ExecutionFrame.revealed}'s
+     * own "same player must resolve his own sub-turn before anyone else acts" shape) until he
+     * resolves it via {@code Command.PlaceBase}/{@code Command.DeclineBasePlacement}. Unlike
+     * {@code ExecutionFrame.revealed}, the planet alone can't recover the player once placed —
+     * {@code Planet} carries no owner after {@code Event.PlanetPlaced} clears {@code
+     * inPlayerHand} (a placed planet belongs to no one; only {@code Base} ownership persists) —
+     * so both facts are stored together, not just the planet. Always empty at every other step,
+     * the same "meaningless outside its own step" treatment {@code RegroupingFrame.owesDiscard}
+     * gets. {@code java.util.Optional} isn't itself {@code Serializable}, so this substitutes the
+     * same serialization-proxy pattern {@code ExecutionFrame} already uses.
      */
-    record SetupFrame(SetupStep step) implements Frame {
+    record SetupFrame(SetupStep step, Optional<PendingBaseDecision> pendingBaseDecision) implements Frame {
+
+        public SetupFrame(SetupStep step) {
+            this(step, Optional.empty());
+        }
+
+        private Object writeReplace() {
+            return new SerialProxy(step, pendingBaseDecision.orElse(null));
+        }
+
+        private record SerialProxy(SetupStep step, PendingBaseDecision pendingBaseDecision) implements Serializable {
+            private Object readResolve() {
+                return new SetupFrame(step, Optional.ofNullable(pendingBaseDecision));
+            }
+        }
+    }
+
+    /**
+     * {@code GAL-BG-030}/{@code 040}/{@code 080} (M6.5): {@code player} placed {@code planet} and
+     * has not yet resolved whether to found his (optional, in round 1; mandatory by round 2 if he
+     * still has none) base there — see {@code SetupFrame.pendingBaseDecision}'s own Javadoc.
+     */
+    record PendingBaseDecision(PlayerId player, PlanetId planet) implements Serializable {
     }
 
     /** {@code PLAN-BG-020}'s flat, repeating cycle of whose turn is next. */

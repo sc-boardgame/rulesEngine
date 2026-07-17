@@ -33,7 +33,7 @@ the relevant section (e.g. "`docs/architecture.md §5`") rather than inventing a
 
 ## Current status
 
-**M0–M5 done. M6.1–M6.4 done; M6.5 next.**
+**M0–M5 done. M6.1–M6.5 done; M6.6 next.**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
@@ -498,6 +498,100 @@ continuous elimination are all in place. M6 (Setup & Galaxy) is next.**
   RNG consumption, plus both 2- and 5-player end-to-end `ChooseFaction`-driven runs extended
   through the new cascade step), `ApplierTest`/`EventRedactorTest` fold/redaction additions.
   `RuleCoverageReportTest`'s frozen expected set grows by `GAL-BG-010`/`020`.
+
+- **M6.5** — the galaxy graph's centerpiece: two-round planet placement, forced navigation
+  routes, and the base/Resource-card claim (`GAL-BG-030`–`080`/`130`,
+  `docs/plans/m6-setup-galaxy-plan.md`'s M6.5). New `engine.query.GalaxyPlacementQuery`
+  (Finding 3, mirroring `ConstructionQuery`'s house style): `derivePositions` BFS-walks
+  `GameState.routes()`'s `NormalRoute` edges from an arbitrary already-placed anchor (only
+  *relative* adjacency ever matters, so the anchor choice — lowest `PlanetId` by name — is
+  immaterial) using a fixed galaxy-wide direction vector per `Side` (`NORTH = +y`, `EAST = +x`,
+  `SOUTH = -y`, `WEST = -x`); `usedSides`/`openConnectorSlots` cover `GAL-BG-100`/`120`'s shared
+  normal-and-z-axis connector budget too, ahead of M6.6's own need for them; `forcedConnections`
+  finds every already-placed planet grid-adjacent to a candidate target position (other than the
+  intentional anchor) with an open reciprocal side — `GAL-BG-060`'s own "if... allows... more than
+  one... all such *possible* routes" wording means a grid-adjacent neighbor whose reciprocal side
+  is already spoken for (by an ordinary route, or — provably reachable today via z-axis routes
+  built directly through `GameStateBuilder`, ahead of M6.6's own commands — a z-axis one) is
+  silently excluded, not a legality failure of the new placement.
+
+  `Command.PlacePlanet(player, planet, Optional<Attachment>)` — `Attachment(existingPlanet,
+  existingSide)` intentionally carries only one side, not two: under the fixed-direction-vector
+  convention the new planet's own reciprocal side is always the geometric opposite of
+  `existingSide`, so a second, independently-supplied side would duplicate a fact with no second
+  source of truth (the same "no redundant state" reasoning docs/architecture.md §4 principle 4
+  already applies to `GameState` extended here to a command's own shape) — a deliberate
+  simplification of Finding 3's own three-field sketch, made during implementation once the
+  geometry was worked through concretely. `Optional.empty()` is legal only for the game's very
+  first placement (`GAL-BG-030`'s center planet, pinned at the BFS origin); every later placement
+  must supply one (`GAL-BG-050`). `decide` computes the target position, refuses a side already
+  occupied on `existingPlanet` or a target position another placed planet already occupies, folds
+  one `Event.NavigationRouteCreated` for the anchor plus one per `GAL-BG-060` forced extra
+  connection (`RouteId` minted the same max-live-plus-one way `BuildDecider` already mints
+  `UnitId`/`BaseId`/`TransportId`, docs/architecture.md §4 principle 2 as already extended for
+  build-time ids), and refuses outright if the new planet's own printed `connectorSlotCount`
+  can't cover every route (anchor plus forced) the position would create.
+
+  The optional-then-mandatory base decision (`GAL-BG-030`/`040`/`080`) is where this sub-milestone
+  needed a genuinely new `GameState` shape, not just new commands: `Frame.SetupFrame` grows
+  `pendingBaseDecision: Optional<Frame.PendingBaseDecision(player, planet)>` — mirroring
+  `Frame.ExecutionFrame.revealed`'s "same player must resolve his own sub-turn before anyone else
+  acts" shape exactly, and for the same underlying reason. A derived roster (no stored field at
+  all, mirroring `RegroupingFrame.owesDiscard`'s own pattern) was considered and rejected: once a
+  player *declines* a base, nothing else in state changes at all, so "has he already resolved
+  this round's decision" is not recoverable from `state.bases()` alone the way "has he already
+  placed a base" is — a genuine new fact needing real storage, not a redundant derivable one.
+  `Command.PlacePlanet` folds `Event.BaseDecisionPending(player, planet)` immediately after
+  `PlanetPlaced` unless `player` already owns a base from an earlier placement (each player ends
+  Setup with exactly one, `GAL-BG-080`) — blocking every other player's own `PlacePlanet` until
+  `Command.PlaceBase`/`Command.DeclineBasePlacement` resolves it, via a new
+  `engine.query.SetupQuery.currentPlanetPlacer` (derived: round 1 walks `RoundQuery.seatingOrder`
+  for whoever still holds both planets, round 2 walks a new `RoundQuery.reverseSeatingOrder` —
+  `GAL-BG-070`'s "last to place now places first, then counter-clockwise", the first genuinely
+  non-clockwise turn cycle in the codebase — for whoever still holds exactly one; empty while a
+  decision is pending, blocking everyone). `Event.BasePlaced` bundles `GAL-BG-130`'s automatic
+  Resource-card claim onto the same event `decide` already computes (`catalog.resourceCards()`
+  entries printed on the planet — `Applier` has no `Catalog` of its own, the same "decide computes,
+  apply only installs" shape `Event.PlanetsDrawn.areaCounts` already established at M6.4) rather
+  than a separate step, per the plan's own Finding-driven simplification. `Command
+  .DeclineBasePlacement` is refused outright in round 2 (`Rejection.WrongSetupStep`, reusing the
+  existing shape rather than a new one — `GAL-BG-080` makes the decision mandatory there) — no
+  bespoke `Rejection` needed either way, since `Rejection.NoBaseDecisionPending` alone (mirroring
+  `NoDiscardOwed`/`NoEventCardTurnPending`'s own precedent) covers every other mismatch (wrong
+  player, wrong planet, nothing pending).
+
+  Round completion is folded automatically, not via a further command: `SetupDecider
+  .resolveAutoSteps` gains two more switch cases, `PLACE_PLANETS_ROUND_1`/`PLACE_PLANETS_ROUND_2`
+  — a cheap `maybeAdvancePastRound` check (no `Frame.SetupFrame.pendingBaseDecision` pending, and
+  every seated player's `SetupQuery.planetsStillInHand` at the round's own expected count) that
+  emits `Event.SetupStepAdvanced` the instant it holds, or `null` (awaiting a command) otherwise —
+  the same "genuinely interactive step, only its own completion auto-folds" shape mirrors nothing
+  exactly prior to this milestone, since every earlier Setup step was either fully automatic or
+  fully command-driven with no partial auto-completion of its own. Because this hooks into the
+  existing `resolveAutoSteps` seam (already invoked both before and after dispatch,
+  `SetupDecider`'s own M6.3 shape), round 1 rolling straight into round 2, and round 2 into
+  `PLACE_Z_AXIS_ROUTES`, both happen within the same `decide` call that resolves whichever
+  command concludes the round — no extra no-op command needed, the same immediacy M6.3/M6.4's own
+  cascades already give faction choice and the planet draw.
+
+  Layered tests per the standing convention: a new `engine.query.GalaxyPlacementQueryTest` (direct
+  BFS/forced-connection coverage beyond whatever `PlacePlanet` exercises incidentally, per the
+  plan's own call for one — multi-neighbor forced routes, a z-axis-occupied reciprocal side
+  correctly excluded), `RoundQueryTest`/`SetupQueryTest` additions for `reverseSeatingOrder`/
+  `currentPlanetPlacer`/`planetsStillInHand`, a new `engine.reduce.decider
+  .GalaxyPlacementDeciderTest` (decide-level, `GameStateBuilder`-fixtured — deep galaxy-graph
+  shapes need precise hand-placed geometry impractical to reach by replaying a full command log
+  each time, unlike `SetupDeciderTest`'s own M6.3/M6.4 fully-bootstrapped convention) covering
+  every new `Rejection`, forced-route detection, insufficient-connector-slot refusal, and
+  `resolveAutoSteps`'s round-completion folding directly, `ApplierTest`/`EventRedactorTest`
+  fold/redaction additions for all five new events (all fully public — physical acts at the
+  table), a `GameStateSerializationTest` round-trip for `Frame.SetupFrame.pendingBaseDecision`,
+  and — the milestone's own end-to-end proof — a new `EngineTest` 2-player run driven entirely by
+  repeatedly taking `Engine.legalCommands`' own first-offered candidate through both rounds to
+  `SetupStep.PLACE_Z_AXIS_ROUTES`, landing with each player owning exactly one base, no planet
+  left in anyone's hand, and every route a real `NavigationRoute.NormalRoute`.
+  `RuleCoverageReportTest`'s frozen expected set grows by `GAL-BG-030`/`040`/`050`/`060`/`070`/
+  `080`/`130`.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

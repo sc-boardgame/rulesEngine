@@ -27,6 +27,7 @@ import engine.state.GameState;
 import engine.state.GameStateBuilder;
 import engine.state.GameStateFixtures;
 import engine.state.ModuleType;
+import engine.state.NavigationRoute;
 import engine.state.Order;
 import engine.state.OrderId;
 import engine.state.OrderType;
@@ -35,10 +36,13 @@ import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.RegroupingStep;
+import engine.state.ResourceCard;
 import engine.state.ResourceCardId;
 import engine.state.Rng;
+import engine.state.RouteEndpoint;
 import engine.state.RouteId;
 import engine.state.SetupStep;
+import engine.state.Side;
 import engine.state.Transport;
 import engine.state.TransportId;
 import engine.state.Unit;
@@ -935,5 +939,108 @@ class ApplierTest {
         }
         Planet halcyon = next.planets().get(new PlanetId(CatalogFixtures.HALCYON.name()));
         assertEquals(Optional.of(GameStateFixtures.RAYNOR), halcyon.inPlayerHand());
+    }
+
+    // -- M6.5: PlanetPlaced / NavigationRouteCreated / BaseDecisionPending / BasePlaced / BasePlacementDeclined --
+
+    private static final PlanetId ABADDON = new PlanetId("abaddon");
+    private static final PlanetId ANTIGA_PRIME = new PlanetId("antiga_prime");
+
+    /** {@code RuleId.GAL_BG_030}/{@code 040}/{@code 070}: clears {@code Planet.inPlayerHand} back to empty. */
+    @Test
+    void planetPlacedClearsInPlayerHand() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .stack(new Frame.SetupFrame(SetupStep.PLACE_PLANETS_ROUND_1))
+                .planetInHand(ABADDON, 2, GameStateFixtures.KERRIGAN)
+                .build();
+
+        GameState next = Applier.apply(state, new Event.PlanetPlaced(GameStateFixtures.KERRIGAN, ABADDON));
+
+        assertEquals(Optional.empty(), next.planets().get(ABADDON).inPlayerHand());
+    }
+
+    /** {@code RuleId.GAL_BG_050}/{@code 060}: installs a fresh {@code NavigationRoute.NormalRoute}. */
+    @Test
+    void navigationRouteCreatedInstallsANormalRoute() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .stack(new Frame.SetupFrame(SetupStep.PLACE_PLANETS_ROUND_1))
+                .planet(ABADDON, 2)
+                .planet(ANTIGA_PRIME, 3)
+                .build();
+        RouteEndpoint a = new RouteEndpoint(ABADDON, Side.NORTH);
+        RouteEndpoint b = new RouteEndpoint(ANTIGA_PRIME, Side.SOUTH);
+
+        GameState next = Applier.apply(state, new Event.NavigationRouteCreated(new RouteId(0), a, b));
+
+        assertEquals(new NavigationRoute.NormalRoute(new RouteId(0), a, b), next.routes().get(new RouteId(0)));
+    }
+
+    /** {@code RuleId.GAL_BG_030}/{@code 040}/{@code 080}: installs {@code Frame.PendingBaseDecision}. */
+    @Test
+    void baseDecisionPendingInstallsThePendingDecisionOntoTheOpenSetupFrame() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .stack(new Frame.SetupFrame(SetupStep.PLACE_PLANETS_ROUND_1))
+                .planet(ABADDON, 2)
+                .build();
+
+        GameState next = Applier.apply(state, new Event.BaseDecisionPending(GameStateFixtures.KERRIGAN, ABADDON));
+
+        Frame.SetupFrame frame = assertInstanceOf(Frame.SetupFrame.class, next.flow().stack().get(0));
+        assertEquals(
+                Optional.of(new Frame.PendingBaseDecision(GameStateFixtures.KERRIGAN, ABADDON)),
+                frame.pendingBaseDecision());
+    }
+
+    /**
+     * {@code RuleId.GAL_BG_030}/{@code 040}/{@code 080}/{@code 130}: installs the new {@code Base},
+     * claims every listed Resource card (creating the entry non-depleted if none existed yet),
+     * and clears {@code Frame.SetupFrame.pendingBaseDecision}.
+     */
+    @Test
+    void basePlacedInstallsTheBaseClaimsResourceCardsAndClearsThePendingDecision() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .stack(new Frame.SetupFrame(
+                        SetupStep.PLACE_PLANETS_ROUND_1,
+                        Optional.of(new Frame.PendingBaseDecision(GameStateFixtures.KERRIGAN, ABADDON))))
+                .planet(ABADDON, 2)
+                .build();
+        ResourceCardId.AreaResourceCardId card = new ResourceCardId.AreaResourceCardId(ABADDON, 0);
+        BaseId baseId = new BaseId(GameStateFixtures.KERRIGAN, 0);
+
+        GameState next = Applier.apply(state, new Event.BasePlaced(
+                GameStateFixtures.KERRIGAN, baseId, ABADDON, 0, HashTreePSet.singleton(card)));
+
+        assertEquals(new Base(baseId, ABADDON, 0), next.bases().get(baseId));
+        assertEquals(
+                new ResourceCard(card, Optional.of(GameStateFixtures.KERRIGAN)), next.resourceCards().get(card));
+        Frame.SetupFrame frame = assertInstanceOf(Frame.SetupFrame.class, next.flow().stack().get(0));
+        assertTrue(frame.pendingBaseDecision().isEmpty());
+    }
+
+    /** {@code RuleId.GAL_BG_030}/{@code 040}: clears {@code Frame.SetupFrame.pendingBaseDecision}, nothing else changes. */
+    @Test
+    void basePlacementDeclinedOnlyClearsThePendingDecision() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .stack(new Frame.SetupFrame(
+                        SetupStep.PLACE_PLANETS_ROUND_1,
+                        Optional.of(new Frame.PendingBaseDecision(GameStateFixtures.KERRIGAN, ABADDON))))
+                .planet(ABADDON, 2)
+                .build();
+
+        GameState next = Applier.apply(state, new Event.BasePlacementDeclined(GameStateFixtures.KERRIGAN, ABADDON));
+
+        Frame.SetupFrame frame = assertInstanceOf(Frame.SetupFrame.class, next.flow().stack().get(0));
+        assertTrue(frame.pendingBaseDecision().isEmpty());
+        assertTrue(next.bases().isEmpty());
     }
 }

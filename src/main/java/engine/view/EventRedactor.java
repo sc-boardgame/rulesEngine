@@ -41,7 +41,12 @@ import org.pcollections.HashTreePSet;
  * viewer can already see for himself. Nor does M6.2's {@code SetupStepAdvanced} — a step cursor
  * advancing is always public, the same treatment {@code RegroupingStepAdvanced} already gets. Nor
  * do M6.3's {@code FirstPlayerDetermined}/{@code FactionChosen} — who goes first and who claimed
- * which faction are both open, physical acts at the table. {@code EventDeckAssembled} is the first
+ * which faction are both open, physical acts at the table. Nor do M6.5's {@code PlanetPlaced}/
+ * {@code NavigationRouteCreated}/{@code BaseDecisionPending}/{@code BasePlaced}/{@code
+ * BasePlacementDeclined} — placing a planet tile, a route appearing on the table, whose turn it is
+ * to decide on a base, and founding or declining a base (with its automatic Resource-card claim)
+ * are all open, physical acts, the same treatment every other physically-visible Setup event
+ * above gets. {@code EventDeckAssembled} is the first
  * event that genuinely does need nonzero-but-partial redaction: its full {@code deckOrder} (and
  * the {@code Rng} draw that produced it) must never reach a client at all — unlike {@code
  * EventCardDrawn}'s single opaque card, exposing an entire deck's future order would let any
@@ -124,6 +129,15 @@ public final class EventRedactor {
             case Event.EventDeckAssembled assembled -> new RedactedEvent.EventDeckAssembled(
                     assembled.deckOrder().size());
             case Event.PlanetsDrawn drawn -> new RedactedEvent.PlanetsDrawn(drawn.hands());
+            case Event.PlanetPlaced placed -> new RedactedEvent.PlanetPlaced(placed.player(), placed.planet());
+            case Event.NavigationRouteCreated created -> new RedactedEvent.NavigationRouteCreated(
+                    created.route(), created.a(), created.b());
+            case Event.BaseDecisionPending pending -> new RedactedEvent.BaseDecisionPending(
+                    pending.player(), pending.planet());
+            case Event.BasePlaced placed -> new RedactedEvent.BasePlaced(
+                    placed.player(), placed.base(), placed.planet(), placed.areaIndex(), placed.claimedResourceCards());
+            case Event.BasePlacementDeclined declined -> new RedactedEvent.BasePlacementDeclined(
+                    declined.player(), declined.planet());
         };
     }
 }

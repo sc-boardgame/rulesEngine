@@ -36,6 +36,21 @@ public final class RoundQuery {
     }
 
     /**
+     * {@code RuleId.GAL_BG_070}: {@link #seatingOrder} reversed — "the last player to place now
+     * places first, then continues counter-clockwise." The first genuinely non-clockwise turn
+     * cycle in the codebase; every other round-level cycle ({@code #seatingOrder}/
+     * {@link #fullPlacementSchedule}) stays clockwise from {@code Flow.firstPlayer}.
+     */
+    public static PVector<PlayerId> reverseSeatingOrder(GameState state) {
+        PVector<PlayerId> seating = seatingOrder(state);
+        PVector<PlayerId> reversed = TreePVector.empty();
+        for (int i = seating.size() - 1; i >= 0; i--) {
+            reversed = reversed.plus(seating.get(i));
+        }
+        return reversed;
+    }
+
+    /**
      * {@code RuleId.PLAN_BG_010}/{@code RuleId.PLAN_BG_020}: the flattened, repeating clockwise
      * cycle of every placement a round has — {@code seatingOrder} repeated {@code ordersPerRound}
      * times. Not a rule-evaluating read (no legality judgment, just a repeated index walk over

@@ -1,10 +1,14 @@
 package engine.query;
 
 import engine.catalog.Faction;
+import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.Planet;
 import engine.state.Player;
 import engine.state.PlayerId;
+import engine.state.SetupStep;
 import java.util.Optional;
+import org.pcollections.PVector;
 
 /**
  * Pure reads over {@link GameState} for {@code SetupStep.CHOOSE_FACTIONS} ({@code RuleId.SET_BG_020},
@@ -41,5 +45,53 @@ public final class SetupQuery {
             }
         }
         return false;
+    }
+
+    /**
+     * {@code RuleId.GAL_BG_030}/{@code RuleId.GAL_BG_040}/{@code RuleId.GAL_BG_070} (M6.5): whoever
+     * currently owes a {@code Command.PlacePlanet} — empty while {@code
+     * Frame.SetupFrame.pendingBaseDecision} is present (that player must resolve it first,
+     * blocking everyone else), or while the stack's root frame isn't a {@code Frame.SetupFrame} at
+     * {@code PLACE_PLANETS_ROUND_1}/{@code PLACE_PLANETS_ROUND_2} at all. Round 1 walks {@code
+     * RoundQuery.seatingOrder} for whoever still has both planets in hand (hasn't placed yet this
+     * round); round 2 walks {@code RoundQuery.reverseSeatingOrder} for whoever still has exactly
+     * one (has placed his first but not his second).
+     */
+    public static Optional<PlayerId> currentPlanetPlacer(GameState state) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.SetupFrame setupFrame)) {
+            return Optional.empty();
+        }
+        if (setupFrame.pendingBaseDecision().isPresent()) {
+            return Optional.empty();
+        }
+        int expectedRemaining;
+        PVector<PlayerId> order;
+        if (setupFrame.step() == SetupStep.PLACE_PLANETS_ROUND_1) {
+            expectedRemaining = 2;
+            order = RoundQuery.seatingOrder(state);
+        } else if (setupFrame.step() == SetupStep.PLACE_PLANETS_ROUND_2) {
+            expectedRemaining = 1;
+            order = RoundQuery.reverseSeatingOrder(state);
+        } else {
+            return Optional.empty();
+        }
+        for (PlayerId player : order) {
+            if (planetsStillInHand(state, player) == expectedRemaining) {
+                return Optional.of(player);
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** How many of {@code player}'s originally-drawn planets are still in his hand (unplaced). */
+    public static int planetsStillInHand(GameState state, PlayerId player) {
+        int count = 0;
+        for (Planet planet : state.planets().values()) {
+            if (planet.inPlayerHand().equals(Optional.of(player))) {
+                count++;
+            }
+        }
+        return count;
     }
 }
