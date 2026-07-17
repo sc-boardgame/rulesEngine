@@ -1,5 +1,6 @@
 package engine.state;
 
+import engine.catalog.Faction;
 import java.io.Serializable;
 import org.pcollections.PMap;
 import org.pcollections.PSet;
@@ -11,9 +12,12 @@ import org.pcollections.PVector;
  * individually targeted apart from its type, so there's nothing an id would buy beyond
  * bookkeeping the count already gives for free.
  *
- * <p>No {@code faction} field: a leader's faction is a fixed printed fact (Kerrigan is always
- * Zerg), so it belongs in the catalog once a leader/faction catalog lands (M6), not here
- * (principle 1).
+ * <p>{@code faction} (M6.1): a leader's faction is a fixed printed fact (Kerrigan is always
+ * Zerg), but which leader each seat is playing is chosen at Setup time (M6.3's
+ * {@code Command.ChooseFaction}), not fixed catalog data — so it lives here, not on
+ * {@code engine.catalog.Catalog}. Retires {@code Catalog.leaders()}'s M4.5–M6 stand-in role;
+ * every per-race cost/limit lookup now resolves a race via {@code player.faction().race()}
+ * directly off the acting player instead of a separate catalog lookup keyed by {@code PlayerId}.
  *
  * <p>{@code eliminated} ({@code RuleId.WIN_BG_090}, M5.7): set once and never cleared, the instant
  * {@code player} has no bases and no units left anywhere on the board — {@code
@@ -23,6 +27,7 @@ import org.pcollections.PVector;
  */
 public record Player(
         PlayerId id,
+        Faction faction,
         int conquestPoints,
         WorkerPool workerPool,
         PMap<BuildingType, Integer> buildingLevels,

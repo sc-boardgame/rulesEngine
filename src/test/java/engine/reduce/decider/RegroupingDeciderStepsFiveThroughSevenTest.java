@@ -63,7 +63,7 @@ class RegroupingDeciderStepsFiveThroughSevenTest {
 
     private static Player player(PlayerId id, int conquestPoints) {
         return new Player(
-                id, conquestPoints, new WorkerPool(0, 0, HashTreePMap.empty()),
+                id, GameStateFixtures.factionOf(id), conquestPoints, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
                 false);

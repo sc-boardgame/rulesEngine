@@ -94,7 +94,7 @@ class ResourcePaymentApplierTest {
                 .depleteArea(GameStateFixtures.PRIDEWATER, 0, Depletion.PARTIALLY_DEPLETED)
                 .resourceCard(CHAR_RESOURCE, kerrigan)
                 .player(new Player(
-                        kerrigan, 0,
+                        kerrigan, GameStateFixtures.factionOf(kerrigan), 0,
                         new WorkerPool(5, 0, HashTreePMap.singleton(CHAR_RESOURCE, 3)),
                         HashTreePMap.empty(),
                         HashTreePMap.empty(),

@@ -40,7 +40,8 @@ class CatalogExporterTest {
         Catalog catalog = new Catalog(
                 Map.of(id, new CardDef.CombatCard(id, "Assault")),
                 Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(),
-                Map.of(), TreePVector.empty(), Map.of(), Map.of(), Map.of(), 0);
+                Map.of(), TreePVector.empty(), Map.of(), Map.of(), 0,
+                Map.of(), Map.of(), Map.of(), Map.of());
 
         String json = CatalogExporter.toJson(catalog);
 
@@ -54,7 +55,8 @@ class CatalogExporterTest {
         Catalog catalog = new Catalog(
                 Map.of(id, new CardDef.CombatCard(id, "Assault")),
                 Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(),
-                Map.of(), TreePVector.empty(), Map.of(), Map.of(), Map.of(), 0);
+                Map.of(), TreePVector.empty(), Map.of(), Map.of(), 0,
+                Map.of(), Map.of(), Map.of(), Map.of());
 
         String json = CatalogExporter.toJson(catalog);
 
@@ -82,8 +84,11 @@ class CatalogExporterTest {
                 TreePVector.empty(),
                 Map.of(),
                 Map.of(),
+                0,
                 Map.of(),
-                0);
+                Map.of(),
+                Map.of(),
+                Map.of());
 
         String json = CatalogExporter.toJson(catalog);
 

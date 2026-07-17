@@ -6,8 +6,9 @@ import engine.state.EventCardId;
 import engine.state.ModuleType;
 import engine.state.OrderType;
 import engine.state.PlanetId;
-import engine.state.PlayerId;
 import engine.state.ResourceCardId;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.pcollections.PVector;
@@ -20,8 +21,13 @@ import org.pcollections.TreePVector;
  * StarCraft board game numbers, not placeholders (per {@code docs/plans/m4-build-order-plan.md}'s "Decisions
  * locked in" #1). {@link #planets()}/{@link #resourceCards()} are now real base-game galaxy data too
  * (M6.1/M6.10, {@code docs/plans/m6-setup-galaxy-plan.md}'s Decision 1/2) — every planet the
- * physical game's galaxy tiles supply, transcribed from the user's own source material. Card data
- * (Combat/Technology/Event decks) is still illustrative stub content pending M9/M6.10.
+ * physical game's galaxy tiles supply, transcribed from the user's own source material.
+ * {@link #eventDeckRemovalCounts()} (M6.1) is real rules text too ({@code SET-BG-060}'s printed
+ * 2–5-player table), not placeholder content — it's already fully specified in {@code
+ * docs/rules.md}, unlike component data such as a faction's printed starting units/workers.
+ * {@link #factionCardPool()}/{@link #startingUnits()}/{@link #startingWorkers()} and every
+ * Combat/Technology/Event card's content remain illustrative stub content pending M9/M6.10's real
+ * Faction Sheet and card data.
  */
 public final class CatalogFixtures {
 
@@ -115,12 +121,7 @@ public final class CatalogFixtures {
      */
     public static Catalog m1Stub() {
         return new Catalog(
-                Map.of(
-                        COMBAT_CARD_1, new CardDef.CombatCard(COMBAT_CARD_1, "Assault"),
-                        TECH_CARD_1, new CardDef.TechnologyCard(
-                                TECH_CARD_1, "Battlecruiser", "Battlecruiser", 4,
-                                new TechnologyOutcome.JoinsCombatDeck())
-                ),
+                cards(),
                 units(),
                 planets(),
                 Map.of(
@@ -140,11 +141,32 @@ public final class CatalogFixtures {
                 modules(),
                 resourceCards(),
                 permanentResources(),
-                leaders(),
                 eventCards(),
                 combatCardHandLimit(),
-                ORDERS_PER_ROUND
+                ORDERS_PER_ROUND,
+                factionCardPool(),
+                startingUnits(),
+                startingWorkers(),
+                eventDeckRemovalCounts()
         );
+    }
+
+    /**
+     * {@link #COMBAT_CARD_1}/{@link #TECH_CARD_1} plus every faction's own illustrative deck
+     * ({@link #factionDecks()}) — the one master registry every {@code CardId} in the catalog
+     * resolves against.
+     */
+    private static Map<CardId, CardDef> cards() {
+        Map<CardId, CardDef> all = new LinkedHashMap<>();
+        all.put(COMBAT_CARD_1, new CardDef.CombatCard(COMBAT_CARD_1, "Assault"));
+        all.put(TECH_CARD_1, new CardDef.TechnologyCard(
+                TECH_CARD_1, "Battlecruiser", "Battlecruiser", 4, new TechnologyOutcome.JoinsCombatDeck()));
+        for (PVector<CardDef> deck : factionDecks().values()) {
+            for (CardDef def : deck) {
+                all.put(def.id(), def);
+            }
+        }
+        return all;
     }
 
     private static Map<UnitDefId, UnitDef> units() {
@@ -234,18 +256,82 @@ public final class CatalogFixtures {
     }
 
     /**
-     * {@code RuleId.BLD_BG_080}/{@code 090}/{@code 120}'s per-race cost lookups need a player's
-     * race, resolved via a player's {@link Faction}; the six base-game leaders, permanently tied
-     * to one faction each (a printed fact, per {@link Catalog}'s own Javadoc).
+     * Each {@link Faction}'s own illustrative Combat+Technology deck (M6.1's {@code
+     * factionCardPool}, {@code SET-BG-090}) — three Combat cards and one Technology card per
+     * faction, globally unique {@link CardId}s continuing after {@link #COMBAT_CARD_1}/
+     * {@link #TECH_CARD_1}. Stub content pending M6.10's real per-faction card lists; only the
+     * *shape* (a faction has more than one Combat card and at least one Technology card, so
+     * {@code SET-BG-090}'s split and {@code SET-BG-100}'s hand draw are both exercisable) is load
+     * bearing here, not any specific card's name or cost.
      */
-    private static Map<PlayerId, Faction> leaders() {
+    private static Map<Faction, PVector<CardDef>> factionDecks() {
+        Map<Faction, PVector<CardDef>> decks = new LinkedHashMap<>();
+        int nextId = 3;
+        for (Faction faction : Faction.values()) {
+            List<CardDef> deck = new ArrayList<>();
+            for (int i = 1; i <= 3; i++) {
+                CardId id = new CardId(nextId++);
+                deck.add(new CardDef.CombatCard(id, faction.name() + " Combat " + i));
+            }
+            CardId techId = new CardId(nextId++);
+            deck.add(new CardDef.TechnologyCard(
+                    techId, faction.name() + " Tech", faction.name() + " Tech", 2,
+                    new TechnologyOutcome.JoinsCombatDeck()));
+            decks.put(faction, TreePVector.from(deck));
+        }
+        return decks;
+    }
+
+    private static Map<Faction, PVector<CardId>> factionCardPool() {
+        Map<Faction, PVector<CardId>> pool = new LinkedHashMap<>();
+        for (Map.Entry<Faction, PVector<CardDef>> entry : factionDecks().entrySet()) {
+            List<CardId> ids = entry.getValue().stream().map(CardDef::id).toList();
+            pool.put(entry.getKey(), TreePVector.from(ids));
+        }
+        return pool;
+    }
+
+    /**
+     * {@code GAL-BG-140}'s per-faction starting-unit roster — real component data (each faction's
+     * Faction Sheet), stub content (two illustrative race-appropriate units) pending M6.10.
+     */
+    private static Map<Faction, PVector<UnitDefId>> startingUnits() {
         return Map.of(
-                new PlayerId("overmind"), Faction.OVERMIND,
-                new PlayerId("kerrigan"), Faction.KERRIGAN,
-                new PlayerId("raynor"), Faction.RAYNOR,
-                new PlayerId("mengsk"), Faction.MENGSK,
-                new PlayerId("tassadar"), Faction.TASSADAR,
-                new PlayerId("aldaris"), Faction.ALDARIS
+                Faction.OVERMIND, TreePVector.from(List.of(ZERG_ZERGLING, ZERG_ZERGLING)),
+                Faction.KERRIGAN, TreePVector.from(List.of(ZERG_ZERGLING, ZERG_ZERGLING)),
+                Faction.RAYNOR, TreePVector.from(List.of(TERRAN_MARINE, TERRAN_MARINE)),
+                Faction.MENGSK, TreePVector.from(List.of(TERRAN_MARINE, TERRAN_MARINE)),
+                Faction.TASSADAR, TreePVector.from(List.of(PROTOSS_ZEALOT, PROTOSS_ZEALOT)),
+                Faction.ALDARIS, TreePVector.from(List.of(PROTOSS_ZEALOT, PROTOSS_ZEALOT))
+        );
+    }
+
+    /**
+     * {@code GAL-BG-150}'s per-race starting Worker Pool count — real component data (each
+     * faction's Faction Sheet), stub content (a single placeholder count for every race) pending
+     * M6.10 (which may reveal a genuine per-{@link Faction}, not just per-{@link Race}, split —
+     * flagged in {@link Catalog}'s own Javadoc, not assumed here).
+     */
+    private static Map<Race, Integer> startingWorkers() {
+        return Map.of(
+                Race.ZERG, 5,
+                Race.TERRAN, 5,
+                Race.PROTOSS, 5
+        );
+    }
+
+    /**
+     * {@code SET-BG-060}'s printed player-count → cards-removed-per-Stage-I/II-group table — real
+     * rules text (not component data), so populated with the real printed numbers now rather than
+     * left as a placeholder pending M6.10. Six-player games use the full deck (no removal).
+     */
+    private static Map<Integer, Integer> eventDeckRemovalCounts() {
+        return Map.of(
+                2, 20,
+                3, 15,
+                4, 10,
+                5, 5,
+                6, 0
         );
     }
 
@@ -257,9 +343,9 @@ public final class CatalogFixtures {
      */
     private static Map<EventCardId, EventCardDef> eventCards() {
         return Map.of(
-                EVENT_CARD_NORMAL, new EventCardDef(EventCardKind.NORMAL, Stage.I, false),
-                EVENT_CARD_END_IS_NEAR, new EventCardDef(EventCardKind.END_IS_NEAR, Stage.II, false),
-                EVENT_CARD_END_DRAWS_NEAR, new EventCardDef(EventCardKind.END_DRAWS_NEAR, Stage.III, false)
+                EVENT_CARD_NORMAL, new EventCardDef("Normal Event", EventCardKind.NORMAL, Stage.I, false),
+                EVENT_CARD_END_IS_NEAR, new EventCardDef("The End is Near", EventCardKind.END_IS_NEAR, Stage.II, false),
+                EVENT_CARD_END_DRAWS_NEAR, new EventCardDef("The End Draws Near", EventCardKind.END_DRAWS_NEAR, Stage.III, false)
         );
     }
 

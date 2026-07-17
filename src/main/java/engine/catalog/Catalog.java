@@ -3,7 +3,6 @@ package engine.catalog;
 import engine.state.CardId;
 import engine.state.EventCardId;
 import engine.state.OrderType;
-import engine.state.PlayerId;
 import engine.state.ResourceCardId;
 import java.util.Map;
 import org.pcollections.PVector;
@@ -27,19 +26,10 @@ import org.pcollections.PVector;
  * {@code RuleId.CORE_BG_150}) — the printed amount happens to be faction-independent, unlike
  * {@code workers}/{@code transports}/{@code bases} below.
  *
- * <p>{@code leaders} resolves a {@link PlayerId} to the {@link Faction} its leader is (e.g.
- * {@code kerrigan} → {@code Faction.KERRIGAN}) — {@code engine.state.Player} itself still has no
- * {@code faction} field (a leader's identity is a fixed printed fact, not per-game state,
- * principle 1), but {@code decide} needs a faction to resolve {@code workers}/{@code transports}/
- * {@code bases}' per-race cost via {@code Faction.race()} (M4.5, {@code RuleId.BLD_BG_080}/
- * {@code 090}/{@code 120}) — reusing {@link PlayerId} directly rather than minting a
- * duplicate-shape key, since a leader name already *is* the faction-determining fact (the same
- * "no duplicate-shape key" reasoning {@code resourceCards} already follows).
- *
  * <p>{@code eventCards} is keyed by {@link EventCardId} — the state id type, following the same
- * "no duplicate-shape key" reasoning as {@code resourceCards}/{@code leaders} above, since an
- * Event card's id already names one fixed, printed physical card. {@code combatCardHandLimit} is
- * {@code REGR-BG-180}'s (M5.6) per-race printed hand limit (six, eight for Terran) — the same
+ * "no duplicate-shape key" reasoning {@code resourceCards} already follows, since an Event card's
+ * id already names one fixed, printed physical card. {@code combatCardHandLimit} is {@code
+ * REGR-BG-180}'s (M5.6) per-race printed hand limit (six, eight for Terran) — the same
  * per-race-printed-number shape {@code normalOrderTokenCounts} already established.
  *
  * <p>{@code ordersPerRound} is {@code PLAN-BG-010}'s "each player places exactly four orders on
@@ -50,6 +40,20 @@ import org.pcollections.PVector;
  * new round's full placement schedule — the fact {@code Applier} used to re-derive on its own
  * from a hardcoded constant before this field existed, a standing violation of "apply is a
  * mechanical fold" this milestone closes.
+ *
+ * <p>{@code factionCardPool}/{@code startingUnits}/{@code startingWorkers}/
+ * {@code eventDeckRemovalCounts} are M6.1's Setup-facing additions ({@code
+ * docs/plans/m6-setup-galaxy-plan.md}), interim placeholder content until M6.10's real data lands:
+ * {@code factionCardPool} is each {@link Faction}'s full Combat+Technology card pool ({@code
+ * SET-BG-090} partitions this by {@link CardDef}'s sealed type at split time); {@code
+ * startingUnits} is {@code GAL-BG-140}'s per-faction starting unit roster; {@code startingWorkers}
+ * is {@code GAL-BG-150}'s per-race starting worker count (kept {@link Race}-scoped like {@link
+ * WorkerDef} unless M6.10's real data shows a genuine per-{@link Faction} difference);
+ * {@code eventDeckRemovalCounts} is {@code SET-BG-060}'s player-count → cards-removed-per-stage
+ * table. {@code Catalog.leaders()} — the M4.5–M6 stand-in resolving a {@code PlayerId} to its
+ * {@link Faction} — is retired now that {@code engine.state.Player} carries its own {@code
+ * faction} field (M6.1); every former caller reads {@code player.faction()} directly off the
+ * acting player instead.
  */
 public record Catalog(
         Map<CardId, CardDef> cards,
@@ -64,9 +68,12 @@ public record Catalog(
         Map<ModuleDefId, ModuleDef> modules,
         Map<ResourceCardId.AreaResourceCardId, ResourceCardDef> resourceCards,
         PVector<ResourceCardDef> permanentResources,
-        Map<PlayerId, Faction> leaders,
         Map<EventCardId, EventCardDef> eventCards,
         Map<Race, Integer> combatCardHandLimit,
-        int ordersPerRound
+        int ordersPerRound,
+        Map<Faction, PVector<CardId>> factionCardPool,
+        Map<Faction, PVector<UnitDefId>> startingUnits,
+        Map<Race, Integer> startingWorkers,
+        Map<Integer, Integer> eventDeckRemovalCounts
 ) {
 }

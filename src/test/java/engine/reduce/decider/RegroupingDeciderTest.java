@@ -75,7 +75,7 @@ class RegroupingDeciderTest {
 
     private static Player emptyPlayer(PlayerId id) {
         return new Player(
-                id, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                id, GameStateFixtures.factionOf(id), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
                 false);
@@ -118,7 +118,8 @@ class RegroupingDeciderTest {
         }
         return new Catalog(
                 Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(),
-                Map.of(), defs, TreePVector.empty(), Map.of(), Map.of(), Map.of(), 4);
+                Map.of(), defs, TreePVector.empty(), Map.of(), Map.of(), 4,
+                Map.of(), Map.of(), Map.of(), Map.of());
     }
 
     /**
@@ -385,7 +386,7 @@ class RegroupingDeciderTest {
     void workersRetrievedOnlyForPlayersWithSomethingToRetrieve() {
         ResourceCardId.AreaResourceCardId card = new ResourceCardId.AreaResourceCardId(PRIDEWATER, 0);
         Player kerrigan = new Player(
-                KERRIGAN, 0, new WorkerPool(2, 1, HashTreePMap.singleton(card, 1)),
+                KERRIGAN, GameStateFixtures.factionOf(KERRIGAN), 0, new WorkerPool(2, 1, HashTreePMap.singleton(card, 1)),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
                 false);

@@ -11,6 +11,7 @@ import engine.state.BaseId;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
+import engine.state.GameStateFixtures;
 import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.Player;
@@ -48,7 +49,7 @@ class DeciderEliminationTest {
 
     private static Player player(PlayerId id, boolean eliminated) {
         return new Player(
-                id, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                id, GameStateFixtures.factionOf(id), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
                 eliminated);

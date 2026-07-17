@@ -240,7 +240,7 @@ final class RegroupingDecider {
      * Faction.race()}) is added to the fresh {@code Frame.RegroupingFrame.owesDiscard} roster —
      * skipped entirely for a player with an empty hand (never over any limit), the same no-op-skip
      * precedent {@link #retrieveWorkers} already establishes; this also sidesteps a {@code
-     * Catalog.leaders()} lookup a player with nothing to check never needs. An eliminated player
+     * Player.faction()} lookup a player with nothing to check never needs. An eliminated player
      * ({@code RuleId.WIN_BG_100}) is never added either, regardless of hand size — he may not
      * otherwise affect the game, and forcing a discard command from him would be exactly that.
      */
@@ -251,7 +251,7 @@ final class RegroupingDecider {
             if (player.hand().isEmpty() || player.eliminated()) {
                 continue;
             }
-            Race race = catalog.leaders().get(playerId).race();
+            Race race = player.faction().race();
             int limit = catalog.combatCardHandLimit().get(race);
             if (player.hand().size() > limit) {
                 events.add(new Event.HandLimitExceeded(playerId));
@@ -317,7 +317,7 @@ final class RegroupingDecider {
         }
 
         int newHandSize = player.hand().size() - command.cards().size();
-        Race race = catalog.leaders().get(command.player()).race();
+        Race race = player.faction().race();
         int limit = catalog.combatCardHandLimit().get(race);
         if (newHandSize <= limit) {
             events.add(new Event.HandLimitSatisfied(command.player()));

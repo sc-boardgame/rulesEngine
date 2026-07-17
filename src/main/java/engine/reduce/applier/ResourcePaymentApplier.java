@@ -86,6 +86,7 @@ public final class ResourcePaymentApplier {
 
         Player newPlayer = new Player(
                 player.id(),
+                player.faction(),
                 player.conquestPoints(),
                 new WorkerPool(available, unavailable, working),
                 player.buildingLevels(),

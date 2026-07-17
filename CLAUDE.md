@@ -33,7 +33,7 @@ the relevant section (e.g. "`docs/architecture.md §5`") rather than inventing a
 
 ## Current status
 
-**M0–M5 done. M6 next.**
+**M0–M5 done. M6.1 done; M6.2 next.**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
@@ -342,6 +342,29 @@ regenerated to match.
 
 **This closes out M5 — the full base-game Regrouping Phase, the win-condition family, and
 continuous elimination are all in place. M6 (Setup & Galaxy) is next.**
+
+- **M6.1** — catalog & state schema (`docs/plans/m6-setup-galaxy-plan.md`'s M6.1), completing the
+  partial commit that landed the real 12-planet galaxy data. `Player.faction: Faction` (Finding 2)
+  retires `Catalog.leaders()`'s M4.5–M6 stand-in role for good: threaded through every `Applier`
+  copy-helper and every `new Player(...)` call site across main and test sources (~30 call sites,
+  the same mechanical shape M5.7 gave `Player.eliminated`), with every former `catalog.leaders()`
+  reader (`BuildDecider`, `LegalCommandGenerator`, `RegroupingDecider`) switched to
+  `player.faction()`/`state.players().get(id).faction()`. Per Decision 3 (locked in before any
+  code was written), `GameStateBuilder` itself stays untouched — test fixtures thread the correct
+  `Faction` straight into each `new Player(...)` call instead, via a new `GameStateFixtures
+  .factionOf(PlayerId)` helper (every fixture `PlayerId` across the suite is one of the six
+  lowercase leader names, so a leader's name already determines its faction, the same fact
+  `Catalog.leaders()` used to hardcode). `Catalog` gains four new Setup-facing fields:
+  `factionCardPool`/`startingUnits`/`startingWorkers` (interim placeholder content, pending
+  M6.10's real per-faction Faction Sheet data) and `eventDeckRemovalCounts` (populated with the
+  real `SET-BG-060` numbers now, since that table is already fully specified rules text, not
+  external component data — the same "real rules text vs. real component data" distinction
+  Finding 5 draws for `EventCardDef.printedName`, added this milestone too).
+  `engine.query.GridCoordinate(int x, int y)` lands as a bare, unserialized value type (Finding
+  3) — no logic yet; `GalaxyPlacementQuery.derivePositions` is M6.5's job. `CatalogExporter
+  .CATALOG_SCHEMA_VERSION` bumped 10→11 for `Catalog`'s new fields and `EventCardDef.printedName`;
+  golden file regenerated. No `Frame`/`Command`/`Event` changes — schema and content only, per
+  M6.1's own scope.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

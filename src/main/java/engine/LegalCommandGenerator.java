@@ -210,7 +210,7 @@ final class LegalCommandGenerator {
         if (frame.isEmpty()) {
             return List.of();
         }
-        Faction faction = catalog.leaders().get(player);
+        Faction faction = state.players().get(player).faction();
         Cost cost = catalog.workers().get(faction.race()).cost();
         Optional<Map<ResourceCardId, Integer>> payment = canonicalPayment(state, player, cost);
         if (payment.isEmpty()) {
@@ -227,7 +227,7 @@ final class LegalCommandGenerator {
         if (frame.isEmpty()) {
             return List.of();
         }
-        Faction faction = catalog.leaders().get(player);
+        Faction faction = state.players().get(player).faction();
         Cost cost = catalog.transports().get(faction.race()).cost();
         Optional<Map<ResourceCardId, Integer>> payment = canonicalPayment(state, player, cost);
         if (payment.isEmpty()) {
@@ -282,7 +282,7 @@ final class LegalCommandGenerator {
             return List.of();
         }
         Frame.BuildFrame frame = frameOpt.get();
-        Faction faction = catalog.leaders().get(player);
+        Faction faction = state.players().get(player).faction();
         Cost cost = catalog.bases().get(faction.race()).cost();
         Optional<Map<ResourceCardId, Integer>> payment = canonicalPayment(state, player, cost);
         if (payment.isEmpty()) {
@@ -439,7 +439,7 @@ final class LegalCommandGenerator {
             return List.of();
         }
         Player p = state.players().get(player);
-        int limit = catalog.combatCardHandLimit().get(catalog.leaders().get(player).race());
+        int limit = catalog.combatCardHandLimit().get(p.faction().race());
         int toDiscard = p.hand().size() - limit;
         if (toDiscard <= 0) {
             return List.of();

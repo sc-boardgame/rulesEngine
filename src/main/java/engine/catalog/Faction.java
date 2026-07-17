@@ -5,9 +5,8 @@ package engine.catalog;
  * ({@code CORE-BG-020}: "There is no alliance between the two factions of the same race"). Brood
  * War's additional/replacement factions are out of scope until M12 lands.
  *
- * <p>{@code engine.state.Player} has no {@code faction} field yet — a leader's faction is a fixed
- * printed fact, not per-game state (deferred to M6 real Setup, per that record's own Javadoc);
- * {@link Catalog#leaders()} resolves a {@code PlayerId} to its {@code Faction} in the meantime.
+ * <p>{@code engine.state.Player.faction()} (M6.1) carries which of these six a seat is playing —
+ * chosen at Setup time ({@code Command.ChooseFaction}, M6.3), not fixed catalog data.
  */
 public enum Faction {
     OVERMIND(Race.ZERG),

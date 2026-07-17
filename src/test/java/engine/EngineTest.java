@@ -287,7 +287,7 @@ class EngineTest {
         PlayerId kerrigan = GameStateFixtures.KERRIGAN;
         PlayerId raynor = GameStateFixtures.RAYNOR;
         Player kerriganPlayer = new Player(
-                kerrigan, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                kerrigan, GameStateFixtures.factionOf(kerrigan), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
                 HashTreePSet.from(List.of(
                         new CardId(1), new CardId(2), new CardId(3), new CardId(4),
@@ -295,7 +295,7 @@ class EngineTest {
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
                 false);
         Player raynorPlayer = new Player(
-                raynor, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                raynor, GameStateFixtures.factionOf(raynor), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
                 false);
@@ -336,17 +336,17 @@ class EngineTest {
         OrderId kerriganOrder = new OrderId(kerrigan, OrderType.MOBILIZE, false, 0);
         OrderId raynorOrder = new OrderId(raynor, OrderType.MOBILIZE, false, 0);
         Player kerriganPlayer = new Player(
-                kerrigan, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                kerrigan, GameStateFixtures.factionOf(kerrigan), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
                 false);
         Player raynorPlayer = new Player(
-                raynor, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                raynor, GameStateFixtures.factionOf(raynor), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
                 false);
         Player tassadarPlayer = new Player(
-                tassadar, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                tassadar, GameStateFixtures.factionOf(tassadar), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
                 false);
@@ -540,12 +540,12 @@ class EngineTest {
                 new CardId(11), new CardId(12), new CardId(13), new CardId(14),
                 new CardId(15), new CardId(16), new CardId(17)); // 7 cards: one over Zerg's limit of 6
         Player kerriganPlayer = new Player(
-                kerrigan, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                kerrigan, GameStateFixtures.factionOf(kerrigan), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
                 HashTreePSet.from(kerriganHand), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
                 false);
         Player raynorPlayer = new Player(
-                raynor, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                raynor, GameStateFixtures.factionOf(raynor), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
                 false);
@@ -673,13 +673,13 @@ class EngineTest {
                 new ResourceCardId.AreaResourceCardId(char_, 0); // catalog: MINERAL, capacity 3
 
         Player kerriganPlayer = new Player(
-                kerrigan, 0,
+                kerrigan, GameStateFixtures.factionOf(kerrigan), 0,
                 new WorkerPool(5, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
                 false);
         Player raynorPlayer = new Player(
-                raynor, 0,
+                raynor, GameStateFixtures.factionOf(raynor), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),

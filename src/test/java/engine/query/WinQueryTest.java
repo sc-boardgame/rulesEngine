@@ -9,6 +9,7 @@ import engine.catalog.CatalogFixtures;
 import engine.state.BaseId;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
+import engine.state.GameStateFixtures;
 import engine.state.Player;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
@@ -53,7 +54,7 @@ class WinQueryTest {
 
     private static Player player(PlayerId id, int conquestPoints, WorkerPool pool, boolean eliminated) {
         return new Player(
-                id, conquestPoints, pool,
+                id, GameStateFixtures.factionOf(id), conquestPoints, pool,
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
                 eliminated);

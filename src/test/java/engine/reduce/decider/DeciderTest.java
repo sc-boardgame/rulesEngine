@@ -1500,7 +1500,7 @@ class DeciderTest {
      */
     private static Player emptyPlayer(PlayerId id) {
         return new Player(
-                id, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                id, GameStateFixtures.factionOf(id), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
                 false);
@@ -1534,6 +1534,7 @@ class DeciderTest {
     private static Player kerrigan(int available, int unavailable, PMap<ResourceCardId, Integer> working) {
         return new Player(
                 GameStateFixtures.KERRIGAN,
+                GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN),
                 0,
                 new WorkerPool(available, unavailable, working),
                 HashTreePMap.empty(),
@@ -1549,6 +1550,7 @@ class DeciderTest {
     private static Player kerriganWithSupplyModule(int available, int supplyModules) {
         return new Player(
                 GameStateFixtures.KERRIGAN,
+                GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN),
                 0,
                 new WorkerPool(available, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(),

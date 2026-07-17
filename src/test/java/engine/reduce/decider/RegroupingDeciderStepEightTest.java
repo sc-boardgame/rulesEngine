@@ -57,7 +57,7 @@ class RegroupingDeciderStepEightTest {
 
     private static Player player(PlayerId id, int conquestPoints) {
         return new Player(
-                id, conquestPoints, new WorkerPool(0, 0, HashTreePMap.empty()),
+                id, GameStateFixtures.factionOf(id), conquestPoints, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
                 false);
@@ -68,8 +68,9 @@ class RegroupingDeciderStepEightTest {
         return new Catalog(
                 base.cards(), base.units(), base.planets(), base.normalOrderTokenCounts(),
                 base.specialOrderTokenCounts(), base.buildings(), base.workers(), base.transports(), base.bases(),
-                base.modules(), base.resourceCards(), base.permanentResources(), base.leaders(), defs,
-                base.combatCardHandLimit(), base.ordersPerRound());
+                base.modules(), base.resourceCards(), base.permanentResources(), defs,
+                base.combatCardHandLimit(), base.ordersPerRound(), base.factionCardPool(),
+                base.startingUnits(), base.startingWorkers(), base.eventDeckRemovalCounts());
     }
 
     /**
@@ -120,10 +121,10 @@ class RegroupingDeciderStepEightTest {
         EventCardId raynorExtra = new EventCardId(113);
         EventCardId tassadarCard = new EventCardId(114);
         Catalog catalog = catalogWithEventCards(Map.of(
-                kerriganNormalKept, new EventCardDef(EventCardKind.NORMAL, Stage.I, true),
-                raynorMandatory, new EventCardDef(EventCardKind.END_IS_NEAR, Stage.II, false),
-                raynorExtra, new EventCardDef(EventCardKind.NORMAL, Stage.I, false),
-                tassadarCard, new EventCardDef(EventCardKind.NORMAL, Stage.I, false)));
+                kerriganNormalKept, new EventCardDef("Normal Event", EventCardKind.NORMAL, Stage.I, true),
+                raynorMandatory, new EventCardDef("The End is Near", EventCardKind.END_IS_NEAR, Stage.II, false),
+                raynorExtra, new EventCardDef("Normal Event", EventCardKind.NORMAL, Stage.I, false),
+                tassadarCard, new EventCardDef("Normal Event", EventCardKind.NORMAL, Stage.I, false)));
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN)
                 .turnOrder(KERRIGAN, RAYNOR, TASSADAR)
@@ -182,8 +183,8 @@ class RegroupingDeciderStepEightTest {
         EventCardId kerriganCard = new EventCardId(121);
         EventCardId raynorCard = new EventCardId(122);
         Catalog catalog = catalogWithEventCards(Map.of(
-                kerriganCard, new EventCardDef(EventCardKind.END_DRAWS_NEAR, Stage.III, false),
-                raynorCard, new EventCardDef(EventCardKind.END_DRAWS_NEAR, Stage.III, false)));
+                kerriganCard, new EventCardDef("The End Draws Near", EventCardKind.END_DRAWS_NEAR, Stage.III, false),
+                raynorCard, new EventCardDef("The End Draws Near", EventCardKind.END_DRAWS_NEAR, Stage.III, false)));
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN)
                 .turnOrder(KERRIGAN, RAYNOR)
@@ -219,8 +220,8 @@ class RegroupingDeciderStepEightTest {
         EventCardId kerriganCard = new EventCardId(123);
         EventCardId raynorCard = new EventCardId(124);
         Catalog catalog = catalogWithEventCards(Map.of(
-                kerriganCard, new EventCardDef(EventCardKind.END_DRAWS_NEAR, Stage.III, false),
-                raynorCard, new EventCardDef(EventCardKind.END_DRAWS_NEAR, Stage.III, false)));
+                kerriganCard, new EventCardDef("The End Draws Near", EventCardKind.END_DRAWS_NEAR, Stage.III, false),
+                raynorCard, new EventCardDef("The End Draws Near", EventCardKind.END_DRAWS_NEAR, Stage.III, false)));
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN)
                 .turnOrder(KERRIGAN, RAYNOR, ALDARIS)
@@ -312,7 +313,7 @@ class RegroupingDeciderStepEightTest {
     void declineIsRefusedWhilePlayerHoldsAnEndIsNearCard() {
         EventCardId mandatory = new EventCardId(131);
         Catalog catalog = catalogWithEventCards(
-                Map.of(mandatory, new EventCardDef(EventCardKind.END_IS_NEAR, Stage.II, false)));
+                Map.of(mandatory, new EventCardDef("The End is Near", EventCardKind.END_IS_NEAR, Stage.II, false)));
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
                 .player(player(KERRIGAN)).player(player(RAYNOR))
@@ -337,8 +338,8 @@ class RegroupingDeciderStepEightTest {
         EventCardId mandatory = new EventCardId(132);
         EventCardId normal = new EventCardId(133);
         Catalog catalog = catalogWithEventCards(Map.of(
-                mandatory, new EventCardDef(EventCardKind.END_IS_NEAR, Stage.II, false),
-                normal, new EventCardDef(EventCardKind.NORMAL, Stage.I, false)));
+                mandatory, new EventCardDef("The End is Near", EventCardKind.END_IS_NEAR, Stage.II, false),
+                normal, new EventCardDef("Normal Event", EventCardKind.NORMAL, Stage.I, false)));
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
                 .player(player(KERRIGAN)).player(player(RAYNOR))

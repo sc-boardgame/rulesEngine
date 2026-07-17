@@ -1,6 +1,7 @@
 package engine.state;
 
 import engine.catalog.CatalogFixtures;
+import engine.catalog.Faction;
 import engine.event.Event;
 import engine.query.RoundQuery;
 import engine.reduce.applier.Applier;
@@ -32,6 +33,17 @@ public final class GameStateFixtures {
     public static final PlanetId TARSONIS = new PlanetId(CatalogFixtures.TARSONIS.name());
 
     private GameStateFixtures() {
+    }
+
+    /**
+     * A {@link PlayerId}'s leader name already names its {@link Faction} 1:1 (every fixture
+     * {@code PlayerId} across the test suite is one of the six lowercase leader names) — M6.1
+     * retired {@code Catalog.leaders()}'s stand-in map now that {@code Player} carries its own
+     * {@code faction} field, so fixtures derive the same fact this way instead of hand-picking a
+     * {@link Faction} constant at every {@code new Player(...)} call site.
+     */
+    public static Faction factionOf(PlayerId id) {
+        return Faction.valueOf(id.leader().toUpperCase(java.util.Locale.ROOT));
     }
 
     /**
@@ -319,7 +331,7 @@ public final class GameStateFixtures {
     /** A bare-minimum {@link Player} for M4.7 obstruction fixtures, where no resource payment is exercised. */
     private static Player minimalPlayer(PlayerId id) {
         return new Player(
-                id, 0,
+                id, factionOf(id), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(),
                 HashTreePMap.empty(),
@@ -353,7 +365,7 @@ public final class GameStateFixtures {
                 new ResourceCardId.AreaResourceCardId(TARSONIS, 1);
 
         Player kerrigan = new Player(
-                KERRIGAN, 0,
+                KERRIGAN, factionOf(KERRIGAN), 0,
                 new WorkerPool(3, 1, HashTreePMap.singleton(charResource, 2)),
                 HashTreePMap.empty(),
                 HashTreePMap.empty(),
@@ -365,7 +377,7 @@ public final class GameStateFixtures {
                 false);
 
         Player raynor = new Player(
-                RAYNOR, 0,
+                RAYNOR, factionOf(RAYNOR), 0,
                 new WorkerPool(4, 0, HashTreePMap.singleton(tarsonisResource, 1)),
                 HashTreePMap.empty(),
                 HashTreePMap.empty(),

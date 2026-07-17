@@ -721,7 +721,8 @@ class ApplierTest {
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
                 .player(new Player(
-                        GameStateFixtures.KERRIGAN, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                        GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
+                        new WorkerPool(0, 0, HashTreePMap.empty()),
                         HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
                         HashTreePSet.from(java.util.List.of(new CardId(1), new CardId(2))),
                         HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),

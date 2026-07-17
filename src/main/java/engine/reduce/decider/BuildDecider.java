@@ -86,7 +86,7 @@ final class BuildDecider {
         if (precondition.isPresent()) {
             return new Decider.DecideOutcome.Refused(precondition.get());
         }
-        Faction faction = catalog.leaders().get(build.player());
+        Faction faction = state.players().get(build.player()).faction();
         Cost perWorker = catalog.workers().get(faction.race()).cost();
         Cost totalCost = new Cost(perWorker.mineral() * build.count(), perWorker.gas() * build.count());
         return switch (classifyPayment(state, catalog, build.player(), build.payment(), totalCost)) {
@@ -114,7 +114,7 @@ final class BuildDecider {
         if (ConstructionQuery.hasOwnTransportOnRoute(state, build.player(), build.route())) {
             return new Decider.DecideOutcome.Refused(new Rejection.TransportAlreadyOnRoute(build.route(), RuleId.BLD_BG_100));
         }
-        Faction faction = catalog.leaders().get(build.player());
+        Faction faction = state.players().get(build.player()).faction();
         Cost cost = catalog.transports().get(faction.race()).cost();
         TransportId id = new TransportId(build.player(), nextTransportIndex(state, build.player()));
         return switch (classifyPayment(state, catalog, build.player(), build.payment(), cost)) {
@@ -182,7 +182,7 @@ final class BuildDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.AreaOccupiedByEnemy(frame.planet(), build.areaIndex(), RuleId.BLD_BG_140));
         }
-        Faction faction = catalog.leaders().get(build.player());
+        Faction faction = state.players().get(build.player()).faction();
         Cost cost = catalog.bases().get(faction.race()).cost();
         BaseId id = new BaseId(build.player(), nextBaseIndex(state, build.player()));
         return switch (classifyPayment(state, catalog, build.player(), build.payment(), cost)) {

@@ -10,6 +10,7 @@ import engine.state.EventCardId;
 import engine.state.EventCardLocation;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
+import engine.state.GameStateFixtures;
 import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.WorkerPool;
@@ -34,7 +35,7 @@ class EventCardTurnQueryTest {
 
     private static Player player(PlayerId id) {
         return new Player(
-                id, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                id, GameStateFixtures.factionOf(id), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
                 false);
@@ -118,10 +119,10 @@ class EventCardTurnQueryTest {
     @Test
     void resultLocationForExecutionRoutesEndDrawsNearToTheCommonPlayAreaRegardlessOfKeepInPlayArea() {
         EventCardDef endDrawsNearKept = new EventCardDef(
-                engine.catalog.EventCardKind.END_DRAWS_NEAR, engine.catalog.Stage.III, true);
-        EventCardDef normalKept = new EventCardDef(engine.catalog.EventCardKind.NORMAL, engine.catalog.Stage.I, true);
+                "The End Draws Near", engine.catalog.EventCardKind.END_DRAWS_NEAR, engine.catalog.Stage.III, true);
+        EventCardDef normalKept = new EventCardDef("Normal Event", engine.catalog.EventCardKind.NORMAL, engine.catalog.Stage.I, true);
         EventCardDef normalNotKept =
-                new EventCardDef(engine.catalog.EventCardKind.NORMAL, engine.catalog.Stage.I, false);
+                new EventCardDef("Normal Event", engine.catalog.EventCardKind.NORMAL, engine.catalog.Stage.I, false);
 
         assertTrue(EventCardTurnQuery.resultLocationForExecution(endDrawsNearKept, KERRIGAN)
                 instanceof EventCardLocation.InCommonPlayArea);

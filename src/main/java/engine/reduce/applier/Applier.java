@@ -281,6 +281,7 @@ public final class Applier {
     static Player withConquestPoints(Player player, int conquestPoints) {
         return new Player(
                 player.id(),
+                player.faction(),
                 conquestPoints,
                 player.workerPool(),
                 player.buildingLevels(),
@@ -296,6 +297,7 @@ public final class Applier {
     static Player withWorkerPool(Player player, WorkerPool pool) {
         return new Player(
                 player.id(),
+                player.faction(),
                 player.conquestPoints(),
                 pool,
                 player.buildingLevels(),
@@ -311,6 +313,7 @@ public final class Applier {
     static Player withBuildingLevels(Player player, PMap<BuildingType, Integer> buildingLevels) {
         return new Player(
                 player.id(),
+                player.faction(),
                 player.conquestPoints(),
                 player.workerPool(),
                 buildingLevels,
@@ -327,6 +330,7 @@ public final class Applier {
     static Player withHandAndDiscardPile(Player player, PSet<CardId> hand, PSet<CardId> discardPile) {
         return new Player(
                 player.id(),
+                player.faction(),
                 player.conquestPoints(),
                 player.workerPool(),
                 player.buildingLevels(),
@@ -342,6 +346,7 @@ public final class Applier {
     static Player withModuleCounts(Player player, PMap<ModuleType, Integer> moduleCounts) {
         return new Player(
                 player.id(),
+                player.faction(),
                 player.conquestPoints(),
                 player.workerPool(),
                 player.buildingLevels(),
@@ -358,6 +363,7 @@ public final class Applier {
     static Player withEliminated(Player player, boolean eliminated) {
         return new Player(
                 player.id(),
+                player.faction(),
                 player.conquestPoints(),
                 player.workerPool(),
                 player.buildingLevels(),
