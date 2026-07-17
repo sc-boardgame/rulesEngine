@@ -1,12 +1,14 @@
 package engine.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import engine.Engine;
 import engine.EngineImpl;
 import engine.catalog.CatalogFixtures;
 import engine.event.Event;
+import engine.state.CardId;
 import engine.state.EventCard;
 import engine.state.EventCardLocation;
 import engine.state.Frame;
@@ -15,9 +17,13 @@ import engine.state.GameStateBuilder;
 import engine.state.GameStateFixtures;
 import engine.state.OrderId;
 import engine.state.OrderType;
+import engine.state.Player;
 import engine.state.RegroupingStep;
 import engine.state.Rng;
+import engine.state.WorkerPool;
 import org.junit.jupiter.api.Test;
+import org.pcollections.HashTreePMap;
+import org.pcollections.HashTreePSet;
 import org.pcollections.TreePVector;
 
 /**
@@ -179,5 +185,53 @@ class PlayerViewTest {
 
         assertTrue(view.state().eventDeck().isEmpty());
         assertEquals(2, view.eventDeckSize());
+    }
+
+    /**
+     * {@code docs/architecture.md §6}/{@code RuleId.SET_BG_090}/{@code RuleId.SET_BG_100} (M6.8):
+     * "your own hand in full; opponents' hands as counts" extended to {@code combatCardDrawPile}/
+     * {@code technologyDeck} — both hidden entirely, with no count exposed for either (unlike
+     * {@code hand}, nothing yet needs an opponent's remaining deck size). {@code discardPile} stays
+     * verbatim for every viewer, since discarded Combat cards are face-up and physically public.
+     */
+    @Test
+    void opponentHandAndDecksAreRedactedButOwnHandStaysVisible() {
+        CardId ownHandCard = new CardId(1);
+        CardId opponentHandCard = new CardId(2);
+        CardId opponentDeckCard = new CardId(3);
+        CardId opponentTechCard = new CardId(4);
+        CardId opponentDiscardCard = new CardId(5);
+        Player kerrigan = new Player(
+                GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.singleton(ownHandCard), HashTreePSet.empty(),
+                HashTreePSet.empty(), HashTreePSet.empty(), false);
+        Player raynor = new Player(
+                GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.singleton(opponentDeckCard), HashTreePSet.singleton(opponentHandCard),
+                HashTreePSet.singleton(opponentDiscardCard), HashTreePSet.singleton(opponentTechCard),
+                HashTreePSet.empty(), false);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .stack(new Frame.PlanningFrame(TreePVector.empty()))
+                .player(kerrigan)
+                .player(raynor)
+                .build();
+
+        PlayerView view = engine.viewFor(state, GameStateFixtures.KERRIGAN);
+
+        Player ownView = view.state().players().get(GameStateFixtures.KERRIGAN);
+        assertEquals(HashTreePSet.singleton(ownHandCard), ownView.hand());
+
+        Player opponentView = view.state().players().get(GameStateFixtures.RAYNOR);
+        assertTrue(opponentView.hand().isEmpty());
+        assertTrue(opponentView.combatCardDrawPile().isEmpty());
+        assertTrue(opponentView.technologyDeck().isEmpty());
+        assertEquals(HashTreePSet.singleton(opponentDiscardCard), opponentView.discardPile());
+
+        assertEquals(1, view.handSizes().get(GameStateFixtures.RAYNOR));
+        assertNull(view.handSizes().get(GameStateFixtures.KERRIGAN), "own hand size isn't restated — it's visible in full");
     }
 }

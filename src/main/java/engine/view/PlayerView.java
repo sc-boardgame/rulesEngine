@@ -6,11 +6,13 @@ import engine.state.EventCardLocation;
 import engine.state.GameState;
 import engine.state.OrderId;
 import engine.state.PlanetId;
+import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.Rng;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.pcollections.HashTreePMap;
+import org.pcollections.HashTreePSet;
 import org.pcollections.PMap;
 import org.pcollections.PVector;
 import org.pcollections.TreePVector;
@@ -51,23 +53,44 @@ import org.pcollections.TreePVector;
  * fact about {@code state.eventDeck()} that <em>is</em> public (how many cards remain), the same
  * "opaque count, not identity" shape {@code drawnEventCardCounts} already gives a face-down Event
  * card, while {@code state.eventDeck()} itself is blanked to empty.
+ *
+ * <p>M6.8 closes a second gap this class's own M4.3-era comment above left open ("Every other
+ * field of {@code state} (hands) is exposed verbatim") — harmless while {@code Player.hand} was
+ * always empty (nothing populated it before {@code SET-BG-100}), but a genuine breach of {@code
+ * docs/architecture.md §6}'s "your own hand in full; opponents' hands as counts" the instant a
+ * real starting hand exists. {@link #withoutHiddenCards} zeroes out every non-viewer player's
+ * {@code hand}/{@code combatCardDrawPile}/{@code technologyDeck} — the three fields {@code
+ * SET-BG-090}/{@code SET-BG-100} first give real content — while leaving {@code discardPile}/
+ * {@code playAreaTechnologies} verbatim for everyone, since both are face-up and physically public
+ * ({@code BTL-BG-230}; {@code TechnologyOutcome.PermanentPlayAreaEffect}'s own docs/architecture.md §4
+ * note). {@code handSizes} is the opaque replacement for a redacted hand, the same "count, not
+ * identity" shape {@code drawnEventCardCounts} already gives a face-down Event card; unlike that
+ * map, {@code combatCardDrawPile}/{@code technologyDeck} get no size counterpart of their own —
+ * nothing in {@code docs/rules.md} yet makes an opponent's remaining deck size a fact a player
+ * needs, so this stays minimal rather than speculative.
  */
 public record PlayerView(
         PlayerId player,
         GameState state,
         PMap<PlanetId, PVector<RedactedOrder>> orderStacks,
         PMap<PlayerId, Integer> drawnEventCardCounts,
+        PMap<PlayerId, Integer> handSizes,
         int eventDeckSize
 ) {
 
     private static final Rng BLANKED_RNG = Rng.seeded(0);
 
     public static PlayerView of(GameState state, PlayerId player) {
+        GameState working = withoutOrders(state);
+        working = withoutHiddenEventCards(working, player);
+        working = withoutHiddenCards(working, player);
+        working = withoutRngAndDeckOrder(working);
         return new PlayerView(
                 player,
-                withoutRngAndDeckOrder(withoutHiddenEventCards(withoutOrders(state), player)),
+                working,
                 redactedOrderStacks(state),
                 drawnEventCardCounts(state, player),
+                handSizes(state, player),
                 state.eventDeck().size());
     }
 
@@ -144,6 +167,67 @@ public record PlayerView(
                 state.resourceCards(),
                 visible,
                 state.eventDeck());
+    }
+
+    /**
+     * {@code docs/architecture.md §6} ("your own hand in full; opponents' hands as counts"), extended
+     * to the two other fields {@code SET-BG-090}/{@code SET-BG-100} first populate: zeroes out
+     * {@code hand}/{@code combatCardDrawPile}/{@code technologyDeck} for every player other than
+     * {@code viewer} — {@code discardPile}/{@code playAreaTechnologies} stay verbatim, both being
+     * face-up and physically public.
+     */
+    private static GameState withoutHiddenCards(GameState state, PlayerId viewer) {
+        PMap<PlayerId, Player> redacted = HashTreePMap.empty();
+        for (Player player : state.players().values()) {
+            Player visible = player.id().equals(viewer)
+                    ? player
+                    : new Player(
+                            player.id(),
+                            player.faction(),
+                            player.conquestPoints(),
+                            player.workerPool(),
+                            player.buildingLevels(),
+                            player.moduleCounts(),
+                            TreePVector.empty(),
+                            HashTreePSet.empty(),
+                            player.discardPile(),
+                            HashTreePSet.empty(),
+                            player.playAreaTechnologies(),
+                            player.eliminated());
+            redacted = redacted.plus(player.id(), visible);
+        }
+        return new GameState(
+                state.flow(),
+                state.rng(),
+                state.ruleset(),
+                redacted,
+                state.planets(),
+                state.routes(),
+                state.units(),
+                state.orders(),
+                state.orderStacks(),
+                state.bases(),
+                state.transports(),
+                state.resourceCards(),
+                state.eventCards(),
+                state.eventDeck());
+    }
+
+    /**
+     * The opaque replacement for a redacted hand ({@link #withoutHiddenCards}): every player other
+     * than {@code viewer} mapped to his real hand size — {@code viewer}'s own hand is omitted, since
+     * it's already visible in full via {@code state.players()}, the same "don't restate what's
+     * already visible" precedent {@link #drawnEventCardCounts} sets for a viewer's own read Event
+     * cards.
+     */
+    private static PMap<PlayerId, Integer> handSizes(GameState state, PlayerId viewer) {
+        Map<PlayerId, Integer> sizes = new LinkedHashMap<>();
+        for (Player player : state.players().values()) {
+            if (!player.id().equals(viewer)) {
+                sizes.put(player.id(), player.hand().size());
+            }
+        }
+        return HashTreePMap.from(sizes);
     }
 
     /**
