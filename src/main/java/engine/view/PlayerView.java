@@ -7,6 +7,7 @@ import engine.state.GameState;
 import engine.state.OrderId;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
+import engine.state.Rng;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.pcollections.HashTreePMap;
@@ -31,25 +32,66 @@ import org.pcollections.TreePVector;
  * {@code Revealed(holder)} entry stays in {@code state.eventCards()} verbatim when {@code player}
  * (this view's own viewer) is that holder, but is folded into {@code drawnEventCardCounts} exactly
  * like a still-unread card for every other viewer, since nobody but the holder himself may know
- * which cards he's read ({@code RuleId.REGR_BG_140}). Every other field of {@code state} (hands,
- * the remaining {@code eventDeck}'s order/composition, the seeded {@code Rng}) is exposed verbatim
- * for now; redacting those is out of scope until the milestone that actually needs to hide them
- * (M6's shuffles, ...) — no {@code EXEC-BG-*} rule cites deck-order secrecy specifically, only the
- * drawn card itself ({@code EXEC-BG-060}).
+ * which cards he's read ({@code RuleId.REGR_BG_140}). Every other field of {@code state} (hands)
+ * is exposed verbatim.
+ *
+ * <p>M6.3 closes the one gap this class had deliberately left open since M3 ("the remaining
+ * {@code eventDeck}'s order/composition, the seeded {@code Rng}, is exposed verbatim for now;
+ * redacting those is out of scope until the milestone that actually needs to hide them (M6's
+ * shuffles, ...)"): {@code SET-BG-050}/{@code 060}/{@code 070} give {@code state.rng()} and {@code
+ * state.eventDeck()} real, load-bearing content for the first time, and {@code
+ * docs/architecture.md §6}'s own contract is unambiguous that "the authoritative {@code GameState}
+ * contains everything... the engine never ships that wholesale to a client." Exposing either
+ * verbatim would let any viewer replay {@code engine.rng.Prng}'s (public, deterministic) stepping
+ * algorithm forward and predict every future shuffle/draw of the game, or simply read the deck's
+ * exact card-by-position order directly — strictly worse than the single-card opacity
+ * {@code EXEC-BG-060} already demands of {@code EventCardDrawn}. {@code state.rng()} carries no
+ * legitimate public content at all, so it is blanked to {@code Rng.seeded(0)} — a fixed, meaningless
+ * placeholder, not real data — uniformly for every viewer; {@code eventDeckSize} carries the one
+ * fact about {@code state.eventDeck()} that <em>is</em> public (how many cards remain), the same
+ * "opaque count, not identity" shape {@code drawnEventCardCounts} already gives a face-down Event
+ * card, while {@code state.eventDeck()} itself is blanked to empty.
  */
 public record PlayerView(
         PlayerId player,
         GameState state,
         PMap<PlanetId, PVector<RedactedOrder>> orderStacks,
-        PMap<PlayerId, Integer> drawnEventCardCounts
+        PMap<PlayerId, Integer> drawnEventCardCounts,
+        int eventDeckSize
 ) {
+
+    private static final Rng BLANKED_RNG = Rng.seeded(0);
 
     public static PlayerView of(GameState state, PlayerId player) {
         return new PlayerView(
                 player,
-                withoutHiddenEventCards(withoutOrders(state), player),
+                withoutRngAndDeckOrder(withoutHiddenEventCards(withoutOrders(state), player)),
                 redactedOrderStacks(state),
-                drawnEventCardCounts(state, player));
+                drawnEventCardCounts(state, player),
+                state.eventDeck().size());
+    }
+
+    /**
+     * {@code docs/architecture.md §6}: blanks {@code state.rng()} to a fixed, non-informative
+     * placeholder and {@code state.eventDeck()} to empty — see this class's own Javadoc for why
+     * both must never reach a client verbatim.
+     */
+    private static GameState withoutRngAndDeckOrder(GameState state) {
+        return new GameState(
+                state.flow(),
+                BLANKED_RNG,
+                state.ruleset(),
+                state.players(),
+                state.planets(),
+                state.routes(),
+                state.units(),
+                state.orders(),
+                state.orderStacks(),
+                state.bases(),
+                state.transports(),
+                state.resourceCards(),
+                state.eventCards(),
+                TreePVector.empty());
     }
 
     private static GameState withoutOrders(GameState state) {

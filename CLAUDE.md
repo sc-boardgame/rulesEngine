@@ -33,7 +33,7 @@ the relevant section (e.g. "`docs/architecture.md §5`") rather than inventing a
 
 ## Current status
 
-**M0–M5 done. M6.1–M6.2 done; M6.3 next.**
+**M0–M5 done. M6.1–M6.3 done; M6.4 next.**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
@@ -391,6 +391,74 @@ continuous elimination are all in place. M6 (Setup & Galaxy) is next.**
   new wiring — every existing phase-specific `decide` branch checks its own frame shape first and
   refuses otherwise, verified directly rather than assumed. No `RuleId` citations this milestone —
   schema/skeleton only, the same bar M5.2 set for `RegroupingFrame`.
+
+- **M6.3** — pre-galaxy `SET-BG` steps: first-player determination, faction choice, the starting
+  building, and Event-deck assembly (`SET-BG-010`/`020`/`050`/`060`/`070`, `BLG-BG-060`) —
+  everything before `SET-BG-080`'s galaxy handoff. New `Command.ChooseFaction(player, faction)`
+  is Setup's one interactive command: legal only for whoever `engine.query.SetupQuery
+  .currentFactionChooser` names next (derived from `state.players()` — a seat with no `Player`
+  entry hasn't chosen yet, the same "never minted until real" discipline `GAL-BG-020`'s undrawn
+  planets follow), refused with a new `Rejection.FactionAlreadyClaimed` if another seat already
+  claimed it. It *creates* that seat's `Player` entity for the first time (`Event.FactionChosen`),
+  bundling `BLG-BG-060`'s starting level-1 building (`Player.buildingLevels.put(FIRST, 1)`) onto
+  the same event. `DETERMINE_FIRST_PLAYER` and `ASSEMBLE_EVENT_DECK` are zero-player-agency
+  auto-cascades (new `Event.FirstPlayerDetermined`/`Event.EventDeckAssembled`, both carrying the
+  advanced `Rng` via the interface's `rngAfter()` override — the record component is named `rng`,
+  not `rngAfter`, since a component can't share a name with, and a different return type from, the
+  interface method it overrides), folded by a new `SetupDecider`.
+
+  The one genuinely new architectural shape this milestone needed: `SetupDecider.resolveAutoSteps`
+  is folded into `Decider.decide`'s dispatch seam **both before and after** the command-specific
+  branch runs, not only after it the way `resolveObstruction`/`resolveRegroupingCascade` always
+  have. This is forced, not stylistic — `Frame.SetupFrame` at `DETERMINE_FIRST_PLAYER` is the very
+  first frame any game's flow stack ever holds, pushed by `GameState.newGame`'s bootstrap factory
+  directly, with no prior command to have produced it, so nothing would ever resolve `SET-BG-010`
+  at all if the cascade only ran after a command's own events — `Engine`'s three-method contract
+  (`reduce`/`viewFor`/`legalCommands`) has no command-less "tick" to hang a fourth trigger off of,
+  and `legalCommands` calls `Decider.decide` directly per candidate with no seam of its own to
+  pre-resolve anything. The pre-dispatch call closes that gap: it advances a fresh bootstrap past
+  `DETERMINE_FIRST_PLAYER` so the very first command ever sent (necessarily `ChooseFaction`, the
+  only interactive command Setup offers) is decided against a state where `Flow.firstPlayer`
+  already holds the real, randomly-determined answer. The trailing post-dispatch call is the
+  already-familiar shape: it's what lets the last chooser's own `decide` call cascade straight
+  through `SET-BG-050`/`060`/`070`'s Event-deck assembly to `SetupStep.DRAW_PLANETS` in the same
+  beat, rather than waiting on a further no-op command to notice the step changed.
+
+  Event-deck assembly (`SetupDecider.assembleEventDeck`) shuffles each of the three `Stage` groups
+  independently via a Fisher–Yates helper built on `engine.rng.Prng`, then truncates the Stage I/II
+  groups by `Catalog.eventDeckRemovalCounts.get(playerCount)` — one shuffle-then-slice per group
+  covers both `SET-BG-050`'s shuffle and `SET-BG-060`'s random removal at once (an implementation
+  detail, not a rule) — before stacking Stage I on top, II middle, III bottom into
+  `GameState.eventDeck`. Removed cards get no `GameState.eventCards()` footprint at all, the same
+  treatment every card still in the deck already gets from `EventCard`'s own "not currently in the
+  deck" contract. `CatalogFixtures.eventCards()` grows from 3 illustrative cards (one per kind) to
+  60 — Stage I/II padded to 25 each, Stage III to 10 — closing a real gap M6.1 left open: the
+  original 1-card-per-stage catalog could never exercise `SET-BG-060`'s removal math (up to 20
+  cards per stage) at all. `CatalogExporter`'s golden file regenerated to match (content only —
+  `CATALOG_SCHEMA_VERSION` stays 11, no shape change).
+
+  A second gap this milestone closed, flagged since M3 but left open until real randomness existed
+  to make it load-bearing: `PlayerView` used to expose `state.rng()` and `state.eventDeck()`
+  verbatim ("out of scope until the milestone that actually needs to hide them (M6's shuffles...)"
+  — M6.3 is that milestone). `docs/architecture.md §6` is unambiguous that the engine never ships
+  full state wholesale to a client; exposing either would let any viewer replay the public,
+  deterministic `Prng` stepping algorithm forward and predict every future shuffle/draw for the
+  rest of the game, strictly worse than the single-card opacity `EXEC-BG-060` already demands.
+  Fixed by blanking `state.rng()` to a fixed placeholder (`Rng.seeded(0)`) and `state.eventDeck()`
+  to empty inside `PlayerView.of`, with a new `eventDeckSize` field carrying the one fact about the
+  deck that *is* public (how many cards remain) — the same "opaque count, not identity" shape
+  `drawnEventCardCounts` already gives a face-down Event card. `Event.EventDeckAssembled`'s own
+  redaction (`RedactedEvent.EventDeckAssembled(deckSize)`) drops `deckOrder`/`rng` the same way.
+
+  Layered tests per the standing convention: `SetupDeciderTest` (decide-level, including two
+  end-to-end runs driven entirely by `Command.ChooseFaction` from `GameState.newGame` — 2 and 5
+  players, Decision 5's spot-check — through the Event-deck-assembly cascade), `SetupQueryTest`,
+  `ApplierTest` fold-test additions for the three new events, `EventRedactorTest`/`PlayerViewTest`
+  additions for the new/fixed redaction, and `EngineTest` additions proving the `legalCommands`
+  offer/accept round-trip property holds for `ChooseFaction` against a freshly bootstrapped game
+  (also correcting that same test's now-stale M6.2 assertion that a fresh bootstrap offers nothing
+  at all). `RuleCoverageReportTest`'s frozen expected set grows by the six rule IDs this milestone
+  implements and tests.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

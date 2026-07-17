@@ -16,6 +16,7 @@ import engine.state.GameStateFixtures;
 import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.RegroupingStep;
+import engine.state.Rng;
 import org.junit.jupiter.api.Test;
 import org.pcollections.TreePVector;
 
@@ -136,5 +137,47 @@ class PlayerViewTest {
                         CatalogFixtures.EVENT_CARD_NORMAL,
                         new EventCardLocation.Revealed(GameStateFixtures.KERRIGAN))
                 .build();
+    }
+
+    /**
+     * {@code docs/architecture.md §6} (M6.3): {@code state.rng()} must never reach a client — it
+     * would let any viewer replay {@code engine.rng.Prng} forward and predict every future
+     * shuffle/draw. {@code viewFor} blanks it to a fixed, non-informative placeholder uniformly,
+     * regardless of the real underlying seed/state.
+     */
+    @Test
+    void rngIsNeverExposedToAnyViewer() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .stack(new Frame.RegroupingFrame(RegroupingStep.PLAY_EVENT_CARDS))
+                .seed(123456789L)
+                .build();
+
+        PlayerView kerriganView = engine.viewFor(state, GameStateFixtures.KERRIGAN);
+        PlayerView raynorView = engine.viewFor(state, GameStateFixtures.RAYNOR);
+
+        assertEquals(new Rng(0, 0), kerriganView.state().rng());
+        assertEquals(new Rng(0, 0), raynorView.state().rng());
+    }
+
+    /**
+     * {@code docs/architecture.md §6}/{@code RuleId.SET_BG_070} (M6.3): the Event deck's exact
+     * card-by-position order must never reach a client either — only its size, the one publicly
+     * observable fact about it, survives redaction.
+     */
+    @Test
+    void eventDeckOrderIsNeverExposedButItsSizeIs() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .stack(new Frame.RegroupingFrame(RegroupingStep.PLAY_EVENT_CARDS))
+                .eventDeck(CatalogFixtures.EVENT_CARD_NORMAL, CatalogFixtures.EVENT_CARD_END_IS_NEAR)
+                .build();
+
+        PlayerView view = engine.viewFor(state, GameStateFixtures.KERRIGAN);
+
+        assertTrue(view.state().eventDeck().isEmpty());
+        assertEquals(2, view.eventDeckSize());
     }
 }
