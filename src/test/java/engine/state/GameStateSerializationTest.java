@@ -2,6 +2,7 @@ package engine.state;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -69,6 +70,18 @@ class GameStateSerializationTest {
 
         assertNotSame(original, restored);
         assertEquals(original, restored);
+    }
+
+    /** {@code Player.eliminated} (M5.7, {@code RuleId.WIN_BG_090}): every new state shape gets this treatment. */
+    @Test
+    void twoPlayerExecutionPhaseWithKerriganEliminatedRoundTripsThroughSerialization() {
+        GameState original = GameStateFixtures.twoPlayerExecutionPhaseWithKerriganEliminated();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        assertTrue(restored.players().get(GameStateFixtures.KERRIGAN).eliminated());
     }
 
     @Test

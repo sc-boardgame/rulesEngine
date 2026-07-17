@@ -7,6 +7,7 @@ import engine.catalog.Stage;
 import engine.state.Base;
 import engine.state.EventCardId;
 import engine.state.GameState;
+import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.ResourceCard;
 import engine.state.WorkerPool;
@@ -14,6 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.ToIntFunction;
+import java.util.stream.Collectors;
 import org.pcollections.HashTreePSet;
 import org.pcollections.PSet;
 
@@ -27,6 +29,42 @@ public final class WinQuery {
     private static final PlayerId ALDARIS = new PlayerId("aldaris");
 
     private WinQuery() {
+    }
+
+    /**
+     * {@code RuleId.WIN_BG_090}: {@code player} has no bases and no units left anywhere on the
+     * board — checked continuously ({@code Decider.resolveElimination}), not just during
+     * Regrouping Step 1, since M4.6's voluntary destruction commands (and Regrouping's own Step 1
+     * cascade) can each zero a player out on their own.
+     */
+    public static boolean isEliminated(GameState state, PlayerId player) {
+        boolean hasBase = state.bases().keySet().stream().anyMatch(id -> id.owner().equals(player));
+        if (hasBase) {
+            return false;
+        }
+        return state.units().values().stream().noneMatch(unit -> unit.controller().equals(player));
+    }
+
+    /**
+     * {@code RuleId.WIN_BG_080}: whenever a roster of at least two players has had all but one
+     * eliminated, that lone survivor wins — checked by {@code Decider.resolveElimination}
+     * immediately after folding every {@code Event.PlayerEliminated} a command's own events
+     * produced, reading {@code Player.eliminated} directly rather than re-evaluating {@link
+     * #isEliminated} a second time. The roster-size guard is load-bearing, not redundant: "all
+     * players but one eliminated" presupposes at least two players to begin with — a single-player
+     * fixture (common in tests exercising some other rule entirely) has exactly one non-eliminated
+     * player trivially, with nobody ever actually eliminated, and must never read as an Elimination
+     * Victory.
+     */
+    public static Optional<PlayerId> eliminationVictoryWinner(GameState state) {
+        if (state.players().size() < 2) {
+            return Optional.empty();
+        }
+        List<PlayerId> remaining = state.players().values().stream()
+                .filter(player -> !player.eliminated())
+                .map(Player::id)
+                .toList();
+        return remaining.size() == 1 ? Optional.of(remaining.get(0)) : Optional.empty();
     }
 
     /**
@@ -100,13 +138,17 @@ public final class WinQuery {
     }
 
     /**
-     * {@code RuleId.WIN_BG_030}: Normal Victory's full tiebreaker chain, applied over every player
-     * in the game — most conquest points, then most total resources, then most areas controlled,
-     * then most bases in play, then most workers in the Worker Pool, sharing the victory if still
-     * tied after all four.
+     * {@code RuleId.WIN_BG_030}: Normal Victory's full tiebreaker chain, applied over every
+     * non-eliminated player in the game ({@code RuleId.WIN_BG_100}: an eliminated player may not
+     * qualify for any victory condition) — most conquest points, then most total resources, then
+     * most areas controlled, then most bases in play, then most workers in the Worker Pool,
+     * sharing the victory if still tied after all four.
      */
     public static PSet<PlayerId> resolveNormalVictoryWinners(GameState state, Catalog catalog) {
-        List<PlayerId> candidates = new ArrayList<>(state.players().keySet());
+        List<PlayerId> candidates = state.players().values().stream()
+                .filter(player -> !player.eliminated())
+                .map(Player::id)
+                .collect(Collectors.toCollection(ArrayList::new));
         candidates = narrowToMax(candidates, player -> state.players().get(player).conquestPoints());
         if (candidates.size() > 1) {
             candidates = narrowToMax(candidates, player -> totalResources(state, catalog, player));

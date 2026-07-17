@@ -1,7 +1,9 @@
 package engine.state;
 
 import engine.catalog.CatalogFixtures;
+import engine.event.Event;
 import engine.query.RoundQuery;
+import engine.reduce.applier.Applier;
 import java.util.List;
 import java.util.Optional;
 import org.pcollections.HashTreePMap;
@@ -278,6 +280,16 @@ public final class GameStateFixtures {
     }
 
     /**
+     * The same snapshot as {@link #twoPlayerExecutionPhase()}, but with Kerrigan already flagged
+     * {@code Player.eliminated} (M5.7, {@code RuleId.WIN_BG_090}) — folded through the real {@link
+     * Applier#apply} rather than hand-built, so this fixture stays a genuine consequence of {@code
+     * Event.PlayerEliminated}'s own fold, not a parallel reconstruction of it.
+     */
+    public static GameState twoPlayerExecutionPhaseWithKerriganEliminated() {
+        return Applier.apply(twoPlayerExecutionPhase(), new Event.PlayerEliminated(KERRIGAN));
+    }
+
+    /**
      * A two-player Regrouping Step 8 snapshot (M5.5, {@code RuleId.REGR_BG_140}), built fresh
      * rather than layered on {@link #baseTwoPlayerSetup()} to avoid that fixture's own leftover
      * {@code DrawnUnread} card: the flow stack's top frame is a {@code Frame.RegroupingFrame} at
@@ -309,7 +321,8 @@ public final class GameStateFixtures {
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
-                HashTreePSet.empty());
+                HashTreePSet.empty(),
+                false);
     }
 
     private static GameStateBuilder twoPlayerExecutionPhaseBuilder(Optional<OrderId> revealed) {
@@ -340,7 +353,8 @@ public final class GameStateFixtures {
                 HashTreePSet.singleton(CatalogFixtures.COMBAT_CARD_1),
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
-                HashTreePSet.empty());
+                HashTreePSet.empty(),
+                false);
 
         Player raynor = new Player(
                 RAYNOR, 0,
@@ -351,7 +365,8 @@ public final class GameStateFixtures {
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
                 HashTreePSet.singleton(CatalogFixtures.TECH_CARD_1),
-                HashTreePSet.empty());
+                HashTreePSet.empty(),
+                false);
 
         return new GameStateBuilder()
                 .round(1)

@@ -213,4 +213,8 @@ public sealed interface RedactedEvent {
     /** {@code PLAN-BG-010}/{@code RND-BG-020}: a fresh round's Planning Phase beginning is always public. */
     record PlanningPhaseBegan(PlayerId firstPlayer, PVector<PlayerId> pending) implements RedactedEvent {
     }
+
+    /** {@code WIN-BG-090}: a player having no bases or units left on the board is always public. */
+    record PlayerEliminated(PlayerId player) implements RedactedEvent {
+    }
 }

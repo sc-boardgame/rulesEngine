@@ -465,6 +465,26 @@ class ApplierTest {
         assertFalse(next.bases().containsKey(kerriganBase));
     }
 
+    /**
+     * {@code RuleId.WIN_BG_090}: sets {@code Player.eliminated} true — a mechanical install, proven
+     * independently of whether {@code decide} would ever legally produce this event (it does; see
+     * {@code engine.reduce.decider.DeciderEliminationTest}). Nothing else about the player changes.
+     */
+    @Test
+    void playerEliminatedSetsTheEliminatedFlag() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase();
+
+        GameState next = Applier.apply(state, new Event.PlayerEliminated(GameStateFixtures.KERRIGAN));
+
+        assertTrue(next.players().get(GameStateFixtures.KERRIGAN).eliminated());
+        assertFalse(next.players().get(GameStateFixtures.RAYNOR).eliminated(), "only the named player is flagged");
+        Player before = state.players().get(GameStateFixtures.KERRIGAN);
+        Player after = next.players().get(GameStateFixtures.KERRIGAN);
+        assertEquals(before.conquestPoints(), after.conquestPoints());
+        assertEquals(before.workerPool(), after.workerPool());
+        assertEquals(before.hand(), after.hand());
+    }
+
     /** {@code RuleId.UNIT_BG_070}: removes the transport from {@code GameState.transports()}. */
     @Test
     void transportDestroyedRemovesTheTransport() {
@@ -704,7 +724,8 @@ class ApplierTest {
                         GameStateFixtures.KERRIGAN, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                         HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
                         HashTreePSet.from(java.util.List.of(new CardId(1), new CardId(2))),
-                        HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty()))
+                        HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                false))
                 .stack(new Frame.RegroupingFrame(
                         RegroupingStep.DISCARD_COMBAT_CARDS, HashTreePSet.singleton(GameStateFixtures.KERRIGAN)))
                 .build();

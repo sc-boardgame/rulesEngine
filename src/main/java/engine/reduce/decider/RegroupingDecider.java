@@ -40,6 +40,7 @@ import java.util.Set;
 import org.pcollections.HashTreePSet;
 import org.pcollections.PSet;
 import org.pcollections.PVector;
+import org.pcollections.TreePVector;
 
 /**
  * Regrouping-Phase rule evaluation ({@code REGR-BG-*}): Steps 1–4's automatic destroy/lose/gain/
@@ -86,6 +87,18 @@ final class RegroupingDecider {
         List<Event> step1 = destroyBasesAndTransports(state);
         events.addAll(step1);
         state = Applier.applyAll(state, step1);
+
+        // RuleId.WIN_BG_090/RuleId.WIN_BG_080: Step 1's destruction is the one place inside this
+        // cascade a player's last base/unit can disappear, so elimination is checked immediately —
+        // before Step 6 ever reads Player.eliminated — via the same Decider.resolveEliminationAgainst
+        // seam Decider.decide itself folds after every command's own events (M5.7).
+        List<Event> step1Elimination = Decider.resolveEliminationAgainst(opened, state);
+        events.addAll(step1Elimination);
+        state = Applier.applyAll(state, step1Elimination);
+        if (!step1Elimination.isEmpty()
+                && step1Elimination.get(step1Elimination.size() - 1) instanceof Event.GameEnded) {
+            return events;
+        }
 
         Event advanceToStep2 = new Event.RegroupingStepAdvanced(RegroupingStep.LOSE_RESOURCE_CARDS);
         events.add(advanceToStep2);
@@ -147,7 +160,11 @@ final class RegroupingDecider {
      * Step 8 opens ({@code RuleId.REGR_BG_140}'s "simultaneously and secretly read"): one {@code
      * Event.EventCardsRevealedToOwner} per player (seating order from {@code Flow.firstPlayer}) who
      * currently holds at least one {@code EventCardLocation.DrawnUnread} card — skipped entirely
-     * for a player with nothing drawn this round.
+     * for a player with nothing drawn this round. An eliminated player ({@code RuleId.WIN_BG_100}:
+     * "may not play Event cards") never gets his own cards revealed at all — they're force-
+     * discarded unexecuted instead ({@code Event.EventCardsDiscardedUnexecuted}, the same shape a
+     * live player's leftover cards get at the close of his own Step 8 turn), so he can never
+     * surface as {@code EventCardTurnQuery.currentPlayer} and be offered one.
      */
     private static List<Event> revealDrawnEventCardsToOwners(GameState state) {
         List<Event> events = new ArrayList<>();
@@ -158,7 +175,12 @@ final class RegroupingDecider {
                     .map(EventCard::id)
                     .sorted(Comparator.comparingInt(EventCardId::index))
                     .toList();
-            if (!drawn.isEmpty()) {
+            if (drawn.isEmpty()) {
+                continue;
+            }
+            if (state.players().get(player).eliminated()) {
+                events.add(new Event.EventCardsDiscardedUnexecuted(player, HashTreePSet.from(drawn)));
+            } else {
                 events.add(new Event.EventCardsRevealedToOwner(player, HashTreePSet.from(drawn)));
             }
         }
@@ -218,13 +240,15 @@ final class RegroupingDecider {
      * Faction.race()}) is added to the fresh {@code Frame.RegroupingFrame.owesDiscard} roster —
      * skipped entirely for a player with an empty hand (never over any limit), the same no-op-skip
      * precedent {@link #retrieveWorkers} already establishes; this also sidesteps a {@code
-     * Catalog.leaders()} lookup a player with nothing to check never needs.
+     * Catalog.leaders()} lookup a player with nothing to check never needs. An eliminated player
+     * ({@code RuleId.WIN_BG_100}) is never added either, regardless of hand size — he may not
+     * otherwise affect the game, and forcing a discard command from him would be exactly that.
      */
     private static List<Event> assessHandLimits(GameState state, Catalog catalog) {
         List<Event> events = new ArrayList<>();
         for (PlayerId playerId : RoundQuery.seatingOrder(state)) {
             Player player = state.players().get(playerId);
-            if (player.hand().isEmpty()) {
+            if (player.hand().isEmpty() || player.eliminated()) {
                 continue;
             }
             Race race = catalog.leaders().get(playerId).race();
@@ -243,7 +267,11 @@ final class RegroupingDecider {
      * decide} computes both the next first player and the fresh round's full placement schedule
      * ({@code RoundQuery.seatingOrder}, rotated to the new first player, cycled {@code
      * Catalog.ordersPerRound} times), so {@code Applier} only ever installs them, closing the
-     * standing gap {@code docs/implementation-plan.md}'s M5 entry flagged.
+     * standing gap {@code docs/implementation-plan.md}'s M5 entry flagged. An eliminated player
+     * ({@code RuleId.WIN_BG_100}: "may not place orders") is filtered out of the schedule here —
+     * {@code RoundQuery.seatingOrder} itself stays a plain index rotation with no rule evaluation
+     * of its own (safe for {@code Applier} to call too), so the filter belongs here, in {@code
+     * decide}, not there.
      */
     private static List<Event> resolveStep10(GameState state, Catalog catalog) {
         Flow flow = state.flow();
@@ -253,8 +281,11 @@ final class RegroupingDecider {
 
         Event.FirstPlayerPassed passed = new Event.FirstPlayerPassed(next);
         GameState afterPass = Applier.apply(state, passed);
+        PVector<PlayerId> activeSeatingOrder = TreePVector.from(RoundQuery.seatingOrder(afterPass).stream()
+                .filter(playerId -> !afterPass.players().get(playerId).eliminated())
+                .toList());
         PVector<PlayerId> pending =
-                RoundQuery.fullPlacementSchedule(RoundQuery.seatingOrder(afterPass), catalog.ordersPerRound());
+                RoundQuery.fullPlacementSchedule(activeSeatingOrder, catalog.ordersPerRound());
         Event.PlanningPhaseBegan began = new Event.PlanningPhaseBegan(next, pending);
 
         return List.of(passed, began);
@@ -441,18 +472,24 @@ final class RegroupingDecider {
 
     /**
      * Step 6 ({@code RuleId.REGR_BG_120}, {@code RuleId.WIN_BG_020}/{@code RuleId.WIN_BG_030}/
-     * {@code RuleId.WIN_BG_110}): whether any player's accumulated {@code Player.conquestPoints}
-     * meets his own threshold (15, or 20 for every non-Aldaris player while Aldaris is in play) —
-     * if so, the game ends and {@code RuleId.WIN_BG_030}'s tiebreaker chain decides the winner(s)
-     * from every player's conquest-point total, not just those who met their own threshold (the
-     * threshold only gates *whether* the game ends, per {@code RuleId.WIN_BG_020}'s plain "the
-     * player with the most conquest points wins").
+     * {@code RuleId.WIN_BG_110}): whether any non-eliminated player's accumulated {@code
+     * Player.conquestPoints} meets his own threshold (15, or 20 for every non-Aldaris player while
+     * Aldaris is in play) — if so, the game ends and {@code RuleId.WIN_BG_030}'s tiebreaker chain
+     * decides the winner(s) from every non-eliminated player's conquest-point total, not just those
+     * who met their own threshold (the threshold only gates *whether* the game ends, per {@code
+     * RuleId.WIN_BG_020}'s plain "the player with the most conquest points wins"). An eliminated
+     * player's stale conquest-point total from before he lost his last base/unit can never trigger
+     * this check on its own ({@code RuleId.WIN_BG_100}: he may not qualify for any victory
+     * condition).
      */
     private static Optional<Event.GameEnded> checkNormalVictory(GameState state, Catalog catalog) {
         boolean anyMeetsThreshold = false;
-        for (PlayerId playerId : state.players().keySet()) {
-            int threshold = WinQuery.normalVictoryThreshold(state, playerId);
-            if (state.players().get(playerId).conquestPoints() >= threshold) {
+        for (Player player : state.players().values()) {
+            if (player.eliminated()) {
+                continue;
+            }
+            int threshold = WinQuery.normalVictoryThreshold(state, player.id());
+            if (player.conquestPoints() >= threshold) {
                 anyMeetsThreshold = true;
                 break;
             }

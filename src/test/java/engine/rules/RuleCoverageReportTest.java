@@ -76,13 +76,23 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * first-player pass into the next round's Planning Phase ({@code REGR-BG-190}) via {@code
  * Event.FirstPlayerPassed}/{@code Event.PlanningPhaseBegan} — the continuation {@code
  * RegroupingDecider#resolveStepConclusions} folds in once Step 8 (and then Step 9) genuinely has
- * nothing left pending.
+ * nothing left pending. M5.7 (docs/plans/m5-regrouping-plan.md) adds continuous elimination: {@code
+ * WIN-BG-090} ({@code engine.query.WinQuery#isEliminated}, folded by a new private {@code
+ * Decider.resolveElimination} cascade — checked after every command's own events fold, across
+ * every phase, not just Regrouping Step 1) and its consequences, {@code WIN-BG-100} (enforced
+ * structurally, not via a dedicated {@code Rejection}: {@code Decider.resolveObstruction}'s own
+ * turn-skip loop force-advances an eliminated {@code Frame.ExecutionFrame.current} past his
+ * remaining orders within the same {@code decide} call, so he can never again legitimately be the
+ * player a later command is submitted as; Regrouping's Step 8/9/10 cursors and {@code
+ * WinQuery#resolveNormalVictoryWinners} independently exclude him too), and {@code WIN-BG-080}
+ * (already cited since M5.2's {@code Rejection.GameOver} mapping, now genuinely fires via {@code
+ * WinQuery#eliminationVictoryWinner} the instant all but one player is eliminated).
  */
 class RuleCoverageReportTest {
 
     /**
      * Exactly what M3 + M4.1 + M4.2 + M4.3 + M4.4 + M4.5 + M4.6 + M4.7 + M5.1 + M5.2 + M5.3 + M5.4
-     * + M5.5 implement and test.
+     * + M5.5 + M5.6 + M5.7 implement and test.
      */
     private static final Set<String> IMPLEMENTED_RULES = Set.of(
             "CORE-BG-030", "CORE-BG-050",
@@ -99,7 +109,7 @@ class RuleCoverageReportTest {
             "BLD-BG-110", "BLD-BG-120", "BLD-BG-130", "BLD-BG-140", "BLD-BG-150", "BLD-BG-160",
             "UNIT-BG-030", "MOD-BG-020", "UNIT-BG-070",
             "REGR-BG-010", "WIN-BG-010", "WIN-BG-020", "WIN-BG-030", "WIN-BG-040", "WIN-BG-060",
-            "WIN-BG-070", "WIN-BG-080", "WIN-BG-110", "WIN-BG-120",
+            "WIN-BG-070", "WIN-BG-080", "WIN-BG-090", "WIN-BG-100", "WIN-BG-110", "WIN-BG-120",
             "REGR-BG-020", "REGR-BG-030", "REGR-BG-040", "REGR-BG-050", "REGR-BG-060",
             "REGR-BG-070", "REGR-BG-080", "REGR-BG-090", "REGR-BG-100",
             "REGR-BG-110", "REGR-BG-120", "REGR-BG-130",
@@ -107,7 +117,7 @@ class RuleCoverageReportTest {
             "REGR-BG-180", "REGR-BG-190");
 
     @Test
-    void m3ThroughM56RulesAreImplementedAndTestedAndNothingElseIsYet() {
+    void m3ThroughM57RulesAreImplementedAndTestedAndNothingElseIsYet() {
         RuleCoverageReport.Coverage coverage = RuleCoverageReport.compute();
 
         assertEquals(346, coverage.total());

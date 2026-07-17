@@ -292,11 +292,13 @@ class EngineTest {
                 HashTreePSet.from(List.of(
                         new CardId(1), new CardId(2), new CardId(3), new CardId(4),
                         new CardId(5), new CardId(6), new CardId(7))),
-                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                false);
         Player raynorPlayer = new Player(
                 raynor, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
-                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                false);
         GameState state = new GameStateBuilder()
                 .firstPlayer(kerrigan)
                 .turnOrder(kerrigan, raynor)
@@ -316,6 +318,60 @@ class EngineTest {
         List<Command> raynorOffered = engine.legalCommands(state, raynor);
         assertTrue(raynorOffered.stream().noneMatch(c -> c instanceof Command.DiscardCombatCards),
                 "Raynor never owed a discard: " + raynorOffered);
+    }
+
+    /**
+     * {@code RuleId.WIN_BG_100}: once eliminated, a player is offered nothing at all — no dedicated
+     * {@code Rejection} exists for this; it holds structurally, because {@code Decider}'s own
+     * elimination cascade (M5.7) force-advances the turn away from an eliminated {@code
+     * Frame.ExecutionFrame.current} within the very command that eliminated him, so he can never
+     * again be the player a later command is legitimately submitted as.
+     */
+    @Test
+    void legalCommandsOffersNothingToAnEliminatedPlayer() {
+        PlayerId kerrigan = GameStateFixtures.KERRIGAN;
+        PlayerId raynor = GameStateFixtures.RAYNOR;
+        PlayerId tassadar = new PlayerId("tassadar");
+        BaseId kerriganBase = new BaseId(kerrigan, 0);
+        OrderId kerriganOrder = new OrderId(kerrigan, OrderType.MOBILIZE, false, 0);
+        OrderId raynorOrder = new OrderId(raynor, OrderType.MOBILIZE, false, 0);
+        Player kerriganPlayer = new Player(
+                kerrigan, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                false);
+        Player raynorPlayer = new Player(
+                raynor, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                false);
+        Player tassadarPlayer = new Player(
+                tassadar, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                false);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(kerrigan)
+                .turnOrder(kerrigan, raynor, tassadar)
+                .player(kerriganPlayer).player(raynorPlayer).player(tassadarPlayer)
+                .planet(GameStateFixtures.CHAR, 1).planet(GameStateFixtures.TARSONIS, 1)
+                .base(kerriganBase, GameStateFixtures.CHAR, 0)
+                .base(new BaseId(raynor, 0), GameStateFixtures.TARSONIS, 0)
+                .unit(new UnitId(CatalogFixtures.TERRAN_MARINE, 0), raynor, GameStateFixtures.TARSONIS, 0)
+                .stack(new Frame.ExecutionFrame(kerrigan, Optional.empty()))
+                .order(kerriganOrder, GameStateFixtures.CHAR)
+                .order(raynorOrder, GameStateFixtures.TARSONIS)
+                .build();
+
+        ReduceResult.Reduced reduced = assertInstanceOf(ReduceResult.Reduced.class,
+                engine.reduce(state, new Command.DestroyBase(kerrigan, kerriganBase)));
+        assertTrue(reduced.state().players().get(kerrigan).eliminated());
+
+        List<Command> kerriganOffered = engine.legalCommands(reduced.state(), kerrigan);
+        assertTrue(kerriganOffered.isEmpty(), "an eliminated player must be offered nothing: " + kerriganOffered);
+        assertInstanceOf(ReduceResult.Refused.class,
+                engine.reduce(reduced.state(), new Command.RevealOrder(kerrigan, kerriganOrder)),
+                "an eliminated player's stray command must still be refused, even with no dedicated Rejection for it");
     }
 
     @Test
@@ -486,11 +542,13 @@ class EngineTest {
         Player kerriganPlayer = new Player(
                 kerrigan, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
-                HashTreePSet.from(kerriganHand), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+                HashTreePSet.from(kerriganHand), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                false);
         Player raynorPlayer = new Player(
                 raynor, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
-                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                false);
 
         var seatingOrder = TreePVector.from(List.of(kerrigan, raynor));
         GameState state = new GameStateBuilder()
@@ -618,12 +676,14 @@ class EngineTest {
                 kerrigan, 0,
                 new WorkerPool(5, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(),
-                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                false);
         Player raynorPlayer = new Player(
                 raynor, 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(),
-                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                false);
         GameState state = new GameStateBuilder()
                 .firstPlayer(kerrigan)
                 .turnOrder(kerrigan, raynor)

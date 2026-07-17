@@ -100,7 +100,19 @@ public final class Applier {
             case Event.HandLimitSatisfied satisfied -> RegroupingApplier.applyHandLimitSatisfied(state, satisfied);
             case Event.FirstPlayerPassed passed -> RegroupingApplier.applyFirstPlayerPassed(state, passed);
             case Event.PlanningPhaseBegan began -> RegroupingApplier.applyPlanningPhaseBegan(state, began);
+            case Event.PlayerEliminated eliminated -> applyPlayerEliminated(state, eliminated);
         };
+    }
+
+    /**
+     * {@code RuleId.WIN_BG_090}: sets {@code event.player()}'s {@code Player.eliminated} true —
+     * {@code decide} already judged he has no bases and no units left ({@code
+     * engine.query.WinQuery#isEliminated}), so this is a mechanical install, never a re-check of
+     * {@code GameState.bases()}/{@code units()}.
+     */
+    private static GameState applyPlayerEliminated(GameState state, Event.PlayerEliminated event) {
+        Player player = state.players().get(event.player());
+        return withPlayers(state, state.players().plus(event.player(), withEliminated(player, true)));
     }
 
     /**
@@ -277,7 +289,8 @@ public final class Applier {
                 player.hand(),
                 player.discardPile(),
                 player.technologyDeck(),
-                player.playAreaTechnologies());
+                player.playAreaTechnologies(),
+                player.eliminated());
     }
 
     static Player withWorkerPool(Player player, WorkerPool pool) {
@@ -291,7 +304,8 @@ public final class Applier {
                 player.hand(),
                 player.discardPile(),
                 player.technologyDeck(),
-                player.playAreaTechnologies());
+                player.playAreaTechnologies(),
+                player.eliminated());
     }
 
     static Player withBuildingLevels(Player player, PMap<BuildingType, Integer> buildingLevels) {
@@ -305,7 +319,8 @@ public final class Applier {
                 player.hand(),
                 player.discardPile(),
                 player.technologyDeck(),
-                player.playAreaTechnologies());
+                player.playAreaTechnologies(),
+                player.eliminated());
     }
 
     /** {@code RuleId.REGR_BG_180}: installs a new hand/discard-pile pair, e.g. after a Combat-card discard. */
@@ -320,7 +335,8 @@ public final class Applier {
                 hand,
                 discardPile,
                 player.technologyDeck(),
-                player.playAreaTechnologies());
+                player.playAreaTechnologies(),
+                player.eliminated());
     }
 
     static Player withModuleCounts(Player player, PMap<ModuleType, Integer> moduleCounts) {
@@ -334,7 +350,24 @@ public final class Applier {
                 player.hand(),
                 player.discardPile(),
                 player.technologyDeck(),
-                player.playAreaTechnologies());
+                player.playAreaTechnologies(),
+                player.eliminated());
+    }
+
+    /** {@code RuleId.WIN_BG_090}: sets {@code Player.eliminated}; {@code decide} already judged the fact. */
+    static Player withEliminated(Player player, boolean eliminated) {
+        return new Player(
+                player.id(),
+                player.conquestPoints(),
+                player.workerPool(),
+                player.buildingLevels(),
+                player.moduleCounts(),
+                player.combatCardDrawPile(),
+                player.hand(),
+                player.discardPile(),
+                player.technologyDeck(),
+                player.playAreaTechnologies(),
+                eliminated);
     }
 
     static GameState withEventCards(GameState state, PMap<EventCardId, EventCard> eventCards) {

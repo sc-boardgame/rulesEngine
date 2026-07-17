@@ -509,4 +509,25 @@ public sealed interface Event {
      */
     record PlanningPhaseBegan(PlayerId firstPlayer, PVector<PlayerId> pending) implements Event {
     }
+
+    /**
+     * {@code player} has no bases and no units left anywhere on the board ({@code
+     * RuleId.WIN_BG_090}) — folded by {@code Decider.resolveElimination}, the seam checked after
+     * every command's own events fold, across every phase, not just Regrouping Step 1 (M4.6's
+     * voluntary {@code UnitDestroyed}/{@code BaseDestroyed}/{@code TransportDestroyed} can already
+     * zero a player out mid-Execution-Phase, and Regrouping's own Step 1 destruction can too).
+     * {@code Applier} sets {@code Player.eliminated} true — {@code decide} already judged the fact
+     * ({@code engine.query.WinQuery#isEliminated}), so this is a mechanical install, never a
+     * re-check of {@code GameState.bases()}/{@code units()}. Never emitted a second time for a
+     * player already eliminated ({@code eliminated} only ever moves false→true). {@code
+     * RuleId.WIN_BG_100}'s consequences — no orders, no Event cards, no victory eligibility — all
+     * follow from this one flag: every derived turn cursor ({@code
+     * engine.query.ExecutionTurnQuery}, the Regrouping Step 8/9/10 cascades,
+     * {@code engine.query.WinQuery}'s victory-candidate filtering) reads it directly rather than
+     * re-deriving "is this player still alive" itself. The view projector redacts this to {@code
+     * RedactedEvent.PlayerEliminated(player)} for every viewer — a player having no bases or units
+     * left is always publicly observable.
+     */
+    record PlayerEliminated(PlayerId player) implements Event {
+    }
 }

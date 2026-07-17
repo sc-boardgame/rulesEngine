@@ -65,7 +65,8 @@ class RegroupingDeciderStepsFiveThroughSevenTest {
         return new Player(
                 id, conquestPoints, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
-                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                false);
     }
 
     /** Everything from Step 5's {@code Event.RegroupingStepAdvanced} marker onward. */

@@ -76,7 +76,8 @@ class RegroupingDeciderTest {
         return new Player(
                 id, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
-                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                false);
     }
 
     private static List<Event> cascadeTail(GameState state) {
@@ -119,15 +120,24 @@ class RegroupingDeciderTest {
                 Map.of(), defs, TreePVector.empty(), Map.of(), Map.of(), Map.of(), 4);
     }
 
-    /** {@code RuleId.REGR_BG_020}: a base sharing its area with an enemy unit is destroyed. */
+    /**
+     * {@code RuleId.REGR_BG_020}: a base sharing its area with an enemy unit is destroyed. Kerrigan
+     * keeps a second, untouched unit on TARSONIS (area 0, printed conquest value 0 — no effect on
+     * this fixture's expected {@code Event.ConquestPointsGained}) purely so this destruction doesn't
+     * also zero her out and trigger {@code RuleId.WIN_BG_090} — that cascade is {@code
+     * DeciderEliminationTest}'s own dedicated scope, not this one's.
+     */
     @Test
     void baseSharingAnAreaWithAnEnemyUnitIsDestroyed() {
         BaseId kerriganBase = new BaseId(KERRIGAN, 0);
         UnitId raynorMarine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId kerriganZergling = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
         GameState state = withBoard(b -> b
                 .planet(CHAR, 1)
+                .planet(TARSONIS, 1)
                 .base(kerriganBase, CHAR, 0)
-                .unit(raynorMarine, RAYNOR, CHAR, 0));
+                .unit(raynorMarine, RAYNOR, CHAR, 0)
+                .unit(kerriganZergling, KERRIGAN, TARSONIS, 0));
 
         assertEquals(
                 withRoundClosing(List.of(
@@ -358,7 +368,8 @@ class RegroupingDeciderTest {
         Player kerrigan = new Player(
                 KERRIGAN, 0, new WorkerPool(2, 1, HashTreePMap.singleton(card, 1)),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
-                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                false);
         GameState state = withBoard(b -> b.planet(CHAR, 1).player(kerrigan));
 
         assertEquals(

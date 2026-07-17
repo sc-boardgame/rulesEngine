@@ -102,7 +102,8 @@ class ResourcePaymentApplierTest {
                         HashTreePSet.empty(),
                         HashTreePSet.empty(),
                         HashTreePSet.empty(),
-                        HashTreePSet.empty()))
+                        HashTreePSet.empty(),
+                false))
                 .build();
 
         GameState result = ResourcePaymentApplier.applyResourcePayment(

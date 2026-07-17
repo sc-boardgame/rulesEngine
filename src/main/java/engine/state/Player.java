@@ -14,6 +14,12 @@ import org.pcollections.PVector;
  * <p>No {@code faction} field: a leader's faction is a fixed printed fact (Kerrigan is always
  * Zerg), so it belongs in the catalog once a leader/faction catalog lands (M6), not here
  * (principle 1).
+ *
+ * <p>{@code eliminated} ({@code RuleId.WIN_BG_090}, M5.7): set once and never cleared, the instant
+ * {@code player} has no bases and no units left anywhere on the board — {@code
+ * engine.query.WinQuery#isEliminated} judges the fact, {@code Decider.resolveElimination} folds
+ * {@code Event.PlayerEliminated} the moment it becomes true, {@code Applier} only ever installs it
+ * here.
  */
 public record Player(
         PlayerId id,
@@ -25,6 +31,7 @@ public record Player(
         PSet<CardId> hand,
         PSet<CardId> discardPile,
         PSet<CardId> technologyDeck,
-        PSet<CardId> playAreaTechnologies
+        PSet<CardId> playAreaTechnologies,
+        boolean eliminated
 ) implements Serializable {
 }

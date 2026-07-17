@@ -177,9 +177,11 @@ final class ExecutionDecider {
      * state.orders()} — i.e. this order's return ends the Execution Phase outright, rather than
      * merely handing the turn to another player. {@code decide} checks this on the pre-fold state,
      * the same "judge on what's about to change" timing {@code ExecutionTurnQuery.nextTurn} already
-     * uses for {@code removing}.
+     * uses for {@code removing}. Package-private: {@code Decider}'s own elimination-driven forced
+     * discard ({@code RuleId.WIN_BG_100}, M5.7) needs this exact same check when it force-returns an
+     * eliminated player's reachable order.
      */
-    private static boolean isLastOrderOfExecutionPhase(GameState state, OrderId returning) {
+    static boolean isLastOrderOfExecutionPhase(GameState state, OrderId returning) {
         return state.orders().size() == 1 && state.orders().containsKey(returning);
     }
 }

@@ -94,7 +94,8 @@ public final class ResourcePaymentApplier {
                 player.hand(),
                 player.discardPile(),
                 player.technologyDeck(),
-                player.playAreaTechnologies());
+                player.playAreaTechnologies(),
+                player.eliminated());
 
         return new GameState(
                 state.flow(),

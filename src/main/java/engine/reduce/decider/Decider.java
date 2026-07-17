@@ -5,20 +5,26 @@ import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.ExecutionTurnQuery;
+import engine.query.RoundQuery;
+import engine.query.WinQuery;
 import engine.reduce.applier.Applier;
 import engine.rules.RuleId;
 import engine.state.Base;
 import engine.state.EventCardId;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.OrderId;
+import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.RegroupingStep;
 import engine.state.Transport;
 import engine.state.Unit;
 import engine.state.VictoryKind;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import org.pcollections.HashTreePSet;
 import org.pcollections.PVector;
 
 /**
@@ -67,7 +73,8 @@ public final class Decider {
         }
         DecideOutcome outcome = dispatch(state, catalog, command);
         if (outcome instanceof DecideOutcome.Decided decided) {
-            List<Event> afterObstruction = resolveObstruction(state, decided.events());
+            List<Event> afterElimination = resolveElimination(state, decided.events());
+            List<Event> afterObstruction = resolveObstruction(state, afterElimination);
             return new DecideOutcome.Decided(resolveRegroupingCascade(state, catalog, afterObstruction));
         }
         return outcome;
@@ -121,23 +128,155 @@ public final class Decider {
      * synthesized steps before landing on that player; if no order remains anywhere, {@code
      * isObstructed} is false for everyone (its own zero-orders guard) and this loop halts
      * immediately as a no-op.
+     *
+     * <p>{@code RuleId.WIN_BG_100} (M5.7) extends the same loop with a second, higher-priority
+     * trigger: an eliminated current player who still has an order remaining never gets a genuine
+     * turn, whether or not he is classically "obstructed" — obstruction only judges burial, but an
+     * eliminated player must be skipped even when his order sits fully reachable on top of its
+     * stack. The "still has an order remaining" guard mirrors {@code
+     * ExecutionTurnQuery.isObstructed}'s own zero-orders guard exactly, and for the same reason: an
+     * eliminated player who has already discarded every order of his own must never re-trigger this
+     * branch, or {@code current} would never move past him once nobody else has any order left
+     * either (the same vacuous-obstruction bug {@code isObstructed}'s own guard was written to
+     * avoid, M4.7). When {@code current} is eliminated, this discards at most one of his reachable
+     * orders per iteration ({@code Event.OrderReturned}, "discarded without effect when it reaches
+     * the top") and advances with no {@code Event.EventCardDrawn} penalty — {@code RuleId.WIN_BG_100}
+     * forbids affecting an eliminated player at all, so no punitive draw is ever dealt to him. If
+     * none of his remaining orders is currently reachable, nothing is discarded this pass; the loop
+     * still advances past him, and any buried order of his is caught the next time the turn cycle
+     * reaches him. Discarding his reachable order can itself be the Execution Phase's very last
+     * order returning — unlike the classic obstruction branch, which never removes an order at all
+     * — so this checks {@code ExecutionDecider.isLastOrderOfExecutionPhase} the same way {@code
+     * ExecutionDecider.returnOrderAndAdvance} does for a genuine player-driven return, ending the
+     * phase ({@code Event.RegroupingPhaseBegan}) instead of advancing the turn when it fires.
      */
     private static List<Event> resolveObstruction(GameState preState, List<Event> events) {
         List<Event> result = new ArrayList<>(events);
         GameState state = Applier.applyAll(preState, events);
         while (!state.flow().stack().isEmpty()
                 && state.flow().stack().get(0) instanceof Frame.ExecutionFrame executionFrame
-                && ExecutionTurnQuery.isObstructed(state, executionFrame.current())) {
+                && (isEliminatedWithOrders(state, executionFrame.current())
+                        || ExecutionTurnQuery.isObstructed(state, executionFrame.current()))) {
             PlayerId current = executionFrame.current();
-            EventCardId card = state.eventDeck().get(0);
-            PlayerId next = ExecutionTurnQuery.nextTurn(state, current, Optional.empty());
-            Event.EventCardDrawn drawn = new Event.EventCardDrawn(current, card);
-            Event.ExecutionTurnAdvanced advanced = new Event.ExecutionTurnAdvanced(next);
-            result.add(drawn);
-            result.add(advanced);
-            state = Applier.apply(Applier.apply(state, drawn), advanced);
+            if (isEliminatedWithOrders(state, current)) {
+                Optional<OrderId> reachable = reachableOrderFor(state, current);
+                if (reachable.isEmpty()) {
+                    Event.ExecutionTurnAdvanced advanced = new Event.ExecutionTurnAdvanced(
+                            ExecutionTurnQuery.nextTurn(state, current, Optional.empty()));
+                    result.add(advanced);
+                    state = Applier.apply(state, advanced);
+                    continue;
+                }
+                OrderId order = reachable.get();
+                boolean lastOrder = ExecutionDecider.isLastOrderOfExecutionPhase(state, order);
+                Event.OrderReturned returned = new Event.OrderReturned(order, state.orders().get(order).planet());
+                result.add(returned);
+                state = Applier.apply(state, returned);
+                if (lastOrder) {
+                    Event.RegroupingPhaseBegan began = new Event.RegroupingPhaseBegan();
+                    result.add(began);
+                    state = Applier.apply(state, began);
+                } else {
+                    Event.ExecutionTurnAdvanced advanced = new Event.ExecutionTurnAdvanced(
+                            ExecutionTurnQuery.nextTurn(state, current, Optional.empty()));
+                    result.add(advanced);
+                    state = Applier.apply(state, advanced);
+                }
+            } else {
+                EventCardId card = state.eventDeck().get(0);
+                PlayerId next = ExecutionTurnQuery.nextTurn(state, current, Optional.empty());
+                Event.EventCardDrawn drawn = new Event.EventCardDrawn(current, card);
+                Event.ExecutionTurnAdvanced advanced = new Event.ExecutionTurnAdvanced(next);
+                result.add(drawn);
+                result.add(advanced);
+                state = Applier.apply(Applier.apply(state, drawn), advanced);
+            }
         }
         return result;
+    }
+
+    /**
+     * {@code RuleId.WIN_BG_100}: {@code player} is eliminated and still has at least one order left
+     * to be caught. A {@code player} absent from {@code state.players()} entirely (a minimal
+     * fixture that never seated him) reads as not-eliminated — there is no {@code Player} record to
+     * consult.
+     */
+    private static boolean isEliminatedWithOrders(GameState state, PlayerId player) {
+        Player record = state.players().get(player);
+        return record != null && record.eliminated() && ExecutionTurnQuery.hasRemainingOrders(state, player);
+    }
+
+    /**
+     * {@code RuleId.WIN_BG_100}: the deterministic choice of which one of {@code player}'s
+     * currently-reachable (top-of-stack) orders {@link #resolveObstruction} force-discards this
+     * pass, when more than one happens to be reachable at once (possible when his orders sit on
+     * different planets) — sorted by {@code (type, special, index)} rather than left to {@code
+     * GameState.orders()}'s own iteration order, so the engine's replay stays deterministic
+     * (CLAUDE.md's non-negotiable properties).
+     */
+    private static Optional<OrderId> reachableOrderFor(GameState state, PlayerId player) {
+        return state.orders().keySet().stream()
+                .filter(id -> id.owner().equals(player) && ExecutionTurnQuery.isTopOfStack(state, id))
+                .sorted(Comparator.comparing(OrderId::type)
+                        .thenComparing(OrderId::special)
+                        .thenComparingInt(OrderId::index))
+                .findFirst();
+    }
+
+    /**
+     * {@code RuleId.WIN_BG_090}/{@code RuleId.WIN_BG_080} (M5.7): folds {@code events} against a
+     * local scratch copy of {@code preState}, then flags {@code Event.PlayerEliminated} for every
+     * not-yet-eliminated player who had at least one base or unit in {@code preState} and now has
+     * none ({@code WinQuery.isEliminated}) — checked after *every* command's own events fold,
+     * across every phase, not just Regrouping Step 1, since M4.6's voluntary destroy commands can
+     * already zero a player out mid-Execution-Phase on their own. The "had one in {@code preState}"
+     * half is load-bearing, not redundant: a player who never had a base or unit at all (a stand-in
+     * test fixture built for some other rule entirely, or — once real Setup exists, M6 — a genuinely
+     * unreachable configuration) must never read as newly eliminated just because {@code decide} was
+     * called against him at all; only an actual loss, mid-game, triggers {@code RuleId.WIN_BG_090}.
+     * Immediately after, checks {@code RuleId.WIN_BG_080}: if exactly one non-eliminated player now
+     * remains, appends {@code Event.GameEnded(ELIMINATION, {survivor})} — the sole survivor wins
+     * without waiting for Regrouping. {@link RegroupingDecider} calls {@link
+     * #resolveEliminationAgainst} directly (package-private) for the one other place a command's own
+     * events can newly eliminate someone: Regrouping Step 1's automatic base/transport destruction,
+     * folded from inside {@code RegroupingDecider.resolveSteps1Through7} itself, immediately after
+     * Step 1, so Step 6's Normal Victory check already sees accurate {@code Player.eliminated} flags.
+     */
+    private static List<Event> resolveElimination(GameState preState, List<Event> events) {
+        GameState state = Applier.applyAll(preState, events);
+        List<Event> result = new ArrayList<>(events);
+        result.addAll(resolveEliminationAgainst(preState, state));
+        return result;
+    }
+
+    /**
+     * The core of {@link #resolveElimination}, factored out so {@code RegroupingDecider} can fold
+     * it against its own locally-advanced scratch state mid-cascade (Regrouping Step 1) rather than
+     * re-deriving the same "who's newly eliminated, does a lone survivor remain" logic itself.
+     * {@code before} is the state immediately prior to whatever just folded into {@code after} — the
+     * reference {@link WinQuery#isEliminated} needs to tell a genuine loss apart from "never had
+     * one." A player absent from {@code after.players()} entirely (a minimal fixture that never
+     * seated him) is skipped outright — there is no {@code Player} record to flag.
+     */
+    static List<Event> resolveEliminationAgainst(GameState before, GameState after) {
+        List<Event> events = new ArrayList<>();
+        GameState current = after;
+        for (PlayerId playerId : RoundQuery.seatingOrder(current)) {
+            Player player = current.players().get(playerId);
+            if (player == null || player.eliminated()) {
+                continue;
+            }
+            if (!WinQuery.isEliminated(before, playerId) && WinQuery.isEliminated(current, playerId)) {
+                Event.PlayerEliminated eliminated = new Event.PlayerEliminated(playerId);
+                events.add(eliminated);
+                current = Applier.apply(current, eliminated);
+            }
+        }
+        Optional<PlayerId> survivor = WinQuery.eliminationVictoryWinner(current);
+        if (survivor.isPresent()) {
+            events.add(new Event.GameEnded(VictoryKind.ELIMINATION, HashTreePSet.singleton(survivor.get())));
+        }
+        return events;
     }
 
     /**

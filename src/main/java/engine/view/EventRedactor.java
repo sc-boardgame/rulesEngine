@@ -37,6 +37,8 @@ import org.pcollections.HashTreePSet;
  * FirstPlayerPassed}/{@code PlanningPhaseBegan} — a hand limit, a Combat card moving to a discard
  * pile, the first-player token passing, and a new round's Planning Phase beginning are all always
  * public, the same treatment every other physically-visible or phase-transition event above gets.
+ * Nor does M5.7's {@code PlayerEliminated} — having no bases or units left is a board fact every
+ * viewer can already see for himself.
  */
 public final class EventRedactor {
 
@@ -102,6 +104,7 @@ public final class EventRedactor {
             case Event.FirstPlayerPassed passed -> new RedactedEvent.FirstPlayerPassed(passed.next());
             case Event.PlanningPhaseBegan began -> new RedactedEvent.PlanningPhaseBegan(
                     began.firstPlayer(), began.pending());
+            case Event.PlayerEliminated eliminated -> new RedactedEvent.PlayerEliminated(eliminated.player());
         };
     }
 }
