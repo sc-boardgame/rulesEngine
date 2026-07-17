@@ -362,6 +362,21 @@ written — mirroring M4.1/M5.1's own "catalog first" opening move. No new `Fram
 `GameStateBuilder`-built fixture; no `Catalog.leaders()` reference remains anywhere in main
 sources.
 
+**As implemented:** completed a partial commit that had already landed the real 12-planet galaxy
+data. `Player.faction: Faction` retired `Catalog.leaders()`'s M4.5–M6 stand-in role for good:
+threaded through every `Applier` copy-helper and every `new Player(...)` call site (~30 call
+sites, the same mechanical shape M5.7 gave `Player.eliminated`), with every former
+`catalog.leaders()` reader switched to `player.faction()`/`state.players().get(id).faction()`. Per
+Decision 3 (locked in before any code was written), `GameStateBuilder` itself stayed untouched —
+test fixtures thread the correct `Faction` straight into each `new Player(...)` call instead, via
+a new `GameStateFixtures.factionOf(PlayerId)` helper. `Catalog` gained four new Setup-facing
+fields: `factionCardPool`/`startingUnits`/`startingWorkers` (interim placeholder content, pending
+M6.10's real per-faction Faction Sheet data) and `eventDeckRemovalCounts` (populated with the real
+`SET-BG-060` numbers, since that table is already fully specified rules text, not external
+component data). `engine.query.GridCoordinate(int x, int y)` landed as a bare, unserialized value
+type — no logic yet, `GalaxyPlacementQuery.derivePositions` was M6.5's job.
+`CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 10→11.
+
 ### M6.2 — `SetupFrame` skeleton & the bootstrap factory
 
 **Goal:** the flow-stack shape and the "how does a game begin" answer, content-free — mirroring
@@ -393,6 +408,18 @@ sources.
 **Exit:** a fresh pre-game `GameState` can be constructed for 2–6 players, round-trips through
 serialization, and `Engine.legalCommands` for it returns something sane (even if empty/stubbed)
 against the still content-free `SetupFrame`.
+
+**As implemented:** `GameState.newGame(PVector<PlayerId> players, Ruleset ruleset, long seed)`
+landed as a pure static factory directly on `GameState` (mirroring `Rng.seeded`'s own precedent),
+not inside `Decider`/`Applier` since it evaluates no rule, and deliberately *not* threading a
+`Catalog` parameter — adding an unused one would have made `GameState` depend on `engine.catalog`,
+breaking "entities never depend on anything." The bootstrap's open question ("no faction yet:
+`Optional`? or a sentinel?") resolved a third way: `Player.faction` stays the plain, always-present
+field M6.1 shipped, and a seat with no chosen faction simply has no `Player` entry in
+`GameState.players()` at all yet — `Command.ChooseFaction` (M6.3) *creates* each player's `Player`
+entity for the first time, not updates a partial one. Every other collection starts empty,
+`round=1`, `firstPlayer=players.get(0)` (a placeholder M6.3 corrects for real), `turnOrder=players`,
+stack opens on `SetupFrame(DETERMINE_FIRST_PLAYER)`.
 
 ### M6.3 — Pre-galaxy `SET-BG` steps: first player, faction choice, starting building, Event deck
 
@@ -427,6 +454,23 @@ faction (with a starting Level-1 building) in the correct turn order; the Event 
 with the correct per-player-count removal math and correct stage ordering, deterministically
 replayable from the seed.
 
+**As implemented:** the one genuinely new architectural shape this sub-milestone needed:
+`SetupDecider.resolveAutoSteps` is folded into `Decider.decide`'s dispatch seam **both before and
+after** the command-specific branch runs, not only after it the way `resolveObstruction`/
+`resolveRegroupingCascade` always have — forced, not stylistic, since `Frame.SetupFrame` at
+`DETERMINE_FIRST_PLAYER` is the very first frame any game's flow stack ever holds, pushed by
+`GameState.newGame` directly with no prior command to have produced it. The pre-dispatch call
+advances a fresh bootstrap past `DETERMINE_FIRST_PLAYER` so the very first `ChooseFaction` command
+is decided against a state where `Flow.firstPlayer` already holds the real answer; the trailing
+post-dispatch call lets the last chooser's own `decide` call cascade straight through Event-deck
+assembly to `SetupStep.DRAW_PLANETS` in the same beat. Event-deck assembly
+(`SetupDecider.assembleEventDeck`) shuffles each `Stage` group independently via a Fisher–Yates
+helper, truncates Stage I/II by `Catalog.eventDeckRemovalCounts`, then stacks Stage I/II/III. A
+second gap closed here, flagged since M3: `PlayerView` used to expose `state.rng()` and
+`state.eventDeck()` verbatim, which would let a viewer replay the deterministic `Prng` forward and
+predict every future shuffle/draw. Fixed by blanking both in `PlayerView.of`, with a new
+`eventDeckSize` field carrying the one public fact (how many cards remain).
+
 ### M6.4 — Planet draw (`GAL-BG-010`/`020`)
 
 **Goal:** hand each player their two (random) candidate planets.
@@ -444,6 +488,18 @@ replayable from the seed.
 
 **Exit:** every player holds exactly two `Planet` entities with `inPlayerHand` set to themselves;
 undrawn planets have no footprint in `GameState` at all; deterministic replay from the seed.
+
+**As implemented:** a third zero-player-agency auto-cascade folded into
+`SetupDecider.resolveAutoSteps` right alongside `DETERMINE_FIRST_PLAYER`/`ASSEMBLE_EVENT_DECK`.
+One `Event.PlanetsDrawn(hands, areaCounts, rng)` covers the whole step — `areaCounts` rides on the
+event because `Applier` has no `Catalog` of its own (a real architectural bar) yet must size each
+new `Planet.depletion` vector to `PlanetDef.areaCount()` so a later Resource-card claim's
+`PVector.with(areaIndex, ...)` never indexes past a too-short vector. `RuleId.GAL_BG_020`'s "return
+undrawn planets to the box" needed no event or fold of its own — a planet never dealt into a hand
+simply never gets a `Planet` entity, the same "never minted until real" discipline every prior
+milestone's undrawn/unbuilt entities already follow. The view projector redacts this to
+`RedactedEvent.PlanetsDrawn(hands)` for every viewer — `hands` itself is fully public, while
+`areaCounts`/`rng` never reach a client.
 
 ### M6.5 — Two-round planet + base placement, forced routes, resource claiming
 
@@ -492,6 +548,23 @@ with exactly one base and the matching Resource cards claimed, deterministic rep
 (for the parts still using the RNG — this sub-milestone consumes none directly, all its
 randomness already happened in M6.3/M6.4, but the derived-position math must still reproduce
 identically given the same command log).
+
+**As implemented:** `GalaxyPlacementQuery.derivePositions` BFS-walks `GameState.routes()`'s
+`NormalRoute` edges from an arbitrary already-placed anchor using a fixed galaxy-wide direction
+vector per `Side`; `usedSides`/`openConnectorSlots` cover `GAL-BG-100`/`120`'s shared
+normal-and-z-axis connector budget too, ahead of M6.6's own need for them. `Command.PlacePlanet
+.Attachment` ended up carrying only one side, not two — under the fixed-direction-vector
+convention the new planet's own reciprocal side is always the geometric opposite of
+`existingSide`. `Frame.SetupFrame` grew `pendingBaseDecision: Optional<PendingBaseDecision(player,
+planet)>` — mirroring `Frame.ExecutionFrame.revealed`'s "same player must resolve their own
+sub-turn before anyone else acts" shape — a genuine new fact needing real storage (a *declined*
+base leaves nothing else in state to recover "already resolved" from). `Event.BasePlaced` bundles
+`GAL-BG-130`'s automatic Resource-card claim onto the same event `decide` already computes, rather
+than a separate step. Round completion folds automatically via two more `resolveAutoSteps` switch
+cases (`PLACE_PLANETS_ROUND_1`/`_ROUND_2`) rather than a further command. **Note:** this
+sub-milestone's own `PlanetDef.connectorSlotCount: int` (a summed budget, not per-side data) was
+corrected twice immediately afterward — see "Standalone fixes" below; the model actually shipped
+is `connectorSides: Set<Side>` plus derived (not stored) orientation.
 
 ### M6.6 — Z-axis route placement (`GAL-BG-090`–`120`)
 
@@ -626,6 +699,59 @@ material (Decision 2).
 the physical game; M6.2–M6.9's entire test suite still passes unmodified in its assertions about
 *behavior* (only its literal fixture values change); `CatalogExporter`'s output is real, exportable
 game content for the first time.
+
+---
+
+## Standalone fixes
+
+### Planet connector sides (between M6.5 and M6.6)
+
+`docs/data/planets.csv` (the user's own source material) records each planet's navigation-route
+connectors as four independent per-side booleans (`north`/`east`/`south`/`west`), but M6.1's
+ingestion collapsed them into a single summed `PlanetDef.connectorSlotCount: int` — a documented
+simplification at the time, reasoned as harmless since only a budget seemed to matter. It wasn't
+harmless: `GAL-BG-050`'s own rule text — "a planet may be placed in any position/**orientation**" —
+means a planet's open connectors are a fixed physical pattern that only *rotates* rigidly, not a
+fungible count. `GalaxyPlacementQuery.forcedConnections` tried all four compass sides around a new
+planet's target unconditionally, forcing a route to every grid-adjacent occupied neighbor without
+checking whether the new planet's printed layout actually had a connector facing that neighbor —
+a real legality bug, not just a data-fidelity gap. Revisited explicitly with the user.
+
+`PlanetDef.connectorSlotCount: int` → `connectorSides: Set<Side>` — the real printed layout
+(`EnumSet`, not `Set.of`, so `CatalogExporter`'s JSON export stays deterministic). `Side` itself
+moved from `engine.state` to `engine.catalog` in the same change, since `PlanetDef` needed it and
+`engine.catalog` depends on nothing. New rotation math in `GalaxyPlacementQuery`: `compassSide`/
+`orientationFor` (exact inverses) and `effectiveConnectorSides` (a `PlanetDef`'s printed layout
+rotated into compass terms). `Rejection.InsufficientConnectorSlots` was retired outright, replaced
+by `Rejection.ConnectorSideNotPrinted(PlanetId, Side, RuleId)` covering both directions (existing
+planet's named side isn't printed there; new planet's chosen anchor side isn't one of its own).
+`CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 11→12.
+
+This first pass also gave `engine.state.Planet` a new stored `orientation: Optional<Side>` field,
+reasoned at the time as the one placement fact that couldn't be derived from `routes()` the way
+position can. **This was wrong** — corrected for good in the very next standalone fix. Do not
+resurrect it.
+
+### Derive planet orientation from routes instead of storing it (immediately after the above)
+
+The previous fix's stored `Planet.orientation` violated the "no redundant state" architecture
+principle, which the codebase otherwise upholds rigorously (`Planet` never stored *position*
+either). Caught by the user in review: orientation is **just as derivable as position**, via the
+same BFS walk, once `RouteEndpoint.side` is reinterpreted to mean each planet's own **printed**
+connector side (in that tile's own reference frame) instead of a **compass** side in a global
+frame. Under that reinterpretation, a route directly and unambiguously pins the relative rotation
+between the two planets it connects — nothing is lost.
+
+`engine.state.Planet` reverted to its pre-first-fix 3-field shape (`id`, `inPlayerHand`,
+`depletion` — no `orientation`). `Event.PlanetPlaced` reverted to its 2-arg shape (`player`,
+`planet`). `GalaxyPlacementQuery.derivePositions(GameState): Map<PlanetId, GridCoordinate>` was
+replaced by `derivePlacements(GameState): Map<PlanetId, Placement>`, where `Placement(position,
+orientation)` — both facts determined by the same BFS walk. The anchor (lowest `PlanetId` among
+placed planets) gets `Side.NORTH` as an arbitrary, harmless gauge orientation. A new inverse
+helper, `GalaxyPlacementQuery.printedSideFor(compassSide, orientation)`, converts a compass-frame
+fact back into a specific planet's printed frame at the one seam that needs it. No `RuleId`
+citations changed by either fix — both were correctness fixes to already-implemented rules, not
+new rule coverage.
 
 ---
 

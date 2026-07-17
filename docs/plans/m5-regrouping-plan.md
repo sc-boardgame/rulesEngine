@@ -330,6 +330,13 @@ new shapes:
 through `CatalogExporter`; a regression test proves `firstPlayer` (not `turnOrder[0]`) now
 determines the Planning/Execution starting player when the two differ.
 
+**As implemented:** per-area conquest-point values landed on `PlanetDef` (`REGR-BG-110`/
+`WIN-BG-020`), a real `EventCardDef` (`kind`/`stage`/`keepInPlayArea`), and per-faction
+`Catalog.combatCardHandLimit` (`REGR-BG-180`) — infrastructure the rest of M5 depended on, no rule
+IDs cited as implemented yet at this sub-milestone. `Flow.firstPlayer` was fixed for real: a new
+`RoundQuery.seatingOrder` rotates `turnOrder` to start at `firstPlayer`, used by
+`Decider.decidePlaceOrder`/`expectedPlacer` and `Applier.applyOrderPlaced`.
+
 ### M5.2 — `RegroupingFrame`/`GameOverFrame` skeletons & the Execution→Regrouping transition
 
 **Rules:** `REGR-BG-010` (the step sequence itself), the phase-transition half of `RND-BG-020`.
@@ -352,6 +359,15 @@ determines the Planning/Execution starting player when the two differ.
 `ExecutionFrame` left on the stack); `GameOverFrame`'s refuse-everything guard is unit-tested
 directly (construct a state with it on top, assert every `Command` variant is refused) even though
 nothing in the engine can produce that state yet.
+
+**As implemented:** the Execution Phase's last order returning emits `Event.RegroupingPhaseBegan`
+(mirroring `ExecutionPhaseBegan`) across all three closing branches (`ExecuteOrder`'s no-op return,
+`PassBuildStep`'s last sub-step, `TakeEventCardOption`'s forfeiture); `Applier` folds it into a
+content-free `RegroupingFrame` at the first of ten fixed steps, with `Event.RegroupingStepAdvanced`
+to advance through the rest once M5.3+ fill them in. `Frame.GameOverFrame(VictoryKind,
+PSet<PlayerId>)` and its `WIN-BG-010` refuse-everything dispatch guard (`Rejection.GameOver`)
+landed at the same seam `resolveObstruction` occupies, even though nothing pushed the frame for
+real until M5.4/M5.5/M5.7.
 
 ### M5.3 — Steps 1–4: the automatic destroy/lose/gain/retrieve cascade
 
@@ -378,6 +394,25 @@ transport destruction → Resource-card loss → the surviving-player's Resource
 retrieval, all inside one `reduce` call, with no command needed beyond whatever closed out
 Execution.
 
+**As implemented:** the first real use of the predicted-but-unbuilt cascade-loop seam
+(`docs/architecture.md §3.1`) applied to a fixed step *sequence* rather than `resolveObstruction`'s
+own repeated single check. New `engine.query.RegroupingQuery` (per-area friendly/enemy/empty/
+sole-base-holder predicates, mirroring `ConstructionQuery`'s house style) and new sibling
+`RegroupingDecider`/`RegroupingApplier` classes (promoted out of `Decider`/`ExecutionApplier`,
+where M5.2 had temporarily parked the phase-began/step-advance folds for lack of a sibling yet) —
+`Decider`'s public `decide` seam folds `RegroupingDecider.resolveSteps1Through4` in immediately
+once a command's own events leave the flow stack on a freshly-opened `RegroupingFrame` at its
+first step, so the whole cascade completes inside the same `reduce` call that ended the Execution
+Phase. Reuses M4.6's `UnitDestroyed`/`BaseDestroyed`/`TransportDestroyed` for Step 1's rule-driven
+(not voluntary) destruction; three new events — `ResourceCardLost`/`ResourceCardGained`/
+`WorkersRetrieved` — cover Steps 2–4, all fully public per the view projector. `REGR-BG-090`'s
+partially-depleted-side fact needn't be carried on `ResourceCardGained` at all — it's already
+`Planet.depletion`, read directly wherever a card's yield matters, never duplicated onto the card
+itself. `Event.WorkersRetrieved` is only ever emitted for a player who actually has something to
+retrieve, matching the codebase's standing precedent against emitting no-op events. Step 3's gain
+iterates catalog-defined Resource cards only (`Catalog.resourceCards()` keys), not every area
+`0..areaCount-1` of a planet — `CORE-BG-100` means not every area has a Resource card at all.
+
 ### M5.4 — Steps 5–7: conquest points, Normal Victory, Special Victory (stub) → `GameOverFrame`
 
 **Rules:** `REGR-BG-110`/`120`/`130`, `WIN-BG-010`/`020`/`030`/`050`/`060`/`080` (partially — the
@@ -403,6 +438,25 @@ Elimination half of `080` waits for M5.7)/`090` (cited, not enforced continuousl
 correctly ends the game with the right winner(s), including a tie-share fixture exercising the
 full `WIN-BG-030` tiebreaker chain; a fixture below every threshold instead advances cleanly into
 Step 7 and then Step 8 without a spurious `GameOverFrame`.
+
+**As implemented:** the first real push of `Frame.GameOverFrame`. `RegroupingDecider`'s M5.3
+cascade method was renamed `resolveSteps1Through4` → `resolveSteps1Through7`, continuing the same
+local-fold-and-recheck seam through the three new steps rather than adding a second cascade entry
+point. New `engine.query.WinQuery` (mirrors `RegroupingQuery`'s house style): Aldaris's presence
+(`WIN-BG-110`, a bare `PlayerId` lookup per Finding 5), the per-player Normal Victory threshold (15,
+or 20 for everyone but Aldaris while Aldaris is in play), and `WIN-BG-030`'s four-deep tiebreaker
+chain. Two new events: `Event.ConquestPointsGained(player, amount)` (skipped for a zero
+contribution) and `Event.GameEnded(kind, winners)`, folded into `Frame.GameOverFrame` as the flow
+stack's sole remaining frame. `WIN-BG-020`'s winner is whoever has the most conquest points overall
+once the game ends — not gated by whether that specific player crossed their own threshold, since
+`WIN-BG-110`'s raised Aldaris threshold only governs *whether* the game ends, not *who* wins it (a
+fixture in `RegroupingDeciderStepsFiveThroughSevenTest` exercises this directly). "Total resources"
+(`WIN-BG-030`'s first tiebreaker) is defined as `ResourceCardDef.capacity()` summed over every
+Resource card a player owns plus their two permanent resources, confirmed with the user as the only
+quantity meaningful at the point Step 6 checks it. `WIN-BG-060`'s Stage III gate
+(`WinQuery.isTopEventCardStageIII`) is implemented and unit-tested but not called from Step 7 —
+`WIN-BG-040`'s Special Victory has no catalog-modeled per-faction objective yet, so the step can
+never fire. `WIN-BG-120`/`130` stayed deliberately uncited, real work for M5.5/M5.7.
 
 ### M5.5 — Step 8: Play Event Cards
 
@@ -433,6 +487,28 @@ Step 7 and then Step 8 without a spurious `GameOverFrame`.
 card and keeps it, one is forced to play an `END_IS_NEAR` card, one declines entirely (his other
 drawn cards revealed-and-discarded) — and a separate fixture proves the second `END_DRAWS_NEAR`
 card ends the game via `WIN-BG-070`.
+
+**As implemented:** the private "simultaneously and secretly read" reveal (`REGR-BG-140`'s first
+half) folds automatically into `RegroupingDecider.resolveSteps1Through7`'s existing cascade the
+instant it lands on `RegroupingStep.PLAY_EVENT_CARDS`: one `Event.EventCardsRevealedToOwner` per
+player (seating order) who currently holds a `DrawnUnread` card, folded into a new
+`EventCardLocation.Revealed(player)` — a third structurally distinct kind of hidden information,
+after face-down orders (M3) and the opaque `DrawnUnread` draw itself (M4.3), and the first whose
+redaction genuinely depends on who's asking. The turn-order half of `REGR-BG-140` ended up as a new
+`engine.query.EventCardTurnQuery` derived entirely from `state.eventCards()`, not a stored roster
+on `Frame.RegroupingFrame` — a deliberate deviation from this plan's own sketch of a stored
+`eventCardTurnOrder` field: the derived shape needs no new frame field at all and sidesteps the
+awkward "when exactly does the cursor pop" question a stored field would raise for
+`RuleId.REGR_BG_160`'s multi-card mandatory case. Two new commands,
+`Command.PlayEventCard`/`Command.DeclineEventCards`, both resolve a player's *entire* Step 8 turn
+atomically in one command — including every mandatory "The End is Near" card they hold — followed
+by force-discarding whatever they still hold (`Event.EventCardsDiscardedUnexecuted`). Three new
+events cover this: `Event.EventCardsRevealedToOwner`, `Event.EventCardExecuted(player, card,
+resultLocation)` (carrying the already-classified `EventCardLocation`, reusing the existing sealed
+type rather than a bare `kept: boolean` since a boolean can't express three outcomes), and
+`Event.EventCardsDiscardedUnexecuted(player, cards)`. `RuleId.WIN_BG_070`'s End-game Victory check
+runs inline in `RegroupingDecider.decidePlayEventCard` right after an optional "The End Draws Near"
+card resolves, via a new `WinQuery.resolveEndGameVictoryWinners`.
 
 ### M5.6 — Steps 9–10: hand-limit discard, first-player pass, next round's Planning Phase
 
@@ -473,6 +549,24 @@ met:** a full base-game, no-combat round runs end to end (Planning → Build →
 round's first player rotated and a fresh Planning Phase open), driven entirely by commands, with
 correct redacted views and a re-foldable command log.
 
+**As implemented:** `Frame.RegroupingFrame` grew a `PSet<PlayerId> owesDiscard` roster (order
+genuinely doesn't matter here, unlike Step 8's turn order) — a bespoke shape, not
+`docs/architecture.md` §5's general commit/reveal primitive. Step 9 opens by folding one
+`Event.HandLimitExceeded` per player (seating order) whose Combat-card hand exceeds their faction's
+`Catalog.combatCardHandLimit` (keyed by `Faction.race()`), skipped for an empty hand; a new
+`Command.DiscardCombatCards(player, Set<CardId>)` lets a still-owing player discard down to it,
+emitting `Event.CombatCardsDiscarded` and, once satisfied, `Event.HandLimitSatisfied`.
+`RegroupingDecider.resolveStepConclusions` is the new cascade continuation, folded in from
+`Decider`'s existing cascade seam after *every* command: once Step 8 genuinely has nothing left
+pending it opens Step 9's assessment; once Step 9's roster empties out it folds Step 10
+(`Event.FirstPlayerPassed(next)`) and, in the same beat, the new round's
+`Event.PlanningPhaseBegan(firstPlayer, pending)`. This also closed the standing violation flagged
+above: "orders per player per round" was promoted to a new `Catalog.ordersPerRound` fact (4,
+genuinely separate from `normalOrderTokenCounts`'s 6-token sum) and a new
+`RoundQuery.fullPlacementSchedule` helper; `decide` (via `resolveStep10`) is now the only place
+that ever builds this schedule, so `Applier.applyOrderPlaced` always finds a `Frame.PlanningFrame`
+already on top and just advances its `pending`.
+
 ### M5.7 — Elimination (`WIN-BG-090`/`100`) & Elimination Victory (`WIN-BG-080`), continuous
 
 **Rules:** `WIN-BG-080`/`090`/`100`.
@@ -499,6 +593,53 @@ commands) mid-Execution-Phase is immediately flagged eliminated within the same 
 no longer place/execute/play anything, and — in a three-player fixture where a second player is
 separately eliminated — the sole survivor triggers `WIN-BG-080` without needing to wait for
 Regrouping at all.
+
+**As implemented:** sequenced last, deliberately, mirroring M4.7's own late sequencing — the one
+sub-milestone that changes `decide`'s dispatch shape rather than adding content inside
+`RegroupingFrame`. A new `Decider.resolveElimination` seam folds first in the public `decide`
+dispatcher — before `resolveObstruction`/`resolveRegroupingCascade` — scanning every not-yet-
+eliminated player (via a new `WinQuery.isEliminated`) against a `before`/`after` state pair rather
+than `after` alone: only a genuine transition from "had a base or unit" to "has neither" flags
+`Event.PlayerEliminated`. Checked after *every* command, across every phase, since M4.6's voluntary
+destroy commands can already zero a player out mid-Execution-Phase on their own.
+`WinQuery.eliminationVictoryWinner` checks whether exactly one non-eliminated player remains out of
+a roster of at least two — if so, `Event.GameEnded(ELIMINATION, {survivor})` fires without waiting
+for Regrouping. No new `Rejection` exists for `WIN-BG-100`'s consequences — a design choice made
+explicitly with the user, since it should never legally be an eliminated player's turn in the first
+place. That guarantee comes from `resolveObstruction`'s own turn-skip loop, extended with a second,
+higher-priority trigger: an eliminated `current` with any order left is force-advanced past within
+the same `decide` call that eliminated them, discarding one reachable order per iteration with no
+`Event.EventCardDrawn` penalty. The "still has an order" guard mirrors `isObstructed`'s own
+zero-orders guard for the same reason (M4.7's vacuous-obstruction bug, recurring in a new form) —
+caught by a real `test` run mid-milestone (an `OutOfMemoryError`) before this shipped, the fix
+doubling as the milestone's regression test. Three further seams needed their own
+`Player.eliminated` filter: Regrouping's Step 8 opening reveal force-discards an eliminated
+player's drawn cards instead of ever revealing them; Step 9's `assessHandLimits` never adds them to
+the `owesDiscard` roster; Step 10's `resolveStep10` filters them out of the next round's placement
+schedule. `WinQuery.resolveNormalVictoryWinners`'s candidate list is filtered the same way. The one
+new `GameState` shape needed: `Player.eliminated: boolean`, threaded through every `Applier`
+copy-constructor helper and every `new Player(...)` call site (~30 call sites).
+
+## Standalone fixes
+
+### Faction/Race terminology (between M5.4 and M5.5)
+
+`engine.catalog.Faction` had been a 3-value enum (`ZERG`/`TERRAN`/`PROTOSS`) since M1, actually
+modeling **race**; `docs/rules.md` reserves "faction" for the six individual playable leaders (two
+share each race — `CORE-BG-020`), a distinction the catalog never had a type for.
+`Catalog.leaders(): Map<PlayerId, Faction>` collapsed all six leaders straight to their race, so
+Kerrigan and Overmind were, as implemented, indistinguishable. Fixed by renaming the old enum to
+`Race` (every def record/field that was actually race-scoped — `WorkerDef`/`TransportDef`/
+`BaseDef`/`UnitDef`/`BuildingDef`/`ModuleDefId`, plus `Catalog.workers`/`transports`/`bases`/
+`combatCardHandLimit` — follows), and introducing a real 6-value `Faction` enum
+(`OVERMIND`/`KERRIGAN`/`RAYNOR`/`MENGSK`/`TASSADAR`/`ALDARIS`, base game only; Brood War's roster is
+deferred to M12), each exposing its `Race` via `race()`. `Catalog.leaders()` is now
+`Map<PlayerId, Faction>` for real; `BuildDecider`/`LegalCommandGenerator`'s per-race cost lookups go
+through `faction.race()`. `engine.state.Player` still gets no `faction` field — that stays M6
+scope, this fix only corrected the types. `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 7→8 (the
+exported `"faction"` key on unit/building/worker/transport/base/module defs is now `"race"`, and
+`leaders` now exports each player's real six-value faction instead of its race) with the golden
+file regenerated to match.
 
 ## Suggested execution order
 
