@@ -20,8 +20,9 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
- * {@code GAL-BG-050}/{@code 060} (M6.5; connector-side modeling corrected post-M6.5): {@link
- * GalaxyPlacementQuery}'s BFS position derivation, printed/compass rotation math, and
+ * {@code GAL-BG-050}/{@code 060} (M6.5; connector-side modeling corrected post-M6.5, then
+ * corrected again to derive orientation alongside position rather than store it): {@link
+ * GalaxyPlacementQuery}'s BFS position+orientation derivation, printed/compass rotation math, and
  * forced-connection detection — tested directly, per {@code docs/plans/m6-setup-galaxy-plan.md}'s
  * own call for a suite beyond whatever {@code Command.PlacePlanet} exercises incidentally (a wrong
  * forced-route detection would otherwise look like "fewer routes than expected", easy to miss in
@@ -40,28 +41,30 @@ class GalaxyPlacementQueryTest {
     private static final PlanetId TORUS = new PlanetId("torus");
 
     @Test
-    void derivePositionsIsEmptyBeforeAnyPlanetIsPlaced() {
+    void derivePlacementsIsEmptyBeforeAnyPlanetIsPlaced() {
         GameState state = new GameStateBuilder()
                 .firstPlayer(PLAYER_1)
                 .turnOrder(PLAYER_1)
                 .build();
 
-        assertEquals(Map.of(), GalaxyPlacementQuery.derivePositions(state));
+        assertEquals(Map.of(), GalaxyPlacementQuery.derivePlacements(state));
     }
 
     @Test
-    void derivePositionsPinsTheSolePlacedPlanetAtTheOrigin() {
+    void derivePlacementsPinsTheSolePlacedPlanetAtTheOriginWithIdentityOrientation() {
         GameState state = new GameStateBuilder()
                 .firstPlayer(PLAYER_1)
                 .turnOrder(PLAYER_1)
                 .planet(ABADDON, 2)
                 .build();
 
-        assertEquals(Map.of(ABADDON, new GridCoordinate(0, 0)), GalaxyPlacementQuery.derivePositions(state));
+        assertEquals(
+                Map.of(ABADDON, new GalaxyPlacementQuery.Placement(new GridCoordinate(0, 0), Side.NORTH)),
+                GalaxyPlacementQuery.derivePlacements(state));
     }
 
     @Test
-    void derivePositionsWalksALinearChainOfNormalRoutes() {
+    void derivePlacementsWalksALinearChainOfNormalRoutes() {
         GameState state = new GameStateBuilder()
                 .firstPlayer(PLAYER_1)
                 .turnOrder(PLAYER_1)
@@ -72,15 +75,15 @@ class GalaxyPlacementQueryTest {
                 .route(new RouteId(1), new RouteEndpoint(ANTIGA_PRIME, Side.EAST), new RouteEndpoint(HELIOS, Side.WEST))
                 .build();
 
-        Map<PlanetId, GridCoordinate> positions = GalaxyPlacementQuery.derivePositions(state);
+        Map<PlanetId, GalaxyPlacementQuery.Placement> placements = GalaxyPlacementQuery.derivePlacements(state);
 
-        assertEquals(new GridCoordinate(0, 0), positions.get(ABADDON));
-        assertEquals(new GridCoordinate(0, 1), positions.get(ANTIGA_PRIME));
-        assertEquals(new GridCoordinate(1, 1), positions.get(HELIOS));
+        assertEquals(new GridCoordinate(0, 0), placements.get(ABADDON).position());
+        assertEquals(new GridCoordinate(0, 1), placements.get(ANTIGA_PRIME).position());
+        assertEquals(new GridCoordinate(1, 1), placements.get(HELIOS).position());
     }
 
     @Test
-    void derivePositionsIgnoresZAxisRoutesForPositionPurposes() {
+    void derivePlacementsIgnoresZAxisRoutesForPositionPurposes() {
         GameState state = new GameStateBuilder()
                 .firstPlayer(PLAYER_1)
                 .turnOrder(PLAYER_1)
@@ -89,9 +92,9 @@ class GalaxyPlacementQueryTest {
                 .zAxisRoute(new RouteId(0), new RouteEndpoint(ABADDON, Side.NORTH), new RouteEndpoint(HELIOS, Side.SOUTH))
                 .build();
 
-        Map<PlanetId, GridCoordinate> positions = GalaxyPlacementQuery.derivePositions(state);
+        Map<PlanetId, GalaxyPlacementQuery.Placement> placements = GalaxyPlacementQuery.derivePlacements(state);
 
-        assertEquals(1, positions.size(), "a z-axis-only route never links two planets positionally");
+        assertEquals(1, placements.size(), "a z-axis-only route never links two planets positionally");
     }
 
     @Test
@@ -144,6 +147,16 @@ class GalaxyPlacementQueryTest {
             for (Side orientation : Side.values()) {
                 Side compass = GalaxyPlacementQuery.compassSide(printedSide, orientation);
                 assertEquals(orientation, GalaxyPlacementQuery.orientationFor(printedSide, compass));
+            }
+        }
+    }
+
+    @Test
+    void printedSideForIsTheExactInverseOfCompassSide() {
+        for (Side printedSide : Side.values()) {
+            for (Side orientation : Side.values()) {
+                Side compass = GalaxyPlacementQuery.compassSide(printedSide, orientation);
+                assertEquals(printedSide, GalaxyPlacementQuery.printedSideFor(compass, orientation));
             }
         }
     }

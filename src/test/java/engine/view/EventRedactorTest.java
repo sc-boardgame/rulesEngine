@@ -353,10 +353,10 @@ class EventRedactorTest {
 
     @Test
     void planetPlacedIsFullyPublic() {
-        Event.PlanetPlaced placed = new Event.PlanetPlaced(GameStateFixtures.KERRIGAN, ABADDON, Side.EAST);
+        Event.PlanetPlaced placed = new Event.PlanetPlaced(GameStateFixtures.KERRIGAN, ABADDON);
 
         assertEquals(
-                new RedactedEvent.PlanetPlaced(GameStateFixtures.KERRIGAN, ABADDON, Side.EAST),
+                new RedactedEvent.PlanetPlaced(GameStateFixtures.KERRIGAN, ABADDON),
                 EventRedactor.redact(placed, GameStateFixtures.RAYNOR));
     }
 

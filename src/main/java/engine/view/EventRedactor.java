@@ -130,7 +130,7 @@ public final class EventRedactor {
                     assembled.deckOrder().size());
             case Event.PlanetsDrawn drawn -> new RedactedEvent.PlanetsDrawn(drawn.hands());
             case Event.PlanetPlaced placed -> new RedactedEvent.PlanetPlaced(
-                    placed.player(), placed.planet(), placed.orientation());
+                    placed.player(), placed.planet());
             case Event.NavigationRouteCreated created -> new RedactedEvent.NavigationRouteCreated(
                     created.route(), created.a(), created.b());
             case Event.BaseDecisionPending pending -> new RedactedEvent.BaseDecisionPending(

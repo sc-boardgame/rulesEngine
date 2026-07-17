@@ -238,15 +238,17 @@ public sealed interface Command {
 
     /**
      * {@code GAL-BG-030}/{@code 040}/{@code 050}/{@code 060}/{@code 070} (M6.5, connector-side
-     * modeling corrected post-M6.5): {@code player}, whose turn it currently is ({@code
+     * modeling corrected post-M6.5, then corrected again to derive orientation rather than store
+     * it): {@code player}, whose turn it currently is ({@code
      * engine.query.SetupQuery.currentPlanetPlacer} — seating order in round 1, reverse seating
      * order in round 2, {@code RoundQuery.reverseSeatingOrder}), places one of his two still-in-
      * hand planets, {@code planet}. {@code attachment} is {@code Optional.empty()} only for the
      * very first placement of the game ({@code GAL-BG-030}'s center planet, pinned at the
-     * derived-position origin, given a fixed reference {@code orientation} since nothing yet
-     * constrains it); every later placement must name one ({@code GAL-BG-050}), anchoring the new
-     * planet immediately in the direction of {@code existingSide} from {@code existingPlanet}'s
-     * own derived position ({@code engine.query.GalaxyPlacementQuery}). The new planet's own
+     * derived-position origin with a fixed gauge orientation, {@code Side.NORTH}, since nothing
+     * yet constrains it and nothing needs to store the choice either way); every later placement
+     * must name one ({@code GAL-BG-050}), anchoring the new planet immediately in the direction of
+     * {@code existingSide} from {@code existingPlanet}'s own derived position ({@code
+     * engine.query.GalaxyPlacementQuery#derivePlacements}). The new planet's own
      * reciprocal compass side is always the geometric opposite of {@code existingSide} under the
      * engine's fixed galaxy-wide direction-vector convention, so it is derived, never a second
      * field — but *which of the new planet's own printed connectors* ends up facing that

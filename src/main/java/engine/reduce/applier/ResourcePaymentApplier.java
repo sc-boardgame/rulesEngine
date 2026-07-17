@@ -124,6 +124,6 @@ public final class ResourcePaymentApplier {
             PMap<PlanetId, Planet> planets, ResourceCardId.AreaResourceCardId area, Depletion depletion) {
         Planet planet = planets.get(area.planet());
         PVector<Depletion> updated = planet.depletion().with(area.areaIndex(), depletion);
-        return planets.plus(area.planet(), new Planet(planet.id(), planet.inPlayerHand(), updated, planet.orientation()));
+        return planets.plus(area.planet(), new Planet(planet.id(), planet.inPlayerHand(), updated));
     }
 }

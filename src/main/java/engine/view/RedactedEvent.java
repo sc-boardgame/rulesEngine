@@ -4,7 +4,6 @@ import engine.catalog.BuildingDefId;
 import engine.catalog.Faction;
 import engine.catalog.ModuleDefId;
 import engine.catalog.PlanetDefId;
-import engine.catalog.Side;
 import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.state.BaseId;
 import engine.state.BuildStep;
@@ -254,10 +253,10 @@ public sealed interface RedactedEvent {
     }
 
     /**
-     * {@code GAL-BG-030}/{@code 040}/{@code 070}: placing and orienting a planet tile on the
-     * table is always public.
+     * {@code GAL-BG-030}/{@code 040}/{@code 070}: placing a planet tile on the table is always
+     * public.
      */
-    record PlanetPlaced(PlayerId player, PlanetId planet, Side orientation) implements RedactedEvent {
+    record PlanetPlaced(PlayerId player, PlanetId planet) implements RedactedEvent {
     }
 
     /** {@code GAL-BG-050}/{@code 060}: a navigation route appearing on the table is always public. */

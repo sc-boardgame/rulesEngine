@@ -31,17 +31,25 @@ import org.pcollections.HashTreePSet;
 
 /**
  * {@code GAL-BG-030}…{@code 080}/{@code 130} (M6.5, docs/plans/m6-setup-galaxy-plan.md; connector-
- * side modeling corrected post-M6.5): two-round planet + base placement, forced routes, and the
- * automatic Resource-card claim. Fixtures are built directly with {@link GameStateBuilder} (unlike
- * {@code SetupDeciderTest}'s M6.3/M6.4 own fully-bootstrapped convention) since exercising deep
- * galaxy-graph shapes — multi-neighbor forced routes, unprinted connector sides — needs precise,
- * hand-placed geometry that would be impractical to reach by replaying a real command log every
- * time; {@code SetupDeciderTest} itself gets a genuinely end-to-end 2-player run through both
- * rounds. Every already-placed planet in these fixtures uses {@link GameStateBuilder}'s default
- * {@code Side.NORTH} orientation, so its *effective* (rotated) connector sides equal its raw
- * catalog {@code PlanetDef#connectorSides} directly — geometry below is built against those real
- * per-planet sides (e.g. {@code ABADDON} only ever has {@code EAST}/{@code WEST} open, never
- * {@code NORTH}/{@code SOUTH}).
+ * side modeling corrected post-M6.5, then corrected again to derive orientation via {@code
+ * GalaxyPlacementQuery.derivePlacements} rather than store it): two-round planet + base placement,
+ * forced routes, and the automatic Resource-card claim. Fixtures are built directly with {@link
+ * GameStateBuilder} (unlike {@code SetupDeciderTest}'s M6.3/M6.4 own fully-bootstrapped
+ * convention) since exercising deep galaxy-graph shapes — multi-neighbor forced routes, unprinted
+ * connector sides — needs precise, hand-placed geometry that would be impractical to reach by
+ * replaying a real command log every time; {@code SetupDeciderTest} itself gets a genuinely
+ * end-to-end 2-player run through both rounds. {@link GameStateBuilder#planet} places a planet
+ * with no orientation of its own to set — it's derived from the BFS anchor (the lowest {@code
+ * PlanetId} by name among already-placed planets) and the routes connecting it back, per {@code
+ * GalaxyPlacementQuery#derivePlacements}. Most background chains in these fixtures happen to
+ * derive every planet to identity ({@code Side.NORTH}) orientation given their route data — worked
+ * out by hand per fixture, not assumed — so their *effective* (rotated) connector sides equal
+ * their raw catalog {@code PlanetDef#connectorSides} directly in those cases (e.g. {@code ABADDON}
+ * only ever has {@code EAST}/{@code WEST} open, never {@code NORTH}/{@code SOUTH}); {@code
+ * theNewPlanetsChosenPrintedAnchorSideDeterminesWhichForcedConnectionsOccur}'s second placement is
+ * the deliberate exception, where the newly-placed planet's own derived orientation is non-identity
+ * ({@code Side.EAST}) and every route endpoint installed on it must be converted back to its own
+ * printed frame accordingly.
  */
 class GalaxyPlacementDeciderTest {
 
@@ -78,7 +86,7 @@ class GalaxyPlacementDeciderTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(
-                        new Event.PlanetPlaced(PLAYER_1, ABADDON, Side.NORTH),
+                        new Event.PlanetPlaced(PLAYER_1, ABADDON),
                         new Event.BaseDecisionPending(PLAYER_1, ABADDON)),
                 decided.events());
     }
@@ -209,7 +217,7 @@ class GalaxyPlacementDeciderTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(
-                        new Event.PlanetPlaced(PLAYER_2, HELIOS, Side.NORTH),
+                        new Event.PlanetPlaced(PLAYER_2, HELIOS),
                         new Event.NavigationRouteCreated(
                                 new RouteId(0),
                                 new RouteEndpoint(ABADDON, Side.EAST),
@@ -309,7 +317,7 @@ class GalaxyPlacementDeciderTest {
                 .planet(ANTIGA_PRIME, 3) // (0,1) via ABADDON.NORTH... not printed, but background
                 .planet(HELIOS, 4) // (1,1) via ANTIGA_PRIME.EAST
                 .planet(TORUS, 4) // (1,0) via ABADDON.EAST
-                // Background routes only feed derivePositions/usedSides — decide never re-validates
+                // Background routes only feed derivePlacements/usedSides — decide never re-validates
                 // an already-placed route's own printed sides, only the attachment under test.
                 .route(new RouteId(0), new RouteEndpoint(ABADDON, Side.NORTH), new RouteEndpoint(ANTIGA_PRIME, Side.SOUTH))
                 .route(new RouteId(1), new RouteEndpoint(ANTIGA_PRIME, Side.EAST), new RouteEndpoint(HELIOS, Side.WEST))
@@ -351,7 +359,7 @@ class GalaxyPlacementDeciderTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(
-                        new Event.PlanetPlaced(PLAYER_2, TORUS, Side.NORTH),
+                        new Event.PlanetPlaced(PLAYER_2, TORUS),
                         new Event.NavigationRouteCreated(
                                 new RouteId(2),
                                 new RouteEndpoint(ANTIGA_PRIME, Side.WEST),
@@ -397,7 +405,7 @@ class GalaxyPlacementDeciderTest {
         DecideOutcome.Decided noForceDecided = assertInstanceOf(DecideOutcome.Decided.class, noForce);
         assertEquals(
                 List.of(
-                        new Event.PlanetPlaced(PLAYER_2, CHAU_SARA, Side.NORTH),
+                        new Event.PlanetPlaced(PLAYER_2, CHAU_SARA),
                         new Event.NavigationRouteCreated(
                                 new RouteId(2),
                                 new RouteEndpoint(HELIOS, Side.SOUTH),
@@ -411,17 +419,22 @@ class GalaxyPlacementDeciderTest {
         DecideOutcome forced = Decider.decide(state, CATALOG, new Command.PlacePlanet(PLAYER_2, CHAU_SARA,
                 Optional.of(new Command.PlacePlanet.Attachment(HELIOS, Side.SOUTH, Side.WEST))));
         DecideOutcome.Decided forcedDecided = assertInstanceOf(DecideOutcome.Decided.class, forced);
+        // Every route endpoint installed is a *printed* side (RouteEndpoint's post-v2 meaning):
+        // the anchor route's CHAU_SARA end is the player's own chosen newPlanetPrintedSide (WEST)
+        // verbatim, and the forced route's CHAU_SARA end is CHAU_SARA's *other* printed connector
+        // (NORTH) — its rotated-to-compass-EAST facing converted back to CHAU_SARA's own printed
+        // frame (orientation EAST), not the raw compass value a pre-correction reader might expect.
         assertEquals(
                 List.of(
-                        new Event.PlanetPlaced(PLAYER_2, CHAU_SARA, Side.EAST),
+                        new Event.PlanetPlaced(PLAYER_2, CHAU_SARA),
                         new Event.NavigationRouteCreated(
                                 new RouteId(2),
                                 new RouteEndpoint(HELIOS, Side.SOUTH),
-                                new RouteEndpoint(CHAU_SARA, Side.NORTH)),
+                                new RouteEndpoint(CHAU_SARA, Side.WEST)),
                         new Event.NavigationRouteCreated(
                                 new RouteId(3),
                                 new RouteEndpoint(TORUS, Side.WEST),
-                                new RouteEndpoint(CHAU_SARA, Side.EAST)),
+                                new RouteEndpoint(CHAU_SARA, Side.NORTH)),
                         new Event.BaseDecisionPending(PLAYER_2, CHAU_SARA)),
                 forcedDecided.events());
     }

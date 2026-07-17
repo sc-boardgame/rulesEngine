@@ -255,23 +255,26 @@ final class SetupDecider {
 
     /**
      * {@code RuleId.GAL_BG_030}/{@code RuleId.GAL_BG_040}/{@code RuleId.GAL_BG_050}/{@code
-     * RuleId.GAL_BG_060}/{@code RuleId.GAL_BG_070} (connector-side modeling corrected post-M6.5):
-     * {@code command.player()}, whose turn it currently is ({@code
-     * SetupQuery.currentPlanetPlacer}), places {@code command.planet()} — one of his two
-     * still-in-hand planets. {@code command.attachment()} must be empty for the game's very first
-     * placement and present for every one after it. When empty, the new planet gets a fixed
-     * reference {@code orientation} ({@code Side.NORTH}) — nothing constrains it yet, the same
-     * "arbitrary but harmless" spirit as {@code GalaxyPlacementQuery.derivePositions}' own
-     * lowest-{@code PlanetId} anchor. When present, both named sides must actually be printed
-     * connectors — {@code existingSide} on the existing planet's own rotated layout, {@code
-     * newPlanetPrintedSide} on the new planet's raw printed layout — and {@code existingSide}
-     * must not already be occupied; {@code orientation} is then derived from {@code
-     * newPlanetPrintedSide} landing on {@code existingSide}'s geometric opposite ({@code
-     * GalaxyPlacementQuery.orientationFor}), folding one {@code Event.NavigationRouteCreated} for
-     * the anchor itself plus one per {@code GAL-BG-060} forced extra connection the new planet's
-     * own rotated layout turns out to support. Also folds {@code Event.BaseDecisionPending}
-     * immediately after, unless {@code command.player()} already has a base from an earlier
-     * placement.
+     * RuleId.GAL_BG_060}/{@code RuleId.GAL_BG_070} (connector-side modeling corrected post-M6.5,
+     * then corrected again to derive orientation via {@code
+     * GalaxyPlacementQuery.derivePlacements} rather than store it): {@code command.player()},
+     * whose turn it currently is ({@code SetupQuery.currentPlanetPlacer}), places {@code
+     * command.planet()} — one of his two still-in-hand planets. {@code command.attachment()} must
+     * be empty for the game's very first placement and present for every one after it. {@code
+     * Event.PlanetPlaced} carries no orientation — there is nothing to compute or store, since it
+     * falls out automatically from {@code derivePlacements} the moment some later planet's route
+     * references it. When an attachment is present, both named sides must actually be printed
+     * connectors — {@code existingSide} on the existing planet's own rotated (derived) layout,
+     * {@code newPlanetPrintedSide} on the new planet's raw printed layout — and {@code
+     * existingSide} must not already be occupied; the new planet's orientation is derived purely
+     * locally (never stored) from {@code newPlanetPrintedSide} landing on {@code existingSide}'s
+     * geometric opposite ({@code GalaxyPlacementQuery.orientationFor}), used only to fold one
+     * {@code Event.NavigationRouteCreated} for the anchor itself plus one per {@code GAL-BG-060}
+     * forced extra connection the new planet's own rotated layout turns out to support — every
+     * route endpoint installed is a printed side ({@code GalaxyPlacementQuery.printedSideFor}
+     * converts back from the compass frame at the boundary). Also folds {@code
+     * Event.BaseDecisionPending} immediately after, unless {@code command.player()} already has a
+     * base from an earlier placement.
      */
     static Decider.DecideOutcome decidePlacePlanet(GameState state, Catalog catalog, Command.PlacePlanet command) {
         PVector<Frame> stack = state.flow().stack();
@@ -299,23 +302,26 @@ final class SetupDecider {
         }
 
         List<Event> events = new ArrayList<>();
+        events.add(new Event.PlanetPlaced(command.player(), command.planet()));
 
-        if (command.attachment().isEmpty()) {
-            events.add(new Event.PlanetPlaced(command.player(), command.planet(), Side.NORTH));
-        } else {
+        if (command.attachment().isPresent()) {
             Command.PlacePlanet.Attachment attachment = command.attachment().get();
-            if (!GalaxyPlacementQuery.placedPlanets(state).contains(attachment.existingPlanet())) {
+            Map<PlanetId, GalaxyPlacementQuery.Placement> placements = GalaxyPlacementQuery.derivePlacements(state);
+            GalaxyPlacementQuery.Placement existingPlacement = placements.get(attachment.existingPlanet());
+            if (existingPlacement == null) {
                 return new Decider.DecideOutcome.Refused(
                         new Rejection.PlanetNotYetPlaced(attachment.existingPlanet(), RuleId.GAL_BG_050));
             }
             PlanetDef existingDef = catalog.planets().get(new PlanetDefId(attachment.existingPlanet().name()));
-            Side existingOrientation = state.planets().get(attachment.existingPlanet()).orientation().orElseThrow();
-            Set<Side> existingEffectiveSides = GalaxyPlacementQuery.effectiveConnectorSides(existingDef, existingOrientation);
+            Set<Side> existingEffectiveSides =
+                    GalaxyPlacementQuery.effectiveConnectorSides(existingDef, existingPlacement.orientation());
             if (!existingEffectiveSides.contains(attachment.existingSide())) {
                 return new Decider.DecideOutcome.Refused(new Rejection.ConnectorSideNotPrinted(
                         attachment.existingPlanet(), attachment.existingSide(), RuleId.GAL_BG_050));
             }
-            if (GalaxyPlacementQuery.usedSides(state, attachment.existingPlanet()).contains(attachment.existingSide())) {
+            Side existingSidePrinted =
+                    GalaxyPlacementQuery.printedSideFor(attachment.existingSide(), existingPlacement.orientation());
+            if (GalaxyPlacementQuery.usedSides(state, attachment.existingPlanet()).contains(existingSidePrinted)) {
                 return new Decider.DecideOutcome.Refused(new Rejection.ConnectorSideOccupied(
                         attachment.existingPlanet(), attachment.existingSide(), RuleId.GAL_BG_050));
             }
@@ -324,29 +330,33 @@ final class SetupDecider {
                 return new Decider.DecideOutcome.Refused(new Rejection.ConnectorSideNotPrinted(
                         command.planet(), attachment.newPlanetPrintedSide(), RuleId.GAL_BG_050));
             }
-            Map<PlanetId, GridCoordinate> positions = GalaxyPlacementQuery.derivePositions(state);
             GridCoordinate targetPosition =
-                    GalaxyPlacementQuery.translate(positions.get(attachment.existingPlanet()), attachment.existingSide());
-            if (positions.containsValue(targetPosition)) {
+                    GalaxyPlacementQuery.translate(existingPlacement.position(), attachment.existingSide());
+            boolean occupied = placements.values().stream().anyMatch(p -> p.position().equals(targetPosition));
+            if (occupied) {
                 return new Decider.DecideOutcome.Refused(new Rejection.TargetPositionOccupied(RuleId.GAL_BG_050));
             }
-            Side newPlanetAnchorSide = GalaxyPlacementQuery.opposite(attachment.existingSide());
-            Side orientation = GalaxyPlacementQuery.orientationFor(attachment.newPlanetPrintedSide(), newPlanetAnchorSide);
-            Set<Side> newPlanetEffectiveSides = GalaxyPlacementQuery.effectiveConnectorSides(newPlanetDef, orientation);
+            Side newPlanetAnchorCompassSide = GalaxyPlacementQuery.opposite(attachment.existingSide());
+            Side newPlanetOrientation =
+                    GalaxyPlacementQuery.orientationFor(attachment.newPlanetPrintedSide(), newPlanetAnchorCompassSide);
+            Set<Side> newPlanetEffectiveSides = GalaxyPlacementQuery.effectiveConnectorSides(newPlanetDef, newPlanetOrientation);
             List<GalaxyPlacementQuery.ForcedConnection> forced = GalaxyPlacementQuery.forcedConnections(
                     state, catalog, targetPosition, attachment.existingPlanet(), newPlanetEffectiveSides);
 
-            events.add(new Event.PlanetPlaced(command.player(), command.planet(), orientation));
             int nextIndex = nextRouteIndex(state);
             events.add(new Event.NavigationRouteCreated(
                     new RouteId(nextIndex++),
-                    new RouteEndpoint(attachment.existingPlanet(), attachment.existingSide()),
-                    new RouteEndpoint(command.planet(), newPlanetAnchorSide)));
+                    new RouteEndpoint(attachment.existingPlanet(), existingSidePrinted),
+                    new RouteEndpoint(command.planet(), attachment.newPlanetPrintedSide())));
             for (GalaxyPlacementQuery.ForcedConnection connection : forced) {
+                Side neighborOrientation = placements.get(connection.neighbor()).orientation();
+                Side neighborSidePrinted = GalaxyPlacementQuery.printedSideFor(connection.neighborSide(), neighborOrientation);
+                Side newPlanetSidePrinted =
+                        GalaxyPlacementQuery.printedSideFor(connection.newPlanetCompassSide(), newPlanetOrientation);
                 events.add(new Event.NavigationRouteCreated(
                         new RouteId(nextIndex++),
-                        new RouteEndpoint(connection.neighbor(), connection.neighborSide()),
-                        new RouteEndpoint(command.planet(), connection.newPlanetCompassSide())));
+                        new RouteEndpoint(connection.neighbor(), neighborSidePrinted),
+                        new RouteEndpoint(command.planet(), newPlanetSidePrinted)));
             }
         }
 

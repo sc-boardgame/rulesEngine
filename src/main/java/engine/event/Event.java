@@ -4,7 +4,6 @@ import engine.catalog.BuildingDefId;
 import engine.catalog.Faction;
 import engine.catalog.ModuleDefId;
 import engine.catalog.PlanetDefId;
-import engine.catalog.Side;
 import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.state.BaseId;
 import engine.state.BuildStep;
@@ -664,21 +663,18 @@ public sealed interface Event {
      * {@code RuleId.GAL_BG_030}/{@code RuleId.GAL_BG_040}/{@code RuleId.GAL_BG_070}: {@code
      * player} placed {@code planet} on the table via {@code Command.PlacePlanet} — the very first
      * placement of the game (round 1's center planet) or a later one (either round). {@code
-     * orientation} (added post-M6.5's connector-side correction) is how far {@code planet}'s
-     * printed reference layout has been rotated onto the galaxy's compass frame — {@code decide}
-     * always computes it (a fixed {@code Side.NORTH} for the very first placement, since nothing
-     * yet constrains it; otherwise derived from {@code Command.PlacePlanet.Attachment
-     * #newPlanetPrintedSide} via {@code engine.query.GalaxyPlacementQuery#orientationFor}) — never
-     * re-derived by {@code Applier}, which only installs it onto {@code Planet#orientation}.
-     * {@code Applier} also clears {@code planet}'s {@code Planet.inPlayerHand} back to empty — a
-     * placed planet belongs to no one, the same "never minted/owned beyond what's real" discipline
-     * every other Setup entity already follows. Always the leading event of the command's own
+     * Applier} clears {@code planet}'s {@code Planet.inPlayerHand} back to empty — a placed planet
+     * belongs to no one, the same "never minted/owned beyond what's real" discipline every other
+     * Setup entity already follows. The planet's orientation is deliberately not carried here: like
+     * position, it's fully derivable from the routes that connect it ({@code
+     * engine.query.GalaxyPlacementQuery#derivePlacements}), so there is nothing for {@code decide}
+     * to compute or {@code Applier} to install. Always the leading event of the command's own
      * result; zero or more {@link NavigationRouteCreated} follow in the same command (none only
      * for the game's very first placement, which has nothing yet to connect to). The view
-     * projector treats this as fully public — physically placing and orienting a planet tile on
-     * the table is an open act.
+     * projector treats this as fully public — physically placing a planet tile on the table is an
+     * open act.
      */
-    record PlanetPlaced(PlayerId player, PlanetId planet, Side orientation) implements Event {
+    record PlanetPlaced(PlayerId player, PlanetId planet) implements Event {
     }
 
     /**
@@ -688,10 +684,11 @@ public sealed interface Event {
      * connections {@code decide} detected (both fold through this same event shape, since a client
      * doesn't need to distinguish the two once the route exists). {@code decide} mints {@code
      * route}'s id (the next unused index, docs/architecture.md §4 principle 2 as already extended
-     * for build-time ids) and both endpoints' sides — a new planet's own side is always the
-     * geometric opposite of whichever side it connects through, under the engine's fixed
-     * direction-vector convention ({@code engine.query.GalaxyPlacementQuery}), so {@code Applier}
-     * never re-derives it. {@code Applier} installs a fresh {@code
+     * for build-time ids) and both endpoints' sides — each a *printed* (planet-local) connector
+     * side ({@code RouteEndpoint#side}), computed via {@code
+     * engine.query.GalaxyPlacementQuery#derivePlacements} plus the {@code compassSide}/{@code
+     * orientationFor}/{@code printedSideFor} rotation helpers, never re-derived by {@code Applier},
+     * which only installs them verbatim. {@code Applier} installs a fresh {@code
      * NavigationRoute.NormalRoute(route, a, b)}. Fully public — a navigation route appearing on
      * the table is always visible.
      */
