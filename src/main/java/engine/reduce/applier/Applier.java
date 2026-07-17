@@ -101,6 +101,7 @@ public final class Applier {
             case Event.FirstPlayerPassed passed -> RegroupingApplier.applyFirstPlayerPassed(state, passed);
             case Event.PlanningPhaseBegan began -> RegroupingApplier.applyPlanningPhaseBegan(state, began);
             case Event.PlayerEliminated eliminated -> applyPlayerEliminated(state, eliminated);
+            case Event.SetupStepAdvanced advanced -> SetupApplier.applySetupStepAdvanced(state, advanced);
         };
     }
 

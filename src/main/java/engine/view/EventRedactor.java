@@ -38,7 +38,8 @@ import org.pcollections.HashTreePSet;
  * pile, the first-player token passing, and a new round's Planning Phase beginning are all always
  * public, the same treatment every other physically-visible or phase-transition event above gets.
  * Nor does M5.7's {@code PlayerEliminated} — having no bases or units left is a board fact every
- * viewer can already see for himself.
+ * viewer can already see for himself. Nor does M6.2's {@code SetupStepAdvanced} — a step cursor
+ * advancing is always public, the same treatment {@code RegroupingStepAdvanced} already gets.
  */
 public final class EventRedactor {
 
@@ -105,6 +106,7 @@ public final class EventRedactor {
             case Event.PlanningPhaseBegan began -> new RedactedEvent.PlanningPhaseBegan(
                     began.firstPlayer(), began.pending());
             case Event.PlayerEliminated eliminated -> new RedactedEvent.PlayerEliminated(eliminated.player());
+            case Event.SetupStepAdvanced advanced -> new RedactedEvent.SetupStepAdvanced(advanced.step());
         };
     }
 }

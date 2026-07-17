@@ -15,6 +15,7 @@ import engine.state.PlayerId;
 import engine.state.RegroupingStep;
 import engine.state.ResourceCardId;
 import engine.state.RouteId;
+import engine.state.SetupStep;
 import engine.state.TransportId;
 import engine.state.UnitId;
 import engine.state.VictoryKind;
@@ -216,5 +217,9 @@ public sealed interface RedactedEvent {
 
     /** {@code WIN-BG-090}: a player having no bases or units left on the board is always public. */
     record PlayerEliminated(PlayerId player) implements RedactedEvent {
+    }
+
+    /** {@code SET-BG-*}/{@code GAL-BG-*}: the Setup Phase's step cursor advancing is always public. */
+    record SetupStepAdvanced(SetupStep step) implements RedactedEvent {
     }
 }

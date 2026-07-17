@@ -31,6 +31,7 @@ import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.RegroupingStep;
 import engine.state.ResourceCardId;
+import engine.state.Ruleset;
 import engine.state.UnitId;
 import engine.state.WorkerPool;
 import java.io.ByteArrayInputStream;
@@ -822,6 +823,25 @@ class EngineTest {
                 "Tassadar's forced draw was filed face-down");
         assertFalse(next.orders().containsKey(kerriganMobilize), "the one real execution actually returned its token");
         assertEquals(3, next.orders().size(), "Raynor's and Tassadar's buried orders are untouched by the cascade");
+    }
+
+    /**
+     * {@code GameState.newGame} (M6.2): a freshly bootstrapped, still content-free {@code
+     * Frame.SetupFrame} state offers no legal commands yet (no {@code Command} shape is wired to
+     * it until M6.3+) and doesn't crash {@code viewFor} either — the exit criterion's "something
+     * sane (even if empty/stubbed)" bar.
+     */
+    @Test
+    void legalCommandsAndViewForAreSaneAgainstAFreshlyBootstrappedGame() {
+        PlayerId player1 = new PlayerId("player1");
+        PlayerId player2 = new PlayerId("player2");
+        GameState state = GameState.newGame(
+                TreePVector.from(List.of(player1, player2)), new Ruleset(false, HashTreePSet.empty()), 1L);
+
+        List<Command> offered = engine.legalCommands(state, player1);
+
+        assertTrue(offered.isEmpty());
+        assertEquals(player1, engine.viewFor(state, player1).player());
     }
 
     private static List<PlayerId> ownersOf(GameState state, PlanetId planet) {

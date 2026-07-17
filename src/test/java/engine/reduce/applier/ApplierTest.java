@@ -32,6 +32,7 @@ import engine.state.Player;
 import engine.state.RegroupingStep;
 import engine.state.ResourceCardId;
 import engine.state.RouteId;
+import engine.state.SetupStep;
 import engine.state.Transport;
 import engine.state.TransportId;
 import engine.state.Unit;
@@ -803,5 +804,21 @@ class ApplierTest {
         assertEquals(1, next.flow().stack().size());
         Frame.PlanningFrame frame = assertInstanceOf(Frame.PlanningFrame.class, next.flow().stack().get(0));
         assertEquals(pending, frame.pending());
+    }
+
+    /** {@code SET-BG-*}/{@code GAL-BG-*}: replaces the open frame's {@code step}, mirrors {@code regroupingStepAdvancedReplacesTheFramesStep}. */
+    @Test
+    void setupStepAdvancedReplacesTheFramesStep() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .stack(new Frame.SetupFrame(SetupStep.DETERMINE_FIRST_PLAYER))
+                .build();
+
+        GameState next = Applier.apply(state, new Event.SetupStepAdvanced(SetupStep.CHOOSE_FACTIONS));
+
+        assertEquals(1, next.flow().stack().size());
+        Frame.SetupFrame setupFrame = assertInstanceOf(Frame.SetupFrame.class, next.flow().stack().get(0));
+        assertEquals(SetupStep.CHOOSE_FACTIONS, setupFrame.step());
     }
 }

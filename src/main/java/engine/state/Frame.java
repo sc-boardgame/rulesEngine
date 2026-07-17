@@ -13,6 +13,24 @@ import org.pcollections.PVector;
  */
 public sealed interface Frame extends Serializable {
 
+    /**
+     * {@code SET-BG-*}/{@code GAL-BG-*}'s monotonic ten-step cursor (docs/plans/m6-setup-galaxy-plan.md's
+     * M6.2) — mirrors {@code RegroupingFrame}'s own "current step" role exactly: {@code step}
+     * starts at {@link SetupStep#DETERMINE_FIRST_PLAYER} and only ever advances forward
+     * ({@code Event.SetupStepAdvanced}), never back. The very first frame any game's flow stack
+     * ever holds — pushed directly by {@code GameState.newGame}'s bootstrap factory, not by any
+     * {@code decide}-side phase-transition event, since a brand-new game has no prior phase to
+     * transition from. No {@code player} field, the same reasoning {@code RegroupingFrame} gives:
+     * several steps (1, 3, 4, ...) are nobody's individual turn at all, and the steps that
+     * genuinely are a turn cycle (2, 5–8) derive whose turn it is from {@code Flow.turnOrder}/
+     * {@code Flow.firstPlayer} plus who has already acted this step, never a stored cursor here.
+     * Content-free at M6.2: nothing yet decides to emit {@code Event.SetupStepAdvanced} (every
+     * step is currently a stub with no automatic advance), the same "skeleton before content"
+     * shape {@code RegroupingFrame} had the instant M5.2 landed it — M6.3–M6.8 fill each step in.
+     */
+    record SetupFrame(SetupStep step) implements Frame {
+    }
+
     /** {@code PLAN-BG-020}'s flat, repeating cycle of whose turn is next. */
     record PlanningFrame(PVector<PlayerId> pending) implements Frame {
     }

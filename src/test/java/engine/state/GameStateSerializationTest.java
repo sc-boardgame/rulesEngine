@@ -9,7 +9,11 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.pcollections.HashTreePSet;
+import org.pcollections.PVector;
+import org.pcollections.TreePVector;
 
 /**
  * M1 exit criterion (docs/implementation-plan.md): a realistic two-player mid-game state can be built
@@ -82,6 +86,19 @@ class GameStateSerializationTest {
         assertNotSame(original, restored);
         assertEquals(original, restored);
         assertTrue(restored.players().get(GameStateFixtures.KERRIGAN).eliminated());
+    }
+
+    /** {@code Frame.SetupFrame} / {@code GameState.newGame} (M6.2): every new state shape gets this treatment. */
+    @Test
+    void freshlyBootstrappedGameRoundTripsThroughSerialization() {
+        PVector<PlayerId> players = TreePVector.from(
+                List.of(new PlayerId("player1"), new PlayerId("player2"), new PlayerId("player3")));
+        GameState original = GameState.newGame(players, new Ruleset(false, HashTreePSet.empty()), 42L);
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
     }
 
     @Test

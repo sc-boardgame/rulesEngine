@@ -16,6 +16,7 @@ import engine.state.RegroupingStep;
 import engine.state.ResourceCardId;
 import engine.state.Rng;
 import engine.state.RouteId;
+import engine.state.SetupStep;
 import engine.state.TransportId;
 import engine.state.UnitId;
 import engine.state.VictoryKind;
@@ -529,5 +530,19 @@ public sealed interface Event {
      * left is always publicly observable.
      */
     record PlayerEliminated(PlayerId player) implements Event {
+    }
+
+    /**
+     * The open {@code Frame.SetupFrame} advances to {@code step}, the next of {@code SET-BG-*}/
+     * {@code GAL-BG-*}'s ten fixed Setup steps ({@code decide} computes which; {@code Applier}
+     * only ever installs it) — mirrors {@link RegroupingStepAdvanced}'s shape exactly, minus an
+     * owning player, for the same reason: no step of Setup belongs to any one player's cursor.
+     * Content-free at M6.2 (docs/plans/m6-setup-galaxy-plan.md): nothing yet decides to emit this —
+     * the event/fold shape is ready for M6.3's first real auto-cascade (Steps 1/3) and every later
+     * sub-milestone to produce it for real. The view projector redacts this to {@code
+     * RedactedEvent.SetupStepAdvanced(step)} for every viewer — always public, the same treatment
+     * {@link RegroupingStepAdvanced} gets.
+     */
+    record SetupStepAdvanced(SetupStep step) implements Event {
     }
 }

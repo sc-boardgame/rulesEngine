@@ -33,7 +33,7 @@ the relevant section (e.g. "`docs/architecture.md §5`") rather than inventing a
 
 ## Current status
 
-**M0–M5 done. M6.1 done; M6.2 next.**
+**M0–M5 done. M6.1–M6.2 done; M6.3 next.**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
@@ -365,6 +365,32 @@ continuous elimination are all in place. M6 (Setup & Galaxy) is next.**
   .CATALOG_SCHEMA_VERSION` bumped 10→11 for `Catalog`'s new fields and `EventCardDef.printedName`;
   golden file regenerated. No `Frame`/`Command`/`Event` changes — schema and content only, per
   M6.1's own scope.
+
+- **M6.2** — `SetupFrame` skeleton & the bootstrap factory (`docs/plans/m6-setup-galaxy-plan.md`'s
+  M6.2), content-free — mirrors `RegroupingFrame`'s own M5.2 shape the instant its skeleton
+  milestone landed: a new `SetupStep` enum (ten fixed steps in rulebook order; `SET-BG-030`/`040`/
+  `GAL-BG-130` get no cursor value of their own, folded into whichever adjacent step needs the
+  fact), `Frame.SetupFrame(SetupStep step)`, and `Event.SetupStepAdvanced` with its `Applier` fold
+  (a new `SetupApplier` sibling, mirroring `PlanningApplier`/`ExecutionApplier`/`BuildApplier`/
+  `RegroupingApplier`) — ready for M6.3+ to produce the event for real, nothing decides it yet.
+  `GameState.newGame(PVector<PlayerId> players, Ruleset ruleset, long seed)` is the new bootstrap
+  factory (Finding 1/Decision 4): a pure static factory living directly on `GameState` (mirroring
+  `Rng.seeded`'s own precedent), not inside `Decider`/`Applier` since it evaluates no rule, and
+  deliberately *not* threading a `Catalog` parameter — M6.2 needs none, and adding an unused one
+  would also have made `GameState` depend on `engine.catalog`, breaking `docs/architecture.md §10`'s
+  "entities never depend on anything." Resolves the M6.2 plan's own open question — "no faction yet:
+  `Optional`? or a sentinel?" — a third way: `Player.faction` stays the plain, always-present field
+  M6.1 shipped, and a seat with no chosen faction simply has no `Player` entry in `GameState.players()`
+  at all yet, the same "never minted until real" discipline `GAL-BG-020`'s undrawn planets already
+  follow; `Command.ChooseFaction` (M6.3) will *create* each player's `Player` entity for the first
+  time, not update a partial one. Every other collection starts empty (no planet/unit/base/route/
+  Resource card/Event card has been minted), `round=1`, `firstPlayer=players.get(0)` (a placeholder
+  `SET-BG-010` corrects for real in M6.3), `turnOrder=players`, stack opens on
+  `SetupFrame(DETERMINE_FIRST_PLAYER)`. No command exists yet for any Setup step, so
+  `Engine.legalCommands`/`viewFor` are already sane against a freshly bootstrapped game with zero
+  new wiring — every existing phase-specific `decide` branch checks its own frame shape first and
+  refuses otherwise, verified directly rather than assumed. No `RuleId` citations this milestone —
+  schema/skeleton only, the same bar M5.2 set for `RegroupingFrame`.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

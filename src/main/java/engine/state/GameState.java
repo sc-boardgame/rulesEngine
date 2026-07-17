@@ -1,8 +1,10 @@
 package engine.state;
 
 import java.io.Serializable;
+import org.pcollections.HashTreePMap;
 import org.pcollections.PMap;
 import org.pcollections.PVector;
+import org.pcollections.TreePVector;
 
 /**
  * The whole game state: flat at the top level (no {@code Entities} wrapper — see below),
@@ -37,4 +39,47 @@ public record GameState(
         PMap<EventCardId, EventCard> eventCards,
         PVector<EventCardId> eventDeck
 ) implements Serializable {
+
+    /**
+     * The one way a brand-new game's very first {@link GameState} comes into existence for real
+     * client use (docs/plans/m6-setup-galaxy-plan.md's Finding 1/Decision 4) — the production
+     * analogue of {@code engine.state.GameStateBuilder}'s test-only fixture-building role.
+     * Evaluates no rule at all — {@code players}' seating order, {@code ruleset}, and {@code seed}
+     * are exactly what the caller hands in — so this lives here as a pure factory outside {@code
+     * Decider}/{@code Applier}, not a {@code decide}/{@code apply} concern, the same way {@link
+     * Rng#seeded} is a pure factory rather than a reducer step.
+     *
+     * <p>Nothing has been minted yet: no {@code Player} (not even {@code SET-BG-020}'s faction
+     * choice — a seat with no {@code Player} entry at all reads as "hasn't chosen yet," the same
+     * "never minted until real" discipline {@code GAL-BG-020}'s undrawn planets already follow, so
+     * {@code Player.faction} stays a plain, always-present field rather than an {@code Optional}
+     * one), no planet, unit, base, route, Resource card, or Event card. {@code firstPlayer} is
+     * seeded to {@code players.get(0)} — a placeholder immediately corrected once {@code
+     * SET-BG-010}'s real random determination fires (M6.3) — and {@code round} starts at 1, the
+     * same convention every other phase-opening event already uses. The flow stack opens on
+     * {@code Frame.SetupFrame} at its very first step, ready for {@code Engine.reduce} to drive
+     * the rest of Setup through ordinary commands.
+     */
+    public static GameState newGame(PVector<PlayerId> players, Ruleset ruleset, long seed) {
+        if (players.isEmpty()) {
+            throw new IllegalArgumentException("newGame requires at least one player");
+        }
+        PVector<Frame> stack = TreePVector.<Frame>empty().plus(new Frame.SetupFrame(SetupStep.DETERMINE_FIRST_PLAYER));
+        Flow flow = new Flow(1, players.get(0), players, stack);
+        return new GameState(
+                flow,
+                Rng.seeded(seed),
+                ruleset,
+                HashTreePMap.empty(),
+                HashTreePMap.empty(),
+                HashTreePMap.empty(),
+                HashTreePMap.empty(),
+                HashTreePMap.empty(),
+                HashTreePMap.empty(),
+                HashTreePMap.empty(),
+                HashTreePMap.empty(),
+                HashTreePMap.empty(),
+                HashTreePMap.empty(),
+                TreePVector.empty());
+    }
 }
