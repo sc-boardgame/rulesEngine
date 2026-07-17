@@ -425,8 +425,8 @@ it into the id rather than a separate lookup means the view projector hides it f
 `RedactedOrder` nor `EventRedactor` ever destructures `OrderId` beyond `.owner()`, so a viewer who
 never sees `type` never sees `special` either, with no additional redaction code. There's also no
 printed connector layout on `Planet` (that's catalog data, `PlanetDef#connectorSides` — see
-below); `Planet` does carry its chosen `orientation`, though, since that one placement fact isn't
-derivable the way the layout itself is.
+below); nor does `Planet` carry a chosen orientation — like position, it's fully derivable from
+`GameState.routes()` (see below).
 
 *How many* tokens of each `(type, special)` pile a player owns, though, is a printed fact
 identical across every faction — two normal tokens each of Build/Mobilize/Research, plus one
@@ -468,8 +468,7 @@ have to resurrect `Order` from scratch to make room for it.
 public record Planet(
     PlanetId id,
     Optional<PlayerId> inPlayerHand,
-    List<Depletion> depletion,
-    Optional<Side> orientation
+    List<Depletion> depletion
 ) {}
 
 public enum Depletion { NONE, PARTIALLY_DEPLETED, FULLY_DEPLETED }
@@ -478,6 +477,10 @@ public enum Depletion { NONE, PARTIALLY_DEPLETED, FULLY_DEPLETED }
 // there (Player.faction references it the same one-directional way).
 public enum Side { NORTH, EAST, SOUTH, WEST }
 
+// side is the *printed* connector side of `planet` this route uses (a PlanetDef#connectorSides
+// member, in that planet's own reference frame) — not a compass/galaxy-frame direction. Because
+// it's planet-local, a route directly and unambiguously pins the rotation between the two planets
+// it connects; see GalaxyPlacementQuery#derivePlacements below.
 public record RouteEndpoint(PlanetId planet, Side side) {}
 
 public sealed interface NavigationRoute {
@@ -496,13 +499,16 @@ calls out.
 A planet's printed connector layout (which sides physically have a route connector at all) is
 catalog data, `engine.catalog.PlanetDef#connectorSides` — a fixed pattern, not a bare count
 (corrected post-M6.5: see "Standalone fix ... planet connector sides" in `CLAUDE.md`). `Planet`
-itself stays free of that printed layout, per principle 4 exactly as before. But `orientation` is
-a genuinely different kind of fact: `GAL-BG-050`'s "any position/orientation" lets the placing
-player choose how the printed layout is rotated onto the galaxy's fixed compass frame (`Side`'s
-declared order, used as a bookkeeping cycle by `engine.query.GalaxyPlacementQuery`), and that
-choice cannot be recovered from `routes()` alone — an open-but-still-unused printed connector
-leaves no route behind to read the rotation back from. So `orientation` is the one placement fact
-that genuinely is stored, `Optional` for the same reason `inPlayerHand` is (empty until placed).
+itself stays free of that printed layout, per principle 4 exactly as before. `GAL-BG-050`'s "any
+position/orientation" lets the placing player choose how the printed layout is rotated onto the
+galaxy's fixed compass frame (`Side`'s declared order, used as a bookkeeping cycle by
+`engine.query.GalaxyPlacementQuery`) — but that choice is *not* stored either, once
+`RouteEndpoint#side` is understood as each planet's own printed (not compass) connector side: a
+route directly and unambiguously pins the relative rotation between the two planets it connects,
+so a placed planet's orientation is recoverable from `routes()` the same BFS walk that already
+recovers position (`GalaxyPlacementQuery.Placement`/`#derivePlacements`, corrected a second time
+post-M6.5 — see `CLAUDE.md`'s "Standalone fix ... derive planet orientation from routes" entry).
+Nothing about a placed planet's rotation needs storing on `Planet` at all.
 
 `inPlayerHand` is `Optional` because it's genuinely nullable: a drawn-but-not-yet-placed planet
 is held by exactly one player during the two-round placement dance (`GAL-BG-010`…`070`), but
@@ -918,9 +924,9 @@ Dependency direction: `reduce` depends on `rules`, `query`, `effect`, and `catal
 depends on nothing (not even `state`) but is depended on by everything that needs a printed fact
 — including `state`/`command`/`event` themselves, one-directionally, wherever an entity needs a
 bare catalog-defined *vocabulary* value rather than a lookup: `Player.faction: Faction` and
-`Planet.orientation`/`RouteEndpoint.side: Side` are both this shape (`Faction`/`Side` are
-enums with no behavior of their own, the same category of "printed fact" a unit's `UnitDefId`
-would resolve through the catalog to find — these two just need no resolution at all). This is
+`RouteEndpoint.side: Side` are both this shape (`Faction`/`Side` are enums with no behavior of
+their own, the same category of "printed fact" a unit's `UnitDefId` would resolve through the
+catalog to find — these two just need no resolution at all). This is
 narrower than "entities never depend on anything" reads in isolation: no entity holds a catalog
 *record* or looks anything up through `Catalog`, only these bare enum values. Within `reduce`,
 the dependency runs one way only: `reduce.decider` depends on `reduce.applier` (`Decider`'s

@@ -221,11 +221,20 @@ open connector slots left to cover every route (intentional + forced) it would c
 > anchors the route is a real rotation with real consequences for `GAL-BG-060`'s forced
 > connections — not a fungible slot count. Revisited explicitly with the user (not a silent
 > reversal of Decision 6): `PlanetDef` now stores `connectorSides: Set<Side>` (the real printed
-> layout, sourced from `docs/data/planets.csv`'s per-side columns) instead of a bare count, and
-> `Planet` gained the one placement fact that genuinely can't be derived — `orientation` — since
-> unlike position, an unused printed connector's rotation leaves no route behind to recover it
-> from. `Command.PlacePlanet.Attachment` gained `newPlanetPrintedSide` to make that rotation
-> choice explicit. See `CLAUDE.md` for the full account.
+> layout, sourced from `docs/data/planets.csv`'s per-side columns) instead of a bare count.
+> `Command.PlacePlanet.Attachment` gained `newPlanetPrintedSide` to make the rotation choice
+> explicit. A first pass at this fix also gave `Planet` a new stored `orientation: Optional<Side>`
+> field, reasoning that a placed planet's rotation — unlike its position — can't be recovered from
+> `routes()` once an unused printed connector leaves no route behind to read it from.
+>
+> **Corrected a second time**, caught in review: that reasoning was wrong. `RouteEndpoint#side`
+> only needed reinterpreting — as the *printed* (planet-local) connector side a route uses, not a
+> compass/galaxy-frame direction — for a route to directly and unambiguously pin the relative
+> rotation between the two planets it connects. Under that reading, orientation turns out to be
+> exactly as derivable as position, via the same BFS walk (`GalaxyPlacementQuery.Placement`/
+> `#derivePlacements`, replacing the old position-only `#derivePositions`). Nothing about a placed
+> planet's rotation is stored on `Planet` after all — see `CLAUDE.md` for the full two-pass
+> account.
 
 ### Finding 4 — the catalog has almost none of the content M6 needs, by design (M1's own stub)
 
@@ -298,9 +307,14 @@ Confirmed with the user before any code was written; do not re-litigate without 
    correct as-is — real planets always have this shape (a subset of the 4 possible connectors).
    **Revisited post-M6.5** (see the correction note after Finding 3, above): position itself
    stays unstored exactly as decided here, but "a subset of the 4 possible connectors" turned
-   out to still need storing *which* subset (`PlanetDef.connectorSides`, catalog data) and, once
-   placed, *how it's rotated* (`Planet.orientation`, the one new genuinely-stored state fact) —
-   a bare count was not enough to make `GAL-BG-060`'s forced connections correct.
+   out to still need storing *which* subset (`PlanetDef.connectorSides`, catalog data). A first
+   pass also added a stored `Planet.orientation`, reasoning a placed planet's rotation couldn't be
+   recovered the way position could — **corrected again**, in review: once `RouteEndpoint#side` is
+   read as each planet's own *printed* connector side rather than a compass direction, orientation
+   turns out to be exactly as derivable as position, via the same BFS walk. So "no stored galaxy
+   position" now reads more generally as "no stored galaxy placement" — neither position nor
+   orientation is ever stored on `Planet`, both recovered together by
+   `GalaxyPlacementQuery#derivePlacements`.
 7. **Faction choice is explicit-only.** `SET-BG-020`'s "or randomly determines" fallback is not
    modeled as a distinct command — a client wanting a random assignment rolls it client-side and
    sends the same explicit `Command.ChooseFaction`, the same way `legalCommands` already

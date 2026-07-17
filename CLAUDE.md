@@ -619,24 +619,16 @@ made `catalog`↔`state` a genuine two-way package cycle once `Player.faction: F
 already established the opposite one-way edge; `state`/`command`/`event` now reference
 `engine.catalog.Side` the same one-directional way `Player` already references `Faction` — a bare
 enum value, never a catalog lookup (docs/architecture.md §10 corrected to state this precedent
-explicitly rather than leaving "entities never depend on anything" a dead letter).
-`engine.state.Planet` gains `orientation: Optional<Side>` — empty while a planet sits in a hand,
-set the instant it's placed — the one placement fact `GAL-BG-050`'s orientation choice produces
-that genuinely cannot be derived from `routes()` the way position can (an open-but-unused printed
-connector leaves no route behind to read the rotation back from). New rotation math lives in
-`GalaxyPlacementQuery`: `compassSide`/`orientationFor` (exact inverses, a fixed bookkeeping
-convention over `Side`'s declared order, not a claim about real-world spin) and
+explicitly rather than leaving "entities never depend on anything" a dead letter). New rotation
+math lives in `GalaxyPlacementQuery`: `compassSide`/`orientationFor` (exact inverses, a fixed
+bookkeeping convention over `Side`'s declared order, not a claim about real-world spin) and
 `effectiveConnectorSides` (a `PlanetDef`'s printed layout rotated into compass terms); `openSides`
 replaces `openConnectorSlots`'s bare `int` with the actual `Set<Side>`, the natural shape for
 M6.6's still-unbuilt z-axis placement to consume later. `Command.PlacePlanet.Attachment` gains
 `newPlanetPrintedSide: Side` — which of the new planet's own printed connectors the player names
 as the anchor, `GAL-BG-050`'s orientation choice made explicit — and `forcedConnections` gains a
 parameter for the new planet's effective (rotated) sides, filtering its candidate loop to only
-those instead of trying all four unconditionally (the bug fix). `Event.PlanetPlaced` gains
-`orientation: Side`, always computed by `decide` (a fixed `Side.NORTH` for the game's very first
-placement, since nothing yet constrains it — the same "arbitrary but harmless" spirit
-`derivePositions`' own arbitrary BFS anchor already has; otherwise derived from
-`newPlanetPrintedSide` via `orientationFor`) and only installed by `Applier`, never re-derived.
+those instead of trying all four unconditionally (the bug fix).
 
 `Rejection.InsufficientConnectorSlots` (a `needed > connectorSlotCount` aggregate check) is
 retired outright, not just renamed — once every side is validated individually there's no
@@ -651,6 +643,15 @@ brute-force-and-let-`decide`-filter style already used there. `CatalogExporter
 `"connectorSides"`, an array) with the golden file regenerated — no exporter code changed, since
 its reflection walk already handled `Set`/enum fields generically.
 
+This first pass also gave `engine.state.Planet` a new stored `orientation: Optional<Side>` field
+— empty while a planet sits in a hand, set the instant it's placed — reasoned at the time as the
+one placement fact `GAL-BG-050`'s orientation choice produces that genuinely cannot be derived
+from `routes()` the way position can (an open-but-unused printed connector leaves no route behind
+to read the rotation back from); `Event.PlanetPlaced` correspondingly gained an `orientation: Side`
+component, computed by `decide` and installed verbatim by `Applier`. **This was wrong** — caught
+in review and corrected for good in the very next standalone fix, below; do not resurrect either
+field.
+
 Layered tests per the standing convention: `GalaxyPlacementQueryTest` gained direct coverage for
 `compassSide`/`orientationFor` (round-trip inverses) and `effectiveConnectorSides` (rotating an
 asymmetric planet's layout through all four orientations), plus a test proving a forced connection
@@ -661,14 +662,72 @@ neighbor sits right there — the bug this fix closes, isolated at the query lev
 insufficient-connector-slots test replaced by two `ConnectorSideNotPrinted` fixtures (existing
 planet's side unprinted; new planet's side unprinted), and a new rotation-matters fixture proves
 the same target position and intentional anchor produce two different forced-connection outcomes
-depending solely on which of the new planet's printed sides is chosen as the anchor.
-`ApplierTest`/`EventRedactorTest` gained fold/redaction coverage for `Planet.orientation`/
-`Event.PlanetPlaced.orientation` (fully public, the same "physically placing and orienting a tile
-is an open act" treatment `PlanetPlaced` already had). The existing M6.5 `EngineTest` 2-player
-full-galaxy-placement run (driven entirely by `legalCommands`' own offered candidates through both
-rounds) needed no changes at all and still passes — the strongest evidence the corrected model
-holds together end to end. No `RuleId` citations changed (`GAL_BG_050`/`060` were already cited);
-this was a correctness fix to already-implemented rules, not new rule coverage.
+depending solely on which of the new planet's printed sides is chosen as the anchor. The existing
+M6.5 `EngineTest` 2-player full-galaxy-placement run (driven entirely by `legalCommands`' own
+offered candidates through both rounds) needed no changes at all and still passes — strong evidence
+the corrected model holds together end to end. No `RuleId` citations changed (`GAL_BG_050`/`060`
+were already cited); this was a correctness fix to already-implemented rules, not new rule
+coverage.
+
+**Standalone fix (immediately after the above) — derive planet orientation from routes instead of
+storing it.** The previous fix's own stored `Planet.orientation` violated
+`docs/architecture.md §4` principle 4 ("no redundant state — if a fact is fully derivable, it
+isn't stored separately"), which the codebase otherwise upholds rigorously (that's exactly why
+`Planet` has never stored *position* either — `GalaxyPlacementQuery.derivePositions` walked
+`GameState.routes()` to recover it on demand). Caught by the user in review: orientation is **just
+as derivable as position**, via the exact same BFS walk, once `RouteEndpoint.side` is reinterpreted
+to mean each planet's own **printed** connector side (a `PlanetDef.connectorSides` member, in that
+tile's own reference frame) instead of a **compass** side in an arbitrary global frame. Under that
+reinterpretation, a route directly and unambiguously pins the relative rotation between the two
+planets it connects — nothing is lost, and no per-planet fact needs to be stored that isn't already
+implied by the routes that exist. "Compass" reasoning isn't eliminated — `GAL-BG-060`'s
+"grid-adjacent" is an inherently spatial (2D) fact requiring *some* fixed 2D frame
+(`GalaxyPlacementQuery`'s `direction`/`translate`, unchanged) — only *persisted* rotation is.
+
+`engine.state.Planet` reverts to its pre-first-fix 3-field shape (`id`, `inPlayerHand`,
+`depletion` — no `orientation`). `RouteEndpoint#side`'s Javadoc is rewritten to state its new
+meaning explicitly: a printed, planet-local side, not a compass direction. `Event.PlanetPlaced`
+reverts to its 2-arg shape (`player`, `planet`) — nothing to compute or install; `RedactedEvent
+.PlanetPlaced` follows suit. `GalaxyPlacementQuery.derivePositions(GameState): Map<PlanetId,
+GridCoordinate>` is replaced by `derivePlacements(GameState): Map<PlanetId, Placement>`, where
+`Placement(GridCoordinate position, Side orientation)` — the two facts are simultaneously
+determined by the same route graph, so one BFS walk derives both together rather than walking
+twice. The anchor (lowest `PlanetId` by name among placed planets) gets `Side.NORTH` as an
+arbitrary, harmless gauge orientation, the same spirit as pinning its position at the origin — only
+*relative* position/rotation between placed planets is ever consulted. A new inverse helper,
+`GalaxyPlacementQuery.printedSideFor(Side compassSide, Side orientation)`, converts a compass-frame
+fact back into a specific planet's printed frame at the one seam that needs it —
+`forcedConnections` and `SetupDecider.decidePlacePlanet` both derive routes' compass-frame facts
+internally but must install `RouteEndpoint`s in the (now-printed) frame the type actually stores;
+it delegates to `orientationFor` under the hood (`printedSideFor(compass, o)` is mathematically
+identical to `orientationFor(o, compass)`, proven algebraically, not just by the tests that also
+cover it) rather than duplicating the rotation formula. `openSides` simplifies further as a result
+— no orientation lookup needed at all, since `usedSides` was already printed-frame-agnostic in its
+mechanics (it just collects whatever `RouteEndpoint#side` values exist) and the printed layout
+itself (`PlanetDef#connectorSides`) needs no rotation to subtract used sides from. `Command
+.PlacePlanet.Attachment`, `Rejection.ConnectorSideOccupied`/`ConnectorSideNotPrinted`/
+`TargetPositionOccupied` all keep their exact shape from the first fix — only the *storage*
+mechanism for orientation changed, not the command/rejection surface.
+
+Layered tests per the standing convention: `GalaxyPlacementQueryTest`'s `derivePositions...` tests
+became `derivePlacements...` tests (asserting `Placement` values, extracting `.position()` where
+only position matters), plus a new direct `printedSideFor` round-trip test mirroring the existing
+`compassSideAndOrientationForAreExactInverses` one. `GalaxyPlacementDeciderTest`'s fixtures needed
+re-verifying, not blind carrying-forward: under the reverted model, only the BFS anchor gets
+identity orientation, and every other planet in a fixture derives its own orientation from the
+specific route chain connecting it back — for most fixtures this coincides with the first fix's
+per-planet `Side.NORTH` default, but
+`theNewPlanetsChosenPrintedAnchorSideDeterminesWhichForcedConnectionsOccur`'s second placement
+derives a genuinely non-identity orientation (`Side.EAST`) for the newly-placed planet, so both
+`Event.NavigationRouteCreated` route endpoints installed on it needed re-deriving by hand from the
+BFS walk (not adjusted to force a pass) — one printed side changed from the first fix's
+now-incorrect compass-frame value. `ApplierTest`'s `planetPlacedClearsInPlayerHandAndInstalls
+Orientation` reverted to `planetPlacedClearsInPlayerHand` (2-arg event, no orientation assertion);
+`EventRedactorTest`'s `planetPlacedIsFullyPublic` reverted to the 2-arg shapes too.
+`GameStateBuilder`'s two-overload `planet(id, areaCount)`/`planet(id, areaCount, Side)` split
+reverted to the single 2-arg overload. The existing M6.5 `EngineTest` full-galaxy-placement run
+again needed no changes and still passes. No `RuleId` citations changed — same correctness-fix,
+not-new-coverage treatment the first pass already established.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of
