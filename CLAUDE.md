@@ -33,7 +33,7 @@ the relevant section (e.g. "`docs/architecture.md §5`") rather than inventing a
 
 ## Current status
 
-**M0–M5 done. M6.1–M6.3 done; M6.4 next.**
+**M0–M5 done. M6.1–M6.4 done; M6.5 next.**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
@@ -459,6 +459,45 @@ continuous elimination are all in place. M6 (Setup & Galaxy) is next.**
   (also correcting that same test's now-stale M6.2 assertion that a fresh bootstrap offers nothing
   at all). `RuleCoverageReportTest`'s frozen expected set grows by the six rule IDs this milestone
   implements and tests.
+
+- **M6.4** — the galaxy's first step, the planet-token draw (`GAL-BG-010`/`020`,
+  `docs/plans/m6-setup-galaxy-plan.md`'s M6.4): a third zero-player-agency auto-cascade folded into
+  `SetupDecider.resolveAutoSteps` right alongside `DETERMINE_FIRST_PLAYER`/`ASSEMBLE_EVENT_DECK` —
+  the instant `Frame.SetupFrame` reaches `SetupStep.DRAW_PLANETS`, `decide` shuffles the full
+  12-planet catalog pool (`Catalog.planets()`, real base-game data since M6.1) and deals two
+  consecutive planets to each player in seating order from `Flow.firstPlayer`
+  (`RoundQuery.seatingOrder`, reused directly). One `Event.PlanetsDrawn(hands, areaCounts, rng)`
+  covers the whole step — bundled, the same "one rule's worth of consequences" reasoning
+  `Event.EventDeckAssembled` already got. `RuleId.GAL_BG_020`'s "return undrawn/unused planets to
+  the box" needs no event or fold of its own: a planet never dealt into a hand simply never gets a
+  `Planet` entity at all, the same "never minted until real" discipline every prior milestone's
+  undrawn/unbuilt entities already follow. The one new wrinkle this milestone's own event shape
+  needed: `Applier` has no `Catalog` of its own (`apply(GameState, Event)`'s fixed, Catalog-less
+  signature, confirmed as a real architectural bar — no existing `Applier` sibling has ever taken
+  one), yet folding `Event.PlanetsDrawn` must size each new `Planet.depletion` vector to
+  `PlanetDef.areaCount()` (`Depletion.NONE` per area) so a later Resource-card claim's
+  `PVector.with(areaIndex, ...)` (M6.5's `GAL-BG-130`, and the existing Regrouping Step 3 gain
+  fold) never indexes past a too-short vector. `decide` closes that gap the same way `Event
+  .WorkersBuilt`'s per-card `payments` map already does for a different fact: `areaCounts` rides
+  on the event itself, the one `Catalog` lookup `Applier` needs and cannot perform. `Applier
+  .withPlanets` joins the `withXxx` helper family for the first time since M1 wired `GameState
+  .planets` into the record shape. The `SetupDecider`-local `Shuffled`/`shuffle` Fisher–Yates
+  helper (M6.3) is generalized from `List<EventCardId>` to `<T>` for this milestone's second real
+  call site, rather than duplicated. The view projector redacts this to
+  `RedactedEvent.PlanetsDrawn(hands)` for every viewer — `hands` itself is fully public
+  (`GAL-BG-010`'s "reveals them"), while `areaCounts` (catalog data, not a game fact) and `rng`
+  never reach a client, the same treatment `EventDeckAssembled` already gives its own shuffle
+  draw. Because `SetupDecider.resolveAutoSteps` now also handles `DRAW_PLANETS`, the cascade a
+  Setup game's last `Command.ChooseFaction` triggers runs one step further than it did at M6.3 —
+  straight through Event-deck assembly *and* the planet draw to `SetupStep.PLACE_PLANETS_ROUND_1`
+  in the same `decide` call — updating two of M6.3's own end-to-end `SetupDeciderTest` fixtures to
+  match (not a regression: `resolveAutoSteps`'s contract was always "fold every auto-step
+  currently open," M6.3's own assertions just couldn't observe past its own milestone boundary
+  yet). Layered tests per the standing convention: `SetupDeciderTest` (decide-level: two-distinct-
+  planets-per-player, undrawn planets absent from state, depletion sized correctly, determinism,
+  RNG consumption, plus both 2- and 5-player end-to-end `ChooseFaction`-driven runs extended
+  through the new cascade step), `ApplierTest`/`EventRedactorTest` fold/redaction additions.
+  `RuleCoverageReportTest`'s frozen expected set grows by `GAL-BG-010`/`020`.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

@@ -1,14 +1,22 @@
 package engine.reduce.applier;
 
+import engine.catalog.PlanetDefId;
 import engine.event.Event;
 import engine.state.BuildingType;
+import engine.state.Depletion;
 import engine.state.Flow;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.Planet;
+import engine.state.PlanetId;
 import engine.state.Player;
+import engine.state.PlayerId;
 import engine.state.WorkerPool;
+import java.util.Map;
+import java.util.Optional;
 import org.pcollections.HashTreePMap;
 import org.pcollections.HashTreePSet;
+import org.pcollections.PMap;
 import org.pcollections.PVector;
 import org.pcollections.TreePVector;
 
@@ -79,5 +87,29 @@ final class SetupApplier {
      */
     static GameState applyEventDeckAssembled(GameState state, Event.EventDeckAssembled event) {
         return Applier.withEventDeck(state, event.deckOrder());
+    }
+
+    /**
+     * {@code RuleId.GAL_BG_010}: creates one {@code Planet} entity per drawn planet — {@code
+     * event.hands()} already names each owner and {@code event.areaCounts()} already carries the
+     * one {@code Catalog} fact ({@code PlanetDef.areaCount()}) needed to size its {@code
+     * Depletion.NONE}-filled area vector, since {@code Applier} has no {@code Catalog} of its own.
+     * {@code RuleId.GAL_BG_020}'s undrawn planets get no entry at all — nothing to fold.
+     */
+    static GameState applyPlanetsDrawn(GameState state, Event.PlanetsDrawn event) {
+        PMap<PlanetId, Planet> planets = state.planets();
+        for (Map.Entry<PlayerId, PVector<PlanetDefId>> hand : event.hands().entrySet()) {
+            PlayerId owner = hand.getKey();
+            for (PlanetDefId defId : hand.getValue()) {
+                PlanetId id = new PlanetId(defId.name());
+                int areaCount = event.areaCounts().get(defId);
+                PVector<Depletion> depletion = TreePVector.empty();
+                for (int i = 0; i < areaCount; i++) {
+                    depletion = depletion.plus(Depletion.NONE);
+                }
+                planets = planets.plus(id, new Planet(id, Optional.of(owner), depletion));
+            }
+        }
+        return Applier.withPlanets(state, planets);
     }
 }

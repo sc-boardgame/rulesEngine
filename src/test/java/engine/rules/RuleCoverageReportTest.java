@@ -94,13 +94,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * cycle via {@code Command.ChooseFaction}, creating each player's {@code Player} entity for the
  * first time with the starting building already installed), and {@code SET-BG-050}/{@code 060}/
  * {@code 070} (Event-deck assembly: per-stage shuffle, per-player-count removal, and stacking),
- * via {@code SetupDecider}/{@code SetupApplier} and a new {@code engine.query.SetupQuery}.
+ * via {@code SetupDecider}/{@code SetupApplier} and a new {@code engine.query.SetupQuery}. M6.4
+ * (docs/plans/m6-setup-galaxy-plan.md) adds the galaxy's first step, {@code GAL-BG-010}/{@code
+ * 020} (the planet-token draw: shuffle the full pool, deal two consecutive planets per player in
+ * seating order, undrawn planets get no {@code Planet} entity at all) — another zero-agency
+ * auto-cascade folded into {@code SetupDecider#resolveAutoSteps}, via {@code Event.PlanetsDrawn}.
  */
 class RuleCoverageReportTest {
 
     /**
      * Exactly what M3 + M4.1 + M4.2 + M4.3 + M4.4 + M4.5 + M4.6 + M4.7 + M5.1 + M5.2 + M5.3 + M5.4
-     * + M5.5 + M5.6 + M5.7 + M6.3 implement and test.
+     * + M5.5 + M5.6 + M5.7 + M6.3 + M6.4 implement and test.
      */
     private static final Set<String> IMPLEMENTED_RULES = Set.of(
             "CORE-BG-030", "CORE-BG-050",
@@ -123,10 +127,11 @@ class RuleCoverageReportTest {
             "REGR-BG-110", "REGR-BG-120", "REGR-BG-130",
             "REGR-BG-140", "REGR-BG-150", "REGR-BG-160", "REGR-BG-170",
             "REGR-BG-180", "REGR-BG-190",
-            "SET-BG-010", "SET-BG-020", "BLG-BG-060", "SET-BG-050", "SET-BG-060", "SET-BG-070");
+            "SET-BG-010", "SET-BG-020", "BLG-BG-060", "SET-BG-050", "SET-BG-060", "SET-BG-070",
+            "GAL-BG-010", "GAL-BG-020");
 
     @Test
-    void m3ThroughM63RulesAreImplementedAndTestedAndNothingElseIsYet() {
+    void m3ThroughM64RulesAreImplementedAndTestedAndNothingElseIsYet() {
         RuleCoverageReport.Coverage coverage = RuleCoverageReport.compute();
 
         assertEquals(346, coverage.total());

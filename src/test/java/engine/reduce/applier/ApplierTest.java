@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import engine.catalog.CatalogFixtures;
 import engine.catalog.Faction;
+import engine.catalog.PlanetDefId;
 import engine.catalog.Race;
 import engine.catalog.ModuleDefId;
 import engine.event.Event;
@@ -29,6 +30,8 @@ import engine.state.ModuleType;
 import engine.state.Order;
 import engine.state.OrderId;
 import engine.state.OrderType;
+import engine.state.Planet;
+import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.RegroupingStep;
@@ -47,6 +50,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.pcollections.HashTreePMap;
 import org.pcollections.HashTreePSet;
+import org.pcollections.PVector;
 import org.pcollections.TreePVector;
 
 /**
@@ -897,5 +901,39 @@ class ApplierTest {
 
         assertEquals(deckOrder, next.eventDeck());
         assertTrue(next.eventCards().isEmpty());
+    }
+
+    /**
+     * {@code RuleId.GAL_BG_010}: creates one {@code Planet} per drawn planet, {@code inPlayerHand}
+     * set to its owner and {@code depletion} sized to {@code event.areaCounts()} — {@code Applier}
+     * has no {@code Catalog} of its own, so this fact must ride on the event.
+     */
+    @Test
+    void planetsDrawnCreatesOnePlanetPerDrawnPlanetSizedToItsAreaCount() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .stack(new Frame.SetupFrame(SetupStep.DRAW_PLANETS))
+                .build();
+        Map<PlayerId, PVector<PlanetDefId>> hands = Map.of(
+                GameStateFixtures.KERRIGAN,
+                TreePVector.from(java.util.List.of(CatalogFixtures.PRIDEWATER, CatalogFixtures.TARSONIS)),
+                GameStateFixtures.RAYNOR,
+                TreePVector.from(java.util.List.of(CatalogFixtures.HALCYON, CatalogFixtures.BRAKEN)));
+        Map<PlanetDefId, Integer> areaCounts = Map.of(
+                CatalogFixtures.PRIDEWATER, 3, CatalogFixtures.TARSONIS, 3,
+                CatalogFixtures.HALCYON, 3, CatalogFixtures.BRAKEN, 3);
+
+        GameState next = Applier.apply(state, new Event.PlanetsDrawn(hands, areaCounts, state.rng()));
+
+        assertEquals(4, next.planets().size());
+        Planet pridewater = next.planets().get(new PlanetId(CatalogFixtures.PRIDEWATER.name()));
+        assertEquals(Optional.of(GameStateFixtures.KERRIGAN), pridewater.inPlayerHand());
+        assertEquals(3, pridewater.depletion().size());
+        for (Depletion depletion : pridewater.depletion()) {
+            assertEquals(Depletion.NONE, depletion);
+        }
+        Planet halcyon = next.planets().get(new PlanetId(CatalogFixtures.HALCYON.name()));
+        assertEquals(Optional.of(GameStateFixtures.RAYNOR), halcyon.inPlayerHand());
     }
 }

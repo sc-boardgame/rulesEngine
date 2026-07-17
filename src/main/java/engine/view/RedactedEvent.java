@@ -3,6 +3,7 @@ package engine.view;
 import engine.catalog.BuildingDefId;
 import engine.catalog.Faction;
 import engine.catalog.ModuleDefId;
+import engine.catalog.PlanetDefId;
 import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.state.BaseId;
 import engine.state.BuildStep;
@@ -239,5 +240,14 @@ public sealed interface RedactedEvent {
      * would let a viewer predict every future Event-card draw).
      */
     record EventDeckAssembled(int deckSize) implements RedactedEvent {
+    }
+
+    /**
+     * {@code RuleId.GAL_BG_010}: each player's two drawn planets are always public — {@code
+     * GAL-BG-010} has every player reveal his draw at the table. {@code areaCounts} (catalog data)
+     * and {@code rng} are dropped, the same treatment {@link EventDeckAssembled} gives its own
+     * shuffle draw.
+     */
+    record PlanetsDrawn(Map<PlayerId, PVector<PlanetDefId>> hands) implements RedactedEvent {
     }
 }

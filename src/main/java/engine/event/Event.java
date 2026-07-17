@@ -3,6 +3,7 @@ package engine.event;
 import engine.catalog.BuildingDefId;
 import engine.catalog.Faction;
 import engine.catalog.ModuleDefId;
+import engine.catalog.PlanetDefId;
 import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.state.BaseId;
 import engine.state.BuildStep;
@@ -619,6 +620,38 @@ public sealed interface Event {
      * already give a face-down card.
      */
     record EventDeckAssembled(PVector<EventCardId> deckOrder, Rng rng) implements Event {
+        @Override
+        public Optional<Rng> rngAfter() {
+            return Optional.of(rng);
+        }
+    }
+
+    /**
+     * {@code RuleId.GAL_BG_010}: the galaxy's planet-token pool is shuffled and dealt two
+     * consecutive planets to each player, in seating order from {@code Flow.firstPlayer} — folded
+     * automatically the instant {@code Frame.SetupFrame} reaches {@code SetupStep.DRAW_PLANETS}
+     * (no player agency; "starting with the first player and proceeding clockwise" governs
+     * assignment order only, there is no choice to make). {@code hands} maps every seated player to
+     * his own two drawn {@code PlanetDefId}s; {@code areaCounts} carries {@code
+     * PlanetDef.areaCount()} for exactly those drawn planets — {@code Applier} has no {@code
+     * Catalog} of its own (docs/architecture.md §3.1's {@code apply(GameState, Event)} contract), so
+     * {@code decide} hands it the one catalog fact it needs to size each new {@code Planet.depletion}
+     * vector to {@code Depletion.NONE} per area. {@code rng} is the advanced generator after the
+     * shuffle. Bundled into one event rather than one per player, the same "one rule's worth of
+     * consequences" reasoning {@link EventDeckAssembled} already got. {@code RuleId.GAL_BG_020}'s
+     * "return all drawn planet tokens/unused planets to the box" needs no event or fold of its own:
+     * every planet not dealt into a hand here simply never gets a {@code Planet} entity at all, the
+     * same "never minted until real" discipline every prior milestone's undrawn/unbuilt entities
+     * already follow. {@code Applier} creates one {@code Planet} per drawn planet with {@code
+     * inPlayerHand} set to its owner. Always followed, in the same {@code decide} call, by {@link
+     * SetupStepAdvanced} advancing to {@code SetupStep.PLACE_PLANETS_ROUND_1}. The view projector
+     * redacts this to {@code RedactedEvent.PlanetsDrawn(hands)} for every viewer — {@code
+     * areaCounts} is catalog data a client already has, and {@code rng} is never exposed, the same
+     * treatment {@link EventDeckAssembled} gives its own shuffle draw; {@code hands} itself is fully
+     * public, since {@code GAL-BG-010} has each player reveal his draw at the table.
+     */
+    record PlanetsDrawn(Map<PlayerId, PVector<PlanetDefId>> hands, Map<PlanetDefId, Integer> areaCounts, Rng rng)
+            implements Event {
         @Override
         public Optional<Rng> rngAfter() {
             return Optional.of(rng);

@@ -12,6 +12,7 @@ import engine.state.GameState;
 import engine.state.ModuleType;
 import engine.state.Order;
 import engine.state.OrderId;
+import engine.state.Planet;
 import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
@@ -106,6 +107,7 @@ public final class Applier {
                     SetupApplier.applyFirstPlayerDetermined(state, determined);
             case Event.FactionChosen chosen -> SetupApplier.applyFactionChosen(state, chosen);
             case Event.EventDeckAssembled assembled -> SetupApplier.applyEventDeckAssembled(state, assembled);
+            case Event.PlanetsDrawn drawn -> SetupApplier.applyPlanetsDrawn(state, drawn);
         };
     }
 
@@ -199,6 +201,24 @@ public final class Applier {
                 state.ruleset(),
                 players,
                 state.planets(),
+                state.routes(),
+                state.units(),
+                state.orders(),
+                state.orderStacks(),
+                state.bases(),
+                state.transports(),
+                state.resourceCards(),
+                state.eventCards(),
+                state.eventDeck());
+    }
+
+    static GameState withPlanets(GameState state, PMap<PlanetId, Planet> planets) {
+        return new GameState(
+                state.flow(),
+                state.rng(),
+                state.ruleset(),
+                state.players(),
+                planets,
                 state.routes(),
                 state.units(),
                 state.orders(),

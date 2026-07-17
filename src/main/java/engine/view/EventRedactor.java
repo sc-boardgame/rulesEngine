@@ -46,7 +46,11 @@ import org.pcollections.HashTreePSet;
  * the {@code Rng} draw that produced it) must never reach a client at all — unlike {@code
  * EventCardDrawn}'s single opaque card, exposing an entire deck's future order would let any
  * viewer predict every subsequent Event-card draw for the rest of the game — so only its size
- * survives redaction, dropped uniformly for every viewer.
+ * survives redaction, dropped uniformly for every viewer. M6.4's {@code PlanetsDrawn} gets the same
+ * partial treatment for a different reason — {@code hands} is fully public ({@code GAL-BG-010}
+ * has every player reveal his draw), but {@code areaCounts} (catalog data, not a game fact) and
+ * {@code rng} still don't belong on the wire, the same "drop what a client already has or must
+ * never predict from" reasoning {@code EventDeckAssembled} already established.
  */
 public final class EventRedactor {
 
@@ -119,6 +123,7 @@ public final class EventRedactor {
             case Event.FactionChosen chosen -> new RedactedEvent.FactionChosen(chosen.player(), chosen.faction());
             case Event.EventDeckAssembled assembled -> new RedactedEvent.EventDeckAssembled(
                     assembled.deckOrder().size());
+            case Event.PlanetsDrawn drawn -> new RedactedEvent.PlanetsDrawn(drawn.hands());
         };
     }
 }

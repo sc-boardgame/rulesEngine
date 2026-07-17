@@ -9,6 +9,8 @@ import engine.catalog.Catalog;
 import engine.catalog.CatalogFixtures;
 import engine.catalog.EventCardDef;
 import engine.catalog.Faction;
+import engine.catalog.PlanetDef;
+import engine.catalog.PlanetDefId;
 import engine.catalog.Stage;
 import engine.command.Command;
 import engine.command.Rejection;
@@ -18,10 +20,12 @@ import engine.reduce.decider.Decider.DecideOutcome;
 import engine.rng.Prng;
 import engine.rules.RuleId;
 import engine.state.BuildingType;
+import engine.state.Depletion;
 import engine.state.EventCardId;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
+import engine.state.Planet;
 import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.Rng;
@@ -138,23 +142,26 @@ class SetupDeciderTest {
 
     @Test
     void wrongSetupStepIsRefusedOnceChooseFactionsHasConcluded() {
-        GameState state = twoPlayerStateAtStep(SetupStep.DRAW_PLANETS);
+        GameState state = twoPlayerStateAtStep(SetupStep.PLACE_PLANETS_ROUND_1);
 
         DecideOutcome outcome = Decider.decide(state, CATALOG,
                 new Command.ChooseFaction(new PlayerId("player1"), Faction.OVERMIND));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
-        assertEquals(new Rejection.WrongSetupStep(SetupStep.DRAW_PLANETS, RuleId.SET_BG_020), refused.rejection());
+        assertEquals(
+                new Rejection.WrongSetupStep(SetupStep.PLACE_PLANETS_ROUND_1, RuleId.SET_BG_020),
+                refused.rejection());
     }
 
     /**
      * {@code RuleId.SET_BG_020}/{@code RuleId.BLG_BG_060}: the last player to choose triggers, in
-     * the very same {@code decide} call, both {@code SET-BG-020}'s own {@code Event.FactionChosen}
-     * and — immediately cascading — {@code SET-BG-050}/{@code 060}/{@code 070}'s Event-deck
-     * assembly, landing on {@code SetupStep.DRAW_PLANETS} with no further command needed.
+     * the very same {@code decide} call, {@code SET-BG-020}'s own {@code Event.FactionChosen} and
+     * — immediately cascading — {@code SET-BG-050}/{@code 060}/{@code 070}'s Event-deck assembly,
+     * then {@code GAL-BG-010}/{@code 020}'s planet draw, landing on {@code
+     * SetupStep.PLACE_PLANETS_ROUND_1} with no further command needed.
      */
     @Test
-    void theLastChooserCascadesStraightIntoEventDeckAssembly() {
+    void theLastChooserCascadesStraightThroughEventDeckAssemblyAndPlanetDraw() {
         PVector<PlayerId> ids = players(2);
         GameState state = fastForwardPastFirstPlayerDetermination(GameState.newGame(
                 ids, new Ruleset(false, HashTreePSet.empty()), 5L));
@@ -173,27 +180,31 @@ class SetupDeciderTest {
         assertEquals(new Event.SetupStepAdvanced(SetupStep.ASSEMBLE_EVENT_DECK), events.get(1));
         assertInstanceOf(Event.EventDeckAssembled.class, events.get(2));
         assertEquals(new Event.SetupStepAdvanced(SetupStep.DRAW_PLANETS), events.get(3));
-        assertEquals(4, events.size());
+        Event.PlanetsDrawn drawn = assertInstanceOf(Event.PlanetsDrawn.class, events.get(4));
+        assertEquals(new Event.SetupStepAdvanced(SetupStep.PLACE_PLANETS_ROUND_1), events.get(5));
+        assertEquals(6, events.size());
+        assertEquals(new HashSet<>(ids), drawn.hands().keySet());
 
         GameState next = Applier.applyAll(state, events);
         Frame.SetupFrame setupFrame = assertInstanceOf(Frame.SetupFrame.class, next.flow().stack().get(0));
-        assertEquals(SetupStep.DRAW_PLANETS, setupFrame.step());
+        assertEquals(SetupStep.PLACE_PLANETS_ROUND_1, setupFrame.step());
         for (PlayerId id : ids) {
             Player player = next.players().get(id);
             assertTrue(player != null && player.buildingLevels().get(BuildingType.FIRST) == 1);
         }
+        assertEquals(4, next.planets().size());
     }
 
     /**
-     * The milestone's own exit criterion (docs/plans/m6-setup-galaxy-plan.md's M6.3), Decision 5's
-     * 5-player spot-check: driven entirely by {@code Command.ChooseFaction} from {@code
-     * GameState.newGame}'s real bootstrap, no fixture standing in for Setup — every seat chooses a
-     * distinct faction in the randomly-determined turn order, and the last seat's own {@code
-     * decide} call cascades straight through Event-deck assembly to {@code
-     * SetupStep.DRAW_PLANETS} with no further command.
+     * The milestone's own exit criterion (docs/plans/m6-setup-galaxy-plan.md's M6.3/M6.4),
+     * Decision 5's 5-player spot-check: driven entirely by {@code Command.ChooseFaction} from
+     * {@code GameState.newGame}'s real bootstrap, no fixture standing in for Setup — every seat
+     * chooses a distinct faction in the randomly-determined turn order, and the last seat's own
+     * {@code decide} call cascades straight through Event-deck assembly and the planet draw to
+     * {@code SetupStep.PLACE_PLANETS_ROUND_1} with no further command.
      */
     @Test
-    void fullChooseFactionsCycleForFivePlayersCascadesIntoEventDeckAssembly() {
+    void fullChooseFactionsCycleForFivePlayersCascadesThroughEventDeckAssemblyAndPlanetDraw() {
         PVector<PlayerId> ids = players(5);
         Faction[] factions = Faction.values();
         GameState state = GameState.newGame(
@@ -212,7 +223,7 @@ class SetupDeciderTest {
 
         assertEquals(new HashSet<>(ids), chosen);
         Frame.SetupFrame setupFrame = assertInstanceOf(Frame.SetupFrame.class, state.flow().stack().get(0));
-        assertEquals(SetupStep.DRAW_PLANETS, setupFrame.step());
+        assertEquals(SetupStep.PLACE_PLANETS_ROUND_1, setupFrame.step());
         assertEquals(5, state.players().size());
         Set<Faction> distinctFactions = new HashSet<>();
         for (PlayerId id : ids) {
@@ -222,10 +233,23 @@ class SetupDeciderTest {
         }
         // Stage I 25, Stage II 25, Stage III 10; 5 players -> remove 5 from each of I/II (SET-BG-060).
         assertEquals((25 - 5) + (25 - 5) + 10, state.eventDeck().size());
+        // GAL-BG-010: 5 players * 2 planets each drawn, GAL-BG-020: the rest never minted.
+        assertEquals(10, state.planets().size());
+        Set<PlayerId> planetOwners = new HashSet<>();
+        for (Planet planet : state.planets().values()) {
+            assertTrue(planet.inPlayerHand().isPresent());
+            planetOwners.add(planet.inPlayerHand().get());
+        }
+        assertEquals(new HashSet<>(ids), planetOwners);
     }
 
     // -- SET-BG-050 / 060 / 070: ASSEMBLE_EVENT_DECK --
 
+    /**
+     * {@code resolveAutoSteps} doesn't stop at {@code DRAW_PLANETS} either — {@code GAL-BG-010}/
+     * {@code 020}'s own zero-agency draw (M6.4) cascades straight through in the same call, landing
+     * on {@code PLACE_PLANETS_ROUND_1}.
+     */
     @Test
     void eventDeckAssemblyRemovesTheCorrectCountForTwoPlayers() {
         GameState state = twoPlayerStateAtStep(SetupStep.ASSEMBLE_EVENT_DECK);
@@ -237,7 +261,9 @@ class SetupDeciderTest {
         assertEquals(5 + 5 + 10, assembled.deckOrder().size());
         assertStageStackingOrder(assembled.deckOrder(), 5, 5, 10);
         assertEquals(new Event.SetupStepAdvanced(SetupStep.DRAW_PLANETS), events.get(1));
-        assertEquals(2, events.size());
+        assertInstanceOf(Event.PlanetsDrawn.class, events.get(2));
+        assertEquals(new Event.SetupStepAdvanced(SetupStep.PLACE_PLANETS_ROUND_1), events.get(3));
+        assertEquals(4, events.size());
     }
 
     @Test
@@ -266,6 +292,85 @@ class SetupDeciderTest {
     @Test
     void eventDeckAssemblyIsDeterministicGivenTheSameState() {
         GameState state = twoPlayerStateAtStep(SetupStep.ASSEMBLE_EVENT_DECK);
+
+        List<Event> first = SetupDecider.resolveAutoSteps(state, CATALOG);
+        List<Event> second = SetupDecider.resolveAutoSteps(state, CATALOG);
+
+        assertEquals(first, second);
+    }
+
+    // -- GAL-BG-010 / 020: DRAW_PLANETS --
+
+    /**
+     * {@code RuleId.GAL_BG_010}: each of the two players draws exactly two planets, distinct from
+     * every other player's, in seating order from {@code Flow.firstPlayer}; advances to {@code
+     * SetupStep.PLACE_PLANETS_ROUND_1}.
+     */
+    @Test
+    void planetDrawAssignsTwoDistinctPlanetsPerPlayer() {
+        GameState state = twoPlayerStateAtStep(SetupStep.DRAW_PLANETS);
+
+        List<Event> events = SetupDecider.resolveAutoSteps(state, CATALOG);
+
+        Event.PlanetsDrawn drawn = assertInstanceOf(Event.PlanetsDrawn.class, events.get(0));
+        assertEquals(new Event.SetupStepAdvanced(SetupStep.PLACE_PLANETS_ROUND_1), events.get(1));
+        assertEquals(2, events.size());
+        assertEquals(new HashSet<>(List.of(new PlayerId("player1"), new PlayerId("player2"))), drawn.hands().keySet());
+        Set<PlanetDefId> allDrawn = new HashSet<>();
+        for (PVector<PlanetDefId> hand : drawn.hands().values()) {
+            assertEquals(2, hand.size());
+            allDrawn.addAll(hand);
+        }
+        assertEquals(4, allDrawn.size(), "no planet is drawn by more than one player");
+    }
+
+    /** {@code RuleId.GAL_BG_020}: undrawn planets never get a {@code Planet} entity at all. */
+    @Test
+    void undrawnPlanetsHaveNoFootprintInState() {
+        GameState state = twoPlayerStateAtStep(SetupStep.DRAW_PLANETS);
+
+        List<Event> events = SetupDecider.resolveAutoSteps(state, CATALOG);
+        GameState next = Applier.applyAll(state, events);
+
+        assertEquals(4, next.planets().size());
+        assertTrue(CATALOG.planets().size() > 4, "the catalog holds more planets than any 2-player game draws");
+    }
+
+    /**
+     * {@code RuleId.GAL_BG_010}: {@code Applier} sizes each drawn planet's {@code Depletion} vector
+     * to its catalog {@code areaCount}, every area starting {@code Depletion.NONE} — the fact
+     * {@code Event.PlanetsDrawn.areaCounts} exists to carry, since {@code Applier} has no {@code
+     * Catalog} of its own.
+     */
+    @Test
+    void drawnPlanetsGetADefaultUndepletedAreaVectorSizedToTheCatalog() {
+        GameState state = twoPlayerStateAtStep(SetupStep.DRAW_PLANETS);
+
+        List<Event> events = SetupDecider.resolveAutoSteps(state, CATALOG);
+        GameState next = Applier.applyAll(state, events);
+
+        for (Planet planet : next.planets().values()) {
+            PlanetDef def = CATALOG.planets().get(new PlanetDefId(planet.id().name()));
+            assertEquals(def.areaCount(), planet.depletion().size());
+            for (Depletion depletion : planet.depletion()) {
+                assertEquals(Depletion.NONE, depletion);
+            }
+        }
+    }
+
+    @Test
+    void planetDrawConsumesTheRng() {
+        GameState state = twoPlayerStateAtStep(SetupStep.DRAW_PLANETS);
+
+        List<Event> events = SetupDecider.resolveAutoSteps(state, CATALOG);
+
+        Event.PlanetsDrawn drawn = assertInstanceOf(Event.PlanetsDrawn.class, events.get(0));
+        assertNotEquals(state.rng(), drawn.rngAfter().orElseThrow());
+    }
+
+    @Test
+    void planetDrawIsDeterministicGivenTheSameState() {
+        GameState state = twoPlayerStateAtStep(SetupStep.DRAW_PLANETS);
 
         List<Event> first = SetupDecider.resolveAutoSteps(state, CATALOG);
         List<Event> second = SetupDecider.resolveAutoSteps(state, CATALOG);

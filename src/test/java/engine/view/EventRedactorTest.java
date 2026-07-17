@@ -2,7 +2,9 @@ package engine.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import engine.catalog.CatalogFixtures;
 import engine.catalog.Faction;
+import engine.catalog.PlanetDefId;
 import engine.catalog.UnitDefId;
 import engine.event.Event;
 import engine.state.BaseId;
@@ -12,10 +14,12 @@ import engine.state.EventCardLocation;
 import engine.state.GameStateFixtures;
 import engine.state.OrderId;
 import engine.state.OrderType;
+import engine.state.PlayerId;
 import engine.state.Rng;
 import engine.state.TransportId;
 import engine.state.UnitId;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.pcollections.HashTreePSet;
 import org.pcollections.PVector;
@@ -309,6 +313,31 @@ class EventRedactorTest {
         RedactedEvent forOwner = EventRedactor.redact(assembled, GameStateFixtures.KERRIGAN);
 
         RedactedEvent.EventDeckAssembled expected = new RedactedEvent.EventDeckAssembled(3);
+        assertEquals(expected, forNonOwner);
+        assertEquals(expected, forOwner);
+    }
+
+    /**
+     * {@code RuleId.GAL_BG_010}: both players' hands are public for every viewer ({@code
+     * GAL-BG-010} has each player reveal his draw at the table) — {@code areaCounts} (catalog
+     * data) and {@code rng} are dropped uniformly, the same treatment {@link
+     * #eventDeckAssembledExposesOnlyTheSizeToEveryViewer} gives {@code EventDeckAssembled}.
+     */
+    @Test
+    void planetsDrawnExposesEveryHandToEveryViewer() {
+        PVector<PlanetDefId> kerriganHand = TreePVector.from(List.of(CatalogFixtures.PRIDEWATER, CatalogFixtures.TARSONIS));
+        PVector<PlanetDefId> raynorHand = TreePVector.from(List.of(CatalogFixtures.HALCYON, CatalogFixtures.BRAKEN));
+        Map<PlayerId, PVector<PlanetDefId>> hands =
+                Map.of(GameStateFixtures.KERRIGAN, kerriganHand, GameStateFixtures.RAYNOR, raynorHand);
+        Map<PlanetDefId, Integer> areaCounts = Map.of(
+                CatalogFixtures.PRIDEWATER, 3, CatalogFixtures.TARSONIS, 3,
+                CatalogFixtures.HALCYON, 3, CatalogFixtures.BRAKEN, 3);
+        Event.PlanetsDrawn drawn = new Event.PlanetsDrawn(hands, areaCounts, Rng.seeded(9L));
+
+        RedactedEvent forNonOwner = EventRedactor.redact(drawn, GameStateFixtures.RAYNOR);
+        RedactedEvent forOwner = EventRedactor.redact(drawn, GameStateFixtures.KERRIGAN);
+
+        RedactedEvent.PlanetsDrawn expected = new RedactedEvent.PlanetsDrawn(hands);
         assertEquals(expected, forNonOwner);
         assertEquals(expected, forOwner);
     }
