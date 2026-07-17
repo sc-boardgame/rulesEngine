@@ -132,7 +132,7 @@ class RuleCoverageReportTest {
 
     /**
      * Exactly what M3 + M4.1 + M4.2 + M4.3 + M4.4 + M4.5 + M4.6 + M4.7 + M5.1 + M5.2 + M5.3 + M5.4
-     * + M5.5 + M5.6 + M5.7 + M6.3 + M6.4 + M6.5 + M6.6 + M6.7 implement and test.
+     * + M5.5 + M5.6 + M5.7 + M6.3 + M6.4 + M6.5 + M6.6 + M6.7 + M6.8 implement and test.
      */
     private static final Set<String> IMPLEMENTED_RULES = Set.of(
             "CORE-BG-030", "CORE-BG-050",
@@ -159,7 +159,8 @@ class RuleCoverageReportTest {
             "GAL-BG-010", "GAL-BG-020",
             "GAL-BG-030", "GAL-BG-040", "GAL-BG-050", "GAL-BG-060", "GAL-BG-070", "GAL-BG-080", "GAL-BG-130",
             "GAL-BG-090", "GAL-BG-100", "GAL-BG-110", "GAL-BG-120",
-            "GAL-BG-140", "GAL-BG-150", "GAL-BG-160", "UNIT-BG-010", "UNIT-BG-020");
+            "GAL-BG-140", "GAL-BG-150", "GAL-BG-160", "UNIT-BG-010", "UNIT-BG-020",
+            "SET-BG-090", "SET-BG-100");
 
     @Test
     void m3ThroughM67RulesAreImplementedAndTestedAndNothingElseIsYet() {

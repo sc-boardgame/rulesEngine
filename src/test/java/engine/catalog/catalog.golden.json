@@ -7,69 +7,59 @@
       "printedName": "Assault"
     },
     {
-      "kind": "TechnologyCard",
+      "kind": "CombatCard",
       "id": 10,
-      "printedName": "KERRIGAN Tech",
-      "techName": "KERRIGAN Tech",
-      "cost": 2,
-      "outcome": {
-        "kind": "JoinsCombatDeck"
-      }
+      "printedName": "OVERMIND Combat 8"
     },
     {
       "kind": "CombatCard",
       "id": 11,
-      "printedName": "RAYNOR Combat 1"
+      "printedName": "OVERMIND Combat 9"
     },
     {
       "kind": "CombatCard",
       "id": 12,
-      "printedName": "RAYNOR Combat 2"
-    },
-    {
-      "kind": "CombatCard",
-      "id": 13,
-      "printedName": "RAYNOR Combat 3"
+      "printedName": "OVERMIND Combat 10"
     },
     {
       "kind": "TechnologyCard",
-      "id": 14,
-      "printedName": "RAYNOR Tech",
-      "techName": "RAYNOR Tech",
+      "id": 13,
+      "printedName": "OVERMIND Tech",
+      "techName": "OVERMIND Tech",
       "cost": 2,
       "outcome": {
         "kind": "JoinsCombatDeck"
       }
+    },
+    {
+      "kind": "CombatCard",
+      "id": 14,
+      "printedName": "KERRIGAN Combat 1"
     },
     {
       "kind": "CombatCard",
       "id": 15,
-      "printedName": "MENGSK Combat 1"
+      "printedName": "KERRIGAN Combat 2"
     },
     {
       "kind": "CombatCard",
       "id": 16,
-      "printedName": "MENGSK Combat 2"
+      "printedName": "KERRIGAN Combat 3"
     },
     {
       "kind": "CombatCard",
       "id": 17,
-      "printedName": "MENGSK Combat 3"
+      "printedName": "KERRIGAN Combat 4"
     },
     {
-      "kind": "TechnologyCard",
+      "kind": "CombatCard",
       "id": 18,
-      "printedName": "MENGSK Tech",
-      "techName": "MENGSK Tech",
-      "cost": 2,
-      "outcome": {
-        "kind": "JoinsCombatDeck"
-      }
+      "printedName": "KERRIGAN Combat 5"
     },
     {
       "kind": "CombatCard",
       "id": 19,
-      "printedName": "TASSADAR Combat 1"
+      "printedName": "KERRIGAN Combat 6"
     },
     {
       "kind": "TechnologyCard",
@@ -84,16 +74,221 @@
     {
       "kind": "CombatCard",
       "id": 20,
-      "printedName": "TASSADAR Combat 2"
+      "printedName": "KERRIGAN Combat 7"
     },
     {
       "kind": "CombatCard",
       "id": 21,
-      "printedName": "TASSADAR Combat 3"
+      "printedName": "KERRIGAN Combat 8"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 22,
+      "printedName": "KERRIGAN Combat 9"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 23,
+      "printedName": "KERRIGAN Combat 10"
     },
     {
       "kind": "TechnologyCard",
-      "id": 22,
+      "id": 24,
+      "printedName": "KERRIGAN Tech",
+      "techName": "KERRIGAN Tech",
+      "cost": 2,
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      }
+    },
+    {
+      "kind": "CombatCard",
+      "id": 25,
+      "printedName": "RAYNOR Combat 1"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 26,
+      "printedName": "RAYNOR Combat 2"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 27,
+      "printedName": "RAYNOR Combat 3"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 28,
+      "printedName": "RAYNOR Combat 4"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 29,
+      "printedName": "RAYNOR Combat 5"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 3,
+      "printedName": "OVERMIND Combat 1"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 30,
+      "printedName": "RAYNOR Combat 6"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 31,
+      "printedName": "RAYNOR Combat 7"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 32,
+      "printedName": "RAYNOR Combat 8"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 33,
+      "printedName": "RAYNOR Combat 9"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 34,
+      "printedName": "RAYNOR Combat 10"
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 35,
+      "printedName": "RAYNOR Tech",
+      "techName": "RAYNOR Tech",
+      "cost": 2,
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      }
+    },
+    {
+      "kind": "CombatCard",
+      "id": 36,
+      "printedName": "MENGSK Combat 1"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 37,
+      "printedName": "MENGSK Combat 2"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 38,
+      "printedName": "MENGSK Combat 3"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 39,
+      "printedName": "MENGSK Combat 4"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 4,
+      "printedName": "OVERMIND Combat 2"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 40,
+      "printedName": "MENGSK Combat 5"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 41,
+      "printedName": "MENGSK Combat 6"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 42,
+      "printedName": "MENGSK Combat 7"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 43,
+      "printedName": "MENGSK Combat 8"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 44,
+      "printedName": "MENGSK Combat 9"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 45,
+      "printedName": "MENGSK Combat 10"
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 46,
+      "printedName": "MENGSK Tech",
+      "techName": "MENGSK Tech",
+      "cost": 2,
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      }
+    },
+    {
+      "kind": "CombatCard",
+      "id": 47,
+      "printedName": "TASSADAR Combat 1"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 48,
+      "printedName": "TASSADAR Combat 2"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 49,
+      "printedName": "TASSADAR Combat 3"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 5,
+      "printedName": "OVERMIND Combat 3"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 50,
+      "printedName": "TASSADAR Combat 4"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 51,
+      "printedName": "TASSADAR Combat 5"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 52,
+      "printedName": "TASSADAR Combat 6"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 53,
+      "printedName": "TASSADAR Combat 7"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 54,
+      "printedName": "TASSADAR Combat 8"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 55,
+      "printedName": "TASSADAR Combat 9"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 56,
+      "printedName": "TASSADAR Combat 10"
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 57,
       "printedName": "TASSADAR Tech",
       "techName": "TASSADAR Tech",
       "cost": 2,
@@ -103,22 +298,62 @@
     },
     {
       "kind": "CombatCard",
-      "id": 23,
+      "id": 58,
       "printedName": "ALDARIS Combat 1"
     },
     {
       "kind": "CombatCard",
-      "id": 24,
+      "id": 59,
       "printedName": "ALDARIS Combat 2"
     },
     {
       "kind": "CombatCard",
-      "id": 25,
+      "id": 6,
+      "printedName": "OVERMIND Combat 4"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 60,
       "printedName": "ALDARIS Combat 3"
     },
     {
+      "kind": "CombatCard",
+      "id": 61,
+      "printedName": "ALDARIS Combat 4"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 62,
+      "printedName": "ALDARIS Combat 5"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 63,
+      "printedName": "ALDARIS Combat 6"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 64,
+      "printedName": "ALDARIS Combat 7"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 65,
+      "printedName": "ALDARIS Combat 8"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 66,
+      "printedName": "ALDARIS Combat 9"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 67,
+      "printedName": "ALDARIS Combat 10"
+    },
+    {
       "kind": "TechnologyCard",
-      "id": 26,
+      "id": 68,
       "printedName": "ALDARIS Tech",
       "techName": "ALDARIS Tech",
       "cost": 2,
@@ -128,43 +363,18 @@
     },
     {
       "kind": "CombatCard",
-      "id": 3,
-      "printedName": "OVERMIND Combat 1"
-    },
-    {
-      "kind": "CombatCard",
-      "id": 4,
-      "printedName": "OVERMIND Combat 2"
-    },
-    {
-      "kind": "CombatCard",
-      "id": 5,
-      "printedName": "OVERMIND Combat 3"
-    },
-    {
-      "kind": "TechnologyCard",
-      "id": 6,
-      "printedName": "OVERMIND Tech",
-      "techName": "OVERMIND Tech",
-      "cost": 2,
-      "outcome": {
-        "kind": "JoinsCombatDeck"
-      }
-    },
-    {
-      "kind": "CombatCard",
       "id": 7,
-      "printedName": "KERRIGAN Combat 1"
+      "printedName": "OVERMIND Combat 5"
     },
     {
       "kind": "CombatCard",
       "id": 8,
-      "printedName": "KERRIGAN Combat 2"
+      "printedName": "OVERMIND Combat 6"
     },
     {
       "kind": "CombatCard",
       "id": 9,
-      "printedName": "KERRIGAN Combat 3"
+      "printedName": "OVERMIND Combat 7"
     }
   ],
   "units": [
@@ -1785,28 +1995,49 @@
     {
       "id": "ALDARIS",
       "value": [
-        23,
-        24,
-        25,
-        26
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68
       ]
     },
     {
       "id": "KERRIGAN",
       "value": [
-        7,
-        8,
-        9,
-        10
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24
       ]
     },
     {
       "id": "MENGSK",
       "value": [
-        15,
-        16,
-        17,
-        18
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46
       ]
     },
     {
@@ -1815,25 +2046,46 @@
         3,
         4,
         5,
-        6
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13
       ]
     },
     {
       "id": "RAYNOR",
       "value": [
-        11,
-        12,
-        13,
-        14
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35
       ]
     },
     {
       "id": "TASSADAR",
       "value": [
-        19,
-        20,
-        21,
-        22
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57
       ]
     }
   ],

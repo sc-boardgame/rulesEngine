@@ -3,6 +3,7 @@ package engine.view;
 import engine.event.Event;
 import engine.state.PlayerId;
 import org.pcollections.HashTreePSet;
+import org.pcollections.TreePVector;
 
 /**
  * Redacts an {@link Event} for {@code viewer} (docs/architecture.md §6) — the same "who can see what"
@@ -61,7 +62,12 @@ import org.pcollections.HashTreePSet;
  * partial treatment for a different reason — {@code hands} is fully public ({@code GAL-BG-010}
  * has every player reveal his draw), but {@code areaCounts} (catalog data, not a game fact) and
  * {@code rng} still don't belong on the wire, the same "drop what a client already has or must
- * never predict from" reasoning {@code EventDeckAssembled} already established.
+ * never predict from" reasoning {@code EventDeckAssembled} already established. M6.8's {@code
+ * FactionDecksSplit}/{@code StartingHandDrawn} get the same private-reveal redaction {@code
+ * EventCardsRevealedToOwner} does: a player's still-unseparated deck contents and freshly-drawn
+ * hand are exactly what {@code docs/architecture.md §6}'s "your own hand in full; opponents' hands
+ * as counts" is about, so full card identities survive only for the viewer who is the event's own
+ * {@code player}, emptied out for every other viewer.
  */
 public final class EventRedactor {
 
@@ -153,6 +159,14 @@ public final class EventRedactor {
             case Event.StartingForcesPlaced placed -> new RedactedEvent.StartingForcesPlaced(
                     placed.player(), placed.planet(), placed.unitAreas(), placed.transport(), placed.route(),
                     placed.workersGranted());
+            case Event.FactionDecksSplit split -> new RedactedEvent.FactionDecksSplit(
+                    split.player(),
+                    split.player().equals(viewer) ? split.technologyDeck() : HashTreePSet.empty(),
+                    split.player().equals(viewer) ? split.combatCardDrawPile() : TreePVector.empty());
+            case Event.StartingHandDrawn drawn -> new RedactedEvent.StartingHandDrawn(
+                    drawn.player(),
+                    drawn.player().equals(viewer) ? drawn.hand() : HashTreePSet.empty(),
+                    drawn.player().equals(viewer) ? drawn.combatCardDrawPile() : TreePVector.empty());
         };
     }
 }

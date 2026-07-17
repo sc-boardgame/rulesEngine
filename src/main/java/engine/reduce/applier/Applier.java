@@ -119,6 +119,8 @@ public final class Applier {
             case Event.ZAxisRouteCreated created -> SetupApplier.applyZAxisRouteCreated(state, created);
             case Event.ZAxisRouteUnplaceable unplaceable -> SetupApplier.applyZAxisRouteUnplaceable(state, unplaceable);
             case Event.StartingForcesPlaced placed -> SetupApplier.applyStartingForcesPlaced(state, placed);
+            case Event.FactionDecksSplit split -> SetupApplier.applyFactionDecksSplit(state, split);
+            case Event.StartingHandDrawn drawn -> SetupApplier.applyStartingHandDrawn(state, drawn);
         };
     }
 
@@ -392,6 +394,41 @@ public final class Applier {
                 player.combatCardDrawPile(),
                 hand,
                 discardPile,
+                player.technologyDeck(),
+                player.playAreaTechnologies(),
+                player.eliminated());
+    }
+
+    /** {@code RuleId.SET_BG_090} (M6.8): installs the freshly-split technology deck/combat draw pile pair. */
+    static Player withCombatAndTechnologyDecks(
+            Player player, PSet<CardId> technologyDeck, PVector<CardId> combatCardDrawPile) {
+        return new Player(
+                player.id(),
+                player.faction(),
+                player.conquestPoints(),
+                player.workerPool(),
+                player.buildingLevels(),
+                player.moduleCounts(),
+                combatCardDrawPile,
+                player.hand(),
+                player.discardPile(),
+                technologyDeck,
+                player.playAreaTechnologies(),
+                player.eliminated());
+    }
+
+    /** {@code RuleId.SET_BG_100} (M6.8): installs the drawn starting hand and the draw pile's shuffled remainder. */
+    static Player withHandAndCombatCardDrawPile(Player player, PSet<CardId> hand, PVector<CardId> combatCardDrawPile) {
+        return new Player(
+                player.id(),
+                player.faction(),
+                player.conquestPoints(),
+                player.workerPool(),
+                player.buildingLevels(),
+                player.moduleCounts(),
+                combatCardDrawPile,
+                hand,
+                player.discardPile(),
                 player.technologyDeck(),
                 player.playAreaTechnologies(),
                 player.eliminated());

@@ -1175,4 +1175,76 @@ class ApplierTest {
         assertEquals(2, pool.unavailable());
         assertTrue(pool.working().isEmpty());
     }
+
+    // -- M6.8: FactionDecksSplit / StartingHandDrawn --
+
+    private static Player playerWithFaction(PlayerId id, Faction faction) {
+        return new Player(
+                id, faction, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false);
+    }
+
+    /**
+     * {@code RuleId.SET_BG_090}: installs {@code event.technologyDeck()}/{@code
+     * event.combatCardDrawPile()} verbatim onto the player's matching fields, leaving {@code
+     * hand}/{@code discardPile}/{@code playAreaTechnologies} untouched.
+     */
+    @Test
+    void factionDecksSplitInstallsTechnologyDeckAndCombatDrawPile() {
+        Player kerrigan = playerWithFaction(GameStateFixtures.KERRIGAN, Faction.KERRIGAN);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN)
+                .stack(new Frame.SetupFrame(SetupStep.SPLIT_DECKS))
+                .player(kerrigan)
+                .build();
+        CardId tech = new CardId(100);
+        CardId combat1 = new CardId(101);
+        CardId combat2 = new CardId(102);
+
+        GameState next = Applier.apply(state, new Event.FactionDecksSplit(
+                GameStateFixtures.KERRIGAN, HashTreePSet.singleton(tech), TreePVector.from(List.of(combat1, combat2))));
+
+        Player updated = next.players().get(GameStateFixtures.KERRIGAN);
+        assertEquals(HashTreePSet.singleton(tech), updated.technologyDeck());
+        assertEquals(TreePVector.from(List.of(combat1, combat2)), updated.combatCardDrawPile());
+        assertTrue(updated.hand().isEmpty());
+        assertTrue(updated.discardPile().isEmpty());
+    }
+
+    /**
+     * {@code RuleId.SET_BG_100}: installs {@code event.hand()}/{@code event.combatCardDrawPile()}
+     * (the shuffled remainder), leaving {@code technologyDeck} untouched, and {@code
+     * event.rngAfter()} advances {@code GameState.rng()}.
+     */
+    @Test
+    void startingHandDrawnInstallsHandAndRemainderAndAdvancesRng() {
+        CardId tech = new CardId(200);
+        Player kerrigan = new Player(
+                GameStateFixtures.KERRIGAN, Faction.KERRIGAN, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.from(List.of(new CardId(201), new CardId(202), new CardId(203))),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.singleton(tech), HashTreePSet.empty(), false);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN)
+                .stack(new Frame.SetupFrame(SetupStep.DRAW_STARTING_HANDS))
+                .player(kerrigan)
+                .seed(9L)
+                .build();
+        CardId hand1 = new CardId(201);
+        CardId remainder1 = new CardId(202);
+        Rng advancedRng = Rng.seeded(42L);
+
+        GameState next = Applier.apply(state, new Event.StartingHandDrawn(
+                GameStateFixtures.KERRIGAN, HashTreePSet.singleton(hand1), TreePVector.from(List.of(remainder1)),
+                advancedRng));
+
+        Player updated = next.players().get(GameStateFixtures.KERRIGAN);
+        assertEquals(HashTreePSet.singleton(hand1), updated.hand());
+        assertEquals(TreePVector.from(List.of(remainder1)), updated.combatCardDrawPile());
+        assertEquals(HashTreePSet.singleton(tech), updated.technologyDeck());
+        assertEquals(advancedRng, next.rng());
+    }
 }

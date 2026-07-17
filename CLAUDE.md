@@ -44,7 +44,7 @@ doc for everything else. If a standalone fix happened between milestones, fold i
 milestone's own bullet (or the next one's) in one sentence — its full account goes in the plan
 doc's own "Standalone fixes" section, not inline here.
 
-**M0–M5 done. M6.1–M6.7 done; M6.8 next.**
+**M0–M5 done. M6.1–M6.8 done; M6.9 next.**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
@@ -70,7 +70,7 @@ doc's own "Standalone fixes" section, not inline here.
   Elimination/Elimination Victory. A standalone fix corrected `Faction`/`Race` terminology
   (`Catalog.leaders()` had conflated the two since M1).
   Full history: `docs/plans/m5-regrouping-plan.md`.
-- **M6.1–M6.7** — Setup and the galaxy, through starting forces: catalog & state schema
+- **M6.1–M6.8** — Setup and the galaxy, start to finish: catalog & state schema
   (`Player.faction`, real galaxy data); `Frame.SetupFrame` and the `GameState.newGame` bootstrap
   factory; first-player determination, faction choice, and Event-deck assembly; the planet-token
   draw; the two-round planet+base placement with forced navigation routes and automatic
@@ -80,10 +80,19 @@ doc's own "Standalone fixes" section, not inline here.
   attempted" from; and `Command.PlaceStartingForces` (`GAL-BG-140`/`150`/`160`) — one bundled
   command placing a player's whole starting-unit roster, transport, and worker grant together,
   the first real consumer anywhere in the engine of `PlanetDef.unitLimitPerArea`
-  (`UNIT-BG-010`/`020`, via new `ConstructionQuery.unitCountInArea`). Two standalone fixes
-  corrected the planet connector-side model: printed per-side connectors (not a summed slot count)
-  and BFS-derived (not stored) orientation. Full history: `docs/plans/m6-setup-galaxy-plan.md`.
-  **M6.8 (deck split, starting hands, → first `PlanningFrame`) next.**
+  (`UNIT-BG-010`/`020`, via new `ConstructionQuery.unitCountInArea`); and the Technology/Combat
+  deck split plus the starting hand draw (`SET-BG-090`/`100`, `Event.FactionDecksSplit`/
+  `Event.StartingHandDrawn`), closing `SetupFrame` out into the game's first-ever
+  `Frame.PlanningFrame` — the exact gap this milestone group's own exit criterion named, and the
+  point a full game can now run from `GameState.newGame` through commands alone with no fixture
+  anywhere in the path. Two standalone fixes corrected the planet connector-side model: printed
+  per-side connectors (not a summed slot count) and BFS-derived (not stored) orientation. A third,
+  companion fix landed alongside M6.8 itself: `PlayerView` had exposed every player's hand/deck
+  fields verbatim to every viewer since M4.3 — harmless while those fields were always empty, but a
+  real breach of per-player visibility the instant M6.8 gives them content, so `PlayerView`/`
+  EventRedactor` now redact them (owner-only identity, opaque counts or nothing otherwise). Full
+  history: `docs/plans/m6-setup-galaxy-plan.md`.
+  **M6.9 (reclaim `UNIT-BG-040`/`080`) next.**
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

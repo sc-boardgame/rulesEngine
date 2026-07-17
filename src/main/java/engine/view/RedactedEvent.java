@@ -300,4 +300,22 @@ public sealed interface RedactedEvent {
             int workersGranted)
             implements RedactedEvent {
     }
+
+    /**
+     * {@code RuleId.SET_BG_090} (M6.8): {@code technologyDeck}/{@code combatCardDrawPile} carry
+     * {@code player}'s real card identities only for the viewer who is {@code player} himself —
+     * empty otherwise, the same {@link EventCardsRevealedToOwner}-style private-reveal redaction.
+     */
+    record FactionDecksSplit(PlayerId player, PSet<CardId> technologyDeck, PVector<CardId> combatCardDrawPile)
+            implements RedactedEvent {
+    }
+
+    /**
+     * {@code RuleId.SET_BG_100} (M6.8): {@code hand}/{@code combatCardDrawPile} carry {@code
+     * player}'s real card identities only for the viewer who is {@code player} himself — empty
+     * otherwise, same redaction as {@link FactionDecksSplit}.
+     */
+    record StartingHandDrawn(PlayerId player, PSet<CardId> hand, PVector<CardId> combatCardDrawPile)
+            implements RedactedEvent {
+    }
 }

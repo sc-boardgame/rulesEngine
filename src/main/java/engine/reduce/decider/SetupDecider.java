@@ -1,6 +1,7 @@
 package engine.reduce.decider;
 
 import engine.catalog.Catalog;
+import engine.catalog.CardDef;
 import engine.catalog.EventCardDef;
 import engine.catalog.PlanetDef;
 import engine.catalog.PlanetDefId;
@@ -20,6 +21,7 @@ import engine.rng.Prng;
 import engine.rules.RuleId;
 import engine.state.Base;
 import engine.state.BaseId;
+import engine.state.CardId;
 import engine.state.EventCardId;
 import engine.state.Frame;
 import engine.state.GameState;
@@ -146,6 +148,8 @@ final class SetupDecider {
                         maybeAdvancePastRound(current, setupFrame, 0, SetupStep.PLACE_Z_AXIS_ROUTES);
                 case PLACE_Z_AXIS_ROUTES -> resolveZAxisRouteStep(current, catalog, setupFrame);
                 case PLACE_STARTING_FORCES -> resolveStartingForcesStep(current);
+                case SPLIT_DECKS -> splitFactionDecks(current, catalog);
+                case DRAW_STARTING_HANDS -> drawStartingHands(current, catalog);
                 default -> null;
             };
             if (step == null) {
@@ -301,6 +305,66 @@ final class SetupDecider {
             return null;
         }
         return List.of(new Event.SetupStepAdvanced(SetupStep.SPLIT_DECKS));
+    }
+
+    /**
+     * {@code RuleId.SET_BG_090} (M6.8): for every seated player, partitions {@code
+     * catalog.factionCardPool().get(player.faction())} into a technology deck (every {@code
+     * CardDef.TechnologyCard}) and a combat draw pile (every remaining {@code CardDef.CombatCard})
+     * — a deterministic catalog read, no RNG involved. One {@code Event.FactionDecksSplit} per
+     * player (docs/plans/m6-setup-galaxy-plan.md's per-player-not-shared-pool reasoning — see that
+     * event's own Javadoc), in {@code RoundQuery.seatingOrder}, then advances the step cursor to
+     * {@code SetupStep.DRAW_STARTING_HANDS}.
+     */
+    private static List<Event> splitFactionDecks(GameState state, Catalog catalog) {
+        List<Event> events = new ArrayList<>();
+        for (PlayerId playerId : RoundQuery.seatingOrder(state)) {
+            Player player = state.players().get(playerId);
+            PVector<CardId> pool = catalog.factionCardPool().get(player.faction());
+            PSet<CardId> technologyDeck = HashTreePSet.empty();
+            List<CardId> combatCards = new ArrayList<>();
+            for (CardId cardId : pool) {
+                if (catalog.cards().get(cardId) instanceof CardDef.TechnologyCard) {
+                    technologyDeck = technologyDeck.plus(cardId);
+                } else {
+                    combatCards.add(cardId);
+                }
+            }
+            events.add(new Event.FactionDecksSplit(playerId, technologyDeck, TreePVector.from(combatCards)));
+        }
+        events.add(new Event.SetupStepAdvanced(SetupStep.DRAW_STARTING_HANDS));
+        return events;
+    }
+
+    /**
+     * {@code RuleId.SET_BG_100} (M6.8): for every seated player (in {@code RoundQuery.seatingOrder},
+     * one shared {@code Rng} threaded from one player's shuffle to the next, mirroring {@code
+     * assembleEventDeck}'s own multi-shuffle chaining), shuffles the combat draw pile {@link
+     * #splitFactionDecks} just installed and deals {@code catalog.combatCardHandLimit()}'s printed
+     * count off its top into a starting hand — one {@code Event.StartingHandDrawn} per player. Once
+     * every seat has drawn, folds {@code Event.PlanningPhaseBegan} in the same batch — {@code
+     * Flow.firstPlayer} unchanged ({@code SET-BG-010} already determined it once for the whole
+     * game), {@code pending} the fresh round's full placement schedule ({@code
+     * RoundQuery.fullPlacementSchedule}) — closing {@code SetupStep.DRAW_STARTING_HANDS} into the
+     * game's first-ever {@code Frame.PlanningFrame}, the exact gap this milestone closes.
+     */
+    private static List<Event> drawStartingHands(GameState state, Catalog catalog) {
+        List<Event> events = new ArrayList<>();
+        Rng rng = state.rng();
+        for (PlayerId playerId : RoundQuery.seatingOrder(state)) {
+            Player player = state.players().get(playerId);
+            Shuffled<CardId> shuffled = shuffle(rng, player.combatCardDrawPile());
+            rng = shuffled.next();
+            int handSize = catalog.combatCardHandLimit().get(player.faction().race());
+            List<CardId> deck = shuffled.items();
+            PSet<CardId> hand = HashTreePSet.from(deck.subList(0, handSize));
+            PVector<CardId> remainder = TreePVector.from(deck.subList(handSize, deck.size()));
+            events.add(new Event.StartingHandDrawn(playerId, hand, remainder, rng));
+        }
+        PVector<PlayerId> pending =
+                RoundQuery.fullPlacementSchedule(RoundQuery.seatingOrder(state), catalog.ordersPerRound());
+        events.add(new Event.PlanningPhaseBegan(state.flow().firstPlayer(), pending));
+        return events;
     }
 
     /**

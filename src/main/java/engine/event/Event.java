@@ -499,17 +499,24 @@ public sealed interface Event {
 
     /**
      * A fresh round's Planning Phase begins ({@code RuleId.PLAN_BG_010}/{@code RuleId.RND_BG_020}):
-     * {@code firstPlayer} (always {@link FirstPlayerPassed}'s own {@code next}, restated here so a
+     * {@code firstPlayer} (usually {@link FirstPlayerPassed}'s own {@code next}, restated here so a
      * client can update its UI from this event alone, mirroring {@link ExecutionPhaseBegan}'s own
      * self-sufficient shape) starts the new round's clockwise placement cycle, and {@code pending}
      * is {@code decide}'s already-computed full schedule ({@code RoundQuery.seatingOrder} rotated to
      * {@code firstPlayer}, cycled {@code Catalog.ordersPerRound} times) — {@code Applier} installs
-     * {@code Frame.PlanningFrame(pending)} verbatim, replacing the closing {@code
-     * Frame.RegroupingFrame}, with no {@code Catalog} dependency of its own. Closes the standing gap
+     * {@code Frame.PlanningFrame(pending)} verbatim, replacing whichever frame currently sits at the
+     * bottom of the stack, with no {@code Catalog} dependency of its own. Closes the standing gap
      * {@code docs/implementation-plan.md}'s M5 entry flagged: the next round's {@code
      * Frame.PlanningFrame} is now always pushed by this explicit event, never inferred by {@code
-     * Applier} from an empty flow stack. Fully public — a phase transition is always public, the
-     * same treatment {@link ExecutionPhaseBegan}/{@link RegroupingPhaseBegan} already get.
+     * Applier} from an empty flow stack. Reused verbatim (M6.8) for the game's first-ever {@code
+     * Frame.PlanningFrame}, closing {@code SetupStep.DRAW_STARTING_HANDS}/{@code SET-BG-100} and
+     * replacing the closing {@code Frame.SetupFrame} instead of a {@code Frame.RegroupingFrame} —
+     * the same fact ("a fresh Planning Phase begins with this first player and this schedule")
+     * regardless of which phase precedes it, so {@code firstPlayer} there is simply {@code
+     * Flow.firstPlayer} unchanged (no {@link FirstPlayerPassed} precedes Setup's own use — {@code
+     * SET-BG-010} already determined it once, for the whole game's first round). Fully public — a
+     * phase transition is always public, the same treatment {@link ExecutionPhaseBegan}/
+     * {@link RegroupingPhaseBegan} already get.
      */
     record PlanningPhaseBegan(PlayerId firstPlayer, PVector<PlayerId> pending) implements Event {
     }
@@ -809,5 +816,53 @@ public sealed interface Event {
             PlayerId player, PlanetId planet, Map<UnitId, Integer> unitAreas, TransportId transport, RouteId route,
             int workersGranted)
             implements Event {
+    }
+
+    /**
+     * {@code RuleId.SET_BG_090} (M6.8): {@code player} separates his faction's full printed card
+     * pool ({@code Catalog.factionCardPool}) into {@code technologyDeck} (every {@code
+     * CardDef.TechnologyCard} in the pool) and {@code combatCardDrawPile} (every remaining {@code
+     * CardDef.CombatCard}) — folded automatically, one event per seated player, the instant {@code
+     * Frame.SetupFrame} reaches {@code SetupStep.SPLIT_DECKS}. One event per player rather than a
+     * single {@code PlanetsDrawn}-style shared map: unlike the planet pool or Event deck, each
+     * player's own card pool is independent catalog data with nothing shared to deal from, and a
+     * per-player event is what lets {@code EventRedactor} hide one player's split from every other
+     * viewer without redacting a shared map field-by-field. No RNG involved — the split is a
+     * deterministic catalog partition, not a shuffle; the shuffle is {@link StartingHandDrawn}'s own
+     * job. {@code Applier} installs both fields verbatim onto {@code player}'s {@code Player} entity,
+     * which holds real (non-empty) deck content for the first time the instant this fires. Not
+     * public — a player's still-unseparated deck contents are exactly the kind of information {@code
+     * docs/architecture.md §6}'s "your own hand in full; opponents' hands as counts" is about:
+     * redacted to {@code player}-only visibility, the same treatment {@link EventCardsRevealedToOwner}
+     * already gives a private reveal.
+     */
+    record FactionDecksSplit(PlayerId player, PSet<CardId> technologyDeck, PVector<CardId> combatCardDrawPile)
+            implements Event {
+    }
+
+    /**
+     * {@code RuleId.SET_BG_100} (M6.8): {@code player} shuffles his just-split {@code
+     * combatCardDrawPile} and draws {@code Catalog.combatCardHandLimit}'s printed count (six, eight
+     * for Terran) off its top into {@code hand} — {@code combatCardDrawPile} here is the shuffled
+     * pile's remainder after the hand is dealt. Folded automatically, one event per seated player
+     * (mirroring {@link FactionDecksSplit}'s own per-player shape and its redaction reasoning), the
+     * instant every seat's split has landed and {@code Frame.SetupFrame} reaches {@code
+     * SetupStep.DRAW_STARTING_HANDS}. {@code rng} is the generator advanced past this player's own
+     * shuffle — {@code SetupDecider} threads one shared {@code Rng} from player to player in {@code
+     * RoundQuery.seatingOrder} order, the same single-{@code Rng}-threaded-across-several-events
+     * shape {@link EventDeckAssembled}'s own three-stage shuffle already established, just spread
+     * across several per-player events instead of folded into one. For the seating order's last
+     * player only, always followed in the same {@code decide} call by {@link PlanningPhaseBegan} —
+     * {@code SET-BG-100} completing for every seat is the exact fact that pushes the game's
+     * first-ever {@code Frame.PlanningFrame}, closing M6's own exit criterion. Not public, same
+     * reasoning as {@link FactionDecksSplit}: {@code hand}/{@code combatCardDrawPile} are redacted to
+     * {@code player}-only visibility.
+     */
+    record StartingHandDrawn(PlayerId player, PSet<CardId> hand, PVector<CardId> combatCardDrawPile, Rng rng)
+            implements Event {
+        @Override
+        public Optional<Rng> rngAfter() {
+            return Optional.of(rng);
+        }
     }
 }

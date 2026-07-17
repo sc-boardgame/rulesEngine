@@ -255,4 +255,26 @@ final class SetupApplier {
         Player updatedPlayer = Applier.withWorkerPool(player, newPool);
         return Applier.withPlayers(withTransport, withTransport.players().plus(event.player(), updatedPlayer));
     }
+
+    /**
+     * {@code RuleId.SET_BG_090}: installs {@code event.player()}'s freshly-split {@code
+     * technologyDeck}/{@code combatCardDrawPile} pair — {@code decide} already partitioned the
+     * faction's catalog card pool, so this is a mechanical install.
+     */
+    static GameState applyFactionDecksSplit(GameState state, Event.FactionDecksSplit event) {
+        Player player = state.players().get(event.player());
+        Player updated = Applier.withCombatAndTechnologyDecks(player, event.technologyDeck(), event.combatCardDrawPile());
+        return Applier.withPlayers(state, state.players().plus(event.player(), updated));
+    }
+
+    /**
+     * {@code RuleId.SET_BG_100}: installs {@code event.player()}'s drawn starting {@code hand} and
+     * the shuffled draw pile's remainder — {@code decide} already shuffled and dealt, so this is a
+     * mechanical install.
+     */
+    static GameState applyStartingHandDrawn(GameState state, Event.StartingHandDrawn event) {
+        Player player = state.players().get(event.player());
+        Player updated = Applier.withHandAndCombatCardDrawPile(player, event.hand(), event.combatCardDrawPile());
+        return Applier.withPlayers(state, state.players().plus(event.player(), updated));
+    }
 }

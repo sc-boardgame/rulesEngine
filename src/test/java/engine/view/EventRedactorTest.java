@@ -9,6 +9,7 @@ import engine.catalog.UnitDefId;
 import engine.event.Event;
 import engine.state.BaseId;
 import engine.state.BuildStep;
+import engine.state.CardId;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
 import engine.state.GameStateFixtures;
@@ -401,5 +402,54 @@ class EventRedactorTest {
         assertEquals(
                 new RedactedEvent.BasePlacementDeclined(GameStateFixtures.KERRIGAN, ABADDON),
                 EventRedactor.redact(declined, GameStateFixtures.RAYNOR));
+    }
+
+    /**
+     * {@code RuleId.SET_BG_090} (M6.8): a player's still-unseparated deck contents are private —
+     * full card identities only for the player himself, empty for every other viewer, the same
+     * treatment {@code EventCardsRevealedToOwner} already gets.
+     */
+    @Test
+    void factionDecksSplitIsFullOnlyForTheOwnerHimself() {
+        CardId tech = new CardId(1);
+        CardId combat = new CardId(2);
+        Event.FactionDecksSplit split = new Event.FactionDecksSplit(
+                GameStateFixtures.KERRIGAN, HashTreePSet.singleton(tech), TreePVector.from(List.of(combat)));
+
+        RedactedEvent forNonOwner = EventRedactor.redact(split, GameStateFixtures.RAYNOR);
+        RedactedEvent forOwner = EventRedactor.redact(split, GameStateFixtures.KERRIGAN);
+
+        assertEquals(
+                new RedactedEvent.FactionDecksSplit(GameStateFixtures.KERRIGAN, HashTreePSet.empty(), TreePVector.empty()),
+                forNonOwner);
+        assertEquals(
+                new RedactedEvent.FactionDecksSplit(
+                        GameStateFixtures.KERRIGAN, HashTreePSet.singleton(tech), TreePVector.from(List.of(combat))),
+                forOwner);
+    }
+
+    /**
+     * {@code RuleId.SET_BG_100} (M6.8): a freshly-drawn starting hand is private — same
+     * owner-only redaction as {@link #factionDecksSplitIsFullOnlyForTheOwnerHimself}.
+     */
+    @Test
+    void startingHandDrawnIsFullOnlyForTheOwnerHimself() {
+        CardId handCard = new CardId(3);
+        CardId remainderCard = new CardId(4);
+        Event.StartingHandDrawn drawn = new Event.StartingHandDrawn(
+                GameStateFixtures.KERRIGAN, HashTreePSet.singleton(handCard),
+                TreePVector.from(List.of(remainderCard)), Rng.seeded(1L));
+
+        RedactedEvent forNonOwner = EventRedactor.redact(drawn, GameStateFixtures.RAYNOR);
+        RedactedEvent forOwner = EventRedactor.redact(drawn, GameStateFixtures.KERRIGAN);
+
+        assertEquals(
+                new RedactedEvent.StartingHandDrawn(GameStateFixtures.KERRIGAN, HashTreePSet.empty(), TreePVector.empty()),
+                forNonOwner);
+        assertEquals(
+                new RedactedEvent.StartingHandDrawn(
+                        GameStateFixtures.KERRIGAN, HashTreePSet.singleton(handCard),
+                        TreePVector.from(List.of(remainderCard))),
+                forOwner);
     }
 }

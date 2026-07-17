@@ -10,6 +10,7 @@ import engine.catalog.Side;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
+import engine.reduce.applier.Applier;
 import engine.reduce.decider.Decider.DecideOutcome;
 import engine.rules.RuleId;
 import engine.state.BaseId;
@@ -252,18 +253,31 @@ class StartingForcesDeciderTest {
         assertEquals(List.of(), events);
     }
 
+    /**
+     * {@code SetupStep.SPLIT_DECKS}/{@code DRAW_STARTING_HANDS} (M6.8) are both zero-agency with no
+     * interactive step after either, so {@code resolveAutoSteps} never rests at {@code
+     * SetupStepAdvanced(SPLIT_DECKS)} alone once every seat has placed his starting forces — it
+     * cascades straight through both steps into the game's first-ever {@code Frame.PlanningFrame}
+     * in this same call, the exact gap {@code SetupDeciderStartingHandsTest} covers in full; this
+     * test only re-confirms the trigger ("everyone has placed") still concludes {@code
+     * PLACE_STARTING_FORCES} correctly now that the cascade continues past it.
+     */
     @Test
-    void resolveAutoStepsAdvancesToSplitDecksOnceEverySeatHasPlaced() {
+    void resolveAutoStepsCascadesPastSplitDecksIntoTheFirstPlanningFrameOnceEverySeatHasPlaced() {
         GameState state = new GameStateBuilder()
                 .firstPlayer(PLAYER_1)
                 .turnOrder(PLAYER_1, PLAYER_2)
                 .stack(new Frame.SetupFrame(SetupStep.PLACE_STARTING_FORCES))
+                .player(player(PLAYER_1, Faction.OVERMIND))
+                .player(player(PLAYER_2, Faction.RAYNOR))
                 .transport(new TransportId(PLAYER_1, 0), new RouteId(0))
                 .transport(new TransportId(PLAYER_2, 0), new RouteId(0))
                 .build();
 
         List<Event> events = SetupDecider.resolveAutoSteps(state, CATALOG);
 
-        assertEquals(List.of(new Event.SetupStepAdvanced(SetupStep.SPLIT_DECKS)), events);
+        assertEquals(new Event.SetupStepAdvanced(SetupStep.SPLIT_DECKS), events.get(0));
+        GameState next = Applier.applyAll(state, events);
+        assertInstanceOf(Frame.PlanningFrame.class, next.flow().stack().get(0));
     }
 }

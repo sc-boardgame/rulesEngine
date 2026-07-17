@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import engine.catalog.CardDef;
 import engine.catalog.CatalogFixtures;
 import engine.catalog.Faction;
 import engine.catalog.Race;
@@ -881,22 +882,28 @@ class EngineTest {
     }
 
     /**
-     * {@code GAL-BG-030}…{@code 160} (M6.5/M6.6/M6.7), end to end through the real facade: from a
-     * freshly bootstrapped 2-player game (both factions already chosen, cascaded straight through
-     * to {@code SetupStep.PLACE_PLANETS_ROUND_1}), repeatedly takes whichever command {@code
-     * legalCommands} offers first to whichever seat currently has anything legal to do — proving
-     * the whole turn-order/forced-route/base-decision/starting-forces machinery lands correctly
-     * through both placement rounds, the z-axis route step, and starting-forces placement,
-     * reaching {@code SetupStep.SPLIT_DECKS} (M6.8's own gap, so the loop stops there) with each
-     * player owning exactly one base, no planet left in anyone's hand, every player's own
-     * z-axis-route turn resolved (placed or bounced per {@code GAL-BG-120} alike, per the
-     * now-empty {@code pendingZAxisRoutePlacement}), every route a real {@code
-     * NavigationRoute.NormalRoute} or {@code NavigationRoute.ZAxisRoute}, and every player owning
-     * his faction's full starting-unit roster, exactly one transport, and his race's starting
-     * Worker Pool.
+     * {@code GAL-BG-030}…{@code 160}, {@code SET-BG-090}/{@code 100} (M6.5–M6.8), end to end
+     * through the real facade: from a freshly bootstrapped 2-player game (both factions already
+     * chosen, cascaded straight through to {@code SetupStep.PLACE_PLANETS_ROUND_1}), repeatedly
+     * takes whichever command {@code legalCommands} offers first to whichever seat currently has
+     * anything legal to do — proving the whole turn-order/forced-route/base-decision/
+     * starting-forces machinery lands correctly through both placement rounds, the z-axis route
+     * step, and starting-forces placement. The last {@code Command.PlaceStartingForces} then
+     * cascades — with no further command needed — straight through {@code SPLIT_DECKS}/{@code
+     * DRAW_STARTING_HANDS} into the game's first-ever {@code Frame.PlanningFrame} (M6's own exit
+     * criterion), so the loop's own stopping condition is simply "the stack is no longer a {@code
+     * Frame.SetupFrame} at all". Checks each player owns exactly one base, no planet left in
+     * anyone's hand, every player's own z-axis-route turn resolved (placed or bounced per {@code
+     * GAL-BG-120} alike, per the now-empty {@code pendingZAxisRoutePlacement}), every route a real
+     * {@code NavigationRoute.NormalRoute} or {@code NavigationRoute.ZAxisRoute}, every player
+     * owning his faction's full starting-unit roster, exactly one transport, and his race's
+     * starting Worker Pool — plus {@code SET-BG-090}/{@code 100}'s own new facts: each player's
+     * hand is exactly his race's printed limit, his technology deck holds every {@code
+     * CardDef.TechnologyCard} his faction pool has, and the fresh {@code Frame.PlanningFrame}'s
+     * {@code pending} is the real four-orders-per-player schedule.
      */
     @Test
-    void twoPlayerGalaxyPlacementRunsEndToEndThroughStartingForcesToSplitDecks() {
+    void twoPlayerGalaxyPlacementRunsEndToEndThroughStartingForcesIntoTheFirstPlanningFrame() {
         PlayerId player1 = new PlayerId("player1");
         PlayerId player2 = new PlayerId("player2");
         GameState state = GameState.newGame(
@@ -910,8 +917,7 @@ class EngineTest {
         assertEquals(SetupStep.PLACE_PLANETS_ROUND_1, afterDraw.step());
 
         int guard = 0;
-        while (!(state.flow().stack().get(0) instanceof Frame.SetupFrame currentFrame)
-                || currentFrame.step() != SetupStep.SPLIT_DECKS) {
+        while (state.flow().stack().get(0) instanceof Frame.SetupFrame) {
             assertTrue(++guard < 300, "runaway loop driving galaxy placement");
             List<Command> offered = engine.legalCommands(state, player1);
             if (offered.isEmpty()) {
@@ -936,7 +942,18 @@ class EngineTest {
             assertEquals(
                     CatalogFixtures.m1Stub().startingWorkers().get(p.faction().race()),
                     p.workerPool().available());
+            assertEquals(CatalogFixtures.m1Stub().combatCardHandLimit().get(p.faction().race()), p.hand().size());
+            long technologyCardCount = CatalogFixtures.m1Stub().factionCardPool().get(p.faction()).stream()
+                    .filter(id -> CatalogFixtures.m1Stub().cards().get(id) instanceof CardDef.TechnologyCard)
+                    .count();
+            assertEquals(technologyCardCount, p.technologyDeck().size());
         }
+
+        Frame.PlanningFrame planningFrame = assertInstanceOf(Frame.PlanningFrame.class, state.flow().stack().get(0));
+        assertEquals(
+                RoundQuery.fullPlacementSchedule(RoundQuery.seatingOrder(state), CatalogFixtures.m1Stub().ordersPerRound()),
+                planningFrame.pending());
+
         engine.viewFor(state, player1);
         engine.viewFor(state, player2);
         assertEquals(state, roundTrip(state));

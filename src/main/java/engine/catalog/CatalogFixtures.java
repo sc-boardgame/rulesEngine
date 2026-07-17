@@ -118,6 +118,13 @@ public final class CatalogFixtures {
     /** M6.3: padding so Stage III totals 10 cards — see {@link #eventCards()}. */
     private static final int STAGE_THREE_PADDING_COUNT = 9;
 
+    /**
+     * {@code SET-BG-100} (M6.8): each faction's illustrative Combat deck size — comfortably above
+     * Terran's eight-card starting hand (see {@link #combatCardHandLimit()}), so every race's
+     * {@code SetupStep.DRAW_STARTING_HANDS} draw leaves cards behind in the draw pile.
+     */
+    private static final int COMBAT_CARDS_PER_FACTION = 10;
+
     private CatalogFixtures() {
     }
 
@@ -279,19 +286,20 @@ public final class CatalogFixtures {
 
     /**
      * Each {@link Faction}'s own illustrative Combat+Technology deck (M6.1's {@code
-     * factionCardPool}, {@code SET-BG-090}) — three Combat cards and one Technology card per
-     * faction, globally unique {@link CardId}s continuing after {@link #COMBAT_CARD_1}/
-     * {@link #TECH_CARD_1}. Stub content pending M6.10's real per-faction card lists; only the
-     * *shape* (a faction has more than one Combat card and at least one Technology card, so
-     * {@code SET-BG-090}'s split and {@code SET-BG-100}'s hand draw are both exercisable) is load
-     * bearing here, not any specific card's name or cost.
+     * factionCardPool}, {@code SET-BG-090}) — {@link #COMBAT_CARDS_PER_FACTION} Combat cards and
+     * one Technology card per faction, globally unique {@link CardId}s continuing after
+     * {@link #COMBAT_CARD_1}/{@link #TECH_CARD_1}. Stub content pending M6.10's real per-faction
+     * card lists; only the *shape* is load bearing here, not any specific card's name or cost —
+     * {@code COMBAT_CARDS_PER_FACTION} is sized to exceed even Terran's eight-card {@code
+     * SET-BG-100} starting hand (M6.8), with cards left over in the draw pile after dealing it, so
+     * every race's hand draw is exercisable against real (if illustrative) content.
      */
     private static Map<Faction, PVector<CardDef>> factionDecks() {
         Map<Faction, PVector<CardDef>> decks = new LinkedHashMap<>();
         int nextId = 3;
         for (Faction faction : Faction.values()) {
             List<CardDef> deck = new ArrayList<>();
-            for (int i = 1; i <= 3; i++) {
+            for (int i = 1; i <= COMBAT_CARDS_PER_FACTION; i++) {
                 CardId id = new CardId(nextId++);
                 deck.add(new CardDef.CombatCard(id, faction.name() + " Combat " + i));
             }

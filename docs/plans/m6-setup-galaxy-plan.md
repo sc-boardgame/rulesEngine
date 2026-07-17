@@ -733,6 +733,45 @@ step, for 2 and 5 players (Decision 5's spot-check), landing in a `GameState` th
 M3–M5 loop accepts without modification — a real game, driven entirely by commands, no fixture
 anywhere in the path.
 
+**As implemented:** two events per player, not the one bundled `Event.DecksSplitAndHandDrawn`
+sketched above — `Event.FactionDecksSplit(player, technologyDeck, combatCardDrawPile)` for
+`SET-BG-090` and `Event.StartingHandDrawn(player, hand, combatCardDrawPile, rng)` for `SET-BG-100`,
+both full card identity, not a bare size. Two reasons the sketch didn't survive contact with the
+existing architecture: (1) `SetupStep` (M6.2) already commits `SPLIT_DECKS`/`DRAW_STARTING_HANDS`
+to two distinct, ordered cursor steps — real evidence (per this project's own event-granularity
+convention) that the split fact and the draw fact are independently needed, the same reasoning that
+already keeps every other Setup step's own transition as its own event; and (2) `Applier` has no
+`Catalog` and evaluates no rule, so it can only ever install a card set/deck it's actually handed —
+a bare `combatDeckSize`/`techDeckSize` count would leave it nothing to install `Player
+.technologyDeck`/`combatCardDrawPile` (both real `PSet<CardId>`/`PVector<CardId>` fields, not
+counts) from at all. Redaction to "identity for the owner, count or nothing for everyone else" is
+the view layer's job (`EventRedactor`/`PlayerView`), never the domain event's own — exactly the
+precedent `Event.EventCardsRevealedToOwner` already set, extended here rather than reinvented.
+`SplitFactionDecks`/`drawStartingHands` are per-player loops over `RoundQuery.seatingOrder`, one
+`Event` per seat plus a trailing `Event.SetupStepAdvanced`/`Event.PlanningPhaseBegan`; `resolveAutoSteps`
+cascades straight through both steps in one call since neither has an interactive step behind it,
+so the loop's own termination condition ("stack's top frame is no longer a `Frame.SetupFrame`")
+is what actually closes M6's exit criterion, not a stop mid-cascade. `Event.PlanningPhaseBegan` is
+reused verbatim from M5.6 — same fact, `Flow.firstPlayer` simply unchanged (no preceding
+`FirstPlayerPassed`, since `SET-BG-010` already set it once for the whole game).
+
+A companion fix, not scoped by the sketch above but required by it: `PlayerView`'s M4.3-era comment
+("every other field of state (hands) is exposed verbatim") was harmless as long as `Player.hand`
+was always empty — nothing populated it before `SET-BG-100`. The instant a real starting hand
+exists, that verbatim exposure becomes a genuine breach of `docs/architecture.md §6`'s "your own
+hand in full; opponents' hands as counts," so `PlayerView.of` now redacts every non-viewer player's
+`hand`/`combatCardDrawPile`/`technologyDeck` to empty (exposing `handSizes` as the opaque
+replacement, mirroring `drawnEventCardCounts`'s own shape) while leaving `discardPile`/
+`playAreaTechnologies` verbatim, both being face-up and physically public. No size counterpart was
+added for `combatCardDrawPile`/`technologyDeck` — nothing in `docs/rules.md` yet makes an
+opponent's remaining deck size a fact a player needs, so this stays minimal rather than speculative.
+
+`CatalogFixtures.factionDecks()` grew from 3 illustrative Combat cards per faction to
+`COMBAT_CARDS_PER_FACTION = 10` — the previous stub was too small to exercise `SET-BG-100`'s real
+eight-card Terran hand at all, let alone leave any card behind in the draw pile afterward. The
+catalog export golden file (`catalog.golden.json`) was regenerated to match — a pure data-content
+change, not a schema change, so `CatalogExporter.CATALOG_SCHEMA_VERSION` was not bumped.
+
 ### M6.9 — Reclaim `UNIT-BG-040`/`080` in ongoing Build-order legality
 
 **Goal:** the two `UNIT-BG-*` rules that aren't about Setup placement at all, but about every
