@@ -352,28 +352,65 @@ and combat can be taken on with confidence.
 
 ### M6 — Setup & Galaxy (real game initialization)
 **Goal:** replace the M1 fixture builder with real interactive setup so genuine games can begin.
-- `SET-BG-*`: first player, faction choice, Event-deck assembly (`SET-BG-050`/`070` — Stage
-  I/II/III, count-based removals `SET-BG-060`), Technology/Combat deck split, starting hands
-  (`SET-BG-100`, incl. Terran 8-card hand). First real shuffles → seeded RNG (`SET-BG-100`).
-  This is the earliest point `decide` may need its private cascade-loop (`docs/architecture.md` §3.1,
-  deferred at M2): a shuffle-then-deal is the first case where a later fact (which cards go to a
-  hand) depends on an earlier fact's random outcome (the shuffle order) already being settled.
-- `GAL-BG-*`: two-round planet placement, forced navigation-route placement (`GAL-BG-060`),
-  z-axis routes (`GAL-BG-090`…`120`), base placement, starting units & workers, claiming
-  Resource cards.
-- **Reclaim M4.5's deferred `UNIT-BG-*` rules.** M4.5 stubbed unit-build-limit/area-limit
-  legality because the data they need didn't exist before real Setup/Galaxy: `UNIT-BG-010`/
-  `020` (real per-area unit limits — needs real planet catalog data, not M1's illustrative
-  stub) and `UNIT-BG-040`/`080` (faction-gated unit types + Zerg's building-type-count build
-  limit — needs a real `Faction` per player, which this milestone's faction choice
-  (`SET-BG-020`) is what finally supplies). Once this milestone lands real planets and
-  per-player factions, go back and replace M4.5's stubs with the real rules — don't assume
-  it happens automatically as a side effect of this milestone's own bullets above.
-- **Same known gap as M5** applies to game start: the very first `PlanningFrame` of the game
-  should be pushed by an explicit event from Setup completing, not inferred from an empty stack
-  (see M5's note above and `docs/plans/m4-build-order-plan.md`'s Gap 1 correction note). Reuses
-  M5.6's `Catalog.ordersPerRound` fact to build that first schedule the same way — no separate
-  "round 1" constant.
+Split into ten sub-milestones (full rule text, codebase gap analysis, and design rationale in
+`docs/plans/m6-setup-galaxy-plan.md` at repo root — read that file before implementing any of these).
+Base game only throughout — every `SET-BW-*`/`GAL-BW-*` rule (Leadership-card choice, Leadership-
+driven starting units) stays deferred to M12, same treatment every other `-BW-` family has had
+since M1.
+
+- **M6.1 — Catalog & state schema: `Player.faction`, real data shapes, interim content.** Adds
+  the one field every later sub-milestone needs — `Player.faction: Faction` — finally retiring
+  `Catalog.leaders()`'s stand-in role (a gap CLAUDE.md's M4.5 entry named directly: "per-faction
+  costs need a `Faction` per player, but `Player` has none, deferred to M6"). Also lands every new
+  catalog shape M6 needs (`PlanetDef.connectorSlotCount`/`unitLimitPerArea`,
+  `Catalog.factionCardPool`/`startingUnits`/`startingWorkers`/`eventDeckRemovalCounts`,
+  `EventCardDef.printedName`) with interim placeholder content — real content is M6.10's job, not
+  this one.
+- **M6.2 — `SetupFrame` skeleton & the bootstrap factory.** Content-free step-cursor `Frame
+  .SetupFrame`, mirroring `BuildFrame`/`RegroupingFrame`'s own skeleton-first pattern, plus the
+  one genuinely new architectural piece M6 needs: a pure factory (outside `decide`/`apply`, since
+  it evaluates no rule) that produces the minimal pre-game `GameState` a real client can hand to
+  `Engine.reduce` — nothing before M6 could create a game from nothing at all.
+- **M6.3 — Pre-galaxy `SET-BG` steps.** `SET-BG-010`/`020`/`050`/`060`/`070`, `BLG-BG-060`. First
+  player determination and Event-deck assembly are zero-agency auto-cascades (no command, the
+  same shape M5.3 gave Regrouping's automatic steps); faction choice is a real turn cycle
+  (`Command.ChooseFaction`) that also installs each faction's starting Level-1 building. This is
+  the earliest point `decide` needs real RNG shuffles (`SET-BG-050`'s per-stage shuffle, first use
+  of the seeded `Rng` for anything beyond round-tripping).
+- **M6.4 — Planet draw.** `GAL-BG-010`/`020`. Another zero-agency RNG auto-cascade: shuffle the
+  full planet pool, deal two per player in seating order.
+- **M6.5 — Two-round planet + base placement, forced routes, resource claiming.** `GAL-BG-030`–
+  `080`, `GAL-BG-130` — the milestone's centerpiece. `GAL-BG-060`'s forced multi-connection
+  turns out not to need any new stored geometry: planet positions are fully derivable by walking
+  `GameState.routes()`'s existing `NormalRoute` edges (a BFS from the round-1 center planet,
+  `Planet.Side`'s already-fixed 4-direction abstraction supplying the direction vectors) — a new
+  `engine.query.GalaxyPlacementQuery` does this on demand, nothing new on `Planet` itself
+  (`docs/architecture.md` §4 principle 4, the same "don't store what's derivable" reasoning that
+  already killed `Planet.connectorSides`). A placing player names one anchor attachment; `decide`
+  computes every resulting route (the anchor plus any forced extras) itself.
+- **M6.6 — Z-axis route placement.** `GAL-BG-090`–`120`. No position derivation needed at all —
+  only open-slot legality over already-placed state.
+- **M6.7 — Starting units, transport, worker pool.** `GAL-BG-140`/`150`/`160`. The first real
+  consumer anywhere in the engine of `UNIT-BG-010`/`020`'s per-area unit limits (M6.1's
+  `PlanetDef.unitLimitPerArea`).
+- **M6.8 — Post-galaxy `SET-BG` steps → first `PlanningFrame`.** `SET-BG-090`/`100`. Technology/
+  Combat deck split and the starting hand draw (incl. Terran's 8-card hand), then `SetupFrame` is
+  popped and replaced by the game's first-ever `Frame.PlanningFrame` — closing the exact gap this
+  milestone's own exit criterion names: the first `PlanningFrame` is pushed by an explicit event
+  from Setup completing, not inferred from an empty stack, reusing M5.6's `Catalog.ordersPerRound`
+  fact for the schedule. **This is the sub-milestone where M6's exit criterion is actually met.**
+- **M6.9 — Reclaim `UNIT-BG-040`/`080`.** Faction-gated unit types and Zerg's building-type-count
+  build limit, replacing M4.5's stubs now that `Player.faction` (M6.1) is real. Sequenced late,
+  mirroring M4.7/M5.7's own "cross-cutting reclaimed work goes last" pattern, though this one only
+  touches existing `ConstructionQuery`/`BuildDecider` code, not `decide`'s dispatch shape.
+- **M6.10 — Real catalog content ingestion.** Swaps every M6.1 interim placeholder (planets,
+  per-faction Combat/Technology decks, starting units/workers, Event deck) for real, full
+  physical-game data — pure content substitution against an already-proven schema, gated on the
+  user supplying source material rather than the agent researching or recalling it. Can slot in
+  whenever that material arrives, including after M7+ has already started.
+
+Suggested order: M6.1 → M6.2 → … → M6.9, each its own solo-mode milestone; M6.10 has no code
+dependency (only an external one, the source material) and can run whenever that arrives.
 
 **Exit:** a game can be created from scratch via commands (no fixture) and lands in a state the
 M3–M5 loop accepts.
