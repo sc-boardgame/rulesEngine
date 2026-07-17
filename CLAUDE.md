@@ -593,6 +593,83 @@ continuous elimination are all in place. M6 (Setup & Galaxy) is next.**
   `RuleCoverageReportTest`'s frozen expected set grows by `GAL-BG-030`/`040`/`050`/`060`/`070`/
   `080`/`130`.
 
+**Standalone fix (between M6.5 and M6.6) — planet connector sides.** `docs/data/planets.csv` (the
+user's own source material) records each planet's navigation-route connectors as four independent
+per-side booleans (`north`/`east`/`south`/`west`), but M6.1's ingestion collapsed them into a
+single summed `PlanetDef.connectorSlotCount: int` — a documented simplification at the time
+(`docs/architecture.md §4`, `docs/plans/m6-setup-galaxy-plan.md`'s Decision 6: "real planets
+always have this shape... just a subset of the four possible connectors"), reasoned as harmless
+since only a budget seemed to matter. It wasn't harmless: `GAL-BG-050`'s own rule text — "a planet
+may be placed in any position/**orientation**" — means a planet's open connectors are a fixed
+physical pattern that only *rotates* rigidly, not a fungible count, and treating it as one hid a
+real legality bug alongside the data-fidelity gap. `GalaxyPlacementQuery.forcedConnections` tried
+all four compass sides around a new planet's target unconditionally, forcing a route to every
+grid-adjacent occupied neighbor without ever checking whether the new planet's printed layout
+actually had a connector facing that neighbor; `SetupDecider.decidePlacePlanet` checked the
+existing planet's named side only for *occupancy*, never for whether it was printed there at all.
+Revisited explicitly with the user (a locked-in decision, correctly not silently overridden).
+
+`PlanetDef.connectorSlotCount: int` → `connectorSides: Set<Side>` — the real printed layout,
+transcribed faithfully from the CSV's four columns (`CatalogFixtures.planets()`, using `EnumSet`
+rather than `Set.of` so `CatalogExporter`'s JSON export stays deterministic across JVM runs —
+`Set.of`'s iteration order is intentionally randomized per run). `Side` itself moves from
+`engine.state` to `engine.catalog` in the same change: `PlanetDef` needed it and `engine.catalog`
+depends on nothing (docs/architecture.md §10), so keeping `Side` in `engine.state` would have
+made `catalog`↔`state` a genuine two-way package cycle once `Player.faction: Faction` (M6.1) had
+already established the opposite one-way edge; `state`/`command`/`event` now reference
+`engine.catalog.Side` the same one-directional way `Player` already references `Faction` — a bare
+enum value, never a catalog lookup (docs/architecture.md §10 corrected to state this precedent
+explicitly rather than leaving "entities never depend on anything" a dead letter).
+`engine.state.Planet` gains `orientation: Optional<Side>` — empty while a planet sits in a hand,
+set the instant it's placed — the one placement fact `GAL-BG-050`'s orientation choice produces
+that genuinely cannot be derived from `routes()` the way position can (an open-but-unused printed
+connector leaves no route behind to read the rotation back from). New rotation math lives in
+`GalaxyPlacementQuery`: `compassSide`/`orientationFor` (exact inverses, a fixed bookkeeping
+convention over `Side`'s declared order, not a claim about real-world spin) and
+`effectiveConnectorSides` (a `PlanetDef`'s printed layout rotated into compass terms); `openSides`
+replaces `openConnectorSlots`'s bare `int` with the actual `Set<Side>`, the natural shape for
+M6.6's still-unbuilt z-axis placement to consume later. `Command.PlacePlanet.Attachment` gains
+`newPlanetPrintedSide: Side` — which of the new planet's own printed connectors the player names
+as the anchor, `GAL-BG-050`'s orientation choice made explicit — and `forcedConnections` gains a
+parameter for the new planet's effective (rotated) sides, filtering its candidate loop to only
+those instead of trying all four unconditionally (the bug fix). `Event.PlanetPlaced` gains
+`orientation: Side`, always computed by `decide` (a fixed `Side.NORTH` for the game's very first
+placement, since nothing yet constrains it — the same "arbitrary but harmless" spirit
+`derivePositions`' own arbitrary BFS anchor already has; otherwise derived from
+`newPlanetPrintedSide` via `orientationFor`) and only installed by `Applier`, never re-derived.
+
+`Rejection.InsufficientConnectorSlots` (a `needed > connectorSlotCount` aggregate check) is
+retired outright, not just renamed — once every side is validated individually there's no
+leftover "insufficient count" failure mode left to report. `Rejection.ConnectorSideNotPrinted
+(PlanetId, Side, RuleId)` replaces it, covering both directions: the existing planet's named side
+isn't printed there at all (checked before, and distinct from, `ConnectorSideOccupied`'s "printed
+but already used"), or the new planet's chosen `newPlanetPrintedSide` isn't one of its own printed
+connectors. `LegalCommandGenerator.legalPlacePlanets` grows an inner loop over `Side.values()` for
+`newPlanetPrintedSide` alongside the existing `(existingPlanet, existingSide)` pair, the same
+brute-force-and-let-`decide`-filter style already used there. `CatalogExporter
+.CATALOG_SCHEMA_VERSION` bumped 11→12 (the exported `"connectorSlotCount"` key is now
+`"connectorSides"`, an array) with the golden file regenerated — no exporter code changed, since
+its reflection walk already handled `Set`/enum fields generically.
+
+Layered tests per the standing convention: `GalaxyPlacementQueryTest` gained direct coverage for
+`compassSide`/`orientationFor` (round-trip inverses) and `effectiveConnectorSides` (rotating an
+asymmetric planet's layout through all four orientations), plus a test proving a forced connection
+never fires on a compass side the new planet has no printed connector on even when an open
+neighbor sits right there — the bug this fix closes, isolated at the query level.
+`GalaxyPlacementDeciderTest`'s fixtures were rebuilt against the real per-planet printed layouts
+(e.g. Abaddon's `{EAST, WEST}` only) instead of arbitrary sides, its old
+insufficient-connector-slots test replaced by two `ConnectorSideNotPrinted` fixtures (existing
+planet's side unprinted; new planet's side unprinted), and a new rotation-matters fixture proves
+the same target position and intentional anchor produce two different forced-connection outcomes
+depending solely on which of the new planet's printed sides is chosen as the anchor.
+`ApplierTest`/`EventRedactorTest` gained fold/redaction coverage for `Planet.orientation`/
+`Event.PlanetPlaced.orientation` (fully public, the same "physically placing and orienting a tile
+is an open act" treatment `PlanetPlaced` already had). The existing M6.5 `EngineTest` 2-player
+full-galaxy-placement run (driven entirely by `legalCommands`' own offered candidates through both
+rounds) needed no changes at all and still passes — the strongest evidence the corrected model
+holds together end to end. No `RuleId` citations changed (`GAL_BG_050`/`060` were already cited);
+this was a correctness fix to already-implemented rules, not new rule coverage.
+
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of
 this doc's last snapshot.

@@ -212,6 +212,21 @@ origin by definition. Legality (`GAL-BG-050`) requires at least one attachment f
 placement after the first, and rejects a target position if the new planet doesn't have enough
 open connector slots left to cover every route (intentional + forced) it would create there.
 
+> **Correction (post-M6.5, standalone fix — see `CLAUDE.md`'s "planet connector sides" entry).**
+> This Finding's own wording above — "a compatible open connector on **both** sides" — already
+> implied per-side checking, but what actually got built (and what Decision 6, below, locked in)
+> checked only an aggregate `connectorSlotCount`, never which *specific* sides a planet has.
+> `GAL-BG-050`'s "any position/**orientation**" turned out to be load-bearing text, not flavor: a
+> planet's printed connectors are a fixed pattern, and the placing player's choice of which one
+> anchors the route is a real rotation with real consequences for `GAL-BG-060`'s forced
+> connections — not a fungible slot count. Revisited explicitly with the user (not a silent
+> reversal of Decision 6): `PlanetDef` now stores `connectorSides: Set<Side>` (the real printed
+> layout, sourced from `docs/data/planets.csv`'s per-side columns) instead of a bare count, and
+> `Planet` gained the one placement fact that genuinely can't be derived — `orientation` — since
+> unlike position, an unused printed connector's rotation leaves no route behind to recover it
+> from. `Command.PlacePlanet.Attachment` gained `newPlanetPrintedSide` to make that rotation
+> choice explicit. See `CLAUDE.md` for the full account.
+
 ### Finding 4 — the catalog has almost none of the content M6 needs, by design (M1's own stub)
 
 Today: 2 illustrative planets (no connector data at all), 1 combat card total, 1 technology
@@ -281,6 +296,11 @@ Confirmed with the user before any code was written; do not re-litigate without 
    `GameState.routes()`'s `NormalRoute` edges (BFS from the anchor planet), never stored on
    `Planet` or carried on an event. `Planet.Side`'s existing 4-direction abstraction is confirmed
    correct as-is — real planets always have this shape (a subset of the 4 possible connectors).
+   **Revisited post-M6.5** (see the correction note after Finding 3, above): position itself
+   stays unstored exactly as decided here, but "a subset of the 4 possible connectors" turned
+   out to still need storing *which* subset (`PlanetDef.connectorSides`, catalog data) and, once
+   placed, *how it's rotated* (`Planet.orientation`, the one new genuinely-stored state fact) —
+   a bare count was not enough to make `GAL-BG-060`'s forced connections correct.
 7. **Faction choice is explicit-only.** `SET-BG-020`'s "or randomly determines" fallback is not
    modeled as a distinct command — a client wanting a random assignment rolls it client-side and
    sends the same explicit `Command.ChooseFaction`, the same way `legalCommands` already

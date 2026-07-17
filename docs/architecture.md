@@ -424,7 +424,9 @@ piece from a normal Build token (`SPO-BG-*`/`SPO-BW-*`, out of scope until M10/M
 it into the id rather than a separate lookup means the view projector hides it for free: neither
 `RedactedOrder` nor `EventRedactor` ever destructures `OrderId` beyond `.owner()`, so a viewer who
 never sees `type` never sees `special` either, with no additional redaction code. There's also no
-`connectorSides` on `Planet` (derivable from `routes` + catalog, so it isn't stored — see below).
+printed connector layout on `Planet` (that's catalog data, `PlanetDef#connectorSides` — see
+below); `Planet` does carry its chosen `orientation`, though, since that one placement fact isn't
+derivable the way the layout itself is.
 
 *How many* tokens of each `(type, special)` pile a player owns, though, is a printed fact
 identical across every faction — two normal tokens each of Build/Mobilize/Research, plus one
@@ -466,11 +468,14 @@ have to resurrect `Order` from scratch to make room for it.
 public record Planet(
     PlanetId id,
     Optional<PlayerId> inPlayerHand,
-    List<Depletion> depletion
+    List<Depletion> depletion,
+    Optional<Side> orientation
 ) {}
 
 public enum Depletion { NONE, PARTIALLY_DEPLETED, FULLY_DEPLETED }
 
+// engine.catalog, not engine.state — printed/component vocabulary, the same reason Faction lives
+// there (Player.faction references it the same one-directional way).
 public enum Side { NORTH, EAST, SOUTH, WEST }
 
 public record RouteEndpoint(PlanetId planet, Side side) {}
@@ -486,9 +491,18 @@ Areas belong to planets by index, not by their own id-keyed entity map (`Unit.ar
 there is no intra-planet adjacency graph to hang an `Area` entity off. Two planets are adjacent
 iff a navigation route connects them (`CORE-BG-050`) — routes (normal and z-axis) are their own
 entities, since a route is exactly the kind of neutral, multi-owner-spanning fact principle 3
-calls out. `connectorSides` is deliberately absent: which sides of a planet have connectors is
-derivable from `routes` plus the planet's catalog entry, so storing it separately would be
-redundant state (principle 4).
+calls out.
+
+A planet's printed connector layout (which sides physically have a route connector at all) is
+catalog data, `engine.catalog.PlanetDef#connectorSides` — a fixed pattern, not a bare count
+(corrected post-M6.5: see "Standalone fix ... planet connector sides" in `CLAUDE.md`). `Planet`
+itself stays free of that printed layout, per principle 4 exactly as before. But `orientation` is
+a genuinely different kind of fact: `GAL-BG-050`'s "any position/orientation" lets the placing
+player choose how the printed layout is rotated onto the galaxy's fixed compass frame (`Side`'s
+declared order, used as a bookkeeping cycle by `engine.query.GalaxyPlacementQuery`), and that
+choice cannot be recovered from `routes()` alone — an open-but-still-unused printed connector
+leaves no route behind to read the rotation back from. So `orientation` is the one placement fact
+that genuinely is stored, `Optional` for the same reason `inPlayerHand` is (empty until placed).
 
 `inPlayerHand` is `Optional` because it's genuinely nullable: a drawn-but-not-yet-placed planet
 is held by exactly one player during the two-round placement dance (`GAL-BG-010`…`070`), but
@@ -900,11 +914,18 @@ src/main/java/
 
 Dependency direction: `reduce` depends on `rules`, `query`, `effect`, and `catalog`; `rules` and
 `query` depend only on `state` and `catalog`; `effect` handlers depend on `state` + `catalog` +
-`query` + `rules`. Nothing depends on `persistence` or `view` except the facade. Entities never
-depend on anything (pure data); `catalog` depends on nothing but is depended on by everything
-that needs a printed fact. Within `reduce`, the dependency runs one way only: `reduce.decider`
-depends on `reduce.applier` (`Decider`'s obstruction cascade folds locally through `Applier.apply`
-to check who becomes current next — see §3.1); `reduce.applier` never depends on `reduce.decider`.
+`query` + `rules`. Nothing depends on `persistence` or `view` except the facade. `catalog`
+depends on nothing (not even `state`) but is depended on by everything that needs a printed fact
+— including `state`/`command`/`event` themselves, one-directionally, wherever an entity needs a
+bare catalog-defined *vocabulary* value rather than a lookup: `Player.faction: Faction` and
+`Planet.orientation`/`RouteEndpoint.side: Side` are both this shape (`Faction`/`Side` are
+enums with no behavior of their own, the same category of "printed fact" a unit's `UnitDefId`
+would resolve through the catalog to find — these two just need no resolution at all). This is
+narrower than "entities never depend on anything" reads in isolation: no entity holds a catalog
+*record* or looks anything up through `Catalog`, only these bare enum values. Within `reduce`,
+the dependency runs one way only: `reduce.decider` depends on `reduce.applier` (`Decider`'s
+obstruction cascade folds locally through `Applier.apply` to check who becomes current next — see
+§3.1); `reduce.applier` never depends on `reduce.decider`.
 
 ---
 
