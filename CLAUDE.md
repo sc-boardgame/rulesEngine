@@ -44,8 +44,8 @@ doc for everything else. If a standalone fix happened between milestones, fold i
 milestone's own bullet (or the next one's) in one sentence — its full account goes in the plan
 doc's own "Standalone fixes" section, not inline here.
 
-**M0–M5 done. M6.1–M6.9 done; M7 next (M6.10's real catalog content ingestion has no code
-dependency and can land whenever the source material arrives).**
+**M0–M5 done. M6.1–M6.9 done. M7.1 done; M7.2 next (M6.10's real catalog content ingestion has no
+code dependency and can land whenever the source material arrives).**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
@@ -100,6 +100,20 @@ dependency and can land whenever the source material arrives).**
   `Player.faction` (M6.1) is real. Needed three new level-one `BuildingDefId` catalog entries
   (`BuildingType.FIRST`'s pre-printed starting building) that turned out to be missing entirely.
   Full history: `docs/plans/m6-setup-galaxy-plan.md`.
+- **M7.1** — Mobilize's Move Units step, peaceful and intra-planet only: `Command.ExecuteOrder`
+  commits a Mobilize order to a new `Frame.MobilizeFrame` unconditionally (unlike Build's
+  reachable-sub-step guard), and `Command.MoveUnit`/`Command.PassMobilizeStep` let a player
+  relocate his own units freely within one planet (`MOB-BG-010`/`020`/`030`, `CORE-BG-040`),
+  enforcing the ordinary `UNIT-BG-010` area unit limit for the first time outside Setup via a new
+  `ConstructionQuery.unitCountInAreaExcluding` (excludes the unit being moved, so a same-area
+  no-op move isn't double-counted against its own prior presence). New `MobilizeDecider`/
+  `MobilizeApplier` pair mirrors `BuildDecider`/`BuildApplier`'s house style. Transporting and
+  enemy-area entry (the seam with M8's battle stub) are M7.2/M7.3. A large, purely mechanical test
+  ripple followed: `OrderType.MOBILIZE` had stood in throughout the suite as a generic
+  no-op-execution order type (obstruction/Regrouping-cascade fixtures, one `EngineTest` golden
+  replay) since M4.2 — those now use `OrderType.RESEARCH` (still a no-op until M10) or thread the
+  extra `PassMobilizeStep` Mobilize's real content now requires. Full history:
+  `docs/plans/m7-mobilize-plan.md`.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

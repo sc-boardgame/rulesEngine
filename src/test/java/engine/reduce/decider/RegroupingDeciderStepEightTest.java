@@ -80,21 +80,21 @@ class RegroupingDeciderStepEightTest {
      */
     @Test
     void revealsOnlyPlayersWithDrawnCardsInSeatingOrderAndSkipsEveryoneElse() {
-        OrderId kerriganMobilize = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        OrderId kerriganResearch = new OrderId(KERRIGAN, OrderType.RESEARCH, false, 0);
         EventCardId kerriganCard = new EventCardId(101);
         EventCardId tassadarCard = new EventCardId(104);
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN)
                 .turnOrder(KERRIGAN, RAYNOR, TASSADAR)
                 .player(player(KERRIGAN)).player(player(RAYNOR)).player(player(TASSADAR))
-                .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(kerriganMobilize)))
-                .order(kerriganMobilize, GameStateFixtures.PRIDEWATER)
+                .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(kerriganResearch)))
+                .order(kerriganResearch, GameStateFixtures.PRIDEWATER)
                 .eventCard(kerriganCard, new EventCardLocation.DrawnUnread(KERRIGAN))
                 .eventCard(tassadarCard, new EventCardLocation.DrawnUnread(TASSADAR))
                 .build();
 
         DecideOutcome outcome = Decider.decide(
-                state, CatalogFixtures.m1Stub(), new Command.ExecuteOrder(KERRIGAN, kerriganMobilize));
+                state, CatalogFixtures.m1Stub(), new Command.ExecuteOrder(KERRIGAN, kerriganResearch));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         List<Event> events = decided.events();

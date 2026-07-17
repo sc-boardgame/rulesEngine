@@ -191,6 +191,22 @@ public sealed interface Frame extends Serializable {
     }
 
     /**
+     * A Mobilize order's Move Units step ({@code MOB-BG-010}/{@code 020}), pushed above the
+     * {@code ExecutionFrame} it belongs to by {@code Event.MobilizationStarted} (once {@code
+     * Command.ExecuteOrder} commits to executing a Mobilize order) and popped by {@code
+     * Event.OrderReturned}, mirroring {@code Frame.BuildFrame}'s own push/pop lifecycle exactly
+     * (docs/plans/m7-mobilize-plan.md's M7.1). No {@code step} field, unlike {@code BuildFrame}:
+     * Move Units is a Mobilize order's only interactive sub-step — {@code MOB-BG-020}'s second
+     * step, Resolve Battle, has no player-facing sub-step of its own, and is resolved
+     * automatically by {@code Command.PassMobilizeStep} (M7.3) rather than via its own cursor
+     * value here. No {@code player} field either, the same reasoning {@code BuildFrame} gives:
+     * this frame's entire lifetime is bounded within one player's turn, so the enclosing {@code
+     * ExecutionFrame.current} is always read off the stack rather than duplicated here.
+     */
+    record MobilizeFrame(OrderId order, PlanetId planet) implements Frame {
+    }
+
+    /**
      * The terminal frame ({@code WIN-BG-010}): pushed the instant any victory condition fires,
      * replacing whatever was on top of the stack. {@code winners} is a {@code PSet}, not a single
      * {@code PlayerId}, so it covers both {@code WIN-BG-030}'s "tied players share the victory" and

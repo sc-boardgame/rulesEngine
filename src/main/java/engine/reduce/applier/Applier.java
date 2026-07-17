@@ -36,7 +36,8 @@ import org.pcollections.PVector;
  * (docs/architecture.md §3.1). Owns the shared dispatch seam, the small voluntary-destruction
  * folds, and the {@link GameState}/{@link Player} copy-constructor helpers every sibling needs —
  * the bulk of per-phase content lives in sibling per-phase handlers in this same package —
- * {@link PlanningApplier}, {@link ExecutionApplier}, {@link BuildApplier} — mirroring {@code
+ * {@link PlanningApplier}, {@link ExecutionApplier}, {@link BuildApplier}, {@link MobilizeApplier}
+ * (M7.1) — mirroring {@code
  * engine.reduce.decider}'s {@code Decider}/{@code PlanningDecider}/{@code ExecutionDecider}/{@code
  * BuildDecider} split (docs/architecture.md §10). The {@code withXxx} helpers below are
  * package-private, not private, precisely so those siblings can install what their event already
@@ -83,6 +84,8 @@ public final class Applier {
             case Event.BaseBuilt built -> BuildApplier.applyBaseBuilt(state, built);
             case Event.BuildingPurchased purchased -> BuildApplier.applyBuildingPurchased(state, purchased);
             case Event.ModulePurchased purchased -> BuildApplier.applyModulePurchased(state, purchased);
+            case Event.MobilizationStarted started -> MobilizeApplier.applyMobilizationStarted(state, started);
+            case Event.UnitMoved moved -> MobilizeApplier.applyUnitMoved(state, moved);
             case Event.UnitDestroyed destroyed -> applyUnitDestroyed(state, destroyed);
             case Event.BaseDestroyed destroyed -> applyBaseDestroyed(state, destroyed);
             case Event.TransportDestroyed destroyed -> applyTransportDestroyed(state, destroyed);

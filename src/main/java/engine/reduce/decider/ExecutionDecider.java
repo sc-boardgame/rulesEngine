@@ -92,11 +92,14 @@ final class ExecutionDecider {
      * ({@code RuleId.EXEC_BG_030}: an order must be revealed before it can be resolved). A Build
      * order ({@code RuleId.BLD_BG_020}) with at least one reachable sub-step instead commits to
      * building: emits only {@code Event.BuildingStarted}, leaving the order revealed and in
-     * progress rather than returning it immediately. Every other case — Mobilize/Research, or a
-     * Build order with neither a friendly base nor unit at all ({@code RuleId.BLD_BG_070}) —
-     * computes the round's next actor via {@code ExecutionTurnQuery.nextTurn} (treating
-     * {@code id} as already gone) and stamps it on the turn-advance event, the ordinary no-op
-     * shape — {@code decide}, not {@code Applier}, judges "who's next" (docs/architecture.md §3.1).
+     * progress rather than returning it immediately. A Mobilize order ({@code RuleId.MOB_BG_010}/
+     * {@code MOB_BG_020}, M7.1) is the same shape but unconditional — Move Units is always
+     * reachable — so it always commits, emitting only {@code Event.MobilizationStarted}. Every
+     * other case — Research, or a Build order with neither a friendly base nor unit at all
+     * ({@code RuleId.BLD_BG_070}) — computes the round's next actor via {@code
+     * ExecutionTurnQuery.nextTurn} (treating {@code id} as already gone) and stamps it on the
+     * turn-advance event, the ordinary no-op shape — {@code decide}, not {@code Applier}, judges
+     * "who's next" (docs/architecture.md §3.1).
      */
     static Decider.DecideOutcome decideExecuteOrder(GameState state, Command.ExecuteOrder execute) {
         TurnCheck check = currentPlayerExecutionFrame(state, execute.player());
@@ -115,6 +118,9 @@ final class ExecutionDecider {
                 return new Decider.DecideOutcome.Decided(
                         List.of(new Event.BuildingStarted(id, order.planet(), firstStep.get())));
             }
+        } else if (id.type() == OrderType.MOBILIZE) {
+            return new Decider.DecideOutcome.Decided(
+                    List.of(new Event.MobilizationStarted(id, order.planet())));
         }
         return new Decider.DecideOutcome.Decided(
                 returnOrderAndAdvance(state, executionFrame.current(), id, order.planet(), List.of()));

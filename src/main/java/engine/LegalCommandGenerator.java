@@ -106,6 +106,8 @@ final class LegalCommandGenerator {
         legal.addAll(legalBuildUnit(state, player));
         legal.addAll(legalBuildBase(state, player));
         legal.addAll(legalPurchaseBuildingOrModule(state, player));
+        legal.addAll(legalMoveUnits(state, player));
+        legal.addAll(legalPassMobilizeSteps(state, player));
         legal.addAll(legalDestroyUnits(state, player));
         legal.addAll(legalDestroyBases(state, player));
         legal.addAll(legalDestroyTransports(state, player));
@@ -530,6 +532,74 @@ final class LegalCommandGenerator {
             }
         }
         return legal;
+    }
+
+    /**
+     * {@code RuleId.MOB_BG_030}/{@code RuleId.CORE_BG_040} (M7.1): every unit {@code player}
+     * controls on the open {@code Frame.MobilizeFrame}'s active planet is tried against every area
+     * of that planet (a small, fully enumerable space, like every other cross-product this class
+     * tries unconditionally) — {@code decide} keeps only the friendly-or-empty destinations within
+     * {@code RuleId.UNIT_BG_010}'s limit.
+     */
+    private List<Command> legalMoveUnits(GameState state, PlayerId player) {
+        Optional<Frame.MobilizeFrame> frameOpt = openMobilizeFrame(state, player);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Frame.MobilizeFrame frame = frameOpt.get();
+        PlanetDef planetDef = catalog.planets().get(new PlanetDefId(frame.planet().name()));
+        List<UnitId> ownUnitsOnPlanet = state.units().values().stream()
+                .filter(unit -> unit.controller().equals(player) && unit.planet().equals(frame.planet()))
+                .map(Unit::id)
+                .sorted(Comparator.comparing((UnitId id) -> id.type().key()).thenComparingInt(UnitId::index))
+                .toList();
+
+        List<Command> legal = new ArrayList<>();
+        for (UnitId unitId : ownUnitsOnPlanet) {
+            for (int area = 0; area < planetDef.areaCount(); area++) {
+                Command candidate = new Command.MoveUnit(player, frame.order(), unitId, area);
+                if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                    legal.add(candidate);
+                }
+            }
+        }
+        return legal;
+    }
+
+    /**
+     * {@code RuleId.MOB_BG_020} (M7.1): every one of {@code player}'s own orders is tried as {@code
+     * PassMobilizeStep}'s named order (same deterministic order as {@link #legalExecuteOrders});
+     * {@code decide} accepts only the one whose {@code Frame.MobilizeFrame} is currently open for
+     * {@code player}.
+     */
+    private List<Command> legalPassMobilizeSteps(GameState state, PlayerId player) {
+        List<OrderId> candidateIds = state.orders().keySet().stream()
+                .filter(id -> id.owner().equals(player))
+                .sorted(Comparator.comparing(OrderId::type)
+                        .thenComparing(OrderId::special)
+                        .thenComparingInt(OrderId::index))
+                .toList();
+
+        List<Command> legal = new ArrayList<>();
+        for (OrderId id : candidateIds) {
+            Command candidate = new Command.PassMobilizeStep(player, id);
+            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                legal.add(candidate);
+            }
+        }
+        return legal;
+    }
+
+    /** The open {@code Frame.MobilizeFrame} belonging to {@code player}, if any. */
+    private Optional<Frame.MobilizeFrame> openMobilizeFrame(GameState state, PlayerId player) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.MobilizeFrame mobilizeFrame)) {
+            return Optional.empty();
+        }
+        if (!mobilizeFrame.order().owner().equals(player)) {
+            return Optional.empty();
+        }
+        return Optional.of(mobilizeFrame);
     }
 
     /**

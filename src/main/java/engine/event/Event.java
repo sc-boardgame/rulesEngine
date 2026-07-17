@@ -865,4 +865,29 @@ public sealed interface Event {
             return Optional.of(rng);
         }
     }
+
+    /**
+     * {@code RuleId.MOB_BG_010}/{@code RuleId.MOB_BG_020} (M7.1): {@code order}'s owner commits to
+     * executing a Mobilize order, pushing {@code Frame.MobilizeFrame(order, planet)} above his
+     * {@code ExecutionFrame} — the exact structural counterpart {@link BuildingStarted} is for a
+     * Build order, minus a first-reachable-step computation, since Move Units is always reachable
+     * (a Mobilize order with nothing to move is a legal no-op, {@code MOB-BG-010}, closed out
+     * immediately by {@code Command.PassMobilizeStep}). Emitted by {@code
+     * ExecutionDecider.decideExecuteOrder}'s new Mobilize branch.
+     */
+    record MobilizationStarted(OrderId order, PlanetId planet) implements Event {
+    }
+
+    /**
+     * {@code RuleId.CORE_BG_040}/{@code RuleId.MOB_BG_030} (M7.1): {@code unit} is now at {@code
+     * areaIndex} of {@code planet} — deliberately one shape for every way a unit arrives during
+     * Move Units, intra-planet moves (M7.1) and (M7.2's) cross-planet transports alike: {@code
+     * Applier}'s fold is identical either way, and nothing downstream needs to distinguish how a
+     * unit got there (CLAUDE.md's event-granularity convention — no second, differently-shaped
+     * consumer is known to exist). {@code decide} already checked the destination's legality
+     * ({@code CORE-BG-030} friendly-or-empty, {@code UNIT-BG-010}/{@code 020} area unit limit)
+     * before emitting this; {@code Applier} only ever installs the new location.
+     */
+    record UnitMoved(UnitId unit, PlanetId planet, int areaIndex) implements Event {
+    }
 }

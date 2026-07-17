@@ -43,7 +43,7 @@ import org.pcollections.TreePVector;
  * lose/gain/retrieve cascade, folded inline the instant a command's own events end the Execution
  * Phase — see {@code RegroupingDecider.resolveSteps1Through7} and {@code
  * Decider.resolveRegroupingCascade}. Every fixture here closes out Kerrigan's one remaining order
- * (a Mobilize order on PRIDEWATER) via {@code Command.ExecuteOrder}, then asserts the cascade tail that
+ * (a Research order on PRIDEWATER (still a no-op — M7.1 gave Mobilize real content)) via {@code Command.ExecuteOrder}, then asserts the cascade tail that
  * follows {@code Event.OrderReturned}/{@code Event.RegroupingPhaseBegan} — the leading two events
  * {@code DeciderRegroupingTransitionTest} already covers. Every fixture's expected tail now also
  * carries M5.4's Steps 5–7 continuation (see {@code RegroupingDeciderStepsFiveThroughSevenTest}
@@ -59,7 +59,7 @@ class RegroupingDeciderTest {
     private static final PlanetId TARSONIS = GameStateFixtures.TARSONIS;
     private static final PlayerId KERRIGAN = GameStateFixtures.KERRIGAN;
     private static final PlayerId RAYNOR = GameStateFixtures.RAYNOR;
-    private static final OrderId KERRIGAN_MOBILIZE = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+    private static final OrderId KERRIGAN_RESEARCH = new OrderId(KERRIGAN, OrderType.RESEARCH, false, 0);
 
     private static GameState withBoard(Consumer<GameStateBuilder> board) {
         GameStateBuilder builder = new GameStateBuilder()
@@ -67,8 +67,8 @@ class RegroupingDeciderTest {
                 .turnOrder(KERRIGAN, RAYNOR)
                 .player(emptyPlayer(KERRIGAN))
                 .player(emptyPlayer(RAYNOR))
-                .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(KERRIGAN_MOBILIZE)))
-                .order(KERRIGAN_MOBILIZE, PRIDEWATER);
+                .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(KERRIGAN_RESEARCH)))
+                .order(KERRIGAN_RESEARCH, PRIDEWATER);
         board.accept(builder);
         return builder.build();
     }
@@ -86,7 +86,7 @@ class RegroupingDeciderTest {
     }
 
     private static List<Event> cascadeTail(GameState state, Catalog catalog) {
-        DecideOutcome outcome = Decider.decide(state, catalog, new Command.ExecuteOrder(KERRIGAN, KERRIGAN_MOBILIZE));
+        DecideOutcome outcome = Decider.decide(state, catalog, new Command.ExecuteOrder(KERRIGAN, KERRIGAN_RESEARCH));
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         // events[0]=OrderReturned, events[1]=RegroupingPhaseBegan — DeciderRegroupingTransitionTest's scope.
         return decided.events().subList(2, decided.events().size());

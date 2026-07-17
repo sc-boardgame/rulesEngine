@@ -366,4 +366,22 @@ public sealed interface Rejection {
      */
     record AreaUnitLimitExceeded(PlanetId planet, int areaIndex, int limit, RuleId rule) implements Rejection {
     }
+
+    /**
+     * {@code Command.MoveUnit}/{@code Command.PassMobilizeStep} named an {@code order} whose
+     * {@code Frame.MobilizeFrame} is not currently open for the acting player ({@code
+     * RuleId.MOB_BG_010}) — either nothing is being mobilized right now, or a different order's
+     * frame is. Mirrors {@link NoBuildInProgress}'s shape exactly.
+     */
+    record NoMobilizeInProgress(OrderId order, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.MoveUnit} named a {@code unit} not currently on {@code activePlanet} — the
+     * open {@code Frame.MobilizeFrame}'s own planet ({@code RuleId.CORE_BG_040}: Move Units only
+     * ever relocates units already on the active planet; bringing one in from elsewhere is {@code
+     * Command.TransportUnit}'s job, M7.2).
+     */
+    record UnitNotOnActivePlanet(UnitId unit, PlanetId activePlanet, RuleId rule) implements Rejection {
+    }
 }

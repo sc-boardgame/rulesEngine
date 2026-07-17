@@ -124,10 +124,32 @@ public final class GameStateFixtures {
     }
 
     /**
+     * The same snapshot as {@link #twoPlayerExecutionPhaseWithKerrigansOrderRevealed()}, but
+     * Kerrigan has already committed to executing her revealed Mobilize order (index 3, on
+     * PRIDEWATER), so its {@code Frame.MobilizeFrame} sits open above her {@code ExecutionFrame}
+     * (M7.1, {@code RuleId.MOB_BG_010}/{@code MOB_BG_020}) — the precondition {@code
+     * Command.MoveUnit}/{@code Command.PassMobilizeStep} need. Mirrors {@link
+     * #twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen}, minus a sub-step cursor.
+     */
+    public static GameState twoPlayerExecutionPhaseWithKerrigansMobilizeFrameOpen() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 3);
+        GameStateBuilder builder = baseTwoPlayerSetup().stack(
+                new Frame.MobilizeFrame(order, PRIDEWATER),
+                new Frame.ExecutionFrame(KERRIGAN, Optional.of(order)));
+        for (int i = 0; i < 4; i++) {
+            builder.order(new OrderId(KERRIGAN, OrderType.MOBILIZE, false, i), PRIDEWATER);
+            builder.order(new OrderId(RAYNOR, OrderType.MOBILIZE, false, i), TARSONIS);
+        }
+        return builder.build();
+    }
+
+    /**
      * A two-player Execution-Phase snapshot (M4.7, {@code EXEC-BG-070}) built for a single
      * obstruction that resolves without cascading further: PRIDEWATER's order stack, bottom-to-top, is
-     * {@code [RAYNOR's order, KERRIGAN's BUILD order, KERRIGAN's MOBILIZE order]} — Kerrigan's
-     * MOBILIZE order (top, already revealed) is the one under test. Executing it returns and pops
+     * {@code [RAYNOR's order, KERRIGAN's BUILD order, KERRIGAN's RESEARCH order]} — Kerrigan's
+     * RESEARCH order (top, already revealed) is the one under test, a stand-in for "any order type
+     * whose execution is still a no-op" (M7.1 gave Mobilize real content, so this uses Research
+     * instead now). Executing it returns and pops
      * only that top order, exposing Kerrigan's own BUILD order as PRIDEWATER's new top — leaving
      * Raynor's order still buried, so Raynor reads as obstructed the instant the turn cursor
      * reaches him, and the forced draw's turn-advance then lands back on Kerrigan (whose BUILD
@@ -136,12 +158,12 @@ public final class GameStateFixtures {
     public static GameState twoPlayerExecutionPhaseWithSingleObstruction() {
         OrderId raynorOrder = new OrderId(RAYNOR, OrderType.BUILD, false, 0);
         OrderId kerriganBuild = new OrderId(KERRIGAN, OrderType.BUILD, false, 0);
-        OrderId kerriganMobilize = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        OrderId kerriganResearch = new OrderId(KERRIGAN, OrderType.RESEARCH, false, 0);
         return baseTwoPlayerSetup()
-                .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(kerriganMobilize)))
+                .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(kerriganResearch)))
                 .order(raynorOrder, PRIDEWATER)
                 .order(kerriganBuild, PRIDEWATER)
-                .order(kerriganMobilize, PRIDEWATER)
+                .order(kerriganResearch, PRIDEWATER)
                 .eventDeck(new EventCardId(10), new EventCardId(11))
                 .build();
     }
@@ -150,8 +172,9 @@ public final class GameStateFixtures {
      * A three-player Execution-Phase snapshot (M4.7) with Raynor and Tassadar both obstructed on
      * PRIDEWATER behind Kerrigan's two orders — {@code turnOrder} is {@code [KERRIGAN, RAYNOR,
      * TASSADAR]}, and PRIDEWATER's stack, bottom-to-top, is {@code [Raynor's order, Tassadar's order,
-     * Kerrigan's BUILD order, Kerrigan's MOBILIZE order]}. Kerrigan's MOBILIZE order (top, already
-     * revealed) is the one under test: executing it exposes Kerrigan's own BUILD order as the new
+     * Kerrigan's BUILD order, Kerrigan's RESEARCH order]}. Kerrigan's RESEARCH order (top, already
+     * revealed, a still-no-op stand-in — see {@link #twoPlayerExecutionPhaseWithSingleObstruction})
+     * is the one under test: executing it exposes Kerrigan's own BUILD order as the new
      * top, so both Raynor and Tassadar stay buried — a chain of two consecutively-obstructed
      * players resolving within one {@code Decider.decide} call before landing back on Kerrigan.
      */
@@ -159,7 +182,7 @@ public final class GameStateFixtures {
         OrderId raynorOrder = new OrderId(RAYNOR, OrderType.BUILD, false, 0);
         OrderId tassadarOrder = new OrderId(TASSADAR, OrderType.BUILD, false, 0);
         OrderId kerriganBuild = new OrderId(KERRIGAN, OrderType.BUILD, false, 0);
-        OrderId kerriganMobilize = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        OrderId kerriganResearch = new OrderId(KERRIGAN, OrderType.RESEARCH, false, 0);
         return new GameStateBuilder()
                 .round(1)
                 .firstPlayer(KERRIGAN)
@@ -169,11 +192,11 @@ public final class GameStateFixtures {
                 .player(minimalPlayer(RAYNOR))
                 .player(minimalPlayer(TASSADAR))
                 .planet(PRIDEWATER, 3)
-                .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(kerriganMobilize)))
+                .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(kerriganResearch)))
                 .order(raynorOrder, PRIDEWATER)
                 .order(tassadarOrder, PRIDEWATER)
                 .order(kerriganBuild, PRIDEWATER)
-                .order(kerriganMobilize, PRIDEWATER)
+                .order(kerriganResearch, PRIDEWATER)
                 .eventDeck(new EventCardId(10), new EventCardId(11), new EventCardId(12))
                 .build();
     }
@@ -183,8 +206,9 @@ public final class GameStateFixtures {
      * already executed all four of his orders ({@code EXEC-BG-080}) — {@code turnOrder} is
      * {@code [KERRIGAN, RAYNOR, TASSADAR]}; Raynor has no orders left anywhere (finished); PRIDEWATER's
      * stack, bottom-to-top, is {@code [Tassadar's order, Kerrigan's BUILD order]}; TARSONIS's stack
-     * is just {@code [Kerrigan's MOBILIZE order]} (top, already revealed, the one under test).
-     * Executing Kerrigan's MOBILIZE order returns it and hands the turn to whoever's next: Raynor
+     * is just {@code [Kerrigan's RESEARCH order]} (top, already revealed, a still-no-op stand-in —
+     * see {@link #twoPlayerExecutionPhaseWithSingleObstruction} — the one under test).
+     * Executing Kerrigan's RESEARCH order returns it and hands the turn to whoever's next: Raynor
      * is skipped silently ({@code nextTurn}'s own zero-orders filter, not the obstruction cascade),
      * landing on Tassadar, who reads as obstructed (his order stays buried under Kerrigan's BUILD
      * order on PRIDEWATER) and is forced to draw before the turn finally lands back on Kerrigan.
@@ -192,7 +216,7 @@ public final class GameStateFixtures {
     public static GameState threePlayerExecutionPhaseMixedWithFinishedPlayer() {
         OrderId tassadarOrder = new OrderId(TASSADAR, OrderType.BUILD, false, 0);
         OrderId kerriganBuild = new OrderId(KERRIGAN, OrderType.BUILD, false, 0);
-        OrderId kerriganMobilize = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        OrderId kerriganResearch = new OrderId(KERRIGAN, OrderType.RESEARCH, false, 0);
         return new GameStateBuilder()
                 .round(1)
                 .firstPlayer(KERRIGAN)
@@ -203,10 +227,10 @@ public final class GameStateFixtures {
                 .player(minimalPlayer(TASSADAR))
                 .planet(PRIDEWATER, 3)
                 .planet(TARSONIS, 3)
-                .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(kerriganMobilize)))
+                .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(kerriganResearch)))
                 .order(tassadarOrder, PRIDEWATER)
                 .order(kerriganBuild, PRIDEWATER)
-                .order(kerriganMobilize, TARSONIS)
+                .order(kerriganResearch, TARSONIS)
                 .eventDeck(new EventCardId(10), new EventCardId(11))
                 .build();
     }
@@ -235,16 +259,17 @@ public final class GameStateFixtures {
     /**
      * A two-player Execution-Phase snapshot (M5.2, {@code RND-BG-020}) one order away from ending
      * the phase: Raynor has already executed all four of his orders (finished, {@code
-     * RuleId.EXEC_BG_080}); Kerrigan has exactly one order left — a revealed non-Build MOBILIZE
-     * order on PRIDEWATER — so returning it (via {@code ExecuteOrder} or {@code TakeEventCardOption})
+     * RuleId.EXEC_BG_080}); Kerrigan has exactly one order left — a revealed non-Build RESEARCH
+     * order on PRIDEWATER (still a no-op — M7.1 gave Mobilize real content, so this uses Research
+     * instead now) — so returning it (via {@code ExecuteOrder} or {@code TakeEventCardOption})
      * leaves {@code state.orders()} empty, the precondition {@code Decider.isLastOrderOfExecutionPhase}
      * checks.
      */
     public static GameState twoPlayerExecutionPhaseWithOnlyOneOrderLeft() {
-        OrderId kerriganMobilize = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        OrderId kerriganResearch = new OrderId(KERRIGAN, OrderType.RESEARCH, false, 0);
         return baseTwoPlayerSetup()
-                .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(kerriganMobilize)))
-                .order(kerriganMobilize, PRIDEWATER)
+                .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(kerriganResearch)))
+                .order(kerriganResearch, PRIDEWATER)
                 .eventDeck(new EventCardId(10))
                 .build();
     }

@@ -35,7 +35,7 @@ import org.pcollections.TreePVector;
  * check, and Special Victory's documented no-op — the continuation of {@code
  * RegroupingDeciderTest}'s M5.3 coverage, proving {@code RegroupingDecider} actually calls into
  * {@code engine.query.WinQuery} (which {@code WinQueryTest} exercises directly). Every fixture
- * closes out Kerrigan's one remaining order (a Mobilize order on PRIDEWATER) via {@code
+ * closes out Kerrigan's one remaining order (a Research order on PRIDEWATER (still a no-op — M7.1 gave Mobilize real content)) via {@code
  * Command.ExecuteOrder}, then asserts the cascade tail from {@code
  * RegroupingStep.GAIN_CONQUEST_POINTS} onward.
  */
@@ -46,14 +46,14 @@ class RegroupingDeciderStepsFiveThroughSevenTest {
     private static final PlayerId KERRIGAN = GameStateFixtures.KERRIGAN;
     private static final PlayerId RAYNOR = GameStateFixtures.RAYNOR;
     private static final PlayerId ALDARIS = new PlayerId("aldaris");
-    private static final OrderId KERRIGAN_MOBILIZE = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+    private static final OrderId KERRIGAN_RESEARCH = new OrderId(KERRIGAN, OrderType.RESEARCH, false, 0);
 
     private static GameState withBoard(List<PlayerId> turnOrder, List<Player> players, Consumer<GameStateBuilder> board) {
         GameStateBuilder builder = new GameStateBuilder()
                 .firstPlayer(turnOrder.get(0))
                 .turnOrder(turnOrder.toArray(new PlayerId[0]))
-                .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(KERRIGAN_MOBILIZE)))
-                .order(KERRIGAN_MOBILIZE, PRIDEWATER);
+                .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(KERRIGAN_RESEARCH)))
+                .order(KERRIGAN_RESEARCH, PRIDEWATER);
         for (Player player : players) {
             builder.player(player);
         }
@@ -75,7 +75,7 @@ class RegroupingDeciderStepsFiveThroughSevenTest {
     }
 
     private static List<Event> stepsFiveOnward(GameState state, Catalog catalog) {
-        DecideOutcome outcome = Decider.decide(state, catalog, new Command.ExecuteOrder(KERRIGAN, KERRIGAN_MOBILIZE));
+        DecideOutcome outcome = Decider.decide(state, catalog, new Command.ExecuteOrder(KERRIGAN, KERRIGAN_RESEARCH));
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         List<Event> events = decided.events();
         int index = events.indexOf(new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS));

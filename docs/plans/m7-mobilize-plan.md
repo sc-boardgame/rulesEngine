@@ -250,6 +250,48 @@ active planet, respecting `UNIT-BG-010`'s per-area limit, and returns/advances t
 turn correctly; every command layer of testing (unit, `legalCommands` property, golden replay,
 apply-fold, serialization round-trip) passes for this peaceful-only slice.
 
+#### M7.1 — As implemented
+
+Landed exactly as planned above, with one new query method and one significant ripple effect
+discovered while implementing:
+
+- **`ConstructionQuery.unitCountInAreaExcluding`** (new, not in the original plan text): `Command
+  .MoveUnit`'s `UNIT-BG-010` limit check needs the destination area's count *excluding the unit
+  being moved itself* — otherwise moving a unit to the exact area it already occupies (a legal,
+  if pointless, `CORE-BG-040` no-op) double-counts its own prior presence and gets spuriously
+  refused once that area sits at its printed limit. Covered directly by
+  `MobilizeDeciderTest.moveUnitToTheSameAreaItAlreadyOccupiesIsLegalEvenAtTheLimit`.
+- **`ExecutionApplier.applyOrderReturned`** now pops a matching `Frame.MobilizeFrame` the same way
+  it already popped `Frame.BuildFrame` — the two checks are mutually exclusive (an order has
+  exactly one type) and chain safely regardless of order.
+- **Rejection-cite choice for M7.1's peaceful-only "no enemy area" refusal:** the plan text didn't
+  pin a `RuleId` for `Command.MoveUnit` refusing an enemy-area destination before `MOB-BG-060`
+  exists to name it properly; implemented citing `RuleId.MOB_BG_030` (the peaceful-move rule this
+  sub-milestone actually implements) rather than inventing a placeholder. M7.3 is expected to keep
+  this exact citation for the *second*, different enemy area in an order (`MOB-BG-060`'s own
+  cap) while adding a fresh branch, cited `MOB_BG_060`, for the first legal one.
+- **Ripple: `OrderType.MOBILIZE` was used throughout the test suite as a generic "any order type
+  whose execution is a no-op" stand-in** (obstruction fixtures, the Regrouping cascade tests, one
+  `EngineTest` full-round golden replay) — since M7.1 makes executing a Mobilize order genuinely
+  commit to `Frame.MobilizeFrame` instead, every one of those was either switched to
+  `OrderType.RESEARCH` (still a true no-op until M10) where the test's own point was unrelated to
+  Mobilize's content (`GameStateFixtures`' three obstruction fixtures plus
+  `twoPlayerExecutionPhaseWithOnlyOneOrderLeft`, and the tests built directly on them:
+  `DeciderObstructionTest`, `DeciderRegroupingTransitionTest`, `RegroupingDeciderTest`,
+  `RegroupingDeciderStepsFiveThroughSevenTest`, `RegroupingDeciderStepEightTest`,
+  one `EngineTest` obstruction test), or given the extra `Command.PassMobilizeStep` call its new
+  real semantics require (`EngineTest.aFullRoundClosesOutAndOpensTheNextRoundsPlanningPhase`,
+  which keeps a genuine mix of Mobilize/Research orders through the round loop rather than
+  papering over the change). `RuleCoverageReportTest`'s frozen `IMPLEMENTED_RULES` set and its
+  narrative Javadoc were updated the same way every prior milestone's coverage test was.
+- **New tests:** `MobilizeDeciderTest`/`MobilizeApplierTest` (mirroring `StartingForcesDeciderTest`'s
+  "hand-placed geometry via `GameStateBuilder`" house style) cover every `Command.MoveUnit`/
+  `PassMobilizeStep` legality branch, the `Frame.MobilizeFrame` push/pop fold, `Event.UnitMoved`'s
+  fold, and a same-area-at-the-limit no-op case; `EngineTest` gained a `legalCommands`-parity test
+  for an open `MobilizeFrame` (mirroring the existing `BuildFrame` one) plus the round-loop fix
+  above; `EventRedactorTest`/`GameStateSerializationTest` cover the two new events' full-public
+  redaction and `Frame.MobilizeFrame`'s serialization round-trip respectively.
+
 ### M7.2 — Transporting, including z-axis parity (`MOB-BG-040`/`050`/`070`/`080`/`100`/`110`/`120`, `CORE-BG-050`/`070`/`080`)
 
 **Goal:** add the second way units can join Move Units — transporting in from an adjacent planet

@@ -318,4 +318,20 @@ public sealed interface RedactedEvent {
     record StartingHandDrawn(PlayerId player, PSet<CardId> hand, PVector<CardId> combatCardDrawPile)
             implements RedactedEvent {
     }
+
+    /**
+     * {@code MOB-BG-010}/{@code MOB-BG-020} (M7.1): committing to execute a Mobilize order and
+     * opening its {@code Frame.MobilizeFrame} is a public act, the same treatment {@link
+     * BuildingStarted} gets.
+     */
+    record MobilizationStarted(PlayerId owner, PlanetId planet) implements RedactedEvent {
+    }
+
+    /**
+     * {@code CORE-BG-040}/{@code MOB-BG-030} (M7.1): a unit's new location is always public — a
+     * physical token visibly relocating on the board, the same treatment every other
+     * physically-visible event above gets.
+     */
+    record UnitMoved(UnitId unit, PlanetId planet, int areaIndex) implements RedactedEvent {
+    }
 }

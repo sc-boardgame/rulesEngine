@@ -36,11 +36,11 @@ import org.pcollections.PVector;
  * <p>This class owns the shared dispatch/cascade seam and the small voluntary-destruction
  * commands; the bulk of per-phase content lives in sibling per-phase handlers in this same
  * package — {@link PlanningDecider}, {@link ExecutionDecider}, {@link BuildDecider}, {@code
- * RegroupingDecider}, {@code SetupDecider} — each exposing package-private static methods
+ * RegroupingDecider}, {@code SetupDecider}, {@code MobilizeDecider} (M7.1) — each exposing package-private static methods
  * {@link #dispatch} (or, for {@code RegroupingDecider}/{@code SetupDecider}'s command-less
  * cascades, {@link #resolveRegroupingCascade}/{@code SetupDecider#resolveAutoSteps}) routes to,
  * mirroring {@code docs/architecture.md §10}'s "per-phase/step/frame handlers" alongside {@code
- * Decider}/{@code Applier}. Future phases (Mobilize, Battle, Research) are expected to land as
+ * Decider}/{@code Applier}. Future phases (Battle, Research) are expected to land as
  * further siblings here, not as further growth of this file.
  */
 public final class Decider {
@@ -125,6 +125,8 @@ public final class Decider {
             case Command.BuildBase build -> BuildDecider.decideBuildBase(state, catalog, build);
             case Command.PurchaseBuildingOrModule purchase ->
                     BuildDecider.decidePurchaseBuildingOrModule(state, catalog, purchase);
+            case Command.MoveUnit move -> MobilizeDecider.decideMoveUnit(state, catalog, move);
+            case Command.PassMobilizeStep pass -> MobilizeDecider.decidePassMobilizeStep(state, pass);
             case Command.DestroyUnit destroy -> decideDestroyUnit(state, destroy);
             case Command.DestroyBase destroy -> decideDestroyBase(state, destroy);
             case Command.DestroyTransport destroy -> decideDestroyTransport(state, destroy);

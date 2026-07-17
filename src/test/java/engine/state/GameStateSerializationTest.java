@@ -54,6 +54,17 @@ class GameStateSerializationTest {
         assertEquals(original, restored);
     }
 
+    /** {@code Frame.MobilizeFrame} (M7.1): every new state shape gets this treatment. */
+    @Test
+    void twoPlayerExecutionPhaseWithAMobilizeFrameOpenRoundTripsThroughSerialization() {
+        GameState original = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansMobilizeFrameOpen();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+    }
+
     /** {@code Frame.RegroupingFrame} (M5.2): every new state shape gets this treatment. */
     @Test
     void twoPlayerRegroupingPhaseRoundTripsThroughSerialization() {

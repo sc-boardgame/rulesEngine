@@ -174,6 +174,35 @@ class EventRedactorTest {
         assertEquals(expected, forOwner);
     }
 
+    /** {@code RuleId.MOB_BG_010}/{@code MOB_BG_020} (M7.1): committing to a Mobilize order is always public. */
+    @Test
+    void mobilizationStartedIsFullyVisibleToEveryViewer() {
+        Event.MobilizationStarted started = new Event.MobilizationStarted(
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0), GameStateFixtures.PRIDEWATER);
+
+        RedactedEvent forNonOwner = EventRedactor.redact(started, GameStateFixtures.RAYNOR);
+        RedactedEvent forOwner = EventRedactor.redact(started, GameStateFixtures.KERRIGAN);
+
+        RedactedEvent.MobilizationStarted expected = new RedactedEvent.MobilizationStarted(
+                GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER);
+        assertEquals(expected, forNonOwner);
+        assertEquals(expected, forOwner);
+    }
+
+    /** {@code RuleId.CORE_BG_040}/{@code RuleId.MOB_BG_030} (M7.1): a unit's new location is always public. */
+    @Test
+    void unitMovedIsFullyVisibleToEveryViewer() {
+        Event.UnitMoved moved = new Event.UnitMoved(new UnitId(new UnitDefId("zerg_zergling"), 0), GameStateFixtures.PRIDEWATER, 1);
+
+        RedactedEvent forNonOwner = EventRedactor.redact(moved, GameStateFixtures.RAYNOR);
+        RedactedEvent forOwner = EventRedactor.redact(moved, GameStateFixtures.KERRIGAN);
+
+        RedactedEvent.UnitMoved expected = new RedactedEvent.UnitMoved(
+                new UnitId(new UnitDefId("zerg_zergling"), 0), GameStateFixtures.PRIDEWATER, 1);
+        assertEquals(expected, forNonOwner);
+        assertEquals(expected, forOwner);
+    }
+
     /** {@code RuleId.UNIT_BG_070}: voluntarily destroying a unit is a physical act, visible to every viewer. */
     @Test
     void unitDestroyedIsFullyVisibleToEveryViewer() {

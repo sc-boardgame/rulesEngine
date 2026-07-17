@@ -363,14 +363,41 @@ class DeciderTest {
     }
 
     /**
-     * {@code RuleId.EXEC_BG_030}: executing a revealed Mobilize/Research order is still the
-     * ordinary no-op — only Build orders with a reachable sub-step push a frame. This is also the
-     * Execution Phase's only remaining order anywhere, so ({@code RuleId.RND_BG_020}, M5.2) its
-     * return ends the phase: {@code Event.RegroupingPhaseBegan}, not {@code
-     * Event.ExecutionTurnAdvanced}.
+     * {@code RuleId.EXEC_BG_030}/{@code RuleId.MOB_BG_010}/{@code RuleId.MOB_BG_020} (M7.1):
+     * committing to execute a revealed Mobilize order pushes {@code Frame.MobilizeFrame}
+     * unconditionally — unlike Build, there is no reachable-sub-step guard to fail.
      */
     @Test
-    void executingARevealedNonBuildOrderStillReturnsItImmediately() {
+    void theExecutionFramesCurrentPlayerMayExecuteTheirRevealedMobilizeOrder() {
+        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .player(emptyPlayer(GameStateFixtures.KERRIGAN))
+                .player(emptyPlayer(GameStateFixtures.RAYNOR))
+                .stack(new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(id)))
+                .order(id, GameStateFixtures.PRIDEWATER)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.ExecuteOrder(GameStateFixtures.KERRIGAN, id));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.MobilizationStarted(id, GameStateFixtures.PRIDEWATER)),
+                decided.events());
+    }
+
+    /**
+     * {@code RuleId.EXEC_BG_030}: executing a revealed Research order is still the ordinary no-op
+     * (M7.1 gives Mobilize its own real {@code Event.MobilizationStarted} branch instead — see
+     * {@code MobilizeDeciderTest}). This is also the Execution Phase's only remaining order
+     * anywhere, so ({@code RuleId.RND_BG_020}, M5.2) its return ends the phase: {@code
+     * Event.RegroupingPhaseBegan}, not {@code Event.ExecutionTurnAdvanced}.
+     */
+    @Test
+    void executingARevealedResearchOrderStillReturnsItImmediately() {
         OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.RESEARCH, false, 0);
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)

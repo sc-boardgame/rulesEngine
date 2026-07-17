@@ -1,0 +1,76 @@
+package engine.reduce.applier;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+
+import engine.event.Event;
+import engine.state.Frame;
+import engine.state.GameState;
+import engine.state.GameStateFixtures;
+import engine.state.OrderId;
+import engine.state.OrderType;
+import engine.state.Unit;
+import engine.state.UnitId;
+import org.junit.jupiter.api.Test;
+
+/**
+ * {@code MOB-BG-010}…{@code 030} (M7.1, docs/plans/m7-mobilize-plan.md): {@code
+ * Event.MobilizationStarted}/{@code Event.UnitMoved}'s folds, plus {@code
+ * Event.OrderReturned}'s extended pop of a matching {@code Frame.MobilizeFrame}. Mirrors {@code
+ * ApplierTest}'s own {@code Frame.BuildFrame} coverage.
+ */
+class MobilizeApplierTest {
+
+    /**
+     * {@code RuleId.MOB_BG_010}/{@code MOB_BG_020}: pushes {@code Frame.MobilizeFrame} above the
+     * {@code Frame.ExecutionFrame}, leaving {@code orders}/{@code orderStacks} untouched.
+     */
+    @Test
+    void mobilizationStartedPushesAFrameAboveTheExecutionFrame() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansOrderRevealed();
+        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+
+        GameState next = Applier.apply(state, new Event.MobilizationStarted(id, GameStateFixtures.PRIDEWATER));
+
+        assertEquals(2, next.flow().stack().size());
+        Frame.MobilizeFrame mobilizeFrame = assertInstanceOf(Frame.MobilizeFrame.class, next.flow().stack().get(0));
+        assertEquals(id, mobilizeFrame.order());
+        assertEquals(GameStateFixtures.PRIDEWATER, mobilizeFrame.planet());
+        Frame.ExecutionFrame executionFrame = assertInstanceOf(Frame.ExecutionFrame.class, next.flow().stack().get(1));
+        assertEquals(GameStateFixtures.KERRIGAN, executionFrame.current());
+        assertEquals(state.orders(), next.orders());
+        assertEquals(state.orderStacks(), next.orderStacks());
+    }
+
+    /** {@code RuleId.CORE_BG_040}/{@code RuleId.MOB_BG_030}: installs the unit's new location verbatim. */
+    @Test
+    void unitMovedInstallsTheNewLocation() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase();
+        UnitId zergling = new UnitId(engine.catalog.CatalogFixtures.ZERG_ZERGLING, 0);
+
+        GameState next = Applier.apply(state, new Event.UnitMoved(zergling, GameStateFixtures.PRIDEWATER, 2));
+
+        Unit moved = next.units().get(zergling);
+        assertEquals(GameStateFixtures.PRIDEWATER, moved.planet());
+        assertEquals(2, moved.areaIndex());
+        assertEquals(GameStateFixtures.KERRIGAN, moved.controller());
+    }
+
+    /**
+     * {@code RuleId.MOB_BG_020}: returning a Mobilize order whose frame is open also pops that
+     * frame — the {@code Frame.MobilizeFrame} counterpart of {@code
+     * ApplierTest#orderReturnedAlsoPopsAMatchingOpenBuildFrame}.
+     */
+    @Test
+    void orderReturnedAlsoPopsAMatchingOpenMobilizeFrame() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansMobilizeFrameOpen();
+        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+
+        GameState next = Applier.apply(state, new Event.OrderReturned(id, GameStateFixtures.PRIDEWATER));
+
+        assertEquals(1, next.flow().stack().size());
+        assertInstanceOf(Frame.ExecutionFrame.class, next.flow().stack().get(0));
+        assertFalse(next.orders().containsKey(id));
+    }
+}

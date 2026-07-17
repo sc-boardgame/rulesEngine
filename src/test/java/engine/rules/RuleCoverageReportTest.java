@@ -137,13 +137,20 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * rather than the Terran/Protoss Supply-module formula). {@code BLG-BG-050} (a higher-level
  * building token sits atop the lower-level one rather than replacing it) is cited for the first
  * time too, since {@code unitTypeUnlocked}'s "built level at or above the required level" check is
- * exactly that fact.
+ * exactly that fact. M7.1 (docs/plans/m7-mobilize-plan.md) gives Mobilize its first real content:
+ * {@code MOB-BG-010}/{@code 020} (committing to execute a Mobilize order pushes {@code
+ * Frame.MobilizeFrame}, closed out by {@code Command.PassMobilizeStep}) and {@code MOB-BG-030}
+ * (peaceful, intra-planet {@code Command.MoveUnit}, {@code CORE-BG-040} newly cited for "no
+ * adjacency constraint within one planet"), via a new {@code MobilizeDecider}/{@code
+ * MobilizeApplier} pair and {@code ConstructionQuery#unitCountInAreaExcluding}. Transporting
+ * ({@code MOB-BG-040}…{@code 120}) and enemy-area entry ({@code MOB-BG-060}/{@code 090}) remain
+ * for M7.2/M7.3.
  */
 class RuleCoverageReportTest {
 
     /**
      * Exactly what M3 + M4.1 + M4.2 + M4.3 + M4.4 + M4.5 + M4.6 + M4.7 + M5.1 + M5.2 + M5.3 + M5.4
-     * + M5.5 + M5.6 + M5.7 + M6.3 + M6.4 + M6.5 + M6.6 + M6.7 + M6.8 + M6.9 implement and test.
+     * + M5.5 + M5.6 + M5.7 + M6.3 + M6.4 + M6.5 + M6.6 + M6.7 + M6.8 + M6.9 + M7.1 implement and test.
      */
     private static final Set<String> IMPLEMENTED_RULES = Set.of(
             "CORE-BG-030", "CORE-BG-050",
@@ -171,10 +178,11 @@ class RuleCoverageReportTest {
             "GAL-BG-030", "GAL-BG-040", "GAL-BG-050", "GAL-BG-060", "GAL-BG-070", "GAL-BG-080", "GAL-BG-130",
             "GAL-BG-090", "GAL-BG-100", "GAL-BG-110", "GAL-BG-120",
             "GAL-BG-140", "GAL-BG-150", "GAL-BG-160", "UNIT-BG-010", "UNIT-BG-020",
-            "SET-BG-090", "SET-BG-100", "UNIT-BG-040", "UNIT-BG-080", "BLG-BG-050");
+            "SET-BG-090", "SET-BG-100", "UNIT-BG-040", "UNIT-BG-080", "BLG-BG-050",
+            "CORE-BG-040", "MOB-BG-010", "MOB-BG-020", "MOB-BG-030");
 
     @Test
-    void m3ThroughM67RulesAreImplementedAndTestedAndNothingElseIsYet() {
+    void m3ThroughM71RulesAreImplementedAndTestedAndNothingElseIsYet() {
         RuleCoverageReport.Coverage coverage = RuleCoverageReport.compute();
 
         assertEquals(346, coverage.total());

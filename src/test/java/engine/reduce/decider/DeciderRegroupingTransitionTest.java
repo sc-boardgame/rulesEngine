@@ -38,8 +38,8 @@ import org.pcollections.HashTreePSet;
  */
 class DeciderRegroupingTransitionTest {
 
-    private static final OrderId KERRIGAN_MOBILIZE =
-            new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0);
+    private static final OrderId KERRIGAN_RESEARCH =
+            new OrderId(GameStateFixtures.KERRIGAN, OrderType.RESEARCH, false, 0);
     private static final OrderId KERRIGAN_BUILD =
             new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
 
@@ -81,8 +81,8 @@ class DeciderRegroupingTransitionTest {
             new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS));
 
     /**
-     * {@code Command.ExecuteOrder}'s ordinary no-op close-out path (Mobilize, no reachable Build
-     * sub-step) emits {@code Event.RegroupingPhaseBegan} instead of {@code
+     * {@code Command.ExecuteOrder}'s ordinary no-op close-out path (Research, no content until
+     * M10) emits {@code Event.RegroupingPhaseBegan} instead of {@code
      * Event.ExecutionTurnAdvanced} once this order is the very last one left anywhere.
      */
     @Test
@@ -90,11 +90,11 @@ class DeciderRegroupingTransitionTest {
         GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithOnlyOneOrderLeft();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
-                new Command.ExecuteOrder(GameStateFixtures.KERRIGAN, KERRIGAN_MOBILIZE));
+                new Command.ExecuteOrder(GameStateFixtures.KERRIGAN, KERRIGAN_RESEARCH));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         List<Event> expected = new ArrayList<>(List.of(
-                new Event.OrderReturned(KERRIGAN_MOBILIZE, GameStateFixtures.PRIDEWATER),
+                new Event.OrderReturned(KERRIGAN_RESEARCH, GameStateFixtures.PRIDEWATER),
                 new Event.RegroupingPhaseBegan()));
         expected.addAll(REGROUPING_CASCADE);
         expected.add(new Event.EventCardsRevealedToOwner(
@@ -111,12 +111,12 @@ class DeciderRegroupingTransitionTest {
         GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithOnlyOneOrderLeft();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
-                new Command.TakeEventCardOption(GameStateFixtures.KERRIGAN, KERRIGAN_MOBILIZE));
+                new Command.TakeEventCardOption(GameStateFixtures.KERRIGAN, KERRIGAN_RESEARCH));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         List<Event> expected = new ArrayList<>(List.of(
                 new Event.EventCardDrawn(GameStateFixtures.KERRIGAN, new EventCardId(10)),
-                new Event.OrderReturned(KERRIGAN_MOBILIZE, GameStateFixtures.PRIDEWATER),
+                new Event.OrderReturned(KERRIGAN_RESEARCH, GameStateFixtures.PRIDEWATER),
                 new Event.RegroupingPhaseBegan()));
         expected.addAll(REGROUPING_CASCADE);
         expected.add(new Event.EventCardsRevealedToOwner(
@@ -181,7 +181,7 @@ class DeciderRegroupingTransitionTest {
         GameState state = GameStateFixtures.twoPlayerGameOver(kind);
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
-                new Command.ExecuteOrder(GameStateFixtures.KERRIGAN, KERRIGAN_MOBILIZE));
+                new Command.ExecuteOrder(GameStateFixtures.KERRIGAN, KERRIGAN_RESEARCH));
 
         Rejection.GameOver rejection = assertInstanceOf(Rejection.GameOver.class,
                 assertInstanceOf(DecideOutcome.Refused.class, outcome).rejection());
@@ -194,10 +194,12 @@ class DeciderRegroupingTransitionTest {
         Map<ResourceCardId, Integer> noPayment = Map.of();
         return List.of(
                 new Command.PlaceOrder(kerrigan, OrderType.MOBILIZE, char_),
-                new Command.RevealOrder(kerrigan, KERRIGAN_MOBILIZE),
-                new Command.ExecuteOrder(kerrigan, KERRIGAN_MOBILIZE),
-                new Command.TakeEventCardOption(kerrigan, KERRIGAN_MOBILIZE),
+                new Command.RevealOrder(kerrigan, KERRIGAN_RESEARCH),
+                new Command.ExecuteOrder(kerrigan, KERRIGAN_RESEARCH),
+                new Command.TakeEventCardOption(kerrigan, KERRIGAN_RESEARCH),
                 new Command.PassBuildStep(kerrigan, KERRIGAN_BUILD),
+                new Command.MoveUnit(kerrigan, KERRIGAN_RESEARCH, new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), 0),
+                new Command.PassMobilizeStep(kerrigan, KERRIGAN_RESEARCH),
                 new Command.BuildWorkers(kerrigan, KERRIGAN_BUILD, 1, noPayment),
                 new Command.BuildTransport(kerrigan, KERRIGAN_BUILD, new RouteId(0), noPayment),
                 new Command.BuildUnit(kerrigan, KERRIGAN_BUILD, CatalogFixtures.ZERG_ZERGLING, 0, noPayment),

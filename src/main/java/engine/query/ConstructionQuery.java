@@ -14,6 +14,7 @@ import engine.state.PlayerId;
 import engine.state.RouteEndpoint;
 import engine.state.RouteId;
 import engine.state.Unit;
+import engine.state.UnitId;
 
 /**
  * Pure reads over {@link GameState} for {@code BLD-BG-080}…{@code 150}'s construction legality —
@@ -65,6 +66,23 @@ public final class ConstructionQuery {
         int count = 0;
         for (Unit unit : state.units().values()) {
             if (unit.planet().equals(planet) && unit.areaIndex() == areaIndex) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /**
+     * {@code RuleId.CORE_BG_040}/{@code RuleId.UNIT_BG_010} (M7.1): the same raw count {@link
+     * #unitCountInArea} returns, minus one if {@code excluding} already sits in this exact area —
+     * what {@code MobilizeDecider.decideMoveUnit} checks a move's destination against, so a unit
+     * moving to the area it already occupies (a legal, if pointless, {@code CORE-BG-040} move)
+     * isn't double-counted against its own prior presence.
+     */
+    public static int unitCountInAreaExcluding(GameState state, PlanetId planet, int areaIndex, UnitId excluding) {
+        int count = 0;
+        for (Unit unit : state.units().values()) {
+            if (unit.planet().equals(planet) && unit.areaIndex() == areaIndex && !unit.id().equals(excluding)) {
                 count++;
             }
         }

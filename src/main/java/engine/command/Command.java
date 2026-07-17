@@ -68,9 +68,10 @@ public sealed interface Command {
      * {@code player}. For a Build order with at least one reachable sub-step ({@code
      * BLD-BG-020}), this is what pushes {@code Frame.BuildFrame} — the token does *not* return
      * yet, since the order's sub-steps (driven by {@code PassBuildStep}, real construction
-     * commands from M4.5) still need to resolve first. Every other case (Mobilize/Research, or a
-     * Build order with neither a friendly base nor unit at all, {@code BLD-BG-070}) is still a
-     * no-op beyond the immediate token return until content arrives (M4.5/M7/M10). There is
+     * commands from M4.5) still need to resolve first. A Mobilize order ({@code MOB-BG-010}/{@code
+     * 020}, M7.1) is the same shape: this pushes {@code Frame.MobilizeFrame}, unconditionally (Move
+     * Units is always reachable, unlike Build's {@code BLD-BG-070} guard). A Research order is
+     * still a no-op beyond the immediate token return until content arrives (M10). There is
      * deliberately no Pass/skip variant during the Execution Phase: {@code RuleId.EXEC_BG_040}
      * ("passing is not allowed") holds by construction, since {@code legalCommands} can never
      * offer a command shape this sealed interface doesn't have.
@@ -103,6 +104,37 @@ public sealed interface Command {
      * frame and advancing the Execution Phase's turn cursor.
      */
     record PassBuildStep(PlayerId player, OrderId order) implements Command {
+    }
+
+    /**
+     * {@code RuleId.MOB_BG_030}/{@code RuleId.CORE_BG_040} (M7.1): {@code player} moves his own
+     * {@code unit}, currently somewhere on the open {@code Frame.MobilizeFrame}'s active planet, to
+     * {@code destAreaIndex} of that same planet — legal only while a {@code Frame.MobilizeFrame} for
+     * exactly this {@code order} is open for {@code player}, and only into a friendly-or-empty area
+     * within {@code RuleId.UNIT_BG_010}'s per-area unit limit this sub-milestone (M7.2 adds
+     * transporting in from an adjacent planet as the other way a unit may join Move Units; M7.3
+     * adds the one-enemy-area exception). One unit per command, mirroring {@code Command.BuildUnit}'s
+     * one-at-a-time granularity — moving several means issuing this command several times while
+     * {@code Frame.MobilizeFrame} stays open. Every numeric legality check is evaluated immediately
+     * against the live board, not deferred to {@code PassMobilizeStep} (docs/plans/m7-mobilize-plan.md's
+     * Decision 3): a player who wants to net-swap units between two full areas must sequence the
+     * "move out" command before the "move in" one.
+     */
+    record MoveUnit(PlayerId player, OrderId order, UnitId unit, int destAreaIndex) implements Command {
+    }
+
+    /**
+     * {@code RuleId.MOB_BG_020} (M7.1): {@code player} closes out the Move Units step of his open
+     * {@code Frame.MobilizeFrame} for {@code order} — the explicit act of moving on, whether or not
+     * any {@code Command.MoveUnit} was ever issued this order ({@code MOB-BG-010}'s move being
+     * optional, mirroring {@code Command.PassBuildStep}'s own do-nothing case). Move Units is a
+     * Mobilize order's only interactive sub-step (unlike Build's fixed three), so this always
+     * closes the order out: at M7.1, before any enemy-area entry is reachable, this falls straight
+     * into the ordinary {@code Event.OrderReturned}/turn-advance tail every other order-resolving
+     * command shares; M7.3 adds the branch that instead pushes {@code Frame.BattleFrame} first, when
+     * Move Units left this player's units coexisting with an enemy's in some area of the planet.
+     */
+    record PassMobilizeStep(PlayerId player, OrderId order) implements Command {
     }
 
     /**

@@ -67,7 +67,10 @@ import org.pcollections.TreePVector;
  * EventCardsRevealedToOwner} does: a player's still-unseparated deck contents and freshly-drawn
  * hand are exactly what {@code docs/architecture.md §6}'s "your own hand in full; opponents' hands
  * as counts" is about, so full card identities survive only for the viewer who is the event's own
- * {@code player}, emptied out for every other viewer.
+ * {@code player}, emptied out for every other viewer. Nor does M7.1's {@code
+ * MobilizationStarted}/{@code UnitMoved} — committing to a Mobilize order and a unit's new
+ * location are both open, physical acts at the table, the same treatment {@code BuildingStarted}/
+ * M4.6's destroy events already get.
  */
 public final class EventRedactor {
 
@@ -167,6 +170,9 @@ public final class EventRedactor {
                     drawn.player(),
                     drawn.player().equals(viewer) ? drawn.hand() : HashTreePSet.empty(),
                     drawn.player().equals(viewer) ? drawn.combatCardDrawPile() : TreePVector.empty());
+            case Event.MobilizationStarted started -> new RedactedEvent.MobilizationStarted(
+                    started.order().owner(), started.planet());
+            case Event.UnitMoved moved -> new RedactedEvent.UnitMoved(moved.unit(), moved.planet(), moved.areaIndex());
         };
     }
 }

@@ -211,6 +211,31 @@ class EngineTest {
     }
 
     /**
+     * {@code RuleId.MOB_BG_010}/{@code MOB_BG_020} (M7.1): once a Mobilize order's {@code
+     * Frame.MobilizeFrame} is open, {@code Command.MoveUnit} (one per unit Kerrigan controls on
+     * the active planet, per legal destination area) and {@code Command.PassMobilizeStep} are
+     * offered instead of any order-level command — mirrors {@link
+     * #legalCommandsOffersOnlyPassBuildStepWhileABuildFrameIsOpen} exactly.
+     */
+    @Test
+    void legalCommandsOffersMoveUnitAndPassMobilizeStepWhileAMobilizeFrameIsOpen() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansMobilizeFrameOpen();
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+
+        assertTrue(offered.contains(new Command.PassMobilizeStep(GameStateFixtures.KERRIGAN, order)));
+        assertTrue(offered.contains(new Command.MoveUnit(
+                        GameStateFixtures.KERRIGAN, order, new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), 1)),
+                "Kerrigan's own zergling on PRIDEWATER may move to another friendly-or-empty area: " + offered);
+        assertTrue(offered.stream().noneMatch(command ->
+                        command instanceof Command.RevealOrder
+                                || command instanceof Command.ExecuteOrder
+                                || command instanceof Command.TakeEventCardOption),
+                "order-level commands must not be offered while a MobilizeFrame is open: " + offered);
+    }
+
+    /**
      * {@code RuleId.EXEC_BG_030}: before anything is revealed, {@code RevealOrder} is the only
      * order-level command offered — {@code RuleId.UNIT_BG_070}'s voluntary destruction is still
      * offered alongside it, though, since destruction never depends on anything being revealed.
@@ -531,8 +556,11 @@ class EngineTest {
      * commands alone and opens the next round's Planning Phase, first player rotated ({@code
      * RuleId.REGR_BG_190}) and Kerrigan's seeded seven-card hand (one over Zerg's six-card limit)
      * brought back within it via {@code Command.DiscardCombatCards} ({@code RuleId.REGR_BG_180}).
-     * Every order is Mobilize/Research (never Build), so every execution is the ordinary immediate
-     * no-op return — this test's whole point is the round *loop*, not construction content.
+     * Every order is Mobilize/Research (never Build), so every execution either returns
+     * immediately (Research, still a no-op) or, for Mobilize (real content since M7.1), commits
+     * to {@code Frame.MobilizeFrame} and is closed straight back out via an immediate {@code
+     * Command.PassMobilizeStep} with nothing moved (itself a legal {@code MOB-BG-010} no-op) —
+     * this test's whole point is the round *loop*, not construction/movement content.
      */
     @Test
     void aFullRoundClosesOutAndOpensTheNextRoundsPlanningPhase() {
@@ -595,10 +623,16 @@ class EngineTest {
             state = reduced(engine.reduce(state, turn == 0
                     ? new Command.TakeEventCardOption(kerrigan, ko)
                     : new Command.ExecuteOrder(kerrigan, ko)));
+            if (turn != 0 && ko.type() == OrderType.MOBILIZE) {
+                state = reduced(engine.reduce(state, new Command.PassMobilizeStep(kerrigan, ko)));
+            }
 
             OrderId ro = raynorExecOrder.get(turn);
             state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, ro)));
             state = reduced(engine.reduce(state, new Command.ExecuteOrder(raynor, ro)));
+            if (ro.type() == OrderType.MOBILIZE) {
+                state = reduced(engine.reduce(state, new Command.PassMobilizeStep(raynor, ro)));
+            }
         }
 
         // Regrouping: Steps 1-7 and Step 8's opening reveal already folded automatically into the
@@ -807,10 +841,10 @@ class EngineTest {
         PlayerId raynor = GameStateFixtures.RAYNOR;
         PlayerId tassadar = GameStateFixtures.TASSADAR;
         GameState state = GameStateFixtures.threePlayerExecutionPhaseWithConsecutiveObstruction();
-        OrderId kerriganMobilize = new OrderId(kerrigan, OrderType.MOBILIZE, false, 0);
+        OrderId kerriganResearch = new OrderId(kerrigan, OrderType.RESEARCH, false, 0);
 
         ReduceResult.Reduced reduced = assertInstanceOf(ReduceResult.Reduced.class,
-                engine.reduce(state, new Command.ExecuteOrder(kerrigan, kerriganMobilize)));
+                engine.reduce(state, new Command.ExecuteOrder(kerrigan, kerriganResearch)));
 
         assertEquals(6, reduced.events().size(),
                 "OrderReturned + 2x(EventCardDrawn, ExecutionTurnAdvanced) + the command's own ExecutionTurnAdvanced");
@@ -825,7 +859,7 @@ class EngineTest {
                         .anyMatch(card -> card.location() instanceof EventCardLocation.DrawnUnread drawn
                                 && drawn.player().equals(tassadar)),
                 "Tassadar's forced draw was filed face-down");
-        assertFalse(next.orders().containsKey(kerriganMobilize), "the one real execution actually returned its token");
+        assertFalse(next.orders().containsKey(kerriganResearch), "the one real execution actually returned its token");
         assertEquals(3, next.orders().size(), "Raynor's and Tassadar's buried orders are untouched by the cascade");
     }
 
