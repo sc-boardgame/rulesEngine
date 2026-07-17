@@ -33,7 +33,7 @@ the relevant section (e.g. "`docs/architecture.md §5`") rather than inventing a
 
 ## Current status
 
-**M0–M4 done. M5 in progress (M5.1–M5.6 done, M5.7 next).**
+**M0–M5 done. M6 next.**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
@@ -267,6 +267,81 @@ regenerated to match.
   `Frame.PlanningFrame` already on top and just advances its `pending` — never inferring one from
   an empty stack. `PlanningDecider.decidePlaceOrder` was simplified the same way (an empty stack
   is now just another wrong-frame-shape refusal, no separate "first placement" case).
+
+- **M5.7** — Elimination (`WIN-BG-090`/`100`) & Elimination Victory (`WIN-BG-080`), continuous —
+  **closes out M5**. Sequenced last, deliberately, mirroring M4.7's own late sequencing: the one
+  sub-milestone that changes `decide`'s dispatch shape rather than adding content inside
+  `RegroupingFrame`. A new `Decider.resolveElimination` seam folds first in the public `decide`
+  dispatcher — before `resolveObstruction`/`resolveRegroupingCascade`, since both need fresh
+  `Player.eliminated` flags to behave correctly — scanning every not-yet-eliminated player (via a
+  new `WinQuery.isEliminated`, `RuleId.WIN_BG_090`) against a `before`/`after` state pair rather
+  than `after` alone: only a genuine transition from "had a base or unit" to "has neither" flags
+  `Event.PlayerEliminated`, never a fixture that never had one to begin with (a real, load-bearing
+  fix, not defensive padding — every DeciderTest-style minimal fixture predating this milestone
+  would otherwise read as already-eliminated the instant any command's decide call touched it).
+  Checked after *every* command, across every phase — not just Regrouping Step 1 — since M4.6's
+  voluntary `DestroyUnit`/`DestroyBase`/`DestroyTransport` can already zero a player out
+  mid-Execution-Phase on their own; `RegroupingDecider.resolveSteps1Through7` also folds the same
+  package-private `Decider.resolveEliminationAgainst` right after Step 1's own destruction, so
+  Step 6's Normal Victory check already sees accurate flags. Immediately after flagging, `WinQuery
+  .eliminationVictoryWinner` (`RuleId.WIN_BG_080`) checks whether exactly one non-eliminated player
+  remains out of a roster of at least two (the size guard matters: a single-player fixture has one
+  non-eliminated player trivially, without anyone ever having been eliminated) — if so,
+  `Event.GameEnded(ELIMINATION, {survivor})` fires without waiting for Regrouping at all.
+
+  No new `Rejection` exists for `RuleId.WIN_BG_100`'s consequences — a design choice made explicitly
+  with the user, who observed it should never legally be an eliminated player's turn in the first
+  place, so a dedicated refusal would be redundant with the structural guarantee rather than a
+  necessary backstop. That guarantee is `resolveObstruction`'s own turn-skip loop, extended with a
+  second, higher-priority trigger alongside classic obstruction: an eliminated `current` with any
+  order left is force-advanced past within the same `decide` call that eliminated him, discarding
+  one reachable order per iteration (`Event.OrderReturned`, "discarded without effect when it
+  reaches the top") with no `Event.EventCardDrawn` penalty — obstruction's punishment doesn't apply
+  to a player who may not be affected by the game at all. The "still has an order" guard mirrors
+  `ExecutionTurnQuery.isObstructed`'s own zero-orders guard for the same reason (M4.7's vacuous-
+  obstruction bug, recurring in a new form): without it, discarding an eliminated player's last two
+  same-planet orders one at a time — with no other player left holding any order at all — spins
+  forever, since `ExecutionTurnQuery.nextTurn` wraps back to the same exhausted `current` and the
+  old unconditional-eliminated check would re-trigger on him forever. Caught by a real `test`
+  run mid-milestone (an `OutOfMemoryError`, not a logic-level test failure) before this shipped,
+  not found by inspection — the fix doubles as the milestone's regression test (`DeciderElimination
+  Test#eliminationsForcedDiscardCanEndTheExecutionPhaseAndTheNextRoundsScheduleExcludesHim`).
+  Discarding an eliminated player's reachable order can itself be the Execution Phase's very last
+  order returning, unlike classic obstruction (which never removes an order at all) — checked via a
+  newly package-private `ExecutionDecider.isLastOrderOfExecutionPhase`, ending the phase
+  (`Event.RegroupingPhaseBegan`) exactly as a genuine player-driven return would, instead of
+  advancing the turn.
+
+  Three further seams needed their own `Player.eliminated` filter to make "never legally his turn"
+  actually true everywhere, not just in Execution: Regrouping's Step 8 opening reveal
+  (`revealDrawnEventCardsToOwners`) force-discards an eliminated player's drawn cards via the
+  existing `Event.EventCardsDiscardedUnexecuted` shape instead of ever revealing them, so he can
+  never surface as `EventCardTurnQuery.currentPlayer`; Step 9's `assessHandLimits` never adds him to
+  the `owesDiscard` roster regardless of hand size; and Step 10's `resolveStep10` filters him out of
+  the next round's placement schedule before stamping `Event.PlanningPhaseBegan.pending` — the
+  filter lives here, in `decide`, not inside `RoundQuery.seatingOrder` itself, which stays a
+  rule-evaluation-free index rotation safe for `Applier` to call too. `WinQuery
+  .resolveNormalVictoryWinners`'s candidate list is filtered the same way (`RuleId.WIN_BG_100`: "may
+  not qualify for any victory condition"), closing a real gap the milestone surfaced: an eliminated
+  player's stale pre-elimination conquest-point total could otherwise still win, or still trigger
+  Step 6's threshold check at all — `RegroupingDecider.checkNormalVictory` skips him for the same
+  reason.
+
+  The one new `GameState` shape this milestone needed: `Player.eliminated: boolean`, threaded
+  through every existing `Applier` copy-constructor helper and every direct `new Player(...)` call
+  site across main and test sources (mechanical, ~30 call sites) — plus a new `Applier.withEliminated`
+  helper and `Event.PlayerEliminated`/`RedactedEvent.PlayerEliminated` (fully public — a player
+  having no bases or units left is always visible on the board). Layered tests per the standing
+  convention: `DeciderEliminationTest` (new file, mirroring `DeciderObstructionTest`'s M4.7 house
+  style) covers all three rule IDs end to end, including the exit criterion's own three-player
+  sole-survivor fixture; `WinQueryTest` gained direct unit tests for `isEliminated`/
+  `eliminationVictoryWinner`/the Normal Victory exclusion; `ApplierTest` gained a fold test for
+  `Event.PlayerEliminated`; `GameStateSerializationTest` gained a round-trip fixture; `EngineTest`
+  gained a `legalCommands`-returns-nothing property test for an eliminated player, proving the
+  no-dedicated-`Rejection` design holds through the real facade, not just `Decider.decide` directly.
+
+**This closes out M5 — the full base-game Regrouping Phase, the win-condition family, and
+continuous elimination are all in place. M6 (Setup & Galaxy) is next.**
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of
