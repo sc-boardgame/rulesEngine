@@ -19,14 +19,14 @@ class ExecutionTurnQueryTest {
 
     private static final PlayerId KERRIGAN = new PlayerId("kerrigan");
     private static final PlayerId RAYNOR = new PlayerId("raynor");
-    private static final PlanetId CHAR = new PlanetId("char");
+    private static final PlanetId PRIDEWATER = new PlanetId("char");
 
     @Test
     void aPlayerWithNoOrdersLeftIsNotObstructed() {
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN)
                 .turnOrder(KERRIGAN, RAYNOR)
-                .planet(CHAR, 3)
+                .planet(PRIDEWATER, 3)
                 .build();
 
         assertFalse(ExecutionTurnQuery.isObstructed(state, KERRIGAN),
@@ -39,8 +39,8 @@ class ExecutionTurnQueryTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN)
                 .turnOrder(KERRIGAN, RAYNOR)
-                .planet(CHAR, 3)
-                .order(order, CHAR)
+                .planet(PRIDEWATER, 3)
+                .order(order, PRIDEWATER)
                 .build();
 
         assertFalse(ExecutionTurnQuery.isObstructed(state, KERRIGAN));
@@ -53,9 +53,9 @@ class ExecutionTurnQueryTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN)
                 .turnOrder(KERRIGAN, RAYNOR)
-                .planet(CHAR, 3)
-                .order(buried, CHAR)
-                .order(onTop, CHAR)
+                .planet(PRIDEWATER, 3)
+                .order(buried, PRIDEWATER)
+                .order(onTop, PRIDEWATER)
                 .build();
 
         assertTrue(ExecutionTurnQuery.isObstructed(state, RAYNOR));
@@ -70,10 +70,10 @@ class ExecutionTurnQueryTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN)
                 .turnOrder(KERRIGAN, RAYNOR)
-                .planet(CHAR, 3)
-                .order(buried, CHAR)
-                .order(blocking, CHAR)
-                .order(elsewhereOnTop, CHAR)
+                .planet(PRIDEWATER, 3)
+                .order(buried, PRIDEWATER)
+                .order(blocking, PRIDEWATER)
+                .order(elsewhereOnTop, PRIDEWATER)
                 .build();
 
         assertFalse(ExecutionTurnQuery.isObstructed(state, KERRIGAN),

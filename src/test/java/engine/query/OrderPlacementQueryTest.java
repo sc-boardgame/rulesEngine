@@ -21,15 +21,15 @@ class OrderPlacementQueryTest {
     void aPlayerHasFriendlyPresenceOnAPlanetWithHisOwnBase() {
         GameState state = GameStateFixtures.twoPlayerRoundStart();
 
-        assertTrue(OrderPlacementQuery.hasFriendlyPresence(state, GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR));
-        assertFalse(OrderPlacementQuery.hasFriendlyPresence(state, GameStateFixtures.RAYNOR, GameStateFixtures.CHAR));
+        assertTrue(OrderPlacementQuery.hasFriendlyPresence(state, GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER));
+        assertFalse(OrderPlacementQuery.hasFriendlyPresence(state, GameStateFixtures.RAYNOR, GameStateFixtures.PRIDEWATER));
     }
 
     @Test
     void mayPlaceOrderOnAPlanetWithFriendlyPresence() {
         GameState state = GameStateFixtures.twoPlayerRoundStart();
 
-        assertTrue(OrderPlacementQuery.mayPlaceOrder(state, GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR));
+        assertTrue(OrderPlacementQuery.mayPlaceOrder(state, GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER));
     }
 
     @Test
@@ -46,10 +46,10 @@ class OrderPlacementQueryTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
-                .planet(GameStateFixtures.CHAR, 3)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
                 .planet(marSara, 2)
                 .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0),
-                        GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0)
+                        GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
                 .build();
 
         assertFalse(OrderPlacementQuery.mayPlaceOrder(state, GameStateFixtures.KERRIGAN, marSara));

@@ -35,13 +35,13 @@ import org.pcollections.TreePVector;
  * check, and Special Victory's documented no-op — the continuation of {@code
  * RegroupingDeciderTest}'s M5.3 coverage, proving {@code RegroupingDecider} actually calls into
  * {@code engine.query.WinQuery} (which {@code WinQueryTest} exercises directly). Every fixture
- * closes out Kerrigan's one remaining order (a Mobilize order on CHAR) via {@code
+ * closes out Kerrigan's one remaining order (a Mobilize order on PRIDEWATER) via {@code
  * Command.ExecuteOrder}, then asserts the cascade tail from {@code
  * RegroupingStep.GAIN_CONQUEST_POINTS} onward.
  */
 class RegroupingDeciderStepsFiveThroughSevenTest {
 
-    private static final PlanetId CHAR = GameStateFixtures.CHAR;
+    private static final PlanetId PRIDEWATER = GameStateFixtures.PRIDEWATER;
     private static final PlanetId TARSONIS = GameStateFixtures.TARSONIS;
     private static final PlayerId KERRIGAN = GameStateFixtures.KERRIGAN;
     private static final PlayerId RAYNOR = GameStateFixtures.RAYNOR;
@@ -53,7 +53,7 @@ class RegroupingDeciderStepsFiveThroughSevenTest {
                 .firstPlayer(turnOrder.get(0))
                 .turnOrder(turnOrder.toArray(new PlayerId[0]))
                 .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(KERRIGAN_MOBILIZE)))
-                .order(KERRIGAN_MOBILIZE, CHAR);
+                .order(KERRIGAN_MOBILIZE, PRIDEWATER);
         for (Player player : players) {
             builder.player(player);
         }
@@ -100,18 +100,21 @@ class RegroupingDeciderStepsFiveThroughSevenTest {
     /** {@code RuleId.REGR_BG_110}: a player's conquest-point gain sums every controlled area, across planets. */
     @Test
     void conquestPointsGainedSumsEveryControlledAreaAcrossPlanets() {
+        engine.state.PlanetId vyctorV = new engine.state.PlanetId(CatalogFixtures.VYCTOR_V.name());
         GameState state = withBoard(List.of(KERRIGAN, RAYNOR), List.of(player(KERRIGAN, 0), player(RAYNOR, 0)), b -> b
-                .planet(CHAR, 3)
-                .planet(TARSONIS, 4)
-                // CHAR's areas 0/2 are worth 1/2; TARSONIS's area 3 is worth 2 (CatalogFixtures.m1Stub).
-                .base(new BaseId(KERRIGAN, 0), CHAR, 0)
-                .base(new BaseId(KERRIGAN, 1), CHAR, 2)
-                .base(new BaseId(KERRIGAN, 2), TARSONIS, 3));
+                .planet(PRIDEWATER, 3)
+                .planet(TARSONIS, 3)
+                .planet(vyctorV, 2)
+                // TARSONIS's area 0 is worth 1; VYCTOR_V's area 0 is worth 2; PRIDEWATER's areas
+                // are all worth 0 for real (real base-game galaxy, M6.1/M6.10).
+                .base(new BaseId(KERRIGAN, 0), PRIDEWATER, 0)
+                .base(new BaseId(KERRIGAN, 1), TARSONIS, 0)
+                .base(new BaseId(KERRIGAN, 2), vyctorV, 0));
 
         assertEquals(
                 withRoundClosing(List.of(
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
-                        new Event.ConquestPointsGained(KERRIGAN, 5),
+                        new Event.ConquestPointsGained(KERRIGAN, 3),
                         new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
                         new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
                         new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS))),
@@ -124,9 +127,10 @@ class RegroupingDeciderStepsFiveThroughSevenTest {
      */
     @Test
     void normalVictoryEndsTheGameTheInstantAPlayerReachesTheThreshold() {
+        // TARSONIS's area 0 is worth 1 real conquest point (PRIDEWATER's own area 0 is worth 0).
         GameState state = withBoard(List.of(KERRIGAN, RAYNOR), List.of(player(KERRIGAN, 14), player(RAYNOR, 0)), b -> b
-                .planet(CHAR, 1)
-                .base(new BaseId(KERRIGAN, 0), CHAR, 0));
+                .planet(TARSONIS, 1)
+                .base(new BaseId(KERRIGAN, 0), TARSONIS, 0));
 
         assertEquals(
                 List.of(

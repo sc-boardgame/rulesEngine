@@ -30,10 +30,10 @@ class ResourcePaymentQueryTest {
 
     private static final Catalog CATALOG = CatalogFixtures.m1Stub();
 
-    private static final ResourceCardId.AreaResourceCardId CHAR_RESOURCE =
-            new ResourceCardId.AreaResourceCardId(GameStateFixtures.CHAR, 0);
+    private static final ResourceCardId.AreaResourceCardId PRIDEWATER_RESOURCE =
+            new ResourceCardId.AreaResourceCardId(GameStateFixtures.PRIDEWATER, 0);
     private static final ResourceCardId.AreaResourceCardId TARSONIS_RESOURCE =
-            new ResourceCardId.AreaResourceCardId(GameStateFixtures.TARSONIS, 0);
+            new ResourceCardId.AreaResourceCardId(GameStateFixtures.TARSONIS, 1);
 
     /** {@code RuleId.RES_BG_030}, {@code RuleId.CORE_BG_150}. */
     @Test
@@ -42,7 +42,7 @@ class ResourcePaymentQueryTest {
 
         Set<ResourceCardId> kerrigan = ResourcePaymentQuery.availableResourceCards(state, GameStateFixtures.KERRIGAN);
 
-        assertTrue(kerrigan.contains(CHAR_RESOURCE));
+        assertTrue(kerrigan.contains(PRIDEWATER_RESOURCE));
         assertTrue(kerrigan.contains(new ResourceCardId.PermanentResourceId(GameStateFixtures.KERRIGAN, 0)));
         assertTrue(kerrigan.contains(new ResourceCardId.PermanentResourceId(GameStateFixtures.KERRIGAN, 1)));
     }
@@ -65,9 +65,9 @@ class ResourcePaymentQueryTest {
     @Test
     void assigningWithinCapacityIsNormalPayment() {
         GameState state = GameStateFixtures.twoPlayerRoundStart();
-        // Kerrigan already has 2 workers working on CHAR_RESOURCE (capacity 3); +1 = 3, at capacity.
+        // Kerrigan already has 2 workers working on PRIDEWATER_RESOURCE (capacity 3); +1 = 3, at capacity.
         PaymentOutcome outcome = ResourcePaymentQuery.classify(
-                state, CATALOG, GameStateFixtures.KERRIGAN, CHAR_RESOURCE, 1);
+                state, CATALOG, GameStateFixtures.KERRIGAN, PRIDEWATER_RESOURCE, 1);
 
         assertEquals(PaymentOutcome.NORMAL, outcome);
     }
@@ -78,7 +78,7 @@ class ResourcePaymentQueryTest {
         GameState state = GameStateFixtures.twoPlayerRoundStart();
         // 2 existing + 2 additional = 4 = capacity(3) + 1.
         PaymentOutcome outcome = ResourcePaymentQuery.classify(
-                state, CATALOG, GameStateFixtures.KERRIGAN, CHAR_RESOURCE, 2);
+                state, CATALOG, GameStateFixtures.KERRIGAN, PRIDEWATER_RESOURCE, 2);
 
         assertEquals(PaymentOutcome.SINGLE_FORCE_MINE, outcome);
     }
@@ -89,7 +89,7 @@ class ResourcePaymentQueryTest {
         GameState state = GameStateFixtures.twoPlayerRoundStart();
         // 2 existing + 3 additional = 5 = capacity(3) + 2.
         PaymentOutcome outcome = ResourcePaymentQuery.classify(
-                state, CATALOG, GameStateFixtures.KERRIGAN, CHAR_RESOURCE, 3);
+                state, CATALOG, GameStateFixtures.KERRIGAN, PRIDEWATER_RESOURCE, 3);
 
         assertEquals(PaymentOutcome.DOUBLE_FORCE_MINE_FULL_DEPLETE, outcome);
     }
@@ -99,7 +99,7 @@ class ResourcePaymentQueryTest {
         GameState state = GameStateFixtures.twoPlayerRoundStart();
         // 2 existing + 4 additional = 6 = capacity(3) + 3, beyond the two-force-mine maximum.
         PaymentOutcome outcome = ResourcePaymentQuery.classify(
-                state, CATALOG, GameStateFixtures.KERRIGAN, CHAR_RESOURCE, 4);
+                state, CATALOG, GameStateFixtures.KERRIGAN, PRIDEWATER_RESOURCE, 4);
 
         assertEquals(PaymentOutcome.ILLEGAL, outcome);
     }
@@ -107,10 +107,10 @@ class ResourcePaymentQueryTest {
     /** {@code RuleId.RES_BG_090}. */
     @Test
     void aSecondForceMineOnAPartiallyDepletedCardFullyDepletesIt() {
-        GameState state = partiallyDepletedCharState();
+        GameState state = partiallyDepletedPridewaterState();
         // 3 existing (at capacity from the first force mine) + 1 additional = capacity(3) + 1.
         PaymentOutcome outcome = ResourcePaymentQuery.classify(
-                state, CATALOG, GameStateFixtures.KERRIGAN, CHAR_RESOURCE, 1);
+                state, CATALOG, GameStateFixtures.KERRIGAN, PRIDEWATER_RESOURCE, 1);
 
         assertEquals(PaymentOutcome.DOUBLE_FORCE_MINE_FULL_DEPLETE, outcome);
     }
@@ -118,9 +118,9 @@ class ResourcePaymentQueryTest {
     /** {@code RuleId.CORE_BG_120}: still on its partially-depleted side, a third force mine is illegal. */
     @Test
     void aThirdForceMineIsIllegal() {
-        GameState state = partiallyDepletedCharState();
+        GameState state = partiallyDepletedPridewaterState();
         PaymentOutcome outcome = ResourcePaymentQuery.classify(
-                state, CATALOG, GameStateFixtures.KERRIGAN, CHAR_RESOURCE, 2);
+                state, CATALOG, GameStateFixtures.KERRIGAN, PRIDEWATER_RESOURCE, 2);
 
         assertEquals(PaymentOutcome.ILLEGAL, outcome);
     }
@@ -130,12 +130,12 @@ class ResourcePaymentQueryTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
-                .planet(GameStateFixtures.CHAR, 3)
-                // No .resourceCard(CHAR_RESOURCE, ...): CORE-BG-130, already removed from the game.
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                // No .resourceCard(PRIDEWATER_RESOURCE, ...): CORE-BG-130, already removed from the game.
                 .build();
 
         PaymentOutcome outcome = ResourcePaymentQuery.classify(
-                state, CATALOG, GameStateFixtures.KERRIGAN, CHAR_RESOURCE, 1);
+                state, CATALOG, GameStateFixtures.KERRIGAN, PRIDEWATER_RESOURCE, 1);
 
         assertEquals(PaymentOutcome.ILLEGAL, outcome);
     }
@@ -158,7 +158,7 @@ class ResourcePaymentQueryTest {
         GameState state = GameStateFixtures.twoPlayerRoundStart();
 
         boolean legal = ResourcePaymentQuery.isLegalAssignment(
-                state, CATALOG, GameStateFixtures.KERRIGAN, Map.of(CHAR_RESOURCE, 1));
+                state, CATALOG, GameStateFixtures.KERRIGAN, Map.of(PRIDEWATER_RESOURCE, 1));
 
         assertTrue(legal);
     }
@@ -168,7 +168,7 @@ class ResourcePaymentQueryTest {
         GameState state = GameStateFixtures.twoPlayerRoundStart();
         // Kerrigan has 3 available workers (baseTwoPlayerSetup) — 4 exceeds that.
         boolean legal = ResourcePaymentQuery.isLegalAssignment(
-                state, CATALOG, GameStateFixtures.KERRIGAN, Map.of(CHAR_RESOURCE, 4));
+                state, CATALOG, GameStateFixtures.KERRIGAN, Map.of(PRIDEWATER_RESOURCE, 4));
 
         assertFalse(legal);
     }
@@ -184,17 +184,17 @@ class ResourcePaymentQueryTest {
     }
 
     /** Char's resource card already at capacity, one force mine in (Depletion.PARTIALLY_DEPLETED). */
-    private static GameState partiallyDepletedCharState() {
+    private static GameState partiallyDepletedPridewaterState() {
         PlayerId kerrigan = GameStateFixtures.KERRIGAN;
         return new GameStateBuilder()
                 .firstPlayer(kerrigan)
                 .turnOrder(kerrigan, GameStateFixtures.RAYNOR)
-                .planet(GameStateFixtures.CHAR, 3)
-                .depleteArea(GameStateFixtures.CHAR, 0, Depletion.PARTIALLY_DEPLETED)
-                .resourceCard(CHAR_RESOURCE, kerrigan)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .depleteArea(GameStateFixtures.PRIDEWATER, 0, Depletion.PARTIALLY_DEPLETED)
+                .resourceCard(PRIDEWATER_RESOURCE, kerrigan)
                 .player(new Player(
                         kerrigan, 0,
-                        new WorkerPool(5, 0, HashTreePMap.singleton(CHAR_RESOURCE, 3)),
+                        new WorkerPool(5, 0, HashTreePMap.singleton(PRIDEWATER_RESOURCE, 3)),
                         HashTreePMap.empty(),
                         HashTreePMap.empty(),
                         TreePVector.empty(),

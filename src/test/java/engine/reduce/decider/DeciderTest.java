@@ -58,12 +58,12 @@ class DeciderTest {
         GameState state = GameStateFixtures.twoPlayerRoundStart();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
-                new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.CHAR));
+                new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.PRIDEWATER));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(new Event.OrderPlaced(
-                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR)),
+                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.PRIDEWATER)),
                 decided.events());
     }
 
@@ -91,9 +91,9 @@ class DeciderTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.RAYNOR)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
-                .planet(GameStateFixtures.CHAR, 3)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
                 .planet(GameStateFixtures.TARSONIS, 4)
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0)
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
                 .unit(new UnitId(CatalogFixtures.TERRAN_MARINE, 0), GameStateFixtures.RAYNOR, GameStateFixtures.TARSONIS, 0)
                 .stack(new Frame.PlanningFrame(TreePVector.from(List.of(
                         GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR,
@@ -102,7 +102,7 @@ class DeciderTest {
                 .build();
 
         DecideOutcome kerriganAttempt = Decider.decide(state, CatalogFixtures.m1Stub(),
-                new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.CHAR));
+                new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.PRIDEWATER));
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, kerriganAttempt);
         assertEquals(
                 new Rejection.NotYourTurn(GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN, RuleId.PLAN_BG_020),
@@ -132,7 +132,7 @@ class DeciderTest {
         GameState state = GameStateFixtures.twoPlayerMidGame(); // pending head: RAYNOR
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
-                new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.CHAR));
+                new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.PRIDEWATER));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(
@@ -143,15 +143,15 @@ class DeciderTest {
     /** {@code RuleId.PLAN_BG_050}/{@code RuleId.PLAN_BG_080}: a new order stacks on top. */
     @Test
     void placingOnTopOfAnExistingStackAppendsToIt() {
-        GameState state = GameStateFixtures.twoPlayerMidGame(); // CHAR already holds Kerrigan's order
+        GameState state = GameStateFixtures.twoPlayerMidGame(); // PRIDEWATER already holds Kerrigan's order
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
-                new Command.PlaceOrder(GameStateFixtures.RAYNOR, OrderType.MOBILIZE, GameStateFixtures.CHAR));
+                new Command.PlaceOrder(GameStateFixtures.RAYNOR, OrderType.MOBILIZE, GameStateFixtures.PRIDEWATER));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(new Event.OrderPlaced(
-                        new OrderId(GameStateFixtures.RAYNOR, OrderType.MOBILIZE, false, 0), GameStateFixtures.CHAR)),
+                        new OrderId(GameStateFixtures.RAYNOR, OrderType.MOBILIZE, false, 0), GameStateFixtures.PRIDEWATER)),
                 decided.events());
     }
 
@@ -161,9 +161,9 @@ class DeciderTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
-                .planet(GameStateFixtures.CHAR, 3)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
                 .planet(marSara, 2) // no route connects it to anything
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0)
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
                 .stack(new Frame.PlanningFrame(TreePVector.from(List.of(
                         GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN,
                         GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR,
@@ -179,7 +179,7 @@ class DeciderTest {
 
     @Test
     void aPlanetAdjacentToFriendlyPresenceIsLegal() {
-        GameState state = GameStateFixtures.twoPlayerRoundStart(); // Kerrigan has presence on CHAR only
+        GameState state = GameStateFixtures.twoPlayerRoundStart(); // Kerrigan has presence on PRIDEWATER only
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
                 new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.RESEARCH, GameStateFixtures.TARSONIS));
@@ -193,15 +193,15 @@ class DeciderTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
-                .planet(GameStateFixtures.CHAR, 3)
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0)
-                .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR)
-                .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 1), GameStateFixtures.CHAR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.PRIDEWATER)
+                .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 1), GameStateFixtures.PRIDEWATER)
                 .stack(new Frame.PlanningFrame(TreePVector.singleton(GameStateFixtures.KERRIGAN)))
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
-                new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.CHAR));
+                new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.PRIDEWATER));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(
@@ -218,20 +218,20 @@ class DeciderTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
-                .planet(GameStateFixtures.CHAR, 3)
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0)
-                .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, true, 0), GameStateFixtures.CHAR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, true, 0), GameStateFixtures.PRIDEWATER)
                 .stack(new Frame.PlanningFrame(
                         TreePVector.from(List.of(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR))))
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
-                new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.CHAR));
+                new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.PRIDEWATER));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(new Event.OrderPlaced(
-                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR)),
+                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.PRIDEWATER)),
                 decided.events());
     }
 
@@ -246,19 +246,19 @@ class DeciderTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
-                .planet(GameStateFixtures.CHAR, 3)
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
                 .stack(new Frame.PlanningFrame(TreePVector.singleton(GameStateFixtures.KERRIGAN)))
                 .build(); // one placement left in the round: Kerrigan's
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
-                new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.CHAR));
+                new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.PRIDEWATER));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(
                         new Event.OrderPlaced(
-                                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR),
+                                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.PRIDEWATER),
                         new Event.ExecutionPhaseBegan(GameStateFixtures.KERRIGAN)),
                 decided.events());
     }
@@ -273,19 +273,19 @@ class DeciderTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.RAYNOR)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
-                .planet(GameStateFixtures.CHAR, 3)
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
                 .stack(new Frame.PlanningFrame(TreePVector.singleton(GameStateFixtures.KERRIGAN)))
                 .build(); // one placement left in the round: Kerrigan's
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
-                new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.CHAR));
+                new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.PRIDEWATER));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(
                         new Event.OrderPlaced(
-                                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR),
+                                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.PRIDEWATER),
                         new Event.ExecutionPhaseBegan(GameStateFixtures.RAYNOR)),
                 decided.events());
     }
@@ -296,7 +296,7 @@ class DeciderTest {
         GameState state = GameStateFixtures.twoPlayerExecutionPhase();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
-                new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.RESEARCH, GameStateFixtures.CHAR));
+                new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.RESEARCH, GameStateFixtures.PRIDEWATER));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.WrongPhase(RuleId.RND_BG_030), refused.rejection());
@@ -331,7 +331,7 @@ class DeciderTest {
     /** {@code RuleId.EXEC_BG_010}/{@code RuleId.EXEC_BG_020}: the current player's top-of-stack order may be revealed. */
     @Test
     void theExecutionFramesCurrentPlayerMayRevealTheirTopOfStackOrder() {
-        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // current: KERRIGAN, top of CHAR: index 3
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // current: KERRIGAN, top of PRIDEWATER: index 3
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
                 new Command.RevealOrder(GameStateFixtures.KERRIGAN,
@@ -339,13 +339,13 @@ class DeciderTest {
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
-        assertEquals(List.of(new Event.OrderRevealed(id, GameStateFixtures.CHAR)), decided.events());
+        assertEquals(List.of(new Event.OrderRevealed(id, GameStateFixtures.PRIDEWATER)), decided.events());
     }
 
     /**
      * {@code RuleId.EXEC_BG_030}/{@code RuleId.BLD_BG_020}: committing to execute a revealed Build
      * order pushes {@code Frame.BuildFrame} rather than immediately returning the token — Kerrigan
-     * has both a base and a unit on CHAR, so {@code BuildStep.UNITS} (the first step) is reachable.
+     * has both a base and a unit on PRIDEWATER, so {@code BuildStep.UNITS} (the first step) is reachable.
      */
     @Test
     void theExecutionFramesCurrentPlayerMayExecuteTheirRevealedOrder() {
@@ -358,7 +358,7 @@ class DeciderTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
         assertEquals(
-                List.of(new Event.BuildingStarted(id, GameStateFixtures.CHAR, BuildStep.UNITS)),
+                List.of(new Event.BuildingStarted(id, GameStateFixtures.PRIDEWATER, BuildStep.UNITS)),
                 decided.events());
     }
 
@@ -375,11 +375,11 @@ class DeciderTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
-                .planet(GameStateFixtures.CHAR, 3)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
                 .player(emptyPlayer(GameStateFixtures.KERRIGAN))
                 .player(emptyPlayer(GameStateFixtures.RAYNOR))
                 .stack(new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(id)))
-                .order(id, GameStateFixtures.CHAR)
+                .order(id, GameStateFixtures.PRIDEWATER)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
@@ -387,7 +387,7 @@ class DeciderTest {
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         List<Event> expected = new ArrayList<>(List.of(
-                new Event.OrderReturned(id, GameStateFixtures.CHAR),
+                new Event.OrderReturned(id, GameStateFixtures.PRIDEWATER),
                 new Event.RegroupingPhaseBegan()));
         expected.addAll(EMPTY_REGROUPING_CASCADE);
         assertEquals(expected, decided.events());
@@ -437,10 +437,10 @@ class DeciderTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
-                .planet(GameStateFixtures.CHAR, 3)
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
                 .stack(new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(id)))
-                .order(id, GameStateFixtures.CHAR)
+                .order(id, GameStateFixtures.PRIDEWATER)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
@@ -448,14 +448,14 @@ class DeciderTest {
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
-                List.of(new Event.BuildingStarted(id, GameStateFixtures.CHAR, BuildStep.UPGRADES)),
+                List.of(new Event.BuildingStarted(id, GameStateFixtures.PRIDEWATER, BuildStep.UPGRADES)),
                 decided.events());
     }
 
     /**
      * {@code RuleId.BLD_BG_030}: from an open {@code BuildFrame} at {@code UNITS}, {@code
      * PassBuildStep} advances to the next reachable step, {@code UPGRADES} — Kerrigan has a base
-     * on CHAR, so {@code BASE} (which needs a unit but no base) will never be reachable for her.
+     * on PRIDEWATER, so {@code BASE} (which needs a unit but no base) will never be reachable for her.
      */
     @Test
     void passBuildStepAdvancesToTheNextReachableStep() {
@@ -472,7 +472,7 @@ class DeciderTest {
     /**
      * {@code RuleId.BLD_BG_030}: from {@code UPGRADES}, with {@code BASE} unreachable ({@code
      * RuleId.BLD_BG_060} requires a friendly unit and no base already present — Kerrigan already
-     * has a base on CHAR), {@code PassBuildStep} closes the order out exactly like a non-Build
+     * has a base on PRIDEWATER), {@code PassBuildStep} closes the order out exactly like a non-Build
      * {@code ExecuteOrder} would — {@code OrderReturned}/{@code ExecutionTurnAdvanced}.
      */
     @Test
@@ -486,7 +486,7 @@ class DeciderTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(
-                        new Event.OrderReturned(id, GameStateFixtures.CHAR),
+                        new Event.OrderReturned(id, GameStateFixtures.PRIDEWATER),
                         new Event.ExecutionTurnAdvanced(GameStateFixtures.RAYNOR)),
                 decided.events());
     }
@@ -572,10 +572,10 @@ class DeciderTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
-                .planet(GameStateFixtures.CHAR, 3)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
                 .stack(new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(id)))
-                .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR)
-                .order(id, GameStateFixtures.CHAR)
+                .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.PRIDEWATER)
+                .order(id, GameStateFixtures.PRIDEWATER)
                 .build(); // Raynor already has zero orders left; only Kerrigan has any remaining
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
@@ -584,7 +584,7 @@ class DeciderTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(
-                        new Event.OrderReturned(id, GameStateFixtures.CHAR),
+                        new Event.OrderReturned(id, GameStateFixtures.PRIDEWATER),
                         new Event.ExecutionTurnAdvanced(GameStateFixtures.KERRIGAN)),
                 decided.events(),
                 "Raynor has no orders left at all, so EXEC-BG-080 skips straight back to Kerrigan");
@@ -649,7 +649,7 @@ class DeciderTest {
     /** {@code RuleId.EXEC_BG_020}: a buried order cannot be revealed until the ones above it are gone. */
     @Test
     void aBuriedOrderCannotBeRevealedUntilTheOnesAboveItAreGone() {
-        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // top of CHAR: index 3; index 2 buried beneath it
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // top of PRIDEWATER: index 3; index 2 buried beneath it
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
                 new Command.RevealOrder(GameStateFixtures.KERRIGAN,
@@ -692,7 +692,7 @@ class DeciderTest {
         assertEquals(
                 List.of(
                         new Event.EventCardDrawn(GameStateFixtures.KERRIGAN, new EventCardId(0)),
-                        new Event.OrderReturned(id, GameStateFixtures.CHAR),
+                        new Event.OrderReturned(id, GameStateFixtures.PRIDEWATER),
                         new Event.ExecutionTurnAdvanced(GameStateFixtures.RAYNOR)),
                 decided.events());
     }
@@ -807,14 +807,14 @@ class DeciderTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
-                .planet(GameStateFixtures.CHAR, 3)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
                 .planet(GameStateFixtures.TARSONIS, 3)
-                .route(route, new RouteEndpoint(GameStateFixtures.CHAR, Side.NORTH),
+                .route(route, new RouteEndpoint(GameStateFixtures.PRIDEWATER, Side.NORTH),
                         new RouteEndpoint(GameStateFixtures.TARSONIS, Side.SOUTH))
                 .player(kerrigan(3, 0, HashTreePMap.empty()))
-                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.CHAR, 0, false, false, false),
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
-                .order(order, GameStateFixtures.CHAR)
+                .order(order, GameStateFixtures.PRIDEWATER)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildTransport(
@@ -842,16 +842,16 @@ class DeciderTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
-                .planet(GameStateFixtures.CHAR, 3)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
                 .planet(GameStateFixtures.TARSONIS, 3)
-                .route(route, new RouteEndpoint(GameStateFixtures.CHAR, Side.NORTH),
+                .route(route, new RouteEndpoint(GameStateFixtures.PRIDEWATER, Side.NORTH),
                         new RouteEndpoint(GameStateFixtures.TARSONIS, Side.SOUTH))
                 .transport(new TransportId(GameStateFixtures.KERRIGAN, 0), otherRouteA)
                 .transport(new TransportId(GameStateFixtures.KERRIGAN, 2), otherRouteB)
                 .player(kerrigan(3, 0, HashTreePMap.empty()))
-                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.CHAR, 0, false, false, false),
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
-                .order(order, GameStateFixtures.CHAR)
+                .order(order, GameStateFixtures.PRIDEWATER)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildTransport(
@@ -873,13 +873,13 @@ class DeciderTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
-                .planet(GameStateFixtures.CHAR, 3)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
                 .planet(elsewhere, 2)
                 .route(route, new RouteEndpoint(elsewhere, Side.NORTH), new RouteEndpoint(elsewhere, Side.SOUTH))
                 .player(kerrigan(3, 0, HashTreePMap.empty()))
-                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.CHAR, 0, false, false, false),
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
-                .order(order, GameStateFixtures.CHAR)
+                .order(order, GameStateFixtures.PRIDEWATER)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildTransport(
@@ -897,15 +897,15 @@ class DeciderTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
-                .planet(GameStateFixtures.CHAR, 3)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
                 .planet(GameStateFixtures.TARSONIS, 3)
-                .route(route, new RouteEndpoint(GameStateFixtures.CHAR, Side.NORTH),
+                .route(route, new RouteEndpoint(GameStateFixtures.PRIDEWATER, Side.NORTH),
                         new RouteEndpoint(GameStateFixtures.TARSONIS, Side.SOUTH))
                 .transport(new TransportId(GameStateFixtures.KERRIGAN, 0), route)
                 .player(kerrigan(3, 0, HashTreePMap.empty()))
-                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.CHAR, 0, false, false, false),
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
-                .order(order, GameStateFixtures.CHAR)
+                .order(order, GameStateFixtures.PRIDEWATER)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildTransport(
@@ -925,10 +925,10 @@ class DeciderTest {
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
-                // index 1: buildFrameState already places one Zergling (index 0) at CHAR area 0
+                // index 1: buildFrameState already places one Zergling (index 0) at PRIDEWATER area 0
                 // to establish the "friendly area" default.
                 List.of(new Event.UnitBuilt(order, new UnitId(CatalogFixtures.ZERG_ZERGLING, 1),
-                        GameStateFixtures.CHAR, 0, 1,
+                        GameStateFixtures.PRIDEWATER, 0, 1,
                         Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)))),
                 decided.events());
     }
@@ -945,13 +945,13 @@ class DeciderTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
-                .planet(GameStateFixtures.CHAR, 3)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
                 .player(kerrigan(3, 0, HashTreePMap.empty()))
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0)
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 2), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0)
-                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.CHAR, 0, false, false, false),
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 2), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
-                .order(order, GameStateFixtures.CHAR)
+                .order(order, GameStateFixtures.PRIDEWATER)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
@@ -960,7 +960,7 @@ class DeciderTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(new Event.UnitBuilt(order, new UnitId(CatalogFixtures.ZERG_ZERGLING, 3),
-                        GameStateFixtures.CHAR, 0, 1,
+                        GameStateFixtures.PRIDEWATER, 0, 1,
                         Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)))),
                 decided.events());
     }
@@ -972,12 +972,12 @@ class DeciderTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
-                .planet(GameStateFixtures.CHAR, 3)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
                 .player(kerrigan(3, 0, HashTreePMap.empty()))
-                .unit(new UnitId(CatalogFixtures.TERRAN_MARINE, 0), GameStateFixtures.RAYNOR, GameStateFixtures.CHAR, 1)
-                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.CHAR, 0, false, false, false),
+                .unit(new UnitId(CatalogFixtures.TERRAN_MARINE, 0), GameStateFixtures.RAYNOR, GameStateFixtures.PRIDEWATER, 1)
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
-                .order(order, GameStateFixtures.CHAR)
+                .order(order, GameStateFixtures.PRIDEWATER)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
@@ -985,7 +985,7 @@ class DeciderTest {
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(
-                new Rejection.AreaOccupiedByEnemy(GameStateFixtures.CHAR, 1, RuleId.BLD_BG_110),
+                new Rejection.AreaOccupiedByEnemy(GameStateFixtures.PRIDEWATER, 1, RuleId.BLD_BG_110),
                 refused.rejection());
     }
 
@@ -996,11 +996,11 @@ class DeciderTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
-                .planet(GameStateFixtures.CHAR, 3)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
                 .player(kerrigan(3, 0, HashTreePMap.empty()))
-                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.CHAR, 2, false, false, false),
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 2, false, false, false),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
-                .order(order, GameStateFixtures.CHAR)
+                .order(order, GameStateFixtures.PRIDEWATER)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
@@ -1021,11 +1021,11 @@ class DeciderTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
-                .planet(GameStateFixtures.CHAR, 3)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
                 .player(kerriganWithSupplyModule(3, 1))
-                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.CHAR, 2, false, false, false),
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 2, false, false, false),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
-                .order(order, GameStateFixtures.CHAR)
+                .order(order, GameStateFixtures.PRIDEWATER)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
@@ -1034,7 +1034,7 @@ class DeciderTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(new Event.UnitBuilt(order, new UnitId(CatalogFixtures.ZERG_ZERGLING, 0),
-                        GameStateFixtures.CHAR, 0, 3,
+                        GameStateFixtures.PRIDEWATER, 0, 3,
                         Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)))),
                 decided.events());
     }
@@ -1045,12 +1045,12 @@ class DeciderTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
-                .planet(GameStateFixtures.CHAR, 3)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
                 .player(kerrigan(3, 0, HashTreePMap.empty()))
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0)
-                .stack(new Frame.BuildFrame(BuildStep.BASE, order, GameStateFixtures.CHAR, 0, false, false, false),
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .stack(new Frame.BuildFrame(BuildStep.BASE, order, GameStateFixtures.PRIDEWATER, 0, false, false, false),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
-                .order(order, GameStateFixtures.CHAR)
+                .order(order, GameStateFixtures.PRIDEWATER)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildBase(
@@ -1058,7 +1058,7 @@ class DeciderTest {
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
-                List.of(new Event.BaseBuilt(order, new BaseId(GameStateFixtures.KERRIGAN, 0), GameStateFixtures.CHAR, 0,
+                List.of(new Event.BaseBuilt(order, new BaseId(GameStateFixtures.KERRIGAN, 0), GameStateFixtures.PRIDEWATER, 0,
                         Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)))),
                 decided.events());
     }
@@ -1068,7 +1068,7 @@ class DeciderTest {
      * indices {0,2} already live for Kerrigan (index 1 gone, e.g. to an earlier {@code
      * RuleId.UNIT_BG_070} destruction), the next build mints 3 rather than recomputing a live
      * count that would collide with the survivor at index 2. The two surviving bases sit on other
-     * planets, not CHAR, since {@code RuleId.BLD_BG_130} caps a player at one base per planet.
+     * planets, not PRIDEWATER, since {@code RuleId.BLD_BG_130} caps a player at one base per planet.
      */
     @Test
     void buildBaseIndexSkipsPastAGapLeftByAnEarlierDestroy() {
@@ -1078,16 +1078,16 @@ class DeciderTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
-                .planet(GameStateFixtures.CHAR, 3)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
                 .planet(otherPlanetA, 1)
                 .planet(otherPlanetB, 1)
                 .player(kerrigan(3, 0, HashTreePMap.empty()))
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0)
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
                 .base(new BaseId(GameStateFixtures.KERRIGAN, 0), otherPlanetA, 0)
                 .base(new BaseId(GameStateFixtures.KERRIGAN, 2), otherPlanetB, 0)
-                .stack(new Frame.BuildFrame(BuildStep.BASE, order, GameStateFixtures.CHAR, 0, false, false, false),
+                .stack(new Frame.BuildFrame(BuildStep.BASE, order, GameStateFixtures.PRIDEWATER, 0, false, false, false),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
-                .order(order, GameStateFixtures.CHAR)
+                .order(order, GameStateFixtures.PRIDEWATER)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildBase(
@@ -1095,7 +1095,7 @@ class DeciderTest {
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
-                List.of(new Event.BaseBuilt(order, new BaseId(GameStateFixtures.KERRIGAN, 3), GameStateFixtures.CHAR, 0,
+                List.of(new Event.BaseBuilt(order, new BaseId(GameStateFixtures.KERRIGAN, 3), GameStateFixtures.PRIDEWATER, 0,
                         Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)))),
                 decided.events());
     }
@@ -1107,19 +1107,19 @@ class DeciderTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
-                .planet(GameStateFixtures.CHAR, 3)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
                 .player(kerrigan(3, 0, HashTreePMap.empty()))
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0)
-                .stack(new Frame.BuildFrame(BuildStep.BASE, order, GameStateFixtures.CHAR, 0, false, false, false),
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .stack(new Frame.BuildFrame(BuildStep.BASE, order, GameStateFixtures.PRIDEWATER, 0, false, false, false),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
-                .order(order, GameStateFixtures.CHAR)
+                .order(order, GameStateFixtures.PRIDEWATER)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildBase(
                 GameStateFixtures.KERRIGAN, order, 1, Map.of(KERRIGAN_MINERAL, 1)));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
-        assertEquals(new Rejection.NoFriendlyUnitInArea(GameStateFixtures.CHAR, 1, RuleId.BLD_BG_120), refused.rejection());
+        assertEquals(new Rejection.NoFriendlyUnitInArea(GameStateFixtures.PRIDEWATER, 1, RuleId.BLD_BG_120), refused.rejection());
     }
 
     /** {@code RuleId.BLD_BG_130}: a player may have only one base per planet at a time. */
@@ -1129,20 +1129,20 @@ class DeciderTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
-                .planet(GameStateFixtures.CHAR, 3)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
                 .player(kerrigan(3, 0, HashTreePMap.empty()))
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 1)
-                .base(new BaseId(GameStateFixtures.KERRIGAN, 0), GameStateFixtures.CHAR, 0)
-                .stack(new Frame.BuildFrame(BuildStep.BASE, order, GameStateFixtures.CHAR, 0, false, false, false),
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 1)
+                .base(new BaseId(GameStateFixtures.KERRIGAN, 0), GameStateFixtures.PRIDEWATER, 0)
+                .stack(new Frame.BuildFrame(BuildStep.BASE, order, GameStateFixtures.PRIDEWATER, 0, false, false, false),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
-                .order(order, GameStateFixtures.CHAR)
+                .order(order, GameStateFixtures.PRIDEWATER)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildBase(
                 GameStateFixtures.KERRIGAN, order, 1, Map.of(KERRIGAN_MINERAL, 1)));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
-        assertEquals(new Rejection.BaseAlreadyOnPlanet(GameStateFixtures.CHAR, RuleId.BLD_BG_130), refused.rejection());
+        assertEquals(new Rejection.BaseAlreadyOnPlanet(GameStateFixtures.PRIDEWATER, RuleId.BLD_BG_130), refused.rejection());
     }
 
     /** {@code RuleId.BLD_BG_120}: at most one base per Build order, even across two different areas. */
@@ -1152,12 +1152,12 @@ class DeciderTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
-                .planet(GameStateFixtures.CHAR, 3)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
                 .player(kerrigan(3, 0, HashTreePMap.empty()))
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 1)
-                .stack(new Frame.BuildFrame(BuildStep.BASE, order, GameStateFixtures.CHAR, 0, true, false, false),
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 1)
+                .stack(new Frame.BuildFrame(BuildStep.BASE, order, GameStateFixtures.PRIDEWATER, 0, true, false, false),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
-                .order(order, GameStateFixtures.CHAR)
+                .order(order, GameStateFixtures.PRIDEWATER)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildBase(
@@ -1174,20 +1174,20 @@ class DeciderTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
-                .planet(GameStateFixtures.CHAR, 3)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
                 .player(kerrigan(3, 0, HashTreePMap.empty()))
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 1)
-                .base(new BaseId(GameStateFixtures.RAYNOR, 0), GameStateFixtures.CHAR, 1)
-                .stack(new Frame.BuildFrame(BuildStep.BASE, order, GameStateFixtures.CHAR, 0, false, false, false),
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 1)
+                .base(new BaseId(GameStateFixtures.RAYNOR, 0), GameStateFixtures.PRIDEWATER, 1)
+                .stack(new Frame.BuildFrame(BuildStep.BASE, order, GameStateFixtures.PRIDEWATER, 0, false, false, false),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
-                .order(order, GameStateFixtures.CHAR)
+                .order(order, GameStateFixtures.PRIDEWATER)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildBase(
                 GameStateFixtures.KERRIGAN, order, 1, Map.of(KERRIGAN_MINERAL, 1)));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
-        assertEquals(new Rejection.AreaOccupiedByEnemy(GameStateFixtures.CHAR, 1, RuleId.BLD_BG_140), refused.rejection());
+        assertEquals(new Rejection.AreaOccupiedByEnemy(GameStateFixtures.PRIDEWATER, 1, RuleId.BLD_BG_140), refused.rejection());
     }
 
     @Test
@@ -1214,11 +1214,11 @@ class DeciderTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
-                .planet(GameStateFixtures.CHAR, 3)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
                 .player(kerrigan(3, 0, HashTreePMap.empty()))
-                .stack(new Frame.BuildFrame(BuildStep.UPGRADES, order, GameStateFixtures.CHAR, 0, false, true, false),
+                .stack(new Frame.BuildFrame(BuildStep.UPGRADES, order, GameStateFixtures.PRIDEWATER, 0, false, true, false),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
-                .order(order, GameStateFixtures.CHAR)
+                .order(order, GameStateFixtures.PRIDEWATER)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.PurchaseBuildingOrModule(
@@ -1255,11 +1255,11 @@ class DeciderTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
-                .planet(GameStateFixtures.CHAR, 3)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
                 .player(kerrigan(3, 0, HashTreePMap.empty()))
-                .stack(new Frame.BuildFrame(BuildStep.UPGRADES, order, GameStateFixtures.CHAR, 0, false, false, true),
+                .stack(new Frame.BuildFrame(BuildStep.UPGRADES, order, GameStateFixtures.PRIDEWATER, 0, false, false, true),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
-                .order(order, GameStateFixtures.CHAR)
+                .order(order, GameStateFixtures.PRIDEWATER)
                 .build();
         ModuleDefId module = new ModuleDefId(Race.ZERG, ModuleType.RESEARCH_AND_DEVELOPMENT);
 
@@ -1472,7 +1472,7 @@ class DeciderTest {
 
     /**
      * A minimal Execution-Phase snapshot with Kerrigan's Build {@code order}'s {@code
-     * Frame.BuildFrame} open at {@code step}, a friendly unit at CHAR's area 0 (so area-level
+     * Frame.BuildFrame} open at {@code step}, a friendly unit at PRIDEWATER's area 0 (so area-level
      * checks default to "friendly"), and no pre-existing base — the shared shape most of M4.5's
      * tests build on; a handful of refusal tests still assemble their own state directly where
      * they need a different area layout.
@@ -1481,12 +1481,12 @@ class DeciderTest {
         return new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
-                .planet(GameStateFixtures.CHAR, 3)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
                 .player(player)
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0)
-                .stack(new Frame.BuildFrame(step, order, GameStateFixtures.CHAR, 0, false, false, false),
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .stack(new Frame.BuildFrame(step, order, GameStateFixtures.PRIDEWATER, 0, false, false, false),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
-                .order(order, GameStateFixtures.CHAR)
+                .order(order, GameStateFixtures.PRIDEWATER)
                 .build();
     }
 

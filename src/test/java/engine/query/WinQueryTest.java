@@ -35,9 +35,9 @@ class WinQueryTest {
     private static final PlayerId RAYNOR = new PlayerId("raynor");
     private static final PlayerId ALDARIS = new PlayerId("aldaris");
     private static final Catalog CATALOG = CatalogFixtures.m1Stub();
-    private static final PlanetId CHAR = new PlanetId(CatalogFixtures.CHAR.name());
+    private static final PlanetId PRIDEWATER = new PlanetId(CatalogFixtures.PRIDEWATER.name());
     private static final ResourceCardId.AreaResourceCardId CHAR_CARD =
-            new ResourceCardId.AreaResourceCardId(CHAR, 0);
+            new ResourceCardId.AreaResourceCardId(PRIDEWATER, 0);
 
     private static Player player(PlayerId id, int conquestPoints) {
         return player(id, conquestPoints, new WorkerPool(0, 0, HashTreePMap.empty()));
@@ -115,10 +115,10 @@ class WinQueryTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
                 .player(player(KERRIGAN, 0)).player(player(RAYNOR, 0))
-                .planet(CHAR, 3)
-                .base(new BaseId(KERRIGAN, 0), CHAR, 0)
-                .base(new BaseId(KERRIGAN, 1), CHAR, 1)
-                .base(new BaseId(RAYNOR, 0), CHAR, 2)
+                .planet(PRIDEWATER, 3)
+                .base(new BaseId(KERRIGAN, 0), PRIDEWATER, 0)
+                .base(new BaseId(KERRIGAN, 1), PRIDEWATER, 1)
+                .base(new BaseId(RAYNOR, 0), PRIDEWATER, 2)
                 .build();
 
         assertEquals(2, WinQuery.basesInPlay(state, KERRIGAN));
@@ -167,10 +167,10 @@ class WinQueryTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
                 .player(player(KERRIGAN, 15)).player(player(RAYNOR, 15))
-                .planet(CHAR, 3)
-                .base(new BaseId(KERRIGAN, 0), CHAR, 0)
-                .base(new BaseId(KERRIGAN, 1), CHAR, 2)
-                .base(new BaseId(RAYNOR, 0), CHAR, 1)
+                .planet(PRIDEWATER, 3)
+                .base(new BaseId(KERRIGAN, 0), PRIDEWATER, 0)
+                .base(new BaseId(KERRIGAN, 1), PRIDEWATER, 2)
+                .base(new BaseId(RAYNOR, 0), PRIDEWATER, 1)
                 .build();
 
         assertEquals(HashTreePSet.singleton(KERRIGAN), WinQuery.resolveNormalVictoryWinners(state, CATALOG));
@@ -186,10 +186,10 @@ class WinQueryTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
                 .player(player(KERRIGAN, 15)).player(player(RAYNOR, 15))
-                .planet(CHAR, 2)
-                .base(new BaseId(KERRIGAN, 0), CHAR, 0)
-                .base(new BaseId(KERRIGAN, 1), CHAR, 0)
-                .base(new BaseId(RAYNOR, 0), CHAR, 1)
+                .planet(PRIDEWATER, 2)
+                .base(new BaseId(KERRIGAN, 0), PRIDEWATER, 0)
+                .base(new BaseId(KERRIGAN, 1), PRIDEWATER, 0)
+                .base(new BaseId(RAYNOR, 0), PRIDEWATER, 1)
                 .build();
 
         assertEquals(HashTreePSet.singleton(KERRIGAN), WinQuery.resolveNormalVictoryWinners(state, CATALOG));
@@ -283,21 +283,21 @@ class WinQueryTest {
         GameState baseOnly = new GameStateBuilder()
                 .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
                 .player(player(KERRIGAN, 0)).player(player(RAYNOR, 0))
-                .planet(CHAR, 1)
-                .base(new BaseId(KERRIGAN, 0), CHAR, 0)
+                .planet(PRIDEWATER, 1)
+                .base(new BaseId(KERRIGAN, 0), PRIDEWATER, 0)
                 .build();
         GameState unitOnly = new GameStateBuilder()
                 .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
                 .player(player(KERRIGAN, 0)).player(player(RAYNOR, 0))
-                .planet(CHAR, 1)
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), KERRIGAN, CHAR, 0)
+                .planet(PRIDEWATER, 1)
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), KERRIGAN, PRIDEWATER, 0)
                 .build();
         GameState both = new GameStateBuilder()
                 .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
                 .player(player(KERRIGAN, 0)).player(player(RAYNOR, 0))
-                .planet(CHAR, 1)
-                .base(new BaseId(KERRIGAN, 0), CHAR, 0)
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), KERRIGAN, CHAR, 0)
+                .planet(PRIDEWATER, 1)
+                .base(new BaseId(KERRIGAN, 0), PRIDEWATER, 0)
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), KERRIGAN, PRIDEWATER, 0)
                 .build();
 
         assertTrue(WinQuery.isEliminated(neither, KERRIGAN));

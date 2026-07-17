@@ -59,10 +59,10 @@ class ApplierTest {
         GameState state = GameStateFixtures.twoPlayerRoundStart();
         OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
 
-        GameState next = Applier.apply(state, new Event.OrderPlaced(id, GameStateFixtures.CHAR));
+        GameState next = Applier.apply(state, new Event.OrderPlaced(id, GameStateFixtures.PRIDEWATER));
 
-        assertEquals(new Order(id, GameStateFixtures.CHAR), next.orders().get(id));
-        assertEquals(TreePVector.singleton(id), next.orderStacks().get(GameStateFixtures.CHAR));
+        assertEquals(new Order(id, GameStateFixtures.PRIDEWATER), next.orders().get(id));
+        assertEquals(TreePVector.singleton(id), next.orderStacks().get(GameStateFixtures.PRIDEWATER));
     }
 
     /**
@@ -79,12 +79,12 @@ class ApplierTest {
                 GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR,
                 GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN)) {
             state = Applier.apply(state, new Event.OrderPlaced(
-                    new OrderId(player, OrderType.BUILD, false, 99), GameStateFixtures.CHAR));
+                    new OrderId(player, OrderType.BUILD, false, 99), GameStateFixtures.PRIDEWATER));
         }
         assertEquals(1, state.flow().stack().size()); // one placement left: RAYNOR
 
         GameState next = Applier.apply(state, new Event.OrderPlaced(
-                new OrderId(GameStateFixtures.RAYNOR, OrderType.BUILD, false, 100), GameStateFixtures.CHAR));
+                new OrderId(GameStateFixtures.RAYNOR, OrderType.BUILD, false, 100), GameStateFixtures.PRIDEWATER));
 
         assertEquals(1, next.flow().stack().size());
         Frame.PlanningFrame frame = assertInstanceOf(Frame.PlanningFrame.class, next.flow().stack().get(0));
@@ -148,7 +148,7 @@ class ApplierTest {
         GameState state = GameStateFixtures.twoPlayerExecutionPhase();
         OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
 
-        GameState next = Applier.apply(state, new Event.OrderRevealed(id, GameStateFixtures.CHAR));
+        GameState next = Applier.apply(state, new Event.OrderRevealed(id, GameStateFixtures.PRIDEWATER));
 
         assertEquals(state.orders(), next.orders());
         assertEquals(state.orderStacks(), next.orderStacks());
@@ -163,10 +163,10 @@ class ApplierTest {
      */
     @Test
     void returningAnOrderRemovesItAndRevealsTheNextBelow() {
-        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // CHAR bottom-to-top: index 0,1,2,3
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // PRIDEWATER bottom-to-top: index 0,1,2,3
 
         GameState next = Applier.apply(state, new Event.OrderReturned(
-                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3), GameStateFixtures.CHAR));
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3), GameStateFixtures.PRIDEWATER));
 
         assertFalse(next.orders().containsKey(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3)));
         assertEquals(
@@ -174,7 +174,7 @@ class ApplierTest {
                         new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0),
                         new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 1),
                         new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 2))),
-                next.orderStacks().get(GameStateFixtures.CHAR));
+                next.orderStacks().get(GameStateFixtures.PRIDEWATER));
     }
 
     @Test
@@ -182,13 +182,13 @@ class ApplierTest {
         GameState state = GameStateFixtures.twoPlayerExecutionPhase();
         for (int i = 3; i >= 1; i--) {
             state = Applier.apply(state, new Event.OrderReturned(
-                    new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, i), GameStateFixtures.CHAR));
+                    new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, i), GameStateFixtures.PRIDEWATER));
         }
 
         GameState next = Applier.apply(state, new Event.OrderReturned(
-                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR));
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.PRIDEWATER));
 
-        assertTrue(next.orderStacks().get(GameStateFixtures.CHAR).isEmpty());
+        assertTrue(next.orderStacks().get(GameStateFixtures.PRIDEWATER).isEmpty());
     }
 
     @Test
@@ -198,7 +198,7 @@ class ApplierTest {
         var originalOrderStacks = state.orderStacks();
 
         Applier.apply(state, new Event.OrderReturned(
-                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3), GameStateFixtures.CHAR));
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3), GameStateFixtures.PRIDEWATER));
 
         assertEquals(originalOrders, state.orders());
         assertEquals(originalOrderStacks, state.orderStacks());
@@ -215,13 +215,13 @@ class ApplierTest {
         OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
 
         GameState next = Applier.apply(state,
-                new Event.BuildingStarted(id, GameStateFixtures.CHAR, BuildStep.UNITS));
+                new Event.BuildingStarted(id, GameStateFixtures.PRIDEWATER, BuildStep.UNITS));
 
         assertEquals(2, next.flow().stack().size());
         Frame.BuildFrame buildFrame = assertInstanceOf(Frame.BuildFrame.class, next.flow().stack().get(0));
         assertEquals(BuildStep.UNITS, buildFrame.step());
         assertEquals(id, buildFrame.order());
-        assertEquals(GameStateFixtures.CHAR, buildFrame.planet());
+        assertEquals(GameStateFixtures.PRIDEWATER, buildFrame.planet());
         Frame.ExecutionFrame executionFrame = assertInstanceOf(Frame.ExecutionFrame.class, next.flow().stack().get(1));
         assertEquals(GameStateFixtures.KERRIGAN, executionFrame.current());
         assertEquals(state.orders(), next.orders());
@@ -240,7 +240,7 @@ class ApplierTest {
         Frame.BuildFrame buildFrame = assertInstanceOf(Frame.BuildFrame.class, next.flow().stack().get(0));
         assertEquals(BuildStep.UPGRADES, buildFrame.step());
         assertEquals(id, buildFrame.order());
-        assertEquals(GameStateFixtures.CHAR, buildFrame.planet());
+        assertEquals(GameStateFixtures.PRIDEWATER, buildFrame.planet());
     }
 
     /**
@@ -253,7 +253,7 @@ class ApplierTest {
         GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.UPGRADES);
         OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
 
-        GameState next = Applier.apply(state, new Event.OrderReturned(id, GameStateFixtures.CHAR));
+        GameState next = Applier.apply(state, new Event.OrderReturned(id, GameStateFixtures.PRIDEWATER));
 
         assertEquals(1, next.flow().stack().size());
         assertInstanceOf(Frame.ExecutionFrame.class, next.flow().stack().get(0));
@@ -375,10 +375,10 @@ class ApplierTest {
         OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
         UnitId unitId = new UnitId(CatalogFixtures.ZERG_ZERGLING, 1);
 
-        GameState next = Applier.apply(state, new Event.UnitBuilt(order, unitId, GameStateFixtures.CHAR, 0, 1,
+        GameState next = Applier.apply(state, new Event.UnitBuilt(order, unitId, GameStateFixtures.PRIDEWATER, 0, 1,
                 Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL))));
 
-        assertEquals(new Unit(unitId, GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0), next.units().get(unitId));
+        assertEquals(new Unit(unitId, GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0), next.units().get(unitId));
         Frame.BuildFrame frame = assertInstanceOf(Frame.BuildFrame.class, next.flow().stack().get(0));
         assertEquals(1, frame.unitsBuilt());
         assertEquals(BuildStep.UNITS, frame.step());
@@ -394,10 +394,10 @@ class ApplierTest {
         OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
         BaseId baseId = new BaseId(GameStateFixtures.KERRIGAN, 1);
 
-        GameState next = Applier.apply(state, new Event.BaseBuilt(order, baseId, GameStateFixtures.CHAR, 1,
+        GameState next = Applier.apply(state, new Event.BaseBuilt(order, baseId, GameStateFixtures.PRIDEWATER, 1,
                 Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL))));
 
-        assertEquals(new Base(baseId, GameStateFixtures.CHAR, 1), next.bases().get(baseId));
+        assertEquals(new Base(baseId, GameStateFixtures.PRIDEWATER, 1), next.bases().get(baseId));
         Frame.BuildFrame frame = assertInstanceOf(Frame.BuildFrame.class, next.flow().stack().get(0));
         assertTrue(frame.baseBuilt());
     }
@@ -541,7 +541,7 @@ class ApplierTest {
     @Test
     void resourceCardLostClearsOwnershipAndDestroysWorkersWorkingIt() {
         GameState state = GameStateFixtures.twoPlayerRegroupingPhase();
-        ResourceCardId.AreaResourceCardId charResource = new ResourceCardId.AreaResourceCardId(GameStateFixtures.CHAR, 0);
+        ResourceCardId.AreaResourceCardId charResource = new ResourceCardId.AreaResourceCardId(GameStateFixtures.PRIDEWATER, 0);
 
         GameState next = Applier.apply(state, new Event.ResourceCardLost(GameStateFixtures.KERRIGAN, charResource));
 
@@ -556,7 +556,7 @@ class ApplierTest {
     @Test
     void resourceCardGainedSetsTheCardsOwner() {
         GameState state = GameStateFixtures.twoPlayerRegroupingPhase();
-        ResourceCardId.AreaResourceCardId newCard = new ResourceCardId.AreaResourceCardId(GameStateFixtures.CHAR, 1);
+        ResourceCardId.AreaResourceCardId newCard = new ResourceCardId.AreaResourceCardId(GameStateFixtures.PRIDEWATER, 1);
 
         GameState next = Applier.apply(state, new Event.ResourceCardGained(GameStateFixtures.RAYNOR, newCard));
 
@@ -571,18 +571,18 @@ class ApplierTest {
      */
     @Test
     void resourceCardGainedNeverTouchesPlanetDepletion() {
-        ResourceCardId.AreaResourceCardId depletedCard = new ResourceCardId.AreaResourceCardId(GameStateFixtures.CHAR, 0);
+        ResourceCardId.AreaResourceCardId depletedCard = new ResourceCardId.AreaResourceCardId(GameStateFixtures.PRIDEWATER, 0);
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
                 .stack(new Frame.RegroupingFrame(RegroupingStep.GAIN_RESOURCE_CARDS))
-                .planet(GameStateFixtures.CHAR, 1)
-                .depleteArea(GameStateFixtures.CHAR, 0, Depletion.PARTIALLY_DEPLETED)
+                .planet(GameStateFixtures.PRIDEWATER, 1)
+                .depleteArea(GameStateFixtures.PRIDEWATER, 0, Depletion.PARTIALLY_DEPLETED)
                 .build();
 
         GameState next = Applier.apply(state, new Event.ResourceCardGained(GameStateFixtures.KERRIGAN, depletedCard));
 
-        assertEquals(Depletion.PARTIALLY_DEPLETED, next.planets().get(GameStateFixtures.CHAR).depletion().get(0));
+        assertEquals(Depletion.PARTIALLY_DEPLETED, next.planets().get(GameStateFixtures.PRIDEWATER).depletion().get(0));
     }
 
     /**

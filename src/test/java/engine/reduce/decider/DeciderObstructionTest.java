@@ -24,7 +24,7 @@ import org.junit.jupiter.api.Test;
  */
 class DeciderObstructionTest {
 
-    private static final PlanetId CHAR = GameStateFixtures.CHAR;
+    private static final PlanetId PRIDEWATER = GameStateFixtures.PRIDEWATER;
     private static final PlanetId TARSONIS = GameStateFixtures.TARSONIS;
 
     /**
@@ -44,7 +44,7 @@ class DeciderObstructionTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(
-                        new Event.OrderReturned(kerriganMobilize, CHAR),
+                        new Event.OrderReturned(kerriganMobilize, PRIDEWATER),
                         new Event.ExecutionTurnAdvanced(GameStateFixtures.RAYNOR),
                         new Event.EventCardDrawn(GameStateFixtures.RAYNOR, new EventCardId(10)),
                         new Event.ExecutionTurnAdvanced(GameStateFixtures.KERRIGAN)),
@@ -68,7 +68,7 @@ class DeciderObstructionTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(
-                        new Event.OrderReturned(kerriganMobilize, CHAR),
+                        new Event.OrderReturned(kerriganMobilize, PRIDEWATER),
                         new Event.ExecutionTurnAdvanced(GameStateFixtures.RAYNOR),
                         new Event.EventCardDrawn(GameStateFixtures.RAYNOR, new EventCardId(10)),
                         new Event.ExecutionTurnAdvanced(GameStateFixtures.TASSADAR),
@@ -115,12 +115,12 @@ class DeciderObstructionTest {
         OrderId raynorLast = new OrderId(GameStateFixtures.RAYNOR, OrderType.MOBILIZE, false, 1);
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
-                new Command.PlaceOrder(GameStateFixtures.RAYNOR, OrderType.MOBILIZE, CHAR));
+                new Command.PlaceOrder(GameStateFixtures.RAYNOR, OrderType.MOBILIZE, PRIDEWATER));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(
-                        new Event.OrderPlaced(raynorLast, CHAR),
+                        new Event.OrderPlaced(raynorLast, PRIDEWATER),
                         new Event.ExecutionPhaseBegan(GameStateFixtures.KERRIGAN),
                         new Event.EventCardDrawn(GameStateFixtures.KERRIGAN, new EventCardId(0)),
                         new Event.ExecutionTurnAdvanced(GameStateFixtures.RAYNOR)),

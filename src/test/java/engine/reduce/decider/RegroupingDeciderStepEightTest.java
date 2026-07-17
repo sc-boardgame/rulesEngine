@@ -87,7 +87,7 @@ class RegroupingDeciderStepEightTest {
                 .turnOrder(KERRIGAN, RAYNOR, TASSADAR)
                 .player(player(KERRIGAN)).player(player(RAYNOR)).player(player(TASSADAR))
                 .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(kerriganMobilize)))
-                .order(kerriganMobilize, GameStateFixtures.CHAR)
+                .order(kerriganMobilize, GameStateFixtures.PRIDEWATER)
                 .eventCard(kerriganCard, new EventCardLocation.DrawnUnread(KERRIGAN))
                 .eventCard(tassadarCard, new EventCardLocation.DrawnUnread(TASSADAR))
                 .build();

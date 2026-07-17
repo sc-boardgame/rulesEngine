@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 9,
+  "schemaVersion": 10,
   "cards": [
     {
       "kind": "CombatCard",
@@ -261,24 +261,197 @@
   ],
   "planets": [
     {
-      "id": "char",
-      "printedName": "Char",
+      "id": "abaddon",
+      "printedName": "Abaddon",
+      "areaCount": 2,
+      "conquestPointValues": [
+        0,
+        1
+      ],
+      "connectorSlotCount": 2,
+      "unitLimitPerArea": [
+        3,
+        4
+      ]
+    },
+    {
+      "id": "antiga_prime",
+      "printedName": "Antiga Prime",
+      "areaCount": 3,
+      "conquestPointValues": [
+        0,
+        1,
+        0
+      ],
+      "connectorSlotCount": 3,
+      "unitLimitPerArea": [
+        3,
+        4,
+        3
+      ]
+    },
+    {
+      "id": "bhekar_ro",
+      "printedName": "Bhekar Ro",
+      "areaCount": 3,
+      "conquestPointValues": [
+        0,
+        0,
+        0
+      ],
+      "connectorSlotCount": 2,
+      "unitLimitPerArea": [
+        3,
+        4,
+        3
+      ]
+    },
+    {
+      "id": "braken",
+      "printedName": "Braken",
       "areaCount": 3,
       "conquestPointValues": [
         1,
         0,
+        0
+      ],
+      "connectorSlotCount": 2,
+      "unitLimitPerArea": [
+        4,
+        3,
         2
+      ]
+    },
+    {
+      "id": "chau_sara",
+      "printedName": "Chau Sara",
+      "areaCount": 3,
+      "conquestPointValues": [
+        1,
+        0,
+        0
+      ],
+      "connectorSlotCount": 2,
+      "unitLimitPerArea": [
+        3,
+        4,
+        3
+      ]
+    },
+    {
+      "id": "dylar_iv",
+      "printedName": "Dylar IV",
+      "areaCount": 4,
+      "conquestPointValues": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "connectorSlotCount": 4,
+      "unitLimitPerArea": [
+        3,
+        3,
+        3,
+        2
+      ]
+    },
+    {
+      "id": "halcyon",
+      "printedName": "Halcyon",
+      "areaCount": 3,
+      "conquestPointValues": [
+        1,
+        0,
+        0
+      ],
+      "connectorSlotCount": 2,
+      "unitLimitPerArea": [
+        3,
+        4,
+        3
+      ]
+    },
+    {
+      "id": "helios",
+      "printedName": "Helios",
+      "areaCount": 4,
+      "conquestPointValues": [
+        0,
+        1,
+        0,
+        1
+      ],
+      "connectorSlotCount": 4,
+      "unitLimitPerArea": [
+        4,
+        2,
+        3,
+        2
+      ]
+    },
+    {
+      "id": "pridewater",
+      "printedName": "Pridewater",
+      "areaCount": 3,
+      "conquestPointValues": [
+        0,
+        0,
+        0
+      ],
+      "connectorSlotCount": 3,
+      "unitLimitPerArea": [
+        4,
+        4,
+        3
       ]
     },
     {
       "id": "tarsonis",
       "printedName": "Tarsonis",
+      "areaCount": 3,
+      "conquestPointValues": [
+        1,
+        0,
+        0
+      ],
+      "connectorSlotCount": 3,
+      "unitLimitPerArea": [
+        3,
+        4,
+        3
+      ]
+    },
+    {
+      "id": "torus",
+      "printedName": "Torus",
       "areaCount": 4,
       "conquestPointValues": [
         0,
-        1,
-        1,
+        0,
+        0,
         2
+      ],
+      "connectorSlotCount": 4,
+      "unitLimitPerArea": [
+        2,
+        4,
+        2,
+        2
+      ]
+    },
+    {
+      "id": "vyctor_v",
+      "printedName": "Vyctor V",
+      "areaCount": 2,
+      "conquestPointValues": [
+        2,
+        0
+      ],
+      "connectorSlotCount": 3,
+      "unitLimitPerArea": [
+        3,
+        4
       ]
     }
   ],
@@ -733,7 +906,7 @@
     {
       "id": {
         "kind": "AreaResourceCardId",
-        "planet": "char",
+        "planet": "abaddon",
         "areaIndex": 0
       },
       "type": "MINERAL",
@@ -742,11 +915,227 @@
     {
       "id": {
         "kind": "AreaResourceCardId",
-        "planet": "tarsonis",
+        "planet": "antiga_prime",
         "areaIndex": 0
       },
       "type": "GAS",
+      "capacity": 2
+    },
+    {
+      "id": {
+        "kind": "AreaResourceCardId",
+        "planet": "antiga_prime",
+        "areaIndex": 2
+      },
+      "type": "MINERAL",
+      "capacity": 2
+    },
+    {
+      "id": {
+        "kind": "AreaResourceCardId",
+        "planet": "bhekar_ro",
+        "areaIndex": 0
+      },
+      "type": "MINERAL",
+      "capacity": 2
+    },
+    {
+      "id": {
+        "kind": "AreaResourceCardId",
+        "planet": "bhekar_ro",
+        "areaIndex": 1
+      },
+      "type": "GAS",
       "capacity": 3
+    },
+    {
+      "id": {
+        "kind": "AreaResourceCardId",
+        "planet": "bhekar_ro",
+        "areaIndex": 2
+      },
+      "type": "MINERAL",
+      "capacity": 1
+    },
+    {
+      "id": {
+        "kind": "AreaResourceCardId",
+        "planet": "braken",
+        "areaIndex": 1
+      },
+      "type": "GAS",
+      "capacity": 2
+    },
+    {
+      "id": {
+        "kind": "AreaResourceCardId",
+        "planet": "braken",
+        "areaIndex": 2
+      },
+      "type": "MINERAL",
+      "capacity": 1
+    },
+    {
+      "id": {
+        "kind": "AreaResourceCardId",
+        "planet": "chau_sara",
+        "areaIndex": 1
+      },
+      "type": "GAS",
+      "capacity": 1
+    },
+    {
+      "id": {
+        "kind": "AreaResourceCardId",
+        "planet": "chau_sara",
+        "areaIndex": 2
+      },
+      "type": "MINERAL",
+      "capacity": 2
+    },
+    {
+      "id": {
+        "kind": "AreaResourceCardId",
+        "planet": "dylar_iv",
+        "areaIndex": 1
+      },
+      "type": "MINERAL",
+      "capacity": 2
+    },
+    {
+      "id": {
+        "kind": "AreaResourceCardId",
+        "planet": "dylar_iv",
+        "areaIndex": 2
+      },
+      "type": "GAS",
+      "capacity": 2
+    },
+    {
+      "id": {
+        "kind": "AreaResourceCardId",
+        "planet": "dylar_iv",
+        "areaIndex": 3
+      },
+      "type": "MINERAL",
+      "capacity": 2
+    },
+    {
+      "id": {
+        "kind": "AreaResourceCardId",
+        "planet": "halcyon",
+        "areaIndex": 1
+      },
+      "type": "GAS",
+      "capacity": 1
+    },
+    {
+      "id": {
+        "kind": "AreaResourceCardId",
+        "planet": "halcyon",
+        "areaIndex": 2
+      },
+      "type": "MINERAL",
+      "capacity": 2
+    },
+    {
+      "id": {
+        "kind": "AreaResourceCardId",
+        "planet": "helios",
+        "areaIndex": 0
+      },
+      "type": "MINERAL",
+      "capacity": 2
+    },
+    {
+      "id": {
+        "kind": "AreaResourceCardId",
+        "planet": "helios",
+        "areaIndex": 2
+      },
+      "type": "GAS",
+      "capacity": 1
+    },
+    {
+      "id": {
+        "kind": "AreaResourceCardId",
+        "planet": "pridewater",
+        "areaIndex": 0
+      },
+      "type": "MINERAL",
+      "capacity": 3
+    },
+    {
+      "id": {
+        "kind": "AreaResourceCardId",
+        "planet": "pridewater",
+        "areaIndex": 1
+      },
+      "type": "GAS",
+      "capacity": 2
+    },
+    {
+      "id": {
+        "kind": "AreaResourceCardId",
+        "planet": "pridewater",
+        "areaIndex": 2
+      },
+      "type": "MINERAL",
+      "capacity": 1
+    },
+    {
+      "id": {
+        "kind": "AreaResourceCardId",
+        "planet": "tarsonis",
+        "areaIndex": 1
+      },
+      "type": "GAS",
+      "capacity": 2
+    },
+    {
+      "id": {
+        "kind": "AreaResourceCardId",
+        "planet": "tarsonis",
+        "areaIndex": 2
+      },
+      "type": "MINERAL",
+      "capacity": 2
+    },
+    {
+      "id": {
+        "kind": "AreaResourceCardId",
+        "planet": "torus",
+        "areaIndex": 0
+      },
+      "type": "MINERAL",
+      "capacity": 1
+    },
+    {
+      "id": {
+        "kind": "AreaResourceCardId",
+        "planet": "torus",
+        "areaIndex": 1
+      },
+      "type": "GAS",
+      "capacity": 2
+    },
+    {
+      "id": {
+        "kind": "AreaResourceCardId",
+        "planet": "torus",
+        "areaIndex": 2
+      },
+      "type": "MINERAL",
+      "capacity": 1
+    },
+    {
+      "id": {
+        "kind": "AreaResourceCardId",
+        "planet": "vyctor_v",
+        "areaIndex": 1
+      },
+      "type": "GAS",
+      "capacity": 1
     }
   ],
   "permanentResources": [

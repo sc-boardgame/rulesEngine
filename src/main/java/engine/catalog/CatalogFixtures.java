@@ -18,7 +18,10 @@ import org.pcollections.TreePVector;
  * real data — as {@link #normalOrderTokenCounts}/{@link #specialOrderTokenCounts} already did, and
  * as M4.1 now does for every unit/building/worker/transport/base/module cost: real printed
  * StarCraft board game numbers, not placeholders (per {@code docs/plans/m4-build-order-plan.md}'s "Decisions
- * locked in" #1). Planet/card data is still illustrative stub content pending M6/M9.
+ * locked in" #1). {@link #planets()}/{@link #resourceCards()} are now real base-game galaxy data too
+ * (M6.1/M6.10, {@code docs/plans/m6-setup-galaxy-plan.md}'s Decision 1/2) — every planet the
+ * physical game's galaxy tiles supply, transcribed from the user's own source material. Card data
+ * (Combat/Technology/Event decks) is still illustrative stub content pending M9/M6.10.
  */
 public final class CatalogFixtures {
 
@@ -78,8 +81,19 @@ public final class CatalogFixtures {
     public static final BuildingDefId PROTOSS_STARGATE_2 = new BuildingDefId("protoss_stargate_2");
     public static final BuildingDefId PROTOSS_STARGATE_3 = new BuildingDefId("protoss_stargate_3");
 
-    public static final PlanetDefId CHAR = new PlanetDefId("char");
+    // -- Planets (M6.1/M6.10: real base-game galaxy tiles, supplied by the user) --
+    public static final PlanetDefId ABADDON = new PlanetDefId("abaddon");
+    public static final PlanetDefId ANTIGA_PRIME = new PlanetDefId("antiga_prime");
+    public static final PlanetDefId BHEKAR_RO = new PlanetDefId("bhekar_ro");
+    public static final PlanetDefId BRAKEN = new PlanetDefId("braken");
+    public static final PlanetDefId CHAU_SARA = new PlanetDefId("chau_sara");
+    public static final PlanetDefId DYLAR_IV = new PlanetDefId("dylar_iv");
+    public static final PlanetDefId HALCYON = new PlanetDefId("halcyon");
+    public static final PlanetDefId HELIOS = new PlanetDefId("helios");
+    public static final PlanetDefId PRIDEWATER = new PlanetDefId("pridewater");
     public static final PlanetDefId TARSONIS = new PlanetDefId("tarsonis");
+    public static final PlanetDefId TORUS = new PlanetDefId("torus");
+    public static final PlanetDefId VYCTOR_V = new PlanetDefId("vyctor_v");
 
     public static final CardId COMBAT_CARD_1 = new CardId(1);
     public static final CardId TECH_CARD_1 = new CardId(2);
@@ -95,8 +109,9 @@ public final class CatalogFixtures {
     }
 
     /**
-     * A catalog covering one card of each {@link CardDef} kind, two illustrative planets, plus the
-     * real base-game unit/building/worker/transport/base/module cost tables (M4.1).
+     * A catalog covering one card of each {@link CardDef} kind, the real 12-planet base-game
+     * galaxy (M6.1/M6.10), plus the real base-game unit/building/worker/transport/base/module cost
+     * tables (M4.1).
      */
     public static Catalog m1Stub() {
         return new Catalog(
@@ -107,10 +122,7 @@ public final class CatalogFixtures {
                                 new TechnologyOutcome.JoinsCombatDeck())
                 ),
                 units(),
-                Map.of(
-                        CHAR, new PlanetDef(CHAR, "Char", 3, List.of(1, 0, 2)),
-                        TARSONIS, new PlanetDef(TARSONIS, "Tarsonis", 4, List.of(0, 1, 1, 2))
-                ),
+                planets(),
                 Map.of(
                         OrderType.BUILD, 2,
                         OrderType.MOBILIZE, 2,
@@ -164,6 +176,32 @@ public final class CatalogFixtures {
                 Map.entry(PROTOSS_SCOUT, new UnitDef(PROTOSS_SCOUT, Race.PROTOSS, "Scout", new Cost(2, 2), 3)),
                 Map.entry(PROTOSS_ARBITER, new UnitDef(PROTOSS_ARBITER, Race.PROTOSS, "Arbiter", new Cost(0, 2), 3)),
                 Map.entry(PROTOSS_CARRIER, new UnitDef(PROTOSS_CARRIER, Race.PROTOSS, "Carrier", new Cost(3, 2), 3))
+        );
+    }
+
+    /**
+     * The real base-game galaxy's 12 non-homeworld planet tiles (M6.1/M6.10), transcribed from
+     * {@code docs/data/planets.csv} — supplied by the user rather than reconstructed from memory
+     * (docs/plans/m6-setup-galaxy-plan.md's Decision 2): printed name, area count, per-area
+     * conquest-point value, total open connector-slot count ({@code north+east+south+west}), and
+     * per-area unit limit. Real per-area resource types/capacities are captured separately
+     * ({@link #resourceCards()}) since they key off {@link engine.state.ResourceCardId} rather
+     * than living on {@link PlanetDef} itself.
+     */
+    private static Map<PlanetDefId, PlanetDef> planets() {
+        return Map.ofEntries(
+                Map.entry(ABADDON, new PlanetDef(ABADDON, "Abaddon", 2, List.of(0, 1), 2, List.of(3, 4))),
+                Map.entry(ANTIGA_PRIME, new PlanetDef(ANTIGA_PRIME, "Antiga Prime", 3, List.of(0, 1, 0), 3, List.of(3, 4, 3))),
+                Map.entry(BHEKAR_RO, new PlanetDef(BHEKAR_RO, "Bhekar Ro", 3, List.of(0, 0, 0), 2, List.of(3, 4, 3))),
+                Map.entry(BRAKEN, new PlanetDef(BRAKEN, "Braken", 3, List.of(1, 0, 0), 2, List.of(4, 3, 2))),
+                Map.entry(CHAU_SARA, new PlanetDef(CHAU_SARA, "Chau Sara", 3, List.of(1, 0, 0), 2, List.of(3, 4, 3))),
+                Map.entry(DYLAR_IV, new PlanetDef(DYLAR_IV, "Dylar IV", 4, List.of(1, 0, 0, 0), 4, List.of(3, 3, 3, 2))),
+                Map.entry(HALCYON, new PlanetDef(HALCYON, "Halcyon", 3, List.of(1, 0, 0), 2, List.of(3, 4, 3))),
+                Map.entry(HELIOS, new PlanetDef(HELIOS, "Helios", 4, List.of(0, 1, 0, 1), 4, List.of(4, 2, 3, 2))),
+                Map.entry(PRIDEWATER, new PlanetDef(PRIDEWATER, "Pridewater", 3, List.of(0, 0, 0), 3, List.of(4, 4, 3))),
+                Map.entry(TARSONIS, new PlanetDef(TARSONIS, "Tarsonis", 3, List.of(1, 0, 0), 3, List.of(3, 4, 3))),
+                Map.entry(TORUS, new PlanetDef(TORUS, "Torus", 4, List.of(0, 0, 0, 2), 4, List.of(2, 4, 2, 2))),
+                Map.entry(VYCTOR_V, new PlanetDef(VYCTOR_V, "Vyctor V", 2, List.of(2, 0), 3, List.of(3, 4)))
         );
     }
 
@@ -282,20 +320,52 @@ public final class CatalogFixtures {
     }
 
     /**
-     * Illustrative area Resource card defs for {@link #CHAR}/{@link #TARSONIS}'s area 0 — the
-     * areas {@code GameStateFixtures} already builds Resource cards for. Capacities are chosen
-     * {@code >=} those fixtures' existing {@code WorkerPool.working} counts (Kerrigan already has
-     * 2 workers parked on Char's area-0 card, Raynor 1 on Tarsonis's) so existing fixtures stay
-     * internally consistent. Real per-planet board capacities are M6 scope, same deferral as
-     * {@link PlanetDef}'s own Javadoc for connector layout/resource types.
+     * Real per-area Resource card defs for every {@link #planets()} entry (M6.1/M6.10,
+     * {@code RuleId.CORE_BG_100}): one entry per area whose printed mineral or gas value is
+     * nonzero, omitted entirely for an area with neither (never both — the physical board's areas
+     * are always exactly one of resource-bearing-mineral, resource-bearing-gas, or conquest/empty,
+     * a real-data invariant confirmed against every planet supplied). {@link #PRIDEWATER}'s area 0
+     * (mineral, capacity 3) and {@link #TARSONIS}'s areas 1/2 are the ones
+     * {@code engine.state.GameStateFixtures} builds test boards against.
      */
     private static Map<ResourceCardId.AreaResourceCardId, ResourceCardDef> resourceCards() {
-        PlanetId charPlanet = new PlanetId(CHAR.name());
-        PlanetId tarsonisPlanet = new PlanetId(TARSONIS.name());
-        return Map.of(
-                new ResourceCardId.AreaResourceCardId(charPlanet, 0), new ResourceCardDef(ResourceType.MINERAL, 3),
-                new ResourceCardId.AreaResourceCardId(tarsonisPlanet, 0), new ResourceCardDef(ResourceType.GAS, 3)
-        );
+        Map<ResourceCardId.AreaResourceCardId, ResourceCardDef> cards = new java.util.LinkedHashMap<>();
+        area(cards, ABADDON, 0, ResourceType.MINERAL, 3);
+        area(cards, ANTIGA_PRIME, 0, ResourceType.GAS, 2);
+        area(cards, ANTIGA_PRIME, 2, ResourceType.MINERAL, 2);
+        area(cards, BHEKAR_RO, 0, ResourceType.MINERAL, 2);
+        area(cards, BHEKAR_RO, 1, ResourceType.GAS, 3);
+        area(cards, BHEKAR_RO, 2, ResourceType.MINERAL, 1);
+        area(cards, BRAKEN, 1, ResourceType.GAS, 2);
+        area(cards, BRAKEN, 2, ResourceType.MINERAL, 1);
+        area(cards, CHAU_SARA, 1, ResourceType.GAS, 1);
+        area(cards, CHAU_SARA, 2, ResourceType.MINERAL, 2);
+        area(cards, DYLAR_IV, 1, ResourceType.MINERAL, 2);
+        area(cards, DYLAR_IV, 2, ResourceType.GAS, 2);
+        area(cards, DYLAR_IV, 3, ResourceType.MINERAL, 2);
+        area(cards, HALCYON, 1, ResourceType.GAS, 1);
+        area(cards, HALCYON, 2, ResourceType.MINERAL, 2);
+        area(cards, HELIOS, 0, ResourceType.MINERAL, 2);
+        area(cards, HELIOS, 2, ResourceType.GAS, 1);
+        area(cards, PRIDEWATER, 0, ResourceType.MINERAL, 3);
+        area(cards, PRIDEWATER, 1, ResourceType.GAS, 2);
+        area(cards, PRIDEWATER, 2, ResourceType.MINERAL, 1);
+        area(cards, TARSONIS, 1, ResourceType.GAS, 2);
+        area(cards, TARSONIS, 2, ResourceType.MINERAL, 2);
+        area(cards, TORUS, 0, ResourceType.MINERAL, 1);
+        area(cards, TORUS, 1, ResourceType.GAS, 2);
+        area(cards, TORUS, 2, ResourceType.MINERAL, 1);
+        area(cards, VYCTOR_V, 1, ResourceType.GAS, 1);
+        return cards;
+    }
+
+    private static void area(
+            Map<ResourceCardId.AreaResourceCardId, ResourceCardDef> cards,
+            PlanetDefId planet, int areaIndex, ResourceType type, int capacity
+    ) {
+        cards.put(
+                new ResourceCardId.AreaResourceCardId(new PlanetId(planet.name()), areaIndex),
+                new ResourceCardDef(type, capacity));
     }
 
     /**

@@ -43,18 +43,19 @@ import org.pcollections.TreePVector;
  * lose/gain/retrieve cascade, folded inline the instant a command's own events end the Execution
  * Phase — see {@code RegroupingDecider.resolveSteps1Through7} and {@code
  * Decider.resolveRegroupingCascade}. Every fixture here closes out Kerrigan's one remaining order
- * (a Mobilize order on CHAR) via {@code Command.ExecuteOrder}, then asserts the cascade tail that
+ * (a Mobilize order on PRIDEWATER) via {@code Command.ExecuteOrder}, then asserts the cascade tail that
  * follows {@code Event.OrderReturned}/{@code Event.RegroupingPhaseBegan} — the leading two events
  * {@code DeciderRegroupingTransitionTest} already covers. Every fixture's expected tail now also
  * carries M5.4's Steps 5–7 continuation (see {@code RegroupingDeciderStepsFiveThroughSevenTest}
- * for that milestone's own dedicated coverage): {@code CatalogFixtures.m1Stub}'s CHAR/TARSONIS
- * conquest-point values mean a fixture leaving a player in sole control of CHAR's area 0 emits an
- * {@code Event.ConquestPointsGained} here too (worth 1; TARSONIS's area 0 is worth 0), and every
- * fixture is far below Step 6's 15-point threshold, so none of them ever end the game.
+ * for that milestone's own dedicated coverage): with the real 12-planet galaxy (M6.1/M6.10),
+ * PRIDEWATER's area 0 is worth 0 conquest points and TARSONIS's area 0 is worth 1, so a fixture
+ * leaving a player in sole control of TARSONIS's area 0 emits an {@code Event.ConquestPointsGained}
+ * here too, and every fixture is far below Step 6's 15-point threshold, so none of them ever end
+ * the game.
  */
 class RegroupingDeciderTest {
 
-    private static final PlanetId CHAR = GameStateFixtures.CHAR;
+    private static final PlanetId PRIDEWATER = GameStateFixtures.PRIDEWATER;
     private static final PlanetId TARSONIS = GameStateFixtures.TARSONIS;
     private static final PlayerId KERRIGAN = GameStateFixtures.KERRIGAN;
     private static final PlayerId RAYNOR = GameStateFixtures.RAYNOR;
@@ -67,7 +68,7 @@ class RegroupingDeciderTest {
                 .player(emptyPlayer(KERRIGAN))
                 .player(emptyPlayer(RAYNOR))
                 .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(KERRIGAN_MOBILIZE)))
-                .order(KERRIGAN_MOBILIZE, CHAR);
+                .order(KERRIGAN_MOBILIZE, PRIDEWATER);
         board.accept(builder);
         return builder.build();
     }
@@ -122,10 +123,12 @@ class RegroupingDeciderTest {
 
     /**
      * {@code RuleId.REGR_BG_020}: a base sharing its area with an enemy unit is destroyed. Kerrigan
-     * keeps a second, untouched unit on TARSONIS (area 0, printed conquest value 0 — no effect on
-     * this fixture's expected {@code Event.ConquestPointsGained}) purely so this destruction doesn't
-     * also zero her out and trigger {@code RuleId.WIN_BG_090} — that cascade is {@code
-     * DeciderEliminationTest}'s own dedicated scope, not this one's.
+     * keeps a second, untouched unit on TARSONIS (area 0, real printed conquest value 1 — the real
+     * galaxy's {@code Event.ConquestPointsGained} for this fixture) purely so this destruction
+     * doesn't also zero her out and trigger {@code RuleId.WIN_BG_090} — that cascade is {@code
+     * DeciderEliminationTest}'s own dedicated scope, not this one's. Raynor's marine ends up alone
+     * on PRIDEWATER's area 0 once Kerrigan's base there is destroyed, but that area is worth 0 for
+     * real and neither player has a base left on PRIDEWATER at all, so Step 3 grants nothing there.
      */
     @Test
     void baseSharingAnAreaWithAnEnemyUnitIsDestroyed() {
@@ -133,10 +136,10 @@ class RegroupingDeciderTest {
         UnitId raynorMarine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
         UnitId kerriganZergling = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
         GameState state = withBoard(b -> b
-                .planet(CHAR, 1)
+                .planet(PRIDEWATER, 1)
                 .planet(TARSONIS, 1)
-                .base(kerriganBase, CHAR, 0)
-                .unit(raynorMarine, RAYNOR, CHAR, 0)
+                .base(kerriganBase, PRIDEWATER, 0)
+                .unit(raynorMarine, RAYNOR, PRIDEWATER, 0)
                 .unit(kerriganZergling, KERRIGAN, TARSONIS, 0));
 
         assertEquals(
@@ -146,7 +149,7 @@ class RegroupingDeciderTest {
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_RESOURCE_CARDS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.RETRIEVE_WORKERS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
-                        new Event.ConquestPointsGained(RAYNOR, 1),
+                        new Event.ConquestPointsGained(KERRIGAN, 1),
                         new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
                         new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
                         new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS))),
@@ -159,9 +162,9 @@ class RegroupingDeciderTest {
         RouteId route = new RouteId(0);
         TransportId kerriganTransport = new TransportId(KERRIGAN, 0);
         GameState state = withBoard(b -> b
-                .planet(CHAR, 1)
+                .planet(PRIDEWATER, 1)
                 .planet(TARSONIS, 1)
-                .route(route, new RouteEndpoint(CHAR, Side.NORTH), new RouteEndpoint(TARSONIS, Side.SOUTH))
+                .route(route, new RouteEndpoint(PRIDEWATER, Side.NORTH), new RouteEndpoint(TARSONIS, Side.SOUTH))
                 .transport(kerriganTransport, route));
 
         assertEquals(
@@ -183,14 +186,18 @@ class RegroupingDeciderTest {
         RouteId route = new RouteId(0);
         TransportId kerriganTransport = new TransportId(KERRIGAN, 0);
         BaseId kerriganBase = new BaseId(KERRIGAN, 0);
-        // Kerrigan already legitimately owns TARSONIS's one catalog-defined Resource card here
-        // (his own base, no enemy) — Steps 2/3 both leave it untouched, isolating this fixture to
-        // Step 1's transport check alone.
-        ResourceCardId.AreaResourceCardId tarsonisCard = new ResourceCardId.AreaResourceCardId(TARSONIS, 0);
+        // Kerrigan already legitimately owns TARSONIS's area-1 Resource card here (his own base
+        // somewhere on the planet, no enemy in area 1) — Step 2 leaves it untouched, isolating
+        // that half of this fixture to Step 1's transport check alone. Steps 3/5 are not fully
+        // inert though: Kerrigan is TARSONIS's sole base holder, so RuleId.REGR_BG_080 still
+        // grants her the planet's other empty resource area (2, MINERAL) fresh, and her base sits
+        // on area 0 (real conquest value 1), so Step 5 credits her that too.
+        ResourceCardId.AreaResourceCardId tarsonisCard = new ResourceCardId.AreaResourceCardId(TARSONIS, 1);
+        ResourceCardId.AreaResourceCardId otherEmptyCard = new ResourceCardId.AreaResourceCardId(TARSONIS, 2);
         GameState state = withBoard(b -> b
-                .planet(CHAR, 1)
-                .planet(TARSONIS, 1)
-                .route(route, new RouteEndpoint(CHAR, Side.NORTH), new RouteEndpoint(TARSONIS, Side.SOUTH))
+                .planet(PRIDEWATER, 1)
+                .planet(TARSONIS, 3)
+                .route(route, new RouteEndpoint(PRIDEWATER, Side.NORTH), new RouteEndpoint(TARSONIS, Side.SOUTH))
                 .transport(kerriganTransport, route)
                 .base(kerriganBase, TARSONIS, 0)
                 .resourceCard(tarsonisCard, KERRIGAN));
@@ -199,8 +206,10 @@ class RegroupingDeciderTest {
                 withRoundClosing(List.of(
                         new Event.RegroupingStepAdvanced(RegroupingStep.LOSE_RESOURCE_CARDS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_RESOURCE_CARDS),
+                        new Event.ResourceCardGained(KERRIGAN, otherEmptyCard),
                         new Event.RegroupingStepAdvanced(RegroupingStep.RETRIEVE_WORKERS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
+                        new Event.ConquestPointsGained(KERRIGAN, 1),
                         new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
                         new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
                         new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS))),
@@ -210,9 +219,9 @@ class RegroupingDeciderTest {
     /** {@code RuleId.REGR_BG_040}: a Resource card is lost when its owner has no base on its planet at all. */
     @Test
     void resourceCardIsLostWhenOwnerHasNoBaseOnItsPlanet() {
-        ResourceCardId.AreaResourceCardId card = new ResourceCardId.AreaResourceCardId(CHAR, 0);
+        ResourceCardId.AreaResourceCardId card = new ResourceCardId.AreaResourceCardId(PRIDEWATER, 0);
         GameState state = withBoard(b -> b
-                .planet(CHAR, 1)
+                .planet(PRIDEWATER, 1)
                 .resourceCard(card, KERRIGAN));
 
         assertEquals(
@@ -236,13 +245,13 @@ class RegroupingDeciderTest {
      */
     @Test
     void resourceCardIsLostWhenAnEnemyBaseSharesItsAreaDespiteAFriendlyBaseOnThePlanet() {
-        ResourceCardId.AreaResourceCardId card = new ResourceCardId.AreaResourceCardId(CHAR, 0);
+        ResourceCardId.AreaResourceCardId card = new ResourceCardId.AreaResourceCardId(PRIDEWATER, 0);
         BaseId kerriganBase = new BaseId(KERRIGAN, 0);
         BaseId raynorBase = new BaseId(RAYNOR, 0);
         GameState state = withBoard(b -> b
-                .planet(CHAR, 1)
-                .base(kerriganBase, CHAR, 0)
-                .base(raynorBase, CHAR, 0)
+                .planet(PRIDEWATER, 1)
+                .base(kerriganBase, PRIDEWATER, 0)
+                .base(raynorBase, PRIDEWATER, 0)
                 .resourceCard(card, KERRIGAN));
 
         assertEquals(
@@ -264,10 +273,10 @@ class RegroupingDeciderTest {
      */
     @Test
     void losingResourceCardsAppliesToEveryCardTheOwnerHeldOnAPlanetWithNoBase() {
-        ResourceCardId.AreaResourceCardId area0 = new ResourceCardId.AreaResourceCardId(CHAR, 0);
-        ResourceCardId.AreaResourceCardId area1 = new ResourceCardId.AreaResourceCardId(CHAR, 1);
+        ResourceCardId.AreaResourceCardId area0 = new ResourceCardId.AreaResourceCardId(PRIDEWATER, 0);
+        ResourceCardId.AreaResourceCardId area1 = new ResourceCardId.AreaResourceCardId(PRIDEWATER, 1);
         GameState state = withBoard(b -> b
-                .planet(CHAR, 2)
+                .planet(PRIDEWATER, 2)
                 .resourceCard(area0, KERRIGAN)
                 .resourceCard(area1, KERRIGAN));
 
@@ -285,22 +294,32 @@ class RegroupingDeciderTest {
                 cascadeTail(state));
     }
 
-    /** {@code RuleId.REGR_BG_070}: a player gains the Resource card for a friendly area on a planet where he has a base. */
+    /**
+     * {@code RuleId.REGR_BG_070}: a player gains the Resource card for a friendly area on a planet
+     * where he has a base — TARSONIS's area 0 carries no Resource card for real, so this exercises
+     * it via area 1 (GAS) instead. Real TARSONIS also has one other resource-bearing area (2,
+     * MINERAL) which stays empty here, so this fixture incidentally exercises {@code
+     * RuleId.REGR_BG_080} too (Raynor is the planet's sole base holder) — {@link
+     * #soleBaseHolderGainsTheResourceCardForAnEmptyAreaOnThePlanet} below isolates that rule with
+     * its own single-card catalog instead.
+     */
     @Test
     void playerGainsTheResourceCardForAFriendlyAreaOnAPlanetWhereHeHasABase() {
-        ResourceCardId.AreaResourceCardId card = new ResourceCardId.AreaResourceCardId(TARSONIS, 0);
+        ResourceCardId.AreaResourceCardId card = new ResourceCardId.AreaResourceCardId(TARSONIS, 1);
+        ResourceCardId.AreaResourceCardId otherEmptyCard = new ResourceCardId.AreaResourceCardId(TARSONIS, 2);
         BaseId raynorBase = new BaseId(RAYNOR, 0);
         UnitId raynorMarine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
         GameState state = withBoard(b -> b
-                .planet(TARSONIS, 1)
-                .base(raynorBase, TARSONIS, 0)
-                .unit(raynorMarine, RAYNOR, TARSONIS, 0));
+                .planet(TARSONIS, 3)
+                .base(raynorBase, TARSONIS, 1)
+                .unit(raynorMarine, RAYNOR, TARSONIS, 1));
 
         assertEquals(
                 withRoundClosing(List.of(
                         new Event.RegroupingStepAdvanced(RegroupingStep.LOSE_RESOURCE_CARDS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_RESOURCE_CARDS),
                         new Event.ResourceCardGained(RAYNOR, card),
+                        new Event.ResourceCardGained(RAYNOR, otherEmptyCard),
                         new Event.RegroupingStepAdvanced(RegroupingStep.RETRIEVE_WORKERS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
@@ -317,12 +336,12 @@ class RegroupingDeciderTest {
      */
     @Test
     void soleBaseHolderGainsTheResourceCardForAnEmptyAreaOnThePlanet() {
-        ResourceCardId.AreaResourceCardId emptyAreaCard = new ResourceCardId.AreaResourceCardId(CHAR, 1);
+        ResourceCardId.AreaResourceCardId emptyAreaCard = new ResourceCardId.AreaResourceCardId(PRIDEWATER, 1);
         BaseId kerriganBase = new BaseId(KERRIGAN, 0);
         Catalog catalog = catalogWithResourceCards(emptyAreaCard);
         GameState state = withBoard(b -> b
-                .planet(CHAR, 2)
-                .base(kerriganBase, CHAR, 0));
+                .planet(PRIDEWATER, 2)
+                .base(kerriganBase, PRIDEWATER, 0));
 
         assertEquals(
                 withRoundClosing(List.of(
@@ -340,14 +359,14 @@ class RegroupingDeciderTest {
     /** {@code RuleId.REGR_BG_080}: not granted once another player also has a base on the same planet. */
     @Test
     void emptyAreaIsNotGainedWhenAnotherPlayerAlsoHasABaseOnThePlanet() {
-        ResourceCardId.AreaResourceCardId emptyAreaCard = new ResourceCardId.AreaResourceCardId(CHAR, 1);
+        ResourceCardId.AreaResourceCardId emptyAreaCard = new ResourceCardId.AreaResourceCardId(PRIDEWATER, 1);
         BaseId kerriganBase = new BaseId(KERRIGAN, 0);
         BaseId raynorBase = new BaseId(RAYNOR, 2);
         Catalog catalog = catalogWithResourceCards(emptyAreaCard);
         GameState state = withBoard(b -> b
-                .planet(CHAR, 3)
-                .base(kerriganBase, CHAR, 0)
-                .base(raynorBase, CHAR, 2));
+                .planet(PRIDEWATER, 3)
+                .base(kerriganBase, PRIDEWATER, 0)
+                .base(raynorBase, PRIDEWATER, 2));
 
         assertEquals(
                 withRoundClosing(List.of(
@@ -364,13 +383,13 @@ class RegroupingDeciderTest {
     /** {@code RuleId.REGR_BG_100}: only a player with something to retrieve gets {@code Event.WorkersRetrieved}. */
     @Test
     void workersRetrievedOnlyForPlayersWithSomethingToRetrieve() {
-        ResourceCardId.AreaResourceCardId card = new ResourceCardId.AreaResourceCardId(CHAR, 0);
+        ResourceCardId.AreaResourceCardId card = new ResourceCardId.AreaResourceCardId(PRIDEWATER, 0);
         Player kerrigan = new Player(
                 KERRIGAN, 0, new WorkerPool(2, 1, HashTreePMap.singleton(card, 1)),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
                 false);
-        GameState state = withBoard(b -> b.planet(CHAR, 1).player(kerrigan));
+        GameState state = withBoard(b -> b.planet(PRIDEWATER, 1).player(kerrigan));
 
         assertEquals(
                 withRoundClosing(List.of(

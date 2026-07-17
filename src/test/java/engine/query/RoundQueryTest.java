@@ -19,14 +19,14 @@ class RoundQueryTest {
     private static final PlayerId KERRIGAN = new PlayerId("kerrigan");
     private static final PlayerId RAYNOR = new PlayerId("raynor");
     private static final PlayerId TASSADAR = new PlayerId("tassadar");
-    private static final PlanetId CHAR = new PlanetId("char");
+    private static final PlanetId PRIDEWATER = new PlanetId("char");
 
     @Test
     void seatingOrderIsUnchangedWhenFirstPlayerAlreadyLeadsTurnOrder() {
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN)
                 .turnOrder(KERRIGAN, RAYNOR, TASSADAR)
-                .planet(CHAR, 3)
+                .planet(PRIDEWATER, 3)
                 .build();
 
         assertEquals(
@@ -39,7 +39,7 @@ class RoundQueryTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(TASSADAR)
                 .turnOrder(KERRIGAN, RAYNOR, TASSADAR)
-                .planet(CHAR, 3)
+                .planet(PRIDEWATER, 3)
                 .build();
 
         assertEquals(

@@ -40,7 +40,7 @@ import org.pcollections.TreePVector;
  */
 class DeciderEliminationTest {
 
-    private static final PlanetId CHAR = new PlanetId(CatalogFixtures.CHAR.name());
+    private static final PlanetId PRIDEWATER = new PlanetId(CatalogFixtures.PRIDEWATER.name());
     private static final PlanetId TARSONIS = new PlanetId(CatalogFixtures.TARSONIS.name());
     private static final PlayerId KERRIGAN = new PlayerId("kerrigan");
     private static final PlayerId RAYNOR = new PlayerId("raynor");
@@ -71,8 +71,8 @@ class DeciderEliminationTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR, TASSADAR)
                 .player(player(KERRIGAN, false)).player(player(RAYNOR, false)).player(player(TASSADAR, false))
-                .planet(CHAR, 1).planet(TARSONIS, 1)
-                .base(kerriganBase, CHAR, 0)
+                .planet(PRIDEWATER, 1).planet(TARSONIS, 1)
+                .base(kerriganBase, PRIDEWATER, 0)
                 .base(new BaseId(RAYNOR, 0), TARSONIS, 0)
                 .unit(new UnitId(CatalogFixtures.TERRAN_MARINE, 0), RAYNOR, TARSONIS, 0)
                 .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.empty()))
@@ -104,12 +104,12 @@ class DeciderEliminationTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR, TASSADAR)
                 .player(player(KERRIGAN, false)).player(player(RAYNOR, false)).player(player(TASSADAR, false))
-                .planet(CHAR, 1).planet(TARSONIS, 1)
-                .base(kerriganBase, CHAR, 0)
+                .planet(PRIDEWATER, 1).planet(TARSONIS, 1)
+                .base(kerriganBase, PRIDEWATER, 0)
                 .base(new BaseId(RAYNOR, 0), TARSONIS, 0)
                 .unit(new UnitId(CatalogFixtures.TERRAN_MARINE, 0), RAYNOR, TARSONIS, 0)
                 .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.empty()))
-                .order(kerriganOrder, CHAR)
+                .order(kerriganOrder, PRIDEWATER)
                 .order(raynorOrder, TARSONIS)
                 .build();
 
@@ -121,7 +121,7 @@ class DeciderEliminationTest {
                 List.of(
                         new Event.BaseDestroyed(KERRIGAN, kerriganBase),
                         new Event.PlayerEliminated(KERRIGAN),
-                        new Event.OrderReturned(kerriganOrder, CHAR),
+                        new Event.OrderReturned(kerriganOrder, PRIDEWATER),
                         new Event.ExecutionTurnAdvanced(RAYNOR)),
                 decided.events());
     }
@@ -140,8 +140,8 @@ class DeciderEliminationTest {
                 .player(player(KERRIGAN, true))
                 .player(player(RAYNOR, false))
                 .player(player(TASSADAR, false))
-                .planet(CHAR, 1).planet(TARSONIS, 1)
-                .base(raynorBase, CHAR, 0)
+                .planet(PRIDEWATER, 1).planet(TARSONIS, 1)
+                .base(raynorBase, PRIDEWATER, 0)
                 .base(new BaseId(TASSADAR, 0), TARSONIS, 0)
                 .unit(new UnitId(CatalogFixtures.PROTOSS_ZEALOT, 0), TASSADAR, TARSONIS, 0)
                 .stack(new Frame.ExecutionFrame(RAYNOR, Optional.empty()))
@@ -165,9 +165,11 @@ class DeciderEliminationTest {
      * Phase exactly like a genuine player-driven return would — this is the termination edge case
      * that makes the turn-skip loop provably finite even when it is the one removing orders, not
      * just skipping turns. The cascade then runs straight through the rest of the round (Raynor
-     * alone controls TARSONIS's area 0, worth 0 conquest points, so nothing ends the game there
-     * either), and Step 10's fresh schedule ({@code RuleId.PLAN_BG_010}) excludes Kerrigan
-     * entirely — the other half of {@code RuleId.WIN_BG_100}: he may not place orders next round.
+     * alone controls TARSONIS's area 0, worth 1 conquest point for real, and is the planet's sole
+     * base holder so he also gains both its other resource areas — nowhere near Step 6's 15-point
+     * threshold, so nothing ends the game there either), and Step 10's fresh schedule ({@code
+     * RuleId.PLAN_BG_010}) excludes Kerrigan entirely — the other half of {@code RuleId.WIN_BG_100}:
+     * he may not place orders next round.
      */
     @Test
     void eliminationsForcedDiscardCanEndTheExecutionPhaseAndTheNextRoundsScheduleExcludesHim() {
@@ -176,12 +178,12 @@ class DeciderEliminationTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR, TASSADAR)
                 .player(player(KERRIGAN, false)).player(player(RAYNOR, false)).player(player(TASSADAR, false))
-                .planet(CHAR, 1).planet(TARSONIS, 1)
-                .base(kerriganBase, CHAR, 0)
+                .planet(PRIDEWATER, 1).planet(TARSONIS, 3)
+                .base(kerriganBase, PRIDEWATER, 0)
                 .base(new BaseId(RAYNOR, 0), TARSONIS, 0)
                 .unit(new UnitId(CatalogFixtures.TERRAN_MARINE, 0), RAYNOR, TARSONIS, 0)
                 .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.empty()))
-                .order(kerriganOrder, CHAR)
+                .order(kerriganOrder, PRIDEWATER)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
@@ -192,13 +194,15 @@ class DeciderEliminationTest {
                 List.of(
                         new Event.BaseDestroyed(KERRIGAN, kerriganBase),
                         new Event.PlayerEliminated(KERRIGAN),
-                        new Event.OrderReturned(kerriganOrder, CHAR),
+                        new Event.OrderReturned(kerriganOrder, PRIDEWATER),
                         new Event.RegroupingPhaseBegan(),
                         new Event.RegroupingStepAdvanced(engine.state.RegroupingStep.LOSE_RESOURCE_CARDS),
                         new Event.RegroupingStepAdvanced(engine.state.RegroupingStep.GAIN_RESOURCE_CARDS),
-                        new Event.ResourceCardGained(RAYNOR, new ResourceCardId.AreaResourceCardId(TARSONIS, 0)),
+                        new Event.ResourceCardGained(RAYNOR, new ResourceCardId.AreaResourceCardId(TARSONIS, 1)),
+                        new Event.ResourceCardGained(RAYNOR, new ResourceCardId.AreaResourceCardId(TARSONIS, 2)),
                         new Event.RegroupingStepAdvanced(engine.state.RegroupingStep.RETRIEVE_WORKERS),
                         new Event.RegroupingStepAdvanced(engine.state.RegroupingStep.GAIN_CONQUEST_POINTS),
+                        new Event.ConquestPointsGained(RAYNOR, 1),
                         new Event.RegroupingStepAdvanced(engine.state.RegroupingStep.CHECK_NORMAL_VICTORY),
                         new Event.RegroupingStepAdvanced(engine.state.RegroupingStep.CHECK_SPECIAL_VICTORY),
                         new Event.RegroupingStepAdvanced(engine.state.RegroupingStep.PLAY_EVENT_CARDS),

@@ -21,8 +21,14 @@ public final class GameStateFixtures {
     public static final PlayerId RAYNOR = new PlayerId("raynor");
     public static final PlayerId TASSADAR = new PlayerId("tassadar");
 
-    /** {@link PlanetId} shares {@link engine.catalog.PlanetDefId}'s printed-name namespace. */
-    public static final PlanetId CHAR = new PlanetId(CatalogFixtures.CHAR.name());
+    /**
+     * {@link PlanetId} shares {@link engine.catalog.PlanetDefId}'s printed-name namespace. Both
+     * are real base-game galaxy planets (M6.1/M6.10) — Kerrigan's fixtures stand on Pridewater
+     * (area 0: MINERAL, capacity 3, matching this class's pre-M6.10 illustrative numbers), Raynor's
+     * on the real Tarsonis (area 0: no resource, worth 1 conquest point; areas 1/2 carry its
+     * GAS/MINERAL cards).
+     */
+    public static final PlanetId PRIDEWATER = new PlanetId(CatalogFixtures.PRIDEWATER.name());
     public static final PlanetId TARSONIS = new PlanetId(CatalogFixtures.TARSONIS.name());
 
     private GameStateFixtures() {
@@ -39,7 +45,7 @@ public final class GameStateFixtures {
         return baseTwoPlayerSetup()
                 .stack(new Frame.PlanningFrame(TreePVector.from(List.of(
                         RAYNOR, KERRIGAN, RAYNOR, KERRIGAN, RAYNOR, KERRIGAN, RAYNOR))))
-                .order(new OrderId(KERRIGAN, OrderType.BUILD, false, 0), CHAR)
+                .order(new OrderId(KERRIGAN, OrderType.BUILD, false, 0), PRIDEWATER)
                 .build();
     }
 
@@ -75,7 +81,7 @@ public final class GameStateFixtures {
 
     /**
      * The same snapshot as {@link #twoPlayerExecutionPhase()}, but with Kerrigan's top-of-stack
-     * order (index 3, on CHAR) already revealed — the precondition {@code Command.ExecuteOrder}/
+     * order (index 3, on PRIDEWATER) already revealed — the precondition {@code Command.ExecuteOrder}/
      * {@code Command.TakeEventCardOption} need, since both are legal only for the order currently
      * revealed for the acting player.
      */
@@ -86,7 +92,7 @@ public final class GameStateFixtures {
 
     /**
      * The same snapshot as {@link #twoPlayerExecutionPhaseWithKerrigansOrderRevealed()}, but
-     * Kerrigan has already committed to executing her revealed Build order (index 3, on CHAR, one
+     * Kerrigan has already committed to executing her revealed Build order (index 3, on PRIDEWATER, one
      * of {@code RuleId.BLD_BG_010}'s three things a Build order may do), so its
      * {@code Frame.BuildFrame} sits open at {@code step} above her {@code ExecutionFrame} (M4.4,
      * {@code RuleId.BLD_BG_020}/{@code RuleId.BLD_BG_030}) — the precondition
@@ -95,10 +101,10 @@ public final class GameStateFixtures {
     public static GameState twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep step) {
         OrderId order = new OrderId(KERRIGAN, OrderType.BUILD, false, 3);
         GameStateBuilder builder = baseTwoPlayerSetup().stack(
-                new Frame.BuildFrame(step, order, CHAR, 0, false, false, false),
+                new Frame.BuildFrame(step, order, PRIDEWATER, 0, false, false, false),
                 new Frame.ExecutionFrame(KERRIGAN, Optional.of(order)));
         for (int i = 0; i < 4; i++) {
-            builder.order(new OrderId(KERRIGAN, OrderType.BUILD, false, i), CHAR);
+            builder.order(new OrderId(KERRIGAN, OrderType.BUILD, false, i), PRIDEWATER);
             builder.order(new OrderId(RAYNOR, OrderType.BUILD, false, i), TARSONIS);
         }
         return builder.build();
@@ -106,13 +112,13 @@ public final class GameStateFixtures {
 
     /**
      * A two-player Execution-Phase snapshot (M4.7, {@code EXEC-BG-070}) built for a single
-     * obstruction that resolves without cascading further: CHAR's order stack, bottom-to-top, is
+     * obstruction that resolves without cascading further: PRIDEWATER's order stack, bottom-to-top, is
      * {@code [RAYNOR's order, KERRIGAN's BUILD order, KERRIGAN's MOBILIZE order]} — Kerrigan's
      * MOBILIZE order (top, already revealed) is the one under test. Executing it returns and pops
-     * only that top order, exposing Kerrigan's own BUILD order as CHAR's new top — leaving
+     * only that top order, exposing Kerrigan's own BUILD order as PRIDEWATER's new top — leaving
      * Raynor's order still buried, so Raynor reads as obstructed the instant the turn cursor
      * reaches him, and the forced draw's turn-advance then lands back on Kerrigan (whose BUILD
-     * order is CHAR's top, not obstructed).
+     * order is PRIDEWATER's top, not obstructed).
      */
     public static GameState twoPlayerExecutionPhaseWithSingleObstruction() {
         OrderId raynorOrder = new OrderId(RAYNOR, OrderType.BUILD, false, 0);
@@ -120,17 +126,17 @@ public final class GameStateFixtures {
         OrderId kerriganMobilize = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
         return baseTwoPlayerSetup()
                 .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(kerriganMobilize)))
-                .order(raynorOrder, CHAR)
-                .order(kerriganBuild, CHAR)
-                .order(kerriganMobilize, CHAR)
+                .order(raynorOrder, PRIDEWATER)
+                .order(kerriganBuild, PRIDEWATER)
+                .order(kerriganMobilize, PRIDEWATER)
                 .eventDeck(new EventCardId(10), new EventCardId(11))
                 .build();
     }
 
     /**
      * A three-player Execution-Phase snapshot (M4.7) with Raynor and Tassadar both obstructed on
-     * CHAR behind Kerrigan's two orders — {@code turnOrder} is {@code [KERRIGAN, RAYNOR,
-     * TASSADAR]}, and CHAR's stack, bottom-to-top, is {@code [Raynor's order, Tassadar's order,
+     * PRIDEWATER behind Kerrigan's two orders — {@code turnOrder} is {@code [KERRIGAN, RAYNOR,
+     * TASSADAR]}, and PRIDEWATER's stack, bottom-to-top, is {@code [Raynor's order, Tassadar's order,
      * Kerrigan's BUILD order, Kerrigan's MOBILIZE order]}. Kerrigan's MOBILIZE order (top, already
      * revealed) is the one under test: executing it exposes Kerrigan's own BUILD order as the new
      * top, so both Raynor and Tassadar stay buried — a chain of two consecutively-obstructed
@@ -149,12 +155,12 @@ public final class GameStateFixtures {
                 .player(minimalPlayer(KERRIGAN))
                 .player(minimalPlayer(RAYNOR))
                 .player(minimalPlayer(TASSADAR))
-                .planet(CHAR, 3)
+                .planet(PRIDEWATER, 3)
                 .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(kerriganMobilize)))
-                .order(raynorOrder, CHAR)
-                .order(tassadarOrder, CHAR)
-                .order(kerriganBuild, CHAR)
-                .order(kerriganMobilize, CHAR)
+                .order(raynorOrder, PRIDEWATER)
+                .order(tassadarOrder, PRIDEWATER)
+                .order(kerriganBuild, PRIDEWATER)
+                .order(kerriganMobilize, PRIDEWATER)
                 .eventDeck(new EventCardId(10), new EventCardId(11), new EventCardId(12))
                 .build();
     }
@@ -162,13 +168,13 @@ public final class GameStateFixtures {
     /**
      * A three-player Execution-Phase snapshot (M4.7) mixing one obstructed player with one who has
      * already executed all four of his orders ({@code EXEC-BG-080}) — {@code turnOrder} is
-     * {@code [KERRIGAN, RAYNOR, TASSADAR]}; Raynor has no orders left anywhere (finished); CHAR's
+     * {@code [KERRIGAN, RAYNOR, TASSADAR]}; Raynor has no orders left anywhere (finished); PRIDEWATER's
      * stack, bottom-to-top, is {@code [Tassadar's order, Kerrigan's BUILD order]}; TARSONIS's stack
      * is just {@code [Kerrigan's MOBILIZE order]} (top, already revealed, the one under test).
      * Executing Kerrigan's MOBILIZE order returns it and hands the turn to whoever's next: Raynor
      * is skipped silently ({@code nextTurn}'s own zero-orders filter, not the obstruction cascade),
      * landing on Tassadar, who reads as obstructed (his order stays buried under Kerrigan's BUILD
-     * order on CHAR) and is forced to draw before the turn finally lands back on Kerrigan.
+     * order on PRIDEWATER) and is forced to draw before the turn finally lands back on Kerrigan.
      */
     public static GameState threePlayerExecutionPhaseMixedWithFinishedPlayer() {
         OrderId tassadarOrder = new OrderId(TASSADAR, OrderType.BUILD, false, 0);
@@ -182,11 +188,11 @@ public final class GameStateFixtures {
                 .player(minimalPlayer(KERRIGAN))
                 .player(minimalPlayer(RAYNOR))
                 .player(minimalPlayer(TASSADAR))
-                .planet(CHAR, 3)
-                .planet(TARSONIS, 4)
+                .planet(PRIDEWATER, 3)
+                .planet(TARSONIS, 3)
                 .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(kerriganMobilize)))
-                .order(tassadarOrder, CHAR)
-                .order(kerriganBuild, CHAR)
+                .order(tassadarOrder, PRIDEWATER)
+                .order(kerriganBuild, PRIDEWATER)
                 .order(kerriganMobilize, TARSONIS)
                 .eventDeck(new EventCardId(10), new EventCardId(11))
                 .build();
@@ -194,22 +200,22 @@ public final class GameStateFixtures {
 
     /**
      * A two-player round-start snapshot (M4.7) one placement away from Execution beginning, with
-     * every one of the round's other seven orders already stacked on the single planet CHAR,
+     * every one of the round's other seven orders already stacked on the single planet PRIDEWATER,
      * alternating owners: bottom-to-top, {@code [K1, R1, K2, R2, K3, R3, K4]} — so Kerrigan
      * ({@code turnOrder}'s first player) has all four of his orders buried the instant Raynor's
-     * eighth and last placement (also on CHAR) begins the Execution Phase, obstructing the very
+     * eighth and last placement (also on PRIDEWATER) begins the Execution Phase, obstructing the very
      * first player from turn one.
      */
     public static GameState twoPlayerRoundStartWithFirstPlayerObstructedAtRoundEnd() {
         GameStateBuilder builder = baseTwoPlayerSetup()
                 .stack(new Frame.PlanningFrame(TreePVector.from(List.of(RAYNOR))))
-                .order(new OrderId(KERRIGAN, OrderType.BUILD, false, 0), CHAR)
-                .order(new OrderId(RAYNOR, OrderType.BUILD, false, 0), CHAR)
-                .order(new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0), CHAR)
-                .order(new OrderId(RAYNOR, OrderType.MOBILIZE, false, 0), CHAR)
-                .order(new OrderId(KERRIGAN, OrderType.RESEARCH, false, 0), CHAR)
-                .order(new OrderId(RAYNOR, OrderType.RESEARCH, false, 0), CHAR)
-                .order(new OrderId(KERRIGAN, OrderType.BUILD, false, 1), CHAR);
+                .order(new OrderId(KERRIGAN, OrderType.BUILD, false, 0), PRIDEWATER)
+                .order(new OrderId(RAYNOR, OrderType.BUILD, false, 0), PRIDEWATER)
+                .order(new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0), PRIDEWATER)
+                .order(new OrderId(RAYNOR, OrderType.MOBILIZE, false, 0), PRIDEWATER)
+                .order(new OrderId(KERRIGAN, OrderType.RESEARCH, false, 0), PRIDEWATER)
+                .order(new OrderId(RAYNOR, OrderType.RESEARCH, false, 0), PRIDEWATER)
+                .order(new OrderId(KERRIGAN, OrderType.BUILD, false, 1), PRIDEWATER);
         return builder.build();
     }
 
@@ -217,7 +223,7 @@ public final class GameStateFixtures {
      * A two-player Execution-Phase snapshot (M5.2, {@code RND-BG-020}) one order away from ending
      * the phase: Raynor has already executed all four of his orders (finished, {@code
      * RuleId.EXEC_BG_080}); Kerrigan has exactly one order left — a revealed non-Build MOBILIZE
-     * order on CHAR — so returning it (via {@code ExecuteOrder} or {@code TakeEventCardOption})
+     * order on PRIDEWATER — so returning it (via {@code ExecuteOrder} or {@code TakeEventCardOption})
      * leaves {@code state.orders()} empty, the precondition {@code Decider.isLastOrderOfExecutionPhase}
      * checks.
      */
@@ -225,7 +231,7 @@ public final class GameStateFixtures {
         OrderId kerriganMobilize = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
         return baseTwoPlayerSetup()
                 .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(kerriganMobilize)))
-                .order(kerriganMobilize, CHAR)
+                .order(kerriganMobilize, PRIDEWATER)
                 .eventDeck(new EventCardId(10))
                 .build();
     }
@@ -243,9 +249,9 @@ public final class GameStateFixtures {
         OrderId kerriganBuild = new OrderId(KERRIGAN, OrderType.BUILD, false, 0);
         return baseTwoPlayerSetup()
                 .stack(
-                        new Frame.BuildFrame(BuildStep.BASE, kerriganBuild, CHAR, 0, false, false, false),
+                        new Frame.BuildFrame(BuildStep.BASE, kerriganBuild, PRIDEWATER, 0, false, false, false),
                         new Frame.ExecutionFrame(KERRIGAN, Optional.of(kerriganBuild)))
-                .order(kerriganBuild, CHAR)
+                .order(kerriganBuild, PRIDEWATER)
                 .build();
     }
 
@@ -328,7 +334,7 @@ public final class GameStateFixtures {
     private static GameStateBuilder twoPlayerExecutionPhaseBuilder(Optional<OrderId> revealed) {
         GameStateBuilder builder = baseTwoPlayerSetup().stack(new Frame.ExecutionFrame(KERRIGAN, revealed));
         for (int i = 0; i < 4; i++) {
-            builder.order(new OrderId(KERRIGAN, OrderType.BUILD, false, i), CHAR);
+            builder.order(new OrderId(KERRIGAN, OrderType.BUILD, false, i), PRIDEWATER);
             builder.order(new OrderId(RAYNOR, OrderType.BUILD, false, i), TARSONIS);
         }
         return builder;
@@ -340,9 +346,11 @@ public final class GameStateFixtures {
         BaseId raynorBase = new BaseId(RAYNOR, 0);
         UnitId zergling = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
         UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
-        ResourceCardId.AreaResourceCardId charResource = new ResourceCardId.AreaResourceCardId(CHAR, 0);
+        ResourceCardId.AreaResourceCardId charResource = new ResourceCardId.AreaResourceCardId(PRIDEWATER, 0);
+        // Real Tarsonis's area 0 carries no Resource card at all (it's a conquest-point area);
+        // area 1 is the real GAS card (capacity 2).
         ResourceCardId.AreaResourceCardId tarsonisResource =
-                new ResourceCardId.AreaResourceCardId(TARSONIS, 0);
+                new ResourceCardId.AreaResourceCardId(TARSONIS, 1);
 
         Player kerrigan = new Player(
                 KERRIGAN, 0,
@@ -375,14 +383,14 @@ public final class GameStateFixtures {
                 .seed(42L)
                 .player(kerrigan)
                 .player(raynor)
-                .planet(CHAR, 3)
-                .planet(TARSONIS, 4)
+                .planet(PRIDEWATER, 3)
+                .planet(TARSONIS, 3)
                 .route(charToTarsonis,
-                        new RouteEndpoint(CHAR, Side.NORTH),
+                        new RouteEndpoint(PRIDEWATER, Side.NORTH),
                         new RouteEndpoint(TARSONIS, Side.SOUTH))
-                .base(kerriganBase, CHAR, 0)
+                .base(kerriganBase, PRIDEWATER, 0)
                 .base(raynorBase, TARSONIS, 0)
-                .unit(zergling, KERRIGAN, CHAR, 0)
+                .unit(zergling, KERRIGAN, PRIDEWATER, 0)
                 .unit(marine, RAYNOR, TARSONIS, 0)
                 .resourceCard(charResource, KERRIGAN)
                 .resourceCard(tarsonisResource, RAYNOR)

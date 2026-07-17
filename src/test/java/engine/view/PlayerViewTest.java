@@ -31,7 +31,7 @@ class PlayerViewTest {
 
     @Test
     void ordersAreExposedOnlyThroughTheRedactedStacksNeverTheRawState() {
-        GameState state = GameStateFixtures.twoPlayerMidGame(); // Kerrigan placed a BUILD order at CHAR#0
+        GameState state = GameStateFixtures.twoPlayerMidGame(); // Kerrigan placed a BUILD order at PRIDEWATER#0
 
         PlayerView view = engine.viewFor(state, GameStateFixtures.RAYNOR);
 
@@ -39,7 +39,7 @@ class PlayerViewTest {
         assertTrue(view.state().orderStacks().isEmpty());
         assertEquals(
                 TreePVector.singleton(new RedactedOrder(GameStateFixtures.KERRIGAN)),
-                view.orderStacks().get(GameStateFixtures.CHAR));
+                view.orderStacks().get(GameStateFixtures.PRIDEWATER));
     }
 
     @Test
@@ -50,19 +50,19 @@ class PlayerViewTest {
 
         assertEquals(
                 TreePVector.singleton(new RedactedOrder(GameStateFixtures.KERRIGAN)),
-                view.orderStacks().get(GameStateFixtures.CHAR));
+                view.orderStacks().get(GameStateFixtures.PRIDEWATER));
     }
 
     @Test
     void aFreshlyBootstrappedViewAgreesWithTheRedactedEventHistory() {
         GameState state = GameStateFixtures.twoPlayerMidGame();
         Event.OrderPlaced placed = new Event.OrderPlaced(
-                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR);
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.PRIDEWATER);
 
         RedactedEvent.OrderPlaced fromEvent =
                 (RedactedEvent.OrderPlaced) EventRedactor.redact(placed, GameStateFixtures.RAYNOR);
         RedactedOrder fromView = engine.viewFor(state, GameStateFixtures.RAYNOR)
-                .orderStacks().get(GameStateFixtures.CHAR).get(0);
+                .orderStacks().get(GameStateFixtures.PRIDEWATER).get(0);
 
         assertEquals(new RedactedOrder(fromEvent.owner()), fromView);
     }

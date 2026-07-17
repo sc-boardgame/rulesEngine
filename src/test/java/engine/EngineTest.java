@@ -81,7 +81,7 @@ class EngineTest {
         GameState state = GameStateFixtures.twoPlayerMidGame(); // pending head: RAYNOR
 
         ReduceResult result = engine.reduce(state,
-                new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.CHAR));
+                new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.PRIDEWATER));
 
         ReduceResult.Refused refused = assertInstanceOf(ReduceResult.Refused.class, result);
         assertEquals(
@@ -212,7 +212,7 @@ class EngineTest {
      */
     @Test
     void legalCommandsOffersOnlyRevealWhenNothingRevealedYet() {
-        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // current: KERRIGAN, top of CHAR: index 3
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // current: KERRIGAN, top of PRIDEWATER: index 3
 
         List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
 
@@ -258,10 +258,10 @@ class EngineTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
-                .planet(GameStateFixtures.CHAR, 3)
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, 0)
-                .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR)
-                .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 1), GameStateFixtures.CHAR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.PRIDEWATER)
+                .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 1), GameStateFixtures.PRIDEWATER)
                 .stack(new Frame.PlanningFrame(TreePVector.singleton(GameStateFixtures.KERRIGAN)))
                 .build();
 
@@ -274,7 +274,7 @@ class EngineTest {
                         command instanceof Command.PlaceOrder place && place.type() == OrderType.BUILD),
                 "Build must not be offered once both of Kerrigan's Build tokens are placed: " + offered);
         assertInstanceOf(ReduceResult.Refused.class, engine.reduce(state,
-                new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.CHAR)));
+                new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.PRIDEWATER)));
     }
 
     /**
@@ -354,12 +354,12 @@ class EngineTest {
                 .firstPlayer(kerrigan)
                 .turnOrder(kerrigan, raynor, tassadar)
                 .player(kerriganPlayer).player(raynorPlayer).player(tassadarPlayer)
-                .planet(GameStateFixtures.CHAR, 1).planet(GameStateFixtures.TARSONIS, 1)
-                .base(kerriganBase, GameStateFixtures.CHAR, 0)
+                .planet(GameStateFixtures.PRIDEWATER, 1).planet(GameStateFixtures.TARSONIS, 1)
+                .base(kerriganBase, GameStateFixtures.PRIDEWATER, 0)
                 .base(new BaseId(raynor, 0), GameStateFixtures.TARSONIS, 0)
                 .unit(new UnitId(CatalogFixtures.TERRAN_MARINE, 0), raynor, GameStateFixtures.TARSONIS, 0)
                 .stack(new Frame.ExecutionFrame(kerrigan, Optional.empty()))
-                .order(kerriganOrder, GameStateFixtures.CHAR)
+                .order(kerriganOrder, GameStateFixtures.PRIDEWATER)
                 .order(raynorOrder, GameStateFixtures.TARSONIS)
                 .build();
 
@@ -417,7 +417,7 @@ class EngineTest {
         GameState state = GameStateFixtures.twoPlayerRoundStart();
         PlayerId kerrigan = GameStateFixtures.KERRIGAN;
         PlayerId raynor = GameStateFixtures.RAYNOR;
-        PlanetId char_ = GameStateFixtures.CHAR;
+        PlanetId char_ = GameStateFixtures.PRIDEWATER;
         PlanetId tarsonis = GameStateFixtures.TARSONIS;
 
         record Placement(PlayerId player, OrderType type, PlanetId planet) {
@@ -474,7 +474,7 @@ class EngineTest {
         GameState state = GameStateFixtures.twoPlayerExecutionPhase();
         PlayerId kerrigan = GameStateFixtures.KERRIGAN;
         PlayerId raynor = GameStateFixtures.RAYNOR;
-        PlanetId char_ = GameStateFixtures.CHAR;
+        PlanetId char_ = GameStateFixtures.PRIDEWATER;
         PlanetId tarsonis = GameStateFixtures.TARSONIS;
 
         record Execution(PlayerId player, OrderId order) {
@@ -533,7 +533,7 @@ class EngineTest {
     void aFullRoundClosesOutAndOpensTheNextRoundsPlanningPhase() {
         PlayerId kerrigan = GameStateFixtures.KERRIGAN;
         PlayerId raynor = GameStateFixtures.RAYNOR;
-        PlanetId char_ = GameStateFixtures.CHAR;
+        PlanetId char_ = GameStateFixtures.PRIDEWATER;
         PlanetId tarsonis = GameStateFixtures.TARSONIS;
 
         List<CardId> kerriganHand = List.of(
@@ -653,7 +653,7 @@ class EngineTest {
 
     /**
      * M4.5's exit criterion, end to end through the real facade: Kerrigan has only a unit (no
-     * base) on CHAR, so her Build order's frame opens directly at {@code BuildStep.UPGRADES}
+     * base) on PRIDEWATER, so her Build order's frame opens directly at {@code BuildStep.UPGRADES}
      * ({@code RuleId.BLD_BG_070}/{@code BLD_BG_040}: sub-step 1 needs a base) — she purchases a
      * module there, advances to {@code BuildStep.BASE} (still reachable: a unit and no base),
      * founds a base, then closes the order out. Exercises real construction commands joining
@@ -666,7 +666,7 @@ class EngineTest {
     void aBuildOrderPurchasesAModuleThenFoundsABaseAcrossItsSubSteps() {
         PlayerId kerrigan = GameStateFixtures.KERRIGAN;
         PlayerId raynor = GameStateFixtures.RAYNOR;
-        PlanetId char_ = GameStateFixtures.CHAR;
+        PlanetId char_ = GameStateFixtures.PRIDEWATER;
         OrderId order = new OrderId(kerrigan, OrderType.BUILD, false, 0);
         ResourceCardId permanentMineral = new ResourceCardId.PermanentResourceId(kerrigan, 0);
         ResourceCardId.AreaResourceCardId areaMineral =
@@ -730,10 +730,11 @@ class EngineTest {
                         new Event.RegroupingPhaseBegan(),
                         new Event.RegroupingStepAdvanced(RegroupingStep.LOSE_RESOURCE_CARDS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_RESOURCE_CARDS),
+                        new Event.ResourceCardGained(kerrigan, new ResourceCardId.AreaResourceCardId(char_, 1)),
+                        new Event.ResourceCardGained(kerrigan, new ResourceCardId.AreaResourceCardId(char_, 2)),
                         new Event.RegroupingStepAdvanced(RegroupingStep.RETRIEVE_WORKERS),
                         new Event.WorkersRetrieved(kerrigan),
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
-                        new Event.ConquestPointsGained(kerrigan, 1),
                         new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
                         new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
                         new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS),
@@ -743,12 +744,12 @@ class EngineTest {
                                 raynor, kerrigan, raynor, kerrigan, raynor, kerrigan, raynor, kerrigan)))),
                 closed.events(),
                 "no other order exists anywhere, so this was the Execution Phase's last order (M5.2, RND-BG-020);"
-                        + " M5.3/M5.4's Steps 1-7 cascade fold automatically right after, retrieving Kerrigan's"
-                        + " module/base payment workers, crediting her CHAR area 0's conquest-point value (1,"
-                        + " worth via CatalogFixtures.m1Stub) since nothing lost her that controlled area/planet,"
-                        + " continuing past Step 6/7 since 1 point is nowhere near Normal Victory's threshold, and"
-                        + " (M5.6) closing the round out immediately since both empty-handed players owe neither"
-                        + " an Event-card turn nor a Combat-card discard this round");
+                        + " M5.3/M5.4's Steps 1-7 cascade fold automatically right after: Kerrigan is Pridewater's"
+                        + " sole base holder, so Step 3 also grants her its other two real resource areas (1: GAS,"
+                        + " 2: MINERAL); Step 4 retrieves her module/base payment workers; Pridewater's area 0 is"
+                        + " worth 0 real conquest points, so Step 5 credits nothing and Step 6/7 pass through"
+                        + " trivially; and (M5.6) the round closes out immediately since both empty-handed players"
+                        + " owe neither an Event-card turn nor a Combat-card discard this round");
         state = closed.state();
 
         assertTrue(state.orders().isEmpty());
@@ -757,7 +758,7 @@ class EngineTest {
         WorkerPool finalPool = state.players().get(kerrigan).workerPool();
         assertEquals(5, finalPool.available(),
                 "5 available minus 2 (module) minus 1 (base), all retrieved back by Step 4 (REGR-BG-100)"
-                        + " since Kerrigan still controls CHAR");
+                        + " since Kerrigan still controls PRIDEWATER");
         assertTrue(finalPool.working().isEmpty());
         assertEquals(0, finalPool.unavailable());
     }

@@ -24,14 +24,14 @@ import org.pcollections.HashTreePSet;
 class EventRedactorTest {
 
     private static final Event.OrderPlaced ORDER_PLACED = new Event.OrderPlaced(
-            new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR);
+            new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.PRIDEWATER);
 
     @Test
     void aNonOwnerSeesOnlyTheOwnerAndStackPosition() {
         RedactedEvent redacted = EventRedactor.redact(ORDER_PLACED, GameStateFixtures.RAYNOR);
 
         assertEquals(
-                new RedactedEvent.OrderPlaced(GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR),
+                new RedactedEvent.OrderPlaced(GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER),
                 redacted);
     }
 
@@ -40,7 +40,7 @@ class EventRedactorTest {
         RedactedEvent redacted = EventRedactor.redact(ORDER_PLACED, GameStateFixtures.KERRIGAN);
 
         assertEquals(
-                new RedactedEvent.OrderPlaced(GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR),
+                new RedactedEvent.OrderPlaced(GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER),
                 redacted);
     }
 
@@ -53,13 +53,13 @@ class EventRedactorTest {
     @Test
     void revealingAnOrderExposesItsTypeToEveryViewer() {
         Event.OrderRevealed revealed = new Event.OrderRevealed(
-                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR);
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.PRIDEWATER);
 
         RedactedEvent forNonOwner = EventRedactor.redact(revealed, GameStateFixtures.RAYNOR);
         RedactedEvent forOwner = EventRedactor.redact(revealed, GameStateFixtures.KERRIGAN);
 
         RedactedEvent.OrderRevealed expected = new RedactedEvent.OrderRevealed(
-                GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.CHAR);
+                GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.PRIDEWATER);
         assertEquals(expected, forNonOwner);
         assertEquals(expected, forOwner);
     }
@@ -72,13 +72,13 @@ class EventRedactorTest {
     @Test
     void orderReturnedExposesOwnerAndPlanetToEveryViewer() {
         Event.OrderReturned returned = new Event.OrderReturned(
-                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR);
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.PRIDEWATER);
 
         RedactedEvent forNonOwner = EventRedactor.redact(returned, GameStateFixtures.RAYNOR);
         RedactedEvent forOwner = EventRedactor.redact(returned, GameStateFixtures.KERRIGAN);
 
         RedactedEvent.OrderReturned expected =
-                new RedactedEvent.OrderReturned(GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR);
+                new RedactedEvent.OrderReturned(GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER);
         assertEquals(expected, forNonOwner);
         assertEquals(expected, forOwner);
     }
@@ -133,13 +133,13 @@ class EventRedactorTest {
     @Test
     void buildingStartedIsFullyVisibleToEveryViewer() {
         Event.BuildingStarted started = new Event.BuildingStarted(
-                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.CHAR, BuildStep.UNITS);
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.PRIDEWATER, BuildStep.UNITS);
 
         RedactedEvent forNonOwner = EventRedactor.redact(started, GameStateFixtures.RAYNOR);
         RedactedEvent forOwner = EventRedactor.redact(started, GameStateFixtures.KERRIGAN);
 
         RedactedEvent.BuildingStarted expected = new RedactedEvent.BuildingStarted(
-                GameStateFixtures.KERRIGAN, GameStateFixtures.CHAR, BuildStep.UNITS);
+                GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, BuildStep.UNITS);
         assertEquals(expected, forNonOwner);
         assertEquals(expected, forOwner);
     }

@@ -46,11 +46,15 @@ class DeciderRegroupingTransitionTest {
     /**
      * M5.3's Steps 1–4 cascade plus M5.4's Steps 5–7, folded automatically the instant {@code
      * RegroupingPhaseBegan} fires, for {@code baseTwoPlayerSetup}'s board: no base/transport loses
-     * a defender (Step 1), both players already hold their own area's card (Step 2/3 no-ops), both
-     * have something to retrieve in Step 4 (Kerrigan's spent worker plus both players' working
-     * assignments), only Kerrigan's controlled area (CHAR's area 0, worth 1 per {@code
-     * CatalogFixtures.m1Stub}) is worth any conquest points in Step 5 (Raynor's TARSONIS area 0 is
-     * worth 0), and nobody is anywhere near Step 6's 15-point threshold — {@code
+     * a defender (Step 1), neither player loses their own held card (Step 2 no-op). Step 3 is not
+     * a no-op with the real 12-planet galaxy (M6.1/M6.10): Kerrigan is Pridewater's sole base
+     * holder, so she also gains its two other empty resource areas (1: GAS, 2: MINERAL); Raynor is
+     * Tarsonis's sole base holder, so he also gains its area 2 (MINERAL) — area 1's GAS card he
+     * already holds via {@code baseTwoPlayerSetup}. Both have something to retrieve in Step 4
+     * (Kerrigan's spent worker plus both players' working assignments). In Step 5, Pridewater's
+     * area 0 (Kerrigan's) is worth 0 conquest points for real, but Tarsonis's area 0 (Raynor's,
+     * sole control, no resource card there) is worth 1 — the opposite pairing from the old M1 stub
+     * — and nobody is anywhere near Step 6's 15-point threshold. {@code
      * engine.reduce.decider.RegroupingDeciderTest} exercises each step's actual content on its own;
      * this fixture just proves the seam fires inline with whatever ended the Execution Phase.
      * Excludes Step 8's opening {@code Event.EventCardsRevealedToOwner} — {@code
@@ -61,11 +65,17 @@ class DeciderRegroupingTransitionTest {
     private static final List<Event> REGROUPING_CASCADE = List.of(
             new Event.RegroupingStepAdvanced(RegroupingStep.LOSE_RESOURCE_CARDS),
             new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_RESOURCE_CARDS),
+            new Event.ResourceCardGained(GameStateFixtures.KERRIGAN,
+                    new engine.state.ResourceCardId.AreaResourceCardId(GameStateFixtures.PRIDEWATER, 1)),
+            new Event.ResourceCardGained(GameStateFixtures.KERRIGAN,
+                    new engine.state.ResourceCardId.AreaResourceCardId(GameStateFixtures.PRIDEWATER, 2)),
+            new Event.ResourceCardGained(GameStateFixtures.RAYNOR,
+                    new engine.state.ResourceCardId.AreaResourceCardId(GameStateFixtures.TARSONIS, 2)),
             new Event.RegroupingStepAdvanced(RegroupingStep.RETRIEVE_WORKERS),
             new Event.WorkersRetrieved(GameStateFixtures.KERRIGAN),
             new Event.WorkersRetrieved(GameStateFixtures.RAYNOR),
             new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
-            new Event.ConquestPointsGained(GameStateFixtures.KERRIGAN, 1),
+            new Event.ConquestPointsGained(GameStateFixtures.RAYNOR, 1),
             new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
             new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
             new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS));
@@ -84,7 +94,7 @@ class DeciderRegroupingTransitionTest {
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         List<Event> expected = new ArrayList<>(List.of(
-                new Event.OrderReturned(KERRIGAN_MOBILIZE, GameStateFixtures.CHAR),
+                new Event.OrderReturned(KERRIGAN_MOBILIZE, GameStateFixtures.PRIDEWATER),
                 new Event.RegroupingPhaseBegan()));
         expected.addAll(REGROUPING_CASCADE);
         expected.add(new Event.EventCardsRevealedToOwner(
@@ -106,7 +116,7 @@ class DeciderRegroupingTransitionTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         List<Event> expected = new ArrayList<>(List.of(
                 new Event.EventCardDrawn(GameStateFixtures.KERRIGAN, new EventCardId(10)),
-                new Event.OrderReturned(KERRIGAN_MOBILIZE, GameStateFixtures.CHAR),
+                new Event.OrderReturned(KERRIGAN_MOBILIZE, GameStateFixtures.PRIDEWATER),
                 new Event.RegroupingPhaseBegan()));
         expected.addAll(REGROUPING_CASCADE);
         expected.add(new Event.EventCardsRevealedToOwner(
@@ -127,7 +137,7 @@ class DeciderRegroupingTransitionTest {
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         List<Event> expected = new ArrayList<>(List.of(
-                new Event.OrderReturned(KERRIGAN_BUILD, GameStateFixtures.CHAR),
+                new Event.OrderReturned(KERRIGAN_BUILD, GameStateFixtures.PRIDEWATER),
                 new Event.RegroupingPhaseBegan()));
         expected.addAll(REGROUPING_CASCADE);
         expected.add(new Event.EventCardsRevealedToOwner(
@@ -180,7 +190,7 @@ class DeciderRegroupingTransitionTest {
 
     private static List<Command> everyCommandVariant() {
         var kerrigan = GameStateFixtures.KERRIGAN;
-        var char_ = GameStateFixtures.CHAR;
+        var char_ = GameStateFixtures.PRIDEWATER;
         Map<ResourceCardId, Integer> noPayment = Map.of();
         return List.of(
                 new Command.PlaceOrder(kerrigan, OrderType.MOBILIZE, char_),

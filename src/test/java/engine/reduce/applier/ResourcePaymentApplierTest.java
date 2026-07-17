@@ -32,7 +32,7 @@ import org.pcollections.TreePVector;
 class ResourcePaymentApplierTest {
 
     private static final ResourceCardId.AreaResourceCardId CHAR_RESOURCE =
-            new ResourceCardId.AreaResourceCardId(GameStateFixtures.CHAR, 0);
+            new ResourceCardId.AreaResourceCardId(GameStateFixtures.PRIDEWATER, 0);
 
     @Test
     void normalPaymentMovesWorkersFromAvailableIntoWorking() {
@@ -48,7 +48,7 @@ class ResourcePaymentApplierTest {
         assertEquals(1, pool.unavailable());
         assertEquals(3, pool.working().get(CHAR_RESOURCE));
         assertTrue(result.resourceCards().containsKey(CHAR_RESOURCE));
-        assertEquals(Depletion.NONE, result.planets().get(GameStateFixtures.CHAR).depletion().get(0));
+        assertEquals(Depletion.NONE, result.planets().get(GameStateFixtures.PRIDEWATER).depletion().get(0));
     }
 
     @Test
@@ -64,7 +64,7 @@ class ResourcePaymentApplierTest {
         assertEquals(1, pool.unavailable());
         assertEquals(4, pool.working().get(CHAR_RESOURCE));
         assertTrue(result.resourceCards().containsKey(CHAR_RESOURCE));
-        assertEquals(Depletion.PARTIALLY_DEPLETED, result.planets().get(GameStateFixtures.CHAR).depletion().get(0));
+        assertEquals(Depletion.PARTIALLY_DEPLETED, result.planets().get(GameStateFixtures.PRIDEWATER).depletion().get(0));
     }
 
     @Test
@@ -81,7 +81,7 @@ class ResourcePaymentApplierTest {
         assertEquals(6, pool.unavailable());
         assertFalse(pool.working().containsKey(CHAR_RESOURCE));
         assertFalse(result.resourceCards().containsKey(CHAR_RESOURCE));
-        assertEquals(Depletion.FULLY_DEPLETED, result.planets().get(GameStateFixtures.CHAR).depletion().get(0));
+        assertEquals(Depletion.FULLY_DEPLETED, result.planets().get(GameStateFixtures.PRIDEWATER).depletion().get(0));
     }
 
     @Test
@@ -90,8 +90,8 @@ class ResourcePaymentApplierTest {
         GameState state = new GameStateBuilder()
                 .firstPlayer(kerrigan)
                 .turnOrder(kerrigan, GameStateFixtures.RAYNOR)
-                .planet(GameStateFixtures.CHAR, 3)
-                .depleteArea(GameStateFixtures.CHAR, 0, Depletion.PARTIALLY_DEPLETED)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .depleteArea(GameStateFixtures.PRIDEWATER, 0, Depletion.PARTIALLY_DEPLETED)
                 .resourceCard(CHAR_RESOURCE, kerrigan)
                 .player(new Player(
                         kerrigan, 0,
@@ -115,6 +115,6 @@ class ResourcePaymentApplierTest {
         assertEquals(4, pool.unavailable());
         assertFalse(pool.working().containsKey(CHAR_RESOURCE));
         assertFalse(result.resourceCards().containsKey(CHAR_RESOURCE));
-        assertEquals(Depletion.FULLY_DEPLETED, result.planets().get(GameStateFixtures.CHAR).depletion().get(0));
+        assertEquals(Depletion.FULLY_DEPLETED, result.planets().get(GameStateFixtures.PRIDEWATER).depletion().get(0));
     }
 }
