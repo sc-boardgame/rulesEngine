@@ -1,5 +1,9 @@
 package engine.query;
 
+import engine.catalog.BuildingDef;
+import engine.catalog.Catalog;
+import engine.catalog.Race;
+import engine.catalog.UnitDefId;
 import engine.state.Base;
 import engine.state.GameState;
 import engine.state.ModuleType;
@@ -21,14 +25,14 @@ import engine.state.Unit;
  * #unitCountInArea} (M6.7) is the first real consumer of {@code PlanetDef.unitLimitPerArea} (real
  * per-area data since M6.1) anywhere in the engine — {@code SetupDecider}'s {@code
  * Command.PlaceStartingForces} compares it against the limit for {@code GAL-BG-160}. Ordinary
- * Build-order unit construction ({@code BLD-BG-110}) does not yet call it — that numeric check
- * remains deferred there, exactly like rule {@code UNIT-BG-040}/{@code UNIT-BG-080}, until a later
- * milestone wires it in.
+ * Build-order unit construction ({@code BLD-BG-110}) does not yet call it, though — that
+ * area-unit-limit numeric check remains deferred there (a separate, still-open gap, unrelated to
+ * {@link #unitTypeUnlocked}/{@link #unitBuildLimit} below).
  */
 public final class ConstructionQuery {
 
-    /** {@code RuleId.UNIT_BG_030}'s stubbed Terran/Protoss formula (Zerg's real
-     * {@code UNIT-BG-080} alternative is deferred — see this class's Javadoc). */
+    /** {@code RuleId.UNIT_BG_030}'s Terran/Protoss formula ({@code RuleId.UNIT_BG_080}'s
+     * Zerg alternative is {@link #unitBuildLimit}'s other branch). */
     private static final int BASE_UNIT_BUILD_LIMIT = 2;
 
     private ConstructionQuery() {
@@ -93,14 +97,45 @@ public final class ConstructionQuery {
     }
 
     /**
-     * {@code RuleId.UNIT_BG_030}: {@code player}'s unit build limit for the currently-open Build
-     * order — the stubbed Terran/Protoss formula (base {@value #BASE_UNIT_BUILD_LIMIT}, +1 per
-     * Supply module) applied uniformly regardless of faction (Zerg's real {@code UNIT-BG-080}
-     * alternative is deferred, per this class's Javadoc).
+     * {@code RuleId.UNIT_BG_030}/{@code RuleId.UNIT_BG_080}: {@code player}'s unit build limit for
+     * the currently-open Build order. Zerg factions have no Supply modules ({@code
+     * CatalogFixtures.modules()} mints no {@code ModuleDefId(ZERG, SUPPLY)} at all); instead their
+     * limit is twice the number of distinct building <em>types</em> built — {@code
+     * player.buildingLevels().size()} already counts distinct {@code BuildingType} track keys, not
+     * summed levels, since multiple levels of the same type share one track's map entry. Terran
+     * and Protoss keep the base-{@value #BASE_UNIT_BUILD_LIMIT}-plus-Supply-modules formula.
      */
     public static int unitBuildLimit(Player player) {
+        if (player.faction().race() == Race.ZERG) {
+            return 2 * player.buildingLevels().size();
+        }
         Integer supplyModules = player.moduleCounts().get(ModuleType.SUPPLY);
         return BASE_UNIT_BUILD_LIMIT + (supplyModules == null ? 0 : supplyModules);
+    }
+
+    /**
+     * {@code RuleId.UNIT_BG_040}: whether {@code player} has constructed a building whose {@link
+     * BuildingDef#unlocksUnit} names {@code unit} — i.e. some catalog {@code BuildingDef} of
+     * {@code player}'s race unlocks it, and {@code player.buildingLevels()} holds that building's
+     * {@code track} at a level at or above its own (a higher-level building leaves the lower
+     * level's token in place underneath, {@code RuleId.BLG_BG_050}, so its unit stays buildable
+     * too). Every race's pre-printed {@code BuildingType.FIRST} level-one building ({@code
+     * RuleId.BLG_BG_060}) is itself an ordinary catalog {@code BuildingDef}, so no separate
+     * bootstrap fact is needed here.
+     */
+    public static boolean unitTypeUnlocked(GameState state, Catalog catalog, PlayerId player, UnitDefId unit) {
+        Player p = state.players().get(player);
+        Race race = p.faction().race();
+        for (BuildingDef def : catalog.buildings().values()) {
+            if (def.race() != race || !def.unlocksUnit().equals(unit)) {
+                continue;
+            }
+            Integer level = p.buildingLevels().get(def.track());
+            if (level != null && level >= def.level()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** {@code RuleId.BLD_BG_090}: whether {@code route} has an endpoint on {@code planet}. */

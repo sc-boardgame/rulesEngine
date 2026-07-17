@@ -63,6 +63,7 @@ public final class CatalogFixtures {
     public static final UnitDefId PROTOSS_CARRIER = new UnitDefId("protoss_carrier");
 
     // -- Zerg buildings --
+    public static final BuildingDefId ZERG_SPAWNING_POOL_1 = new BuildingDefId("zerg_spawning_pool_1");
     public static final BuildingDefId ZERG_SPAWNING_POOL_2 = new BuildingDefId("zerg_spawning_pool_2");
     public static final BuildingDefId ZERG_SPAWNING_POOL_3 = new BuildingDefId("zerg_spawning_pool_3");
     public static final BuildingDefId ZERG_QUEENS_NEST_1 = new BuildingDefId("zerg_queens_nest_1");
@@ -71,6 +72,7 @@ public final class CatalogFixtures {
     public static final BuildingDefId ZERG_SPIRE_2 = new BuildingDefId("zerg_spire_2");
 
     // -- Terran buildings --
+    public static final BuildingDefId TERRAN_BARRACKS_1 = new BuildingDefId("terran_barracks_1");
     public static final BuildingDefId TERRAN_BARRACKS_2 = new BuildingDefId("terran_barracks_2");
     public static final BuildingDefId TERRAN_BARRACKS_3 = new BuildingDefId("terran_barracks_3");
     public static final BuildingDefId TERRAN_FACTORY_1 = new BuildingDefId("terran_factory_1");
@@ -81,6 +83,7 @@ public final class CatalogFixtures {
     public static final BuildingDefId TERRAN_STARPORT_3 = new BuildingDefId("terran_starport_3");
 
     // -- Protoss buildings --
+    public static final BuildingDefId PROTOSS_GATEWAY_1 = new BuildingDefId("protoss_gateway_1");
     public static final BuildingDefId PROTOSS_GATEWAY_2 = new BuildingDefId("protoss_gateway_2");
     public static final BuildingDefId PROTOSS_GATEWAY_3 = new BuildingDefId("protoss_gateway_3");
     public static final BuildingDefId PROTOSS_ROBOTICS_BAY_1 = new BuildingDefId("protoss_robotics_bay_1");
@@ -256,9 +259,23 @@ public final class CatalogFixtures {
         );
     }
 
+    /**
+     * {@code RuleId.BLG_BG_060}/{@code RuleId.UNIT_BG_040}: every race's {@code BuildingType.FIRST}
+     * level-one entry ({@code *_1}) is the building pre-printed on the Faction Sheet at game start
+     * ({@code SetupApplier.applyFactionChosen} already installs {@code FIRST: 1} for every new
+     * {@code Player}) — its {@code unlocksUnit} is real rules text straight out of {@code
+     * docs/rules.md}'s "Building reference" table (Barracks/Gateway/Spawning Pool's first-listed
+     * unit), not stub content. Its {@code cost} is nominal ({@code Cost(0, 0)}): the physical game
+     * never has a player pay for it, since it is never actually purchased via {@code
+     * Command.PurchaseBuildingOrModule} — the same not-yet-enforced gap {@link BuildingDef}'s own
+     * Javadoc already flags for {@code BLG-BG-030}/{@code 040}'s level-ordering (M10 scope) applies
+     * here too, so this entry is technically offerable to purchase again like any other level is
+     * today, not a new gap this milestone introduces.
+     */
     private static Map<BuildingDefId, BuildingDef> buildings() {
         return Map.ofEntries(
                 // Zerg
+                Map.entry(ZERG_SPAWNING_POOL_1, new BuildingDef(ZERG_SPAWNING_POOL_1, Race.ZERG, "Spawning Pool", 1, new Cost(0, 0), ZERG_ZERGLING, BuildingType.FIRST)),
                 Map.entry(ZERG_SPAWNING_POOL_2, new BuildingDef(ZERG_SPAWNING_POOL_2, Race.ZERG, "Spawning Pool", 2, new Cost(1, 0), ZERG_HYDRALISK, BuildingType.FIRST)),
                 Map.entry(ZERG_SPAWNING_POOL_3, new BuildingDef(ZERG_SPAWNING_POOL_3, Race.ZERG, "Spawning Pool", 3, new Cost(2, 0), ZERG_ULTRALISK, BuildingType.FIRST)),
                 Map.entry(ZERG_QUEENS_NEST_1, new BuildingDef(ZERG_QUEENS_NEST_1, Race.ZERG, "Queen's Nest", 1, new Cost(0, 1), ZERG_QUEEN, BuildingType.SECOND)),
@@ -266,6 +283,7 @@ public final class CatalogFixtures {
                 Map.entry(ZERG_SPIRE_1, new BuildingDef(ZERG_SPIRE_1, Race.ZERG, "Spire", 1, new Cost(2, 0), ZERG_SCOURGE, BuildingType.THIRD)),
                 Map.entry(ZERG_SPIRE_2, new BuildingDef(ZERG_SPIRE_2, Race.ZERG, "Spire", 2, new Cost(1, 1), ZERG_MUTALISK, BuildingType.THIRD)),
                 // Terran
+                Map.entry(TERRAN_BARRACKS_1, new BuildingDef(TERRAN_BARRACKS_1, Race.TERRAN, "Barracks", 1, new Cost(0, 0), TERRAN_MARINE, BuildingType.FIRST)),
                 Map.entry(TERRAN_BARRACKS_2, new BuildingDef(TERRAN_BARRACKS_2, Race.TERRAN, "Barracks", 2, new Cost(1, 1), TERRAN_FIREBAT, BuildingType.FIRST)),
                 Map.entry(TERRAN_BARRACKS_3, new BuildingDef(TERRAN_BARRACKS_3, Race.TERRAN, "Barracks", 3, new Cost(1, 0), TERRAN_GHOST, BuildingType.FIRST)),
                 Map.entry(TERRAN_FACTORY_1, new BuildingDef(TERRAN_FACTORY_1, Race.TERRAN, "Factory", 1, new Cost(2, 0), TERRAN_VULTURE, BuildingType.SECOND)),
@@ -275,6 +293,7 @@ public final class CatalogFixtures {
                 Map.entry(TERRAN_STARPORT_2, new BuildingDef(TERRAN_STARPORT_2, Race.TERRAN, "Starport", 2, new Cost(1, 1), TERRAN_SCIENCE_VESSEL, BuildingType.THIRD)),
                 Map.entry(TERRAN_STARPORT_3, new BuildingDef(TERRAN_STARPORT_3, Race.TERRAN, "Starport", 3, new Cost(1, 1), TERRAN_BATTLECRUISER, BuildingType.THIRD)),
                 // Protoss
+                Map.entry(PROTOSS_GATEWAY_1, new BuildingDef(PROTOSS_GATEWAY_1, Race.PROTOSS, "Gateway", 1, new Cost(0, 0), PROTOSS_ZEALOT, BuildingType.FIRST)),
                 Map.entry(PROTOSS_GATEWAY_2, new BuildingDef(PROTOSS_GATEWAY_2, Race.PROTOSS, "Gateway", 2, new Cost(1, 0), PROTOSS_DRAGOON, BuildingType.FIRST)),
                 Map.entry(PROTOSS_GATEWAY_3, new BuildingDef(PROTOSS_GATEWAY_3, Race.PROTOSS, "Gateway", 3, new Cost(2, 0), PROTOSS_HIGH_TEMPLAR, BuildingType.FIRST)),
                 Map.entry(PROTOSS_ROBOTICS_BAY_1, new BuildingDef(PROTOSS_ROBOTICS_BAY_1, Race.PROTOSS, "Robotics Bay", 1, new Cost(1, 1), PROTOSS_REAVER, BuildingType.SECOND)),

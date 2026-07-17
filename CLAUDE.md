@@ -44,7 +44,8 @@ doc for everything else. If a standalone fix happened between milestones, fold i
 milestone's own bullet (or the next one's) in one sentence — its full account goes in the plan
 doc's own "Standalone fixes" section, not inline here.
 
-**M0–M5 done. M6.1–M6.8 done; M6.9 next.**
+**M0–M5 done. M6.1–M6.9 done; M7 next (M6.10's real catalog content ingestion has no code
+dependency and can land whenever the source material arrives).**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
@@ -70,7 +71,7 @@ doc's own "Standalone fixes" section, not inline here.
   Elimination/Elimination Victory. A standalone fix corrected `Faction`/`Race` terminology
   (`Catalog.leaders()` had conflated the two since M1).
   Full history: `docs/plans/m5-regrouping-plan.md`.
-- **M6.1–M6.8** — Setup and the galaxy, start to finish: catalog & state schema
+- **M6.1–M6.9** — Setup and the galaxy, start to finish: catalog & state schema
   (`Player.faction`, real galaxy data); `Frame.SetupFrame` and the `GameState.newGame` bootstrap
   factory; first-player determination, faction choice, and Event-deck assembly; the planet-token
   draw; the two-round planet+base placement with forced navigation routes and automatic
@@ -90,9 +91,15 @@ doc's own "Standalone fixes" section, not inline here.
   companion fix landed alongside M6.8 itself: `PlayerView` had exposed every player's hand/deck
   fields verbatim to every viewer since M4.3 — harmless while those fields were always empty, but a
   real breach of per-player visibility the instant M6.8 gives them content, so `PlayerView`/`
-  EventRedactor` now redact them (owner-only identity, opaque counts or nothing otherwise). Full
-  history: `docs/plans/m6-setup-galaxy-plan.md`.
-  **M6.9 (reclaim `UNIT-BG-040`/`080`) next.**
+  EventRedactor` now redact them (owner-only identity, opaque counts or nothing otherwise). M6.9
+  closed the group out by reclaiming `UNIT-BG-040`/`080` in ongoing Build-order legality (not just
+  Setup): `ConstructionQuery.unitTypeUnlocked` gates `BuildUnit` on a same-race `BuildingDef` the
+  player has actually built (`BLG-BG-050`'s "higher level leaves the lower one buildable too"), and
+  `unitBuildLimit` gives Zerg their real twice-distinct-building-types formula instead of the
+  Terran/Protoss Supply-module one — replacing M4.5's always-allow/uniform stubs now that
+  `Player.faction` (M6.1) is real. Needed three new level-one `BuildingDefId` catalog entries
+  (`BuildingType.FIRST`'s pre-printed starting building) that turned out to be missing entirely.
+  Full history: `docs/plans/m6-setup-galaxy-plan.md`.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

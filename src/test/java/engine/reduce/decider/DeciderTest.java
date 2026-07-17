@@ -1013,17 +1013,118 @@ class DeciderTest {
     /**
      * {@code RuleId.MOD_BG_020}: each Supply module raises {@code RuleId.UNIT_BG_030}'s build
      * limit by one — with one Supply module, a third unit (which the base limit of two alone
-     * would refuse, per {@link #buildUnitPastTheBuildLimitIsRefused}) is legal.
+     * would refuse, per {@link #buildUnitPastTheBuildLimitIsRefused}) is legal. Uses Raynor
+     * (Terran) rather than Kerrigan: {@code RuleId.UNIT_BG_080} gives Zerg factions no Supply
+     * modules at all, so a Zerg player is never a real Supply-module scenario.
      */
     @Test
     void buildUnitWithASupplyModuleRaisesTheBuildLimit() {
+        OrderId order = new OrderId(GameStateFixtures.RAYNOR, OrderType.BUILD, false, 0);
+        ResourceCardId raynorMineral = new ResourceCardId.PermanentResourceId(GameStateFixtures.RAYNOR, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.RAYNOR)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .player(raynorWithSupplyModule(3, 1))
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 2, false, false, false),
+                        new Frame.ExecutionFrame(GameStateFixtures.RAYNOR, Optional.of(order)))
+                .order(order, GameStateFixtures.PRIDEWATER)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
+                GameStateFixtures.RAYNOR, order, CatalogFixtures.TERRAN_MARINE, 0, Map.of(raynorMineral, 1)));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.UnitBuilt(order, new UnitId(CatalogFixtures.TERRAN_MARINE, 0),
+                        GameStateFixtures.PRIDEWATER, 0, 3,
+                        Map.of(raynorMineral, new CardPayment(1, LegalPaymentOutcome.NORMAL)))),
+                decided.events());
+    }
+
+    /**
+     * {@code RuleId.UNIT_BG_040}: with only the pre-printed {@code BuildingType.FIRST}-level-one
+     * building (Spawning Pool I, unlocks Zergling), a Hydralisk (Spawning Pool II) is not yet
+     * buildable.
+     */
+    @Test
+    void buildUnitOfAnUnbuiltBuildingLevelIsRefused() {
         OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState state = buildFrameState(BuildStep.UNITS, order, kerrigan(3, 0, HashTreePMap.empty()));
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_HYDRALISK, 0, Map.of(KERRIGAN_MINERAL, 1)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.UnitTypeNotUnlocked(CatalogFixtures.ZERG_HYDRALISK, RuleId.UNIT_BG_040),
+                refused.rejection());
+    }
+
+    /**
+     * {@code RuleId.UNIT_BG_040}: once a second building type (Queen's Nest I) is built too, the
+     * unit it unlocks (Queen) becomes buildable alongside the Zergling the printed Spawning Pool I
+     * already allows.
+     */
+    @Test
+    void buildUnitUnlockedByASecondConstructedBuildingSucceeds() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        PMap<BuildingType, Integer> buildingLevels = HashTreePMap.<BuildingType, Integer>empty()
+                .plus(BuildingType.FIRST, 1)
+                .plus(BuildingType.SECOND, 1);
+        GameState state = buildFrameState(BuildStep.UNITS, order, kerriganWithBuildingLevels(3, buildingLevels));
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_QUEEN, 0, Map.of(KERRIGAN_GAS, 1)));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.UnitBuilt(order, new UnitId(CatalogFixtures.ZERG_QUEEN, 0),
+                        GameStateFixtures.PRIDEWATER, 0, 1,
+                        Map.of(KERRIGAN_GAS, new CardPayment(1, LegalPaymentOutcome.NORMAL)))),
+                decided.events());
+    }
+
+    /**
+     * {@code RuleId.BLG_BG_050}: a higher-level building's token sits on top of the lower-level
+     * token of the same type, rather than replacing it — so once Spawning Pool II is built (unlocking
+     * Hydralisk), the Zergling Spawning Pool I already unlocked stays buildable too.
+     */
+    @Test
+    void buildUnitStillUnlockedAfterALaterBuildingLevelIsBuilt() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState state = buildFrameState(
+                BuildStep.UNITS, order, kerriganWithBuildingLevels(3, HashTreePMap.singleton(BuildingType.FIRST, 2)));
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 0, Map.of(KERRIGAN_MINERAL, 1)));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.UnitBuilt(order, new UnitId(CatalogFixtures.ZERG_ZERGLING, 1),
+                        GameStateFixtures.PRIDEWATER, 0, 1,
+                        Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)))),
+                decided.events());
+    }
+
+    /**
+     * {@code RuleId.UNIT_BG_080}: with all three building types built, Kerrigan's Zerg build limit
+     * is six (2 per distinct type, per {@code docs/rules.md}'s own worked example) — a sixth unit,
+     * which the Terran/Protoss base limit of two would long since have refused, is still legal.
+     */
+    @Test
+    void buildUnitZergBuildLimitScalesWithDistinctBuildingTypes() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        PMap<BuildingType, Integer> buildingLevels = HashTreePMap.<BuildingType, Integer>empty()
+                .plus(BuildingType.FIRST, 1)
+                .plus(BuildingType.SECOND, 1)
+                .plus(BuildingType.THIRD, 1);
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
                 .planet(GameStateFixtures.PRIDEWATER, 3)
-                .player(kerriganWithSupplyModule(3, 1))
-                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 2, false, false, false),
+                .player(kerriganWithBuildingLevels(3, buildingLevels))
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 5, false, false, false),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
                 .order(order, GameStateFixtures.PRIDEWATER)
                 .build();
@@ -1034,9 +1135,34 @@ class DeciderTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(new Event.UnitBuilt(order, new UnitId(CatalogFixtures.ZERG_ZERGLING, 0),
-                        GameStateFixtures.PRIDEWATER, 0, 3,
+                        GameStateFixtures.PRIDEWATER, 0, 6,
                         Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)))),
                 decided.events());
+    }
+
+    /** {@code RuleId.UNIT_BG_080}: a seventh unit, past the all-three-types limit of six, is refused. */
+    @Test
+    void buildUnitPastTheZergBuildLimitOfSixIsRefused() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        PMap<BuildingType, Integer> buildingLevels = HashTreePMap.<BuildingType, Integer>empty()
+                .plus(BuildingType.FIRST, 1)
+                .plus(BuildingType.SECOND, 1)
+                .plus(BuildingType.THIRD, 1);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .player(kerriganWithBuildingLevels(3, buildingLevels))
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 6, false, false, false),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.PRIDEWATER)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 0, Map.of(KERRIGAN_MINERAL, 1)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.UnitBuildLimitExceeded(6, RuleId.UNIT_BG_030), refused.rejection());
     }
 
     @Test
@@ -1531,13 +1657,20 @@ class DeciderTest {
                     GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN,
                     GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN))));
 
+    /**
+     * {@code RuleId.BLG_BG_060}: {@code buildingLevels} carries the pre-printed {@code
+     * BuildingType.FIRST}-track level-one building every faction begins with (mirroring
+     * {@code SetupApplier.applyFactionChosen}'s real bootstrap), so Kerrigan's {@code
+     * RuleId.UNIT_BG_040} unlock and {@code RuleId.UNIT_BG_080} build-limit checks see the same
+     * one distinct building type most of this suite's fixtures assume.
+     */
     private static Player kerrigan(int available, int unavailable, PMap<ResourceCardId, Integer> working) {
         return new Player(
                 GameStateFixtures.KERRIGAN,
                 GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN),
                 0,
                 new WorkerPool(available, unavailable, working),
-                HashTreePMap.empty(),
+                HashTreePMap.singleton(BuildingType.FIRST, 1),
                 HashTreePMap.empty(),
                 TreePVector.empty(),
                 HashTreePSet.empty(),
@@ -1547,13 +1680,36 @@ class DeciderTest {
                 false);
     }
 
-    private static Player kerriganWithSupplyModule(int available, int supplyModules) {
+    /** Like {@link #kerrigan} but with a caller-chosen {@code buildingLevels}, for {@code RuleId.UNIT_BG_040}/{@code UNIT_BG_080} tests. */
+    private static Player kerriganWithBuildingLevels(int available, PMap<BuildingType, Integer> buildingLevels) {
         return new Player(
                 GameStateFixtures.KERRIGAN,
                 GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN),
                 0,
                 new WorkerPool(available, 0, HashTreePMap.empty()),
+                buildingLevels,
                 HashTreePMap.empty(),
+                TreePVector.empty(),
+                HashTreePSet.empty(),
+                HashTreePSet.empty(),
+                HashTreePSet.empty(),
+                HashTreePSet.empty(),
+                false);
+    }
+
+    /**
+     * A Terran Raynor fixture with {@code buildingLevels} at the same pre-printed {@code
+     * BuildingType.FIRST: 1} as {@link #kerrigan}, plus {@code supplyModules} Supply modules
+     * ({@code RuleId.MOD_BG_020}) — Terran/Protoss's build-limit lever, since {@code
+     * RuleId.UNIT_BG_080} gives Zerg factions no Supply modules at all.
+     */
+    private static Player raynorWithSupplyModule(int available, int supplyModules) {
+        return new Player(
+                GameStateFixtures.RAYNOR,
+                GameStateFixtures.factionOf(GameStateFixtures.RAYNOR),
+                0,
+                new WorkerPool(available, 0, HashTreePMap.empty()),
+                HashTreePMap.singleton(BuildingType.FIRST, 1),
                 HashTreePMap.singleton(ModuleType.SUPPLY, supplyModules),
                 TreePVector.empty(),
                 HashTreePSet.empty(),

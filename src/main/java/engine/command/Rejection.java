@@ -2,6 +2,7 @@ package engine.command;
 
 import engine.catalog.Cost;
 import engine.catalog.Faction;
+import engine.catalog.UnitDefId;
 import engine.rules.RuleId;
 import engine.state.BaseId;
 import engine.state.BuildStep;
@@ -119,6 +120,14 @@ public sealed interface Rejection {
      * ({@code RuleId.UNIT_BG_030}: the unit build limit).
      */
     record UnitBuildLimitExceeded(int limit, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.BuildUnit} named a unit type no building {@code player} has constructed
+     * unlocks ({@code RuleId.UNIT_BG_040}: a player may only build unit types allowed by the
+     * buildings he has constructed).
+     */
+    record UnitTypeNotUnlocked(UnitDefId unit, RuleId rule) implements Rejection {
     }
 
     /**

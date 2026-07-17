@@ -797,6 +797,42 @@ shape.
 building has build limit 2 (the rule's own worked example, turned into a test); a build attempt
 naming a unit type no constructed building unlocks is rejected.
 
+**As implemented:** the sketch above assumed `BuildingDef.unlocksUnit` already had a catalog entry
+for every level of every race's three building types, "already real catalog data since M4.1" — it
+didn't. `CatalogFixtures.buildings()` only ever carried levels **2** and **3** for each race's
+`BuildingType.FIRST` track (Spawning Pool/Barracks/Gateway); the level-1 version — the one every
+player already owns from game start (`BLG-BG-060`) — had no `BuildingDefId` at all, because
+nothing had ever needed to look it up before. Fixed by adding
+`ZERG_SPAWNING_POOL_1`/`TERRAN_BARRACKS_1`/`PROTOSS_GATEWAY_1` (level 1, track `FIRST`, cost
+`(0, 0)` since it's pre-printed and never actually purchased), unlocking each race's starting
+unit (Zergling/Marine/Zealot) — real rules text straight out of `docs/rules.md`'s own "Building
+reference" table, not new stub content. `ConstructionQuery.unitTypeUnlocked(state, catalog,
+player, unit)` walks `catalog.buildings()` for a same-race entry whose `unlocksUnit` matches and
+whose `track` is built to at least that entry's `level` in `player.buildingLevels()` — the `>=`
+comparison is `BLG-BG-050` itself (a higher-level token sits *on top of* the lower one rather than
+replacing it, so the lower level's unit stays buildable), cited for the first time here and added
+to the rule-coverage whitelist alongside `UNIT-BG-040`/`080`. `BuildDecider.decideBuildUnit` calls
+it right after the shared Build-frame precondition, before the build-limit/area checks, refusing
+with a new `Rejection.UnitTypeNotUnlocked`. `ConstructionQuery.unitBuildLimit` gates on
+`player.faction().race() == Race.ZERG` exactly as sketched — `2 * player.buildingLevels().size()`
+(no Supply-module read for Zerg, who have none, `UNIT-BG-080`) vs. the existing Terran/Protoss
+base-plus-Supply-modules formula.
+
+One test-suite consequence followed directly: `DeciderTest`'s shared `kerrigan(...)` Player
+fixture had `buildingLevels` empty since M4.5 — harmless while nothing read the field, but once
+`unitTypeUnlocked`/`unitBuildLimit` both do, an empty map means *zero* build limit and *no* unit
+ever unlocked for a Zerg player. Fixed by giving `kerrigan(...)` the same `FIRST: 1` every real
+`Player` gets from `SetupApplier.applyFactionChosen` (`BLG-BG-060`), which happens to reproduce the
+old stub's build-limit-of-2 for every test that didn't care about this milestone either way. One
+existing test, `buildUnitWithASupplyModuleRaisesTheBuildLimit`, had been exercising a Supply module
+on Kerrigan (Zerg) — a scenario `UNIT-BG-080` now makes impossible for real (Zerg have no Supply
+modules) — so it was switched to a new `raynorWithSupplyModule` Terran fixture instead of dropped,
+keeping `MOD-BG-020` coverage intact. Five new tests cover the unlock refusal, the unlock success
+via a second building type, `BLG-BG-050`'s "still unlocked after a higher level is built" case, and
+the Zerg build-limit-of-6 worked example both at and past its edge. `CatalogExporter`'s golden file
+was regenerated (content-only addition, no schema-version bump — same treatment M6.8's Combat-deck
+size increase already got).
+
 ### M6.10 — Real catalog content ingestion
 
 **Goal:** swap every M6.1 interim placeholder for the real, full-fidelity physical data — pure

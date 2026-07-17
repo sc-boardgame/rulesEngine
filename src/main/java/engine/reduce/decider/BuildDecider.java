@@ -125,15 +125,21 @@ final class BuildDecider {
     }
 
     /**
-     * {@code RuleId.BLD_BG_110}: the target area must be friendly-or-empty, and {@code
-     * RuleId.UNIT_BG_030}: this Build order's running tally (plus this unit) must not exceed the
-     * player's unit build limit, while {@code Frame.BuildFrame} sits at {@link BuildStep#UNITS}.
+     * {@code RuleId.UNIT_BG_040}: {@code build.unit()} must be unlocked by a building {@code
+     * build.player()} has constructed; {@code RuleId.BLD_BG_110}: the target area must be
+     * friendly-or-empty; {@code RuleId.UNIT_BG_030}/{@code RuleId.UNIT_BG_080}: this Build order's
+     * running tally (plus this unit) must not exceed the player's unit build limit — all while
+     * {@code Frame.BuildFrame} sits at {@link BuildStep#UNITS}.
      */
     static Decider.DecideOutcome decideBuildUnit(GameState state, Catalog catalog, Command.BuildUnit build) {
         Optional<Rejection> precondition =
                 buildFramePrecondition(state, build.player(), build.order(), BuildStep.UNITS);
         if (precondition.isPresent()) {
             return new Decider.DecideOutcome.Refused(precondition.get());
+        }
+        if (!ConstructionQuery.unitTypeUnlocked(state, catalog, build.player(), build.unit())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.UnitTypeNotUnlocked(build.unit(), RuleId.UNIT_BG_040));
         }
         Frame.BuildFrame frame = (Frame.BuildFrame) state.flow().stack().get(0);
         Player player = state.players().get(build.player());

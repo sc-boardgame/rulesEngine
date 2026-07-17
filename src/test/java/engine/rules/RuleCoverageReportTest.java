@@ -38,9 +38,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * that stub's formula, the Supply module's build-limit bump {@code MOD-BG-020}), via the five new
  * construction commands joining M4.1's payment primitive with M4.4's frame. {@code
  * UNIT-BG-010}/{@code 020} (real per-area unit limits) and {@code UNIT-BG-040}/{@code 080}
- * (faction-gated unit types, Zerg's build-limit alternative) stay deliberately unimplemented —
- * documented gaps (missing catalog data, missing faction identity), not silent omissions; see
- * {@code engine.query.ConstructionQuery}'s Javadoc. M4.6 (docs/plans/m4-build-order-plan.md) adds voluntary
+ * (faction-gated unit types, Zerg's build-limit alternative) stay deliberately unimplemented at
+ * this point — documented gaps (missing catalog data, missing faction identity), not silent
+ * omissions; see {@code engine.query.ConstructionQuery}'s Javadoc. Both are reclaimed later, by
+ * M6.9. M4.6 (docs/plans/m4-build-order-plan.md) adds voluntary
  * destruction, {@code UNIT-BG-070}, via {@code Command.DestroyUnit}/{@code DestroyBase}/{@code
  * DestroyTransport}; {@code UNIT-BG-050}/{@code 060} (physical component-count limits) and the
  * battle exclusion (no {@code Frame.BattleFrame} exists until M8) stay deliberately unimplemented,
@@ -126,13 +127,23 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * create one), and {@code UNIT-BG-010}/{@code 020} (the per-area unit limit — the first real
  * consumer anywhere in the engine of {@code PlanetDef.unitLimitPerArea}, M6.1's real catalog data,
  * via a new {@code ConstructionQuery#unitCountInArea}; ordinary Build-order construction's own
- * numeric check, {@code BLD-BG-110}, remains deferred for a later milestone).
+ * numeric check, {@code BLD-BG-110}, remains deferred for a later milestone). M6.9
+ * (docs/implementation-plan.md) reclaims {@code UNIT-BG-040}/{@code 080}, replacing M4.5's stubs
+ * now that {@code Player.faction} (M6.1) is real: a new {@code ConstructionQuery#unitTypeUnlocked}
+ * (faction-gated unit types, via catalog {@code BuildingDef.unlocksUnit}/{@code track} lookups
+ * against {@code Player.buildingLevels}, including three new level-one {@code BuildingDefId}
+ * entries for each race's pre-printed {@code BuildingType.FIRST} building) and a real Zerg branch
+ * in {@code ConstructionQuery#unitBuildLimit} (twice the count of distinct built building types,
+ * rather than the Terran/Protoss Supply-module formula). {@code BLG-BG-050} (a higher-level
+ * building token sits atop the lower-level one rather than replacing it) is cited for the first
+ * time too, since {@code unitTypeUnlocked}'s "built level at or above the required level" check is
+ * exactly that fact.
  */
 class RuleCoverageReportTest {
 
     /**
      * Exactly what M3 + M4.1 + M4.2 + M4.3 + M4.4 + M4.5 + M4.6 + M4.7 + M5.1 + M5.2 + M5.3 + M5.4
-     * + M5.5 + M5.6 + M5.7 + M6.3 + M6.4 + M6.5 + M6.6 + M6.7 + M6.8 implement and test.
+     * + M5.5 + M5.6 + M5.7 + M6.3 + M6.4 + M6.5 + M6.6 + M6.7 + M6.8 + M6.9 implement and test.
      */
     private static final Set<String> IMPLEMENTED_RULES = Set.of(
             "CORE-BG-030", "CORE-BG-050",
@@ -160,7 +171,7 @@ class RuleCoverageReportTest {
             "GAL-BG-030", "GAL-BG-040", "GAL-BG-050", "GAL-BG-060", "GAL-BG-070", "GAL-BG-080", "GAL-BG-130",
             "GAL-BG-090", "GAL-BG-100", "GAL-BG-110", "GAL-BG-120",
             "GAL-BG-140", "GAL-BG-150", "GAL-BG-160", "UNIT-BG-010", "UNIT-BG-020",
-            "SET-BG-090", "SET-BG-100");
+            "SET-BG-090", "SET-BG-100", "UNIT-BG-040", "UNIT-BG-080", "BLG-BG-050");
 
     @Test
     void m3ThroughM67RulesAreImplementedAndTestedAndNothingElseIsYet() {

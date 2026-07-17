@@ -891,6 +891,18 @@
   ],
   "buildings": [
     {
+      "id": "protoss_gateway_1",
+      "race": "PROTOSS",
+      "printedName": "Gateway",
+      "level": 1,
+      "cost": {
+        "mineral": 0,
+        "gas": 0
+      },
+      "unlocksUnit": "protoss_zealot",
+      "track": "FIRST"
+    },
+    {
       "id": "protoss_gateway_2",
       "race": "PROTOSS",
       "printedName": "Gateway",
@@ -961,6 +973,18 @@
       },
       "unlocksUnit": "protoss_carrier",
       "track": "THIRD"
+    },
+    {
+      "id": "terran_barracks_1",
+      "race": "TERRAN",
+      "printedName": "Barracks",
+      "level": 1,
+      "cost": {
+        "mineral": 0,
+        "gas": 0
+      },
+      "unlocksUnit": "terran_marine",
+      "track": "FIRST"
     },
     {
       "id": "terran_barracks_2",
@@ -1081,6 +1105,18 @@
       },
       "unlocksUnit": "zerg_defiler",
       "track": "SECOND"
+    },
+    {
+      "id": "zerg_spawning_pool_1",
+      "race": "ZERG",
+      "printedName": "Spawning Pool",
+      "level": 1,
+      "cost": {
+        "mineral": 0,
+        "gas": 0
+      },
+      "unlocksUnit": "zerg_zergling",
+      "track": "FIRST"
     },
     {
       "id": "zerg_spawning_pool_2",
