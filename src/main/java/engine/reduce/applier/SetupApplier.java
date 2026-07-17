@@ -111,7 +111,7 @@ final class SetupApplier {
                 for (int i = 0; i < areaCount; i++) {
                     depletion = depletion.plus(Depletion.NONE);
                 }
-                planets = planets.plus(id, new Planet(id, Optional.of(owner), depletion));
+                planets = planets.plus(id, new Planet(id, Optional.of(owner), depletion, Optional.empty()));
             }
         }
         return Applier.withPlanets(state, planets);
@@ -120,11 +120,12 @@ final class SetupApplier {
     /**
      * {@code RuleId.GAL_BG_030}/{@code RuleId.GAL_BG_040}/{@code RuleId.GAL_BG_070}: clears {@code
      * event.planet()}'s {@code Planet.inPlayerHand} back to empty — a placed planet belongs to no
-     * one.
+     * one — and installs {@code event.orientation()}, {@code decide}'s already-computed rotation
+     * fact ({@code Applier} never re-derives it).
      */
     static GameState applyPlanetPlaced(GameState state, Event.PlanetPlaced event) {
         Planet planet = state.planets().get(event.planet());
-        Planet placed = new Planet(planet.id(), Optional.empty(), planet.depletion());
+        Planet placed = new Planet(planet.id(), Optional.empty(), planet.depletion(), Optional.of(event.orientation()));
         return Applier.withPlanets(state, state.planets().plus(event.planet(), placed));
     }
 

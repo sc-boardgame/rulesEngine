@@ -20,7 +20,7 @@ import engine.state.ResourceCardId;
 import engine.state.Rng;
 import engine.state.RouteEndpoint;
 import engine.state.RouteId;
-import engine.state.Side;
+import engine.catalog.Side;
 import engine.state.TransportId;
 import engine.state.UnitId;
 import java.util.List;
@@ -353,10 +353,10 @@ class EventRedactorTest {
 
     @Test
     void planetPlacedIsFullyPublic() {
-        Event.PlanetPlaced placed = new Event.PlanetPlaced(GameStateFixtures.KERRIGAN, ABADDON);
+        Event.PlanetPlaced placed = new Event.PlanetPlaced(GameStateFixtures.KERRIGAN, ABADDON, Side.EAST);
 
         assertEquals(
-                new RedactedEvent.PlanetPlaced(GameStateFixtures.KERRIGAN, ABADDON),
+                new RedactedEvent.PlanetPlaced(GameStateFixtures.KERRIGAN, ABADDON, Side.EAST),
                 EventRedactor.redact(placed, GameStateFixtures.RAYNOR));
     }
 

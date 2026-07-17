@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 11,
+  "schemaVersion": 12,
   "cards": [
     {
       "kind": "CombatCard",
@@ -418,7 +418,10 @@
         0,
         1
       ],
-      "connectorSlotCount": 2,
+      "connectorSides": [
+        "EAST",
+        "WEST"
+      ],
       "unitLimitPerArea": [
         3,
         4
@@ -433,7 +436,11 @@
         1,
         0
       ],
-      "connectorSlotCount": 3,
+      "connectorSides": [
+        "NORTH",
+        "SOUTH",
+        "WEST"
+      ],
       "unitLimitPerArea": [
         3,
         4,
@@ -449,7 +456,10 @@
         0,
         0
       ],
-      "connectorSlotCount": 2,
+      "connectorSides": [
+        "NORTH",
+        "SOUTH"
+      ],
       "unitLimitPerArea": [
         3,
         4,
@@ -465,7 +475,10 @@
         0,
         0
       ],
-      "connectorSlotCount": 2,
+      "connectorSides": [
+        "NORTH",
+        "EAST"
+      ],
       "unitLimitPerArea": [
         4,
         3,
@@ -481,7 +494,10 @@
         0,
         0
       ],
-      "connectorSlotCount": 2,
+      "connectorSides": [
+        "NORTH",
+        "WEST"
+      ],
       "unitLimitPerArea": [
         3,
         4,
@@ -498,7 +514,12 @@
         0,
         0
       ],
-      "connectorSlotCount": 4,
+      "connectorSides": [
+        "NORTH",
+        "EAST",
+        "SOUTH",
+        "WEST"
+      ],
       "unitLimitPerArea": [
         3,
         3,
@@ -515,7 +536,10 @@
         0,
         0
       ],
-      "connectorSlotCount": 2,
+      "connectorSides": [
+        "NORTH",
+        "SOUTH"
+      ],
       "unitLimitPerArea": [
         3,
         4,
@@ -532,7 +556,12 @@
         0,
         1
       ],
-      "connectorSlotCount": 4,
+      "connectorSides": [
+        "NORTH",
+        "EAST",
+        "SOUTH",
+        "WEST"
+      ],
       "unitLimitPerArea": [
         4,
         2,
@@ -549,7 +578,11 @@
         0,
         0
       ],
-      "connectorSlotCount": 3,
+      "connectorSides": [
+        "NORTH",
+        "SOUTH",
+        "WEST"
+      ],
       "unitLimitPerArea": [
         4,
         4,
@@ -565,7 +598,11 @@
         0,
         0
       ],
-      "connectorSlotCount": 3,
+      "connectorSides": [
+        "NORTH",
+        "SOUTH",
+        "WEST"
+      ],
       "unitLimitPerArea": [
         3,
         4,
@@ -582,7 +619,12 @@
         0,
         2
       ],
-      "connectorSlotCount": 4,
+      "connectorSides": [
+        "NORTH",
+        "EAST",
+        "SOUTH",
+        "WEST"
+      ],
       "unitLimitPerArea": [
         2,
         4,
@@ -598,7 +640,11 @@
         2,
         0
       ],
-      "connectorSlotCount": 3,
+      "connectorSides": [
+        "EAST",
+        "SOUTH",
+        "WEST"
+      ],
       "unitLimitPerArea": [
         3,
         4

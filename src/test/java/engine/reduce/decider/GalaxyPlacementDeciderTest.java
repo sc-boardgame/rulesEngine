@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import engine.catalog.Catalog;
 import engine.catalog.CatalogFixtures;
+import engine.catalog.Side;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
@@ -22,7 +23,6 @@ import engine.state.ResourceCardId;
 import engine.state.RouteEndpoint;
 import engine.state.RouteId;
 import engine.state.SetupStep;
-import engine.state.Side;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -30,13 +30,18 @@ import org.junit.jupiter.api.Test;
 import org.pcollections.HashTreePSet;
 
 /**
- * {@code GAL-BG-030}…{@code 080}/{@code 130} (M6.5, docs/plans/m6-setup-galaxy-plan.md): two-round
- * planet + base placement, forced routes, and the automatic Resource-card claim. Fixtures are
- * built directly with {@link GameStateBuilder} (unlike {@code SetupDeciderTest}'s M6.3/M6.4 own
- * fully-bootstrapped convention) since exercising deep galaxy-graph shapes — multi-neighbor forced
- * routes, insufficient connector slots — needs precise, hand-placed geometry that would be
- * impractical to reach by replaying a real command log every time; {@code SetupDeciderTest} itself
- * gets a genuinely end-to-end 2-player run through both rounds.
+ * {@code GAL-BG-030}…{@code 080}/{@code 130} (M6.5, docs/plans/m6-setup-galaxy-plan.md; connector-
+ * side modeling corrected post-M6.5): two-round planet + base placement, forced routes, and the
+ * automatic Resource-card claim. Fixtures are built directly with {@link GameStateBuilder} (unlike
+ * {@code SetupDeciderTest}'s M6.3/M6.4 own fully-bootstrapped convention) since exercising deep
+ * galaxy-graph shapes — multi-neighbor forced routes, unprinted connector sides — needs precise,
+ * hand-placed geometry that would be impractical to reach by replaying a real command log every
+ * time; {@code SetupDeciderTest} itself gets a genuinely end-to-end 2-player run through both
+ * rounds. Every already-placed planet in these fixtures uses {@link GameStateBuilder}'s default
+ * {@code Side.NORTH} orientation, so its *effective* (rotated) connector sides equal its raw
+ * catalog {@code PlanetDef#connectorSides} directly — geometry below is built against those real
+ * per-planet sides (e.g. {@code ABADDON} only ever has {@code EAST}/{@code WEST} open, never
+ * {@code NORTH}/{@code SOUTH}).
  */
 class GalaxyPlacementDeciderTest {
 
@@ -73,7 +78,7 @@ class GalaxyPlacementDeciderTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(
-                        new Event.PlanetPlaced(PLAYER_1, ABADDON),
+                        new Event.PlanetPlaced(PLAYER_1, ABADDON, Side.NORTH),
                         new Event.BaseDecisionPending(PLAYER_1, ABADDON)),
                 decided.events());
     }
@@ -110,7 +115,7 @@ class GalaxyPlacementDeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PlacePlanet(
-                PLAYER_1, ABADDON, Optional.of(new Command.PlacePlanet.Attachment(HELIOS, Side.NORTH))));
+                PLAYER_1, ABADDON, Optional.of(new Command.PlacePlanet.Attachment(HELIOS, Side.NORTH, Side.EAST))));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.AttachmentRequired(RuleId.GAL_BG_050), refused.rejection());
@@ -192,23 +197,23 @@ class GalaxyPlacementDeciderTest {
                 .firstPlayer(PLAYER_1)
                 .turnOrder(PLAYER_1, PLAYER_2)
                 .stack(new Frame.SetupFrame(SetupStep.PLACE_PLANETS_ROUND_1))
-                .planet(ABADDON, 2)
+                .planet(ABADDON, 2) // printed {EAST, WEST} only
                 .base(new BaseId(PLAYER_1, 0), ABADDON, 0)
                 .planetInHand(HELIOS, 4, PLAYER_2)
                 .planetInHand(TORUS, 4, PLAYER_2)
                 .build();
 
-        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PlacePlanet(
-                PLAYER_2, HELIOS, Optional.of(new Command.PlacePlanet.Attachment(ABADDON, Side.NORTH))));
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PlacePlanet(PLAYER_2, HELIOS,
+                Optional.of(new Command.PlacePlanet.Attachment(ABADDON, Side.EAST, Side.WEST))));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(
-                        new Event.PlanetPlaced(PLAYER_2, HELIOS),
+                        new Event.PlanetPlaced(PLAYER_2, HELIOS, Side.NORTH),
                         new Event.NavigationRouteCreated(
                                 new RouteId(0),
-                                new RouteEndpoint(ABADDON, Side.NORTH),
-                                new RouteEndpoint(HELIOS, Side.SOUTH)),
+                                new RouteEndpoint(ABADDON, Side.EAST),
+                                new RouteEndpoint(HELIOS, Side.WEST)),
                         new Event.BaseDecisionPending(PLAYER_2, HELIOS)),
                 decided.events());
     }
@@ -225,11 +230,51 @@ class GalaxyPlacementDeciderTest {
                 .planetInHand(TORUS, 4, PLAYER_2)
                 .build();
 
-        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PlacePlanet(
-                PLAYER_2, HELIOS, Optional.of(new Command.PlacePlanet.Attachment(TORUS, Side.NORTH))));
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PlacePlanet(PLAYER_2, HELIOS,
+                Optional.of(new Command.PlacePlanet.Attachment(TORUS, Side.NORTH, Side.WEST))));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.PlanetNotYetPlaced(TORUS, RuleId.GAL_BG_050), refused.rejection());
+    }
+
+    @Test
+    void anExistingPlanetsUnprintedSideIsRefused() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(PLAYER_1)
+                .turnOrder(PLAYER_1, PLAYER_2)
+                .stack(new Frame.SetupFrame(SetupStep.PLACE_PLANETS_ROUND_1))
+                .planet(ABADDON, 2) // printed {EAST, WEST} — no NORTH at all
+                .base(new BaseId(PLAYER_1, 0), ABADDON, 0)
+                .planetInHand(HELIOS, 4, PLAYER_2)
+                .planetInHand(TORUS, 4, PLAYER_2)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PlacePlanet(PLAYER_2, HELIOS,
+                Optional.of(new Command.PlacePlanet.Attachment(ABADDON, Side.NORTH, Side.WEST))));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.ConnectorSideNotPrinted(ABADDON, Side.NORTH, RuleId.GAL_BG_050), refused.rejection());
+    }
+
+    @Test
+    void aNewPlanetsUnprintedSideIsRefused() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(PLAYER_1)
+                .turnOrder(PLAYER_1, PLAYER_2)
+                .stack(new Frame.SetupFrame(SetupStep.PLACE_PLANETS_ROUND_1))
+                .planet(ABADDON, 2) // printed {EAST, WEST}
+                .base(new BaseId(PLAYER_1, 0), ABADDON, 0)
+                .planetInHand(BHEKAR_RO, 3, PLAYER_2) // printed {NORTH, SOUTH} — no EAST at all
+                .planetInHand(PRIDEWATER, 3, PLAYER_2)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PlacePlanet(PLAYER_2, BHEKAR_RO,
+                Optional.of(new Command.PlacePlanet.Attachment(ABADDON, Side.EAST, Side.EAST))));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.ConnectorSideNotPrinted(BHEKAR_RO, Side.EAST, RuleId.GAL_BG_050), refused.rejection());
     }
 
     @Test
@@ -238,20 +283,20 @@ class GalaxyPlacementDeciderTest {
                 .firstPlayer(PLAYER_1)
                 .turnOrder(PLAYER_1, PLAYER_2)
                 .stack(new Frame.SetupFrame(SetupStep.PLACE_PLANETS_ROUND_1))
-                .planet(ABADDON, 2)
-                .planet(ANTIGA_PRIME, 3)
-                .route(new RouteId(0), new RouteEndpoint(ABADDON, Side.NORTH), new RouteEndpoint(ANTIGA_PRIME, Side.SOUTH))
+                .planet(ABADDON, 2) // printed {EAST, WEST}
+                .planet(ANTIGA_PRIME, 3) // printed {NORTH, SOUTH, WEST}
+                .route(new RouteId(0), new RouteEndpoint(ABADDON, Side.EAST), new RouteEndpoint(ANTIGA_PRIME, Side.WEST))
                 .base(new BaseId(PLAYER_1, 0), ABADDON, 0)
                 .planetInHand(HELIOS, 4, PLAYER_2)
                 .planetInHand(TORUS, 4, PLAYER_2)
                 .build();
 
-        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PlacePlanet(
-                PLAYER_2, HELIOS, Optional.of(new Command.PlacePlanet.Attachment(ABADDON, Side.NORTH))));
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PlacePlanet(PLAYER_2, HELIOS,
+                Optional.of(new Command.PlacePlanet.Attachment(ABADDON, Side.EAST, Side.WEST))));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(
-                new Rejection.ConnectorSideOccupied(ABADDON, Side.NORTH, RuleId.GAL_BG_050), refused.rejection());
+                new Rejection.ConnectorSideOccupied(ABADDON, Side.EAST, RuleId.GAL_BG_050), refused.rejection());
     }
 
     @Test
@@ -260,10 +305,12 @@ class GalaxyPlacementDeciderTest {
                 .firstPlayer(PLAYER_1)
                 .turnOrder(PLAYER_1, PLAYER_2)
                 .stack(new Frame.SetupFrame(SetupStep.PLACE_PLANETS_ROUND_1))
-                .planet(ABADDON, 2) // (0,0)
-                .planet(ANTIGA_PRIME, 3) // (0,1) via ABADDON.NORTH
+                .planet(ABADDON, 2) // (0,0) — anchor
+                .planet(ANTIGA_PRIME, 3) // (0,1) via ABADDON.NORTH... not printed, but background
                 .planet(HELIOS, 4) // (1,1) via ANTIGA_PRIME.EAST
                 .planet(TORUS, 4) // (1,0) via ABADDON.EAST
+                // Background routes only feed derivePositions/usedSides — decide never re-validates
+                // an already-placed route's own printed sides, only the attachment under test.
                 .route(new RouteId(0), new RouteEndpoint(ABADDON, Side.NORTH), new RouteEndpoint(ANTIGA_PRIME, Side.SOUTH))
                 .route(new RouteId(1), new RouteEndpoint(ANTIGA_PRIME, Side.EAST), new RouteEndpoint(HELIOS, Side.WEST))
                 .route(new RouteId(2), new RouteEndpoint(ABADDON, Side.EAST), new RouteEndpoint(TORUS, Side.WEST))
@@ -273,8 +320,8 @@ class GalaxyPlacementDeciderTest {
                 .build();
 
         // HELIOS's own SOUTH side is open; HELIOS + SOUTH targets (1,0), already TORUS's spot.
-        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PlacePlanet(
-                PLAYER_2, BHEKAR_RO, Optional.of(new Command.PlacePlanet.Attachment(HELIOS, Side.SOUTH))));
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PlacePlanet(PLAYER_2, BHEKAR_RO,
+                Optional.of(new Command.PlacePlanet.Attachment(HELIOS, Side.SOUTH, Side.NORTH))));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.TargetPositionOccupied(RuleId.GAL_BG_050), refused.rejection());
@@ -288,62 +335,95 @@ class GalaxyPlacementDeciderTest {
                 .firstPlayer(PLAYER_1)
                 .turnOrder(PLAYER_1, PLAYER_2)
                 .stack(new Frame.SetupFrame(SetupStep.PLACE_PLANETS_ROUND_1))
-                .planet(ABADDON, 2) // (0,0)
-                .planet(ANTIGA_PRIME, 3) // (0,1)
-                .planet(HELIOS, 4) // (1,1) — north of the new target (1,0)
-                .route(new RouteId(0), new RouteEndpoint(ABADDON, Side.NORTH), new RouteEndpoint(ANTIGA_PRIME, Side.SOUTH))
-                .route(new RouteId(1), new RouteEndpoint(ANTIGA_PRIME, Side.EAST), new RouteEndpoint(HELIOS, Side.WEST))
-                .base(new BaseId(PLAYER_1, 0), ABADDON, 0)
+                .planet(ANTIGA_PRIME, 3) // (0,0) — BFS anchor (lowest name)
+                .planet(CHAU_SARA, 3) // (0,-1) via ANTIGA_PRIME.SOUTH
+                .planet(HELIOS, 4) // (-1,-1) — south of the new target (-1,0)
+                .route(new RouteId(0), new RouteEndpoint(ANTIGA_PRIME, Side.SOUTH), new RouteEndpoint(CHAU_SARA, Side.NORTH))
+                .route(new RouteId(1), new RouteEndpoint(CHAU_SARA, Side.WEST), new RouteEndpoint(HELIOS, Side.EAST))
+                .base(new BaseId(PLAYER_1, 0), ANTIGA_PRIME, 0)
                 .planetInHand(TORUS, 4, PLAYER_2)
                 .planetInHand(BHEKAR_RO, 3, PLAYER_2)
                 .build();
 
-        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PlacePlanet(
-                PLAYER_2, TORUS, Optional.of(new Command.PlacePlanet.Attachment(ABADDON, Side.EAST))));
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PlacePlanet(PLAYER_2, TORUS,
+                Optional.of(new Command.PlacePlanet.Attachment(ANTIGA_PRIME, Side.WEST, Side.EAST))));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(
-                        new Event.PlanetPlaced(PLAYER_2, TORUS),
+                        new Event.PlanetPlaced(PLAYER_2, TORUS, Side.NORTH),
                         new Event.NavigationRouteCreated(
                                 new RouteId(2),
-                                new RouteEndpoint(ABADDON, Side.EAST),
-                                new RouteEndpoint(TORUS, Side.WEST)),
+                                new RouteEndpoint(ANTIGA_PRIME, Side.WEST),
+                                new RouteEndpoint(TORUS, Side.EAST)),
                         new Event.NavigationRouteCreated(
                                 new RouteId(3),
-                                new RouteEndpoint(HELIOS, Side.SOUTH),
-                                new RouteEndpoint(TORUS, Side.NORTH)),
+                                new RouteEndpoint(HELIOS, Side.NORTH),
+                                new RouteEndpoint(TORUS, Side.SOUTH)),
                         new Event.BaseDecisionPending(PLAYER_2, TORUS)),
                 decided.events());
     }
 
+    /**
+     * The rotation-matters scenario ({@code GAL-BG-050}'s "any position/orientation"): the same
+     * target position, reached via the same intentional anchor, produces two different sets of
+     * forced connections depending only on which of the new planet's own printed connectors the
+     * player names as the anchor — proving orientation is a real choice, and that a forced
+     * connection never fires unless the new planet's own rotated layout actually has a connector
+     * facing that neighbor (the M6.5 bug this correction fixes: the old code tried all four
+     * compass sides unconditionally).
+     */
     @Test
-    void insufficientConnectorSlotsForTheAnchorPlusForcedRoutesIsRefused() {
+    void theNewPlanetsChosenPrintedAnchorSideDeterminesWhichForcedConnectionsOccur() {
         GameState state = new GameStateBuilder()
                 .firstPlayer(PLAYER_1)
                 .turnOrder(PLAYER_1, PLAYER_2)
                 .stack(new Frame.SetupFrame(SetupStep.PLACE_PLANETS_ROUND_1))
-                .planet(ABADDON, 2) // (0,0)
-                .planet(ANTIGA_PRIME, 3) // (0,1)
-                .planet(HELIOS, 4) // (1,1) — north of target
-                .planet(BHEKAR_RO, 3) // (0,-1)
-                .planet(TORUS, 4) // (1,-1) — south of target
-                .route(new RouteId(0), new RouteEndpoint(ABADDON, Side.NORTH), new RouteEndpoint(ANTIGA_PRIME, Side.SOUTH))
-                .route(new RouteId(1), new RouteEndpoint(ANTIGA_PRIME, Side.EAST), new RouteEndpoint(HELIOS, Side.WEST))
-                .route(new RouteId(2), new RouteEndpoint(ABADDON, Side.SOUTH), new RouteEndpoint(BHEKAR_RO, Side.NORTH))
-                .route(new RouteId(3), new RouteEndpoint(BHEKAR_RO, Side.EAST), new RouteEndpoint(TORUS, Side.WEST))
-                .base(new BaseId(PLAYER_1, 0), ABADDON, 0)
-                .planetInHand(CHAU_SARA, 3, PLAYER_2) // connectorSlotCount 2 (CatalogFixtures)
+                .planet(ANTIGA_PRIME, 3) // (0,0) — BFS anchor (lowest name)
+                .planet(HELIOS, 4) // (-1,0) via ANTIGA_PRIME.WEST
+                .planet(TORUS, 4) // (0,-1) via ANTIGA_PRIME.SOUTH — ends up east of the new target
+                .route(new RouteId(0), new RouteEndpoint(HELIOS, Side.EAST), new RouteEndpoint(ANTIGA_PRIME, Side.WEST))
+                .route(new RouteId(1), new RouteEndpoint(ANTIGA_PRIME, Side.SOUTH), new RouteEndpoint(TORUS, Side.NORTH))
+                .base(new BaseId(PLAYER_1, 0), ANTIGA_PRIME, 0)
+                .planetInHand(CHAU_SARA, 3, PLAYER_2) // printed {NORTH, WEST}
                 .planetInHand(PRIDEWATER, 3, PLAYER_2)
                 .build();
 
-        // Target east of ABADDON, (1,0): forced to HELIOS (north) and TORUS (south) both — needs
-        // 1 (anchor) + 2 (forced) = 3 slots, exceeding CHAU_SARA's printed connectorSlotCount (2).
-        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PlacePlanet(
-                PLAYER_2, CHAU_SARA, Optional.of(new Command.PlacePlanet.Attachment(ABADDON, Side.EAST))));
+        // Choice 1: CHAU_SARA's printed NORTH anchors to HELIOS.SOUTH -> identity rotation -> its
+        // other printed connector (WEST) stays WEST, which doesn't face TORUS (east of the
+        // target) -> no forced connection, even though TORUS sits right there.
+        DecideOutcome noForce = Decider.decide(state, CATALOG, new Command.PlacePlanet(PLAYER_2, CHAU_SARA,
+                Optional.of(new Command.PlacePlanet.Attachment(HELIOS, Side.SOUTH, Side.NORTH))));
+        DecideOutcome.Decided noForceDecided = assertInstanceOf(DecideOutcome.Decided.class, noForce);
+        assertEquals(
+                List.of(
+                        new Event.PlanetPlaced(PLAYER_2, CHAU_SARA, Side.NORTH),
+                        new Event.NavigationRouteCreated(
+                                new RouteId(2),
+                                new RouteEndpoint(HELIOS, Side.SOUTH),
+                                new RouteEndpoint(CHAU_SARA, Side.NORTH)),
+                        new Event.BaseDecisionPending(PLAYER_2, CHAU_SARA)),
+                noForceDecided.events());
 
-        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
-        assertEquals(new Rejection.InsufficientConnectorSlots(CHAU_SARA, 3, 2, RuleId.GAL_BG_050), refused.rejection());
+        // Choice 2: CHAU_SARA's printed WEST anchors to HELIOS.SOUTH instead -> a real rotation ->
+        // its other printed connector (NORTH) now faces EAST -> TORUS sits there with an open
+        // reciprocal (WEST) -> the extra route is forced.
+        DecideOutcome forced = Decider.decide(state, CATALOG, new Command.PlacePlanet(PLAYER_2, CHAU_SARA,
+                Optional.of(new Command.PlacePlanet.Attachment(HELIOS, Side.SOUTH, Side.WEST))));
+        DecideOutcome.Decided forcedDecided = assertInstanceOf(DecideOutcome.Decided.class, forced);
+        assertEquals(
+                List.of(
+                        new Event.PlanetPlaced(PLAYER_2, CHAU_SARA, Side.EAST),
+                        new Event.NavigationRouteCreated(
+                                new RouteId(2),
+                                new RouteEndpoint(HELIOS, Side.SOUTH),
+                                new RouteEndpoint(CHAU_SARA, Side.NORTH)),
+                        new Event.NavigationRouteCreated(
+                                new RouteId(3),
+                                new RouteEndpoint(TORUS, Side.WEST),
+                                new RouteEndpoint(CHAU_SARA, Side.EAST)),
+                        new Event.BaseDecisionPending(PLAYER_2, CHAU_SARA)),
+                forcedDecided.events());
     }
 
     // -- GAL-BG-070: round 2 reversed turn order --
@@ -504,15 +584,15 @@ class GalaxyPlacementDeciderTest {
                 .firstPlayer(PLAYER_1)
                 .turnOrder(PLAYER_1, PLAYER_2)
                 .stack(new Frame.SetupFrame(SetupStep.PLACE_PLANETS_ROUND_2))
-                .planet(ABADDON, 2)
+                .planet(ABADDON, 2) // printed {EAST, WEST}
                 .base(new BaseId(PLAYER_1, 0), ABADDON, 0)
-                .planetInHand(ANTIGA_PRIME, 3, PLAYER_1)
+                .planetInHand(ANTIGA_PRIME, 3, PLAYER_1) // printed {NORTH, SOUTH, WEST}
                 // PLAYER_2 already finished round 2 entirely (nothing left in hand), so PLAYER_1
                 // — still holding his own round-2 planet — is next in reverseSeatingOrder.
                 .build();
 
-        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PlacePlanet(
-                PLAYER_1, ANTIGA_PRIME, Optional.of(new Command.PlacePlanet.Attachment(ABADDON, Side.NORTH))));
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PlacePlanet(PLAYER_1, ANTIGA_PRIME,
+                Optional.of(new Command.PlacePlanet.Attachment(ABADDON, Side.EAST, Side.WEST))));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertTrue(

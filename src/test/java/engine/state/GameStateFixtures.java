@@ -2,6 +2,7 @@ package engine.state;
 
 import engine.catalog.CatalogFixtures;
 import engine.catalog.Faction;
+import engine.catalog.Side;
 import engine.event.Event;
 import engine.query.RoundQuery;
 import engine.reduce.applier.Applier;

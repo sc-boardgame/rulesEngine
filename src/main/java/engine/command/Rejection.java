@@ -14,7 +14,7 @@ import engine.state.PlayerId;
 import engine.state.ResourceCardId;
 import engine.state.RouteId;
 import engine.state.SetupStep;
-import engine.state.Side;
+import engine.catalog.Side;
 import engine.state.TransportId;
 import engine.state.UnitId;
 
@@ -308,12 +308,17 @@ public sealed interface Rejection {
     }
 
     /**
-     * {@code Command.PlacePlanet}'s new planet would need more open connector slots than its
-     * printed {@code engine.catalog.PlanetDef#connectorSlotCount} allows, once the intentional
-     * anchor and every {@code RuleId.GAL_BG_060} forced extra route are counted together
-     * ({@code needed > available}).
+     * {@code Command.PlacePlanet} named a {@code side} of {@code planet} that has no printed
+     * navigation-route connector there at all ({@code RuleId.GAL_BG_050}) — either {@code
+     * existingSide} isn't in the existing planet's own rotated {@code
+     * engine.catalog.PlanetDef#connectorSides}, or {@code newPlanetPrintedSide} isn't a member of
+     * the new planet's raw (pre-rotation) {@code connectorSides} at all. Distinct from {@link
+     * ConnectorSideOccupied}: this is "no connector was ever printed here," not "a connector is
+     * printed here but another route already uses it." Replaces the pre-correction {@code
+     * InsufficientConnectorSlots} — once every side is validated individually there's no leftover
+     * aggregate-count failure mode to report.
      */
-    record InsufficientConnectorSlots(PlanetId planet, int needed, int available, RuleId rule) implements Rejection {
+    record ConnectorSideNotPrinted(PlanetId planet, Side side, RuleId rule) implements Rejection {
     }
 
     /**

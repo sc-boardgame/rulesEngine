@@ -1,5 +1,6 @@
 package engine.state;
 
+import engine.catalog.Side;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -85,13 +86,18 @@ public final class GameStateBuilder {
         return this;
     }
 
-    /** {@code depletion} defaults every area to {@link Depletion#NONE}. */
+    /** {@code depletion} defaults every area to {@link Depletion#NONE}; {@code orientation} defaults to {@link Side#NORTH}. */
     public GameStateBuilder planet(PlanetId id, int areaCount) {
+        return planet(id, areaCount, Side.NORTH);
+    }
+
+    /** As {@link #planet(PlanetId, int)}, but with an explicit printed-layout {@code orientation}. */
+    public GameStateBuilder planet(PlanetId id, int areaCount, Side orientation) {
         PVector<Depletion> depletion = TreePVector.empty();
         for (int i = 0; i < areaCount; i++) {
             depletion = depletion.plus(Depletion.NONE);
         }
-        planets.put(id, new Planet(id, Optional.empty(), depletion));
+        planets.put(id, new Planet(id, Optional.empty(), depletion, Optional.of(orientation)));
         return this;
     }
 
@@ -101,14 +107,15 @@ public final class GameStateBuilder {
         for (int i = 0; i < areaCount; i++) {
             depletion = depletion.plus(Depletion.NONE);
         }
-        planets.put(id, new Planet(id, Optional.of(owner), depletion));
+        planets.put(id, new Planet(id, Optional.of(owner), depletion, Optional.empty()));
         return this;
     }
 
     /** Overrides one already-added planet's area to a non-default {@link Depletion} status. */
     public GameStateBuilder depleteArea(PlanetId id, int areaIndex, Depletion depletion) {
         Planet planet = planets.get(id);
-        planets.put(id, new Planet(planet.id(), planet.inPlayerHand(), planet.depletion().with(areaIndex, depletion)));
+        planets.put(id, new Planet(
+                planet.id(), planet.inPlayerHand(), planet.depletion().with(areaIndex, depletion), planet.orientation()));
         return this;
     }
 

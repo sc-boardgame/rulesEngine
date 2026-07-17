@@ -8,6 +8,7 @@ import engine.state.OrderType;
 import engine.state.PlanetId;
 import engine.state.ResourceCardId;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -208,28 +209,43 @@ public final class CatalogFixtures {
     }
 
     /**
-     * The real base-game galaxy's 12 non-homeworld planet tiles (M6.1/M6.10), transcribed from
-     * {@code docs/data/planets.csv} — supplied by the user rather than reconstructed from memory
-     * (docs/plans/m6-setup-galaxy-plan.md's Decision 2): printed name, area count, per-area
-     * conquest-point value, total open connector-slot count ({@code north+east+south+west}), and
-     * per-area unit limit. Real per-area resource types/capacities are captured separately
-     * ({@link #resourceCards()}) since they key off {@link engine.state.ResourceCardId} rather
-     * than living on {@link PlanetDef} itself.
+     * The real base-game galaxy's 12 non-homeworld planet tiles (M6.1/M6.10, per-side connector
+     * data corrected post-M6.5), transcribed from {@code docs/data/planets.csv} — supplied by the
+     * user rather than reconstructed from memory (docs/plans/m6-setup-galaxy-plan.md's Decision
+     * 2): printed name, area count, per-area conquest-point value, the printed set of connector
+     * sides (the CSV's {@code north}/{@code east}/{@code south}/{@code west} boolean columns, kept
+     * as a genuine per-side layout rather than summed into a bare count — {@code GAL-BG-050}'s
+     * "any position/orientation" makes which specific sides are printed load-bearing, not just how
+     * many), and per-area unit limit. Real per-area resource types/capacities are captured
+     * separately ({@link #resourceCards()}) since they key off {@link engine.state.ResourceCardId}
+     * rather than living on {@link PlanetDef} itself.
      */
     private static Map<PlanetDefId, PlanetDef> planets() {
         return Map.ofEntries(
-                Map.entry(ABADDON, new PlanetDef(ABADDON, "Abaddon", 2, List.of(0, 1), 2, List.of(3, 4))),
-                Map.entry(ANTIGA_PRIME, new PlanetDef(ANTIGA_PRIME, "Antiga Prime", 3, List.of(0, 1, 0), 3, List.of(3, 4, 3))),
-                Map.entry(BHEKAR_RO, new PlanetDef(BHEKAR_RO, "Bhekar Ro", 3, List.of(0, 0, 0), 2, List.of(3, 4, 3))),
-                Map.entry(BRAKEN, new PlanetDef(BRAKEN, "Braken", 3, List.of(1, 0, 0), 2, List.of(4, 3, 2))),
-                Map.entry(CHAU_SARA, new PlanetDef(CHAU_SARA, "Chau Sara", 3, List.of(1, 0, 0), 2, List.of(3, 4, 3))),
-                Map.entry(DYLAR_IV, new PlanetDef(DYLAR_IV, "Dylar IV", 4, List.of(1, 0, 0, 0), 4, List.of(3, 3, 3, 2))),
-                Map.entry(HALCYON, new PlanetDef(HALCYON, "Halcyon", 3, List.of(1, 0, 0), 2, List.of(3, 4, 3))),
-                Map.entry(HELIOS, new PlanetDef(HELIOS, "Helios", 4, List.of(0, 1, 0, 1), 4, List.of(4, 2, 3, 2))),
-                Map.entry(PRIDEWATER, new PlanetDef(PRIDEWATER, "Pridewater", 3, List.of(0, 0, 0), 3, List.of(4, 4, 3))),
-                Map.entry(TARSONIS, new PlanetDef(TARSONIS, "Tarsonis", 3, List.of(1, 0, 0), 3, List.of(3, 4, 3))),
-                Map.entry(TORUS, new PlanetDef(TORUS, "Torus", 4, List.of(0, 0, 0, 2), 4, List.of(2, 4, 2, 2))),
-                Map.entry(VYCTOR_V, new PlanetDef(VYCTOR_V, "Vyctor V", 2, List.of(2, 0), 3, List.of(3, 4)))
+                Map.entry(ABADDON, new PlanetDef(ABADDON, "Abaddon", 2, List.of(0, 1),
+                        EnumSet.of(Side.EAST, Side.WEST), List.of(3, 4))),
+                Map.entry(ANTIGA_PRIME, new PlanetDef(ANTIGA_PRIME, "Antiga Prime", 3, List.of(0, 1, 0),
+                        EnumSet.of(Side.NORTH, Side.SOUTH, Side.WEST), List.of(3, 4, 3))),
+                Map.entry(BHEKAR_RO, new PlanetDef(BHEKAR_RO, "Bhekar Ro", 3, List.of(0, 0, 0),
+                        EnumSet.of(Side.NORTH, Side.SOUTH), List.of(3, 4, 3))),
+                Map.entry(BRAKEN, new PlanetDef(BRAKEN, "Braken", 3, List.of(1, 0, 0),
+                        EnumSet.of(Side.NORTH, Side.EAST), List.of(4, 3, 2))),
+                Map.entry(CHAU_SARA, new PlanetDef(CHAU_SARA, "Chau Sara", 3, List.of(1, 0, 0),
+                        EnumSet.of(Side.NORTH, Side.WEST), List.of(3, 4, 3))),
+                Map.entry(DYLAR_IV, new PlanetDef(DYLAR_IV, "Dylar IV", 4, List.of(1, 0, 0, 0),
+                        EnumSet.of(Side.NORTH, Side.EAST, Side.SOUTH, Side.WEST), List.of(3, 3, 3, 2))),
+                Map.entry(HALCYON, new PlanetDef(HALCYON, "Halcyon", 3, List.of(1, 0, 0),
+                        EnumSet.of(Side.NORTH, Side.SOUTH), List.of(3, 4, 3))),
+                Map.entry(HELIOS, new PlanetDef(HELIOS, "Helios", 4, List.of(0, 1, 0, 1),
+                        EnumSet.of(Side.NORTH, Side.EAST, Side.SOUTH, Side.WEST), List.of(4, 2, 3, 2))),
+                Map.entry(PRIDEWATER, new PlanetDef(PRIDEWATER, "Pridewater", 3, List.of(0, 0, 0),
+                        EnumSet.of(Side.NORTH, Side.SOUTH, Side.WEST), List.of(4, 4, 3))),
+                Map.entry(TARSONIS, new PlanetDef(TARSONIS, "Tarsonis", 3, List.of(1, 0, 0),
+                        EnumSet.of(Side.NORTH, Side.SOUTH, Side.WEST), List.of(3, 4, 3))),
+                Map.entry(TORUS, new PlanetDef(TORUS, "Torus", 4, List.of(0, 0, 0, 2),
+                        EnumSet.of(Side.NORTH, Side.EAST, Side.SOUTH, Side.WEST), List.of(2, 4, 2, 2))),
+                Map.entry(VYCTOR_V, new PlanetDef(VYCTOR_V, "Vyctor V", 2, List.of(2, 0),
+                        EnumSet.of(Side.EAST, Side.SOUTH, Side.WEST), List.of(3, 4)))
         );
     }
 

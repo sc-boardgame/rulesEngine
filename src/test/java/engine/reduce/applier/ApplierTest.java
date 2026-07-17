@@ -42,7 +42,7 @@ import engine.state.Rng;
 import engine.state.RouteEndpoint;
 import engine.state.RouteId;
 import engine.state.SetupStep;
-import engine.state.Side;
+import engine.catalog.Side;
 import engine.state.Transport;
 import engine.state.TransportId;
 import engine.state.Unit;
@@ -946,9 +946,12 @@ class ApplierTest {
     private static final PlanetId ABADDON = new PlanetId("abaddon");
     private static final PlanetId ANTIGA_PRIME = new PlanetId("antiga_prime");
 
-    /** {@code RuleId.GAL_BG_030}/{@code 040}/{@code 070}: clears {@code Planet.inPlayerHand} back to empty. */
+    /**
+     * {@code RuleId.GAL_BG_030}/{@code 040}/{@code 070}: clears {@code Planet.inPlayerHand} back
+     * to empty and installs {@code event.orientation()} (post-M6.5 connector-side correction).
+     */
     @Test
-    void planetPlacedClearsInPlayerHand() {
+    void planetPlacedClearsInPlayerHandAndInstallsOrientation() {
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
@@ -956,9 +959,10 @@ class ApplierTest {
                 .planetInHand(ABADDON, 2, GameStateFixtures.KERRIGAN)
                 .build();
 
-        GameState next = Applier.apply(state, new Event.PlanetPlaced(GameStateFixtures.KERRIGAN, ABADDON));
+        GameState next = Applier.apply(state, new Event.PlanetPlaced(GameStateFixtures.KERRIGAN, ABADDON, Side.EAST));
 
         assertEquals(Optional.empty(), next.planets().get(ABADDON).inPlayerHand());
+        assertEquals(Optional.of(Side.EAST), next.planets().get(ABADDON).orientation());
     }
 
     /** {@code RuleId.GAL_BG_050}/{@code 060}: installs a fresh {@code NavigationRoute.NormalRoute}. */

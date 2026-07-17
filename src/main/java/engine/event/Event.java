@@ -4,6 +4,7 @@ import engine.catalog.BuildingDefId;
 import engine.catalog.Faction;
 import engine.catalog.ModuleDefId;
 import engine.catalog.PlanetDefId;
+import engine.catalog.Side;
 import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.state.BaseId;
 import engine.state.BuildStep;
@@ -663,14 +664,21 @@ public sealed interface Event {
      * {@code RuleId.GAL_BG_030}/{@code RuleId.GAL_BG_040}/{@code RuleId.GAL_BG_070}: {@code
      * player} placed {@code planet} on the table via {@code Command.PlacePlanet} — the very first
      * placement of the game (round 1's center planet) or a later one (either round). {@code
-     * Applier} clears {@code planet}'s {@code Planet.inPlayerHand} back to empty — a placed planet
-     * belongs to no one, the same "never minted/owned beyond what's real" discipline every other
-     * Setup entity already follows. Always the leading event of the command's own result; zero or
-     * more {@link NavigationRouteCreated} follow in the same command (none only for the game's
-     * very first placement, which has nothing yet to connect to). The view projector treats this
-     * as fully public — physically placing a planet tile on the table is an open act.
+     * orientation} (added post-M6.5's connector-side correction) is how far {@code planet}'s
+     * printed reference layout has been rotated onto the galaxy's compass frame — {@code decide}
+     * always computes it (a fixed {@code Side.NORTH} for the very first placement, since nothing
+     * yet constrains it; otherwise derived from {@code Command.PlacePlanet.Attachment
+     * #newPlanetPrintedSide} via {@code engine.query.GalaxyPlacementQuery#orientationFor}) — never
+     * re-derived by {@code Applier}, which only installs it onto {@code Planet#orientation}.
+     * {@code Applier} also clears {@code planet}'s {@code Planet.inPlayerHand} back to empty — a
+     * placed planet belongs to no one, the same "never minted/owned beyond what's real" discipline
+     * every other Setup entity already follows. Always the leading event of the command's own
+     * result; zero or more {@link NavigationRouteCreated} follow in the same command (none only
+     * for the game's very first placement, which has nothing yet to connect to). The view
+     * projector treats this as fully public — physically placing and orienting a planet tile on
+     * the table is an open act.
      */
-    record PlanetPlaced(PlayerId player, PlanetId planet) implements Event {
+    record PlanetPlaced(PlayerId player, PlanetId planet, Side orientation) implements Event {
     }
 
     /**

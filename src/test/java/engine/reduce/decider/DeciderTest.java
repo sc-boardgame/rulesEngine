@@ -32,7 +32,7 @@ import engine.state.RegroupingStep;
 import engine.state.ResourceCardId;
 import engine.state.RouteEndpoint;
 import engine.state.RouteId;
-import engine.state.Side;
+import engine.catalog.Side;
 import engine.state.TransportId;
 import engine.state.UnitId;
 import engine.state.WorkerPool;

@@ -13,7 +13,7 @@ import engine.state.PlanetId;
 import engine.state.PlayerId;
 import engine.state.ResourceCardId;
 import engine.state.RouteId;
-import engine.state.Side;
+import engine.catalog.Side;
 import engine.state.TransportId;
 import engine.state.UnitId;
 import java.util.Map;
@@ -237,26 +237,36 @@ public sealed interface Command {
     }
 
     /**
-     * {@code GAL-BG-030}/{@code 040}/{@code 050}/{@code 060}/{@code 070} (M6.5): {@code player},
-     * whose turn it currently is ({@code engine.query.SetupQuery.currentPlanetPlacer} — seating
-     * order in round 1, reverse seating order in round 2, {@code RoundQuery.reverseSeatingOrder}),
-     * places one of his two still-in-hand planets, {@code planet}. {@code attachment} is {@code
-     * Optional.empty()} only for the very first placement of the game ({@code GAL-BG-030}'s
-     * center planet, pinned at the derived-position origin); every later placement must name one
-     * ({@code GAL-BG-050}), anchoring the new planet immediately in the direction of {@code
-     * existingSide} from {@code existingPlanet}'s own derived position ({@code
-     * engine.query.GalaxyPlacementQuery}) — the new planet's own reciprocal side is always the
-     * geometric opposite under the engine's fixed galaxy-wide direction-vector convention (
-     * {@code docs/plans/m6-setup-galaxy-plan.md}'s Finding 3), so it is derived, never a second
-     * player-chosen field (carrying it separately would duplicate a fact with no second source of
-     * truth). {@code decide} also auto-detects and folds {@code GAL-BG-060}'s forced extra routes
-     * to any other already-placed planet the resulting position happens to be grid-adjacent to —
-     * the player never names those.
+     * {@code GAL-BG-030}/{@code 040}/{@code 050}/{@code 060}/{@code 070} (M6.5, connector-side
+     * modeling corrected post-M6.5): {@code player}, whose turn it currently is ({@code
+     * engine.query.SetupQuery.currentPlanetPlacer} — seating order in round 1, reverse seating
+     * order in round 2, {@code RoundQuery.reverseSeatingOrder}), places one of his two still-in-
+     * hand planets, {@code planet}. {@code attachment} is {@code Optional.empty()} only for the
+     * very first placement of the game ({@code GAL-BG-030}'s center planet, pinned at the
+     * derived-position origin, given a fixed reference {@code orientation} since nothing yet
+     * constrains it); every later placement must name one ({@code GAL-BG-050}), anchoring the new
+     * planet immediately in the direction of {@code existingSide} from {@code existingPlanet}'s
+     * own derived position ({@code engine.query.GalaxyPlacementQuery}). The new planet's own
+     * reciprocal compass side is always the geometric opposite of {@code existingSide} under the
+     * engine's fixed galaxy-wide direction-vector convention, so it is derived, never a second
+     * field — but *which of the new planet's own printed connectors* ends up facing that
+     * direction is a genuine player choice ({@code newPlanetPrintedSide}, {@code GAL-BG-050}'s
+     * "any position/**orientation**"), since a planet's printed layout is a fixed pattern, not a
+     * fungible slot count: the rest of that layout rotates rigidly along with this choice,
+     * determining which of {@code GAL-BG-060}'s forced extra routes actually result. {@code
+     * decide} auto-detects and folds those forced routes to any other already-placed planet the
+     * resulting position happens to be grid-adjacent to (and whose own printed layout has a
+     * matching open connector) — the player never names those.
      */
     record PlacePlanet(PlayerId player, PlanetId planet, Optional<Attachment> attachment) implements Command {
 
-        /** Anchors {@code PlacePlanet}'s new planet to {@code existingSide} of {@code existingPlanet}. */
-        public record Attachment(PlanetId existingPlanet, Side existingSide) {
+        /**
+         * Anchors {@code PlacePlanet}'s new planet to {@code existingSide} (a compass side) of
+         * {@code existingPlanet}, using {@code newPlanetPrintedSide} — one of the new planet's own
+         * printed connectors (an {@code engine.catalog.PlanetDef#connectorSides} member, in the
+         * tile's own reference frame, before rotation) — as the connecting one.
+         */
+        public record Attachment(PlanetId existingPlanet, Side existingSide, Side newPlanetPrintedSide) {
         }
     }
 
