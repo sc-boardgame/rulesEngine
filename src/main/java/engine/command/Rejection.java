@@ -1,6 +1,7 @@
 package engine.command;
 
 import engine.catalog.Cost;
+import engine.catalog.Faction;
 import engine.rules.RuleId;
 import engine.state.BaseId;
 import engine.state.BuildStep;
@@ -12,6 +13,7 @@ import engine.state.PlanetId;
 import engine.state.PlayerId;
 import engine.state.ResourceCardId;
 import engine.state.RouteId;
+import engine.state.SetupStep;
 import engine.state.TransportId;
 import engine.state.UnitId;
 
@@ -246,5 +248,22 @@ public sealed interface Rejection {
      * hand ({@code RuleId.REGR_BG_180}: only cards actually held may be discarded).
      */
     record CardNotInHand(CardId card, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.ChooseFaction} was submitted while {@code Frame.SetupFrame} is open at a step
+     * ({@code actual}) other than {@code SetupStep.CHOOSE_FACTIONS} ({@code RuleId.SET_BG_020}) —
+     * mirrors {@link WrongBuildStep}'s shape: the phase is right (Setup), but not this step.
+     */
+    record WrongSetupStep(SetupStep actual, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.ChooseFaction} named a {@code faction} another player has already claimed this
+     * game ({@code RuleId.SET_BG_020}: "each player chooses... a faction," implicitly a distinct one
+     * per player, since he "takes all of that faction's components" — components already claimed by
+     * an earlier chooser cannot be taken again).
+     */
+    record FactionAlreadyClaimed(Faction faction, RuleId rule) implements Rejection {
     }
 }

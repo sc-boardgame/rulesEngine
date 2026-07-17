@@ -1,10 +1,16 @@
 package engine.reduce.applier;
 
 import engine.event.Event;
+import engine.state.BuildingType;
 import engine.state.Flow;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.Player;
+import engine.state.WorkerPool;
+import org.pcollections.HashTreePMap;
+import org.pcollections.HashTreePSet;
 import org.pcollections.PVector;
+import org.pcollections.TreePVector;
 
 /**
  * The Setup Phase's own state transitions ({@code SET-BG-*}/{@code GAL-BG-*}): at M6.2, just the
@@ -30,5 +36,48 @@ final class SetupApplier {
         PVector<Frame> stack = flow.stack();
         PVector<Frame> newStack = stack.with(0, new Frame.SetupFrame(event.step()));
         return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
+    }
+
+    /** {@code RuleId.SET_BG_010}: installs {@code event.player()} onto {@code Flow.firstPlayer}. */
+    static GameState applyFirstPlayerDetermined(GameState state, Event.FirstPlayerDetermined event) {
+        Flow flow = state.flow();
+        return Applier.withFlow(state, new Flow(flow.round(), event.player(), flow.turnOrder(), flow.stack()));
+    }
+
+    /**
+     * {@code RuleId.SET_BG_020}/{@code RuleId.BLG_BG_060}: creates {@code event.player()}'s {@code
+     * Player} entity for the first time — the game's very first {@code Player} entry for this seat
+     * (docs/plans/m6-setup-galaxy-plan.md's M6.2 bootstrap leaves every seat absent from {@code
+     * GameState.players()} until this fires) — with {@code event.faction()} and an otherwise-empty
+     * everything else, plus the starting level-1 building already installed on {@code
+     * BuildingType.FIRST} ({@code RuleId.BLG_BG_060}).
+     */
+    static GameState applyFactionChosen(GameState state, Event.FactionChosen event) {
+        Player player = new Player(
+                event.player(),
+                event.faction(),
+                0,
+                new WorkerPool(0, 0, HashTreePMap.empty()),
+                HashTreePMap.<BuildingType, Integer>empty().plus(BuildingType.FIRST, 1),
+                HashTreePMap.empty(),
+                TreePVector.empty(),
+                HashTreePSet.empty(),
+                HashTreePSet.empty(),
+                HashTreePSet.empty(),
+                HashTreePSet.empty(),
+                false);
+        return Applier.withPlayers(state, state.players().plus(event.player(), player));
+    }
+
+    /**
+     * {@code RuleId.SET_BG_050}/{@code RuleId.SET_BG_060}/{@code RuleId.SET_BG_070}: installs
+     * {@code event.deckOrder()} verbatim onto {@code GameState.eventDeck} — {@code decide} already
+     * shuffled/trimmed/stacked it, so this is a mechanical install, never a re-derivation. No
+     * {@code EventCard} entry is created for any card here, kept or removed alike — a card still in
+     * the deck (or never dealt in at all) has no footprint in {@code GameState.eventCards()} at
+     * all, per {@code EventCard}'s own contract.
+     */
+    static GameState applyEventDeckAssembled(GameState state, Event.EventDeckAssembled event) {
+        return Applier.withEventDeck(state, event.deckOrder());
     }
 }

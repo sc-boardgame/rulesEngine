@@ -111,6 +111,12 @@ public final class CatalogFixtures {
     /** {@code RuleId.PLAN_BG_010}: four orders per player per round, constant across BG/BW. */
     public static final int ORDERS_PER_ROUND = 4;
 
+    /** {@code RuleId.SET_BG_060} (M6.3): padding so Stage I/Stage II each total 25 cards — see {@link #eventCards()}. */
+    private static final int STAGE_ONE_AND_TWO_PADDING_COUNT = 24;
+
+    /** M6.3: padding so Stage III totals 10 cards — see {@link #eventCards()}. */
+    private static final int STAGE_THREE_PADDING_COUNT = 9;
+
     private CatalogFixtures() {
     }
 
@@ -336,17 +342,37 @@ public final class CatalogFixtures {
     }
 
     /**
-     * One illustrative card of each {@link EventCardKind}, real-shaped per M5.1's "Decisions
-     * locked in" #2 (docs/plans/m5-regrouping-plan.md) even though the effect text itself stays unmodeled
-     * until M8+. Stage is chosen so all three {@link Stage} values are exercised across the
-     * catalog's cards taken together, not because any one card's real printed stage is known yet.
+     * One illustrative card of each {@link EventCardKind} ({@link #EVENT_CARD_NORMAL}/{@link
+     * #EVENT_CARD_END_IS_NEAR}/{@link #EVENT_CARD_END_DRAWS_NEAR}), real-shaped per M5.1's
+     * "Decisions locked in" #2 (docs/plans/m5-regrouping-plan.md) even though the effect text
+     * itself stays unmodeled until M8+, plus M6.3's own padding: {@code SET-BG-060}'s per-player-
+     * count removal table takes up to 20 cards from the Stage I and Stage II groups each, so a
+     * catalog with only one card per stage can never exercise it — {@link
+     * #STAGE_ONE_AND_TWO_PADDING_COUNT} ordinary {@link EventCardKind#NORMAL} cards pad each of
+     * Stage I/II to 25 total and Stage III to 10, interim stub content (not real printed counts)
+     * sized only to make the removal math testable, pending M6.10's real per-stage composition.
      */
     private static Map<EventCardId, EventCardDef> eventCards() {
-        return Map.of(
-                EVENT_CARD_NORMAL, new EventCardDef("Normal Event", EventCardKind.NORMAL, Stage.I, false),
-                EVENT_CARD_END_IS_NEAR, new EventCardDef("The End is Near", EventCardKind.END_IS_NEAR, Stage.II, false),
-                EVENT_CARD_END_DRAWS_NEAR, new EventCardDef("The End Draws Near", EventCardKind.END_DRAWS_NEAR, Stage.III, false)
-        );
+        Map<EventCardId, EventCardDef> cards = new LinkedHashMap<>();
+        cards.put(EVENT_CARD_NORMAL, new EventCardDef("Normal Event", EventCardKind.NORMAL, Stage.I, false));
+        cards.put(EVENT_CARD_END_IS_NEAR,
+                new EventCardDef("The End is Near", EventCardKind.END_IS_NEAR, Stage.II, false));
+        cards.put(EVENT_CARD_END_DRAWS_NEAR,
+                new EventCardDef("The End Draws Near", EventCardKind.END_DRAWS_NEAR, Stage.III, false));
+        int nextIndex = 4;
+        nextIndex = addPaddingEventCards(cards, Stage.I, STAGE_ONE_AND_TWO_PADDING_COUNT, nextIndex);
+        nextIndex = addPaddingEventCards(cards, Stage.II, STAGE_ONE_AND_TWO_PADDING_COUNT, nextIndex);
+        addPaddingEventCards(cards, Stage.III, STAGE_THREE_PADDING_COUNT, nextIndex);
+        return cards;
+    }
+
+    /** Adds {@code count} ordinary {@link EventCardKind#NORMAL} cards of {@code stage}, indices starting at {@code startIndex}. */
+    private static int addPaddingEventCards(Map<EventCardId, EventCardDef> cards, Stage stage, int count, int startIndex) {
+        for (int i = 0; i < count; i++) {
+            EventCardId id = new EventCardId(startIndex + i);
+            cards.put(id, new EventCardDef("Stage " + stage + " Event " + (i + 2), EventCardKind.NORMAL, stage, false));
+        }
+        return startIndex + count;
     }
 
     /** {@code REGR-BG-180} (M5.6): six for Zerg/Protoss, eight for Terran. */

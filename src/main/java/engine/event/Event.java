@@ -1,6 +1,7 @@
 package engine.event;
 
 import engine.catalog.BuildingDefId;
+import engine.catalog.Faction;
 import engine.catalog.ModuleDefId;
 import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.state.BaseId;
@@ -544,5 +545,83 @@ public sealed interface Event {
      * {@link RegroupingStepAdvanced} gets.
      */
     record SetupStepAdvanced(SetupStep step) implements Event {
+    }
+
+    /**
+     * {@code RuleId.SET_BG_010}: {@code player} is randomly determined as the game's first player —
+     * folded automatically the instant {@code Frame.SetupFrame} opens at {@code
+     * SetupStep.DETERMINE_FIRST_PLAYER} (M6.2's very first step, unconditionally on every fresh
+     * {@code GameState.newGame} bootstrap), the same "no command needed" auto-cascade shape M5.3's
+     * Regrouping Steps 1–4 established. {@code rng} is the advanced generator after this draw
+     * ({@code Event#rngAfter}); the component is named {@code rng}, not {@code rngAfter}, since a
+     * record component can't share a name with — and a different return type from — the interface
+     * method it overrides. {@code Applier} installs {@code player} onto {@code Flow.firstPlayer}
+     * directly. Always followed, in the same decide() call, by {@link SetupStepAdvanced} advancing
+     * to {@code SetupStep.CHOOSE_FACTIONS} — a separate event, mirroring {@code
+     * Event.RegroupingStepAdvanced}'s own "step cursor is its own event" precedent, not a field
+     * bundled onto this one. The view projector redacts this to {@code
+     * RedactedEvent.FirstPlayerDetermined(player)} for every viewer — who goes first is always
+     * public, only the draw that produced it (i.e. {@code rng}) is not.
+     */
+    record FirstPlayerDetermined(PlayerId player, Rng rng) implements Event {
+        @Override
+        public Optional<Rng> rngAfter() {
+            return Optional.of(rng);
+        }
+    }
+
+    /**
+     * {@code RuleId.SET_BG_020}/{@code RuleId.BLG_BG_060}: {@code player} claims {@code faction} —
+     * the first act of {@code SetupStep.CHOOSE_FACTIONS}'s turn cycle (clockwise from {@code
+     * Flow.firstPlayer}, {@code engine.query.SetupQuery#currentFactionChooser}), via {@code
+     * Command.ChooseFaction}. {@code Applier} creates {@code player}'s {@code Player} entity for the
+     * first time (docs/plans/m6-setup-galaxy-plan.md's M6.2 bootstrap leaves every seat absent from
+     * {@code GameState.players()} until this fires) with {@code faction}, an otherwise-empty
+     * everything else, and {@code RuleId.BLG_BG_060}'s starting building already installed
+     * ({@code Player.buildingLevels.put(BuildingType.FIRST, 1)}) — a Faction Sheet fact bundled onto
+     * this same event rather than a separate one, since it is produced by exactly this one rule with
+     * no other producer. When {@code player} is the last of {@code Flow.turnOrder} to choose,
+     * {@code decide} also emits {@link SetupStepAdvanced} to {@code SetupStep.ASSEMBLE_EVENT_DECK}
+     * alongside this event in the same command — the phase-step transition is a genuine,
+     * self-sufficient fact in its own right, the same reasoning {@code Event.ExecutionPhaseBegan}
+     * riding alongside the round's last {@code Event.OrderPlaced} already established. Fully public
+     * — choosing a faction and taking its components at the table is an open act.
+     */
+    record FactionChosen(PlayerId player, Faction faction) implements Event {
+    }
+
+    /**
+     * {@code RuleId.SET_BG_050}/{@code RuleId.SET_BG_060}/{@code RuleId.SET_BG_070}: the Event deck
+     * is assembled — folded automatically the instant {@code Frame.SetupFrame} reaches {@code
+     * SetupStep.ASSEMBLE_EVENT_DECK} (no player agency). {@code decide} partitions {@code
+     * Catalog.eventCards()} by {@code Stage}, shuffles each of the three groups independently
+     * ({@code SET-BG-050}), removes {@code Catalog.eventDeckRemovalCounts.get(playerCount)} random
+     * cards from the Stage I and Stage II groups each ({@code SET-BG-060} — a shuffle-then-truncate
+     * per group covers both the shuffle and the random removal in one pass, an implementation detail
+     * the rule itself doesn't dictate), then stacks Stage I on top, Stage II in the middle, Stage III
+     * on the bottom ({@code SET-BG-070}) into {@code deckOrder}. Bundled into one event rather than
+     * three, the same "one rule's worth of consequences" reasoning {@code Event.PlanetsDrawn}
+     * (docs/plans/m6-setup-galaxy-plan.md's M6.4) is planned to get. Removed cards get no {@code
+     * GameState.eventCards()} footprint at all — "returned to the box unseen" is the same
+     * "never minted until real" discipline {@code GAL-BG-020}'s undrawn planets already follow, and
+     * every card actually in {@code deckOrder} is likewise absent from {@code eventCards()} until
+     * drawn ({@link EventCardDrawn}), per {@code EventCard}'s own contract ("not currently in {@code
+     * GameState.eventDeck()}"). {@code rng} is the advanced generator after every shuffle this step
+     * performs. {@code Applier} installs {@code deckOrder} verbatim onto {@code GameState.eventDeck}.
+     * Always followed, in the same decide() call, by {@link SetupStepAdvanced} advancing to {@code
+     * SetupStep.DRAW_PLANETS}. The view projector redacts this to {@code
+     * RedactedEvent.EventDeckAssembled(deckSize)} for every viewer — {@code
+     * docs/architecture.md §6}'s "randomness must be modeled explicitly so replay is deterministic"
+     * cuts both ways: the exact {@code deckOrder} (and the {@code rng} that produced it) would, if
+     * ever exposed to a client, let that client predict every future Event-card draw for the rest of
+     * the game, so only the deck's total size is public — the same "opaque count, not identity"
+     * treatment {@code EventCardDrawn}'s own redaction and {@code PlayerView.drawnEventCardCounts}
+     * already give a face-down card.
+     */
+    record EventDeckAssembled(PVector<EventCardId> deckOrder, Rng rng) implements Event {
+        @Override
+        public Optional<Rng> rngAfter() {
+            return Optional.of(rng);
+        }
     }
 }

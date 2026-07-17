@@ -83,6 +83,7 @@ final class LegalCommandGenerator {
 
     List<Command> generate(GameState state, PlayerId player) {
         List<Command> legal = new ArrayList<>();
+        legal.addAll(legalChooseFactions(state, player));
         legal.addAll(legalPlaceOrders(state, player));
         legal.addAll(legalRevealOrders(state, player));
         legal.addAll(legalExecuteOrders(state, player));
@@ -99,6 +100,17 @@ final class LegalCommandGenerator {
         legal.addAll(legalPlayEventCards(state, player));
         legal.addAll(legalDeclineEventCards(state, player));
         legal.addAll(legalDiscardCombatCards(state, player));
+        return legal;
+    }
+
+    private List<Command> legalChooseFactions(GameState state, PlayerId player) {
+        List<Command> legal = new ArrayList<>();
+        for (Faction faction : Faction.values()) {
+            Command candidate = new Command.ChooseFaction(player, faction);
+            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                legal.add(candidate);
+            }
+        }
         return legal;
     }
 

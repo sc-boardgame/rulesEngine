@@ -102,6 +102,10 @@ public final class Applier {
             case Event.PlanningPhaseBegan began -> RegroupingApplier.applyPlanningPhaseBegan(state, began);
             case Event.PlayerEliminated eliminated -> applyPlayerEliminated(state, eliminated);
             case Event.SetupStepAdvanced advanced -> SetupApplier.applySetupStepAdvanced(state, advanced);
+            case Event.FirstPlayerDetermined determined ->
+                    SetupApplier.applyFirstPlayerDetermined(state, determined);
+            case Event.FactionChosen chosen -> SetupApplier.applyFactionChosen(state, chosen);
+            case Event.EventDeckAssembled assembled -> SetupApplier.applyEventDeckAssembled(state, assembled);
         };
     }
 

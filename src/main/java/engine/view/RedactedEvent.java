@@ -1,6 +1,7 @@
 package engine.view;
 
 import engine.catalog.BuildingDefId;
+import engine.catalog.Faction;
 import engine.catalog.ModuleDefId;
 import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.state.BaseId;
@@ -221,5 +222,22 @@ public sealed interface RedactedEvent {
 
     /** {@code SET-BG-*}/{@code GAL-BG-*}: the Setup Phase's step cursor advancing is always public. */
     record SetupStepAdvanced(SetupStep step) implements RedactedEvent {
+    }
+
+    /** {@code RuleId.SET_BG_010}: who was randomly determined first player is always public — the draw itself is not. */
+    record FirstPlayerDetermined(PlayerId player) implements RedactedEvent {
+    }
+
+    /** {@code RuleId.SET_BG_020}/{@code RuleId.BLG_BG_060}: claiming a faction and its starting building is always public. */
+    record FactionChosen(PlayerId player, Faction faction) implements RedactedEvent {
+    }
+
+    /**
+     * {@code RuleId.SET_BG_050}/{@code RuleId.SET_BG_060}/{@code RuleId.SET_BG_070}: the Event deck
+     * was assembled — {@code deckSize} (how many cards it holds) is public, its exact {@code
+     * deckOrder} is not (docs/architecture.md §6: exposing it, or the {@code Rng} that produced it,
+     * would let a viewer predict every future Event-card draw).
+     */
+    record EventDeckAssembled(int deckSize) implements RedactedEvent {
     }
 }

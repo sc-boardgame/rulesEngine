@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import engine.catalog.CatalogFixtures;
+import engine.catalog.Faction;
 import engine.catalog.Race;
 import engine.catalog.ModuleDefId;
 import engine.event.Event;
@@ -29,8 +30,10 @@ import engine.state.Order;
 import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.Player;
+import engine.state.PlayerId;
 import engine.state.RegroupingStep;
 import engine.state.ResourceCardId;
+import engine.state.Rng;
 import engine.state.RouteId;
 import engine.state.SetupStep;
 import engine.state.Transport;
@@ -820,5 +823,79 @@ class ApplierTest {
         assertEquals(1, next.flow().stack().size());
         Frame.SetupFrame setupFrame = assertInstanceOf(Frame.SetupFrame.class, next.flow().stack().get(0));
         assertEquals(SetupStep.CHOOSE_FACTIONS, setupFrame.step());
+    }
+
+    /**
+     * {@code RuleId.SET_BG_010}: installs {@code event.player()} onto {@code Flow.firstPlayer},
+     * leaving {@code round}/{@code turnOrder}/{@code stack} untouched — {@code Applier.apply}'s own
+     * generic {@code rngAfter} wrapper (docs/architecture.md §3.1) installs {@code event.rng()}
+     * onto {@code GameState.rng} without any {@code SetupApplier} code of its own.
+     */
+    @Test
+    void firstPlayerDeterminedInstallsFlowFirstPlayerAndTheAdvancedRng() {
+        GameState state = new GameStateBuilder()
+                .round(1)
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .stack(new Frame.SetupFrame(SetupStep.DETERMINE_FIRST_PLAYER))
+                .seed(7L)
+                .build();
+        Rng advanced = new Rng(7L, 12345L);
+
+        GameState next = Applier.apply(state, new Event.FirstPlayerDetermined(GameStateFixtures.RAYNOR, advanced));
+
+        assertEquals(GameStateFixtures.RAYNOR, next.flow().firstPlayer());
+        assertEquals(1, next.flow().round());
+        assertEquals(state.flow().turnOrder(), next.flow().turnOrder());
+        assertEquals(state.flow().stack(), next.flow().stack());
+        assertEquals(advanced, next.rng());
+    }
+
+    /**
+     * {@code RuleId.SET_BG_020}/{@code RuleId.BLG_BG_060}: creates {@code event.player()}'s {@code
+     * Player} entity for the first time, with {@code event.faction()} and the starting level-1
+     * building already installed on {@code BuildingType.FIRST} — every other field starts at its
+     * zero/empty value.
+     */
+    @Test
+    void factionChosenCreatesTheNewPlayerEntityWithTheStartingBuilding() {
+        PlayerId newPlayer = new PlayerId("player1");
+        GameState state = new GameStateBuilder()
+                .firstPlayer(newPlayer)
+                .turnOrder(newPlayer)
+                .stack(new Frame.SetupFrame(SetupStep.CHOOSE_FACTIONS))
+                .build();
+
+        GameState next = Applier.apply(state, new Event.FactionChosen(newPlayer, Faction.KERRIGAN));
+
+        Player player = next.players().get(newPlayer);
+        assertEquals(Faction.KERRIGAN, player.faction());
+        assertEquals(0, player.conquestPoints());
+        assertEquals(new WorkerPool(0, 0, HashTreePMap.empty()), player.workerPool());
+        assertEquals(1, player.buildingLevels().get(BuildingType.FIRST));
+        assertTrue(player.moduleCounts().isEmpty());
+        assertTrue(player.combatCardDrawPile().isEmpty());
+        assertTrue(player.hand().isEmpty());
+        assertFalse(player.eliminated());
+    }
+
+    /**
+     * {@code RuleId.SET_BG_050}/{@code RuleId.SET_BG_060}/{@code RuleId.SET_BG_070}: installs
+     * {@code event.deckOrder()} verbatim onto {@code GameState.eventDeck} — no {@code EventCard}
+     * entry is created for any of its cards.
+     */
+    @Test
+    void eventDeckAssembledInstallsTheDeckOrderWithNoEventCardEntries() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .stack(new Frame.SetupFrame(SetupStep.ASSEMBLE_EVENT_DECK))
+                .build();
+        var deckOrder = TreePVector.from(java.util.List.of(new EventCardId(10), new EventCardId(11)));
+
+        GameState next = Applier.apply(state, new Event.EventDeckAssembled(deckOrder, state.rng()));
+
+        assertEquals(deckOrder, next.eventDeck());
+        assertTrue(next.eventCards().isEmpty());
     }
 }

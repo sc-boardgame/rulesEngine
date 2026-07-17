@@ -2,6 +2,7 @@ package engine.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import engine.catalog.Faction;
 import engine.catalog.UnitDefId;
 import engine.event.Event;
 import engine.state.BaseId;
@@ -11,10 +12,14 @@ import engine.state.EventCardLocation;
 import engine.state.GameStateFixtures;
 import engine.state.OrderId;
 import engine.state.OrderType;
+import engine.state.Rng;
 import engine.state.TransportId;
 import engine.state.UnitId;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.pcollections.HashTreePSet;
+import org.pcollections.PVector;
+import org.pcollections.TreePVector;
 
 /**
  * {@code RuleId.PLAN_BG_060}: a face-down ({@code RuleId.PLAN_BG_030}) order's type is redacted
@@ -254,6 +259,56 @@ class EventRedactorTest {
 
         RedactedEvent.EventCardsDiscardedUnexecuted expected = new RedactedEvent.EventCardsDiscardedUnexecuted(
                 GameStateFixtures.KERRIGAN, HashTreePSet.singleton(new EventCardId(2)));
+        assertEquals(expected, forNonOwner);
+        assertEquals(expected, forOwner);
+    }
+
+    /** {@code RuleId.SET_BG_010}: who was randomly determined first player is public for every viewer. */
+    @Test
+    void firstPlayerDeterminedIsFullyVisibleToEveryViewer() {
+        Event.FirstPlayerDetermined determined =
+                new Event.FirstPlayerDetermined(GameStateFixtures.KERRIGAN, Rng.seeded(9L));
+
+        RedactedEvent forNonOwner = EventRedactor.redact(determined, GameStateFixtures.RAYNOR);
+        RedactedEvent forOwner = EventRedactor.redact(determined, GameStateFixtures.KERRIGAN);
+
+        RedactedEvent.FirstPlayerDetermined expected =
+                new RedactedEvent.FirstPlayerDetermined(GameStateFixtures.KERRIGAN);
+        assertEquals(expected, forNonOwner);
+        assertEquals(expected, forOwner);
+    }
+
+    /** {@code RuleId.SET_BG_020}/{@code RuleId.BLG_BG_060}: claiming a faction is public for every viewer. */
+    @Test
+    void factionChosenIsFullyVisibleToEveryViewer() {
+        Event.FactionChosen chosen =
+                new Event.FactionChosen(GameStateFixtures.KERRIGAN, Faction.KERRIGAN);
+
+        RedactedEvent forNonOwner = EventRedactor.redact(chosen, GameStateFixtures.RAYNOR);
+        RedactedEvent forOwner = EventRedactor.redact(chosen, GameStateFixtures.KERRIGAN);
+
+        RedactedEvent.FactionChosen expected =
+                new RedactedEvent.FactionChosen(GameStateFixtures.KERRIGAN, Faction.KERRIGAN);
+        assertEquals(expected, forNonOwner);
+        assertEquals(expected, forOwner);
+    }
+
+    /**
+     * {@code RuleId.SET_BG_050}/{@code RuleId.SET_BG_060}/{@code RuleId.SET_BG_070}: the deck's
+     * size is public, but its exact card-by-position {@code deckOrder} (and the {@code Rng} that
+     * produced it) must never reach any viewer, owner or not — there is no "owner" of the Event
+     * deck at all, so this is uniform, not asymmetric.
+     */
+    @Test
+    void eventDeckAssembledExposesOnlyTheSizeToEveryViewer() {
+        PVector<EventCardId> deckOrder =
+                TreePVector.from(List.of(new EventCardId(4), new EventCardId(5), new EventCardId(6)));
+        Event.EventDeckAssembled assembled = new Event.EventDeckAssembled(deckOrder, Rng.seeded(9L));
+
+        RedactedEvent forNonOwner = EventRedactor.redact(assembled, GameStateFixtures.RAYNOR);
+        RedactedEvent forOwner = EventRedactor.redact(assembled, GameStateFixtures.KERRIGAN);
+
+        RedactedEvent.EventDeckAssembled expected = new RedactedEvent.EventDeckAssembled(3);
         assertEquals(expected, forNonOwner);
         assertEquals(expected, forOwner);
     }

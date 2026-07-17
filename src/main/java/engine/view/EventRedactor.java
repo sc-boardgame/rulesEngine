@@ -39,7 +39,14 @@ import org.pcollections.HashTreePSet;
  * public, the same treatment every other physically-visible or phase-transition event above gets.
  * Nor does M5.7's {@code PlayerEliminated} — having no bases or units left is a board fact every
  * viewer can already see for himself. Nor does M6.2's {@code SetupStepAdvanced} — a step cursor
- * advancing is always public, the same treatment {@code RegroupingStepAdvanced} already gets.
+ * advancing is always public, the same treatment {@code RegroupingStepAdvanced} already gets. Nor
+ * do M6.3's {@code FirstPlayerDetermined}/{@code FactionChosen} — who goes first and who claimed
+ * which faction are both open, physical acts at the table. {@code EventDeckAssembled} is the first
+ * event that genuinely does need nonzero-but-partial redaction: its full {@code deckOrder} (and
+ * the {@code Rng} draw that produced it) must never reach a client at all — unlike {@code
+ * EventCardDrawn}'s single opaque card, exposing an entire deck's future order would let any
+ * viewer predict every subsequent Event-card draw for the rest of the game — so only its size
+ * survives redaction, dropped uniformly for every viewer.
  */
 public final class EventRedactor {
 
@@ -107,6 +114,11 @@ public final class EventRedactor {
                     began.firstPlayer(), began.pending());
             case Event.PlayerEliminated eliminated -> new RedactedEvent.PlayerEliminated(eliminated.player());
             case Event.SetupStepAdvanced advanced -> new RedactedEvent.SetupStepAdvanced(advanced.step());
+            case Event.FirstPlayerDetermined determined -> new RedactedEvent.FirstPlayerDetermined(
+                    determined.player());
+            case Event.FactionChosen chosen -> new RedactedEvent.FactionChosen(chosen.player(), chosen.faction());
+            case Event.EventDeckAssembled assembled -> new RedactedEvent.EventDeckAssembled(
+                    assembled.deckOrder().size());
         };
     }
 }

@@ -1307,9 +1307,149 @@
       "keepInPlayArea": false
     },
     {
+      "id": 10,
+      "printedName": "Stage I Event 8",
+      "kind": "NORMAL",
+      "stage": "I",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 11,
+      "printedName": "Stage I Event 9",
+      "kind": "NORMAL",
+      "stage": "I",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 12,
+      "printedName": "Stage I Event 10",
+      "kind": "NORMAL",
+      "stage": "I",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 13,
+      "printedName": "Stage I Event 11",
+      "kind": "NORMAL",
+      "stage": "I",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 14,
+      "printedName": "Stage I Event 12",
+      "kind": "NORMAL",
+      "stage": "I",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 15,
+      "printedName": "Stage I Event 13",
+      "kind": "NORMAL",
+      "stage": "I",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 16,
+      "printedName": "Stage I Event 14",
+      "kind": "NORMAL",
+      "stage": "I",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 17,
+      "printedName": "Stage I Event 15",
+      "kind": "NORMAL",
+      "stage": "I",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 18,
+      "printedName": "Stage I Event 16",
+      "kind": "NORMAL",
+      "stage": "I",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 19,
+      "printedName": "Stage I Event 17",
+      "kind": "NORMAL",
+      "stage": "I",
+      "keepInPlayArea": false
+    },
+    {
       "id": 2,
       "printedName": "The End is Near",
       "kind": "END_IS_NEAR",
+      "stage": "II",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 20,
+      "printedName": "Stage I Event 18",
+      "kind": "NORMAL",
+      "stage": "I",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 21,
+      "printedName": "Stage I Event 19",
+      "kind": "NORMAL",
+      "stage": "I",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 22,
+      "printedName": "Stage I Event 20",
+      "kind": "NORMAL",
+      "stage": "I",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 23,
+      "printedName": "Stage I Event 21",
+      "kind": "NORMAL",
+      "stage": "I",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 24,
+      "printedName": "Stage I Event 22",
+      "kind": "NORMAL",
+      "stage": "I",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 25,
+      "printedName": "Stage I Event 23",
+      "kind": "NORMAL",
+      "stage": "I",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 26,
+      "printedName": "Stage I Event 24",
+      "kind": "NORMAL",
+      "stage": "I",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 27,
+      "printedName": "Stage I Event 25",
+      "kind": "NORMAL",
+      "stage": "I",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 28,
+      "printedName": "Stage II Event 2",
+      "kind": "NORMAL",
+      "stage": "II",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 29,
+      "printedName": "Stage II Event 3",
+      "kind": "NORMAL",
       "stage": "II",
       "keepInPlayArea": false
     },
@@ -1318,6 +1458,265 @@
       "printedName": "The End Draws Near",
       "kind": "END_DRAWS_NEAR",
       "stage": "III",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 30,
+      "printedName": "Stage II Event 4",
+      "kind": "NORMAL",
+      "stage": "II",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 31,
+      "printedName": "Stage II Event 5",
+      "kind": "NORMAL",
+      "stage": "II",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 32,
+      "printedName": "Stage II Event 6",
+      "kind": "NORMAL",
+      "stage": "II",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 33,
+      "printedName": "Stage II Event 7",
+      "kind": "NORMAL",
+      "stage": "II",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 34,
+      "printedName": "Stage II Event 8",
+      "kind": "NORMAL",
+      "stage": "II",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 35,
+      "printedName": "Stage II Event 9",
+      "kind": "NORMAL",
+      "stage": "II",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 36,
+      "printedName": "Stage II Event 10",
+      "kind": "NORMAL",
+      "stage": "II",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 37,
+      "printedName": "Stage II Event 11",
+      "kind": "NORMAL",
+      "stage": "II",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 38,
+      "printedName": "Stage II Event 12",
+      "kind": "NORMAL",
+      "stage": "II",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 39,
+      "printedName": "Stage II Event 13",
+      "kind": "NORMAL",
+      "stage": "II",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 4,
+      "printedName": "Stage I Event 2",
+      "kind": "NORMAL",
+      "stage": "I",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 40,
+      "printedName": "Stage II Event 14",
+      "kind": "NORMAL",
+      "stage": "II",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 41,
+      "printedName": "Stage II Event 15",
+      "kind": "NORMAL",
+      "stage": "II",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 42,
+      "printedName": "Stage II Event 16",
+      "kind": "NORMAL",
+      "stage": "II",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 43,
+      "printedName": "Stage II Event 17",
+      "kind": "NORMAL",
+      "stage": "II",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 44,
+      "printedName": "Stage II Event 18",
+      "kind": "NORMAL",
+      "stage": "II",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 45,
+      "printedName": "Stage II Event 19",
+      "kind": "NORMAL",
+      "stage": "II",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 46,
+      "printedName": "Stage II Event 20",
+      "kind": "NORMAL",
+      "stage": "II",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 47,
+      "printedName": "Stage II Event 21",
+      "kind": "NORMAL",
+      "stage": "II",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 48,
+      "printedName": "Stage II Event 22",
+      "kind": "NORMAL",
+      "stage": "II",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 49,
+      "printedName": "Stage II Event 23",
+      "kind": "NORMAL",
+      "stage": "II",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 5,
+      "printedName": "Stage I Event 3",
+      "kind": "NORMAL",
+      "stage": "I",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 50,
+      "printedName": "Stage II Event 24",
+      "kind": "NORMAL",
+      "stage": "II",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 51,
+      "printedName": "Stage II Event 25",
+      "kind": "NORMAL",
+      "stage": "II",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 52,
+      "printedName": "Stage III Event 2",
+      "kind": "NORMAL",
+      "stage": "III",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 53,
+      "printedName": "Stage III Event 3",
+      "kind": "NORMAL",
+      "stage": "III",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 54,
+      "printedName": "Stage III Event 4",
+      "kind": "NORMAL",
+      "stage": "III",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 55,
+      "printedName": "Stage III Event 5",
+      "kind": "NORMAL",
+      "stage": "III",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 56,
+      "printedName": "Stage III Event 6",
+      "kind": "NORMAL",
+      "stage": "III",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 57,
+      "printedName": "Stage III Event 7",
+      "kind": "NORMAL",
+      "stage": "III",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 58,
+      "printedName": "Stage III Event 8",
+      "kind": "NORMAL",
+      "stage": "III",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 59,
+      "printedName": "Stage III Event 9",
+      "kind": "NORMAL",
+      "stage": "III",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 6,
+      "printedName": "Stage I Event 4",
+      "kind": "NORMAL",
+      "stage": "I",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 60,
+      "printedName": "Stage III Event 10",
+      "kind": "NORMAL",
+      "stage": "III",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 7,
+      "printedName": "Stage I Event 5",
+      "kind": "NORMAL",
+      "stage": "I",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 8,
+      "printedName": "Stage I Event 6",
+      "kind": "NORMAL",
+      "stage": "I",
+      "keepInPlayArea": false
+    },
+    {
+      "id": 9,
+      "printedName": "Stage I Event 7",
+      "kind": "NORMAL",
+      "stage": "I",
       "keepInPlayArea": false
     }
   ],

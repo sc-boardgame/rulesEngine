@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import engine.catalog.CatalogFixtures;
+import engine.catalog.Faction;
 import engine.catalog.Race;
 import engine.catalog.ModuleDefId;
 import engine.command.Command;
@@ -826,10 +827,12 @@ class EngineTest {
     }
 
     /**
-     * {@code GameState.newGame} (M6.2): a freshly bootstrapped, still content-free {@code
-     * Frame.SetupFrame} state offers no legal commands yet (no {@code Command} shape is wired to
-     * it until M6.3+) and doesn't crash {@code viewFor} either — the exit criterion's "something
-     * sane (even if empty/stubbed)" bar.
+     * {@code RuleId.SET_BG_010}/{@code RuleId.SET_BG_020} (M6.3): {@code legalCommands}/{@code
+     * viewFor} are sane against a freshly bootstrapped game with zero new wiring on their own —
+     * {@code Decider.decide}'s pre-dispatch cascade (see {@code SetupDecider}'s Javadoc) already
+     * resolves {@code SET-BG-010} internally the moment any candidate {@code Command.ChooseFaction}
+     * is tried, so exactly the randomly-determined first player — never the other seat — has
+     * anything legal to do yet, one candidate per still-unclaimed {@link Faction}.
      */
     @Test
     void legalCommandsAndViewForAreSaneAgainstAFreshlyBootstrappedGame() {
@@ -838,10 +841,41 @@ class EngineTest {
         GameState state = GameState.newGame(
                 TreePVector.from(List.of(player1, player2)), new Ruleset(false, HashTreePSet.empty()), 1L);
 
-        List<Command> offered = engine.legalCommands(state, player1);
+        List<Command> offeredToPlayer1 = engine.legalCommands(state, player1);
+        List<Command> offeredToPlayer2 = engine.legalCommands(state, player2);
 
-        assertTrue(offered.isEmpty());
+        List<Command> offeredToFirstPlayer =
+                offeredToPlayer1.isEmpty() ? offeredToPlayer2 : offeredToPlayer1;
+        List<Command> offeredToOtherPlayer =
+                offeredToPlayer1.isEmpty() ? offeredToPlayer1 : offeredToPlayer2;
+        assertTrue(offeredToOtherPlayer.isEmpty(), "only the determined first player has anything legal to do yet");
+        assertEquals(Faction.values().length, offeredToFirstPlayer.size());
+        assertTrue(offeredToFirstPlayer.stream().allMatch(command -> command instanceof Command.ChooseFaction));
         assertEquals(player1, engine.viewFor(state, player1).player());
+    }
+
+    /**
+     * {@code RuleId.SET_BG_020}: once a faction is claimed, {@code legalCommands} stops offering it
+     * to the next chooser — proving the exclusion is enforced through the same {@code decide}
+     * predicate {@code legalCommands} tries, not a separate check that could drift from it.
+     */
+    @Test
+    void legalCommandsNeverOffersAnAlreadyClaimedFaction() {
+        PlayerId player1 = new PlayerId("player1");
+        PlayerId player2 = new PlayerId("player2");
+        GameState fresh = GameState.newGame(
+                TreePVector.from(List.of(player1, player2)), new Ruleset(false, HashTreePSet.empty()), 1L);
+        PlayerId firstChooser = engine.legalCommands(fresh, player1).isEmpty() ? player2 : player1;
+        PlayerId secondChooser = firstChooser.equals(player1) ? player2 : player1;
+        Command.ChooseFaction claimOvermind =
+                new Command.ChooseFaction(firstChooser, Faction.OVERMIND);
+        GameState afterFirstChoice = reduced(engine.reduce(fresh, claimOvermind));
+
+        List<Command> offered = engine.legalCommands(afterFirstChoice, secondChooser);
+
+        assertTrue(offered.stream().noneMatch(command ->
+                command instanceof Command.ChooseFaction choose && choose.faction() == Faction.OVERMIND));
+        assertEquals(Faction.values().length - 1, offered.size());
     }
 
     private static List<PlayerId> ownersOf(GameState state, PlanetId planet) {

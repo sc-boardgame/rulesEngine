@@ -1,6 +1,7 @@
 package engine.command;
 
 import engine.catalog.BuildingDefId;
+import engine.catalog.Faction;
 import engine.catalog.ModuleDefId;
 import engine.catalog.UnitDefId;
 import engine.state.BaseId;
@@ -25,6 +26,20 @@ import java.util.Set;
  * derived facts, never player-chosen.
  */
 public sealed interface Command {
+
+    /**
+     * {@code SET-BG-020}: {@code player}, whose turn it currently is (clockwise from {@code
+     * Flow.firstPlayer}, {@code engine.query.SetupQuery.currentFactionChooser} — whoever, in
+     * seating order, has no {@code Player} entry yet), claims {@code faction} — refused if another
+     * player has already claimed it this game. Also installs {@code BLG-BG-060}'s starting
+     * level-1 building, a Faction Sheet fact riding on the same {@code Event.FactionChosen} rather
+     * than waiting for a separate step. This is the one command that <em>creates</em> {@code
+     * player}'s {@code Player} entity for the first time (docs/plans/m6-setup-galaxy-plan.md's
+     * M6.2 bootstrap leaves every seat absent from {@code GameState.players()} until he chooses),
+     * not update a partial one.
+     */
+    record ChooseFaction(PlayerId player, Faction faction) implements Command {
+    }
 
     record PlaceOrder(PlayerId player, OrderType type, PlanetId planet) implements Command {
     }

@@ -36,11 +36,12 @@ import org.pcollections.PVector;
  * <p>This class owns the shared dispatch/cascade seam and the small voluntary-destruction
  * commands; the bulk of per-phase content lives in sibling per-phase handlers in this same
  * package — {@link PlanningDecider}, {@link ExecutionDecider}, {@link BuildDecider}, {@code
- * RegroupingDecider} — each exposing package-private static methods {@link #dispatch} (or, for
- * {@code RegroupingDecider}'s command-less cascade, {@link #resolveRegroupingCascade}) routes to,
+ * RegroupingDecider}, {@code SetupDecider} — each exposing package-private static methods
+ * {@link #dispatch} (or, for {@code RegroupingDecider}/{@code SetupDecider}'s command-less
+ * cascades, {@link #resolveRegroupingCascade}/{@code SetupDecider#resolveAutoSteps}) routes to,
  * mirroring {@code docs/architecture.md §10}'s "per-phase/step/frame handlers" alongside {@code
- * Decider}/{@code Applier}. Future phases (Setup, Mobilize, Battle, Research) are expected to land
- * as further siblings here, not as further growth of this file.
+ * Decider}/{@code Applier}. Future phases (Mobilize, Battle, Research) are expected to land as
+ * further siblings here, not as further growth of this file.
  */
 public final class Decider {
 
@@ -59,23 +60,39 @@ public final class Decider {
     /**
      * The public entry point: refuses every command outright once {@code Frame.GameOverFrame} sits
      * on top of the flow stack ({@code RuleId.WIN_BG_010}, {@code Rejection.GameOver} — M5.2's
-     * "Decisions locked in" #1), checked before any command-specific branch runs; otherwise
-     * dispatches {@code command} to its rule evaluation, then — exactly once, at this one seam,
-     * regardless of which branch handled it — resolves any obstruction ({@code RuleId.EXEC_BG_070})
-     * the command's own events hand control into (M4.7). Centralizing both checks here, rather than
-     * teaching every phase-ending branch to perform them itself, is what keeps this from becoming a
-     * separate copy of the same logic in every branch that can end a phase.
+     * "Decisions locked in" #1), checked before any command-specific branch runs. Otherwise, folds
+     * {@code SetupDecider.resolveAutoSteps} first (M6.3) — a no-op unless {@code state} is
+     * genuinely sitting at one of Setup's zero-agency steps, but load-bearing exactly once per
+     * game: a fresh {@code GameState.newGame} bootstrap opens on {@code
+     * SetupStep.DETERMINE_FIRST_PLAYER} with no prior command to have produced it, so this is the
+     * only seam that can ever resolve {@code SET-BG-010} before the very first {@code
+     * Command.ChooseFaction} is dispatched — then dispatches {@code command} to its rule
+     * evaluation against the resulting state. If accepted, folds the prelude's own events onto the
+     * front of the command's, then — exactly once each, at this one seam, regardless of which
+     * branch handled the command — resolves elimination (M5.7), any obstruction ({@code
+     * RuleId.EXEC_BG_070}, M4.7) the command's own events hand control into, any pending
+     * Regrouping cascade (M5.3+), and finally {@code SetupDecider.resolveAutoSteps} again (this
+     * time trailing) so a Setup step transition the command itself just caused — e.g. {@code
+     * CHOOSE_FACTIONS}' last chooser reaching {@code ASSEMBLE_EVENT_DECK} — cascades immediately
+     * rather than waiting on a further no-op command. Centralizing every one of these checks here,
+     * rather than teaching each phase-ending branch to perform it itself, is what keeps this from
+     * becoming a separate copy of the same logic in every branch that can end a phase or step.
      */
     public static DecideOutcome decide(GameState state, Catalog catalog, Command command) {
         PVector<Frame> stack = state.flow().stack();
         if (!stack.isEmpty() && stack.get(0) instanceof Frame.GameOverFrame gameOver) {
             return new DecideOutcome.Refused(new Rejection.GameOver(victoryRuleId(gameOver.kind())));
         }
-        DecideOutcome outcome = dispatch(state, catalog, command);
+        List<Event> setupPrelude = SetupDecider.resolveAutoSteps(state, catalog);
+        GameState afterPrelude = Applier.applyAll(state, setupPrelude);
+        DecideOutcome outcome = dispatch(afterPrelude, catalog, command);
         if (outcome instanceof DecideOutcome.Decided decided) {
-            List<Event> afterElimination = resolveElimination(state, decided.events());
+            List<Event> combined = new ArrayList<>(setupPrelude);
+            combined.addAll(decided.events());
+            List<Event> afterElimination = resolveElimination(state, combined);
             List<Event> afterObstruction = resolveObstruction(state, afterElimination);
-            return new DecideOutcome.Decided(resolveRegroupingCascade(state, catalog, afterObstruction));
+            List<Event> afterRegrouping = resolveRegroupingCascade(state, catalog, afterObstruction);
+            return new DecideOutcome.Decided(resolveTrailingSetupCascade(state, catalog, afterRegrouping));
         }
         return outcome;
     }
@@ -91,6 +108,7 @@ public final class Decider {
 
     private static DecideOutcome dispatch(GameState state, Catalog catalog, Command command) {
         return switch (command) {
+            case Command.ChooseFaction choose -> SetupDecider.decideChooseFaction(state, catalog, choose);
             case Command.PlaceOrder place -> PlanningDecider.decidePlaceOrder(state, catalog, place);
             case Command.RevealOrder reveal -> ExecutionDecider.decideRevealOrder(state, reveal);
             case Command.ExecuteOrder execute -> ExecutionDecider.decideExecuteOrder(state, execute);
@@ -307,6 +325,24 @@ public final class Decider {
             state = Applier.applyAll(state, steps1Through7);
         }
         result.addAll(RegroupingDecider.resolveStepConclusions(state, catalog));
+        return result;
+    }
+
+    /**
+     * {@code SetupDecider}'s own trailing half of the pre/post-dispatch pair {@link
+     * SetupDecider#resolveAutoSteps} needs (see that class's own Javadoc for why a Setup cascade,
+     * uniquely, needs both): folds {@code events} (already folded through every earlier cascade
+     * seam), then — a cheap no-op unless the state is genuinely sitting at {@code
+     * SetupStep.DETERMINE_FIRST_PLAYER} or {@code ASSEMBLE_EVENT_DECK} — resolves whatever comes
+     * next. This is what lets, e.g., {@code CHOOSE_FACTIONS}'s last {@code Event.FactionChosen}
+     * immediately cascade into {@code ASSEMBLE_EVENT_DECK}'s own auto-content within the same
+     * {@code decide} call, rather than waiting for a further no-op command to notice the step
+     * changed.
+     */
+    private static List<Event> resolveTrailingSetupCascade(GameState preState, Catalog catalog, List<Event> events) {
+        List<Event> result = new ArrayList<>(events);
+        GameState state = Applier.applyAll(preState, events);
+        result.addAll(SetupDecider.resolveAutoSteps(state, catalog));
         return result;
     }
 

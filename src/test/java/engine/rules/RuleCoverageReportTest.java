@@ -86,13 +86,21 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * player a later command is submitted as; Regrouping's Step 8/9/10 cursors and {@code
  * WinQuery#resolveNormalVictoryWinners} independently exclude him too), and {@code WIN-BG-080}
  * (already cited since M5.2's {@code Rejection.GameOver} mapping, now genuinely fires via {@code
- * WinQuery#eliminationVictoryWinner} the instant all but one player is eliminated).
+ * WinQuery#eliminationVictoryWinner} the instant all but one player is eliminated). M6.3
+ * (docs/plans/m6-setup-galaxy-plan.md) adds pre-galaxy Setup: {@code SET-BG-010} (first-player
+ * determination, an auto-cascade folded from a new pre-dispatch seam in {@code Decider.decide} —
+ * see {@code SetupDecider}'s own Javadoc for why this milestone, uniquely, needs one before
+ * dispatch as well as after), {@code SET-BG-020}/{@code BLG-BG-060} (the Choose-Factions turn
+ * cycle via {@code Command.ChooseFaction}, creating each player's {@code Player} entity for the
+ * first time with the starting building already installed), and {@code SET-BG-050}/{@code 060}/
+ * {@code 070} (Event-deck assembly: per-stage shuffle, per-player-count removal, and stacking),
+ * via {@code SetupDecider}/{@code SetupApplier} and a new {@code engine.query.SetupQuery}.
  */
 class RuleCoverageReportTest {
 
     /**
      * Exactly what M3 + M4.1 + M4.2 + M4.3 + M4.4 + M4.5 + M4.6 + M4.7 + M5.1 + M5.2 + M5.3 + M5.4
-     * + M5.5 + M5.6 + M5.7 implement and test.
+     * + M5.5 + M5.6 + M5.7 + M6.3 implement and test.
      */
     private static final Set<String> IMPLEMENTED_RULES = Set.of(
             "CORE-BG-030", "CORE-BG-050",
@@ -114,10 +122,11 @@ class RuleCoverageReportTest {
             "REGR-BG-070", "REGR-BG-080", "REGR-BG-090", "REGR-BG-100",
             "REGR-BG-110", "REGR-BG-120", "REGR-BG-130",
             "REGR-BG-140", "REGR-BG-150", "REGR-BG-160", "REGR-BG-170",
-            "REGR-BG-180", "REGR-BG-190");
+            "REGR-BG-180", "REGR-BG-190",
+            "SET-BG-010", "SET-BG-020", "BLG-BG-060", "SET-BG-050", "SET-BG-060", "SET-BG-070");
 
     @Test
-    void m3ThroughM57RulesAreImplementedAndTestedAndNothingElseIsYet() {
+    void m3ThroughM63RulesAreImplementedAndTestedAndNothingElseIsYet() {
         RuleCoverageReport.Coverage coverage = RuleCoverageReport.compute();
 
         assertEquals(346, coverage.total());
