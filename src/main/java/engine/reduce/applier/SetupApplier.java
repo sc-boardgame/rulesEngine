@@ -41,12 +41,21 @@ final class SetupApplier {
      * Replaces the open {@code Frame.SetupFrame}'s {@code step} with {@code event.step()} — mirrors
      * {@code RegroupingApplier#applyRegroupingStepAdvanced}'s shape; {@code decide} already computed
      * the next step (once M6.3+ start emitting this event for real), so this is a mechanical
-     * install, never a re-derivation.
+     * install, never a re-derivation. Preserves the closing frame's {@code pendingBaseDecision}/
+     * {@code pendingZAxisRoutePlacement} rather than resetting them (both are always already empty
+     * at every step transition today, but M6.6's {@code pendingZAxisRoutePlacement} is genuinely
+     * live in the same command's own event list as this one — see {@code
+     * SetupDecider#maybeAdvancePastRound}'s "content event leads, step-advance trails" ordering —
+     * so a blind reset here would immediately wipe what {@link #applyZAxisRoutePlacementBegan} just
+     * installed).
      */
     static GameState applySetupStepAdvanced(GameState state, Event.SetupStepAdvanced event) {
         Flow flow = state.flow();
         PVector<Frame> stack = flow.stack();
-        PVector<Frame> newStack = stack.with(0, new Frame.SetupFrame(event.step()));
+        Frame.SetupFrame current = (Frame.SetupFrame) stack.get(0);
+        Frame.SetupFrame next = new Frame.SetupFrame(
+                event.step(), current.pendingBaseDecision(), current.pendingZAxisRoutePlacement());
+        PVector<Frame> newStack = stack.with(0, next);
         return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
 
@@ -171,7 +180,52 @@ final class SetupApplier {
             GameState state, Optional<Frame.PendingBaseDecision> pendingBaseDecision) {
         Flow flow = state.flow();
         Frame.SetupFrame setupFrame = (Frame.SetupFrame) flow.stack().get(0);
-        Frame.SetupFrame updated = new Frame.SetupFrame(setupFrame.step(), pendingBaseDecision);
+        Frame.SetupFrame updated = new Frame.SetupFrame(
+                setupFrame.step(), pendingBaseDecision, setupFrame.pendingZAxisRoutePlacement());
+        PVector<Frame> newStack = flow.stack().with(0, updated);
+        return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
+    }
+
+    /**
+     * {@code RuleId.GAL_BG_090}/{@code RuleId.GAL_BG_100}: installs {@code event.pending()} onto the
+     * open {@code Frame.SetupFrame.pendingZAxisRoutePlacement} — {@code decide} already computed the
+     * seating-order schedule, so this is a mechanical install, never a re-derivation.
+     */
+    static GameState applyZAxisRoutePlacementBegan(GameState state, Event.ZAxisRoutePlacementBegan event) {
+        return withPendingZAxisRoutePlacement(state, event.pending());
+    }
+
+    /**
+     * {@code RuleId.GAL_BG_100}/{@code RuleId.GAL_BG_110}: installs a fresh {@code
+     * NavigationRoute.ZAxisRoute}, then removes {@code event.player()} from the head of {@code
+     * Frame.SetupFrame.pendingZAxisRoutePlacement} — {@code decide} already validated he was there.
+     */
+    static GameState applyZAxisRouteCreated(GameState state, Event.ZAxisRouteCreated event) {
+        NavigationRoute route = new NavigationRoute.ZAxisRoute(event.route(), event.majorEnd(), event.minorEnd());
+        GameState withRoute = Applier.withRoutes(state, state.routes().plus(event.route(), route));
+        return popZAxisRoutePending(withRoute);
+    }
+
+    /**
+     * {@code RuleId.GAL_BG_120}: removes {@code event.player()} from the head of {@code
+     * Frame.SetupFrame.pendingZAxisRoutePlacement} — nothing else in state changes, a bounce leaves
+     * no other footprint.
+     */
+    static GameState applyZAxisRouteUnplaceable(GameState state, Event.ZAxisRouteUnplaceable event) {
+        return popZAxisRoutePending(state);
+    }
+
+    /** Removes the head of the open {@code Frame.SetupFrame.pendingZAxisRoutePlacement} — the player who just acted. */
+    private static GameState popZAxisRoutePending(GameState state) {
+        Frame.SetupFrame setupFrame = (Frame.SetupFrame) state.flow().stack().get(0);
+        return withPendingZAxisRoutePlacement(state, setupFrame.pendingZAxisRoutePlacement().minus(0));
+    }
+
+    private static GameState withPendingZAxisRoutePlacement(GameState state, PVector<PlayerId> pendingZAxisRoutePlacement) {
+        Flow flow = state.flow();
+        Frame.SetupFrame setupFrame = (Frame.SetupFrame) flow.stack().get(0);
+        Frame.SetupFrame updated = new Frame.SetupFrame(
+                setupFrame.step(), setupFrame.pendingBaseDecision(), pendingZAxisRoutePlacement);
         PVector<Frame> newStack = flow.stack().with(0, updated);
         return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }

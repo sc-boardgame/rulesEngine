@@ -199,4 +199,41 @@ class SetupQueryTest {
         assertEquals(1, SetupQuery.planetsStillInHand(state, PLAYER_2));
         assertEquals(0, SetupQuery.planetsStillInHand(state, PLAYER_3));
     }
+
+    // -- GAL-BG-100: currentZAxisRoutePlacer --
+
+    @Test
+    void currentZAxisRoutePlacerIsTheHeadOfThePendingQueue() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(PLAYER_1)
+                .turnOrder(PLAYER_1, PLAYER_2)
+                .stack(new Frame.SetupFrame(
+                        SetupStep.PLACE_Z_AXIS_ROUTES, Optional.empty(),
+                        TreePVector.from(java.util.List.of(PLAYER_2, PLAYER_1))))
+                .build();
+
+        assertEquals(Optional.of(PLAYER_2), SetupQuery.currentZAxisRoutePlacer(state));
+    }
+
+    @Test
+    void currentZAxisRoutePlacerIsEmptyOnceThePendingQueueIsExhausted() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(PLAYER_1)
+                .turnOrder(PLAYER_1, PLAYER_2)
+                .stack(new Frame.SetupFrame(SetupStep.PLACE_Z_AXIS_ROUTES))
+                .build();
+
+        assertEquals(Optional.empty(), SetupQuery.currentZAxisRoutePlacer(state));
+    }
+
+    @Test
+    void currentZAxisRoutePlacerIsEmptyOutsideTheZAxisRouteStep() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(PLAYER_1)
+                .turnOrder(PLAYER_1, PLAYER_2)
+                .stack(new Frame.SetupFrame(SetupStep.PLACE_PLANETS_ROUND_1))
+                .build();
+
+        assertEquals(Optional.empty(), SetupQuery.currentZAxisRoutePlacer(state));
+    }
 }

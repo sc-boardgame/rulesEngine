@@ -49,6 +49,7 @@ import engine.state.Unit;
 import engine.state.UnitId;
 import engine.state.VictoryKind;
 import engine.state.WorkerPool;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -1042,5 +1043,92 @@ class ApplierTest {
         Frame.SetupFrame frame = assertInstanceOf(Frame.SetupFrame.class, next.flow().stack().get(0));
         assertTrue(frame.pendingBaseDecision().isEmpty());
         assertTrue(next.bases().isEmpty());
+    }
+
+    // -- M6.6: ZAxisRoutePlacementBegan / ZAxisRouteCreated / ZAxisRouteUnplaceable --
+
+    /** {@code RuleId.GAL_BG_090}/{@code 100}: installs {@code event.pending()} onto the open {@code Frame.SetupFrame}. */
+    @Test
+    void zAxisRoutePlacementBeganInstallsThePendingQueue() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .stack(new Frame.SetupFrame(SetupStep.PLACE_Z_AXIS_ROUTES))
+                .build();
+        PVector<PlayerId> pending = TreePVector.from(List.of(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR));
+
+        GameState next = Applier.apply(state, new Event.ZAxisRoutePlacementBegan(pending));
+
+        Frame.SetupFrame frame = assertInstanceOf(Frame.SetupFrame.class, next.flow().stack().get(0));
+        assertEquals(pending, frame.pendingZAxisRoutePlacement());
+    }
+
+    /**
+     * {@code RuleId.GAL_BG_100}/{@code 110}: installs a fresh {@code NavigationRoute.ZAxisRoute}
+     * and removes the acting player from the head of the pending queue.
+     */
+    @Test
+    void zAxisRouteCreatedInstallsAZAxisRouteAndPopsThePendingQueue() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .stack(new Frame.SetupFrame(
+                        SetupStep.PLACE_Z_AXIS_ROUTES, Optional.empty(),
+                        TreePVector.from(List.of(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR))))
+                .planet(ABADDON, 2)
+                .planet(ANTIGA_PRIME, 3)
+                .build();
+        RouteEndpoint majorEnd = new RouteEndpoint(ABADDON, Side.EAST);
+        RouteEndpoint minorEnd = new RouteEndpoint(ANTIGA_PRIME, Side.NORTH);
+
+        GameState next = Applier.apply(state, new Event.ZAxisRouteCreated(
+                new RouteId(0), majorEnd, minorEnd, GameStateFixtures.KERRIGAN));
+
+        assertEquals(
+                new NavigationRoute.ZAxisRoute(new RouteId(0), majorEnd, minorEnd), next.routes().get(new RouteId(0)));
+        Frame.SetupFrame frame = assertInstanceOf(Frame.SetupFrame.class, next.flow().stack().get(0));
+        assertEquals(List.of(GameStateFixtures.RAYNOR), frame.pendingZAxisRoutePlacement());
+    }
+
+    /** {@code RuleId.GAL_BG_120}: removes the acting player from the pending queue; nothing else changes. */
+    @Test
+    void zAxisRouteUnplaceableOnlyPopsThePendingQueue() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .stack(new Frame.SetupFrame(
+                        SetupStep.PLACE_Z_AXIS_ROUTES, Optional.empty(),
+                        TreePVector.from(List.of(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR))))
+                .build();
+
+        GameState next = Applier.apply(state, new Event.ZAxisRouteUnplaceable(GameStateFixtures.KERRIGAN));
+
+        Frame.SetupFrame frame = assertInstanceOf(Frame.SetupFrame.class, next.flow().stack().get(0));
+        assertEquals(List.of(GameStateFixtures.RAYNOR), frame.pendingZAxisRoutePlacement());
+        assertTrue(next.routes().isEmpty());
+    }
+
+    /**
+     * {@code RuleId.GAL_BG_100}: {@code SetupStepAdvanced} must not silently wipe a {@code
+     * pendingZAxisRoutePlacement} already installed by an earlier event in the same command's
+     * result (the content-event-leads, step-advance-trails ordering {@code
+     * SetupDecider#maybeAdvancePastRound} relies on).
+     */
+    @Test
+    void setupStepAdvancedPreservesAnAlreadyInstalledPendingZAxisQueue() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .stack(new Frame.SetupFrame(SetupStep.PLACE_PLANETS_ROUND_2))
+                .build();
+        PVector<PlayerId> pending = TreePVector.from(List.of(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR));
+
+        GameState next = Applier.applyAll(state, List.of(
+                new Event.ZAxisRoutePlacementBegan(pending),
+                new Event.SetupStepAdvanced(SetupStep.PLACE_Z_AXIS_ROUTES)));
+
+        Frame.SetupFrame frame = assertInstanceOf(Frame.SetupFrame.class, next.flow().stack().get(0));
+        assertEquals(SetupStep.PLACE_Z_AXIS_ROUTES, frame.step());
+        assertEquals(pending, frame.pendingZAxisRoutePlacement());
     }
 }

@@ -30,6 +30,7 @@ import engine.state.OrderType;
 import engine.state.PlanetId;
 import engine.state.ResourceCard;
 import engine.state.ResourceCardId;
+import engine.state.RouteEndpoint;
 import engine.state.RouteId;
 import engine.catalog.Side;
 import engine.state.TransportId;
@@ -91,6 +92,7 @@ final class LegalCommandGenerator {
         legal.addAll(legalPlacePlanets(state, player));
         legal.addAll(legalPlaceBases(state, player));
         legal.addAll(legalDeclineBasePlacements(state, player));
+        legal.addAll(legalPlaceZAxisRoutes(state, player));
         legal.addAll(legalPlaceOrders(state, player));
         legal.addAll(legalRevealOrders(state, player));
         legal.addAll(legalExecuteOrders(state, player));
@@ -191,6 +193,42 @@ final class LegalCommandGenerator {
     private List<Command> legalDeclineBasePlacements(GameState state, PlayerId player) {
         Command command = new Command.DeclineBasePlacement(player);
         return Decider.decide(state, catalog, command) instanceof DecideOutcome.Decided ? List.of(command) : List.of();
+    }
+
+    /**
+     * {@code RuleId.GAL_BG_100}/{@code 110}: only tried when {@code player} is currently {@code
+     * SetupQuery.currentZAxisRoutePlacer}. Every ordered pair of distinct placed planets, crossed
+     * with every printed side of each, is tried — a small, fully enumerable space (like {@code
+     * legalPlacePlanets}), unlike M4.5's payment fields.
+     */
+    private List<Command> legalPlaceZAxisRoutes(GameState state, PlayerId player) {
+        if (SetupQuery.currentZAxisRoutePlacer(state).filter(player::equals).isEmpty()) {
+            return List.of();
+        }
+        List<PlanetId> placed = GalaxyPlacementQuery.placedPlanets(state).stream()
+                .sorted(Comparator.comparing(PlanetId::name))
+                .toList();
+
+        List<Command> legal = new ArrayList<>();
+        for (PlanetId majorPlanet : placed) {
+            for (Side majorSide : Side.values()) {
+                for (PlanetId minorPlanet : placed) {
+                    if (minorPlanet.equals(majorPlanet)) {
+                        continue;
+                    }
+                    for (Side minorSide : Side.values()) {
+                        Command command = new Command.PlaceZAxisRoute(
+                                player,
+                                new RouteEndpoint(majorPlanet, majorSide),
+                                new RouteEndpoint(minorPlanet, minorSide));
+                        if (Decider.decide(state, catalog, command) instanceof DecideOutcome.Decided) {
+                            legal.add(command);
+                        }
+                    }
+                }
+            }
+        }
+        return legal;
     }
 
     private List<Command> legalPlaceOrders(GameState state, PlayerId player) {

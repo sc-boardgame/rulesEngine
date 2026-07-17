@@ -28,6 +28,7 @@ import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.pcollections.HashTreePSet;
+import org.pcollections.TreePVector;
 
 /**
  * {@code GAL-BG-030}…{@code 080}/{@code 130} (M6.5, docs/plans/m6-setup-galaxy-plan.md; connector-
@@ -169,10 +170,18 @@ class GalaxyPlacementDeciderTest {
 
     @Test
     void wrongSetupStepIsRefused() {
+        // A nonempty pendingZAxisRoutePlacement, with at least one legal z-axis placement still
+        // available, keeps decide's resolveAutoSteps prelude from fast-forwarding straight past
+        // this step (an empty queue reads as "everyone's already gone," and zero legal placements
+        // reads as GAL-BG-120's forced bounce — see Frame.SetupFrame.pendingZAxisRoutePlacement's
+        // own Javadoc).
         GameState state = new GameStateBuilder()
                 .firstPlayer(PLAYER_1)
                 .turnOrder(PLAYER_1, PLAYER_2)
-                .stack(new Frame.SetupFrame(SetupStep.PLACE_Z_AXIS_ROUTES))
+                .stack(new Frame.SetupFrame(
+                        SetupStep.PLACE_Z_AXIS_ROUTES, Optional.empty(), TreePVector.from(List.of(PLAYER_1, PLAYER_2))))
+                .planet(ABADDON, 2)
+                .planet(ANTIGA_PRIME, 3)
                 .build();
 
         DecideOutcome outcome = Decider.decide(
@@ -670,6 +679,12 @@ class GalaxyPlacementDeciderTest {
 
         List<Event> events = SetupDecider.resolveAutoSteps(state, CATALOG);
 
-        assertEquals(List.of(new Event.SetupStepAdvanced(SetupStep.PLACE_Z_AXIS_ROUTES)), events);
+        // M6.6: bundled with Event.ZAxisRoutePlacementBegan's own fresh seating-order schedule,
+        // content event leading, generic step-advance trailing (maybeAdvancePastRound's convention).
+        assertEquals(
+                List.of(
+                        new Event.ZAxisRoutePlacementBegan(TreePVector.from(List.of(PLAYER_1, PLAYER_2))),
+                        new Event.SetupStepAdvanced(SetupStep.PLACE_Z_AXIS_ROUTES)),
+                events);
     }
 }

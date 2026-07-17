@@ -332,4 +332,12 @@ public sealed interface Rejection {
     /** {@code Command.PlaceBase} named an {@code areaIndex} outside {@code planet}'s printed area count ({@code RuleId.GAL_BG_030}). */
     record AreaIndexOutOfRange(PlanetId planet, int areaIndex, RuleId rule) implements Rejection {
     }
+
+    /**
+     * {@code Command.PlaceZAxisRoute} named the same {@code planet} for both its {@code majorEnd}
+     * and its {@code minorEnd} ({@code RuleId.GAL_BG_110}: "the two ends of the same z-axis
+     * navigation route may never connect to the same planet").
+     */
+    record ZAxisEndpointsShareSamePlanet(PlanetId planet, RuleId rule) implements Rejection {
+    }
 }

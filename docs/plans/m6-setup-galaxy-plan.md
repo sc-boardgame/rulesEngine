@@ -590,6 +590,65 @@ needs "is this planet-side still open."
 `GAL-BG-110`'s same-planet exclusion is enforced; deterministic across a full command-log replay
 (no RNG consumed here at all — purely legality checks over already-placed state).
 
+**As implemented:** `Command.PlaceZAxisRoute(player, majorEnd: RouteEndpoint, minorEnd: RouteEndpoint)`
+reuses `RouteEndpoint(planet, side)` verbatim for both ends, with `side` always the planet's own
+*printed* frame — no compass conversion, no `GalaxyPlacementQuery.derivePlacements` call anywhere
+in this milestone, confirming the Goal's own framing. Legality is exactly the four checks the plan
+called for: `GAL-BG-110`'s same-planet exclusion, both endpoints already on the table
+(`GalaxyPlacementQuery.placedPlanets`), each side actually printed (`PlanetDef.connectorSides`,
+`Rejection.ConnectorSideNotPrinted`, reused verbatim from M6.5 rather than a new type), and each
+side not already occupied (`GalaxyPlacementQuery.usedSides`, `Rejection.ConnectorSideOccupied`,
+also reused). `GalaxyPlacementQuery` gained one new predicate, `anyZAxisPlacementPossible` — true
+iff at least two distinct placed planets each still have an open side — used both to gate
+`GAL-BG-120`'s automatic bounce and, via `LegalCommandGenerator`, to decide whether
+`Command.PlaceZAxisRoute` is offered at all.
+
+**Turn tracking needed a genuine design decision, not just an implementation detail** — flagged to
+and resolved with the user before writing any code, per the standing "ask when a real fork comes
+up, especially around connectors/routes" guidance from M6.5's own back-and-forth. Every earlier
+Setup turn cycle derives "who's still pending" from a persistent state fact (no `Player` entry
+yet; a planet still `inPlayerHand`) — `Frame.SetupFrame`'s own M6.5 Javadoc explicitly framed this
+as a standing invariant ("never a stored cursor here"). `GAL-BG-120`'s forced bounce breaks that:
+it leaves *zero* footprint in state, so there is nothing to derive "already attempted" from
+afterward. Two options were weighed: attributing an `owner` to `NavigationRoute.ZAxisRoute` (which
+doesn't even solve the bounce case, and contradicts `RouteId`'s existing "neutral, owned by no
+player" contract plus `MOB-BG-120`'s "any player may use a z-axis route regardless of who placed
+it"), versus a genuine stored pending queue mirroring `Frame.PlanningFrame.pending`/
+`Frame.RegroupingFrame.owesDiscard`'s own precedent for exactly this shape of problem. The user
+picked the stored-queue option. `Frame.SetupFrame` gained a third field,
+`pendingZAxisRoutePlacement: PVector<PlayerId>`, populated with `RoundQuery.seatingOrder` the
+instant the step begins (`Event.ZAxisRoutePlacementBegan`, bundled alongside the trailing
+`Event.SetupStepAdvanced` the moment round 2 concludes — content event leading, generic
+step-advance trailing, the same ordering `determineFirstPlayer`/`drawPlanets` already established),
+with the head popped after each player's own attempt, successful (`Event.ZAxisRouteCreated`) or
+bounced (`Event.ZAxisRouteUnplaceable`) alike. This is the one Setup turn cursor that's genuinely
+stored rather than derived — `Frame.SetupFrame`'s Javadoc now documents the exception explicitly
+rather than leaving the earlier "never a stored cursor" claim silently wrong.
+
+A subtler correction fell out of this: `SetupApplier.applySetupStepAdvanced` previously reset the
+whole `Frame.SetupFrame` via `new Frame.SetupFrame(event.step())` on every step transition,
+discarding `pendingBaseDecision` unconditionally (harmless before M6.6, since `decide` never lets
+that event fire while a base decision is still pending). But `Event.ZAxisRoutePlacementBegan` and
+the trailing `Event.SetupStepAdvanced` now fold in the same command's own event list, in that
+order — so a blind reset on the second event would immediately wipe the pending queue the first
+one had just installed. Fixed by having `applySetupStepAdvanced` preserve whatever
+`pendingBaseDecision`/`pendingZAxisRoutePlacement` the closing frame already carried, rather than
+discarding them; a dedicated `ApplierTest` case
+(`setupStepAdvancedPreservesAnAlreadyInstalledPendingZAxisQueue`) pins this down directly, since it
+is exactly the kind of ordering bug a fold-order-independent test wouldn't have caught.
+
+`SetupDecider.resolveAutoSteps` gained one more `switch` arm, `resolveZAxisRouteStep`: `null`
+(awaiting a command) while `anyZAxisPlacementPossible` is still true for the player at the head of
+the queue; otherwise folds `Event.ZAxisRouteUnplaceable` for him and loops again (the same
+`while` re-entry every other auto-cascade in this method already uses) — so a fully exhausted board
+bounces every remaining player in one cascade, then advances the step cursor to
+`PLACE_STARTING_FORCES` the moment the queue empties, all in the same `decide` call. Proven
+end-to-end via `EngineTest.twoPlayerGalaxyPlacementRunsEndToEndThroughZAxisRoutesToPlaceStartingForces`
+(renamed and extended from M6.5's own version, which stopped at `PLACE_Z_AXIS_ROUTES`) — driving
+purely through `Engine.legalCommands`/`Engine.reduce` from a fresh bootstrap all the way to
+`PLACE_STARTING_FORCES`, with every route a real `NormalRoute` or `ZAxisRoute` and the pending
+queue empty at the end.
+
 ### M6.7 — Starting units, transport, and worker pool (`GAL-BG-140`/`150`/`160`)
 
 **Goal:** the last interactive galaxy step, and the one that finally lets `UNIT-BG-010`/`020`

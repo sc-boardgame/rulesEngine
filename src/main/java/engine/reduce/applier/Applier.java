@@ -115,6 +115,9 @@ public final class Applier {
             case Event.BaseDecisionPending pending -> SetupApplier.applyBaseDecisionPending(state, pending);
             case Event.BasePlaced placed -> SetupApplier.applyBasePlaced(state, placed);
             case Event.BasePlacementDeclined declined -> SetupApplier.applyBasePlacementDeclined(state, declined);
+            case Event.ZAxisRoutePlacementBegan began -> SetupApplier.applyZAxisRoutePlacementBegan(state, began);
+            case Event.ZAxisRouteCreated created -> SetupApplier.applyZAxisRouteCreated(state, created);
+            case Event.ZAxisRouteUnplaceable unplaceable -> SetupApplier.applyZAxisRouteUnplaceable(state, unplaceable);
         };
     }
 

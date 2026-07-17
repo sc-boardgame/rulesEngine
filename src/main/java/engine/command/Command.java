@@ -12,6 +12,7 @@ import engine.state.OrderType;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
 import engine.state.ResourceCardId;
+import engine.state.RouteEndpoint;
 import engine.state.RouteId;
 import engine.catalog.Side;
 import engine.state.TransportId;
@@ -290,5 +291,25 @@ public sealed interface Command {
      * {@code GAL-BG-080} makes the decision mandatory for anyone who still has no base.
      */
     record DeclineBasePlacement(PlayerId player) implements Command {
+    }
+
+    /**
+     * {@code GAL-BG-090}/{@code 100}/{@code 110} (M6.6): {@code player}, whose turn it currently is
+     * ({@code engine.query.SetupQuery.currentZAxisRoutePlacer} — seating order from {@code
+     * Flow.firstPlayer}, {@code GAL-BG-100}), places his one z-axis route's {@code majorEnd} on any
+     * currently open connector slot of one planet and its {@code minorEnd} on any currently open
+     * slot of a different planet ({@code GAL-BG-110}). Unlike {@link PlacePlanet}, a z-axis
+     * connection carries no 2D-adjacency meaning at all ({@code GAL-BG-090}'s own wording never
+     * mentions position) — both endpoints' {@code side} are given directly in each planet's own
+     * *printed* frame (the same frame {@code RouteEndpoint#side} always stores), with no compass
+     * rotation/{@code engine.query.GalaxyPlacementQuery#derivePlacements} call involved at all. Only
+     * ever legal while at least one legal (majorEnd, minorEnd) pair exists for {@code player}
+     * somewhere on the table — {@code GAL-BG-120}'s "not enough slots for both ends" case is not
+     * something this command can express failing: when no legal pair exists at all, {@code
+     * SetupDecider.resolveAutoSteps} folds {@code Event.ZAxisRouteUnplaceable} automatically instead
+     * of waiting on a command, the same "forced outcome of board state, not a player's illegal
+     * choice" reasoning M5.7 used for elimination's forced discards.
+     */
+    record PlaceZAxisRoute(PlayerId player, RouteEndpoint majorEnd, RouteEndpoint minorEnd) implements Command {
     }
 }

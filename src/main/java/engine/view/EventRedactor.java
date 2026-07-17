@@ -46,7 +46,10 @@ import org.pcollections.HashTreePSet;
  * BasePlacementDeclined} — placing a planet tile, a route appearing on the table, whose turn it is
  * to decide on a base, and founding or declining a base (with its automatic Resource-card claim)
  * are all open, physical acts, the same treatment every other physically-visible Setup event
- * above gets. {@code EventDeckAssembled} is the first
+ * above gets. Nor do M6.6's {@code ZAxisRoutePlacementBegan}/{@code ZAxisRouteCreated}/{@code
+ * ZAxisRouteUnplaceable} — whose turn it is, a route appearing on the table, and an empty-handed
+ * turn are all equally open and physically visible, the same treatment M6.5's own turn-cursor and
+ * route events already get. {@code EventDeckAssembled} is the first
  * event that genuinely does need nonzero-but-partial redaction: its full {@code deckOrder} (and
  * the {@code Rng} draw that produced it) must never reach a client at all — unlike {@code
  * EventCardDrawn}'s single opaque card, exposing an entire deck's future order would let any
@@ -139,6 +142,11 @@ public final class EventRedactor {
                     placed.player(), placed.base(), placed.planet(), placed.areaIndex(), placed.claimedResourceCards());
             case Event.BasePlacementDeclined declined -> new RedactedEvent.BasePlacementDeclined(
                     declined.player(), declined.planet());
+            case Event.ZAxisRoutePlacementBegan began -> new RedactedEvent.ZAxisRoutePlacementBegan(began.pending());
+            case Event.ZAxisRouteCreated created -> new RedactedEvent.ZAxisRouteCreated(
+                    created.route(), created.majorEnd(), created.minorEnd(), created.player());
+            case Event.ZAxisRouteUnplaceable unplaceable ->
+                    new RedactedEvent.ZAxisRouteUnplaceable(unplaceable.player());
         };
     }
 }

@@ -742,4 +742,51 @@ public sealed interface Event {
      */
     record BasePlacementDeclined(PlayerId player, PlanetId planet) implements Event {
     }
+
+    /**
+     * {@code RuleId.GAL_BG_090}/{@code RuleId.GAL_BG_100} (M6.6): the z-axis route placement turn
+     * cycle begins — folded alongside the trailing {@link SetupStepAdvanced} the moment {@code
+     * SetupStep.PLACE_PLANETS_ROUND_2} concludes. {@code pending} is {@code decide}'s already-
+     * computed seating order ({@code engine.query.RoundQuery#seatingOrder}, {@code GAL-BG-100}'s
+     * "beginning with the first player and proceeding clockwise") — {@code Applier} installs it onto
+     * {@code Frame.SetupFrame.pendingZAxisRoutePlacement} verbatim, mirroring {@link
+     * PlanningPhaseBegan}'s own "decide computes the schedule, Applier installs it" shape. This
+     * queue exists at all only because {@code GAL-BG-120}'s forced bounce leaves no other state to
+     * derive "who's still pending" from afterward — see {@code Frame.SetupFrame
+     * .pendingZAxisRoutePlacement}'s own Javadoc. Fully public — whose turn it is is always visible.
+     */
+    record ZAxisRoutePlacementBegan(PVector<PlayerId> pending) implements Event {
+    }
+
+    /**
+     * {@code RuleId.GAL_BG_100}/{@code RuleId.GAL_BG_110} (M6.6): {@code player}'s z-axis route,
+     * {@code route}, now connects {@code majorEnd} and {@code minorEnd} — both a *printed*
+     * (planet-local) connector side each, the same frame {@link RouteEndpoint#side} always stores,
+     * with no position/orientation derivation involved at all (unlike {@link
+     * NavigationRouteCreated}'s normal routes) since a z-axis connection carries no 2D-adjacency
+     * meaning ({@code GAL-BG-090}'s own wording never mentions position). {@code decide} mints
+     * {@code route}'s id (the next unused index). {@code Applier} installs a fresh {@code
+     * NavigationRoute.ZAxisRoute(route, majorEnd, minorEnd)} and removes {@code player} from the
+     * head of {@code Frame.SetupFrame.pendingZAxisRoutePlacement} — {@code decide} already validated
+     * he was there. Fully public — a route appearing on the table is always visible.
+     */
+    record ZAxisRouteCreated(RouteId route, RouteEndpoint majorEnd, RouteEndpoint minorEnd, PlayerId player)
+            implements Event {
+    }
+
+    /**
+     * {@code RuleId.GAL_BG_120} (M6.6): {@code player}'s z-axis route could not be legally placed —
+     * not enough open connector slots remain, across two distinct planets, for both ends at once —
+     * so it returns to the box, neither end ever placed. Folded automatically by {@code
+     * SetupDecider.resolveAutoSteps} the instant {@code player} reaches the head of {@code
+     * Frame.SetupFrame.pendingZAxisRoutePlacement} with zero legal {@code Command.PlaceZAxisRoute}
+     * pairs available anywhere on the table — a forced outcome of board state, not a rejected
+     * player choice, the same "no dedicated {@code Rejection} where a structural guarantee already
+     * covers it" reasoning M5.7 used for elimination's forced discards, inverted: here there is no
+     * illegal command at all, just an unlucky board. {@code Applier} removes {@code player} from the
+     * head of the pending queue; nothing else in state changes — a bounce leaves no other footprint.
+     * Fully public — an empty-handed turn is always visible at the table.
+     */
+    record ZAxisRouteUnplaceable(PlayerId player) implements Event {
+    }
 }

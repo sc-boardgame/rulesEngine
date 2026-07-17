@@ -84,6 +84,25 @@ public final class SetupQuery {
         return Optional.empty();
     }
 
+    /**
+     * {@code RuleId.GAL_BG_100} (M6.6): whoever currently owes a {@code Command.PlaceZAxisRoute} —
+     * the head of {@code Frame.SetupFrame.pendingZAxisRoutePlacement}, empty once every player has
+     * attempted his one route (placed or bounced per {@code GAL-BG-120} alike), or while the stack's
+     * root frame isn't a {@code Frame.SetupFrame} at {@code SetupStep.PLACE_Z_AXIS_ROUTES} at all.
+     * Unlike {@link #currentPlanetPlacer}, this cannot be derived from any other persistent state
+     * fact — see {@code Frame.SetupFrame.pendingZAxisRoutePlacement}'s own Javadoc for why the queue
+     * itself has to be stored.
+     */
+    public static Optional<PlayerId> currentZAxisRoutePlacer(GameState state) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.SetupFrame setupFrame)
+                || setupFrame.step() != SetupStep.PLACE_Z_AXIS_ROUTES) {
+            return Optional.empty();
+        }
+        PVector<PlayerId> pending = setupFrame.pendingZAxisRoutePlacement();
+        return pending.isEmpty() ? Optional.empty() : Optional.of(pending.get(0));
+    }
+
     /** How many of {@code player}'s originally-drawn planets are still in his hand (unplaced). */
     public static int planetsStillInHand(GameState state, PlayerId player) {
         int count = 0;

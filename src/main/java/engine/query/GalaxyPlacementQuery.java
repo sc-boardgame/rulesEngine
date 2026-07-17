@@ -287,4 +287,25 @@ public final class GalaxyPlacementQuery {
     public static Side printedSideFor(Side compassSide, Side orientation) {
         return orientationFor(orientation, compassSide);
     }
+
+    /**
+     * {@code RuleId.GAL_BG_120}: whether any legal {@code Command.PlaceZAxisRoute} pair exists
+     * anywhere on the table — two distinct placed planets each with at least one currently open
+     * connector slot ({@code GAL-BG-110}'s same-planet exclusion is the only structural constraint,
+     * so any two such planets suffice; which specific sides are chosen is a free player choice). No
+     * position/orientation is consulted at all, since a z-axis connection carries no 2D-adjacency
+     * meaning.
+     */
+    public static boolean anyZAxisPlacementPossible(GameState state, Catalog catalog) {
+        int planetsWithAnOpenSlot = 0;
+        for (PlanetId planet : placedPlanets(state)) {
+            if (!openSides(state, catalog, planet).isEmpty()) {
+                planetsWithAnOpenSlot++;
+                if (planetsWithAnOpenSlot >= 2) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
 }

@@ -881,16 +881,19 @@ class EngineTest {
     }
 
     /**
-     * {@code GAL-BG-030}…{@code 080}/{@code 130} (M6.5), end to end through the real facade: from a
-     * freshly bootstrapped 2-player game (both factions already chosen, cascaded straight through
-     * to {@code SetupStep.PLACE_PLANETS_ROUND_1}), repeatedly takes whichever command {@code
-     * legalCommands} offers first to whichever seat currently has anything legal to do — proving
-     * the whole turn-order/forced-route/base-decision machinery lands correctly on {@code
-     * SetupStep.PLACE_Z_AXIS_ROUTES} with each player owning exactly one base, no planet left in
-     * anyone's hand, and every route a real {@code NavigationRoute.NormalRoute}.
+     * {@code GAL-BG-030}…{@code 120}/{@code 130} (M6.5/M6.6), end to end through the real facade:
+     * from a freshly bootstrapped 2-player game (both factions already chosen, cascaded straight
+     * through to {@code SetupStep.PLACE_PLANETS_ROUND_1}), repeatedly takes whichever command
+     * {@code legalCommands} offers first to whichever seat currently has anything legal to do —
+     * proving the whole turn-order/forced-route/base-decision machinery lands correctly through
+     * both placement rounds and the z-axis route step, reaching {@code
+     * SetupStep.PLACE_STARTING_FORCES} with each player owning exactly one base, no planet left in
+     * anyone's hand, every player's own z-axis-route turn resolved (placed or bounced per {@code
+     * GAL-BG-120} alike, per the now-empty {@code pendingZAxisRoutePlacement}), and every route a
+     * real {@code NavigationRoute.NormalRoute} or {@code NavigationRoute.ZAxisRoute}.
      */
     @Test
-    void twoPlayerGalaxyPlacementRunsEndToEndThroughBothRoundsToPlaceZAxisRoutes() {
+    void twoPlayerGalaxyPlacementRunsEndToEndThroughZAxisRoutesToPlaceStartingForces() {
         PlayerId player1 = new PlayerId("player1");
         PlayerId player2 = new PlayerId("player2");
         GameState state = GameState.newGame(
@@ -905,8 +908,8 @@ class EngineTest {
 
         int guard = 0;
         while (!(state.flow().stack().get(0) instanceof Frame.SetupFrame currentFrame)
-                || currentFrame.step() != SetupStep.PLACE_Z_AXIS_ROUTES) {
-            assertTrue(++guard < 200, "runaway loop driving galaxy placement");
+                || currentFrame.step() != SetupStep.PLACE_STARTING_FORCES) {
+            assertTrue(++guard < 300, "runaway loop driving galaxy placement");
             List<Command> offered = engine.legalCommands(state, player1);
             if (offered.isEmpty()) {
                 offered = engine.legalCommands(state, player2);
@@ -918,7 +921,10 @@ class EngineTest {
         assertEquals(2, state.bases().size(), "each player ends with exactly one base");
         assertEquals(0, state.planets().values().stream().filter(p -> p.inPlayerHand().isPresent()).count());
         assertFalse(state.routes().isEmpty());
-        assertTrue(state.routes().values().stream().allMatch(r -> r instanceof NavigationRoute.NormalRoute));
+        assertTrue(state.routes().values().stream()
+                .allMatch(r -> r instanceof NavigationRoute.NormalRoute || r instanceof NavigationRoute.ZAxisRoute));
+        Frame.SetupFrame finalFrame = assertInstanceOf(Frame.SetupFrame.class, state.flow().stack().get(0));
+        assertTrue(finalFrame.pendingZAxisRoutePlacement().isEmpty());
         engine.viewFor(state, player1);
         engine.viewFor(state, player2);
         assertEquals(state, roundTrip(state));

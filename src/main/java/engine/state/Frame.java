@@ -5,6 +5,7 @@ import java.util.Optional;
 import org.pcollections.HashTreePSet;
 import org.pcollections.PSet;
 import org.pcollections.PVector;
+import org.pcollections.TreePVector;
 
 /**
  * The flow machine's continuation (docs/architecture.md §5): {@code Flow.stack()}'s head is the frame
@@ -42,20 +43,43 @@ public sealed interface Frame extends Serializable {
      * the same "meaningless outside its own step" treatment {@code RegroupingFrame.owesDiscard}
      * gets. {@code java.util.Optional} isn't itself {@code Serializable}, so this substitutes the
      * same serialization-proxy pattern {@code ExecutionFrame} already uses.
+     *
+     * <p>{@code pendingZAxisRoutePlacement} (M6.6, {@code GAL-BG-090}…{@code 120}): a genuine
+     * exception to this frame's own "never a stored cursor, always derived" claim above — the one
+     * this milestone's design discussion surfaced. Every earlier turn cycle (steps 2, 5, 6) derives
+     * "who's still pending" from a persistent state fact (no {@code Player} entry yet; a planet
+     * still {@code inPlayerHand}), but {@code GAL-BG-120}'s forced bounce ("not enough slots for
+     * both ends → the route returns to the box, neither end placed") leaves *no* footprint at all
+     * to derive "already attempted" from afterward. So this is a genuine stored queue, mirroring
+     * {@link PlanningFrame#pending}/{@link RegroupingFrame#owesDiscard}'s own precedent for exactly
+     * this shape of problem: populated with {@code engine.query.RoundQuery#seatingOrder} the instant
+     * {@link SetupStep#PLACE_Z_AXIS_ROUTES} begins ({@code Event.ZAxisRoutePlacementBegan}), with
+     * the head removed after each player's own attempt, successful or bounced alike. Empty at every
+     * other step. A plain {@code PVector} needs no serialization-proxy treatment of its own (unlike
+     * {@code pendingBaseDecision}'s {@code Optional}) — {@code PlanningFrame.pending} already proves
+     * {@code PVector} round-trips directly.
      */
-    record SetupFrame(SetupStep step, Optional<PendingBaseDecision> pendingBaseDecision) implements Frame {
+    record SetupFrame(
+            SetupStep step, Optional<PendingBaseDecision> pendingBaseDecision,
+            PVector<PlayerId> pendingZAxisRoutePlacement) implements Frame {
 
         public SetupFrame(SetupStep step) {
-            this(step, Optional.empty());
+            this(step, Optional.empty(), TreePVector.empty());
+        }
+
+        public SetupFrame(SetupStep step, Optional<PendingBaseDecision> pendingBaseDecision) {
+            this(step, pendingBaseDecision, TreePVector.empty());
         }
 
         private Object writeReplace() {
-            return new SerialProxy(step, pendingBaseDecision.orElse(null));
+            return new SerialProxy(step, pendingBaseDecision.orElse(null), pendingZAxisRoutePlacement);
         }
 
-        private record SerialProxy(SetupStep step, PendingBaseDecision pendingBaseDecision) implements Serializable {
+        private record SerialProxy(
+                SetupStep step, PendingBaseDecision pendingBaseDecision, PVector<PlayerId> pendingZAxisRoutePlacement)
+                implements Serializable {
             private Object readResolve() {
-                return new SetupFrame(step, Optional.ofNullable(pendingBaseDecision));
+                return new SetupFrame(step, Optional.ofNullable(pendingBaseDecision), pendingZAxisRoutePlacement);
             }
         }
     }

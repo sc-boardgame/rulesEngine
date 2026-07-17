@@ -277,4 +277,17 @@ public sealed interface RedactedEvent {
     /** {@code GAL-BG-030}/{@code 040}: declining to found a base is always public. */
     record BasePlacementDeclined(PlayerId player, PlanetId planet) implements RedactedEvent {
     }
+
+    /** {@code GAL-BG-090}/{@code 100}: whose turn it is to place a z-axis route is always public. */
+    record ZAxisRoutePlacementBegan(PVector<PlayerId> pending) implements RedactedEvent {
+    }
+
+    /** {@code GAL-BG-100}/{@code 110}: a z-axis route appearing on the table is always public. */
+    record ZAxisRouteCreated(RouteId route, RouteEndpoint majorEnd, RouteEndpoint minorEnd, PlayerId player)
+            implements RedactedEvent {
+    }
+
+    /** {@code GAL-BG-120}: an empty-handed z-axis-route turn is always public. */
+    record ZAxisRouteUnplaceable(PlayerId player) implements RedactedEvent {
+    }
 }

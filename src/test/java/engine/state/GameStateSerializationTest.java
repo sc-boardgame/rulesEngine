@@ -124,6 +124,26 @@ class GameStateSerializationTest {
                 frame.pendingBaseDecision());
     }
 
+    /** {@code Frame.SetupFrame.pendingZAxisRoutePlacement} (M6.6): a populated queue round-trips too. */
+    @Test
+    void setupFrameWithAPendingZAxisRouteQueueRoundTripsThroughSerialization() {
+        PlayerId player1 = new PlayerId("player1");
+        PlayerId player2 = new PlayerId("player2");
+        PVector<PlayerId> pending = TreePVector.from(List.of(player2, player1));
+        GameState original = new GameStateBuilder()
+                .firstPlayer(player1)
+                .turnOrder(player1, player2)
+                .stack(new Frame.SetupFrame(SetupStep.PLACE_Z_AXIS_ROUTES, java.util.Optional.empty(), pending))
+                .build();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        Frame.SetupFrame frame = (Frame.SetupFrame) restored.flow().stack().get(0);
+        assertEquals(pending, frame.pendingZAxisRoutePlacement());
+    }
+
     @Test
     void restoredStateIsNotAliasedToTheOriginal() {
         // Resource card ownership uses java.util.Optional under a serialization proxy

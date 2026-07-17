@@ -137,6 +137,7 @@ final class SetupDecider {
                         maybeAdvancePastRound(current, setupFrame, 1, SetupStep.PLACE_PLANETS_ROUND_2);
                 case PLACE_PLANETS_ROUND_2 ->
                         maybeAdvancePastRound(current, setupFrame, 0, SetupStep.PLACE_Z_AXIS_ROUTES);
+                case PLACE_Z_AXIS_ROUTES -> resolveZAxisRouteStep(current, catalog, setupFrame);
                 default -> null;
             };
             if (step == null) {
@@ -238,7 +239,11 @@ final class SetupDecider {
      * round is genuinely finished — no {@code Frame.SetupFrame.pendingBaseDecision} pending, and
      * every seated player currently holds exactly {@code expectedRemainingInHand} of his originally
      * -drawn planets still unplaced (1 after round 1, 0 after round 2). Otherwise the same "awaiting
-     * a command" no-op every other {@code resolveAutoSteps} branch returns.
+     * a command" no-op every other {@code resolveAutoSteps} branch returns. When {@code nextStep} is
+     * {@code SetupStep.PLACE_Z_AXIS_ROUTES}, also folds {@code Event.ZAxisRoutePlacementBegan} with
+     * the fresh step's own seating-order schedule ({@code GAL-BG-100}) — the content event leads,
+     * the generic step-advance trails, mirroring {@code determineFirstPlayer}/{@code drawPlanets}'s
+     * own event-ordering convention.
      */
     private static List<Event> maybeAdvancePastRound(
             GameState state, Frame.SetupFrame setupFrame, int expectedRemainingInHand, SetupStep nextStep) {
@@ -250,7 +255,31 @@ final class SetupDecider {
                 return null;
             }
         }
-        return List.of(new Event.SetupStepAdvanced(nextStep));
+        List<Event> events = new ArrayList<>();
+        if (nextStep == SetupStep.PLACE_Z_AXIS_ROUTES) {
+            events.add(new Event.ZAxisRoutePlacementBegan(RoundQuery.seatingOrder(state)));
+        }
+        events.add(new Event.SetupStepAdvanced(nextStep));
+        return events;
+    }
+
+    /**
+     * {@code RuleId.GAL_BG_100}/{@code RuleId.GAL_BG_120}: {@code null} while {@code player} still
+     * has at least one legal {@code Command.PlaceZAxisRoute} pair available ({@code
+     * GalaxyPlacementQuery.anyZAxisPlacementPossible}) — the same "awaiting a command" no-op every
+     * other {@code resolveAutoSteps} branch returns. Otherwise folds the forced {@code
+     * Event.ZAxisRouteUnplaceable} automatically ({@code GAL-BG-120}), or, once the pending queue is
+     * fully empty, advances the step cursor to {@code SetupStep.PLACE_STARTING_FORCES}.
+     */
+    private static List<Event> resolveZAxisRouteStep(GameState state, Catalog catalog, Frame.SetupFrame setupFrame) {
+        PVector<PlayerId> pending = setupFrame.pendingZAxisRoutePlacement();
+        if (pending.isEmpty()) {
+            return List.of(new Event.SetupStepAdvanced(SetupStep.PLACE_STARTING_FORCES));
+        }
+        if (GalaxyPlacementQuery.anyZAxisPlacementPossible(state, catalog)) {
+            return null;
+        }
+        return List.of(new Event.ZAxisRouteUnplaceable(pending.get(0)));
     }
 
     /**
@@ -421,6 +450,55 @@ final class SetupDecider {
         }
         return new Decider.DecideOutcome.Decided(
                 List.of(new Event.BasePlacementDeclined(command.player(), pending.get().planet())));
+    }
+
+    /**
+     * {@code RuleId.GAL_BG_100}/{@code RuleId.GAL_BG_110}: {@code command.player()} — currently
+     * {@code SetupQuery.currentZAxisRoutePlacer} — places his one z-axis route between {@code
+     * command.majorEnd()} and {@code command.minorEnd()}, two distinct planets ({@code
+     * RuleId.GAL_BG_110}), each side currently open ({@code GalaxyPlacementQuery.openSides}). Both
+     * sides are given directly in each planet's own printed frame — no position/orientation
+     * derivation is involved at all, unlike {@code Command.PlacePlanet}.
+     */
+    static Decider.DecideOutcome decidePlaceZAxisRoute(GameState state, Catalog catalog, Command.PlaceZAxisRoute command) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.SetupFrame setupFrame)) {
+            return new Decider.DecideOutcome.Refused(new Rejection.WrongPhase(RuleId.GAL_BG_100));
+        }
+        if (setupFrame.step() != SetupStep.PLACE_Z_AXIS_ROUTES) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.WrongSetupStep(setupFrame.step(), RuleId.GAL_BG_100));
+        }
+        Optional<PlayerId> expected = SetupQuery.currentZAxisRoutePlacer(state);
+        if (expected.isEmpty() || !expected.get().equals(command.player())) {
+            PlayerId who = expected.orElse(command.player());
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NotYourTurn(who, command.player(), RuleId.GAL_BG_100));
+        }
+        RouteEndpoint majorEnd = command.majorEnd();
+        RouteEndpoint minorEnd = command.minorEnd();
+        if (majorEnd.planet().equals(minorEnd.planet())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.ZAxisEndpointsShareSamePlanet(majorEnd.planet(), RuleId.GAL_BG_110));
+        }
+        Set<PlanetId> placed = GalaxyPlacementQuery.placedPlanets(state);
+        for (RouteEndpoint endpoint : List.of(majorEnd, minorEnd)) {
+            if (!placed.contains(endpoint.planet())) {
+                return new Decider.DecideOutcome.Refused(
+                        new Rejection.PlanetNotYetPlaced(endpoint.planet(), RuleId.GAL_BG_100));
+            }
+            PlanetDef def = catalog.planets().get(new PlanetDefId(endpoint.planet().name()));
+            if (!def.connectorSides().contains(endpoint.side())) {
+                return new Decider.DecideOutcome.Refused(
+                        new Rejection.ConnectorSideNotPrinted(endpoint.planet(), endpoint.side(), RuleId.GAL_BG_100));
+            }
+            if (GalaxyPlacementQuery.usedSides(state, endpoint.planet()).contains(endpoint.side())) {
+                return new Decider.DecideOutcome.Refused(
+                        new Rejection.ConnectorSideOccupied(endpoint.planet(), endpoint.side(), RuleId.GAL_BG_100));
+            }
+        }
+        return new Decider.DecideOutcome.Decided(List.of(new Event.ZAxisRouteCreated(
+                new RouteId(nextRouteIndex(state)), majorEnd, minorEnd, command.player())));
     }
 
     /** The next unused global {@code RouteId} index (max-live + 1, docs/architecture.md §4 principle 2 as extended for build-time ids). */
