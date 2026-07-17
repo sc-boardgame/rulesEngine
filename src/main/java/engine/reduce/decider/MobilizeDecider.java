@@ -13,16 +13,17 @@ import engine.state.GameState;
 import engine.state.OrderId;
 import engine.state.PlayerId;
 import engine.state.Unit;
+import engine.state.UnitId;
 import java.util.List;
 import org.pcollections.PVector;
 
 /**
- * Mobilize-order movement ({@code MOB-BG-010}…{@code 030}, {@code CORE-BG-040}, {@code
- * UNIT-BG-010}/{@code 020}): the Move Units step's peaceful, intra-planet slice (M7.1,
- * docs/plans/m7-mobilize-plan.md) — {@code Command.MoveUnit} and the step-close-out {@code
- * Command.PassMobilizeStep}. M7.2 adds {@code Command.TransportUnit} as a sibling command in this
- * same class; M7.3 adds enemy-area entry and the battle-frame stub to {@code
- * decidePassMobilizeStep}'s own close-out branch.
+ * Mobilize-order movement ({@code MOB-BG-010}…{@code 040}, {@code 070}, {@code 080}, {@code
+ * CORE-BG-040}, {@code UNIT-BG-010}/{@code 020}): the Move Units step's peaceful slice, both
+ * intra-planet (M7.1, {@code Command.MoveUnit}) and cross-planet via transport (M7.2, {@code
+ * Command.TransportUnit}), plus the step-close-out {@code Command.PassMobilizeStep}. M7.3 adds
+ * enemy-area entry and the battle-frame stub to {@code decidePassMobilizeStep}'s own close-out
+ * branch.
  */
 final class MobilizeDecider {
 
@@ -33,12 +34,8 @@ final class MobilizeDecider {
      * {@code RuleId.CORE_BG_040}/{@code RuleId.MOB_BG_030}: {@code move.unit()} must be {@code
      * move.player()}'s own and currently on the open {@code Frame.MobilizeFrame}'s active planet
      * ({@code Rejection.UnitNotOnActivePlanet} — no adjacency constraint applies within one
-     * planet); {@code move.destAreaIndex()} must be a valid, friendly-or-empty area of that planet
-     * ({@code Rejection.AreaOccupiedByEnemy} — entering an enemy area is not yet reachable this
-     * sub-milestone); and the move must stay within {@code RuleId.UNIT_BG_010}'s per-area unit
-     * limit ({@code Rejection.AreaUnitLimitExceeded}, checked via {@code
-     * ConstructionQuery.unitCountInAreaExcluding} so moving to the area the unit already occupies
-     * isn't double-counted).
+     * planet); the destination is then checked by {@link #decideDestination} exactly as {@code
+     * Command.TransportUnit} checks its own.
      */
     static Decider.DecideOutcome decideMoveUnit(GameState state, Catalog catalog, Command.MoveUnit move) {
         MobilizeFrameCheck check = currentMobilizeFrame(state, move.player(), move.order());
@@ -57,25 +54,80 @@ final class MobilizeDecider {
                     new Rejection.UnitNotOnActivePlanet(move.unit(), frame.planet(), RuleId.CORE_BG_040));
         }
 
+        return decideDestination(state, catalog, move.player(), frame, move.unit(), move.destAreaIndex(), RuleId.MOB_BG_030);
+    }
+
+    /**
+     * {@code RuleId.MOB_BG_040}/{@code RuleId.MOB_BG_070} (M7.2): {@code transport.unit()} must be
+     * {@code transport.player()}'s own and currently on some planet other than the open {@code
+     * Frame.MobilizeFrame}'s active planet ({@code Rejection.UnitAlreadyOnActivePlanet} — {@code
+     * Command.MoveUnit} is the command for a unit already there); {@code transport.route()} must
+     * connect both that planet and the active planet ({@code ConstructionQuery.routeConnectsToPlanet},
+     * checked against both ends — {@code Rejection.RouteNotConnected}, mirroring {@code
+     * BuildDecider}'s own use of the same query); and {@code transport.player()} must have a
+     * friendly transport already on {@code route} ({@code ConstructionQuery.hasOwnTransportOnRoute}
+     * — {@code Rejection.NoFriendlyTransportOnRoute}). The destination is then checked by {@link
+     * #decideDestination}, identically to {@code Command.MoveUnit}'s own.
+     */
+    static Decider.DecideOutcome decideTransportUnit(GameState state, Catalog catalog, Command.TransportUnit transport) {
+        MobilizeFrameCheck check = currentMobilizeFrame(state, transport.player(), transport.order());
+        if (check instanceof MobilizeFrameCheck.Refused refused) {
+            return new Decider.DecideOutcome.Refused(refused.rejection());
+        }
+        Frame.MobilizeFrame frame = ((MobilizeFrameCheck.Ok) check).frame();
+
+        Unit unit = state.units().get(transport.unit());
+        if (unit == null || !unit.controller().equals(transport.player())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.UnitNotOwnedByPlayer(transport.unit(), RuleId.MOB_BG_040));
+        }
+        if (unit.planet().equals(frame.planet())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.UnitAlreadyOnActivePlanet(transport.unit(), frame.planet(), RuleId.MOB_BG_040));
+        }
+        if (!ConstructionQuery.routeConnectsToPlanet(state, transport.route(), frame.planet())
+                || !ConstructionQuery.routeConnectsToPlanet(state, transport.route(), unit.planet())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.RouteNotConnected(transport.route(), RuleId.MOB_BG_040));
+        }
+        if (!ConstructionQuery.hasOwnTransportOnRoute(state, transport.player(), transport.route())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NoFriendlyTransportOnRoute(transport.route(), RuleId.MOB_BG_070));
+        }
+
+        return decideDestination(
+                state, catalog, transport.player(), frame, transport.unit(), transport.destAreaIndex(), RuleId.MOB_BG_040);
+    }
+
+    /**
+     * The destination-area legality {@code Command.MoveUnit} and {@code Command.TransportUnit}
+     * share verbatim once each has confirmed {@code unit}'s eligibility to move at all: {@code
+     * destAreaIndex} must be a valid, friendly-or-empty area of {@code frame.planet()} ({@code
+     * Rejection.AreaOccupiedByEnemy} — entering an enemy area is not yet reachable this
+     * sub-milestone, cited with whichever {@code rule} names the calling command's own peaceful-only
+     * restriction), within {@code RuleId.UNIT_BG_010}'s per-area unit limit ({@code
+     * Rejection.AreaUnitLimitExceeded}, checked via {@code ConstructionQuery.unitCountInAreaExcluding}
+     * so a unit already occupying its own destination isn't double-counted).
+     */
+    private static Decider.DecideOutcome decideDestination(
+            GameState state, Catalog catalog, PlayerId player, Frame.MobilizeFrame frame, UnitId unit,
+            int destAreaIndex, RuleId rule) {
         PlanetDef planetDef = catalog.planets().get(new PlanetDefId(frame.planet().name()));
-        int destAreaIndex = move.destAreaIndex();
         if (destAreaIndex < 0 || destAreaIndex >= planetDef.areaCount()) {
             return new Decider.DecideOutcome.Refused(
-                    new Rejection.AreaIndexOutOfRange(frame.planet(), destAreaIndex, RuleId.MOB_BG_030));
+                    new Rejection.AreaIndexOutOfRange(frame.planet(), destAreaIndex, rule));
         }
-        if (!ConstructionQuery.isFriendlyOrEmptyArea(state, move.player(), frame.planet(), destAreaIndex)) {
+        if (!ConstructionQuery.isFriendlyOrEmptyArea(state, player, frame.planet(), destAreaIndex)) {
             return new Decider.DecideOutcome.Refused(
-                    new Rejection.AreaOccupiedByEnemy(frame.planet(), destAreaIndex, RuleId.MOB_BG_030));
+                    new Rejection.AreaOccupiedByEnemy(frame.planet(), destAreaIndex, rule));
         }
         int limit = planetDef.unitLimitPerArea().get(destAreaIndex);
-        int projected =
-                ConstructionQuery.unitCountInAreaExcluding(state, frame.planet(), destAreaIndex, move.unit()) + 1;
+        int projected = ConstructionQuery.unitCountInAreaExcluding(state, frame.planet(), destAreaIndex, unit) + 1;
         if (projected > limit) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.AreaUnitLimitExceeded(frame.planet(), destAreaIndex, limit, RuleId.UNIT_BG_010));
         }
-        return new Decider.DecideOutcome.Decided(
-                List.of(new Event.UnitMoved(move.unit(), frame.planet(), destAreaIndex)));
+        return new Decider.DecideOutcome.Decided(List.of(new Event.UnitMoved(unit, frame.planet(), destAreaIndex)));
     }
 
     /**

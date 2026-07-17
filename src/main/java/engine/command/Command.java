@@ -124,6 +124,34 @@ public sealed interface Command {
     }
 
     /**
+     * {@code RuleId.MOB_BG_040}/{@code RuleId.MOB_BG_070}/{@code RuleId.MOB_BG_080} (M7.2): {@code
+     * player} transports his own {@code unit}, currently on some planet other than the open {@code
+     * Frame.MobilizeFrame}'s active planet, directly onto {@code destAreaIndex} of that active
+     * planet, across {@code route} — legal only while a {@code Frame.MobilizeFrame} for exactly
+     * this {@code order} is open for {@code player}; {@code route} must connect both the unit's
+     * current planet and the active planet ({@code RuleId.CORE_BG_050}/{@code RuleId.CORE_BG_070}:
+     * a transport bridges the two planets a route already connects, regardless of adjacency, and
+     * is never itself a combatant — {@code RuleId.CORE_BG_080} — since {@code engine.state.Transport}
+     * is never a member of {@code GameState.units()} and so can never be named as a mover here);
+     * {@code player} must have a friendly transport already on {@code route} ({@code
+     * RuleId.MOB_BG_070}: one transport carries any number of units); and {@code destAreaIndex}
+     * must be a friendly-or-empty area within {@code RuleId.UNIT_BG_010}'s per-area unit limit this
+     * sub-milestone, exactly like {@code Command.MoveUnit}'s own destination check (M7.3 adds the
+     * enemy-area exception to both commands alike). {@code RuleId.MOB_BG_050} ("units may never
+     * leave the active planet") and {@code RuleId.MOB_BG_100}/{@code RuleId.MOB_BG_110}/{@code
+     * RuleId.MOB_BG_120} (a z-axis route is adjacency-equivalent to a normal one, regardless of
+     * which end a transport sits on or what its arrow color is) hold by construction — there is no
+     * field to name a destination other than the active planet, and {@code
+     * engine.query.ConstructionQuery.routeConnectsToPlanet}/{@code hasOwnTransportOnRoute} already
+     * treat both route kinds identically, with no field anywhere naming a major/minor end or an
+     * arrow color. Emits the same {@code Event.UnitMoved} {@code MoveUnit} does — nothing
+     * downstream distinguishes how a unit joined Move Units.
+     */
+    record TransportUnit(PlayerId player, OrderId order, UnitId unit, RouteId route, int destAreaIndex)
+            implements Command {
+    }
+
+    /**
      * {@code RuleId.MOB_BG_020} (M7.1): {@code player} closes out the Move Units step of his open
      * {@code Frame.MobilizeFrame} for {@code order} — the explicit act of moving on, whether or not
      * any {@code Command.MoveUnit} was ever issued this order ({@code MOB-BG-010}'s move being

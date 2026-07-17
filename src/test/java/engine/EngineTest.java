@@ -31,11 +31,15 @@ import engine.state.OrderType;
 import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
+import engine.catalog.Side;
 import engine.state.NavigationRoute;
 import engine.state.RegroupingStep;
 import engine.state.ResourceCardId;
+import engine.state.RouteEndpoint;
+import engine.state.RouteId;
 import engine.state.Ruleset;
 import engine.state.SetupStep;
+import engine.state.TransportId;
 import engine.state.UnitId;
 import engine.state.WorkerPool;
 import java.io.ByteArrayInputStream;
@@ -233,6 +237,52 @@ class EngineTest {
                                 || command instanceof Command.ExecuteOrder
                                 || command instanceof Command.TakeEventCardOption),
                 "order-level commands must not be offered while a MobilizeFrame is open: " + offered);
+    }
+
+    /**
+     * {@code RuleId.MOB_BG_040}/{@code RuleId.MOB_BG_070} (M7.2): once a friendly transport sits on
+     * a route connecting the open {@code Frame.MobilizeFrame}'s active planet to another planet,
+     * {@code Command.TransportUnit} is offered for each of Kerrigan's own units sitting there, per
+     * legal destination area — proving {@link LegalCommandGenerator}'s new cross-product is wired
+     * into the same {@code decide} predicate every other offered command already goes through.
+     */
+    @Test
+    void legalCommandsOffersTransportUnitOnceAFriendlyTransportConnectsAnAdjacentPlanet() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0);
+        RouteId route = new RouteId(0);
+        UnitId zergling = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
+        Player kerriganPlayer = new Player(
+                GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+        Player raynorPlayer = new Player(
+                GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .player(kerriganPlayer)
+                .player(raynorPlayer)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .planet(GameStateFixtures.TARSONIS, 3)
+                .route(route,
+                        new RouteEndpoint(GameStateFixtures.PRIDEWATER, Side.NORTH),
+                        new RouteEndpoint(GameStateFixtures.TARSONIS, Side.SOUTH))
+                .transport(new TransportId(GameStateFixtures.KERRIGAN, 0), route)
+                .unit(zergling, GameStateFixtures.KERRIGAN, GameStateFixtures.TARSONIS, 0)
+                .stack(
+                        new Frame.MobilizeFrame(order, GameStateFixtures.PRIDEWATER),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.PRIDEWATER)
+                .build();
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+
+        assertTrue(offered.contains(new Command.TransportUnit(GameStateFixtures.KERRIGAN, order, zergling, route, 0)),
+                "Kerrigan's zergling on TARSONIS may transport onto the active planet: " + offered);
     }
 
     /**

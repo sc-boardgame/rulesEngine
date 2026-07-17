@@ -126,6 +126,7 @@ public final class Decider {
             case Command.PurchaseBuildingOrModule purchase ->
                     BuildDecider.decidePurchaseBuildingOrModule(state, catalog, purchase);
             case Command.MoveUnit move -> MobilizeDecider.decideMoveUnit(state, catalog, move);
+            case Command.TransportUnit transport -> MobilizeDecider.decideTransportUnit(state, catalog, transport);
             case Command.PassMobilizeStep pass -> MobilizeDecider.decidePassMobilizeStep(state, pass);
             case Command.DestroyUnit destroy -> decideDestroyUnit(state, destroy);
             case Command.DestroyBase destroy -> decideDestroyBase(state, destroy);

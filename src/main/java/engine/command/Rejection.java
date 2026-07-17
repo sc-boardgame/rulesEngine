@@ -384,4 +384,20 @@ public sealed interface Rejection {
      */
     record UnitNotOnActivePlanet(UnitId unit, PlanetId activePlanet, RuleId rule) implements Rejection {
     }
+
+    /**
+     * {@code Command.TransportUnit} named a {@code unit} already sitting on the open {@code
+     * Frame.MobilizeFrame}'s own active planet ({@code RuleId.MOB_BG_040}: transporting is for
+     * units coming from an <em>adjacent</em> planet — {@code Command.MoveUnit} is the command for a
+     * unit already on the active planet).
+     */
+    record UnitAlreadyOnActivePlanet(UnitId unit, PlanetId activePlanet, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.TransportUnit} named a {@code route} with no friendly transport on it ({@code
+     * RuleId.MOB_BG_070}: transporting requires a friendly transport on the connecting route).
+     */
+    record NoFriendlyTransportOnRoute(RouteId route, RuleId rule) implements Rejection {
+    }
 }

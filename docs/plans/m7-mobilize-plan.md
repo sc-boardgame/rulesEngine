@@ -324,6 +324,41 @@ out for free.
 friendly transport, subject to the same area legality as intra-planet moves; attempting to transport
 without an owned transport on the connecting route, or across a non-connecting route, is refused.
 
+#### M7.2 — As implemented
+
+Landed exactly as planned, with one refactor and one rejection-shape addition beyond the plan text:
+
+- **`MobilizeDecider.decideMoveUnit`'s destination check was factored out into a shared
+  `decideDestination` private method**, taking the citing `RuleId` as a parameter (`MOB_BG_030` for
+  `MoveUnit`, `MOB_BG_040` for `TransportUnit`) — not in the original plan text, but the plan's own
+  framing ("`destAreaIndex` legality identical to `MoveUnit`'s") made the duplication obvious the
+  moment `decideTransportUnit` was written; extracting it keeps the friendly-or-empty/`UNIT-BG-010`
+  check defined in exactly one place, the same "one rule, one branch" shape every other Decider in
+  this codebase follows.
+- **New `Rejection.UnitAlreadyOnActivePlanet`** (not named in the plan text, which only said "unit
+  ... currently on some planet *other than* `Frame.MobilizeFrame.planet`" without picking a
+  rejection shape): the natural mirror of M7.1's own `Rejection.UnitNotOnActivePlanet`, cited with
+  `RuleId.MOB_BG_040` — and, per its own Javadoc, the concrete proof that `MOB-BG-050` ("units may
+  never leave the active planet") holds by construction: there is no route/transport check a unit
+  already on the active planet could ever reach, since this refusal fires first.
+- **`MOB-BG-050`/`100`/`110`/`120` (and `CORE-BG-070`/`080`) are cited directly in
+  `Command.TransportUnit`'s own Javadoc** using the typed `RuleId.<CONST>` token (not just prose
+  rule-number text), so the rule-coverage scanner — which greps for exactly that token — counts
+  them as implemented from a real call site rather than needing an artificial citation elsewhere;
+  `MobilizeDeciderTest`'s own Javadoc mirrors this for the "tested" half of the dashboard.
+- **New tests:** `MobilizeDeciderTest` gained `Command.TransportUnit` coverage mirroring
+  `Command.MoveUnit`'s own shape — a legal normal-route transport, a z-axis-route transport proving
+  `MOB-BG-100`/`110`/`120` parity explicitly (not just asserted from reading the code, per the
+  plan's own instruction), and one refusal test per branch (`NoMobilizeInProgress`, `NotYourTurn`,
+  `UnitNotOwnedByPlayer`, `UnitAlreadyOnActivePlanet`, `RouteNotConnected`, `NoFriendlyTransportOnRoute`,
+  `AreaIndexOutOfRange`, `AreaOccupiedByEnemy`, `AreaUnitLimitExceeded`). `EngineTest` gained a
+  `legalCommands` parity test proving `LegalCommandGenerator`'s new route×unit×area cross-product
+  offers exactly what `decide` accepts, mirroring the existing `MoveUnit`/`PassMobilizeStep` one.
+  No new `Applier`/serialization tests were needed — `decideTransportUnit` emits the same
+  `Event.UnitMoved` `decideMoveUnit` already does, and `MobilizeApplier.applyUnitMoved`'s fold
+  (M7.1) is already origin-agnostic. `RuleCoverageReportTest`'s frozen `IMPLEMENTED_RULES` set and
+  its narrative Javadoc were updated the same way every prior milestone's coverage test was.
+
 ### M7.3 — Enemy-area entry, the attacker unit-limit bonus, and the battle-frame stub (`MOB-BG-060`/`090`)
 
 **Goal:** the seam with M8. A Mobilize order may now target one — and only one — enemy area, with

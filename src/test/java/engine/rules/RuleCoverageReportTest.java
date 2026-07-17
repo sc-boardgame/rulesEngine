@@ -142,18 +142,27 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Frame.MobilizeFrame}, closed out by {@code Command.PassMobilizeStep}) and {@code MOB-BG-030}
  * (peaceful, intra-planet {@code Command.MoveUnit}, {@code CORE-BG-040} newly cited for "no
  * adjacency constraint within one planet"), via a new {@code MobilizeDecider}/{@code
- * MobilizeApplier} pair and {@code ConstructionQuery#unitCountInAreaExcluding}. Transporting
- * ({@code MOB-BG-040}…{@code 120}) and enemy-area entry ({@code MOB-BG-060}/{@code 090}) remain
- * for M7.2/M7.3.
+ * MobilizeApplier} pair and {@code ConstructionQuery#unitCountInAreaExcluding}. M7.2
+ * (docs/plans/m7-mobilize-plan.md) adds transporting: {@code MOB-BG-040}/{@code 070}/{@code 080}
+ * (a new {@code Command.TransportUnit}, reusing {@code ConstructionQuery#routeConnectsToPlanet}/
+ * {@code #hasOwnTransportOnRoute} verbatim from Build-order legality, and emitting the same {@code
+ * Event.UnitMoved} {@code MoveUnit} does) plus {@code CORE-BG-050}/{@code 070}/{@code 080} and
+ * {@code MOB-BG-050}/{@code 100}/{@code 110}/{@code 120}, all of which hold by construction with
+ * no new code (no field ever names a destination other than the active planet; {@code
+ * routeConnectsToPlanet}/{@code hasOwnTransportOnRoute} already treat z-axis and normal routes
+ * identically) — cited directly in {@code Command.TransportUnit}'s own Javadoc and exercised by a
+ * dedicated z-axis-route test proving the parity rather than just asserted. Enemy-area entry
+ * ({@code MOB-BG-060}/{@code 090}) remains for M7.3.
  */
 class RuleCoverageReportTest {
 
     /**
      * Exactly what M3 + M4.1 + M4.2 + M4.3 + M4.4 + M4.5 + M4.6 + M4.7 + M5.1 + M5.2 + M5.3 + M5.4
-     * + M5.5 + M5.6 + M5.7 + M6.3 + M6.4 + M6.5 + M6.6 + M6.7 + M6.8 + M6.9 + M7.1 implement and test.
+     * + M5.5 + M5.6 + M5.7 + M6.3 + M6.4 + M6.5 + M6.6 + M6.7 + M6.8 + M6.9 + M7.1 + M7.2 implement
+     * and test.
      */
     private static final Set<String> IMPLEMENTED_RULES = Set.of(
-            "CORE-BG-030", "CORE-BG-050",
+            "CORE-BG-030", "CORE-BG-050", "CORE-BG-070", "CORE-BG-080",
             "PLAN-BG-010", "PLAN-BG-015", "PLAN-BG-020", "PLAN-BG-030", "PLAN-BG-040",
             "PLAN-BG-050", "PLAN-BG-060", "PLAN-BG-080",
             "RND-BG-020", "RND-BG-030", "RND-BG-040", "RND-BG-050",
@@ -179,10 +188,12 @@ class RuleCoverageReportTest {
             "GAL-BG-090", "GAL-BG-100", "GAL-BG-110", "GAL-BG-120",
             "GAL-BG-140", "GAL-BG-150", "GAL-BG-160", "UNIT-BG-010", "UNIT-BG-020",
             "SET-BG-090", "SET-BG-100", "UNIT-BG-040", "UNIT-BG-080", "BLG-BG-050",
-            "CORE-BG-040", "MOB-BG-010", "MOB-BG-020", "MOB-BG-030");
+            "CORE-BG-040", "MOB-BG-010", "MOB-BG-020", "MOB-BG-030",
+            "MOB-BG-040", "MOB-BG-050", "MOB-BG-070", "MOB-BG-080",
+            "MOB-BG-100", "MOB-BG-110", "MOB-BG-120");
 
     @Test
-    void m3ThroughM71RulesAreImplementedAndTestedAndNothingElseIsYet() {
+    void m3ThroughM72RulesAreImplementedAndTestedAndNothingElseIsYet() {
         RuleCoverageReport.Coverage coverage = RuleCoverageReport.compute();
 
         assertEquals(346, coverage.total());

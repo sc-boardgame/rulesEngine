@@ -107,6 +107,7 @@ final class LegalCommandGenerator {
         legal.addAll(legalBuildBase(state, player));
         legal.addAll(legalPurchaseBuildingOrModule(state, player));
         legal.addAll(legalMoveUnits(state, player));
+        legal.addAll(legalTransportUnits(state, player));
         legal.addAll(legalPassMobilizeSteps(state, player));
         legal.addAll(legalDestroyUnits(state, player));
         legal.addAll(legalDestroyBases(state, player));
@@ -560,6 +561,46 @@ final class LegalCommandGenerator {
                 Command candidate = new Command.MoveUnit(player, frame.order(), unitId, area);
                 if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                     legal.add(candidate);
+                }
+            }
+        }
+        return legal;
+    }
+
+    /**
+     * {@code RuleId.MOB_BG_040}/{@code RuleId.MOB_BG_070} (M7.2): every route connected to the
+     * open {@code Frame.MobilizeFrame}'s active planet is tried against every one of {@code
+     * player}'s own units currently sitting on some other planet, against every area of the active
+     * planet — a small, fully enumerable cross-product like {@link #legalMoveUnits}'s own. {@code
+     * decide} keeps only the combinations where the route actually reaches the unit's own planet
+     * too, {@code player} has a friendly transport on it, and the destination is friendly-or-empty
+     * within {@code RuleId.UNIT_BG_010}'s limit.
+     */
+    private List<Command> legalTransportUnits(GameState state, PlayerId player) {
+        Optional<Frame.MobilizeFrame> frameOpt = openMobilizeFrame(state, player);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Frame.MobilizeFrame frame = frameOpt.get();
+        PlanetDef planetDef = catalog.planets().get(new PlanetDefId(frame.planet().name()));
+        List<RouteId> candidateRoutes = state.routes().keySet().stream()
+                .filter(routeId -> ConstructionQuery.routeConnectsToPlanet(state, routeId, frame.planet()))
+                .sorted(Comparator.comparingInt(RouteId::index))
+                .toList();
+        List<UnitId> ownUnitsElsewhere = state.units().values().stream()
+                .filter(unit -> unit.controller().equals(player) && !unit.planet().equals(frame.planet()))
+                .map(Unit::id)
+                .sorted(Comparator.comparing((UnitId id) -> id.type().key()).thenComparingInt(UnitId::index))
+                .toList();
+
+        List<Command> legal = new ArrayList<>();
+        for (RouteId route : candidateRoutes) {
+            for (UnitId unitId : ownUnitsElsewhere) {
+                for (int area = 0; area < planetDef.areaCount(); area++) {
+                    Command candidate = new Command.TransportUnit(player, frame.order(), unitId, route, area);
+                    if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                        legal.add(candidate);
+                    }
                 }
             }
         }
