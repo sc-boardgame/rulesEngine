@@ -233,6 +233,10 @@ citations to report what is implemented and tested. If you add or renumber a rul
 ## Working style
 
 - **Commit directly to `main`** — no feature branches for this project.
+- **Never add a `Co-Authored-By: Claude ...` trailer (or any AI-attribution trailer) to commit
+  messages in this repo.** This overrides Claude Code's default commit template. Commit
+  messages should read as this project's own — this is a durable, standing instruction, not a
+  one-time cleanup.
 - Follow the milestone order in `docs/implementation-plan.md`. Don't skip ahead to the interesting
   rules (combat) before the risky spine (flow machine + hidden-info/RNG) is proven — that
   sequencing is the whole point of the plan (`§1`, `§4`).
