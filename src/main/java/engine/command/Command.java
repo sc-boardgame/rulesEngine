@@ -174,10 +174,12 @@ public sealed interface Command {
      * optional, mirroring {@code Command.PassBuildStep}'s own do-nothing case). Move Units is a
      * Mobilize order's only interactive sub-step (unlike Build's fixed three), so this always
      * closes the order out: if Move Units left this player's units coexisting with an enemy's in
-     * some area of the planet, this pushes and immediately resolves {@code Frame.BattleFrame}
-     * first (M7.3, {@code RuleId.MOB_BG_010}/{@code MOB_BG_060}); otherwise it falls straight into
-     * the ordinary {@code Event.OrderReturned}/turn-advance tail every other order-resolving
-     * command shares.
+     * some area of the planet, this pushes {@code Frame.BattleFrame} and drives it through the
+     * real Steps 1–3 of the battle sequence, then — since M8.3 hasn't given Step 4 real commands
+     * yet — immediately resolves it via M8.2's temporary short-circuit ({@code
+     * RuleId.MOB_BG_010}/{@code MOB_BG_060}, docs/plans/m8-combat-core-plan.md); otherwise it
+     * falls straight into the ordinary {@code Event.OrderReturned}/turn-advance tail every other
+     * order-resolving command shares.
      */
     record PassMobilizeStep(PlayerId player, OrderId order) implements Command {
     }
@@ -261,9 +263,10 @@ public sealed interface Command {
      * whether a {@code Frame.BuildFrame} also happens to be open for him (e.g. to make room under
      * an area's unit limit before a later {@code Command.BuildUnit} in the same Build order — see
      * the {@code UNIT-BG-070} example in {@code docs/rules.md}). No physical-component-count
-     * enforcement ({@code UNIT-BG-050}/{@code UNIT-BG-060}) and no battle-exclusion check ({@code
-     * Frame.BattleFrame} doesn't exist until M8, so "except during a battle" is vacuously true
-     * today) — both deferred, same category of gap as {@code UNIT-BG-040}.
+     * enforcement ({@code UNIT-BG-050}/{@code UNIT-BG-060}) and no battle-exclusion check — {@code
+     * Frame.BattleFrame} exists since M8.2, but is never left genuinely open across separate
+     * commands until M8.3 gives Steps 4+ real ones, so "except during a battle" stays vacuously
+     * true for now — both deferred, same category of gap as {@code UNIT-BG-040}.
      */
     record DestroyUnit(PlayerId player, UnitId unit) implements Command {
     }

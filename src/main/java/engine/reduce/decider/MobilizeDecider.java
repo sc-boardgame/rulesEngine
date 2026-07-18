@@ -18,7 +18,6 @@ import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.Unit;
 import engine.state.UnitId;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.pcollections.PVector;
@@ -28,9 +27,8 @@ import org.pcollections.PVector;
  * CORE-BG-040}, {@code UNIT-BG-010}/{@code 020}): the Move Units step, both intra-planet (M7.1,
  * {@code Command.MoveUnit}) and cross-planet via transport (M7.2, {@code Command.TransportUnit}),
  * including enemy-area entry (M7.3, {@code MOB-BG-060}/{@code 090}); plus the step-close-out
- * {@code Command.PassMobilizeStep}, which resolves the battle-frame stub (M7.3, {@code
- * docs/plans/m7-mobilize-plan.md}'s Decision 6) when Move Units left the acting player's units
- * coexisting with an enemy's in some area of the planet.
+ * {@code Command.PassMobilizeStep}, which hands off to {@link BattleDecider} (M8.2) when Move
+ * Units left the acting player's units coexisting with an enemy's in some area of the planet.
  */
 final class MobilizeDecider {
 
@@ -203,12 +201,10 @@ final class MobilizeDecider {
      * closing it out always closes the order. If Move Units left {@code pass.player()}'s units
      * coexisting with some other player's in an area of the planet ({@code
      * ConstructionQuery.enemyEngagementArea}, Decision 4 — at most one such area can exist, {@code
-     * MOB-BG-060}), M7.3 inserts the battle-frame stub ahead of the ordinary tail: {@code
-     * Event.BattleStarted}, then {@code Event.UnitDestroyed}/{@code BaseDestroyed} for every one of
-     * the defender's units/base in that area (Decision 6's placeholder outcome — the attacker
-     * automatically wins), then {@code Event.BattleStubResolved}. Otherwise this falls straight
-     * into the ordinary turn-advance tail every order-resolving command shares ({@link
-     * ExecutionDecider#returnOrderAndAdvance}).
+     * MOB-BG-060}), {@link BattleDecider#battleInitEvents} inserts the real Steps 1–3 of the
+     * battle sequence (plus M8.2's own temporary short-circuit, docs/plans/m8-combat-core-plan.md)
+     * ahead of the ordinary tail. Otherwise this falls straight into the ordinary turn-advance
+     * tail every order-resolving command shares ({@link ExecutionDecider#returnOrderAndAdvance}).
      */
     static Decider.DecideOutcome decidePassMobilizeStep(GameState state, Command.PassMobilizeStep pass) {
         MobilizeFrameCheck check = currentMobilizeFrame(state, pass.player(), pass.order());
@@ -216,38 +212,9 @@ final class MobilizeDecider {
             return new Decider.DecideOutcome.Refused(refused.rejection());
         }
         Frame.MobilizeFrame frame = ((MobilizeFrameCheck.Ok) check).frame();
-        List<Event> leading = battleStubEvents(state, pass.order(), pass.player(), frame.planet());
+        List<Event> leading = BattleDecider.battleInitEvents(state, pass.order(), pass.player(), frame.planet());
         return new Decider.DecideOutcome.Decided(
                 ExecutionDecider.returnOrderAndAdvance(state, pass.player(), pass.order(), frame.planet(), leading));
-    }
-
-    /**
-     * {@code RuleId.MOB_BG_010}/{@code MOB_BG_060} (M7.3, Decision 6): the bracketed battle-stub
-     * event sequence for {@code attacker}'s Mobilize order on {@code planet}, or an empty list if
-     * Move Units never left him coexisting with another player anywhere on it.
-     */
-    private static List<Event> battleStubEvents(GameState state, OrderId order, PlayerId attacker, PlanetId planet) {
-        Optional<Integer> engaged = ConstructionQuery.enemyEngagementArea(state, attacker, planet);
-        if (engaged.isEmpty()) {
-            return List.of();
-        }
-        int areaIndex = engaged.get();
-        PlayerId defender = ConstructionQuery.otherControllerInArea(state, attacker, planet, areaIndex).orElseThrow();
-
-        List<Event> events = new ArrayList<>();
-        events.add(new Event.BattleStarted(order, planet, areaIndex, attacker, defender));
-        for (Unit unit : state.units().values()) {
-            if (unit.controller().equals(defender) && unit.planet().equals(planet) && unit.areaIndex() == areaIndex) {
-                events.add(new Event.UnitDestroyed(defender, unit.id()));
-            }
-        }
-        for (Base base : state.bases().values()) {
-            if (base.id().owner().equals(defender) && base.planet().equals(planet) && base.areaIndex() == areaIndex) {
-                events.add(new Event.BaseDestroyed(defender, base.id()));
-            }
-        }
-        events.add(new Event.BattleStubResolved(planet, areaIndex, attacker, defender));
-        return events;
     }
 
     /** Rule evaluation's result for locating the open mobilize frame: the frame itself, or why there isn't one. */

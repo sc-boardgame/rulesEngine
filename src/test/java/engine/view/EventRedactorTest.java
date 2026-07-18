@@ -8,6 +8,7 @@ import engine.catalog.PlanetDefId;
 import engine.catalog.UnitDefId;
 import engine.event.Event;
 import engine.state.BaseId;
+import engine.state.BattleStep;
 import engine.state.BuildStep;
 import engine.state.CardId;
 import engine.state.EventCardId;
@@ -203,32 +204,79 @@ class EventRedactorTest {
         assertEquals(expected, forOwner);
     }
 
-    /** {@code RuleId.MOB_BG_010}/{@code MOB_BG_060} (M7.3): a battle beginning is always public. */
+    /** {@code RuleId.MOB_BG_010}/{@code MOB_BG_060}/{@code BTL_BG_020} (M8.2): a battle beginning is always public. */
     @Test
-    void battleStartedIsFullyVisibleToEveryViewer() {
-        Event.BattleStarted started = new Event.BattleStarted(
+    void orderTokenPlacedInBattleIsFullyVisibleToEveryViewer() {
+        Event.OrderTokenPlacedInBattle started = new Event.OrderTokenPlacedInBattle(
                 new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0), GameStateFixtures.PRIDEWATER,
                 0, GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR);
 
         RedactedEvent forNonOwner = EventRedactor.redact(started, GameStateFixtures.RAYNOR);
         RedactedEvent forOwner = EventRedactor.redact(started, GameStateFixtures.KERRIGAN);
 
-        RedactedEvent.BattleStarted expected = new RedactedEvent.BattleStarted(
+        RedactedEvent.OrderTokenPlacedInBattle expected = new RedactedEvent.OrderTokenPlacedInBattle(
                 GameStateFixtures.PRIDEWATER, 0, GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR);
         assertEquals(expected, forNonOwner);
         assertEquals(expected, forOwner);
     }
 
-    /** {@code RuleId.MOB_BG_010} (M7.3): the battle-frame stub's resolution is always public too. */
+    /** {@code RuleId.BTL_BG_010} (M8.2): which battle step is now open is always public. */
     @Test
-    void battleStubResolvedIsFullyVisibleToEveryViewer() {
-        Event.BattleStubResolved resolved = new Event.BattleStubResolved(
+    void battleStepAdvancedIsFullyVisibleToEveryViewer() {
+        Event.BattleStepAdvanced advanced = new Event.BattleStepAdvanced(BattleStep.DRAW_COMBAT_CARDS);
+
+        RedactedEvent forNonOwner = EventRedactor.redact(advanced, GameStateFixtures.RAYNOR);
+        RedactedEvent forOwner = EventRedactor.redact(advanced, GameStateFixtures.KERRIGAN);
+
+        RedactedEvent.BattleStepAdvanced expected = new RedactedEvent.BattleStepAdvanced(BattleStep.DRAW_COMBAT_CARDS);
+        assertEquals(expected, forNonOwner);
+        assertEquals(expected, forOwner);
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_040}/{@code RCH_BG_080} (M8.2): {@code hand}/{@code combatCardDrawPile}
+     * are visible only to the drawing player himself; {@code discardPile} stays public for every
+     * viewer, being face-up ({@code BTL-BG-230}) — mirrors {@code StartingHandDrawn}'s own
+     * redaction, plus the always-public discard pile {@code FactionDecksSplit}/{@code
+     * StartingHandDrawn} don't carry at all.
+     */
+    @Test
+    void combatCardsDrawnHidesHandAndDrawPileFromEveryoneButTheDrawingPlayer() {
+        CardId inHand = new CardId(101);
+        CardId inDrawPile = new CardId(102);
+        CardId inDiscardPile = new CardId(103);
+        Event.CombatCardsDrawn drawn = new Event.CombatCardsDrawn(
+                GameStateFixtures.KERRIGAN,
+                HashTreePSet.singleton(inHand),
+                TreePVector.singleton(inDrawPile),
+                HashTreePSet.singleton(inDiscardPile),
+                Rng.seeded(0));
+
+        RedactedEvent forOwner = EventRedactor.redact(drawn, GameStateFixtures.KERRIGAN);
+        RedactedEvent forNonOwner = EventRedactor.redact(drawn, GameStateFixtures.RAYNOR);
+
+        assertEquals(
+                new RedactedEvent.CombatCardsDrawn(
+                        GameStateFixtures.KERRIGAN, HashTreePSet.singleton(inHand), TreePVector.singleton(inDrawPile),
+                        HashTreePSet.singleton(inDiscardPile)),
+                forOwner);
+        assertEquals(
+                new RedactedEvent.CombatCardsDrawn(
+                        GameStateFixtures.KERRIGAN, HashTreePSet.empty(), TreePVector.empty(),
+                        HashTreePSet.singleton(inDiscardPile)),
+                forNonOwner);
+    }
+
+    /** {@code RuleId.MOB_BG_010} (M8.2's temporary short-circuit): resolution is always public too. */
+    @Test
+    void battleShortCircuitedIsFullyVisibleToEveryViewer() {
+        Event.BattleShortCircuited resolved = new Event.BattleShortCircuited(
                 GameStateFixtures.PRIDEWATER, 0, GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR);
 
         RedactedEvent forNonOwner = EventRedactor.redact(resolved, GameStateFixtures.RAYNOR);
         RedactedEvent forOwner = EventRedactor.redact(resolved, GameStateFixtures.KERRIGAN);
 
-        RedactedEvent.BattleStubResolved expected = new RedactedEvent.BattleStubResolved(
+        RedactedEvent.BattleShortCircuited expected = new RedactedEvent.BattleShortCircuited(
                 GameStateFixtures.PRIDEWATER, 0, GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR);
         assertEquals(expected, forNonOwner);
         assertEquals(expected, forOwner);

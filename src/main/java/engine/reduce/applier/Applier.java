@@ -87,8 +87,10 @@ public final class Applier {
             case Event.MobilizationStarted started -> MobilizeApplier.applyMobilizationStarted(state, started);
             case Event.UnitMoved moved -> MobilizeApplier.applyUnitMoved(state, moved);
             case Event.BaseMoved moved -> MobilizeApplier.applyBaseMoved(state, moved);
-            case Event.BattleStarted started -> MobilizeApplier.applyBattleStarted(state, started);
-            case Event.BattleStubResolved resolved -> MobilizeApplier.applyBattleStubResolved(state, resolved);
+            case Event.OrderTokenPlacedInBattle started -> BattleApplier.applyOrderTokenPlacedInBattle(state, started);
+            case Event.BattleStepAdvanced advanced -> BattleApplier.applyBattleStepAdvanced(state, advanced);
+            case Event.CombatCardsDrawn drawn -> BattleApplier.applyCombatCardsDrawn(state, drawn);
+            case Event.BattleShortCircuited circuited -> BattleApplier.applyBattleShortCircuited(state, circuited);
             case Event.UnitDestroyed destroyed -> applyUnitDestroyed(state, destroyed);
             case Event.BaseDestroyed destroyed -> applyBaseDestroyed(state, destroyed);
             case Event.TransportDestroyed destroyed -> applyTransportDestroyed(state, destroyed);
@@ -435,6 +437,29 @@ public final class Applier {
                 combatCardDrawPile,
                 hand,
                 player.discardPile(),
+                player.technologyDeck(),
+                player.playAreaTechnologies(),
+                player.eliminated());
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_040}/{@code RuleId.RCH_BG_080} (M8.2): installs a Combat-card draw's
+     * full outcome — hand, draw pile, and discard pile together, since a mid-draw reshuffle
+     * ({@code RCH-BG-080}) can move cards between the latter two in the same event {@link
+     * #withHandAndCombatCardDrawPile} alone can't express.
+     */
+    static Player withHandDiscardAndCombatCardDrawPile(
+            Player player, PSet<CardId> hand, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile) {
+        return new Player(
+                player.id(),
+                player.faction(),
+                player.conquestPoints(),
+                player.workerPool(),
+                player.buildingLevels(),
+                player.moduleCounts(),
+                combatCardDrawPile,
+                hand,
+                discardPile,
                 player.technologyDeck(),
                 player.playAreaTechnologies(),
                 player.eliminated());

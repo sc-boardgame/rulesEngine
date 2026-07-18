@@ -11,13 +11,12 @@ import org.pcollections.PVector;
 /**
  * Mobilize-order Move Units state transitions (M7.1, {@code MOB-BG-010}…{@code 030}, {@code
  * CORE-BG-040}): the {@code Frame.MobilizeFrame} push, and the one fold every unit relocation
- * shares regardless of how it got there. M7.3 adds the enemy-area battle-frame stub's own push/
- * pop ({@code Event.BattleStarted}/{@code BattleStubResolved}) — the reused {@code
- * Event.UnitDestroyed}/{@code BaseDestroyed} destruction events fold via {@code Applier}'s own
- * shared methods, not here. See {@code engine.reduce.decider.MobilizeDecider} (and {@code
- * ExecutionDecider}, which decides {@code Event.MobilizationStarted} itself) for the rule
- * evaluation these events already passed — this class only ever installs what the event already
- * carries (docs/architecture.md §3.1).
+ * shares regardless of how it got there. M7.3 added the enemy-area battle-frame stub's own
+ * push/pop; M8.2 moved that job to {@code BattleApplier} wholesale once {@code Frame.BattleFrame}
+ * was reshaped into the real nine-step battle cursor (docs/plans/m8-combat-core-plan.md). See
+ * {@code engine.reduce.decider.MobilizeDecider} (and {@code ExecutionDecider}, which decides
+ * {@code Event.MobilizationStarted} itself) for the rule evaluation these events already passed —
+ * this class only ever installs what the event already carries (docs/architecture.md §3.1).
  */
 final class MobilizeApplier {
 
@@ -57,30 +56,5 @@ final class MobilizeApplier {
         Base base = state.bases().get(event.base());
         Base moved = new Base(base.id(), event.planet(), event.areaIndex());
         return Applier.withBases(state, state.bases().plus(event.base(), moved));
-    }
-
-    /**
-     * Pushes {@code Frame.BattleFrame(event.attacker(), event.defender(), event.planet(),
-     * event.areaIndex())} above whatever frame is currently on top (M7.3, {@code
-     * RuleId.MOB_BG_010}/{@code MOB_BG_060}) — mirrors {@link #applyMobilizationStarted} exactly.
-     */
-    static GameState applyBattleStarted(GameState state, Event.BattleStarted event) {
-        PVector<Frame> stack = state.flow().stack();
-        PVector<Frame> newStack = stack.plus(
-                0, new Frame.BattleFrame(event.attacker(), event.defender(), event.planet(), event.areaIndex()));
-        Flow flow = state.flow();
-        return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
-    }
-
-    /**
-     * Pops the top-of-stack {@code Frame.BattleFrame} {@link #applyBattleStarted} just pushed
-     * (M7.3, {@code RuleId.MOB_BG_010}) — {@code decide} guarantees it's still there, unlike {@code
-     * ExecutionApplier}'s order-matching frame pops, since nothing but {@code
-     * Event.BattleStubResolved} itself can ever intervene between the two.
-     */
-    static GameState applyBattleStubResolved(GameState state, Event.BattleStubResolved event) {
-        PVector<Frame> stack = state.flow().stack();
-        Flow flow = state.flow();
-        return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), stack.minus(0)));
     }
 }

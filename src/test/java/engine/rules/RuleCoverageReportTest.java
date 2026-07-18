@@ -180,14 +180,27 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * (
  * {@code engine.catalog.UnitDefCombatStatsTest}, {@code engine.catalog.UnitIconSetTest}, {@code
  * engine.catalog.CombatCardCatalogTest}, {@code engine.catalog.TechnologyOutcomeCatalogTest})
- * rather than by any reducer test, since none exists yet for these rules.
+ * rather than by any reducer test, since none exists yet for these rules. M8.2
+ * (docs/plans/m8-combat-core-plan.md) reshapes {@code Frame.BattleFrame} into the real nine-step
+ * battle cursor and gives it real content for the first time: {@code RuleId.BTL_BG_010} (the
+ * nine-step sequence itself — coverable now that every step, including the M9-scoped ones, is
+ * modeled), {@code RuleId.BTL_BG_020} (Step 1, the order token's move into the contested area,
+ * folded into {@code Event.OrderTokenPlacedInBattle}'s own frame push), {@code
+ * RuleId.BTL_BG_040}/{@code RuleId.BTL_BG_330} (Step 3's Combat-card draw — three for the
+ * attacker, one for the defender, three instead for a Protoss defender's Shields racial ability),
+ * and {@code RuleId.RCH_BG_080} (the reshuffle-on-exhaustion a mid-draw empty pile triggers) —
+ * via a new {@code BattleDecider}/{@code BattleApplier} pair mirroring {@code MobilizeDecider}/
+ * {@code MobilizeApplier}'s own house style. Steps 4–9 stay out of reach until M8.3–M8.6: M8.2
+ * closes each battle out immediately after Step 3 via a temporary, explicitly-marked-for-deletion
+ * short-circuit ({@code Event.BattleShortCircuited}) reusing the same placeholder outcome the
+ * deleted M7.3 stub ({@code Event.BattleStarted}/{@code BattleStubResolved}, both deleted) used.
  */
 class RuleCoverageReportTest {
 
     /**
      * Exactly what M3 + M4.1 + M4.2 + M4.3 + M4.4 + M4.5 + M4.6 + M4.7 + M5.1 + M5.2 + M5.3 + M5.4
      * + M5.5 + M5.6 + M5.7 + M6.3 + M6.4 + M6.5 + M6.6 + M6.7 + M6.8 + M6.9 + M7.1 + M7.2 + M7.3 +
-     * the post-M7 Liftoff standalone fix + M8.1's catalog-only rules implement and test.
+     * the post-M7 Liftoff standalone fix + M8.1's catalog-only rules + M8.2 implement and test.
      */
     private static final Set<String> IMPLEMENTED_RULES = Set.of(
             "CORE-BG-030", "CORE-BG-050", "CORE-BG-070", "CORE-BG-080",
@@ -221,10 +234,11 @@ class RuleCoverageReportTest {
             "MOB-BG-100", "MOB-BG-110", "MOB-BG-120", "MOB-BG-130",
             "GVF-BG-010", "GVF-BG-020", "GVF-BG-060",
             "CBT-BG-080", "CBT-BG-110", "CBT-BG-120", "CBT-BG-130",
-            "BTL-BG-100", "BTL-BG-160", "BTL-BG-170");
+            "BTL-BG-010", "BTL-BG-020", "BTL-BG-040", "BTL-BG-100", "BTL-BG-160", "BTL-BG-170", "BTL-BG-330",
+            "RCH-BG-080");
 
     @Test
-    void m3ThroughM81PlusTheLiftoffFixAreImplementedAndTestedAndNothingElseIsYet() {
+    void m3ThroughM82AreImplementedAndTestedAndNothingElseIsYet() {
         RuleCoverageReport.Coverage coverage = RuleCoverageReport.compute();
 
         assertEquals(349, coverage.total());

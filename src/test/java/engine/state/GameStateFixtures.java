@@ -145,16 +145,17 @@ public final class GameStateFixtures {
 
     /**
      * The same snapshot as {@link #twoPlayerExecutionPhaseWithKerrigansMobilizeFrameOpen()}, but
-     * with {@code Frame.BattleFrame} additionally open above the {@code Frame.MobilizeFrame} (M7.3,
-     * {@code RuleId.MOB_BG_010}/{@code MOB_BG_060}) — the real stack shape {@code
-     * Event.BattleStarted} produces mid-fold, between it and the matching {@code
-     * Event.BattleStubResolved} that pops it again. Exercises {@code Frame.BattleFrame}'s own
-     * serialization round-trip.
+     * with {@code Frame.BattleFrame} additionally open above the {@code Frame.MobilizeFrame} (M8.2,
+     * {@code RuleId.MOB_BG_010}/{@code MOB_BG_060}/{@code BTL_BG_020}) — the real stack shape
+     * {@code Event.OrderTokenPlacedInBattle} produces mid-fold, sitting at {@code
+     * BattleStep.ESTABLISH_SKIRMISHES} (Step 3's Combat-card draws already folded) until the
+     * matching {@code Event.BattleShortCircuited} pops it again. Exercises {@code
+     * Frame.BattleFrame}'s own serialization round-trip.
      */
     public static GameState twoPlayerExecutionPhaseWithABattleFrameOpen() {
         OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 3);
         GameStateBuilder builder = baseTwoPlayerSetup().stack(
-                new Frame.BattleFrame(KERRIGAN, RAYNOR, PRIDEWATER, 0),
+                new Frame.BattleFrame(BattleStep.ESTABLISH_SKIRMISHES, order, PRIDEWATER, 0, KERRIGAN, RAYNOR),
                 new Frame.MobilizeFrame(order, PRIDEWATER),
                 new Frame.ExecutionFrame(KERRIGAN, Optional.of(order)));
         for (int i = 0; i < 4; i++) {

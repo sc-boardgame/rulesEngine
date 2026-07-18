@@ -70,10 +70,15 @@ import org.pcollections.TreePVector;
  * {@code player}, emptied out for every other viewer. Nor does M7.1's {@code
  * MobilizationStarted}/{@code UnitMoved} — committing to a Mobilize order and a unit's new
  * location are both open, physical acts at the table, the same treatment {@code BuildingStarted}/
- * M4.6's destroy events already get. Nor does M7.3's {@code BattleStarted}/{@code
- * BattleStubResolved} — a battle beginning and its (placeholder) outcome are just as open and
- * physically visible as every other board event above; the destruction events it brackets already
- * reuse M4.6's own fully-public redaction verbatim.
+ * M4.6's destroy events already get. Nor does M8.2's {@code OrderTokenPlacedInBattle}/{@code
+ * BattleStepAdvanced}/{@code BattleShortCircuited} (replacing M7.3's now-deleted {@code
+ * BattleStarted}/{@code BattleStubResolved}, same treatment) — a battle's order-token placement,
+ * step advances, and its (still-placeholder) outcome are just as open and physically visible as
+ * every other board event above; the destruction events it brackets already reuse M4.6's own
+ * fully-public redaction verbatim. {@code CombatCardsDrawn} gets the same private-reveal
+ * redaction {@code FactionDecksSplit}/{@code StartingHandDrawn} do for {@code hand}/{@code
+ * combatCardDrawPile}, but — unlike either — also carries a genuinely public field of its own,
+ * {@code discardPile} (face-up, {@code BTL-BG-230}), which survives verbatim for every viewer.
  */
 public final class EventRedactor {
 
@@ -177,9 +182,15 @@ public final class EventRedactor {
                     started.order().owner(), started.planet());
             case Event.UnitMoved moved -> new RedactedEvent.UnitMoved(moved.unit(), moved.planet(), moved.areaIndex());
             case Event.BaseMoved moved -> new RedactedEvent.BaseMoved(moved.base(), moved.planet(), moved.areaIndex());
-            case Event.BattleStarted started -> new RedactedEvent.BattleStarted(
+            case Event.OrderTokenPlacedInBattle started -> new RedactedEvent.OrderTokenPlacedInBattle(
                     started.planet(), started.areaIndex(), started.attacker(), started.defender());
-            case Event.BattleStubResolved resolved -> new RedactedEvent.BattleStubResolved(
+            case Event.BattleStepAdvanced advanced -> new RedactedEvent.BattleStepAdvanced(advanced.step());
+            case Event.CombatCardsDrawn drawn -> new RedactedEvent.CombatCardsDrawn(
+                    drawn.player(),
+                    drawn.player().equals(viewer) ? drawn.hand() : HashTreePSet.empty(),
+                    drawn.player().equals(viewer) ? drawn.combatCardDrawPile() : TreePVector.empty(),
+                    drawn.discardPile());
+            case Event.BattleShortCircuited resolved -> new RedactedEvent.BattleShortCircuited(
                     resolved.planet(), resolved.areaIndex(), resolved.attacker(), resolved.defender());
         };
     }

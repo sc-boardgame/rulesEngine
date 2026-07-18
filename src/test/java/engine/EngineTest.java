@@ -367,15 +367,17 @@ class EngineTest {
     }
 
     /**
-     * {@code RuleId.MOB_BG_010}/{@code MOB_BG_060}, Decision 6 (docs/plans/m7-mobilize-plan.md): a
-     * golden replay through the {@link Engine} facade — moving into an enemy area, then closing
-     * Move Units — folds deterministically through {@code Event.BattleStarted}/{@code
-     * UnitDestroyed}/{@code BattleStubResolved} to a final state with the defender's unit gone and
-     * the attacker's own survivor relocated. Raynor keeps a base on Tarsonis so this stays a plain
-     * battle-stub replay, not also {@code RuleId.WIN_BG_080}'s Elimination Victory cascade.
+     * {@code RuleId.MOB_BG_010}/{@code MOB_BG_060}/{@code BTL_BG_020}/{@code BTL_BG_040}, M8.2's
+     * sub-milestone (docs/plans/m8-combat-core-plan.md): a golden replay through the {@link
+     * Engine} facade — moving into an enemy area, then closing Move Units — folds deterministically
+     * through the real Steps 1–3 of the battle sequence and M8.2's temporary short-circuit ({@code
+     * Event.OrderTokenPlacedInBattle}/{@code CombatCardsDrawn}/{@code UnitDestroyed}/{@code
+     * BattleShortCircuited}) to a final state with the defender's unit gone and the attacker's own
+     * survivor relocated. Raynor keeps a base on Tarsonis so this stays a plain battle-init
+     * replay, not also {@code RuleId.WIN_BG_080}'s Elimination Victory cascade.
      */
     @Test
-    void aMobilizeOrderThatEntersAnEnemyAreaResolvesTheBattleStubThroughTheEngineFacade() {
+    void aMobilizeOrderThatEntersAnEnemyAreaResolvesTheBattleInitSequenceThroughTheEngineFacade() {
         OrderId kerriganOrder = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0);
         OrderId raynorOrder = new OrderId(GameStateFixtures.RAYNOR, OrderType.MOBILIZE, false, 0);
         UnitId zergling = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
@@ -383,12 +385,14 @@ class EngineTest {
         Player kerriganPlayer = new Player(
                 GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
-                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                TreePVector.from(List.of(new CardId(1001), new CardId(1002), new CardId(1003))),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
                 HashTreePSet.empty(), false);
         Player raynorPlayer = new Player(
                 GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
-                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                TreePVector.from(List.of(new CardId(2001))),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
                 HashTreePSet.empty(), false);
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
@@ -412,7 +416,7 @@ class EngineTest {
         GameState afterPass = reduced(engine.reduce(
                 afterMove, new Command.PassMobilizeStep(GameStateFixtures.KERRIGAN, kerriganOrder)));
 
-        assertFalse(afterPass.units().containsKey(marine), "Raynor's marine is destroyed by the battle stub");
+        assertFalse(afterPass.units().containsKey(marine), "Raynor's marine is destroyed by M8.2's placeholder outcome");
         assertEquals(1, afterPass.units().get(zergling).areaIndex());
         Frame.ExecutionFrame executionFrame =
                 assertInstanceOf(Frame.ExecutionFrame.class, afterPass.flow().stack().get(0));
@@ -421,13 +425,13 @@ class EngineTest {
 
     /**
      * {@code RuleId.MOB_BG_060} ({@code CORE-BG-020}'s "no alliance" rule), a three-faction extension of {@link
-     * #aMobilizeOrderThatEntersAnEnemyAreaResolvesTheBattleStubThroughTheEngineFacade}: on the real
+     * #aMobilizeOrderThatEntersAnEnemyAreaResolvesTheBattleInitSequenceThroughTheEngineFacade}: on the real
      * base-game Helios (four areas), Kerrigan's second zergling leaves her home area (0) and enters
      * Raynor's area (1) alone — Tassadar's zealot sits untouched in a third area (3) of the very
-     * same planet the whole time. Closing Move Units resolves the battle stub against Raynor only;
-     * Tassadar's unit, on a completely different planet from the battle, must survive, and the turn
-     * must hand off to Raynor next (the seat immediately after Kerrigan in turn order that still has
-     * an order left), proving the battle-stub's defender lookup ({@code
+     * same planet the whole time. Closing Move Units resolves M8.2's placeholder outcome against
+     * Raynor only; Tassadar's unit, on a completely different planet from the battle, must survive,
+     * and the turn must hand off to Raynor next (the seat immediately after Kerrigan in turn order
+     * that still has an order left), proving the battle-init sequence's defender lookup ({@code
      * ConstructionQuery.otherControllerInArea}) never reaches past the one actually-engaged area
      * into a third player's holdings elsewhere on the board. Raynor keeps a base on Tarsonis
      * (mirroring the two-player version above) so losing his one marine here doesn't also trigger
@@ -435,7 +439,7 @@ class EngineTest {
      * turn straight past him to Tassadar instead of the plain hand-off this test is about.
      */
     @Test
-    void aThreePlayerBattleStubOnlyDestroysTheEngagedDefenderNotAThirdPlayerElsewhereOnThePlanet() {
+    void aThreePlayerBattleInitSequenceOnlyDestroysTheEngagedDefenderNotAThirdPlayerElsewhereOnThePlanet() {
         PlayerId kerrigan = GameStateFixtures.KERRIGAN;
         PlayerId raynor = GameStateFixtures.RAYNOR;
         PlayerId tassadar = GameStateFixtures.TASSADAR;
@@ -452,12 +456,14 @@ class EngineTest {
         Player kerriganPlayer = new Player(
                 kerrigan, GameStateFixtures.factionOf(kerrigan), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
-                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                TreePVector.from(List.of(new CardId(1001), new CardId(1002), new CardId(1003))),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
                 HashTreePSet.empty(), false);
         Player raynorPlayer = new Player(
                 raynor, GameStateFixtures.factionOf(raynor), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
-                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                TreePVector.from(List.of(new CardId(2001))),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
                 HashTreePSet.empty(), false);
         Player tassadarPlayer = new Player(
                 tassadar, GameStateFixtures.factionOf(tassadar), 0,

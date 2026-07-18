@@ -6,6 +6,7 @@ import engine.catalog.ModuleDefId;
 import engine.catalog.PlanetDefId;
 import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.state.BaseId;
+import engine.state.BattleStep;
 import engine.state.BuildStep;
 import engine.state.BuildingType;
 import engine.state.CardId;
@@ -901,27 +902,69 @@ public sealed interface Event {
     }
 
     /**
-     * {@code RuleId.MOB_BG_010}/{@code RuleId.MOB_BG_060} (M7.3, docs/plans/m7-mobilize-plan.md's Decision 6):
-     * {@code Command.PassMobilizeStep} found {@code attacker}'s units coexisting with {@code
-     * defender}'s in {@code areaIndex} of {@code planet} at the close of Move Units — pushes {@code
-     * Frame.BattleFrame(attacker, defender, planet, areaIndex)} above the open {@code
-     * Frame.MobilizeFrame}. Always immediately followed, within the same event list, by the
-     * placeholder outcome's {@code Event.UnitDestroyed}/{@code BaseDestroyed} for every one of
-     * {@code defender}'s units/base in that area and then {@link BattleStubResolved} — never left
-     * genuinely open across commands (Finding 7: M8 is expected to reshape this into a real,
-     * multi-command battle).
+     * {@code RuleId.MOB_BG_010}/{@code RuleId.MOB_BG_060}/{@code RuleId.BTL_BG_020} (M8.2,
+     * docs/plans/m8-combat-core-plan.md's Decision 3): {@code Command.PassMobilizeStep} found
+     * {@code attacker}'s units coexisting with {@code defender}'s in {@code areaIndex} of {@code
+     * planet} at the close of Move Units — Step 1 of the nine-step battle sequence, the attacker's
+     * order token coming off his stack and into the contested area. Pushes {@code
+     * Frame.BattleFrame(BattleStep.PLACE_ORDER_TOKEN, order, planet, areaIndex, attacker,
+     * defender)} above the open {@code Frame.MobilizeFrame} — the frame's mere presence on the
+     * stack <em>is</em> the token's presence in the contested area; {@code BTL-BG-320} removing it
+     * later is exactly this frame popping, so no separate field tracks the token's location.
+     * Replaces {@code Event.BattleStarted} (M7.3's stub, deleted at M8.2) — same shape, now named
+     * for the rule it actually implements.
      */
-    record BattleStarted(OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender)
+    record OrderTokenPlacedInBattle(OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender)
             implements Event {
     }
 
     /**
-     * {@code RuleId.MOB_BG_010} (M7.3): pops the {@code Frame.BattleFrame} {@link BattleStarted}
-     * just pushed, once the placeholder outcome's destruction events have been emitted — the
-     * attacker automatically wins with the defender wiped out (Decision 6's throwaway stub; M8 is
-     * expected to delete this resolution wholesale once real combat replaces it).
+     * {@code RuleId.BTL_BG_010} (M8.2): a battle step with no further content of its own opens —
+     * mirrors {@code Event.BuildStepAdvanced}/{@code RegroupingStepAdvanced} exactly. Every step
+     * transition within a battle folds through this one event, whether or not the newly-open step
+     * carries real M8 content ({@link BattleStep#START_OF_BATTLE_ABILITIES}/{@link
+     * BattleStep#RESOLVE_SPLASH_DAMAGE} never do, until M9).
      */
-    record BattleStubResolved(PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender)
+    record BattleStepAdvanced(BattleStep step) implements Event {
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_040}/{@code RuleId.BTL_BG_330}/{@code RuleId.RCH_BG_080} (M8.2, Step
+     * 3): {@code player} draws Combat cards off the top of his draw pile into {@code hand} — three
+     * for the attacker, one for the defender, three instead for a Protoss defender ({@code
+     * BTL-BG-330}'s Shields racial ability). {@code combatCardDrawPile}/{@code discardPile} carry
+     * the post-draw remainder of both piles verbatim; a pile that runs out mid-draw is reshuffled
+     * from {@code discardPile} first ({@code RCH-BG-080}), so both fields may differ from a naive
+     * "removed N cards off the top" projection. {@code rng} is the generator advanced past
+     * whatever shuffling a reshuffle needed — unchanged from the generator {@code decide} started
+     * with when no reshuffle was needed, still installed via {@code Event#rngAfter} either way, the
+     * same "always carries the current generator" shape {@code Event.StartingHandDrawn} already
+     * established, just sometimes a no-op fold. {@code BattleDecider} threads one shared {@code
+     * Rng} from the attacker's draw to the defender's, mirroring {@code StartingHandDrawn}'s own
+     * player-to-player threading. Not public: {@code hand}/{@code combatCardDrawPile} are redacted
+     * to {@code player}-only visibility, same as {@code StartingHandDrawn}; {@code discardPile}
+     * stays verbatim for every viewer, being face-up and physically public ({@code BTL-BG-230}).
+     */
+    record CombatCardsDrawn(
+            PlayerId player, PSet<CardId> hand, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, Rng rng)
+            implements Event {
+        @Override
+        public Optional<Rng> rngAfter() {
+            return Optional.of(rng);
+        }
+    }
+
+    /**
+     * M8.2's own temporary placeholder (docs/plans/m8-combat-core-plan.md's M8.2 sub-milestone):
+     * pops the {@code Frame.BattleFrame} {@link OrderTokenPlacedInBattle} pushed, immediately
+     * after Step 3's Combat-card draws, with the same placeholder outcome the deleted M7.3 stub
+     * used (the attacker automatically wins, reusing {@link UnitDestroyed}/{@link BaseDestroyed}
+     * verbatim for the defender's wipeout) rather than leaving {@link
+     * BattleStep#ESTABLISH_SKIRMISHES} open for commands that don't exist until M8.3. Marked for
+     * deletion wholesale at M8.6, once Steps 4–9's real resolution replaces it — the same fate
+     * {@code Event.BattleStubResolved} already met here.
+     */
+    record BattleShortCircuited(PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender)
             implements Event {
     }
 }

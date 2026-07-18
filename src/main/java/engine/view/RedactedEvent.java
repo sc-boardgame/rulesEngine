@@ -6,6 +6,7 @@ import engine.catalog.ModuleDefId;
 import engine.catalog.PlanetDefId;
 import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.state.BaseId;
+import engine.state.BattleStep;
 import engine.state.BuildStep;
 import engine.state.BuildingType;
 import engine.state.CardId;
@@ -343,18 +344,35 @@ public sealed interface RedactedEvent {
     }
 
     /**
-     * {@code MOB-BG-010}/{@code MOB-BG-060} (M7.3): a battle beginning in {@code areaIndex} of
-     * {@code planet} between {@code attacker} and {@code defender} is always public.
+     * {@code MOB-BG-010}/{@code MOB-BG-060}/{@code BTL-BG-020} (M8.2): a battle's order-token
+     * placement in {@code areaIndex} of {@code planet}, between {@code attacker} and {@code
+     * defender}, is always public — replaces {@code BattleStarted} (M7.3's stub, deleted at M8.2),
+     * same shape.
      */
-    record BattleStarted(PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender)
+    record OrderTokenPlacedInBattle(PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender)
+            implements RedactedEvent {
+    }
+
+    /** {@code BTL-BG-010} (M8.2): which battle step is now open is always public. */
+    record BattleStepAdvanced(BattleStep step) implements RedactedEvent {
+    }
+
+    /**
+     * {@code BTL-BG-040}/{@code BTL-BG-330}/{@code RCH-BG-080} (M8.2): {@code hand}/{@code
+     * combatCardDrawPile} carry {@code player}'s real card identities only for the viewer who is
+     * {@code player} himself — empty otherwise, same redaction as {@link
+     * engine.event.Event.StartingHandDrawn}. {@code discardPile} stays verbatim for every viewer,
+     * being face-up and physically public ({@code BTL-BG-230}).
+     */
+    record CombatCardsDrawn(PlayerId player, PSet<CardId> hand, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile)
             implements RedactedEvent {
     }
 
     /**
-     * {@code MOB-BG-010} (M7.3): the battle-frame stub's resolution — same visibility as {@link
-     * BattleStarted}.
+     * M8.2's own temporary placeholder — same visibility as {@link OrderTokenPlacedInBattle}.
+     * Deleted wholesale at M8.6, same fate {@code BattleStubResolved} already met here.
      */
-    record BattleStubResolved(PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender)
+    record BattleShortCircuited(PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender)
             implements RedactedEvent {
     }
 }

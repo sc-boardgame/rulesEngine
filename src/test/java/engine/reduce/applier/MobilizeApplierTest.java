@@ -12,7 +12,6 @@ import engine.state.GameState;
 import engine.state.GameStateFixtures;
 import engine.state.OrderId;
 import engine.state.OrderType;
-import engine.state.PlayerId;
 import engine.state.Unit;
 import engine.state.UnitId;
 import org.junit.jupiter.api.Test;
@@ -20,9 +19,10 @@ import org.junit.jupiter.api.Test;
 /**
  * {@code MOB-BG-010}…{@code 030} (M7.1, docs/plans/m7-mobilize-plan.md): {@code
  * Event.MobilizationStarted}/{@code Event.UnitMoved}'s folds, plus {@code
- * Event.OrderReturned}'s extended pop of a matching {@code Frame.MobilizeFrame}. M7.3 adds {@code
- * Event.BattleStarted}/{@code BattleStubResolved}'s own {@code Frame.BattleFrame} push/pop.
- * Mirrors {@code ApplierTest}'s own {@code Frame.BuildFrame} coverage.
+ * Event.OrderReturned}'s extended pop of a matching {@code Frame.MobilizeFrame}. {@code
+ * Frame.BattleFrame}'s own push/pop moved to {@code BattleApplierTest} at M8.2, once {@code
+ * Frame.BattleFrame} was reshaped into the real nine-step battle cursor. Mirrors {@code
+ * ApplierTest}'s own {@code Frame.BuildFrame} coverage.
  */
 class MobilizeApplierTest {
 
@@ -93,48 +93,5 @@ class MobilizeApplierTest {
         assertEquals(1, next.flow().stack().size());
         assertInstanceOf(Frame.ExecutionFrame.class, next.flow().stack().get(0));
         assertFalse(next.orders().containsKey(id));
-    }
-
-    /**
-     * {@code RuleId.MOB_BG_010}/{@code MOB_BG_060} (M7.3): pushes {@code Frame.BattleFrame} above
-     * whatever's on top — here the {@code Frame.MobilizeFrame} {@code Event.BattleStarted} always
-     * fires above, mirroring {@link #mobilizationStartedPushesAFrameAboveTheExecutionFrame}.
-     */
-    @Test
-    void battleStartedPushesAFrameAboveTheMobilizeFrame() {
-        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansMobilizeFrameOpen();
-        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
-
-        GameState next = Applier.apply(
-                state,
-                new Event.BattleStarted(id, GameStateFixtures.PRIDEWATER, 0, GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR));
-
-        assertEquals(3, next.flow().stack().size());
-        Frame.BattleFrame battleFrame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
-        assertEquals(GameStateFixtures.KERRIGAN, battleFrame.attacker());
-        assertEquals(GameStateFixtures.RAYNOR, battleFrame.defender());
-        assertEquals(GameStateFixtures.PRIDEWATER, battleFrame.planet());
-        assertEquals(0, battleFrame.areaIndex());
-        assertInstanceOf(Frame.MobilizeFrame.class, next.flow().stack().get(1));
-        assertInstanceOf(Frame.ExecutionFrame.class, next.flow().stack().get(2));
-    }
-
-    /**
-     * {@code RuleId.MOB_BG_010} (M7.3): pops the top-of-stack {@code Frame.BattleFrame}, restoring
-     * the {@code Frame.MobilizeFrame} beneath it — independent of whether {@code decide} would ever
-     * legally produce this event (docs/architecture.md §3.1).
-     */
-    @Test
-    void battleStubResolvedPopsTheBattleFrame() {
-        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
-        PlayerId kerrigan = GameStateFixtures.KERRIGAN;
-        PlayerId raynor = GameStateFixtures.RAYNOR;
-
-        GameState next = Applier.apply(
-                state, new Event.BattleStubResolved(GameStateFixtures.PRIDEWATER, 0, kerrigan, raynor));
-
-        assertEquals(2, next.flow().stack().size());
-        assertInstanceOf(Frame.MobilizeFrame.class, next.flow().stack().get(0));
-        assertInstanceOf(Frame.ExecutionFrame.class, next.flow().stack().get(1));
     }
 }

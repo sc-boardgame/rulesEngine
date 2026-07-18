@@ -9,10 +9,9 @@ import org.pcollections.TreePVector;
 
 /**
  * The flow machine's continuation (docs/architecture.md §5): {@code Flow.stack()}'s head is the frame
- * currently being resolved. {@code RegroupingFrame} arrived with M5; {@code BattleFrame} arrives
- * with M7.3 (docs/plans/m7-mobilize-plan.md's Finding 7), deliberately minimal and pushed/popped
- * within a single {@code Command.PassMobilizeStep} rather than left genuinely open — M8's
- * {@code SkirmishFrame} and its own milestone are expected to substantially reshape it.
+ * currently being resolved. {@code RegroupingFrame} arrived with M5; {@code BattleFrame} arrived
+ * as a deliberately minimal M7.3 stub (docs/plans/m7-mobilize-plan.md's Finding 7) and was
+ * reshaped into the real nine-step battle cursor at M8.2 (docs/plans/m8-combat-core-plan.md).
  */
 public sealed interface Frame extends Serializable {
 
@@ -209,18 +208,64 @@ public sealed interface Frame extends Serializable {
     }
 
     /**
-     * {@code MOB-BG-010}'s "if the movement ends with units in an area containing enemy units, a
-     * battle ensues" (M7.3, docs/plans/m7-mobilize-plan.md's Finding 7/Decision 6): pushed above the open
-     * {@code Frame.MobilizeFrame} by {@code Event.BattleStarted} the instant {@code
-     * Command.PassMobilizeStep} finds {@code attacker}'s units coexisting with {@code defender}'s
-     * in {@code areaIndex} of {@code planet}, and popped again by {@code Event.BattleStubResolved}
-     * within that same {@code decide} call, once the placeholder outcome (Decision 6: the attacker
-     * automatically wins, the defender's units/base in that area are destroyed) has been emitted —
-     * never left genuinely open across commands, unlike every other frame in this file. Deliberately
-     * minimal: no step cursor, no skirmish sub-state. M8 is expected to reshape this substantially
-     * (and delete the M7.3 stub resolution wholesale) once real combat replaces the placeholder.
+     * {@code BTL-BG-010}'s nine-step battle cursor (M8.2, docs/plans/m8-combat-core-plan.md's
+     * Decision 3/6): pushed above the open {@code Frame.MobilizeFrame} by {@code
+     * Event.OrderTokenPlacedInBattle} the instant {@code Command.PassMobilizeStep} finds {@code
+     * attacker}'s units coexisting with {@code defender}'s in {@code areaIndex} of {@code planet}
+     * (Move Units having just closed out, {@code MOB-BG-010}/{@code 060}), and popped again once
+     * the battle concludes ({@code BTL-BG-320}). {@code step} only ever advances forward ({@code
+     * Event.BattleStepAdvanced}), mirroring {@code BuildFrame.step}/{@code RegroupingFrame.step}
+     * exactly; {@link BattleStep#START_OF_BATTLE_ABILITIES}/{@link BattleStep#RESOLVE_SPLASH_DAMAGE}
+     * (steps 2, 8) are content-free until M9. {@code awaiting}, present only once a step genuinely
+     * needs one side's input (M8.3 onward — every M8.2 step is fully automatic), names whose turn
+     * it is without a separate "request" type, the same "read off the frame, don't restate"
+     * reasoning {@code ExecutionFrame.revealed} already follows (docs/architecture.md §5). {@code
+     * skirmishes} is empty throughout M8.2; M8.3's {@code Command.PairSkirmish}/{@code
+     * UnpairSkirmish}/{@code ConfirmArrangement} are its first producers.
+     *
+     * <p>Replaces the M7.3 stub wholesale (docs/plans/m7-mobilize-plan.md's Decision 6): that
+     * shape carried no step cursor and was pushed/popped within a single {@code decide} call by
+     * the now-deleted {@code Event.BattleStarted}/{@code BattleStubResolved} pair. M8.2 keeps the
+     * same "never left genuinely open across commands" shape for now — the frame still closes out
+     * within {@code Command.PassMobilizeStep}'s own {@code decide} call via a temporary
+     * short-circuit (docs/plans/m8-combat-core-plan.md's M8.2 sub-milestone) — but the real
+     * step-by-step battle M8.3 onward opens for real is exactly this reshaped frame, not a new one.
+     *
+     * <p>{@code java.util.Optional} isn't itself {@code Serializable}, so {@code awaiting}
+     * substitutes the same serialization-proxy pattern {@code ExecutionFrame}/{@code SetupFrame}
+     * already use.
      */
-    record BattleFrame(PlayerId attacker, PlayerId defender, PlanetId planet, int areaIndex) implements Frame {
+    record BattleFrame(
+            BattleStep step,
+            Optional<BattleSide> awaiting,
+            OrderId order,
+            PlanetId planet,
+            int areaIndex,
+            PlayerId attacker,
+            PlayerId defender,
+            PVector<Skirmish> skirmishes
+    ) implements Frame {
+
+        /** {@code awaiting} empty, {@code skirmishes} empty — the shape every M8.2 step needs. */
+        public BattleFrame(
+                BattleStep step, OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender) {
+            this(step, Optional.empty(), order, planet, areaIndex, attacker, defender, TreePVector.empty());
+        }
+
+        private Object writeReplace() {
+            return new SerialProxy(
+                    step, awaiting.orElse(null), order, planet, areaIndex, attacker, defender, skirmishes);
+        }
+
+        private record SerialProxy(
+                BattleStep step, BattleSide awaiting, OrderId order, PlanetId planet, int areaIndex,
+                PlayerId attacker, PlayerId defender, PVector<Skirmish> skirmishes) implements Serializable {
+            private Object readResolve() {
+                return new BattleFrame(
+                        step, Optional.ofNullable(awaiting), order, planet, areaIndex, attacker, defender,
+                        skirmishes);
+            }
+        }
     }
 
     /**

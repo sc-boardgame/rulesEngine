@@ -13,7 +13,9 @@ import engine.event.Event;
 import engine.reduce.decider.Decider.DecideOutcome;
 import engine.rules.RuleId;
 import engine.state.BaseId;
+import engine.state.BattleStep;
 import engine.state.BuildingType;
+import engine.state.CardId;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
@@ -87,6 +89,20 @@ class MobilizeDeciderTest {
                 id, faction, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.<BuildingType, Integer>empty().plus(BuildingType.FIRST, 1), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+    }
+
+    /**
+     * Same shape as {@link #player}, but with a non-empty {@code combatCardDrawPile} — {@code
+     * BattleDecider}'s Step 3 draw (M8.2, {@code BTL-BG-040}) needs real cards to draw from;
+     * {@link #player}'s own empty pile is fine everywhere else since nothing before M8.2 ever
+     * drew from it.
+     */
+    private static Player playerWithCombatCards(PlayerId id, Faction faction, List<CardId> combatCardDrawPile) {
+        return new Player(
+                id, faction, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                HashTreePMap.<BuildingType, Integer>empty().plus(BuildingType.FIRST, 1), HashTreePMap.empty(),
+                TreePVector.from(combatCardDrawPile), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
                 HashTreePSet.empty(), false);
     }
 
@@ -954,24 +970,40 @@ class MobilizeDeciderTest {
                 refused.rejection());
     }
 
-    // -- MOB-BG-010/060 (M7.3): the battle-frame stub --
+    // -- MOB-BG-010/060, BTL-BG-020/040 (M8.2): battle initiation and the temporary short-circuit --
+
+    private static final CardId KERRIGAN_CARD_1 = new CardId(1001);
+    private static final CardId KERRIGAN_CARD_2 = new CardId(1002);
+    private static final CardId KERRIGAN_CARD_3 = new CardId(1003);
+    private static final CardId KERRIGAN_CARD_4 = new CardId(1004);
+    private static final CardId RAYNOR_CARD_1 = new CardId(2001);
+    private static final CardId RAYNOR_CARD_2 = new CardId(2002);
 
     /**
-     * {@code RuleId.MOB_BG_010}/{@code RuleId.MOB_BG_060}, Decision 6 (docs/plans/m7-mobilize-plan.md):
-     * closing out Move Units with Kerrigan's units left coexisting with Raynor's in an area emits
-     * the bracketed battle-stub sequence — {@code BattleStarted}, the defender's own destruction
-     * events, {@code BattleStubResolved} — ahead of the ordinary {@code OrderReturned} tail.
+     * {@code RuleId.MOB_BG_010}/{@code RuleId.MOB_BG_060}/{@code RuleId.BTL_BG_020}/{@code
+     * RuleId.BTL_BG_040}, docs/plans/m8-combat-core-plan.md's M8.2 sub-milestone: closing out Move
+     * Units with Kerrigan's units left coexisting with Raynor's in an area emits the real Steps
+     * 1–3 of the battle sequence — {@code OrderTokenPlacedInBattle}, the auto-skip into Step 3,
+     * both players' {@code CombatCardsDrawn} (three for Kerrigan the attacker, one for Raynor the
+     * non-Protoss defender), the advance into Step 4 — followed immediately by M8.2's temporary
+     * short-circuit (the defender's own destruction events, then {@code BattleShortCircuited})
+     * ahead of the ordinary {@code OrderReturned} tail. Neither player's draw pile runs out, so no
+     * {@code RCH-BG-080} reshuffle fires and {@code rng} stays {@code state.rng()} throughout.
      * {@code MARINE_1} survives elsewhere on Tarsonis so Raynor isn't wiped out entirely, and a
      * second, untouched Raynor order keeps this one from being the Execution Phase's very last —
-     * this test is about the battle-stub sequence itself, not {@code RuleId.WIN_BG_080}'s separate
+     * this test is about the battle-init sequence itself, not {@code RuleId.WIN_BG_080}'s separate
      * Elimination Victory cascade or {@code RND-BG-020}'s automatic Regrouping-Phase cascade, both
      * of which {@code Decider.decide}'s top-level dispatcher would otherwise also fold in here.
      */
     @Test
-    void passMobilizeStepWithAnEnemyEngagementEmitsTheBattleStubSequence() {
+    void passMobilizeStepWithAnEnemyEngagementEmitsTheBattleInitSequence() {
         OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
         OrderId raynorOrder = new OrderId(RAYNOR, OrderType.MOBILIZE, false, 0);
         GameState state = mobilizeFrameState(order)
+                .player(playerWithCombatCards(
+                        KERRIGAN, Faction.OVERMIND,
+                        List.of(KERRIGAN_CARD_1, KERRIGAN_CARD_2, KERRIGAN_CARD_3, KERRIGAN_CARD_4)))
+                .player(playerWithCombatCards(RAYNOR, Faction.RAYNOR, List.of(RAYNOR_CARD_1, RAYNOR_CARD_2)))
                 .unit(ZERGLING_0, KERRIGAN, ABADDON, 1)
                 .unit(MARINE_0, RAYNOR, ABADDON, 1)
                 .unit(MARINE_1, RAYNOR, TARSONIS, 0)
@@ -983,9 +1015,19 @@ class MobilizeDeciderTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(
-                        new Event.BattleStarted(order, ABADDON, 1, KERRIGAN, RAYNOR),
+                        new Event.OrderTokenPlacedInBattle(order, ABADDON, 1, KERRIGAN, RAYNOR),
+                        new Event.BattleStepAdvanced(BattleStep.START_OF_BATTLE_ABILITIES),
+                        new Event.BattleStepAdvanced(BattleStep.DRAW_COMBAT_CARDS),
+                        new Event.CombatCardsDrawn(
+                                KERRIGAN,
+                                HashTreePSet.from(List.of(KERRIGAN_CARD_1, KERRIGAN_CARD_2, KERRIGAN_CARD_3)),
+                                TreePVector.singleton(KERRIGAN_CARD_4), HashTreePSet.empty(), state.rng()),
+                        new Event.CombatCardsDrawn(
+                                RAYNOR, HashTreePSet.singleton(RAYNOR_CARD_1), TreePVector.singleton(RAYNOR_CARD_2),
+                                HashTreePSet.empty(), state.rng()),
+                        new Event.BattleStepAdvanced(BattleStep.ESTABLISH_SKIRMISHES),
                         new Event.UnitDestroyed(RAYNOR, MARINE_0),
-                        new Event.BattleStubResolved(ABADDON, 1, KERRIGAN, RAYNOR),
+                        new Event.BattleShortCircuited(ABADDON, 1, KERRIGAN, RAYNOR),
                         new Event.OrderReturned(order, ABADDON),
                         new Event.ExecutionTurnAdvanced(RAYNOR)),
                 decided.events());
@@ -994,7 +1036,7 @@ class MobilizeDeciderTest {
     /**
      * {@code RuleId.UNIT_BG_070}'s reused {@code Event.BaseDestroyed} covers the placeholder
      * outcome's base-destruction branch too — the defender's base in the attacked area is
-     * destroyed alongside his units, ahead of {@code Event.BattleStubResolved}. {@code MARINE_1}
+     * destroyed alongside his units, ahead of {@code Event.BattleShortCircuited}. {@code MARINE_1}
      * and a second Raynor order again keep this test isolated from the elimination/Regrouping
      * cascades, for the same reason as above.
      */
@@ -1004,6 +1046,10 @@ class MobilizeDeciderTest {
         OrderId raynorOrder = new OrderId(RAYNOR, OrderType.MOBILIZE, false, 0);
         BaseId raynorBase = new BaseId(RAYNOR, 0);
         GameState state = mobilizeFrameState(order)
+                .player(playerWithCombatCards(
+                        KERRIGAN, Faction.OVERMIND,
+                        List.of(KERRIGAN_CARD_1, KERRIGAN_CARD_2, KERRIGAN_CARD_3, KERRIGAN_CARD_4)))
+                .player(playerWithCombatCards(RAYNOR, Faction.RAYNOR, List.of(RAYNOR_CARD_1, RAYNOR_CARD_2)))
                 .unit(ZERGLING_0, KERRIGAN, ABADDON, 1)
                 .unit(MARINE_0, RAYNOR, ABADDON, 1)
                 .unit(MARINE_1, RAYNOR, TARSONIS, 0)
@@ -1016,12 +1062,69 @@ class MobilizeDeciderTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(
-                        new Event.BattleStarted(order, ABADDON, 1, KERRIGAN, RAYNOR),
+                        new Event.OrderTokenPlacedInBattle(order, ABADDON, 1, KERRIGAN, RAYNOR),
+                        new Event.BattleStepAdvanced(BattleStep.START_OF_BATTLE_ABILITIES),
+                        new Event.BattleStepAdvanced(BattleStep.DRAW_COMBAT_CARDS),
+                        new Event.CombatCardsDrawn(
+                                KERRIGAN,
+                                HashTreePSet.from(List.of(KERRIGAN_CARD_1, KERRIGAN_CARD_2, KERRIGAN_CARD_3)),
+                                TreePVector.singleton(KERRIGAN_CARD_4), HashTreePSet.empty(), state.rng()),
+                        new Event.CombatCardsDrawn(
+                                RAYNOR, HashTreePSet.singleton(RAYNOR_CARD_1), TreePVector.singleton(RAYNOR_CARD_2),
+                                HashTreePSet.empty(), state.rng()),
+                        new Event.BattleStepAdvanced(BattleStep.ESTABLISH_SKIRMISHES),
                         new Event.UnitDestroyed(RAYNOR, MARINE_0),
                         new Event.BaseDestroyed(RAYNOR, raynorBase),
-                        new Event.BattleStubResolved(ABADDON, 1, KERRIGAN, RAYNOR),
+                        new Event.BattleShortCircuited(ABADDON, 1, KERRIGAN, RAYNOR),
                         new Event.OrderReturned(order, ABADDON),
                         new Event.ExecutionTurnAdvanced(RAYNOR)),
                 decided.events());
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_330} — the Protoss racial ability Shields: closing out Move Units
+     * against a Protoss defender draws him three Combat cards in Step 3, not one, while the
+     * attacker's own draw stays at three regardless of his own race. {@code ZEALOT_1} survives in
+     * a different area of the same planet so Tassadar isn't eliminated when {@code ZEALOT_0} is
+     * destroyed by M8.2's placeholder outcome — this test only inspects the draw event itself, not
+     * the trailing cascade, but an eliminated defender would still change it.
+     */
+    @Test
+    void passMobilizeStepAgainstAProtossDefenderDrawsHimThreeCombatCardsInStepThree() {
+        OrderId order = new OrderId(RAYNOR, OrderType.MOBILIZE, false, 0);
+        OrderId tassadarOrder = new OrderId(TASSADAR, OrderType.MOBILIZE, false, 0);
+        CardId tassadarCard1 = new CardId(3001);
+        CardId tassadarCard2 = new CardId(3002);
+        CardId tassadarCard3 = new CardId(3003);
+        CardId tassadarCard4 = new CardId(3004);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(RAYNOR)
+                .turnOrder(RAYNOR, TASSADAR)
+                .player(playerWithCombatCards(
+                        RAYNOR, Faction.RAYNOR,
+                        List.of(RAYNOR_CARD_1, RAYNOR_CARD_2, KERRIGAN_CARD_1, KERRIGAN_CARD_2)))
+                .player(playerWithCombatCards(
+                        TASSADAR, Faction.TASSADAR,
+                        List.of(tassadarCard1, tassadarCard2, tassadarCard3, tassadarCard4)))
+                .planet(ABADDON, 2)
+                .planet(TARSONIS, 3)
+                .stack(
+                        new Frame.MobilizeFrame(order, ABADDON),
+                        new Frame.ExecutionFrame(RAYNOR, Optional.of(order)))
+                .order(order, ABADDON)
+                .unit(MARINE_0, RAYNOR, ABADDON, 1)
+                .unit(ZEALOT_0, TASSADAR, ABADDON, 1)
+                .unit(ZEALOT_1, TASSADAR, ABADDON, 0)
+                .order(tassadarOrder, TARSONIS)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PassMobilizeStep(RAYNOR, order));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.CombatCardsDrawn tassadarDraw = (Event.CombatCardsDrawn) decided.events().get(4);
+        assertEquals(TASSADAR, tassadarDraw.player());
+        assertEquals(
+                HashTreePSet.from(List.of(tassadarCard1, tassadarCard2, tassadarCard3)), tassadarDraw.hand());
+        assertEquals(TreePVector.singleton(tassadarCard4), tassadarDraw.combatCardDrawPile());
     }
 }
