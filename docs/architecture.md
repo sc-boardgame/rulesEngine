@@ -652,7 +652,8 @@ How a battle flows through this model, concretely, once `BattleFrame` exists (M8
    Movement ends in an enemy area (`MOB-BG-010`), so instead of finishing, it **pushes a
    `BattleFrame`** onto the stack.
 2. Subsequent commands (`PairSkirmish`/`UnpairSkirmish`/`ConfirmArrangement`, `AssignSupport`,
-   `PlaceCombatCards`, `ResolveSkirmish`, `Retreat`, …) each pass `legalCommands`' current check,
+   `PlaceStandardCard`/`PlaceReinforcementCard`/`ConfirmCardPlacement`, `ResolveSkirmish`,
+   `Retreat`, …) each pass `legalCommands`' current check,
    advance the `BattleFrame`'s `step`, and emit events. Whose input is needed alternates per the
    rules (attacker arranges front line `BTL-BG-050`, then support assigned attacker-first
    `BTL-BG-060`, etc.) — read off the frame's own `awaiting` field, not a separate request type.

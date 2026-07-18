@@ -413,6 +413,25 @@ isolation. The `BattleFrame`-pushed-above-`MobilizeFrame`-above-`ExecutionFrame`
 what the M7.3 stub was papering over, and frame-stack bugs hide precisely there. This mirrors
 M5.6's precedent — the sub-milestone where a full no-combat round first ran end to end.
 
+**11. Step 6 card placement is incremental and revisable from hand, matching Decision 5's shape,
+not atomic per skirmish.** The original per-skirmish `PlaceCombatCards(skirmishIndex, standard,
+Optional<reinforcement>)` forced a player to decide a skirmish's reinforcement in the same command
+as its mandatory standard card — but real play fills every skirmish's standard card first, then
+loops back to consider reinforcements once the whole board is visible, exactly the incremental
+pattern Decision 5 already established for arrangement and support. `Command.PlaceStandardCard`/
+`Command.PlaceReinforcementCard` (hand) replace the bundled command; `Command.UnplaceCombatCard`
+lets a player pull either back to hand before confirming. `Command.PlaceCombatCardFromDeck`
+(`BTL-BG-080`) is unaffected and stays a single committed action — a deck draw consumes the seeded
+`Rng` (with `BTL-BG-120`'s reshuffle-on-exhaustion cascade), so undoing it would mean reversing
+random state already spent, unlike a hand placement which is a pure reassignment. Because
+splitting the bundle removes the atomicity that used to signal "this skirmish is done," the turn
+can no longer auto-advance from attacker to defender the instant every skirmish has a standard
+card — a player who has more standards to place but wants to place a reinforcement on an
+already-filled skirmish first would otherwise get cut off. A new `Command.ConfirmCardPlacement`
+closes the acting side's turn, rejected unless every one of that side's skirmishes holds a standard
+card; confirming flips `awaiting` from attacker to defender, or closes Step 6 into Step 7 on the
+defender's confirm.
+
 ---
 
 ## The seven sub-milestones
@@ -659,10 +678,19 @@ the right order; every unit in the contested area ends up either front-line or s
 **Goal:** `BTL-BG-070`/`080`/`120` and `CBT-BG-110`…`130` — cards enter skirmishes, and nobody can
 see them.
 
-- `Command.PlaceCombatCards(skirmishIndex, standard, Optional<reinforcement>)` from hand;
-  `Command.PlaceCombatCardFromDeck(skirmishIndex)` for `BTL-BG-080`. Both are per-skirmish;
-  `awaiting` runs attacker-fully-then-defender-fully per `BTL-BG-070` (Finding 4 — sequential, not
-  simultaneous).
+- `Command.PlaceStandardCard(skirmishIndex, cardId)`/`Command.PlaceReinforcementCard(skirmishIndex,
+  cardId)` from hand, `Command.PlaceCombatCardFromDeck(skirmishIndex)` for `BTL-BG-080`, and
+  `Command.UnplaceCombatCard(skirmishIndex, slot)` to pull a hand-placed card back before
+  confirming — all per-skirmish, freely revisable while the acting side's turn is open, per
+  Decision 11. `Command.ConfirmCardPlacement` closes it, rejected unless every one of the acting
+  side's skirmishes holds a standard card; `awaiting` runs attacker-fully-then-defender-fully per
+  `BTL-BG-070` (Finding 4 — sequential, not simultaneous), advanced only by confirmation rather
+  than inferred from fill state.
+- `PlaceReinforcementCard` is rejected if the skirmish's standard slot is empty or was filled by
+  `PlaceCombatCardFromDeck` (`BTL-BG-080`'s "may not add a reinforcement card from hand to a card
+  played from the deck") or already holds a reinforcement (`CBT-BG-130`'s "at most one").
+  `UnplaceCombatCard` only targets hand-placed slots — a deck-played card is committed the moment
+  it's drawn (Decision 11).
 - `BTL-BG-080`'s two restrictions: at most one deck-played card per skirmish, and no hand
   reinforcement may accompany a deck-played card.
 - `BTL-BG-120`'s singleton-reinforcement cascade: a deck draw yielding a lone reinforcement
@@ -672,8 +700,9 @@ see them.
   comparing viewer to owner at projection time. `PlayerView` and `EventRedactor` both need this,
   the same pairing M6.8's hand-redaction fix established.
 
-**Exit:** both players fill every skirmish with a legal card set, from hand or deck; an opponent's
-`viewFor` shows counts and backs only; the singleton cascade resolves without player input.
+**Exit:** both players fill every skirmish with a legal card set, from hand or deck, freely
+revising hand-placed cards before confirming; an opponent's `viewFor` shows counts and backs only;
+the singleton cascade resolves without player input.
 
 ### M8.5 — Step 7: skirmish resolution, values, and targeting
 
