@@ -162,14 +162,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Command.PassMobilizeStep}'s own {@code decide} via the placeholder outcome (the attacker
  * automatically wins, reusing M4.6's {@code Event.UnitDestroyed}/{@code BaseDestroyed} verbatim for
  * the defender's wipeout) and a new {@code Event.BattleStubResolved} that pops it — never left
- * genuinely open across commands.
+ * genuinely open across commands. A standalone fix between M7 and M8 adds {@code MOB-BG-130}, the
+ * Terran racial ability Liftoff (a gap in the printed rulebook's out-of-scope Faction-Sheet text
+ * that M7 missed): a new {@code Command.LiftBase}/{@code Event.BaseMoved} pair relocating a
+ * player's own base within the active planet's Move Units step, gated on {@code Race.TERRAN} and a
+ * genuinely friendly destination ({@code ConstructionQuery#isFriendlyArea}, narrower than the
+ * friendly-or-empty destination {@code Command.MoveUnit} itself allows).
  */
 class RuleCoverageReportTest {
 
     /**
      * Exactly what M3 + M4.1 + M4.2 + M4.3 + M4.4 + M4.5 + M4.6 + M4.7 + M5.1 + M5.2 + M5.3 + M5.4
-     * + M5.5 + M5.6 + M5.7 + M6.3 + M6.4 + M6.5 + M6.6 + M6.7 + M6.8 + M6.9 + M7.1 + M7.2 + M7.3
-     * implement and test.
+     * + M5.5 + M5.6 + M5.7 + M6.3 + M6.4 + M6.5 + M6.6 + M6.7 + M6.8 + M6.9 + M7.1 + M7.2 + M7.3 +
+     * the post-M7 Liftoff standalone fix implement and test.
      */
     private static final Set<String> IMPLEMENTED_RULES = Set.of(
             "CORE-BG-030", "CORE-BG-050", "CORE-BG-070", "CORE-BG-080",
@@ -200,16 +205,16 @@ class RuleCoverageReportTest {
             "SET-BG-090", "SET-BG-100", "UNIT-BG-040", "UNIT-BG-080", "BLG-BG-050",
             "CORE-BG-040", "MOB-BG-010", "MOB-BG-020", "MOB-BG-030",
             "MOB-BG-040", "MOB-BG-050", "MOB-BG-060", "MOB-BG-070", "MOB-BG-080", "MOB-BG-090",
-            "MOB-BG-100", "MOB-BG-110", "MOB-BG-120");
+            "MOB-BG-100", "MOB-BG-110", "MOB-BG-120", "MOB-BG-130");
 
     @Test
-    void m3ThroughM73RulesAreImplementedAndTestedAndNothingElseIsYet() {
+    void m3ThroughM73PlusTheLiftoffFixAreImplementedAndTestedAndNothingElseIsYet() {
         RuleCoverageReport.Coverage coverage = RuleCoverageReport.compute();
 
-        assertEquals(346, coverage.total());
+        assertEquals(349, coverage.total());
         assertEquals(IMPLEMENTED_RULES, coverage.implementedIds());
         assertEquals(IMPLEMENTED_RULES, coverage.testedIds());
-        assertEquals(346 - IMPLEMENTED_RULES.size(), coverage.unimplementedCount());
+        assertEquals(349 - IMPLEMENTED_RULES.size(), coverage.unimplementedCount());
     }
 
     @Test

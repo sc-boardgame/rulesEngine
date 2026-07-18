@@ -173,6 +173,13 @@ game, but no BW branch is authored.
   would exceed the destination's unit limit.
 - **`BTL-BG-320`** After retreats the battle is over; remove the order token from the contested
   area and continue the Execution Phase.
+- **`BTL-BG-330`** Racial ability — **Shields** (Protoss): draws 2 additional Combat cards during
+  Step 3 (`BTL-BG-040`) whenever defending — 3 total instead of 1. *(Added post-plan, during the
+  M7→M8 racial-ability audit — see "Codebase findings" below. Not yet implemented; folds into
+  Step 3's own sub-milestone once M8 starts.)*
+- **`BTL-BG-340`** Racial ability — **Healing** (Zerg): draws 1 Combat card at the end of every
+  battle participated in, once outcomes/retreats are resolved (`BTL-BG-320`). *(Same audit; not yet
+  implemented; folds into Step 9's own sub-milestone.)*
 
 ### Ground vs. flying (`GVF` prefix) — all of it is M8
 
@@ -291,6 +298,21 @@ contrasts its "small, fully enumerable space" against "M4.5's payment fields".
 A single bundled `ArrangeSkirmishes(List<Pairing>)` command would force that same carve-out
 precisely where the property tests are most valuable. Incremental pairing keeps each step's option
 count at O(N×M) ≤ 49 (Decision 5).
+
+### Finding 9 — two racial abilities belong in Step 3 and Step 9, discovered after this plan was written
+
+A post-M7 audit of each race's printed Faction-Sheet special abilities (see
+`docs/plans/m7-mobilize-plan.md`'s "Standalone fixes" section, which fixed the Terran one — Liftoff
+— immediately, since it was a gap in already-shipped M7) found two more that land squarely in M8's
+own scope: **Shields** (Protoss, `BTL-BG-330`) adds +2 to the defender's Step 3 draw
+(`BTL-BG-040`) whenever the defender is Protoss; **Healing** (Zerg, `BTL-BG-340`) draws 1 Combat
+card at the end of every battle a Zerg faction participates in (win, lose, mutual destruction, or
+survival), once `BTL-BG-320` resolves. Both are race-sheet passives rather than printed card text,
+so — per this plan's own M8/M9 seam ("structure vs. printed ability text") — they belong in M8, not
+M9's keyword-ability system, even though M8's original inventory above didn't name them (`docs/
+rules.md` hadn't captured either as a rule ID until the same audit). Whoever picks up M8 should
+fold `BTL-BG-330` into Step 3's own sub-milestone and `BTL-BG-340` into Step 9's, gated on
+`player.faction().race()` the same way `MOB-BG-130`'s Liftoff fix gates on `Race.TERRAN`.
 
 ---
 
@@ -440,6 +462,8 @@ no player input beyond starting the battle.
 - **Step 2**: auto-skip (`Event.BattleStepAdvanced` only). M9 fills it.
 - **Step 3** (`BTL-BG-040`): attacker draws three, defender draws one. Reuses `RCH-BG-080`'s
   reshuffle-on-exhaustion. `Event.CombatCardsDrawn`, redacted per-player by the view projector.
+  Fold in `BTL-BG-330` here too (Finding 9): a Protoss defender draws 2 more (3 total).
+
 - A temporary short-circuit ends the battle after step 3 so the flow stays observable, explicitly
   marked for deletion in M8.6 — the same technique M7.3 used, and deleted the same way.
 
@@ -532,6 +556,8 @@ most.
   limit would be exceeded.
 - `BTL-BG-320`: the order token leaves the contested area, the `BattleFrame` pops, and the
   underlying `MobilizeFrame` resumes its ordinary turn-advance tail.
+- Fold in `BTL-BG-340` here too (Finding 9): every Zerg participant draws 1 Combat card once
+  outcomes/retreats are resolved, regardless of which of the four outcomes above occurred.
 
 **Exit:** all four outcomes reachable and correct; retreats work within and across planets; a
 resolved battle pops cleanly back into the Execution Phase and the order returns normally.

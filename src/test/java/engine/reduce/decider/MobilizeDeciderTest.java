@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import engine.catalog.Catalog;
 import engine.catalog.CatalogFixtures;
 import engine.catalog.Faction;
+import engine.catalog.Race;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
@@ -101,6 +102,25 @@ class MobilizeDeciderTest {
                 .stack(
                         new Frame.MobilizeFrame(order, ABADDON),
                         new Frame.ExecutionFrame(KERRIGAN, Optional.of(order)))
+                .order(order, ABADDON);
+    }
+
+    /**
+     * Same shape as {@link #mobilizeFrameState}, but with the open {@code Frame.ExecutionFrame}'s
+     * turn belonging to Raynor (Terran) instead of Kerrigan — {@code Command.LiftBase}'s tests need
+     * a Terran actor, unlike every other Mobilize command's fixtures above.
+     */
+    private static GameStateBuilder mobilizeFrameStateForRaynor(OrderId order) {
+        return new GameStateBuilder()
+                .firstPlayer(KERRIGAN)
+                .turnOrder(KERRIGAN, RAYNOR)
+                .player(player(KERRIGAN, Faction.OVERMIND))
+                .player(player(RAYNOR, Faction.RAYNOR))
+                .planet(ABADDON, 2)
+                .planet(TARSONIS, 3)
+                .stack(
+                        new Frame.MobilizeFrame(order, ABADDON),
+                        new Frame.ExecutionFrame(RAYNOR, Optional.of(order)))
                 .order(order, ABADDON);
     }
 
@@ -704,6 +724,190 @@ class MobilizeDeciderTest {
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.AreaUnitLimitExceeded(ABADDON, 0, 3, RuleId.UNIT_BG_010), refused.rejection());
+    }
+
+    // -- MOB-BG-130 (Terran Liftoff): Command.LiftBase legality --
+
+    /**
+     * {@code RuleId.MOB_BG_130}: Raynor (Terran) has a base on ABADDON area 0 and a unit in area
+     * 1 — a genuinely friendly destination, so the base may lift off there.
+     */
+    @Test
+    void aLegalLiftIntoAFriendlyAreaFoldsABaseMovedEvent() {
+        OrderId order = new OrderId(RAYNOR, OrderType.MOBILIZE, false, 0);
+        BaseId raynorBase = new BaseId(RAYNOR, 0);
+        GameState state = mobilizeFrameStateForRaynor(order)
+                .base(raynorBase, ABADDON, 0)
+                .unit(MARINE_0, RAYNOR, ABADDON, 1)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.LiftBase(RAYNOR, order, raynorBase, 1));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(List.of(new Event.BaseMoved(raynorBase, ABADDON, 1)), decided.events());
+    }
+
+    @Test
+    void liftBaseWithNoMobilizeFrameOpenIsRefused() {
+        OrderId order = new OrderId(RAYNOR, OrderType.MOBILIZE, false, 0);
+        BaseId raynorBase = new BaseId(RAYNOR, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(KERRIGAN)
+                .turnOrder(KERRIGAN, RAYNOR)
+                .player(player(KERRIGAN, Faction.OVERMIND))
+                .player(player(RAYNOR, Faction.RAYNOR))
+                .planet(ABADDON, 2)
+                .stack(new Frame.ExecutionFrame(RAYNOR, Optional.of(order)))
+                .base(raynorBase, ABADDON, 0)
+                .unit(MARINE_0, RAYNOR, ABADDON, 1)
+                .order(order, ABADDON)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.LiftBase(RAYNOR, order, raynorBase, 1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NoMobilizeInProgress(order, RuleId.MOB_BG_010), refused.rejection());
+    }
+
+    @Test
+    void liftBaseOutOfTurnIsRefused() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        BaseId kerriganBase = new BaseId(KERRIGAN, 0);
+        GameState state = mobilizeFrameState(order)
+                .base(kerriganBase, ABADDON, 0)
+                .build();
+
+        DecideOutcome outcome =
+                Decider.decide(state, CATALOG, new Command.LiftBase(RAYNOR, order, kerriganBase, 1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NotYourTurn(KERRIGAN, RAYNOR, RuleId.EXEC_BG_010), refused.rejection());
+    }
+
+    /** {@code RuleId.MOB_BG_130}: Liftoff is a Terran-only racial ability — Kerrigan is Zerg. */
+    @Test
+    void liftBaseByANonTerranFactionIsRefused() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        BaseId kerriganBase = new BaseId(KERRIGAN, 0);
+        GameState state = mobilizeFrameState(order)
+                .base(kerriganBase, ABADDON, 0)
+                .unit(ZERGLING_0, KERRIGAN, ABADDON, 1)
+                .build();
+
+        DecideOutcome outcome =
+                Decider.decide(state, CATALOG, new Command.LiftBase(KERRIGAN, order, kerriganBase, 1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.RaceLacksAbility(Race.ZERG, RuleId.MOB_BG_130), refused.rejection());
+    }
+
+    @Test
+    void liftBaseNotOwnedByThePlayerIsRefused() {
+        OrderId order = new OrderId(RAYNOR, OrderType.MOBILIZE, false, 0);
+        BaseId kerriganBase = new BaseId(KERRIGAN, 0);
+        GameState state = mobilizeFrameStateForRaynor(order)
+                .base(kerriganBase, ABADDON, 0)
+                .unit(MARINE_0, RAYNOR, ABADDON, 1)
+                .build();
+
+        DecideOutcome outcome =
+                Decider.decide(state, CATALOG, new Command.LiftBase(RAYNOR, order, kerriganBase, 1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.BaseNotOwnedByPlayer(kerriganBase, RuleId.MOB_BG_130), refused.rejection());
+    }
+
+    @Test
+    void liftBaseThatDoesNotExistIsRefused() {
+        OrderId order = new OrderId(RAYNOR, OrderType.MOBILIZE, false, 0);
+        BaseId raynorBase = new BaseId(RAYNOR, 0);
+        GameState state = mobilizeFrameStateForRaynor(order).build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.LiftBase(RAYNOR, order, raynorBase, 1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.BaseNotOwnedByPlayer(raynorBase, RuleId.MOB_BG_130), refused.rejection());
+    }
+
+    @Test
+    void liftBaseNotOnTheActivePlanetIsRefused() {
+        OrderId order = new OrderId(RAYNOR, OrderType.MOBILIZE, false, 0);
+        BaseId raynorBase = new BaseId(RAYNOR, 0);
+        GameState state = mobilizeFrameStateForRaynor(order)
+                .base(raynorBase, TARSONIS, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.LiftBase(RAYNOR, order, raynorBase, 1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.BaseNotOnActivePlanet(raynorBase, ABADDON, RuleId.MOB_BG_130), refused.rejection());
+    }
+
+    @Test
+    void liftBaseToAnOutOfRangeAreaIsRefused() {
+        OrderId order = new OrderId(RAYNOR, OrderType.MOBILIZE, false, 0);
+        BaseId raynorBase = new BaseId(RAYNOR, 0);
+        GameState state = mobilizeFrameStateForRaynor(order)
+                .base(raynorBase, ABADDON, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.LiftBase(RAYNOR, order, raynorBase, 2));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.AreaIndexOutOfRange(ABADDON, 2, RuleId.MOB_BG_130), refused.rejection());
+    }
+
+    /**
+     * {@code RuleId.MOB_BG_130}/{@code CORE_BG_030}: area 1 is empty — Liftoff requires a
+     * genuinely friendly destination, unlike {@code Command.MoveUnit}'s friendly-or-empty one.
+     */
+    @Test
+    void liftBaseToAnEmptyAreaIsRefused() {
+        OrderId order = new OrderId(RAYNOR, OrderType.MOBILIZE, false, 0);
+        BaseId raynorBase = new BaseId(RAYNOR, 0);
+        GameState state = mobilizeFrameStateForRaynor(order)
+                .base(raynorBase, ABADDON, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.LiftBase(RAYNOR, order, raynorBase, 1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.AreaNotFriendly(ABADDON, 1, RuleId.MOB_BG_130), refused.rejection());
+    }
+
+    /** {@code RuleId.MOB_BG_130}/{@code CORE_BG_030}: area 1 holds Kerrigan's enemy zergling. */
+    @Test
+    void liftBaseToAnEnemyAreaIsRefused() {
+        OrderId order = new OrderId(RAYNOR, OrderType.MOBILIZE, false, 0);
+        BaseId raynorBase = new BaseId(RAYNOR, 0);
+        GameState state = mobilizeFrameStateForRaynor(order)
+                .base(raynorBase, ABADDON, 0)
+                .unit(ZERGLING_0, KERRIGAN, ABADDON, 1)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.LiftBase(RAYNOR, order, raynorBase, 1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.AreaNotFriendly(ABADDON, 1, RuleId.MOB_BG_130), refused.rejection());
+    }
+
+    /**
+     * {@code RuleId.MOB_BG_130}/{@code CORE_BG_030}: the base's own current area counts as
+     * friendly by its own presence alone, even with no unit accompanying it — a no-op lift is
+     * legal, mirroring {@code Command.MoveUnit}'s own same-area no-op precedent.
+     */
+    @Test
+    void liftBaseToTheSameAreaItAlreadyOccupiesIsLegal() {
+        OrderId order = new OrderId(RAYNOR, OrderType.MOBILIZE, false, 0);
+        BaseId raynorBase = new BaseId(RAYNOR, 0);
+        GameState state = mobilizeFrameStateForRaynor(order)
+                .base(raynorBase, ABADDON, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.LiftBase(RAYNOR, order, raynorBase, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(List.of(new Event.BaseMoved(raynorBase, ABADDON, 0)), decided.events());
     }
 
     // -- MOB-BG-020: Command.PassMobilizeStep --

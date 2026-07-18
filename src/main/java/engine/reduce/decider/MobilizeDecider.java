@@ -3,6 +3,7 @@ package engine.reduce.decider;
 import engine.catalog.Catalog;
 import engine.catalog.PlanetDef;
 import engine.catalog.PlanetDefId;
+import engine.catalog.Race;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
@@ -13,6 +14,7 @@ import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.OrderId;
 import engine.state.PlanetId;
+import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.Unit;
 import engine.state.UnitId;
@@ -146,6 +148,54 @@ final class MobilizeDecider {
                     new Rejection.AreaUnitLimitExceeded(frame.planet(), destAreaIndex, limit, limitRule));
         }
         return new Decider.DecideOutcome.Decided(List.of(new Event.UnitMoved(unit, frame.planet(), destAreaIndex)));
+    }
+
+    /**
+     * {@code RuleId.MOB_BG_130} — the Terran racial ability Liftoff: {@code lift.player()} must be
+     * a {@link Race#TERRAN} faction ({@code Rejection.RaceLacksAbility}); {@code lift.base()} must
+     * be his own ({@code Rejection.BaseNotOwnedByPlayer}, reused verbatim from {@code
+     * Command.DestroyBase}) and currently on the open {@code Frame.MobilizeFrame}'s active planet
+     * ({@code Rejection.BaseNotOnActivePlanet}, mirroring {@code Rejection.UnitNotOnActivePlanet});
+     * {@code lift.destAreaIndex()} must be a valid area of that planet ({@code
+     * Rejection.AreaIndexOutOfRange}) that is genuinely friendly ({@code
+     * ConstructionQuery.isFriendlyArea}, {@code RuleId.CORE_BG_030}) — an empty area is refused
+     * ({@code Rejection.AreaNotFriendly}), unlike {@code Command.MoveUnit}'s destination.
+     */
+    static Decider.DecideOutcome decideLiftBase(GameState state, Catalog catalog, Command.LiftBase lift) {
+        MobilizeFrameCheck check = currentMobilizeFrame(state, lift.player(), lift.order());
+        if (check instanceof MobilizeFrameCheck.Refused refused) {
+            return new Decider.DecideOutcome.Refused(refused.rejection());
+        }
+        Frame.MobilizeFrame frame = ((MobilizeFrameCheck.Ok) check).frame();
+
+        Player player = state.players().get(lift.player());
+        if (player.faction().race() != Race.TERRAN) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.RaceLacksAbility(player.faction().race(), RuleId.MOB_BG_130));
+        }
+
+        Base base = state.bases().get(lift.base());
+        if (base == null || !base.id().owner().equals(lift.player())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.BaseNotOwnedByPlayer(lift.base(), RuleId.MOB_BG_130));
+        }
+        if (!base.planet().equals(frame.planet())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.BaseNotOnActivePlanet(lift.base(), frame.planet(), RuleId.MOB_BG_130));
+        }
+
+        PlanetDef planetDef = catalog.planets().get(new PlanetDefId(frame.planet().name()));
+        if (lift.destAreaIndex() < 0 || lift.destAreaIndex() >= planetDef.areaCount()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.AreaIndexOutOfRange(frame.planet(), lift.destAreaIndex(), RuleId.MOB_BG_130));
+        }
+        if (!ConstructionQuery.isFriendlyArea(state, lift.player(), frame.planet(), lift.destAreaIndex())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.AreaNotFriendly(frame.planet(), lift.destAreaIndex(), RuleId.MOB_BG_130));
+        }
+
+        return new Decider.DecideOutcome.Decided(
+                List.of(new Event.BaseMoved(lift.base(), frame.planet(), lift.destAreaIndex())));
     }
 
     /**

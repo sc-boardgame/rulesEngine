@@ -492,3 +492,54 @@ Same layered-test bar as every prior milestone (`CLAUDE.md`'s "Conventions" sect
   `BattleStubResolved`), independent of whether `decide` would legally produce it.
 - **Serialization round-trip** for `Frame.MobilizeFrame` and `Frame.BattleFrame`.
 - **`./gradlew verify` clean** before every sub-milestone's commit, per the standing gate.
+
+---
+
+## Standalone fixes
+
+### Terran Liftoff (`MOB-BG-130`)
+
+A gap discovered while cataloging each race's printed special abilities (Protoss Shields, Terran
+Liftoff/Versatility, Zerg Creep/Healing) against `docs/rules.md`/the shipped engine: `docs/rules.md`
+had never captured any of the four as their own rule IDs, since its own "Out of scope" note
+excluded Faction-Sheet-printed text wholesale. Versatility and Creep turned out to already be
+implemented, having been folded as parenthetical text into `REGR-BG-180`/`UNIT-BG-080` respectively
+(both are also stated directly in the base rulebook's own phase text, not merely on the Faction
+Sheet). Liftoff and Shields/Healing were not — and Liftoff, specifically, is a gap in **M7**, which
+had already shipped: `Command.MoveUnit`/`TransportUnit` only ever relocate units, and no command
+existed to relocate a `Base` at all (correctly so for every other race, since base game rules never
+move a base once built — Liftoff is Terran's printed exception).
+
+Resolved as a standalone fix, before M8 starts (M8 doesn't touch Mobilize, so there was no
+sequencing conflict): `docs/rules.md`'s "Out of scope" note now carves out the four racial
+abilities explicitly, since they materially change legality/outcomes unlike the rest of the
+excluded component data; the exception added `MOB-BG-130` (Liftoff), plus `BTL-BG-330`/`340`
+(Shields, Healing — documented now so M8 doesn't miss them, but left unimplemented since they need
+M8's real battle engine, not yet built).
+
+`MOB-BG-130` itself: a new `Command.LiftBase(player, order, base, destAreaIndex)`, decided by a new
+`MobilizeDecider.decideLiftBase` reusing `currentMobilizeFrame` verbatim. Gates checked in order:
+`player.faction().race() == Race.TERRAN` (`Rejection.RaceLacksAbility`, the engine's first
+race-gated command); `base` owned by `player` (`Rejection.BaseNotOwnedByPlayer`, reused verbatim
+from `Command.DestroyBase`); `base` currently on the open `Frame.MobilizeFrame`'s planet
+(`Rejection.BaseNotOnActivePlanet`, mirroring `Rejection.UnitNotOnActivePlanet`); `destAreaIndex` in
+range (`Rejection.AreaIndexOutOfRange`, reused); and — the one genuinely new predicate — the
+destination must be **friendly**, not merely friendly-or-empty (`ConstructionQuery.isFriendlyArea`,
+`CORE-BG-030`'s own full definition: contains the player's own unit or base, and no enemy presence).
+This is deliberately narrower than `Command.MoveUnit`'s destination check, matching the printed
+ability text ("any friendly area") rather than `MOB-BG-060`'s "empty or friendly" wording used
+elsewhere. A single `Rejection.AreaNotFriendly` covers both the empty-area and enemy-area failure
+shapes, rather than splitting them — the two reasons aren't independently meaningful for gameplay
+and the printed rule draws no distinction between them.
+
+Applied via a new `Event.BaseMoved`/`MobilizeApplier.applyBaseMoved`, mirroring `Event.UnitMoved`
+exactly (public, unredacted, like every other physically-visible board event). Wired into
+`LegalCommandGenerator.legalLiftBases`, the same base/area enumerable cross-product
+`legalMoveUnits` already uses. `RuleId.java` was regenerated (346 → 349 constants: `MOB-BG-130`,
+`BTL-BG-330`, `BTL-BG-340`); `RuleIdRegistryTest`/`RulesReferenceTest`/`RuleCoverageReportTest`'s
+frozen counts and `IMPLEMENTED_RULES` set were updated the same way every prior milestone's were.
+Tested at all four layers: `MobilizeDeciderTest` (legal lift, the same-area no-op, and every
+rejection branch including the race gate and both empty/enemy destination shapes),
+`MobilizeApplierTest` (the fold), `EngineTest` (a `legalCommands` property test proving the
+base/area cross-product reaches `decide`), no golden-replay addition needed (mirrors `UnitMoved`'s
+own shape exactly, already exercised by M7's own replay tests).

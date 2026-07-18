@@ -2,6 +2,7 @@ package engine.command;
 
 import engine.catalog.Cost;
 import engine.catalog.Faction;
+import engine.catalog.Race;
 import engine.catalog.UnitDefId;
 import engine.rules.RuleId;
 import engine.state.BaseId;
@@ -409,5 +410,28 @@ public sealed interface Rejection {
      * RuleId.MOB_BG_090}'s own limit); only a second, different one is refused.
      */
     record SecondEnemyAreaThisOrder(PlanetId planet, int areaIndex, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.LiftBase} was submitted by a player whose faction's {@code race} is not
+     * {@code Race.TERRAN} ({@code RuleId.MOB_BG_130}: Liftoff is a Terran-only racial ability).
+     */
+    record RaceLacksAbility(Race race, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.LiftBase} named a {@code base} not currently on {@code activePlanet} — the
+     * open {@code Frame.MobilizeFrame}'s own planet ({@code RuleId.MOB_BG_130}).
+     */
+    record BaseNotOnActivePlanet(BaseId base, PlanetId activePlanet, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.LiftBase} named a {@code destAreaIndex} that is neither empty of enemies nor
+     * already friendly ({@code RuleId.CORE_BG_030}: contains no unit or base of {@code player}'s
+     * own) — {@code RuleId.MOB_BG_130}'s Liftoff destination must be genuinely friendly, unlike
+     * {@code Command.MoveUnit}'s friendly-<em>or-empty</em> one.
+     */
+    record AreaNotFriendly(PlanetId planet, int areaIndex, RuleId rule) implements Rejection {
     }
 }

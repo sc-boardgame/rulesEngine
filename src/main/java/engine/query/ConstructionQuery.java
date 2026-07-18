@@ -138,6 +138,25 @@ public final class ConstructionQuery {
     }
 
     /**
+     * {@code RuleId.CORE_BG_030}'s full "friendly area" definition — contains one of {@code
+     * player}'s own units or bases, and no enemy unit or base. Deliberately narrower than {@link
+     * #isFriendlyOrEmptyArea}: an empty area passes that check but not this one, exactly the
+     * distinction {@code MOB-BG-060} itself draws ("empty or friendly areas"). {@code
+     * RuleId.MOB_BG_130}'s Liftoff destination is the first consumer of this exact distinction —
+     * unlike {@code Command.MoveUnit}'s friendly-or-empty one.
+     */
+    public static boolean isFriendlyArea(GameState state, PlayerId player, PlanetId planet, int areaIndex) {
+        if (isEnemyArea(state, player, planet, areaIndex)) {
+            return false;
+        }
+        if (hasFriendlyUnitInArea(state, player, planet, areaIndex)) {
+            return true;
+        }
+        return state.bases().values().stream().anyMatch(base ->
+                base.id().owner().equals(player) && base.planet().equals(planet) && base.areaIndex() == areaIndex);
+    }
+
+    /**
      * {@code RuleId.BLD_BG_110}: a unit may only be placed in an area that is friendly-or-empty,
      * i.e. not {@link #isEnemyArea} — {@code RuleId.CORE_BG_030}'s area-control definition (units
      * <em>or</em> bases) applies in full here.

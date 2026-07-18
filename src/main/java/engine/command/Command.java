@@ -153,6 +153,21 @@ public sealed interface Command {
     }
 
     /**
+     * {@code RuleId.MOB_BG_130} — the Terran racial ability **Liftoff**: {@code player} relocates
+     * his own {@code base}, currently on the open {@code Frame.MobilizeFrame}'s active planet, to
+     * {@code destAreaIndex} of that same planet. Legal only for a {@link engine.catalog.Race#TERRAN}
+     * faction, only while a {@code Frame.MobilizeFrame} for exactly this {@code order} is open for
+     * {@code player}, and only into a genuinely friendly destination ({@code RuleId.CORE_BG_030}:
+     * contains one of {@code player}'s own units or bases and no enemy presence) — unlike {@code
+     * Command.MoveUnit}'s friendly-<em>or-empty</em> destination, an empty area is not eligible
+     * here, matching the printed ability text ("any friendly area"). {@code RuleId.BLD_BG_130}
+     * still caps a player to one base per planet, so at most one base can ever be named on a given
+     * active planet.
+     */
+    record LiftBase(PlayerId player, OrderId order, BaseId base, int destAreaIndex) implements Command {
+    }
+
+    /**
      * {@code RuleId.MOB_BG_020} (M7.1): {@code player} closes out the Move Units step of his open
      * {@code Frame.MobilizeFrame} for {@code order} — the explicit act of moving on, whether or not
      * any {@code Command.MoveUnit} was ever issued this order ({@code MOB-BG-010}'s move being

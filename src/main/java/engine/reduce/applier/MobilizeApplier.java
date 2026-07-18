@@ -1,6 +1,7 @@
 package engine.reduce.applier;
 
 import engine.event.Event;
+import engine.state.Base;
 import engine.state.Flow;
 import engine.state.Frame;
 import engine.state.GameState;
@@ -45,6 +46,17 @@ final class MobilizeApplier {
         Unit unit = state.units().get(event.unit());
         Unit moved = new Unit(unit.id(), unit.controller(), event.planet(), event.areaIndex());
         return Applier.withUnits(state, state.units().plus(event.unit(), moved));
+    }
+
+    /**
+     * Installs {@code event.base()}'s new {@code (planet, areaIndex)} location (M7's Liftoff
+     * standalone fix, {@code RuleId.MOB_BG_130}) — {@code decide} already checked its legality;
+     * this never re-derives it. Mirrors {@link #applyUnitMoved} exactly.
+     */
+    static GameState applyBaseMoved(GameState state, Event.BaseMoved event) {
+        Base base = state.bases().get(event.base());
+        Base moved = new Base(base.id(), event.planet(), event.areaIndex());
+        return Applier.withBases(state, state.bases().plus(event.base(), moved));
     }
 
     /**

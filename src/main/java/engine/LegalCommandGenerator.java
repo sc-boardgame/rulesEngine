@@ -108,6 +108,7 @@ final class LegalCommandGenerator {
         legal.addAll(legalPurchaseBuildingOrModule(state, player));
         legal.addAll(legalMoveUnits(state, player));
         legal.addAll(legalTransportUnits(state, player));
+        legal.addAll(legalLiftBases(state, player));
         legal.addAll(legalPassMobilizeSteps(state, player));
         legal.addAll(legalDestroyUnits(state, player));
         legal.addAll(legalDestroyBases(state, player));
@@ -601,6 +602,38 @@ final class LegalCommandGenerator {
                     if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                         legal.add(candidate);
                     }
+                }
+            }
+        }
+        return legal;
+    }
+
+    /**
+     * {@code RuleId.MOB_BG_130} (Terran Liftoff): every base {@code player} owns on the open
+     * {@code Frame.MobilizeFrame}'s active planet is tried against every area of that planet —
+     * a small, fully enumerable space like {@link #legalMoveUnits}'s own. {@code decide} keeps
+     * only the genuinely-friendly destinations ({@code ConstructionQuery.isFriendlyArea}) for a
+     * {@code Race.TERRAN} faction.
+     */
+    private List<Command> legalLiftBases(GameState state, PlayerId player) {
+        Optional<Frame.MobilizeFrame> frameOpt = openMobilizeFrame(state, player);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Frame.MobilizeFrame frame = frameOpt.get();
+        PlanetDef planetDef = catalog.planets().get(new PlanetDefId(frame.planet().name()));
+        List<BaseId> ownBasesOnPlanet = state.bases().values().stream()
+                .filter(base -> base.id().owner().equals(player) && base.planet().equals(frame.planet()))
+                .map(Base::id)
+                .sorted(Comparator.comparingInt(BaseId::index))
+                .toList();
+
+        List<Command> legal = new ArrayList<>();
+        for (BaseId baseId : ownBasesOnPlanet) {
+            for (int area = 0; area < planetDef.areaCount(); area++) {
+                Command candidate = new Command.LiftBase(player, frame.order(), baseId, area);
+                if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                    legal.add(candidate);
                 }
             }
         }

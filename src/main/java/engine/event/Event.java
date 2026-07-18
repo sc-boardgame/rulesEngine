@@ -892,6 +892,15 @@ public sealed interface Event {
     }
 
     /**
+     * {@code RuleId.MOB_BG_130} — the Terran racial ability Liftoff: {@code base} is now at {@code
+     * areaIndex} of {@code planet}. {@code decide} already checked the destination's legality
+     * ({@code CORE-BG-030} genuinely friendly, not merely friendly-or-empty); {@code Applier} only
+     * ever installs the new location, mirroring {@link #UnitMoved} exactly.
+     */
+    record BaseMoved(BaseId base, PlanetId planet, int areaIndex) implements Event {
+    }
+
+    /**
      * {@code RuleId.MOB_BG_010}/{@code RuleId.MOB_BG_060} (M7.3, docs/plans/m7-mobilize-plan.md's Decision 6):
      * {@code Command.PassMobilizeStep} found {@code attacker}'s units coexisting with {@code
      * defender}'s in {@code areaIndex} of {@code planet} at the close of Move Units — pushes {@code

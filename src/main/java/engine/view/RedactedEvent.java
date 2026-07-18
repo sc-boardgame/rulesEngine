@@ -336,6 +336,13 @@ public sealed interface RedactedEvent {
     }
 
     /**
+     * {@code MOB-BG-130} (Terran Liftoff): a base's new location is always public, exactly like
+     * {@link #UnitMoved}.
+     */
+    record BaseMoved(BaseId base, PlanetId planet, int areaIndex) implements RedactedEvent {
+    }
+
+    /**
      * {@code MOB-BG-010}/{@code MOB-BG-060} (M7.3): a battle beginning in {@code areaIndex} of
      * {@code planet} between {@code attacker} and {@code defender} is always public.
      */

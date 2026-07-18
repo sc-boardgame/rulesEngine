@@ -327,6 +327,46 @@ class EngineTest {
     }
 
     /**
+     * {@code RuleId.MOB_BG_130} (Terran Liftoff, M7 standalone fix): once a Mobilize order's
+     * {@code Frame.MobilizeFrame} is open for a Terran player who has a base on the active planet,
+     * {@code Command.LiftBase} is offered into every genuinely friendly area — proving {@link
+     * LegalCommandGenerator}'s base/area cross-product reaches {@code decide} the same way {@code
+     * legalMoveUnits}'s own already does.
+     */
+    @Test
+    void legalCommandsOffersLiftBaseForATerranBaseOnTheActivePlanet() {
+        OrderId order = new OrderId(GameStateFixtures.RAYNOR, OrderType.MOBILIZE, false, 0);
+        UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+        BaseId raynorBase = new BaseId(GameStateFixtures.RAYNOR, 0);
+        Player raynorPlayer = new Player(
+                GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.RAYNOR)
+                .turnOrder(GameStateFixtures.RAYNOR)
+                .player(raynorPlayer)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .base(raynorBase, GameStateFixtures.PRIDEWATER, 0)
+                .unit(marine, GameStateFixtures.RAYNOR, GameStateFixtures.PRIDEWATER, 1)
+                .stack(
+                        new Frame.MobilizeFrame(order, GameStateFixtures.PRIDEWATER),
+                        new Frame.ExecutionFrame(GameStateFixtures.RAYNOR, Optional.of(order)))
+                .order(order, GameStateFixtures.PRIDEWATER)
+                .build();
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.RAYNOR);
+
+        assertTrue(offered.contains(new Command.LiftBase(GameStateFixtures.RAYNOR, order, raynorBase, 1)),
+                "Raynor's base may lift off into his own friendly area 1: " + offered);
+        assertTrue(offered.contains(new Command.LiftBase(GameStateFixtures.RAYNOR, order, raynorBase, 0)),
+                "lifting into the base's own current area is a legal no-op: " + offered);
+        assertFalse(offered.contains(new Command.LiftBase(GameStateFixtures.RAYNOR, order, raynorBase, 2)),
+                "area 2 is empty, not genuinely friendly: " + offered);
+    }
+
+    /**
      * {@code RuleId.MOB_BG_010}/{@code MOB_BG_060}, Decision 6 (docs/plans/m7-mobilize-plan.md): a
      * golden replay through the {@link Engine} facade — moving into an enemy area, then closing
      * Move Units — folds deterministically through {@code Event.BattleStarted}/{@code

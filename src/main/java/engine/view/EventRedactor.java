@@ -176,6 +176,7 @@ public final class EventRedactor {
             case Event.MobilizationStarted started -> new RedactedEvent.MobilizationStarted(
                     started.order().owner(), started.planet());
             case Event.UnitMoved moved -> new RedactedEvent.UnitMoved(moved.unit(), moved.planet(), moved.areaIndex());
+            case Event.BaseMoved moved -> new RedactedEvent.BaseMoved(moved.base(), moved.planet(), moved.areaIndex());
             case Event.BattleStarted started -> new RedactedEvent.BattleStarted(
                     started.planet(), started.areaIndex(), started.attacker(), started.defender());
             case Event.BattleStubResolved resolved -> new RedactedEvent.BattleStubResolved(

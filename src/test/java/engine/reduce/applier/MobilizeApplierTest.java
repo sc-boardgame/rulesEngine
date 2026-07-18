@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 import engine.event.Event;
+import engine.state.Base;
+import engine.state.BaseId;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateFixtures;
@@ -57,6 +59,23 @@ class MobilizeApplierTest {
         assertEquals(GameStateFixtures.PRIDEWATER, moved.planet());
         assertEquals(2, moved.areaIndex());
         assertEquals(GameStateFixtures.KERRIGAN, moved.controller());
+    }
+
+    /**
+     * {@code RuleId.MOB_BG_130} (Terran Liftoff): installs the base's new location verbatim,
+     * mirroring {@link #unitMovedInstallsTheNewLocation} exactly.
+     */
+    @Test
+    void baseMovedInstallsTheNewLocation() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase();
+        BaseId kerriganBase = new BaseId(GameStateFixtures.KERRIGAN, 0);
+
+        GameState next = Applier.apply(state, new Event.BaseMoved(kerriganBase, GameStateFixtures.PRIDEWATER, 2));
+
+        Base moved = next.bases().get(kerriganBase);
+        assertEquals(GameStateFixtures.PRIDEWATER, moved.planet());
+        assertEquals(2, moved.areaIndex());
+        assertEquals(kerriganBase, moved.id());
     }
 
     /**

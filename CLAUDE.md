@@ -130,8 +130,11 @@ doc's own "Standalone fixes" section, not inline here.
   followed M7.1: `OrderType.MOBILIZE` had stood in throughout the suite as a generic
   no-op-execution order type (obstruction/Regrouping-cascade fixtures, one `EngineTest` golden
   replay) since M4.2 — those now use `OrderType.RESEARCH` (still a no-op until M10) or thread the
-  extra `PassMobilizeStep` Mobilize's real content now requires. Full history:
-  `docs/plans/m7-mobilize-plan.md`.
+  extra `PassMobilizeStep` Mobilize's real content now requires. A standalone fix added the Terran
+  racial ability Liftoff (`MOB-BG-130`, a gap in the shipped M7 scope): `Command.LiftBase`/
+  `Event.BaseMoved` relocate a player's own base within Move Units, gated on `Race.TERRAN` and a
+  genuinely friendly destination (`ConstructionQuery.isFriendlyArea`, `CORE-BG-030`) rather than
+  `MoveUnit`'s friendly-or-empty one. Full history: `docs/plans/m7-mobilize-plan.md`.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

@@ -105,7 +105,12 @@ new subsystems.
   components — Faction Sheet layouts, individual Combat/Technology/Leadership card texts,
   per-unit attack/health values (the Brood War p. 18 combat-values table), and each faction's
   specific special-victory-objective wording. These live on the components, not in the rules
-  text.
+  text. **Exception:** each race's printed special abilities (Protoss Shields; Terran Liftoff
+  and Versatility; Zerg Creep and Healing) are in scope and ID-tagged despite being
+  Faction-Sheet text rather than rulebook text — unlike the rest of the excluded component
+  data, they materially change core-mechanic legality or outcomes (Combat-card draw counts,
+  hand limits, unit build limits, base movement) and so are tracked the same as any other hard
+  rule.
 - **Out of scope (Brood War scenarios):** the individual scenario descriptions (Brood War
   pp. 13–16) are scenario-specific setups printed as image-only pages and are not captured;
   only the general **scenario-play framework** (`SCEN-BW-*`) is in scope.
@@ -684,6 +689,9 @@ new subsystems.
   transport(s) to transport units into an area containing an enemy base while ignoring that
   opponent's "Limited Orbital Defense" Air Support ability (see `MOD-BW-140`, which overrides
   `MOD-BG-060` for that player).
+- **[MOB-BG-130]** Racial ability — **Liftoff** (Terran): as part of a Mobilize order's Move
+  Units step (`MOB-BG-030`), a Terran player who has a base on the active planet may relocate it
+  to any other friendly area of that planet (`CORE-BG-030`).
 
 > _Note:_ Flipping a z-axis route's minor end to its "warning" side (when a transport occupies
 > the major end) is only a visual reminder and has no rules effect.
@@ -862,6 +870,12 @@ new subsystems.
   area, or if the number of retreating units would exceed the destination area's unit limit.
 - **[BTL-BG-320]** After retreats are resolved the battle is over; remove the order token from the
   contested area and continue the Execution Phase.
+- **[BTL-BG-330]** Racial ability — **Shields** (Protoss): a Protoss faction draws 2 additional
+  Combat cards during Step 3 (`BTL-BG-040`) whenever it is the defender — 3 cards total, instead
+  of the printed 1.
+- **[BTL-BG-340]** Racial ability — **Healing** (Zerg): a Zerg faction draws 1 Combat card at the
+  end of every battle it participates in (win, lose, mutual destruction, or survival), once
+  outcomes and retreats are resolved (`BTL-BG-320`).
 
 > _Note:_ Because the attacker plays his Combat cards first, the defender can see whether the
 > attacker used a reinforcement card (two cards) in a skirmish before committing his own.
