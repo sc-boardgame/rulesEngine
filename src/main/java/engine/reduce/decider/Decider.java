@@ -129,6 +129,12 @@ public final class Decider {
             case Command.TransportUnit transport -> MobilizeDecider.decideTransportUnit(state, catalog, transport);
             case Command.LiftBase lift -> MobilizeDecider.decideLiftBase(state, catalog, lift);
             case Command.PassMobilizeStep pass -> MobilizeDecider.decidePassMobilizeStep(state, pass);
+            case Command.PairSkirmish pair -> BattleDecider.decidePairSkirmish(state, pair);
+            case Command.UnpairSkirmish unpair -> BattleDecider.decideUnpairSkirmish(state, unpair);
+            case Command.ConfirmArrangement confirm -> BattleDecider.decideConfirmArrangement(state, confirm);
+            case Command.AssignSupport assign -> BattleDecider.decideAssignSupport(state, assign);
+            case Command.UnassignSupport unassign -> BattleDecider.decideUnassignSupport(state, unassign);
+            case Command.ConfirmSupport confirm -> BattleDecider.decideConfirmSupport(state, confirm);
             case Command.DestroyUnit destroy -> decideDestroyUnit(state, destroy);
             case Command.DestroyBase destroy -> decideDestroyBase(state, destroy);
             case Command.DestroyTransport destroy -> decideDestroyTransport(state, destroy);
@@ -405,12 +411,15 @@ public final class Decider {
     /**
      * The shared precondition every voluntary-destruction command needs ({@code
      * RuleId.UNIT_BG_070}): the Execution Phase must be underway at all (else {@code
-     * Rejection.WrongPhase}, {@code RuleId.RND_BG_040}) and {@code player} must be {@code
+     * Rejection.WrongPhase}, {@code RuleId.RND_BG_040}), {@code player} must be {@code
      * Frame.ExecutionFrame.current} (else {@code Rejection.NotYourTurn}, {@code
-     * RuleId.EXEC_BG_010}). Unlike every other Execution-Phase command, this does not require the
-     * {@code ExecutionFrame} to sit directly on top of the stack — {@link #currentExecutionFrame}
-     * looks past an open {@code Frame.BuildFrame} to find it, since destruction is legal
-     * independent of whether one is open.
+     * RuleId.EXEC_BG_010}), and no {@code Frame.BattleFrame} may sit anywhere on the stack ({@code
+     * Rejection.CannotDestroyDuringBattle} — {@code UNIT-BG-070}'s own "except during a battle"
+     * clause, newly reachable as of M8.3 now that a battle is left genuinely open across separate
+     * commands; see {@code Command.DestroyUnit}'s Javadoc). Unlike every other Execution-Phase
+     * command, this does not require the {@code ExecutionFrame} to sit directly on top of the
+     * stack — {@link #currentExecutionFrame} looks past an open {@code Frame.BuildFrame} to find
+     * it, since destruction is legal independent of whether one is open.
      */
     private static Optional<Rejection> destroyPrecondition(GameState state, PlayerId player) {
         Optional<Frame.ExecutionFrame> executionFrame = currentExecutionFrame(state);
@@ -420,6 +429,11 @@ public final class Decider {
         if (!executionFrame.get().current().equals(player)) {
             return Optional.of(
                     new Rejection.NotYourTurn(executionFrame.get().current(), player, RuleId.EXEC_BG_010));
+        }
+        for (Frame frame : state.flow().stack()) {
+            if (frame instanceof Frame.BattleFrame) {
+                return Optional.of(new Rejection.CannotDestroyDuringBattle(RuleId.UNIT_BG_070));
+            }
         }
         return Optional.empty();
     }

@@ -17,6 +17,8 @@ import engine.event.Event;
 import engine.rules.RuleId;
 import engine.query.RoundQuery;
 import engine.state.BaseId;
+import engine.state.BattleSide;
+import engine.state.BattleStep;
 import engine.state.BuildStep;
 import engine.state.CardId;
 import engine.state.EventCardId;
@@ -39,6 +41,7 @@ import engine.state.RouteEndpoint;
 import engine.state.RouteId;
 import engine.state.Ruleset;
 import engine.state.SetupStep;
+import engine.state.Skirmish;
 import engine.state.TransportId;
 import engine.state.UnitId;
 import engine.state.WorkerPool;
@@ -367,14 +370,142 @@ class EngineTest {
     }
 
     /**
-     * {@code RuleId.MOB_BG_010}/{@code MOB_BG_060}/{@code BTL_BG_020}/{@code BTL_BG_040}, M8.2's
-     * sub-milestone (docs/plans/m8-combat-core-plan.md): a golden replay through the {@link
-     * Engine} facade — moving into an enemy area, then closing Move Units — folds deterministically
-     * through the real Steps 1–3 of the battle sequence and M8.2's temporary short-circuit ({@code
-     * Event.OrderTokenPlacedInBattle}/{@code CombatCardsDrawn}/{@code UnitDestroyed}/{@code
-     * BattleShortCircuited}) to a final state with the defender's unit gone and the attacker's own
-     * survivor relocated. Raynor keeps a base on Tarsonis so this stays a plain battle-init
-     * replay, not also {@code RuleId.WIN_BG_080}'s Elimination Victory cascade.
+     * {@code RuleId.CBT_BG_040}/{@code RuleId.CBT_BG_050} (M8.3, Step 4): with Kerrigan fielding two
+     * unpaired units against Raynor's one in the contested area, {@code Command.PairSkirmish} is
+     * offered once per Kerrigan unit (each against Raynor's sole unit — {@code
+     * BattleQuery.unpairedUnits} keeps the O(N×M) space Finding 8 requires) and {@code
+     * Command.ConfirmArrangement} is withheld until the pairing is maximal. Pairing one skirmish
+     * through the real facade shrinks the offered {@code PairSkirmish} set to nothing (both
+     * players' unpaired pools are now empty) and makes {@code ConfirmArrangement}/{@code
+     * UnpairSkirmish} appear — proving the incremental revise-then-confirm shape end to end.
+     */
+    @Test
+    void legalCommandsOffersPairSkirmishAndConfirmArrangementDuringStepFour() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0);
+        UnitId zergling0 = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId zergling1 = new UnitId(CatalogFixtures.ZERG_ZERGLING, 1);
+        UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+        Player kerriganPlayer = new Player(
+                GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+        Player raynorPlayer = new Player(
+                GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .player(kerriganPlayer)
+                .player(raynorPlayer)
+                .planet(GameStateFixtures.PRIDEWATER, 2)
+                .unit(zergling0, GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .unit(zergling1, GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .unit(marine, GameStateFixtures.RAYNOR, GameStateFixtures.PRIDEWATER, 0)
+                .stack(
+                        new Frame.BattleFrame(
+                                BattleStep.ESTABLISH_SKIRMISHES, order, GameStateFixtures.PRIDEWATER, 0,
+                                GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.PRIDEWATER)
+                .build();
+
+        List<Command> beforePairing = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+        assertTrue(beforePairing.contains(new Command.PairSkirmish(GameStateFixtures.KERRIGAN, order, zergling0, marine)));
+        assertTrue(beforePairing.contains(new Command.PairSkirmish(GameStateFixtures.KERRIGAN, order, zergling1, marine)));
+        assertFalse(beforePairing.contains(new Command.ConfirmArrangement(GameStateFixtures.KERRIGAN, order)),
+                "arrangement isn't maximal yet: " + beforePairing);
+
+        GameState afterPair = reduced(engine.reduce(
+                state, new Command.PairSkirmish(GameStateFixtures.KERRIGAN, order, zergling0, marine)));
+        List<Command> afterPairing = engine.legalCommands(afterPair, GameStateFixtures.KERRIGAN);
+        assertTrue(afterPairing.stream().noneMatch(command -> command instanceof Command.PairSkirmish),
+                "both players' unpaired pools are now empty: " + afterPairing);
+        assertTrue(afterPairing.contains(new Command.UnpairSkirmish(GameStateFixtures.KERRIGAN, order, 0)));
+        assertTrue(afterPairing.contains(new Command.ConfirmArrangement(GameStateFixtures.KERRIGAN, order)),
+                "the pairing is now maximal: " + afterPairing);
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_060}/{@code RuleId.CBT_BG_070}/{@code RuleId.CBT_BG_080}/{@code
+     * RuleId.CBT_BG_090} (M8.3, Step 5): with the attacker awaited first, {@code
+     * Command.AssignSupport} is offered only to Kerrigan (his own leftover unit against the one
+     * skirmish) and {@code Command.ConfirmSupport} is withheld until his assignment is complete;
+     * Raynor, not yet awaited, is offered neither. Confirming through the real facade hands {@code
+     * awaiting} to Raynor, who — with nothing of his own to assign ({@code RuleId.CBT_BG_100}'s
+     * "normally only one side has supporting units") — is immediately offered his own trivial
+     * {@code Command.ConfirmSupport}, while Kerrigan is offered nothing further.
+     */
+    @Test
+    void legalCommandsOffersAssignSupportAndConfirmSupportGatedByTheAwaitedSideDuringStepFive() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0);
+        UnitId zergling0 = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId zergling1 = new UnitId(CatalogFixtures.ZERG_ZERGLING, 1);
+        UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+        Player kerriganPlayer = new Player(
+                GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+        Player raynorPlayer = new Player(
+                GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .player(kerriganPlayer)
+                .player(raynorPlayer)
+                .planet(GameStateFixtures.PRIDEWATER, 2)
+                .unit(zergling0, GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .unit(zergling1, GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .unit(marine, GameStateFixtures.RAYNOR, GameStateFixtures.PRIDEWATER, 0)
+                .stack(
+                        new Frame.BattleFrame(
+                                BattleStep.ASSIGN_SUPPORT, Optional.of(BattleSide.ATTACKER), order,
+                                GameStateFixtures.PRIDEWATER, 0, GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR,
+                                TreePVector.singleton(new Skirmish(zergling0, marine))),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.PRIDEWATER)
+                .build();
+
+        List<Command> kerriganOffered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+        assertTrue(kerriganOffered.contains(new Command.AssignSupport(GameStateFixtures.KERRIGAN, order, zergling1, 0)));
+        assertFalse(kerriganOffered.contains(new Command.ConfirmSupport(GameStateFixtures.KERRIGAN, order)),
+                "zergling1 isn't assigned yet: " + kerriganOffered);
+        List<Command> raynorOffered = engine.legalCommands(state, GameStateFixtures.RAYNOR);
+        assertTrue(raynorOffered.isEmpty(), "Raynor isn't awaited yet: " + raynorOffered);
+
+        GameState afterAssign = reduced(engine.reduce(
+                state, new Command.AssignSupport(GameStateFixtures.KERRIGAN, order, zergling1, 0)));
+        List<Command> afterAssignOffered = engine.legalCommands(afterAssign, GameStateFixtures.KERRIGAN);
+        assertTrue(afterAssignOffered.contains(new Command.ConfirmSupport(GameStateFixtures.KERRIGAN, order)));
+        assertTrue(afterAssignOffered.contains(new Command.UnassignSupport(GameStateFixtures.KERRIGAN, order, zergling1)));
+
+        GameState afterConfirm = reduced(engine.reduce(
+                afterAssign, new Command.ConfirmSupport(GameStateFixtures.KERRIGAN, order)));
+        List<Command> kerriganAfterConfirm = engine.legalCommands(afterConfirm, GameStateFixtures.KERRIGAN);
+        assertTrue(kerriganAfterConfirm.isEmpty(), "Kerrigan already confirmed: " + kerriganAfterConfirm);
+        List<Command> raynorAfterConfirm = engine.legalCommands(afterConfirm, GameStateFixtures.RAYNOR);
+        assertTrue(raynorAfterConfirm.contains(new Command.ConfirmSupport(GameStateFixtures.RAYNOR, order)),
+                "Raynor has nothing of his own to assign, so his confirm is trivially legal: " + raynorAfterConfirm);
+    }
+
+    /**
+     * {@code RuleId.MOB_BG_010}/{@code MOB_BG_060}/{@code BTL_BG_020}/{@code BTL_BG_040}/{@code
+     * CBT_BG_040}/{@code CBT_BG_050}/{@code BTL_BG_060}/{@code CBT_BG_070}, M8.3's sub-milestone
+     * (docs/plans/m8-combat-core-plan.md): a golden replay through the {@link Engine} facade —
+     * moving into an enemy area, closing Move Units (which now only opens the battle through Step
+     * 4 rather than resolving it outright, since M8.3 leaves {@code Frame.BattleFrame} genuinely
+     * open across separate commands), pairing the one skirmish there is, confirming the
+     * arrangement, and both sides confirming their (empty) support assignment — folds
+     * deterministically to a final state with the defender's unit gone and the attacker's own
+     * survivor relocated, via M8.3's own temporary short-circuit (moved forward from immediately
+     * after Step 3 to immediately after Step 5). Raynor keeps a base on Tarsonis so this stays a
+     * plain battle-init replay, not also {@code RuleId.WIN_BG_080}'s Elimination Victory cascade.
      */
     @Test
     void aMobilizeOrderThatEntersAnEnemyAreaResolvesTheBattleInitSequenceThroughTheEngineFacade() {
@@ -415,11 +546,24 @@ class EngineTest {
                 state, new Command.MoveUnit(GameStateFixtures.KERRIGAN, kerriganOrder, zergling, 1)));
         GameState afterPass = reduced(engine.reduce(
                 afterMove, new Command.PassMobilizeStep(GameStateFixtures.KERRIGAN, kerriganOrder)));
+        assertInstanceOf(Frame.BattleFrame.class, afterPass.flow().stack().get(0),
+                "the battle stays open at Step 4 rather than resolving outright (M8.3)");
 
-        assertFalse(afterPass.units().containsKey(marine), "Raynor's marine is destroyed by M8.2's placeholder outcome");
-        assertEquals(1, afterPass.units().get(zergling).areaIndex());
+        GameState afterPair = reduced(engine.reduce(
+                afterPass, new Command.PairSkirmish(GameStateFixtures.KERRIGAN, kerriganOrder, zergling, marine)));
+        GameState afterArrangement = reduced(engine.reduce(
+                afterPair, new Command.ConfirmArrangement(GameStateFixtures.KERRIGAN, kerriganOrder)));
+        GameState afterAttackerSupport = reduced(engine.reduce(
+                afterArrangement, new Command.ConfirmSupport(GameStateFixtures.KERRIGAN, kerriganOrder)));
+        GameState afterDefenderSupport = reduced(engine.reduce(
+                afterAttackerSupport, new Command.ConfirmSupport(GameStateFixtures.RAYNOR, kerriganOrder)));
+
+        assertFalse(
+                afterDefenderSupport.units().containsKey(marine),
+                "Raynor's marine is destroyed by M8.3's placeholder outcome");
+        assertEquals(1, afterDefenderSupport.units().get(zergling).areaIndex());
         Frame.ExecutionFrame executionFrame =
-                assertInstanceOf(Frame.ExecutionFrame.class, afterPass.flow().stack().get(0));
+                assertInstanceOf(Frame.ExecutionFrame.class, afterDefenderSupport.flow().stack().get(0));
         assertEquals(GameStateFixtures.RAYNOR, executionFrame.current());
     }
 
@@ -496,20 +640,33 @@ class EngineTest {
                 state, new Command.MoveUnit(kerrigan, kerriganOrder, zerglingAttacker, 1)));
         GameState afterPass = reduced(engine.reduce(
                 afterMove, new Command.PassMobilizeStep(kerrigan, kerriganOrder)));
+        assertInstanceOf(Frame.BattleFrame.class, afterPass.flow().stack().get(0),
+                "the battle stays open at Step 4 rather than resolving outright (M8.3)");
 
-        assertFalse(afterPass.units().containsKey(marine), "Raynor's marine, the engaged defender, is destroyed");
-        assertEquals(helios, afterPass.units().get(zealot).planet(), "Tassadar's zealot is never touched");
-        assertEquals(3, afterPass.units().get(zealot).areaIndex());
-        assertEquals(0, afterPass.units().get(zerglingHome).areaIndex(), "Kerrigan's home-area unit never moved");
-        assertEquals(1, afterPass.units().get(zerglingAttacker).areaIndex());
+        GameState afterPair = reduced(engine.reduce(
+                afterPass, new Command.PairSkirmish(kerrigan, kerriganOrder, zerglingAttacker, marine)));
+        GameState afterArrangement = reduced(engine.reduce(
+                afterPair, new Command.ConfirmArrangement(kerrigan, kerriganOrder)));
+        GameState afterAttackerSupport = reduced(engine.reduce(
+                afterArrangement, new Command.ConfirmSupport(kerrigan, kerriganOrder)));
+        GameState afterDefenderSupport = reduced(engine.reduce(
+                afterAttackerSupport, new Command.ConfirmSupport(raynor, kerriganOrder)));
+
+        assertFalse(
+                afterDefenderSupport.units().containsKey(marine), "Raynor's marine, the engaged defender, is destroyed");
+        assertEquals(helios, afterDefenderSupport.units().get(zealot).planet(), "Tassadar's zealot is never touched");
+        assertEquals(3, afterDefenderSupport.units().get(zealot).areaIndex());
+        assertEquals(
+                0, afterDefenderSupport.units().get(zerglingHome).areaIndex(), "Kerrigan's home-area unit never moved");
+        assertEquals(1, afterDefenderSupport.units().get(zerglingAttacker).areaIndex());
         Frame.ExecutionFrame executionFrame =
-                assertInstanceOf(Frame.ExecutionFrame.class, afterPass.flow().stack().get(0));
+                assertInstanceOf(Frame.ExecutionFrame.class, afterDefenderSupport.flow().stack().get(0));
         assertEquals(raynor, executionFrame.current(), "turn order hands off to Raynor next, not Tassadar");
 
-        engine.viewFor(afterPass, kerrigan);
-        engine.viewFor(afterPass, raynor);
-        engine.viewFor(afterPass, tassadar);
-        assertEquals(afterPass, roundTrip(afterPass));
+        engine.viewFor(afterDefenderSupport, kerrigan);
+        engine.viewFor(afterDefenderSupport, raynor);
+        engine.viewFor(afterDefenderSupport, tassadar);
+        assertEquals(afterDefenderSupport, roundTrip(afterDefenderSupport));
     }
 
     /**

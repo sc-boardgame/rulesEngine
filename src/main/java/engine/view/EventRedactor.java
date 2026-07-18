@@ -78,7 +78,12 @@ import org.pcollections.TreePVector;
  * fully-public redaction verbatim. {@code CombatCardsDrawn} gets the same private-reveal
  * redaction {@code FactionDecksSplit}/{@code StartingHandDrawn} do for {@code hand}/{@code
  * combatCardDrawPile}, but — unlike either — also carries a genuinely public field of its own,
- * {@code discardPile} (face-up, {@code BTL-BG-230}), which survives verbatim for every viewer.
+ * {@code discardPile} (face-up, {@code BTL-BG-230}), which survives verbatim for every viewer. Nor
+ * does M8.3's {@code SkirmishPaired}/{@code SkirmishUnpaired}/{@code BattleSideAwaited}/{@code
+ * SupportAssigned}/{@code SupportUnassigned} — front-line pairings, whose turn it is to assign
+ * support, and support assignments are all open, physical acts at the table, the same treatment
+ * {@code OrderTokenPlacedInBattle}/{@code BattleStepAdvanced} already get; only Step 6's face-down
+ * cards (M8.4) will introduce this milestone's first genuinely hidden battle fact.
  */
 public final class EventRedactor {
 
@@ -192,6 +197,14 @@ public final class EventRedactor {
                     drawn.discardPile());
             case Event.BattleShortCircuited resolved -> new RedactedEvent.BattleShortCircuited(
                     resolved.planet(), resolved.areaIndex(), resolved.attacker(), resolved.defender());
+            case Event.SkirmishPaired paired -> new RedactedEvent.SkirmishPaired(
+                    paired.attackerUnit(), paired.defenderUnit());
+            case Event.SkirmishUnpaired unpaired -> new RedactedEvent.SkirmishUnpaired(unpaired.skirmishIndex());
+            case Event.BattleSideAwaited awaited -> new RedactedEvent.BattleSideAwaited(awaited.side());
+            case Event.SupportAssigned assigned -> new RedactedEvent.SupportAssigned(
+                    assigned.supportingUnit(), assigned.skirmishIndex());
+            case Event.SupportUnassigned unassigned -> new RedactedEvent.SupportUnassigned(
+                    unassigned.supportingUnit(), unassigned.skirmishIndex());
         };
     }
 }

@@ -10,6 +10,7 @@ import engine.catalog.Race;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
+import engine.reduce.applier.Applier;
 import engine.reduce.decider.Decider.DecideOutcome;
 import engine.rules.RuleId;
 import engine.state.BaseId;
@@ -981,22 +982,20 @@ class MobilizeDeciderTest {
 
     /**
      * {@code RuleId.MOB_BG_010}/{@code RuleId.MOB_BG_060}/{@code RuleId.BTL_BG_020}/{@code
-     * RuleId.BTL_BG_040}, docs/plans/m8-combat-core-plan.md's M8.2 sub-milestone: closing out Move
-     * Units with Kerrigan's units left coexisting with Raynor's in an area emits the real Steps
-     * 1–3 of the battle sequence — {@code OrderTokenPlacedInBattle}, the auto-skip into Step 3,
-     * both players' {@code CombatCardsDrawn} (three for Kerrigan the attacker, one for Raynor the
-     * non-Protoss defender), the advance into Step 4 — followed immediately by M8.2's temporary
-     * short-circuit (the defender's own destruction events, then {@code BattleShortCircuited})
-     * ahead of the ordinary {@code OrderReturned} tail. Neither player's draw pile runs out, so no
-     * {@code RCH-BG-080} reshuffle fires and {@code rng} stays {@code state.rng()} throughout.
-     * {@code MARINE_1} survives elsewhere on Tarsonis so Raynor isn't wiped out entirely, and a
-     * second, untouched Raynor order keeps this one from being the Execution Phase's very last —
-     * this test is about the battle-init sequence itself, not {@code RuleId.WIN_BG_080}'s separate
-     * Elimination Victory cascade or {@code RND-BG-020}'s automatic Regrouping-Phase cascade, both
-     * of which {@code Decider.decide}'s top-level dispatcher would otherwise also fold in here.
+     * RuleId.BTL_BG_040}, M8.3's sub-milestone (docs/plans/m8-combat-core-plan.md): closing out
+     * Move Units with Kerrigan's units left coexisting with Raynor's in an area emits the real
+     * Steps 1–3 of the battle sequence — {@code OrderTokenPlacedInBattle}, the auto-skip into Step
+     * 3, both players' {@code CombatCardsDrawn} (three for Kerrigan the attacker, one for Raynor
+     * the non-Protoss defender) — and the advance into Step 4, where the sequence now stops: unlike
+     * M8.2, {@code Frame.BattleFrame} is left genuinely open for {@code Command.PairSkirmish}/etc.
+     * rather than immediately short-circuited, so this {@code decide} call carries no {@code
+     * OrderReturned}/{@code ExecutionTurnAdvanced} tail at all — the order stays in progress until
+     * the battle itself concludes (see {@code BattleDeciderTest} for that). Neither player's draw
+     * pile runs out, so no {@code RCH-BG-080} reshuffle fires and {@code rng} stays {@code
+     * state.rng()} throughout.
      */
     @Test
-    void passMobilizeStepWithAnEnemyEngagementEmitsTheBattleInitSequence() {
+    void passMobilizeStepWithAnEnemyEngagementEmitsTheBattleInitSequenceAndLeavesTheFrameOpen() {
         OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
         OrderId raynorOrder = new OrderId(RAYNOR, OrderType.MOBILIZE, false, 0);
         GameState state = mobilizeFrameState(order)
@@ -1025,23 +1024,25 @@ class MobilizeDeciderTest {
                         new Event.CombatCardsDrawn(
                                 RAYNOR, HashTreePSet.singleton(RAYNOR_CARD_1), TreePVector.singleton(RAYNOR_CARD_2),
                                 HashTreePSet.empty(), state.rng()),
-                        new Event.BattleStepAdvanced(BattleStep.ESTABLISH_SKIRMISHES),
-                        new Event.UnitDestroyed(RAYNOR, MARINE_0),
-                        new Event.BattleShortCircuited(ABADDON, 1, KERRIGAN, RAYNOR),
-                        new Event.OrderReturned(order, ABADDON),
-                        new Event.ExecutionTurnAdvanced(RAYNOR)),
+                        new Event.BattleStepAdvanced(BattleStep.ESTABLISH_SKIRMISHES)),
                 decided.events());
     }
 
     /**
-     * {@code RuleId.UNIT_BG_070}'s reused {@code Event.BaseDestroyed} covers the placeholder
-     * outcome's base-destruction branch too — the defender's base in the attacked area is
-     * destroyed alongside his units, ahead of {@code Event.BattleShortCircuited}. {@code MARINE_1}
-     * and a second Raynor order again keep this test isolated from the elimination/Regrouping
-     * cascades, for the same reason as above.
+     * {@code RuleId.UNIT_BG_070}'s reused {@code Event.BaseDestroyed} covers M8.3's own short-circuit
+     * placeholder outcome's base-destruction branch too — the defender's base in the attacked area
+     * is destroyed alongside his units, ahead of {@code Event.BattleShortCircuited}. Walks the
+     * battle all the way from {@code Command.PassMobilizeStep} through Steps 4–5's real commands
+     * (one skirmish pairing, both sides trivially confirming an empty support assignment) to
+     * exercise the deferred order-return/turn-advance tail end to end. {@code MARINE_1} and a
+     * second Raynor order keep this test isolated from the elimination/Regrouping cascades — this
+     * test is about the battle-init-through-short-circuit sequence itself, not {@code
+     * RuleId.WIN_BG_080}'s separate Elimination Victory cascade or {@code RND-BG-020}'s automatic
+     * Regrouping-Phase cascade, both of which {@code Decider.decide}'s top-level dispatcher would
+     * otherwise also fold in here.
      */
     @Test
-    void passMobilizeStepWithAnEnemyEngagementDestroysTheDefendersBaseToo() {
+    void confirmingSupportAfterAnEnemyEngagementDestroysTheDefendersBaseToo() {
         OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
         OrderId raynorOrder = new OrderId(RAYNOR, OrderType.MOBILIZE, false, 0);
         BaseId raynorBase = new BaseId(RAYNOR, 0);
@@ -1057,22 +1058,32 @@ class MobilizeDeciderTest {
                 .order(raynorOrder, TARSONIS)
                 .build();
 
-        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PassMobilizeStep(KERRIGAN, order));
+        DecideOutcome.Decided passDecided = assertInstanceOf(
+                DecideOutcome.Decided.class, Decider.decide(state, CATALOG, new Command.PassMobilizeStep(KERRIGAN, order)));
+        GameState afterPass = Applier.applyAll(state, passDecided.events());
+
+        DecideOutcome.Decided pairDecided = assertInstanceOf(
+                DecideOutcome.Decided.class,
+                Decider.decide(afterPass, CATALOG, new Command.PairSkirmish(KERRIGAN, order, ZERGLING_0, MARINE_0)));
+        GameState afterPair = Applier.applyAll(afterPass, pairDecided.events());
+
+        DecideOutcome.Decided arrangementDecided = assertInstanceOf(
+                DecideOutcome.Decided.class,
+                Decider.decide(afterPair, CATALOG, new Command.ConfirmArrangement(KERRIGAN, order)));
+        GameState afterArrangement = Applier.applyAll(afterPair, arrangementDecided.events());
+
+        DecideOutcome.Decided attackerSupportDecided = assertInstanceOf(
+                DecideOutcome.Decided.class,
+                Decider.decide(afterArrangement, CATALOG, new Command.ConfirmSupport(KERRIGAN, order)));
+        GameState afterAttackerSupport = Applier.applyAll(afterArrangement, attackerSupportDecided.events());
+
+        DecideOutcome outcome =
+                Decider.decide(afterAttackerSupport, CATALOG, new Command.ConfirmSupport(RAYNOR, order));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(
-                        new Event.OrderTokenPlacedInBattle(order, ABADDON, 1, KERRIGAN, RAYNOR),
-                        new Event.BattleStepAdvanced(BattleStep.START_OF_BATTLE_ABILITIES),
-                        new Event.BattleStepAdvanced(BattleStep.DRAW_COMBAT_CARDS),
-                        new Event.CombatCardsDrawn(
-                                KERRIGAN,
-                                HashTreePSet.from(List.of(KERRIGAN_CARD_1, KERRIGAN_CARD_2, KERRIGAN_CARD_3)),
-                                TreePVector.singleton(KERRIGAN_CARD_4), HashTreePSet.empty(), state.rng()),
-                        new Event.CombatCardsDrawn(
-                                RAYNOR, HashTreePSet.singleton(RAYNOR_CARD_1), TreePVector.singleton(RAYNOR_CARD_2),
-                                HashTreePSet.empty(), state.rng()),
-                        new Event.BattleStepAdvanced(BattleStep.ESTABLISH_SKIRMISHES),
+                        new Event.BattleStepAdvanced(BattleStep.PLACE_COMBAT_CARDS),
                         new Event.UnitDestroyed(RAYNOR, MARINE_0),
                         new Event.BaseDestroyed(RAYNOR, raynorBase),
                         new Event.BattleShortCircuited(ABADDON, 1, KERRIGAN, RAYNOR),

@@ -194,6 +194,24 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * closes each battle out immediately after Step 3 via a temporary, explicitly-marked-for-deletion
  * short-circuit ({@code Event.BattleShortCircuited}) reusing the same placeholder outcome the
  * deleted M7.3 stub ({@code Event.BattleStarted}/{@code BattleStubResolved}, both deleted) used.
+ * M8.3 (docs/plans/m8-combat-core-plan.md) gives Steps 4–5 real commands, leaving {@code
+ * Frame.BattleFrame} genuinely open across separate commands for the first time: {@code
+ * RuleId.BTL_BG_050}/{@code RuleId.CBT_BG_040}/{@code RuleId.CBT_BG_050}/{@code
+ * RuleId.CBT_BG_060} (Step 4's skirmish formation — {@code Command.PairSkirmish}/{@code
+ * UnpairSkirmish}/{@code ConfirmArrangement}, freely revisable until confirmed maximal) and {@code
+ * RuleId.BTL_BG_060}/{@code RuleId.CBT_BG_070}/{@code RuleId.CBT_BG_080}/{@code
+ * RuleId.CBT_BG_090}/{@code RuleId.CBT_BG_100} (Step 5's support assignment — {@code
+ * Command.AssignSupport}/{@code UnassignSupport}/{@code ConfirmSupport}, attacker then defender,
+ * {@code CBT-BG-100}'s "normally only one side has supporting units" vacuously satisfied by {@code
+ * CBT-BG-050}'s own arithmetic rather than separately enforced) — via a new {@code BattleQuery}
+ * and six new {@code BattleDecider}/{@code BattleApplier} method pairs. M8.2's temporary
+ * short-circuit moves forward accordingly, from immediately after Step 3 to immediately after
+ * Step 5's defender confirmation, and {@code MobilizeDecider.decidePassMobilizeStep} no longer
+ * folds the ordinary order-return/turn-advance tail in when a battle begins — the order stays in
+ * progress until the battle itself concludes. A standalone fix lands alongside M8.3 itself: {@code
+ * UNIT-BG-070}'s own "except during a battle" clause, vacuously true throughout M7–M8.2 (a {@code
+ * Frame.BattleFrame} was never left open across separate commands until now), becomes newly
+ * reachable and is enforced for the first time in {@code Decider#destroyPrecondition}.
  */
 class RuleCoverageReportTest {
 
@@ -233,12 +251,14 @@ class RuleCoverageReportTest {
             "MOB-BG-040", "MOB-BG-050", "MOB-BG-060", "MOB-BG-070", "MOB-BG-080", "MOB-BG-090",
             "MOB-BG-100", "MOB-BG-110", "MOB-BG-120", "MOB-BG-130",
             "GVF-BG-010", "GVF-BG-020", "GVF-BG-060",
-            "CBT-BG-080", "CBT-BG-110", "CBT-BG-120", "CBT-BG-130",
-            "BTL-BG-010", "BTL-BG-020", "BTL-BG-040", "BTL-BG-100", "BTL-BG-160", "BTL-BG-170", "BTL-BG-330",
+            "CBT-BG-040", "CBT-BG-050", "CBT-BG-060", "CBT-BG-070", "CBT-BG-080", "CBT-BG-090", "CBT-BG-100",
+            "CBT-BG-110", "CBT-BG-120", "CBT-BG-130",
+            "BTL-BG-010", "BTL-BG-020", "BTL-BG-040", "BTL-BG-050", "BTL-BG-060", "BTL-BG-100", "BTL-BG-160",
+            "BTL-BG-170", "BTL-BG-330",
             "RCH-BG-080");
 
     @Test
-    void m3ThroughM82AreImplementedAndTestedAndNothingElseIsYet() {
+    void m3ThroughM83AreImplementedAndTestedAndNothingElseIsYet() {
         RuleCoverageReport.Coverage coverage = RuleCoverageReport.compute();
 
         assertEquals(349, coverage.total());

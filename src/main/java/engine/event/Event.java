@@ -6,6 +6,7 @@ import engine.catalog.ModuleDefId;
 import engine.catalog.PlanetDefId;
 import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.state.BaseId;
+import engine.state.BattleSide;
 import engine.state.BattleStep;
 import engine.state.BuildStep;
 import engine.state.BuildingType;
@@ -955,16 +956,70 @@ public sealed interface Event {
     }
 
     /**
-     * M8.2's own temporary placeholder (docs/plans/m8-combat-core-plan.md's M8.2 sub-milestone):
-     * pops the {@code Frame.BattleFrame} {@link OrderTokenPlacedInBattle} pushed, immediately
-     * after Step 3's Combat-card draws, with the same placeholder outcome the deleted M7.3 stub
-     * used (the attacker automatically wins, reusing {@link UnitDestroyed}/{@link BaseDestroyed}
-     * verbatim for the defender's wipeout) rather than leaving {@link
-     * BattleStep#ESTABLISH_SKIRMISHES} open for commands that don't exist until M8.3. Marked for
-     * deletion wholesale at M8.6, once Steps 4–9's real resolution replaces it — the same fate
-     * {@code Event.BattleStubResolved} already met here.
+     * M8.2's own temporary placeholder (docs/plans/m8-combat-core-plan.md's M8.2 sub-milestone),
+     * moved forward one step by M8.3: pops the {@code Frame.BattleFrame} {@link
+     * OrderTokenPlacedInBattle} pushed, immediately after {@code Command.ConfirmSupport} closes
+     * Step 5 for the defender, with the same placeholder outcome the deleted M7.3 stub used (the
+     * attacker automatically wins, reusing {@link UnitDestroyed}/{@link BaseDestroyed} verbatim for
+     * the defender's wipeout) rather than leaving {@link BattleStep#PLACE_COMBAT_CARDS} open for
+     * commands that don't exist until M8.4. Marked for deletion wholesale at M8.6, once Steps 6–9's
+     * real resolution replaces it — the same fate {@code Event.BattleStubResolved} already met
+     * here.
      */
     record BattleShortCircuited(PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender)
             implements Event {
+    }
+
+    /**
+     * {@code RuleId.CBT_BG_040} (M8.3, Step 4): {@code order}'s open {@code Frame.BattleFrame}
+     * gains a new front-line pairing, {@code attackerUnit} against {@code defenderUnit} — {@code
+     * Applier} appends a fresh {@code Skirmish(attackerUnit, defenderUnit)} to {@code
+     * skirmishes}, the same mechanical "wherever the next slot is" append {@code Event.OrderPlaced}
+     * already does for its own stack (docs/architecture.md §3.1: no rule judgment, just installing
+     * what {@code decide} already validated).
+     */
+    record SkirmishPaired(OrderId order, UnitId attackerUnit, UnitId defenderUnit) implements Event {
+    }
+
+    /**
+     * {@code RuleId.CBT_BG_040} (M8.3, Step 4): {@code order}'s open {@code Frame.BattleFrame}
+     * loses the pairing at {@code skirmishIndex} — {@code decide} already validated the index;
+     * {@code Applier} only ever removes it (docs/plans/m8-combat-core-plan.md's Decision 3:
+     * skirmishes are addressed positionally, so later indices shift down).
+     */
+    record SkirmishUnpaired(OrderId order, int skirmishIndex) implements Event {
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_060} (M8.3, Step 5): {@code order}'s open {@code Frame.BattleFrame}
+     * now awaits {@code side}'s support assignment — fired once when Step 5 opens ({@code side ==
+     * ATTACKER}, from {@code Command.ConfirmArrangement}) and once more when the attacker confirms
+     * his own assignment ({@code side == DEFENDER}, from {@code Command.ConfirmSupport}). Kept
+     * separate from {@link BattleStepAdvanced} rather than folded into it: unlike every step
+     * transition so far, this side flip has a second, genuinely independent producer — the
+     * attacker's own {@code Command.ConfirmSupport} — that fires with no step change at all
+     * (CLAUDE.md's event-granularity convention: split on real evidence of a second producer,
+     * which this is).
+     */
+    record BattleSideAwaited(OrderId order, BattleSide side) implements Event {
+    }
+
+    /**
+     * {@code RuleId.CBT_BG_080}/{@code RuleId.CBT_BG_090} (M8.3, Step 5): {@code order}'s open
+     * {@code Frame.BattleFrame} gains a new supporting-unit assignment — {@code supportingUnit}
+     * joins the skirmish at {@code skirmishIndex}'s {@code Skirmish.supportingUnits}.
+     */
+    record SupportAssigned(OrderId order, UnitId supportingUnit, int skirmishIndex) implements Event {
+    }
+
+    /**
+     * {@code RuleId.CBT_BG_090} (M8.3, Step 5): {@code order}'s open {@code Frame.BattleFrame}
+     * loses {@code supportingUnit}'s assignment from the skirmish at {@code skirmishIndex} —
+     * {@code decide} already located which skirmish currently holds it (docs/architecture.md §3.1:
+     * a fact {@code decide} computes, not one {@code Applier} searches for), the same "decide finds
+     * it, the event names it, apply only ever installs it" shape every other command-driven removal
+     * in this engine already follows.
+     */
+    record SupportUnassigned(OrderId order, UnitId supportingUnit, int skirmishIndex) implements Event {
     }
 }

@@ -6,6 +6,7 @@ import engine.catalog.ModuleDefId;
 import engine.catalog.PlanetDefId;
 import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.state.BaseId;
+import engine.state.BattleSide;
 import engine.state.BattleStep;
 import engine.state.BuildStep;
 import engine.state.BuildingType;
@@ -374,5 +375,30 @@ public sealed interface RedactedEvent {
      */
     record BattleShortCircuited(PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender)
             implements RedactedEvent {
+    }
+
+    /**
+     * {@code CBT-BG-040} (M8.3, Step 4): a new front-line pairing is always public — units and
+     * skirmish arrangements are physically visible on the board, same treatment {@link UnitMoved}
+     * gets. {@code order} is dropped, same as every other battle event above: only one {@code
+     * Frame.BattleFrame} is ever open at once.
+     */
+    record SkirmishPaired(UnitId attackerUnit, UnitId defenderUnit) implements RedactedEvent {
+    }
+
+    /** {@code CBT-BG-040} (M8.3, Step 4): undoing a pairing is just as public as making one. */
+    record SkirmishUnpaired(int skirmishIndex) implements RedactedEvent {
+    }
+
+    /** {@code BTL-BG-060} (M8.3, Step 5): whose turn it is to assign support is always public. */
+    record BattleSideAwaited(BattleSide side) implements RedactedEvent {
+    }
+
+    /** {@code CBT-BG-080}/{@code CBT-BG-090} (M8.3, Step 5): a support assignment is a physical, public act. */
+    record SupportAssigned(UnitId supportingUnit, int skirmishIndex) implements RedactedEvent {
+    }
+
+    /** {@code CBT-BG-090} (M8.3, Step 5): undoing a support assignment is just as public as making one. */
+    record SupportUnassigned(UnitId supportingUnit, int skirmishIndex) implements RedactedEvent {
     }
 }

@@ -1,0 +1,120 @@
+package engine.query;
+
+import engine.state.Frame;
+import engine.state.GameState;
+import engine.state.PlanetId;
+import engine.state.PlayerId;
+import engine.state.Skirmish;
+import engine.state.Unit;
+import engine.state.UnitId;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * Pure reads over an open {@code Frame.BattleFrame}'s skirmish-formation state (M8.3, {@code
+ * CBT-BG-040}…{@code 100}): who's still unpaired, who's still unassigned as support, and whether
+ * each side has finished its half of the current step. Every method here is a plain fact lookup —
+ * no rule judgment beyond "is this set empty" — the same role {@code BuildOrderQuery}/{@code
+ * ConstructionQuery} play for their own phases.
+ */
+public final class BattleQuery {
+
+    private BattleQuery() {
+    }
+
+    /**
+     * {@code CBT-BG-040}'s pool: every unit {@code controller} owns currently sitting in {@code
+     * frame}'s contested area, in deterministic {@code (type, index)} order.
+     */
+    public static List<UnitId> unitsInContestedArea(GameState state, Frame.BattleFrame frame, PlayerId controller) {
+        return unitsInContestedArea(state, controller, frame.planet(), frame.areaIndex());
+    }
+
+    /** Same as {@link #unitsInContestedArea(GameState, Frame.BattleFrame, PlayerId)}, named by planet/area directly. */
+    public static List<UnitId> unitsInContestedArea(
+            GameState state, PlayerId controller, PlanetId planet, int areaIndex) {
+        return state.units().values().stream()
+                .filter(unit -> unit.controller().equals(controller) && unit.planet().equals(planet)
+                        && unit.areaIndex() == areaIndex)
+                .map(Unit::id)
+                .sorted(Comparator.comparing((UnitId id) -> id.type().key()).thenComparingInt(UnitId::index))
+                .toList();
+    }
+
+    /** Every unit currently paired as a front-line unit ({@code RuleId.CBT_BG_060}) in any of {@code frame}'s skirmishes. */
+    public static Set<UnitId> frontLineUnits(Frame.BattleFrame frame) {
+        Set<UnitId> units = new HashSet<>();
+        for (Skirmish skirmish : frame.skirmishes()) {
+            units.add(skirmish.attackerUnit());
+            units.add(skirmish.defenderUnit());
+        }
+        return units;
+    }
+
+    /** Every unit currently assigned as a supporting unit ({@code CBT-BG-080}) in any of {@code frame}'s skirmishes. */
+    public static Set<UnitId> supportingUnits(Frame.BattleFrame frame) {
+        Set<UnitId> units = new HashSet<>();
+        for (Skirmish skirmish : frame.skirmishes()) {
+            units.addAll(skirmish.supportingUnits());
+        }
+        return units;
+    }
+
+    /**
+     * {@code CBT-BG-040}: {@code controller}'s own units in the contested area not yet paired as a
+     * front-line unit — the pool {@code Command.PairSkirmish} draws from.
+     */
+    public static List<UnitId> unpairedUnits(GameState state, Frame.BattleFrame frame, PlayerId controller) {
+        Set<UnitId> frontLine = frontLineUnits(frame);
+        return unitsInContestedArea(state, frame, controller).stream().filter(id -> !frontLine.contains(id)).toList();
+    }
+
+    /**
+     * {@code CBT-BG-050}: the current pairing is maximal — as many skirmishes exist as the smaller
+     * side has units in the contested area.
+     */
+    public static boolean arrangementComplete(GameState state, Frame.BattleFrame frame) {
+        int attackerCount = unitsInContestedArea(state, frame, frame.attacker()).size();
+        int defenderCount = unitsInContestedArea(state, frame, frame.defender()).size();
+        return frame.skirmishes().size() == Math.min(attackerCount, defenderCount);
+    }
+
+    /**
+     * {@code CBT-BG-070}/{@code 090}: {@code controller}'s own units in the contested area that are
+     * neither a front-line unit nor already assigned as a supporting unit — the pool {@code
+     * Command.AssignSupport} draws from, and what {@code Command.ConfirmSupport} requires to be
+     * empty.
+     */
+    public static List<UnitId> unassignedSupportCandidates(GameState state, Frame.BattleFrame frame, PlayerId controller) {
+        Set<UnitId> frontLine = frontLineUnits(frame);
+        Set<UnitId> supporting = supportingUnits(frame);
+        return unitsInContestedArea(state, frame, controller).stream()
+                .filter(id -> !frontLine.contains(id) && !supporting.contains(id))
+                .toList();
+    }
+
+    /** {@code CBT-BG-070}: every one of {@code controller}'s own units in the contested area participates somehow. */
+    public static boolean supportAssignmentComplete(GameState state, Frame.BattleFrame frame, PlayerId controller) {
+        return unassignedSupportCandidates(state, frame, controller).isEmpty();
+    }
+
+    /**
+     * The skirmish index currently holding {@code unit} as a supporting unit, if any — what {@code
+     * Command.UnassignSupport}'s own {@code decide} branch resolves before authoring {@code
+     * Event.SupportUnassigned} (docs/architecture.md §3.1: {@code decide} computes the fact, the
+     * event carries it, {@code Applier} only ever installs it).
+     */
+    public static Optional<Integer> skirmishIndexOfSupportingUnit(Frame.BattleFrame frame, UnitId unit) {
+        List<Skirmish> skirmishes = new ArrayList<>(frame.skirmishes());
+        for (int i = 0; i < skirmishes.size(); i++) {
+            if (skirmishes.get(i).supportingUnits().contains(unit)) {
+                return Optional.of(i);
+            }
+        }
+        return Optional.empty();
+    }
+}

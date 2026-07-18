@@ -8,6 +8,7 @@ import engine.catalog.PlanetDefId;
 import engine.catalog.UnitDefId;
 import engine.event.Event;
 import engine.state.BaseId;
+import engine.state.BattleSide;
 import engine.state.BattleStep;
 import engine.state.BuildStep;
 import engine.state.CardId;
@@ -278,6 +279,80 @@ class EventRedactorTest {
 
         RedactedEvent.BattleShortCircuited expected = new RedactedEvent.BattleShortCircuited(
                 GameStateFixtures.PRIDEWATER, 0, GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR);
+        assertEquals(expected, forNonOwner);
+        assertEquals(expected, forOwner);
+    }
+
+    /** {@code RuleId.CBT_BG_040} (M8.3): a front-line pairing is always public. */
+    @Test
+    void skirmishPairedIsFullyVisibleToEveryViewer() {
+        UnitId attackerUnit = new UnitId(new UnitDefId("zerg_zergling"), 0);
+        UnitId defenderUnit = new UnitId(new UnitDefId("terran_marine"), 0);
+        Event.SkirmishPaired paired = new Event.SkirmishPaired(
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0), attackerUnit, defenderUnit);
+
+        RedactedEvent forNonOwner = EventRedactor.redact(paired, GameStateFixtures.RAYNOR);
+        RedactedEvent forOwner = EventRedactor.redact(paired, GameStateFixtures.KERRIGAN);
+
+        RedactedEvent.SkirmishPaired expected = new RedactedEvent.SkirmishPaired(attackerUnit, defenderUnit);
+        assertEquals(expected, forNonOwner);
+        assertEquals(expected, forOwner);
+    }
+
+    /** {@code RuleId.CBT_BG_040} (M8.3): undoing a pairing is just as public as making one. */
+    @Test
+    void skirmishUnpairedIsFullyVisibleToEveryViewer() {
+        Event.SkirmishUnpaired unpaired = new Event.SkirmishUnpaired(
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0), 0);
+
+        RedactedEvent forNonOwner = EventRedactor.redact(unpaired, GameStateFixtures.RAYNOR);
+        RedactedEvent forOwner = EventRedactor.redact(unpaired, GameStateFixtures.KERRIGAN);
+
+        RedactedEvent.SkirmishUnpaired expected = new RedactedEvent.SkirmishUnpaired(0);
+        assertEquals(expected, forNonOwner);
+        assertEquals(expected, forOwner);
+    }
+
+    /** {@code RuleId.BTL_BG_060} (M8.3): whose turn it is to assign support is always public. */
+    @Test
+    void battleSideAwaitedIsFullyVisibleToEveryViewer() {
+        Event.BattleSideAwaited awaited = new Event.BattleSideAwaited(
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0), BattleSide.DEFENDER);
+
+        RedactedEvent forNonOwner = EventRedactor.redact(awaited, GameStateFixtures.RAYNOR);
+        RedactedEvent forOwner = EventRedactor.redact(awaited, GameStateFixtures.KERRIGAN);
+
+        RedactedEvent.BattleSideAwaited expected = new RedactedEvent.BattleSideAwaited(BattleSide.DEFENDER);
+        assertEquals(expected, forNonOwner);
+        assertEquals(expected, forOwner);
+    }
+
+    /** {@code RuleId.CBT_BG_080}/{@code RuleId.CBT_BG_090} (M8.3): a support assignment is always public. */
+    @Test
+    void supportAssignedIsFullyVisibleToEveryViewer() {
+        UnitId supportingUnit = new UnitId(new UnitDefId("zerg_zergling"), 1);
+        Event.SupportAssigned assigned = new Event.SupportAssigned(
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0), supportingUnit, 0);
+
+        RedactedEvent forNonOwner = EventRedactor.redact(assigned, GameStateFixtures.RAYNOR);
+        RedactedEvent forOwner = EventRedactor.redact(assigned, GameStateFixtures.KERRIGAN);
+
+        RedactedEvent.SupportAssigned expected = new RedactedEvent.SupportAssigned(supportingUnit, 0);
+        assertEquals(expected, forNonOwner);
+        assertEquals(expected, forOwner);
+    }
+
+    /** {@code RuleId.CBT_BG_090} (M8.3): undoing a support assignment is just as public as making one. */
+    @Test
+    void supportUnassignedIsFullyVisibleToEveryViewer() {
+        UnitId supportingUnit = new UnitId(new UnitDefId("zerg_zergling"), 1);
+        Event.SupportUnassigned unassigned = new Event.SupportUnassigned(
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0), supportingUnit, 0);
+
+        RedactedEvent forNonOwner = EventRedactor.redact(unassigned, GameStateFixtures.RAYNOR);
+        RedactedEvent forOwner = EventRedactor.redact(unassigned, GameStateFixtures.KERRIGAN);
+
+        RedactedEvent.SupportUnassigned expected = new RedactedEvent.SupportUnassigned(supportingUnit, 0);
         assertEquals(expected, forNonOwner);
         assertEquals(expected, forOwner);
     }

@@ -6,6 +6,7 @@ import engine.catalog.Race;
 import engine.catalog.UnitDefId;
 import engine.rules.RuleId;
 import engine.state.BaseId;
+import engine.state.BattleStep;
 import engine.state.BuildStep;
 import engine.state.CardId;
 import engine.state.EventCardId;
@@ -433,5 +434,88 @@ public sealed interface Rejection {
      * {@code Command.MoveUnit}'s friendly-<em>or-empty</em> one.
      */
     record AreaNotFriendly(PlanetId planet, int areaIndex, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * A battle-step command named {@code order}, but no {@code Frame.BattleFrame} for exactly that
+     * order sits on top of the flow stack (M8.3, {@code RuleId.BTL_BG_010}) — mirrors {@code
+     * NoMobilizeInProgress}/{@code NoBuildInProgress} exactly.
+     */
+    record NoBattleInProgress(OrderId order, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * A battle-step command was submitted while the open {@code Frame.BattleFrame} sits at {@code
+     * actual}, a different step than the one it's only legal during (M8.3) — mirrors {@code
+     * WrongBuildStep}/{@code WrongSetupStep} exactly.
+     */
+    record WrongBattleStep(BattleStep actual, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.PairSkirmish}/{@code AssignSupport} (M8.3) named a {@code unit} that either
+     * isn't {@code controller}'s own or isn't currently sitting in the contested {@code areaIndex}
+     * of {@code planet} — {@code CBT-BG-040}'s "collects all units in the contested area" is the
+     * only pool either command may draw from.
+     */
+    record UnitNotInContestedArea(UnitId unit, PlanetId planet, int areaIndex, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.PairSkirmish} named a {@code unit} already paired into some other skirmish as
+     * a front-line unit ({@code RuleId.CBT_BG_040}: a unit is front-line at most once), or {@code
+     * Command.AssignSupport} named one already a front-line unit ({@code RuleId.CBT_BG_060}:
+     * front-line and supporting are mutually exclusive roles).
+     */
+    record UnitAlreadyFrontLine(UnitId unit, RuleId rule) implements Rejection {
+    }
+
+    /** {@code Command.UnpairSkirmish}/{@code AssignSupport} named a {@code skirmishIndex} outside {@code Frame.BattleFrame.skirmishes}. */
+    record SkirmishIndexOutOfRange(int skirmishIndex, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.ConfirmArrangement} (M8.3, {@code RuleId.CBT_BG_050}) was submitted before the
+     * current pairing is maximal — the number of skirmishes must equal the smaller side's unit
+     * count in the contested area.
+     */
+    record ArrangementIncomplete(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * A Step-5 battle command (M8.3) named a {@code player} who is neither the open {@code
+     * Frame.BattleFrame}'s {@code attacker} nor its {@code defender} — he has no role in this
+     * battle at all.
+     */
+    record NotABattleParticipant(PlayerId player, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.AssignSupport} (M8.3, {@code CBT-BG-090}) named a {@code unit} already
+     * assigned to some skirmish as a supporting unit — {@code Command.UnassignSupport} must free it
+     * first before it can be reassigned elsewhere.
+     */
+    record UnitAlreadyAssignedAsSupport(UnitId unit, RuleId rule) implements Rejection {
+    }
+
+    /** {@code Command.UnassignSupport} (M8.3) named a {@code unit} not currently assigned to any skirmish as a supporting unit. */
+    record SupportNotAssigned(UnitId unit, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.ConfirmSupport} (M8.3, {@code RuleId.CBT_BG_070}) was submitted while the
+     * acting side still has a unit in the contested area that is neither a front-line unit nor
+     * assigned to any skirmish as a supporting one — every unit must participate.
+     */
+    record SupportAssignmentIncomplete(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.DestroyUnit}/{@code DestroyBase}/{@code DestroyTransport} was submitted while
+     * a {@code Frame.BattleFrame} sits anywhere on the flow stack ({@code RuleId.UNIT_BG_070}'s
+     * "except during a battle" clause, newly reachable as of M8.3 — see {@code
+     * Command.DestroyUnit}'s own Javadoc).
+     */
+    record CannotDestroyDuringBattle(RuleId rule) implements Rejection {
     }
 }

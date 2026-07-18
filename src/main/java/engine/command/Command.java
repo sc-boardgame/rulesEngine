@@ -262,11 +262,13 @@ public sealed interface Command {
      * legal any time {@code player} is {@code Frame.ExecutionFrame.current}, independent of
      * whether a {@code Frame.BuildFrame} also happens to be open for him (e.g. to make room under
      * an area's unit limit before a later {@code Command.BuildUnit} in the same Build order — see
-     * the {@code UNIT-BG-070} example in {@code docs/rules.md}). No physical-component-count
-     * enforcement ({@code UNIT-BG-050}/{@code UNIT-BG-060}) and no battle-exclusion check — {@code
-     * Frame.BattleFrame} exists since M8.2, but is never left genuinely open across separate
-     * commands until M8.3 gives Steps 4+ real ones, so "except during a battle" stays vacuously
-     * true for now — both deferred, same category of gap as {@code UNIT-BG-040}.
+     * the {@code UNIT-BG-070} example in {@code docs/rules.md}) — refused outright, though, while
+     * any {@code Frame.BattleFrame} sits on the stack at all ({@code UNIT-BG-070}'s own "except
+     * during a battle" clause, newly reachable as of M8.3: a {@code Frame.BattleFrame} is now left
+     * genuinely open across separate commands, where before M8.3 it never survived past the single
+     * {@code decide} call that opened and short-circuited it). No physical-component-count
+     * enforcement ({@code UNIT-BG-050}/{@code UNIT-BG-060}) — deferred, same category of gap as
+     * {@code UNIT-BG-040}.
      */
     record DestroyUnit(PlayerId player, UnitId unit) implements Command {
     }
@@ -409,5 +411,86 @@ public sealed interface Command {
      */
     record PlaceStartingForces(PlayerId player, List<Integer> unitAreaIndexes, RouteId transportRoute)
             implements Command {
+    }
+
+    /**
+     * {@code RuleId.CBT_BG_040} (M8.3, Step 4): {@code player} — who must be the open {@code
+     * Frame.BattleFrame}'s {@code attacker}, the only side who arranges front-line pairings — pairs
+     * his own {@code attackerUnit} against the {@code defender}'s own {@code defenderUnit}, both
+     * currently sitting unpaired in the contested area ({@code engine.query.BattleQuery}'s
+     * unpaired-units read). May be issued any number of times while {@code
+     * BattleStep.ESTABLISH_SKIRMISHES} is open, freely interleaved with {@code
+     * Command.UnpairSkirmish} (docs/plans/m8-combat-core-plan.md's Decision 5) — nothing is
+     * committed until {@code Command.ConfirmArrangement} closes the step. One pairing per command,
+     * the same one-at-a-time granularity {@code Command.MoveUnit}/{@code BuildUnit} already
+     * establish, deliberately avoiding a single bundled command over the factorial arrangement
+     * space ({@code docs/plans/m8-combat-core-plan.md}'s Finding 8).
+     */
+    record PairSkirmish(PlayerId player, OrderId order, UnitId attackerUnit, UnitId defenderUnit)
+            implements Command {
+    }
+
+    /**
+     * {@code RuleId.CBT_BG_040} (M8.3, Step 4): {@code player} — the open {@code
+     * Frame.BattleFrame}'s {@code attacker} — undoes the pairing currently sitting at {@code
+     * skirmishIndex} of {@code Frame.BattleFrame.skirmishes}, freeing both of its units to be
+     * re-paired by a later {@code Command.PairSkirmish} or left as supporting units once {@code
+     * Command.ConfirmArrangement} closes the step. Skirmishes are addressed positionally
+     * (docs/plans/m8-combat-core-plan.md's Decision 3), so removing one shifts every later index
+     * down by one.
+     */
+    record UnpairSkirmish(PlayerId player, OrderId order, int skirmishIndex) implements Command {
+    }
+
+    /**
+     * {@code RuleId.CBT_BG_050} (M8.3, Step 4): {@code player} — the open {@code
+     * Frame.BattleFrame}'s {@code attacker} — closes {@code BattleStep.ESTABLISH_SKIRMISHES},
+     * refused unless the current pairing is already maximal ({@code
+     * engine.query.BattleQuery#arrangementComplete}: as many skirmishes exist as the smaller
+     * side has units). Opens {@code BattleStep.ASSIGN_SUPPORT} with the attacker awaited first
+     * ({@code RuleId.BTL_BG_060}).
+     */
+    record ConfirmArrangement(PlayerId player, OrderId order) implements Command {
+    }
+
+    /**
+     * {@code RuleId.CBT_BG_080}/{@code RuleId.CBT_BG_090} (M8.3, Step 5): {@code player} — whichever
+     * side the open {@code Frame.BattleFrame.awaiting} currently names — assigns his own {@code
+     * supportingUnit}, currently sitting unpaired (not a front-line unit) in the contested area, to
+     * the skirmish at {@code skirmishIndex}. {@code CBT-BG-090}: any skirmish may be named,
+     * regardless of which side's front-line unit sits there. Freely revisable like {@code
+     * Command.PairSkirmish} — interleave with {@code Command.UnassignSupport} until {@code
+     * Command.ConfirmSupport} closes this side's half of the step.
+     */
+    record AssignSupport(PlayerId player, OrderId order, UnitId supportingUnit, int skirmishIndex)
+            implements Command {
+    }
+
+    /**
+     * {@code RuleId.CBT_BG_090} (M8.3, Step 5): {@code player} — whichever side {@code
+     * Frame.BattleFrame.awaiting} currently names — undoes a prior {@code Command.AssignSupport}
+     * for his own {@code supportingUnit}, freeing it to be reassigned to a different skirmish or
+     * left unassigned. See {@link AssignSupport}.
+     */
+    record UnassignSupport(PlayerId player, OrderId order, UnitId supportingUnit) implements Command {
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_060}/{@code RuleId.CBT_BG_070} (M8.3, Step 5): {@code player} —
+     * whichever side {@code Frame.BattleFrame.awaiting} currently names — declares his own support
+     * assignment complete, refused unless every one of his own units in the contested area that
+     * isn't already a front-line unit has been assigned to some skirmish ({@code
+     * engine.query.BattleQuery#supportAssignmentComplete}). The attacker's confirmation hands
+     * {@code awaiting} to the defender, who must confirm in turn (even with nothing of his own to
+     * assign — {@code RuleId.CBT_BG_100}'s "normally only one side has supporting units" is an
+     * observation, not a constraint M8 enforces (vacuously satisfied: nothing here ever refuses a
+     * side for having supporting units when the other side does too), so both sides always confirm
+     * explicitly); the
+     * defender's confirmation closes {@code BattleStep.ASSIGN_SUPPORT} and opens {@code
+     * BattleStep.PLACE_COMBAT_CARDS} — content-free until M8.4, so this is also where M8.3's own
+     * temporary short-circuit fires (docs/plans/m8-combat-core-plan.md's M8.2 sub-milestone moved
+     * forward one step; deleted wholesale at M8.6).
+     */
+    record ConfirmSupport(PlayerId player, OrderId order) implements Command {
     }
 }

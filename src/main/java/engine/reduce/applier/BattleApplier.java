@@ -6,15 +6,21 @@ import engine.state.Flow;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.Player;
+import engine.state.Skirmish;
+import java.util.Optional;
+import java.util.function.UnaryOperator;
 import org.pcollections.PVector;
 
 /**
- * {@code BTL-BG-010}'s nine-step battle sequence's state transitions, M8.2's own Steps 1–3: the
- * {@code Frame.BattleFrame} push, its step advances, the Combat-card draw fold, and the temporary
- * short-circuit pop (docs/plans/m8-combat-core-plan.md's M8.2 sub-milestone). See {@code
- * engine.reduce.decider.BattleDecider} for the rule evaluation these events already passed — this
- * class only ever installs what the event already carries (docs/architecture.md §3.1). Mirrors
- * {@code MobilizeApplier}'s own push/pop pair, which owned this job before M8.2's reshape.
+ * {@code BTL-BG-010}'s nine-step battle sequence's state transitions: M8.2's own Steps 1–3 (the
+ * {@code Frame.BattleFrame} push, its step advances, and the Combat-card draw fold) plus M8.3's
+ * own Steps 4–5 (skirmish pairing/unpairing, the awaited-side flip, and support
+ * assignment/unassignment) and the temporary short-circuit pop, moved forward from immediately
+ * after Step 3 to immediately after Step 5 (docs/plans/m8-combat-core-plan.md's M8.2 sub-milestone).
+ * See {@code engine.reduce.decider.BattleDecider} for the rule evaluation these events already
+ * passed — this class only ever installs what the event already carries (docs/architecture.md
+ * §3.1). Mirrors {@code MobilizeApplier}'s own push/pop pair, which owned this job before M8.2's
+ * reshape.
  */
 final class BattleApplier {
 
@@ -77,5 +83,86 @@ final class BattleApplier {
         PVector<Frame> stack = state.flow().stack();
         Flow flow = state.flow();
         return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), stack.minus(0)));
+    }
+
+    /**
+     * {@code RuleId.CBT_BG_040} (M8.3, Step 4): appends {@code new
+     * Skirmish(event.attackerUnit(), event.defenderUnit())} to the open {@code
+     * Frame.BattleFrame.skirmishes} — {@code decide} already validated the pairing; this only ever
+     * installs it, at whichever index is next (the same mechanical append {@code
+     * Event.OrderPlaced}'s own stack fold already uses).
+     */
+    static GameState applySkirmishPaired(GameState state, Event.SkirmishPaired event) {
+        return replaceBattleFrame(state, frame -> new Frame.BattleFrame(
+                frame.step(), frame.awaiting(), frame.order(), frame.planet(), frame.areaIndex(), frame.attacker(),
+                frame.defender(), frame.skirmishes().plus(new Skirmish(event.attackerUnit(), event.defenderUnit()))));
+    }
+
+    /**
+     * {@code RuleId.CBT_BG_040} (M8.3, Step 4): removes the skirmish at {@code
+     * event.skirmishIndex()} from the open {@code Frame.BattleFrame.skirmishes} — {@code decide}
+     * already validated the index.
+     */
+    static GameState applySkirmishUnpaired(GameState state, Event.SkirmishUnpaired event) {
+        return replaceBattleFrame(state, frame -> new Frame.BattleFrame(
+                frame.step(), frame.awaiting(), frame.order(), frame.planet(), frame.areaIndex(), frame.attacker(),
+                frame.defender(), frame.skirmishes().minus(event.skirmishIndex())));
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_060} (M8.3, Step 5): installs {@code event.side()} as the open {@code
+     * Frame.BattleFrame.awaiting} — {@code decide} already computed which side comes next.
+     */
+    static GameState applyBattleSideAwaited(GameState state, Event.BattleSideAwaited event) {
+        return replaceBattleFrame(state, frame -> new Frame.BattleFrame(
+                frame.step(), Optional.of(event.side()), frame.order(), frame.planet(), frame.areaIndex(),
+                frame.attacker(), frame.defender(), frame.skirmishes()));
+    }
+
+    /**
+     * {@code RuleId.CBT_BG_080}/{@code RuleId.CBT_BG_090} (M8.3, Step 5): adds {@code
+     * event.supportingUnit()} to the {@code Skirmish} at {@code event.skirmishIndex()}'s own {@code
+     * supportingUnits} — {@code decide} already validated the assignment.
+     */
+    static GameState applySupportAssigned(GameState state, Event.SupportAssigned event) {
+        return replaceBattleFrame(state, frame -> {
+            Skirmish skirmish = frame.skirmishes().get(event.skirmishIndex());
+            Skirmish updated = new Skirmish(
+                    skirmish.attackerUnit(), skirmish.defenderUnit(),
+                    skirmish.supportingUnits().plus(event.supportingUnit()));
+            return new Frame.BattleFrame(
+                    frame.step(), frame.awaiting(), frame.order(), frame.planet(), frame.areaIndex(),
+                    frame.attacker(), frame.defender(), frame.skirmishes().with(event.skirmishIndex(), updated));
+        });
+    }
+
+    /**
+     * {@code RuleId.CBT_BG_090} (M8.3, Step 5): removes {@code event.supportingUnit()} from the
+     * {@code Skirmish} at {@code event.skirmishIndex()}'s own {@code supportingUnits} — {@code
+     * decide} already located which skirmish held it.
+     */
+    static GameState applySupportUnassigned(GameState state, Event.SupportUnassigned event) {
+        return replaceBattleFrame(state, frame -> {
+            Skirmish skirmish = frame.skirmishes().get(event.skirmishIndex());
+            Skirmish updated = new Skirmish(
+                    skirmish.attackerUnit(), skirmish.defenderUnit(),
+                    skirmish.supportingUnits().minus(event.supportingUnit()));
+            return new Frame.BattleFrame(
+                    frame.step(), frame.awaiting(), frame.order(), frame.planet(), frame.areaIndex(),
+                    frame.attacker(), frame.defender(), frame.skirmishes().with(event.skirmishIndex(), updated));
+        });
+    }
+
+    /**
+     * Shared fold for every M8.3 event that edits the top-of-stack {@code Frame.BattleFrame} in
+     * place, leaving the rest of the flow stack untouched — the same shape {@link
+     * #applyBattleStepAdvanced} uses inline for its own single field.
+     */
+    private static GameState replaceBattleFrame(GameState state, UnaryOperator<Frame.BattleFrame> transform) {
+        PVector<Frame> stack = state.flow().stack();
+        Frame.BattleFrame frame = (Frame.BattleFrame) stack.get(0);
+        PVector<Frame> newStack = stack.with(0, transform.apply(frame));
+        Flow flow = state.flow();
+        return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
 }

@@ -197,14 +197,18 @@ final class MobilizeDecider {
     }
 
     /**
-     * {@code RuleId.MOB_BG_020}: Move Units is a Mobilize order's only interactive sub-step, so
-     * closing it out always closes the order. If Move Units left {@code pass.player()}'s units
-     * coexisting with some other player's in an area of the planet ({@code
-     * ConstructionQuery.enemyEngagementArea}, Decision 4 — at most one such area can exist, {@code
-     * MOB-BG-060}), {@link BattleDecider#battleInitEvents} inserts the real Steps 1–3 of the
-     * battle sequence (plus M8.2's own temporary short-circuit, docs/plans/m8-combat-core-plan.md)
-     * ahead of the ordinary tail. Otherwise this falls straight into the ordinary turn-advance
-     * tail every order-resolving command shares ({@link ExecutionDecider#returnOrderAndAdvance}).
+     * {@code RuleId.MOB_BG_020}: Move Units is a Mobilize order's only interactive sub-step. If
+     * Move Units left {@code pass.player()}'s units coexisting with some other player's in an area
+     * of the planet ({@code ConstructionQuery.enemyEngagementArea}, Decision 4 — at most one such
+     * area can exist, {@code MOB-BG-060}), {@link BattleDecider#battleInitEvents} inserts the real
+     * Steps 1–4 of the battle sequence and this command's own {@code decide} call ends there,
+     * leaving {@code Frame.BattleFrame} genuinely open for {@code Command.PairSkirmish}/{@code
+     * ConfirmArrangement}/etc. (M8.3) — the order is <em>not</em> returned yet, since the battle it
+     * just started isn't over; {@code BattleDecider.decideConfirmSupport} folds in the ordinary
+     * turn-advance tail once the battle itself concludes (for now, M8.3's own temporary
+     * short-circuit; a real Step 9 conclusion from M8.6 onward). Otherwise (no engagement) this
+     * falls straight into the ordinary turn-advance tail every order-resolving command shares
+     * ({@link ExecutionDecider#returnOrderAndAdvance}), exactly as it always did.
      */
     static Decider.DecideOutcome decidePassMobilizeStep(GameState state, Command.PassMobilizeStep pass) {
         MobilizeFrameCheck check = currentMobilizeFrame(state, pass.player(), pass.order());
@@ -212,9 +216,12 @@ final class MobilizeDecider {
             return new Decider.DecideOutcome.Refused(refused.rejection());
         }
         Frame.MobilizeFrame frame = ((MobilizeFrameCheck.Ok) check).frame();
-        List<Event> leading = BattleDecider.battleInitEvents(state, pass.order(), pass.player(), frame.planet());
+        List<Event> battleInit = BattleDecider.battleInitEvents(state, pass.order(), pass.player(), frame.planet());
+        if (!battleInit.isEmpty()) {
+            return new Decider.DecideOutcome.Decided(battleInit);
+        }
         return new Decider.DecideOutcome.Decided(
-                ExecutionDecider.returnOrderAndAdvance(state, pass.player(), pass.order(), frame.planet(), leading));
+                ExecutionDecider.returnOrderAndAdvance(state, pass.player(), pass.order(), frame.planet(), List.of()));
     }
 
     /** Rule evaluation's result for locating the open mobilize frame: the frame itself, or why there isn't one. */

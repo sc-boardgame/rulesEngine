@@ -91,6 +91,11 @@ public final class Applier {
             case Event.BattleStepAdvanced advanced -> BattleApplier.applyBattleStepAdvanced(state, advanced);
             case Event.CombatCardsDrawn drawn -> BattleApplier.applyCombatCardsDrawn(state, drawn);
             case Event.BattleShortCircuited circuited -> BattleApplier.applyBattleShortCircuited(state, circuited);
+            case Event.SkirmishPaired paired -> BattleApplier.applySkirmishPaired(state, paired);
+            case Event.SkirmishUnpaired unpaired -> BattleApplier.applySkirmishUnpaired(state, unpaired);
+            case Event.BattleSideAwaited awaited -> BattleApplier.applyBattleSideAwaited(state, awaited);
+            case Event.SupportAssigned assigned -> BattleApplier.applySupportAssigned(state, assigned);
+            case Event.SupportUnassigned unassigned -> BattleApplier.applySupportUnassigned(state, unassigned);
             case Event.UnitDestroyed destroyed -> applyUnitDestroyed(state, destroyed);
             case Event.BaseDestroyed destroyed -> applyBaseDestroyed(state, destroyed);
             case Event.TransportDestroyed destroyed -> applyTransportDestroyed(state, destroyed);

@@ -1,12 +1,18 @@
 package engine.reduce.decider;
 
 import engine.catalog.Race;
+import engine.command.Command;
+import engine.command.Rejection;
 import engine.event.Event;
+import engine.query.BattleQuery;
 import engine.query.ConstructionQuery;
 import engine.rng.Prng;
-import engine.state.BattleStep;
+import engine.rules.RuleId;
 import engine.state.Base;
+import engine.state.BattleSide;
+import engine.state.BattleStep;
 import engine.state.CardId;
+import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.OrderId;
 import engine.state.PlanetId;
@@ -14,22 +20,30 @@ import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.Rng;
 import engine.state.Unit;
+import engine.state.UnitId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.pcollections.HashTreePSet;
 import org.pcollections.PSet;
 import org.pcollections.PVector;
 import org.pcollections.TreePVector;
 
 /**
- * The battle sequence ({@code BTL-BG-010}'s nine steps), M8.2's own Steps 1–3 (order-token
- * placement, the auto-skipped start-of-battle-abilities step, and the Combat-card draw), plus the
- * temporary short-circuit that closes the frame back out until M8.3 gives Step 4 real commands.
- * Mirrors {@code engine.reduce.decider.MobilizeDecider}'s house style; {@code MobilizeDecider}
- * calls {@link #battleInitEvents} from {@code decidePassMobilizeStep} the same way it called its
- * own now-deleted {@code battleStubEvents} helper before M8.2's reshape.
+ * The battle sequence ({@code BTL-BG-010}'s nine steps): M8.2's own Steps 1–3 (order-token
+ * placement, the auto-skipped start-of-battle-abilities step, and the Combat-card draw), and
+ * M8.3's own Steps 4–5 (skirmish formation, {@code CBT-BG-040}/{@code 050}, and support
+ * assignment, {@code CBT-BG-080}…{@code 100}) — the first battle steps genuinely left open across
+ * separate commands, per {@code Frame.BattleFrame}'s own Javadoc. The temporary short-circuit that
+ * closes the frame back out (docs/plans/m8-combat-core-plan.md's M8.2 sub-milestone) has moved
+ * forward accordingly, from immediately after Step 3's draw to immediately after Step 5's defender
+ * confirmation — still marked for deletion wholesale at M8.6, once Step 6 gives {@code
+ * BattleStep.PLACE_COMBAT_CARDS} real commands. Mirrors {@code engine.reduce.decider.
+ * MobilizeDecider}'s house style; {@code MobilizeDecider} calls {@link #battleInitEvents} from
+ * {@code decidePassMobilizeStep} the same way it called its own now-deleted {@code
+ * battleStubEvents} helper before M8.2's reshape.
  */
 final class BattleDecider {
 
@@ -40,14 +54,16 @@ final class BattleDecider {
      * {@code RuleId.MOB_BG_010}/{@code RuleId.MOB_BG_060} (whether a battle happens at all, and
      * against whom): the bracketed battle-init event sequence for {@code attacker}'s Mobilize
      * {@code order} on {@code planet}, or an empty list if Move Units never left him coexisting
-     * with another player anywhere on it (docs/plans/m8-combat-core-plan.md's M8.2 sub-milestone).
-     * When a battle does begin: {@link Event#OrderTokenPlacedInBattle} (Step 1, {@code
-     * BTL-BG-020}), an auto-skip {@link Event#BattleStepAdvanced} into Step 2 and then Step 3, the
-     * attacker's and defender's {@link Event#CombatCardsDrawn} (Step 3, {@code BTL-BG-040}/{@code
-     * BTL-BG-330}), one more {@code BattleStepAdvanced} into Step 4, and then — since M8.3 hasn't
-     * given Step 4 real commands yet — the temporary short-circuit: the placeholder outcome
-     * (defender's units/base in the area destroyed) followed by {@link Event#BattleShortCircuited},
-     * which pops the frame. Deleted wholesale at M8.6.
+     * with another player anywhere on it. When a battle does begin: {@link
+     * Event#OrderTokenPlacedInBattle} (Step 1, {@code BTL-BG-020}), an auto-skip {@link
+     * Event#BattleStepAdvanced} into Step 2 and then Step 3, the attacker's and defender's {@link
+     * Event#CombatCardsDrawn} (Step 3, {@code BTL-BG-040}/{@code BTL-BG-330}), and one more {@code
+     * BattleStepAdvanced} into Step 4 — left open there for {@code Command.PairSkirmish}/{@code
+     * UnpairSkirmish}/{@code ConfirmArrangement} (M8.3). Unlike every other order-resolving
+     * command's own tail, {@code MobilizeDecider.decidePassMobilizeStep} does not follow this with
+     * {@code ExecutionDecider.returnOrderAndAdvance} when this list is non-empty: the order stays
+     * in progress until the battle itself concludes ({@link #decideConfirmSupport}'s own tail, for
+     * now; a real Step 9 conclusion from M8.6 onward).
      */
     static List<Event> battleInitEvents(GameState state, OrderId order, PlayerId attacker, PlanetId planet) {
         Optional<Integer> engaged = ConstructionQuery.enemyEngagementArea(state, attacker, planet);
@@ -76,11 +92,208 @@ final class BattleDecider {
                 defenderDraw.rng()));
 
         events.add(new Event.BattleStepAdvanced(BattleStep.ESTABLISH_SKIRMISHES));
+        return events;
+    }
 
-        // M8.2's temporary short-circuit (docs/plans/m8-combat-core-plan.md's M8.2 sub-milestone):
-        // Steps 4-9 aren't implemented yet, so the battle concludes immediately with the same
-        // placeholder outcome the deleted M7.3 stub used, rather than leaving
-        // BattleStep.ESTABLISH_SKIRMISHES open for commands that don't exist. Deleted at M8.6.
+    /**
+     * {@code RuleId.CBT_BG_040} (M8.3, Step 4): {@code pair.player()} must be the open {@code
+     * Frame.BattleFrame}'s {@code attacker} — the only side who arranges front-line pairings —
+     * and both named units must currently be unpaired members of their own controller's presence
+     * in the contested area ({@code BattleQuery.unpairedUnits}).
+     */
+    static Decider.DecideOutcome decidePairSkirmish(GameState state, Command.PairSkirmish pair) {
+        BattleFrameCheck check = currentBattleFrame(state, pair.order());
+        if (check instanceof BattleFrameCheck.Refused refused) {
+            return new Decider.DecideOutcome.Refused(refused.rejection());
+        }
+        Frame.BattleFrame frame = ((BattleFrameCheck.Ok) check).frame();
+        if (frame.step() != BattleStep.ESTABLISH_SKIRMISHES) {
+            return new Decider.DecideOutcome.Refused(new Rejection.WrongBattleStep(frame.step(), RuleId.BTL_BG_050));
+        }
+        if (!pair.player().equals(frame.attacker())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NotYourTurn(frame.attacker(), pair.player(), RuleId.CBT_BG_040));
+        }
+
+        Set<UnitId> frontLine = BattleQuery.frontLineUnits(frame);
+        Optional<Decider.DecideOutcome.Refused> attackerCheck =
+                checkUnpaired(state, frame, frame.attacker(), pair.attackerUnit(), frontLine);
+        if (attackerCheck.isPresent()) {
+            return attackerCheck.get();
+        }
+        Optional<Decider.DecideOutcome.Refused> defenderCheck =
+                checkUnpaired(state, frame, frame.defender(), pair.defenderUnit(), frontLine);
+        if (defenderCheck.isPresent()) {
+            return defenderCheck.get();
+        }
+
+        return new Decider.DecideOutcome.Decided(
+                List.of(new Event.SkirmishPaired(pair.order(), pair.attackerUnit(), pair.defenderUnit())));
+    }
+
+    /** Shared {@code CBT-BG-040} legality {@link #decidePairSkirmish} needs for each side of a proposed pairing. */
+    private static Optional<Decider.DecideOutcome.Refused> checkUnpaired(
+            GameState state, Frame.BattleFrame frame, PlayerId controller, UnitId unit, Set<UnitId> frontLine) {
+        Unit entity = state.units().get(unit);
+        if (entity == null || !entity.controller().equals(controller) || !entity.planet().equals(frame.planet())
+                || entity.areaIndex() != frame.areaIndex()) {
+            return Optional.of(new Decider.DecideOutcome.Refused(
+                    new Rejection.UnitNotInContestedArea(unit, frame.planet(), frame.areaIndex(), RuleId.CBT_BG_040)));
+        }
+        if (frontLine.contains(unit)) {
+            return Optional.of(
+                    new Decider.DecideOutcome.Refused(new Rejection.UnitAlreadyFrontLine(unit, RuleId.CBT_BG_040)));
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * {@code RuleId.CBT_BG_040} (M8.3, Step 4): {@code unpair.player()} must be the open {@code
+     * Frame.BattleFrame}'s {@code attacker}; {@code unpair.skirmishIndex()} must be a valid index
+     * into {@code frame.skirmishes()}.
+     */
+    static Decider.DecideOutcome decideUnpairSkirmish(GameState state, Command.UnpairSkirmish unpair) {
+        BattleFrameCheck check = currentBattleFrame(state, unpair.order());
+        if (check instanceof BattleFrameCheck.Refused refused) {
+            return new Decider.DecideOutcome.Refused(refused.rejection());
+        }
+        Frame.BattleFrame frame = ((BattleFrameCheck.Ok) check).frame();
+        if (frame.step() != BattleStep.ESTABLISH_SKIRMISHES) {
+            return new Decider.DecideOutcome.Refused(new Rejection.WrongBattleStep(frame.step(), RuleId.BTL_BG_050));
+        }
+        if (!unpair.player().equals(frame.attacker())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NotYourTurn(frame.attacker(), unpair.player(), RuleId.CBT_BG_040));
+        }
+        if (unpair.skirmishIndex() < 0 || unpair.skirmishIndex() >= frame.skirmishes().size()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.SkirmishIndexOutOfRange(unpair.skirmishIndex(), RuleId.CBT_BG_040));
+        }
+        return new Decider.DecideOutcome.Decided(
+                List.of(new Event.SkirmishUnpaired(unpair.order(), unpair.skirmishIndex())));
+    }
+
+    /**
+     * {@code RuleId.CBT_BG_050} (M8.3, Step 4): {@code confirm.player()} must be the open {@code
+     * Frame.BattleFrame}'s {@code attacker}; the current pairing must already be maximal ({@code
+     * BattleQuery.arrangementComplete}). Opens Step 5 with the attacker awaited first ({@code
+     * RuleId.BTL_BG_060}).
+     */
+    static Decider.DecideOutcome decideConfirmArrangement(GameState state, Command.ConfirmArrangement confirm) {
+        BattleFrameCheck check = currentBattleFrame(state, confirm.order());
+        if (check instanceof BattleFrameCheck.Refused refused) {
+            return new Decider.DecideOutcome.Refused(refused.rejection());
+        }
+        Frame.BattleFrame frame = ((BattleFrameCheck.Ok) check).frame();
+        if (frame.step() != BattleStep.ESTABLISH_SKIRMISHES) {
+            return new Decider.DecideOutcome.Refused(new Rejection.WrongBattleStep(frame.step(), RuleId.CBT_BG_050));
+        }
+        if (!confirm.player().equals(frame.attacker())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NotYourTurn(frame.attacker(), confirm.player(), RuleId.CBT_BG_050));
+        }
+        if (!BattleQuery.arrangementComplete(state, frame)) {
+            return new Decider.DecideOutcome.Refused(new Rejection.ArrangementIncomplete(RuleId.CBT_BG_050));
+        }
+        return new Decider.DecideOutcome.Decided(List.of(
+                new Event.BattleStepAdvanced(BattleStep.ASSIGN_SUPPORT),
+                new Event.BattleSideAwaited(confirm.order(), BattleSide.ATTACKER)));
+    }
+
+    /**
+     * {@code RuleId.CBT_BG_080}/{@code RuleId.CBT_BG_090} (M8.3, Step 5): {@code assign.player()}
+     * must be whichever side {@code frame.awaiting()} currently names; {@code
+     * assign.supportingUnit()} must be an unpaired member of his own presence in the contested area
+     * ({@code BattleQuery.unassignedSupportCandidates}); {@code assign.skirmishIndex()} must be
+     * valid — {@code CBT-BG-090} places no further restriction on which skirmish.
+     */
+    static Decider.DecideOutcome decideAssignSupport(GameState state, Command.AssignSupport assign) {
+        StepFiveCheck check = currentStepFive(state, assign.order(), assign.player(), RuleId.CBT_BG_090);
+        if (check instanceof StepFiveCheck.Refused refused) {
+            return new Decider.DecideOutcome.Refused(refused.rejection());
+        }
+        Frame.BattleFrame frame = ((StepFiveCheck.Ok) check).frame();
+
+        Unit entity = state.units().get(assign.supportingUnit());
+        if (entity == null || !entity.controller().equals(assign.player()) || !entity.planet().equals(frame.planet())
+                || entity.areaIndex() != frame.areaIndex()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.UnitNotInContestedArea(
+                    assign.supportingUnit(), frame.planet(), frame.areaIndex(), RuleId.CBT_BG_090));
+        }
+        if (BattleQuery.frontLineUnits(frame).contains(assign.supportingUnit())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.UnitAlreadyFrontLine(assign.supportingUnit(), RuleId.CBT_BG_090));
+        }
+        if (BattleQuery.supportingUnits(frame).contains(assign.supportingUnit())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.UnitAlreadyAssignedAsSupport(assign.supportingUnit(), RuleId.CBT_BG_090));
+        }
+        if (assign.skirmishIndex() < 0 || assign.skirmishIndex() >= frame.skirmishes().size()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.SkirmishIndexOutOfRange(assign.skirmishIndex(), RuleId.CBT_BG_090));
+        }
+        return new Decider.DecideOutcome.Decided(List.of(
+                new Event.SupportAssigned(assign.order(), assign.supportingUnit(), assign.skirmishIndex())));
+    }
+
+    /**
+     * {@code RuleId.CBT_BG_090} (M8.3, Step 5): {@code unassign.player()} must be whichever side
+     * {@code frame.awaiting()} currently names; {@code unassign.supportingUnit()} must currently be
+     * assigned to some skirmish — {@code BattleQuery.skirmishIndexOfSupportingUnit} locates it
+     * (docs/architecture.md §3.1: {@code decide} computes the fact, the event carries it).
+     */
+    static Decider.DecideOutcome decideUnassignSupport(GameState state, Command.UnassignSupport unassign) {
+        StepFiveCheck check = currentStepFive(state, unassign.order(), unassign.player(), RuleId.CBT_BG_090);
+        if (check instanceof StepFiveCheck.Refused refused) {
+            return new Decider.DecideOutcome.Refused(refused.rejection());
+        }
+        Frame.BattleFrame frame = ((StepFiveCheck.Ok) check).frame();
+
+        Optional<Integer> skirmishIndex = BattleQuery.skirmishIndexOfSupportingUnit(frame, unassign.supportingUnit());
+        if (skirmishIndex.isEmpty()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.SupportNotAssigned(unassign.supportingUnit(), RuleId.CBT_BG_090));
+        }
+        return new Decider.DecideOutcome.Decided(List.of(
+                new Event.SupportUnassigned(unassign.order(), unassign.supportingUnit(), skirmishIndex.get())));
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_060}/{@code RuleId.CBT_BG_070} (M8.3, Step 5): {@code confirm.player()}
+     * must be whichever side {@code frame.awaiting()} currently names, and his own support
+     * assignment must be complete ({@code BattleQuery.supportAssignmentComplete}). The attacker's
+     * confirmation hands {@code awaiting} to the defender; the defender's confirmation closes Step
+     * 5 and — since Step 6 has no real commands until M8.4 — immediately fires the same temporary
+     * short-circuit {@link #battleInitEvents} used to end here at M8.2, now moved one step later:
+     * the placeholder outcome (defender's units/base in the contested area destroyed), {@link
+     * Event#BattleShortCircuited} popping the frame, and the ordinary order-return/turn-advance
+     * tail {@code MobilizeDecider.decidePassMobilizeStep} deferred when the battle began (this
+     * method's own {@code state} is exactly the one that tail needs, since nothing during Steps
+     * 4–5 moves units or returns orders).
+     */
+    static Decider.DecideOutcome decideConfirmSupport(GameState state, Command.ConfirmSupport confirm) {
+        StepFiveCheck check = currentStepFive(state, confirm.order(), confirm.player(), RuleId.BTL_BG_060);
+        if (check instanceof StepFiveCheck.Refused refused) {
+            return new Decider.DecideOutcome.Refused(refused.rejection());
+        }
+        Frame.BattleFrame frame = ((StepFiveCheck.Ok) check).frame();
+        BattleSide side = ((StepFiveCheck.Ok) check).side();
+
+        if (!BattleQuery.supportAssignmentComplete(state, frame, confirm.player())) {
+            return new Decider.DecideOutcome.Refused(new Rejection.SupportAssignmentIncomplete(RuleId.CBT_BG_070));
+        }
+
+        if (side == BattleSide.ATTACKER) {
+            return new Decider.DecideOutcome.Decided(
+                    List.of(new Event.BattleSideAwaited(confirm.order(), BattleSide.DEFENDER)));
+        }
+
+        List<Event> events = new ArrayList<>();
+        events.add(new Event.BattleStepAdvanced(BattleStep.PLACE_COMBAT_CARDS));
+        PlayerId attacker = frame.attacker();
+        PlayerId defender = frame.defender();
+        PlanetId planet = frame.planet();
+        int areaIndex = frame.areaIndex();
         for (Unit unit : state.units().values()) {
             if (unit.controller().equals(defender) && unit.planet().equals(planet) && unit.areaIndex() == areaIndex) {
                 events.add(new Event.UnitDestroyed(defender, unit.id()));
@@ -92,7 +305,84 @@ final class BattleDecider {
             }
         }
         events.add(new Event.BattleShortCircuited(planet, areaIndex, attacker, defender));
-        return events;
+        return new Decider.DecideOutcome.Decided(
+                ExecutionDecider.returnOrderAndAdvance(state, attacker, frame.order(), planet, events));
+    }
+
+    /** Rule evaluation's result for locating the open battle frame: the frame itself, or why there isn't one. */
+    private sealed interface BattleFrameCheck {
+        record Ok(Frame.BattleFrame frame) implements BattleFrameCheck {
+        }
+
+        record Refused(Rejection rejection) implements BattleFrameCheck {
+        }
+    }
+
+    /**
+     * The shared frame lookup every battle-step command needs: a {@code Frame.BattleFrame} for
+     * exactly {@code order} sits on top of the stack (else {@code Rejection.NoBattleInProgress},
+     * {@code RuleId.BTL_BG_010}) — mirrors {@code MobilizeDecider#currentMobilizeFrame} exactly,
+     * except a battle command's legality never turns on {@code Frame.ExecutionFrame.current()}: the
+     * defender, not just the attacker, must be able to act during Step 5.
+     */
+    private static BattleFrameCheck currentBattleFrame(GameState state, OrderId order) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.BattleFrame battleFrame)
+                || !battleFrame.order().equals(order)) {
+            return new BattleFrameCheck.Refused(new Rejection.NoBattleInProgress(order, RuleId.BTL_BG_010));
+        }
+        return new BattleFrameCheck.Ok(battleFrame);
+    }
+
+    /** Rule evaluation's result for a Step-5 command: the frame and the acting side, or why it's refused. */
+    private sealed interface StepFiveCheck {
+        record Ok(Frame.BattleFrame frame, BattleSide side) implements StepFiveCheck {
+        }
+
+        record Refused(Rejection rejection) implements StepFiveCheck {
+        }
+    }
+
+    /**
+     * The shared legality every Step-5 command needs: an open {@code Frame.BattleFrame} at {@code
+     * BattleStep.ASSIGN_SUPPORT} for exactly {@code order}, {@code player} is one of its two
+     * combatants ({@code Rejection.NotABattleParticipant}), and {@code player}'s side is exactly
+     * the one {@code frame.awaiting()} currently names ({@code Rejection.NotYourTurn}, citing
+     * {@code rule}).
+     */
+    private static StepFiveCheck currentStepFive(GameState state, OrderId order, PlayerId player, RuleId rule) {
+        BattleFrameCheck check = currentBattleFrame(state, order);
+        if (check instanceof BattleFrameCheck.Refused refused) {
+            return new StepFiveCheck.Refused(refused.rejection());
+        }
+        Frame.BattleFrame frame = ((BattleFrameCheck.Ok) check).frame();
+        if (frame.step() != BattleStep.ASSIGN_SUPPORT) {
+            return new StepFiveCheck.Refused(new Rejection.WrongBattleStep(frame.step(), rule));
+        }
+        Optional<BattleSide> side = sideOf(frame, player);
+        if (side.isEmpty()) {
+            return new StepFiveCheck.Refused(new Rejection.NotABattleParticipant(player, rule));
+        }
+        if (frame.awaiting().isEmpty() || frame.awaiting().get() != side.get()) {
+            return new StepFiveCheck.Refused(new Rejection.NotYourTurn(awaitedPlayer(frame), player, rule));
+        }
+        return new StepFiveCheck.Ok(frame, side.get());
+    }
+
+    /** Which side of {@code frame} {@code player} is, if either. */
+    private static Optional<BattleSide> sideOf(Frame.BattleFrame frame, PlayerId player) {
+        if (player.equals(frame.attacker())) {
+            return Optional.of(BattleSide.ATTACKER);
+        }
+        if (player.equals(frame.defender())) {
+            return Optional.of(BattleSide.DEFENDER);
+        }
+        return Optional.empty();
+    }
+
+    /** {@code frame.awaiting()}'s side, resolved to the {@link PlayerId} who controls it. Only called once {@code awaiting} is known present. */
+    private static PlayerId awaitedPlayer(Frame.BattleFrame frame) {
+        return frame.awaiting().orElseThrow() == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
     }
 
     /** One player's Combat-card draw outcome: his post-draw hand, draw pile, discard pile, and the advanced {@link Rng}. */

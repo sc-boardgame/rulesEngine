@@ -10,6 +10,7 @@ import engine.catalog.PlanetDefId;
 import engine.catalog.ResourceType;
 import engine.catalog.UnitDefId;
 import engine.command.Command;
+import engine.query.BattleQuery;
 import engine.query.ConstructionQuery;
 import engine.query.EventCardTurnQuery;
 import engine.query.GalaxyPlacementQuery;
@@ -110,6 +111,12 @@ final class LegalCommandGenerator {
         legal.addAll(legalTransportUnits(state, player));
         legal.addAll(legalLiftBases(state, player));
         legal.addAll(legalPassMobilizeSteps(state, player));
+        legal.addAll(legalPairSkirmishes(state, player));
+        legal.addAll(legalUnpairSkirmishes(state, player));
+        legal.addAll(legalConfirmArrangements(state, player));
+        legal.addAll(legalAssignSupport(state, player));
+        legal.addAll(legalUnassignSupport(state, player));
+        legal.addAll(legalConfirmSupport(state, player));
         legal.addAll(legalDestroyUnits(state, player));
         legal.addAll(legalDestroyBases(state, player));
         legal.addAll(legalDestroyTransports(state, player));
@@ -662,6 +669,154 @@ final class LegalCommandGenerator {
             }
         }
         return legal;
+    }
+
+    /**
+     * {@code RuleId.CBT_BG_040} (M8.3, Step 4): every unpaired unit of {@code player}'s own (the
+     * open {@code Frame.BattleFrame}'s {@code attacker}, the only side who arranges front-line
+     * pairings) is tried against every unpaired unit of the defender's own — {@code BattleQuery.
+     * unpairedUnits} keeps this space at O(N×M), not the factorial full-arrangement space
+     * (docs/plans/m8-combat-core-plan.md's Finding 8), and shrinks it further as pairs are made.
+     */
+    private List<Command> legalPairSkirmishes(GameState state, PlayerId player) {
+        Optional<Frame.BattleFrame> frameOpt = openBattleFrame(state);
+        if (frameOpt.isEmpty() || !player.equals(frameOpt.get().attacker())) {
+            return List.of();
+        }
+        Frame.BattleFrame frame = frameOpt.get();
+        List<UnitId> unpairedAttacker = BattleQuery.unpairedUnits(state, frame, frame.attacker());
+        List<UnitId> unpairedDefender = BattleQuery.unpairedUnits(state, frame, frame.defender());
+
+        List<Command> legal = new ArrayList<>();
+        for (UnitId attackerUnit : unpairedAttacker) {
+            for (UnitId defenderUnit : unpairedDefender) {
+                Command candidate = new Command.PairSkirmish(player, frame.order(), attackerUnit, defenderUnit);
+                if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                    legal.add(candidate);
+                }
+            }
+        }
+        return legal;
+    }
+
+    /**
+     * {@code RuleId.CBT_BG_040} (M8.3, Step 4): every current skirmish index of the open {@code
+     * Frame.BattleFrame} is tried, for {@code player} the attacker only.
+     */
+    private List<Command> legalUnpairSkirmishes(GameState state, PlayerId player) {
+        Optional<Frame.BattleFrame> frameOpt = openBattleFrame(state);
+        if (frameOpt.isEmpty() || !player.equals(frameOpt.get().attacker())) {
+            return List.of();
+        }
+        Frame.BattleFrame frame = frameOpt.get();
+
+        List<Command> legal = new ArrayList<>();
+        for (int index = 0; index < frame.skirmishes().size(); index++) {
+            Command candidate = new Command.UnpairSkirmish(player, frame.order(), index);
+            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                legal.add(candidate);
+            }
+        }
+        return legal;
+    }
+
+    /** {@code RuleId.CBT_BG_050} (M8.3, Step 4): at most one candidate, tried for {@code player} the attacker only. */
+    private List<Command> legalConfirmArrangements(GameState state, PlayerId player) {
+        Optional<Frame.BattleFrame> frameOpt = openBattleFrame(state);
+        if (frameOpt.isEmpty() || !player.equals(frameOpt.get().attacker())) {
+            return List.of();
+        }
+        Command candidate = new Command.ConfirmArrangement(player, frameOpt.get().order());
+        return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided
+                ? List.of(candidate) : List.of();
+    }
+
+    /**
+     * {@code RuleId.CBT_BG_080}/{@code RuleId.CBT_BG_090} (M8.3, Step 5): every one of {@code
+     * player}'s own unassigned units in the contested area ({@code
+     * BattleQuery.unassignedSupportCandidates}) is tried against every current skirmish index —
+     * {@code decide} itself keeps only the combinations where {@code player} is whichever side the
+     * open {@code Frame.BattleFrame.awaiting} currently names.
+     */
+    private List<Command> legalAssignSupport(GameState state, PlayerId player) {
+        Optional<Frame.BattleFrame> frameOpt = openBattleFrame(state);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Frame.BattleFrame frame = frameOpt.get();
+        if (!player.equals(frame.attacker()) && !player.equals(frame.defender())) {
+            return List.of();
+        }
+        List<UnitId> candidates = BattleQuery.unassignedSupportCandidates(state, frame, player);
+
+        List<Command> legal = new ArrayList<>();
+        for (UnitId unit : candidates) {
+            for (int index = 0; index < frame.skirmishes().size(); index++) {
+                Command candidate = new Command.AssignSupport(player, frame.order(), unit, index);
+                if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                    legal.add(candidate);
+                }
+            }
+        }
+        return legal;
+    }
+
+    /**
+     * {@code RuleId.CBT_BG_090} (M8.3, Step 5): every one of {@code player}'s own currently
+     * supporting-assigned units is tried, in deterministic {@code (type, index)} order — {@code
+     * BattleQuery.supportingUnits} returns both sides' units, so this filters to {@code player}'s
+     * own before trying.
+     */
+    private List<Command> legalUnassignSupport(GameState state, PlayerId player) {
+        Optional<Frame.BattleFrame> frameOpt = openBattleFrame(state);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Frame.BattleFrame frame = frameOpt.get();
+        if (!player.equals(frame.attacker()) && !player.equals(frame.defender())) {
+            return List.of();
+        }
+        List<UnitId> ownSupporting = BattleQuery.supportingUnits(frame).stream()
+                .filter(id -> {
+                    Unit unit = state.units().get(id);
+                    return unit != null && unit.controller().equals(player);
+                })
+                .sorted(Comparator.comparing((UnitId id) -> id.type().key()).thenComparingInt(UnitId::index))
+                .toList();
+
+        List<Command> legal = new ArrayList<>();
+        for (UnitId unit : ownSupporting) {
+            Command candidate = new Command.UnassignSupport(player, frame.order(), unit);
+            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                legal.add(candidate);
+            }
+        }
+        return legal;
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_060}/{@code RuleId.CBT_BG_070} (M8.3, Step 5): at most one candidate,
+     * tried for {@code player} as either side — {@code decide} keeps only whichever side {@code
+     * Frame.BattleFrame.awaiting} currently names.
+     */
+    private List<Command> legalConfirmSupport(GameState state, PlayerId player) {
+        Optional<Frame.BattleFrame> frameOpt = openBattleFrame(state);
+        if (frameOpt.isEmpty()
+                || (!player.equals(frameOpt.get().attacker()) && !player.equals(frameOpt.get().defender()))) {
+            return List.of();
+        }
+        Command candidate = new Command.ConfirmSupport(player, frameOpt.get().order());
+        return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided
+                ? List.of(candidate) : List.of();
+    }
+
+    /** The open {@code Frame.BattleFrame}, if any — independent of {@code player}, since either combatant may act on it (M8.3). */
+    private Optional<Frame.BattleFrame> openBattleFrame(GameState state) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.BattleFrame battleFrame)) {
+            return Optional.empty();
+        }
+        return Optional.of(battleFrame);
     }
 
     /** The open {@code Frame.MobilizeFrame} belonging to {@code player}, if any. */

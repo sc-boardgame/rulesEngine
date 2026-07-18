@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import engine.catalog.UnitDefId;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -121,6 +122,39 @@ class GameStateSerializationTest {
 
         assertNotSame(original, restored);
         assertEquals(original, restored);
+    }
+
+    /**
+     * {@code Skirmish.supportingUnits}/{@code Frame.BattleFrame.awaiting} (M8.3): a populated
+     * support assignment and a present awaited side both round-trip too — the M8.2 fixture
+     * ({@link #twoPlayerExecutionPhaseWithABattleFrameOpenRoundTripsThroughSerialization}) only
+     * ever exercised both fields empty.
+     */
+    @Test
+    void battleFrameAtStepFiveWithASupportAssignmentRoundTripsThroughSerialization() {
+        UnitId attackerUnit = new UnitId(new UnitDefId("zerg_zergling"), 0);
+        UnitId supportingUnit = new UnitId(new UnitDefId("zerg_zergling"), 1);
+        UnitId defenderUnit = new UnitId(new UnitDefId("terran_marine"), 0);
+        PlayerId attacker = new PlayerId("attacker");
+        PlayerId defender = new PlayerId("defender");
+        OrderId order = new OrderId(attacker, OrderType.MOBILIZE, false, 0);
+        Skirmish skirmish = new Skirmish(attackerUnit, defenderUnit, HashTreePSet.singleton(supportingUnit));
+        GameState original = new GameStateBuilder()
+                .firstPlayer(attacker)
+                .turnOrder(attacker, defender)
+                .planet(new PlanetId("abaddon"), 2)
+                .stack(new Frame.BattleFrame(
+                        BattleStep.ASSIGN_SUPPORT, java.util.Optional.of(BattleSide.DEFENDER), order,
+                        new PlanetId("abaddon"), 0, attacker, defender, TreePVector.singleton(skirmish)))
+                .build();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        Frame.BattleFrame frame = (Frame.BattleFrame) restored.flow().stack().get(0);
+        assertEquals(java.util.Optional.of(BattleSide.DEFENDER), frame.awaiting());
+        assertEquals(HashTreePSet.singleton(supportingUnit), frame.skirmishes().get(0).supportingUnits());
     }
 
     /** {@code Frame.SetupFrame.pendingBaseDecision} (M6.5): a present {@code Optional} round-trips too. */

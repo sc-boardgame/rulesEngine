@@ -1534,6 +1534,25 @@ class DeciderTest {
         assertEquals(List.of(new Event.UnitDestroyed(GameStateFixtures.KERRIGAN, zergling)), decided.events());
     }
 
+    /**
+     * {@code RuleId.UNIT_BG_070}'s "except during a battle" clause (M8.3, docs/plans/
+     * m8-combat-core-plan.md): once a {@code Frame.BattleFrame} is left genuinely open across
+     * separate commands (M8.3's own Steps 4–5), voluntary destruction is refused outright while
+     * one sits anywhere on the stack — newly reachable now that a battle survives past the single
+     * {@code decide} call that used to open and short-circuit it (M8.2).
+     */
+    @Test
+    void destroyUnitIsRefusedWhileABattleFrameIsOpen() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        UnitId zergling = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
+
+        DecideOutcome outcome = Decider.decide(
+                state, CatalogFixtures.m1Stub(), new Command.DestroyUnit(GameStateFixtures.KERRIGAN, zergling));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.CannotDestroyDuringBattle(RuleId.UNIT_BG_070), refused.rejection());
+    }
+
     /** {@code RuleId.UNIT_BG_070}: destroying a unit controlled by someone else is refused. */
     @Test
     void destroyUnitNotControlledByThePlayerIsRefused() {
