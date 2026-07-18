@@ -2446,6 +2446,16 @@
       "componentCount": 3
     },
     {
+      "id": "protoss_archon",
+      "race": "PROTOSS",
+      "printedName": "Archon",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "componentCount": 3
+    },
+    {
       "id": "protoss_carrier",
       "race": "PROTOSS",
       "printedName": "Carrier",

@@ -61,6 +61,7 @@ public final class CatalogFixtures {
     public static final UnitDefId PROTOSS_SCOUT = new UnitDefId("protoss_scout");
     public static final UnitDefId PROTOSS_ARBITER = new UnitDefId("protoss_arbiter");
     public static final UnitDefId PROTOSS_CARRIER = new UnitDefId("protoss_carrier");
+    public static final UnitDefId PROTOSS_ARCHON = new UnitDefId("protoss_archon");
 
     // -- Zerg buildings --
     public static final BuildingDefId ZERG_SPAWNING_POOL_1 = new BuildingDefId("zerg_spawning_pool_1");
@@ -206,7 +207,8 @@ public final class CatalogFixtures {
                 Map.entry(PROTOSS_REAVER, new UnitDef(PROTOSS_REAVER, Race.PROTOSS, "Reaver", new Cost(2, 2), 3)),
                 Map.entry(PROTOSS_SCOUT, new UnitDef(PROTOSS_SCOUT, Race.PROTOSS, "Scout", new Cost(2, 2), 3)),
                 Map.entry(PROTOSS_ARBITER, new UnitDef(PROTOSS_ARBITER, Race.PROTOSS, "Arbiter", new Cost(0, 2), 3)),
-                Map.entry(PROTOSS_CARRIER, new UnitDef(PROTOSS_CARRIER, Race.PROTOSS, "Carrier", new Cost(3, 2), 3))
+                Map.entry(PROTOSS_CARRIER, new UnitDef(PROTOSS_CARRIER, Race.PROTOSS, "Carrier", new Cost(3, 2), 3)),
+                Map.entry(PROTOSS_ARCHON, new UnitDef(PROTOSS_ARCHON, Race.PROTOSS, "Archon", new Cost(0, 1), 3))
         );
     }
 
