@@ -1118,7 +1118,7 @@ class EngineTest {
                     state.transports().keySet().stream().filter(id -> id.owner().equals(player)).count();
             assertEquals(1, transportCount, "each player ends with exactly one starting transport");
             assertEquals(
-                    CatalogFixtures.m1Stub().startingWorkers().get(p.faction().race()),
+                    CatalogFixtures.m1Stub().startingWorkers().get(p.faction()),
                     p.workerPool().available());
             assertEquals(CatalogFixtures.m1Stub().combatCardHandLimit().get(p.faction().race()), p.hand().size());
             long technologyCardCount = CatalogFixtures.m1Stub().factionCardPool().get(p.faction()).stream()

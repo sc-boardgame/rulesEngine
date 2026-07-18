@@ -36,7 +36,7 @@ import java.util.Map;
 public final class CatalogExporter {
 
     /** Manually bumped whenever the exported shape changes — see the golden-file drift test. */
-    public static final int CATALOG_SCHEMA_VERSION = 14;
+    public static final int CATALOG_SCHEMA_VERSION = 15;
 
     private static final Path DEFAULT_OUTPUT_PATH =
             Paths.get("build", "generated", "catalog", "catalog.json");

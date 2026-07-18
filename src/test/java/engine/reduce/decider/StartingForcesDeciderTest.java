@@ -80,7 +80,7 @@ class StartingForcesDeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(
-                state, CATALOG, new Command.PlaceStartingForces(PLAYER_1, List.of(0, 0), new RouteId(0)));
+                state, CATALOG, new Command.PlaceStartingForces(PLAYER_1, List.of(0, 0, 0, 1, 1), new RouteId(0)));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
@@ -88,8 +88,11 @@ class StartingForcesDeciderTest {
                         PLAYER_1, ABADDON,
                         Map.of(
                                 new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), 0,
-                                new UnitId(CatalogFixtures.ZERG_ZERGLING, 1), 0),
-                        new TransportId(PLAYER_1, 0), new RouteId(0), 5)),
+                                new UnitId(CatalogFixtures.ZERG_ZERGLING, 1), 0,
+                                new UnitId(CatalogFixtures.ZERG_ZERGLING, 2), 0,
+                                new UnitId(CatalogFixtures.ZERG_ZERGLING, 3), 1,
+                                new UnitId(CatalogFixtures.ZERG_HYDRALISK, 0), 1),
+                        new TransportId(PLAYER_1, 0), new RouteId(0), 8)),
                 decided.events());
     }
 
@@ -166,7 +169,7 @@ class StartingForcesDeciderTest {
                 state, CATALOG, new Command.PlaceStartingForces(PLAYER_1, List.of(0), new RouteId(0)));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
-        assertEquals(new Rejection.StartingUnitCountMismatch(2, 1, RuleId.GAL_BG_140), refused.rejection());
+        assertEquals(new Rejection.StartingUnitCountMismatch(5, 1, RuleId.GAL_BG_140), refused.rejection());
     }
 
     @Test
@@ -184,7 +187,7 @@ class StartingForcesDeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(
-                state, CATALOG, new Command.PlaceStartingForces(PLAYER_1, List.of(0, 5), new RouteId(0)));
+                state, CATALOG, new Command.PlaceStartingForces(PLAYER_1, List.of(0, 0, 0, 0, 5), new RouteId(0)));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.AreaIndexOutOfRange(ABADDON, 5, RuleId.GAL_BG_160), refused.rejection());
@@ -210,7 +213,7 @@ class StartingForcesDeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(
-                state, CATALOG, new Command.PlaceStartingForces(PLAYER_1, List.of(0, 0), new RouteId(0)));
+                state, CATALOG, new Command.PlaceStartingForces(PLAYER_1, List.of(0, 0, 0, 0, 0), new RouteId(0)));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.AreaUnitLimitExceeded(TORUS, 0, 2, RuleId.GAL_BG_160), refused.rejection());
@@ -232,7 +235,7 @@ class StartingForcesDeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(
-                state, CATALOG, new Command.PlaceStartingForces(PLAYER_1, List.of(0, 0), new RouteId(0)));
+                state, CATALOG, new Command.PlaceStartingForces(PLAYER_1, List.of(0, 0, 0, 1, 1), new RouteId(0)));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.RouteNotConnected(new RouteId(0), RuleId.GAL_BG_140), refused.rejection());

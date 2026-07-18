@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 14,
+  "schemaVersion": 15,
   "cards": [
     {
       "kind": "CombatCard",
@@ -4495,40 +4495,52 @@
       "id": "ALDARIS",
       "value": [
         "protoss_zealot",
-        "protoss_zealot"
+        "protoss_zealot",
+        "protoss_dragoon"
       ]
     },
     {
       "id": "KERRIGAN",
       "value": [
         "zerg_zergling",
-        "zerg_zergling"
+        "zerg_zergling",
+        "zerg_zergling",
+        "zerg_hydralisk",
+        "zerg_hydralisk"
       ]
     },
     {
       "id": "MENGSK",
       "value": [
         "terran_marine",
-        "terran_marine"
+        "terran_marine",
+        "terran_firebat",
+        "terran_ghost"
       ]
     },
     {
       "id": "OVERMIND",
       "value": [
         "zerg_zergling",
-        "zerg_zergling"
+        "zerg_zergling",
+        "zerg_zergling",
+        "zerg_zergling",
+        "zerg_hydralisk"
       ]
     },
     {
       "id": "RAYNOR",
       "value": [
         "terran_marine",
-        "terran_marine"
+        "terran_marine",
+        "terran_firebat",
+        "terran_vulture"
       ]
     },
     {
       "id": "TASSADAR",
       "value": [
+        "protoss_zealot",
         "protoss_zealot",
         "protoss_zealot"
       ]
@@ -4536,16 +4548,54 @@
   ],
   "startingWorkers": [
     {
-      "id": "PROTOSS",
-      "value": 5
+      "id": "ALDARIS",
+      "value": 7
     },
     {
-      "id": "TERRAN",
-      "value": 5
+      "id": "KERRIGAN",
+      "value": 7
     },
     {
-      "id": "ZERG",
-      "value": 5
+      "id": "MENGSK",
+      "value": 8
+    },
+    {
+      "id": "OVERMIND",
+      "value": 8
+    },
+    {
+      "id": "RAYNOR",
+      "value": 8
+    },
+    {
+      "id": "TASSADAR",
+      "value": 8
+    }
+  ],
+  "startingTransports": [
+    {
+      "id": "ALDARIS",
+      "value": 1
+    },
+    {
+      "id": "KERRIGAN",
+      "value": 1
+    },
+    {
+      "id": "MENGSK",
+      "value": 1
+    },
+    {
+      "id": "OVERMIND",
+      "value": 1
+    },
+    {
+      "id": "RAYNOR",
+      "value": 1
+    },
+    {
+      "id": "TASSADAR",
+      "value": 1
     }
   ],
   "eventDeckRemovalCounts": [

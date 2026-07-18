@@ -25,10 +25,10 @@ import org.pcollections.TreePVector;
  * physical game's galaxy tiles supply, transcribed from the user's own source material.
  * {@link #eventDeckRemovalCounts()} (M6.1) is real rules text too ({@code SET-BG-060}'s printed
  * 2–5-player table), not placeholder content — it's already fully specified in {@code
- * docs/rules.md}, unlike component data such as a faction's printed starting units/workers.
- * {@link #factionCardPool()}/{@link #startingUnits()}/{@link #startingWorkers()} and every
- * Combat/Technology/Event card's content remain illustrative stub content pending M9/M6.10's real
- * Faction Sheet and card data.
+ * docs/rules.md}. {@link #factionCardPool()}, {@link #startingUnits()}/{@link #startingWorkers()}/
+ * {@link #startingTransports()} (M6.10, {@code docs/data/factions.ods}), and every Combat/
+ * Technology/Event card's content are real component data too, transcribed from the user's own
+ * source material rather than researched from memory.
  */
 public final class CatalogFixtures {
 
@@ -155,6 +155,7 @@ public final class CatalogFixtures {
                 factionCardPool(),
                 startingUnits(),
                 startingWorkers(),
+                startingTransports(),
                 eventDeckRemovalCounts()
         );
     }
@@ -547,31 +548,58 @@ public final class CatalogFixtures {
     }
 
     /**
-     * {@code GAL-BG-140}'s per-faction starting-unit roster — real component data (each faction's
-     * Faction Sheet), stub content (two illustrative race-appropriate units) pending M6.10.
+     * {@code GAL-BG-140}'s per-faction starting-unit roster — real component data (M6.10, {@code
+     * docs/data/factions.ods}), transcribed from each faction's own Faction Sheet.
      */
     private static Map<Faction, PVector<UnitDefId>> startingUnits() {
         return Map.of(
-                Faction.OVERMIND, TreePVector.from(List.of(ZERG_ZERGLING, ZERG_ZERGLING)),
-                Faction.KERRIGAN, TreePVector.from(List.of(ZERG_ZERGLING, ZERG_ZERGLING)),
-                Faction.RAYNOR, TreePVector.from(List.of(TERRAN_MARINE, TERRAN_MARINE)),
-                Faction.MENGSK, TreePVector.from(List.of(TERRAN_MARINE, TERRAN_MARINE)),
-                Faction.TASSADAR, TreePVector.from(List.of(PROTOSS_ZEALOT, PROTOSS_ZEALOT)),
-                Faction.ALDARIS, TreePVector.from(List.of(PROTOSS_ZEALOT, PROTOSS_ZEALOT))
+                Faction.OVERMIND, TreePVector.from(List.of(
+                        ZERG_ZERGLING, ZERG_ZERGLING, ZERG_ZERGLING, ZERG_ZERGLING, ZERG_HYDRALISK)),
+                Faction.KERRIGAN, TreePVector.from(List.of(
+                        ZERG_ZERGLING, ZERG_ZERGLING, ZERG_ZERGLING, ZERG_HYDRALISK, ZERG_HYDRALISK)),
+                Faction.RAYNOR, TreePVector.from(List.of(
+                        TERRAN_MARINE, TERRAN_MARINE, TERRAN_FIREBAT, TERRAN_VULTURE)),
+                Faction.MENGSK, TreePVector.from(List.of(
+                        TERRAN_MARINE, TERRAN_MARINE, TERRAN_FIREBAT, TERRAN_GHOST)),
+                Faction.TASSADAR, TreePVector.from(List.of(
+                        PROTOSS_ZEALOT, PROTOSS_ZEALOT, PROTOSS_ZEALOT)),
+                Faction.ALDARIS, TreePVector.from(List.of(
+                        PROTOSS_ZEALOT, PROTOSS_ZEALOT, PROTOSS_DRAGOON))
         );
     }
 
     /**
-     * {@code GAL-BG-150}'s per-race starting Worker Pool count — real component data (each
-     * faction's Faction Sheet), stub content (a single placeholder count for every race) pending
-     * M6.10 (which may reveal a genuine per-{@link Faction}, not just per-{@link Race}, split —
-     * flagged in {@link Catalog}'s own Javadoc, not assumed here).
+     * {@code GAL-BG-150}'s starting Worker Pool count — real component data (M6.10, {@code
+     * docs/data/factions.ods}), genuinely per-{@link Faction} (Aldaris 7 vs Tassadar 8, both
+     * {@link Race#PROTOSS}; Overmind 8 vs Kerrigan 7, both {@link Race#ZERG}), per {@link Catalog}'s
+     * own Javadoc.
      */
-    private static Map<Race, Integer> startingWorkers() {
+    private static Map<Faction, Integer> startingWorkers() {
         return Map.of(
-                Race.ZERG, 5,
-                Race.TERRAN, 5,
-                Race.PROTOSS, 5
+                Faction.OVERMIND, 8,
+                Faction.KERRIGAN, 7,
+                Faction.RAYNOR, 8,
+                Faction.MENGSK, 8,
+                Faction.TASSADAR, 8,
+                Faction.ALDARIS, 7
+        );
+    }
+
+    /**
+     * {@code GAL-BG-140}/{@code GAL-BW-145}'s "single starting transport" — real per-faction Setup
+     * data (M6.10, {@code docs/data/factions.ods}) even though every faction prints the same value:
+     * {@code Command.PlaceStartingForces}'s single bare {@code transportRoute} field already
+     * enforces "exactly one" structurally, so nothing reads this dynamically today, but it is still
+     * real printed data worth capturing rather than an unrecorded assumption.
+     */
+    private static Map<Faction, Integer> startingTransports() {
+        return Map.of(
+                Faction.OVERMIND, 1,
+                Faction.KERRIGAN, 1,
+                Faction.RAYNOR, 1,
+                Faction.MENGSK, 1,
+                Faction.TASSADAR, 1,
+                Faction.ALDARIS, 1
         );
     }
 

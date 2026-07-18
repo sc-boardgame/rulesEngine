@@ -119,7 +119,7 @@ class RegroupingDeciderTest {
         return new Catalog(
                 Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(),
                 Map.of(), defs, TreePVector.empty(), Map.of(), Map.of(), 4,
-                Map.of(), Map.of(), Map.of(), Map.of());
+                Map.of(), Map.of(), Map.of(), Map.of(), Map.of());
     }
 
     /**

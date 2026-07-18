@@ -657,7 +657,7 @@ final class SetupDecider {
             unitAreas.put(new UnitId(type, index), command.unitAreaIndexes().get(i));
         }
         TransportId transportId = new TransportId(command.player(), nextTransportIndex(state, command.player()));
-        int workersGranted = catalog.startingWorkers().get(player.faction().race());
+        int workersGranted = catalog.startingWorkers().get(player.faction());
 
         return new Decider.DecideOutcome.Decided(List.of(new Event.StartingForcesPlaced(
                 command.player(), planet, unitAreas, transportId, command.transportRoute(), workersGranted)));

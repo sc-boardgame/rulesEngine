@@ -41,14 +41,21 @@ import org.pcollections.PVector;
  * from a hardcoded constant before this field existed, a standing violation of "apply is a
  * mechanical fold" this milestone closes.
  *
- * <p>{@code factionCardPool}/{@code startingUnits}/{@code startingWorkers}/
- * {@code eventDeckRemovalCounts} are M6.1's Setup-facing additions ({@code
- * docs/plans/m6-setup-galaxy-plan.md}), interim placeholder content until M6.10's real data lands:
- * {@code factionCardPool} is each {@link Faction}'s full Combat+Technology card pool ({@code
- * SET-BG-090} partitions this by {@link CardDef}'s sealed type at split time); {@code
- * startingUnits} is {@code GAL-BG-140}'s per-faction starting unit roster; {@code startingWorkers}
- * is {@code GAL-BG-150}'s per-race starting worker count (kept {@link Race}-scoped like {@link
- * WorkerDef} unless M6.10's real data shows a genuine per-{@link Faction} difference);
+ * <p>{@code factionCardPool}/{@code startingUnits}/{@code startingWorkers}/{@code
+ * startingTransports}/{@code eventDeckRemovalCounts} are M6.1's Setup-facing additions ({@code
+ * docs/plans/m6-setup-galaxy-plan.md}): {@code factionCardPool} is each {@link Faction}'s full
+ * Combat+Technology card pool ({@code SET-BG-090} partitions this by {@link CardDef}'s sealed type
+ * at split time); {@code startingUnits} is {@code GAL-BG-140}'s per-faction starting unit roster;
+ * {@code startingWorkers} is {@code GAL-BG-150}'s starting Worker Pool count — M6.10's real Faction
+ * Sheet data confirmed the genuine per-{@link Faction} split M6.1's own javadoc had flagged as a
+ * possibility rather than assumed (e.g. Aldaris 7 vs Tassadar 8, both {@link Race#PROTOSS}), so
+ * this is keyed by {@link Faction}, not {@link Race}, unlike {@link WorkerDef}'s printed cost;
+ * {@code startingTransports} is {@code GAL-BG-140}/{@code GAL-BW-145}'s "single starting transport"
+ * — every faction prints exactly one, and nothing branches on a value other than 1 today (the
+ * command shape itself, one bare {@code transportRoute} field, already enforces "exactly one"
+ * structurally), but it is still real per-faction Setup data, so it is captured here rather than
+ * left as an uncaptured constant, the same "storing the printed data is cleaner than a hardcoded
+ * literal even before it's load-bearing" call {@code eventDeckRemovalCounts} already made;
  * {@code eventDeckRemovalCounts} is {@code SET-BG-060}'s player-count → cards-removed-per-stage
  * table. {@code Catalog.leaders()} — the M4.5–M6 stand-in resolving a {@code PlayerId} to its
  * {@link Faction} — is retired now that {@code engine.state.Player} carries its own {@code
@@ -73,7 +80,8 @@ public record Catalog(
         int ordersPerRound,
         Map<Faction, PVector<CardId>> factionCardPool,
         Map<Faction, PVector<UnitDefId>> startingUnits,
-        Map<Race, Integer> startingWorkers,
+        Map<Faction, Integer> startingWorkers,
+        Map<Faction, Integer> startingTransports,
         Map<Integer, Integer> eventDeckRemovalCounts
 ) {
 }
