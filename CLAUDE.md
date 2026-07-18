@@ -44,7 +44,7 @@ doc for everything else. If a standalone fix happened between milestones, fold i
 milestone's own bullet (or the next one's) in one sentence — its full account goes in the plan
 doc's own "Standalone fixes" section, not inline here.
 
-**M0–M5 done. M6.1–M6.10 done. M7.1–M7.3 done. M8.1–M8.2 done. M8.3–M8.7 not yet started.**
+**M0–M5 done. M6.1–M6.10 done. M7.1–M7.3 done. M8.1–M8.3 done. M8.4–M8.7 not yet started.**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
@@ -161,6 +161,22 @@ doc's own "Standalone fixes" section, not inline here.
   BattleShortCircuited` is due for deletion at M8.6, same as its predecessor. `./gradlew verify`
   is clean (520 tests); rule coverage is 147 implemented/tested (up from 142). Full detail:
   `docs/plans/m8-combat-core-plan.md`'s M8.2 "As implemented" note.
+- **M8.3** — Steps 4–5: skirmish formation and support assignment, the first battle steps genuinely
+  left open across separate commands (`Frame.BattleFrame`'s own M8.2 Javadoc had already flagged this
+  as the point it stops being "never left open"). Six new commands: `Command.PairSkirmish`/
+  `UnpairSkirmish`/`ConfirmArrangement` (Step 4, attacker-only, freely revisable until confirmed
+  maximal — `CBT-BG-050`) and `Command.AssignSupport`/`UnassignSupport`/`ConfirmSupport` (Step 5,
+  attacker then defender via a new `Event.BattleSideAwaited`). New `engine.query.BattleQuery` and
+  `Skirmish.supportingUnits: PSet<UnitId>`. Because a battle can no longer close within one `decide`
+  call, `MobilizeDecider.decidePassMobilizeStep` stopped folding the order-return/turn-advance tail
+  in when a battle begins — the order stays in progress until `BattleDecider.decideConfirmSupport`'s
+  own tail closes it out, which is also where M8.2's temporary short-circuit now fires (moved forward
+  from immediately after Step 3 to immediately after Step 5; still due for wholesale deletion at
+  M8.6). A standalone fix landed alongside M8.3 itself, not deferred: `UNIT-BG-070`'s "except during a
+  battle" clause — vacuously true through M8.2, since no `Frame.BattleFrame` was ever left open across
+  commands until now — is enforced for the first time (`Rejection.CannotDestroyDuringBattle`).
+  `./gradlew verify` is clean (559 tests); rule coverage is 155 implemented/tested (up from 147).
+  Full detail: `docs/plans/m8-combat-core-plan.md`'s M8.3 "As implemented" note.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

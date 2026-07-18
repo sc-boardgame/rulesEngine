@@ -585,6 +585,75 @@ through the documented short-circuit.
 **Exit:** an attacker can freely pair, unpair, re-pair and confirm; both players assign support in
 the right order; every unit in the contested area ends up either front-line or supporting.
 
+**As implemented:**
+
+- Six new commands landed exactly as planned: `Command.PairSkirmish`/`UnpairSkirmish`/
+  `ConfirmArrangement` (Step 4, attacker-only) and `Command.AssignSupport`/`UnassignSupport`/
+  `ConfirmSupport` (Step 5, attacker-then-defender). `Skirmish` gained `supportingUnits: PSet<UnitId>`
+  (a flat set rather than split by side — the only rule that ever needs to know which side a
+  supporting unit belongs to, `CBT-BG-080`'s "the *friendly* front-line unit", is answerable at read
+  time by comparing controllers, and Assist's eventual both-sides-support case, M9, needs exactly
+  this unsplit shape). New `engine.query.BattleQuery`: `unitsInContestedArea`, `frontLineUnits`,
+  `supportingUnits`, `unpairedUnits`, `arrangementComplete` (`CBT-BG-050`), `unassignedSupportCandidates`,
+  `supportAssignmentComplete` (`CBT-BG-070`), and `skirmishIndexOfSupportingUnit` (the fact `decide`
+  resolves before authoring `Event.SupportUnassigned`, so `Applier` never searches for it itself —
+  docs/architecture.md §3.1). New `BattleDecider`/`BattleApplier` method pairs mirror the rest of the
+  house style; `Frame.BattleFrame.awaiting` (present but always empty through M8.2) becomes real via
+  a new `Event.BattleSideAwaited`, kept deliberately separate from `Event.BattleStepAdvanced` since it
+  has a second, step-change-independent producer (the attacker's own `ConfirmSupport`, which flips
+  `awaiting` without advancing the step at all) — CLAUDE.md's event-granularity convention's own
+  "split on real evidence of a second producer" test.
+- **The M8.2 short-circuit moved forward, and `Command.PassMobilizeStep` had to change with it.**
+  `Frame.BattleFrame`'s own Javadoc had already flagged this: M8.2 kept the frame "never left
+  genuinely open across commands" only *for now*; M8.3 is what makes it genuinely open. Once Steps
+  4–5 have real commands, `MobilizeDecider.decidePassMobilizeStep` can no longer fold the ordinary
+  order-return/turn-advance tail in in the same `decide` call that starts a battle — the order stays
+  in progress until the battle itself concludes. `BattleDecider.battleInitEvents` now stops at the
+  `BattleStepAdvanced(ESTABLISH_SKIRMISHES)` advance; `decidePassMobilizeStep` returns that list
+  as-is instead of wrapping it in `ExecutionDecider.returnOrderAndAdvance` whenever it's non-empty.
+  M8.2's own temporary short-circuit (`Event.BattleShortCircuited`, still explicitly marked for
+  wholesale deletion at M8.6) now fires from `BattleDecider.decideConfirmSupport` instead, the instant
+  the defender's own confirmation closes Step 5 and opens the still-content-free `PLACE_COMBAT_CARDS`
+  — and that same call site is now the one that folds in the deferred order-return/turn-advance tail,
+  reusing `ExecutionDecider.returnOrderAndAdvance` exactly as `decidePassMobilizeStep` used to.
+- **A standalone fix landed alongside M8.3 itself, not deferred:** `UNIT-BG-070`'s own "except during
+  a battle" clause. `Command.DestroyUnit`'s Javadoc had documented this as a deliberate, harmless gap
+  since M8.2 — harmless because a `Frame.BattleFrame` was never left open across separate commands, so
+  "except during a battle" was vacuously true. M8.3 is exactly the change that makes it newly
+  reachable (a player could otherwise destroy a unit mid-arrangement, e.g. one already referenced by a
+  `Skirmish`, corrupting the frame), so `Decider#destroyPrecondition` now refuses `DestroyUnit`/
+  `DestroyBase`/`DestroyTransport` outright (`Rejection.CannotDestroyDuringBattle`) whenever any
+  `Frame.BattleFrame` sits anywhere on the stack.
+- `CBT-BG-100`'s vacuous satisfaction turned out to be *provably* vacuous, not just unenforced:
+  `CBT-BG-050` always leaves at most one side with leftover units (equal front-line counts leave
+  neither side any), so the "both sides have supporting units" case CBT-BG-100 calls abnormal can
+  never arise from these commands at all without Assist (M9). Nothing needed to special-case it;
+  `BattleDeciderTest` documents this reasoning directly on the test that exercises the shape.
+- **View redaction:** `RedactedEvent.SkirmishPaired`/`SkirmishUnpaired`/`BattleSideAwaited`/
+  `SupportAssigned`/`SupportUnassigned` are all fully public — front-line pairings and support
+  assignments are open, physical acts at the table, the same treatment every other M7/M8.2 board
+  event already gets. No hidden information exists yet at Steps 4–5; the first genuinely hidden
+  battle fact is Step 6's face-down cards (M8.4).
+- `LegalCommandGenerator` gained six new candidate generators. `legalPairSkirmishes` tries every
+  unpaired-attacker × unpaired-defender pair (`BattleQuery.unpairedUnits`, kept to O(N×M) per
+  Finding 8, shrinking further as pairs are made — never the factorial full-arrangement space);
+  `legalAssignSupport` similarly tries every one of the awaited side's own unassigned candidates ×
+  every skirmish index. `legalConfirmArrangement`/`legalConfirmSupport` each try at most one
+  candidate, exactly like `legalPassBuildStep`.
+- Test coverage: `BattleDeciderTest` gained 22 new decide-level tests (one accept path and every
+  distinct reject path per rule ID, per CLAUDE.md's standing convention), `BattleApplierTest` gained
+  5 new fold tests, `EventRedactorTest` gained 5 new redaction tests, `DeciderTest` gained the
+  `CannotDestroyDuringBattle` test, `EngineTest` gained two `legalCommands` integration tests driving
+  the full incremental pair/confirm and assign/confirm cycles through the real facade (proving the
+  offered-candidate set shrinks exactly as units get paired/assigned, and that `awaiting` genuinely
+  gates who's offered what), plus a new serialization round-trip for a populated `Skirmish.
+  supportingUnits`/`Frame.BattleFrame.awaiting`. `MobilizeDeciderTest`'s two former exact-event-list
+  battle tests were reshaped: one now asserts the trimmed Steps 1–4 event list with no trailing tail,
+  the other walks a full battle from `Command.PassMobilizeStep` through Steps 4–5's real commands to
+  exercise the relocated short-circuit and its deferred tail end to end. `./gradlew verify` is clean
+  (559 tests); rule coverage is 155 implemented/tested (up from 147) — `BTL-BG-050`, `BTL-BG-060`,
+  `CBT-BG-040`, `CBT-BG-050`, `CBT-BG-060`, `CBT-BG-070`, `CBT-BG-090`, `CBT-BG-100`.
+
 ### M8.4 — Step 6: face-down card placement
 
 **Goal:** `BTL-BG-070`/`080`/`120` and `CBT-BG-110`…`130` — cards enter skirmishes, and nobody can
