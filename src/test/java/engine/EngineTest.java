@@ -380,6 +380,171 @@ class EngineTest {
     }
 
     /**
+     * {@code RuleId.MOB_BG_060} ({@code CORE-BG-020}'s "no alliance" rule), a three-faction extension of {@link
+     * #aMobilizeOrderThatEntersAnEnemyAreaResolvesTheBattleStubThroughTheEngineFacade}: on the real
+     * base-game Helios (four areas), Kerrigan's second zergling leaves her home area (0) and enters
+     * Raynor's area (1) alone — Tassadar's zealot sits untouched in a third area (3) of the very
+     * same planet the whole time. Closing Move Units resolves the battle stub against Raynor only;
+     * Tassadar's unit, on a completely different planet from the battle, must survive, and the turn
+     * must hand off to Raynor next (the seat immediately after Kerrigan in turn order that still has
+     * an order left), proving the battle-stub's defender lookup ({@code
+     * ConstructionQuery.otherControllerInArea}) never reaches past the one actually-engaged area
+     * into a third player's holdings elsewhere on the board. Raynor keeps a base on Tarsonis
+     * (mirroring the two-player version above) so losing his one marine here doesn't also trigger
+     * {@code RuleId.WIN_BG_080}'s Elimination Victory cascade, which would otherwise force the
+     * turn straight past him to Tassadar instead of the plain hand-off this test is about.
+     */
+    @Test
+    void aThreePlayerBattleStubOnlyDestroysTheEngagedDefenderNotAThirdPlayerElsewhereOnThePlanet() {
+        PlayerId kerrigan = GameStateFixtures.KERRIGAN;
+        PlayerId raynor = GameStateFixtures.RAYNOR;
+        PlayerId tassadar = GameStateFixtures.TASSADAR;
+        PlanetId helios = new PlanetId(CatalogFixtures.HELIOS.name());
+        PlanetId tarsonis = GameStateFixtures.TARSONIS;
+        PlanetId vyctorV = new PlanetId(CatalogFixtures.VYCTOR_V.name());
+        OrderId kerriganOrder = new OrderId(kerrigan, OrderType.MOBILIZE, false, 0);
+        OrderId raynorOrder = new OrderId(raynor, OrderType.MOBILIZE, false, 0);
+        OrderId tassadarOrder = new OrderId(tassadar, OrderType.MOBILIZE, false, 0);
+        UnitId zerglingHome = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId zerglingAttacker = new UnitId(CatalogFixtures.ZERG_ZERGLING, 1);
+        UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId zealot = new UnitId(CatalogFixtures.PROTOSS_ZEALOT, 0);
+        Player kerriganPlayer = new Player(
+                kerrigan, GameStateFixtures.factionOf(kerrigan), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+        Player raynorPlayer = new Player(
+                raynor, GameStateFixtures.factionOf(raynor), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+        Player tassadarPlayer = new Player(
+                tassadar, GameStateFixtures.factionOf(tassadar), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(kerrigan)
+                .turnOrder(kerrigan, raynor, tassadar)
+                .player(kerriganPlayer)
+                .player(raynorPlayer)
+                .player(tassadarPlayer)
+                .planet(helios, 4)
+                .planet(tarsonis, 3)
+                .planet(vyctorV, 2)
+                .unit(zerglingHome, kerrigan, helios, 0)
+                .unit(zerglingAttacker, kerrigan, helios, 0)
+                .unit(marine, raynor, helios, 1)
+                .unit(zealot, tassadar, helios, 3)
+                .base(new BaseId(raynor, 0), tarsonis, 0)
+                .stack(
+                        new Frame.MobilizeFrame(kerriganOrder, helios),
+                        new Frame.ExecutionFrame(kerrigan, Optional.of(kerriganOrder)))
+                .order(kerriganOrder, helios)
+                .order(raynorOrder, tarsonis)
+                .order(tassadarOrder, vyctorV)
+                .build();
+
+        GameState afterMove = reduced(engine.reduce(
+                state, new Command.MoveUnit(kerrigan, kerriganOrder, zerglingAttacker, 1)));
+        GameState afterPass = reduced(engine.reduce(
+                afterMove, new Command.PassMobilizeStep(kerrigan, kerriganOrder)));
+
+        assertFalse(afterPass.units().containsKey(marine), "Raynor's marine, the engaged defender, is destroyed");
+        assertEquals(helios, afterPass.units().get(zealot).planet(), "Tassadar's zealot is never touched");
+        assertEquals(3, afterPass.units().get(zealot).areaIndex());
+        assertEquals(0, afterPass.units().get(zerglingHome).areaIndex(), "Kerrigan's home-area unit never moved");
+        assertEquals(1, afterPass.units().get(zerglingAttacker).areaIndex());
+        Frame.ExecutionFrame executionFrame =
+                assertInstanceOf(Frame.ExecutionFrame.class, afterPass.flow().stack().get(0));
+        assertEquals(raynor, executionFrame.current(), "turn order hands off to Raynor next, not Tassadar");
+
+        engine.viewFor(afterPass, kerrigan);
+        engine.viewFor(afterPass, raynor);
+        engine.viewFor(afterPass, tassadar);
+        assertEquals(afterPass, roundTrip(afterPass));
+    }
+
+    /**
+     * A genuinely multi-command Mobilize order through the real facade: Raynor's entire real
+     * starting roster ({@code CatalogFixtures.startingUnits()}: 2 Marine, 1 Firebat, 1 Vulture)
+     * arrives on Pridewater by transport across three sequential {@code Command.TransportUnit}
+     * calls, joining one marine already there and filling area 0's real printed unit limit
+     * ({@code PlanetDef.unitLimitPerArea}, 4) exactly. A fourth arrival — an extra Ghost, no longer
+     * part of the roster — is then refused by that same real number, proving {@code
+     * RuleId.UNIT_BG_010} accumulates correctly across several commands within one Mobilize order
+     * (through {@code Engine.reduce}'s real state threading), not just within a single {@code
+     * decide} call.
+     */
+    @Test
+    void aMobilizeOrderTransportsAWholeRealStartingRosterUpToTheAreasRealCatalogLimit() {
+        PlayerId kerrigan = GameStateFixtures.KERRIGAN;
+        PlayerId raynor = GameStateFixtures.RAYNOR;
+        PlanetId pridewater = GameStateFixtures.PRIDEWATER;
+        PlanetId tarsonis = GameStateFixtures.TARSONIS;
+        RouteId route = new RouteId(0);
+        OrderId raynorOrder = new OrderId(raynor, OrderType.MOBILIZE, false, 0);
+        UnitId marineAlreadyThere = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId marineArriving = new UnitId(CatalogFixtures.TERRAN_MARINE, 1);
+        UnitId firebatArriving = new UnitId(CatalogFixtures.TERRAN_FIREBAT, 0);
+        UnitId vultureArriving = new UnitId(CatalogFixtures.TERRAN_VULTURE, 0);
+        UnitId ghostExtra = new UnitId(CatalogFixtures.TERRAN_GHOST, 0);
+        Player kerriganPlayer = new Player(
+                kerrigan, GameStateFixtures.factionOf(kerrigan), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+        Player raynorPlayer = new Player(
+                raynor, GameStateFixtures.factionOf(raynor), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(raynor)
+                .turnOrder(raynor, kerrigan)
+                .player(raynorPlayer)
+                .player(kerriganPlayer)
+                .planet(pridewater, 3)
+                .planet(tarsonis, 3)
+                .route(route, new RouteEndpoint(pridewater, Side.NORTH), new RouteEndpoint(tarsonis, Side.SOUTH))
+                .transport(new TransportId(raynor, 0), route)
+                .unit(marineAlreadyThere, raynor, pridewater, 0)
+                .unit(marineArriving, raynor, tarsonis, 0)
+                .unit(firebatArriving, raynor, tarsonis, 0)
+                .unit(vultureArriving, raynor, tarsonis, 0)
+                .unit(ghostExtra, raynor, tarsonis, 0)
+                .stack(
+                        new Frame.MobilizeFrame(raynorOrder, pridewater),
+                        new Frame.ExecutionFrame(raynor, Optional.of(raynorOrder)))
+                .order(raynorOrder, pridewater)
+                .build();
+
+        GameState afterMarine = reduced(engine.reduce(
+                state, new Command.TransportUnit(raynor, raynorOrder, marineArriving, route, 0)));
+        GameState afterFirebat = reduced(engine.reduce(
+                afterMarine, new Command.TransportUnit(raynor, raynorOrder, firebatArriving, route, 0)));
+        GameState afterVulture = reduced(engine.reduce(
+                afterFirebat, new Command.TransportUnit(raynor, raynorOrder, vultureArriving, route, 0)));
+
+        assertEquals(pridewater, afterVulture.units().get(marineArriving).planet());
+        assertEquals(pridewater, afterVulture.units().get(firebatArriving).planet());
+        assertEquals(pridewater, afterVulture.units().get(vultureArriving).planet());
+        assertEquals(4, afterVulture.units().values().stream()
+                .filter(unit -> unit.planet().equals(pridewater) && unit.areaIndex() == 0)
+                .count(), "the area now sits exactly at its real printed limit of 4");
+
+        ReduceResult overLimit = engine.reduce(
+                afterVulture, new Command.TransportUnit(raynor, raynorOrder, ghostExtra, route, 0));
+        ReduceResult.Refused refused = assertInstanceOf(ReduceResult.Refused.class, overLimit);
+        assertEquals(
+                new Rejection.AreaUnitLimitExceeded(pridewater, 0, 4, RuleId.UNIT_BG_010), refused.rejection(),
+                "a fifth unit is refused by Pridewater area 0's real catalog limit");
+
+        assertEquals(afterVulture, roundTrip(afterVulture));
+    }
+
+    /**
      * {@code RuleId.EXEC_BG_030}: before anything is revealed, {@code RevealOrder} is the only
      * order-level command offered — {@code RuleId.UNIT_BG_070}'s voluntary destruction is still
      * offered alongside it, though, since destruction never depends on anything being revealed.

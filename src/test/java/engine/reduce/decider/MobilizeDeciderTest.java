@@ -50,6 +50,7 @@ class MobilizeDeciderTest {
 
     private static final PlayerId KERRIGAN = GameStateFixtures.KERRIGAN;
     private static final PlayerId RAYNOR = GameStateFixtures.RAYNOR;
+    private static final PlayerId TASSADAR = GameStateFixtures.TASSADAR;
 
     // Abaddon: areaCount 2, connectorSides {EAST, WEST}, unitLimitPerArea [3, 4].
     private static final PlanetId ABADDON = new PlanetId("abaddon");
@@ -57,6 +58,10 @@ class MobilizeDeciderTest {
     // Torus: areaCount 4, unitLimitPerArea [2, 4, 2, 2] — area 0's small printed limit keeps the
     // MOB-BG-090 attacker-limit-exceeded fixture below small (limit + 2 = 4).
     private static final PlanetId TORUS = new PlanetId("torus");
+    // Helios: areaCount 4, unitLimitPerArea [4, 2, 3, 2] — area 1's printed limit of 2 keeps the
+    // mixed-unit-type MOB-BG-090 fixture below small too (limit + 2 = 4), same shape as Torus but
+    // used for a different faction/race pairing so the two attacker-limit tests aren't twins.
+    private static final PlanetId HELIOS = new PlanetId(CatalogFixtures.HELIOS.name());
 
     // Connects ABADDON<->TARSONIS; a z-axis route is used interchangeably to prove MOB-BG-100 parity.
     private static final RouteId ROUTE = new RouteId(0);
@@ -70,6 +75,11 @@ class MobilizeDeciderTest {
     private static final UnitId ZERGLING_4 = new UnitId(CatalogFixtures.ZERG_ZERGLING, 4);
     private static final UnitId MARINE_0 = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
     private static final UnitId MARINE_1 = new UnitId(CatalogFixtures.TERRAN_MARINE, 1);
+    private static final UnitId ZEALOT_0 = new UnitId(CatalogFixtures.PROTOSS_ZEALOT, 0);
+    private static final UnitId ZEALOT_1 = new UnitId(CatalogFixtures.PROTOSS_ZEALOT, 1);
+    private static final UnitId DRAGOON_0 = new UnitId(CatalogFixtures.PROTOSS_DRAGOON, 0);
+    private static final UnitId DRAGOON_1 = new UnitId(CatalogFixtures.PROTOSS_DRAGOON, 1);
+    private static final UnitId DRAGOON_2 = new UnitId(CatalogFixtures.PROTOSS_DRAGOON, 2);
 
     private static Player player(PlayerId id, Faction faction) {
         return new Player(
@@ -343,6 +353,140 @@ class MobilizeDeciderTest {
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(List.of(new Event.UnitMoved(ZERGLING_0, ABADDON, 0)), decided.events());
+    }
+
+    /**
+     * {@code RuleId.MOB_BG_060}: a three-faction, three-race extension
+     * of {@link #moveUnitIntoASecondDifferentEnemyAreaIsRefused} — the order's one legal enemy
+     * area is already engaged with Raynor (Terran) in area 1; a second, {@code
+     * ConstructionQuery.enemyEngagementArea}-distinct area occupied by Tassadar (Protoss) instead
+     * is refused exactly the same way, proving the cap counts "a second enemy area this order" and
+     * not "a second area occupied by the same enemy already engaged."
+     */
+    @Test
+    void moveUnitIntoASecondEnemyAreaBelongingToADifferentPlayerIsRefused() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(KERRIGAN)
+                .turnOrder(KERRIGAN, RAYNOR, TASSADAR)
+                .player(player(KERRIGAN, Faction.OVERMIND))
+                .player(player(RAYNOR, Faction.RAYNOR))
+                .player(player(TASSADAR, Faction.TASSADAR))
+                .planet(ABADDON, 2)
+                .stack(
+                        new Frame.MobilizeFrame(order, ABADDON),
+                        new Frame.ExecutionFrame(KERRIGAN, Optional.of(order)))
+                .order(order, ABADDON)
+                .unit(ZERGLING_0, KERRIGAN, ABADDON, 1)
+                .unit(ZERGLING_1, KERRIGAN, ABADDON, 1)
+                .unit(MARINE_0, RAYNOR, ABADDON, 1)
+                .unit(ZEALOT_0, TASSADAR, ABADDON, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, order, ZERGLING_1, 0));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.SecondEnemyAreaThisOrder(ABADDON, 0, RuleId.MOB_BG_060), refused.rejection());
+    }
+
+    /**
+     * {@code RuleId.MOB_BG_060} ({@code CORE-BG-020}'s "no alliance between the two factions
+     * of the same race"): Kerrigan (Zerg) already coexists with a fellow Zerg opponent, the
+     * Overmind, in area 1 — this still counts as an enemy engagement for {@code MOB-BG-060}
+     * purposes, so trying to also enter Raynor's separate area 0 is refused exactly like the
+     * cross-race case above, proving shared race is never mistaken for alliance.
+     */
+    @Test
+    void moveUnitIntoASecondEnemyAreaIsRefusedEvenWhenTheFirstEnemyIsTheSameRace() {
+        PlayerId overmind = new PlayerId("overmind");
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        UnitId overmindZergling = new UnitId(CatalogFixtures.ZERG_ZERGLING, 5);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(KERRIGAN)
+                .turnOrder(KERRIGAN, RAYNOR, overmind)
+                .player(player(KERRIGAN, Faction.KERRIGAN))
+                .player(player(RAYNOR, Faction.RAYNOR))
+                .player(player(overmind, Faction.OVERMIND))
+                .planet(ABADDON, 2)
+                .stack(
+                        new Frame.MobilizeFrame(order, ABADDON),
+                        new Frame.ExecutionFrame(KERRIGAN, Optional.of(order)))
+                .order(order, ABADDON)
+                .unit(ZERGLING_0, KERRIGAN, ABADDON, 1)
+                .unit(ZERGLING_1, KERRIGAN, ABADDON, 1)
+                .unit(overmindZergling, overmind, ABADDON, 1)
+                .unit(MARINE_0, RAYNOR, ABADDON, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, order, ZERGLING_1, 0));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.SecondEnemyAreaThisOrder(ABADDON, 0, RuleId.MOB_BG_060), refused.rejection());
+    }
+
+    /**
+     * {@code RuleId.MOB_BG_090}: the attacker's own bonus limit counts every one of his units in
+     * the area regardless of unit type — Tassadar's two Zealots and two Dragoons already there
+     * (four own units, real Helios area 1 printed limit 2, attacker limit 4) leave no room for a
+     * fifth own unit (a third Dragoon), even though no single {@code UnitDefId} repeats more than
+     * twice.
+     */
+    @Test
+    void moveUnitPastTheAttackerUnitLimitWithMixedUnitTypesIsRefused() {
+        OrderId order = new OrderId(TASSADAR, OrderType.MOBILIZE, false, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(TASSADAR)
+                .turnOrder(TASSADAR, RAYNOR)
+                .player(player(TASSADAR, Faction.TASSADAR))
+                .player(player(RAYNOR, Faction.RAYNOR))
+                .planet(HELIOS, 4)
+                .stack(
+                        new Frame.MobilizeFrame(order, HELIOS),
+                        new Frame.ExecutionFrame(TASSADAR, Optional.of(order)))
+                .order(order, HELIOS)
+                .unit(ZEALOT_0, TASSADAR, HELIOS, 1)
+                .unit(ZEALOT_1, TASSADAR, HELIOS, 1)
+                .unit(DRAGOON_0, TASSADAR, HELIOS, 1)
+                .unit(DRAGOON_1, TASSADAR, HELIOS, 1)
+                .unit(MARINE_0, RAYNOR, HELIOS, 1)
+                .unit(DRAGOON_2, TASSADAR, HELIOS, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnit(TASSADAR, order, DRAGOON_2, 1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.AreaUnitLimitExceeded(HELIOS, 1, 4, RuleId.MOB_BG_090), refused.rejection());
+    }
+
+    /**
+     * The legal boundary counterpart of the fixture above: with only three of Tassadar's own units
+     * (one fewer) already in Helios area 1, the same mixed-type Dragoon arrives exactly at the
+     * attacker limit of 4 rather than past it.
+     */
+    @Test
+    void moveUnitToExactlyTheAttackerUnitLimitWithMixedUnitTypesIsLegal() {
+        OrderId order = new OrderId(TASSADAR, OrderType.MOBILIZE, false, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(TASSADAR)
+                .turnOrder(TASSADAR, RAYNOR)
+                .player(player(TASSADAR, Faction.TASSADAR))
+                .player(player(RAYNOR, Faction.RAYNOR))
+                .planet(HELIOS, 4)
+                .stack(
+                        new Frame.MobilizeFrame(order, HELIOS),
+                        new Frame.ExecutionFrame(TASSADAR, Optional.of(order)))
+                .order(order, HELIOS)
+                .unit(ZEALOT_0, TASSADAR, HELIOS, 1)
+                .unit(ZEALOT_1, TASSADAR, HELIOS, 1)
+                .unit(DRAGOON_0, TASSADAR, HELIOS, 1)
+                .unit(MARINE_0, RAYNOR, HELIOS, 1)
+                .unit(DRAGOON_2, TASSADAR, HELIOS, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnit(TASSADAR, order, DRAGOON_2, 1));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(List.of(new Event.UnitMoved(DRAGOON_2, HELIOS, 1)), decided.events());
     }
 
     // -- MOB-BG-040/070/080, CORE-BG-050/070/080: Command.TransportUnit legality --
