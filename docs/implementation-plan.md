@@ -428,35 +428,50 @@ movement bugs don't tangle with combat bugs.
 **Exit:** units move and transport legally across a placed galaxy; entering an enemy area pushes
 a battle frame and requests the first battle decision.
 
-### M8 — Combat core + the effect/hook system is born
-**Goal:** the 9-step battle sequence as a thin driver over **named hook points** — introducing
-the effect system (bet 3) here, driven by real needs. This is the largest single milestone.
-- `BTL-BG-010` 9-step sequence as `BattleFrame` progression; `CBT-BG-*` skirmish formation
-  (front-line/supporting, `CBT-BG-040`…`100`); `GVF-BG-*` ground/flying targeting.
-- The **commit/reveal primitive** (`docs/architecture.md` §5) proven on face-down combat-card play
-  (`BTL-BG-070`) and skirmish reveal (`BTL-BG-150`).
-- Resolution order rules encoded as **hook ordering** (attacker-before-defender `BTL-BG-220`,
-  clockwise-from-first-player otherwise).
-- Retreats & outcomes (`BTL-BG-250`…`320`).
-- `effect` package: the hook registry and the first handlers (initially just the structural
-  attack/health computation `BTL-BG-160`…`190`). Hook dispatch is naturally driven through
-  `decide`'s cascade-loop (`docs/architecture.md` §3.1): each hook reaction is one more automatically-
-  implied fact, folded through `Applier.apply` before checking what fires next.
+### M8 — Combat core: the 9-step battle driver
+**Goal:** the whole battle *structure* — every fact readable from a card's printed value columns,
+and none of its ability text. This is the largest single milestone. Full plan:
+`docs/plans/m8-combat-core-plan.md`.
+- Catalog first: unit combat stats (`GVF-BG-010`/`020` type & target capabilities, `CBT-BG-080`
+  support values) from user-supplied `docs/data/units.csv`, plus combat-card values and the
+  standard/reinforcement type split. Adds the missing `PROTOSS_ARCHON`.
+- `BTL-BG-010` 9-step sequence as `BattleFrame` progression (all nine steps present; steps 2 and 8
+  auto-skip until M9); `CBT-BG-*` skirmish formation (`CBT-BG-040`…`130`); `GVF-BG-*` targeting.
+- Incremental, revisable skirmish arrangement (`PairSkirmish`/`UnpairSkirmish`/`ConfirmArrangement`)
+  — the pairing space is factorial, so `legalCommands` must never enumerate a bundled arrangement.
+- Face-down card placement (`BTL-BG-070`/`080`/`120`), **sequential attacker-then-defender, not
+  simultaneous** — see the §5 correction below. Hiddenness is view-projector redaction only.
+- Skirmish resolution: major/minor selection (`BTL-BG-160` terms 1 & 4, `170`/`190`), reinforcement
+  eligibility (`BTL-BG-090`…`110`), targeting (`GVF-BG-030`…`060`), retreats & outcomes
+  (`BTL-BG-250`…`320`).
+- Deletes M7.3's `Event.BattleStubResolved` placeholder wholesale.
+- **No effect/hook system here** — see M9 and the bet-3 note in §4.
 
-**Exit:** a full battle resolves through all nine steps between two players, with correct
-targeting and retreats, driven by `legalCommands` and the commit/reveal frame — using *plain*
-combat cards (no keywords yet).
+**Exit:** a full round — Planning, Execution including a real resolved battle, Regrouping — folds
+from a recorded command log to a known final state, on top of M6's from-scratch bootstrap.
 
-### M9 — Combat cards & keywords (as hook handlers)
-**Goal:** the variable card behavior, each keyword a small self-contained handler set.
-- `CBT-BG-110`…`130` card types; reinforcement icon-matching (`BTL-BG-090`…`120`); major/minor
-  value & ability matching (`BTL-BG-170`/`180`), timing cards (`BTL-BG-210`).
-- `KEY-BG-*` keywords: Cloaking/Detector (`KEY-BG-020`…`040`), Cancel (`050`/`060`), vs.
-  (`070`), Assist (`080`…`100`), Gain (`110`), Splash damage (`140`…`220`), specialty support
-  (`230`).
+### M9 — Combat cards & keywords + the effect/hook system is born
+**Goal:** every printed ability on every Combat and Technology card, as typed data dispatched
+through named hook points. Bet 3 is retired here, shaped by ~60 real ability instances. Full plan:
+`docs/plans/m9-combat-cards-keywords-plan.md`.
+- `engine.effect`: the hook registry, plus a sealed `Ability` hierarchy in `catalog` — typed data,
+  hand-authored per card, **no code escape hatch** (a Java handler could never be exported by
+  `CatalogExporter`, §11). Hook points are derived from the real card data, not guessed.
+- `BTL-BG-160` becomes an **ordered modifier pipeline**, not a sum: capability → support → additive
+  → override. `Stasis Field` sets both finals to 0 and `Ensnare` zeroes opposing support, so a flat
+  sum cannot express the real cards.
+- `KEY-BG-*` keywords: Gain (`110`), vs. (`070`), Cancel (`050`/`060`), Cloaking/Detector
+  (`020`…`040`), specialty support (`230`), Assist (`080`…`100`), Splash damage (`140`…`220`).
+- Battle rules M8 deferred: start-of-battle abilities (`BTL-BG-030`), timing (`210`), simultaneous
+  ordering (`220`), splash resolution (`240`), `BTL-BG-290`'s all-Assist exception.
+- Authors Technology-card abilities too (a Technology card in a Combat deck *is* a Combat card,
+  `RCH-BG-060`); M10 only makes them purchasable.
+- Sequenced hook system → skirmish-local keywords → Assist → Splash, so the two structurally
+  invasive families land last against a proven API.
 
-**Exit:** representative cards for each `KEY-BG-*` keyword resolve correctly as registered
-handlers; the 9-step driver contains no keyword-specific `if`s.
+**Exit:** every card with printed text has typed abilities (asserted mechanically); representative
+cards for each `KEY-BG-*` keyword resolve correctly as registered handlers; the 9-step driver
+contains no keyword-specific `if`s.
 
 ### M10 — Research, technologies, modules, special orders
 **Goal:** the remaining base-game order types and the systems they unlock.
@@ -466,7 +481,33 @@ handlers; the 9-step driver contains no keyword-specific `if`s.
 - `BLG-BG-*` buildings + the building→unit reference table.
 
 **Exit:** all base-game order types and module/tech/building effects are implemented and
-rule-ID-covered; **the base game is feature-complete.**
+rule-ID-covered; **the base game is feature-complete** *except* Event-card effects (M10.5).
+
+### M10.5 — Event-card effects
+**Goal:** the 39 Event-card designs' actual content. Added after the original plan was written —
+hence the fractional number, which keeps every downstream milestone's numbering stable.
+
+This milestone closes a genuine hole rather than extending the plan: `REGR-BG-140`'s *flow* has
+worked since M5.5, but every card's effect has been an inert no-op, and `RegroupingDecider`'s own
+comment deferred them to "the hook system, M8+" — a milestone that was never actually written. All
+39 designs in `docs/data/event_cards.ods` carry real mechanical text (`Flawless Defense Plan`: +2
+health per skirmish; `Retreat`: cancels a battle before cards are drawn; `Stellar Maelstrom`:
+destroys transports on a route; `Stalling Tactic`: grants a conquest point).
+
+- Event-card abilities as typed data on M9's `Ability` hierarchy, reusing M9's hook registry.
+- Effects span every phase — Planning (`Preemptive Action`, `Unexpected Action`), battle (`Flawless
+  Defense/Attack Plan`, `Retreat`, `Advanced Reconnaissance`), Regrouping (the `Strategy` family),
+  resources, transports, and conquest points. This is the milestone that proves the hook registry
+  is genuinely not battle-scoped.
+- The `Strategy` subtype and its mutual-exclusion rule ("discard this card if you execute another
+  Strategy Event card") is a real, currently unmodeled card-level constraint.
+
+**Placed after M10, not after M9, by dependency:** `Base Construction` needs M10's building/module
+purchase, `Technological Advance`/`Technological Breakthrough` need `RCH-BG-050`/`060`, and
+`Unconventional Strategy` needs `SPO-BG-*` and `MOD-BG-030`. Placing it here means no card stubs.
+
+**Exit:** every Event card with printed text has typed abilities and resolves correctly; **the base
+game is genuinely feature-complete.**
 
 ### M11 — Persistence upgrade (command log → durable source of truth)
 **Goal:** graduate persistence from the M2 in-memory snapshot/log to the full hybrid
@@ -517,8 +558,20 @@ behavior on every superseded rule.
 - **M6 (real Setup) deliberately comes *after* the round loop it feeds,** because a fixture
   builder unblocks M2–M5 immediately and Setup is a self-contained interactive subsystem with no
   downstream dependents.
-- **The effect/hook system (bet 3) is born at M8, not earlier** — its API is shaped by real
-  combat handlers instead of speculation.
+- **The effect/hook system (bet 3) is born at M9, not M8 and not earlier** — its API is shaped by
+  real combat handlers instead of speculation. This originally said M8; the M8/M9 re-split moved
+  every card ability into M9, and with it every real handler. M8's only remaining hook candidate
+  was the attack/health computation — one call site, one implementation — so building the registry
+  there would have shaped the API against a single artificial consumer, which is exactly what this
+  bullet's own reasoning forbids. M8 implements that computation as an ordinary `engine.rules`
+  predicate; M9.1 refactors it through the pipeline with M8's tests unchanged.
+- **The commit/reveal primitive is *not* needed for combat, and moves to Brood War.**
+  `docs/architecture.md` §5 named three consumers; verification against `docs/rules.md` found two
+  of them wrong. `BTL-BG-070` is sequential — the attacker plays all his cards first, and the
+  rule's own note makes the defender's resulting informational advantage the point. `REGR-BG-140`
+  is simultaneous only in its *reading* step, which carries no decision; its execution is
+  sequential clockwise, and M5.5 already implemented it that way. `LEAD-BW-020` is the sole genuine
+  consumer, so the primitive is built with the Brood War layer, when its only real need appears.
 - **Persistence upgrade (M11) and Brood War (M12) are intentionally late** because the facade and
   the day-one ruleset gating make them additive, not structural.
 - **Every milestone ends feature-complete and tested for its scope,** with rule-ID coverage as
