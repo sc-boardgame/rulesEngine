@@ -203,8 +203,8 @@ value (`CBT-BG-080`). Its own Javadoc has said since M1 that "combat stats arriv
 Critically, the data does not exist in `docs/data/` either — `factions.ods` carries only starting
 units, transports and workers. Every other milestone's real content came from user-supplied source
 material rather than being researched from memory (`docs/plans/m6-setup-galaxy-plan.md`'s
-Decision 2), and that convention holds here: **M8 is blocked on a user-supplied units file.** See
-Decision 1.
+Decision 2), and that convention holds here: the data was supplied rather than researched.
+**Delivered** as `docs/data/units.csv` ahead of M8.1; see Decision 1 for the schema consequences.
 
 ### Finding 2 — combat card values were deliberately deferred, and the data is already on hand
 
@@ -311,9 +311,26 @@ zerg_guardian         | flying | TRUE  | FALSE | ?
 
 `type` is `GVF-BG-010`'s ground/flying. `ground_attack`/`flying_attack` are `GVF-BG-020`'s *target*
 capabilities — what the unit can shoot at, **not** its own type — and both being `FALSE` is legal
-and expected (`GVF-BG-020` says so explicitly; the Science Vessel and Arbiter are the likely
-cases). `support` is `CBT-BG-080`'s Faction Sheet support value. Base game only; Brood War units
-wait for M12, matching how planets and cards were handled.
+and expected (`GVF-BG-020` says so explicitly). `support` is `CBT-BG-080`'s Faction Sheet support
+value. Base game only; Brood War units wait for M12, matching how planets and cards were handled.
+
+**Delivered** as `docs/data/units.csv`, all 25 rows. Two things about the real data that the schema
+must respect:
+
+- **A blank `support` cell means "nothing printed on the Faction Sheet", and is not the same as
+  `0`.** Five units are blank — Queen, Defiler, Science Vessel, High Templar, Arbiter — and they
+  are exactly the five that can target neither ground nor flying. The Scourge, by contrast, carries
+  an explicit printed `0`. So the source data genuinely distinguishes "no value printed" from "a
+  printed zero", and `UnitDef` models `supportValue` as an **optional**, absent for those five,
+  using the serialization-proxy pattern `Frame.ExecutionFrame`/`Planet`/`ResourceCard` already
+  establish (neither `Optional` nor `OptionalInt` is itself `Serializable`).
+- **The distinction is currently behaviour-neutral, and that is fine.** `GVF-BG-060` already
+  ignores a supporting unit that cannot target the opposing front-line unit, so all five absent
+  units contribute nothing regardless of how the field is modeled. The optional exists for fidelity
+  to the printed component, per `docs/architecture.md` §4 principle 1 — the catalog records what is
+  printed. Any rule reading the field must treat absent as "contributes nothing" explicitly rather
+  than silently defaulting it to `0`, so that a future ability which grants or modifies support
+  cannot accidentally turn a blank into a real zero.
 
 **2. M8 never reads `CardDef#cardText`.** The M8/M9 seam is structure vs. printed ability text, and
 this is its mechanical test. M8 reads `type`, the four value columns, `matching_units` and
@@ -385,10 +402,15 @@ pure data-and-schema pass, mirroring M6.1 (schema) and M6.10 (content) in one st
 source material is already in hand for cards and arriving for units.
 
 - Extend `UnitDef` with `UnitType type` (`GROUND`/`FLYING`, `GVF-BG-010`), `boolean
-  canTargetGround`/`canTargetFlying` (`GVF-BG-020`), and `int supportValue` (`CBT-BG-080`);
-  transcribe all 25 units from `docs/data/units.csv` (Decision 1).
-- Add `PROTOSS_ARCHON` to `CatalogFixtures` (Finding 3) with its cost, component count, and the
-  `Summon Archon` tech-required gate noted for M10.
+  canTargetGround`/`canTargetFlying` (`GVF-BG-020`), and an **optional** `supportValue`
+  (`CBT-BG-080`) — absent, not zero, for the five units with nothing printed (Decision 1);
+  transcribe all 25 units from `docs/data/units.csv`.
+- ~~Add `PROTOSS_ARCHON` to `CatalogFixtures`~~ — **done ahead of M8**, alongside the units.csv
+  delivery. It follows the Zerg Guardian's shape exactly: an id and a `UnitDef`, with no building's
+  `unlocksUnit` pointing at it, since both are tech-required units (`BLG-BG-070`) gated on a
+  technology rather than a building level. Neither is buildable until M10 implements
+  `BLG-BG-070`/`080`, which is correct today — `ConstructionQuery.unitTypeUnlocked` finds no
+  enabling building and rejects the build.
 - Split `CardDef.CombatCard` into `CombatCard.Standard` (major/minor attack/health, matching-unit
   icons) and `CombatCard.Reinforcement` (matching-unit icons, specialty-support flag) per
   Decision 4. Introduce `UnitIconSet` with an explicit `Any` wildcard rather than a magic id
@@ -537,7 +559,8 @@ uncovered.
 
 ## Suggested execution order
 
-M8.1 is a hard prerequisite for everything and is **blocked on the user-supplied units file**.
+M8.1 is a hard prerequisite for everything. Its input data (`docs/data/units.csv`, the card value
+columns in `docs/data/*.ods`) is all in hand, so nothing external gates the milestone.
 M8.2 must precede M8.3–M8.6, which are strictly sequential (each step's state is the next step's
 input). M8.7 closes out.
 
@@ -547,7 +570,7 @@ M8.1  ──►  M8.2  ──►  M8.3  ──►  M8.4  ──►  M8.5  ──
 ```
 
 The one parallelizable seam: M8.1's card-value transcription is independent of its unit-stat
-transcription, so if the units file is delayed, the card half can land first.
+transcription, so the two halves can land in either order or in parallel.
 
 ---
 
