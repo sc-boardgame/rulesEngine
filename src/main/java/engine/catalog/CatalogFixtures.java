@@ -161,7 +161,7 @@ public final class CatalogFixtures {
     }
 
     /**
-     * {@link #COMBAT_CARD_1}/{@link #TECH_CARD_1} plus every faction's own illustrative deck
+     * {@link #COMBAT_CARD_1}/{@link #TECH_CARD_1} plus every faction's own real deck
      * ({@link #factionDecks()}) — the one master registry every {@code CardId} in the catalog
      * resolves against.
      */

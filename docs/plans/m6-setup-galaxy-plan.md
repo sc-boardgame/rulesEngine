@@ -859,6 +859,58 @@ the physical game; M6.2–M6.9's entire test suite still passes unmodified in it
 *behavior* (only its literal fixture values change); `CatalogExporter`'s output is real, exportable
 game content for the first time.
 
+**As implemented:** landed in three passes as the user's own source material (`docs/data/*`)
+arrived, rather than one — each a pure data substitution against M6.1's already-proven schema,
+exactly as this sub-milestone anticipated.
+
+The galaxy itself (real planet count/names, `connectorSlotCount` → later `connectorSides`,
+`unitLimitPerArea`, `conquestPointValues`, per-area resource types/capacities, from
+`docs/data/planets.csv`) actually landed first, bundled into the commit originally tagged "M6.1
+(partial)" — all 12 real base-game tiles, replacing the 2-planet CHAR/TARSONIS stub (`CatalogFixtures
+.TARSONIS` became real Tarsonis data; the old CHAR fixture's role moved to a new
+`GameStateFixtures.PRIDEWATER`, chosen to keep the same area-0 MINERAL/capacity-3 shape so most
+dependent test assertions needed only a symbol rename).
+
+The Combat/Technology/Event card content followed (`docs/data/*_combat_cards.ods`/
+`*_tech_cards.ods`/`event_cards.ods`): all six factions' real 18-card Combat decks and named
+Technology decks (real names, mineral/gas costs, printed card text — combat *values* deliberately
+still out per Decision 1, pending M8/M9's effect/hook system), and the real 70-card Event deck (25
+Stage I, 25 Stage II, 20 Stage III). `CardDef.TechnologyCard.cost` widened from a bare `int` to
+`Cost(mineral, gas)`; both `CardDef` and `EventCardDef` gained a `cardText` field. The real
+event-card list surfaced a genuine schema bug, not just missing data: the two-kind
+`EventCardKind` model (`END_IS_NEAR`/`END_DRAWS_NEAR`) had assumed two distinct printed cards, but
+the physical component list has only one — "The End Draws Near" — needing both `REGR-BG-160`'s
+"must be played" and `REGR-BG-170`'s "goes to the common play area" behavior at once. Merged into
+a single `END_DRAWS_NEAR` kind, which also caught a latent bug in
+`RegroupingDecider.decidePlayEventCard`: the `WIN-BG-070` end-game check was gated on
+`mandatory.isEmpty()`, so it would never have fired when a mandatory card was executed — a case
+the old two-kind stub had never made reachable. `docs/rules.md`'s `REGR-BG-160` wording corrected
+to match the real printed card name.
+
+Per-faction starting rosters closed the set (`docs/data/factions.ods`): real `startingUnits` per
+faction (replacing the illustrative two-unit rosters) and real `startingWorkers` — which surfaced
+the one genuine per-Faction (not just per-Race) split `Catalog`'s own M6.1 Javadoc had flagged as
+a possibility but not assumed: Aldaris 7 vs Tassadar 8 (both Protoss), Overmind 8 vs Kerrigan 7
+(both Zerg). `Catalog.startingWorkers` widened `Map<Race, Integer>` → `Map<Faction, Integer>`
+accordingly. Also added `Catalog.startingTransports: Map<Faction, Integer>`
+(`GAL-BG-140`/`GAL-BW-145`'s "single starting transport") as real per-faction data even though
+every faction prints the same value and `Command.PlaceStartingForces`'s single `transportRoute`
+field already enforces "exactly one" structurally — the same "record the real printed number
+rather than leave it an unrecorded assumption" call already made for `eventDeckRemovalCounts`.
+`eventDeckRemovalCounts` itself needed no change: `SET-BG-060`'s printed table was already rules
+text, not external component data, so M6.1 had populated it with real numbers from day one.
+
+No `decide`/`apply` logic changed anywhere in this sub-milestone beyond the two bugs above, both
+of which were genuine latent defects the real data exposed (a schema gap and a guard-condition
+bug), not special-casing — consistent with this section's own "fix the schema, don't special-case
+around it" rule. `CatalogExporter.CATALOG_SCHEMA_VERSION` moved 11→15 across the three passes;
+its golden-file test (`CatalogExporterTest`) asserts only against the small `CatalogFixtures
+.m1Stub()` shape, so it needed no changes — the real-data growth is exercised by
+`StartingForcesDeciderTest` and the rest of the M6.2–M6.9 suite instead, which passed with only
+literal fixture-value updates, per this sub-milestone's own exit criterion. One stale doc comment
+(`CatalogFixtures.cards()` calling `factionDecks()` "illustrative") was corrected in the same
+close-out pass; no other stale placeholder wording remained anywhere in `main`.
+
 ---
 
 ## Standalone fixes
