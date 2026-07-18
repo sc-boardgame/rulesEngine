@@ -236,11 +236,21 @@ style):
    through the catalog to its immutable facts (owner, type, printed values). No monotonic
    counter mints a new id at runtime.
 3. **An entity earns its own id-keyed map in `GameState` only when** it lives in a
-   spatial/neutral container that legitimately mixes multiple owners (an area, an order stack),
-   or it needs a stable reference across a hidden→revealed boundary (commit/reveal), or it's
-   individually targeted/destroyed apart from same-type peers. Otherwise it's modeled as a count
-   (`WorkerPool`) or a catalog-bound id living inside a per-player collection, with no separate
-   state footprint (Combat/Technology cards — see "Card" below).
+   spatial/neutral container that legitimately mixes multiple owners (an area, an order stack), or
+   it's individually targeted/destroyed apart from same-type peers. Otherwise it's modeled as a
+   count (`WorkerPool`) or a catalog-bound id living inside a per-player collection, with no
+   separate state footprint (Combat/Technology cards — see "Card" below). **Principle 2 is the
+   binding constraint on this test:** an entity that would need a runtime-minted id cannot earn a
+   map no matter how well it scores here. A *skirmish* is the worked example — it is exactly the
+   neutral multi-owner container this test describes, mixing both players' units and both players'
+   face-down cards, yet it has no printed physical component and exists only within one battle, so
+   it lives as a plain record inside `Frame.BattleFrame` (§5) and is addressed by index.
+
+   > This test previously listed a third qualifier — "or it needs a stable reference across a
+   > hidden→revealed boundary (commit/reveal)". Dropped: the commit/reveal primitive turned out to
+   > have one genuine consumer in the whole rule set, and it is a *frame*, not an entity map (see
+   > §5's correction). Face-down combat cards, the case this clause appeared to serve, keep their
+   > existing `CardId` throughout and need no new map.
 4. **No redundant state.** If a fact is fully derivable from other stored state, it isn't
    stored separately — it's derived. This is why there is no `activePlayer` field, no `phase`
    field, no `Planet.connectorSides`, and no `InputRequest`/`Flow.open()` — see below and §5.
@@ -619,7 +629,7 @@ popping means that sub-thing is done, for good, and control returns to whatever 
 ```java
 public sealed interface Frame {
     record PlanningFrame(List<PlayerId> pending) implements Frame {}  // PLAN-BG-020 cycles
-    // ExecutionFrame, RegroupingFrame, BuildFrame, BattleFrame, SkirmishFrame — deferred, below
+    // ExecutionFrame, RegroupingFrame, BuildFrame, MobilizeFrame, BattleFrame — deferred, below
 }
 ```
 
@@ -641,11 +651,16 @@ How a battle flows through this model, concretely, once `BattleFrame` exists (M8
 1. Player issues `ExecuteOrder(mobilizeOrderId)`. The reducer moves units (`MOB-BG-020` step 1).
    Movement ends in an enemy area (`MOB-BG-010`), so instead of finishing, it **pushes a
    `BattleFrame`** onto the stack.
-2. Subsequent commands (`UseStartOfBattleAbility`, `ArrangeSkirmishes`, `AssignSupport`,
-   `PlaceCombatCards`, …) each pass `legalCommands`' current check, advance the `BattleFrame`'s
-   `step`, and emit events. Whose input is needed alternates per the rules (attacker arranges
-   front line `BTL-BG-050`, then support assigned attacker-first `BTL-BG-060`, etc.) — read off
-   the frame's own `awaiting` field, not a separate request type.
+2. Subsequent commands (`PairSkirmish`/`UnpairSkirmish`/`ConfirmArrangement`, `AssignSupport`,
+   `PlaceCombatCards`, `ResolveSkirmish`, `Retreat`, …) each pass `legalCommands`' current check,
+   advance the `BattleFrame`'s `step`, and emit events. Whose input is needed alternates per the
+   rules (attacker arranges front line `BTL-BG-050`, then support assigned attacker-first
+   `BTL-BG-060`, etc.) — read off the frame's own `awaiting` field, not a separate request type.
+   Skirmish arrangement is **incremental and revisable** (pair, unpair, then confirm) rather than
+   one bundled `ArrangeSkirmishes` command, as an earlier draft of this section assumed: the
+   pairing space is factorial — `MOB-BG-090` lets an attacker field seven units, so a 7-vs-5 battle
+   has 2,520 arrangements — and `legalCommands` must never enumerate that. Incremental pairing keeps
+   each step's option count at O(N×M), and nothing commits until the attacker confirms.
 3. When the battle resolves (retreats done, `BTL-BG-320`), the `BattleFrame` pops and control
    returns to the `ExecutionFrame`.
 
@@ -667,19 +682,48 @@ battle step's prerequisites are met); the mechanical question of what the stack 
   player's one Build order, nested under `ExecutionFrame` (`BLD-BG-020`/`030`).
 - `RegroupingFrame` — a monotonic step cursor over the fixed step order (`REGR-BG-010`/
   `REGR-BW-015`).
-- `BattleFrame` / `SkirmishFrame` — step cursor plus `awaiting: Side` (attacker/defender
-  alternation), per `BTL-BG-010`.
+- `BattleFrame` — `BTL-BG-010`'s nine-step cursor plus `awaiting: BattleSide` (attacker/defender
+  alternation) and the battle's own skirmish content. `BattleSide` is a distinct type from the
+  existing `catalog.Side` (`NORTH`/`EAST`/`SOUTH`/`WEST`, a planet's connector sides), which the
+  name here originally collided with. No separate `SkirmishFrame`: skirmishes are plain records
+  held in the `BattleFrame` and addressed by index, because a skirmish is created and destroyed
+  within one battle and has no printed component, so it could not earn ids without violating
+  principle 2 above (§4).
 - A reusable simultaneous commit/reveal frame (below) — collects sealed submissions from an
-  outstanding *set* of players and only resolves once every required player has committed.
+  outstanding *set* of players and only resolves once every required player has committed. Deferred
+  to M12, not M8; see the correction under that heading.
 
 ### Simultaneous secret choices — the commit/reveal primitive
 
-Several moments require players to commit secretly, then reveal together: Leadership selection
-(`LEAD-BW-020`), placing combat cards face-down (`BTL-BG-070`), the Event-card play step
-(`REGR-BG-140`). This is a reusable frame: collect sealed `Commitment`s from each required
-player, and only once all are in does the reducer reveal and resolve them (respecting resolution
-order — attacker before defender `BTL-BG-220`, else clockwise from first player). Built once,
-used everywhere.
+**One moment in the whole rule set** requires players to commit secretly and reveal together:
+Leadership selection (`LEAD-BW-020`) — "each player chooses one and all are revealed and resolved
+together". That is a Brood War rule, so the primitive is built with the Brood War layer (M12), when
+its only real consumer appears.
+
+The frame, when built: collect sealed `Commitment`s from each required player, and only once all
+are in does the reducer reveal and resolve them, respecting resolution order (attacker before
+defender `BTL-BG-220`, else clockwise from first player).
+
+> **Correction (M8 planning).** This section previously named three consumers — `LEAD-BW-020`,
+> face-down combat-card placement (`BTL-BG-070`), and the Event-card play step (`REGR-BG-140`).
+> Verification against `docs/rules.md` found **two of the three wrong**, and building the primitive
+> for combat would have been actively harmful:
+>
+> - **`BTL-BG-070` is sequential, not simultaneous.** "The attacker **first** plays one or two
+>   Combat cards face-down to each skirmish, **then** the defender does the same." The rule's own
+>   trailing note makes the asymmetry the point: *"Because the attacker plays his Combat cards
+>   first, the defender can see whether the attacker used a reinforcement card (two cards) in a
+>   skirmish before committing his own."* Modeling it as simultaneous would delete a real
+>   informational advantage the rules deliberately grant the defender. It is modeled instead as an
+>   ordinary step cursor with an `awaiting: BattleSide` field, with hiddenness handled purely by
+>   view-projector redaction (§6) — no stored `revealed` flag, which §6 forbids anyway.
+> - **`REGR-BG-140` is simultaneous only in its *reading* step, which carries no decision.**
+>   "Players simultaneously and secretly read the Event cards they drew this round. **Then,
+>   clockwise from the first player**, each player may execute one." The decision is sequential, and
+>   M5.5 already implemented it that way, correctly.
+>
+> Consequently the primitive has exactly one genuine consumer, four milestones out, and is not
+> built speculatively before then.
 
 ---
 
