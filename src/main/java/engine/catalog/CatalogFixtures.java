@@ -183,8 +183,8 @@ public final class CatalogFixtures {
     }
 
     /**
-     * {@code GVF-BG-010}'s ground/flying type, {@code GVF-BG-020}'s target
-     * capabilities, and {@code CBT-BG-080}'s support value, transcribed from the user-
+     * {@code RuleId.GVF_BG_010}'s ground/flying type, {@code RuleId.GVF_BG_020}'s target
+     * capabilities, and {@code RuleId.CBT_BG_080}'s support value, transcribed from the user-
      * supplied {@code docs/data/units.csv} (M8.1, docs/plans/m8-combat-core-plan.md's Decision 1) —
      * every base-game unit, all 25 including the Archon. {@link #NO_SUPPORT} marks the five units
      * with nothing printed on the Faction Sheet, distinct from {@link #support}'s printed
@@ -344,7 +344,7 @@ public final class CatalogFixtures {
      * 0 = printed card number 1. Combat cards carry no printed name on the physical component (only
      * a race + number), so {@link #factionDecks()} synthesizes {@code printedName} from the race and
      * this list's index; {@code cardText} is verbatim, {@code ""} for cards with no printed ability.
-     * Combat values ({@code CBT-BG-110}…{@code 130}) arrive alongside, in
+     * Combat values ({@code RuleId.CBT_BG_110}…{@code RuleId.CBT_BG_130}) arrive alongside, in
      * {@link #combatCardValues(Race)} — a separate list rather than folded into this one, since M8.1
      * never reads {@code cardText} (docs/plans/m8-combat-core-plan.md's own M8/M9 seam) and this list
      * predates M8.1 by two milestones.
@@ -446,7 +446,7 @@ public final class CatalogFixtures {
         return UnitIconSet.of(units);
     }
 
-    /** {@code CBT-BG-120}/{@code 130}, index 0 = printed card number 1 — see {@link #PROTOSS_COMBAT_CARD_TEXT}. */
+    /** {@code RuleId.CBT_BG_120}/{@code RuleId.CBT_BG_130}, index 0 = printed card number 1 — see {@link #PROTOSS_COMBAT_CARD_TEXT}. */
     private static final List<CombatCardValues> PROTOSS_COMBAT_CARD_VALUES = List.of(
             standard(6, 7, 2, 5, PROTOSS_ZEALOT),
             standard(7, 5, 2, 5, PROTOSS_ZEALOT),
@@ -468,7 +468,7 @@ public final class CatalogFixtures {
             reinforcement(UnitIconSet.any(), false)
     );
 
-    /** {@code CBT-BG-120}/{@code 130}, index 0 = printed card number 1 — see {@link #TERRAN_COMBAT_CARD_TEXT}. */
+    /** {@code RuleId.CBT_BG_120}/{@code RuleId.CBT_BG_130}, index 0 = printed card number 1 — see {@link #TERRAN_COMBAT_CARD_TEXT}. */
     private static final List<CombatCardValues> TERRAN_COMBAT_CARD_VALUES = List.of(
             standard(6, 4, 2, 5, TERRAN_MARINE, TERRAN_GHOST, TERRAN_FIREBAT),
             standard(5, 4, 2, 5, TERRAN_MARINE, TERRAN_GHOST),
@@ -490,7 +490,7 @@ public final class CatalogFixtures {
             reinforcement(false, TERRAN_BATTLECRUISER, TERRAN_WRAITH, TERRAN_SCIENCE_VESSEL, TERRAN_VULTURE, TERRAN_SIEGE_TANK, TERRAN_GOLIATH)
     );
 
-    /** {@code CBT-BG-120}/{@code 130}, index 0 = printed card number 1 — see {@link #ZERG_COMBAT_CARD_TEXT}. */
+    /** {@code RuleId.CBT_BG_120}/{@code RuleId.CBT_BG_130}, index 0 = printed card number 1 — see {@link #ZERG_COMBAT_CARD_TEXT}. */
     private static final List<CombatCardValues> ZERG_COMBAT_CARD_VALUES = List.of(
             standard(4, 5, 4, 3, ZERG_ZERGLING),
             standard(5, 4, 4, 3, ZERG_ZERGLING),
@@ -713,7 +713,7 @@ public final class CatalogFixtures {
      * globally unique {@link CardId} copies since {@code CORE-BG-020} allows both factions of a
      * race in the same game, each needing an independently shufflable deck. Names, costs,
      * deck-composition counts, and printed text per {@code docs/plans/m6-setup-galaxy-plan.md}'s
-     * Decision 1; combat values ({@code CBT-BG-110}…{@code 130}) arrived at M8.1 via
+     * Decision 1; combat values ({@code RuleId.CBT_BG_110}…{@code RuleId.CBT_BG_130}) arrived at M8.1 via
      * {@link #combatCardValues(Race)}/{@link #toCombatCard}.
      */
     private static Map<Faction, PVector<CardDef>> factionDecks() {

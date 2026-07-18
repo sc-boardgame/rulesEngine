@@ -11,7 +11,7 @@ import java.io.Serializable;
  * <p>{@code cardText} (M6.10) is the printed rules text verbatim, captured as inert data even
  * though nothing parses or enforces it until M9's effect/hook system exists — an empty string for
  * cards with no printed ability text. Combat structure — major/minor values, matching unit icons,
- * the standard/reinforcement split ({@code CBT-BG-110}…{@code 130}) — arrived at M8.1
+ * the standard/reinforcement split ({@code RuleId.CBT_BG_110}…{@code RuleId.CBT_BG_130}) — arrived at M8.1
  * (docs/plans/m8-combat-core-plan.md); M8.1 never reads {@code cardText} itself (the plan's own
  * M8/M9 seam).
  */
@@ -26,18 +26,18 @@ public sealed interface CardDef extends Serializable {
     /**
      * A plain Combat card, split into {@link Standard}/{@link Reinforcement}
      * (docs/plans/m8-combat-core-plan.md's Decision 4) rather than one record with nullable value
-     * fields: {@code CBT-BG-120}/{@code CBT-BG-130}'s "exactly one standard,
+     * fields: {@code RuleId.CBT_BG_120}/{@code RuleId.CBT_BG_130}'s "exactly one standard,
      * optionally one reinforcement" and a reinforcement's blank printed value columns are both
      * enforced by the type system this way, instead of by a runtime check.
      */
     sealed interface CombatCard extends CardDef {
 
-        /** {@code GVF-BG-020}, {@code BTL-BG-170}: the unit icons printed on the card. */
+        /** {@code RuleId.GVF_BG_020}, {@code RuleId.BTL_BG_170}: the unit icons printed on the card. */
         UnitIconSet matchingUnits();
 
         /**
-         * Establishes a skirmish's base combat value ({@code CBT-BG-120}). {@code major*} apply
-         * when one of {@code matchingUnits} is the front-line unit ({@code BTL-BG-170}); {@code
+         * Establishes a skirmish's base combat value ({@code RuleId.CBT_BG_120}). {@code major*} apply
+         * when one of {@code matchingUnits} is the front-line unit ({@code RuleId.BTL_BG_170}); {@code
          * minor*} otherwise.
          */
         record Standard(
@@ -54,8 +54,8 @@ public sealed interface CardDef extends Serializable {
 
         /**
          * May only be played together with a {@link Standard} card in the same skirmish
-         * ({@code CBT-BG-130}); carries no printed base values of its own.
-         * {@code matchesSupportUnits} is {@code BTL-BG-100}'s specialty support icon, which
+         * ({@code RuleId.CBT_BG_130}); carries no printed base values of its own.
+         * {@code matchesSupportUnits} is {@code RuleId.BTL_BG_100}'s specialty support icon, which
          * widens eligibility to a matching supporting unit as well as a matching front-line one.
          */
         record Reinforcement(

@@ -6,8 +6,8 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 
 /**
- * The unit icons printed on a Combat/Technology card ({@code GVF-BG-020},
- * {@code CBT-BG-120}'s {@code matching_units} column): either a specific, enumerated set of
+ * The unit icons printed on a Combat/Technology card ({@code RuleId.GVF_BG_020},
+ * {@code RuleId.CBT_BG_120}'s {@code matching_units} column): either a specific, enumerated set of
  * {@link UnitDefId}s, or the printed {@code "Any"} wildcard — kept as an explicit variant
  * (docs/plans/m8-combat-core-plan.md's Finding 2) rather than a magic sentinel id, so "matches
  * every unit" can never be confused with "matches this one specific unit".

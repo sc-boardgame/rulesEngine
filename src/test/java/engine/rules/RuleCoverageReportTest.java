@@ -167,14 +167,27 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * that M7 missed): a new {@code Command.LiftBase}/{@code Event.BaseMoved} pair relocating a
  * player's own base within the active planet's Move Units step, gated on {@code Race.TERRAN} and a
  * genuinely friendly destination ({@code ConstructionQuery#isFriendlyArea}, narrower than the
- * friendly-or-empty destination {@code Command.MoveUnit} itself allows).
+ * friendly-or-empty destination {@code Command.MoveUnit} itself allows). M8.1
+ * (docs/plans/m8-combat-core-plan.md) closes out its own deferred-tests gap: {@code
+ * RuleId.GVF_BG_010}/{@code RuleId.GVF_BG_020}/{@code RuleId.GVF_BG_060} (a unit's printed
+ * ground/flying type, target capabilities, and the support-value-contributes-nothing-if-it-
+ * can't-target-the-front-line-unit fact), {@code RuleId.CBT_BG_080}/{@code RuleId.CBT_BG_110}/
+ * {@code RuleId.CBT_BG_120}/{@code RuleId.CBT_BG_130} (the printed support value, the Combat
+ * deck's standard/reinforcement split, and each type's own printed shape), and {@code
+ * RuleId.BTL_BG_100}/{@code RuleId.BTL_BG_160}/{@code RuleId.BTL_BG_170} (the specialty support
+ * icon and the major/minor value split) — all pure catalog data with no {@code decide}/{@code
+ * apply} logic of its own, exercised by new data-fidelity and serialization-round-trip tests
+ * (
+ * {@code engine.catalog.UnitDefCombatStatsTest}, {@code engine.catalog.UnitIconSetTest}, {@code
+ * engine.catalog.CombatCardCatalogTest}, {@code engine.catalog.TechnologyOutcomeCatalogTest})
+ * rather than by any reducer test, since none exists yet for these rules.
  */
 class RuleCoverageReportTest {
 
     /**
      * Exactly what M3 + M4.1 + M4.2 + M4.3 + M4.4 + M4.5 + M4.6 + M4.7 + M5.1 + M5.2 + M5.3 + M5.4
      * + M5.5 + M5.6 + M5.7 + M6.3 + M6.4 + M6.5 + M6.6 + M6.7 + M6.8 + M6.9 + M7.1 + M7.2 + M7.3 +
-     * the post-M7 Liftoff standalone fix implement and test.
+     * the post-M7 Liftoff standalone fix + M8.1's catalog-only rules implement and test.
      */
     private static final Set<String> IMPLEMENTED_RULES = Set.of(
             "CORE-BG-030", "CORE-BG-050", "CORE-BG-070", "CORE-BG-080",
@@ -205,10 +218,13 @@ class RuleCoverageReportTest {
             "SET-BG-090", "SET-BG-100", "UNIT-BG-040", "UNIT-BG-080", "BLG-BG-050",
             "CORE-BG-040", "MOB-BG-010", "MOB-BG-020", "MOB-BG-030",
             "MOB-BG-040", "MOB-BG-050", "MOB-BG-060", "MOB-BG-070", "MOB-BG-080", "MOB-BG-090",
-            "MOB-BG-100", "MOB-BG-110", "MOB-BG-120", "MOB-BG-130");
+            "MOB-BG-100", "MOB-BG-110", "MOB-BG-120", "MOB-BG-130",
+            "GVF-BG-010", "GVF-BG-020", "GVF-BG-060",
+            "CBT-BG-080", "CBT-BG-110", "CBT-BG-120", "CBT-BG-130",
+            "BTL-BG-100", "BTL-BG-160", "BTL-BG-170");
 
     @Test
-    void m3ThroughM73PlusTheLiftoffFixAreImplementedAndTestedAndNothingElseIsYet() {
+    void m3ThroughM81PlusTheLiftoffFixAreImplementedAndTestedAndNothingElseIsYet() {
         RuleCoverageReport.Coverage coverage = RuleCoverageReport.compute();
 
         assertEquals(349, coverage.total());

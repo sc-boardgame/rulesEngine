@@ -10,13 +10,13 @@ import java.util.Optional;
  * only carries the printed number.
  *
  * <p>Combat stats arrived at M8.1 (docs/plans/m8-combat-core-plan.md, {@code docs/data/units.csv}):
- * {@code type} is {@code GVF-BG-010}'s ground/flying; {@code canTargetGround}/
- * {@code canTargetFlying} are {@code GVF-BG-020}'s <em>target</em> capabilities — what the
+ * {@code type} is {@code RuleId.GVF_BG_010}'s ground/flying; {@code canTargetGround}/
+ * {@code canTargetFlying} are {@code RuleId.GVF_BG_020}'s <em>target</em> capabilities — what the
  * unit can shoot at, not its own type, and both being {@code false} is legal and expected;
- * {@code supportValue} is {@code CBT-BG-080}'s Faction Sheet support value, printed for
+ * {@code supportValue} is {@code RuleId.CBT_BG_080}'s Faction Sheet support value, printed for
  * every unit except the five that can target neither ground nor flying (Queen, Defiler, Science
  * Vessel, High Templar, Arbiter). An absent value means "nothing printed", genuinely distinct from
- * a printed {@code 0} (the Zerg Scourge has one); {@code GVF-BG-060} already treats "cannot
+ * a printed {@code 0} (the Zerg Scourge has one); {@code RuleId.GVF_BG_060} already treats "cannot
  * target the front-line unit" as contributing nothing regardless, so the distinction is real
  * fidelity to the printed component, not yet behavior-changing.
  *

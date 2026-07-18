@@ -446,7 +446,7 @@ value", "is this card standard or reinforcement", "what are its major values", "
 does it bear" for every base-game unit and card. Serialization round-trips for every changed shape.
 No behavior change anywhere — the full existing suite passes untouched.
 
-**As implemented (partial — data/schema landed, dedicated tests deferred):**
+**As implemented:**
 
 - `UnitDef` gained `type`/`canTargetGround`/`canTargetFlying`/`supportValue` (the last an
   `Optional<Integer>` via the standard `writeReplace`/`readResolve` proxy, per Decision 1); all 25
@@ -470,24 +470,22 @@ No behavior change anywhere — the full existing suite passes untouched.
   played into a skirmish, so the fact is structurally inert (a scope boundary, not an oversight).
 - `CatalogExporter` gained `Optional` handling (unwrap-or-null) and bumped to schema version 16;
   the golden file was regenerated and its stability re-verified across repeated runs.
-
-**Deferred to a follow-up pass, tracked here rather than silently dropped:**
-
-- No new dedicated tests were written for this sub-milestone's data (unit combat-stat fidelity,
-  combat-card value/icon spot checks, `TechnologyOutcome`'s two new variants, `UnitIconSet`
-  matching, serialization round-trips for every changed shape). Only the pre-existing suite was
-  updated to compile/pass against the new shapes (`CatalogExporterTest`'s fixtures and golden
-  file). This was a deliberate token-budget call mid-session, not a design decision — the exit
-  criterion above ("serialization round-trips for every changed shape") is **not yet met**.
-- Because no new tests exist, the new `GVF-BG-010`/`020`/`060`, `CBT-BG-080`/`110`/`120`/`130`,
-  and `BTL-BG-100`/`160`/`170` rule-ID citations in the M8.1 code are written as plain dashed text
-  in Javadoc (`GVF-BG-010`), not as `RuleId.GVF_BG_010` tokens — deliberately, so
-  `RuleCoverageReportTest`'s locked M3–M7.3 coverage snapshot doesn't silently start claiming
-  these rules are "tested" when they aren't. Whoever picks up the deferred tests should convert
-  these citations to real `RuleId.<CONST>` references as each rule gets a real test, and update
-  `RuleCoverageReportTest`'s locked set accordingly.
-- `./gradlew verify` is clean (489 tests) and the full suite passes, but that only proves M8.1
-  didn't *break* anything — it does not substitute for the missing data-fidelity coverage above.
+- **Follow-up pass (closing the deferral above):** four new test classes under
+  `src/test/java/engine/catalog/` — `UnitDefCombatStatsTest` (all 25 units' `type`/
+  `canTargetGround`/`canTargetFlying`/`supportValue` against `docs/data/units.csv`, plus
+  `UnitDef`'s `Optional<Integer>` proxy round-tripping present, absent, and printed-zero support
+  values distinctly), `UnitIconSetTest` (`Specific`/`Any` matching plus serialization round-trips
+  for both), `CombatCardCatalogTest` (18-card-per-faction/16-standard-plus-2-reinforcement counts,
+  first/last-card spot checks per race including the Archon-naming card, and round-trips for both
+  `CombatCard` variants), and `TechnologyOutcomeCatalogTest` (Increased Carrier Capacity's three
+  distinct-valued copies, a reinforcement and a play-area tech card, and round-trips for both new
+  `TechnologyOutcome` variants). The exit criterion's "serialization round-trips for every changed
+  shape" is now met. The ten rule-ID citations (`GVF-BG-010`/`020`/`060`, `CBT-BG-080`/`110`/`120`/
+  `130`, `BTL-BG-100`/`160`/`170`) were converted from plain dashed text to real
+  `RuleId.<CONST>` tokens across `UnitDef`/`CardDef`/`TechnologyOutcome`/`UnitIconSet`/`UnitType`/
+  `CatalogFixtures` Javadoc and the new test classes' own Javadoc, and
+  `RuleCoverageReportTest`'s locked set now includes all ten (142 rules implemented and tested,
+  up from 132). `./gradlew verify` is clean (512 tests).
 
 ### M8.2 — `BattleFrame` reshape, the nine-step skeleton, and steps 1–3
 
