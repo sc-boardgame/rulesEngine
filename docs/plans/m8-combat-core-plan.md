@@ -512,6 +512,59 @@ no player input beyond starting the battle.
 both players' hands grow by the right amounts from the right decks, and the battle terminates
 through the documented short-circuit.
 
+**As implemented:**
+
+- `Frame.BattleFrame` reshaped exactly per Decision 3: `(step: BattleStep, awaiting:
+  Optional<BattleSide>, order, planet, areaIndex, attacker, defender, skirmishes: PVector<Skirmish>)`,
+  with the same `Optional`-via-serialization-proxy pattern `ExecutionFrame`/`SetupFrame` already
+  use. New `state.BattleStep` (nine constants, Decision 6 — steps 2/8 documented as content-free
+  until M9), `state.BattleSide` (`ATTACKER`/`DEFENDER`, Finding 5), and `state.Skirmish` — the
+  last deliberately minimal (`attackerUnit`/`defenderUnit` only, `CBT-BG-040`'s bare pairing),
+  empty throughout M8.2 since nothing produces one until M8.3's `Command.PairSkirmish`.
+- `Event.BattleStarted`/`BattleStubResolved` deleted wholesale, along with every test asserting
+  the M7.3 placeholder outcome (`MobilizeDeciderTest`, `MobilizeApplierTest`, `EventRedactorTest`,
+  `GameStateFixtures`, `RuleCoverageReportTest`) — replaced by four new events: `Event.
+  OrderTokenPlacedInBattle` (Step 1, `BTL-BG-020` — the frame push itself *is* the token's
+  presence in the contested area; no separate location field needed since `BTL-BG-320`'s removal
+  is just the matching pop), `Event.BattleStepAdvanced` (mirrors `BuildStepAdvanced`/
+  `RegroupingStepAdvanced`), `Event.CombatCardsDrawn` (Step 3, `BTL-BG-040`/`BTL-BG-330`), and
+  `Event.BattleShortCircuited` — M8.2's own temporary placeholder-outcome terminator, explicitly
+  named apart from the deleted `BattleStubResolved` so its M8.6 deletion is equally easy to find.
+- New `reduce.decider.BattleDecider`/`reduce.applier.BattleApplier` pair, mirroring `MobilizeDecider`/
+  `MobilizeApplier`'s house style: `BattleDecider.battleInitEvents` builds the whole Step 1–3
+  cascade plus the short-circuit's placeholder outcome (reusing `Event.UnitDestroyed`/
+  `BaseDestroyed` verbatim); `MobilizeDecider.decidePassMobilizeStep` calls it exactly where the
+  old `battleStubEvents` private helper used to live. `BattleApplier` owns the frame push/step
+  advance/card-draw fold/pop; `MobilizeApplier` no longer touches `Frame.BattleFrame` at all.
+- Step 3's draw (`BTL-BG-040`) is *not* itself a shuffle — `RCH-BG-080` only fires (and only then
+  consumes `Rng`) if a player's draw pile runs out mid-draw, in which case his discard pile is
+  Fisher–Yates-shuffled into a fresh draw pile and drawing continues; `Event.CombatCardsDrawn.rng`
+  always carries the current generator either way (unchanged when no reshuffle happened), the
+  same "always-present field, sometimes a no-op fold" shape already established for other events.
+  `BTL-BG-330` (Protoss Shields) is a one-line `player.faction().race() == Race.PROTOSS ? 3 : 1`
+  check on the defender's draw count; the attacker's own draw is unconditionally three regardless
+  of race.
+- New `Applier.withHandDiscardAndCombatCardDrawPile` — installs a Combat-card draw's full outcome
+  (hand, draw pile, *and* discard pile together, since a mid-draw reshuffle moves cards between
+  the latter two in one event `withHandAndCombatCardDrawPile` alone couldn't express).
+- View redaction: `RedactedEvent.CombatCardsDrawn` mirrors `FactionDecksSplit`/`StartingHandDrawn`'s
+  own private-reveal treatment for `hand`/`combatCardDrawPile`, but also carries `discardPile`
+  verbatim for every viewer — the first Combat-card event to mix a private and a public field,
+  since a discarded Combat card is face-up (`BTL-BG-230`) while a drawn one isn't.
+  `OrderTokenPlacedInBattle`/`BattleStepAdvanced`/`BattleShortCircuited` are all fully public,
+  matching every other physical-board-act event.
+- Test coverage: `MobilizeDeciderTest`'s two former battle-stub tests now assert the full Step
+  1–3-plus-short-circuit event sequence exactly (decks sized so no reshuffle fires, keeping `rng`
+  predictable), plus a new Protoss-Shields test. New `BattleDeciderTest` covers what an exact
+  event-list assertion can't — the no-engagement empty-list case and `RCH-BG-080`'s
+  reshuffle-on-exhaustion (asserted structurally: every card is accounted for across
+  hand/drawPile/discardPile, `rng` changes). New `BattleApplierTest` replaces the two tests
+  `MobilizeApplierTest` used to own, plus fold tests for `BattleStepAdvanced`/`CombatCardsDrawn`.
+  `EventRedactorTest`/`GameStateFixtures` updated to match. `./gradlew verify` is clean (520
+  tests); rule coverage is 147 implemented/tested (up from 142) — `BTL-BG-010` (the nine-step
+  sequence, now honestly coverable per Decision 6's own reasoning), `BTL-BG-020`, `BTL-BG-040`,
+  `BTL-BG-330`, and `RCH-BG-080`.
+
 ### M8.3 — Steps 4–5: skirmish formation and support assignment
 
 **Goal:** `CBT-BG-040`…`100`'s structure — the part of combat with no cards in it at all.

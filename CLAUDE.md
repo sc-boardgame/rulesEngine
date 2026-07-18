@@ -44,7 +44,7 @@ doc for everything else. If a standalone fix happened between milestones, fold i
 milestone's own bullet (or the next one's) in one sentence — its full account goes in the plan
 doc's own "Standalone fixes" section, not inline here.
 
-**M0–M5 done. M6.1–M6.10 done. M7.1–M7.3 done. M8.1 done. M8.2–M8.7 not yet started.**
+**M0–M5 done. M6.1–M6.10 done. M7.1–M7.3 done. M8.1–M8.2 done. M8.3–M8.7 not yet started.**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
@@ -148,6 +148,19 @@ doc's own "Standalone fixes" section, not inline here.
   tokens in both main and test sources. `./gradlew verify` is clean (512 tests); rule coverage is
   142 implemented/tested (up from 132). Full detail: `docs/plans/m8-combat-core-plan.md`'s M8.1
   "As implemented" note.
+- **M8.2** — `Frame.BattleFrame` reshaped into the real nine-step battle cursor, plus Steps 1–3:
+  new `state.BattleStep`/`BattleSide`/`Skirmish` types; `Event.OrderTokenPlacedInBattle`/
+  `BattleStepAdvanced`/`CombatCardsDrawn`/`BattleShortCircuited` replace the deleted M7.3 stub
+  (`Event.BattleStarted`/`BattleStubResolved`) wholesale, via a new `BattleDecider`/`BattleApplier`
+  pair (`MobilizeDecider.decidePassMobilizeStep` now delegates to `BattleDecider.battleInitEvents`
+  instead of owning the battle-stub sequence itself). Step 3's Combat-card draw
+  (`BTL-BG-040`/`BTL-BG-330`'s Protoss Shields) reuses `RCH-BG-080`'s reshuffle-on-exhaustion,
+  consuming `Rng` only when a draw pile actually runs out mid-draw. Since M8.3–M8.6 haven't given
+  Steps 4–9 real commands yet, every battle still closes via a temporary, explicitly-marked
+  short-circuit reusing the same placeholder outcome the deleted stub used — `Event.
+  BattleShortCircuited` is due for deletion at M8.6, same as its predecessor. `./gradlew verify`
+  is clean (520 tests); rule coverage is 147 implemented/tested (up from 142). Full detail:
+  `docs/plans/m8-combat-core-plan.md`'s M8.2 "As implemented" note.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of
