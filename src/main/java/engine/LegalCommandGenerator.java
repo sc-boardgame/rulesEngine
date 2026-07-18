@@ -703,7 +703,7 @@ final class LegalCommandGenerator {
     /**
      * {@code RuleId.REGR_BG_140}: every one of {@code player}'s own currently-{@code Revealed}
      * cards is tried, in deterministic id order; {@code decide} accepts only the one(s) legal for
-     * his current Step 8 turn (any one card if he holds no mandatory "The End is Near" cards, or
+     * his current Step 8 turn (any one card if he holds no mandatory "The End Draws Near" cards, or
      * exactly one of those if he does — see {@code RegroupingDecider.decidePlayEventCard}).
      */
     private List<Command> legalPlayEventCards(GameState state, PlayerId player) {

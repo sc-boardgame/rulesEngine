@@ -52,13 +52,13 @@ public final class EventCardTurnQuery {
     }
 
     /**
-     * {@code RuleId.REGR_BG_160}: the subset of {@link #heldRevealedCards} that are "The End is
-     * Near" cards — {@code player} must resolve every one of these this Step 8 turn, in the same
-     * command, before any other card of his may be discarded.
+     * {@code RuleId.REGR_BG_160}: the subset of {@link #heldRevealedCards} that are "The End
+     * Draws Near" cards — {@code player} must resolve every one of these this Step 8 turn, in the
+     * same command, before any other card of his may be discarded.
      */
     public static List<EventCardId> mandatoryCards(GameState state, Catalog catalog, PlayerId player) {
         return heldRevealedCards(state, player).stream()
-                .filter(id -> catalog.eventCards().get(id).kind() == EventCardKind.END_IS_NEAR)
+                .filter(id -> catalog.eventCards().get(id).kind() == EventCardKind.END_DRAWS_NEAR)
                 .toList();
     }
 

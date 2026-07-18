@@ -38,7 +38,7 @@ class CatalogExporterTest {
     void idUnwrapRuleSerializesASingleComponentRecordAsABareScalar() {
         CardId id = new CardId(47);
         Catalog catalog = new Catalog(
-                Map.of(id, new CardDef.CombatCard(id, "Assault")),
+                Map.of(id, new CardDef.CombatCard(id, "Assault", "")),
                 Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(),
                 Map.of(), TreePVector.empty(), Map.of(), Map.of(), 0,
                 Map.of(), Map.of(), Map.of(), Map.of());
@@ -53,7 +53,7 @@ class CatalogExporterTest {
     void sealedInterfaceRecordsAreTaggedWithKind() {
         CardId id = new CardId(1);
         Catalog catalog = new Catalog(
-                Map.of(id, new CardDef.CombatCard(id, "Assault")),
+                Map.of(id, new CardDef.CombatCard(id, "Assault", "")),
                 Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(),
                 Map.of(), TreePVector.empty(), Map.of(), Map.of(), 0,
                 Map.of(), Map.of(), Map.of(), Map.of());

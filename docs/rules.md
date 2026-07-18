@@ -465,7 +465,7 @@ new subsystems.
   Event cards; his remaining Event cards are revealed and discarded without effect.
 - **[REGR-BG-150]** Step 8: an executed Event card is discarded after resolution unless it
   instructs the player to keep it in his play area.
-- **[REGR-BG-160]** Step 8: a player who drew one or more "The End is Near" Event cards **must**
+- **[REGR-BG-160]** Step 8: a player who drew one or more "The End Draws Near" Event cards **must**
   play one this step (discarding any other Event cards without effect); if he holds more than
   one, he resolves all of them one at a time.
 - **[REGR-BG-170]** Step 8: a resolved "The End Draws Near" Event card is not discarded but

@@ -178,7 +178,7 @@ class PlayerViewTest {
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
                 .stack(new Frame.RegroupingFrame(RegroupingStep.PLAY_EVENT_CARDS))
-                .eventDeck(CatalogFixtures.EVENT_CARD_NORMAL, CatalogFixtures.EVENT_CARD_END_IS_NEAR)
+                .eventDeck(CatalogFixtures.EVENT_CARD_NORMAL, CatalogFixtures.EVENT_CARD_END_DRAWS_NEAR)
                 .build();
 
         PlayerView view = engine.viewFor(state, GameStateFixtures.KERRIGAN);

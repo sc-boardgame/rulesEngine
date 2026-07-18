@@ -65,12 +65,13 @@ class EventCardTurnQueryTest {
     @Test
     void heldRevealedCardsReturnsOnlyThatPlayersRevealedCardsInIdOrder() {
         EventCardId second = new EventCardId(20);
+        EventCardId third = new EventCardId(21);
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
                 .player(player(KERRIGAN)).player(player(RAYNOR))
                 .eventCard(second, new EventCardLocation.Revealed(KERRIGAN))
                 .eventCard(CatalogFixtures.EVENT_CARD_NORMAL, new EventCardLocation.Revealed(KERRIGAN))
-                .eventCard(CatalogFixtures.EVENT_CARD_END_IS_NEAR, new EventCardLocation.Revealed(RAYNOR))
+                .eventCard(third, new EventCardLocation.Revealed(RAYNOR))
                 .eventCard(CatalogFixtures.EVENT_CARD_END_DRAWS_NEAR, new EventCardLocation.DrawnUnread(KERRIGAN))
                 .build();
 
@@ -78,22 +79,22 @@ class EventCardTurnQueryTest {
                 List.of(CatalogFixtures.EVENT_CARD_NORMAL, second),
                 EventCardTurnQuery.heldRevealedCards(state, KERRIGAN));
         assertEquals(
-                List.of(CatalogFixtures.EVENT_CARD_END_IS_NEAR),
+                List.of(third),
                 EventCardTurnQuery.heldRevealedCards(state, RAYNOR));
     }
 
-    /** {@code RuleId.REGR_BG_160}: only "The End is Near" cards among those held are mandatory. */
+    /** {@code RuleId.REGR_BG_160}: only "The End Draws Near" cards among those held are mandatory. */
     @Test
-    void mandatoryCardsIsOnlyTheEndIsNearSubsetOfHeldCards() {
+    void mandatoryCardsIsOnlyTheEndDrawsNearSubsetOfHeldCards() {
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
                 .player(player(KERRIGAN)).player(player(RAYNOR))
                 .eventCard(CatalogFixtures.EVENT_CARD_NORMAL, new EventCardLocation.Revealed(KERRIGAN))
-                .eventCard(CatalogFixtures.EVENT_CARD_END_IS_NEAR, new EventCardLocation.Revealed(KERRIGAN))
+                .eventCard(CatalogFixtures.EVENT_CARD_END_DRAWS_NEAR, new EventCardLocation.Revealed(KERRIGAN))
                 .build();
 
         assertEquals(
-                List.of(CatalogFixtures.EVENT_CARD_END_IS_NEAR),
+                List.of(CatalogFixtures.EVENT_CARD_END_DRAWS_NEAR),
                 EventCardTurnQuery.mandatoryCards(state, CATALOG, KERRIGAN));
     }
 
@@ -119,10 +120,10 @@ class EventCardTurnQueryTest {
     @Test
     void resultLocationForExecutionRoutesEndDrawsNearToTheCommonPlayAreaRegardlessOfKeepInPlayArea() {
         EventCardDef endDrawsNearKept = new EventCardDef(
-                "The End Draws Near", engine.catalog.EventCardKind.END_DRAWS_NEAR, engine.catalog.Stage.III, true);
-        EventCardDef normalKept = new EventCardDef("Normal Event", engine.catalog.EventCardKind.NORMAL, engine.catalog.Stage.I, true);
+                "The End Draws Near", engine.catalog.EventCardKind.END_DRAWS_NEAR, engine.catalog.Stage.III, true, "");
+        EventCardDef normalKept = new EventCardDef("Normal Event", engine.catalog.EventCardKind.NORMAL, engine.catalog.Stage.I, true, "");
         EventCardDef normalNotKept =
-                new EventCardDef("Normal Event", engine.catalog.EventCardKind.NORMAL, engine.catalog.Stage.I, false);
+                new EventCardDef("Normal Event", engine.catalog.EventCardKind.NORMAL, engine.catalog.Stage.I, false, "");
 
         assertTrue(EventCardTurnQuery.resultLocationForExecution(endDrawsNearKept, KERRIGAN)
                 instanceof EventCardLocation.InCommonPlayArea);

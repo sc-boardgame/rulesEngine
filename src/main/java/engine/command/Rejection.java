@@ -237,11 +237,11 @@ public sealed interface Rejection {
 
     /**
      * {@code Command.DeclineEventCards} was submitted while the acting player still holds one or
-     * more "The End is Near" cards, or {@code Command.PlayEventCard} named a card other than one of
-     * those while he holds any ({@code RuleId.REGR_BG_160}: those must be played, not declined or
-     * skipped in favor of another card).
+     * more "The End Draws Near" cards, or {@code Command.PlayEventCard} named a card other than
+     * one of those while he holds any ({@code RuleId.REGR_BG_160}: those must be played, not
+     * declined or skipped in favor of another card).
      */
-    record EndIsNearCardMustBePlayedFirst(RuleId rule) implements Rejection {
+    record EndDrawsNearCardMustBePlayedFirst(RuleId rule) implements Rejection {
     }
 
     /**

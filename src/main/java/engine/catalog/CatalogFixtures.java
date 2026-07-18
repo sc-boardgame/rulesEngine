@@ -108,25 +108,16 @@ public final class CatalogFixtures {
     public static final CardId COMBAT_CARD_1 = new CardId(1);
     public static final CardId TECH_CARD_1 = new CardId(2);
 
-    public static final EventCardId EVENT_CARD_NORMAL = new EventCardId(1);
-    public static final EventCardId EVENT_CARD_END_IS_NEAR = new EventCardId(2);
-    public static final EventCardId EVENT_CARD_END_DRAWS_NEAR = new EventCardId(3);
-
     /** {@code RuleId.PLAN_BG_010}: four orders per player per round, constant across BG/BW. */
     public static final int ORDERS_PER_ROUND = 4;
 
-    /** {@code RuleId.SET_BG_060} (M6.3): padding so Stage I/Stage II each total 25 cards — see {@link #eventCards()}. */
-    private static final int STAGE_ONE_AND_TWO_PADDING_COUNT = 24;
-
-    /** M6.3: padding so Stage III totals 10 cards — see {@link #eventCards()}. */
-    private static final int STAGE_THREE_PADDING_COUNT = 9;
-
     /**
-     * {@code SET-BG-100} (M6.8): each faction's illustrative Combat deck size — comfortably above
-     * Terran's eight-card starting hand (see {@link #combatCardHandLimit()}), so every race's
-     * {@code SetupStep.DRAW_STARTING_HANDS} draw leaves cards behind in the draw pile.
+     * {@code SET-BW-006}'s "18 cards" note confirms the real base-game printed Combat card count,
+     * shared identically by both factions of a race (M6.10, {@code docs/data/*_combat_cards.ods}):
+     * comfortably above Terran's eight-card starting hand (see {@link #combatCardHandLimit()}), so
+     * every race's {@code SetupStep.DRAW_STARTING_HANDS} draw leaves cards behind in the draw pile.
      */
-    private static final int COMBAT_CARDS_PER_FACTION = 10;
+    private static final int COMBAT_CARDS_PER_RACE = 18;
 
     private CatalogFixtures() {
     }
@@ -175,9 +166,9 @@ public final class CatalogFixtures {
      */
     private static Map<CardId, CardDef> cards() {
         Map<CardId, CardDef> all = new LinkedHashMap<>();
-        all.put(COMBAT_CARD_1, new CardDef.CombatCard(COMBAT_CARD_1, "Assault"));
+        all.put(COMBAT_CARD_1, new CardDef.CombatCard(COMBAT_CARD_1, "Assault", ""));
         all.put(TECH_CARD_1, new CardDef.TechnologyCard(
-                TECH_CARD_1, "Battlecruiser", "Battlecruiser", 4, new TechnologyOutcome.JoinsCombatDeck()));
+                TECH_CARD_1, "Battlecruiser", "Battlecruiser", new Cost(2, 2), new TechnologyOutcome.JoinsCombatDeck(), ""));
         for (PVector<CardDef> deck : factionDecks().values()) {
             for (CardDef def : deck) {
                 all.put(def.id(), def);
@@ -304,28 +295,243 @@ public final class CatalogFixtures {
     }
 
     /**
-     * Each {@link Faction}'s own illustrative Combat+Technology deck (M6.1's {@code
-     * factionCardPool}, {@code SET-BG-090}) — {@link #COMBAT_CARDS_PER_FACTION} Combat cards and
-     * one Technology card per faction, globally unique {@link CardId}s continuing after
-     * {@link #COMBAT_CARD_1}/{@link #TECH_CARD_1}. Stub content pending M6.10's real per-faction
-     * card lists; only the *shape* is load bearing here, not any specific card's name or cost —
-     * {@code COMBAT_CARDS_PER_FACTION} is sized to exceed even Terran's eight-card {@code
-     * SET-BG-100} starting hand (M6.8), with cards left over in the draw pile after dealing it, so
-     * every race's hand draw is exercisable against real (if illustrative) content.
+     * One printed Combat card's real text (M6.10, {@code docs/data/*_combat_cards.ods}), index
+     * 0 = printed card number 1. Combat cards carry no printed name on the physical component (only
+     * a race + number), so {@link #factionDecks()} synthesizes {@code printedName} from the race and
+     * this list's index; {@code cardText} is verbatim, {@code ""} for cards with no printed ability.
+     * Combat values ({@code CBT-BG-110}…{@code 130}) stay out of scope until M8/M9.
+     */
+    private static final List<String> PROTOSS_COMBAT_CARD_TEXT = List.of(
+            "",
+            "",
+            "",
+            "",
+            "If your front-line unit is a Dragoon, gain +1 attack vs. a flying unit.",
+            "",
+            "Gain +1 attack vs. a flying unit.",
+            "",
+            "Gain +1 attack vs. a flying unit.",
+            "",
+            "",
+            "Ground Splash Damage",
+            "Ground/Flying Splash Damage",
+            "If your front-line unit is an Archon, gain Ground/Flying Splash Damage.",
+            "If your front-line unit is an Archon, gain Ground/Flying Splash Damage.",
+            "Ground Splash Damage",
+            "Gain +1 health.",
+            "Gain +1 health."
+    );
+
+    private static final List<String> TERRAN_COMBAT_CARD_TEXT = List.of(
+            "",
+            "Gain +1 attack vs. a flying unit.",
+            "Gain +1 attack vs. a flying unit.",
+            "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit.",
+            "",
+            "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit.",
+            "",
+            "",
+            "If your front-line unit is a Goliath, gain +2 attack vs. a flying unit.",
+            "Gain +1 attack vs. a flying unit.",
+            "If your front-line unit is a Battlecruiser, gain +1 health.",
+            "If your front-line unit is a Battlecruiser, gain +1 health and +1 attack.",
+            "If your front-line unit is a Battlecruiser, gain +1 attack.",
+            "If your front-line unit is a Battlecruiser, gain +1 attack.",
+            "If your front-line unit is a Goliath, gain +1 attack vs. a flying unit.",
+            "If your front-line unit is a Siege Tank, gain +1 attack.",
+            "Gain +1 health and, if able, move one worker from your Worker Pool to your Unavailable Pool.",
+            "Gain +1 health and, if able, move one worker from your Worker Pool to your Unavailable Pool."
+    );
+
+    private static final List<String> ZERG_COMBAT_CARD_TEXT = List.of(
+            "",
+            "",
+            "",
+            "",
+            "If your front-line unit is a Hydralisk, gain +1 attack vs. a flying unit.",
+            "Gain +1 attack vs. a flying unit.",
+            "If your front-line unit is an Ultralisk, gain +1 health.",
+            "",
+            "If your front-line unit is an Ultralisk, gain +1 health.",
+            "End of the Destroy Units Step: If your front-line unit was not destroyed, destroy it. If this happens, and your opponent's front-line unit is flying, it is also destroyed. This does not trigger any Splash Damage abilities.",
+            "End of the Destroy Units Step: If your front-line unit was not destroyed, destroy it. If this happens, and your opponent's front-line unit is flying, it is also destroyed. This does not trigger any Splash Damage abilities.",
+            "End of the Destroy Units Step: If your front-line unit was not destroyed, destroy it. If this happens, and your opponent's front-line unit is flying, it is also destroyed. This does not trigger any Splash Damage abilities.",
+            "",
+            "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit.",
+            "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit.",
+            "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit.",
+            "Gain +1 attack if you have at least one supporting unit in this skirmish.",
+            "Gain +1 attack if you have at least one supporting unit in this skirmish."
+    );
+
+    /**
+     * One printed Technology card (M6.10, {@code docs/data/*_tech_cards.ods}): {@code name} is the
+     * printed {@code techName}/{@code printedName} (shared across every copy); {@code outcome} is
+     * derived from the source data's {@code type} column ({@code play_area} → {@link
+     * TechnologyOutcome.PermanentPlayAreaEffect}, otherwise → {@link
+     * TechnologyOutcome.JoinsCombatDeck}, per {@code RCH-BG-060}). A named technology with multiple
+     * printed copies appears as multiple {@code TechCardSpec} entries, mirroring the physical deck.
+     */
+    private record TechCardSpec(String name, int mineralCost, int gasCost, TechnologyOutcome outcome, String cardText) {
+    }
+
+    private static TechCardSpec tech(String name, int mineralCost, int gasCost, String cardText) {
+        return new TechCardSpec(name, mineralCost, gasCost, new TechnologyOutcome.JoinsCombatDeck(), cardText);
+    }
+
+    private static TechCardSpec techPlayArea(String name, int mineralCost, int gasCost, String cardText) {
+        return new TechCardSpec(name, mineralCost, gasCost, new TechnologyOutcome.PermanentPlayAreaEffect(), cardText);
+    }
+
+    private static final List<TechCardSpec> PROTOSS_TECH_CARDS = List.of(
+            techPlayArea("Cloaking Field", 0, 1,
+                    "After purchasing, place in your play area. When you have an Arbiter supporting in a battle, all of your non-Arbiter units in the same skirmish gain cloaking."),
+            tech("Hallucination", 0, 2,
+                    "Cancel your opponent's normal Combat card. He must play a new one (from his choice of his hand or the top of his deck)."),
+            tech("Hallucination", 0, 2,
+                    "Cancel your opponent's normal Combat card. He must play a new one (from his choice of his hand or the top of his deck)."),
+            tech("Increased Carrier Capacity", 1, 0, "Return to your Technology deck after use."),
+            tech("Increased Carrier Capacity", 1, 0, "Return to your Technology deck after use."),
+            tech("Increased Carrier Capacity", 1, 0, "Return to your Technology deck after use."),
+            tech("Increased Reaver Capacity", 1, 0, "Ground Splash Damage Return to your Technology deck after use."),
+            tech("Increased Reaver Capacity", 1, 0, "Ground Splash Damage Return to your Technology deck after use."),
+            tech("Increased Reaver Capacity", 1, 0, "Ground Splash Damage Return to your Technology deck after use."),
+            techPlayArea("Observers", 0, 1,
+                    "After purchasing, place in your play area. At the start of the battle: You may pay 1 gas to have all your units in the battle gain Detector."),
+            tech("Psionic Storm", 1, 2, "Gain +2 attack, Detector, and Ground/Flying Splash Damage."),
+            tech("Psionic Storm", 1, 2, "Gain +2 attack, Detector, and Ground/Flying Splash Damage."),
+            techPlayArea("Recall", 0, 2,
+                    "After purchasing, place in your play area. After moving units during a Mobilize order: You may move one of your units from any planet to any area on the active planet that contains one of your Arbiters."),
+            tech("Shield Battery", 1, 0, "If you have a base in the area of the battle, gain +2 health."),
+            tech("Shield Battery", 1, 0, "If you have a base in the area of the battle, gain +2 health."),
+            tech("Singularity Charge", 0, 1, "Gain +1 attack."),
+            tech("Singularity Charge", 0, 1, "Gain +1 attack."),
+            tech("Stasis Field", 1, 2, "Both you and your opponent have a final attack value of 0 in this skirmish."),
+            tech("Stasis Field", 1, 2, "Both you and your opponent have a final attack value of 0 in this skirmish."),
+            techPlayArea("Summon Archon", 0, 1,
+                    "After purchasing, place in your play area. You may now build Archon units by paying 1 gas and destroying two friendly High Templar units on the active planet.")
+    );
+
+    private static final List<TechCardSpec> TERRAN_TECH_CARDS = List.of(
+            tech("Bunker", 1, 0, "If you have a base in the area of the battle, gain +3 health."),
+            tech("Bunker", 1, 0, "If you have a base in the area of the battle, gain +3 health."),
+            tech("Cloaking Field", 0, 2, "Your Wraith and Ghost units in this skirmish gain Cloaking."),
+            tech("Cloaking Field", 0, 2, "Your Wraith and Ghost units in this skirmish gain Cloaking."),
+            tech("EMP Shockwave", 0, 2,
+                    "Cancel your opponent's Reinforcement card. In addition, gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit."),
+            tech("EMP Shockwave", 0, 2,
+                    "Cancel your opponent's Reinforcement card. In addition, gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit."),
+            tech("Irradiate", 0, 1,
+                    "Gain +1 attack and Ground/Flying Splash Damage. This splash damage can only destroy a Marine, Firebat, Ghost, Zealot, High Templar or Zerg unit."),
+            tech("Irradiate", 0, 1,
+                    "Gain +1 attack and Ground/Flying Splash Damage. This splash damage can only destroy a Marine, Firebat, Ghost, Zealot, High Templar or Zerg unit."),
+            tech("Lockdown", 0, 1,
+                    "Opposing Vultures, Goliaths, Siege Tanks, Wraiths, Science Vessels, Battlecruisers, Carriers, Scouts, Reavers, and Dragoons in this skirmish lose ground and air attack capabilities."),
+            tech("Lockdown", 0, 1,
+                    "Opposing Vultures, Goliaths, Siege Tanks, Wraiths, Science Vessels, Battlecruisers, Carriers, Scouts, Reavers, and Dragoons in this skirmish lose ground and air attack capabilities."),
+            tech("Nuke", 1, 2,
+                    "End of the Destroy Units Step: If your front-line unit was not destroyed, then your opponent must destroy two additional units at the end of the Splash Damage step. Return to your Technology deck after use."),
+            tech("Siege Mode", 1, 1, "Ground Splash Damage"),
+            tech("Siege Mode", 1, 1, "Ground Splash Damage"),
+            tech("Spider Mines", 0, 1, "If none of your opponent's units in this skirmish have the Detector ability, gain Ground Splash Damage."),
+            tech("Spider Mines", 0, 1, "If none of your opponent's units in this skirmish have the Detector ability, gain Ground Splash Damage."),
+            tech("Stim Packs", 1, 1, ""),
+            tech("Stim Packs", 1, 1, ""),
+            tech("Yamato Gun", 1, 1, ""),
+            tech("Yamato Gun", 1, 1, ""),
+            techPlayArea("Defense Matrix", 0, 1,
+                    "After purchasing, place in your play area. Gain +1 health in each skirmish where you have a Science Vessel supporting."),
+            techPlayArea("Scanner Sweep", 0, 1,
+                    "After purchasing, place in your play area. At the start of a battle: You may return this card to your Technology deck to have all your units in the battle gain Detector.")
+    );
+
+    private static final List<TechCardSpec> ZERG_TECH_CARDS = List.of(
+            tech("Burrow", 0, 1, "All of your Zergling, Hydralisk, and Defiler units in this skirmish gain Cloaking."),
+            tech("Burrow", 0, 1, "All of your Zergling, Hydralisk, and Defiler units in this skirmish gain Cloaking."),
+            tech("Chitinous Plating", 1, 1, ""),
+            tech("Chitinous Plating", 1, 1, ""),
+            techPlayArea("Consume", 0, 1,
+                    "After purchasing, place in your play area. At the start of a battle: If you have a Defiler in the battle, you may destroy one of your units in the battle or a worker from your Worker Pool to draw 3 Combat cards."),
+            tech("Dark Swarm", 0, 2, "All units in this skirmish except Firebats, Zerglings, Ultralisks and Zealots lose ground attack capability."),
+            tech("Dark Swarm", 0, 2, "All units in this skirmish except Firebats, Zerglings, Ultralisks and Zealots lose ground attack capability."),
+            tech("Ensnare", 0, 1, "Detector Gain +1 health. Opposing units in this skirmish have their support values reduced to 0."),
+            tech("Ensnare", 0, 1, "Detector Gain +1 health. Opposing units in this skirmish have their support values reduced to 0."),
+            techPlayArea("Guardian Aspect", 0, 1,
+                    "After purchasing, place in your play area. You may now build Guardian units by paying 1 gas and destroying one friendly Mutalisk on the active planet."),
+            tech("Improved Carapace", 1, 1, "Gain +1 health."),
+            tech("Improved Carapace", 1, 1, "Gain +1 health."),
+            tech("Improved Flyer Attack", 1, 1, ""),
+            tech("Improved Flyer Attack", 1, 1, ""),
+            techPlayArea("Metabolic Boost", 0, 2,
+                    "After purchasing, place in your play area. When you are the attacker, gain +2 health in each skirmish that your front-line Zergling has sufficient strength vs. an enemy ground unit."),
+            techPlayArea("Parasite", 0, 2,
+                    "After purchasing, place in your play area. Your Queen units gain Detector. In addition when you are the defender, your opponent must play his Combat cards faceup in skirmishes containing your Queen unit(s)."),
+            tech("Plague", 1, 2,
+                    "Detector Ground/Flying Splash Damage This card's splash damage is triggered regardless of whether or not you destroy a unit in this skirmish."),
+            tech("Plague", 1, 2,
+                    "Detector Ground/Flying Splash Damage This card's splash damage is triggered regardless of whether or not you destroy a unit in this skirmish."),
+            tech("Spawn Broodling", 0, 2,
+                    "End of the Destroy Units step: Your opponent must choose and destroy one of his Marine, Firebat, Ghost, Vulture, Goliath, Siege Tank, Zealot, Dragoon, High Templar, or Zerg ground units in this skirmish."),
+            tech("Spawn Broodling", 0, 2,
+                    "End of the Destroy Units step: Your opponent must choose and destroy one of his Marine, Firebat, Ghost, Vulture, Goliath, Siege Tank, Zealot, Dragoon, High Templar, or Zerg ground units in this skirmish."),
+            tech("Sunken Colony", 1, 0, "If you have a base in the area of the battle, gain +2 attack vs. a ground unit."),
+            tech("Sunken Colony", 1, 0, "If you have a base in the area of the battle, gain +2 attack vs. a ground unit.")
+    );
+
+    private static String raceDisplayName(Race race) {
+        return switch (race) {
+            case ZERG -> "Zerg";
+            case TERRAN -> "Terran";
+            case PROTOSS -> "Protoss";
+        };
+    }
+
+    private static List<String> combatCardText(Race race) {
+        return switch (race) {
+            case ZERG -> ZERG_COMBAT_CARD_TEXT;
+            case TERRAN -> TERRAN_COMBAT_CARD_TEXT;
+            case PROTOSS -> PROTOSS_COMBAT_CARD_TEXT;
+        };
+    }
+
+    private static List<TechCardSpec> techCards(Race race) {
+        return switch (race) {
+            case ZERG -> ZERG_TECH_CARDS;
+            case TERRAN -> TERRAN_TECH_CARDS;
+            case PROTOSS -> PROTOSS_TECH_CARDS;
+        };
+    }
+
+    /**
+     * Each {@link Faction}'s real Combat+Technology deck (M6.1's {@code factionCardPool}, {@code
+     * SET-BG-090}), transcribed from {@code docs/data/*_combat_cards.ods}/{@code
+     * *_tech_cards.ods} — supplied by the user (M6.10, per {@code docs/plans/m6-setup-galaxy-plan.md}'s
+     * Decision 2), not researched from memory. The two factions sharing a {@link Race} take
+     * identical card content ({@code SET-BW-006}'s "Terran Combat 4" naming — not "Raynor Combat
+     * 4" — confirms the physical deck is printed per-race, not per-faction), each getting its own
+     * globally unique {@link CardId} copies since {@code CORE-BG-020} allows both factions of a
+     * race in the same game, each needing an independently shufflable deck. Scoped to names,
+     * costs, deck-composition counts, and printed text per {@code docs/plans/m6-setup-galaxy-plan.md}'s
+     * Decision 1 — combat values ({@code CBT-BG-110}…{@code 130}) stay out until M8/M9 wire up the
+     * effect/hook system that would read them.
      */
     private static Map<Faction, PVector<CardDef>> factionDecks() {
         Map<Faction, PVector<CardDef>> decks = new LinkedHashMap<>();
         int nextId = 3;
         for (Faction faction : Faction.values()) {
+            Race race = faction.race();
             List<CardDef> deck = new ArrayList<>();
-            for (int i = 1; i <= COMBAT_CARDS_PER_FACTION; i++) {
+            List<String> combatText = combatCardText(race);
+            for (int i = 1; i <= COMBAT_CARDS_PER_RACE; i++) {
                 CardId id = new CardId(nextId++);
-                deck.add(new CardDef.CombatCard(id, faction.name() + " Combat " + i));
+                deck.add(new CardDef.CombatCard(id, raceDisplayName(race) + " Combat " + i, combatText.get(i - 1)));
             }
-            CardId techId = new CardId(nextId++);
-            deck.add(new CardDef.TechnologyCard(
-                    techId, faction.name() + " Tech", faction.name() + " Tech", 2,
-                    new TechnologyOutcome.JoinsCombatDeck()));
+            for (TechCardSpec spec : techCards(race)) {
+                CardId id = new CardId(nextId++);
+                deck.add(new CardDef.TechnologyCard(
+                        id, spec.name(), spec.name(), new Cost(spec.mineralCost(), spec.gasCost()),
+                        spec.outcome(), spec.cardText()));
+            }
             decks.put(faction, TreePVector.from(deck));
         }
         return decks;
@@ -385,37 +591,154 @@ public final class CatalogFixtures {
     }
 
     /**
-     * One illustrative card of each {@link EventCardKind} ({@link #EVENT_CARD_NORMAL}/{@link
-     * #EVENT_CARD_END_IS_NEAR}/{@link #EVENT_CARD_END_DRAWS_NEAR}), real-shaped per M5.1's
-     * "Decisions locked in" #2 (docs/plans/m5-regrouping-plan.md) even though the effect text
-     * itself stays unmodeled until M8+, plus M6.3's own padding: {@code SET-BG-060}'s per-player-
-     * count removal table takes up to 20 cards from the Stage I and Stage II groups each, so a
-     * catalog with only one card per stage can never exercise it — {@link
-     * #STAGE_ONE_AND_TWO_PADDING_COUNT} ordinary {@link EventCardKind#NORMAL} cards pad each of
-     * Stage I/II to 25 total and Stage III to 10, interim stub content (not real printed counts)
-     * sized only to make the removal math testable, pending M6.10's real per-stage composition.
+     * One printed Event card, real component data (M6.10, {@code docs/data/event_cards.ods}).
+     * {@code count} is the number of physical copies (a named card with multiple copies appears
+     * once here, expanded to {@code count} distinct {@link EventCardId}s in {@link #eventCards()},
+     * mirroring {@link TechCardSpec}'s per-copy shape). {@code keepInPlayArea} is derived from the
+     * printed text's own "Place in your play area" instruction ({@code RuleId.REGR_BG_150}) — cards
+     * whose text describes some other post-resolution fate not yet mechanically modeled (Stalling
+     * Tactic's "shuffle this card back into the Event card deck") default to {@code false}
+     * (discarded), the same "real text captured, mechanics deferred to M8/M9" treatment already
+     * given every {@code CardDef}'s inert {@code cardText}.
+     */
+    private record EventCardSpec(String name, int count, boolean keepInPlayArea, EventCardKind kind, String cardText) {
+    }
+
+    private static EventCardSpec event(String name, int count, boolean keepInPlayArea, String cardText) {
+        return new EventCardSpec(name, count, keepInPlayArea, EventCardKind.NORMAL, cardText);
+    }
+
+    private static EventCardSpec endDrawsNear(String name, int count, String cardText) {
+        return new EventCardSpec(name, count, false, EventCardKind.END_DRAWS_NEAR, cardText);
+    }
+
+    /** {@code SET-BG-050}'s Stage I group — real printed composition, 25 total physical cards. */
+    private static final List<EventCardSpec> STAGE_I_EVENT_CARDS = List.of(
+            event("Advanced Reconnaissance", 2, true,
+                    "Place in your play area. Discard at the start of a battle: Your opponent must play his Combat cards first in the battle, and he must place them all faceup."),
+            event("Aggressive Strategy", 2, true,
+                    "Strategy Place in your play area. Your Combat card hand limit is increased by 1. In addition, you may draw 1 additional Combat card each time you start a battle. You must discard this card if you execute another Strategy Event card."),
+            event("Base Construction", 2, false, "Immediately purchase one building or module at a discount of 1 resource."),
+            event("Defensive Strategy", 2, true,
+                    "Strategy Place in your play area. Whenever an opponent starts a battle against you, you may draw 2 additional Combat cards. You must discard this card if you execute another Strategy Event card."),
+            event("Emergency Rerouting", 2, false,
+                    "Move up to 2 of your transports to any other navigation routes OR Gain 1 free transport on any navigation route."),
+            event("Flawless Defense Plan", 2, true,
+                    "Place in your play area. Discard at the start of a battle: In this battle, you gain +2 health in each skirmish."),
+            event("Navigation Error", 2, false,
+                    "Choose either end of any z-axis navigation route. Switch its location with either end of any other z-axis navigation route. Transports on these routes move as well. Both ends of a z-axis navigation route may never connect to the same planet."),
+            event("Preemptive Action", 1, true,
+                    "Place in your play area. Discard at the start of the Planning Phase: Place one of your orders on any planet (according to normal placement rules). You will still place 4 more orders during this planning phase."),
+            event("Refinery Bombardement", 2, false,
+                    "Choose one resource-providing area. If the resource is partially depleted, deplete it. If the resource is undepleted, partially deplete it."),
+            event("Retreat", 2, true,
+                    "Place in your play area. Discard at the start of a battle: The battle is canceled and no cards are drawn. Move all of your units from the area into one friendly or empty area on the same planet. Units in excess of the unit limit are destroyed."),
+            event("Scouting Party", 2, false,
+                    "Immediately gain the following units in one friendly or empty area. 2 free Marines OR 2 free Zerglings OR 1 free Zealot."),
+            event("Technological Advance", 2, false,
+                    "Immediately purchase the technology of your choice at a discount of 1 resource. You may choose to add one of the purchased cards directly to your hand. Then shuffle your discard pile into your Combat deck."),
+            event("Versatile Strategy", 2, true,
+                    "Strategy Place in your play area. You may execute 2 Event cards during each future Regrouping Phase (instead of 1). You must discard this card if you execute another Strategy event card.")
+    );
+
+    /** {@code SET-BG-050}'s Stage II group — real printed composition, 25 total physical cards. */
+    private static final List<EventCardSpec> STAGE_II_EVENT_CARDS = List.of(
+            event("Adaptive Strategy", 1, true,
+                    "Strategy Place in your play area. When playing a Combat card directly from your deck, you may draw 2, look at them, and choose 1 to play and 1 to discard. You must discard this card if you execute another Strategy Event card."),
+            event("Air Support", 2, false, "Immediately gain the following units in one friendly or empty area. 1 free Wraith OR 1 free Mutalisk OR 1 free Scout"),
+            event("Brilliant Engineering", 1, false, "Immediately receive one free building or module."),
+            event("Flawless Attack Plan", 2, true,
+                    "Place in your play area. Discard at the start of a battle: In this battle, you gain +2 attack in each skirmish."),
+            event("Industrial Strategy", 1, true,
+                    "Strategy Place in your play area. At the start of each Regrouping Phase: You may spend 1 mineral and 1 gas to gain 1 conquest point. You must discard this card if you execute another Strategy Event card."),
+            event("Invasion Preparation", 2, false,
+                    "Immediately gain 1 free transport in each of two different navigation routes OR Gain 1 free Wraith, Scout, or Mutalisk in one friendly area."),
+            event("Progressive Strategy", 2, true,
+                    "Strategy Place in your play area. At the start of each Regrouping Phase: You may draw the top card of the Event deck. You must discard this card if you execute another Strategy Event card."),
+            event("Refinery Sabotage", 2, false,
+                    "Choose up to two resource-providing areas. In each of the areas, if the resource is partially depleted, deplete it. If the resource is undepleted, partially deplete it."),
+            event("Reinforcements", 2, false,
+                    "Immediately gain the following units in one friendly or empty area. 1 free Marine and 1 free Siege Tank OR 1 free Hydralisk and 1 free Ultralisk OR 1 free Zealot and 1 free Reaver"),
+            event("Retreat", 2, true,
+                    "Place in your play area. Discard at the start of a battle: The battle is canceled and no cards are drawn. Move all of your units from the area into one friendly or empty area on the same planet. Units in excess of the unit limit are destroyed."),
+            event("Rich Vein", 2, false,
+                    "Immediately gain 2 free workers and place them in your Worker Pool area. You may then remove a partially depleted token from one resource of your choice. (If you do, also flip the corresponding Resource card faceup.)"),
+            event("Saboteur", 2, false, "Choose one Event card in an opponent's play area and discard it from play."),
+            event("Specialized Strategy", 1, true,
+                    "Strategy Place in your play area. At the start of each Regrouping Phase: Choose up to 2 Combat cards from your discard pile or deck and add them to your hand. You must discard this card if you execute another Strategy event card."),
+            event("Stellar Maelstrom", 2, false, "Immediately choose one navigation route. Any transports in the navigation route are destroyed."),
+            event("Unexpected Action", 1, true,
+                    "Place in your play area. Discard at the end of the Planning Phase: Place one of your orders on any planet (according to normal placement rules). This will be the fifth order you place this phase.")
+    );
+
+    /** {@code SET-BG-050}'s Stage III group — real printed composition, 20 total physical cards. */
+    private static final List<EventCardSpec> STAGE_III_EVENT_CARDS = List.of(
+            event("Accelerated Progress", 2, false, "Draw the top card of the Event deck and immediately execute it."),
+            event("Double Time", 2, true,
+                    "Place in your play area. Immediately before executing one of your orders: You may discard this card to remove all of your workers from your Resource cards and place them in your Worker Pool area."),
+            event("Flagship", 2, false,
+                    "Immediately gain the following units in one friendly or empty area. 1 free Battlecruiser OR 1 free Guardian and 1 free Scourge OR 1 free Carrier"),
+            event("Informant", 2, false,
+                    "Immediately take one Event card that is in an opponent's play area and execute it (place it in your play area instead)."),
+            event("Materials Shortage", 1, false,
+                    "Choose up to three resource-providing areas. In each of the areas, if the resource is paprtially depleted, deplete it. If the resource is undepleted, partially deplete it."),
+            event("Stalling Tactic", 3, false, "Gain 1 conquest point and shuffle this card back into the Event card deck."),
+            event("Surprise Assault", 2, false,
+                    "Immediately choose one area. You may move up to two of your units from the chose area to one empty or friendy area on any planet. Units in excess of the unit limit are destroyed."),
+            event("Technological Breakthrough", 2, false,
+                    "Immediately receive the technology of your choice for free. You may choose to add any of the newly gained Technology cards directly into your hand. Then shuffle your discard pile into your Combat deck."),
+            endDrawsNear("The End Draws Near", 3,
+                    "You must immediately execute this card and place it into the common play area. You may either gain 1 conquest point OR execute another Event card. If two or more The End Draws Near cards are in the common play area at the end of the Play Event Cards step, the game ends."),
+            event("Unconventional Strategy", 1, true,
+                    "Strategy Place in your play area. You may use each of your special orders each Planning Phase (no matter how many R&D modules you have). You must discard this card if you execute another Strategy Event card.")
+    );
+
+    /**
+     * A convenience handle onto one real, ordinary Stage I card and one real "The End Draws Near"
+     * card (M6.10) — computed off {@link #eventCards()}'s real content rather than a hardcoded id,
+     * so fixtures/tests needing "some normal card" or "the mandatory/end-game card" don't depend
+     * on exactly where in the real 70-card deck either one happens to land. Declared after the
+     * {@code STAGE_*_EVENT_CARDS} lists above, since Java initializes static fields in textual
+     * order and {@link #eventCards()} (called via {@link #firstEventCardOfKind}) reads them.
+     */
+    public static final EventCardId EVENT_CARD_NORMAL = firstEventCardOfKind(EventCardKind.NORMAL);
+    public static final EventCardId EVENT_CARD_END_DRAWS_NEAR = firstEventCardOfKind(EventCardKind.END_DRAWS_NEAR);
+
+    /**
+     * The full 70-card real Event deck pool (M6.10, {@code docs/data/event_cards.ods}), transcribed
+     * from the user's own source material rather than researched from memory (per {@code
+     * docs/plans/m6-setup-galaxy-plan.md}'s Decision 2) — 25 Stage I, 25 Stage II, 20 Stage III,
+     * matching {@code SET-BG-060}'s "up to 20 removed per stage" table exactly. {@code EventCardKind
+     * .END_DRAWS_NEAR}'s merge (M6.10 standalone fix) reflects this real data: only one printed card
+     * needs both {@code REGR-BG-160}'s "must be played" and {@code REGR-BG-170}'s "goes to the
+     * common play area" behavior, so the illustrative {@code END_IS_NEAR} kind — never backed by any
+     * real component — is retired rather than ingested.
      */
     private static Map<EventCardId, EventCardDef> eventCards() {
         Map<EventCardId, EventCardDef> cards = new LinkedHashMap<>();
-        cards.put(EVENT_CARD_NORMAL, new EventCardDef("Normal Event", EventCardKind.NORMAL, Stage.I, false));
-        cards.put(EVENT_CARD_END_IS_NEAR,
-                new EventCardDef("The End is Near", EventCardKind.END_IS_NEAR, Stage.II, false));
-        cards.put(EVENT_CARD_END_DRAWS_NEAR,
-                new EventCardDef("The End Draws Near", EventCardKind.END_DRAWS_NEAR, Stage.III, false));
-        int nextIndex = 4;
-        nextIndex = addPaddingEventCards(cards, Stage.I, STAGE_ONE_AND_TWO_PADDING_COUNT, nextIndex);
-        nextIndex = addPaddingEventCards(cards, Stage.II, STAGE_ONE_AND_TWO_PADDING_COUNT, nextIndex);
-        addPaddingEventCards(cards, Stage.III, STAGE_THREE_PADDING_COUNT, nextIndex);
+        int nextId = 1;
+        for (Stage stage : List.of(Stage.I, Stage.II, Stage.III)) {
+            List<EventCardSpec> specs = switch (stage) {
+                case I -> STAGE_I_EVENT_CARDS;
+                case II -> STAGE_II_EVENT_CARDS;
+                case III -> STAGE_III_EVENT_CARDS;
+            };
+            for (EventCardSpec spec : specs) {
+                for (int i = 0; i < spec.count(); i++) {
+                    EventCardId id = new EventCardId(nextId++);
+                    cards.put(id, new EventCardDef(spec.name(), spec.kind(), stage, spec.keepInPlayArea(), spec.cardText()));
+                }
+            }
+        }
         return cards;
     }
 
-    /** Adds {@code count} ordinary {@link EventCardKind#NORMAL} cards of {@code stage}, indices starting at {@code startIndex}. */
-    private static int addPaddingEventCards(Map<EventCardId, EventCardDef> cards, Stage stage, int count, int startIndex) {
-        for (int i = 0; i < count; i++) {
-            EventCardId id = new EventCardId(startIndex + i);
-            cards.put(id, new EventCardDef("Stage " + stage + " Event " + (i + 2), EventCardKind.NORMAL, stage, false));
-        }
-        return startIndex + count;
+    private static EventCardId firstEventCardOfKind(EventCardKind kind) {
+        return eventCards().entrySet().stream()
+                .filter(entry -> entry.getValue().kind() == kind)
+                .map(Map.Entry::getKey)
+                .min(java.util.Comparator.comparingInt(EventCardId::index))
+                .orElseThrow();
     }
 
     /** {@code REGR-BG-180} (M5.6): six for Zerg/Protoss, eight for Terran. */

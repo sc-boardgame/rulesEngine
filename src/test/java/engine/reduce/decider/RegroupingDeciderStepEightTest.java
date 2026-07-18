@@ -109,8 +109,8 @@ class RegroupingDeciderStepEightTest {
 
     /**
      * The M5.5 exit criterion: a three-player clockwise cycle where one player executes a normal
-     * card and keeps it, one is forced through his mandatory "The End is Near" card(s) (his other
-     * card force-discarded alongside), and one declines entirely (his one card revealed-and-
+     * card and keeps it, one is forced through his mandatory "The End Draws Near" card(s) (his
+     * other card force-discarded alongside), and one declines entirely (his one card revealed-and-
      * discarded) — the turn cursor ({@code EventCardTurnQuery.currentPlayer}) advances correctly
      * after each command and empties once everyone has gone.
      */
@@ -121,10 +121,10 @@ class RegroupingDeciderStepEightTest {
         EventCardId raynorExtra = new EventCardId(113);
         EventCardId tassadarCard = new EventCardId(114);
         Catalog catalog = catalogWithEventCards(Map.of(
-                kerriganNormalKept, new EventCardDef("Normal Event", EventCardKind.NORMAL, Stage.I, true),
-                raynorMandatory, new EventCardDef("The End is Near", EventCardKind.END_IS_NEAR, Stage.II, false),
-                raynorExtra, new EventCardDef("Normal Event", EventCardKind.NORMAL, Stage.I, false),
-                tassadarCard, new EventCardDef("Normal Event", EventCardKind.NORMAL, Stage.I, false)));
+                kerriganNormalKept, new EventCardDef("Normal Event", EventCardKind.NORMAL, Stage.I, true, ""),
+                raynorMandatory, new EventCardDef("The End Draws Near", EventCardKind.END_DRAWS_NEAR, Stage.III, false, ""),
+                raynorExtra, new EventCardDef("Normal Event", EventCardKind.NORMAL, Stage.I, false, ""),
+                tassadarCard, new EventCardDef("Normal Event", EventCardKind.NORMAL, Stage.I, false, "")));
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN)
                 .turnOrder(KERRIGAN, RAYNOR, TASSADAR)
@@ -149,7 +149,7 @@ class RegroupingDeciderStepEightTest {
                 Decider.decide(afterKerrigan, catalog, new Command.PlayEventCard(RAYNOR, raynorMandatory)));
         assertEquals(
                 List.of(
-                        new Event.EventCardExecuted(RAYNOR, raynorMandatory, new EventCardLocation.Discarded()),
+                        new Event.EventCardExecuted(RAYNOR, raynorMandatory, new EventCardLocation.InCommonPlayArea()),
                         new Event.EventCardsDiscardedUnexecuted(RAYNOR, HashTreePSet.singleton(raynorExtra))),
                 raynorDecided.events());
         GameState afterRaynor = Applier.applyAll(afterKerrigan, raynorDecided.events());
@@ -183,8 +183,8 @@ class RegroupingDeciderStepEightTest {
         EventCardId kerriganCard = new EventCardId(121);
         EventCardId raynorCard = new EventCardId(122);
         Catalog catalog = catalogWithEventCards(Map.of(
-                kerriganCard, new EventCardDef("The End Draws Near", EventCardKind.END_DRAWS_NEAR, Stage.III, false),
-                raynorCard, new EventCardDef("The End Draws Near", EventCardKind.END_DRAWS_NEAR, Stage.III, false)));
+                kerriganCard, new EventCardDef("The End Draws Near", EventCardKind.END_DRAWS_NEAR, Stage.III, false, ""),
+                raynorCard, new EventCardDef("The End Draws Near", EventCardKind.END_DRAWS_NEAR, Stage.III, false, "")));
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN)
                 .turnOrder(KERRIGAN, RAYNOR)
@@ -220,8 +220,8 @@ class RegroupingDeciderStepEightTest {
         EventCardId kerriganCard = new EventCardId(123);
         EventCardId raynorCard = new EventCardId(124);
         Catalog catalog = catalogWithEventCards(Map.of(
-                kerriganCard, new EventCardDef("The End Draws Near", EventCardKind.END_DRAWS_NEAR, Stage.III, false),
-                raynorCard, new EventCardDef("The End Draws Near", EventCardKind.END_DRAWS_NEAR, Stage.III, false)));
+                kerriganCard, new EventCardDef("The End Draws Near", EventCardKind.END_DRAWS_NEAR, Stage.III, false, ""),
+                raynorCard, new EventCardDef("The End Draws Near", EventCardKind.END_DRAWS_NEAR, Stage.III, false, "")));
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN)
                 .turnOrder(KERRIGAN, RAYNOR, ALDARIS)
@@ -300,20 +300,20 @@ class RegroupingDeciderStepEightTest {
         GameState state = GameStateFixtures.twoPlayerRegroupingStepEight();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
-                new Command.PlayEventCard(KERRIGAN, CatalogFixtures.EVENT_CARD_END_IS_NEAR));
+                new Command.PlayEventCard(KERRIGAN, CatalogFixtures.EVENT_CARD_END_DRAWS_NEAR));
 
         Rejection.EventCardNotHeld rejection = assertInstanceOf(Rejection.EventCardNotHeld.class,
                 assertInstanceOf(DecideOutcome.Refused.class, outcome).rejection());
-        assertEquals(CatalogFixtures.EVENT_CARD_END_IS_NEAR, rejection.card());
+        assertEquals(CatalogFixtures.EVENT_CARD_END_DRAWS_NEAR, rejection.card());
         assertEquals(RuleId.REGR_BG_140, rejection.rule());
     }
 
-    /** {@code RuleId.REGR_BG_160}: a mandatory "The End is Near" card cannot be declined away. */
+    /** {@code RuleId.REGR_BG_160}: a mandatory "The End Draws Near" card cannot be declined away. */
     @Test
-    void declineIsRefusedWhilePlayerHoldsAnEndIsNearCard() {
+    void declineIsRefusedWhilePlayerHoldsAnEndDrawsNearCard() {
         EventCardId mandatory = new EventCardId(131);
         Catalog catalog = catalogWithEventCards(
-                Map.of(mandatory, new EventCardDef("The End is Near", EventCardKind.END_IS_NEAR, Stage.II, false)));
+                Map.of(mandatory, new EventCardDef("The End Draws Near", EventCardKind.END_DRAWS_NEAR, Stage.III, false, "")));
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
                 .player(player(KERRIGAN)).player(player(RAYNOR))
@@ -323,23 +323,23 @@ class RegroupingDeciderStepEightTest {
 
         DecideOutcome outcome = Decider.decide(state, catalog, new Command.DeclineEventCards(KERRIGAN));
 
-        Rejection.EndIsNearCardMustBePlayedFirst rejection = assertInstanceOf(
-                Rejection.EndIsNearCardMustBePlayedFirst.class,
+        Rejection.EndDrawsNearCardMustBePlayedFirst rejection = assertInstanceOf(
+                Rejection.EndDrawsNearCardMustBePlayedFirst.class,
                 assertInstanceOf(DecideOutcome.Refused.class, outcome).rejection());
         assertEquals(RuleId.REGR_BG_160, rejection.rule());
     }
 
     /**
-     * {@code RuleId.REGR_BG_160}: while a mandatory "The End is Near" card is held, naming a
+     * {@code RuleId.REGR_BG_160}: while a mandatory "The End Draws Near" card is held, naming a
      * different (non-mandatory) card is refused the same way.
      */
     @Test
-    void playEventCardRefusesANonMandatoryCardWhilePlayerHoldsAnEndIsNearCard() {
+    void playEventCardRefusesANonMandatoryCardWhilePlayerHoldsAnEndDrawsNearCard() {
         EventCardId mandatory = new EventCardId(132);
         EventCardId normal = new EventCardId(133);
         Catalog catalog = catalogWithEventCards(Map.of(
-                mandatory, new EventCardDef("The End is Near", EventCardKind.END_IS_NEAR, Stage.II, false),
-                normal, new EventCardDef("Normal Event", EventCardKind.NORMAL, Stage.I, false)));
+                mandatory, new EventCardDef("The End Draws Near", EventCardKind.END_DRAWS_NEAR, Stage.III, false, ""),
+                normal, new EventCardDef("Normal Event", EventCardKind.NORMAL, Stage.I, false, "")));
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
                 .player(player(KERRIGAN)).player(player(RAYNOR))
@@ -350,8 +350,8 @@ class RegroupingDeciderStepEightTest {
 
         DecideOutcome outcome = Decider.decide(state, catalog, new Command.PlayEventCard(KERRIGAN, normal));
 
-        Rejection.EndIsNearCardMustBePlayedFirst rejection = assertInstanceOf(
-                Rejection.EndIsNearCardMustBePlayedFirst.class,
+        Rejection.EndDrawsNearCardMustBePlayedFirst rejection = assertInstanceOf(
+                Rejection.EndDrawsNearCardMustBePlayedFirst.class,
                 assertInstanceOf(DecideOutcome.Refused.class, outcome).rejection());
         assertEquals(RuleId.REGR_BG_160, rejection.rule());
     }

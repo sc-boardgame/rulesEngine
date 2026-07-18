@@ -265,7 +265,7 @@ public sealed interface Command {
      * Regrouping Step 8 ({@code RuleId.REGR_BG_140}): {@code player}, whose turn it currently is
      * (clockwise from {@code Flow.firstPlayer}, {@code engine.query.EventCardTurnQuery.currentPlayer}),
      * executes {@code card} — one of his own currently-{@code EventCardLocation.Revealed} cards.
-     * If {@code player} holds one or more "The End is Near" cards ({@code RuleId.REGR_BG_160}),
+     * If {@code player} holds one or more "The End Draws Near" cards ({@code RuleId.REGR_BG_160}),
      * {@code card} must name one of those; resolving it resolves <em>every</em> such card he holds
      * in the same command (he has no real choice about any of them, so there is nothing to gain by
      * spreading their resolution across several commands — see {@code RegroupingDecider}). Every
@@ -282,7 +282,7 @@ public sealed interface Command {
      * Regrouping Step 8 ({@code RuleId.REGR_BG_140}): {@code player}, whose turn it currently is,
      * declines to execute any of his currently-held Event cards — all of them are force-discarded
      * unexecuted ({@code Event.EventCardsDiscardedUnexecuted}) and his turn ends. Refused outright
-     * ({@code RuleId.REGR_BG_160}) if {@code player} holds one or more "The End is Near" cards —
+     * ({@code RuleId.REGR_BG_160}) if {@code player} holds one or more "The End Draws Near" cards —
      * those must be played, never declined.
      */
     record DeclineEventCards(PlayerId player) implements Command {

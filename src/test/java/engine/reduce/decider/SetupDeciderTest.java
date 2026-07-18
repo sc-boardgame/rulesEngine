@@ -231,8 +231,8 @@ class SetupDeciderTest {
             assertTrue(distinctFactions.add(player.faction()), "no two players share a faction");
             assertEquals(1, player.buildingLevels().get(BuildingType.FIRST));
         }
-        // Stage I 25, Stage II 25, Stage III 10; 5 players -> remove 5 from each of I/II (SET-BG-060).
-        assertEquals((25 - 5) + (25 - 5) + 10, state.eventDeck().size());
+        // Stage I 25, Stage II 25, Stage III 20 (M6.10 real data); 5 players -> remove 5 from each of I/II (SET-BG-060).
+        assertEquals((25 - 5) + (25 - 5) + 20, state.eventDeck().size());
         // GAL-BG-010: 5 players * 2 planets each drawn, GAL-BG-020: the rest never minted.
         assertEquals(10, state.planets().size());
         Set<PlayerId> planetOwners = new HashSet<>();
@@ -257,9 +257,9 @@ class SetupDeciderTest {
         List<Event> events = SetupDecider.resolveAutoSteps(state, CATALOG);
 
         Event.EventDeckAssembled assembled = assertInstanceOf(Event.EventDeckAssembled.class, events.get(0));
-        // Stage I 25, Stage II 25, Stage III 10 per CatalogFixtures; 2 players -> remove 20 from each of I/II.
-        assertEquals(5 + 5 + 10, assembled.deckOrder().size());
-        assertStageStackingOrder(assembled.deckOrder(), 5, 5, 10);
+        // Stage I 25, Stage II 25, Stage III 20 (M6.10 real data); 2 players -> remove 20 from each of I/II.
+        assertEquals(5 + 5 + 20, assembled.deckOrder().size());
+        assertStageStackingOrder(assembled.deckOrder(), 5, 5, 20);
         assertEquals(new Event.SetupStepAdvanced(SetupStep.DRAW_PLANETS), events.get(1));
         assertInstanceOf(Event.PlanetsDrawn.class, events.get(2));
         assertEquals(new Event.SetupStepAdvanced(SetupStep.PLACE_PLANETS_ROUND_1), events.get(3));
@@ -274,8 +274,8 @@ class SetupDeciderTest {
 
         Event.EventDeckAssembled assembled = assertInstanceOf(Event.EventDeckAssembled.class, events.get(0));
         // 5 players -> remove 5 from each of Stage I/II, per SET-BG-060's table.
-        assertEquals(20 + 20 + 10, assembled.deckOrder().size());
-        assertStageStackingOrder(assembled.deckOrder(), 20, 20, 10);
+        assertEquals(20 + 20 + 20, assembled.deckOrder().size());
+        assertStageStackingOrder(assembled.deckOrder(), 20, 20, 20);
     }
 
     @Test

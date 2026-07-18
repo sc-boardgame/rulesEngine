@@ -170,7 +170,6 @@ class EngineTest {
 
                 for (EventCardId id : List.of(
                         CatalogFixtures.EVENT_CARD_NORMAL,
-                        CatalogFixtures.EVENT_CARD_END_IS_NEAR,
                         CatalogFixtures.EVENT_CARD_END_DRAWS_NEAR)) {
                     Command playCandidate = new Command.PlayEventCard(player, id);
                     if (!offeredSet.contains(playCandidate)) {

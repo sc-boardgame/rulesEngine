@@ -349,15 +349,15 @@ final class RegroupingDecider {
      * {@code Command.PlayEventCard} ({@code RuleId.REGR_BG_140}…{@code RuleId.REGR_BG_170}):
      * {@code player} (whoever {@code EventCardTurnQuery.currentPlayer} says currently owes a Step 8
      * turn) executes {@code command.card()} — one of his own currently-{@code Revealed} cards. If
-     * he holds any "The End is Near" cards ({@code RuleId.REGR_BG_160}), {@code command.card()}
+     * he holds any "The End Draws Near" cards ({@code RuleId.REGR_BG_160}), {@code command.card()}
      * must name one of those, and resolving it resolves every one of them in this same command
      * (deterministic id order, since he has no real choice about any of them and their effects are
      * content-free no-ops until the hook system, M8+ — the order they resolve in cannot affect the
      * outcome). Otherwise this is {@code REGR-BG-140}'s ordinary "may execute one" case. Whichever
      * of his held cards aren't executed here are force-discarded unexecuted, closing out his turn.
-     * A resolved "The End Draws Near" card ({@code RuleId.REGR_BG_170}) can only ever be the one
-     * card played in the ordinary case (mandatory "The End is Near" cards preclude playing any
-     * other card at all this turn) — {@code RuleId.WIN_BG_070} is checked exactly then.
+     * Every resolved "The End Draws Near" card ({@code RuleId.REGR_BG_170}) — mandatory or the
+     * single ordinary-case card — moves to the common play area, so {@code RuleId.WIN_BG_070} is
+     * checked whenever one was executed either way.
      */
     static Decider.DecideOutcome decidePlayEventCard(GameState state, Catalog catalog, Command.PlayEventCard command) {
         Optional<Rejection> precondition = step8Precondition(state, command.player());
@@ -375,7 +375,7 @@ final class RegroupingDecider {
         if (!mandatory.isEmpty()) {
             if (!mandatory.contains(command.card())) {
                 return new Decider.DecideOutcome.Refused(
-                        new Rejection.EndIsNearCardMustBePlayedFirst(RuleId.REGR_BG_160));
+                        new Rejection.EndDrawsNearCardMustBePlayedFirst(RuleId.REGR_BG_160));
             }
             toExecute = mandatory;
         } else {
@@ -394,8 +394,9 @@ final class RegroupingDecider {
             events.add(new Event.EventCardsDiscardedUnexecuted(player, HashTreePSet.from(remaining)));
         }
 
-        if (mandatory.isEmpty()
-                && catalog.eventCards().get(command.card()).kind() == EventCardKind.END_DRAWS_NEAR) {
+        boolean anyEndDrawsNearExecuted = !mandatory.isEmpty()
+                || catalog.eventCards().get(command.card()).kind() == EventCardKind.END_DRAWS_NEAR;
+        if (anyEndDrawsNearExecuted) {
             GameState afterTurn = Applier.applyAll(state, events);
             if (EventCardTurnQuery.commonPlayAreaCount(afterTurn) >= 2) {
                 PSet<PlayerId> winners = WinQuery.resolveEndGameVictoryWinners(afterTurn, catalog);
@@ -410,7 +411,7 @@ final class RegroupingDecider {
      * {@code Command.DeclineEventCards} ({@code RuleId.REGR_BG_140}): {@code player} declines to
      * execute any of his currently-held Event cards, force-discarding all of them unexecuted and
      * closing out his Step 8 turn. Refused outright ({@code RuleId.REGR_BG_160}) if he holds any
-     * "The End is Near" card — those must be played, never declined.
+     * "The End Draws Near" card — those must be played, never declined.
      */
     static Decider.DecideOutcome decideDeclineEventCards(GameState state, Catalog catalog, Command.DeclineEventCards command) {
         Optional<Rejection> precondition = step8Precondition(state, command.player());
@@ -421,7 +422,7 @@ final class RegroupingDecider {
         List<EventCardId> mandatory = EventCardTurnQuery.mandatoryCards(state, catalog, player);
         if (!mandatory.isEmpty()) {
             return new Decider.DecideOutcome.Refused(
-                    new Rejection.EndIsNearCardMustBePlayedFirst(RuleId.REGR_BG_160));
+                    new Rejection.EndDrawsNearCardMustBePlayedFirst(RuleId.REGR_BG_160));
         }
         List<EventCardId> held = EventCardTurnQuery.heldRevealedCards(state, player);
         List<Event> events = held.isEmpty()

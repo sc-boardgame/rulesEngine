@@ -1,380 +1,2437 @@
 {
-  "schemaVersion": 12,
+  "schemaVersion": 14,
   "cards": [
     {
       "kind": "CombatCard",
       "id": 1,
-      "printedName": "Assault"
+      "printedName": "Assault",
+      "cardText": ""
     },
     {
       "kind": "CombatCard",
       "id": 10,
-      "printedName": "OVERMIND Combat 8"
+      "printedName": "Zerg Combat 8",
+      "cardText": ""
+    },
+    {
+      "kind": "CombatCard",
+      "id": 100,
+      "printedName": "Terran Combat 18",
+      "cardText": "Gain +1 health and, if able, move one worker from your Worker Pool to your Unavailable Pool."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 101,
+      "printedName": "Bunker",
+      "techName": "Bunker",
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "If you have a base in the area of the battle, gain +3 health."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 102,
+      "printedName": "Bunker",
+      "techName": "Bunker",
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "If you have a base in the area of the battle, gain +3 health."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 103,
+      "printedName": "Cloaking Field",
+      "techName": "Cloaking Field",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Your Wraith and Ghost units in this skirmish gain Cloaking."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 104,
+      "printedName": "Cloaking Field",
+      "techName": "Cloaking Field",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Your Wraith and Ghost units in this skirmish gain Cloaking."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 105,
+      "printedName": "EMP Shockwave",
+      "techName": "EMP Shockwave",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Cancel your opponent's Reinforcement card. In addition, gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 106,
+      "printedName": "EMP Shockwave",
+      "techName": "EMP Shockwave",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Cancel your opponent's Reinforcement card. In addition, gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 107,
+      "printedName": "Irradiate",
+      "techName": "Irradiate",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Gain +1 attack and Ground/Flying Splash Damage. This splash damage can only destroy a Marine, Firebat, Ghost, Zealot, High Templar or Zerg unit."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 108,
+      "printedName": "Irradiate",
+      "techName": "Irradiate",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Gain +1 attack and Ground/Flying Splash Damage. This splash damage can only destroy a Marine, Firebat, Ghost, Zealot, High Templar or Zerg unit."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 109,
+      "printedName": "Lockdown",
+      "techName": "Lockdown",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Opposing Vultures, Goliaths, Siege Tanks, Wraiths, Science Vessels, Battlecruisers, Carriers, Scouts, Reavers, and Dragoons in this skirmish lose ground and air attack capabilities."
     },
     {
       "kind": "CombatCard",
       "id": 11,
-      "printedName": "OVERMIND Combat 9"
+      "printedName": "Zerg Combat 9",
+      "cardText": "If your front-line unit is an Ultralisk, gain +1 health."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 110,
+      "printedName": "Lockdown",
+      "techName": "Lockdown",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Opposing Vultures, Goliaths, Siege Tanks, Wraiths, Science Vessels, Battlecruisers, Carriers, Scouts, Reavers, and Dragoons in this skirmish lose ground and air attack capabilities."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 111,
+      "printedName": "Nuke",
+      "techName": "Nuke",
+      "cost": {
+        "mineral": 1,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, then your opponent must destroy two additional units at the end of the Splash Damage step. Return to your Technology deck after use."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 112,
+      "printedName": "Siege Mode",
+      "techName": "Siege Mode",
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Ground Splash Damage"
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 113,
+      "printedName": "Siege Mode",
+      "techName": "Siege Mode",
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Ground Splash Damage"
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 114,
+      "printedName": "Spider Mines",
+      "techName": "Spider Mines",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "If none of your opponent's units in this skirmish have the Detector ability, gain Ground Splash Damage."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 115,
+      "printedName": "Spider Mines",
+      "techName": "Spider Mines",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "If none of your opponent's units in this skirmish have the Detector ability, gain Ground Splash Damage."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 116,
+      "printedName": "Stim Packs",
+      "techName": "Stim Packs",
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": ""
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 117,
+      "printedName": "Stim Packs",
+      "techName": "Stim Packs",
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": ""
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 118,
+      "printedName": "Yamato Gun",
+      "techName": "Yamato Gun",
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": ""
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 119,
+      "printedName": "Yamato Gun",
+      "techName": "Yamato Gun",
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": ""
     },
     {
       "kind": "CombatCard",
       "id": 12,
-      "printedName": "OVERMIND Combat 10"
+      "printedName": "Zerg Combat 10",
+      "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, destroy it. If this happens, and your opponent's front-line unit is flying, it is also destroyed. This does not trigger any Splash Damage abilities."
     },
     {
       "kind": "TechnologyCard",
-      "id": 13,
-      "printedName": "OVERMIND Tech",
-      "techName": "OVERMIND Tech",
-      "cost": 2,
+      "id": 120,
+      "printedName": "Defense Matrix",
+      "techName": "Defense Matrix",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
       "outcome": {
-        "kind": "JoinsCombatDeck"
-      }
+        "kind": "PermanentPlayAreaEffect"
+      },
+      "cardText": "After purchasing, place in your play area. Gain +1 health in each skirmish where you have a Science Vessel supporting."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 121,
+      "printedName": "Scanner Sweep",
+      "techName": "Scanner Sweep",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "PermanentPlayAreaEffect"
+      },
+      "cardText": "After purchasing, place in your play area. At the start of a battle: You may return this card to your Technology deck to have all your units in the battle gain Detector."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 122,
+      "printedName": "Terran Combat 1",
+      "cardText": ""
+    },
+    {
+      "kind": "CombatCard",
+      "id": 123,
+      "printedName": "Terran Combat 2",
+      "cardText": "Gain +1 attack vs. a flying unit."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 124,
+      "printedName": "Terran Combat 3",
+      "cardText": "Gain +1 attack vs. a flying unit."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 125,
+      "printedName": "Terran Combat 4",
+      "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 126,
+      "printedName": "Terran Combat 5",
+      "cardText": ""
+    },
+    {
+      "kind": "CombatCard",
+      "id": 127,
+      "printedName": "Terran Combat 6",
+      "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 128,
+      "printedName": "Terran Combat 7",
+      "cardText": ""
+    },
+    {
+      "kind": "CombatCard",
+      "id": 129,
+      "printedName": "Terran Combat 8",
+      "cardText": ""
+    },
+    {
+      "kind": "CombatCard",
+      "id": 13,
+      "printedName": "Zerg Combat 11",
+      "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, destroy it. If this happens, and your opponent's front-line unit is flying, it is also destroyed. This does not trigger any Splash Damage abilities."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 130,
+      "printedName": "Terran Combat 9",
+      "cardText": "If your front-line unit is a Goliath, gain +2 attack vs. a flying unit."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 131,
+      "printedName": "Terran Combat 10",
+      "cardText": "Gain +1 attack vs. a flying unit."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 132,
+      "printedName": "Terran Combat 11",
+      "cardText": "If your front-line unit is a Battlecruiser, gain +1 health."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 133,
+      "printedName": "Terran Combat 12",
+      "cardText": "If your front-line unit is a Battlecruiser, gain +1 health and +1 attack."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 134,
+      "printedName": "Terran Combat 13",
+      "cardText": "If your front-line unit is a Battlecruiser, gain +1 attack."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 135,
+      "printedName": "Terran Combat 14",
+      "cardText": "If your front-line unit is a Battlecruiser, gain +1 attack."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 136,
+      "printedName": "Terran Combat 15",
+      "cardText": "If your front-line unit is a Goliath, gain +1 attack vs. a flying unit."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 137,
+      "printedName": "Terran Combat 16",
+      "cardText": "If your front-line unit is a Siege Tank, gain +1 attack."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 138,
+      "printedName": "Terran Combat 17",
+      "cardText": "Gain +1 health and, if able, move one worker from your Worker Pool to your Unavailable Pool."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 139,
+      "printedName": "Terran Combat 18",
+      "cardText": "Gain +1 health and, if able, move one worker from your Worker Pool to your Unavailable Pool."
     },
     {
       "kind": "CombatCard",
       "id": 14,
-      "printedName": "KERRIGAN Combat 1"
+      "printedName": "Zerg Combat 12",
+      "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, destroy it. If this happens, and your opponent's front-line unit is flying, it is also destroyed. This does not trigger any Splash Damage abilities."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 140,
+      "printedName": "Bunker",
+      "techName": "Bunker",
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "If you have a base in the area of the battle, gain +3 health."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 141,
+      "printedName": "Bunker",
+      "techName": "Bunker",
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "If you have a base in the area of the battle, gain +3 health."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 142,
+      "printedName": "Cloaking Field",
+      "techName": "Cloaking Field",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Your Wraith and Ghost units in this skirmish gain Cloaking."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 143,
+      "printedName": "Cloaking Field",
+      "techName": "Cloaking Field",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Your Wraith and Ghost units in this skirmish gain Cloaking."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 144,
+      "printedName": "EMP Shockwave",
+      "techName": "EMP Shockwave",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Cancel your opponent's Reinforcement card. In addition, gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 145,
+      "printedName": "EMP Shockwave",
+      "techName": "EMP Shockwave",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Cancel your opponent's Reinforcement card. In addition, gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 146,
+      "printedName": "Irradiate",
+      "techName": "Irradiate",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Gain +1 attack and Ground/Flying Splash Damage. This splash damage can only destroy a Marine, Firebat, Ghost, Zealot, High Templar or Zerg unit."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 147,
+      "printedName": "Irradiate",
+      "techName": "Irradiate",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Gain +1 attack and Ground/Flying Splash Damage. This splash damage can only destroy a Marine, Firebat, Ghost, Zealot, High Templar or Zerg unit."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 148,
+      "printedName": "Lockdown",
+      "techName": "Lockdown",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Opposing Vultures, Goliaths, Siege Tanks, Wraiths, Science Vessels, Battlecruisers, Carriers, Scouts, Reavers, and Dragoons in this skirmish lose ground and air attack capabilities."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 149,
+      "printedName": "Lockdown",
+      "techName": "Lockdown",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Opposing Vultures, Goliaths, Siege Tanks, Wraiths, Science Vessels, Battlecruisers, Carriers, Scouts, Reavers, and Dragoons in this skirmish lose ground and air attack capabilities."
     },
     {
       "kind": "CombatCard",
       "id": 15,
-      "printedName": "KERRIGAN Combat 2"
+      "printedName": "Zerg Combat 13",
+      "cardText": ""
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 150,
+      "printedName": "Nuke",
+      "techName": "Nuke",
+      "cost": {
+        "mineral": 1,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, then your opponent must destroy two additional units at the end of the Splash Damage step. Return to your Technology deck after use."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 151,
+      "printedName": "Siege Mode",
+      "techName": "Siege Mode",
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Ground Splash Damage"
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 152,
+      "printedName": "Siege Mode",
+      "techName": "Siege Mode",
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Ground Splash Damage"
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 153,
+      "printedName": "Spider Mines",
+      "techName": "Spider Mines",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "If none of your opponent's units in this skirmish have the Detector ability, gain Ground Splash Damage."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 154,
+      "printedName": "Spider Mines",
+      "techName": "Spider Mines",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "If none of your opponent's units in this skirmish have the Detector ability, gain Ground Splash Damage."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 155,
+      "printedName": "Stim Packs",
+      "techName": "Stim Packs",
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": ""
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 156,
+      "printedName": "Stim Packs",
+      "techName": "Stim Packs",
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": ""
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 157,
+      "printedName": "Yamato Gun",
+      "techName": "Yamato Gun",
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": ""
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 158,
+      "printedName": "Yamato Gun",
+      "techName": "Yamato Gun",
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": ""
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 159,
+      "printedName": "Defense Matrix",
+      "techName": "Defense Matrix",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "PermanentPlayAreaEffect"
+      },
+      "cardText": "After purchasing, place in your play area. Gain +1 health in each skirmish where you have a Science Vessel supporting."
     },
     {
       "kind": "CombatCard",
       "id": 16,
-      "printedName": "KERRIGAN Combat 3"
+      "printedName": "Zerg Combat 14",
+      "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 160,
+      "printedName": "Scanner Sweep",
+      "techName": "Scanner Sweep",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "PermanentPlayAreaEffect"
+      },
+      "cardText": "After purchasing, place in your play area. At the start of a battle: You may return this card to your Technology deck to have all your units in the battle gain Detector."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 161,
+      "printedName": "Protoss Combat 1",
+      "cardText": ""
+    },
+    {
+      "kind": "CombatCard",
+      "id": 162,
+      "printedName": "Protoss Combat 2",
+      "cardText": ""
+    },
+    {
+      "kind": "CombatCard",
+      "id": 163,
+      "printedName": "Protoss Combat 3",
+      "cardText": ""
+    },
+    {
+      "kind": "CombatCard",
+      "id": 164,
+      "printedName": "Protoss Combat 4",
+      "cardText": ""
+    },
+    {
+      "kind": "CombatCard",
+      "id": 165,
+      "printedName": "Protoss Combat 5",
+      "cardText": "If your front-line unit is a Dragoon, gain +1 attack vs. a flying unit."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 166,
+      "printedName": "Protoss Combat 6",
+      "cardText": ""
+    },
+    {
+      "kind": "CombatCard",
+      "id": 167,
+      "printedName": "Protoss Combat 7",
+      "cardText": "Gain +1 attack vs. a flying unit."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 168,
+      "printedName": "Protoss Combat 8",
+      "cardText": ""
+    },
+    {
+      "kind": "CombatCard",
+      "id": 169,
+      "printedName": "Protoss Combat 9",
+      "cardText": "Gain +1 attack vs. a flying unit."
     },
     {
       "kind": "CombatCard",
       "id": 17,
-      "printedName": "KERRIGAN Combat 4"
+      "printedName": "Zerg Combat 15",
+      "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 170,
+      "printedName": "Protoss Combat 10",
+      "cardText": ""
+    },
+    {
+      "kind": "CombatCard",
+      "id": 171,
+      "printedName": "Protoss Combat 11",
+      "cardText": ""
+    },
+    {
+      "kind": "CombatCard",
+      "id": 172,
+      "printedName": "Protoss Combat 12",
+      "cardText": "Ground Splash Damage"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 173,
+      "printedName": "Protoss Combat 13",
+      "cardText": "Ground/Flying Splash Damage"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 174,
+      "printedName": "Protoss Combat 14",
+      "cardText": "If your front-line unit is an Archon, gain Ground/Flying Splash Damage."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 175,
+      "printedName": "Protoss Combat 15",
+      "cardText": "If your front-line unit is an Archon, gain Ground/Flying Splash Damage."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 176,
+      "printedName": "Protoss Combat 16",
+      "cardText": "Ground Splash Damage"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 177,
+      "printedName": "Protoss Combat 17",
+      "cardText": "Gain +1 health."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 178,
+      "printedName": "Protoss Combat 18",
+      "cardText": "Gain +1 health."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 179,
+      "printedName": "Cloaking Field",
+      "techName": "Cloaking Field",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "PermanentPlayAreaEffect"
+      },
+      "cardText": "After purchasing, place in your play area. When you have an Arbiter supporting in a battle, all of your non-Arbiter units in the same skirmish gain cloaking."
     },
     {
       "kind": "CombatCard",
       "id": 18,
-      "printedName": "KERRIGAN Combat 5"
+      "printedName": "Zerg Combat 16",
+      "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 180,
+      "printedName": "Hallucination",
+      "techName": "Hallucination",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Cancel your opponent's normal Combat card. He must play a new one (from his choice of his hand or the top of his deck)."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 181,
+      "printedName": "Hallucination",
+      "techName": "Hallucination",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Cancel your opponent's normal Combat card. He must play a new one (from his choice of his hand or the top of his deck)."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 182,
+      "printedName": "Increased Carrier Capacity",
+      "techName": "Increased Carrier Capacity",
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Return to your Technology deck after use."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 183,
+      "printedName": "Increased Carrier Capacity",
+      "techName": "Increased Carrier Capacity",
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Return to your Technology deck after use."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 184,
+      "printedName": "Increased Carrier Capacity",
+      "techName": "Increased Carrier Capacity",
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Return to your Technology deck after use."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 185,
+      "printedName": "Increased Reaver Capacity",
+      "techName": "Increased Reaver Capacity",
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Ground Splash Damage Return to your Technology deck after use."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 186,
+      "printedName": "Increased Reaver Capacity",
+      "techName": "Increased Reaver Capacity",
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Ground Splash Damage Return to your Technology deck after use."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 187,
+      "printedName": "Increased Reaver Capacity",
+      "techName": "Increased Reaver Capacity",
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Ground Splash Damage Return to your Technology deck after use."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 188,
+      "printedName": "Observers",
+      "techName": "Observers",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "PermanentPlayAreaEffect"
+      },
+      "cardText": "After purchasing, place in your play area. At the start of the battle: You may pay 1 gas to have all your units in the battle gain Detector."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 189,
+      "printedName": "Psionic Storm",
+      "techName": "Psionic Storm",
+      "cost": {
+        "mineral": 1,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Gain +2 attack, Detector, and Ground/Flying Splash Damage."
     },
     {
       "kind": "CombatCard",
       "id": 19,
-      "printedName": "KERRIGAN Combat 6"
+      "printedName": "Zerg Combat 17",
+      "cardText": "Gain +1 attack if you have at least one supporting unit in this skirmish."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 190,
+      "printedName": "Psionic Storm",
+      "techName": "Psionic Storm",
+      "cost": {
+        "mineral": 1,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Gain +2 attack, Detector, and Ground/Flying Splash Damage."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 191,
+      "printedName": "Recall",
+      "techName": "Recall",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "PermanentPlayAreaEffect"
+      },
+      "cardText": "After purchasing, place in your play area. After moving units during a Mobilize order: You may move one of your units from any planet to any area on the active planet that contains one of your Arbiters."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 192,
+      "printedName": "Shield Battery",
+      "techName": "Shield Battery",
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "If you have a base in the area of the battle, gain +2 health."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 193,
+      "printedName": "Shield Battery",
+      "techName": "Shield Battery",
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "If you have a base in the area of the battle, gain +2 health."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 194,
+      "printedName": "Singularity Charge",
+      "techName": "Singularity Charge",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Gain +1 attack."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 195,
+      "printedName": "Singularity Charge",
+      "techName": "Singularity Charge",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Gain +1 attack."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 196,
+      "printedName": "Stasis Field",
+      "techName": "Stasis Field",
+      "cost": {
+        "mineral": 1,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Both you and your opponent have a final attack value of 0 in this skirmish."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 197,
+      "printedName": "Stasis Field",
+      "techName": "Stasis Field",
+      "cost": {
+        "mineral": 1,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Both you and your opponent have a final attack value of 0 in this skirmish."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 198,
+      "printedName": "Summon Archon",
+      "techName": "Summon Archon",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "PermanentPlayAreaEffect"
+      },
+      "cardText": "After purchasing, place in your play area. You may now build Archon units by paying 1 gas and destroying two friendly High Templar units on the active planet."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 199,
+      "printedName": "Protoss Combat 1",
+      "cardText": ""
     },
     {
       "kind": "TechnologyCard",
       "id": 2,
       "printedName": "Battlecruiser",
       "techName": "Battlecruiser",
-      "cost": 4,
+      "cost": {
+        "mineral": 2,
+        "gas": 2
+      },
       "outcome": {
         "kind": "JoinsCombatDeck"
-      }
+      },
+      "cardText": ""
     },
     {
       "kind": "CombatCard",
       "id": 20,
-      "printedName": "KERRIGAN Combat 7"
+      "printedName": "Zerg Combat 18",
+      "cardText": "Gain +1 attack if you have at least one supporting unit in this skirmish."
     },
     {
       "kind": "CombatCard",
+      "id": 200,
+      "printedName": "Protoss Combat 2",
+      "cardText": ""
+    },
+    {
+      "kind": "CombatCard",
+      "id": 201,
+      "printedName": "Protoss Combat 3",
+      "cardText": ""
+    },
+    {
+      "kind": "CombatCard",
+      "id": 202,
+      "printedName": "Protoss Combat 4",
+      "cardText": ""
+    },
+    {
+      "kind": "CombatCard",
+      "id": 203,
+      "printedName": "Protoss Combat 5",
+      "cardText": "If your front-line unit is a Dragoon, gain +1 attack vs. a flying unit."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 204,
+      "printedName": "Protoss Combat 6",
+      "cardText": ""
+    },
+    {
+      "kind": "CombatCard",
+      "id": 205,
+      "printedName": "Protoss Combat 7",
+      "cardText": "Gain +1 attack vs. a flying unit."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 206,
+      "printedName": "Protoss Combat 8",
+      "cardText": ""
+    },
+    {
+      "kind": "CombatCard",
+      "id": 207,
+      "printedName": "Protoss Combat 9",
+      "cardText": "Gain +1 attack vs. a flying unit."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 208,
+      "printedName": "Protoss Combat 10",
+      "cardText": ""
+    },
+    {
+      "kind": "CombatCard",
+      "id": 209,
+      "printedName": "Protoss Combat 11",
+      "cardText": ""
+    },
+    {
+      "kind": "TechnologyCard",
       "id": 21,
-      "printedName": "KERRIGAN Combat 8"
+      "printedName": "Burrow",
+      "techName": "Burrow",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "All of your Zergling, Hydralisk, and Defiler units in this skirmish gain Cloaking."
     },
     {
       "kind": "CombatCard",
+      "id": 210,
+      "printedName": "Protoss Combat 12",
+      "cardText": "Ground Splash Damage"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 211,
+      "printedName": "Protoss Combat 13",
+      "cardText": "Ground/Flying Splash Damage"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 212,
+      "printedName": "Protoss Combat 14",
+      "cardText": "If your front-line unit is an Archon, gain Ground/Flying Splash Damage."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 213,
+      "printedName": "Protoss Combat 15",
+      "cardText": "If your front-line unit is an Archon, gain Ground/Flying Splash Damage."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 214,
+      "printedName": "Protoss Combat 16",
+      "cardText": "Ground Splash Damage"
+    },
+    {
+      "kind": "CombatCard",
+      "id": 215,
+      "printedName": "Protoss Combat 17",
+      "cardText": "Gain +1 health."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 216,
+      "printedName": "Protoss Combat 18",
+      "cardText": "Gain +1 health."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 217,
+      "printedName": "Cloaking Field",
+      "techName": "Cloaking Field",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "PermanentPlayAreaEffect"
+      },
+      "cardText": "After purchasing, place in your play area. When you have an Arbiter supporting in a battle, all of your non-Arbiter units in the same skirmish gain cloaking."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 218,
+      "printedName": "Hallucination",
+      "techName": "Hallucination",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Cancel your opponent's normal Combat card. He must play a new one (from his choice of his hand or the top of his deck)."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 219,
+      "printedName": "Hallucination",
+      "techName": "Hallucination",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Cancel your opponent's normal Combat card. He must play a new one (from his choice of his hand or the top of his deck)."
+    },
+    {
+      "kind": "TechnologyCard",
       "id": 22,
-      "printedName": "KERRIGAN Combat 9"
+      "printedName": "Burrow",
+      "techName": "Burrow",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "All of your Zergling, Hydralisk, and Defiler units in this skirmish gain Cloaking."
     },
     {
-      "kind": "CombatCard",
+      "kind": "TechnologyCard",
+      "id": 220,
+      "printedName": "Increased Carrier Capacity",
+      "techName": "Increased Carrier Capacity",
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Return to your Technology deck after use."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 221,
+      "printedName": "Increased Carrier Capacity",
+      "techName": "Increased Carrier Capacity",
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Return to your Technology deck after use."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 222,
+      "printedName": "Increased Carrier Capacity",
+      "techName": "Increased Carrier Capacity",
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Return to your Technology deck after use."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 223,
+      "printedName": "Increased Reaver Capacity",
+      "techName": "Increased Reaver Capacity",
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Ground Splash Damage Return to your Technology deck after use."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 224,
+      "printedName": "Increased Reaver Capacity",
+      "techName": "Increased Reaver Capacity",
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Ground Splash Damage Return to your Technology deck after use."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 225,
+      "printedName": "Increased Reaver Capacity",
+      "techName": "Increased Reaver Capacity",
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Ground Splash Damage Return to your Technology deck after use."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 226,
+      "printedName": "Observers",
+      "techName": "Observers",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "PermanentPlayAreaEffect"
+      },
+      "cardText": "After purchasing, place in your play area. At the start of the battle: You may pay 1 gas to have all your units in the battle gain Detector."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 227,
+      "printedName": "Psionic Storm",
+      "techName": "Psionic Storm",
+      "cost": {
+        "mineral": 1,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Gain +2 attack, Detector, and Ground/Flying Splash Damage."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 228,
+      "printedName": "Psionic Storm",
+      "techName": "Psionic Storm",
+      "cost": {
+        "mineral": 1,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Gain +2 attack, Detector, and Ground/Flying Splash Damage."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 229,
+      "printedName": "Recall",
+      "techName": "Recall",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "PermanentPlayAreaEffect"
+      },
+      "cardText": "After purchasing, place in your play area. After moving units during a Mobilize order: You may move one of your units from any planet to any area on the active planet that contains one of your Arbiters."
+    },
+    {
+      "kind": "TechnologyCard",
       "id": 23,
-      "printedName": "KERRIGAN Combat 10"
+      "printedName": "Chitinous Plating",
+      "techName": "Chitinous Plating",
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": ""
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 230,
+      "printedName": "Shield Battery",
+      "techName": "Shield Battery",
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "If you have a base in the area of the battle, gain +2 health."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 231,
+      "printedName": "Shield Battery",
+      "techName": "Shield Battery",
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "If you have a base in the area of the battle, gain +2 health."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 232,
+      "printedName": "Singularity Charge",
+      "techName": "Singularity Charge",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Gain +1 attack."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 233,
+      "printedName": "Singularity Charge",
+      "techName": "Singularity Charge",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Gain +1 attack."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 234,
+      "printedName": "Stasis Field",
+      "techName": "Stasis Field",
+      "cost": {
+        "mineral": 1,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Both you and your opponent have a final attack value of 0 in this skirmish."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 235,
+      "printedName": "Stasis Field",
+      "techName": "Stasis Field",
+      "cost": {
+        "mineral": 1,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Both you and your opponent have a final attack value of 0 in this skirmish."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 236,
+      "printedName": "Summon Archon",
+      "techName": "Summon Archon",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "PermanentPlayAreaEffect"
+      },
+      "cardText": "After purchasing, place in your play area. You may now build Archon units by paying 1 gas and destroying two friendly High Templar units on the active planet."
     },
     {
       "kind": "TechnologyCard",
       "id": 24,
-      "printedName": "KERRIGAN Tech",
-      "techName": "KERRIGAN Tech",
-      "cost": 2,
+      "printedName": "Chitinous Plating",
+      "techName": "Chitinous Plating",
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
       "outcome": {
         "kind": "JoinsCombatDeck"
-      }
+      },
+      "cardText": ""
     },
     {
-      "kind": "CombatCard",
+      "kind": "TechnologyCard",
       "id": 25,
-      "printedName": "RAYNOR Combat 1"
+      "printedName": "Consume",
+      "techName": "Consume",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "PermanentPlayAreaEffect"
+      },
+      "cardText": "After purchasing, place in your play area. At the start of a battle: If you have a Defiler in the battle, you may destroy one of your units in the battle or a worker from your Worker Pool to draw 3 Combat cards."
     },
     {
-      "kind": "CombatCard",
+      "kind": "TechnologyCard",
       "id": 26,
-      "printedName": "RAYNOR Combat 2"
+      "printedName": "Dark Swarm",
+      "techName": "Dark Swarm",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "All units in this skirmish except Firebats, Zerglings, Ultralisks and Zealots lose ground attack capability."
     },
     {
-      "kind": "CombatCard",
+      "kind": "TechnologyCard",
       "id": 27,
-      "printedName": "RAYNOR Combat 3"
+      "printedName": "Dark Swarm",
+      "techName": "Dark Swarm",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "All units in this skirmish except Firebats, Zerglings, Ultralisks and Zealots lose ground attack capability."
     },
     {
-      "kind": "CombatCard",
+      "kind": "TechnologyCard",
       "id": 28,
-      "printedName": "RAYNOR Combat 4"
+      "printedName": "Ensnare",
+      "techName": "Ensnare",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Detector Gain +1 health. Opposing units in this skirmish have their support values reduced to 0."
     },
     {
-      "kind": "CombatCard",
+      "kind": "TechnologyCard",
       "id": 29,
-      "printedName": "RAYNOR Combat 5"
+      "printedName": "Ensnare",
+      "techName": "Ensnare",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Detector Gain +1 health. Opposing units in this skirmish have their support values reduced to 0."
     },
     {
       "kind": "CombatCard",
       "id": 3,
-      "printedName": "OVERMIND Combat 1"
+      "printedName": "Zerg Combat 1",
+      "cardText": ""
     },
     {
-      "kind": "CombatCard",
+      "kind": "TechnologyCard",
       "id": 30,
-      "printedName": "RAYNOR Combat 6"
+      "printedName": "Guardian Aspect",
+      "techName": "Guardian Aspect",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "PermanentPlayAreaEffect"
+      },
+      "cardText": "After purchasing, place in your play area. You may now build Guardian units by paying 1 gas and destroying one friendly Mutalisk on the active planet."
     },
     {
-      "kind": "CombatCard",
+      "kind": "TechnologyCard",
       "id": 31,
-      "printedName": "RAYNOR Combat 7"
+      "printedName": "Improved Carapace",
+      "techName": "Improved Carapace",
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Gain +1 health."
     },
     {
-      "kind": "CombatCard",
+      "kind": "TechnologyCard",
       "id": 32,
-      "printedName": "RAYNOR Combat 8"
+      "printedName": "Improved Carapace",
+      "techName": "Improved Carapace",
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Gain +1 health."
     },
     {
-      "kind": "CombatCard",
+      "kind": "TechnologyCard",
       "id": 33,
-      "printedName": "RAYNOR Combat 9"
+      "printedName": "Improved Flyer Attack",
+      "techName": "Improved Flyer Attack",
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": ""
     },
     {
-      "kind": "CombatCard",
+      "kind": "TechnologyCard",
       "id": 34,
-      "printedName": "RAYNOR Combat 10"
+      "printedName": "Improved Flyer Attack",
+      "techName": "Improved Flyer Attack",
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": ""
     },
     {
       "kind": "TechnologyCard",
       "id": 35,
-      "printedName": "RAYNOR Tech",
-      "techName": "RAYNOR Tech",
-      "cost": 2,
+      "printedName": "Metabolic Boost",
+      "techName": "Metabolic Boost",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "PermanentPlayAreaEffect"
+      },
+      "cardText": "After purchasing, place in your play area. When you are the attacker, gain +2 health in each skirmish that your front-line Zergling has sufficient strength vs. an enemy ground unit."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 36,
+      "printedName": "Parasite",
+      "techName": "Parasite",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "PermanentPlayAreaEffect"
+      },
+      "cardText": "After purchasing, place in your play area. Your Queen units gain Detector. In addition when you are the defender, your opponent must play his Combat cards faceup in skirmishes containing your Queen unit(s)."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 37,
+      "printedName": "Plague",
+      "techName": "Plague",
+      "cost": {
+        "mineral": 1,
+        "gas": 2
+      },
       "outcome": {
         "kind": "JoinsCombatDeck"
-      }
+      },
+      "cardText": "Detector Ground/Flying Splash Damage This card's splash damage is triggered regardless of whether or not you destroy a unit in this skirmish."
     },
     {
-      "kind": "CombatCard",
-      "id": 36,
-      "printedName": "MENGSK Combat 1"
-    },
-    {
-      "kind": "CombatCard",
-      "id": 37,
-      "printedName": "MENGSK Combat 2"
-    },
-    {
-      "kind": "CombatCard",
+      "kind": "TechnologyCard",
       "id": 38,
-      "printedName": "MENGSK Combat 3"
+      "printedName": "Plague",
+      "techName": "Plague",
+      "cost": {
+        "mineral": 1,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Detector Ground/Flying Splash Damage This card's splash damage is triggered regardless of whether or not you destroy a unit in this skirmish."
     },
     {
-      "kind": "CombatCard",
+      "kind": "TechnologyCard",
       "id": 39,
-      "printedName": "MENGSK Combat 4"
+      "printedName": "Spawn Broodling",
+      "techName": "Spawn Broodling",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "End of the Destroy Units step: Your opponent must choose and destroy one of his Marine, Firebat, Ghost, Vulture, Goliath, Siege Tank, Zealot, Dragoon, High Templar, or Zerg ground units in this skirmish."
     },
     {
       "kind": "CombatCard",
       "id": 4,
-      "printedName": "OVERMIND Combat 2"
+      "printedName": "Zerg Combat 2",
+      "cardText": ""
     },
     {
-      "kind": "CombatCard",
+      "kind": "TechnologyCard",
       "id": 40,
-      "printedName": "MENGSK Combat 5"
+      "printedName": "Spawn Broodling",
+      "techName": "Spawn Broodling",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "End of the Destroy Units step: Your opponent must choose and destroy one of his Marine, Firebat, Ghost, Vulture, Goliath, Siege Tank, Zealot, Dragoon, High Templar, or Zerg ground units in this skirmish."
     },
     {
-      "kind": "CombatCard",
+      "kind": "TechnologyCard",
       "id": 41,
-      "printedName": "MENGSK Combat 6"
+      "printedName": "Sunken Colony",
+      "techName": "Sunken Colony",
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "If you have a base in the area of the battle, gain +2 attack vs. a ground unit."
     },
     {
-      "kind": "CombatCard",
+      "kind": "TechnologyCard",
       "id": 42,
-      "printedName": "MENGSK Combat 7"
+      "printedName": "Sunken Colony",
+      "techName": "Sunken Colony",
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "If you have a base in the area of the battle, gain +2 attack vs. a ground unit."
     },
     {
       "kind": "CombatCard",
       "id": 43,
-      "printedName": "MENGSK Combat 8"
+      "printedName": "Zerg Combat 1",
+      "cardText": ""
     },
     {
       "kind": "CombatCard",
       "id": 44,
-      "printedName": "MENGSK Combat 9"
+      "printedName": "Zerg Combat 2",
+      "cardText": ""
     },
     {
       "kind": "CombatCard",
       "id": 45,
-      "printedName": "MENGSK Combat 10"
+      "printedName": "Zerg Combat 3",
+      "cardText": ""
     },
     {
-      "kind": "TechnologyCard",
+      "kind": "CombatCard",
       "id": 46,
-      "printedName": "MENGSK Tech",
-      "techName": "MENGSK Tech",
-      "cost": 2,
-      "outcome": {
-        "kind": "JoinsCombatDeck"
-      }
+      "printedName": "Zerg Combat 4",
+      "cardText": ""
     },
     {
       "kind": "CombatCard",
       "id": 47,
-      "printedName": "TASSADAR Combat 1"
+      "printedName": "Zerg Combat 5",
+      "cardText": "If your front-line unit is a Hydralisk, gain +1 attack vs. a flying unit."
     },
     {
       "kind": "CombatCard",
       "id": 48,
-      "printedName": "TASSADAR Combat 2"
+      "printedName": "Zerg Combat 6",
+      "cardText": "Gain +1 attack vs. a flying unit."
     },
     {
       "kind": "CombatCard",
       "id": 49,
-      "printedName": "TASSADAR Combat 3"
+      "printedName": "Zerg Combat 7",
+      "cardText": "If your front-line unit is an Ultralisk, gain +1 health."
     },
     {
       "kind": "CombatCard",
       "id": 5,
-      "printedName": "OVERMIND Combat 3"
+      "printedName": "Zerg Combat 3",
+      "cardText": ""
     },
     {
       "kind": "CombatCard",
       "id": 50,
-      "printedName": "TASSADAR Combat 4"
+      "printedName": "Zerg Combat 8",
+      "cardText": ""
     },
     {
       "kind": "CombatCard",
       "id": 51,
-      "printedName": "TASSADAR Combat 5"
+      "printedName": "Zerg Combat 9",
+      "cardText": "If your front-line unit is an Ultralisk, gain +1 health."
     },
     {
       "kind": "CombatCard",
       "id": 52,
-      "printedName": "TASSADAR Combat 6"
+      "printedName": "Zerg Combat 10",
+      "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, destroy it. If this happens, and your opponent's front-line unit is flying, it is also destroyed. This does not trigger any Splash Damage abilities."
     },
     {
       "kind": "CombatCard",
       "id": 53,
-      "printedName": "TASSADAR Combat 7"
+      "printedName": "Zerg Combat 11",
+      "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, destroy it. If this happens, and your opponent's front-line unit is flying, it is also destroyed. This does not trigger any Splash Damage abilities."
     },
     {
       "kind": "CombatCard",
       "id": 54,
-      "printedName": "TASSADAR Combat 8"
+      "printedName": "Zerg Combat 12",
+      "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, destroy it. If this happens, and your opponent's front-line unit is flying, it is also destroyed. This does not trigger any Splash Damage abilities."
     },
     {
       "kind": "CombatCard",
       "id": 55,
-      "printedName": "TASSADAR Combat 9"
+      "printedName": "Zerg Combat 13",
+      "cardText": ""
     },
     {
       "kind": "CombatCard",
       "id": 56,
-      "printedName": "TASSADAR Combat 10"
+      "printedName": "Zerg Combat 14",
+      "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit."
     },
     {
-      "kind": "TechnologyCard",
+      "kind": "CombatCard",
       "id": 57,
-      "printedName": "TASSADAR Tech",
-      "techName": "TASSADAR Tech",
-      "cost": 2,
-      "outcome": {
-        "kind": "JoinsCombatDeck"
-      }
+      "printedName": "Zerg Combat 15",
+      "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit."
     },
     {
       "kind": "CombatCard",
       "id": 58,
-      "printedName": "ALDARIS Combat 1"
+      "printedName": "Zerg Combat 16",
+      "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit."
     },
     {
       "kind": "CombatCard",
       "id": 59,
-      "printedName": "ALDARIS Combat 2"
+      "printedName": "Zerg Combat 17",
+      "cardText": "Gain +1 attack if you have at least one supporting unit in this skirmish."
     },
     {
       "kind": "CombatCard",
       "id": 6,
-      "printedName": "OVERMIND Combat 4"
+      "printedName": "Zerg Combat 4",
+      "cardText": ""
     },
     {
       "kind": "CombatCard",
       "id": 60,
-      "printedName": "ALDARIS Combat 3"
+      "printedName": "Zerg Combat 18",
+      "cardText": "Gain +1 attack if you have at least one supporting unit in this skirmish."
     },
     {
-      "kind": "CombatCard",
+      "kind": "TechnologyCard",
       "id": 61,
-      "printedName": "ALDARIS Combat 4"
+      "printedName": "Burrow",
+      "techName": "Burrow",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "All of your Zergling, Hydralisk, and Defiler units in this skirmish gain Cloaking."
     },
     {
-      "kind": "CombatCard",
+      "kind": "TechnologyCard",
       "id": 62,
-      "printedName": "ALDARIS Combat 5"
+      "printedName": "Burrow",
+      "techName": "Burrow",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "All of your Zergling, Hydralisk, and Defiler units in this skirmish gain Cloaking."
     },
     {
-      "kind": "CombatCard",
+      "kind": "TechnologyCard",
       "id": 63,
-      "printedName": "ALDARIS Combat 6"
+      "printedName": "Chitinous Plating",
+      "techName": "Chitinous Plating",
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": ""
     },
     {
-      "kind": "CombatCard",
+      "kind": "TechnologyCard",
       "id": 64,
-      "printedName": "ALDARIS Combat 7"
+      "printedName": "Chitinous Plating",
+      "techName": "Chitinous Plating",
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": ""
     },
     {
-      "kind": "CombatCard",
+      "kind": "TechnologyCard",
       "id": 65,
-      "printedName": "ALDARIS Combat 8"
+      "printedName": "Consume",
+      "techName": "Consume",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "PermanentPlayAreaEffect"
+      },
+      "cardText": "After purchasing, place in your play area. At the start of a battle: If you have a Defiler in the battle, you may destroy one of your units in the battle or a worker from your Worker Pool to draw 3 Combat cards."
     },
     {
-      "kind": "CombatCard",
+      "kind": "TechnologyCard",
       "id": 66,
-      "printedName": "ALDARIS Combat 9"
+      "printedName": "Dark Swarm",
+      "techName": "Dark Swarm",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "All units in this skirmish except Firebats, Zerglings, Ultralisks and Zealots lose ground attack capability."
     },
     {
-      "kind": "CombatCard",
+      "kind": "TechnologyCard",
       "id": 67,
-      "printedName": "ALDARIS Combat 10"
+      "printedName": "Dark Swarm",
+      "techName": "Dark Swarm",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "All units in this skirmish except Firebats, Zerglings, Ultralisks and Zealots lose ground attack capability."
     },
     {
       "kind": "TechnologyCard",
       "id": 68,
-      "printedName": "ALDARIS Tech",
-      "techName": "ALDARIS Tech",
-      "cost": 2,
+      "printedName": "Ensnare",
+      "techName": "Ensnare",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
       "outcome": {
         "kind": "JoinsCombatDeck"
-      }
+      },
+      "cardText": "Detector Gain +1 health. Opposing units in this skirmish have their support values reduced to 0."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 69,
+      "printedName": "Ensnare",
+      "techName": "Ensnare",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Detector Gain +1 health. Opposing units in this skirmish have their support values reduced to 0."
     },
     {
       "kind": "CombatCard",
       "id": 7,
-      "printedName": "OVERMIND Combat 5"
+      "printedName": "Zerg Combat 5",
+      "cardText": "If your front-line unit is a Hydralisk, gain +1 attack vs. a flying unit."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 70,
+      "printedName": "Guardian Aspect",
+      "techName": "Guardian Aspect",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "PermanentPlayAreaEffect"
+      },
+      "cardText": "After purchasing, place in your play area. You may now build Guardian units by paying 1 gas and destroying one friendly Mutalisk on the active planet."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 71,
+      "printedName": "Improved Carapace",
+      "techName": "Improved Carapace",
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Gain +1 health."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 72,
+      "printedName": "Improved Carapace",
+      "techName": "Improved Carapace",
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Gain +1 health."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 73,
+      "printedName": "Improved Flyer Attack",
+      "techName": "Improved Flyer Attack",
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": ""
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 74,
+      "printedName": "Improved Flyer Attack",
+      "techName": "Improved Flyer Attack",
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": ""
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 75,
+      "printedName": "Metabolic Boost",
+      "techName": "Metabolic Boost",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "PermanentPlayAreaEffect"
+      },
+      "cardText": "After purchasing, place in your play area. When you are the attacker, gain +2 health in each skirmish that your front-line Zergling has sufficient strength vs. an enemy ground unit."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 76,
+      "printedName": "Parasite",
+      "techName": "Parasite",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "PermanentPlayAreaEffect"
+      },
+      "cardText": "After purchasing, place in your play area. Your Queen units gain Detector. In addition when you are the defender, your opponent must play his Combat cards faceup in skirmishes containing your Queen unit(s)."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 77,
+      "printedName": "Plague",
+      "techName": "Plague",
+      "cost": {
+        "mineral": 1,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Detector Ground/Flying Splash Damage This card's splash damage is triggered regardless of whether or not you destroy a unit in this skirmish."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 78,
+      "printedName": "Plague",
+      "techName": "Plague",
+      "cost": {
+        "mineral": 1,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "Detector Ground/Flying Splash Damage This card's splash damage is triggered regardless of whether or not you destroy a unit in this skirmish."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 79,
+      "printedName": "Spawn Broodling",
+      "techName": "Spawn Broodling",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "End of the Destroy Units step: Your opponent must choose and destroy one of his Marine, Firebat, Ghost, Vulture, Goliath, Siege Tank, Zealot, Dragoon, High Templar, or Zerg ground units in this skirmish."
     },
     {
       "kind": "CombatCard",
       "id": 8,
-      "printedName": "OVERMIND Combat 6"
+      "printedName": "Zerg Combat 6",
+      "cardText": "Gain +1 attack vs. a flying unit."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 80,
+      "printedName": "Spawn Broodling",
+      "techName": "Spawn Broodling",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "End of the Destroy Units step: Your opponent must choose and destroy one of his Marine, Firebat, Ghost, Vulture, Goliath, Siege Tank, Zealot, Dragoon, High Templar, or Zerg ground units in this skirmish."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 81,
+      "printedName": "Sunken Colony",
+      "techName": "Sunken Colony",
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "If you have a base in the area of the battle, gain +2 attack vs. a ground unit."
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 82,
+      "printedName": "Sunken Colony",
+      "techName": "Sunken Colony",
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "outcome": {
+        "kind": "JoinsCombatDeck"
+      },
+      "cardText": "If you have a base in the area of the battle, gain +2 attack vs. a ground unit."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 83,
+      "printedName": "Terran Combat 1",
+      "cardText": ""
+    },
+    {
+      "kind": "CombatCard",
+      "id": 84,
+      "printedName": "Terran Combat 2",
+      "cardText": "Gain +1 attack vs. a flying unit."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 85,
+      "printedName": "Terran Combat 3",
+      "cardText": "Gain +1 attack vs. a flying unit."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 86,
+      "printedName": "Terran Combat 4",
+      "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 87,
+      "printedName": "Terran Combat 5",
+      "cardText": ""
+    },
+    {
+      "kind": "CombatCard",
+      "id": 88,
+      "printedName": "Terran Combat 6",
+      "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 89,
+      "printedName": "Terran Combat 7",
+      "cardText": ""
     },
     {
       "kind": "CombatCard",
       "id": 9,
-      "printedName": "OVERMIND Combat 7"
+      "printedName": "Zerg Combat 7",
+      "cardText": "If your front-line unit is an Ultralisk, gain +1 health."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 90,
+      "printedName": "Terran Combat 8",
+      "cardText": ""
+    },
+    {
+      "kind": "CombatCard",
+      "id": 91,
+      "printedName": "Terran Combat 9",
+      "cardText": "If your front-line unit is a Goliath, gain +2 attack vs. a flying unit."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 92,
+      "printedName": "Terran Combat 10",
+      "cardText": "Gain +1 attack vs. a flying unit."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 93,
+      "printedName": "Terran Combat 11",
+      "cardText": "If your front-line unit is a Battlecruiser, gain +1 health."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 94,
+      "printedName": "Terran Combat 12",
+      "cardText": "If your front-line unit is a Battlecruiser, gain +1 health and +1 attack."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 95,
+      "printedName": "Terran Combat 13",
+      "cardText": "If your front-line unit is a Battlecruiser, gain +1 attack."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 96,
+      "printedName": "Terran Combat 14",
+      "cardText": "If your front-line unit is a Battlecruiser, gain +1 attack."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 97,
+      "printedName": "Terran Combat 15",
+      "cardText": "If your front-line unit is a Goliath, gain +1 attack vs. a flying unit."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 98,
+      "printedName": "Terran Combat 16",
+      "cardText": "If your front-line unit is a Siege Tank, gain +1 attack."
+    },
+    {
+      "kind": "CombatCard",
+      "id": 99,
+      "printedName": "Terran Combat 17",
+      "cardText": "Gain +1 health and, if able, move one worker from your Worker Pool to your Unavailable Pool."
     }
   ],
   "units": [
@@ -1593,423 +3650,563 @@
   "eventCards": [
     {
       "id": 1,
-      "printedName": "Normal Event",
+      "printedName": "Advanced Reconnaissance",
       "kind": "NORMAL",
       "stage": "I",
-      "keepInPlayArea": false
+      "keepInPlayArea": true,
+      "cardText": "Place in your play area. Discard at the start of a battle: Your opponent must play his Combat cards first in the battle, and he must place them all faceup."
     },
     {
       "id": 10,
-      "printedName": "Stage I Event 8",
+      "printedName": "Emergency Rerouting",
       "kind": "NORMAL",
       "stage": "I",
-      "keepInPlayArea": false
+      "keepInPlayArea": false,
+      "cardText": "Move up to 2 of your transports to any other navigation routes OR Gain 1 free transport on any navigation route."
     },
     {
       "id": 11,
-      "printedName": "Stage I Event 9",
+      "printedName": "Flawless Defense Plan",
       "kind": "NORMAL",
       "stage": "I",
-      "keepInPlayArea": false
+      "keepInPlayArea": true,
+      "cardText": "Place in your play area. Discard at the start of a battle: In this battle, you gain +2 health in each skirmish."
     },
     {
       "id": 12,
-      "printedName": "Stage I Event 10",
+      "printedName": "Flawless Defense Plan",
       "kind": "NORMAL",
       "stage": "I",
-      "keepInPlayArea": false
+      "keepInPlayArea": true,
+      "cardText": "Place in your play area. Discard at the start of a battle: In this battle, you gain +2 health in each skirmish."
     },
     {
       "id": 13,
-      "printedName": "Stage I Event 11",
+      "printedName": "Navigation Error",
       "kind": "NORMAL",
       "stage": "I",
-      "keepInPlayArea": false
+      "keepInPlayArea": false,
+      "cardText": "Choose either end of any z-axis navigation route. Switch its location with either end of any other z-axis navigation route. Transports on these routes move as well. Both ends of a z-axis navigation route may never connect to the same planet."
     },
     {
       "id": 14,
-      "printedName": "Stage I Event 12",
+      "printedName": "Navigation Error",
       "kind": "NORMAL",
       "stage": "I",
-      "keepInPlayArea": false
+      "keepInPlayArea": false,
+      "cardText": "Choose either end of any z-axis navigation route. Switch its location with either end of any other z-axis navigation route. Transports on these routes move as well. Both ends of a z-axis navigation route may never connect to the same planet."
     },
     {
       "id": 15,
-      "printedName": "Stage I Event 13",
+      "printedName": "Preemptive Action",
       "kind": "NORMAL",
       "stage": "I",
-      "keepInPlayArea": false
+      "keepInPlayArea": true,
+      "cardText": "Place in your play area. Discard at the start of the Planning Phase: Place one of your orders on any planet (according to normal placement rules). You will still place 4 more orders during this planning phase."
     },
     {
       "id": 16,
-      "printedName": "Stage I Event 14",
+      "printedName": "Refinery Bombardement",
       "kind": "NORMAL",
       "stage": "I",
-      "keepInPlayArea": false
+      "keepInPlayArea": false,
+      "cardText": "Choose one resource-providing area. If the resource is partially depleted, deplete it. If the resource is undepleted, partially deplete it."
     },
     {
       "id": 17,
-      "printedName": "Stage I Event 15",
+      "printedName": "Refinery Bombardement",
       "kind": "NORMAL",
       "stage": "I",
-      "keepInPlayArea": false
+      "keepInPlayArea": false,
+      "cardText": "Choose one resource-providing area. If the resource is partially depleted, deplete it. If the resource is undepleted, partially deplete it."
     },
     {
       "id": 18,
-      "printedName": "Stage I Event 16",
+      "printedName": "Retreat",
       "kind": "NORMAL",
       "stage": "I",
-      "keepInPlayArea": false
+      "keepInPlayArea": true,
+      "cardText": "Place in your play area. Discard at the start of a battle: The battle is canceled and no cards are drawn. Move all of your units from the area into one friendly or empty area on the same planet. Units in excess of the unit limit are destroyed."
     },
     {
       "id": 19,
-      "printedName": "Stage I Event 17",
+      "printedName": "Retreat",
       "kind": "NORMAL",
       "stage": "I",
-      "keepInPlayArea": false
+      "keepInPlayArea": true,
+      "cardText": "Place in your play area. Discard at the start of a battle: The battle is canceled and no cards are drawn. Move all of your units from the area into one friendly or empty area on the same planet. Units in excess of the unit limit are destroyed."
     },
     {
       "id": 2,
-      "printedName": "The End is Near",
-      "kind": "END_IS_NEAR",
-      "stage": "II",
-      "keepInPlayArea": false
+      "printedName": "Advanced Reconnaissance",
+      "kind": "NORMAL",
+      "stage": "I",
+      "keepInPlayArea": true,
+      "cardText": "Place in your play area. Discard at the start of a battle: Your opponent must play his Combat cards first in the battle, and he must place them all faceup."
     },
     {
       "id": 20,
-      "printedName": "Stage I Event 18",
+      "printedName": "Scouting Party",
       "kind": "NORMAL",
       "stage": "I",
-      "keepInPlayArea": false
+      "keepInPlayArea": false,
+      "cardText": "Immediately gain the following units in one friendly or empty area. 2 free Marines OR 2 free Zerglings OR 1 free Zealot."
     },
     {
       "id": 21,
-      "printedName": "Stage I Event 19",
+      "printedName": "Scouting Party",
       "kind": "NORMAL",
       "stage": "I",
-      "keepInPlayArea": false
+      "keepInPlayArea": false,
+      "cardText": "Immediately gain the following units in one friendly or empty area. 2 free Marines OR 2 free Zerglings OR 1 free Zealot."
     },
     {
       "id": 22,
-      "printedName": "Stage I Event 20",
+      "printedName": "Technological Advance",
       "kind": "NORMAL",
       "stage": "I",
-      "keepInPlayArea": false
+      "keepInPlayArea": false,
+      "cardText": "Immediately purchase the technology of your choice at a discount of 1 resource. You may choose to add one of the purchased cards directly to your hand. Then shuffle your discard pile into your Combat deck."
     },
     {
       "id": 23,
-      "printedName": "Stage I Event 21",
+      "printedName": "Technological Advance",
       "kind": "NORMAL",
       "stage": "I",
-      "keepInPlayArea": false
+      "keepInPlayArea": false,
+      "cardText": "Immediately purchase the technology of your choice at a discount of 1 resource. You may choose to add one of the purchased cards directly to your hand. Then shuffle your discard pile into your Combat deck."
     },
     {
       "id": 24,
-      "printedName": "Stage I Event 22",
+      "printedName": "Versatile Strategy",
       "kind": "NORMAL",
       "stage": "I",
-      "keepInPlayArea": false
+      "keepInPlayArea": true,
+      "cardText": "Strategy Place in your play area. You may execute 2 Event cards during each future Regrouping Phase (instead of 1). You must discard this card if you execute another Strategy event card."
     },
     {
       "id": 25,
-      "printedName": "Stage I Event 23",
+      "printedName": "Versatile Strategy",
       "kind": "NORMAL",
       "stage": "I",
-      "keepInPlayArea": false
+      "keepInPlayArea": true,
+      "cardText": "Strategy Place in your play area. You may execute 2 Event cards during each future Regrouping Phase (instead of 1). You must discard this card if you execute another Strategy event card."
     },
     {
       "id": 26,
-      "printedName": "Stage I Event 24",
+      "printedName": "Adaptive Strategy",
       "kind": "NORMAL",
-      "stage": "I",
-      "keepInPlayArea": false
+      "stage": "II",
+      "keepInPlayArea": true,
+      "cardText": "Strategy Place in your play area. When playing a Combat card directly from your deck, you may draw 2, look at them, and choose 1 to play and 1 to discard. You must discard this card if you execute another Strategy Event card."
     },
     {
       "id": 27,
-      "printedName": "Stage I Event 25",
+      "printedName": "Air Support",
       "kind": "NORMAL",
-      "stage": "I",
-      "keepInPlayArea": false
+      "stage": "II",
+      "keepInPlayArea": false,
+      "cardText": "Immediately gain the following units in one friendly or empty area. 1 free Wraith OR 1 free Mutalisk OR 1 free Scout"
     },
     {
       "id": 28,
-      "printedName": "Stage II Event 2",
+      "printedName": "Air Support",
       "kind": "NORMAL",
       "stage": "II",
-      "keepInPlayArea": false
+      "keepInPlayArea": false,
+      "cardText": "Immediately gain the following units in one friendly or empty area. 1 free Wraith OR 1 free Mutalisk OR 1 free Scout"
     },
     {
       "id": 29,
-      "printedName": "Stage II Event 3",
+      "printedName": "Brilliant Engineering",
       "kind": "NORMAL",
       "stage": "II",
-      "keepInPlayArea": false
+      "keepInPlayArea": false,
+      "cardText": "Immediately receive one free building or module."
     },
     {
       "id": 3,
-      "printedName": "The End Draws Near",
-      "kind": "END_DRAWS_NEAR",
-      "stage": "III",
-      "keepInPlayArea": false
+      "printedName": "Aggressive Strategy",
+      "kind": "NORMAL",
+      "stage": "I",
+      "keepInPlayArea": true,
+      "cardText": "Strategy Place in your play area. Your Combat card hand limit is increased by 1. In addition, you may draw 1 additional Combat card each time you start a battle. You must discard this card if you execute another Strategy Event card."
     },
     {
       "id": 30,
-      "printedName": "Stage II Event 4",
+      "printedName": "Flawless Attack Plan",
       "kind": "NORMAL",
       "stage": "II",
-      "keepInPlayArea": false
+      "keepInPlayArea": true,
+      "cardText": "Place in your play area. Discard at the start of a battle: In this battle, you gain +2 attack in each skirmish."
     },
     {
       "id": 31,
-      "printedName": "Stage II Event 5",
+      "printedName": "Flawless Attack Plan",
       "kind": "NORMAL",
       "stage": "II",
-      "keepInPlayArea": false
+      "keepInPlayArea": true,
+      "cardText": "Place in your play area. Discard at the start of a battle: In this battle, you gain +2 attack in each skirmish."
     },
     {
       "id": 32,
-      "printedName": "Stage II Event 6",
+      "printedName": "Industrial Strategy",
       "kind": "NORMAL",
       "stage": "II",
-      "keepInPlayArea": false
+      "keepInPlayArea": true,
+      "cardText": "Strategy Place in your play area. At the start of each Regrouping Phase: You may spend 1 mineral and 1 gas to gain 1 conquest point. You must discard this card if you execute another Strategy Event card."
     },
     {
       "id": 33,
-      "printedName": "Stage II Event 7",
+      "printedName": "Invasion Preparation",
       "kind": "NORMAL",
       "stage": "II",
-      "keepInPlayArea": false
+      "keepInPlayArea": false,
+      "cardText": "Immediately gain 1 free transport in each of two different navigation routes OR Gain 1 free Wraith, Scout, or Mutalisk in one friendly area."
     },
     {
       "id": 34,
-      "printedName": "Stage II Event 8",
+      "printedName": "Invasion Preparation",
       "kind": "NORMAL",
       "stage": "II",
-      "keepInPlayArea": false
+      "keepInPlayArea": false,
+      "cardText": "Immediately gain 1 free transport in each of two different navigation routes OR Gain 1 free Wraith, Scout, or Mutalisk in one friendly area."
     },
     {
       "id": 35,
-      "printedName": "Stage II Event 9",
+      "printedName": "Progressive Strategy",
       "kind": "NORMAL",
       "stage": "II",
-      "keepInPlayArea": false
+      "keepInPlayArea": true,
+      "cardText": "Strategy Place in your play area. At the start of each Regrouping Phase: You may draw the top card of the Event deck. You must discard this card if you execute another Strategy Event card."
     },
     {
       "id": 36,
-      "printedName": "Stage II Event 10",
+      "printedName": "Progressive Strategy",
       "kind": "NORMAL",
       "stage": "II",
-      "keepInPlayArea": false
+      "keepInPlayArea": true,
+      "cardText": "Strategy Place in your play area. At the start of each Regrouping Phase: You may draw the top card of the Event deck. You must discard this card if you execute another Strategy Event card."
     },
     {
       "id": 37,
-      "printedName": "Stage II Event 11",
+      "printedName": "Refinery Sabotage",
       "kind": "NORMAL",
       "stage": "II",
-      "keepInPlayArea": false
+      "keepInPlayArea": false,
+      "cardText": "Choose up to two resource-providing areas. In each of the areas, if the resource is partially depleted, deplete it. If the resource is undepleted, partially deplete it."
     },
     {
       "id": 38,
-      "printedName": "Stage II Event 12",
+      "printedName": "Refinery Sabotage",
       "kind": "NORMAL",
       "stage": "II",
-      "keepInPlayArea": false
+      "keepInPlayArea": false,
+      "cardText": "Choose up to two resource-providing areas. In each of the areas, if the resource is partially depleted, deplete it. If the resource is undepleted, partially deplete it."
     },
     {
       "id": 39,
-      "printedName": "Stage II Event 13",
+      "printedName": "Reinforcements",
       "kind": "NORMAL",
       "stage": "II",
-      "keepInPlayArea": false
+      "keepInPlayArea": false,
+      "cardText": "Immediately gain the following units in one friendly or empty area. 1 free Marine and 1 free Siege Tank OR 1 free Hydralisk and 1 free Ultralisk OR 1 free Zealot and 1 free Reaver"
     },
     {
       "id": 4,
-      "printedName": "Stage I Event 2",
+      "printedName": "Aggressive Strategy",
       "kind": "NORMAL",
       "stage": "I",
-      "keepInPlayArea": false
+      "keepInPlayArea": true,
+      "cardText": "Strategy Place in your play area. Your Combat card hand limit is increased by 1. In addition, you may draw 1 additional Combat card each time you start a battle. You must discard this card if you execute another Strategy Event card."
     },
     {
       "id": 40,
-      "printedName": "Stage II Event 14",
+      "printedName": "Reinforcements",
       "kind": "NORMAL",
       "stage": "II",
-      "keepInPlayArea": false
+      "keepInPlayArea": false,
+      "cardText": "Immediately gain the following units in one friendly or empty area. 1 free Marine and 1 free Siege Tank OR 1 free Hydralisk and 1 free Ultralisk OR 1 free Zealot and 1 free Reaver"
     },
     {
       "id": 41,
-      "printedName": "Stage II Event 15",
+      "printedName": "Retreat",
       "kind": "NORMAL",
       "stage": "II",
-      "keepInPlayArea": false
+      "keepInPlayArea": true,
+      "cardText": "Place in your play area. Discard at the start of a battle: The battle is canceled and no cards are drawn. Move all of your units from the area into one friendly or empty area on the same planet. Units in excess of the unit limit are destroyed."
     },
     {
       "id": 42,
-      "printedName": "Stage II Event 16",
+      "printedName": "Retreat",
       "kind": "NORMAL",
       "stage": "II",
-      "keepInPlayArea": false
+      "keepInPlayArea": true,
+      "cardText": "Place in your play area. Discard at the start of a battle: The battle is canceled and no cards are drawn. Move all of your units from the area into one friendly or empty area on the same planet. Units in excess of the unit limit are destroyed."
     },
     {
       "id": 43,
-      "printedName": "Stage II Event 17",
+      "printedName": "Rich Vein",
       "kind": "NORMAL",
       "stage": "II",
-      "keepInPlayArea": false
+      "keepInPlayArea": false,
+      "cardText": "Immediately gain 2 free workers and place them in your Worker Pool area. You may then remove a partially depleted token from one resource of your choice. (If you do, also flip the corresponding Resource card faceup.)"
     },
     {
       "id": 44,
-      "printedName": "Stage II Event 18",
+      "printedName": "Rich Vein",
       "kind": "NORMAL",
       "stage": "II",
-      "keepInPlayArea": false
+      "keepInPlayArea": false,
+      "cardText": "Immediately gain 2 free workers and place them in your Worker Pool area. You may then remove a partially depleted token from one resource of your choice. (If you do, also flip the corresponding Resource card faceup.)"
     },
     {
       "id": 45,
-      "printedName": "Stage II Event 19",
+      "printedName": "Saboteur",
       "kind": "NORMAL",
       "stage": "II",
-      "keepInPlayArea": false
+      "keepInPlayArea": false,
+      "cardText": "Choose one Event card in an opponent's play area and discard it from play."
     },
     {
       "id": 46,
-      "printedName": "Stage II Event 20",
+      "printedName": "Saboteur",
       "kind": "NORMAL",
       "stage": "II",
-      "keepInPlayArea": false
+      "keepInPlayArea": false,
+      "cardText": "Choose one Event card in an opponent's play area and discard it from play."
     },
     {
       "id": 47,
-      "printedName": "Stage II Event 21",
+      "printedName": "Specialized Strategy",
       "kind": "NORMAL",
       "stage": "II",
-      "keepInPlayArea": false
+      "keepInPlayArea": true,
+      "cardText": "Strategy Place in your play area. At the start of each Regrouping Phase: Choose up to 2 Combat cards from your discard pile or deck and add them to your hand. You must discard this card if you execute another Strategy event card."
     },
     {
       "id": 48,
-      "printedName": "Stage II Event 22",
+      "printedName": "Stellar Maelstrom",
       "kind": "NORMAL",
       "stage": "II",
-      "keepInPlayArea": false
+      "keepInPlayArea": false,
+      "cardText": "Immediately choose one navigation route. Any transports in the navigation route are destroyed."
     },
     {
       "id": 49,
-      "printedName": "Stage II Event 23",
+      "printedName": "Stellar Maelstrom",
       "kind": "NORMAL",
       "stage": "II",
-      "keepInPlayArea": false
+      "keepInPlayArea": false,
+      "cardText": "Immediately choose one navigation route. Any transports in the navigation route are destroyed."
     },
     {
       "id": 5,
-      "printedName": "Stage I Event 3",
+      "printedName": "Base Construction",
       "kind": "NORMAL",
       "stage": "I",
-      "keepInPlayArea": false
+      "keepInPlayArea": false,
+      "cardText": "Immediately purchase one building or module at a discount of 1 resource."
     },
     {
       "id": 50,
-      "printedName": "Stage II Event 24",
+      "printedName": "Unexpected Action",
       "kind": "NORMAL",
       "stage": "II",
-      "keepInPlayArea": false
+      "keepInPlayArea": true,
+      "cardText": "Place in your play area. Discard at the end of the Planning Phase: Place one of your orders on any planet (according to normal placement rules). This will be the fifth order you place this phase."
     },
     {
       "id": 51,
-      "printedName": "Stage II Event 25",
+      "printedName": "Accelerated Progress",
       "kind": "NORMAL",
-      "stage": "II",
-      "keepInPlayArea": false
+      "stage": "III",
+      "keepInPlayArea": false,
+      "cardText": "Draw the top card of the Event deck and immediately execute it."
     },
     {
       "id": 52,
-      "printedName": "Stage III Event 2",
+      "printedName": "Accelerated Progress",
       "kind": "NORMAL",
       "stage": "III",
-      "keepInPlayArea": false
+      "keepInPlayArea": false,
+      "cardText": "Draw the top card of the Event deck and immediately execute it."
     },
     {
       "id": 53,
-      "printedName": "Stage III Event 3",
+      "printedName": "Double Time",
       "kind": "NORMAL",
       "stage": "III",
-      "keepInPlayArea": false
+      "keepInPlayArea": true,
+      "cardText": "Place in your play area. Immediately before executing one of your orders: You may discard this card to remove all of your workers from your Resource cards and place them in your Worker Pool area."
     },
     {
       "id": 54,
-      "printedName": "Stage III Event 4",
+      "printedName": "Double Time",
       "kind": "NORMAL",
       "stage": "III",
-      "keepInPlayArea": false
+      "keepInPlayArea": true,
+      "cardText": "Place in your play area. Immediately before executing one of your orders: You may discard this card to remove all of your workers from your Resource cards and place them in your Worker Pool area."
     },
     {
       "id": 55,
-      "printedName": "Stage III Event 5",
+      "printedName": "Flagship",
       "kind": "NORMAL",
       "stage": "III",
-      "keepInPlayArea": false
+      "keepInPlayArea": false,
+      "cardText": "Immediately gain the following units in one friendly or empty area. 1 free Battlecruiser OR 1 free Guardian and 1 free Scourge OR 1 free Carrier"
     },
     {
       "id": 56,
-      "printedName": "Stage III Event 6",
+      "printedName": "Flagship",
       "kind": "NORMAL",
       "stage": "III",
-      "keepInPlayArea": false
+      "keepInPlayArea": false,
+      "cardText": "Immediately gain the following units in one friendly or empty area. 1 free Battlecruiser OR 1 free Guardian and 1 free Scourge OR 1 free Carrier"
     },
     {
       "id": 57,
-      "printedName": "Stage III Event 7",
+      "printedName": "Informant",
       "kind": "NORMAL",
       "stage": "III",
-      "keepInPlayArea": false
+      "keepInPlayArea": false,
+      "cardText": "Immediately take one Event card that is in an opponent's play area and execute it (place it in your play area instead)."
     },
     {
       "id": 58,
-      "printedName": "Stage III Event 8",
+      "printedName": "Informant",
       "kind": "NORMAL",
       "stage": "III",
-      "keepInPlayArea": false
+      "keepInPlayArea": false,
+      "cardText": "Immediately take one Event card that is in an opponent's play area and execute it (place it in your play area instead)."
     },
     {
       "id": 59,
-      "printedName": "Stage III Event 9",
+      "printedName": "Materials Shortage",
       "kind": "NORMAL",
       "stage": "III",
-      "keepInPlayArea": false
+      "keepInPlayArea": false,
+      "cardText": "Choose up to three resource-providing areas. In each of the areas, if the resource is paprtially depleted, deplete it. If the resource is undepleted, partially deplete it."
     },
     {
       "id": 6,
-      "printedName": "Stage I Event 4",
+      "printedName": "Base Construction",
       "kind": "NORMAL",
       "stage": "I",
-      "keepInPlayArea": false
+      "keepInPlayArea": false,
+      "cardText": "Immediately purchase one building or module at a discount of 1 resource."
     },
     {
       "id": 60,
-      "printedName": "Stage III Event 10",
+      "printedName": "Stalling Tactic",
       "kind": "NORMAL",
       "stage": "III",
-      "keepInPlayArea": false
+      "keepInPlayArea": false,
+      "cardText": "Gain 1 conquest point and shuffle this card back into the Event card deck."
+    },
+    {
+      "id": 61,
+      "printedName": "Stalling Tactic",
+      "kind": "NORMAL",
+      "stage": "III",
+      "keepInPlayArea": false,
+      "cardText": "Gain 1 conquest point and shuffle this card back into the Event card deck."
+    },
+    {
+      "id": 62,
+      "printedName": "Stalling Tactic",
+      "kind": "NORMAL",
+      "stage": "III",
+      "keepInPlayArea": false,
+      "cardText": "Gain 1 conquest point and shuffle this card back into the Event card deck."
+    },
+    {
+      "id": 63,
+      "printedName": "Surprise Assault",
+      "kind": "NORMAL",
+      "stage": "III",
+      "keepInPlayArea": false,
+      "cardText": "Immediately choose one area. You may move up to two of your units from the chose area to one empty or friendy area on any planet. Units in excess of the unit limit are destroyed."
+    },
+    {
+      "id": 64,
+      "printedName": "Surprise Assault",
+      "kind": "NORMAL",
+      "stage": "III",
+      "keepInPlayArea": false,
+      "cardText": "Immediately choose one area. You may move up to two of your units from the chose area to one empty or friendy area on any planet. Units in excess of the unit limit are destroyed."
+    },
+    {
+      "id": 65,
+      "printedName": "Technological Breakthrough",
+      "kind": "NORMAL",
+      "stage": "III",
+      "keepInPlayArea": false,
+      "cardText": "Immediately receive the technology of your choice for free. You may choose to add any of the newly gained Technology cards directly into your hand. Then shuffle your discard pile into your Combat deck."
+    },
+    {
+      "id": 66,
+      "printedName": "Technological Breakthrough",
+      "kind": "NORMAL",
+      "stage": "III",
+      "keepInPlayArea": false,
+      "cardText": "Immediately receive the technology of your choice for free. You may choose to add any of the newly gained Technology cards directly into your hand. Then shuffle your discard pile into your Combat deck."
+    },
+    {
+      "id": 67,
+      "printedName": "The End Draws Near",
+      "kind": "END_DRAWS_NEAR",
+      "stage": "III",
+      "keepInPlayArea": false,
+      "cardText": "You must immediately execute this card and place it into the common play area. You may either gain 1 conquest point OR execute another Event card. If two or more The End Draws Near cards are in the common play area at the end of the Play Event Cards step, the game ends."
+    },
+    {
+      "id": 68,
+      "printedName": "The End Draws Near",
+      "kind": "END_DRAWS_NEAR",
+      "stage": "III",
+      "keepInPlayArea": false,
+      "cardText": "You must immediately execute this card and place it into the common play area. You may either gain 1 conquest point OR execute another Event card. If two or more The End Draws Near cards are in the common play area at the end of the Play Event Cards step, the game ends."
+    },
+    {
+      "id": 69,
+      "printedName": "The End Draws Near",
+      "kind": "END_DRAWS_NEAR",
+      "stage": "III",
+      "keepInPlayArea": false,
+      "cardText": "You must immediately execute this card and place it into the common play area. You may either gain 1 conquest point OR execute another Event card. If two or more The End Draws Near cards are in the common play area at the end of the Play Event Cards step, the game ends."
     },
     {
       "id": 7,
-      "printedName": "Stage I Event 5",
+      "printedName": "Defensive Strategy",
       "kind": "NORMAL",
       "stage": "I",
-      "keepInPlayArea": false
+      "keepInPlayArea": true,
+      "cardText": "Strategy Place in your play area. Whenever an opponent starts a battle against you, you may draw 2 additional Combat cards. You must discard this card if you execute another Strategy Event card."
+    },
+    {
+      "id": 70,
+      "printedName": "Unconventional Strategy",
+      "kind": "NORMAL",
+      "stage": "III",
+      "keepInPlayArea": true,
+      "cardText": "Strategy Place in your play area. You may use each of your special orders each Planning Phase (no matter how many R&D modules you have). You must discard this card if you execute another Strategy Event card."
     },
     {
       "id": 8,
-      "printedName": "Stage I Event 6",
+      "printedName": "Defensive Strategy",
       "kind": "NORMAL",
       "stage": "I",
-      "keepInPlayArea": false
+      "keepInPlayArea": true,
+      "cardText": "Strategy Place in your play area. Whenever an opponent starts a battle against you, you may draw 2 additional Combat cards. You must discard this card if you execute another Strategy Event card."
     },
     {
       "id": 9,
-      "printedName": "Stage I Event 7",
+      "printedName": "Emergency Rerouting",
       "kind": "NORMAL",
       "stage": "I",
-      "keepInPlayArea": false
+      "keepInPlayArea": false,
+      "cardText": "Move up to 2 of your transports to any other navigation routes OR Gain 1 free transport on any navigation route."
     }
   ],
   "combatCardHandLimit": [
@@ -2031,6 +4228,64 @@
     {
       "id": "ALDARIS",
       "value": [
+        199,
+        200,
+        201,
+        202,
+        203,
+        204,
+        205,
+        206,
+        207,
+        208,
+        209,
+        210,
+        211,
+        212,
+        213,
+        214,
+        215,
+        216,
+        217,
+        218,
+        219,
+        220,
+        221,
+        222,
+        223,
+        224,
+        225,
+        226,
+        227,
+        228,
+        229,
+        230,
+        231,
+        232,
+        233,
+        234,
+        235,
+        236
+      ]
+    },
+    {
+      "id": "KERRIGAN",
+      "value": [
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
         58,
         59,
         60,
@@ -2041,39 +4296,65 @@
         65,
         66,
         67,
-        68
-      ]
-    },
-    {
-      "id": "KERRIGAN",
-      "value": [
-        14,
-        15,
-        16,
-        17,
-        18,
-        19,
-        20,
-        21,
-        22,
-        23,
-        24
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82
       ]
     },
     {
       "id": "MENGSK",
       "value": [
-        36,
-        37,
-        38,
-        39,
-        40,
-        41,
-        42,
-        43,
-        44,
-        45,
-        46
+        122,
+        123,
+        124,
+        125,
+        126,
+        127,
+        128,
+        129,
+        130,
+        131,
+        132,
+        133,
+        134,
+        135,
+        136,
+        137,
+        138,
+        139,
+        140,
+        141,
+        142,
+        143,
+        144,
+        145,
+        146,
+        147,
+        148,
+        149,
+        150,
+        151,
+        152,
+        153,
+        154,
+        155,
+        156,
+        157,
+        158,
+        159,
+        160
       ]
     },
     {
@@ -2089,12 +4370,18 @@
         10,
         11,
         12,
-        13
-      ]
-    },
-    {
-      "id": "RAYNOR",
-      "value": [
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
         25,
         26,
         27,
@@ -2105,23 +4392,101 @@
         32,
         33,
         34,
-        35
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42
+      ]
+    },
+    {
+      "id": "RAYNOR",
+      "value": [
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        89,
+        90,
+        91,
+        92,
+        93,
+        94,
+        95,
+        96,
+        97,
+        98,
+        99,
+        100,
+        101,
+        102,
+        103,
+        104,
+        105,
+        106,
+        107,
+        108,
+        109,
+        110,
+        111,
+        112,
+        113,
+        114,
+        115,
+        116,
+        117,
+        118,
+        119,
+        120,
+        121
       ]
     },
     {
       "id": "TASSADAR",
       "value": [
-        47,
-        48,
-        49,
-        50,
-        51,
-        52,
-        53,
-        54,
-        55,
-        56,
-        57
+        161,
+        162,
+        163,
+        164,
+        165,
+        166,
+        167,
+        168,
+        169,
+        170,
+        171,
+        172,
+        173,
+        174,
+        175,
+        176,
+        177,
+        178,
+        179,
+        180,
+        181,
+        182,
+        183,
+        184,
+        185,
+        186,
+        187,
+        188,
+        189,
+        190,
+        191,
+        192,
+        193,
+        194,
+        195,
+        196,
+        197,
+        198
       ]
     }
   ],
