@@ -1,22 +1,52 @@
 {
-  "schemaVersion": 15,
+  "schemaVersion": 16,
   "cards": [
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 1,
       "printedName": "Assault",
+      "majorAttack": 1,
+      "majorHealth": 1,
+      "minorAttack": 1,
+      "minorHealth": 1,
+      "matchingUnits": {
+        "kind": "Any"
+      },
       "cardText": ""
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 10,
       "printedName": "Zerg Combat 8",
+      "majorAttack": 7,
+      "majorHealth": 8,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_ultralisk",
+          "zerg_guardian"
+        ]
+      },
       "cardText": ""
     },
     {
-      "kind": "CombatCard",
+      "kind": "Reinforcement",
       "id": 100,
       "printedName": "Terran Combat 18",
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_battlecruiser",
+          "terran_wraith",
+          "terran_science_vessel",
+          "terran_vulture",
+          "terran_siege_tank",
+          "terran_goliath"
+        ]
+      },
+      "matchesSupportUnits": false,
       "cardText": "Gain +1 health and, if able, move one worker from your Worker Pool to your Unavailable Pool."
     },
     {
@@ -29,7 +59,16 @@
         "gas": 0
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_firebat",
+            "terran_marine",
+            "terran_ghost"
+          ]
+        },
+        "matchesSupportUnits": false
       },
       "cardText": "If you have a base in the area of the battle, gain +3 health."
     },
@@ -43,7 +82,16 @@
         "gas": 0
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_firebat",
+            "terran_marine",
+            "terran_ghost"
+          ]
+        },
+        "matchesSupportUnits": false
       },
       "cardText": "If you have a base in the area of the battle, gain +3 health."
     },
@@ -57,7 +105,15 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_wraith",
+            "terran_ghost"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "Your Wraith and Ghost units in this skirmish gain Cloaking."
     },
@@ -71,7 +127,15 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_wraith",
+            "terran_ghost"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "Your Wraith and Ghost units in this skirmish gain Cloaking."
     },
@@ -85,7 +149,14 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_science_vessel"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "Cancel your opponent's Reinforcement card. In addition, gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit."
     },
@@ -99,7 +170,14 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_science_vessel"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "Cancel your opponent's Reinforcement card. In addition, gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit."
     },
@@ -113,7 +191,14 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_science_vessel"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "Gain +1 attack and Ground/Flying Splash Damage. This splash damage can only destroy a Marine, Firebat, Ghost, Zealot, High Templar or Zerg unit."
     },
@@ -127,7 +212,14 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_science_vessel"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "Gain +1 attack and Ground/Flying Splash Damage. This splash damage can only destroy a Marine, Firebat, Ghost, Zealot, High Templar or Zerg unit."
     },
@@ -141,14 +233,32 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_ghost"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "Opposing Vultures, Goliaths, Siege Tanks, Wraiths, Science Vessels, Battlecruisers, Carriers, Scouts, Reavers, and Dragoons in this skirmish lose ground and air attack capabilities."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 11,
       "printedName": "Zerg Combat 9",
+      "majorAttack": 8,
+      "majorHealth": 8,
+      "minorAttack": 5,
+      "minorHealth": 2,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_ultralisk",
+          "zerg_guardian"
+        ]
+      },
       "cardText": "If your front-line unit is an Ultralisk, gain +1 health."
     },
     {
@@ -161,7 +271,14 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_ghost"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "Opposing Vultures, Goliaths, Siege Tanks, Wraiths, Science Vessels, Battlecruisers, Carriers, Scouts, Reavers, and Dragoons in this skirmish lose ground and air attack capabilities."
     },
@@ -175,7 +292,17 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 0,
+        "majorHealth": 6,
+        "minorAttack": 7,
+        "minorHealth": 4,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_ghost"
+          ]
+        }
       },
       "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, then your opponent must destroy two additional units at the end of the Splash Damage step. Return to your Technology deck after use."
     },
@@ -189,7 +316,17 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 8,
+        "majorHealth": 8,
+        "minorAttack": 6,
+        "minorHealth": 5,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_siege_tank"
+          ]
+        }
       },
       "cardText": "Ground Splash Damage"
     },
@@ -203,7 +340,17 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 9,
+        "majorHealth": 8,
+        "minorAttack": 6,
+        "minorHealth": 5,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_siege_tank"
+          ]
+        }
       },
       "cardText": "Ground Splash Damage"
     },
@@ -217,7 +364,17 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 7,
+        "majorHealth": 7,
+        "minorAttack": 5,
+        "minorHealth": 6,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_vulture"
+          ]
+        }
       },
       "cardText": "If none of your opponent's units in this skirmish have the Detector ability, gain Ground Splash Damage."
     },
@@ -231,7 +388,17 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 8,
+        "majorHealth": 7,
+        "minorAttack": 5,
+        "minorHealth": 6,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_vulture"
+          ]
+        }
       },
       "cardText": "If none of your opponent's units in this skirmish have the Detector ability, gain Ground Splash Damage."
     },
@@ -245,7 +412,18 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 7,
+        "majorHealth": 3,
+        "minorAttack": 6,
+        "minorHealth": 5,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_marine",
+            "terran_firebat"
+          ]
+        }
       },
       "cardText": ""
     },
@@ -259,7 +437,18 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 7,
+        "majorHealth": 4,
+        "minorAttack": 6,
+        "minorHealth": 5,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_marine",
+            "terran_firebat"
+          ]
+        }
       },
       "cardText": ""
     },
@@ -273,7 +462,17 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 9,
+        "majorHealth": 9,
+        "minorAttack": 4,
+        "minorHealth": 7,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_battlecruiser"
+          ]
+        }
       },
       "cardText": ""
     },
@@ -287,14 +486,34 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 10,
+        "majorHealth": 9,
+        "minorAttack": 4,
+        "minorHealth": 7,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_battlecruiser"
+          ]
+        }
       },
       "cardText": ""
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 12,
       "printedName": "Zerg Combat 10",
+      "majorAttack": 0,
+      "majorHealth": 8,
+      "minorAttack": 5,
+      "minorHealth": 2,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_scourge"
+        ]
+      },
       "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, destroy it. If this happens, and your opponent's front-line unit is flying, it is also destroyed. This does not trigger any Splash Damage abilities."
     },
     {
@@ -326,123 +545,345 @@
       "cardText": "After purchasing, place in your play area. At the start of a battle: You may return this card to your Technology deck to have all your units in the battle gain Detector."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 122,
       "printedName": "Terran Combat 1",
+      "majorAttack": 6,
+      "majorHealth": 4,
+      "minorAttack": 2,
+      "minorHealth": 5,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_marine",
+          "terran_ghost",
+          "terran_firebat"
+        ]
+      },
       "cardText": ""
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 123,
       "printedName": "Terran Combat 2",
+      "majorAttack": 5,
+      "majorHealth": 4,
+      "minorAttack": 2,
+      "minorHealth": 5,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_marine",
+          "terran_ghost"
+        ]
+      },
       "cardText": "Gain +1 attack vs. a flying unit."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 124,
       "printedName": "Terran Combat 3",
+      "majorAttack": 5,
+      "majorHealth": 5,
+      "minorAttack": 2,
+      "minorHealth": 5,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_marine",
+          "terran_ghost"
+        ]
+      },
       "cardText": "Gain +1 attack vs. a flying unit."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 125,
       "printedName": "Terran Combat 4",
+      "majorAttack": 6,
+      "majorHealth": 6,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_firebat",
+          "terran_marine"
+        ]
+      },
       "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 126,
       "printedName": "Terran Combat 5",
+      "majorAttack": 5,
+      "majorHealth": 5,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_firebat",
+          "terran_marine"
+        ]
+      },
       "cardText": ""
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 127,
       "printedName": "Terran Combat 6",
+      "majorAttack": 6,
+      "majorHealth": 5,
+      "minorAttack": 4,
+      "minorHealth": 3,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_vulture",
+          "terran_firebat"
+        ]
+      },
       "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 128,
       "printedName": "Terran Combat 7",
+      "majorAttack": 6,
+      "majorHealth": 6,
+      "minorAttack": 4,
+      "minorHealth": 3,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_vulture",
+          "terran_firebat"
+        ]
+      },
       "cardText": ""
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 129,
       "printedName": "Terran Combat 8",
+      "majorAttack": 5,
+      "majorHealth": 6,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_vulture",
+          "terran_ghost"
+        ]
+      },
       "cardText": ""
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 13,
       "printedName": "Zerg Combat 11",
+      "majorAttack": 0,
+      "majorHealth": 8,
+      "minorAttack": 5,
+      "minorHealth": 2,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_scourge"
+        ]
+      },
       "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, destroy it. If this happens, and your opponent's front-line unit is flying, it is also destroyed. This does not trigger any Splash Damage abilities."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 130,
       "printedName": "Terran Combat 9",
+      "majorAttack": 6,
+      "majorHealth": 7,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_goliath",
+          "terran_wraith"
+        ]
+      },
       "cardText": "If your front-line unit is a Goliath, gain +2 attack vs. a flying unit."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 131,
       "printedName": "Terran Combat 10",
+      "majorAttack": 6,
+      "majorHealth": 7,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_goliath",
+          "terran_wraith"
+        ]
+      },
       "cardText": "Gain +1 attack vs. a flying unit."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 132,
       "printedName": "Terran Combat 11",
+      "majorAttack": 7,
+      "majorHealth": 7,
+      "minorAttack": 4,
+      "minorHealth": 3,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_battlecruiser",
+          "terran_wraith"
+        ]
+      },
       "cardText": "If your front-line unit is a Battlecruiser, gain +1 health."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 133,
       "printedName": "Terran Combat 12",
+      "majorAttack": 7,
+      "majorHealth": 8,
+      "minorAttack": 4,
+      "minorHealth": 3,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_battlecruiser",
+          "terran_wraith"
+        ]
+      },
       "cardText": "If your front-line unit is a Battlecruiser, gain +1 health and +1 attack."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 134,
       "printedName": "Terran Combat 13",
+      "majorAttack": 7,
+      "majorHealth": 8,
+      "minorAttack": 5,
+      "minorHealth": 2,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_battlecruiser",
+          "terran_siege_tank"
+        ]
+      },
       "cardText": "If your front-line unit is a Battlecruiser, gain +1 attack."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 135,
       "printedName": "Terran Combat 14",
+      "majorAttack": 8,
+      "majorHealth": 8,
+      "minorAttack": 5,
+      "minorHealth": 2,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_battlecruiser",
+          "terran_siege_tank"
+        ]
+      },
       "cardText": "If your front-line unit is a Battlecruiser, gain +1 attack."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 136,
       "printedName": "Terran Combat 15",
+      "majorAttack": 7,
+      "majorHealth": 7,
+      "minorAttack": 2,
+      "minorHealth": 5,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_vulture",
+          "terran_goliath",
+          "terran_siege_tank"
+        ]
+      },
       "cardText": "If your front-line unit is a Goliath, gain +1 attack vs. a flying unit."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 137,
       "printedName": "Terran Combat 16",
+      "majorAttack": 7,
+      "majorHealth": 8,
+      "minorAttack": 2,
+      "minorHealth": 5,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_goliath",
+          "terran_siege_tank"
+        ]
+      },
       "cardText": "If your front-line unit is a Siege Tank, gain +1 attack."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Reinforcement",
       "id": 138,
       "printedName": "Terran Combat 17",
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_battlecruiser",
+          "terran_wraith",
+          "terran_science_vessel",
+          "terran_vulture",
+          "terran_siege_tank",
+          "terran_goliath"
+        ]
+      },
+      "matchesSupportUnits": false,
       "cardText": "Gain +1 health and, if able, move one worker from your Worker Pool to your Unavailable Pool."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Reinforcement",
       "id": 139,
       "printedName": "Terran Combat 18",
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_battlecruiser",
+          "terran_wraith",
+          "terran_science_vessel",
+          "terran_vulture",
+          "terran_siege_tank",
+          "terran_goliath"
+        ]
+      },
+      "matchesSupportUnits": false,
       "cardText": "Gain +1 health and, if able, move one worker from your Worker Pool to your Unavailable Pool."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 14,
       "printedName": "Zerg Combat 12",
+      "majorAttack": 0,
+      "majorHealth": 9,
+      "minorAttack": 5,
+      "minorHealth": 2,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_scourge"
+        ]
+      },
       "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, destroy it. If this happens, and your opponent's front-line unit is flying, it is also destroyed. This does not trigger any Splash Damage abilities."
     },
     {
@@ -455,7 +896,16 @@
         "gas": 0
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_firebat",
+            "terran_marine",
+            "terran_ghost"
+          ]
+        },
+        "matchesSupportUnits": false
       },
       "cardText": "If you have a base in the area of the battle, gain +3 health."
     },
@@ -469,7 +919,16 @@
         "gas": 0
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_firebat",
+            "terran_marine",
+            "terran_ghost"
+          ]
+        },
+        "matchesSupportUnits": false
       },
       "cardText": "If you have a base in the area of the battle, gain +3 health."
     },
@@ -483,7 +942,15 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_wraith",
+            "terran_ghost"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "Your Wraith and Ghost units in this skirmish gain Cloaking."
     },
@@ -497,7 +964,15 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_wraith",
+            "terran_ghost"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "Your Wraith and Ghost units in this skirmish gain Cloaking."
     },
@@ -511,7 +986,14 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_science_vessel"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "Cancel your opponent's Reinforcement card. In addition, gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit."
     },
@@ -525,7 +1007,14 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_science_vessel"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "Cancel your opponent's Reinforcement card. In addition, gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit."
     },
@@ -539,7 +1028,14 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_science_vessel"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "Gain +1 attack and Ground/Flying Splash Damage. This splash damage can only destroy a Marine, Firebat, Ghost, Zealot, High Templar or Zerg unit."
     },
@@ -553,7 +1049,14 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_science_vessel"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "Gain +1 attack and Ground/Flying Splash Damage. This splash damage can only destroy a Marine, Firebat, Ghost, Zealot, High Templar or Zerg unit."
     },
@@ -567,7 +1070,14 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_ghost"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "Opposing Vultures, Goliaths, Siege Tanks, Wraiths, Science Vessels, Battlecruisers, Carriers, Scouts, Reavers, and Dragoons in this skirmish lose ground and air attack capabilities."
     },
@@ -581,14 +1091,32 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_ghost"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "Opposing Vultures, Goliaths, Siege Tanks, Wraiths, Science Vessels, Battlecruisers, Carriers, Scouts, Reavers, and Dragoons in this skirmish lose ground and air attack capabilities."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 15,
       "printedName": "Zerg Combat 13",
+      "majorAttack": 7,
+      "majorHealth": 6,
+      "minorAttack": 2,
+      "minorHealth": 5,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_mutalisk",
+          "zerg_hydralisk"
+        ]
+      },
       "cardText": ""
     },
     {
@@ -601,7 +1129,17 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 0,
+        "majorHealth": 6,
+        "minorAttack": 7,
+        "minorHealth": 4,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_ghost"
+          ]
+        }
       },
       "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, then your opponent must destroy two additional units at the end of the Splash Damage step. Return to your Technology deck after use."
     },
@@ -615,7 +1153,17 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 8,
+        "majorHealth": 8,
+        "minorAttack": 6,
+        "minorHealth": 5,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_siege_tank"
+          ]
+        }
       },
       "cardText": "Ground Splash Damage"
     },
@@ -629,7 +1177,17 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 9,
+        "majorHealth": 8,
+        "minorAttack": 6,
+        "minorHealth": 5,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_siege_tank"
+          ]
+        }
       },
       "cardText": "Ground Splash Damage"
     },
@@ -643,7 +1201,17 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 7,
+        "majorHealth": 7,
+        "minorAttack": 5,
+        "minorHealth": 6,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_vulture"
+          ]
+        }
       },
       "cardText": "If none of your opponent's units in this skirmish have the Detector ability, gain Ground Splash Damage."
     },
@@ -657,7 +1225,17 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 8,
+        "majorHealth": 7,
+        "minorAttack": 5,
+        "minorHealth": 6,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_vulture"
+          ]
+        }
       },
       "cardText": "If none of your opponent's units in this skirmish have the Detector ability, gain Ground Splash Damage."
     },
@@ -671,7 +1249,18 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 7,
+        "majorHealth": 3,
+        "minorAttack": 6,
+        "minorHealth": 5,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_marine",
+            "terran_firebat"
+          ]
+        }
       },
       "cardText": ""
     },
@@ -685,7 +1274,18 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 7,
+        "majorHealth": 4,
+        "minorAttack": 6,
+        "minorHealth": 5,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_marine",
+            "terran_firebat"
+          ]
+        }
       },
       "cardText": ""
     },
@@ -699,7 +1299,17 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 9,
+        "majorHealth": 9,
+        "minorAttack": 4,
+        "minorHealth": 7,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_battlecruiser"
+          ]
+        }
       },
       "cardText": ""
     },
@@ -713,7 +1323,17 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 10,
+        "majorHealth": 9,
+        "minorAttack": 4,
+        "minorHealth": 7,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "terran_battlecruiser"
+          ]
+        }
       },
       "cardText": ""
     },
@@ -732,9 +1352,19 @@
       "cardText": "After purchasing, place in your play area. Gain +1 health in each skirmish where you have a Science Vessel supporting."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 16,
       "printedName": "Zerg Combat 14",
+      "majorAttack": 7,
+      "majorHealth": 8,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_mutalisk"
+        ]
+      },
       "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit."
     },
     {
@@ -752,117 +1382,304 @@
       "cardText": "After purchasing, place in your play area. At the start of a battle: You may return this card to your Technology deck to have all your units in the battle gain Detector."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 161,
       "printedName": "Protoss Combat 1",
+      "majorAttack": 6,
+      "majorHealth": 7,
+      "minorAttack": 2,
+      "minorHealth": 5,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_zealot"
+        ]
+      },
       "cardText": ""
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 162,
       "printedName": "Protoss Combat 2",
+      "majorAttack": 7,
+      "majorHealth": 5,
+      "minorAttack": 2,
+      "minorHealth": 5,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_zealot"
+        ]
+      },
       "cardText": ""
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 163,
       "printedName": "Protoss Combat 3",
+      "majorAttack": 5,
+      "majorHealth": 6,
+      "minorAttack": 2,
+      "minorHealth": 5,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_zealot"
+        ]
+      },
       "cardText": ""
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 164,
       "printedName": "Protoss Combat 4",
+      "majorAttack": 5,
+      "majorHealth": 7,
+      "minorAttack": 1,
+      "minorHealth": 6,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_zealot",
+          "protoss_dragoon"
+        ]
+      },
       "cardText": ""
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 165,
       "printedName": "Protoss Combat 5",
+      "majorAttack": 6,
+      "majorHealth": 6,
+      "minorAttack": 1,
+      "minorHealth": 6,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_zealot",
+          "protoss_dragoon"
+        ]
+      },
       "cardText": "If your front-line unit is a Dragoon, gain +1 attack vs. a flying unit."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 166,
       "printedName": "Protoss Combat 6",
+      "majorAttack": 8,
+      "majorHealth": 7,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_scout",
+          "protoss_dragoon"
+        ]
+      },
       "cardText": ""
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 167,
       "printedName": "Protoss Combat 7",
+      "majorAttack": 7,
+      "majorHealth": 7,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_scout",
+          "protoss_dragoon"
+        ]
+      },
       "cardText": "Gain +1 attack vs. a flying unit."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 168,
       "printedName": "Protoss Combat 8",
+      "majorAttack": 7,
+      "majorHealth": 8,
+      "minorAttack": 4,
+      "minorHealth": 3,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_scout"
+        ]
+      },
       "cardText": ""
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 169,
       "printedName": "Protoss Combat 9",
+      "majorAttack": 7,
+      "majorHealth": 8,
+      "minorAttack": 4,
+      "minorHealth": 3,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_scout"
+        ]
+      },
       "cardText": "Gain +1 attack vs. a flying unit."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 17,
       "printedName": "Zerg Combat 15",
+      "majorAttack": 7,
+      "majorHealth": 7,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_mutalisk"
+        ]
+      },
       "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 170,
       "printedName": "Protoss Combat 10",
+      "majorAttack": 7,
+      "majorHealth": 8,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_carrier",
+          "protoss_reaver"
+        ]
+      },
       "cardText": ""
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 171,
       "printedName": "Protoss Combat 11",
+      "majorAttack": 8,
+      "majorHealth": 8,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_carrier",
+          "protoss_reaver"
+        ]
+      },
       "cardText": ""
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 172,
       "printedName": "Protoss Combat 12",
+      "majorAttack": 8,
+      "majorHealth": 8,
+      "minorAttack": 2,
+      "minorHealth": 5,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_archon",
+          "protoss_reaver"
+        ]
+      },
       "cardText": "Ground Splash Damage"
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 173,
       "printedName": "Protoss Combat 13",
+      "majorAttack": 9,
+      "majorHealth": 8,
+      "minorAttack": 5,
+      "minorHealth": 2,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_archon"
+        ]
+      },
       "cardText": "Ground/Flying Splash Damage"
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 174,
       "printedName": "Protoss Combat 14",
+      "majorAttack": 9,
+      "majorHealth": 8,
+      "minorAttack": 5,
+      "minorHealth": 2,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_carrier",
+          "protoss_archon"
+        ]
+      },
       "cardText": "If your front-line unit is an Archon, gain Ground/Flying Splash Damage."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 175,
       "printedName": "Protoss Combat 15",
+      "majorAttack": 8,
+      "majorHealth": 9,
+      "minorAttack": 2,
+      "minorHealth": 5,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_carrier",
+          "protoss_archon"
+        ]
+      },
       "cardText": "If your front-line unit is an Archon, gain Ground/Flying Splash Damage."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 176,
       "printedName": "Protoss Combat 16",
+      "majorAttack": 7,
+      "majorHealth": 7,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_reaver"
+        ]
+      },
       "cardText": "Ground Splash Damage"
     },
     {
-      "kind": "CombatCard",
+      "kind": "Reinforcement",
       "id": 177,
       "printedName": "Protoss Combat 17",
+      "matchingUnits": {
+        "kind": "Any"
+      },
+      "matchesSupportUnits": false,
       "cardText": "Gain +1 health."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Reinforcement",
       "id": 178,
       "printedName": "Protoss Combat 18",
+      "matchingUnits": {
+        "kind": "Any"
+      },
+      "matchesSupportUnits": false,
       "cardText": "Gain +1 health."
     },
     {
@@ -880,9 +1697,19 @@
       "cardText": "After purchasing, place in your play area. When you have an Arbiter supporting in a battle, all of your non-Arbiter units in the same skirmish gain cloaking."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 18,
       "printedName": "Zerg Combat 16",
+      "majorAttack": 8,
+      "majorHealth": 7,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_mutalisk"
+        ]
+      },
       "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit."
     },
     {
@@ -895,7 +1722,14 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_high_templar"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "Cancel your opponent's normal Combat card. He must play a new one (from his choice of his hand or the top of his deck)."
     },
@@ -909,7 +1743,14 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_high_templar"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "Cancel your opponent's normal Combat card. He must play a new one (from his choice of his hand or the top of his deck)."
     },
@@ -923,7 +1764,17 @@
         "gas": 0
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 9,
+        "majorHealth": 8,
+        "minorAttack": 5,
+        "minorHealth": 6,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_carrier"
+          ]
+        }
       },
       "cardText": "Return to your Technology deck after use."
     },
@@ -937,7 +1788,17 @@
         "gas": 0
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 9,
+        "majorHealth": 9,
+        "minorAttack": 5,
+        "minorHealth": 6,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_carrier"
+          ]
+        }
       },
       "cardText": "Return to your Technology deck after use."
     },
@@ -951,7 +1812,17 @@
         "gas": 0
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 10,
+        "majorHealth": 9,
+        "minorAttack": 5,
+        "minorHealth": 6,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_carrier"
+          ]
+        }
       },
       "cardText": "Return to your Technology deck after use."
     },
@@ -965,7 +1836,17 @@
         "gas": 0
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 9,
+        "majorHealth": 7,
+        "minorAttack": 6,
+        "minorHealth": 5,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_reaver"
+          ]
+        }
       },
       "cardText": "Ground Splash Damage Return to your Technology deck after use."
     },
@@ -979,7 +1860,17 @@
         "gas": 0
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 9,
+        "majorHealth": 8,
+        "minorAttack": 6,
+        "minorHealth": 5,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_reaver"
+          ]
+        }
       },
       "cardText": "Ground Splash Damage Return to your Technology deck after use."
     },
@@ -993,7 +1884,17 @@
         "gas": 0
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 10,
+        "majorHealth": 8,
+        "minorAttack": 6,
+        "minorHealth": 5,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_reaver"
+          ]
+        }
       },
       "cardText": "Ground Splash Damage Return to your Technology deck after use."
     },
@@ -1021,14 +1922,25 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_high_templar"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "Gain +2 attack, Detector, and Ground/Flying Splash Damage."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Reinforcement",
       "id": 19,
       "printedName": "Zerg Combat 17",
+      "matchingUnits": {
+        "kind": "Any"
+      },
+      "matchesSupportUnits": false,
       "cardText": "Gain +1 attack if you have at least one supporting unit in this skirmish."
     },
     {
@@ -1041,7 +1953,14 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_high_templar"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "Gain +2 attack, Detector, and Ground/Flying Splash Damage."
     },
@@ -1069,7 +1988,11 @@
         "gas": 0
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Any"
+        },
+        "matchesSupportUnits": false
       },
       "cardText": "If you have a base in the area of the battle, gain +2 health."
     },
@@ -1083,7 +2006,11 @@
         "gas": 0
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Any"
+        },
+        "matchesSupportUnits": false
       },
       "cardText": "If you have a base in the area of the battle, gain +2 health."
     },
@@ -1097,7 +2024,14 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_dragoon"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "Gain +1 attack."
     },
@@ -1111,7 +2045,14 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_dragoon"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "Gain +1 attack."
     },
@@ -1125,7 +2066,14 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_arbiter"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "Both you and your opponent have a final attack value of 0 in this skirmish."
     },
@@ -1139,7 +2087,14 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_arbiter"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "Both you and your opponent have a final attack value of 0 in this skirmish."
     },
@@ -1158,9 +2113,19 @@
       "cardText": "After purchasing, place in your play area. You may now build Archon units by paying 1 gas and destroying two friendly High Templar units on the active planet."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 199,
       "printedName": "Protoss Combat 1",
+      "majorAttack": 6,
+      "majorHealth": 7,
+      "minorAttack": 2,
+      "minorHealth": 5,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_zealot"
+        ]
+      },
       "cardText": ""
     },
     {
@@ -1173,74 +2138,191 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 1,
+        "majorHealth": 1,
+        "minorAttack": 1,
+        "minorHealth": 1,
+        "matchingUnits": {
+          "kind": "Any"
+        }
       },
       "cardText": ""
     },
     {
-      "kind": "CombatCard",
+      "kind": "Reinforcement",
       "id": 20,
       "printedName": "Zerg Combat 18",
+      "matchingUnits": {
+        "kind": "Any"
+      },
+      "matchesSupportUnits": false,
       "cardText": "Gain +1 attack if you have at least one supporting unit in this skirmish."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 200,
       "printedName": "Protoss Combat 2",
+      "majorAttack": 7,
+      "majorHealth": 5,
+      "minorAttack": 2,
+      "minorHealth": 5,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_zealot"
+        ]
+      },
       "cardText": ""
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 201,
       "printedName": "Protoss Combat 3",
+      "majorAttack": 5,
+      "majorHealth": 6,
+      "minorAttack": 2,
+      "minorHealth": 5,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_zealot"
+        ]
+      },
       "cardText": ""
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 202,
       "printedName": "Protoss Combat 4",
+      "majorAttack": 5,
+      "majorHealth": 7,
+      "minorAttack": 1,
+      "minorHealth": 6,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_zealot",
+          "protoss_dragoon"
+        ]
+      },
       "cardText": ""
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 203,
       "printedName": "Protoss Combat 5",
+      "majorAttack": 6,
+      "majorHealth": 6,
+      "minorAttack": 1,
+      "minorHealth": 6,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_zealot",
+          "protoss_dragoon"
+        ]
+      },
       "cardText": "If your front-line unit is a Dragoon, gain +1 attack vs. a flying unit."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 204,
       "printedName": "Protoss Combat 6",
+      "majorAttack": 8,
+      "majorHealth": 7,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_scout",
+          "protoss_dragoon"
+        ]
+      },
       "cardText": ""
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 205,
       "printedName": "Protoss Combat 7",
+      "majorAttack": 7,
+      "majorHealth": 7,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_scout",
+          "protoss_dragoon"
+        ]
+      },
       "cardText": "Gain +1 attack vs. a flying unit."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 206,
       "printedName": "Protoss Combat 8",
+      "majorAttack": 7,
+      "majorHealth": 8,
+      "minorAttack": 4,
+      "minorHealth": 3,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_scout"
+        ]
+      },
       "cardText": ""
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 207,
       "printedName": "Protoss Combat 9",
+      "majorAttack": 7,
+      "majorHealth": 8,
+      "minorAttack": 4,
+      "minorHealth": 3,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_scout"
+        ]
+      },
       "cardText": "Gain +1 attack vs. a flying unit."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 208,
       "printedName": "Protoss Combat 10",
+      "majorAttack": 7,
+      "majorHealth": 8,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_carrier",
+          "protoss_reaver"
+        ]
+      },
       "cardText": ""
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 209,
       "printedName": "Protoss Combat 11",
+      "majorAttack": 8,
+      "majorHealth": 8,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_carrier",
+          "protoss_reaver"
+        ]
+      },
       "cardText": ""
     },
     {
@@ -1253,50 +2335,123 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 0,
+        "majorHealth": 5,
+        "minorAttack": 4,
+        "minorHealth": 6,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "zerg_zergling",
+            "zerg_hydralisk",
+            "zerg_defiler"
+          ]
+        }
       },
       "cardText": "All of your Zergling, Hydralisk, and Defiler units in this skirmish gain Cloaking."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 210,
       "printedName": "Protoss Combat 12",
+      "majorAttack": 8,
+      "majorHealth": 8,
+      "minorAttack": 2,
+      "minorHealth": 5,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_archon",
+          "protoss_reaver"
+        ]
+      },
       "cardText": "Ground Splash Damage"
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 211,
       "printedName": "Protoss Combat 13",
+      "majorAttack": 9,
+      "majorHealth": 8,
+      "minorAttack": 5,
+      "minorHealth": 2,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_archon"
+        ]
+      },
       "cardText": "Ground/Flying Splash Damage"
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 212,
       "printedName": "Protoss Combat 14",
+      "majorAttack": 9,
+      "majorHealth": 8,
+      "minorAttack": 5,
+      "minorHealth": 2,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_carrier",
+          "protoss_archon"
+        ]
+      },
       "cardText": "If your front-line unit is an Archon, gain Ground/Flying Splash Damage."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 213,
       "printedName": "Protoss Combat 15",
+      "majorAttack": 8,
+      "majorHealth": 9,
+      "minorAttack": 2,
+      "minorHealth": 5,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_carrier",
+          "protoss_archon"
+        ]
+      },
       "cardText": "If your front-line unit is an Archon, gain Ground/Flying Splash Damage."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 214,
       "printedName": "Protoss Combat 16",
+      "majorAttack": 7,
+      "majorHealth": 7,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "protoss_reaver"
+        ]
+      },
       "cardText": "Ground Splash Damage"
     },
     {
-      "kind": "CombatCard",
+      "kind": "Reinforcement",
       "id": 215,
       "printedName": "Protoss Combat 17",
+      "matchingUnits": {
+        "kind": "Any"
+      },
+      "matchesSupportUnits": false,
       "cardText": "Gain +1 health."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Reinforcement",
       "id": 216,
       "printedName": "Protoss Combat 18",
+      "matchingUnits": {
+        "kind": "Any"
+      },
+      "matchesSupportUnits": false,
       "cardText": "Gain +1 health."
     },
     {
@@ -1323,7 +2478,14 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_high_templar"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "Cancel your opponent's normal Combat card. He must play a new one (from his choice of his hand or the top of his deck)."
     },
@@ -1337,7 +2499,14 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_high_templar"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "Cancel your opponent's normal Combat card. He must play a new one (from his choice of his hand or the top of his deck)."
     },
@@ -1351,7 +2520,19 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 0,
+        "majorHealth": 6,
+        "minorAttack": 4,
+        "minorHealth": 6,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "zerg_zergling",
+            "zerg_hydralisk",
+            "zerg_defiler"
+          ]
+        }
       },
       "cardText": "All of your Zergling, Hydralisk, and Defiler units in this skirmish gain Cloaking."
     },
@@ -1365,7 +2546,17 @@
         "gas": 0
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 9,
+        "majorHealth": 8,
+        "minorAttack": 5,
+        "minorHealth": 6,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_carrier"
+          ]
+        }
       },
       "cardText": "Return to your Technology deck after use."
     },
@@ -1379,7 +2570,17 @@
         "gas": 0
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 9,
+        "majorHealth": 9,
+        "minorAttack": 5,
+        "minorHealth": 6,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_carrier"
+          ]
+        }
       },
       "cardText": "Return to your Technology deck after use."
     },
@@ -1393,7 +2594,17 @@
         "gas": 0
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 10,
+        "majorHealth": 9,
+        "minorAttack": 5,
+        "minorHealth": 6,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_carrier"
+          ]
+        }
       },
       "cardText": "Return to your Technology deck after use."
     },
@@ -1407,7 +2618,17 @@
         "gas": 0
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 9,
+        "majorHealth": 7,
+        "minorAttack": 6,
+        "minorHealth": 5,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_reaver"
+          ]
+        }
       },
       "cardText": "Ground Splash Damage Return to your Technology deck after use."
     },
@@ -1421,7 +2642,17 @@
         "gas": 0
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 9,
+        "majorHealth": 8,
+        "minorAttack": 6,
+        "minorHealth": 5,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_reaver"
+          ]
+        }
       },
       "cardText": "Ground Splash Damage Return to your Technology deck after use."
     },
@@ -1435,7 +2666,17 @@
         "gas": 0
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 10,
+        "majorHealth": 8,
+        "minorAttack": 6,
+        "minorHealth": 5,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_reaver"
+          ]
+        }
       },
       "cardText": "Ground Splash Damage Return to your Technology deck after use."
     },
@@ -1463,7 +2704,14 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_high_templar"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "Gain +2 attack, Detector, and Ground/Flying Splash Damage."
     },
@@ -1477,7 +2725,14 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_high_templar"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "Gain +2 attack, Detector, and Ground/Flying Splash Damage."
     },
@@ -1505,7 +2760,17 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 8,
+        "majorHealth": 10,
+        "minorAttack": 4,
+        "minorHealth": 5,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "zerg_ultralisk"
+          ]
+        }
       },
       "cardText": ""
     },
@@ -1519,7 +2784,11 @@
         "gas": 0
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Any"
+        },
+        "matchesSupportUnits": false
       },
       "cardText": "If you have a base in the area of the battle, gain +2 health."
     },
@@ -1533,7 +2802,11 @@
         "gas": 0
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Any"
+        },
+        "matchesSupportUnits": false
       },
       "cardText": "If you have a base in the area of the battle, gain +2 health."
     },
@@ -1547,7 +2820,14 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_dragoon"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "Gain +1 attack."
     },
@@ -1561,7 +2841,14 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_dragoon"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "Gain +1 attack."
     },
@@ -1575,7 +2862,14 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_arbiter"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "Both you and your opponent have a final attack value of 0 in this skirmish."
     },
@@ -1589,7 +2883,14 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "protoss_arbiter"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "Both you and your opponent have a final attack value of 0 in this skirmish."
     },
@@ -1617,7 +2918,17 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 9,
+        "majorHealth": 9,
+        "minorAttack": 4,
+        "minorHealth": 5,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "zerg_ultralisk"
+          ]
+        }
       },
       "cardText": ""
     },
@@ -1645,7 +2956,14 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "zerg_defiler"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "All units in this skirmish except Firebats, Zerglings, Ultralisks and Zealots lose ground attack capability."
     },
@@ -1659,7 +2977,14 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "zerg_defiler"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "All units in this skirmish except Firebats, Zerglings, Ultralisks and Zealots lose ground attack capability."
     },
@@ -1673,7 +2998,14 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "zerg_queen"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "Detector Gain +1 health. Opposing units in this skirmish have their support values reduced to 0."
     },
@@ -1687,14 +3019,31 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "zerg_queen"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "Detector Gain +1 health. Opposing units in this skirmish have their support values reduced to 0."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 3,
       "printedName": "Zerg Combat 1",
+      "majorAttack": 4,
+      "majorHealth": 5,
+      "minorAttack": 4,
+      "minorHealth": 3,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_zergling"
+        ]
+      },
       "cardText": ""
     },
     {
@@ -1721,7 +3070,11 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Any"
+        },
+        "matchesSupportUnits": false
       },
       "cardText": "Gain +1 health."
     },
@@ -1735,7 +3088,11 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Any"
+        },
+        "matchesSupportUnits": false
       },
       "cardText": "Gain +1 health."
     },
@@ -1749,7 +3106,17 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 9,
+        "majorHealth": 8,
+        "minorAttack": 5,
+        "minorHealth": 4,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "zerg_guardian"
+          ]
+        }
       },
       "cardText": ""
     },
@@ -1763,7 +3130,17 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 10,
+        "majorHealth": 8,
+        "minorAttack": 5,
+        "minorHealth": 4,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "zerg_guardian"
+          ]
+        }
       },
       "cardText": ""
     },
@@ -1805,7 +3182,14 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "zerg_defiler"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "Detector Ground/Flying Splash Damage This card's splash damage is triggered regardless of whether or not you destroy a unit in this skirmish."
     },
@@ -1819,7 +3203,14 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "zerg_defiler"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "Detector Ground/Flying Splash Damage This card's splash damage is triggered regardless of whether or not you destroy a unit in this skirmish."
     },
@@ -1833,14 +3224,31 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "zerg_queen"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "End of the Destroy Units step: Your opponent must choose and destroy one of his Marine, Firebat, Ghost, Vulture, Goliath, Siege Tank, Zealot, Dragoon, High Templar, or Zerg ground units in this skirmish."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 4,
       "printedName": "Zerg Combat 2",
+      "majorAttack": 5,
+      "majorHealth": 4,
+      "minorAttack": 4,
+      "minorHealth": 3,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_zergling"
+        ]
+      },
       "cardText": ""
     },
     {
@@ -1853,7 +3261,14 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "zerg_queen"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "End of the Destroy Units step: Your opponent must choose and destroy one of his Marine, Firebat, Ghost, Vulture, Goliath, Siege Tank, Zealot, Dragoon, High Templar, or Zerg ground units in this skirmish."
     },
@@ -1867,7 +3282,11 @@
         "gas": 0
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Any"
+        },
+        "matchesSupportUnits": false
       },
       "cardText": "If you have a base in the area of the battle, gain +2 attack vs. a ground unit."
     },
@@ -1881,128 +3300,327 @@
         "gas": 0
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Any"
+        },
+        "matchesSupportUnits": false
       },
       "cardText": "If you have a base in the area of the battle, gain +2 attack vs. a ground unit."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 43,
       "printedName": "Zerg Combat 1",
+      "majorAttack": 4,
+      "majorHealth": 5,
+      "minorAttack": 4,
+      "minorHealth": 3,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_zergling"
+        ]
+      },
       "cardText": ""
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 44,
       "printedName": "Zerg Combat 2",
+      "majorAttack": 5,
+      "majorHealth": 4,
+      "minorAttack": 4,
+      "minorHealth": 3,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_zergling"
+        ]
+      },
       "cardText": ""
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 45,
       "printedName": "Zerg Combat 3",
+      "majorAttack": 6,
+      "majorHealth": 3,
+      "minorAttack": 4,
+      "minorHealth": 3,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_zergling"
+        ]
+      },
       "cardText": ""
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 46,
       "printedName": "Zerg Combat 4",
+      "majorAttack": 5,
+      "majorHealth": 5,
+      "minorAttack": 1,
+      "minorHealth": 6,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_zergling",
+          "zerg_hydralisk"
+        ]
+      },
       "cardText": ""
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 47,
       "printedName": "Zerg Combat 5",
+      "majorAttack": 5,
+      "majorHealth": 6,
+      "minorAttack": 1,
+      "minorHealth": 6,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_zergling",
+          "zerg_hydralisk"
+        ]
+      },
       "cardText": "If your front-line unit is a Hydralisk, gain +1 attack vs. a flying unit."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 48,
       "printedName": "Zerg Combat 6",
+      "majorAttack": 6,
+      "majorHealth": 6,
+      "minorAttack": 2,
+      "minorHealth": 5,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_hydralisk"
+        ]
+      },
       "cardText": "Gain +1 attack vs. a flying unit."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 49,
       "printedName": "Zerg Combat 7",
+      "majorAttack": 8,
+      "majorHealth": 7,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_ultralisk",
+          "zerg_guardian"
+        ]
+      },
       "cardText": "If your front-line unit is an Ultralisk, gain +1 health."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 5,
       "printedName": "Zerg Combat 3",
+      "majorAttack": 6,
+      "majorHealth": 3,
+      "minorAttack": 4,
+      "minorHealth": 3,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_zergling"
+        ]
+      },
       "cardText": ""
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 50,
       "printedName": "Zerg Combat 8",
+      "majorAttack": 7,
+      "majorHealth": 8,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_ultralisk",
+          "zerg_guardian"
+        ]
+      },
       "cardText": ""
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 51,
       "printedName": "Zerg Combat 9",
+      "majorAttack": 8,
+      "majorHealth": 8,
+      "minorAttack": 5,
+      "minorHealth": 2,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_ultralisk",
+          "zerg_guardian"
+        ]
+      },
       "cardText": "If your front-line unit is an Ultralisk, gain +1 health."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 52,
       "printedName": "Zerg Combat 10",
+      "majorAttack": 0,
+      "majorHealth": 8,
+      "minorAttack": 5,
+      "minorHealth": 2,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_scourge"
+        ]
+      },
       "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, destroy it. If this happens, and your opponent's front-line unit is flying, it is also destroyed. This does not trigger any Splash Damage abilities."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 53,
       "printedName": "Zerg Combat 11",
+      "majorAttack": 0,
+      "majorHealth": 8,
+      "minorAttack": 5,
+      "minorHealth": 2,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_scourge"
+        ]
+      },
       "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, destroy it. If this happens, and your opponent's front-line unit is flying, it is also destroyed. This does not trigger any Splash Damage abilities."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 54,
       "printedName": "Zerg Combat 12",
+      "majorAttack": 0,
+      "majorHealth": 9,
+      "minorAttack": 5,
+      "minorHealth": 2,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_scourge"
+        ]
+      },
       "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, destroy it. If this happens, and your opponent's front-line unit is flying, it is also destroyed. This does not trigger any Splash Damage abilities."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 55,
       "printedName": "Zerg Combat 13",
+      "majorAttack": 7,
+      "majorHealth": 6,
+      "minorAttack": 2,
+      "minorHealth": 5,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_mutalisk",
+          "zerg_hydralisk"
+        ]
+      },
       "cardText": ""
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 56,
       "printedName": "Zerg Combat 14",
+      "majorAttack": 7,
+      "majorHealth": 8,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_mutalisk"
+        ]
+      },
       "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 57,
       "printedName": "Zerg Combat 15",
+      "majorAttack": 7,
+      "majorHealth": 7,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_mutalisk"
+        ]
+      },
       "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 58,
       "printedName": "Zerg Combat 16",
+      "majorAttack": 8,
+      "majorHealth": 7,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_mutalisk"
+        ]
+      },
       "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Reinforcement",
       "id": 59,
       "printedName": "Zerg Combat 17",
+      "matchingUnits": {
+        "kind": "Any"
+      },
+      "matchesSupportUnits": false,
       "cardText": "Gain +1 attack if you have at least one supporting unit in this skirmish."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 6,
       "printedName": "Zerg Combat 4",
+      "majorAttack": 5,
+      "majorHealth": 5,
+      "minorAttack": 1,
+      "minorHealth": 6,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_zergling",
+          "zerg_hydralisk"
+        ]
+      },
       "cardText": ""
     },
     {
-      "kind": "CombatCard",
+      "kind": "Reinforcement",
       "id": 60,
       "printedName": "Zerg Combat 18",
+      "matchingUnits": {
+        "kind": "Any"
+      },
+      "matchesSupportUnits": false,
       "cardText": "Gain +1 attack if you have at least one supporting unit in this skirmish."
     },
     {
@@ -2015,7 +3633,19 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 0,
+        "majorHealth": 5,
+        "minorAttack": 4,
+        "minorHealth": 6,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "zerg_zergling",
+            "zerg_hydralisk",
+            "zerg_defiler"
+          ]
+        }
       },
       "cardText": "All of your Zergling, Hydralisk, and Defiler units in this skirmish gain Cloaking."
     },
@@ -2029,7 +3659,19 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 0,
+        "majorHealth": 6,
+        "minorAttack": 4,
+        "minorHealth": 6,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "zerg_zergling",
+            "zerg_hydralisk",
+            "zerg_defiler"
+          ]
+        }
       },
       "cardText": "All of your Zergling, Hydralisk, and Defiler units in this skirmish gain Cloaking."
     },
@@ -2043,7 +3685,17 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 8,
+        "majorHealth": 10,
+        "minorAttack": 4,
+        "minorHealth": 5,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "zerg_ultralisk"
+          ]
+        }
       },
       "cardText": ""
     },
@@ -2057,7 +3709,17 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 9,
+        "majorHealth": 9,
+        "minorAttack": 4,
+        "minorHealth": 5,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "zerg_ultralisk"
+          ]
+        }
       },
       "cardText": ""
     },
@@ -2085,7 +3747,14 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "zerg_defiler"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "All units in this skirmish except Firebats, Zerglings, Ultralisks and Zealots lose ground attack capability."
     },
@@ -2099,7 +3768,14 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "zerg_defiler"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "All units in this skirmish except Firebats, Zerglings, Ultralisks and Zealots lose ground attack capability."
     },
@@ -2113,7 +3789,14 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "zerg_queen"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "Detector Gain +1 health. Opposing units in this skirmish have their support values reduced to 0."
     },
@@ -2127,14 +3810,32 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "zerg_queen"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "Detector Gain +1 health. Opposing units in this skirmish have their support values reduced to 0."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 7,
       "printedName": "Zerg Combat 5",
+      "majorAttack": 5,
+      "majorHealth": 6,
+      "minorAttack": 1,
+      "minorHealth": 6,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_zergling",
+          "zerg_hydralisk"
+        ]
+      },
       "cardText": "If your front-line unit is a Hydralisk, gain +1 attack vs. a flying unit."
     },
     {
@@ -2161,7 +3862,11 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Any"
+        },
+        "matchesSupportUnits": false
       },
       "cardText": "Gain +1 health."
     },
@@ -2175,7 +3880,11 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Any"
+        },
+        "matchesSupportUnits": false
       },
       "cardText": "Gain +1 health."
     },
@@ -2189,7 +3898,17 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 9,
+        "majorHealth": 8,
+        "minorAttack": 5,
+        "minorHealth": 4,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "zerg_guardian"
+          ]
+        }
       },
       "cardText": ""
     },
@@ -2203,7 +3922,17 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsStandard",
+        "majorAttack": 10,
+        "majorHealth": 8,
+        "minorAttack": 5,
+        "minorHealth": 4,
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "zerg_guardian"
+          ]
+        }
       },
       "cardText": ""
     },
@@ -2245,7 +3974,14 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "zerg_defiler"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "Detector Ground/Flying Splash Damage This card's splash damage is triggered regardless of whether or not you destroy a unit in this skirmish."
     },
@@ -2259,7 +3995,14 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "zerg_defiler"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "Detector Ground/Flying Splash Damage This card's splash damage is triggered regardless of whether or not you destroy a unit in this skirmish."
     },
@@ -2273,14 +4016,31 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "zerg_queen"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "End of the Destroy Units step: Your opponent must choose and destroy one of his Marine, Firebat, Ghost, Vulture, Goliath, Siege Tank, Zealot, Dragoon, High Templar, or Zerg ground units in this skirmish."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 8,
       "printedName": "Zerg Combat 6",
+      "majorAttack": 6,
+      "majorHealth": 6,
+      "minorAttack": 2,
+      "minorHealth": 5,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_hydralisk"
+        ]
+      },
       "cardText": "Gain +1 attack vs. a flying unit."
     },
     {
@@ -2293,7 +4053,14 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Specific",
+          "units": [
+            "zerg_queen"
+          ]
+        },
+        "matchesSupportUnits": true
       },
       "cardText": "End of the Destroy Units step: Your opponent must choose and destroy one of his Marine, Firebat, Ghost, Vulture, Goliath, Siege Tank, Zealot, Dragoon, High Templar, or Zerg ground units in this skirmish."
     },
@@ -2307,7 +4074,11 @@
         "gas": 0
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Any"
+        },
+        "matchesSupportUnits": false
       },
       "cardText": "If you have a base in the area of the battle, gain +2 attack vs. a ground unit."
     },
@@ -2321,116 +4092,321 @@
         "gas": 0
       },
       "outcome": {
-        "kind": "JoinsCombatDeck"
+        "kind": "JoinsCombatDeckAsReinforcement",
+        "matchingUnits": {
+          "kind": "Any"
+        },
+        "matchesSupportUnits": false
       },
       "cardText": "If you have a base in the area of the battle, gain +2 attack vs. a ground unit."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 83,
       "printedName": "Terran Combat 1",
+      "majorAttack": 6,
+      "majorHealth": 4,
+      "minorAttack": 2,
+      "minorHealth": 5,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_marine",
+          "terran_ghost",
+          "terran_firebat"
+        ]
+      },
       "cardText": ""
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 84,
       "printedName": "Terran Combat 2",
+      "majorAttack": 5,
+      "majorHealth": 4,
+      "minorAttack": 2,
+      "minorHealth": 5,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_marine",
+          "terran_ghost"
+        ]
+      },
       "cardText": "Gain +1 attack vs. a flying unit."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 85,
       "printedName": "Terran Combat 3",
+      "majorAttack": 5,
+      "majorHealth": 5,
+      "minorAttack": 2,
+      "minorHealth": 5,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_marine",
+          "terran_ghost"
+        ]
+      },
       "cardText": "Gain +1 attack vs. a flying unit."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 86,
       "printedName": "Terran Combat 4",
+      "majorAttack": 6,
+      "majorHealth": 6,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_firebat",
+          "terran_marine"
+        ]
+      },
       "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 87,
       "printedName": "Terran Combat 5",
+      "majorAttack": 5,
+      "majorHealth": 5,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_firebat",
+          "terran_marine"
+        ]
+      },
       "cardText": ""
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 88,
       "printedName": "Terran Combat 6",
+      "majorAttack": 6,
+      "majorHealth": 5,
+      "minorAttack": 4,
+      "minorHealth": 3,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_vulture",
+          "terran_firebat"
+        ]
+      },
       "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 89,
       "printedName": "Terran Combat 7",
+      "majorAttack": 6,
+      "majorHealth": 6,
+      "minorAttack": 4,
+      "minorHealth": 3,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_vulture",
+          "terran_firebat"
+        ]
+      },
       "cardText": ""
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 9,
       "printedName": "Zerg Combat 7",
+      "majorAttack": 8,
+      "majorHealth": 7,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "zerg_ultralisk",
+          "zerg_guardian"
+        ]
+      },
       "cardText": "If your front-line unit is an Ultralisk, gain +1 health."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 90,
       "printedName": "Terran Combat 8",
+      "majorAttack": 5,
+      "majorHealth": 6,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_vulture",
+          "terran_ghost"
+        ]
+      },
       "cardText": ""
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 91,
       "printedName": "Terran Combat 9",
+      "majorAttack": 6,
+      "majorHealth": 7,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_goliath",
+          "terran_wraith"
+        ]
+      },
       "cardText": "If your front-line unit is a Goliath, gain +2 attack vs. a flying unit."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 92,
       "printedName": "Terran Combat 10",
+      "majorAttack": 6,
+      "majorHealth": 7,
+      "minorAttack": 3,
+      "minorHealth": 4,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_goliath",
+          "terran_wraith"
+        ]
+      },
       "cardText": "Gain +1 attack vs. a flying unit."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 93,
       "printedName": "Terran Combat 11",
+      "majorAttack": 7,
+      "majorHealth": 7,
+      "minorAttack": 4,
+      "minorHealth": 3,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_battlecruiser",
+          "terran_wraith"
+        ]
+      },
       "cardText": "If your front-line unit is a Battlecruiser, gain +1 health."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 94,
       "printedName": "Terran Combat 12",
+      "majorAttack": 7,
+      "majorHealth": 8,
+      "minorAttack": 4,
+      "minorHealth": 3,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_battlecruiser",
+          "terran_wraith"
+        ]
+      },
       "cardText": "If your front-line unit is a Battlecruiser, gain +1 health and +1 attack."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 95,
       "printedName": "Terran Combat 13",
+      "majorAttack": 7,
+      "majorHealth": 8,
+      "minorAttack": 5,
+      "minorHealth": 2,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_battlecruiser",
+          "terran_siege_tank"
+        ]
+      },
       "cardText": "If your front-line unit is a Battlecruiser, gain +1 attack."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 96,
       "printedName": "Terran Combat 14",
+      "majorAttack": 8,
+      "majorHealth": 8,
+      "minorAttack": 5,
+      "minorHealth": 2,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_battlecruiser",
+          "terran_siege_tank"
+        ]
+      },
       "cardText": "If your front-line unit is a Battlecruiser, gain +1 attack."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 97,
       "printedName": "Terran Combat 15",
+      "majorAttack": 7,
+      "majorHealth": 7,
+      "minorAttack": 2,
+      "minorHealth": 5,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_vulture",
+          "terran_goliath",
+          "terran_siege_tank"
+        ]
+      },
       "cardText": "If your front-line unit is a Goliath, gain +1 attack vs. a flying unit."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Standard",
       "id": 98,
       "printedName": "Terran Combat 16",
+      "majorAttack": 7,
+      "majorHealth": 8,
+      "minorAttack": 2,
+      "minorHealth": 5,
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_goliath",
+          "terran_siege_tank"
+        ]
+      },
       "cardText": "If your front-line unit is a Siege Tank, gain +1 attack."
     },
     {
-      "kind": "CombatCard",
+      "kind": "Reinforcement",
       "id": 99,
       "printedName": "Terran Combat 17",
+      "matchingUnits": {
+        "kind": "Specific",
+        "units": [
+          "terran_battlecruiser",
+          "terran_wraith",
+          "terran_science_vessel",
+          "terran_vulture",
+          "terran_siege_tank",
+          "terran_goliath"
+        ]
+      },
+      "matchesSupportUnits": false,
       "cardText": "Gain +1 health and, if able, move one worker from your Worker Pool to your Unavailable Pool."
     }
   ],
@@ -2443,7 +4419,11 @@
         "mineral": 0,
         "gas": 2
       },
-      "componentCount": 3
+      "componentCount": 3,
+      "type": "FLYING",
+      "canTargetGround": false,
+      "canTargetFlying": false,
+      "supportValue": null
     },
     {
       "id": "protoss_archon",
@@ -2453,7 +4433,11 @@
         "mineral": 0,
         "gas": 1
       },
-      "componentCount": 3
+      "componentCount": 3,
+      "type": "GROUND",
+      "canTargetGround": true,
+      "canTargetFlying": true,
+      "supportValue": 2
     },
     {
       "id": "protoss_carrier",
@@ -2463,7 +4447,11 @@
         "mineral": 3,
         "gas": 2
       },
-      "componentCount": 3
+      "componentCount": 3,
+      "type": "FLYING",
+      "canTargetGround": true,
+      "canTargetFlying": true,
+      "supportValue": 2
     },
     {
       "id": "protoss_dragoon",
@@ -2473,7 +4461,11 @@
         "mineral": 2,
         "gas": 1
       },
-      "componentCount": 3
+      "componentCount": 3,
+      "type": "GROUND",
+      "canTargetGround": true,
+      "canTargetFlying": true,
+      "supportValue": 1
     },
     {
       "id": "protoss_high_templar",
@@ -2483,7 +4475,11 @@
         "mineral": 0,
         "gas": 1
       },
-      "componentCount": 3
+      "componentCount": 3,
+      "type": "GROUND",
+      "canTargetGround": false,
+      "canTargetFlying": false,
+      "supportValue": null
     },
     {
       "id": "protoss_reaver",
@@ -2493,7 +4489,11 @@
         "mineral": 2,
         "gas": 2
       },
-      "componentCount": 3
+      "componentCount": 3,
+      "type": "GROUND",
+      "canTargetGround": true,
+      "canTargetFlying": false,
+      "supportValue": 2
     },
     {
       "id": "protoss_scout",
@@ -2503,7 +4503,11 @@
         "mineral": 2,
         "gas": 2
       },
-      "componentCount": 3
+      "componentCount": 3,
+      "type": "FLYING",
+      "canTargetGround": true,
+      "canTargetFlying": true,
+      "supportValue": 1
     },
     {
       "id": "protoss_zealot",
@@ -2513,7 +4517,11 @@
         "mineral": 2,
         "gas": 0
       },
-      "componentCount": 6
+      "componentCount": 6,
+      "type": "GROUND",
+      "canTargetGround": true,
+      "canTargetFlying": false,
+      "supportValue": 1
     },
     {
       "id": "terran_battlecruiser",
@@ -2523,7 +4531,11 @@
         "mineral": 3,
         "gas": 2
       },
-      "componentCount": 3
+      "componentCount": 3,
+      "type": "FLYING",
+      "canTargetGround": true,
+      "canTargetFlying": true,
+      "supportValue": 2
     },
     {
       "id": "terran_firebat",
@@ -2533,7 +4545,11 @@
         "mineral": 1,
         "gas": 1
       },
-      "componentCount": 3
+      "componentCount": 3,
+      "type": "GROUND",
+      "canTargetGround": true,
+      "canTargetFlying": false,
+      "supportValue": 1
     },
     {
       "id": "terran_ghost",
@@ -2543,7 +4559,11 @@
         "mineral": 0,
         "gas": 2
       },
-      "componentCount": 3
+      "componentCount": 3,
+      "type": "GROUND",
+      "canTargetGround": true,
+      "canTargetFlying": true,
+      "supportValue": 1
     },
     {
       "id": "terran_goliath",
@@ -2553,7 +4573,11 @@
         "mineral": 2,
         "gas": 1
       },
-      "componentCount": 3
+      "componentCount": 3,
+      "type": "GROUND",
+      "canTargetGround": true,
+      "canTargetFlying": true,
+      "supportValue": 1
     },
     {
       "id": "terran_marine",
@@ -2563,7 +4587,11 @@
         "mineral": 1,
         "gas": 0
       },
-      "componentCount": 6
+      "componentCount": 6,
+      "type": "GROUND",
+      "canTargetGround": true,
+      "canTargetFlying": true,
+      "supportValue": 1
     },
     {
       "id": "terran_science_vessel",
@@ -2573,7 +4601,11 @@
         "mineral": 0,
         "gas": 2
       },
-      "componentCount": 3
+      "componentCount": 3,
+      "type": "FLYING",
+      "canTargetGround": false,
+      "canTargetFlying": false,
+      "supportValue": null
     },
     {
       "id": "terran_siege_tank",
@@ -2583,7 +4615,11 @@
         "mineral": 2,
         "gas": 2
       },
-      "componentCount": 3
+      "componentCount": 3,
+      "type": "GROUND",
+      "canTargetGround": true,
+      "canTargetFlying": false,
+      "supportValue": 2
     },
     {
       "id": "terran_vulture",
@@ -2593,7 +4629,11 @@
         "mineral": 2,
         "gas": 0
       },
-      "componentCount": 3
+      "componentCount": 3,
+      "type": "GROUND",
+      "canTargetGround": true,
+      "canTargetFlying": true,
+      "supportValue": 1
     },
     {
       "id": "terran_wraith",
@@ -2603,7 +4643,11 @@
         "mineral": 2,
         "gas": 1
       },
-      "componentCount": 3
+      "componentCount": 3,
+      "type": "FLYING",
+      "canTargetGround": true,
+      "canTargetFlying": true,
+      "supportValue": 1
     },
     {
       "id": "zerg_defiler",
@@ -2613,7 +4657,11 @@
         "mineral": 0,
         "gas": 2
       },
-      "componentCount": 3
+      "componentCount": 3,
+      "type": "GROUND",
+      "canTargetGround": false,
+      "canTargetFlying": false,
+      "supportValue": null
     },
     {
       "id": "zerg_guardian",
@@ -2623,7 +4671,11 @@
         "mineral": 0,
         "gas": 1
       },
-      "componentCount": 3
+      "componentCount": 3,
+      "type": "FLYING",
+      "canTargetGround": true,
+      "canTargetFlying": false,
+      "supportValue": 2
     },
     {
       "id": "zerg_hydralisk",
@@ -2633,7 +4685,11 @@
         "mineral": 1,
         "gas": 1
       },
-      "componentCount": 6
+      "componentCount": 6,
+      "type": "GROUND",
+      "canTargetGround": true,
+      "canTargetFlying": true,
+      "supportValue": 1
     },
     {
       "id": "zerg_mutalisk",
@@ -2643,7 +4699,11 @@
         "mineral": 2,
         "gas": 1
       },
-      "componentCount": 3
+      "componentCount": 3,
+      "type": "FLYING",
+      "canTargetGround": true,
+      "canTargetFlying": true,
+      "supportValue": 1
     },
     {
       "id": "zerg_queen",
@@ -2653,7 +4713,11 @@
         "mineral": 0,
         "gas": 1
       },
-      "componentCount": 3
+      "componentCount": 3,
+      "type": "FLYING",
+      "canTargetGround": false,
+      "canTargetFlying": false,
+      "supportValue": null
     },
     {
       "id": "zerg_scourge",
@@ -2663,7 +4727,11 @@
         "mineral": 0,
         "gas": 2
       },
-      "componentCount": 3
+      "componentCount": 3,
+      "type": "FLYING",
+      "canTargetGround": false,
+      "canTargetFlying": true,
+      "supportValue": 0
     },
     {
       "id": "zerg_ultralisk",
@@ -2673,7 +4741,11 @@
         "mineral": 2,
         "gas": 2
       },
-      "componentCount": 3
+      "componentCount": 3,
+      "type": "GROUND",
+      "canTargetGround": true,
+      "canTargetFlying": false,
+      "supportValue": 2
     },
     {
       "id": "zerg_zergling",
@@ -2683,7 +4755,11 @@
         "mineral": 1,
         "gas": 0
       },
-      "componentCount": 9
+      "componentCount": 9,
+      "type": "GROUND",
+      "canTargetGround": true,
+      "canTargetFlying": false,
+      "supportValue": 1
     }
   ],
   "planets": [

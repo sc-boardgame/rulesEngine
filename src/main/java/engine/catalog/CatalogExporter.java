@@ -11,6 +11,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * The client-facing {@code Catalog} → JSON exporter (docs/architecture.md §11). Generic and
@@ -36,7 +37,7 @@ import java.util.Map;
 public final class CatalogExporter {
 
     /** Manually bumped whenever the exported shape changes — see the golden-file drift test. */
-    public static final int CATALOG_SCHEMA_VERSION = 15;
+    public static final int CATALOG_SCHEMA_VERSION = 16;
 
     private static final Path DEFAULT_OUTPUT_PATH =
             Paths.get("build", "generated", "catalog", "catalog.json");
@@ -76,6 +77,9 @@ public final class CatalogExporter {
         }
         if (value instanceof Enum<?> e) {
             return new JsonString(e.name());
+        }
+        if (value instanceof Optional<?> optional) {
+            return optional.isPresent() ? serialize(optional.get()) : JsonNull.INSTANCE;
         }
         if (value instanceof Map<?, ?> map) {
             return serializeMap(map);

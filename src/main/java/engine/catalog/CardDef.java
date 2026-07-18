@@ -8,10 +8,12 @@ import java.io.Serializable;
  * Every card is individually unique, so {@link CardId} is a direct catalog key — no separate
  * {@code CardDefId} wrapper is needed the way units/planets need one.
  *
- * <p>A stub at M1: combat values ({@code CBT-BG-110}…{@code 130}) arrive with M8/M9 when the
- * effect/hook system first needs to read them. {@code cardText} (M6.10) is the printed rules text
- * verbatim, captured now as inert data even though nothing parses or enforces it until M8/M9's
- * hook handlers exist — an empty string for cards with no printed ability text.
+ * <p>{@code cardText} (M6.10) is the printed rules text verbatim, captured as inert data even
+ * though nothing parses or enforces it until M9's effect/hook system exists — an empty string for
+ * cards with no printed ability text. Combat structure — major/minor values, matching unit icons,
+ * the standard/reinforcement split ({@code CBT-BG-110}…{@code 130}) — arrived at M8.1
+ * (docs/plans/m8-combat-core-plan.md); M8.1 never reads {@code cardText} itself (the plan's own
+ * M8/M9 seam).
  */
 public sealed interface CardDef extends Serializable {
 
@@ -21,14 +23,57 @@ public sealed interface CardDef extends Serializable {
 
     String cardText();
 
-    /** A plain Combat card — no printed cost; drawn from the deck, never purchased. */
-    record CombatCard(CardId id, String printedName, String cardText) implements CardDef {
+    /**
+     * A plain Combat card, split into {@link Standard}/{@link Reinforcement}
+     * (docs/plans/m8-combat-core-plan.md's Decision 4) rather than one record with nullable value
+     * fields: {@code CBT-BG-120}/{@code CBT-BG-130}'s "exactly one standard,
+     * optionally one reinforcement" and a reinforcement's blank printed value columns are both
+     * enforced by the type system this way, instead of by a runtime check.
+     */
+    sealed interface CombatCard extends CardDef {
+
+        /** {@code GVF-BG-020}, {@code BTL-BG-170}: the unit icons printed on the card. */
+        UnitIconSet matchingUnits();
+
+        /**
+         * Establishes a skirmish's base combat value ({@code CBT-BG-120}). {@code major*} apply
+         * when one of {@code matchingUnits} is the front-line unit ({@code BTL-BG-170}); {@code
+         * minor*} otherwise.
+         */
+        record Standard(
+                CardId id,
+                String printedName,
+                int majorAttack,
+                int majorHealth,
+                int minorAttack,
+                int minorHealth,
+                UnitIconSet matchingUnits,
+                String cardText
+        ) implements CombatCard {
+        }
+
+        /**
+         * May only be played together with a {@link Standard} card in the same skirmish
+         * ({@code CBT-BG-130}); carries no printed base values of its own.
+         * {@code matchesSupportUnits} is {@code BTL-BG-100}'s specialty support icon, which
+         * widens eligibility to a matching supporting unit as well as a matching front-line one.
+         */
+        record Reinforcement(
+                CardId id,
+                String printedName,
+                UnitIconSet matchingUnits,
+                boolean matchesSupportUnits,
+                String cardText
+        ) implements CombatCard {
+        }
     }
 
     /**
      * A Technology card, purchased via {@code RCH-BG-060}. {@code techName} is the printed name
      * shared by every card of the same named technology — a non-implying bundling tag only
-     * (docs/architecture.md §4): never used to infer shared cost or effect.
+     * (docs/architecture.md §4): never used to infer shared cost or effect. {@code outcome} carries
+     * the card's printed Combat-card face too, when purchase sends it to the Combat deck rather
+     * than the play area — see {@link TechnologyOutcome}.
      */
     record TechnologyCard(
             CardId id,

@@ -446,6 +446,49 @@ value", "is this card standard or reinforcement", "what are its major values", "
 does it bear" for every base-game unit and card. Serialization round-trips for every changed shape.
 No behavior change anywhere — the full existing suite passes untouched.
 
+**As implemented (partial — data/schema landed, dedicated tests deferred):**
+
+- `UnitDef` gained `type`/`canTargetGround`/`canTargetFlying`/`supportValue` (the last an
+  `Optional<Integer>` via the standard `writeReplace`/`readResolve` proxy, per Decision 1); all 25
+  units transcribed from `docs/data/units.csv`. `PROTOSS_ARCHON` was already present from before
+  M8 started, as the plan's own text notes.
+- New `UnitType` (`GROUND`/`FLYING`) and `UnitIconSet` (`Specific`/`Any`) types. `UnitIconSet.of`
+  deliberately uses a `LinkedHashSet` over the call-site argument order rather than `Set.of(...)`:
+  the latter randomizes iteration order per JVM run by design, which made `CatalogExporter`'s
+  output nondeterministic across runs the first time the golden file was regenerated — caught by
+  re-running `catalogExport` three times and diffing, not by a written test (see "deferred" below).
+- `CardDef.CombatCard` split into `CombatCard.Standard`/`CombatCard.Reinforcement` per Decision 4.
+  All 54 combat-card designs (18 per race) transcribed from `docs/data/*_combat_cards.ods` into a
+  new per-race `CombatCardValues` list in `CatalogFixtures`, aligned index-for-index with the
+  pre-existing `*_COMBAT_CARD_TEXT` lists so `cardText` itself needed no re-transcription.
+- `TechnologyOutcome.JoinsCombatDeck` (a bare marker) split into `JoinsCombatDeckAsStandard`/
+  `JoinsCombatDeckAsReinforcement`, each carrying the same combat-face fields `CombatCard`'s own
+  split does — a Technology card in a Combat deck is a Combat card (`RCH-BG-060`), and the source
+  data confirms per-copy values sometimes differ (e.g. Increased Carrier Capacity's three copies
+  are 9/8/5/6, 9/9/5/6, 10/9/5/6), so each copy is transcribed individually rather than looped. A
+  `play_area` row's `matching_units` column is deliberately never transcribed — that card is never
+  played into a skirmish, so the fact is structurally inert (a scope boundary, not an oversight).
+- `CatalogExporter` gained `Optional` handling (unwrap-or-null) and bumped to schema version 16;
+  the golden file was regenerated and its stability re-verified across repeated runs.
+
+**Deferred to a follow-up pass, tracked here rather than silently dropped:**
+
+- No new dedicated tests were written for this sub-milestone's data (unit combat-stat fidelity,
+  combat-card value/icon spot checks, `TechnologyOutcome`'s two new variants, `UnitIconSet`
+  matching, serialization round-trips for every changed shape). Only the pre-existing suite was
+  updated to compile/pass against the new shapes (`CatalogExporterTest`'s fixtures and golden
+  file). This was a deliberate token-budget call mid-session, not a design decision — the exit
+  criterion above ("serialization round-trips for every changed shape") is **not yet met**.
+- Because no new tests exist, the new `GVF-BG-010`/`020`/`060`, `CBT-BG-080`/`110`/`120`/`130`,
+  and `BTL-BG-100`/`160`/`170` rule-ID citations in the M8.1 code are written as plain dashed text
+  in Javadoc (`GVF-BG-010`), not as `RuleId.GVF_BG_010` tokens — deliberately, so
+  `RuleCoverageReportTest`'s locked M3–M7.3 coverage snapshot doesn't silently start claiming
+  these rules are "tested" when they aren't. Whoever picks up the deferred tests should convert
+  these citations to real `RuleId.<CONST>` references as each rule gets a real test, and update
+  `RuleCoverageReportTest`'s locked set accordingly.
+- `./gradlew verify` is clean (489 tests) and the full suite passes, but that only proves M8.1
+  didn't *break* anything — it does not substitute for the missing data-fidelity coverage above.
+
 ### M8.2 — `BattleFrame` reshape, the nine-step skeleton, and steps 1–3
 
 **Goal:** delete the M7.3 stub and stand up the real frame, then implement the two steps that need

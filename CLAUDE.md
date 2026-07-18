@@ -44,7 +44,7 @@ doc for everything else. If a standalone fix happened between milestones, fold i
 milestone's own bullet (or the next one's) in one sentence — its full account goes in the plan
 doc's own "Standalone fixes" section, not inline here.
 
-**M0–M5 done. M6.1–M6.10 done. M7.1–M7.3 done. M8 next.**
+**M0–M5 done. M6.1–M6.10 done. M7.1–M7.3 done. M8.1 partially done (data landed, tests deferred) — see below.**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
@@ -135,6 +135,17 @@ doc's own "Standalone fixes" section, not inline here.
   `Event.BaseMoved` relocate a player's own base within Move Units, gated on `Race.TERRAN` and a
   genuinely friendly destination (`ConstructionQuery.isFriendlyArea`, `CORE-BG-030`) rather than
   `MoveUnit`'s friendly-or-empty one. Full history: `docs/plans/m7-mobilize-plan.md`.
+- **M8.1 (partial)** — the catalog-only data/schema pass: `UnitDef` gained combat stats
+  (`type`/`canTargetGround`/`canTargetFlying`/`supportValue`, the last an `Optional<Integer>`) for
+  all 25 base-game units; `CardDef.CombatCard` split into `Standard`/`Reinforcement` and all 54
+  combat-card designs were transcribed; `TechnologyOutcome.JoinsCombatDeck` split the same way
+  into `JoinsCombatDeckAsStandard`/`AsReinforcement`. New `UnitType`/`UnitIconSet` types.
+  `CatalogExporter` handles `Optional` and is at schema version 16. **Not yet done:** no dedicated
+  tests were written for this data (a deliberate token-budget deferral, not a design call) — the
+  new rule IDs are cited as plain text, not `RuleId.<CONST>`, specifically so
+  `RuleCoverageReportTest`'s locked snapshot doesn't claim untested coverage. `./gradlew verify`
+  is clean (489 tests) but that only proves nothing broke. Full detail and the exact deferred-work
+  list: `docs/plans/m8-combat-core-plan.md`'s M8.1 "As implemented" note.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

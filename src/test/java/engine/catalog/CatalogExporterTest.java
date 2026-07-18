@@ -9,6 +9,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.pcollections.TreePVector;
 
@@ -38,7 +39,7 @@ class CatalogExporterTest {
     void idUnwrapRuleSerializesASingleComponentRecordAsABareScalar() {
         CardId id = new CardId(47);
         Catalog catalog = new Catalog(
-                Map.of(id, new CardDef.CombatCard(id, "Assault", "")),
+                Map.of(id, new CardDef.CombatCard.Standard(id, "Assault", 1, 1, 1, 1, UnitIconSet.any(), "")),
                 Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(),
                 Map.of(), TreePVector.empty(), Map.of(), Map.of(), 0,
                 Map.of(), Map.of(), Map.of(), Map.of(), Map.of());
@@ -53,14 +54,14 @@ class CatalogExporterTest {
     void sealedInterfaceRecordsAreTaggedWithKind() {
         CardId id = new CardId(1);
         Catalog catalog = new Catalog(
-                Map.of(id, new CardDef.CombatCard(id, "Assault", "")),
+                Map.of(id, new CardDef.CombatCard.Standard(id, "Assault", 1, 1, 1, 1, UnitIconSet.any(), "")),
                 Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(),
                 Map.of(), TreePVector.empty(), Map.of(), Map.of(), 0,
                 Map.of(), Map.of(), Map.of(), Map.of(), Map.of());
 
         String json = CatalogExporter.toJson(catalog);
 
-        assertTrue(json.contains("\"kind\": \"CombatCard\""), json);
+        assertTrue(json.contains("\"kind\": \"Standard\""), json);
     }
 
     @Test
@@ -70,8 +71,10 @@ class CatalogExporterTest {
         Catalog catalog = new Catalog(
                 Map.of(),
                 Map.of(
-                        z, new UnitDef(z, Race.TERRAN, "Z", new Cost(1, 0), 1),
-                        a, new UnitDef(a, Race.TERRAN, "A", new Cost(1, 0), 1)),
+                        z, new UnitDef(z, Race.TERRAN, "Z", new Cost(1, 0), 1,
+                                UnitType.GROUND, true, false, Optional.empty()),
+                        a, new UnitDef(a, Race.TERRAN, "A", new Cost(1, 0), 1,
+                                UnitType.GROUND, true, false, Optional.empty())),
                 Map.of(),
                 Map.of(),
                 Map.of(),

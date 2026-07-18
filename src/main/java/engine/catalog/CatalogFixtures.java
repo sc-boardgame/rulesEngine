@@ -12,6 +12,7 @@ import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.pcollections.PVector;
 import org.pcollections.TreePVector;
 
@@ -168,9 +169,11 @@ public final class CatalogFixtures {
      */
     private static Map<CardId, CardDef> cards() {
         Map<CardId, CardDef> all = new LinkedHashMap<>();
-        all.put(COMBAT_CARD_1, new CardDef.CombatCard(COMBAT_CARD_1, "Assault", ""));
+        all.put(COMBAT_CARD_1, new CardDef.CombatCard.Standard(
+                COMBAT_CARD_1, "Assault", 1, 1, 1, 1, UnitIconSet.any(), ""));
         all.put(TECH_CARD_1, new CardDef.TechnologyCard(
-                TECH_CARD_1, "Battlecruiser", "Battlecruiser", new Cost(2, 2), new TechnologyOutcome.JoinsCombatDeck(), ""));
+                TECH_CARD_1, "Battlecruiser", "Battlecruiser", new Cost(2, 2),
+                new TechnologyOutcome.JoinsCombatDeckAsStandard(1, 1, 1, 1, UnitIconSet.any()), ""));
         for (PVector<CardDef> deck : factionDecks().values()) {
             for (CardDef def : deck) {
                 all.put(def.id(), def);
@@ -179,36 +182,75 @@ public final class CatalogFixtures {
         return all;
     }
 
+    /**
+     * {@code GVF-BG-010}'s ground/flying type, {@code GVF-BG-020}'s target
+     * capabilities, and {@code CBT-BG-080}'s support value, transcribed from the user-
+     * supplied {@code docs/data/units.csv} (M8.1, docs/plans/m8-combat-core-plan.md's Decision 1) —
+     * every base-game unit, all 25 including the Archon. {@link #NO_SUPPORT} marks the five units
+     * with nothing printed on the Faction Sheet, distinct from {@link #support}'s printed
+     * {@code 0} (the Scourge).
+     */
+    private static Optional<Integer> support(int value) {
+        return Optional.of(value);
+    }
+
+    private static final Optional<Integer> NO_SUPPORT = Optional.empty();
+
     private static Map<UnitDefId, UnitDef> units() {
         return Map.ofEntries(
                 // Zerg
-                Map.entry(ZERG_ZERGLING, new UnitDef(ZERG_ZERGLING, Race.ZERG, "Zergling", new Cost(1, 0), 9)),
-                Map.entry(ZERG_HYDRALISK, new UnitDef(ZERG_HYDRALISK, Race.ZERG, "Hydralisk", new Cost(1, 1), 6)),
-                Map.entry(ZERG_ULTRALISK, new UnitDef(ZERG_ULTRALISK, Race.ZERG, "Ultralisk", new Cost(2, 2), 3)),
-                Map.entry(ZERG_QUEEN, new UnitDef(ZERG_QUEEN, Race.ZERG, "Queen", new Cost(0, 1), 3)),
-                Map.entry(ZERG_DEFILER, new UnitDef(ZERG_DEFILER, Race.ZERG, "Defiler", new Cost(0, 2), 3)),
-                Map.entry(ZERG_SCOURGE, new UnitDef(ZERG_SCOURGE, Race.ZERG, "Scourge", new Cost(0, 2), 3)),
-                Map.entry(ZERG_MUTALISK, new UnitDef(ZERG_MUTALISK, Race.ZERG, "Mutalisk", new Cost(2, 1), 3)),
-                Map.entry(ZERG_GUARDIAN, new UnitDef(ZERG_GUARDIAN, Race.ZERG, "Guardian", new Cost(0, 1), 3)),
+                Map.entry(ZERG_ZERGLING, new UnitDef(ZERG_ZERGLING, Race.ZERG, "Zergling", new Cost(1, 0), 9,
+                        UnitType.GROUND, true, false, support(1))),
+                Map.entry(ZERG_HYDRALISK, new UnitDef(ZERG_HYDRALISK, Race.ZERG, "Hydralisk", new Cost(1, 1), 6,
+                        UnitType.GROUND, true, true, support(1))),
+                Map.entry(ZERG_ULTRALISK, new UnitDef(ZERG_ULTRALISK, Race.ZERG, "Ultralisk", new Cost(2, 2), 3,
+                        UnitType.GROUND, true, false, support(2))),
+                Map.entry(ZERG_QUEEN, new UnitDef(ZERG_QUEEN, Race.ZERG, "Queen", new Cost(0, 1), 3,
+                        UnitType.FLYING, false, false, NO_SUPPORT)),
+                Map.entry(ZERG_DEFILER, new UnitDef(ZERG_DEFILER, Race.ZERG, "Defiler", new Cost(0, 2), 3,
+                        UnitType.GROUND, false, false, NO_SUPPORT)),
+                Map.entry(ZERG_SCOURGE, new UnitDef(ZERG_SCOURGE, Race.ZERG, "Scourge", new Cost(0, 2), 3,
+                        UnitType.FLYING, false, true, support(0))),
+                Map.entry(ZERG_MUTALISK, new UnitDef(ZERG_MUTALISK, Race.ZERG, "Mutalisk", new Cost(2, 1), 3,
+                        UnitType.FLYING, true, true, support(1))),
+                Map.entry(ZERG_GUARDIAN, new UnitDef(ZERG_GUARDIAN, Race.ZERG, "Guardian", new Cost(0, 1), 3,
+                        UnitType.FLYING, true, false, support(2))),
                 // Terran
-                Map.entry(TERRAN_MARINE, new UnitDef(TERRAN_MARINE, Race.TERRAN, "Marine", new Cost(1, 0), 6)),
-                Map.entry(TERRAN_FIREBAT, new UnitDef(TERRAN_FIREBAT, Race.TERRAN, "Firebat", new Cost(1, 1), 3)),
-                Map.entry(TERRAN_GHOST, new UnitDef(TERRAN_GHOST, Race.TERRAN, "Ghost", new Cost(0, 2), 3)),
-                Map.entry(TERRAN_VULTURE, new UnitDef(TERRAN_VULTURE, Race.TERRAN, "Vulture", new Cost(2, 0), 3)),
-                Map.entry(TERRAN_GOLIATH, new UnitDef(TERRAN_GOLIATH, Race.TERRAN, "Goliath", new Cost(2, 1), 3)),
-                Map.entry(TERRAN_SIEGE_TANK, new UnitDef(TERRAN_SIEGE_TANK, Race.TERRAN, "Siege Tank", new Cost(2, 2), 3)),
-                Map.entry(TERRAN_WRAITH, new UnitDef(TERRAN_WRAITH, Race.TERRAN, "Wraith", new Cost(2, 1), 3)),
-                Map.entry(TERRAN_SCIENCE_VESSEL, new UnitDef(TERRAN_SCIENCE_VESSEL, Race.TERRAN, "Science Vessel", new Cost(0, 2), 3)),
-                Map.entry(TERRAN_BATTLECRUISER, new UnitDef(TERRAN_BATTLECRUISER, Race.TERRAN, "Battlecruiser", new Cost(3, 2), 3)),
+                Map.entry(TERRAN_MARINE, new UnitDef(TERRAN_MARINE, Race.TERRAN, "Marine", new Cost(1, 0), 6,
+                        UnitType.GROUND, true, true, support(1))),
+                Map.entry(TERRAN_FIREBAT, new UnitDef(TERRAN_FIREBAT, Race.TERRAN, "Firebat", new Cost(1, 1), 3,
+                        UnitType.GROUND, true, false, support(1))),
+                Map.entry(TERRAN_GHOST, new UnitDef(TERRAN_GHOST, Race.TERRAN, "Ghost", new Cost(0, 2), 3,
+                        UnitType.GROUND, true, true, support(1))),
+                Map.entry(TERRAN_VULTURE, new UnitDef(TERRAN_VULTURE, Race.TERRAN, "Vulture", new Cost(2, 0), 3,
+                        UnitType.GROUND, true, true, support(1))),
+                Map.entry(TERRAN_GOLIATH, new UnitDef(TERRAN_GOLIATH, Race.TERRAN, "Goliath", new Cost(2, 1), 3,
+                        UnitType.GROUND, true, true, support(1))),
+                Map.entry(TERRAN_SIEGE_TANK, new UnitDef(TERRAN_SIEGE_TANK, Race.TERRAN, "Siege Tank", new Cost(2, 2), 3,
+                        UnitType.GROUND, true, false, support(2))),
+                Map.entry(TERRAN_WRAITH, new UnitDef(TERRAN_WRAITH, Race.TERRAN, "Wraith", new Cost(2, 1), 3,
+                        UnitType.FLYING, true, true, support(1))),
+                Map.entry(TERRAN_SCIENCE_VESSEL, new UnitDef(TERRAN_SCIENCE_VESSEL, Race.TERRAN, "Science Vessel", new Cost(0, 2), 3,
+                        UnitType.FLYING, false, false, NO_SUPPORT)),
+                Map.entry(TERRAN_BATTLECRUISER, new UnitDef(TERRAN_BATTLECRUISER, Race.TERRAN, "Battlecruiser", new Cost(3, 2), 3,
+                        UnitType.FLYING, true, true, support(2))),
                 // Protoss
-                Map.entry(PROTOSS_ZEALOT, new UnitDef(PROTOSS_ZEALOT, Race.PROTOSS, "Zealot", new Cost(2, 0), 6)),
-                Map.entry(PROTOSS_DRAGOON, new UnitDef(PROTOSS_DRAGOON, Race.PROTOSS, "Dragoon", new Cost(2, 1), 3)),
-                Map.entry(PROTOSS_HIGH_TEMPLAR, new UnitDef(PROTOSS_HIGH_TEMPLAR, Race.PROTOSS, "High Templar", new Cost(0, 1), 3)),
-                Map.entry(PROTOSS_REAVER, new UnitDef(PROTOSS_REAVER, Race.PROTOSS, "Reaver", new Cost(2, 2), 3)),
-                Map.entry(PROTOSS_SCOUT, new UnitDef(PROTOSS_SCOUT, Race.PROTOSS, "Scout", new Cost(2, 2), 3)),
-                Map.entry(PROTOSS_ARBITER, new UnitDef(PROTOSS_ARBITER, Race.PROTOSS, "Arbiter", new Cost(0, 2), 3)),
-                Map.entry(PROTOSS_CARRIER, new UnitDef(PROTOSS_CARRIER, Race.PROTOSS, "Carrier", new Cost(3, 2), 3)),
-                Map.entry(PROTOSS_ARCHON, new UnitDef(PROTOSS_ARCHON, Race.PROTOSS, "Archon", new Cost(0, 1), 3))
+                Map.entry(PROTOSS_ZEALOT, new UnitDef(PROTOSS_ZEALOT, Race.PROTOSS, "Zealot", new Cost(2, 0), 6,
+                        UnitType.GROUND, true, false, support(1))),
+                Map.entry(PROTOSS_DRAGOON, new UnitDef(PROTOSS_DRAGOON, Race.PROTOSS, "Dragoon", new Cost(2, 1), 3,
+                        UnitType.GROUND, true, true, support(1))),
+                Map.entry(PROTOSS_HIGH_TEMPLAR, new UnitDef(PROTOSS_HIGH_TEMPLAR, Race.PROTOSS, "High Templar", new Cost(0, 1), 3,
+                        UnitType.GROUND, false, false, NO_SUPPORT)),
+                Map.entry(PROTOSS_REAVER, new UnitDef(PROTOSS_REAVER, Race.PROTOSS, "Reaver", new Cost(2, 2), 3,
+                        UnitType.GROUND, true, false, support(2))),
+                Map.entry(PROTOSS_SCOUT, new UnitDef(PROTOSS_SCOUT, Race.PROTOSS, "Scout", new Cost(2, 2), 3,
+                        UnitType.FLYING, true, true, support(1))),
+                Map.entry(PROTOSS_ARBITER, new UnitDef(PROTOSS_ARBITER, Race.PROTOSS, "Arbiter", new Cost(0, 2), 3,
+                        UnitType.FLYING, false, false, NO_SUPPORT)),
+                Map.entry(PROTOSS_CARRIER, new UnitDef(PROTOSS_CARRIER, Race.PROTOSS, "Carrier", new Cost(3, 2), 3,
+                        UnitType.FLYING, true, true, support(2))),
+                Map.entry(PROTOSS_ARCHON, new UnitDef(PROTOSS_ARCHON, Race.PROTOSS, "Archon", new Cost(0, 1), 3,
+                        UnitType.GROUND, true, true, support(2)))
         );
     }
 
@@ -302,7 +344,10 @@ public final class CatalogFixtures {
      * 0 = printed card number 1. Combat cards carry no printed name on the physical component (only
      * a race + number), so {@link #factionDecks()} synthesizes {@code printedName} from the race and
      * this list's index; {@code cardText} is verbatim, {@code ""} for cards with no printed ability.
-     * Combat values ({@code CBT-BG-110}…{@code 130}) stay out of scope until M8/M9.
+     * Combat values ({@code CBT-BG-110}…{@code 130}) arrive alongside, in
+     * {@link #combatCardValues(Race)} — a separate list rather than folded into this one, since M8.1
+     * never reads {@code cardText} (docs/plans/m8-combat-core-plan.md's own M8/M9 seam) and this list
+     * predates M8.1 by two milestones.
      */
     private static final List<String> PROTOSS_COMBAT_CARD_TEXT = List.of(
             "",
@@ -368,18 +413,165 @@ public final class CatalogFixtures {
     );
 
     /**
+     * A printed Combat card's major/minor values and matching-unit icons (M8.1, {@code
+     * docs/data/*_combat_cards.ods}), aligned index-for-index with {@link #combatCardText(Race)} —
+     * see {@link #toCombatCard}. Split {@link Standard}/{@link Reinforcement} the same way {@link
+     * CardDef.CombatCard} itself is (docs/plans/m8-combat-core-plan.md's Decision 4), so a
+     * reinforcement's blank printed value columns never need a placeholder number.
+     */
+    private sealed interface CombatCardValues {
+        record Standard(
+                int majorAttack, int majorHealth, int minorAttack, int minorHealth, UnitIconSet matchingUnits)
+                implements CombatCardValues {
+        }
+
+        record Reinforcement(UnitIconSet matchingUnits, boolean matchesSupportUnits) implements CombatCardValues {
+        }
+    }
+
+    private static CombatCardValues standard(
+            int majorAttack, int majorHealth, int minorAttack, int minorHealth, UnitDefId... matchingUnits) {
+        return new CombatCardValues.Standard(majorAttack, majorHealth, minorAttack, minorHealth, icons(matchingUnits));
+    }
+
+    private static CombatCardValues reinforcement(UnitIconSet matchingUnits, boolean matchesSupportUnits) {
+        return new CombatCardValues.Reinforcement(matchingUnits, matchesSupportUnits);
+    }
+
+    private static CombatCardValues reinforcement(boolean matchesSupportUnits, UnitDefId... matchingUnits) {
+        return reinforcement(icons(matchingUnits), matchesSupportUnits);
+    }
+
+    private static UnitIconSet icons(UnitDefId... units) {
+        return UnitIconSet.of(units);
+    }
+
+    /** {@code CBT-BG-120}/{@code 130}, index 0 = printed card number 1 — see {@link #PROTOSS_COMBAT_CARD_TEXT}. */
+    private static final List<CombatCardValues> PROTOSS_COMBAT_CARD_VALUES = List.of(
+            standard(6, 7, 2, 5, PROTOSS_ZEALOT),
+            standard(7, 5, 2, 5, PROTOSS_ZEALOT),
+            standard(5, 6, 2, 5, PROTOSS_ZEALOT),
+            standard(5, 7, 1, 6, PROTOSS_ZEALOT, PROTOSS_DRAGOON),
+            standard(6, 6, 1, 6, PROTOSS_ZEALOT, PROTOSS_DRAGOON),
+            standard(8, 7, 3, 4, PROTOSS_SCOUT, PROTOSS_DRAGOON),
+            standard(7, 7, 3, 4, PROTOSS_SCOUT, PROTOSS_DRAGOON),
+            standard(7, 8, 4, 3, PROTOSS_SCOUT),
+            standard(7, 8, 4, 3, PROTOSS_SCOUT),
+            standard(7, 8, 3, 4, PROTOSS_CARRIER, PROTOSS_REAVER),
+            standard(8, 8, 3, 4, PROTOSS_CARRIER, PROTOSS_REAVER),
+            standard(8, 8, 2, 5, PROTOSS_ARCHON, PROTOSS_REAVER),
+            standard(9, 8, 5, 2, PROTOSS_ARCHON),
+            standard(9, 8, 5, 2, PROTOSS_CARRIER, PROTOSS_ARCHON),
+            standard(8, 9, 2, 5, PROTOSS_CARRIER, PROTOSS_ARCHON),
+            standard(7, 7, 3, 4, PROTOSS_REAVER),
+            reinforcement(UnitIconSet.any(), false),
+            reinforcement(UnitIconSet.any(), false)
+    );
+
+    /** {@code CBT-BG-120}/{@code 130}, index 0 = printed card number 1 — see {@link #TERRAN_COMBAT_CARD_TEXT}. */
+    private static final List<CombatCardValues> TERRAN_COMBAT_CARD_VALUES = List.of(
+            standard(6, 4, 2, 5, TERRAN_MARINE, TERRAN_GHOST, TERRAN_FIREBAT),
+            standard(5, 4, 2, 5, TERRAN_MARINE, TERRAN_GHOST),
+            standard(5, 5, 2, 5, TERRAN_MARINE, TERRAN_GHOST),
+            standard(6, 6, 3, 4, TERRAN_FIREBAT, TERRAN_MARINE),
+            standard(5, 5, 3, 4, TERRAN_FIREBAT, TERRAN_MARINE),
+            standard(6, 5, 4, 3, TERRAN_VULTURE, TERRAN_FIREBAT),
+            standard(6, 6, 4, 3, TERRAN_VULTURE, TERRAN_FIREBAT),
+            standard(5, 6, 3, 4, TERRAN_VULTURE, TERRAN_GHOST),
+            standard(6, 7, 3, 4, TERRAN_GOLIATH, TERRAN_WRAITH),
+            standard(6, 7, 3, 4, TERRAN_GOLIATH, TERRAN_WRAITH),
+            standard(7, 7, 4, 3, TERRAN_BATTLECRUISER, TERRAN_WRAITH),
+            standard(7, 8, 4, 3, TERRAN_BATTLECRUISER, TERRAN_WRAITH),
+            standard(7, 8, 5, 2, TERRAN_BATTLECRUISER, TERRAN_SIEGE_TANK),
+            standard(8, 8, 5, 2, TERRAN_BATTLECRUISER, TERRAN_SIEGE_TANK),
+            standard(7, 7, 2, 5, TERRAN_VULTURE, TERRAN_GOLIATH, TERRAN_SIEGE_TANK),
+            standard(7, 8, 2, 5, TERRAN_GOLIATH, TERRAN_SIEGE_TANK),
+            reinforcement(false, TERRAN_BATTLECRUISER, TERRAN_WRAITH, TERRAN_SCIENCE_VESSEL, TERRAN_VULTURE, TERRAN_SIEGE_TANK, TERRAN_GOLIATH),
+            reinforcement(false, TERRAN_BATTLECRUISER, TERRAN_WRAITH, TERRAN_SCIENCE_VESSEL, TERRAN_VULTURE, TERRAN_SIEGE_TANK, TERRAN_GOLIATH)
+    );
+
+    /** {@code CBT-BG-120}/{@code 130}, index 0 = printed card number 1 — see {@link #ZERG_COMBAT_CARD_TEXT}. */
+    private static final List<CombatCardValues> ZERG_COMBAT_CARD_VALUES = List.of(
+            standard(4, 5, 4, 3, ZERG_ZERGLING),
+            standard(5, 4, 4, 3, ZERG_ZERGLING),
+            standard(6, 3, 4, 3, ZERG_ZERGLING),
+            standard(5, 5, 1, 6, ZERG_ZERGLING, ZERG_HYDRALISK),
+            standard(5, 6, 1, 6, ZERG_ZERGLING, ZERG_HYDRALISK),
+            standard(6, 6, 2, 5, ZERG_HYDRALISK),
+            standard(8, 7, 3, 4, ZERG_ULTRALISK, ZERG_GUARDIAN),
+            standard(7, 8, 3, 4, ZERG_ULTRALISK, ZERG_GUARDIAN),
+            standard(8, 8, 5, 2, ZERG_ULTRALISK, ZERG_GUARDIAN),
+            standard(0, 8, 5, 2, ZERG_SCOURGE),
+            standard(0, 8, 5, 2, ZERG_SCOURGE),
+            standard(0, 9, 5, 2, ZERG_SCOURGE),
+            standard(7, 6, 2, 5, ZERG_MUTALISK, ZERG_HYDRALISK),
+            standard(7, 8, 3, 4, ZERG_MUTALISK),
+            standard(7, 7, 3, 4, ZERG_MUTALISK),
+            standard(8, 7, 3, 4, ZERG_MUTALISK),
+            reinforcement(UnitIconSet.any(), false),
+            reinforcement(UnitIconSet.any(), false)
+    );
+
+    private static List<CombatCardValues> combatCardValues(Race race) {
+        return switch (race) {
+            case ZERG -> ZERG_COMBAT_CARD_VALUES;
+            case TERRAN -> TERRAN_COMBAT_CARD_VALUES;
+            case PROTOSS -> PROTOSS_COMBAT_CARD_VALUES;
+        };
+    }
+
+    private static CardDef.CombatCard toCombatCard(CardId id, String printedName, CombatCardValues values, String cardText) {
+        return switch (values) {
+            case CombatCardValues.Standard s -> new CardDef.CombatCard.Standard(
+                    id, printedName, s.majorAttack(), s.majorHealth(), s.minorAttack(), s.minorHealth(),
+                    s.matchingUnits(), cardText);
+            case CombatCardValues.Reinforcement r -> new CardDef.CombatCard.Reinforcement(
+                    id, printedName, r.matchingUnits(), r.matchesSupportUnits(), cardText);
+        };
+    }
+
+    /**
      * One printed Technology card (M6.10, {@code docs/data/*_tech_cards.ods}): {@code name} is the
      * printed {@code techName}/{@code printedName} (shared across every copy); {@code outcome} is
      * derived from the source data's {@code type} column ({@code play_area} → {@link
-     * TechnologyOutcome.PermanentPlayAreaEffect}, otherwise → {@link
-     * TechnologyOutcome.JoinsCombatDeck}, per {@code RCH-BG-060}). A named technology with multiple
-     * printed copies appears as multiple {@code TechCardSpec} entries, mirroring the physical deck.
+     * TechnologyOutcome.PermanentPlayAreaEffect}; {@code standard}/{@code reinforcement} → {@link
+     * TechnologyOutcome.JoinsCombatDeckAsStandard}/{@link TechnologyOutcome.JoinsCombatDeckAsReinforcement},
+     * per {@code RCH-BG-060} — a Technology card in a Combat deck is a Combat card, so M8.1 carries
+     * its printed combat values too). A named technology with multiple printed copies appears as
+     * multiple {@code TechCardSpec} entries, mirroring the physical deck; some copies print distinct
+     * values (e.g. Increased Carrier Capacity's three copies), so each is transcribed individually
+     * rather than looped. A {@code play_area} row's {@code matching_units} column is never
+     * transcribed: that card is never played into a skirmish, so the fact is structurally inert.
      */
     private record TechCardSpec(String name, int mineralCost, int gasCost, TechnologyOutcome outcome, String cardText) {
     }
 
-    private static TechCardSpec tech(String name, int mineralCost, int gasCost, String cardText) {
-        return new TechCardSpec(name, mineralCost, gasCost, new TechnologyOutcome.JoinsCombatDeck(), cardText);
+    private static TechCardSpec techStandard(
+            String name, int mineralCost, int gasCost,
+            int majorAttack, int majorHealth, int minorAttack, int minorHealth,
+            UnitIconSet matchingUnits, String cardText) {
+        return new TechCardSpec(name, mineralCost, gasCost,
+                new TechnologyOutcome.JoinsCombatDeckAsStandard(majorAttack, majorHealth, minorAttack, minorHealth, matchingUnits),
+                cardText);
+    }
+
+    private static TechCardSpec techStandard(
+            String name, int mineralCost, int gasCost,
+            int majorAttack, int majorHealth, int minorAttack, int minorHealth,
+            UnitDefId matchingUnit, String cardText) {
+        return techStandard(name, mineralCost, gasCost, majorAttack, majorHealth, minorAttack, minorHealth,
+                icons(matchingUnit), cardText);
+    }
+
+    private static TechCardSpec techReinforcement(
+            String name, int mineralCost, int gasCost, UnitIconSet matchingUnits, boolean matchesSupportUnits, String cardText) {
+        return new TechCardSpec(name, mineralCost, gasCost,
+                new TechnologyOutcome.JoinsCombatDeckAsReinforcement(matchingUnits, matchesSupportUnits), cardText);
+    }
+
+    private static TechCardSpec techReinforcement(
+            String name, int mineralCost, int gasCost, boolean matchesSupportUnits, String cardText, UnitDefId... matchingUnits) {
+        return techReinforcement(name, mineralCost, gasCost, icons(matchingUnits), matchesSupportUnits, cardText);
     }
 
     private static TechCardSpec techPlayArea(String name, int mineralCost, int gasCost, String cardText) {
@@ -389,59 +581,63 @@ public final class CatalogFixtures {
     private static final List<TechCardSpec> PROTOSS_TECH_CARDS = List.of(
             techPlayArea("Cloaking Field", 0, 1,
                     "After purchasing, place in your play area. When you have an Arbiter supporting in a battle, all of your non-Arbiter units in the same skirmish gain cloaking."),
-            tech("Hallucination", 0, 2,
+            techReinforcement("Hallucination", 0, 2, icons(PROTOSS_HIGH_TEMPLAR), true,
                     "Cancel your opponent's normal Combat card. He must play a new one (from his choice of his hand or the top of his deck)."),
-            tech("Hallucination", 0, 2,
+            techReinforcement("Hallucination", 0, 2, icons(PROTOSS_HIGH_TEMPLAR), true,
                     "Cancel your opponent's normal Combat card. He must play a new one (from his choice of his hand or the top of his deck)."),
-            tech("Increased Carrier Capacity", 1, 0, "Return to your Technology deck after use."),
-            tech("Increased Carrier Capacity", 1, 0, "Return to your Technology deck after use."),
-            tech("Increased Carrier Capacity", 1, 0, "Return to your Technology deck after use."),
-            tech("Increased Reaver Capacity", 1, 0, "Ground Splash Damage Return to your Technology deck after use."),
-            tech("Increased Reaver Capacity", 1, 0, "Ground Splash Damage Return to your Technology deck after use."),
-            tech("Increased Reaver Capacity", 1, 0, "Ground Splash Damage Return to your Technology deck after use."),
+            techStandard("Increased Carrier Capacity", 1, 0, 9, 8, 5, 6, PROTOSS_CARRIER, "Return to your Technology deck after use."),
+            techStandard("Increased Carrier Capacity", 1, 0, 9, 9, 5, 6, PROTOSS_CARRIER, "Return to your Technology deck after use."),
+            techStandard("Increased Carrier Capacity", 1, 0, 10, 9, 5, 6, PROTOSS_CARRIER, "Return to your Technology deck after use."),
+            techStandard("Increased Reaver Capacity", 1, 0, 9, 7, 6, 5, PROTOSS_REAVER, "Ground Splash Damage Return to your Technology deck after use."),
+            techStandard("Increased Reaver Capacity", 1, 0, 9, 8, 6, 5, PROTOSS_REAVER, "Ground Splash Damage Return to your Technology deck after use."),
+            techStandard("Increased Reaver Capacity", 1, 0, 10, 8, 6, 5, PROTOSS_REAVER, "Ground Splash Damage Return to your Technology deck after use."),
             techPlayArea("Observers", 0, 1,
                     "After purchasing, place in your play area. At the start of the battle: You may pay 1 gas to have all your units in the battle gain Detector."),
-            tech("Psionic Storm", 1, 2, "Gain +2 attack, Detector, and Ground/Flying Splash Damage."),
-            tech("Psionic Storm", 1, 2, "Gain +2 attack, Detector, and Ground/Flying Splash Damage."),
+            techReinforcement("Psionic Storm", 1, 2, icons(PROTOSS_HIGH_TEMPLAR), true, "Gain +2 attack, Detector, and Ground/Flying Splash Damage."),
+            techReinforcement("Psionic Storm", 1, 2, icons(PROTOSS_HIGH_TEMPLAR), true, "Gain +2 attack, Detector, and Ground/Flying Splash Damage."),
             techPlayArea("Recall", 0, 2,
                     "After purchasing, place in your play area. After moving units during a Mobilize order: You may move one of your units from any planet to any area on the active planet that contains one of your Arbiters."),
-            tech("Shield Battery", 1, 0, "If you have a base in the area of the battle, gain +2 health."),
-            tech("Shield Battery", 1, 0, "If you have a base in the area of the battle, gain +2 health."),
-            tech("Singularity Charge", 0, 1, "Gain +1 attack."),
-            tech("Singularity Charge", 0, 1, "Gain +1 attack."),
-            tech("Stasis Field", 1, 2, "Both you and your opponent have a final attack value of 0 in this skirmish."),
-            tech("Stasis Field", 1, 2, "Both you and your opponent have a final attack value of 0 in this skirmish."),
+            techReinforcement("Shield Battery", 1, 0, UnitIconSet.any(), false, "If you have a base in the area of the battle, gain +2 health."),
+            techReinforcement("Shield Battery", 1, 0, UnitIconSet.any(), false, "If you have a base in the area of the battle, gain +2 health."),
+            techReinforcement("Singularity Charge", 0, 1, icons(PROTOSS_DRAGOON), true, "Gain +1 attack."),
+            techReinforcement("Singularity Charge", 0, 1, icons(PROTOSS_DRAGOON), true, "Gain +1 attack."),
+            techReinforcement("Stasis Field", 1, 2, icons(PROTOSS_ARBITER), true, "Both you and your opponent have a final attack value of 0 in this skirmish."),
+            techReinforcement("Stasis Field", 1, 2, icons(PROTOSS_ARBITER), true, "Both you and your opponent have a final attack value of 0 in this skirmish."),
             techPlayArea("Summon Archon", 0, 1,
                     "After purchasing, place in your play area. You may now build Archon units by paying 1 gas and destroying two friendly High Templar units on the active planet.")
     );
 
     private static final List<TechCardSpec> TERRAN_TECH_CARDS = List.of(
-            tech("Bunker", 1, 0, "If you have a base in the area of the battle, gain +3 health."),
-            tech("Bunker", 1, 0, "If you have a base in the area of the battle, gain +3 health."),
-            tech("Cloaking Field", 0, 2, "Your Wraith and Ghost units in this skirmish gain Cloaking."),
-            tech("Cloaking Field", 0, 2, "Your Wraith and Ghost units in this skirmish gain Cloaking."),
-            tech("EMP Shockwave", 0, 2,
+            techReinforcement("Bunker", 1, 0, false, "If you have a base in the area of the battle, gain +3 health.",
+                    TERRAN_FIREBAT, TERRAN_MARINE, TERRAN_GHOST),
+            techReinforcement("Bunker", 1, 0, false, "If you have a base in the area of the battle, gain +3 health.",
+                    TERRAN_FIREBAT, TERRAN_MARINE, TERRAN_GHOST),
+            techReinforcement("Cloaking Field", 0, 2, true, "Your Wraith and Ghost units in this skirmish gain Cloaking.",
+                    TERRAN_WRAITH, TERRAN_GHOST),
+            techReinforcement("Cloaking Field", 0, 2, true, "Your Wraith and Ghost units in this skirmish gain Cloaking.",
+                    TERRAN_WRAITH, TERRAN_GHOST),
+            techReinforcement("EMP Shockwave", 0, 2, icons(TERRAN_SCIENCE_VESSEL), true,
                     "Cancel your opponent's Reinforcement card. In addition, gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit."),
-            tech("EMP Shockwave", 0, 2,
+            techReinforcement("EMP Shockwave", 0, 2, icons(TERRAN_SCIENCE_VESSEL), true,
                     "Cancel your opponent's Reinforcement card. In addition, gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit."),
-            tech("Irradiate", 0, 1,
+            techReinforcement("Irradiate", 0, 1, icons(TERRAN_SCIENCE_VESSEL), true,
                     "Gain +1 attack and Ground/Flying Splash Damage. This splash damage can only destroy a Marine, Firebat, Ghost, Zealot, High Templar or Zerg unit."),
-            tech("Irradiate", 0, 1,
+            techReinforcement("Irradiate", 0, 1, icons(TERRAN_SCIENCE_VESSEL), true,
                     "Gain +1 attack and Ground/Flying Splash Damage. This splash damage can only destroy a Marine, Firebat, Ghost, Zealot, High Templar or Zerg unit."),
-            tech("Lockdown", 0, 1,
+            techReinforcement("Lockdown", 0, 1, icons(TERRAN_GHOST), true,
                     "Opposing Vultures, Goliaths, Siege Tanks, Wraiths, Science Vessels, Battlecruisers, Carriers, Scouts, Reavers, and Dragoons in this skirmish lose ground and air attack capabilities."),
-            tech("Lockdown", 0, 1,
+            techReinforcement("Lockdown", 0, 1, icons(TERRAN_GHOST), true,
                     "Opposing Vultures, Goliaths, Siege Tanks, Wraiths, Science Vessels, Battlecruisers, Carriers, Scouts, Reavers, and Dragoons in this skirmish lose ground and air attack capabilities."),
-            tech("Nuke", 1, 2,
+            techStandard("Nuke", 1, 2, 0, 6, 7, 4, TERRAN_GHOST,
                     "End of the Destroy Units Step: If your front-line unit was not destroyed, then your opponent must destroy two additional units at the end of the Splash Damage step. Return to your Technology deck after use."),
-            tech("Siege Mode", 1, 1, "Ground Splash Damage"),
-            tech("Siege Mode", 1, 1, "Ground Splash Damage"),
-            tech("Spider Mines", 0, 1, "If none of your opponent's units in this skirmish have the Detector ability, gain Ground Splash Damage."),
-            tech("Spider Mines", 0, 1, "If none of your opponent's units in this skirmish have the Detector ability, gain Ground Splash Damage."),
-            tech("Stim Packs", 1, 1, ""),
-            tech("Stim Packs", 1, 1, ""),
-            tech("Yamato Gun", 1, 1, ""),
-            tech("Yamato Gun", 1, 1, ""),
+            techStandard("Siege Mode", 1, 1, 8, 8, 6, 5, TERRAN_SIEGE_TANK, "Ground Splash Damage"),
+            techStandard("Siege Mode", 1, 1, 9, 8, 6, 5, TERRAN_SIEGE_TANK, "Ground Splash Damage"),
+            techStandard("Spider Mines", 0, 1, 7, 7, 5, 6, TERRAN_VULTURE, "If none of your opponent's units in this skirmish have the Detector ability, gain Ground Splash Damage."),
+            techStandard("Spider Mines", 0, 1, 8, 7, 5, 6, TERRAN_VULTURE, "If none of your opponent's units in this skirmish have the Detector ability, gain Ground Splash Damage."),
+            techStandard("Stim Packs", 1, 1, 7, 3, 6, 5, icons(TERRAN_MARINE, TERRAN_FIREBAT), ""),
+            techStandard("Stim Packs", 1, 1, 7, 4, 6, 5, icons(TERRAN_MARINE, TERRAN_FIREBAT), ""),
+            techStandard("Yamato Gun", 1, 1, 9, 9, 4, 7, TERRAN_BATTLECRUISER, ""),
+            techStandard("Yamato Gun", 1, 1, 10, 9, 4, 7, TERRAN_BATTLECRUISER, ""),
             techPlayArea("Defense Matrix", 0, 1,
                     "After purchasing, place in your play area. Gain +1 health in each skirmish where you have a Science Vessel supporting."),
             techPlayArea("Scanner Sweep", 0, 1,
@@ -449,36 +645,38 @@ public final class CatalogFixtures {
     );
 
     private static final List<TechCardSpec> ZERG_TECH_CARDS = List.of(
-            tech("Burrow", 0, 1, "All of your Zergling, Hydralisk, and Defiler units in this skirmish gain Cloaking."),
-            tech("Burrow", 0, 1, "All of your Zergling, Hydralisk, and Defiler units in this skirmish gain Cloaking."),
-            tech("Chitinous Plating", 1, 1, ""),
-            tech("Chitinous Plating", 1, 1, ""),
+            techStandard("Burrow", 0, 1, 0, 5, 4, 6, icons(ZERG_ZERGLING, ZERG_HYDRALISK, ZERG_DEFILER),
+                    "All of your Zergling, Hydralisk, and Defiler units in this skirmish gain Cloaking."),
+            techStandard("Burrow", 0, 1, 0, 6, 4, 6, icons(ZERG_ZERGLING, ZERG_HYDRALISK, ZERG_DEFILER),
+                    "All of your Zergling, Hydralisk, and Defiler units in this skirmish gain Cloaking."),
+            techStandard("Chitinous Plating", 1, 1, 8, 10, 4, 5, ZERG_ULTRALISK, ""),
+            techStandard("Chitinous Plating", 1, 1, 9, 9, 4, 5, ZERG_ULTRALISK, ""),
             techPlayArea("Consume", 0, 1,
                     "After purchasing, place in your play area. At the start of a battle: If you have a Defiler in the battle, you may destroy one of your units in the battle or a worker from your Worker Pool to draw 3 Combat cards."),
-            tech("Dark Swarm", 0, 2, "All units in this skirmish except Firebats, Zerglings, Ultralisks and Zealots lose ground attack capability."),
-            tech("Dark Swarm", 0, 2, "All units in this skirmish except Firebats, Zerglings, Ultralisks and Zealots lose ground attack capability."),
-            tech("Ensnare", 0, 1, "Detector Gain +1 health. Opposing units in this skirmish have their support values reduced to 0."),
-            tech("Ensnare", 0, 1, "Detector Gain +1 health. Opposing units in this skirmish have their support values reduced to 0."),
+            techReinforcement("Dark Swarm", 0, 2, icons(ZERG_DEFILER), true, "All units in this skirmish except Firebats, Zerglings, Ultralisks and Zealots lose ground attack capability."),
+            techReinforcement("Dark Swarm", 0, 2, icons(ZERG_DEFILER), true, "All units in this skirmish except Firebats, Zerglings, Ultralisks and Zealots lose ground attack capability."),
+            techReinforcement("Ensnare", 0, 1, icons(ZERG_QUEEN), true, "Detector Gain +1 health. Opposing units in this skirmish have their support values reduced to 0."),
+            techReinforcement("Ensnare", 0, 1, icons(ZERG_QUEEN), true, "Detector Gain +1 health. Opposing units in this skirmish have their support values reduced to 0."),
             techPlayArea("Guardian Aspect", 0, 1,
                     "After purchasing, place in your play area. You may now build Guardian units by paying 1 gas and destroying one friendly Mutalisk on the active planet."),
-            tech("Improved Carapace", 1, 1, "Gain +1 health."),
-            tech("Improved Carapace", 1, 1, "Gain +1 health."),
-            tech("Improved Flyer Attack", 1, 1, ""),
-            tech("Improved Flyer Attack", 1, 1, ""),
+            techReinforcement("Improved Carapace", 1, 1, UnitIconSet.any(), false, "Gain +1 health."),
+            techReinforcement("Improved Carapace", 1, 1, UnitIconSet.any(), false, "Gain +1 health."),
+            techStandard("Improved Flyer Attack", 1, 1, 9, 8, 5, 4, ZERG_GUARDIAN, ""),
+            techStandard("Improved Flyer Attack", 1, 1, 10, 8, 5, 4, ZERG_GUARDIAN, ""),
             techPlayArea("Metabolic Boost", 0, 2,
                     "After purchasing, place in your play area. When you are the attacker, gain +2 health in each skirmish that your front-line Zergling has sufficient strength vs. an enemy ground unit."),
             techPlayArea("Parasite", 0, 2,
                     "After purchasing, place in your play area. Your Queen units gain Detector. In addition when you are the defender, your opponent must play his Combat cards faceup in skirmishes containing your Queen unit(s)."),
-            tech("Plague", 1, 2,
+            techReinforcement("Plague", 1, 2, icons(ZERG_DEFILER), true,
                     "Detector Ground/Flying Splash Damage This card's splash damage is triggered regardless of whether or not you destroy a unit in this skirmish."),
-            tech("Plague", 1, 2,
+            techReinforcement("Plague", 1, 2, icons(ZERG_DEFILER), true,
                     "Detector Ground/Flying Splash Damage This card's splash damage is triggered regardless of whether or not you destroy a unit in this skirmish."),
-            tech("Spawn Broodling", 0, 2,
+            techReinforcement("Spawn Broodling", 0, 2, icons(ZERG_QUEEN), true,
                     "End of the Destroy Units step: Your opponent must choose and destroy one of his Marine, Firebat, Ghost, Vulture, Goliath, Siege Tank, Zealot, Dragoon, High Templar, or Zerg ground units in this skirmish."),
-            tech("Spawn Broodling", 0, 2,
+            techReinforcement("Spawn Broodling", 0, 2, icons(ZERG_QUEEN), true,
                     "End of the Destroy Units step: Your opponent must choose and destroy one of his Marine, Firebat, Ghost, Vulture, Goliath, Siege Tank, Zealot, Dragoon, High Templar, or Zerg ground units in this skirmish."),
-            tech("Sunken Colony", 1, 0, "If you have a base in the area of the battle, gain +2 attack vs. a ground unit."),
-            tech("Sunken Colony", 1, 0, "If you have a base in the area of the battle, gain +2 attack vs. a ground unit.")
+            techReinforcement("Sunken Colony", 1, 0, UnitIconSet.any(), false, "If you have a base in the area of the battle, gain +2 attack vs. a ground unit."),
+            techReinforcement("Sunken Colony", 1, 0, UnitIconSet.any(), false, "If you have a base in the area of the battle, gain +2 attack vs. a ground unit.")
     );
 
     private static String raceDisplayName(Race race) {
@@ -513,10 +711,10 @@ public final class CatalogFixtures {
      * identical card content ({@code SET-BW-006}'s "Terran Combat 4" naming — not "Raynor Combat
      * 4" — confirms the physical deck is printed per-race, not per-faction), each getting its own
      * globally unique {@link CardId} copies since {@code CORE-BG-020} allows both factions of a
-     * race in the same game, each needing an independently shufflable deck. Scoped to names,
-     * costs, deck-composition counts, and printed text per {@code docs/plans/m6-setup-galaxy-plan.md}'s
-     * Decision 1 — combat values ({@code CBT-BG-110}…{@code 130}) stay out until M8/M9 wire up the
-     * effect/hook system that would read them.
+     * race in the same game, each needing an independently shufflable deck. Names, costs,
+     * deck-composition counts, and printed text per {@code docs/plans/m6-setup-galaxy-plan.md}'s
+     * Decision 1; combat values ({@code CBT-BG-110}…{@code 130}) arrived at M8.1 via
+     * {@link #combatCardValues(Race)}/{@link #toCombatCard}.
      */
     private static Map<Faction, PVector<CardDef>> factionDecks() {
         Map<Faction, PVector<CardDef>> decks = new LinkedHashMap<>();
@@ -525,9 +723,11 @@ public final class CatalogFixtures {
             Race race = faction.race();
             List<CardDef> deck = new ArrayList<>();
             List<String> combatText = combatCardText(race);
+            List<CombatCardValues> combatValues = combatCardValues(race);
             for (int i = 1; i <= COMBAT_CARDS_PER_RACE; i++) {
                 CardId id = new CardId(nextId++);
-                deck.add(new CardDef.CombatCard(id, raceDisplayName(race) + " Combat " + i, combatText.get(i - 1)));
+                String name = raceDisplayName(race) + " Combat " + i;
+                deck.add(toCombatCard(id, name, combatValues.get(i - 1), combatText.get(i - 1)));
             }
             for (TechCardSpec spec : techCards(race)) {
                 CardId id = new CardId(nextId++);
