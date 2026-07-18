@@ -44,7 +44,7 @@ doc for everything else. If a standalone fix happened between milestones, fold i
 milestone's own bullet (or the next one's) in one sentence — its full account goes in the plan
 doc's own "Standalone fixes" section, not inline here.
 
-**M0–M5 done. M6.1–M6.9 done. M7.1–M7.2 done; M7.3 next (M6.10's real catalog content ingestion has
+**M0–M5 done. M6.1–M6.9 done. M7.1–M7.3 done; M8 next (M6.10's real catalog content ingestion has
 no code dependency and can land whenever the source material arrives).**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
@@ -100,26 +100,34 @@ no code dependency and can land whenever the source material arrives).**
   `Player.faction` (M6.1) is real. Needed three new level-one `BuildingDefId` catalog entries
   (`BuildingType.FIRST`'s pre-printed starting building) that turned out to be missing entirely.
   Full history: `docs/plans/m6-setup-galaxy-plan.md`.
-- **M7.1–M7.2** — Mobilize's Move Units step, peaceful: `Command.ExecuteOrder` commits a Mobilize
-  order to a new `Frame.MobilizeFrame` unconditionally (unlike Build's reachable-sub-step guard).
-  `Command.MoveUnit`/`Command.PassMobilizeStep` (M7.1) let a player relocate his own units freely
-  within one planet (`MOB-BG-010`/`020`/`030`, `CORE-BG-040`), enforcing the ordinary `UNIT-BG-010`
-  area unit limit for the first time outside Setup via a new
-  `ConstructionQuery.unitCountInAreaExcluding` (excludes the unit being moved, so a same-area
-  no-op move isn't double-counted against its own prior presence). `Command.TransportUnit` (M7.2)
+- **M7.1–M7.3** — Mobilize's Move Units step, start to finish: `Command.ExecuteOrder` commits a
+  Mobilize order to a new `Frame.MobilizeFrame` unconditionally (unlike Build's reachable-sub-step
+  guard). `Command.MoveUnit`/`Command.PassMobilizeStep` (M7.1) let a player relocate his own units
+  freely within one planet (`MOB-BG-010`/`020`/`030`, `CORE-BG-040`), enforcing the ordinary
+  `UNIT-BG-010` area unit limit for the first time outside Setup. `Command.TransportUnit` (M7.2)
   adds the second way a unit joins Move Units — in from an adjacent planet across a friendly
   transport (`MOB-BG-040`/`070`/`080`), reusing `ConstructionQuery.routeConnectsToPlanet`/
   `hasOwnTransportOnRoute` verbatim from Build-order legality and sharing `MoveUnit`'s own
   destination-legality check via a new private `decideDestination`; z-axis parity and the
   never-leave-the-active-planet/never-a-combatant rules (`MOB-BG-050`/`100`/`110`/`120`,
   `CORE-BG-070`/`080`) hold by construction, with no new code, since no command field can ever name
-  a destination other than the active planet. New `MobilizeDecider`/`MobilizeApplier` pair mirrors
-  `BuildDecider`/`BuildApplier`'s house style. Enemy-area entry (the seam with M8's battle stub) is
-  M7.3. A large, purely mechanical test ripple followed M7.1: `OrderType.MOBILIZE` had stood in
-  throughout the suite as a generic no-op-execution order type (obstruction/Regrouping-cascade
-  fixtures, one `EngineTest` golden replay) since M4.2 — those now use `OrderType.RESEARCH` (still
-  a no-op until M10) or thread the extra `PassMobilizeStep` Mobilize's real content now requires.
-  Full history: `docs/plans/m7-mobilize-plan.md`.
+  a destination other than the active planet. M7.3 closes the milestone out with enemy-area entry
+  and the M8 seam: `decideDestination` now allows a destination that's an enemy area, subject to
+  `MOB-BG-060`'s one-enemy-area-per-order cap (derived, not stored, via a new
+  `ConstructionQuery.enemyEngagementArea`) and `MOB-BG-090`'s attacker unit-limit-plus-two allowance
+  (a new controller-filtered `ConstructionQuery.ownUnitCountInAreaExcluding`, replacing M7.1's
+  unfiltered version outright); closing Move Units into that state pushes a deliberately minimal
+  `Frame.BattleFrame` (`Event.BattleStarted`) and immediately resolves it via a placeholder outcome
+  — the attacker automatically wins, reusing `Event.UnitDestroyed`/`BaseDestroyed` verbatim for the
+  defender's wipeout — then pops it again (`Event.BattleStubResolved`), all within
+  `Command.PassMobilizeStep`'s own `decide` call; M8 is expected to delete this stub wholesale once
+  real combat replaces it. New `MobilizeDecider`/`MobilizeApplier` pair mirrors
+  `BuildDecider`/`BuildApplier`'s house style throughout. A large, purely mechanical test ripple
+  followed M7.1: `OrderType.MOBILIZE` had stood in throughout the suite as a generic
+  no-op-execution order type (obstruction/Regrouping-cascade fixtures, one `EngineTest` golden
+  replay) since M4.2 — those now use `OrderType.RESEARCH` (still a no-op until M10) or thread the
+  extra `PassMobilizeStep` Mobilize's real content now requires. Full history:
+  `docs/plans/m7-mobilize-plan.md`.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

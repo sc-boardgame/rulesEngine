@@ -11,6 +11,7 @@ import engine.command.Rejection;
 import engine.event.Event;
 import engine.reduce.decider.Decider.DecideOutcome;
 import engine.rules.RuleId;
+import engine.state.BaseId;
 import engine.state.BuildingType;
 import engine.state.Frame;
 import engine.state.GameState;
@@ -35,11 +36,11 @@ import org.pcollections.HashTreePSet;
 import org.pcollections.TreePVector;
 
 /**
- * {@code MOB-BG-010}…{@code 040}, {@code 070}, {@code 080}, {@code 100}, {@code 110}, {@code 120},
- * {@code CORE-BG-040}/{@code 050}/{@code 070}/{@code 080}, {@code UNIT-BG-010}/{@code 020} (M7.1/
- * M7.2, docs/plans/m7-mobilize-plan.md): {@code Command.MoveUnit}/{@code Command.TransportUnit}/
- * {@code Command.PassMobilizeStep}'s legality within the Move Units step's peaceful slice — both
- * intra-planet (M7.1) and cross-planet via transport (M7.2). Fixtures are built directly with
+ * {@code MOB-BG-010}…{@code 100}, {@code 110}, {@code 120}, {@code CORE-BG-040}/{@code 050}/{@code
+ * 070}/{@code 080}, {@code UNIT-BG-010}/{@code 020} (M7.1/M7.2/M7.3, docs/plans/m7-mobilize-plan.md):
+ * {@code Command.MoveUnit}/{@code Command.TransportUnit}/{@code Command.PassMobilizeStep}'s
+ * legality within the Move Units step — intra-planet (M7.1), cross-planet via transport (M7.2),
+ * and enemy-area entry plus the battle-frame stub (M7.3). Fixtures are built directly with
  * {@link GameStateBuilder}, the same "hand-placed geometry" convention {@code
  * StartingForcesDeciderTest} already uses.
  */
@@ -53,6 +54,9 @@ class MobilizeDeciderTest {
     // Abaddon: areaCount 2, connectorSides {EAST, WEST}, unitLimitPerArea [3, 4].
     private static final PlanetId ABADDON = new PlanetId("abaddon");
     private static final PlanetId TARSONIS = GameStateFixtures.TARSONIS;
+    // Torus: areaCount 4, unitLimitPerArea [2, 4, 2, 2] — area 0's small printed limit keeps the
+    // MOB-BG-090 attacker-limit-exceeded fixture below small (limit + 2 = 4).
+    private static final PlanetId TORUS = new PlanetId("torus");
 
     // Connects ABADDON<->TARSONIS; a z-axis route is used interchangeably to prove MOB-BG-100 parity.
     private static final RouteId ROUTE = new RouteId(0);
@@ -63,7 +67,9 @@ class MobilizeDeciderTest {
     private static final UnitId ZERGLING_1 = new UnitId(CatalogFixtures.ZERG_ZERGLING, 1);
     private static final UnitId ZERGLING_2 = new UnitId(CatalogFixtures.ZERG_ZERGLING, 2);
     private static final UnitId ZERGLING_3 = new UnitId(CatalogFixtures.ZERG_ZERGLING, 3);
+    private static final UnitId ZERGLING_4 = new UnitId(CatalogFixtures.ZERG_ZERGLING, 4);
     private static final UnitId MARINE_0 = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+    private static final UnitId MARINE_1 = new UnitId(CatalogFixtures.TERRAN_MARINE, 1);
 
     private static Player player(PlayerId id, Faction faction) {
         return new Player(
@@ -86,6 +92,20 @@ class MobilizeDeciderTest {
                         new Frame.MobilizeFrame(order, ABADDON),
                         new Frame.ExecutionFrame(KERRIGAN, Optional.of(order)))
                 .order(order, ABADDON);
+    }
+
+    /** Same shape as {@link #mobilizeFrameState}, but for an arbitrary {@code planet}/{@code areaCount}. */
+    private static GameStateBuilder mobilizeFrameStateOn(PlanetId planet, int areaCount, OrderId order) {
+        return new GameStateBuilder()
+                .firstPlayer(KERRIGAN)
+                .turnOrder(KERRIGAN, RAYNOR)
+                .player(player(KERRIGAN, Faction.OVERMIND))
+                .player(player(RAYNOR, Faction.RAYNOR))
+                .planet(planet, areaCount)
+                .stack(
+                        new Frame.MobilizeFrame(order, planet),
+                        new Frame.ExecutionFrame(KERRIGAN, Optional.of(order)))
+                .order(order, planet);
     }
 
     // -- MOB-BG-030/CORE-BG-040/UNIT-BG-010: Command.MoveUnit legality --
@@ -201,8 +221,15 @@ class MobilizeDeciderTest {
         assertEquals(new Rejection.AreaIndexOutOfRange(ABADDON, 2, RuleId.MOB_BG_030), refused.rejection());
     }
 
+    // -- MOB-BG-060/090 (M7.3): enemy-area entry --
+
+    /**
+     * {@code RuleId.MOB_BG_060}/{@code RuleId.MOB_BG_090}: entering the order's first (and only)
+     * enemy area is legal, not refused — up to that area's printed limit plus two for the
+     * attacker's own units.
+     */
     @Test
-    void moveUnitIntoAnEnemyAreaIsRefused() {
+    void aLegalMoveIntoTheOrdersOneEnemyAreaFoldsAUnitMovedEvent() {
         OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
         GameState state = mobilizeFrameState(order)
                 .unit(ZERGLING_0, KERRIGAN, ABADDON, 0)
@@ -211,8 +238,73 @@ class MobilizeDeciderTest {
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, order, ZERGLING_0, 1));
 
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(List.of(new Event.UnitMoved(ZERGLING_0, ABADDON, 1)), decided.events());
+    }
+
+    /**
+     * {@code RuleId.MOB_BG_060}: {@code ZERGLING_0} already coexists with Raynor's {@code
+     * MARINE_0} in area 1 — this order's one legal enemy area. Trying to also move {@code
+     * ZERGLING_1} into a <em>different</em> enemy area (area 0, where {@code MARINE_1} sits) is
+     * refused, even though area 0's own limit-plus-two would otherwise allow it.
+     */
+    @Test
+    void moveUnitIntoASecondDifferentEnemyAreaIsRefused() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        GameState state = mobilizeFrameState(order)
+                .unit(ZERGLING_0, KERRIGAN, ABADDON, 1)
+                .unit(ZERGLING_1, KERRIGAN, ABADDON, 1)
+                .unit(MARINE_0, RAYNOR, ABADDON, 1)
+                .unit(MARINE_1, RAYNOR, ABADDON, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, order, ZERGLING_1, 0));
+
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
-        assertEquals(new Rejection.AreaOccupiedByEnemy(ABADDON, 1, RuleId.MOB_BG_030), refused.rejection());
+        assertEquals(new Rejection.SecondEnemyAreaThisOrder(ABADDON, 0, RuleId.MOB_BG_060), refused.rejection());
+    }
+
+    /**
+     * {@code RuleId.MOB_BG_060}'s cap only refuses a <em>different</em> enemy area this order —
+     * moving further into the one already engaged (area 1, alongside {@code ZERGLING_0}) is
+     * unrestricted, subject only to {@code MOB-BG-090}'s own limit.
+     */
+    @Test
+    void moveUnitFurtherIntoTheSameEnemyAreaAlreadyEngagedIsLegal() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        GameState state = mobilizeFrameState(order)
+                .unit(ZERGLING_0, KERRIGAN, ABADDON, 1)
+                .unit(ZERGLING_1, KERRIGAN, ABADDON, 0)
+                .unit(MARINE_0, RAYNOR, ABADDON, 1)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, order, ZERGLING_1, 1));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(List.of(new Event.UnitMoved(ZERGLING_1, ABADDON, 1)), decided.events());
+    }
+
+    /**
+     * {@code RuleId.MOB_BG_090}: Torus area 0's printed limit is 2, so the attacker's own bonus
+     * limit is 4; four Kerrigan zerglings already sit there alongside Raynor's defending {@code
+     * MARINE_0}, so a fifth is refused.
+     */
+    @Test
+    void moveUnitPastTheAttackerUnitLimitIsRefused() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        GameState state = mobilizeFrameStateOn(TORUS, 4, order)
+                .unit(ZERGLING_0, KERRIGAN, TORUS, 0)
+                .unit(ZERGLING_1, KERRIGAN, TORUS, 0)
+                .unit(ZERGLING_2, KERRIGAN, TORUS, 0)
+                .unit(ZERGLING_3, KERRIGAN, TORUS, 0)
+                .unit(MARINE_0, RAYNOR, TORUS, 0)
+                .unit(ZERGLING_4, KERRIGAN, TORUS, 1)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, order, ZERGLING_4, 0));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.AreaUnitLimitExceeded(TORUS, 0, 4, RuleId.MOB_BG_090), refused.rejection());
     }
 
     /** {@code RuleId.UNIT_BG_010}: area 0's printed limit is 3; three other zerglings already sit there. */
@@ -428,8 +520,13 @@ class MobilizeDeciderTest {
         assertEquals(new Rejection.AreaIndexOutOfRange(ABADDON, 2, RuleId.MOB_BG_040), refused.rejection());
     }
 
+    /**
+     * {@code RuleId.MOB_BG_060}/{@code RuleId.MOB_BG_090} (M7.3): transporting into the order's one
+     * enemy area is legal too, exactly like {@code Command.MoveUnit}'s own — {@code
+     * decideDestination} is shared verbatim between the two commands.
+     */
     @Test
-    void transportUnitIntoAnEnemyAreaIsRefused() {
+    void aLegalTransportIntoTheOrdersOneEnemyAreaFoldsAUnitMovedEvent() {
         OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
         GameState state = mobilizeFrameState(order)
                 .route(ROUTE, new RouteEndpoint(ABADDON, Side.EAST), new RouteEndpoint(TARSONIS, Side.WEST))
@@ -441,8 +538,8 @@ class MobilizeDeciderTest {
         DecideOutcome outcome =
                 Decider.decide(state, CATALOG, new Command.TransportUnit(KERRIGAN, order, ZERGLING_0, ROUTE, 1));
 
-        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
-        assertEquals(new Rejection.AreaOccupiedByEnemy(ABADDON, 1, RuleId.MOB_BG_040), refused.rejection());
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(List.of(new Event.UnitMoved(ZERGLING_0, ABADDON, 1)), decided.events());
     }
 
     /** {@code RuleId.UNIT_BG_010}: area 0's printed limit is 3; three zerglings already sit there. */
@@ -507,5 +604,76 @@ class MobilizeDeciderTest {
         assertEquals(
                 new Rejection.NotYourTurn(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR, RuleId.EXEC_BG_010),
                 refused.rejection());
+    }
+
+    // -- MOB-BG-010/060 (M7.3): the battle-frame stub --
+
+    /**
+     * {@code RuleId.MOB_BG_010}/{@code RuleId.MOB_BG_060}, Decision 6 (docs/plans/m7-mobilize-plan.md):
+     * closing out Move Units with Kerrigan's units left coexisting with Raynor's in an area emits
+     * the bracketed battle-stub sequence — {@code BattleStarted}, the defender's own destruction
+     * events, {@code BattleStubResolved} — ahead of the ordinary {@code OrderReturned} tail.
+     * {@code MARINE_1} survives elsewhere on Tarsonis so Raynor isn't wiped out entirely, and a
+     * second, untouched Raynor order keeps this one from being the Execution Phase's very last —
+     * this test is about the battle-stub sequence itself, not {@code RuleId.WIN_BG_080}'s separate
+     * Elimination Victory cascade or {@code RND-BG-020}'s automatic Regrouping-Phase cascade, both
+     * of which {@code Decider.decide}'s top-level dispatcher would otherwise also fold in here.
+     */
+    @Test
+    void passMobilizeStepWithAnEnemyEngagementEmitsTheBattleStubSequence() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        OrderId raynorOrder = new OrderId(RAYNOR, OrderType.MOBILIZE, false, 0);
+        GameState state = mobilizeFrameState(order)
+                .unit(ZERGLING_0, KERRIGAN, ABADDON, 1)
+                .unit(MARINE_0, RAYNOR, ABADDON, 1)
+                .unit(MARINE_1, RAYNOR, TARSONIS, 0)
+                .order(raynorOrder, TARSONIS)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PassMobilizeStep(KERRIGAN, order));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.BattleStarted(order, ABADDON, 1, KERRIGAN, RAYNOR),
+                        new Event.UnitDestroyed(RAYNOR, MARINE_0),
+                        new Event.BattleStubResolved(ABADDON, 1, KERRIGAN, RAYNOR),
+                        new Event.OrderReturned(order, ABADDON),
+                        new Event.ExecutionTurnAdvanced(RAYNOR)),
+                decided.events());
+    }
+
+    /**
+     * {@code RuleId.UNIT_BG_070}'s reused {@code Event.BaseDestroyed} covers the placeholder
+     * outcome's base-destruction branch too — the defender's base in the attacked area is
+     * destroyed alongside his units, ahead of {@code Event.BattleStubResolved}. {@code MARINE_1}
+     * and a second Raynor order again keep this test isolated from the elimination/Regrouping
+     * cascades, for the same reason as above.
+     */
+    @Test
+    void passMobilizeStepWithAnEnemyEngagementDestroysTheDefendersBaseToo() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        OrderId raynorOrder = new OrderId(RAYNOR, OrderType.MOBILIZE, false, 0);
+        BaseId raynorBase = new BaseId(RAYNOR, 0);
+        GameState state = mobilizeFrameState(order)
+                .unit(ZERGLING_0, KERRIGAN, ABADDON, 1)
+                .unit(MARINE_0, RAYNOR, ABADDON, 1)
+                .unit(MARINE_1, RAYNOR, TARSONIS, 0)
+                .base(raynorBase, ABADDON, 1)
+                .order(raynorOrder, TARSONIS)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PassMobilizeStep(KERRIGAN, order));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.BattleStarted(order, ABADDON, 1, KERRIGAN, RAYNOR),
+                        new Event.UnitDestroyed(RAYNOR, MARINE_0),
+                        new Event.BaseDestroyed(RAYNOR, raynorBase),
+                        new Event.BattleStubResolved(ABADDON, 1, KERRIGAN, RAYNOR),
+                        new Event.OrderReturned(order, ABADDON),
+                        new Event.ExecutionTurnAdvanced(RAYNOR)),
+                decided.events());
     }
 }

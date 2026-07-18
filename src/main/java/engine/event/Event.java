@@ -890,4 +890,29 @@ public sealed interface Event {
      */
     record UnitMoved(UnitId unit, PlanetId planet, int areaIndex) implements Event {
     }
+
+    /**
+     * {@code RuleId.MOB_BG_010}/{@code RuleId.MOB_BG_060} (M7.3, docs/plans/m7-mobilize-plan.md's Decision 6):
+     * {@code Command.PassMobilizeStep} found {@code attacker}'s units coexisting with {@code
+     * defender}'s in {@code areaIndex} of {@code planet} at the close of Move Units — pushes {@code
+     * Frame.BattleFrame(attacker, defender, planet, areaIndex)} above the open {@code
+     * Frame.MobilizeFrame}. Always immediately followed, within the same event list, by the
+     * placeholder outcome's {@code Event.UnitDestroyed}/{@code BaseDestroyed} for every one of
+     * {@code defender}'s units/base in that area and then {@link BattleStubResolved} — never left
+     * genuinely open across commands (Finding 7: M8 is expected to reshape this into a real,
+     * multi-command battle).
+     */
+    record BattleStarted(OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender)
+            implements Event {
+    }
+
+    /**
+     * {@code RuleId.MOB_BG_010} (M7.3): pops the {@code Frame.BattleFrame} {@link BattleStarted}
+     * just pushed, once the placeholder outcome's destruction events have been emitted — the
+     * attacker automatically wins with the defender wiped out (Decision 6's throwaway stub; M8 is
+     * expected to delete this resolution wholesale once real combat replaces it).
+     */
+    record BattleStubResolved(PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender)
+            implements Event {
+    }
 }

@@ -144,6 +144,27 @@ public final class GameStateFixtures {
     }
 
     /**
+     * The same snapshot as {@link #twoPlayerExecutionPhaseWithKerrigansMobilizeFrameOpen()}, but
+     * with {@code Frame.BattleFrame} additionally open above the {@code Frame.MobilizeFrame} (M7.3,
+     * {@code RuleId.MOB_BG_010}/{@code MOB_BG_060}) — the real stack shape {@code
+     * Event.BattleStarted} produces mid-fold, between it and the matching {@code
+     * Event.BattleStubResolved} that pops it again. Exercises {@code Frame.BattleFrame}'s own
+     * serialization round-trip.
+     */
+    public static GameState twoPlayerExecutionPhaseWithABattleFrameOpen() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 3);
+        GameStateBuilder builder = baseTwoPlayerSetup().stack(
+                new Frame.BattleFrame(KERRIGAN, RAYNOR, PRIDEWATER, 0),
+                new Frame.MobilizeFrame(order, PRIDEWATER),
+                new Frame.ExecutionFrame(KERRIGAN, Optional.of(order)));
+        for (int i = 0; i < 4; i++) {
+            builder.order(new OrderId(KERRIGAN, OrderType.MOBILIZE, false, i), PRIDEWATER);
+            builder.order(new OrderId(RAYNOR, OrderType.MOBILIZE, false, i), TARSONIS);
+        }
+        return builder.build();
+    }
+
+    /**
      * A two-player Execution-Phase snapshot (M4.7, {@code EXEC-BG-070}) built for a single
      * obstruction that resolves without cascading further: PRIDEWATER's order stack, bottom-to-top, is
      * {@code [RAYNOR's order, KERRIGAN's BUILD order, KERRIGAN's RESEARCH order]} — Kerrigan's

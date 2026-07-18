@@ -392,6 +392,79 @@ placeholder destruction events and `BattleStubResolved`, then returns the order 
 turn — this is the literal shape of `docs/implementation-plan.md`'s own M7 exit criterion ("entering an
 enemy area pushes a battle frame").
 
+#### M7.3 — As implemented
+
+Landed exactly as planned, with the query/rejection names the plan text left open and one
+correction discovered mid-implementation:
+
+- **`ConstructionQuery.unitCountInAreaExcluding` (M7.1) was replaced outright, not kept
+  alongside a new sibling.** Decision 5 already predicted this ("one shared query... covers both
+  cases"): the M7.1 method never filtered by controller, which was harmless for a friendly-or-empty
+  destination (always homogeneous, `CORE-BG-030`) but wrong for `MOB-BG-090`'s attacker-limit check,
+  which must exclude the defender's own units already present. Renamed to
+  `ConstructionQuery.ownUnitCountInAreaExcluding` with a new `PlayerId player` parameter and a
+  controller filter added to its scan, with the one call site (`MobilizeDecider.decideDestination`)
+  updated to match — no second, unfiltered method was kept, since nothing else in the codebase
+  called the old one.
+- **Two new `ConstructionQuery` reads, both used only by `MobilizeDecider`:**
+  `enemyEngagementArea(state, player, planet)` — Decision 4's derived "which area (if any) does
+  `player` already coexist with an enemy in" scan, returning `Optional<Integer>` — and
+  `otherControllerInArea(state, player, planet, areaIndex)` — the single other controller of an
+  area, `Optional<PlayerId>`, used both by `decideDestination`'s `MOB-BG-060` check and by
+  `decidePassMobilizeStep`'s defender lookup at battle-stub time.
+- **`Rejection.SecondEnemyAreaThisOrder(PlanetId planet, int areaIndex, RuleId rule)`** — the name
+  the plan text left as "or similar" — cited with `RuleId.MOB_BG_060`.
+- **`decideDestination`'s shape changed from "refuse enemy areas outright" to "branch on them":**
+  `Rejection.AreaOccupiedByEnemy` is no longer reachable from `MobilizeDecider` at all (it stays
+  live for `BuildDecider`'s own, still-peaceful-only, construction legality) — an enemy destination
+  now either succeeds (first enemy area this order, within the limit-plus-two) or is refused for a
+  more specific reason (`SecondEnemyAreaThisOrder`, or `AreaUnitLimitExceeded` cited with the new
+  `RuleId.MOB_BG_090` instead of `UNIT_BG_010`).
+- **`decidePassMobilizeStep`'s battle-stub construction lives in a new private
+  `MobilizeDecider.battleStubEvents` helper**, not inlined into `decidePassMobilizeStep` itself —
+  kept the close-out method's own shape (frame lookup, then delegate, then the shared
+  `returnOrderAndAdvance` tail) identical to M7.1/M7.2's, mirroring `decideDestination`'s own
+  earlier extraction (M7.2's "As implemented" note).
+- **`MobilizeApplier` gained `applyBattleStarted`/`applyBattleStubResolved`**, mirroring
+  `applyMobilizationStarted`'s push and `ExecutionApplier`'s pop pattern respectively — `apply`
+  guarantees (from `decide`) that `Frame.BattleFrame` is still exactly the stack's top when
+  `BattleStubResolved` folds, so the pop is unconditional (`stack.minus(0)`), unlike
+  `ExecutionApplier`'s order-matching frame pops, which must check first since a Build/Mobilize
+  order's own frame isn't guaranteed still open by the time `OrderReturned` folds.
+  `Event.UnitDestroyed`/`BaseDestroyed` needed no new `Applier` call sites at all — M4.6's existing
+  `applyUnitDestroyed`/`applyBaseDestroyed` (package-private in `Applier` itself, not
+  `MobilizeApplier`) already do exactly "remove this token," regardless of which decider emitted
+  the event, confirming Finding 4's prediction.
+- **`RedactedEvent.BattleStarted`/`BattleStubResolved` are fully public**, the same treatment
+  every other physically-visible board event gets — a battle starting and its outcome are open
+  information at the table, and the destruction events it brackets already reuse M4.6's own
+  fully-public redaction verbatim, so no new redaction logic was needed for those.
+- **A discovered test-fixture interaction, not a code gap:** driving the battle stub through
+  `Decider.decide` (not `MobilizeDecider.decidePassMobilizeStep` directly) automatically folds in
+  M5.7's elimination cascade and, if the returning order happens to be the Execution Phase's last,
+  M5.3's automatic Regrouping-Phase cascade too — both correct, since `Decider.decide`'s one seam
+  resolves elimination/obstruction/Regrouping after *every* command's own events, not just
+  Mobilize's. `MobilizeDeciderTest`'s battle-stub tests deliberately give the defender a second,
+  untouched unit/order elsewhere on the map so the assertions stay scoped to the battle-stub
+  sequence itself rather than also asserting M5.7/M5.3's independently-tested cascades.
+- **New tests:** `MobilizeDeciderTest` gained `Command.MoveUnit`/`TransportUnit` enemy-area
+  coverage (a legal single-enemy-area entry for each command, `MOB-BG-060`'s second-different-area
+  refusal, the same-area-re-entry legal case, and `MOB-BG-090`'s limit-plus-two refusal on a
+  small-printed-limit planet) plus `Command.PassMobilizeStep`'s battle-stub sequence (unit-only,
+  and unit-plus-base). `MobilizeApplierTest` gained `Event.BattleStarted`/`BattleStubResolved` fold
+  tests independent of `decide`. `EventRedactorTest`/`RedactedEvent` gained the two events' full-
+  public redaction coverage. `GameStateFixtures`/`GameStateSerializationTest` gained
+  `Frame.BattleFrame`'s own round-trip fixture. `EngineTest` gained a `legalCommands` parity test
+  for the new enemy-area destinations plus one golden-replay test driving `Command.MoveUnit` then
+  `Command.PassMobilizeStep` through the `Engine` facade end to end, asserting the defender's unit
+  is gone and the attacker's own survivor relocated. `RuleCoverageReportTest`'s frozen
+  `IMPLEMENTED_RULES` set and its narrative Javadoc were updated the same way every prior
+  milestone's coverage test was.
+
+M7 is now fully closed out — Mobilize's Move Units step and the M8 battle seam are both real,
+tested content, with the placeholder battle outcome explicitly named as M8's own first job to
+replace (Finding 7, Decision 6).
+
 ---
 
 ## Suggested execution order

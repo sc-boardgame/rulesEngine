@@ -86,6 +86,8 @@ public final class Applier {
             case Event.ModulePurchased purchased -> BuildApplier.applyModulePurchased(state, purchased);
             case Event.MobilizationStarted started -> MobilizeApplier.applyMobilizationStarted(state, started);
             case Event.UnitMoved moved -> MobilizeApplier.applyUnitMoved(state, moved);
+            case Event.BattleStarted started -> MobilizeApplier.applyBattleStarted(state, started);
+            case Event.BattleStubResolved resolved -> MobilizeApplier.applyBattleStubResolved(state, resolved);
             case Event.UnitDestroyed destroyed -> applyUnitDestroyed(state, destroyed);
             case Event.BaseDestroyed destroyed -> applyBaseDestroyed(state, destroyed);
             case Event.TransportDestroyed destroyed -> applyTransportDestroyed(state, destroyed);

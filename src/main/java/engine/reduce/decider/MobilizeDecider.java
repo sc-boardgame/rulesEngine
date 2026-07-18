@@ -8,22 +8,27 @@ import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.ConstructionQuery;
 import engine.rules.RuleId;
+import engine.state.Base;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.OrderId;
+import engine.state.PlanetId;
 import engine.state.PlayerId;
 import engine.state.Unit;
 import engine.state.UnitId;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.pcollections.PVector;
 
 /**
- * Mobilize-order movement ({@code MOB-BG-010}…{@code 040}, {@code 070}, {@code 080}, {@code
- * CORE-BG-040}, {@code UNIT-BG-010}/{@code 020}): the Move Units step's peaceful slice, both
- * intra-planet (M7.1, {@code Command.MoveUnit}) and cross-planet via transport (M7.2, {@code
- * Command.TransportUnit}), plus the step-close-out {@code Command.PassMobilizeStep}. M7.3 adds
- * enemy-area entry and the battle-frame stub to {@code decidePassMobilizeStep}'s own close-out
- * branch.
+ * Mobilize-order movement ({@code MOB-BG-010}…{@code 100}, {@code 110}, {@code 120}, {@code
+ * CORE-BG-040}, {@code UNIT-BG-010}/{@code 020}): the Move Units step, both intra-planet (M7.1,
+ * {@code Command.MoveUnit}) and cross-planet via transport (M7.2, {@code Command.TransportUnit}),
+ * including enemy-area entry (M7.3, {@code MOB-BG-060}/{@code 090}); plus the step-close-out
+ * {@code Command.PassMobilizeStep}, which resolves the battle-frame stub (M7.3, {@code
+ * docs/plans/m7-mobilize-plan.md}'s Decision 6) when Move Units left the acting player's units
+ * coexisting with an enemy's in some area of the planet.
  */
 final class MobilizeDecider {
 
@@ -102,12 +107,19 @@ final class MobilizeDecider {
     /**
      * The destination-area legality {@code Command.MoveUnit} and {@code Command.TransportUnit}
      * share verbatim once each has confirmed {@code unit}'s eligibility to move at all: {@code
-     * destAreaIndex} must be a valid, friendly-or-empty area of {@code frame.planet()} ({@code
-     * Rejection.AreaOccupiedByEnemy} — entering an enemy area is not yet reachable this
-     * sub-milestone, cited with whichever {@code rule} names the calling command's own peaceful-only
-     * restriction), within {@code RuleId.UNIT_BG_010}'s per-area unit limit ({@code
-     * Rejection.AreaUnitLimitExceeded}, checked via {@code ConstructionQuery.unitCountInAreaExcluding}
-     * so a unit already occupying its own destination isn't double-counted).
+     * destAreaIndex} must be a valid area of {@code frame.planet()} ({@code
+     * Rejection.AreaIndexOutOfRange}, cited with whichever {@code rule} names the calling command's
+     * own move-legality rule). A friendly-or-empty destination is checked against the ordinary
+     * {@code RuleId.UNIT_BG_010} per-area limit. An enemy destination (M7.3) is legal instead of
+     * refused, subject to two further checks: {@code RuleId.MOB_BG_060} — {@code player} may not
+     * already be engaged in a <em>different</em> area of this planet this order ({@code
+     * ConstructionQuery.enemyEngagementArea}, docs/plans/m7-mobilize-plan.md's Decision 4 — derived, not
+     * stored; {@code Rejection.SecondEnemyAreaThisOrder}) — and {@code RuleId.MOB_BG_090} — {@code
+     * player}'s own unit count already there, plus this move, must stay within the area's printed
+     * limit <em>plus two</em> (Decision 5's controller-filtered {@code
+     * ConstructionQuery.ownUnitCountInAreaExcluding}, so a unit already occupying its own
+     * destination isn't double-counted and the defender's own units present don't count against
+     * the attacker).
      */
     private static Decider.DecideOutcome decideDestination(
             GameState state, Catalog catalog, PlayerId player, Frame.MobilizeFrame frame, UnitId unit,
@@ -117,25 +129,36 @@ final class MobilizeDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.AreaIndexOutOfRange(frame.planet(), destAreaIndex, rule));
         }
-        if (!ConstructionQuery.isFriendlyOrEmptyArea(state, player, frame.planet(), destAreaIndex)) {
-            return new Decider.DecideOutcome.Refused(
-                    new Rejection.AreaOccupiedByEnemy(frame.planet(), destAreaIndex, rule));
-        }
         int limit = planetDef.unitLimitPerArea().get(destAreaIndex);
-        int projected = ConstructionQuery.unitCountInAreaExcluding(state, frame.planet(), destAreaIndex, unit) + 1;
+        RuleId limitRule = RuleId.UNIT_BG_010;
+        if (ConstructionQuery.isEnemyArea(state, player, frame.planet(), destAreaIndex)) {
+            Optional<Integer> engaged = ConstructionQuery.enemyEngagementArea(state, player, frame.planet());
+            if (engaged.isPresent() && engaged.get().intValue() != destAreaIndex) {
+                return new Decider.DecideOutcome.Refused(
+                        new Rejection.SecondEnemyAreaThisOrder(frame.planet(), destAreaIndex, RuleId.MOB_BG_060));
+            }
+            limit += 2;
+            limitRule = RuleId.MOB_BG_090;
+        }
+        int projected = ConstructionQuery.ownUnitCountInAreaExcluding(state, player, frame.planet(), destAreaIndex, unit) + 1;
         if (projected > limit) {
             return new Decider.DecideOutcome.Refused(
-                    new Rejection.AreaUnitLimitExceeded(frame.planet(), destAreaIndex, limit, RuleId.UNIT_BG_010));
+                    new Rejection.AreaUnitLimitExceeded(frame.planet(), destAreaIndex, limit, limitRule));
         }
         return new Decider.DecideOutcome.Decided(List.of(new Event.UnitMoved(unit, frame.planet(), destAreaIndex)));
     }
 
     /**
      * {@code RuleId.MOB_BG_020}: Move Units is a Mobilize order's only interactive sub-step, so
-     * closing it out always closes the order — at M7.1, before any enemy-area entry is reachable,
-     * this falls straight into the ordinary turn-advance tail every order-resolving command shares
-     * ({@link ExecutionDecider#returnOrderAndAdvance}). M7.3 inserts the battle-frame branch ahead
-     * of this tail.
+     * closing it out always closes the order. If Move Units left {@code pass.player()}'s units
+     * coexisting with some other player's in an area of the planet ({@code
+     * ConstructionQuery.enemyEngagementArea}, Decision 4 — at most one such area can exist, {@code
+     * MOB-BG-060}), M7.3 inserts the battle-frame stub ahead of the ordinary tail: {@code
+     * Event.BattleStarted}, then {@code Event.UnitDestroyed}/{@code BaseDestroyed} for every one of
+     * the defender's units/base in that area (Decision 6's placeholder outcome — the attacker
+     * automatically wins), then {@code Event.BattleStubResolved}. Otherwise this falls straight
+     * into the ordinary turn-advance tail every order-resolving command shares ({@link
+     * ExecutionDecider#returnOrderAndAdvance}).
      */
     static Decider.DecideOutcome decidePassMobilizeStep(GameState state, Command.PassMobilizeStep pass) {
         MobilizeFrameCheck check = currentMobilizeFrame(state, pass.player(), pass.order());
@@ -143,8 +166,38 @@ final class MobilizeDecider {
             return new Decider.DecideOutcome.Refused(refused.rejection());
         }
         Frame.MobilizeFrame frame = ((MobilizeFrameCheck.Ok) check).frame();
+        List<Event> leading = battleStubEvents(state, pass.order(), pass.player(), frame.planet());
         return new Decider.DecideOutcome.Decided(
-                ExecutionDecider.returnOrderAndAdvance(state, pass.player(), pass.order(), frame.planet(), List.of()));
+                ExecutionDecider.returnOrderAndAdvance(state, pass.player(), pass.order(), frame.planet(), leading));
+    }
+
+    /**
+     * {@code RuleId.MOB_BG_010}/{@code MOB_BG_060} (M7.3, Decision 6): the bracketed battle-stub
+     * event sequence for {@code attacker}'s Mobilize order on {@code planet}, or an empty list if
+     * Move Units never left him coexisting with another player anywhere on it.
+     */
+    private static List<Event> battleStubEvents(GameState state, OrderId order, PlayerId attacker, PlanetId planet) {
+        Optional<Integer> engaged = ConstructionQuery.enemyEngagementArea(state, attacker, planet);
+        if (engaged.isEmpty()) {
+            return List.of();
+        }
+        int areaIndex = engaged.get();
+        PlayerId defender = ConstructionQuery.otherControllerInArea(state, attacker, planet, areaIndex).orElseThrow();
+
+        List<Event> events = new ArrayList<>();
+        events.add(new Event.BattleStarted(order, planet, areaIndex, attacker, defender));
+        for (Unit unit : state.units().values()) {
+            if (unit.controller().equals(defender) && unit.planet().equals(planet) && unit.areaIndex() == areaIndex) {
+                events.add(new Event.UnitDestroyed(defender, unit.id()));
+            }
+        }
+        for (Base base : state.bases().values()) {
+            if (base.id().owner().equals(defender) && base.planet().equals(planet) && base.areaIndex() == areaIndex) {
+                events.add(new Event.BaseDestroyed(defender, base.id()));
+            }
+        }
+        events.add(new Event.BattleStubResolved(planet, areaIndex, attacker, defender));
+        return events;
     }
 
     /** Rule evaluation's result for locating the open mobilize frame: the frame itself, or why there isn't one. */

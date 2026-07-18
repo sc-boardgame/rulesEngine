@@ -15,6 +15,7 @@ import engine.state.RouteEndpoint;
 import engine.state.RouteId;
 import engine.state.Unit;
 import engine.state.UnitId;
+import java.util.Optional;
 
 /**
  * Pure reads over {@link GameState} for {@code BLD-BG-080}…{@code 150}'s construction legality —
@@ -73,20 +74,67 @@ public final class ConstructionQuery {
     }
 
     /**
-     * {@code RuleId.CORE_BG_040}/{@code RuleId.UNIT_BG_010} (M7.1): the same raw count {@link
-     * #unitCountInArea} returns, minus one if {@code excluding} already sits in this exact area —
-     * what {@code MobilizeDecider.decideMoveUnit} checks a move's destination against, so a unit
-     * moving to the area it already occupies (a legal, if pointless, {@code CORE-BG-040} move)
-     * isn't double-counted against its own prior presence.
+     * {@code RuleId.CORE_BG_040}/{@code RuleId.UNIT_BG_010}/{@code RuleId.MOB_BG_090} (M7.1,
+     * controller-filtered since M7.3): {@code player}'s own unit count in this exact area, minus
+     * one if {@code excluding} is one of them — what {@code MobilizeDecider}'s shared {@code
+     * decideDestination} checks a move's destination against, so a unit moving to the area it
+     * already occupies (a legal, if pointless, {@code CORE-BG-040} move) isn't double-counted
+     * against its own prior presence. Filtering by controller is a no-op for a friendly-or-empty
+     * destination (never a mix of controllers, {@code CORE-BG-030}) but is required for {@code
+     * MOB-BG-090}'s attacker-limit check, which must exclude the defender's own units already
+     * present in an enemy area (docs/plans/m7-mobilize-plan.md's Decision 5) — one shared query covers
+     * both cases.
      */
-    public static int unitCountInAreaExcluding(GameState state, PlanetId planet, int areaIndex, UnitId excluding) {
+    public static int ownUnitCountInAreaExcluding(
+            GameState state, PlayerId player, PlanetId planet, int areaIndex, UnitId excluding) {
         int count = 0;
         for (Unit unit : state.units().values()) {
-            if (unit.planet().equals(planet) && unit.areaIndex() == areaIndex && !unit.id().equals(excluding)) {
+            if (unit.controller().equals(player) && unit.planet().equals(planet) && unit.areaIndex() == areaIndex
+                    && !unit.id().equals(excluding)) {
                 count++;
             }
         }
         return count;
+    }
+
+    /**
+     * {@code RuleId.MOB_BG_060}, Decision 4 (docs/plans/m7-mobilize-plan.md): the area index on {@code
+     * planet} where {@code player}'s own units currently coexist with some other player's units or
+     * base, if any — derived, not stored. Outside an in-progress Mobilize order an area never holds
+     * two different controllers at once ({@code RuleId.CORE_BG_030}; a battle always resolves
+     * before play continues), so this is exactly "has {@code player} already entered an enemy area
+     * this order." At most one such area can ever exist, since {@code MOB-BG-060} refuses a second
+     * one on the way in — {@code MobilizeDecider} relies on that invariant rather than re-deriving it.
+     */
+    public static Optional<Integer> enemyEngagementArea(GameState state, PlayerId player, PlanetId planet) {
+        for (Unit unit : state.units().values()) {
+            if (unit.controller().equals(player) && unit.planet().equals(planet)
+                    && isEnemyArea(state, player, planet, unit.areaIndex())) {
+                return Optional.of(unit.areaIndex());
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * {@code RuleId.CORE_BG_030}/{@code RuleId.MOB_BG_060}: the single other player controlling any
+     * unit or base in this exact area, if one exists — an area never holds more than two
+     * controllers at once, so this is well-defined whenever {@link #isEnemyArea} is true for
+     * {@code player}.
+     */
+    public static Optional<PlayerId> otherControllerInArea(
+            GameState state, PlayerId player, PlanetId planet, int areaIndex) {
+        for (Unit unit : state.units().values()) {
+            if (unit.planet().equals(planet) && unit.areaIndex() == areaIndex && !unit.controller().equals(player)) {
+                return Optional.of(unit.controller());
+            }
+        }
+        for (Base base : state.bases().values()) {
+            if (base.planet().equals(planet) && base.areaIndex() == areaIndex && !base.id().owner().equals(player)) {
+                return Optional.of(base.id().owner());
+            }
+        }
+        return Optional.empty();
     }
 
     /**

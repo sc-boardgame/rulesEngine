@@ -203,6 +203,37 @@ class EventRedactorTest {
         assertEquals(expected, forOwner);
     }
 
+    /** {@code RuleId.MOB_BG_010}/{@code MOB_BG_060} (M7.3): a battle beginning is always public. */
+    @Test
+    void battleStartedIsFullyVisibleToEveryViewer() {
+        Event.BattleStarted started = new Event.BattleStarted(
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0), GameStateFixtures.PRIDEWATER,
+                0, GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR);
+
+        RedactedEvent forNonOwner = EventRedactor.redact(started, GameStateFixtures.RAYNOR);
+        RedactedEvent forOwner = EventRedactor.redact(started, GameStateFixtures.KERRIGAN);
+
+        RedactedEvent.BattleStarted expected = new RedactedEvent.BattleStarted(
+                GameStateFixtures.PRIDEWATER, 0, GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR);
+        assertEquals(expected, forNonOwner);
+        assertEquals(expected, forOwner);
+    }
+
+    /** {@code RuleId.MOB_BG_010} (M7.3): the battle-frame stub's resolution is always public too. */
+    @Test
+    void battleStubResolvedIsFullyVisibleToEveryViewer() {
+        Event.BattleStubResolved resolved = new Event.BattleStubResolved(
+                GameStateFixtures.PRIDEWATER, 0, GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR);
+
+        RedactedEvent forNonOwner = EventRedactor.redact(resolved, GameStateFixtures.RAYNOR);
+        RedactedEvent forOwner = EventRedactor.redact(resolved, GameStateFixtures.KERRIGAN);
+
+        RedactedEvent.BattleStubResolved expected = new RedactedEvent.BattleStubResolved(
+                GameStateFixtures.PRIDEWATER, 0, GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR);
+        assertEquals(expected, forNonOwner);
+        assertEquals(expected, forOwner);
+    }
+
     /** {@code RuleId.UNIT_BG_070}: voluntarily destroying a unit is a physical act, visible to every viewer. */
     @Test
     void unitDestroyedIsFullyVisibleToEveryViewer() {

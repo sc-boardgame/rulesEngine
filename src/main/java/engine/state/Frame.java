@@ -9,8 +9,10 @@ import org.pcollections.TreePVector;
 
 /**
  * The flow machine's continuation (docs/architecture.md §5): {@code Flow.stack()}'s head is the frame
- * currently being resolved. {@code RegroupingFrame}, {@code BattleFrame}, {@code SkirmishFrame}
- * arrive with the milestones that need them (M5/M8).
+ * currently being resolved. {@code RegroupingFrame} arrived with M5; {@code BattleFrame} arrives
+ * with M7.3 (docs/plans/m7-mobilize-plan.md's Finding 7), deliberately minimal and pushed/popped
+ * within a single {@code Command.PassMobilizeStep} rather than left genuinely open — M8's
+ * {@code SkirmishFrame} and its own milestone are expected to substantially reshape it.
  */
 public sealed interface Frame extends Serializable {
 
@@ -204,6 +206,21 @@ public sealed interface Frame extends Serializable {
      * ExecutionFrame.current} is always read off the stack rather than duplicated here.
      */
     record MobilizeFrame(OrderId order, PlanetId planet) implements Frame {
+    }
+
+    /**
+     * {@code MOB-BG-010}'s "if the movement ends with units in an area containing enemy units, a
+     * battle ensues" (M7.3, docs/plans/m7-mobilize-plan.md's Finding 7/Decision 6): pushed above the open
+     * {@code Frame.MobilizeFrame} by {@code Event.BattleStarted} the instant {@code
+     * Command.PassMobilizeStep} finds {@code attacker}'s units coexisting with {@code defender}'s
+     * in {@code areaIndex} of {@code planet}, and popped again by {@code Event.BattleStubResolved}
+     * within that same {@code decide} call, once the placeholder outcome (Decision 6: the attacker
+     * automatically wins, the defender's units/base in that area are destroyed) has been emitted —
+     * never left genuinely open across commands, unlike every other frame in this file. Deliberately
+     * minimal: no step cursor, no skirmish sub-state. M8 is expected to reshape this substantially
+     * (and delete the M7.3 stub resolution wholesale) once real combat replaces the placeholder.
+     */
+    record BattleFrame(PlayerId attacker, PlayerId defender, PlanetId planet, int areaIndex) implements Frame {
     }
 
     /**

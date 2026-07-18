@@ -334,4 +334,20 @@ public sealed interface RedactedEvent {
      */
     record UnitMoved(UnitId unit, PlanetId planet, int areaIndex) implements RedactedEvent {
     }
+
+    /**
+     * {@code MOB-BG-010}/{@code MOB-BG-060} (M7.3): a battle beginning in {@code areaIndex} of
+     * {@code planet} between {@code attacker} and {@code defender} is always public.
+     */
+    record BattleStarted(PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender)
+            implements RedactedEvent {
+    }
+
+    /**
+     * {@code MOB-BG-010} (M7.3): the battle-frame stub's resolution — same visibility as {@link
+     * BattleStarted}.
+     */
+    record BattleStubResolved(PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender)
+            implements RedactedEvent {
+    }
 }

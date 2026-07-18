@@ -110,10 +110,11 @@ public sealed interface Command {
      * {@code RuleId.MOB_BG_030}/{@code RuleId.CORE_BG_040} (M7.1): {@code player} moves his own
      * {@code unit}, currently somewhere on the open {@code Frame.MobilizeFrame}'s active planet, to
      * {@code destAreaIndex} of that same planet — legal only while a {@code Frame.MobilizeFrame} for
-     * exactly this {@code order} is open for {@code player}, and only into a friendly-or-empty area
-     * within {@code RuleId.UNIT_BG_010}'s per-area unit limit this sub-milestone (M7.2 adds
-     * transporting in from an adjacent planet as the other way a unit may join Move Units; M7.3
-     * adds the one-enemy-area exception). One unit per command, mirroring {@code Command.BuildUnit}'s
+     * exactly this {@code order} is open for {@code player}, into a friendly-or-empty area within
+     * {@code RuleId.UNIT_BG_010}'s per-area unit limit, or into the one enemy area this order has
+     * entered so far ({@code RuleId.MOB_BG_060}/{@code MOB_BG_090}, M7.3), up to that area's limit
+     * plus two. (M7.2 adds transporting in from an adjacent planet as the other way a unit may join
+     * Move Units.) One unit per command, mirroring {@code Command.BuildUnit}'s
      * one-at-a-time granularity — moving several means issuing this command several times while
      * {@code Frame.MobilizeFrame} stays open. Every numeric legality check is evaluated immediately
      * against the live board, not deferred to {@code PassMobilizeStep} (docs/plans/m7-mobilize-plan.md's
@@ -135,9 +136,9 @@ public sealed interface Command {
      * is never a member of {@code GameState.units()} and so can never be named as a mover here);
      * {@code player} must have a friendly transport already on {@code route} ({@code
      * RuleId.MOB_BG_070}: one transport carries any number of units); and {@code destAreaIndex}
-     * must be a friendly-or-empty area within {@code RuleId.UNIT_BG_010}'s per-area unit limit this
-     * sub-milestone, exactly like {@code Command.MoveUnit}'s own destination check (M7.3 adds the
-     * enemy-area exception to both commands alike). {@code RuleId.MOB_BG_050} ("units may never
+     * is subject to the same destination legality {@code Command.MoveUnit} checks: friendly-or-empty
+     * within {@code RuleId.UNIT_BG_010}'s limit, or the order's one enemy area up to its limit plus
+     * two ({@code RuleId.MOB_BG_060}/{@code MOB_BG_090}, M7.3). {@code RuleId.MOB_BG_050} ("units may never
      * leave the active planet") and {@code RuleId.MOB_BG_100}/{@code RuleId.MOB_BG_110}/{@code
      * RuleId.MOB_BG_120} (a z-axis route is adjacency-equivalent to a normal one, regardless of
      * which end a transport sits on or what its arrow color is) hold by construction — there is no
@@ -157,10 +158,11 @@ public sealed interface Command {
      * any {@code Command.MoveUnit} was ever issued this order ({@code MOB-BG-010}'s move being
      * optional, mirroring {@code Command.PassBuildStep}'s own do-nothing case). Move Units is a
      * Mobilize order's only interactive sub-step (unlike Build's fixed three), so this always
-     * closes the order out: at M7.1, before any enemy-area entry is reachable, this falls straight
-     * into the ordinary {@code Event.OrderReturned}/turn-advance tail every other order-resolving
-     * command shares; M7.3 adds the branch that instead pushes {@code Frame.BattleFrame} first, when
-     * Move Units left this player's units coexisting with an enemy's in some area of the planet.
+     * closes the order out: if Move Units left this player's units coexisting with an enemy's in
+     * some area of the planet, this pushes and immediately resolves {@code Frame.BattleFrame}
+     * first (M7.3, {@code RuleId.MOB_BG_010}/{@code MOB_BG_060}); otherwise it falls straight into
+     * the ordinary {@code Event.OrderReturned}/turn-advance tail every other order-resolving
+     * command shares.
      */
     record PassMobilizeStep(PlayerId player, OrderId order) implements Command {
     }

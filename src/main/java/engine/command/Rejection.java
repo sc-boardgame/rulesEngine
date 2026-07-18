@@ -400,4 +400,14 @@ public sealed interface Rejection {
      */
     record NoFriendlyTransportOnRoute(RouteId route, RuleId rule) implements Rejection {
     }
+
+    /**
+     * {@code Command.MoveUnit}/{@code Command.TransportUnit} (M7.3) named an enemy {@code
+     * areaIndex} of {@code planet} that is not the one enemy area {@code player} has already
+     * entered this Mobilize order ({@code RuleId.MOB_BG_060}: a Mobilize order may start at most
+     * one battle). The first enemy area entered this order is always legal (subject to {@code
+     * RuleId.MOB_BG_090}'s own limit); only a second, different one is refused.
+     */
+    record SecondEnemyAreaThisOrder(PlanetId planet, int areaIndex, RuleId rule) implements Rejection {
+    }
 }

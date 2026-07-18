@@ -70,7 +70,10 @@ import org.pcollections.TreePVector;
  * {@code player}, emptied out for every other viewer. Nor does M7.1's {@code
  * MobilizationStarted}/{@code UnitMoved} — committing to a Mobilize order and a unit's new
  * location are both open, physical acts at the table, the same treatment {@code BuildingStarted}/
- * M4.6's destroy events already get.
+ * M4.6's destroy events already get. Nor does M7.3's {@code BattleStarted}/{@code
+ * BattleStubResolved} — a battle beginning and its (placeholder) outcome are just as open and
+ * physically visible as every other board event above; the destruction events it brackets already
+ * reuse M4.6's own fully-public redaction verbatim.
  */
 public final class EventRedactor {
 
@@ -173,6 +176,10 @@ public final class EventRedactor {
             case Event.MobilizationStarted started -> new RedactedEvent.MobilizationStarted(
                     started.order().owner(), started.planet());
             case Event.UnitMoved moved -> new RedactedEvent.UnitMoved(moved.unit(), moved.planet(), moved.areaIndex());
+            case Event.BattleStarted started -> new RedactedEvent.BattleStarted(
+                    started.planet(), started.areaIndex(), started.attacker(), started.defender());
+            case Event.BattleStubResolved resolved -> new RedactedEvent.BattleStubResolved(
+                    resolved.planet(), resolved.areaIndex(), resolved.attacker(), resolved.defender());
         };
     }
 }

@@ -286,6 +286,101 @@ class EngineTest {
     }
 
     /**
+     * {@code RuleId.MOB_BG_060}/{@code RuleId.MOB_BG_090} (M7.3): once an enemy area exists on the
+     * open {@code Frame.MobilizeFrame}'s active planet, {@code Command.MoveUnit} into it is offered
+     * too — proving {@link LegalCommandGenerator}'s existing area cross-product (which always tries
+     * every area, per its own Javadoc) now includes a destination {@code decide} used to refuse
+     * before M7.3.
+     */
+    @Test
+    void legalCommandsOffersMoveUnitIntoAnEnemyArea() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0);
+        UnitId zergling = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+        Player kerriganPlayer = new Player(
+                GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+        Player raynorPlayer = new Player(
+                GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .player(kerriganPlayer)
+                .player(raynorPlayer)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .unit(zergling, GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .unit(marine, GameStateFixtures.RAYNOR, GameStateFixtures.PRIDEWATER, 1)
+                .stack(
+                        new Frame.MobilizeFrame(order, GameStateFixtures.PRIDEWATER),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.PRIDEWATER)
+                .build();
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+
+        assertTrue(offered.contains(new Command.MoveUnit(GameStateFixtures.KERRIGAN, order, zergling, 1)),
+                "Kerrigan's zergling may move into Raynor's area, up to the limit plus two: " + offered);
+    }
+
+    /**
+     * {@code RuleId.MOB_BG_010}/{@code MOB_BG_060}, Decision 6 (docs/plans/m7-mobilize-plan.md): a
+     * golden replay through the {@link Engine} facade — moving into an enemy area, then closing
+     * Move Units — folds deterministically through {@code Event.BattleStarted}/{@code
+     * UnitDestroyed}/{@code BattleStubResolved} to a final state with the defender's unit gone and
+     * the attacker's own survivor relocated. Raynor keeps a base on Tarsonis so this stays a plain
+     * battle-stub replay, not also {@code RuleId.WIN_BG_080}'s Elimination Victory cascade.
+     */
+    @Test
+    void aMobilizeOrderThatEntersAnEnemyAreaResolvesTheBattleStubThroughTheEngineFacade() {
+        OrderId kerriganOrder = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0);
+        OrderId raynorOrder = new OrderId(GameStateFixtures.RAYNOR, OrderType.MOBILIZE, false, 0);
+        UnitId zergling = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+        Player kerriganPlayer = new Player(
+                GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+        Player raynorPlayer = new Player(
+                GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .player(kerriganPlayer)
+                .player(raynorPlayer)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .planet(GameStateFixtures.TARSONIS, 3)
+                .unit(zergling, GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .unit(marine, GameStateFixtures.RAYNOR, GameStateFixtures.PRIDEWATER, 1)
+                .base(new BaseId(GameStateFixtures.RAYNOR, 0), GameStateFixtures.TARSONIS, 0)
+                .stack(
+                        new Frame.MobilizeFrame(kerriganOrder, GameStateFixtures.PRIDEWATER),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(kerriganOrder)))
+                .order(kerriganOrder, GameStateFixtures.PRIDEWATER)
+                .order(raynorOrder, GameStateFixtures.TARSONIS)
+                .build();
+
+        GameState afterMove = reduced(engine.reduce(
+                state, new Command.MoveUnit(GameStateFixtures.KERRIGAN, kerriganOrder, zergling, 1)));
+        GameState afterPass = reduced(engine.reduce(
+                afterMove, new Command.PassMobilizeStep(GameStateFixtures.KERRIGAN, kerriganOrder)));
+
+        assertFalse(afterPass.units().containsKey(marine), "Raynor's marine is destroyed by the battle stub");
+        assertEquals(1, afterPass.units().get(zergling).areaIndex());
+        Frame.ExecutionFrame executionFrame =
+                assertInstanceOf(Frame.ExecutionFrame.class, afterPass.flow().stack().get(0));
+        assertEquals(GameStateFixtures.RAYNOR, executionFrame.current());
+    }
+
+    /**
      * {@code RuleId.EXEC_BG_030}: before anything is revealed, {@code RevealOrder} is the only
      * order-level command offered — {@code RuleId.UNIT_BG_070}'s voluntary destruction is still
      * offered alongside it, though, since destruction never depends on anything being revealed.
