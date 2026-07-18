@@ -1,0 +1,569 @@
+# M8 combat core plan — detailed record
+
+The battle engine: `BTL-BG-*`'s nine-step sequence, `CBT-BG-*`'s skirmish formation, and
+`GVF-BG-*`'s ground/flying targeting, driven end to end by real commands over real catalog data.
+
+This is the largest single milestone in the project and the one `docs/implementation-plan.md §4`
+names as the highest-risk. It is also the milestone where the M7.3 battle stub
+(`Event.BattleStubResolved`, `docs/plans/m7-mobilize-plan.md`'s Decision 6) is deleted wholesale
+and replaced by the real thing.
+
+---
+
+## Why M8 and M9 were re-split before planning started
+
+`docs/implementation-plan.md`'s original M8/M9 bullets contradicted each other and contradicted the
+real card data. Three specific defects, all found during this milestone's survey pass:
+
+1. **The same rules were claimed by both milestones.** M8's effect-system bullet claimed
+   `BTL-BG-160`…`190` (major/minor values, icon matching); M9's bullet independently claimed
+   `BTL-BG-170`/`180`. Only one milestone can own a rule.
+2. **M8's stated exit was unachievable as written.** It promised a battle resolved "using *plain*
+   combat cards (no keywords yet)". There is no such card. Every one of the 54 standard combat-card
+   designs in `docs/data/*_combat_cards.ods` carries major *and* minor attack/health values plus a
+   matching-unit icon list, and roughly half carry printed ability text. "Plain" describes nothing
+   in the real component set.
+3. **M8 could not do its own job without M9's data.** `BTL-BG-070` requires playing "one or two"
+   cards to a skirmish, where the second must be a reinforcement — so M8 structurally needs the
+   standard-vs-reinforcement distinction that M9's bullet claimed via `CBT-BG-110`…`130`.
+
+**The re-split, agreed before planning:** the seam is *structure vs. printed ability text*.
+
+- **M8 owns everything readable from the ODS columns** — card `type`, `major_attack`,
+  `major_health`, `minor_attack`, `minor_health`, `matching_units`, `matches_support_units` — plus
+  the whole nine-step driver, skirmish formation, targeting, outcomes and retreats. **M8 never
+  reads `cardText`.**
+- **M9 owns `cardText` and nothing else** — every `KEY-BG-*` keyword, ability timing
+  (`BTL-BG-210`), simultaneous-ability ordering (`BTL-BG-220`), start-of-battle abilities
+  (`BTL-BG-030`), and splash resolution (`BTL-BG-240`), each expressed as a typed `Ability` and
+  dispatched through the effect/hook system.
+
+That seam is mechanically checkable: **if M8 code touches `CardDef#cardText`, the split has been
+violated.**
+
+---
+
+## Confirmed scope boundary (base game only; Brood War ignored throughout)
+
+Every `-BW-` rule in the battle family is out of scope and stays out: `BTL-BW-035` (guard tokens),
+`BTL-BW-065` (Defensive module unit-switching), `BTL-BW-205` (Sacrifice, Collateral Damage, Mind
+Control timing), `KEY-BW-240`…`280`, `MOD-BW-110`…`140`. They land at M12 as a data/flag merge per
+the standing BG/BW convention — handlers written in M8 gate on `Ruleset` rather than assuming base
+game, but no BW branch is authored.
+
+**Also explicitly not in scope, though adjacent:**
+
+- `MOD-BG-040`/`050` (Air Support: Cloaking Detector, Anti-aircraft Defenses) are battle-affecting
+  but stay at **M10** as originally planned. Nothing in M8 or M9 can produce a module — a module
+  only exists once a Build order purchases one — so neither milestone can be blocked by them, and
+  by M10 the M9 hook API is proven, so all three Air Support abilities land as ordinary handlers
+  rather than as pressure on an unproven API. `MOD-BG-060` (Limited Orbital Defense) gates
+  transporting, which is M7 territory that already shipped without it.
+- `SPO-BG-070`/`080` (Special Mobilize: draw two extra Combat cards, +1 attack per skirmish) are
+  battle-affecting but belong to M10's special-order family. M8's card-draw count and attack
+  computation are written so these are additive later, not so that they are anticipated now.
+- `RCH-BG-*` technology purchase stays at M10. M9 authors the `Ability` values for Technology
+  cards, but nothing can acquire one until M10.
+
+---
+
+## Full base-game rule inventory (verbatim, BG only)
+
+### Combat basics (`CBT` prefix) — all of it is M8
+
+- **`CBT-BG-010`** A battle occurs when the active player moves units (via a Mobilize order) into
+  an area containing enemy units. The active player is the **attacker**; the player whose units are
+  attacked is the **defender**.
+- **`CBT-BG-020`** A battle consists of one or more **skirmishes**, each an individual engagement
+  resolved by the play of Combat cards.
+- **`CBT-BG-030`** A battle ends once all its skirmishes are resolved: if no defending units remain
+  in the area the attacker is victorious; if any defending units remain the defender is victorious
+  and the attacker must retreat surviving units.
+- **`CBT-BG-040`** To establish skirmishes, the attacker collects all units in the contested area
+  (both sides') and arranges them into skirmishes, each pairing one attacking unit against one
+  defending unit.
+- **`CBT-BG-050`** The attacker must make as many skirmishes as possible, so the number of
+  skirmishes equals the number of units on the smaller side (unless Assist applies — `KEY-BG-*`).
+- **`CBT-BG-060`** Units paired into a skirmish are **front-line units**; leftover units not
+  initially paired are **supporting units**.
+- **`CBT-BG-070`** Every unit in a battle must participate, as a front-line or a supporting unit.
+- **`CBT-BG-080`** A supporting unit adds its **support value** (Faction Sheet) to the friendly
+  front-line unit in the skirmish it is assigned to.
+- **`CBT-BG-090`** The controller of the supporting units chooses which skirmish each is assigned
+  to (even though the attacker sets the front-line pairings). Any skirmish; multiple supporting
+  units may share one.
+- **`CBT-BG-100`** Normally only one player has supporting units in a battle; the only exception is
+  Assist (`KEY-BG-*`).
+- **`CBT-BG-110`** A Combat deck contains two card types: standard and reinforcement.
+- **`CBT-BG-120`** Each player must play exactly one standard Combat card face-down to each
+  skirmish; it establishes the base combat value of that player's unit.
+- **`CBT-BG-130`** A reinforcement card may only be played together with a standard card in the
+  same skirmish; it may not be the sole card in a skirmish.
+
+### Resolving a battle (`BTL` prefix) — M8 owns all but four
+
+- **`BTL-BG-010`** Fixed nine-step sequence: (1) place order token in contested area, (2) use
+  "start of battle" abilities, (3) draw Combat cards, (4) attacker establishes skirmishes,
+  (5) assign supporting units, (6) place Combat cards, (7) resolve skirmishes, (8) resolve splash
+  damage, (9) resolve retreats.
+- **`BTL-BG-020`** Step 1: the attacker takes his Mobilize order token off the stack and places it
+  face-up in the contested area.
+- **`BTL-BG-030`** Step 2: "start of battle" abilities, attacker first then defender; each player
+  may use only **one** per battle. → **M9**
+- **`BTL-BG-040`** Step 3: the attacker draws three Combat cards, the defender draws one, into
+  their hands.
+- **`BTL-BG-050`** Step 4: the attacker arranges the front-line pairings.
+- **`BTL-BG-060`** Step 5: supporting units are assigned by their controller; if both players have
+  them, attacker assigns first, then defender. All units must participate.
+- **`BTL-BG-070`** Step 6: the attacker first plays one or two Combat cards face-down to each
+  skirmish, then the defender does the same. Two cards means one standard and one reinforcement.
+- **`BTL-BG-080`** A player may play a card directly from the top of his Combat deck (face-down,
+  unseen) instead of from his hand — only **one** card this way per skirmish, and no reinforcement
+  from hand may be added to a card played from the deck.
+- **`BTL-BG-090`** Reinforcement eligibility: when revealed alongside its standard card, if none of
+  the reinforcement's unit icons matches the skirmish's front-line unit, it is discarded without
+  effect.
+- **`BTL-BG-100`** Eligibility exception: a reinforcement bearing a specialty support icon remains
+  in effect if either a front-line **or** a supporting unit matches.
+- **`BTL-BG-110`** Once eligibility is confirmed, the ability remains in effect throughout the
+  skirmish regardless of the fate of the units involved.
+- **`BTL-BG-120`** Singleton reinforcement: a lone reinforcement played to a skirmish is discarded
+  and replaced by another card drawn from the top of the Combat deck; repeat until a standard
+  card is drawn.
+- **`BTL-BG-130`** Step 7: skirmishes are resolved one at a time; the attacker chooses which is
+  next.
+- **`BTL-BG-140`** Each skirmish resolves in three sub-steps: (a) reveal cards, (b) compare attack
+  and health values, (c) destroy units and discard cards.
+- **`BTL-BG-150`** Sub-step (a): both players simultaneously flip all cards in the skirmish face-up.
+- **`BTL-BG-160`** Sub-step (b): final attack and health are the sum of (1) major or minor printed
+  values, (2) that card's special-ability bonuses, (3) reinforcement bonuses, (4) combined support
+  strength of supporting units in the skirmish. *(M8 implements (1) and (4); M9 adds (2) and (3).)*
+- **`BTL-BG-170`** Use the **major** values if one of the card's unit icons matches the front-line
+  unit; otherwise the **minor** values.
+- **`BTL-BG-180`** A standard card's special ability applies only if one of its unit icons matches
+  the front-line unit. *(M8 computes the match; M9 consumes it.)*
+- **`BTL-BG-190`** The compare sub-step is the only point where icon-matching is checked; the
+  operative values and abilities then hold until end of skirmish, even if matching units die.
+- **`BTL-BG-200`** Sub-step (c): each player compares his final attack to the opponent's final
+  health; at or above, the opposing front-line unit is destroyed. (Targeting exceptions `GVF-BG-*`;
+  cloaking `KEY-BG-*`.)
+- **`BTL-BG-210`** A card whose effect specifies a timing (printed in italics) resolves at that
+  time instead of during sub-step (b). → **M9**
+- **`BTL-BG-220`** Simultaneous abilities: the attacker's resolve before the defender's; otherwise
+  clockwise from the first player; a player orders his own. → **M9**
+- **`BTL-BG-230`** Combat cards are discarded face-up beside their owner's Combat deck as used.
+  Exception: triggered splash cards are not discarded during the skirmish.
+- **`BTL-BG-240`** Step 8: apply casualties from triggered splash damage cards. → **M9**
+- **`BTL-BG-250`** Step 9: return all surviving units to the contested area, then determine the
+  outcome.
+- **`BTL-BG-260`** Outcome — attacker wins: all defenders destroyed and attackers solely occupy the
+  area (the defender loses the area's Resource card at Regrouping). If attacking units now exceed
+  the area's unit limit, the attacker retreats the excess (his choice).
+- **`BTL-BG-270`** Outcome — defender wins by survival: all attackers destroyed, one or more
+  defenders remain; no further effect.
+- **`BTL-BG-280`** Outcome — mutual destruction: every unit on both sides destroyed and the area is
+  empty; the defender has successfully defended.
+- **`BTL-BG-290`** Outcome — both sides survive: the attack failed and all surviving attackers must
+  retreat. Exception: if all remaining defenders have Assist, the attacker is victorious and the
+  defender retreats instead. *(The Assist exception is M9.)*
+- **`BTL-BG-300`** A retreating player moves all his surviving units to a **single** friendly or
+  empty area on the active planet, **or** to a single friendly or empty area on an adjacent planet
+  if he has a transport on the connecting navigation route.
+- **`BTL-BG-310`** Any unit that cannot retreat is destroyed — no eligible area, or the retreat
+  would exceed the destination's unit limit.
+- **`BTL-BG-320`** After retreats the battle is over; remove the order token from the contested
+  area and continue the Execution Phase.
+
+### Ground vs. flying (`GVF` prefix) — all of it is M8
+
+- **`GVF-BG-010`** Every unit is **ground** or **flying**.
+- **`GVF-BG-020`** Every unit has combat capabilities: a ground-attack icon means it can target
+  ground units; a flying-attack icon means it can target flying units. Both, either, or **neither**
+  are all legal.
+- **`GVF-BG-030`** Sufficient strength + capability to target the opposing front-line unit → that
+  unit is destroyed.
+- **`GVF-BG-040`** Sufficient strength, cannot target the opposing front-line unit, but can target
+  one of the opposing *supporting* units in the skirmish → one such supporting unit is destroyed
+  instead (its controller chooses which).
+- **`GVF-BG-050`** Sufficient strength but cannot target any opposing unit in the skirmish → no
+  opposing unit is destroyed.
+- **`GVF-BG-060`** A supporting unit adds its support value only if it is capable of targeting the
+  opposing front-line unit; otherwise its value is ignored, though it remains part of the skirmish.
+
+---
+
+## Codebase findings that drove the design
+
+### Finding 1 — unit combat stats do not exist anywhere in the repo
+
+`engine.catalog.UnitDef` is `(id, race, printedName, cost, componentCount)`. It carries **no**
+ground/flying type (`GVF-BG-010`), **no** target capabilities (`GVF-BG-020`), and **no** support
+value (`CBT-BG-080`). Its own Javadoc has said since M1 that "combat stats arrive with M7/M8".
+
+Critically, the data does not exist in `docs/data/` either — `factions.ods` carries only starting
+units, transports and workers. Every other milestone's real content came from user-supplied source
+material rather than being researched from memory (`docs/plans/m6-setup-galaxy-plan.md`'s
+Decision 2), and that convention holds here: **M8 is blocked on a user-supplied units file.** See
+Decision 1.
+
+### Finding 2 — combat card values were deliberately deferred, and the data is already on hand
+
+`CardDef.CombatCard` is `(id, printedName, cardText)`. `CatalogFixtures#factionDecks`' Javadoc says
+outright that content is "scoped to names, costs, deck-composition counts, and printed text …
+combat values (`CBT-BG-110`…`130`) stay out until M8/M9 wire up the effect/hook system that would
+read them."
+
+Unlike Finding 1, this is a pure schema gap: `docs/data/*_combat_cards.ods` and `*_tech_cards.ods`
+already carry every needed column. M8.1 ingests them. Two transcription hazards to handle:
+
+- **`matching_units` casing is inconsistent** in the source (`"Marine;ghost;firebat"`), and the
+  literal `"Any"`/`"any"` appears as a wildcard. Normalize to `UnitDefId` at transcription time,
+  with `Any` becoming an explicit wildcard variant rather than a magic id.
+- **Blank value columns are meaningful**, not missing: every `reinforcement` row has all four
+  attack/health cells empty, because a reinforcement card has no printed base values at all. The
+  schema must make that structurally impossible to confuse with a zero (Decision 4).
+
+### Finding 3 — the Protoss Archon has no `UnitDefId`
+
+`CatalogFixtures` defines seven Protoss units (Zealot, Dragoon, High Templar, Reaver, Scout,
+Arbiter, Carrier). The Archon is absent — yet Protoss combat cards #12–#15 name it in
+`matching_units`, and the `Summon Archon` technology exists to build them. The Zerg Guardian, the
+other tech-required unit, *is* defined. This is a genuine M6.10 gap, and M8's icon-matching tests
+would have an untestable hole without it. M8.1 adds `PROTOSS_ARCHON`.
+
+### Finding 4 — `docs/architecture.md` §5's commit/reveal primitive has two wrong consumers
+
+§5 states the reusable simultaneous commit/reveal frame is needed for three moments: Leadership
+selection (`LEAD-BW-020`), face-down combat-card placement (`BTL-BG-070`), and the Event-card play
+step (`REGR-BG-140`). Verified against `docs/rules.md`, **two of the three are not simultaneous**:
+
+- `BTL-BG-070` is explicitly **sequential**: "the attacker **first** plays one or two Combat cards
+  face-down to each skirmish, **then** the defender does the same." Its own trailing note makes the
+  asymmetry the point: *"Because the attacker plays his Combat cards first, the defender can see
+  whether the attacker used a reinforcement card (two cards) in a skirmish before committing his
+  own."* Modeling it as simultaneous would delete a real informational advantage the rules grant.
+- `REGR-BG-140` is simultaneous only in its *reading* step, which carries no decision: "players
+  simultaneously and secretly read the Event cards they drew this round. **Then, clockwise from the
+  first player**, each player may execute one." The decision is sequential, and M5.5 already
+  implemented it that way, correctly.
+- `LEAD-BW-020` is the genuine article — "each player chooses one and all are revealed and resolved
+  together" — and it is **Brood War, M12**.
+
+So the primitive has exactly one real consumer in the entire ruleset, four milestones out. M8
+builds none of it; §5 is corrected instead (Decision 7).
+
+### Finding 5 — `engine.catalog.Side` already means something else
+
+`Side` is `NORTH/EAST/SOUTH/WEST`, a planet's connector sides, referenced by
+`state.RouteEndpoint#side`. The battle's attacker/defender axis — which `docs/architecture.md` §5
+sketches as `awaiting: Side` — cannot reuse that name. M8 introduces `state.BattleSide`
+(`ATTACKER`/`DEFENDER`); §5's sketch is corrected alongside Finding 4's edit.
+
+### Finding 6 — `Player`'s card fields are already correctly shaped for combat
+
+`Player` holds `combatCardDrawPile` as an ordered `PVector<CardId>`, with `hand` and `discardPile`
+as `PSet<CardId>`. The ordered draw pile is exactly what `BTL-BG-080`'s "top of his Combat deck"
+needs, and `RCH-BG-080`'s reshuffle-on-exhaustion already has a home. No `Player` schema change is
+required by M8 — a card played face-down into a skirmish simply leaves `hand` and lives in the
+`BattleFrame`, which is the "explicit location change" model `docs/architecture.md` §6 prescribes
+for hidden→revealed transitions, and needs no `revealed` flag (§6 forbids one).
+
+### Finding 7 — the M7.3 stub is designed to be deleted, and says so
+
+`Frame.BattleFrame` is `(attacker, defender, planet, areaIndex)` with no step cursor and no
+skirmish state, pushed and popped inside a single `Command.PassMobilizeStep` call.
+`MobilizeDecider#decidePassMobilizeStep` emits `BattleStarted`, then `UnitDestroyed`/`BaseDestroyed`
+for everything the defender owns in the area, then `BattleStubResolved`. Both the frame's Javadoc
+and `docs/plans/m7-mobilize-plan.md`'s Decision 6 state M8 deletes this wholesale.
+
+`Event.BattleStarted` is reusable (its fields survive); `Event.BattleStubResolved` is deleted along
+with every test that asserts the placeholder outcome. `Event.UnitDestroyed`/`BaseDestroyed` are
+reused verbatim by real combat, exactly as M7.3's Finding 4 anticipated.
+
+### Finding 8 — the pairing space is factorial, and `legalCommands` must not enumerate it
+
+`CBT-BG-040`/`050` has the attacker pair N attacking units against M defending ones. With
+`MOB-BG-090`'s limit-plus-two allowance the attacker can field up to seven units, so a 7-vs-5
+battle has 2,520 distinct arrangements. `LegalCommandGenerator` enumerates full cross products
+elsewhere (`legalPlaceStartingForces`) but explicitly refuses to for large spaces — its own Javadoc
+contrasts its "small, fully enumerable space" against "M4.5's payment fields".
+
+A single bundled `ArrangeSkirmishes(List<Pairing>)` command would force that same carve-out
+precisely where the property tests are most valuable. Incremental pairing keeps each step's option
+count at O(N×M) ≤ 49 (Decision 5).
+
+---
+
+## Decisions locked in
+
+**1. Unit combat stats come from a user-supplied data file; M8 does not start without it.**
+`docs/data/units.csv` (or `.ods`), covering all base-game units — the 24 currently defined plus the
+missing Protoss Archon, 25 in total:
+
+```
+unit_id | type | ground_attack | flying_attack | support
+terran_marine         | ground | TRUE  | TRUE  | 1
+terran_science_vessel | flying | FALSE | FALSE | 2
+terran_siege_tank     | ground | TRUE  | FALSE | 3
+protoss_archon        | ground | TRUE  | TRUE  | ?
+zerg_guardian         | flying | TRUE  | FALSE | ?
+```
+
+`type` is `GVF-BG-010`'s ground/flying. `ground_attack`/`flying_attack` are `GVF-BG-020`'s *target*
+capabilities — what the unit can shoot at, **not** its own type — and both being `FALSE` is legal
+and expected (`GVF-BG-020` says so explicitly; the Science Vessel and Arbiter are the likely
+cases). `support` is `CBT-BG-080`'s Faction Sheet support value. Base game only; Brood War units
+wait for M12, matching how planets and cards were handled.
+
+**2. M8 never reads `CardDef#cardText`.** The M8/M9 seam is structure vs. printed ability text, and
+this is its mechanical test. M8 reads `type`, the four value columns, `matching_units` and
+`matches_support_units`; `cardText` stays inert data until M9.
+
+**3. All mid-battle state lives inside `Frame.BattleFrame`.** Not in a `GameState.skirmishes`
+id-keyed map. The decisive argument is `docs/architecture.md` §4 principle 2: *"Ids are
+pre-existing and catalog-bound, never minted… No monotonic counter mints a new id at runtime."* A
+skirmish is created and destroyed within one battle and has no printed physical component, so a
+`SkirmishId` map would have to mint ids at runtime and violate that principle. Battle state's
+lifetime is exactly the frame's lifetime, `BuildFrame` already sets the precedent of a frame
+holding per-order tallies, and frames are `Serializable`, so save/resume mid-skirmish still works —
+the property §5 explicitly claims for this design. Skirmishes are addressed positionally by their
+index in the frame's `PVector`.
+
+**4. A skirmish's card slots are typed, so a reinforcement can never masquerade as a standard.**
+`CardDef.CombatCard` gains a sealed split rather than a nullable-value record, so
+`CBT-BG-120`/`130`'s "exactly one standard, optionally one reinforcement" is enforced by the type
+system instead of by a runtime check, and Finding 2's empty value columns become structurally
+unrepresentable rather than zero-valued.
+
+**5. Skirmish arrangement is incremental and fully revisable.** `Command.PairSkirmish` and
+`Command.UnpairSkirmish` may be issued in any order while step 4 is open, and
+`Command.ConfirmArrangement` closes it — rejected unless `CBT-BG-050`'s "as many skirmishes as
+possible" is satisfied. This keeps `legalCommands` bounded (Finding 8) while preserving the
+atomicity of the attacker's decision: nothing is committed until he confirms, so he may pair,
+inspect, unpair and re-pair freely. Support assignment takes the same shape
+(`AssignSupport`/`UnassignSupport`/`ConfirmSupport`).
+
+**6. `BattleStep` carries all nine of `BTL-BG-010`'s steps; steps 2 and 8 auto-skip in M8.** Both
+are pure M9 content, but omitting them would mean `BTL-BG-010` — the rule that *defines* the
+sequence — could not honestly be marked covered, and M9 would have to reshape the enum and every
+test referencing it. M8 advances through them emitting only the step-advance event, offering no
+legal commands. This is the project's established "skeleton before content" split (M4.4→M4.5 for
+Build sub-steps; M6.2's content-free `SetupFrame`).
+
+**7. `docs/architecture.md` §5 is corrected; the commit/reveal primitive moves to M12.** Per
+Finding 4: §5's paragraph is rewritten to record that `BTL-BG-070` is sequential face-down,
+`REGR-BG-140`'s execution is sequential clockwise, and `LEAD-BW-020` is the sole genuine consumer.
+The stale "commit/reveal" clause in §4 principle 3's id-earning test is dropped in the same edit,
+and §5's `awaiting: Side` sketch becomes `awaiting: BattleSide` per Finding 5.
+
+**8. The effect/hook system is *not* born at M8; it moves to M9.** The original plan's premise was
+that the effect system should be "driven by real needs" — but under the re-split those needs are
+now entirely M9's. M8's only hook-handler candidate would be the attack/health computation, which
+has exactly one caller; an API shaped by one artificial consumer is precisely the speculative
+generality the plan warns against. M8 implements `BTL-BG-160`/`170` as an ordinary `engine.rules`
+predicate. M9 extracts the hook API with ~20 real abilities in hand.
+`docs/implementation-plan.md`'s M8 heading and its "bet 3 is born at M8" note are edited to match.
+
+**9. `BTL-BG-080` and `BTL-BG-120` are both M8.** Neither reads ability text: `BTL-BG-080` is a
+card-placement *source*, and `BTL-BG-120` keys only on the standard/reinforcement type that
+Decision 4 already makes structural. `BTL-BG-120`'s redraw is an engine-driven cascade with no
+player input, matching `Decider.resolveObstruction`'s command-less pattern from M4.7.
+
+**10. M8's exit is a full round including a real battle, proven by golden replay.** Not a battle in
+isolation. The `BattleFrame`-pushed-above-`MobilizeFrame`-above-`ExecutionFrame` seam is exactly
+what the M7.3 stub was papering over, and frame-stack bugs hide precisely there. This mirrors
+M5.6's precedent — the sub-milestone where a full no-combat round first ran end to end.
+
+---
+
+## The seven sub-milestones
+
+### M8.1 — Catalog: unit combat stats, combat-card values, and the missing Archon
+
+**Goal:** every printed fact M8 needs, in the catalog, with no `decide`/`apply` logic anywhere. A
+pure data-and-schema pass, mirroring M6.1 (schema) and M6.10 (content) in one step because the
+source material is already in hand for cards and arriving for units.
+
+- Extend `UnitDef` with `UnitType type` (`GROUND`/`FLYING`, `GVF-BG-010`), `boolean
+  canTargetGround`/`canTargetFlying` (`GVF-BG-020`), and `int supportValue` (`CBT-BG-080`);
+  transcribe all 25 units from `docs/data/units.csv` (Decision 1).
+- Add `PROTOSS_ARCHON` to `CatalogFixtures` (Finding 3) with its cost, component count, and the
+  `Summon Archon` tech-required gate noted for M10.
+- Split `CardDef.CombatCard` into `CombatCard.Standard` (major/minor attack/health, matching-unit
+  icons) and `CombatCard.Reinforcement` (matching-unit icons, specialty-support flag) per
+  Decision 4. Introduce `UnitIconSet` with an explicit `Any` wildcard rather than a magic id
+  (Finding 2).
+- Transcribe all 54 combat-card designs and the standard/reinforcement type of every Technology
+  card from `docs/data/*.ods`. `cardText` stays exactly as it is — untouched, unread.
+- `CatalogExporter` gains the new fields so a future client sees them.
+
+**Exit:** `Catalog` answers "is this unit flying", "can it target flying", "what is its support
+value", "is this card standard or reinforcement", "what are its major values", "which unit icons
+does it bear" for every base-game unit and card. Serialization round-trips for every changed shape.
+No behavior change anywhere — the full existing suite passes untouched.
+
+### M8.2 — `BattleFrame` reshape, the nine-step skeleton, and steps 1–3
+
+**Goal:** delete the M7.3 stub and stand up the real frame, then implement the two steps that need
+no player input beyond starting the battle.
+
+- Delete `Event.BattleStubResolved`, `MobilizeDecider`'s placeholder outcome, and every test
+  asserting it (Finding 7).
+- Reshape `Frame.BattleFrame` per Decision 3: `(step, awaiting, order, planet, areaIndex, attacker,
+  defender, skirmishes, …)`. Add `state.BattleStep` (nine constants, Decision 6),
+  `state.BattleSide` (Finding 5), and the `Skirmish` record.
+- **Step 1** (`BTL-BG-020`): the Mobilize order token moves from its stack to the contested area.
+  `Event.OrderTokenPlacedInBattle`. This is a real state change with a real consumer —
+  `BTL-BG-320` removes it — not a cosmetic reminder.
+- **Step 2**: auto-skip (`Event.BattleStepAdvanced` only). M9 fills it.
+- **Step 3** (`BTL-BG-040`): attacker draws three, defender draws one. Reuses `RCH-BG-080`'s
+  reshuffle-on-exhaustion. `Event.CombatCardsDrawn`, redacted per-player by the view projector.
+- A temporary short-circuit ends the battle after step 3 so the flow stays observable, explicitly
+  marked for deletion in M8.6 — the same technique M7.3 used, and deleted the same way.
+
+**Exit:** entering an enemy area pushes a real nine-step `BattleFrame`, the order token relocates,
+both players' hands grow by the right amounts from the right decks, and the battle terminates
+through the documented short-circuit.
+
+### M8.3 — Steps 4–5: skirmish formation and support assignment
+
+**Goal:** `CBT-BG-040`…`100`'s structure — the part of combat with no cards in it at all.
+
+- **Step 4** (`BTL-BG-050`, `CBT-BG-040`/`050`/`060`): `Command.PairSkirmish`,
+  `Command.UnpairSkirmish`, `Command.ConfirmArrangement` (Decision 5). `ConfirmArrangement` is
+  rejected unless the number of skirmishes equals the smaller side's unit count (`CBT-BG-050`).
+  Only the attacker acts; `awaiting` is `ATTACKER` throughout.
+- **Step 5** (`BTL-BG-060`, `CBT-BG-080`/`090`/`100`): `Command.AssignSupport`,
+  `UnassignSupport`, `ConfirmSupport`. `awaiting` runs attacker-then-defender. `CBT-BG-070`'s
+  "every unit must participate" is the confirm gate: no unassigned leftovers.
+- `CBT-BG-100`'s "normally only one player has supporting units" is an observation, not a
+  constraint — its only exception is Assist (M9), so M8 enforces nothing here and cites it as
+  vacuously satisfied.
+- New `BattleQuery` in `engine.query`: unpaired units per side, unassigned supporting units, whether
+  an arrangement is complete.
+
+**Exit:** an attacker can freely pair, unpair, re-pair and confirm; both players assign support in
+the right order; every unit in the contested area ends up either front-line or supporting.
+
+### M8.4 — Step 6: face-down card placement
+
+**Goal:** `BTL-BG-070`/`080`/`120` and `CBT-BG-110`…`130` — cards enter skirmishes, and nobody can
+see them.
+
+- `Command.PlaceCombatCards(skirmishIndex, standard, Optional<reinforcement>)` from hand;
+  `Command.PlaceCombatCardFromDeck(skirmishIndex)` for `BTL-BG-080`. Both are per-skirmish;
+  `awaiting` runs attacker-fully-then-defender-fully per `BTL-BG-070` (Finding 4 — sequential, not
+  simultaneous).
+- `BTL-BG-080`'s two restrictions: at most one deck-played card per skirmish, and no hand
+  reinforcement may accompany a deck-played card.
+- `BTL-BG-120`'s singleton-reinforcement cascade: a deck draw yielding a lone reinforcement
+  discards and redraws until a standard appears — engine-driven, no command, per Decision 9.
+- **View redaction** (`docs/architecture.md` §6): a placed card is visible to its owner and opaque
+  to everyone else until `BTL-BG-150` reveals it. No `revealed` flag — visibility is computed by
+  comparing viewer to owner at projection time. `PlayerView` and `EventRedactor` both need this,
+  the same pairing M6.8's hand-redaction fix established.
+
+**Exit:** both players fill every skirmish with a legal card set, from hand or deck; an opponent's
+`viewFor` shows counts and backs only; the singleton cascade resolves without player input.
+
+### M8.5 — Step 7: skirmish resolution, values, and targeting
+
+**Goal:** the arithmetic and the killing. The densest sub-milestone, and the one whose tests matter
+most.
+
+- `Command.ResolveSkirmish(skirmishIndex)` — `BTL-BG-130`'s "the attacker chooses which skirmish to
+  resolve next".
+- Sub-step (a), `BTL-BG-150`: reveal every card in the skirmish. `Event.SkirmishCardsRevealed`.
+- Sub-step (b), `BTL-BG-160`/`170`/`190`: final attack and health. M8 computes term (1) — major
+  values if a card icon matches the front-line unit, else minor (`BTL-BG-170`) — and term (4), the
+  support sum, gated by `GVF-BG-060` (a supporting unit contributes only if it can target the
+  opposing front-line unit). Terms (2) and (3) are M9's and evaluate to zero here.
+  `BTL-BG-180`'s icon match is *computed and carried on the event* for M9 to consume, but nothing
+  reads it yet. `BTL-BG-190`'s freeze is why the computed values live on the event rather than
+  being recomputed later.
+- Reinforcement eligibility, `BTL-BG-090`/`100`/`110`: icon matching against the front-line unit,
+  with `matches_support_units` (the specialty support icon) widening the check to supporting units
+  per `BTL-BG-100`. Purely structural — no ability text is read.
+- Sub-step (c), `BTL-BG-200` + `GVF-BG-030`/`040`/`050`: sufficient strength, then targeting.
+  `GVF-BG-040`'s "destroy a supporting unit instead" needs the *defending* controller's choice, so
+  it is a real command (`Command.ChooseSplashTarget`-style), not an automatic pick.
+- `BTL-BG-230`: cards discard to their owner's discard pile as used.
+
+**Exit:** every skirmish resolves with correct major/minor selection, correct support totals under
+`GVF-BG-060`, and correct destruction under all three `GVF-BG-030`/`040`/`050` branches.
+
+### M8.6 — Steps 8–9: outcomes, retreats, and closing the battle
+
+**Goal:** the battle ends and control returns to the Execution Phase. Deletes M8.2's short-circuit.
+
+- **Step 8**: auto-skip (`BTL-BG-240` is M9's splash resolution).
+- **Step 9** (`BTL-BG-250`): survivors return to the contested area; the outcome is classified.
+- The four outcomes, `BTL-BG-260`…`290`: attacker wins (plus the excess-units-over-limit retreat),
+  defender wins by survival, mutual destruction, both sides survive (attacker retreats).
+  `BTL-BG-290`'s all-Assist exception is M9's and is cited as unreachable in M8.
+  **Classification happens in `decide` and rides on the event** — `apply` may not judge an outcome
+  (`CLAUDE.md`'s non-negotiable #5).
+- Retreats, `BTL-BG-300`/`310`: `Command.Retreat(destination)` to a single friendly or empty area
+  on the active planet, or across a transport to an adjacent planet — reusing
+  `ConstructionQuery.routeConnectsToPlanet`/`hasOwnTransportOnRoute` verbatim, exactly as M7.2 did.
+  `BTL-BG-310` destroys anything that cannot retreat: no eligible area, or the destination's unit
+  limit would be exceeded.
+- `BTL-BG-320`: the order token leaves the contested area, the `BattleFrame` pops, and the
+  underlying `MobilizeFrame` resumes its ordinary turn-advance tail.
+
+**Exit:** all four outcomes reachable and correct; retreats work within and across planets; a
+resolved battle pops cleanly back into the Execution Phase and the order returns normally.
+
+### M8.7 — Integration, property tests, golden replay, and doc corrections
+
+**Goal:** M8's real exit criterion (Decision 10), plus the documentation debt this milestone
+uncovered.
+
+- **Golden replay:** a full round — `GameState.newGame` bootstrap, Planning, Execution including a
+  real resolved battle, Regrouping — folded from a recorded command log to a known final state.
+- **`legalCommands` property tests** across every battle step: every offered command is accepted,
+  every accepted command was offered, and state stays serializable-and-reloadable after each.
+- **Multi-battle round:** two different players each resolve a battle in the same round, proving
+  order-token handling (`BTL-BG-020`/`320`) and back-to-back `BattleFrame` lifecycles.
+- **Doc corrections:** `docs/architecture.md` §5's commit/reveal paragraph and §4 principle 3's
+  id-earning clause (Decision 7); §5's `awaiting: Side` → `BattleSide` (Finding 5);
+  `docs/implementation-plan.md`'s M8/M9 bullets and the "bet 3 born at M8" note (Decision 8).
+- `./gradlew ruleCoverage` confirms every M8-scoped rule ID has both an implementation and a test
+  citation.
+
+**Exit:** M8 is done.
+
+---
+
+## Suggested execution order
+
+M8.1 is a hard prerequisite for everything and is **blocked on the user-supplied units file**.
+M8.2 must precede M8.3–M8.6, which are strictly sequential (each step's state is the next step's
+input). M8.7 closes out.
+
+```
+M8.1  ──►  M8.2  ──►  M8.3  ──►  M8.4  ──►  M8.5  ──►  M8.6  ──►  M8.7
+(data)     (frame)    (form)     (cards)    (resolve)  (outcome)  (integrate)
+```
+
+The one parallelizable seam: M8.1's card-value transcription is independent of its unit-stat
+transcription, so if the units file is delayed, the card half can land first.
+
+---
+
+## Verification (applies to every sub-milestone when implemented)
+
+Per `CLAUDE.md`'s standing conventions:
+
+1. **Unit tests per rule ID** against `Decider.decide` — the completeness backbone. Every rule in
+   the inventory above gets at least one accept-path and one reject-path test.
+2. **`legalCommands` property tests** — every offered command accepted, every accepted command
+   offered, state serializable after each.
+3. **Golden replay** — recorded command log folds to a known final state.
+4. **`Applier.apply` fold tests** — given a state and an event, the exact expected next state,
+   independent of whether `decide` would ever produce that event.
+5. **Serialization round-trip** for every new state shape in the milestone that introduces it —
+   `BattleFrame`, `Skirmish`, `BattleStep`, `BattleSide`, and every changed `CardDef`/`UnitDef`.
+6. **BG/BW gating** — handlers consult `Ruleset`; no base-game assumption is hard-coded.
+7. **`./gradlew verify` clean**, with both success and failure paths of anything that gates
+   exercised (a test that should fail must actually fail).

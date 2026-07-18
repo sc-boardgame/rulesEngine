@@ -1,0 +1,455 @@
+# M9 combat cards & keywords plan — detailed record
+
+Every printed ability on every Combat and Technology card, expressed as typed data and dispatched
+through the effect/hook system — which is born here, not at M8.
+
+M8 built the nine-step battle driver and deliberately never read `CardDef#cardText`. M9 is the
+milestone that reads it. The seam is mechanical: **if M9 adds a keyword-specific `if` to the M8
+driver, the design has been violated.** Keywords are handlers, registered against named hook
+points; the driver stays keyword-blind.
+
+---
+
+## Why the effect system lands here rather than at M8
+
+`docs/implementation-plan.md` originally retired "bet 3" (the effect/hook system) at M8, on the
+stated reasoning that its API should be "shaped by real combat handlers instead of speculation".
+The M8/M9 re-split (see `docs/plans/m8-combat-core-plan.md`, "Why M8 and M9 were re-split") moved
+every ability to M9 — and with it, every real handler. M8's only remaining hook candidate was the
+attack/health computation, a single call site with a single implementation.
+
+So the original *reasoning* is what puts the system here: at M9 there are roughly 60 real ability
+instances across three races to shape the API against, including several that stress it hard. M8
+therefore implemented `BTL-BG-160`/`170` as an ordinary `engine.rules` predicate, and M9.1's first
+act is to route that predicate through the hook pipeline without changing its behavior.
+
+---
+
+## Confirmed scope boundary
+
+**In scope:** all `KEY-BG-*` keywords; `BTL-BG-030` (start-of-battle abilities), `BTL-BG-210`
+(ability timing), `BTL-BG-220` (simultaneous-ability ordering), `BTL-BG-240` (splash resolution);
+`BTL-BG-160` terms (2) and (3), which M8 left evaluating to zero; `BTL-BG-180`'s ability gating,
+whose icon match M8 already computes and carries on the event; `BTL-BG-290`'s all-Assist exception,
+which M8 cites as unreachable.
+
+**Card ability authoring in scope:** all 54 standard/reinforcement Combat-card designs **and** all
+Technology-card designs. A Technology card in a Combat deck *is* a Combat card (`RCH-BG-060`), and
+the Technology cards carry the hardest abilities in the game — `Stasis Field` nullifying both
+players' attack values, `Lockdown` and `Dark Swarm` stripping attack capabilities, `Spawn
+Broodling` forcing an opponent's choice, `Nuke` reaching into the splash step. Designing the
+`Ability` hierarchy against only the plain Combat cards would design it against the easy half of
+the data and guarantee reshaping later. Nothing can *purchase* a technology until M10, but every
+Technology ability is fully testable here from a fixture that seeds one into a Combat deck.
+
+**Out of scope:**
+
+- **All `-BW-` rules.** `KEY-BW-240`…`280` (Collateral Damage, Cloaking as a unit trait, Mind
+  Control, Recharge, Sacrifice), `BTL-BW-035`/`065`/`205`, `MOD-BW-*`. M12 per the standing BG/BW
+  convention. Handlers gate on `Ruleset`; no BW branch is authored.
+- **Technology *purchase*** (`RCH-BG-050`/`060`/`070`/`080`) — M10.
+- **`MOD-BG-040`/`050`** (Air Support: Cloaking Detector, Anti-aircraft Defenses) — M10, per M8's
+  own scope decision. They will land as three ordinary handlers on the hook points M9 establishes.
+- **`SPO-BG-070`/`080`** (Special Mobilize's extra card draws and +1 attack) — M10.
+- **Event-card effects** — their own milestone. See "The Event-card gap" below.
+
+---
+
+## The Event-card gap (a finding, and the new M10.5 milestone)
+
+`RegroupingDecider.java:355` states that Event-card effects "are content-free no-ops until the hook
+system, **M8+**". Reading every milestone M0–M13, **no milestone actually claims them.** All 39
+Event-card designs in `docs/data/event_cards.ods` carry real rules text with real mechanical
+effect: `Flawless Defense Plan` grants +2 health in each skirmish of a battle; `Retreat` cancels a
+battle outright before cards are drawn; `Scouting Party` grants free units; `Stalling Tactic`
+grants a conquest point; `Stellar Maelstrom` destroys transports on a route. M5.5 implemented
+`REGR-BG-140`'s *flow* correctly and left every card's content inert.
+
+This is a milestone-sized hole, agreed to become **its own milestone** rather than being folded
+into M9 or M10.
+
+**Placement, settled: it becomes `M10.5`, after M10.** The natural reading of "after M9" would slot
+it immediately after this milestone, but a dependency audit places it after M10
+(Research/technologies/modules/special orders) instead:
+
+- `Base Construction` — "immediately purchase one building or module at a discount" → needs M10's
+  purchase flow.
+- `Technological Advance` / `Technological Breakthrough` — "purchase/receive the technology of your
+  choice" → needs M10's `RCH-BG-050`/`060`.
+- `Unconventional Strategy` — "use each of your special orders each Planning Phase, no matter how
+  many R&D modules" → needs M10's `SPO-BG-*` and `MOD-BG-030`.
+
+Placing it after M10 means every Event card lands with its dependencies already present and none
+need stubbing.
+
+It is numbered **`M10.5`** rather than inserted as a new M11, so nothing downstream renumbers:
+persistence stays M11, Brood War M12, variants M13. A sequential insert would have rewritten 52
+references across 8 Java files and 4 *finished* plan docs (m4–m7), where changing "M12" to "M13"
+would edit a historical record rather than a forward plan. The project already uses fractional
+numbering throughout (M4.1…M6.10), and the `.5` is self-documenting: it marks a milestone added
+after the original plan was written.
+
+---
+
+## Full base-game rule inventory (verbatim, BG only)
+
+### Effects & abilities (`KEY` prefix)
+
+- **`KEY-BG-010`** A special ability granted to a unit by a Combat card lasts only until the end of
+  the current skirmish.
+- **`KEY-BG-020`** **Cloaking:** when a unit with cloaking would be destroyed in a skirmish, it is
+  not removed; instead, during the Destroy Units step, its controller may withdraw it — removing it
+  from the battle and moving it to a friendly or empty area on the active planet.
+- **`KEY-BG-030`** A withdrawing cloaked unit with no eligible area, or whose move would exceed the
+  destination's unit limit, is destroyed instead.
+- **`KEY-BG-040`** **Detector:** cancels the cloaking ability of enemy units in the same skirmish;
+  one front-line or supporting unit with detector suffices.
+- **`KEY-BG-050`** **Cancel:** a canceled card is sent to its owner's discard pile and its effects
+  are ignored.
+- **`KEY-BG-060`** Cancel abilities resolve before other abilities; if both players have them, the
+  attacker's resolve first.
+- **`KEY-BG-070`** **vs.:** a benefit preceding "vs." takes effect only if the opposing front-line
+  unit matches the description following it.
+- **`KEY-BG-080`** **Assist:** a unit with assist is always a supporting unit, never a front-line
+  unit, and is left out of the attacker's initial match-ups.
+- **`KEY-BG-090`** When assist units are present on both sides, both players assign supporting units
+  (attacker first, then defender).
+- **`KEY-BG-100`** Assist exception: if *all* of a player's units in a battle have assist, one is
+  chosen as the front-line unit; that battle then has only one skirmish.
+- **`KEY-BG-110`** **Gain:** a card instructing a player to gain attack and/or health adds that
+  amount to his total, sometimes conditional on his front-line unit's type.
+- **`KEY-BG-120`** **Return to your technology deck:** the card returns to its owner's Technology
+  deck after use instead of being discarded; it can be re-acquired later.
+- **`KEY-BG-130`** **Place in your play area:** such a Technology card is placed face-up when
+  purchased (not shuffled into the Combat deck) and triggers as specified.
+- **`KEY-BG-140`** **Splash damage:** not resolved during an individual skirmish; it accumulates
+  across all skirmishes and resolves at the end of the battle.
+- **`KEY-BG-150`** Splash is triggered when a side whose card bears the keyword destroys at least
+  one opposing unit during the Destroy Units step of a skirmish.
+- **`KEY-BG-160`** If an opposing unit is destroyed, *each* friendly card with the keyword in that
+  skirmish triggers (a standard and a reinforcement both bearing it both trigger).
+- **`KEY-BG-170`** Triggered splash cards are placed face-up near the battle to count them;
+  untriggered splash cards are discarded normally.
+- **`KEY-BG-180`** The keyword is always preceded by "ground", "flying", or "ground/flying",
+  restricting the destroyed unit's type.
+- **`KEY-BG-190`** Resolving splash: for each triggered card, the affected opponent must choose and
+  destroy one of his units that survived the battle, of the specified type. The attacker resolves
+  his first, then the defender.
+- **`KEY-BG-200`** A player must destroy as many units as possible, applying ground-restricted and
+  flying-restricted cards before ground/flying cards.
+- **`KEY-BG-210`** After a triggered splash card is resolved it goes to its owner's discard pile.
+- **`KEY-BG-220`** Destroying a cloaked unit still triggers splash even though the cloaked unit
+  withdraws; cloaking allows withdrawal during a skirmish, not during splash resolution.
+- **`KEY-BG-230`** **Specialty support icon:** found only on reinforcement cards; the ability may be
+  used if the portrayed unit is in the skirmish as either the front-line or a supporting unit.
+
+### Battle rules M8 deferred to M9
+
+- **`BTL-BG-030`** Step 2: "start of battle" abilities, attacker first then defender; each player
+  may use only **one** per battle even if several are available.
+- **`BTL-BG-160`** terms (2) and (3): bonuses from the standard card's special abilities, and
+  bonuses from any reinforcement card. *(M8 shipped terms (1) and (4).)*
+- **`BTL-BG-180`** A standard card's special ability applies only if one of its unit icons matches
+  the player's front-line unit; otherwise the ability is ignored. *(M8 computes the match and
+  carries it on the event; M9 consumes it.)*
+- **`BTL-BG-210`** A card whose effect specifies a timing (printed in italics) resolves at that time
+  instead of during sub-step (b).
+- **`BTL-BG-220`** Simultaneous abilities: the attacker's resolve before the defender's; otherwise
+  clockwise from the first player; a player orders his own.
+- **`BTL-BG-230`** *(exception clause only)* Triggered splash cards are not discarded during the
+  skirmish. *(M8 shipped the main clause.)*
+- **`BTL-BG-240`** Step 8: apply casualties from triggered splash damage cards.
+- **`BTL-BG-290`** *(exception clause only)* If all remaining defending units have Assist, the
+  attacker is victorious and the defender retreats instead.
+
+---
+
+## The hook-point catalogue, derived from the real card data
+
+This is the evidence base for the hook API, read off the 39 Event, 54 Combat and ~40 Technology
+card texts rather than guessed. Each hook point below is named by at least two real cards.
+
+| Hook point | Fires | Real consumers |
+|---|---|---|
+| `startOfBattle` | `BTL-BG-030`, step 2 | Consume, Observers, Scanner Sweep, Flawless Defense/Attack Plan, Retreat (event), Advanced Reconnaissance |
+| `cardPlayConstraints` | before step 6 | Parasite (opponent must play face-up), Advanced Reconnaissance (opponent plays first *and* face-up) |
+| `onCardsRevealed` / cancel | `BTL-BG-150`, before all other abilities (`KEY-BG-060`) | Hallucination, EMP Shockwave |
+| `modifyCapabilities` | before value computation | Lockdown, Dark Swarm (units lose ground/air attack capability mid-skirmish) |
+| `modifySupport` | before value computation | Ensnare (opposing support values reduced to 0) |
+| `computeValues` | `BTL-BG-160` sub-step (b) | the bulk of all cards; Stasis Field (sets both finals to 0) |
+| `grantKeyword` | during value computation | Burrow, Cloaking Field (Terran & Protoss), Psionic Storm, Plague, Ensnare, Parasite |
+| `endOfDestroyUnits` | `BTL-BG-210` timing | Scourge, Nuke, Spawn Broodling |
+| `onUnitDestroyed` | `KEY-BG-150`, splash trigger | every splash-bearing card |
+| `resolveEndOfBattle` | `BTL-BG-240`, step 8 | splash resolution; Nuke's extra casualties |
+| `onCardDiscarded` | `BTL-BG-230` | `KEY-BG-120` "return to your technology deck" (Increased Carrier/Reaver Capacity, Nuke) |
+| `afterMobilizeMove` | outside any battle | Recall ("after moving units during a Mobilize order") |
+
+**Two structural consequences.**
+
+1. **The effect system is not battle-only.** `Recall` fires during a Mobilize order with no battle
+   in sight, and several Event cards fire in Planning and Regrouping. The registry must not be
+   scoped to `BattleFrame`.
+2. **Value computation cannot be a flat sum.** `BTL-BG-160` reads as an additive sum of four terms,
+   but `Stasis Field` *sets* both players' final attack to 0 and `Ensnare` *zeroes* opposing
+   support. The pipeline needs ordered, layered modifiers — capability changes, then support
+   changes, then additive bonuses, then overrides — not `sum(terms)`. This is the single most
+   important thing M8's ordinary predicate must be refactored into at M9.1.
+
+---
+
+## Codebase findings that drove the design
+
+### Finding 1 — `cardText` is already captured verbatim and is the authoring source
+
+Every `CardDef` has carried `cardText` since M6.10 as deliberately inert data. M9 does not parse it
+— parsing English is neither deterministic nor testable. It is the **human authoring reference**:
+each card's typed `Ability` list is hand-written against its printed text, and the text stays in
+the record as the reviewable ground truth a test can be read against.
+
+### Finding 2 — `TechnologyOutcome` already models `KEY-BG-130`
+
+`TechnologyOutcome` is a sealed pair of `JoinsCombatDeck` and `PermanentPlayAreaEffect`, and the
+ODS `type` column already distinguishes `play_area` cards. So `KEY-BG-130`'s "place in your play
+area" is *modeled* but has no behavior. M9.5 gives the play-area cards their triggers; M10 gives
+them their purchase path.
+
+### Finding 3 — `KEY-BG-120` has no home in state yet
+
+"Return to your technology deck after use" applies to `Increased Carrier Capacity`, `Increased
+Reaver Capacity` and `Nuke`. `Player` has `combatCardDrawPile`, `hand` and `discardPile` — but the
+Technology deck is a catalog-derived pool, not a per-player mutable state field. M9.5 must
+establish where a returned card lives. This is the one genuine new state shape M9 needs.
+
+### Finding 4 — Assist reaches back into M8.3's formation code
+
+`KEY-BG-080` removes assist units from the attacker's match-up pool entirely; `KEY-BG-100` collapses
+an all-assist side to a single skirmish; `KEY-BG-090` makes both-sides support assignment (M8's
+`CBT-BG-100` "normally only one player" observation) actually reachable; `BTL-BG-290`'s exception
+inverts the outcome. No base-game *unit* has assist printed on its Faction Sheet — it arrives via
+card abilities — so M8's formation code is correct as shipped, and M9.6 extends it rather than
+correcting it. Sequencing Assist late (Decision 4) keeps that extension against a proven API.
+
+### Finding 5 — splash is the only cross-skirmish accumulator in the base game
+
+Everything else in `KEY-BG-*` is skirmish-local and dies at `KEY-BG-010`'s end-of-skirmish
+boundary. Splash alone accumulates into a battle-level collection (`KEY-BG-140`/`170`) and resolves
+at step 8. M8's `BattleFrame` already reserves a `triggeredSplash` collection for exactly this, so
+M9.7 fills a slot rather than reshaping the frame.
+
+---
+
+## Decisions locked in
+
+**1. Abilities are typed data, hand-authored, with no code escape hatch.** A sealed `Ability`
+hierarchy in `engine.catalog`, authored per card alongside the existing `cardText`. Every genuine
+one-off gets its own record variant — `Nuke`, `Scourge`, `Stasis Field`, `Spawn Broodling` included
+— rather than routing to a `CustomAbility(cardId)` handler. The deciding argument is
+`docs/architecture.md` §11: the catalog is exported to clients by `CatalogExporter`, and a Java
+handler object can never be exported, whereas typed data can. It also keeps the hierarchy
+exhaustively `switch`-able (so a new variant fails the build until every dispatcher handles it) and
+serializable. Cost: perhaps 6–10 extra records for cards appearing once or twice each. Accepted.
+
+**2. M9 authors Technology-card abilities; M10 makes them purchasable.** Per the scope boundary
+above — a Technology card in a Combat deck is a Combat card, the hardest abilities live there, and
+they are fully testable from a seeded fixture without any purchase flow.
+
+**3. The effect/hook registry is not scoped to battles.** `Recall` (`afterMobilizeMove`) and the
+Event cards prove the hook points span phases. The registry lives in `engine.effect` and is
+dispatched from wherever the relevant fact is decided, per `docs/architecture.md` §10's dependency
+direction (`reduce → effect`, `effect → state/catalog/query/rules`).
+
+**4. M9 is sequenced hook-system → skirmish-local keywords → Assist → Splash.** Build and prove the
+API on the local keywords first, then take the two structurally invasive families last, when the
+API is proven and the blast radius is understood. Assist precedes Splash because Assist changes
+formation (early in the battle) and Splash changes step 8 (late).
+
+**5. Hook dispatch runs through `decide`'s existing cascade loop.** Per `docs/architecture.md`
+§3.1: each hook reaction is one more automatically-implied fact, emitted as an event and folded
+through `Applier.apply` before checking what fires next. No new control-flow mechanism is invented,
+and `CLAUDE.md`'s non-negotiable #5 holds — every hook handler is rule evaluation and therefore
+lives in `decide`, never in `apply`.
+
+**6. Value computation becomes an ordered modifier pipeline, not a sum.** Per the hook catalogue's
+second structural consequence. The order is: capability modification → support modification →
+additive bonuses → absolute overrides. M9.1 refactors M8's flat predicate into this shape as its
+first act, with M8's tests unchanged and still passing — a behavior-preserving refactor that proves
+the pipeline before any keyword uses it.
+
+---
+
+## The eight sub-milestones
+
+### M9.1 — The `effect` package: hook registry, `Ability` hierarchy, and the value pipeline
+
+**Goal:** the system, with zero behavior change. The riskiest design work, done against no
+keywords, so a mistake is cheap to correct.
+
+- `engine.effect`: the hook registry and dispatch, keyed by the hook points in the catalogue above.
+- `engine.catalog.Ability`: the sealed hierarchy, initially with only the variants M9.2 needs.
+- Refactor M8's attack/health predicate into Decision 6's ordered pipeline. **M8's entire test suite
+  passes unchanged** — this is the acceptance criterion.
+- `KEY-BG-010`: an ability granted by a card lasts only to end of skirmish. Encoded as the pipeline's
+  lifetime boundary, so no handler can accidentally leak state across skirmishes.
+
+**Exit:** the hook system exists, dispatches, and computes exactly what M8 computed.
+
+### M9.2 — Value-modifying abilities (the bulk of the card set)
+
+**Goal:** `BTL-BG-160` terms (2) and (3), which M8 left at zero.
+
+- `KEY-BG-110` **Gain** (+N attack / +N health), `KEY-BG-070` **vs.** (conditional on the opposing
+  front-line unit's type), and `BTL-BG-180`'s ability gating (consuming the icon match M8 already
+  carries on the event).
+- Reinforcement bonuses (`BTL-BG-160` term 3), on top of M8's eligibility checks.
+- Base-relative conditions: `Bunker`, `Shield Battery`, `Sunken Colony` ("if you have a base in the
+  area of the battle").
+- Covers the large majority of all 54 Combat-card designs.
+
+**Exit:** every purely additive/conditional card computes its real values.
+
+### M9.3 — Cancel, timing, and simultaneous-ability ordering
+
+**Goal:** the resolution-order rules — the part most likely to produce subtle, order-dependent bugs,
+taken early while the API is still malleable.
+
+- `KEY-BG-050`/`060` **Cancel** (Hallucination, EMP Shockwave), resolving before all other abilities,
+  attacker's before defender's.
+- `BTL-BG-210` timing cards: an italic-timed effect resolves at its stated time, not sub-step (b).
+- `BTL-BG-220` simultaneous ordering: attacker before defender in battle; clockwise from the first
+  player otherwise; a player orders his own.
+- `endOfDestroyUnits` hook and its three consumers: Scourge, Nuke, Spawn Broodling.
+
+**Exit:** ordering is deterministic and rule-cited at every point two abilities could contend.
+
+### M9.4 — Cloaking, Detector, and the capability/support modifiers
+
+**Goal:** the abilities that change what units *are*, not what values they have.
+
+- `KEY-BG-020`/`030` **Cloaking** (withdraw instead of dying; destroyed if nowhere to go or the
+  destination is full) and `KEY-BG-040` **Detector** (cancels enemy cloaking in the skirmish).
+- `KEY-BG-230` **specialty support icon**, widening reinforcement eligibility to supporting units
+  (M8 already reads the `matches_support_units` column; M9 gives it its ability meaning).
+- Capability stripping: `Lockdown`, `Dark Swarm` — units lose ground/air attack capability, feeding
+  back into `GVF-BG-020`'s targeting mid-skirmish.
+- Support nullification: `Ensnare`; absolute override: `Stasis Field`. These prove Decision 6's
+  pipeline ordering end to end.
+
+**Exit:** targeting and support respond correctly to mid-skirmish capability changes; cloaked units
+withdraw or die per `KEY-BG-030`.
+
+### M9.5 — Start-of-battle abilities, play-area technologies, and card return
+
+**Goal:** `BTL-BG-030`'s step 2 — no longer auto-skipped — plus the two card-lifecycle keywords.
+
+- `BTL-BG-030`: `Command.UseStartOfBattleAbility`, attacker then defender, **one per player per
+  battle** even when several are available. Step 2 stops auto-skipping.
+- `KEY-BG-130` play-area technologies get their triggers: Consume, Observers, Parasite, Metabolic
+  Boost, Recall, Defense Matrix, Scanner Sweep, Guardian Aspect, Summon Archon, Cloaking Field
+  (Protoss).
+- `KEY-BG-120` "return to your technology deck after use" — resolving Finding 3's missing state
+  shape. Serialization round-trip for whatever shape lands.
+- `Recall`'s `afterMobilizeMove` hook, proving Decision 3's "not battle-only" claim with a real
+  non-battle consumer.
+
+**Exit:** step 2 is interactive and correctly limited to one ability per player; play-area cards
+trigger; returned cards are re-acquirable.
+
+### M9.6 — Assist
+
+**Goal:** `KEY-BG-080`/`090`/`100` plus `BTL-BG-290`'s exception — the first family that reaches
+back into M8's formation code (Finding 4).
+
+- `KEY-BG-080`: assist units are excluded from the attacker's match-up pool entirely, extending
+  M8.3's `CBT-BG-040`/`050` formation.
+- `KEY-BG-090`: both-sides support assignment becomes genuinely reachable, making M8's
+  vacuously-satisfied `CBT-BG-100` citation real.
+- `KEY-BG-100`: an all-assist side collapses to one front-line unit and one skirmish.
+- `BTL-BG-290` exception: all remaining defenders have assist → the attacker wins and the *defender*
+  retreats. Inverts M8.6's outcome classification.
+
+**Exit:** all four Assist rules hold, and M8's outcome classifier handles the inversion.
+
+### M9.7 — Splash damage
+
+**Goal:** `KEY-BG-140`…`220`, `BTL-BG-240`, `BTL-BG-230`'s exception — the only cross-skirmish
+accumulator in the base game (Finding 5). Step 8 stops auto-skipping.
+
+- Trigger and accumulation: `KEY-BG-150`/`160` (every splash-bearing card in a skirmish that
+  destroyed an opposing unit triggers), `KEY-BG-170` (triggered cards held aside, untriggered
+  discarded normally), `BTL-BG-230`'s exception.
+- `KEY-BG-180` type restriction (ground / flying / ground-or-flying), plus the per-card narrower
+  restrictions the real data carries ("can only destroy a Marine, Zealot, or Zergling").
+- `KEY-BG-190` resolution: the affected opponent chooses which of his surviving units to destroy —
+  a real command. Attacker resolves his first, then the defender.
+- `KEY-BG-200` "as many as possible", applying restricted cards before unrestricted ones — a
+  genuine constraint-ordering rule, not a preference.
+- `KEY-BG-220`: destroying a cloaked unit still triggers splash; cloaking does not save a unit at
+  splash time.
+- `Plague`'s override ("triggered regardless of whether you destroyed a unit") and `Nuke`'s
+  extra casualties, both landing on this step.
+
+**Exit:** splash accumulates across skirmishes and resolves correctly at step 8 under all
+restriction and ordering rules.
+
+### M9.8 — Ability authoring audit, integration, and doc corrections
+
+**Goal:** completeness — the thing this milestone is actually measured on.
+
+- **Authoring audit:** every one of the 54 Combat-card designs and every Technology-card design has
+  a typed `Ability` list, cross-checked card-by-card against its printed `cardText`. A test asserts
+  no card with non-empty `cardText` has an empty ability list — the mechanical guard against a
+  silently unimplemented card.
+- **Golden replay:** a full round including a battle in which keyword abilities of at least three
+  different families materially change the outcome.
+- **`legalCommands` property tests** across the new commands (`UseStartOfBattleAbility`, cloaking
+  withdrawal, splash target selection).
+- **Driver-purity check:** the M8 battle driver contains no keyword-specific branching — the stated
+  exit criterion from `docs/implementation-plan.md`'s original M9 bullet, and the one worth
+  asserting deliberately rather than assuming.
+- **Doc corrections:** `docs/implementation-plan.md`'s M9 bullet, the "bet 3 born at M8" note in §4
+  (already edited at M8.7, confirmed here), and the Event-card milestone insertion with its
+  downstream renumbering once its placement is settled.
+- `./gradlew ruleCoverage` confirms every `KEY-BG-*` and every M9-scoped `BTL-BG-*` rule has both an
+  implementation and a test citation.
+
+**Exit:** M9 is done, and the base game's combat is feature-complete.
+
+---
+
+## Suggested execution order
+
+M9.1 gates everything. M9.2–M9.5 are largely independent of one another once the API exists and
+could be parallelized across workers if orchestration mode is used, though they share the
+`Ability` hierarchy file and so must be sequenced at that one seam. M9.6 and M9.7 are deliberately
+last and strictly ordered.
+
+```
+M9.1 ──┬──► M9.2 ──┐
+(system)│  (values) │
+        ├──► M9.3 ──┤
+        │  (order)  │
+        ├──► M9.4 ──┼──► M9.6 ──► M9.7 ──► M9.8
+        │ (cloaking)│   (assist)  (splash)  (audit)
+        └──► M9.5 ──┘
+          (start/play-area)
+```
+
+---
+
+## Verification (applies to every sub-milestone when implemented)
+
+Per `CLAUDE.md`'s standing conventions, plus two specific to this milestone:
+
+1. **Unit tests per rule ID** against `Decider.decide` — every `KEY-BG-*` rule gets an accept-path
+   and a reject/no-effect-path test.
+2. **`legalCommands` property tests** — every offered command accepted, every accepted command
+   offered, state serializable after each.
+3. **Golden replay** — a recorded log folds to a known final state, with keywords changing outcomes.
+4. **`Applier.apply` fold tests** — exact expected next state per event, independent of `decide`.
+5. **Serialization round-trip** for every new state shape (the `KEY-BG-120` return pool; the
+   triggered-splash accumulator's contents).
+6. **Per-card authoring test** — every card with printed text has typed abilities (M9.8).
+7. **Driver-purity test** — no keyword-specific branching in the M8 battle driver (M9.8).
+8. **BG/BW gating** — handlers consult `Ruleset`; no `-BW-` keyword is authored.
+9. **`./gradlew verify` clean**, with both success and failure paths of anything that gates
+   exercised.
