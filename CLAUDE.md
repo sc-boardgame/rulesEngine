@@ -44,7 +44,7 @@ doc for everything else. If a standalone fix happened between milestones, fold i
 milestone's own bullet (or the next one's) in one sentence — its full account goes in the plan
 doc's own "Standalone fixes" section, not inline here.
 
-**M0–M5 done. M6.1–M6.10 done. M7.1–M7.3 done. M8.1–M8.5 done. M8.6–M8.7 not yet started.**
+**M0–M5 done. M6.1–M6.10 done. M7.1–M7.3 done. M8.1–M8.6 done. M8.7 not yet started.**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
@@ -210,6 +210,20 @@ doc's own "Standalone fixes" section, not inline here.
   tier this package didn't have before. `./gradlew verify` is clean (620 tests); rule coverage is
   169 implemented/tested (up from 158). Full detail: `docs/plans/m8-combat-core-plan.md`'s M8.5
   "As implemented" note.
+- **M8.6** — Steps 8–9: outcomes, retreats, and closing the battle (`BTL-BG-250`–`BTL-BG-320`,
+  `BTL-BG-340`), deleting M8.2's placeholder short-circuit (`Event.BattleShortCircuited`) wholesale.
+  New `state.BattleOutcome` (`ATTACKER_WINS`/`DEFENDER_WINS_BY_SURVIVAL`/`MUTUAL_DESTRUCTION`/
+  `BOTH_SURVIVE`); `Event.BattleOutcomeDetermined`/`RetreatPending`/`BattleConcluded` replace the
+  deleted event; `Frame.BattleFrame.pendingRetreat` is the milestone's own genuine stored cursor
+  (mirrors M8.5's `pendingResolution`). `Command.Retreat` moves a player's own units to a friendly-
+  or-empty area, same-planet or across a transport, reusing `Command.TransportUnit`'s own route
+  legality; units beyond the destination's remaining capacity are destroyed instead (`BTL-BG-310`).
+  A Zerg participant's Healing draw (`BTL-BG-340`) now fires unconditionally at battle close. A real
+  correctness finding: the deleted stub had incorrectly destroyed the defender's base as part of
+  every battle — real combat never touches bases at all (`REGR-BG-020` does that later, at
+  Regrouping Step 1), so M8.6 correctly leaves both sides' bases standing. `./gradlew verify` is
+  clean (634 tests); rule coverage is 178 implemented/tested (up from 169). Full detail:
+  `docs/plans/m8-combat-core-plan.md`'s M8.6 "As implemented" note.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

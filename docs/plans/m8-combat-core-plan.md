@@ -972,6 +972,116 @@ most.
 **Exit:** all four outcomes reachable and correct; retreats work within and across planets; a
 resolved battle pops cleanly back into the Execution Phase and the order returns normally.
 
+**As implemented:**
+
+- New `engine.state.BattleOutcome` enum (`ATTACKER_WINS`, `DEFENDER_WINS_BY_SURVIVAL`,
+  `MUTUAL_DESTRUCTION`, `BOTH_SURVIVE`), each constant's own doc citing its `BTL-BG-2X0` rule in
+  plain text — `BattleDecider.classify()` carries the typed `RuleId.BTL_BG_2X0` citations instead,
+  the same split `BattleOutcome`'s sibling enums already use elsewhere in the codebase.
+- `Frame.BattleFrame` gains its second cursor field since M8.2: `pendingRetreat:
+  Optional<PendingRetreat>` (`side`, `requiredCount`) — a genuine stored cursor for the same reason
+  `pendingResolution` (M8.5) is: once `Event.BattleOutcomeDetermined` classifies the outcome,
+  nothing else in state records who still owes a retreat or how many units it covers. A new 9-arg
+  convenience constructor (defaulting `pendingRetreat` to empty) keeps every M8.2–M8.5 call site
+  compiling unchanged, mirroring M8.5's own 8-arg-to-9-arg precedent one field further.
+- Three new events replace the deleted `Event.BattleShortCircuited` wholesale:
+  `Event.BattleOutcomeDetermined(outcome)` (Step 9's classification, `decide` judges and the event
+  just carries the verdict — CLAUDE.md's non-negotiable #5), `Event.RetreatPending(side,
+  requiredCount)` (installs `pendingRetreat`), and `Event.BattleConcluded(planet, areaIndex,
+  attacker, defender)` (the frame pop, replacing the deleted placeholder's own fold exactly). All
+  three are fully public in `EventRedactor`/`RedactedEvent` — a battle's classified outcome and its
+  conclusion are never hidden information.
+- One new command, `Command.Retreat(units, route, destAreaIndex)` — the destination is either
+  `destAreaIndex` of the active planet (`route` empty) or of whichever planet sits on `route`'s far
+  end (a new `ConstructionQuery.otherEndOfRoute`, mirroring `routeConnectsToPlanet`'s own
+  `NormalRoute`/`ZAxisRoute` switch), reusing `routeConnectsToPlanet`/`hasOwnTransportOnRoute`
+  verbatim from `Command.TransportUnit`'s own cross-planet eligibility check, exactly as planned.
+  `units` are listed in the priority order the player wants them retreated; as many as fit within
+  the destination's own remaining unit-limit capacity retreat (`Event.UnitMoved`), any beyond that
+  are destroyed instead (`BTL-BG-310`, `Event.UnitDestroyed`) — all computed in `decide`, `apply`
+  only folds the events. Three new `Rejection` variants (`NoRetreatPending`,
+  `RetreatUnitCountMismatch`, `RetreatDestinationSameArea`).
+- `BattleDecider`: `finalizeSkirmish` (M8.5) now feeds into a new `closeBattle`, which auto-skips
+  Step 8 (`BTL-BG-240` stays uncited — M9 scope, the same "skip the step, don't claim the rule"
+  treatment `BTL-BG-030` already gets), opens Step 9, classifies the outcome from both sides'
+  surviving units in the contested area (a new `survivors`/`classify` pair) and emits
+  `BattleOutcomeDetermined`. `requiredRetreatCount` implements `BTL-BG-260`/`290`'s two shapes (the
+  attacker's own excess-over-the-area's-printed-limit for `ATTACKER_WINS`, the attacker's full
+  survivor count for `BOTH_SURVIVE`, zero for the other two outcomes — the base game never sends the
+  defender into a retreat of his own). When a retreat is owed but `hasAnyRetreatDestination` finds
+  no legal destination anywhere for the attacker, `closeBattle` force-destroys the required units
+  directly instead of ever offering `Command.Retreat` (`BTL-BG-310`'s "no eligible retreat area"
+  branch) rather than leaving an unwinnable state open. `decideRetreat` validates step, pending
+  cursor, side, exact unit count/ownership, and destination (route-or-same-planet, area range,
+  friendly-or-empty, not-the-same-area), then splits the named units by the destination's remaining
+  capacity before calling a new `closeBattleFinal`. `closeBattleFinal` threads `Rng` through a new
+  `maybeHealingDraw` for the attacker then the defender (`BTL-BG-340`, unconditional — a losing Zerg
+  participant still heals) before appending `BattleConcluded` and folding in the ordinary
+  order-return/turn-advance tail via `ExecutionDecider.returnOrderAndAdvance`, the tail
+  `MobilizeDecider.decidePassMobilizeStep` has deferred since M8.3.
+- `BattleApplier`: `applyBattleShortCircuited` is deleted; `applyBattleOutcomeDetermined` is a
+  genuine no-op fold (mirrors `applySkirmishCardsRevealed`'s own precedent — `decide` already
+  computed everything from state `apply` doesn't need to touch again), `applyRetreatPending`
+  installs `pendingRetreat`, and `applyBattleConcluded` pops the frame exactly as the deleted
+  placeholder's fold did.
+- `LegalCommandGenerator.legalRetreats`: every `pending.requiredCount()`-sized combination of the
+  retreat-owing side's own units in the contested area (small by construction — bounded by the
+  area's own printed unit limit plus at most `MOB-BG-090`'s +2, never large enough to need
+  Finding 8's "don't enumerate a factorial space" treatment), cross-producted against every
+  candidate destination (every other same-planet area, or every area reachable via a player's own
+  transport route) and tried through `Decider.decide` — the same "small enumerable pool, let decide
+  filter" shape `legalAssignSupport`/`legalChooseSkirmishTargets` already established.
+- **Correctness finding: battles never destroy bases.** The deleted M8.2 placeholder had bluntly
+  destroyed the defender's base as part of every short-circuited battle — plausible-looking, since
+  the physical game *does* eventually remove a losing player's base from a contested area, but
+  `REGR-BG-020` does that at Regrouping Phase Step 1 (destroy a base if its area contains enemy
+  presence), not during Mobilize's battle itself. Real M8.6 combat correctly leaves both sides'
+  bases standing through the battle; `MobilizeDeciderTest`'s own walkthrough fixture (renamed
+  `resolvingTheOnlySkirmishAfterAnEnemyEngagementLeavesTheDefendersBaseUntouched`) was rewritten to
+  assert the defender's base survives, replacing its old (incorrect, stub-era) assertion that it
+  didn't.
+- **Bug found and fixed during implementation: the Healing draw's discard-pile blind spot.**
+  `maybeHealingDraw` initially read `state.players()`'s discard pile directly — but at the point
+  `closeBattle` runs, the just-finalized skirmish's own placed cards are only pending discard in the
+  in-flight `events` list (`Event.SkirmishResolved`'s own fold, not yet applied), not yet reflected
+  in `state`. A reshuffle-eligible draw against an apparently-empty discard pile threw
+  `IndexOutOfBoundsException` the first time a Zerg participant's own healing draw needed to
+  reshuffle from a pile that, in truth, was about to gain a card in the very same fold. Fixed by
+  threading `attackerPendingDiscard`/`defenderPendingDiscard` (`PSet<CardId>`, computed from the
+  just-resolved skirmish's own `Skirmish.CardPlacement` by a new `placedCards` helper) through
+  `closeBattle`/`closeBattleFinal`/`maybeHealingDraw` explicitly, folding them onto a temporary
+  "effective" `Player` object's discard pile before drawing — deliberately a direct `new
+  Player(...)` canonical-constructor call rather than reaching for any `Applier` helper, preserving
+  the `decide`/`apply` package boundary (`decide` never mutates real state; this is a throwaway
+  local value used only to compute what the real draw will see once `SkirmishResolved` actually
+  folds).
+- **Test-fixture invariant, surfaced by two new retreat tests:** `ExecutionApplier.removeOrderToken`
+  pops a planet's order stack by blind LIFO position (`existingStack.minus(existingStack.size() -
+  1)`), not by id match — whichever order is being "returned" must genuinely be the last-appended
+  entry in that planet's own stack. A first draft of the new `Command.Retreat` test fixtures added a
+  second order *after* `ORDER`, silently corrupting the stack (`ORDER` ended up buried underneath
+  instead of on top) and producing an `IndexOutOfBoundsException` deep in
+  `Decider.resolveObstruction` rather than a clean assertion failure — the same class of fixture bug
+  M8.5's own "As implemented" note already flagged once. Fixed by adding any other order *before*
+  `ORDER` in every retreat-flow test that needs the order-return tail to fire at all (pure-rejection
+  tests never reach that code path and need no orders).
+- **Real-catalog-vs-test-fixture discovery:** a `chooseSkirmishTargetDestroysTheChosenCandidateAndAwaitsTheAttackersMandatoryRetreat`
+  test originally assumed no legal retreat destination existed, reasoning from the test fixture's
+  own `.planet(PLANET, 2)` builder call (which only affects `Planet` depletion-tracking state, not
+  area count) — but every area-limit legality check reads `catalog.planets()` instead, and the real
+  catalog `PlanetDef` for Pridewater has `areaCount = 3`. Rewritten to exercise the real two-call
+  `RetreatPending` → `Command.Retreat` flow instead of the wrong force-destroy branch.
+- A new `resolveSkirmishDestroysOnlyTheAttackersFrontLineAndClosesOutADefenderSurvivalWin` test
+  closes out `BattleDeciderTest`'s own outcome coverage: `TERRAN_STANDARD_3`'s major (5, 5) survives
+  the attacker's major-4 Zergling attack by exactly one point of health while still meeting the
+  Zergling's own major-5 health, the one card pairing among the real catalog's printed Terran
+  Combat-card values that isolates `BTL-BG-270` (`DEFENDER_WINS_BY_SURVIVAL`) cleanly from
+  `BTL-BG-280` (`MUTUAL_DESTRUCTION`, already covered by the Step 7 matched-pairing test).
+- `./gradlew verify` is clean (634 tests, up from 620); rule coverage is 178 implemented/tested (up
+  from 169): `BTL-BG-250`/`260`/`270`/`280`/`290`/`300`/`310`/`320`/`340` are newly implemented and
+  tested (`BTL-BG-330` already had both since M8.2; `BTL-BG-240` stays deliberately uncited, M9
+  scope).
+
 ### M8.7 — Integration, property tests, golden replay, and doc corrections
 
 **Goal:** M8's real exit criterion (Decision 10), plus the documentation debt this milestone
