@@ -71,6 +71,10 @@ class BattleDeciderTest {
     private static final CardId ZERG_REINFORCEMENT_2 = CATALOG.factionCardPool().get(Faction.OVERMIND).get(17);
     private static final CardId TERRAN_STANDARD_1 = CATALOG.factionCardPool().get(Faction.RAYNOR).get(0);
     private static final CardId TERRAN_REINFORCEMENT_1 = CATALOG.factionCardPool().get(Faction.RAYNOR).get(16);
+    // M8.5, Step 7: standard(8, 7, 3, 4, ZERG_ULTRALISK, ZERG_GUARDIAN) — major (8,7), matches the Guardian.
+    private static final CardId ZERG_STANDARD_GUARDIAN = CATALOG.factionCardPool().get(Faction.OVERMIND).get(6);
+    private static final UnitId GUARDIAN_UNIT = new UnitId(CatalogFixtures.ZERG_GUARDIAN, 0);
+    private static final UnitId WRAITH_UNIT = new UnitId(CatalogFixtures.TERRAN_WRAITH, 0);
 
     private static Player player(PlayerId id, Faction faction, List<CardId> combatCardDrawPile, List<CardId> discardPile) {
         return new Player(
@@ -150,6 +154,27 @@ class BattleDeciderTest {
                         new Frame.BattleFrame(
                                 BattleStep.PLACE_COMBAT_CARDS, awaiting, ORDER, PLANET, 0, ATTACKER, DEFENDER,
                                 skirmishes),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)));
+    }
+
+    /**
+     * Same shape as {@link #battleState}, fixed at {@code BattleStep.RESOLVE_SKIRMISHES} (M8.5,
+     * Step 7), with an optional {@code pendingResolution} — the fixture every Step 7 command test
+     * needs. Callers add whichever {@code .unit(...)}/{@code .order(...)}/{@code .base(...)}
+     * placements the test needs.
+     */
+    private static GameStateBuilder resolveSkirmishesState(
+            PVector<Skirmish> skirmishes, Optional<Frame.PendingSkirmishResolution> pendingResolution) {
+        return new GameStateBuilder()
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(player(ATTACKER, Faction.OVERMIND, List.of(), List.of()))
+                .player(player(DEFENDER, Faction.RAYNOR, List.of(), List.of()))
+                .planet(PLANET, 2)
+                .stack(
+                        new Frame.BattleFrame(
+                                BattleStep.RESOLVE_SKIRMISHES, Optional.empty(), ORDER, PLANET, 0, ATTACKER, DEFENDER,
+                                skirmishes, pendingResolution),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)));
     }
 
@@ -1107,38 +1132,336 @@ class BattleDeciderTest {
 
     /**
      * {@code RuleId.BTL_BG_070}/{@code RuleId.CBT_BG_120}: the defender's own confirmation, right
-     * after the attacker's, closes Step 6 and fires the temporary short-circuit — moved forward
-     * once more from {@code decideConfirmSupport} (M8.3) to here (M8.4). The defender keeps a base
-     * in the planet's other area so losing his one unit here doesn't also trigger {@code
-     * RuleId.WIN_BG_080}'s separate Elimination Victory cascade, which this test isn't about.
+     * after the attacker's, closes Step 6 and opens {@code BattleStep.RESOLVE_SKIRMISHES} — real as
+     * of M8.5, so this no longer short-circuits the battle itself (mirrors {@code
+     * decideConfirmSupport}'s own M8.4 change exactly). See {@code
+     * resolveSkirmishRevealsCardsDestroysBothMatchedFrontLinesAndClosesTheOnlyRemainingSkirmish}
+     * below for where the short-circuit fires now.
      */
     @Test
-    void confirmCardPlacementByTheDefenderClosesStepSixWithTheTemporaryShortCircuit() {
+    void confirmCardPlacementByTheDefenderClosesStepSixAndOpensStepSevenWithNoTrailingTail() {
         Skirmish bothPlaced = new Skirmish(
                 ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
                 new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
                 new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
-        OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
         GameState state = cardPlacementState(
                         Optional.of(BattleSide.DEFENDER), TreePVector.singleton(bothPlaced),
                         HashTreePSet.empty(), HashTreePSet.empty())
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
-                .base(new BaseId(DEFENDER, 0), PLANET, 1)
-                .order(defenderOrder, PLANET)
-                .order(ORDER, PLANET)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ConfirmCardPlacement(DEFENDER, ORDER));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(List.of(new Event.BattleStepAdvanced(BattleStep.RESOLVE_SKIRMISHES)), decided.events());
+    }
+
+    // -- BTL-BG-130: Command.ResolveSkirmish --
+
+    @Test
+    void resolveSkirmishRefusesOutsideStepSeven() {
+        GameState state = battleState(BattleStep.ESTABLISH_SKIRMISHES, Optional.empty(), TreePVector.empty())
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.WrongBattleStep(BattleStep.ESTABLISH_SKIRMISHES, RuleId.BTL_BG_130),
+                refused.rejection());
+    }
+
+    @Test
+    void resolveSkirmishRefusesWhenSubmittedByTheDefender() {
+        GameState state = resolveSkirmishesState(
+                        TreePVector.singleton(new Skirmish(
+                                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false))),
+                        Optional.empty())
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ResolveSkirmish(DEFENDER, ORDER, 0));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NotYourTurn(ATTACKER, DEFENDER, RuleId.BTL_BG_130), refused.rejection());
+    }
+
+    @Test
+    void resolveSkirmishRefusesWhileAnotherSkirmishIsMidResolution() {
+        Skirmish s0 = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Skirmish s1 = new Skirmish(
+                ATTACKER_UNIT_2, DEFENDER_UNIT_2, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        GameState state = resolveSkirmishesState(
+                        TreePVector.from(List.of(s0, s1)),
+                        Optional.of(new Frame.PendingSkirmishResolution(
+                                0, HashTreePSet.singleton(BattleSide.DEFENDER))))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.SkirmishResolutionPending(0, RuleId.BTL_BG_130), refused.rejection());
+    }
+
+    @Test
+    void resolveSkirmishRefusesAnOutOfRangeIndex() {
+        GameState state = resolveSkirmishesState(TreePVector.empty(), Optional.empty()).build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.SkirmishIndexOutOfRange(0, RuleId.BTL_BG_130), refused.rejection());
+    }
+
+    @Test
+    void resolveSkirmishRefusesAnAlreadyResolvedIndex() {
+        Skirmish resolved = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(), Skirmish.CardPlacement.empty(),
+                Skirmish.CardPlacement.empty());
+        GameState state = resolveSkirmishesState(TreePVector.singleton(resolved), Optional.empty()).build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.SkirmishAlreadyResolved(0, RuleId.BTL_BG_130), refused.rejection());
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_130}/{@code RuleId.BTL_BG_150}/{@code RuleId.BTL_BG_160}/{@code
+     * RuleId.BTL_BG_170}/{@code RuleId.BTL_BG_190}/{@code RuleId.BTL_BG_200}/{@code
+     * RuleId.BTL_BG_230}, {@code RuleId.GVF_BG_030}: the matched pairing (Zergling vs. Marine, both ground, each side's own card matching its own
+     * front-line unit) reveals both sides' major values and destroys both front-line units for
+     * real; being the only skirmish, resolving it also closes the battle out via the still-
+     * temporary short-circuit (moved forward once more, from immediately after Step 6's defender
+     * confirmation to here — the spot the M8.2-vintage placeholder outcome has occupied since,
+     * still due for wholesale deletion at M8.6). Both sides keep a base in the planet's other area
+     * — real combat destroys both front-line units here, and either side losing its only unit with
+     * no base left would trigger {@code RuleId.WIN_BG_080}'s separate Elimination Victory cascade,
+     * which this test isn't about. A second, untouched Defender order keeps this from being the
+     * very last order of the Execution Phase — {@code Decider.decide}'s own top-level dispatcher
+     * would otherwise cascade a trivial Regrouping Phase straight through to the next Planning
+     * Phase, which this test also isn't about — so the tail is a plain {@code
+     * Event.ExecutionTurnAdvanced} hand-off instead.
+     */
+    @Test
+    void resolveSkirmishRevealsCardsDestroysBothMatchedFrontLinesAndClosesTheOnlyRemainingSkirmish() {
+        Skirmish skirmish = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
+        GameState state = resolveSkirmishesState(TreePVector.singleton(skirmish), Optional.empty())
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .base(new BaseId(ATTACKER, 0), PLANET, 1)
+                .base(new BaseId(DEFENDER, 0), PLANET, 1)
+                .order(defenderOrder, PLANET)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.SkirmishCardsRevealed.SideResult attackerRevealed =
+                new Event.SkirmishCardsRevealed.SideResult(ZERG_STANDARD_1, Optional.empty(), false, true, 4, 5);
+        Event.SkirmishCardsRevealed.SideResult defenderRevealed =
+                new Event.SkirmishCardsRevealed.SideResult(TERRAN_STANDARD_1, Optional.empty(), false, true, 6, 4);
         assertEquals(
                 List.of(
-                        new Event.BattleStepAdvanced(BattleStep.RESOLVE_SKIRMISHES),
+                        new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
+                        new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT),
+                        new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT),
+                        new Event.SkirmishResolved(ORDER, 0),
                         new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT),
                         new Event.BattleShortCircuited(PLANET, 0, ATTACKER, DEFENDER),
                         new Event.OrderReturned(ORDER, PLANET),
                         new Event.ExecutionTurnAdvanced(DEFENDER)),
                 decided.events());
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_130}: resolving one of two still-unresolved skirmishes leaves the
+     * battle open — no short-circuit, no order return — since {@code
+     * engine.query.BattleQuery.unresolvedSkirmishIndices} still names the other one.
+     */
+    @Test
+    void resolveSkirmishLeavesTheBattleOpenWhenAnotherSkirmishIsStillUnresolved() {
+        Skirmish resolvingThis = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Skirmish stillOpen = new Skirmish(
+                ATTACKER_UNIT_2, DEFENDER_UNIT_2, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        GameState state = resolveSkirmishesState(
+                        TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty())
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 0)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(4, decided.events().size(), "reveal + two destroys + SkirmishResolved, no short-circuit tail");
+        assertInstanceOf(Event.SkirmishResolved.class, decided.events().get(decided.events().size() - 1));
+        assertTrue(
+                decided.events().stream().noneMatch(e -> e instanceof Event.BattleShortCircuited),
+                "a second skirmish is still unresolved");
+    }
+
+    /**
+     * {@code RuleId.GVF_BG_040}/{@code RuleId.GVF_BG_060}: the Guardian (flying, can target ground
+     * but not flying) can't reach the Wraith front-line (also flying), but can reach the Marine
+     * supporting it — the Marine's own {@code CBT-BG-080} support value counts toward the
+     * defender's own final attack too, since the Marine can target flying (the Guardian's own
+     * type). Sufficient strength plus a reachable supporting unit, but no reachable front line,
+     * leaves the defender awaiting {@code Command.ChooseSkirmishTarget} rather than destroying
+     * anything outright.
+     */
+    @Test
+    void resolveSkirmishAwaitsATargetChoiceWhenTheFrontLineCanOnlyReachASupportingUnit() {
+        Skirmish skirmish = new Skirmish(
+                GUARDIAN_UNIT, WRAITH_UNIT, HashTreePSet.singleton(DEFENDER_UNIT),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_GUARDIAN), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        GameState state = resolveSkirmishesState(TreePVector.singleton(skirmish), Optional.empty())
+                .unit(GUARDIAN_UNIT, ATTACKER, PLANET, 0)
+                .unit(WRAITH_UNIT, DEFENDER, PLANET, 0)
+                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.SkirmishCardsRevealed.SideResult attackerRevealed = new Event.SkirmishCardsRevealed.SideResult(
+                ZERG_STANDARD_GUARDIAN, Optional.empty(), false, true, 8, 7);
+        Event.SkirmishCardsRevealed.SideResult defenderRevealed =
+                new Event.SkirmishCardsRevealed.SideResult(TERRAN_STANDARD_1, Optional.empty(), false, false, 3, 5);
+        assertEquals(
+                List.of(
+                        new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
+                        new Event.SkirmishTargetChoiceAwaited(ORDER, 0, HashTreePSet.singleton(BattleSide.DEFENDER))),
+                decided.events());
+    }
+
+    // -- GVF-BG-040: Command.ChooseSkirmishTarget --
+
+    /**
+     * The fixture {@code chooseSkirmishTarget*} tests share: the same Guardian-vs-Wraith-plus-
+     * Marine skirmish {@link #resolveSkirmishAwaitsATargetChoiceWhenTheFrontLineCanOnlyReachASupportingUnit}
+     * builds, but already mid-resolution — {@code Frame.BattleFrame.pendingResolution} pre-set as
+     * if {@code Command.ResolveSkirmish} had already run. The defender keeps a base in the
+     * planet's other area so losing every unit he has in the contested one doesn't also trigger
+     * {@code RuleId.WIN_BG_080}'s separate Elimination Victory cascade. A second, untouched
+     * Defender order keeps this from being the very last order of the Execution Phase — {@code
+     * Decider.decide}'s own top-level dispatcher would otherwise cascade a trivial Regrouping Phase
+     * straight through to the next Planning Phase, which the accept-path test below isn't about.
+     */
+    private static GameState pendingTargetChoiceState() {
+        Skirmish skirmish = new Skirmish(
+                GUARDIAN_UNIT, WRAITH_UNIT, HashTreePSet.singleton(DEFENDER_UNIT),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_GUARDIAN), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
+        return resolveSkirmishesState(
+                        TreePVector.singleton(skirmish),
+                        Optional.of(new Frame.PendingSkirmishResolution(
+                                0, HashTreePSet.singleton(BattleSide.DEFENDER))))
+                .unit(GUARDIAN_UNIT, ATTACKER, PLANET, 0)
+                .unit(WRAITH_UNIT, DEFENDER, PLANET, 0)
+                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .base(new BaseId(DEFENDER, 0), PLANET, 1)
+                .order(defenderOrder, PLANET)
+                .order(ORDER, PLANET)
+                .build();
+    }
+
+    /**
+     * The defender's only candidate (the Marine) is destroyed, closing the skirmish and — being
+     * the only one — the battle itself via the still-temporary short-circuit. The short-circuit's
+     * own blunt sweep over {@code state.units()} also re-destroys the Marine and destroys the
+     * (real-combat-surviving) Wraith; {@code state.units().values()}'s own iteration order over
+     * those two isn't a fact this test pins down, so that pair is asserted as a set.
+     */
+    @Test
+    void chooseSkirmishTargetDestroysTheChosenCandidateAndClosesTheOnlyRemainingSkirmish() {
+        GameState state = pendingTargetChoiceState();
+
+        DecideOutcome outcome =
+                Decider.decide(state, CATALOG, new Command.ChooseSkirmishTarget(DEFENDER, ORDER, 0, DEFENDER_UNIT));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        List<Event> events = decided.events();
+        assertEquals(7, events.size());
+        assertEquals(new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT), events.get(0));
+        assertEquals(new Event.SkirmishResolved(ORDER, 0), events.get(1));
+        assertEquals(
+                Set.of(new Event.UnitDestroyed(DEFENDER, WRAITH_UNIT), new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT)),
+                Set.copyOf(events.subList(2, 4)));
+        assertEquals(new Event.BattleShortCircuited(PLANET, 0, ATTACKER, DEFENDER), events.get(4));
+        assertEquals(new Event.OrderReturned(ORDER, PLANET), events.get(5));
+        assertEquals(new Event.ExecutionTurnAdvanced(DEFENDER), events.get(6));
+    }
+
+    @Test
+    void chooseSkirmishTargetRefusesWhenNoChoiceIsPending() {
+        GameState state = resolveSkirmishesState(
+                        TreePVector.singleton(new Skirmish(
+                                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false))),
+                        Optional.empty())
+                .build();
+
+        DecideOutcome outcome =
+                Decider.decide(state, CATALOG, new Command.ChooseSkirmishTarget(DEFENDER, ORDER, 0, DEFENDER_UNIT));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NoSkirmishTargetChoicePending(RuleId.GVF_BG_040), refused.rejection());
+    }
+
+    @Test
+    void chooseSkirmishTargetRefusesAPlayerWithNoRoleInThisBattle() {
+        GameState state = pendingTargetChoiceState();
+
+        DecideOutcome outcome =
+                Decider.decide(state, CATALOG, new Command.ChooseSkirmishTarget(THIRD_PARTY, ORDER, 0, DEFENDER_UNIT));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NotABattleParticipant(THIRD_PARTY, RuleId.GVF_BG_040), refused.rejection());
+    }
+
+    @Test
+    void chooseSkirmishTargetRefusesTheSideNotAwaited() {
+        GameState state = pendingTargetChoiceState();
+
+        DecideOutcome outcome =
+                Decider.decide(state, CATALOG, new Command.ChooseSkirmishTarget(ATTACKER, ORDER, 0, GUARDIAN_UNIT));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NotAwaitingTargetChoice(ATTACKER, RuleId.GVF_BG_040), refused.rejection());
+    }
+
+    @Test
+    void chooseSkirmishTargetRefusesATargetOutsideTheCandidateSet() {
+        GameState state = pendingTargetChoiceState();
+
+        DecideOutcome outcome =
+                Decider.decide(state, CATALOG, new Command.ChooseSkirmishTarget(DEFENDER, ORDER, 0, WRAITH_UNIT));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.UnitNotAValidTarget(WRAITH_UNIT, RuleId.GVF_BG_040), refused.rejection());
     }
 }

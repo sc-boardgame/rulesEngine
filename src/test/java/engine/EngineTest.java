@@ -571,15 +571,19 @@ class EngineTest {
     /**
      * {@code RuleId.MOB_BG_010}/{@code MOB_BG_060}/{@code BTL_BG_020}/{@code BTL_BG_040}/{@code
      * CBT_BG_040}/{@code CBT_BG_050}/{@code BTL_BG_060}/{@code CBT_BG_070}/{@code CBT_BG_120}/
-     * {@code BTL_BG_070}, M8.3–M8.4's sub-milestones (docs/plans/m8-combat-core-plan.md): a golden
-     * replay through the {@link Engine} facade — moving into an enemy area, closing Move Units
-     * (which now only opens the battle through Step 4 rather than resolving it outright), pairing
-     * the one skirmish there is, confirming the arrangement, both sides confirming their (empty)
-     * support assignment, and each side placing and confirming its own single standard card (M8.4)
-     * — folds deterministically to a final state with the defender's unit gone and the attacker's
-     * own survivor relocated, via the temporary short-circuit (moved forward once more, from
-     * immediately after Step 5 to immediately after Step 6). Raynor keeps a base on Tarsonis so
-     * this stays a plain battle-init replay, not also {@code RuleId.WIN_BG_080}'s Elimination
+     * {@code BTL_BG_070}/{@code BTL_BG_130}/{@code GVF_BG_030}, M8.3–M8.5's sub-milestones
+     * (docs/plans/m8-combat-core-plan.md): a golden replay through the {@link Engine} facade —
+     * moving into an enemy area, closing Move Units (which now only opens the battle through Step 4
+     * rather than resolving it outright), pairing the one skirmish there is, confirming the
+     * arrangement, both sides confirming their (empty) support assignment, each side placing and
+     * confirming its own single standard card (M8.4), then resolving that one skirmish (M8.5) —
+     * folds deterministically to a final state with both front-line units gone: the marine and the
+     * zergling both use their card's major values against each other (both ground, both capable),
+     * so {@code GVF-BG-030} destroys both for real, ahead of the still-temporary short-circuit's own
+     * blunt (and here redundant) re-destruction of the marine. Both Kerrigan and Raynor keep a base
+     * elsewhere on their own engaged planet so losing their only unit here — for real now, unlike
+     * the old placeholder, which only ever destroyed the defender's — doesn't also trigger {@code
+     * RuleId.WIN_BG_080}'s Elimination
      * Victory cascade.
      */
     @Test
@@ -611,6 +615,7 @@ class EngineTest {
                 .planet(GameStateFixtures.TARSONIS, 3)
                 .unit(zergling, GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
                 .unit(marine, GameStateFixtures.RAYNOR, GameStateFixtures.PRIDEWATER, 1)
+                .base(new BaseId(GameStateFixtures.KERRIGAN, 0), GameStateFixtures.PRIDEWATER, 2)
                 .base(new BaseId(GameStateFixtures.RAYNOR, 0), GameStateFixtures.TARSONIS, 0)
                 .stack(
                         new Frame.MobilizeFrame(kerriganOrder, GameStateFixtures.PRIDEWATER),
@@ -647,13 +652,21 @@ class EngineTest {
                 new Command.PlaceStandardCard(GameStateFixtures.RAYNOR, kerriganOrder, 0, raynorStandard)));
         GameState afterDefenderCardConfirm = reduced(engine.reduce(
                 afterDefenderCard, new Command.ConfirmCardPlacement(GameStateFixtures.RAYNOR, kerriganOrder)));
+        assertInstanceOf(Frame.BattleFrame.class, afterDefenderCardConfirm.flow().stack().get(0),
+                "the battle stays open at Step 7 rather than resolving outright (M8.5)");
+
+        GameState afterResolve = reduced(engine.reduce(
+                afterDefenderCardConfirm,
+                new Command.ResolveSkirmish(GameStateFixtures.KERRIGAN, kerriganOrder, 0)));
 
         assertFalse(
-                afterDefenderCardConfirm.units().containsKey(marine),
-                "Raynor's marine is destroyed by the temporary placeholder outcome");
-        assertEquals(1, afterDefenderCardConfirm.units().get(zergling).areaIndex());
+                afterResolve.units().containsKey(marine),
+                "GVF-BG-030 (both ground, both capable): the marine is destroyed by Kerrigan's own zergling");
+        assertFalse(
+                afterResolve.units().containsKey(zergling),
+                "GVF-BG-030 (both ground, both capable): the zergling is destroyed right back by the marine");
         Frame.ExecutionFrame executionFrame =
-                assertInstanceOf(Frame.ExecutionFrame.class, afterDefenderCardConfirm.flow().stack().get(0));
+                assertInstanceOf(Frame.ExecutionFrame.class, afterResolve.flow().stack().get(0));
         assertEquals(GameStateFixtures.RAYNOR, executionFrame.current());
     }
 
@@ -754,25 +767,32 @@ class EngineTest {
                 afterAttackerCardConfirm, new Command.PlaceStandardCard(raynor, kerriganOrder, 0, raynorStandard)));
         GameState afterDefenderCardConfirm = reduced(engine.reduce(
                 afterDefenderCard, new Command.ConfirmCardPlacement(raynor, kerriganOrder)));
+        assertInstanceOf(Frame.BattleFrame.class, afterDefenderCardConfirm.flow().stack().get(0),
+                "the battle stays open at Step 7 rather than resolving outright (M8.5)");
+
+        GameState afterResolve = reduced(engine.reduce(
+                afterDefenderCardConfirm, new Command.ResolveSkirmish(kerrigan, kerriganOrder, 0)));
 
         assertFalse(
-                afterDefenderCardConfirm.units().containsKey(marine),
+                afterResolve.units().containsKey(marine),
                 "Raynor's marine, the engaged defender, is destroyed");
+        assertFalse(
+                afterResolve.units().containsKey(zerglingAttacker),
+                "GVF-BG-030 (both ground, both capable): Kerrigan's attacking zergling is destroyed right back");
         assertEquals(
-                helios, afterDefenderCardConfirm.units().get(zealot).planet(), "Tassadar's zealot is never touched");
-        assertEquals(3, afterDefenderCardConfirm.units().get(zealot).areaIndex());
+                helios, afterResolve.units().get(zealot).planet(), "Tassadar's zealot is never touched");
+        assertEquals(3, afterResolve.units().get(zealot).areaIndex());
         assertEquals(
-                0, afterDefenderCardConfirm.units().get(zerglingHome).areaIndex(),
+                0, afterResolve.units().get(zerglingHome).areaIndex(),
                 "Kerrigan's home-area unit never moved");
-        assertEquals(1, afterDefenderCardConfirm.units().get(zerglingAttacker).areaIndex());
         Frame.ExecutionFrame executionFrame =
-                assertInstanceOf(Frame.ExecutionFrame.class, afterDefenderCardConfirm.flow().stack().get(0));
+                assertInstanceOf(Frame.ExecutionFrame.class, afterResolve.flow().stack().get(0));
         assertEquals(raynor, executionFrame.current(), "turn order hands off to Raynor next, not Tassadar");
 
-        engine.viewFor(afterDefenderCardConfirm, kerrigan);
-        engine.viewFor(afterDefenderCardConfirm, raynor);
-        engine.viewFor(afterDefenderCardConfirm, tassadar);
-        assertEquals(afterDefenderCardConfirm, roundTrip(afterDefenderCardConfirm));
+        engine.viewFor(afterResolve, kerrigan);
+        engine.viewFor(afterResolve, raynor);
+        engine.viewFor(afterResolve, tassadar);
+        assertEquals(afterResolve, roundTrip(afterResolve));
     }
 
     /**

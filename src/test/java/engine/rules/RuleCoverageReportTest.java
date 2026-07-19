@@ -222,14 +222,34 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * RuleId.CBT_BG_120}/{@code RuleId.CBT_BG_130} (already cited since M8.1's catalog-only pass) now
  * gain real {@code decide}/test citations too. The temporary short-circuit moves forward once
  * more, from immediately after Step 5's defender confirmation to immediately after Step 6's.
+ * M8.5 (docs/plans/m8-combat-core-plan.md) gives Step 7 its real content — the densest
+ * sub-milestone: {@code RuleId.BTL_BG_130} (the attacker's choice of which not-yet-resolved
+ * skirmish to resolve next, {@code Command.ResolveSkirmish}), {@code RuleId.BTL_BG_150} (sub-step
+ * (a), simultaneous reveal), {@code RuleId.BTL_BG_160}/{@code RuleId.BTL_BG_170}/{@code
+ * RuleId.BTL_BG_180} (sub-step (b)'s final-value arithmetic and the major/minor icon-match
+ * selector an ability would gate on), {@code RuleId.BTL_BG_190} (icon-matching frozen once
+ * computed, not re-derived later), {@code RuleId.BTL_BG_200} (the sufficient-strength compare),
+ * {@code RuleId.BTL_BG_090}/{@code RuleId.BTL_BG_100}/{@code RuleId.BTL_BG_110} (reinforcement
+ * eligibility, checked once at reveal and never revisited), and {@code RuleId.GVF_BG_030}/{@code
+ * RuleId.GVF_BG_040}/{@code RuleId.GVF_BG_050} (front-line targeting's three branches — auto
+ * destroy, {@code Command.ChooseSkirmishTarget}'s defending-controller choice among present
+ * supporting units, or no destruction at all) — via a new {@code engine.rules.CombatValueRules}
+ * pure calculator (Decision 8: an ordinary predicate, not an effect-system hook, since M8's only
+ * caller is {@code BattleDecider} and M9 is what actually needs the extraction point) plus two new
+ * {@code BattleDecider}/{@code BattleApplier} method pairs and a new {@code Frame.BattleFrame.
+ * pendingResolution} cursor for the genuinely-cross-command {@code GVF-BG-040} target choice. The
+ * temporary short-circuit moves forward a final time, from immediately after Step 6's defender
+ * confirmation to {@code BattleDecider}'s own {@code finalizeSkirmish}, firing only once every
+ * skirmish is resolved — still due for wholesale deletion at M8.6, once Steps 8–9's real outcome
+ * classification and retreats replace it.
  */
 class RuleCoverageReportTest {
 
     /**
      * Exactly what M3 + M4.1 + M4.2 + M4.3 + M4.4 + M4.5 + M4.6 + M4.7 + M5.1 + M5.2 + M5.3 + M5.4
      * + M5.5 + M5.6 + M5.7 + M6.3 + M6.4 + M6.5 + M6.6 + M6.7 + M6.8 + M6.9 + M7.1 + M7.2 + M7.3 +
-     * the post-M7 Liftoff standalone fix + M8.1's catalog-only rules + M8.2 + M8.3 + M8.4 implement
-     * and test.
+     * the post-M7 Liftoff standalone fix + M8.1's catalog-only rules + M8.2 + M8.3 + M8.4 + M8.5
+     * implement and test.
      */
     private static final Set<String> IMPLEMENTED_RULES = Set.of(
             "CORE-BG-030", "CORE-BG-050", "CORE-BG-070", "CORE-BG-080",
@@ -261,15 +281,16 @@ class RuleCoverageReportTest {
             "CORE-BG-040", "MOB-BG-010", "MOB-BG-020", "MOB-BG-030",
             "MOB-BG-040", "MOB-BG-050", "MOB-BG-060", "MOB-BG-070", "MOB-BG-080", "MOB-BG-090",
             "MOB-BG-100", "MOB-BG-110", "MOB-BG-120", "MOB-BG-130",
-            "GVF-BG-010", "GVF-BG-020", "GVF-BG-060",
+            "GVF-BG-010", "GVF-BG-020", "GVF-BG-030", "GVF-BG-040", "GVF-BG-050", "GVF-BG-060",
             "CBT-BG-040", "CBT-BG-050", "CBT-BG-060", "CBT-BG-070", "CBT-BG-080", "CBT-BG-090", "CBT-BG-100",
             "CBT-BG-110", "CBT-BG-120", "CBT-BG-130",
             "BTL-BG-010", "BTL-BG-020", "BTL-BG-040", "BTL-BG-050", "BTL-BG-060", "BTL-BG-070", "BTL-BG-080",
-            "BTL-BG-100", "BTL-BG-120", "BTL-BG-160", "BTL-BG-170", "BTL-BG-330",
+            "BTL-BG-090", "BTL-BG-100", "BTL-BG-110", "BTL-BG-120", "BTL-BG-130", "BTL-BG-150", "BTL-BG-160",
+            "BTL-BG-170", "BTL-BG-180", "BTL-BG-190", "BTL-BG-200", "BTL-BG-230", "BTL-BG-330",
             "RCH-BG-080");
 
     @Test
-    void m3ThroughM84AreImplementedAndTestedAndNothingElseIsYet() {
+    void m3ThroughM85AreImplementedAndTestedAndNothingElseIsYet() {
         RuleCoverageReport.Coverage coverage = RuleCoverageReport.compute();
 
         assertEquals(349, coverage.total());

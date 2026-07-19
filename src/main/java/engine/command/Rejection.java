@@ -590,4 +590,46 @@ public sealed interface Rejection {
      */
     record CardPlacementIncomplete(RuleId rule) implements Rejection {
     }
+
+    /**
+     * {@code Command.ResolveSkirmish} (M8.5, {@code RuleId.BTL_BG_130}) named a {@code
+     * skirmishIndex} while a different skirmish, named by {@code skirmishIndex} here, is still
+     * mid-resolution ({@code Frame.BattleFrame.pendingResolution} present) — {@code BTL-BG-140}'s
+     * three sub-steps finish one skirmish before another may begin.
+     */
+    record SkirmishResolutionPending(int skirmishIndex, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.ResolveSkirmish} (M8.5, {@code RuleId.BTL_BG_130}) named a {@code
+     * skirmishIndex} already fully resolved ({@code engine.query.BattleQuery.isSkirmishResolved}).
+     */
+    record SkirmishAlreadyResolved(int skirmishIndex, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.ChooseSkirmishTarget} (M8.5, {@code RuleId.GVF_BG_040}) named a {@code
+     * skirmishIndex} with no pending target choice at all, or one whose {@code
+     * Frame.BattleFrame.pendingResolution} names a different skirmish index.
+     */
+    record NoSkirmishTargetChoicePending(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.ChooseSkirmishTarget} (M8.5, {@code RuleId.GVF_BG_040}) was submitted by
+     * {@code player}, a genuine battle participant, but his own {@link engine.state.BattleSide}
+     * isn't named in the pending skirmish's own {@code awaitingChoice} — either the other side
+     * owes the only remaining choice, or {@code player}'s own side never owed one to begin with.
+     */
+    record NotAwaitingTargetChoice(PlayerId player, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.ChooseSkirmishTarget} (M8.5, {@code RuleId.GVF_BG_040}) named a {@code target}
+     * outside the candidate set {@code engine.rules.CombatValueRules.targetOutcome} computed —
+     * either not one of the acting side's own supporting units in the skirmish, or not one his
+     * capability is even capable of targeting.
+     */
+    record UnitNotAValidTarget(UnitId target, RuleId rule) implements Rejection {
+    }
 }

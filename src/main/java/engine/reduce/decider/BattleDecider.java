@@ -3,12 +3,14 @@ package engine.reduce.decider;
 import engine.catalog.Catalog;
 import engine.catalog.CardDef;
 import engine.catalog.Race;
+import engine.catalog.UnitType;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.BattleQuery;
 import engine.query.ConstructionQuery;
 import engine.rng.Prng;
+import engine.rules.CombatValueRules;
 import engine.rules.RuleId;
 import engine.state.Base;
 import engine.state.BattleSide;
@@ -27,6 +29,7 @@ import engine.state.Unit;
 import engine.state.UnitId;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -473,11 +476,10 @@ final class BattleDecider {
      * must be whichever side {@code frame.awaiting()} currently names; every one of his own
      * skirmishes must already hold a standard card ({@code BattleQuery.cardPlacementComplete}). The
      * attacker's confirmation hands {@code awaiting} to the defender; the defender's confirmation
-     * closes Step 6 and — since Step 7 has no real commands until M8.5 — immediately fires the same
-     * temporary short-circuit used since M8.2, now moved one step later still: the placeholder
-     * outcome (defender's units/base in the contested area destroyed), {@link
-     * Event#BattleShortCircuited} popping the frame, and the ordinary order-return/turn-advance
-     * tail {@code MobilizeDecider.decidePassMobilizeStep} deferred when the battle began.
+     * closes Step 6 and opens {@code BattleStep.RESOLVE_SKIRMISHES} — real as of M8.5, so this no
+     * longer short-circuits the battle itself; {@code Command.ResolveSkirmish} is what {@code
+     * awaiting} now hands off to, with no order-return tail (mirrors {@code
+     * decideConfirmSupport}'s own M8.4 change exactly).
      */
     static Decider.DecideOutcome decideConfirmCardPlacement(GameState state, Command.ConfirmCardPlacement confirm) {
         AwaitedStepCheck check = currentAwaitedStep(
@@ -497,8 +499,224 @@ final class BattleDecider {
                     List.of(new Event.BattleSideAwaited(confirm.order(), BattleSide.DEFENDER)));
         }
 
+        return new Decider.DecideOutcome.Decided(
+                List.of(new Event.BattleStepAdvanced(BattleStep.RESOLVE_SKIRMISHES)));
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_130} (M8.5, Step 7): {@code resolve.player()} must be the open {@code
+     * Frame.BattleFrame}'s {@code attacker}; no other skirmish may already be mid-resolution
+     * ({@code frame.pendingResolution()} empty); {@code resolve.skirmishIndex()} must name a
+     * not-yet-resolved skirmish ({@code BattleQuery.isSkirmishResolved}). Reveals both sides' cards
+     * and final values ({@link #revealEvent}), then resolves destruction for whichever side(s) need
+     * no {@code GVF-BG-040} target choice; if neither side needs one, the skirmish finalizes in this
+     * same call ({@link #finalizeSkirmish}), otherwise the still-open side(s) are left awaiting
+     * {@code Command.ChooseSkirmishTarget}.
+     */
+    static Decider.DecideOutcome decideResolveSkirmish(GameState state, Catalog catalog, Command.ResolveSkirmish resolve) {
+        BattleFrameCheck check = currentBattleFrame(state, resolve.order());
+        if (check instanceof BattleFrameCheck.Refused refused) {
+            return new Decider.DecideOutcome.Refused(refused.rejection());
+        }
+        Frame.BattleFrame frame = ((BattleFrameCheck.Ok) check).frame();
+        if (frame.step() != BattleStep.RESOLVE_SKIRMISHES) {
+            return new Decider.DecideOutcome.Refused(new Rejection.WrongBattleStep(frame.step(), RuleId.BTL_BG_130));
+        }
+        if (!resolve.player().equals(frame.attacker())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NotYourTurn(frame.attacker(), resolve.player(), RuleId.BTL_BG_130));
+        }
+        if (frame.pendingResolution().isPresent()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.SkirmishResolutionPending(
+                    frame.pendingResolution().get().skirmishIndex(), RuleId.BTL_BG_130));
+        }
+        if (resolve.skirmishIndex() < 0 || resolve.skirmishIndex() >= frame.skirmishes().size()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.SkirmishIndexOutOfRange(resolve.skirmishIndex(), RuleId.BTL_BG_130));
+        }
+        Skirmish skirmish = frame.skirmishes().get(resolve.skirmishIndex());
+        if (BattleQuery.isSkirmishResolved(skirmish)) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.SkirmishAlreadyResolved(resolve.skirmishIndex(), RuleId.BTL_BG_130));
+        }
+
         List<Event> events = new ArrayList<>();
-        events.add(new Event.BattleStepAdvanced(BattleStep.RESOLVE_SKIRMISHES));
+        Event.SkirmishCardsRevealed revealed =
+                revealEvent(state, catalog, frame, resolve.order(), resolve.skirmishIndex(), skirmish);
+        events.add(revealed);
+
+        PSet<BattleSide> awaiting = resolveDestruction(state, catalog, frame, skirmish, revealed, events);
+        if (awaiting.isEmpty()) {
+            return new Decider.DecideOutcome.Decided(finalizeSkirmish(state, frame, resolve.skirmishIndex(), events));
+        }
+        events.add(new Event.SkirmishTargetChoiceAwaited(resolve.order(), resolve.skirmishIndex(), awaiting));
+        return new Decider.DecideOutcome.Decided(events);
+    }
+
+    /**
+     * {@code RuleId.GVF_BG_040} (M8.5, Step 7 sub-step c): {@code choose.player()} must control the
+     * side named by the pending skirmish's own {@code awaitingChoice}; {@code choose.target()} must
+     * be one of the candidates {@code CombatValueRules.targetOutcome} recomputes for that side (pure
+     * given nothing else touches a skirmish's cards or supporting units between {@code
+     * Command.ResolveSkirmish} and this command). Destroys {@code choose.target()} for its own
+     * controller; once every awaited side has chosen, the skirmish finalizes ({@link
+     * #finalizeSkirmish}), otherwise the remaining side is left awaiting.
+     */
+    static Decider.DecideOutcome decideChooseSkirmishTarget(
+            GameState state, Catalog catalog, Command.ChooseSkirmishTarget choose) {
+        BattleFrameCheck check = currentBattleFrame(state, choose.order());
+        if (check instanceof BattleFrameCheck.Refused refused) {
+            return new Decider.DecideOutcome.Refused(refused.rejection());
+        }
+        Frame.BattleFrame frame = ((BattleFrameCheck.Ok) check).frame();
+        if (frame.step() != BattleStep.RESOLVE_SKIRMISHES) {
+            return new Decider.DecideOutcome.Refused(new Rejection.WrongBattleStep(frame.step(), RuleId.GVF_BG_040));
+        }
+        if (frame.pendingResolution().isEmpty()
+                || frame.pendingResolution().get().skirmishIndex() != choose.skirmishIndex()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.NoSkirmishTargetChoicePending(RuleId.GVF_BG_040));
+        }
+        Frame.PendingSkirmishResolution pending = frame.pendingResolution().get();
+        Optional<BattleSide> side = sideOf(frame, choose.player());
+        if (side.isEmpty()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NotABattleParticipant(choose.player(), RuleId.GVF_BG_040));
+        }
+        if (!pending.awaitingChoice().contains(side.get())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NotAwaitingTargetChoice(choose.player(), RuleId.GVF_BG_040));
+        }
+
+        Skirmish skirmish = frame.skirmishes().get(choose.skirmishIndex());
+        BattleSide pendingSide = side.get();
+        BattleSide attackingSide = pendingSide == BattleSide.ATTACKER ? BattleSide.DEFENDER : BattleSide.ATTACKER;
+        UnitId attackingFrontLine = attackingSide == BattleSide.ATTACKER ? skirmish.attackerUnit() : skirmish.defenderUnit();
+        UnitId pendingFrontLine = pendingSide == BattleSide.ATTACKER ? skirmish.attackerUnit() : skirmish.defenderUnit();
+        PlayerId pendingController = pendingSide == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        Set<UnitId> pendingSupport = ownSupportingUnits(state, skirmish, pendingController);
+
+        CombatValueRules.TargetOutcome outcome =
+                CombatValueRules.targetOutcome(catalog, attackingFrontLine, pendingFrontLine, pendingSupport);
+        if (!(outcome instanceof CombatValueRules.TargetOutcome.ChooseAmongSupportingUnits choice)
+                || !choice.candidates().contains(choose.target())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.UnitNotAValidTarget(choose.target(), RuleId.GVF_BG_040));
+        }
+
+        List<Event> events = new ArrayList<>();
+        events.add(new Event.UnitDestroyed(pendingController, choose.target()));
+        PSet<BattleSide> remaining = pending.awaitingChoice().minus(pendingSide);
+        if (remaining.isEmpty()) {
+            return new Decider.DecideOutcome.Decided(finalizeSkirmish(state, frame, choose.skirmishIndex(), events));
+        }
+        events.add(new Event.SkirmishTargetChoiceAwaited(choose.order(), choose.skirmishIndex(), remaining));
+        return new Decider.DecideOutcome.Decided(events);
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_150}/{@code RuleId.BTL_BG_160}/{@code RuleId.BTL_BG_170}/{@code
+     * RuleId.BTL_BG_180} (M8.5, sub-steps a/b): both sides' revealed cards and frozen final values
+     * for the skirmish at {@code skirmishIndex}.
+     */
+    private static Event.SkirmishCardsRevealed revealEvent(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, OrderId order, int skirmishIndex,
+            Skirmish skirmish) {
+        Event.SkirmishCardsRevealed.SideResult attackerResult = sideResult(
+                state, catalog, skirmish, BattleSide.ATTACKER, frame.attacker(), skirmish.attackerUnit(),
+                skirmish.defenderUnit());
+        Event.SkirmishCardsRevealed.SideResult defenderResult = sideResult(
+                state, catalog, skirmish, BattleSide.DEFENDER, frame.defender(), skirmish.defenderUnit(),
+                skirmish.attackerUnit());
+        return new Event.SkirmishCardsRevealed(order, skirmishIndex, attackerResult, defenderResult);
+    }
+
+    /** One side's own {@link Event.SkirmishCardsRevealed.SideResult}, per {@link CombatValueRules#finalValues}/{@link CombatValueRules#reinforcementEligible}. */
+    private static Event.SkirmishCardsRevealed.SideResult sideResult(
+            GameState state, Catalog catalog, Skirmish skirmish, BattleSide side, PlayerId controller,
+            UnitId frontLine, UnitId opposingFrontLine) {
+        Skirmish.CardPlacement placement = skirmish.cardsOf(side);
+        CardDef.CombatCard.Standard standard =
+                (CardDef.CombatCard.Standard) catalog.cards().get(placement.standard().orElseThrow());
+        Set<UnitId> ownSupport = ownSupportingUnits(state, skirmish, controller);
+        UnitType opposingType = catalog.units().get(opposingFrontLine.type()).type();
+        CombatValueRules.SideValues values =
+                CombatValueRules.finalValues(catalog, standard, frontLine, ownSupport, opposingType);
+
+        boolean reinforcementEligible = false;
+        if (placement.reinforcement().isPresent()) {
+            CardDef.CombatCard.Reinforcement reinforcement =
+                    (CardDef.CombatCard.Reinforcement) catalog.cards().get(placement.reinforcement().get());
+            reinforcementEligible = CombatValueRules.reinforcementEligible(reinforcement, frontLine, ownSupport);
+        }
+        return new Event.SkirmishCardsRevealed.SideResult(
+                placement.standard().orElseThrow(), placement.reinforcement(), reinforcementEligible,
+                values.majorUsed(), values.finalAttack(), values.finalHealth());
+    }
+
+    /**
+     * {@code RuleId.GVF_BG_030}/{@code RuleId.GVF_BG_040}/{@code RuleId.GVF_BG_050} (M8.5, sub-step c): resolves both directions of the
+     * skirmish at once — attacker's front-line targeting the defender's side, and vice versa —
+     * appending an {@link Event.UnitDestroyed} immediately for whichever side(s) need no choice
+     * ({@code RuleId.GVF_BG_030}/{@code RuleId.GVF_BG_050}), and returning the {@link BattleSide}s (named by whichever
+     * controller owns the endangered units) still owing a {@code Command.ChooseSkirmishTarget}.
+     */
+    private static PSet<BattleSide> resolveDestruction(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish,
+            Event.SkirmishCardsRevealed revealed, List<Event> events) {
+        PSet<BattleSide> awaiting = HashTreePSet.empty();
+
+        if (revealed.attacker().finalAttack() >= revealed.defender().finalHealth()) {
+            Set<UnitId> defenderSupport = ownSupportingUnits(state, skirmish, frame.defender());
+            CombatValueRules.TargetOutcome outcome = CombatValueRules.targetOutcome(
+                    catalog, skirmish.attackerUnit(), skirmish.defenderUnit(), defenderSupport);
+            if (outcome instanceof CombatValueRules.TargetOutcome.DestroyFrontLine) {
+                events.add(new Event.UnitDestroyed(frame.defender(), skirmish.defenderUnit()));
+            } else if (outcome instanceof CombatValueRules.TargetOutcome.ChooseAmongSupportingUnits) {
+                awaiting = awaiting.plus(BattleSide.DEFENDER);
+            }
+        }
+        if (revealed.defender().finalAttack() >= revealed.attacker().finalHealth()) {
+            Set<UnitId> attackerSupport = ownSupportingUnits(state, skirmish, frame.attacker());
+            CombatValueRules.TargetOutcome outcome = CombatValueRules.targetOutcome(
+                    catalog, skirmish.defenderUnit(), skirmish.attackerUnit(), attackerSupport);
+            if (outcome instanceof CombatValueRules.TargetOutcome.DestroyFrontLine) {
+                events.add(new Event.UnitDestroyed(frame.attacker(), skirmish.attackerUnit()));
+            } else if (outcome instanceof CombatValueRules.TargetOutcome.ChooseAmongSupportingUnits) {
+                awaiting = awaiting.plus(BattleSide.ATTACKER);
+            }
+        }
+        return awaiting;
+    }
+
+    /** {@code controller}'s own units among {@code skirmish.supportingUnits()} — both sides share the one unsplit set. */
+    private static Set<UnitId> ownSupportingUnits(GameState state, Skirmish skirmish, PlayerId controller) {
+        Set<UnitId> result = new HashSet<>();
+        for (UnitId unit : skirmish.supportingUnits()) {
+            Unit entity = state.units().get(unit);
+            if (entity != null && entity.controller().equals(controller)) {
+                result.add(unit);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_130}/{@code RuleId.BTL_BG_230} (M8.5, sub-step c close-out): appends
+     * {@link Event.SkirmishResolved} to {@code events}, then — only if {@code skirmishIndex} was the
+     * last unresolved skirmish in {@code frame} — appends the same temporary placeholder outcome
+     * used since M8.2 (destroy the defender's remaining units/base in the contested area, {@link
+     * Event.BattleShortCircuited} popping the frame) and the ordinary order-return/turn-advance tail
+     * {@code MobilizeDecider.decidePassMobilizeStep} deferred when the battle began. Still due for
+     * wholesale deletion at M8.6, once Steps 8–9's real resolution replaces it — moved forward once
+     * more, from immediately after Step 6's defender confirmation to Step 7's own last resolution.
+     */
+    private static List<Event> finalizeSkirmish(
+            GameState state, Frame.BattleFrame frame, int skirmishIndex, List<Event> events) {
+        events.add(new Event.SkirmishResolved(frame.order(), skirmishIndex));
+        if (BattleQuery.unresolvedSkirmishIndices(frame).size() > 1) {
+            return events;
+        }
+
         PlayerId attacker = frame.attacker();
         PlayerId defender = frame.defender();
         PlanetId planet = frame.planet();
@@ -514,8 +732,7 @@ final class BattleDecider {
             }
         }
         events.add(new Event.BattleShortCircuited(planet, areaIndex, attacker, defender));
-        return new Decider.DecideOutcome.Decided(
-                ExecutionDecider.returnOrderAndAdvance(state, attacker, frame.order(), planet, events));
+        return ExecutionDecider.returnOrderAndAdvance(state, attacker, frame.order(), planet, events);
     }
 
     /** Rule evaluation's result for locating the open battle frame: the frame itself, or why there isn't one. */

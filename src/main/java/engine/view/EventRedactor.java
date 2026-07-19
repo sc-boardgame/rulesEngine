@@ -91,6 +91,10 @@ import org.pcollections.TreePVector;
  * gets, until {@code BTL-BG-150} reveals it (M8.5). {@code CombatCardPlacedFromDeck}'s own {@code
  * discardPile} stays verbatim for every viewer regardless, being face-up and physically public
  * ({@code BTL-BG-230}) — any reinforcement {@code BTL-BG-120}'s cascade discarded along the way.
+ * M8.5's own {@code SkirmishCardsRevealed}/{@code SkirmishTargetChoiceAwaited}/{@code
+ * SkirmishResolved} are all public again — {@code BTL-BG-150} is the "flip face-up" moment that
+ * ends Step 6's hidden window, and every Step 7 fact after it (final values, who still owes a
+ * {@code GVF-BG-040} target choice, a skirmish closing out) is an open, physical act.
  */
 public final class EventRedactor {
 
@@ -225,6 +229,20 @@ public final class EventRedactor {
                     placed.player(), placed.side(), placed.skirmishIndex(),
                     placed.player().equals(viewer) ? Optional.of(placed.standardCard()) : Optional.empty(),
                     placed.discardPile());
+            case Event.SkirmishCardsRevealed revealed -> new RedactedEvent.SkirmishCardsRevealed(
+                    revealed.skirmishIndex(), toRedactedSideResult(revealed.attacker()),
+                    toRedactedSideResult(revealed.defender()));
+            case Event.SkirmishTargetChoiceAwaited awaited -> new RedactedEvent.SkirmishTargetChoiceAwaited(
+                    awaited.skirmishIndex(), awaited.awaiting());
+            case Event.SkirmishResolved resolved -> new RedactedEvent.SkirmishResolved(resolved.skirmishIndex());
         };
+    }
+
+    /** {@code BTL-BG-150} (M8.5): {@code Event.SkirmishCardsRevealed.SideResult} carried verbatim — public to every viewer. */
+    private static RedactedEvent.SkirmishCardsRevealed.SideResult toRedactedSideResult(
+            Event.SkirmishCardsRevealed.SideResult result) {
+        return new RedactedEvent.SkirmishCardsRevealed.SideResult(
+                result.standard(), result.reinforcement(), result.reinforcementEligible(), result.majorUsed(),
+                result.finalAttack(), result.finalHealth());
     }
 }

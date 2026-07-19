@@ -39,6 +39,7 @@ import engine.state.ResourceCard;
 import engine.state.ResourceCardId;
 import engine.state.RouteEndpoint;
 import engine.state.RouteId;
+import engine.state.Skirmish;
 import engine.catalog.Side;
 import engine.state.TransportId;
 import engine.state.Unit;
@@ -126,6 +127,8 @@ final class LegalCommandGenerator {
         legal.addAll(legalPlaceCombatCardFromDeck(state, player));
         legal.addAll(legalUnplaceCombatCards(state, player));
         legal.addAll(legalConfirmCardPlacement(state, player));
+        legal.addAll(legalResolveSkirmishes(state, player));
+        legal.addAll(legalChooseSkirmishTargets(state, player));
         legal.addAll(legalDestroyUnits(state, player));
         legal.addAll(legalDestroyBases(state, player));
         legal.addAll(legalDestroyTransports(state, player));
@@ -934,6 +937,62 @@ final class LegalCommandGenerator {
         Command candidate = new Command.ConfirmCardPlacement(player, frameOpt.get().order());
         return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided
                 ? List.of(candidate) : List.of();
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_130} (M8.5, Step 7): every not-yet-resolved skirmish index ({@code
+     * BattleQuery.unresolvedSkirmishIndices}) is tried, for {@code player} the attacker only, and
+     * only while no other skirmish is already mid-resolution.
+     */
+    private List<Command> legalResolveSkirmishes(GameState state, PlayerId player) {
+        Optional<Frame.BattleFrame> frameOpt = openBattleFrame(state);
+        if (frameOpt.isEmpty() || !player.equals(frameOpt.get().attacker())) {
+            return List.of();
+        }
+        Frame.BattleFrame frame = frameOpt.get();
+        if (frame.step() != BattleStep.RESOLVE_SKIRMISHES || frame.pendingResolution().isPresent()) {
+            return List.of();
+        }
+        List<Command> legal = new ArrayList<>();
+        for (int index : BattleQuery.unresolvedSkirmishIndices(frame)) {
+            Command candidate = new Command.ResolveSkirmish(player, frame.order(), index);
+            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                legal.add(candidate);
+            }
+        }
+        return legal;
+    }
+
+    /**
+     * {@code RuleId.GVF_BG_040} (M8.5, Step 7 sub-step c): every unit in the pending skirmish's own
+     * {@code Skirmish.supportingUnits()} is tried as a candidate target, for {@code player} as
+     * either side — {@code decide} keeps only the ones actually named by the pending skirmish's own
+     * {@code awaitingChoice} and actually targetable, the same "small enumerable pool, let decide
+     * filter" shape {@link #legalAssignSupport} already uses.
+     */
+    private List<Command> legalChooseSkirmishTargets(GameState state, PlayerId player) {
+        Optional<Frame.BattleFrame> frameOpt = openBattleFrame(state);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Frame.BattleFrame frame = frameOpt.get();
+        if (frame.pendingResolution().isEmpty()
+                || (!player.equals(frame.attacker()) && !player.equals(frame.defender()))) {
+            return List.of();
+        }
+        int skirmishIndex = frame.pendingResolution().get().skirmishIndex();
+        Skirmish skirmish = frame.skirmishes().get(skirmishIndex);
+
+        List<Command> legal = new ArrayList<>();
+        for (UnitId candidate : skirmish.supportingUnits().stream()
+                .sorted(Comparator.comparing((UnitId id) -> id.type().key()).thenComparingInt(UnitId::index))
+                .toList()) {
+            Command command = new Command.ChooseSkirmishTarget(player, frame.order(), skirmishIndex, candidate);
+            if (Decider.decide(state, catalog, command) instanceof DecideOutcome.Decided) {
+                legal.add(command);
+            }
+        }
+        return legal;
     }
 
     /** {@code player}'s own hand, in deterministic {@code CardId} order — the small enumerable pool Step 6's hand-placement commands try. */

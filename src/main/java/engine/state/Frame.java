@@ -234,6 +234,19 @@ public sealed interface Frame extends Serializable {
      * <p>{@code java.util.Optional} isn't itself {@code Serializable}, so {@code awaiting}
      * substitutes the same serialization-proxy pattern {@code ExecutionFrame}/{@code SetupFrame}
      * already use.
+     *
+     * <p>{@code pendingResolution} (M8.5, {@code RuleId.BTL_BG_130}/{@code RuleId.BTL_BG_200}): present only
+     * while the skirmish at {@link PendingSkirmishResolution#skirmishIndex} is mid Step-7
+     * resolution and at least one side still owes {@code GVF-BG-040}'s "the controller of those
+     * supporting units chooses which" target choice — a genuine stored cursor, the same exception
+     * {@code SetupFrame.pendingZAxisRoutePlacement}'s own Javadoc argues for: once {@code
+     * Command.ResolveSkirmish} reveals cards and computes both sides' final values, nothing else
+     * in state records which side(s) still owe a choice or which skirmish is admitting one at all
+     * — {@code engine.query.BattleQuery.isSkirmishResolved} derives "already fully resolved" from
+     * the skirmish's own now-emptied {@code Skirmish.CardPlacement} instead of a second stored
+     * flag, but the mid-resolution "awaiting a choice" moment has no such footprint to derive from.
+     * Empty at every other step, and empty again the instant the pending skirmish's last choice
+     * closes it out ({@code Event.SkirmishResolved}).
      */
     record BattleFrame(
             BattleStep step,
@@ -243,29 +256,50 @@ public sealed interface Frame extends Serializable {
             int areaIndex,
             PlayerId attacker,
             PlayerId defender,
-            PVector<Skirmish> skirmishes
+            PVector<Skirmish> skirmishes,
+            Optional<PendingSkirmishResolution> pendingResolution
     ) implements Frame {
 
-        /** {@code awaiting} empty, {@code skirmishes} empty — the shape every M8.2 step needs. */
+        /** {@code awaiting} empty, {@code skirmishes} empty, {@code pendingResolution} empty — the shape every M8.2 step needs. */
         public BattleFrame(
                 BattleStep step, OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender) {
-            this(step, Optional.empty(), order, planet, areaIndex, attacker, defender, TreePVector.empty());
+            this(step, Optional.empty(), order, planet, areaIndex, attacker, defender, TreePVector.empty(),
+                    Optional.empty());
+        }
+
+        /** {@code pendingResolution} empty — the shape every pre-M8.5 caller building a frame with real {@code skirmishes} needs. */
+        public BattleFrame(
+                BattleStep step, Optional<BattleSide> awaiting, OrderId order, PlanetId planet, int areaIndex,
+                PlayerId attacker, PlayerId defender, PVector<Skirmish> skirmishes) {
+            this(step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, Optional.empty());
         }
 
         private Object writeReplace() {
             return new SerialProxy(
-                    step, awaiting.orElse(null), order, planet, areaIndex, attacker, defender, skirmishes);
+                    step, awaiting.orElse(null), order, planet, areaIndex, attacker, defender, skirmishes,
+                    pendingResolution.orElse(null));
         }
 
         private record SerialProxy(
                 BattleStep step, BattleSide awaiting, OrderId order, PlanetId planet, int areaIndex,
-                PlayerId attacker, PlayerId defender, PVector<Skirmish> skirmishes) implements Serializable {
+                PlayerId attacker, PlayerId defender, PVector<Skirmish> skirmishes,
+                PendingSkirmishResolution pendingResolution) implements Serializable {
             private Object readResolve() {
                 return new BattleFrame(
                         step, Optional.ofNullable(awaiting), order, planet, areaIndex, attacker, defender,
-                        skirmishes);
+                        skirmishes, Optional.ofNullable(pendingResolution));
             }
         }
+    }
+
+    /**
+     * {@code RuleId.GVF_BG_040} (M8.5): the skirmish at {@code skirmishIndex} has revealed its
+     * cards and computed both sides' final values, but {@code awaitingChoice} still names one or
+     * both {@link BattleSide}s whose controller owns a supporting unit {@code
+     * Command.ChooseSkirmishTarget} must name before the skirmish's destruction/discard can be
+     * finalized ({@code Event.SkirmishResolved}). See {@code Frame.BattleFrame.pendingResolution}.
+     */
+    record PendingSkirmishResolution(int skirmishIndex, PSet<BattleSide> awaitingChoice) implements Serializable {
     }
 
     /**

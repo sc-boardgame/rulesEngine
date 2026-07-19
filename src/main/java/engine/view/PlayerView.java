@@ -229,14 +229,28 @@ public record PlayerView(
      * {@code standardFromDeck} is not blanked — whether a skirmish's standard came from the deck is
      * a physically observable fact (the deck's own count drops), not a hidden one. A no-op outside
      * an open {@code Frame.BattleFrame}.
+     *
+     * <p>{@code RuleId.BTL_BG_150} (M8.5): a skirmish currently named by {@code
+     * battleFrame.pendingResolution()} has already had its cards revealed to every viewer — {@code
+     * Event.SkirmishCardsRevealed} is never redacted (see {@code EventRedactor}) — so it's skipped
+     * here too, the same "bootstrap channel matches the steady-state event stream" pairing every
+     * other M8.4/M8.5 redaction fix follows. A skirmish already fully resolved needs no such check:
+     * {@code Event.SkirmishResolved} already cleared its own {@code Skirmish.CardPlacement} back to
+     * empty, so blanking an empty placement is a no-op regardless.
      */
     private static GameState withoutHiddenBattleCards(GameState state, PlayerId viewer) {
         PVector<Frame> stack = state.flow().stack();
         if (stack.isEmpty() || !(stack.get(0) instanceof Frame.BattleFrame battleFrame)) {
             return state;
         }
+        Optional<Integer> revealedIndex = battleFrame.pendingResolution().map(Frame.PendingSkirmishResolution::skirmishIndex);
         PVector<Skirmish> redacted = TreePVector.empty();
-        for (Skirmish skirmish : battleFrame.skirmishes()) {
+        for (int i = 0; i < battleFrame.skirmishes().size(); i++) {
+            Skirmish skirmish = battleFrame.skirmishes().get(i);
+            if (revealedIndex.isPresent() && revealedIndex.get() == i) {
+                redacted = redacted.plus(skirmish);
+                continue;
+            }
             Skirmish.CardPlacement attackerCards = viewer.equals(battleFrame.attacker())
                     ? skirmish.attackerCards() : blanked(skirmish.attackerCards());
             Skirmish.CardPlacement defenderCards = viewer.equals(battleFrame.defender())
@@ -247,7 +261,8 @@ public record PlayerView(
         }
         Frame.BattleFrame redactedFrame = new Frame.BattleFrame(
                 battleFrame.step(), battleFrame.awaiting(), battleFrame.order(), battleFrame.planet(),
-                battleFrame.areaIndex(), battleFrame.attacker(), battleFrame.defender(), redacted);
+                battleFrame.areaIndex(), battleFrame.attacker(), battleFrame.defender(), redacted,
+                battleFrame.pendingResolution());
         PVector<Frame> newStack = stack.with(0, redactedFrame);
         Flow flow = state.flow();
         return new GameState(

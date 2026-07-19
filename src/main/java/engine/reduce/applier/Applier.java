@@ -100,6 +100,10 @@ public final class Applier {
             case Event.ReinforcementCardPlaced placed -> BattleApplier.applyReinforcementCardPlaced(state, placed);
             case Event.CombatCardUnplaced unplaced -> BattleApplier.applyCombatCardUnplaced(state, unplaced);
             case Event.CombatCardPlacedFromDeck placed -> BattleApplier.applyCombatCardPlacedFromDeck(state, placed);
+            case Event.SkirmishCardsRevealed revealed -> BattleApplier.applySkirmishCardsRevealed(state, revealed);
+            case Event.SkirmishTargetChoiceAwaited awaited ->
+                    BattleApplier.applySkirmishTargetChoiceAwaited(state, awaited);
+            case Event.SkirmishResolved resolved -> BattleApplier.applySkirmishResolved(state, resolved);
             case Event.UnitDestroyed destroyed -> applyUnitDestroyed(state, destroyed);
             case Event.BaseDestroyed destroyed -> applyBaseDestroyed(state, destroyed);
             case Event.TransportDestroyed destroyed -> applyTransportDestroyed(state, destroyed);

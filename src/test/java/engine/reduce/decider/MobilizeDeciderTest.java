@@ -1048,21 +1048,29 @@ class MobilizeDeciderTest {
      * {@code RuleId.UNIT_BG_070}'s reused {@code Event.BaseDestroyed} covers the short-circuit
      * placeholder outcome's base-destruction branch too — the defender's base in the attacked area
      * is destroyed alongside his units, ahead of {@code Event.BattleShortCircuited}. Walks the
-     * battle all the way from {@code Command.PassMobilizeStep} through Steps 4–6's real commands
-     * (one skirmish pairing, both sides trivially confirming an empty support assignment, then each
-     * side placing and confirming its own single standard card, M8.4) to exercise the deferred
-     * order-return/turn-advance tail end to end — the short-circuit having moved forward once more,
-     * from {@code decideConfirmSupport} (M8.3) to {@code decideConfirmCardPlacement} (M8.4). {@code
-     * MARINE_1} and a second Raynor order keep this test isolated from the elimination/Regrouping
-     * cascades — this test is about the battle-init-through-short-circuit sequence itself, not
-     * {@code RuleId.WIN_BG_080}'s separate Elimination Victory cascade or {@code RND-BG-020}'s
-     * automatic Regrouping-Phase cascade, both of which {@code Decider.decide}'s top-level
-     * dispatcher would otherwise also fold in here.
+     * battle all the way from {@code Command.PassMobilizeStep} through Steps 4–7's real commands
+     * (one skirmish pairing, both sides trivially confirming an empty support assignment, each side
+     * placing and confirming its own single standard card (M8.4), then resolving that one skirmish
+     * (M8.5)) to exercise the deferred order-return/turn-advance tail end to end — the short-circuit
+     * having moved forward once more, from {@code decideConfirmCardPlacement} (M8.4) to {@code
+     * decideResolveSkirmish}'s own {@code finalizeSkirmish} (M8.5), fired only once the skirmish
+     * — here the battle's only one — is the last still unresolved. The matched pairing (Zergling
+     * vs. Marine, both ground, each side's own catalog standard card matching its front-line unit)
+     * also destroys both front-line units for real via ordinary {@code GVF-BG-030}, ahead of the
+     * short-circuit's own blunt re-destruction of {@code MARINE_0} — a real, if currently redundant,
+     * combat outcome underneath the still-temporary placeholder. {@code MARINE_1}, {@code
+     * kerriganBase}, and a second Raynor order keep this test isolated from the elimination/
+     * Regrouping cascades (Kerrigan's own zergling dying for real to {@code GVF-BG-030} would
+     * otherwise eliminate her too, same as Raynor) — this test is about the battle-init-through-
+     * short-circuit sequence itself, not {@code RuleId.WIN_BG_080}'s separate Elimination Victory
+     * cascade or {@code RND-BG-020}'s automatic Regrouping-Phase cascade, both of which {@code
+     * Decider.decide}'s top-level dispatcher would otherwise also fold in here.
      */
     @Test
-    void confirmingCardPlacementAfterAnEnemyEngagementDestroysTheDefendersBaseToo() {
+    void resolvingTheOnlySkirmishAfterAnEnemyEngagementDestroysTheDefendersBaseToo() {
         OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
         OrderId raynorOrder = new OrderId(RAYNOR, OrderType.MOBILIZE, false, 0);
+        BaseId kerriganBase = new BaseId(KERRIGAN, 0);
         BaseId raynorBase = new BaseId(RAYNOR, 0);
         CardId kerriganStandard = CATALOG.factionCardPool().get(Faction.OVERMIND).get(0);
         CardId raynorStandard = CATALOG.factionCardPool().get(Faction.RAYNOR).get(0);
@@ -1075,6 +1083,7 @@ class MobilizeDeciderTest {
                 .unit(ZERGLING_0, KERRIGAN, ABADDON, 1)
                 .unit(MARINE_0, RAYNOR, ABADDON, 1)
                 .unit(MARINE_1, RAYNOR, TARSONIS, 0)
+                .base(kerriganBase, ABADDON, 0)
                 .base(raynorBase, ABADDON, 1)
                 .order(raynorOrder, TARSONIS)
                 .build();
@@ -1121,13 +1130,25 @@ class MobilizeDeciderTest {
                         afterAttackerConfirm, CATALOG, new Command.PlaceStandardCard(RAYNOR, order, 0, raynorStandard)));
         GameState afterDefenderCard = Applier.applyAll(afterAttackerConfirm, defenderCardDecided.events());
 
-        DecideOutcome outcome =
-                Decider.decide(afterDefenderCard, CATALOG, new Command.ConfirmCardPlacement(RAYNOR, order));
+        DecideOutcome.Decided confirmDecided = assertInstanceOf(
+                DecideOutcome.Decided.class,
+                Decider.decide(afterDefenderCard, CATALOG, new Command.ConfirmCardPlacement(RAYNOR, order)));
+        assertEquals(List.of(new Event.BattleStepAdvanced(BattleStep.RESOLVE_SKIRMISHES)), confirmDecided.events());
+        GameState afterConfirm = Applier.applyAll(afterDefenderCard, confirmDecided.events());
+
+        DecideOutcome outcome = Decider.decide(afterConfirm, CATALOG, new Command.ResolveSkirmish(KERRIGAN, order, 0));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.SkirmishCardsRevealed.SideResult kerriganRevealed =
+                new Event.SkirmishCardsRevealed.SideResult(kerriganStandard, Optional.empty(), false, true, 4, 5);
+        Event.SkirmishCardsRevealed.SideResult raynorRevealed =
+                new Event.SkirmishCardsRevealed.SideResult(raynorStandard, Optional.empty(), false, true, 6, 4);
         assertEquals(
                 List.of(
-                        new Event.BattleStepAdvanced(BattleStep.RESOLVE_SKIRMISHES),
+                        new Event.SkirmishCardsRevealed(order, 0, kerriganRevealed, raynorRevealed),
+                        new Event.UnitDestroyed(RAYNOR, MARINE_0),
+                        new Event.UnitDestroyed(KERRIGAN, ZERGLING_0),
+                        new Event.SkirmishResolved(order, 0),
                         new Event.UnitDestroyed(RAYNOR, MARINE_0),
                         new Event.BaseDestroyed(RAYNOR, raynorBase),
                         new Event.BattleShortCircuited(ABADDON, 1, KERRIGAN, RAYNOR),

@@ -10,7 +10,9 @@ import engine.state.GameState;
 import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.Skirmish;
+import java.util.HashSet;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.UnaryOperator;
 import org.pcollections.PVector;
 
@@ -213,6 +215,74 @@ final class BattleApplier {
         Player updated = Applier.withHandDiscardAndCombatCardDrawPile(
                 player, player.hand(), event.combatCardDrawPile(), event.discardPile());
         return Applier.withPlayers(withSkirmish, withSkirmish.players().plus(event.player(), updated));
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_150}/{@code RuleId.BTL_BG_160}…{@code 180} (M8.5, Step 7): a genuine
+     * no-op fold. {@code decide} already validated and computed everything this event carries
+     * (both sides' revealed cards, frozen final values) purely from state {@link
+     * engine.reduce.decider.BattleDecider} already had — nothing about a skirmish's own {@code
+     * Skirmish.CardPlacement} changes because it was "revealed" (the identities were already
+     * present since Step 6; only their *visibility* changes, and visibility is a view-projector
+     * concern derived from {@code Frame.BattleFrame.pendingResolution}, not a persisted
+     * {@code GameState} fact — see {@code engine.view.PlayerView}/{@code EventRedactor}). The event
+     * exists so a client rendering off the event stream alone can animate the flip
+     * (docs/architecture.md §3.1's event-expressiveness bar), not because {@code apply} has
+     * anything to install.
+     */
+    static GameState applySkirmishCardsRevealed(GameState state, Event.SkirmishCardsRevealed event) {
+        return state;
+    }
+
+    /**
+     * {@code RuleId.GVF_BG_040} (M8.5, Step 7 sub-step c): installs {@code
+     * Frame.PendingSkirmishResolution(event.skirmishIndex(), event.awaiting())} as the open {@code
+     * Frame.BattleFrame.pendingResolution} — {@code decide} already computed which side(s) still owe
+     * a {@code Command.ChooseSkirmishTarget}.
+     */
+    static GameState applySkirmishTargetChoiceAwaited(GameState state, Event.SkirmishTargetChoiceAwaited event) {
+        return replaceBattleFrame(state, frame -> new Frame.BattleFrame(
+                frame.step(), frame.awaiting(), frame.order(), frame.planet(), frame.areaIndex(), frame.attacker(),
+                frame.defender(), frame.skirmishes(),
+                Optional.of(new Frame.PendingSkirmishResolution(event.skirmishIndex(), event.awaiting()))));
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_130}/{@code RuleId.BTL_BG_230} (M8.5, Step 7 sub-step c): moves both
+     * sides' own placed cards (standard plus any reinforcement) at the skirmish's own {@code
+     * Skirmish.CardPlacement} into their owner's discard pile, clears that placement back to empty
+     * ({@code engine.query.BattleQuery.isSkirmishResolved} reads this back afterward), and clears
+     * the open {@code Frame.BattleFrame.pendingResolution} — {@code decide}'s own {@code
+     * RuleId.GVF_BG_030}/{@code RuleId.GVF_BG_040}/{@code RuleId.GVF_BG_050} destruction already folded in as separate {@code
+     * Event.UnitDestroyed} events before this one.
+     */
+    static GameState applySkirmishResolved(GameState state, Event.SkirmishResolved event) {
+        Frame.BattleFrame frame = (Frame.BattleFrame) state.flow().stack().get(0);
+        Skirmish skirmish = frame.skirmishes().get(event.skirmishIndex());
+
+        GameState withDiscards = discardSkirmishCards(state, frame.attacker(), skirmish.attackerCards());
+        withDiscards = discardSkirmishCards(withDiscards, frame.defender(), skirmish.defenderCards());
+
+        Skirmish cleared = new Skirmish(
+                skirmish.attackerUnit(), skirmish.defenderUnit(), skirmish.supportingUnits(),
+                Skirmish.CardPlacement.empty(), Skirmish.CardPlacement.empty());
+        return replaceBattleFrame(withDiscards, current -> new Frame.BattleFrame(
+                current.step(), current.awaiting(), current.order(), current.planet(), current.areaIndex(),
+                current.attacker(), current.defender(), current.skirmishes().with(event.skirmishIndex(), cleared),
+                Optional.empty()));
+    }
+
+    /** Moves {@code placement}'s own standard/reinforcement cards, if any, into {@code owner}'s discard pile. */
+    private static GameState discardSkirmishCards(GameState state, PlayerId owner, Skirmish.CardPlacement placement) {
+        Set<CardId> used = new HashSet<>();
+        placement.standard().ifPresent(used::add);
+        placement.reinforcement().ifPresent(used::add);
+        if (used.isEmpty()) {
+            return state;
+        }
+        Player player = state.players().get(owner);
+        Player updated = Applier.withHandAndDiscardPile(player, player.hand(), player.discardPile().plusAll(used));
+        return Applier.withPlayers(state, state.players().plus(owner, updated));
     }
 
     /**

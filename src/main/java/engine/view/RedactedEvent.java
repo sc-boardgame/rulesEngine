@@ -437,4 +437,28 @@ public sealed interface RedactedEvent {
             PlayerId player, BattleSide side, int skirmishIndex, Optional<CardId> standardCard, PSet<CardId> discardPile)
             implements RedactedEvent {
     }
+
+    /**
+     * {@code BTL-BG-150} (M8.5, Step 7 sub-steps a/b): both sides' cards and final values, public
+     * to every viewer from this event forward — the mirror image of {@link StandardCardPlaced}'s
+     * own hidden treatment, since {@code BTL-BG-150} is the "both players simultaneously flip...
+     * face-up" moment. See {@link SideResult}.
+     */
+    record SkirmishCardsRevealed(int skirmishIndex, SideResult attacker, SideResult defender)
+            implements RedactedEvent {
+
+        /** One side's own revealed cards and frozen final values — see {@code Event.SkirmishCardsRevealed.SideResult}. */
+        record SideResult(
+                CardId standard, Optional<CardId> reinforcement, boolean reinforcementEligible, boolean majorUsed,
+                int finalAttack, int finalHealth) {
+        }
+    }
+
+    /** {@code GVF-BG-040} (M8.5, Step 7 sub-step c): which side(s) still owe a supporting-unit target choice is public. */
+    record SkirmishTargetChoiceAwaited(int skirmishIndex, PSet<BattleSide> awaiting) implements RedactedEvent {
+    }
+
+    /** {@code BTL-BG-130}/{@code BTL-BG-230} (M8.5, Step 7 sub-step c): a skirmish's resolution finishing is public. */
+    record SkirmishResolved(int skirmishIndex) implements RedactedEvent {
+    }
 }

@@ -142,6 +142,9 @@ public final class Decider {
                     BattleDecider.decidePlaceCombatCardFromDeck(state, catalog, place);
             case Command.UnplaceCombatCard unplace -> BattleDecider.decideUnplaceCombatCard(state, unplace);
             case Command.ConfirmCardPlacement confirm -> BattleDecider.decideConfirmCardPlacement(state, confirm);
+            case Command.ResolveSkirmish resolve -> BattleDecider.decideResolveSkirmish(state, catalog, resolve);
+            case Command.ChooseSkirmishTarget choose ->
+                    BattleDecider.decideChooseSkirmishTarget(state, catalog, choose);
             case Command.DestroyUnit destroy -> decideDestroyUnit(state, destroy);
             case Command.DestroyBase destroy -> decideDestroyBase(state, destroy);
             case Command.DestroyTransport destroy -> decideDestroyTransport(state, destroy);

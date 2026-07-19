@@ -139,4 +139,32 @@ public final class BattleQuery {
         }
         return true;
     }
+
+    /**
+     * {@code BTL-BG-130}/{@code RuleId.BTL_BG_230} (M8.5, Step 7): whether {@code skirmish} has
+     * already been fully resolved — derived from its own now-emptied {@code
+     * Skirmish.CardPlacement.standard} rather than a second stored flag ({@code
+     * Event.SkirmishResolved} clears both sides' card placement back to empty once a skirmish's
+     * destruction and discard finalize). Every skirmish still open in Step 7 is guaranteed to hold
+     * a standard card on both sides — {@code BattleStep.PLACE_COMBAT_CARDS} never closes into Step
+     * 7 otherwise ({@code CBT-BG-120}) — so an empty standard slot unambiguously means "already
+     * resolved", never "not yet placed".
+     */
+    public static boolean isSkirmishResolved(Skirmish skirmish) {
+        return skirmish.attackerCards().standard().isEmpty();
+    }
+
+    /**
+     * {@code BTL-BG-130} (M8.5, Step 7): the pool {@code Command.ResolveSkirmish} draws from — every
+     * index of {@code frame.skirmishes()} not yet resolved, in ascending order.
+     */
+    public static List<Integer> unresolvedSkirmishIndices(Frame.BattleFrame frame) {
+        List<Integer> unresolved = new ArrayList<>();
+        for (int i = 0; i < frame.skirmishes().size(); i++) {
+            if (!isSkirmishResolved(frame.skirmishes().get(i))) {
+                unresolved.add(i);
+            }
+        }
+        return unresolved;
+    }
 }

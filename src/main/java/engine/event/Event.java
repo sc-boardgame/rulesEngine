@@ -1088,4 +1088,65 @@ public sealed interface Event {
             return Optional.of(rng);
         }
     }
+
+    /**
+     * {@code RuleId.BTL_BG_150}/{@code RuleId.BTL_BG_160}/{@code RuleId.BTL_BG_170}/{@code
+     * RuleId.BTL_BG_180} (M8.5, Step 7 sub-steps a/b): {@code order}'s open {@code
+     * Frame.BattleFrame} flips the skirmish at {@code skirmishIndex} face-up and freezes both
+     * sides' final combat values in the same instant ({@code RuleId.BTL_BG_190}: this is the only
+     * point icon-matching is checked). Unlike every M8.4 card-placement event, this is not
+     * redacted — {@code RuleId.BTL_BG_150}'s "both players simultaneously flip... face-up" makes
+     * the skirmish's cards public to every viewer from this event forward, the mirror image of
+     * {@code StandardCardPlaced}'s own hidden treatment. See {@link SideResult}.
+     */
+    record SkirmishCardsRevealed(OrderId order, int skirmishIndex, SideResult attacker, SideResult defender)
+            implements Event {
+
+        /**
+         * One side's own sub-steps (a)/(b) outcome. {@code reinforcement}/{@code
+         * reinforcementEligible} are {@code RuleId.BTL_BG_090}/{@code RuleId.BTL_BG_100}: present
+         * only if a reinforcement was placed, eligible per its own icon match against {@code
+         * frontLine}/supporting units (folded into {@code Event.SkirmishResolved}'s own discard
+         * either way — M8 never reads {@code cardText}, so an ineligible reinforcement's only
+         * observable M8 effect is this flag, not a different discard timing). {@code majorUsed}
+         * answers both {@code RuleId.BTL_BG_170}'s major/minor selector and {@code
+         * RuleId.BTL_BG_180}'s ability applicability gate — the same icon match decides both (M9
+         * is what actually reads an ability off it). {@code finalAttack}/{@code finalHealth} are
+         * {@code RuleId.BTL_BG_160}'s full sum: term (1) (major or minor, per {@code majorUsed})
+         * plus term (4) ({@code RuleId.GVF_BG_060}'s gated support total) — terms (2)/(3) are
+         * M9's and are folded in as zero.
+         */
+        public record SideResult(
+                CardId standard, Optional<CardId> reinforcement, boolean reinforcementEligible, boolean majorUsed,
+                int finalAttack, int finalHealth) {
+        }
+    }
+
+    /**
+     * {@code RuleId.GVF_BG_040} (M8.5, Step 7 sub-step c): {@code order}'s open {@code
+     * Frame.BattleFrame} still awaits a target choice for the skirmish at {@code skirmishIndex} —
+     * fired once when {@code Command.ResolveSkirmish} finds one or both sides need {@code
+     * Command.ChooseSkirmishTarget} (sufficient strength, but the front-line unit can't target the
+     * opposing front-line unit, only one or more of its present supporting units), and again if a
+     * side's own choice still leaves the other side pending. Mirrors {@link BattleSideAwaited}'s
+     * own "computed fact carried on the event" shape, scoped to one skirmish rather than the whole
+     * step.
+     */
+    record SkirmishTargetChoiceAwaited(OrderId order, int skirmishIndex, PSet<BattleSide> awaiting)
+            implements Event {
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_130}/{@code RuleId.BTL_BG_230} (M8.5, Step 7 sub-step c): the skirmish
+     * at {@code skirmishIndex} is fully resolved — every destruction {@code RuleId.GVF_BG_030}/
+     * {@code RuleId.GVF_BG_040}/{@code RuleId.GVF_BG_050} produced has already been emitted as its own {@link
+     * engine.event.Event.UnitDestroyed}; this event is only the discard-and-close tail: {@code
+     * Applier} moves both sides' own placed cards (standard plus any reinforcement, eligible or
+     * not) to their owner's discard pile and clears the skirmish's own {@code
+     * Skirmish.CardPlacement} back to empty — the same "cards leave the skirmish once used" fact
+     * {@code engine.query.BattleQuery.isSkirmishResolved} then reads back to know this skirmish is
+     * done, rather than a second stored flag (see {@code Frame.BattleFrame.pendingResolution}).
+     */
+    record SkirmishResolved(OrderId order, int skirmishIndex) implements Event {
+    }
 }

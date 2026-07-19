@@ -1,0 +1,175 @@
+package engine.rules;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import engine.catalog.Catalog;
+import engine.catalog.CardDef;
+import engine.catalog.CatalogFixtures;
+import engine.catalog.Faction;
+import engine.catalog.UnitIconSet;
+import engine.catalog.UnitType;
+import engine.state.CardId;
+import engine.state.UnitId;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+import org.pcollections.HashTreePSet;
+
+/**
+ * {@code RuleId.BTL_BG_160}/{@code RuleId.BTL_BG_170}/{@code RuleId.BTL_BG_180}, {@code
+ * RuleId.BTL_BG_090}/{@code RuleId.BTL_BG_100}/{@code RuleId.BTL_BG_110}, and {@code
+ * RuleId.GVF_BG_030}/{@code RuleId.GVF_BG_040}/{@code RuleId.GVF_BG_050}/{@code
+ * RuleId.GVF_BG_060} (M8.5): {@link CombatValueRules} exercised directly against real catalog
+ * unit stats — the completeness backbone for Step 7's arithmetic and targeting, ahead of {@code
+ * BattleDeciderTest}'s own decide-level integration coverage (docs/plans/m8-combat-core-plan.md's
+ * M8.5).
+ */
+class CombatValueRulesTest {
+
+    private static final Catalog CATALOG = CatalogFixtures.m1Stub();
+    private static final UnitId ZERGLING = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
+    private static final UnitId MARINE = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+    private static final UnitId ULTRALISK = new UnitId(CatalogFixtures.ZERG_ULTRALISK, 0);
+    private static final UnitId HYDRALISK = new UnitId(CatalogFixtures.ZERG_HYDRALISK, 0);
+    private static final UnitId WRAITH = new UnitId(CatalogFixtures.TERRAN_WRAITH, 0);
+    private static final UnitId QUEEN = new UnitId(CatalogFixtures.ZERG_QUEEN, 0);
+    private static final UnitId GUARDIAN = new UnitId(CatalogFixtures.ZERG_GUARDIAN, 0);
+
+    // Faction card pool index 0: standard(4, 5, 4, 3, ZERG_ZERGLING) — major (4,5), minor (4,3).
+    private static final CardDef.CombatCard.Standard ZERG_STANDARD_1 = (CardDef.CombatCard.Standard)
+            CATALOG.cards().get(CATALOG.factionCardPool().get(Faction.OVERMIND).get(0));
+
+    // -- BTL-BG-170/180: major vs minor selection --
+
+    @Test
+    void majorValuesApplyWhenTheStandardCardsIconMatchesTheFrontLineUnit() {
+        CombatValueRules.SideValues values =
+                CombatValueRules.finalValues(CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND);
+
+        assertTrue(values.majorUsed(), "RuleId.BTL_BG_170: the card's icon matches the Zergling front-line unit");
+        assertEquals(4, values.finalAttack());
+        assertEquals(5, values.finalHealth());
+    }
+
+    @Test
+    void minorValuesApplyWhenTheStandardCardsIconDoesNotMatchTheFrontLineUnit() {
+        CombatValueRules.SideValues values =
+                CombatValueRules.finalValues(CATALOG, ZERG_STANDARD_1, HYDRALISK, Set.of(), UnitType.GROUND);
+
+        assertFalse(
+                values.majorUsed(), "RuleId.BTL_BG_170: the card only bears the Zergling icon, not the Hydralisk's");
+        assertEquals(4, values.finalAttack());
+        assertEquals(3, values.finalHealth());
+    }
+
+    // -- GVF-BG-060: support gating --
+
+    @Test
+    void supportValueCountsOnlyWhenTheSupportingUnitCanTargetTheOpposingFrontLineType() {
+        CombatValueRules.SideValues values = CombatValueRules.finalValues(
+                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(ULTRALISK, HYDRALISK), UnitType.FLYING);
+
+        // Ultralisk can't target flying units (excluded); Hydralisk can (support 1 counted).
+        assertEquals(4 + 1, values.finalAttack());
+        assertEquals(5, values.finalHealth(), "RuleId.GVF_BG_060 only ever adjusts attack, never health");
+    }
+
+    @Test
+    void anIncapableSupportingUnitWithNoPrintedSupportValueContributesNothing() {
+        // Decision 1 (docs/plans/m8-combat-core-plan.md): every unit with an absent supportValue
+        // is also one of the five that can target neither ground nor flying, so this can't
+        // isolate "absent value" from "incapable" using real catalog data — both already
+        // guarantee a zero contribution.
+        UnitId scienceVessel = new UnitId(CatalogFixtures.TERRAN_SCIENCE_VESSEL, 0);
+        CombatValueRules.SideValues values = CombatValueRules.finalValues(
+                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(scienceVessel), UnitType.GROUND);
+
+        assertEquals(4, values.finalAttack());
+    }
+
+    // -- BTL-BG-090/100: reinforcement eligibility --
+
+    @Test
+    void reinforcementEligibleWhenItsOwnIconMatchesTheFrontLineUnit() {
+        CardDef.CombatCard.Reinforcement reinforcement = new CardDef.CombatCard.Reinforcement(
+                new CardId(900), "Test", UnitIconSet.of(CatalogFixtures.ZERG_ZERGLING), false, "");
+
+        assertTrue(CombatValueRules.reinforcementEligible(reinforcement, ZERGLING, Set.of()));
+    }
+
+    @Test
+    void reinforcementEligibleViaASpecialtySupportIconMatchingAnOwnSupportingUnit() {
+        CardDef.CombatCard.Reinforcement reinforcement = new CardDef.CombatCard.Reinforcement(
+                new CardId(901), "Test", UnitIconSet.of(CatalogFixtures.ZERG_HYDRALISK), true, "");
+
+        assertTrue(CombatValueRules.reinforcementEligible(reinforcement, ZERGLING, Set.of(HYDRALISK)),
+                "RuleId.BTL_BG_100: matchesSupportUnits widens eligibility to a matching supporting unit");
+    }
+
+    @Test
+    void reinforcementIneligibleWhenNeitherFrontLineNorSupportMatchesAndWideningIsOff() {
+        CardDef.CombatCard.Reinforcement reinforcement = new CardDef.CombatCard.Reinforcement(
+                new CardId(902), "Test", UnitIconSet.of(CatalogFixtures.ZERG_HYDRALISK), false, "");
+
+        assertFalse(
+                CombatValueRules.reinforcementEligible(reinforcement, ZERGLING, Set.of(HYDRALISK)),
+                "RuleId.BTL_BG_090: no widening without matchesSupportUnits, so a supporting-only match doesn't"
+                        + " save it");
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_110}: once eligible, {@link CombatValueRules#reinforcementEligible}
+     * would answer {@code true} again for the exact same inputs — nothing about the check itself
+     * ever revokes an already-confirmed eligibility later, since it's a pure function of the same
+     * frozen {@code frontLine}/{@code ownSupportingUnits} facts the reveal computed once.
+     */
+    @Test
+    void reinforcementEligibilityIsStableOnceConfirmed() {
+        CardDef.CombatCard.Reinforcement reinforcement = new CardDef.CombatCard.Reinforcement(
+                new CardId(903), "Test", UnitIconSet.of(CatalogFixtures.ZERG_ZERGLING), false, "");
+
+        assertTrue(CombatValueRules.reinforcementEligible(reinforcement, ZERGLING, Set.of()));
+        assertTrue(
+                CombatValueRules.reinforcementEligible(reinforcement, ZERGLING, Set.of()),
+                "RuleId.BTL_BG_110: re-checking the same frozen facts yields the same eligibility");
+    }
+
+    // -- GVF-BG-030/040/050: targeting --
+
+    @Test
+    void destroysTheFrontLineWhenCapabilityMatches() {
+        CombatValueRules.TargetOutcome outcome = CombatValueRules.targetOutcome(CATALOG, ZERGLING, MARINE, Set.of());
+
+        assertInstanceOf(CombatValueRules.TargetOutcome.DestroyFrontLine.class, outcome);
+    }
+
+    @Test
+    void choosesAmongSupportingUnitsWhenTheFrontLineCannotBeTargetedButASupportingUnitCan() {
+        CombatValueRules.TargetOutcome outcome =
+                CombatValueRules.targetOutcome(CATALOG, GUARDIAN, WRAITH, Set.of(MARINE));
+
+        CombatValueRules.TargetOutcome.ChooseAmongSupportingUnits choice =
+                assertInstanceOf(CombatValueRules.TargetOutcome.ChooseAmongSupportingUnits.class, outcome);
+        assertEquals(HashTreePSet.singleton(MARINE), choice.candidates());
+    }
+
+    @Test
+    void noDestructionWhenTheFrontLineCannotTargetAnything() {
+        CombatValueRules.TargetOutcome outcome = CombatValueRules.targetOutcome(CATALOG, QUEEN, MARINE, Set.of());
+
+        assertInstanceOf(CombatValueRules.TargetOutcome.NoDestruction.class, outcome);
+    }
+
+    @Test
+    void noDestructionWhenSupportingUnitsArePresentButNoneAreTargetable() {
+        UnitId scienceVessel = new UnitId(CatalogFixtures.TERRAN_SCIENCE_VESSEL, 0);
+
+        CombatValueRules.TargetOutcome outcome =
+                CombatValueRules.targetOutcome(CATALOG, GUARDIAN, WRAITH, Set.of(scienceVessel));
+
+        assertInstanceOf(CombatValueRules.TargetOutcome.NoDestruction.class, outcome,
+                "the Guardian can target ground, but the only supporting unit present is flying");
+    }
+}

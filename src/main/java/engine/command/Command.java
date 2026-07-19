@@ -556,4 +556,32 @@ public sealed interface Command {
      */
     record ConfirmCardPlacement(PlayerId player, OrderId order) implements Command {
     }
+
+    /**
+     * {@code RuleId.BTL_BG_130} (M8.5, Step 7): {@code player} — the open {@code
+     * Frame.BattleFrame}'s {@code attacker}, the only side who chooses resolution order — resolves
+     * the not-yet-resolved skirmish at {@code skirmishIndex} next. Rejected while a different
+     * skirmish's own resolution is still mid-way through a {@code GVF-BG-040} target choice ({@code
+     * Frame.BattleFrame.pendingResolution} present) — {@code BTL-BG-140}'s three sub-steps finish
+     * one skirmish before another may begin. Reveals both sides' cards ({@code BTL-BG-150}),
+     * computes final values ({@code BTL-BG-160}…{@code 190}), and destroys/discards immediately
+     * when neither side needs a supporting-unit target choice — the common case, the same
+     * "single correctly-sized submission is the common case" shape {@code Command.
+     * DiscardCombatCards} already establishes.
+     */
+    record ResolveSkirmish(PlayerId player, OrderId order, int skirmishIndex) implements Command {
+    }
+
+    /**
+     * {@code RuleId.GVF_BG_040} (M8.5, Step 7 sub-step c): {@code player} — the controller of the
+     * supporting units being targeted, named by {@code Frame.BattleFrame.pendingResolution}'s own
+     * {@code awaitingChoice} — destroys his own {@code target}, one of the candidates {@code
+     * Command.ResolveSkirmish} already found (his front-line unit couldn't be targeted, but {@code
+     * target} and possibly others of his own supporting units in the skirmish at {@code
+     * skirmishIndex} could be). Once every side named in {@code awaitingChoice} has chosen, the
+     * skirmish's destruction and discard finalize together ({@code Event.SkirmishResolved}).
+     */
+    record ChooseSkirmishTarget(PlayerId player, OrderId order, int skirmishIndex, UnitId target)
+            implements Command {
+    }
 }
