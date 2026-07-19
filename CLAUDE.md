@@ -44,7 +44,7 @@ doc for everything else. If a standalone fix happened between milestones, fold i
 milestone's own bullet (or the next one's) in one sentence — its full account goes in the plan
 doc's own "Standalone fixes" section, not inline here.
 
-**M0–M5 done. M6.1–M6.10 done. M7.1–M7.3 done. M8.1–M8.3 done. M8.4–M8.7 not yet started.**
+**M0–M5 done. M6.1–M6.10 done. M7.1–M7.3 done. M8.1–M8.4 done. M8.5–M8.7 not yet started.**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
@@ -177,6 +177,22 @@ doc's own "Standalone fixes" section, not inline here.
   commands until now — is enforced for the first time (`Rejection.CannotDestroyDuringBattle`).
   `./gradlew verify` is clean (559 tests); rule coverage is 155 implemented/tested (up from 147).
   Full detail: `docs/plans/m8-combat-core-plan.md`'s M8.3 "As implemented" note.
+- **M8.4** — Step 6: face-down card placement (`BTL-BG-070`/`080`/`120`, `CBT-BG-120`/`130`). Five
+  new commands: `Command.PlaceStandardCard`/`PlaceReinforcementCard` (from hand)/
+  `PlaceCombatCardFromDeck` (`BTL-BG-080`)/`UnplaceCombatCard`/`ConfirmCardPlacement`, freely
+  revisable per side until confirmed, attacker-fully-then-defender-fully. New `state.CombatCardSlot`
+  and `Skirmish.attackerCards`/`defenderCards: CardPlacement` (a nested record splitting the
+  mandatory standard card from the optional reinforcement, since a reinforcement's blank printed
+  values must stay structurally unrepresentable — Decision 4). `BTL-BG-120`'s singleton-
+  reinforcement redraw is an engine-driven cascade folded into one `Event.CombatCardPlacedFromDeck`,
+  mirroring `Event.CombatCardsDrawn`'s own draw-plus-reshuffle shape. The temporary short-circuit
+  (still due for wholesale deletion at M8.6) moved forward once more, from immediately after Step 5
+  to immediately after Step 6's defender confirmation; `decideConfirmSupport`'s own defender-confirm
+  tail no longer closes the battle, only hands `awaiting` to the attacker. `PlayerView` and
+  `EventRedactor` both gained the milestone's first genuinely hidden battle fact: a placed card's
+  identity is visible only to its own owner until `BTL-BG-150` reveals it (M8.5). `./gradlew verify`
+  is clean (595 tests); rule coverage is 158 implemented/tested (up from 155). Full detail:
+  `docs/plans/m8-combat-core-plan.md`'s M8.4 "As implemented" note.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

@@ -704,6 +704,94 @@ see them.
 revising hand-placed cards before confirming; an opponent's `viewFor` shows counts and backs only;
 the singleton cascade resolves without player input.
 
+**As implemented:**
+
+- `state.CombatCardSlot` (`STANDARD`/`REINFORCEMENT`); `state.Skirmish` gained `attackerCards`/
+  `defenderCards: CardPlacement` (nested record: `standard`/`reinforcement: Optional<CardId>`,
+  `standardFromDeck: boolean`, with the usual `Optional`-via-serialization-proxy pattern) plus a
+  `cardsOf(BattleSide)` accessor. The old 2-/3-arg `Skirmish` constructors are kept as convenience
+  overloads defaulting both `CardPlacement`s to empty — every M8.2/M8.3 call site (`BattleApplier`,
+  three test files) still compiles unchanged.
+- Five new commands exactly as planned (`Command.PlaceStandardCard`/`PlaceReinforcementCard`/
+  `PlaceCombatCardFromDeck`/`UnplaceCombatCard`/`ConfirmCardPlacement`), plus ten new `Rejection`
+  variants (`CardNotStandardCard`/`CardNotReinforcementCard`/`SkirmishAlreadyHasStandardCard`/
+  `SkirmishStandardCardMissing`/`SkirmishStandardCardFromDeck`/`SkirmishAlreadyHasReinforcementCard`/
+  `CombatCardSlotEmpty`/`CannotUnplaceCardPlayedFromDeck`/`CardPlacementIncomplete`) — `CardNotInHand`
+  turned out to already exist (Regrouping's hand-limit discard), reused as-is rather than duplicated.
+- Four new events (`Event.StandardCardPlaced`/`ReinforcementCardPlaced`/`CombatCardUnplaced`/
+  `CombatCardPlacedFromDeck`), each carrying **both** `player` and `BattleSide side` — a genuinely
+  new shape for this milestone group: `Applier` needs `side` to pick `Skirmish.attackerCards` vs.
+  `defenderCards`, and `EventRedactor` (which never sees `GameState`, only the event and the
+  viewer) needs `player` to judge visibility, and neither is derivable from the other without
+  re-deriving a fact `decide` already computed. `CombatCardPlacedFromDeck` bundles the whole
+  `BTL-BG-120` singleton-redraw cascade (zero or more discarded reinforcements folded into the
+  final `discardPile`, plus any `RCH-BG-080` reshuffle) into one event, mirroring
+  `Event.CombatCardsDrawn`'s own "whole draw-plus-reshuffle outcome in one event" shape — no
+  per-cascade-iteration event, since nothing else ever needs to observe an intermediate step.
+- `BattleDecider`: five new `decide*` methods; `StepFiveCheck`/`currentStepFive` generalized to
+  `AwaitedStepCheck`/`currentAwaitedStep(state, order, player, step, rule)` (now parameterized by
+  `BattleStep`) so Step 5 and Step 6 share the same "whose turn, right step, right side" helper.
+  **`decideConfirmSupport`'s defender-confirm tail changed**: it no longer short-circuits the
+  battle — it now just advances to `PLACE_COMBAT_CARDS` and awaits the attacker
+  (`Event.BattleSideAwaited(ATTACKER)`), with no order-return tail. The M8.2-vintage temporary
+  short-circuit (destroy the defender's units/base in the contested area, `Event.
+  BattleShortCircuited`, the deferred `ExecutionDecider.returnOrderAndAdvance` tail) moved forward
+  once more, to `decideConfirmCardPlacement`'s own defender-confirm branch — the same "moves
+  forward exactly one step every sub-milestone" pattern M8.2→M8.3 already established. **This is
+  the one behavior change that ripples backward into already-passing tests** (see below).
+- `BattleQuery.hasStandardCard`/`cardPlacementComplete`.
+- `BattleApplier`: four new `apply*` methods plus a shared `updateCardPlacement`/
+  `withCardRemovedFromHand` pair; `Applier.withHand(Player, PSet<CardId>)` (hand-only mutation, no
+  draw-pile/discard-pile touch, unlike `withHandDiscardAndCombatCardDrawPile`).
+  `Decider`/`Applier`'s main dispatch switches both extended.
+- `RedactedEvent`/`EventRedactor`: the four new events redact to `Optional<CardId>` (present only
+  for the viewer who is the event's own `player`) — the milestone's first genuinely hidden battle
+  fact, same treatment `CombatCardsDrawn.hand` already gets. `CombatCardPlacedFromDeck`'s
+  `discardPile` stays verbatim for everyone (face-up, `BTL-BG-230`).
+- `PlayerView` gained `withoutHiddenBattleCards` (redacts the bootstrap/reconnect channel's own
+  `Frame.BattleFrame.skirmishes` the same way — the pairing M6.8's hand-redaction fix established:
+  event-stream redaction alone isn't enough, the full-state projection needs the same treatment).
+  `standardFromDeck` is deliberately **not** blanked — it's a physically observable fact (the
+  deck's own count drops), not a hidden one.
+- `LegalCommandGenerator`: five new `legal*` methods plus a shared `openAwaitedBattleFrame`/
+  `sortedHand` pair, mirroring the M8.3 section's own style (small enumerable spaces: hand × 
+  skirmish-index for the two hand-placement commands, filtered by catalog card type first;
+  skirmish-index alone for the deck-play; skirmish-index × `CombatCardSlot` for unplace; at most
+  one for confirm).
+
+- **Test pass (closing the sub-milestone out):** `BattleDeciderTest` gained 25 new tests — one
+  accept path and every distinct reject path per rule ID for each of the five commands
+  (`CardNotStandardCard`/`CardNotReinforcementCard`/`SkirmishAlreadyHasStandardCard`/
+  `SkirmishStandardCardMissing`/`SkirmishStandardCardFromDeck`/`SkirmishAlreadyHasReinforcementCard`/
+  `CombatCardSlotEmpty`/`CannotUnplaceCardPlayedFromDeck`/`CardPlacementIncomplete`, plus the reused
+  `CardNotInHand`/`SkirmishIndexOutOfRange`), including `BTL-BG-120`'s singleton-cascade redraw
+  (structural set-accounting, mirroring `aDrawThatExhaustsThePileReshufflesTheDiscardPileAndContinuesDrawing`
+  since the shuffled outcome isn't practical to hand-compute) and a combined cascade-plus-reshuffle
+  case. `BattleApplierTest` gained 4 fold tests. `EventRedactorTest` gained 4 owner-sees/
+  opponent-doesn't tests. `GameStateSerializationTest` gained a populated-`CardPlacement` round-trip
+  (hand-placed standard+reinforcement on one side, a deck-played standard on the other). `EngineTest`
+  gained a new `legalCommands` integration test walking Step 6's full attacker-then-defender cycle
+  through the real facade (`Command.PlaceStandardCard`/`PlaceCombatCardFromDeck` offered only to the
+  awaited side, replaced by `Command.UnplaceCombatCard`/`ConfirmCardPlacement` once a standard is
+  placed, `awaiting` handing off correctly on confirm).
+- **The short-circuit's forward move rippled into five pre-existing tests, as expected** (not
+  regressions): `BattleDeciderTest`'s old
+  `confirmSupportByTheDefenderClosesTheBattleWithTheTemporaryShortCircuit` is now
+  `confirmSupportByTheDefenderHandsAwaitingToTheAttackerAndOpensStepSixWithNoTrailingTail`, asserting
+  the trimmed `[BattleStepAdvanced(PLACE_COMBAT_CARDS), BattleSideAwaited(ATTACKER)]` tail; the
+  short-circuit assertion now lives on a new `decideConfirmCardPlacement` test,
+  `confirmCardPlacementByTheDefenderClosesStepSixWithTheTemporaryShortCircuit`.
+  `MobilizeDeciderTest`'s walk-through test (renamed
+  `confirmingCardPlacementAfterAnEnemyEngagementDestroysTheDefendersBaseToo`) now walks all the way
+  through Steps 4–6's real commands, including each side placing and confirming a real catalog
+  standard card from hand (a new `playerWithCombatCardsAndHand` fixture helper, since the pre-existing
+  `KERRIGAN_CARD_*`/`RAYNOR_CARD_*` draw-pile ids are never catalog-resolved and can't be placed).
+  `EngineTest`'s two battle-init golden-replay tests grew the same Step 6 tail. `RuleCoverageReportTest`
+  gained `BTL-BG-070`/`080`/`120` (renamed `m3ThroughM84AreImplementedAndTestedAndNothingElseIsYet`);
+  `CBT-BG-120`/`130` keep their M8.1 catalog-only citations but now also carry real `decide`/test
+  citations.
+- `./gradlew verify` is clean (595 tests); rule coverage is 158 implemented/tested (up from 155).
+
 ### M8.5 — Step 7: skirmish resolution, values, and targeting
 
 **Goal:** the arithmetic and the killing. The densest sub-milestone, and the one whose tests matter
