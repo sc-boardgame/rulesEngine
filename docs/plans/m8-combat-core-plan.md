@@ -1182,3 +1182,57 @@ Per `CLAUDE.md`'s standing conventions:
 6. **BG/BW gating** — handlers consult `Ruleset`; no base-game assumption is hard-coded.
 7. **`./gradlew verify` clean**, with both success and failure paths of anything that gates
    exercised (a test that should fail must actually fail).
+
+## Standalone fixes
+
+### `Decider`'s cascade seam generalized into one auto-transition loop (after M8.7)
+
+A gap discovered while auditing `BattleDecider` for the same "did a leaf forget to call the shared
+close-out" bug class M8.3's own Finding 7 had already flagged once (the deleted M8.2 stub): as
+Steps 6–9 each got real commands across M8.4–M8.6, the "battle just concluded, return the order and
+advance the turn" logic had to migrate leaf-to-leaf, and by M8.7 four independent call sites —
+`decideConfirmCardPlacement`'s zero-skirmish branch, `finalizeSkirmish` (itself reached from both
+`decideResolveSkirmish` and `decideChooseSkirmishTarget`), and `decideRetreat` — each independently
+reached `closeBattle`/`closeBattleFinal` inline. `Decider.decide` had the matching shape on the
+cross-cutting side: a fixed 4-stage pipeline (`resolveElimination → resolveObstruction →
+resolveRegroupingCascade → resolveTrailingSetupCascade`), plus `ExecutionDecider
+.returnOrderAndAdvance` called inline by five separate leaves across three files. Both were
+instances of the same underlying problem `docs/architecture.md §3.1` had already named and reserved
+a seam for (`react(state)`, "deliberately not built yet") but never actually built.
+
+Resolved by generalizing that seam project-wide: `Decider.runAutoTransitions`/`fireAutoTransition`
+— a single fixed-point loop over a pure router keyed on the flow stack's top frame, checking
+elimination first every iteration against a fixed pre-command reference state — replaces the four
+named pipeline stages, and `BattleDecider.autoTransition` (two arms: outcome determination once
+every skirmish is resolved — vacuously true for a zero-skirmish undefended area too, removing
+`decideConfirmCardPlacement`'s own special case for it — and conclusion once nothing is pending)
+replaces the four leaf-owned call sites. `ExecutionDecider.returnOrderAndAdvance` is deleted
+entirely: every terminal leaf (Research/empty-Build in `ExecutionDecider`, `BuildDecider`'s
+step-closing branch, `MobilizeDecider`'s no-battle branch, `BattleDecider`'s battle-conclusion)
+now emits only a bare `Event.OrderReturned` and stops; `Decider.closeOrderTail` supplies the
+turn-advance-or-phase-end tail uniformly, on the very next loop iteration, once the order is
+genuinely gone from `state.orders()` — a state shape `ExecutionApplier.applyOrderReturned` already
+left safely stale (it never itself cleared `Frame.ExecutionFrame.revealed`; only the tail event
+does), so no new `Event`/`Applier` fold was needed anywhere in this refactor.
+
+Two correctness subtleties surfaced only once the design was actually traced against the test
+suite, both fixed before landing: (1) elimination has to be checked on **every** loop iteration,
+not once before or after the loop — `WIN_BG_100`'s forced-discard branch needs a same-command
+elimination (e.g. a voluntary destroy command zeroing out the *current* player) to be visible to
+`resolveObstruction` within the same `decide` call, and a single pre-loop check (the naively
+"obvious" position) also silently stopped seeing eliminations `BattleDecider`'s own forced-
+retreat-destruction produces mid-loop — a real, previously-latent gap (no test had ever exercised
+`closeBattle`'s "no eligible retreat destination" branch at all) that this reordering closes as a
+byproduct. (2) The pre-dispatch seam (needed only for `SetupDecider.resolveAutoSteps`, since a
+fresh `GameState.newGame` bootstrap has no prior command to have produced its first state) must
+stay narrowly Setup-scoped, not the full generalized loop: running every arm pre-dispatch too
+eagerly resolved hand-built test fixtures that deliberately sit mid-cascade (e.g. a `BattleFrame`
+with every skirmish already resolved, built to isolate one Step-7/9 rule in isolation) out from
+under the very command the test means to exercise against them, before that command was ever
+dispatched.
+
+`./gradlew verify` stayed clean throughout (638 tests, one new — `BattleDeciderTest`'s
+`confirmCardPlacementByTheDefenderOverAGenuinelyEmptySkirmishListClosesTheBattleWithNoRetreat`,
+closing the coverage gap the deleted zero-skirmish special case left behind); rule coverage is
+unchanged (182/182) — a pure internal restructuring, no rule behavior changed, no new `RuleId`
+citations. See `docs/architecture.md §3.1` for the seam's own updated description.

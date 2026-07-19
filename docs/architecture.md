@@ -197,19 +197,25 @@ place the push/pop/rewrite table for `PlanningFrame`/`ExecutionFrame`/`Regroupin
 This keeps the mechanical bookkeeping ("who goes next", "does a new frame get pushed") in exactly
 one place, regardless of how many rules end up deciding *whether* a transition happens.
 
-**A cascade-resolution step is deliberately not built yet.** Some future facts will only be
-decidable once an *earlier* fact in the same command is already settled — e.g. a deck-empty
-draw triggers a reshuffle (`RCH-BG-080`), and only the reshuffle's outcome determines what the
-subsequent draw yields. When that need arrives, `decide` grows a private loop: compute one fact,
-fold it through `apply` against a local, never-externally-visible copy of state, then check
-whether another fact is now implied, repeating until nothing more is automatically implied (a
-`react(state)` helper, called only by `decide`, is the natural seam for this — and the natural
-place the effect/hook system's dispatch, [§8](#8-the-effect--hook-system), eventually plugs in).
-`decide`'s public shape (`GameState, Command → events | rejection`) does not change when this is
-added — it's an internal-only refinement of `decide`'s body — so nothing here is designed
-speculatively ahead of the milestone that actually needs it (M6's setup shuffles at the
-earliest, more likely M8's combat hooks). Until then, `decide` stays a single, direct pure
-computation, exactly as simple as the naïve version would have been.
+**The cascade-resolution step is built: `Decider.runAutoTransitions`/`fireAutoTransition`.**
+Some facts are only decidable once an *earlier* fact in the same command is already settled — e.g.
+a deck-empty draw triggers a reshuffle (`RCH-BG-080`), and only the reshuffle's outcome determines
+what the subsequent draw yields; a battle's Step 9 outcome is only decidable once every skirmish
+has resolved, however many separate commands that took. `decide` grows exactly the private loop
+this section originally predicted: compute one fact, fold it through `apply` against a local,
+never-externally-visible copy of state, then check whether another fact is now implied, repeating
+until nothing more is automatically implied. `fireAutoTransition` is the `react(state)` router this
+section anticipated — a pure dispatch on the flow stack's top frame type, delegating to whichever
+per-phase sibling owns that frame's own zero-agency auto-cascade (`SetupDecider.resolveAutoSteps`,
+`Decider`'s own obstruction/order-close-tail and Regrouping-cascade handling, `BattleDecider
+.autoTransition`), plus elimination checked first every iteration against a fixed pre-command
+reference state. This is what replaced a standalone-fix-era fixed 4-stage pipeline
+(`resolveElimination → resolveObstruction → resolveRegroupingCascade → resolveTrailingSetupCascade`)
+that had grown alongside four leaf-owned call sites in `BattleDecider` independently reaching the
+same battle-conclusion logic — exactly the bug this generalized loop is designed to make
+structurally impossible: a leaf can no longer forget to trigger a cascade, because leaves don't
+trigger cascades. `decide`'s public shape (`GameState, Command → events | rejection`) never
+changed — this is an internal-only refinement of `decide`'s body, same as always planned.
 
 ---
 

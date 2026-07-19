@@ -240,7 +240,10 @@ doc's own "Standalone fixes" section, not inline here.
   implemented/tested (up from 178) — every M8-scoped rule ID now has both an implementation and a
   test citation, with only the four M9-deferred ones (`BTL-BG-030`/`210`/`220`/`240`, all
   ability-text-dependent) still open. Full detail: `docs/plans/m8-combat-core-plan.md`'s M8.7 "As
-  implemented" note.
+  implemented" note. A standalone fix after M8.7 generalized `Decider`'s cascade seam (the fixed
+  4-stage pipeline, plus `BattleDecider`'s own four leaf-owned battle-conclusion call sites) into
+  one `runAutoTransitions`/`fireAutoTransition` fixed-point loop — `docs/architecture.md §3.1`'s
+  predicted `react(state)` seam, finally built; see that plan doc's own "Standalone fixes" section.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of
