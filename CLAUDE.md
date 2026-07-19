@@ -44,7 +44,7 @@ doc for everything else. If a standalone fix happened between milestones, fold i
 milestone's own bullet (or the next one's) in one sentence — its full account goes in the plan
 doc's own "Standalone fixes" section, not inline here.
 
-**M0–M5 done. M6.1–M6.10 done. M7.1–M7.3 done. M8.1–M8.4 done. M8.5–M8.7 not yet started.**
+**M0–M5 done. M6.1–M6.10 done. M7.1–M7.3 done. M8.1–M8.5 done. M8.6–M8.7 not yet started.**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
@@ -193,6 +193,23 @@ doc's own "Standalone fixes" section, not inline here.
   identity is visible only to its own owner until `BTL-BG-150` reveals it (M8.5). `./gradlew verify`
   is clean (595 tests); rule coverage is 158 implemented/tested (up from 155). Full detail:
   `docs/plans/m8-combat-core-plan.md`'s M8.4 "As implemented" note.
+- **M8.5** — Step 7: skirmish resolution, values, and targeting (`BTL-BG-090`/`100`/`110`/`130`/
+  `150`–`200`/`230`, `GVF-BG-030`/`040`/`050`/`060`) — the densest sub-milestone. New
+  `engine.rules.CombatValueRules`, the package's first real occupant beyond the `RuleId` registry:
+  a pure calculator (not an effect-system hook — Decision 8, deferred to M9) for major/minor value
+  selection, `GVF-BG-060`'s gated support total, reinforcement eligibility, and the three
+  `GVF-BG-030`/`040`/`050` targeting branches. `Command.ResolveSkirmish`/`ChooseSkirmishTarget`
+  (`Event.SkirmishCardsRevealed`/`SkirmishTargetChoiceAwaited`/`SkirmishResolved`) resolve skirmishes
+  one at a time, attacker's choice; `GVF-BG-040`'s "destroy a supporting unit instead" is a genuine
+  cross-command target choice, tracked via a new `Frame.BattleFrame.pendingResolution` cursor —
+  everything else ("is this skirmish already resolved") is derived from the skirmish's own emptied
+  `Skirmish.CardPlacement` rather than a second stored flag. `decideConfirmCardPlacement` no longer
+  short-circuits the battle at all; the M8.2-vintage placeholder outcome moved forward a final time,
+  into a new `finalizeSkirmish`, firing only once every skirmish is genuinely resolved — still due
+  for wholesale deletion at M8.6. A new `engine.rules.CombatValueRulesTest` opens a layered-test
+  tier this package didn't have before. `./gradlew verify` is clean (620 tests); rule coverage is
+  169 implemented/tested (up from 158). Full detail: `docs/plans/m8-combat-core-plan.md`'s M8.5
+  "As implemented" note.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

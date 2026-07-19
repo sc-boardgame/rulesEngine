@@ -818,6 +818,136 @@ most.
 **Exit:** every skirmish resolves with correct major/minor selection, correct support totals under
 `GVF-BG-060`, and correct destruction under all three `GVF-BG-030`/`040`/`050` branches.
 
+**As implemented:**
+
+- New `engine.rules.CombatValueRules` — the first real occupant of the `engine.rules` package
+  beyond the `RuleId` registry infrastructure itself (Decision 8: an ordinary predicate/calculator,
+  not an effect-system hook, since M8's only caller is `BattleDecider` and M9 is what actually
+  needs the extraction point once ~20 real abilities are in hand). `SideValues(majorUsed,
+  finalAttack, finalHealth)` implements `BTL-BG-160`/`170`/`180` — `majorUsed` deliberately answers
+  both the major/minor selector and the (not-yet-consumed) ability-applicability gate with the same
+  one boolean, since the same icon-match test decides both. `TargetOutcome` is a sealed
+  `DestroyFrontLine`/`ChooseAmongSupportingUnits(candidates)`/`NoDestruction` implementing
+  `GVF-BG-030`/`040`/`050`. `finalValues` folds in `GVF-BG-060`'s gated support total (a supporting
+  unit contributes only if it can target the *opposing* front-line unit's type); `reinforcementEligible`
+  implements `BTL-BG-090`/`100` (front-line icon match, or `matchesSupportUnits`' widened supporting-unit
+  match) and is deliberately never re-invoked once true (`BTL-BG-110`).
+- `Frame.BattleFrame` gains its first new field since M8.2: `pendingResolution:
+  Optional<Frame.PendingSkirmishResolution>` (`skirmishIndex`, `awaitingChoice: PSet<BattleSide>`) —
+  present only mid-resolution of one skirmish while `GVF-BG-040` still owes one or both sides' own
+  target choice. A genuine stored cursor (mirrors `SetupFrame.pendingZAxisRoutePlacement`'s own
+  precedent for exactly this shape of problem), *not* a general "which skirmish is resolved" ledger:
+  that fact is derived instead (`BattleQuery.isSkirmishResolved`/`unresolvedSkirmishIndices` read a
+  resolved skirmish's own now-emptied `Skirmish.CardPlacement`, since `Event.SkirmishResolved`
+  clears it — no second stored flag needed). A new 8-arg convenience constructor (defaulting
+  `pendingResolution` to empty) keeps every M8.2–M8.4 call site that builds a frame without it
+  compiling unchanged — only the two new events that actually set or clear it use the full 9-arg
+  form.
+- Two new commands exactly as planned, `Command.ResolveSkirmish(skirmishIndex)` (attacker-only,
+  `BTL-BG-130`) and `Command.ChooseSkirmishTarget(skirmishIndex, target)` (`GVF-BG-040`, whichever
+  side `pendingResolution.awaitingChoice` names) — plus five new `Rejection` variants
+  (`SkirmishResolutionPending`/`SkirmishAlreadyResolved`/`NoSkirmishTargetChoicePending`/
+  `NotAwaitingTargetChoice`/`UnitNotAValidTarget`).
+- Three new events. `Event.SkirmishCardsRevealed(skirmishIndex, attacker: SideResult, defender:
+  SideResult)` is sub-steps (a)+(b) bundled into one (`BTL-BG-150`'s simultaneous flip and
+  `BTL-BG-160`…`190`'s frozen values are one atomic fact, the same "no second producer" reasoning
+  CLAUDE.md's event-granularity convention already applies elsewhere); nested `SideResult` mirrors
+  `Skirmish.CardPlacement`'s own nested-record precedent rather than fourteen flat fields.
+  `Event.SkirmishTargetChoiceAwaited(skirmishIndex, awaiting)` and `Event.SkirmishResolved
+  (skirmishIndex)` close out sub-step (c). Since neither `Command`/`Event` interface actually
+  extends `Serializable` (only `GameState` and its own nested state types need the
+  serialization-proxy treatment), `SideResult`'s `Optional<CardId> reinforcement` field needed no
+  proxy at all — a simpler shape than every `Optional`-bearing *state* record in this codebase.
+- `BattleDecider`: two new `decide*` methods plus four private helpers (`revealEvent`/`sideResult`/
+  `resolveDestruction`/`finalizeSkirmish`, plus a shared `ownSupportingUnits` also used by
+  `decideChooseSkirmishTarget`). `resolveDestruction` evaluates both directions of a skirmish in one
+  pass, appending an immediate `UnitDestroyed` for whichever side(s) resolve without a choice
+  (`GVF-BG-030`/`050`) and collecting the rest into the returned `awaiting` set;
+  `decideChooseSkirmishTarget` recomputes candidates fresh via `CombatValueRules.targetOutcome`
+  rather than storing them, safe because nothing else touches a skirmish's cards or supporting
+  units between `Command.ResolveSkirmish` and this command (and `ownSupportingUnits` already
+  filters through `state.units()`, so an already-applied destroy on the *other* side never leaks
+  into a stale candidate set). **`decideConfirmCardPlacement`'s defender-confirm tail changed
+  again**: it no longer short-circuits the battle at all — it just opens `RESOLVE_SKIRMISHES` with
+  no order-return tail, the same shape M8.4 already gave `decideConfirmSupport`. The M8.2-vintage
+  temporary short-circuit (`Event.BattleShortCircuited`, the placeholder "attacker automatically
+  wins" outcome, the deferred `ExecutionDecider.returnOrderAndAdvance` tail) moved forward a final
+  time, into a new private `finalizeSkirmish`, fired only once `BattleQuery.unresolvedSkirmishIndices`
+  shows the skirmish just closed was the last one open — still due for wholesale deletion at M8.6.
+- `BattleQuery.isSkirmishResolved`/`unresolvedSkirmishIndices` (new, derived-not-stored per above).
+- `BattleApplier`: three new `apply*` methods. `applySkirmishCardsRevealed` is a genuine no-op fold
+  — `decide` already computed everything the event carries from state `Applier` doesn't need to
+  touch again, and no `GameState` field represents "revealed" at all (visibility is a view-projector
+  concern derived from `pendingResolution`, not a persisted fact). `applySkirmishTargetChoiceAwaited`
+  installs the new `pendingResolution`; `applySkirmishResolved` moves both sides' own placed cards to
+  their owner's discard pile (`BTL-BG-230`) via a new `discardSkirmishCards` helper, clears the
+  skirmish's own `CardPlacement` back to empty, and clears `pendingResolution`.
+  `Decider`/`Applier`'s main dispatch switches both extended.
+- `LegalCommandGenerator`: two new `legal*` methods — `legalResolveSkirmishes` tries every
+  `BattleQuery.unresolvedSkirmishIndices` entry (small, bounded); `legalChooseSkirmishTargets` tries
+  every unit in the pending skirmish's own `supportingUnits()` as a candidate and lets `decide`
+  filter, the same "small enumerable pool" shape `legalAssignSupport` already established.
+- `PlayerView.withoutHiddenBattleCards`: a skirmish currently named by `pendingResolution` is no
+  longer blanked for a non-owning viewer — its cards are already public (`BTL-BG-150`), the same
+  fact `EventRedactor` already gives `Event.SkirmishCardsRevealed` (not redacted at all, the mirror
+  image of `StandardCardPlaced`'s hidden treatment). Fixing this surfaced a real bug worth flagging
+  for its own sake: the method's existing frame-rebuild call was still using the old 8-arg
+  constructor, which — now that it silently defaults `pendingResolution` to empty — would have
+  dropped a genuinely pending target choice from every redacted view. Caught before it shipped by
+  reading the surrounding code rather than trusting the compiler alone (the 8-arg overload compiles
+  fine either way); fixed by threading `battleFrame.pendingResolution()` through explicitly.
+- **Rule-ID citation self-correction:** the first draft of `CombatValueRules` and its new
+  `BattleDecider`/`Event`/`Frame` Javadoc cited rules as bare hyphenated text (`` `GVF-BG-030` ``)
+  rather than the typed `RuleId.<CONST>` tokens CLAUDE.md's traceability convention requires and the
+  coverage scanner actually greps for — caught during the milestone's own review pass and corrected
+  throughout before committing, not left for a follow-up.
+- **Test-fixture correction ripple, three distinct causes, five pre-existing tests affected** (the
+  same "moved forward" ripple M8.3→M8.4 already produced, now one milestone later):
+  1. Two-orders-on-one-planet-stack fixtures must push the order that stays "in progress" *last*
+     (`isTopOfStack` reads the tail of the list) — got this backwards in a first draft of the new
+     M8.5 tests, producing an `IndexOutOfBoundsException` inside `Decider.resolveObstruction` rather
+     than a clean rejection, since the wrong order ended up returned out from under a stack that
+     still (incorrectly) held it underneath another.
+  2. Making Step 7 combat real means the *attacker's* own front-line unit can now genuinely die too
+     (`GVF-BG-030` is symmetric) — unlike the deleted placeholder, which only ever destroyed the
+     defender's. `MobilizeDeciderTest`'s walkthrough and both `EngineTest` battle-facade golden
+     replays needed an attacker/Kerrigan base added (mirroring the base the defender/Raynor side
+     already had) so a real mutual kill doesn't also trigger `RuleId.WIN_BG_080`'s Elimination
+     Victory cascade, which none of those tests are about.
+  3. `Decider.decide`'s top-level wrapper auto-cascades a trivial Regrouping Phase to completion the
+     instant `Event.RegroupingPhaseBegan` is the last order of the Execution Phase (M5.6's own "full
+     round runs end to end" precedent) — a single-order fixture reaching M8.5's short-circuit now
+     triggers this automatically, where it previously ended cleanly at `RegroupingPhaseBegan` itself
+     under M8.2–M8.4's older, earlier-firing short-circuit. Fixed the same way the pre-existing
+     `BattleDeciderTest`/`MobilizeDeciderTest` short-circuit fixtures already did: add a second,
+     untouched order so the tail is a plain `ExecutionTurnAdvanced` hand-off instead.
+  `BattleDeciderTest`'s old `confirmCardPlacementByTheDefenderClosesStepSixWithTheTemporaryShortCircuit`
+  is now `confirmCardPlacementByTheDefenderClosesStepSixAndOpensStepSevenWithNoTrailingTail`,
+  trimmed to its own one-event tail; the short-circuit assertion now lives on a new
+  `resolveSkirmishRevealsCardsDestroysBothMatchedFrontLinesAndClosesTheOnlyRemainingSkirmish`.
+  `MobilizeDeciderTest`'s own walkthrough (renamed
+  `resolvingTheOnlySkirmishAfterAnEnemyEngagementDestroysTheDefendersBaseToo`) now walks through a
+  real `Command.ResolveSkirmish` instead of stopping at `ConfirmCardPlacement`.
+- **New test file, a new layered-test tier for this milestone:** `engine.rules.CombatValueRulesTest`
+  (12 tests) exercises `CombatValueRules` directly against real catalog unit stats — major/minor
+  selection, `GVF-BG-060` support gating (including the one real-catalog case that can't isolate
+  "absent support value" from "also incapable of targeting," per Decision 1's own note),
+  `BTL-BG-090`/`100`/`110` reinforcement eligibility, and all three `GVF-BG-030`/`040`/`050`
+  targeting branches — ahead of `BattleDeciderTest`'s own decide-level integration coverage
+  (mirrors the precedent `engine.query.*QueryTest` files already set for pure predicates, not yet
+  used inside `engine.rules` before this milestone). `BattleDeciderTest` itself gained 13 new tests:
+  five `Command.ResolveSkirmish` rejection paths, the mutual-`GVF-BG-030`-kill accept/finalize path,
+  a "battle stays open with a second skirmish still unresolved" path, a `GVF-BG-040`
+  pending-target-choice path (also proving `GVF-BG-060`'s support gating end to end through
+  `decide`), and `Command.ChooseSkirmishTarget`'s own accept path plus four rejections.
+  `GameStateSerializationTest`'s two pre-existing `Frame.BattleFrame` fixtures (built via the full
+  8-arg constructor, now 9-arg) needed no change at all — they already relied on the new convenience
+  overload keeping the old call sites compiling.
+- `./gradlew verify` is clean (620 tests, up from 595); rule coverage is 169 implemented/tested (up
+  from 158): `GVF-BG-030`/`040`/`050`, `BTL-BG-090`/`110`/`130`/`150`/`180`/`190`/`200`/`230` are
+  newly implemented and tested (`BTL-BG-100`/`160`/`170`/`GVF-BG-060` already had catalog-only
+  citations since M8.1 and now also carry real `decide`/test citations).
+
 ### M8.6 — Steps 8–9: outcomes, retreats, and closing the battle
 
 **Goal:** the battle ends and control returns to the Execution Phase. Deletes M8.2's short-circuit.
