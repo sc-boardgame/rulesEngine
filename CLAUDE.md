@@ -44,7 +44,7 @@ doc for everything else. If a standalone fix happened between milestones, fold i
 milestone's own bullet (or the next one's) in one sentence — its full account goes in the plan
 doc's own "Standalone fixes" section, not inline here.
 
-**M0–M5 done. M6.1–M6.10 done. M7.1–M7.3 done. M8.1–M8.6 done. M8.7 not yet started.**
+**M0–M5 done. M6.1–M6.10 done. M7.1–M7.3 done. M8.1–M8.7 done (M8 complete). M9 not yet started.**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
@@ -224,6 +224,23 @@ doc's own "Standalone fixes" section, not inline here.
   Regrouping Step 1), so M8.6 correctly leaves both sides' bases standing. `./gradlew verify` is
   clean (634 tests); rule coverage is 178 implemented/tested (up from 169). Full detail:
   `docs/plans/m8-combat-core-plan.md`'s M8.6 "As implemented" note.
+- **M8.7** — closes M8 out: integration only, no new commands/events. Two new `EngineTest` golden
+  replays through the real facade — a full round (Planning/Execution/Regrouping) carrying a real
+  resolved battle through `BTL-BG-290`'s mandatory full retreat into the next Planning Phase, and a
+  multi-battle round proving `BTL-BG-020`/`320`'s order-token placement/removal across two
+  independent `Frame.BattleFrame` lifecycles with two different attackers — plus a `legalCommands`
+  test closing the last steps (7's `GVF-BG-040` target choice, 9's retreat) no earlier
+  sub-milestone's facade-level tests had reached. Four rule IDs that were already true by
+  construction but never actually cited got their `RuleId.<CONST>` citations: `CBT-BG-010`/`020`/
+  `030` (a battle's own attacker/defender trigger, its skirmish-based definition, and its
+  end-of-battle outcome classification) and `BTL-BG-140` (the reveal/compare/destroy three-sub-step
+  shape). The `docs/architecture.md`/`docs/implementation-plan.md` doc corrections Decision 7/8
+  called for had already landed during M8's own planning pass, ahead of M8.2, so M8.7 found nothing
+  left to correct there. `./gradlew verify` is clean (641 tests); rule coverage is 182
+  implemented/tested (up from 178) — every M8-scoped rule ID now has both an implementation and a
+  test citation, with only the four M9-deferred ones (`BTL-BG-030`/`210`/`220`/`240`, all
+  ability-text-dependent) still open. Full detail: `docs/plans/m8-combat-core-plan.md`'s M8.7 "As
+  implemented" note.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

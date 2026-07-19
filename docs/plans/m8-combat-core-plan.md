@@ -1101,6 +1101,52 @@ uncovered.
 
 **Exit:** M8 is done.
 
+**As implemented:**
+
+- **Doc corrections were already clean.** Both `docs/architecture.md` edits (Decision 7's §5
+  commit/reveal correction and its §4 principle 3 id-earning clause, Finding 5's `awaiting:
+  BattleSide`) and `docs/implementation-plan.md`'s M8/M9 re-split (Decision 8's "bet 3 born at
+  M9" note) had already landed during M8's own planning pass, ahead of M8.2 — this sub-milestone
+  found nothing left to correct in either file.
+- **Four rule IDs were true by construction since earlier sub-milestones but never actually
+  cited:** `CBT-BG-010` (a battle's own attacker/defender trigger — the non-empty branch of
+  `BattleDecider#battleInitEvents`), `CBT-BG-020` ("a battle consists of one or more skirmishes" —
+  `Frame.BattleFrame#skirmishes`), `CBT-BG-030` (the end-of-battle definition
+  `BattleDecider#classify`'s four concrete outcomes implement), and `BTL-BG-140` (the
+  reveal/compare/destroy three-sub-step shape spanning `decideResolveSkirmish`/
+  `decideChooseSkirmishTarget`). Each got a `RuleId.<CONST>` Javadoc citation at its real home in
+  `BattleDecider`/`Frame`, plus a matching test-side citation — the coverage scanner counts
+  Javadoc tokens the same as code, so no behavior changed, only traceability.
+- **Golden replay** (`EngineTest.aFullRoundWithARealResolvedBattleAndAMandatoryRetreatFolds
+  ThroughRegroupingIntoTheNextPlanningPhase`): a full round — Planning's eight placements,
+  Execution including a genuinely resolved battle (Kerrigan's Ultralisk vs. Raynor's
+  Battlecruiser, engineered so neither's final attack reaches the other's final health —
+  `BattleOutcome.BOTH_SURVIVE` — forcing `BTL-BG-290`'s mandatory full retreat, the one outcome
+  branch no earlier sub-milestone's tests had driven through the real facade), Regrouping —
+  through the real facade alone, folding straight into the next round's `Frame.PlanningFrame`
+  with no further commands (nobody drew an Event card; Kerrigan's two Zerg Healing draws land her
+  hand exactly at the six-card limit, not over it) — mirroring `aBuildOrderPurchasesAModuleThen
+  FoundsABaseAcrossItsSubSteps`'s own "the whole cascade needs zero further commands" shape.
+- **Multi-battle round** (`EngineTest.twoDifferentPlayersEachResolveABattleInTheSameRoundThrough
+  TheEngineFacade`): Kerrigan attacks Raynor on one planet, then (after the turn hands off)
+  Raynor attacks Kerrigan back on another, both battles using the same proven mutual-destruction
+  combat-card combo with the roles reversed — proving `BTL-BG-020`/`320`'s token placement and
+  removal across two independent `Frame.BattleFrame` lifecycles in the same round, with the
+  second battle's own conclusion (the round's last order) cascading straight into the next
+  Planning Phase.
+- **`legalCommands` coverage of the two steps no earlier sub-milestone's `EngineTest` had reached
+  through the facade:** `legalCommandsOffersChooseSkirmishTargetThenRetreatAcrossStepsSevenAndNine`
+  reuses `BattleDeciderTest`'s own proven Guardian-vs-Wraith-plus-Marine fixture (a front-line
+  that can only reach a supporting unit, `GVF-BG-040`) to prove `Command.ChooseSkirmishTarget` is
+  offered only to the defender naming the one legal candidate, and that the resulting
+  `BattleOutcome.BOTH_SURVIVE` then offers `Command.Retreat` only to the attacker into a real
+  friendly-or-empty destination — closing the last real gap `legalCommandsOffersPairSkirmish
+  AndConfirmArrangementDuringStepFour`/`...CardPlacementCommandsGatedByTheAwaitedSideDuringStepSix`
+  (M8.3/M8.4) left open at Steps 7 and 9.
+- No production behavior changed beyond the four new `RuleId` citations — M8.7 is purely the
+  integration/traceability layer the milestone always promised. `./gradlew verify` is clean (641
+  tests, up from 634); rule coverage is 182 implemented/tested (up from 178).
+
 ---
 
 ## Suggested execution order
