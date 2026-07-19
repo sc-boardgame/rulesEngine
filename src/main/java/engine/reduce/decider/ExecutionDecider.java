@@ -15,17 +15,19 @@ import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.pcollections.PVector;
 
 /**
  * The Execution-Phase order-resolution cycle ({@code EXEC-BG-*}): reveal, execute (or defer to
- * the Event-card option), and the shared turn-advance tail every one of those three commands
- * hands off to when an order is done. {@link BuildDecider} reuses {@link #returnOrderAndAdvance}
- * for the same tail once a Build order's last reachable sub-step closes out — the turn cycle is
- * an Execution-Phase concept regardless of which command triggers its next step.
+ * the Event-card option). Closing an order out — {@code Event.OrderReturned} plus the
+ * turn-advance-or-phase-end tail — is no longer computed here: every terminal leaf (this class,
+ * {@link BuildDecider}, {@code MobilizeDecider}, {@code BattleDecider}) emits only a bare {@code
+ * Event.OrderReturned} (plus any of its own leading events, e.g. {@code EventCardDrawn}) and
+ * stops; {@code Decider.closeOrderTail} supplies the tail uniformly, via {@code
+ * Decider.runAutoTransitions}' generalized cascade loop, once the order is genuinely gone from
+ * {@code state.orders()}. See that method's own Javadoc for why this is safe.
  */
 final class ExecutionDecider {
 
@@ -96,10 +98,8 @@ final class ExecutionDecider {
      * {@code MOB_BG_020}, M7.1) is the same shape but unconditional — Move Units is always
      * reachable — so it always commits, emitting only {@code Event.MobilizationStarted}. Every
      * other case — Research, or a Build order with neither a friendly base nor unit at all
-     * ({@code RuleId.BLD_BG_070}) — computes the round's next actor via {@code
-     * ExecutionTurnQuery.nextTurn} (treating {@code id} as already gone) and stamps it on the
-     * turn-advance event, the ordinary no-op shape — {@code decide}, not {@code Applier}, judges
-     * "who's next" (docs/architecture.md §3.1).
+     * ({@code RuleId.BLD_BG_070}) — emits a bare {@code Event.OrderReturned}; {@code
+     * Decider.closeOrderTail} supplies the turn-advance-or-phase-end tail once this returns.
      */
     static Decider.DecideOutcome decideExecuteOrder(GameState state, Command.ExecuteOrder execute) {
         TurnCheck check = currentPlayerExecutionFrame(state, execute.player());
@@ -122,8 +122,7 @@ final class ExecutionDecider {
             return new Decider.DecideOutcome.Decided(
                     List.of(new Event.MobilizationStarted(id, order.planet())));
         }
-        return new Decider.DecideOutcome.Decided(
-                returnOrderAndAdvance(state, executionFrame.current(), id, order.planet(), List.of()));
+        return new Decider.DecideOutcome.Decided(List.of(new Event.OrderReturned(id, order.planet())));
     }
 
     /**
@@ -132,12 +131,12 @@ final class ExecutionDecider {
      * revealed for {@code take.player()} ({@code EXEC-BG-050}, the voluntary form — obstruction,
      * {@code EXEC-BG-070}, is deferred, see {@code docs/plans/m4-build-order-plan.md}'s M4.7). Drawing itself
      * is always legal once that check passes: the deck running out (Galactic Conquest's
-     * {@code VAR-BG-030} reshuffle) is variant/M12 scope, out of reach within M4. Computes the
-     * round's next actor the same way {@code decideExecuteOrder} does and stamps it on
-     * {@code Event.ExecutionTurnAdvanced}. The order was already revealed by a prior
-     * {@code Command.RevealOrder}, so this command only emits the draw, the return, and the
-     * advance — {@code EXEC-BG-050}'s "instead of executing a <em>revealed</em> order's ability"
-     * is exactly this: the type is already public, the ability is simply never used.
+     * {@code VAR-BG-030} reshuffle) is variant/M12 scope, out of reach within M4. The order was
+     * already revealed by a prior {@code Command.RevealOrder}, so this command only emits the
+     * draw and a bare {@code Event.OrderReturned} — {@code EXEC-BG-050}'s "instead of executing a
+     * <em>revealed</em> order's ability" is exactly this: the type is already public, the ability
+     * is simply never used. {@code Decider.closeOrderTail} supplies the turn-advance-or-phase-end
+     * tail once this returns.
      */
     static Decider.DecideOutcome decideTakeEventCardOption(GameState state, Command.TakeEventCardOption take) {
         TurnCheck check = currentPlayerExecutionFrame(state, take.player());
@@ -151,31 +150,8 @@ final class ExecutionDecider {
         }
         PlanetId planet = state.orders().get(id).planet();
         EventCardId card = state.eventDeck().get(0);
-        return new Decider.DecideOutcome.Decided(returnOrderAndAdvance(
-                state, executionFrame.current(), id, planet, List.of(new Event.EventCardDrawn(take.player(), card))));
-    }
-
-    /**
-     * The shared tail every order-resolving Execution-Phase command needs: return {@code id} (with
-     * any {@code leading} events, e.g. {@code EventCardDrawn}, ahead of it), then either end the
-     * phase ({@code Event.RegroupingPhaseBegan}, {@code RuleId.RND_BG_020}) if {@code id} was the
-     * last order anywhere, or hand the turn to whoever's next ({@code
-     * Event.ExecutionTurnAdvanced}) via {@code ExecutionTurnQuery.nextTurn} — {@code decide}, not
-     * {@code Applier}, judges "who's next" (docs/architecture.md §3.1). Shared with {@link
-     * BuildDecider}, which reaches this same tail once a Build order's last reachable sub-step
-     * closes out.
-     */
-    static List<Event> returnOrderAndAdvance(
-            GameState state, PlayerId currentPlayer, OrderId id, PlanetId planet, List<Event> leading) {
-        List<Event> events = new ArrayList<>(leading);
-        events.add(new Event.OrderReturned(id, planet));
-        if (isLastOrderOfExecutionPhase(state, id)) {
-            events.add(new Event.RegroupingPhaseBegan());
-        } else {
-            events.add(new Event.ExecutionTurnAdvanced(
-                    ExecutionTurnQuery.nextTurn(state, currentPlayer, Optional.of(id))));
-        }
-        return events;
+        return new Decider.DecideOutcome.Decided(List.of(
+                new Event.EventCardDrawn(take.player(), card), new Event.OrderReturned(id, planet)));
     }
 
     /**

@@ -1167,6 +1167,52 @@ class BattleDeciderTest {
         assertEquals(List.of(new Event.BattleStepAdvanced(BattleStep.RESOLVE_SKIRMISHES)), decided.events());
     }
 
+    /**
+     * {@code RuleId.MOB_BG_060}/{@code RuleId.BTL_BG_070}/{@code RuleId.CBT_BG_120}: the defender
+     * had zero units in the contested area to begin with (an undefended area entered under
+     * {@code MOB-BG-060}), so {@code frame.skirmishes()} is genuinely empty — this no longer needs
+     * its own special case in {@code decideConfirmCardPlacement} (M8.6-era code special-cased it to
+     * call {@code closeBattle} directly); {@code Decider}'s own auto-transition loop's {@code
+     * BattleDecider.autoTransition} arm concludes the battle uniformly, the same as it would after
+     * any genuinely last skirmish resolves ({@code BattleQuery.unresolvedSkirmishIndices} is
+     * vacuously empty over an empty {@code skirmishes()} list). Step 9 classifies {@code
+     * BattleOutcome.ATTACKER_WINS} (the attacker's one surviving unit, the defender none), owing no
+     * retreat (one unit is well within Pridewater's own area-0 limit of four), so the battle
+     * concludes immediately in this same {@code decide} call — including the Zerg attacker's own
+     * unconditional {@code BTL-BG-340} Healing draw. A second, untouched Defender order keeps this
+     * from being the very last order of the Execution Phase, the same test-scoping precedent {@code
+     * resolveSkirmishRevealsCardsDestroysBothMatchedFrontLinesAndClosesTheOnlyRemainingSkirmish}
+     * establishes.
+     */
+    @Test
+    void confirmCardPlacementByTheDefenderOverAGenuinelyEmptySkirmishListClosesTheBattleWithNoRetreat() {
+        OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
+        GameState state = cardPlacementState(
+                        Optional.of(BattleSide.DEFENDER), TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty())
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .order(defenderOrder, PLANET)
+                .order(ORDER, PLANET)
+                .player(player(ATTACKER, Faction.OVERMIND, List.of(ZERG_STANDARD_1), List.of()))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ConfirmCardPlacement(DEFENDER, ORDER));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.BattleStepAdvanced(BattleStep.RESOLVE_SKIRMISHES),
+                        new Event.BattleStepAdvanced(BattleStep.RESOLVE_SPLASH_DAMAGE),
+                        new Event.BattleStepAdvanced(BattleStep.RESOLVE_RETREATS),
+                        new Event.BattleOutcomeDetermined(ORDER, BattleOutcome.ATTACKER_WINS),
+                        new Event.CombatCardsDrawn(
+                                ATTACKER, HashTreePSet.singleton(ZERG_STANDARD_1), TreePVector.empty(),
+                                HashTreePSet.empty(), state.rng()),
+                        new Event.BattleConcluded(ORDER, PLANET, 0, ATTACKER, DEFENDER),
+                        new Event.OrderReturned(ORDER, PLANET),
+                        new Event.ExecutionTurnAdvanced(DEFENDER)),
+                decided.events());
+    }
+
     // -- BTL-BG-130: Command.ResolveSkirmish --
 
     @Test

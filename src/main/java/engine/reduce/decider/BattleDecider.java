@@ -71,10 +71,9 @@ final class BattleDecider {
      * Event#CombatCardsDrawn} (Step 3, {@code BTL-BG-040}/{@code BTL-BG-330}), and one more {@code
      * BattleStepAdvanced} into Step 4 — left open there for {@code Command.PairSkirmish}/{@code
      * UnpairSkirmish}/{@code ConfirmArrangement} (M8.3). Unlike every other order-resolving
-     * command's own tail, {@code MobilizeDecider.decidePassMobilizeStep} does not follow this with
-     * {@code ExecutionDecider.returnOrderAndAdvance} when this list is non-empty: the order stays
-     * in progress until the battle itself concludes ({@link #decideConfirmSupport}'s own tail, for
-     * now; a real Step 9 conclusion from M8.6 onward).
+     * command's own tail, {@code MobilizeDecider.decidePassMobilizeStep} does not emit a bare
+     * {@code Event.OrderReturned} when this list is non-empty: the order stays in progress until
+     * the battle itself concludes ({@link #autoTransition}'s own tail).
      */
     static List<Event> battleInitEvents(GameState state, OrderId order, PlayerId attacker, PlanetId planet) {
         Optional<Integer> engaged = ConstructionQuery.enemyEngagementArea(state, attacker, planet);
@@ -104,6 +103,30 @@ final class BattleDecider {
 
         events.add(new Event.BattleStepAdvanced(BattleStep.ESTABLISH_SKIRMISHES));
         return events;
+    }
+
+    /**
+     * {@code Decider}'s auto-transition loop's own {@code Frame.BattleFrame} arm — the pure router
+     * dispatch replacing the four leaf-owned call sites ({@code decideConfirmCardPlacement}'s
+     * zero-skirmish branch, {@code finalizeSkirmish} reached from two commands, {@code
+     * decideRetreat}) that used to each independently reach {@code closeBattle}/{@code
+     * closeBattleFinal} inline. Two mutually exclusive, non-ambiguous guards (distinct {@code
+     * BattleStep} values, so at most one matches per call): {@code RESOLVE_SKIRMISHES} with every
+     * skirmish resolved ({@code BattleQuery.unresolvedSkirmishIndices} vacuously empty when {@code
+     * frame.skirmishes()} itself is empty too, covering an undefended contested area with no
+     * special case) hands off to {@link #concludeBattleOutcome}; {@code RESOLVE_RETREATS} with
+     * {@code pendingRetreat} empty — true both when {@link #concludeBattleOutcome} never set it
+     * (no retreat owed, or one forced by destruction instead) and once {@link #decideRetreat} has
+     * just cleared the obligation it raised — hands off to {@link #concludeBattle}.
+     */
+    static List<Event> autoTransition(GameState state, Catalog catalog, Frame.BattleFrame frame) {
+        if (frame.step() == BattleStep.RESOLVE_SKIRMISHES && BattleQuery.unresolvedSkirmishIndices(frame).isEmpty()) {
+            return concludeBattleOutcome(state, catalog, frame);
+        }
+        if (frame.step() == BattleStep.RESOLVE_RETREATS && frame.pendingRetreat().isEmpty()) {
+            return concludeBattle(state, frame, new ArrayList<>());
+        }
+        return List.of();
     }
 
     /**
@@ -485,9 +508,10 @@ final class BattleDecider {
      * awaiting} now hands off to, with no order-return tail (mirrors {@code
      * decideConfirmSupport}'s own M8.4 change exactly). {@code frame.skirmishes()} can genuinely be
      * empty here (the defender had zero units in the contested area to begin with — an undefended
-     * area entered under {@code MOB-BG-060}), in which case there is nothing for {@code
-     * Command.ResolveSkirmish} to ever legally resolve, so this closes the battle immediately via
-     * {@link #closeBattle} instead of opening Step 7 (M8.6).
+     * area entered under {@code MOB-BG-060}) — this no longer needs a special case for it:
+     * {@code Decider}'s own auto-transition loop's {@code BattleDecider.autoTransition} arm treats
+     * an empty skirmish list as vacuously fully-resolved and concludes the battle on its very next
+     * iteration, the same as it would after any genuinely last skirmish resolves.
      */
     static Decider.DecideOutcome decideConfirmCardPlacement(GameState state, Catalog catalog, Command.ConfirmCardPlacement confirm) {
         AwaitedStepCheck check = currentAwaitedStep(
@@ -507,13 +531,8 @@ final class BattleDecider {
                     List.of(new Event.BattleSideAwaited(confirm.order(), BattleSide.DEFENDER)));
         }
 
-        List<Event> events = new ArrayList<>();
-        events.add(new Event.BattleStepAdvanced(BattleStep.RESOLVE_SKIRMISHES));
-        if (frame.skirmishes().isEmpty()) {
-            return new Decider.DecideOutcome.Decided(
-                    closeBattle(state, catalog, frame, events, HashTreePSet.empty(), HashTreePSet.empty()));
-        }
-        return new Decider.DecideOutcome.Decided(events);
+        return new Decider.DecideOutcome.Decided(
+                List.of(new Event.BattleStepAdvanced(BattleStep.RESOLVE_SKIRMISHES)));
     }
 
     /**
@@ -560,7 +579,7 @@ final class BattleDecider {
 
         PSet<BattleSide> awaiting = resolveDestruction(state, catalog, frame, skirmish, revealed, events);
         if (awaiting.isEmpty()) {
-            return new Decider.DecideOutcome.Decided(finalizeSkirmish(state, catalog, frame, resolve.skirmishIndex(), events));
+            return new Decider.DecideOutcome.Decided(finalizeSkirmish(frame.order(), resolve.skirmishIndex(), events));
         }
         events.add(new Event.SkirmishTargetChoiceAwaited(resolve.order(), resolve.skirmishIndex(), awaiting));
         return new Decider.DecideOutcome.Decided(events);
@@ -620,7 +639,7 @@ final class BattleDecider {
         events.add(new Event.UnitDestroyed(pendingController, choose.target()));
         PSet<BattleSide> remaining = pending.awaitingChoice().minus(pendingSide);
         if (remaining.isEmpty()) {
-            return new Decider.DecideOutcome.Decided(finalizeSkirmish(state, catalog, frame, choose.skirmishIndex(), events));
+            return new Decider.DecideOutcome.Decided(finalizeSkirmish(frame.order(), choose.skirmishIndex(), events));
         }
         events.add(new Event.SkirmishTargetChoiceAwaited(choose.order(), choose.skirmishIndex(), remaining));
         return new Decider.DecideOutcome.Decided(events);
@@ -715,103 +734,76 @@ final class BattleDecider {
 
     /**
      * {@code RuleId.BTL_BG_130}/{@code RuleId.BTL_BG_230} (M8.5, sub-step c close-out): appends
-     * {@link Event.SkirmishResolved} to {@code events}, then — only if {@code skirmishIndex} was
-     * the last unresolved skirmish in {@code frame} — hands off to {@link #closeBattle} for Steps
-     * 8–9's real resolution (M8.6, replacing the deleted M8.2 placeholder wholesale). {@code
-     * RuleId.BTL_BG_140}'s three sub-steps ((a) reveal, (b) compare values, (c) destroy units and
-     * discard cards) span {@link #decideResolveSkirmish}/{@link #decideChooseSkirmishTarget} as a whole:
-     * (a)/(b) are {@link #revealEvent}'s {@code Event.SkirmishCardsRevealed}, (c) is {@link
-     * #resolveDestruction}'s destruction plus this method's own {@code Event.SkirmishResolved}
-     * discard.
+     * {@link Event.SkirmishResolved} to {@code events} and returns — no longer checks whether this
+     * was the battle's last unresolved skirmish itself. {@code Decider}'s own auto-transition loop's
+     * {@code BattleDecider.autoTransition} arm picks that up uniformly on its very next iteration,
+     * re-reading {@code BattleQuery.unresolvedSkirmishIndices} against the now-applied state — the
+     * same guard this method used to evaluate inline. {@code RuleId.BTL_BG_140}'s three sub-steps
+     * ((a) reveal, (b) compare values, (c) destroy units and discard cards) span {@link
+     * #decideResolveSkirmish}/{@link #decideChooseSkirmishTarget} as a whole: (a)/(b) are {@link
+     * #revealEvent}'s {@code Event.SkirmishCardsRevealed}, (c) is {@link #resolveDestruction}'s
+     * destruction plus this method's own {@code Event.SkirmishResolved} discard.
      */
-    private static List<Event> finalizeSkirmish(
-            GameState state, Catalog catalog, Frame.BattleFrame frame, int skirmishIndex, List<Event> events) {
-        events.add(new Event.SkirmishResolved(frame.order(), skirmishIndex));
-        if (BattleQuery.unresolvedSkirmishIndices(frame).size() > 1) {
-            return events;
-        }
-        Skirmish justResolved = frame.skirmishes().get(skirmishIndex);
-        return closeBattle(
-                state, catalog, frame, events, placedCards(justResolved.attackerCards()),
-                placedCards(justResolved.defenderCards()));
-    }
-
-    /** Every {@link CardId} a {@link Skirmish.CardPlacement} still holds — the cards {@code Event.SkirmishResolved}'s own fold is about to discard. */
-    private static PSet<CardId> placedCards(Skirmish.CardPlacement placement) {
-        PSet<CardId> cards = HashTreePSet.empty();
-        if (placement.standard().isPresent()) {
-            cards = cards.plus(placement.standard().get());
-        }
-        if (placement.reinforcement().isPresent()) {
-            cards = cards.plus(placement.reinforcement().get());
-        }
-        return cards;
+    private static List<Event> finalizeSkirmish(OrderId order, int skirmishIndex, List<Event> events) {
+        events.add(new Event.SkirmishResolved(order, skirmishIndex));
+        return events;
     }
 
     /**
-     * {@code RuleId.BTL_BG_250} (M8.6, Steps 8–9): {@code frame}'s last skirmish has just resolved
-     * (or it never had any — an undefended contested area, {@code decideConfirmCardPlacement}'s
-     * own zero-skirmish branch, both pending-discard sets empty). Auto-skips Step 8 ({@code
-     * RESOLVE_SPLASH_DAMAGE} — plain {@code BTL-BG-240} is M9's splash-damage content, never cited
-     * as a typed {@code RuleId} here since nothing about it is actually implemented, the same
-     * "skip the step, don't claim the rule" treatment {@code BTL-BG-030} already gets), opens Step
-     * 9, classifies the outcome from both sides' surviving units in the contested area ({@link
-     * Event.BattleOutcomeDetermined} — {@code decide} judges, the event just carries the verdict;
-     * see {@link #classify}), then either closes the battle outright (no retreat owed, {@code
-     * RuleId.BTL_BG_270}/{@code RuleId.BTL_BG_280}) or hands off to whichever retreat the outcome
+     * {@code RuleId.BTL_BG_250} (M8.6, Steps 8–9): {@code Decider}'s own auto-transition loop's
+     * router arm ({@code BattleDecider.autoTransition}) reaches this once every one of {@code
+     * frame}'s skirmishes is resolved (or it never had any — an undefended contested area). Auto-
+     * skips Step 8 ({@code RESOLVE_SPLASH_DAMAGE} — plain {@code BTL-BG-240} is M9's splash-damage
+     * content, never cited as a typed {@code RuleId} here since nothing about it is actually
+     * implemented, the same "skip the step, don't claim the rule" treatment {@code BTL-BG-030}
+     * already gets), opens Step 9, classifies the outcome from both sides' surviving units in the
+     * contested area ({@link Event.BattleOutcomeDetermined} — {@code decide} judges, the event just
+     * carries the verdict; see {@link #classify}), then either leaves nothing further owed (no
+     * retreat owed, {@code RuleId.BTL_BG_270}/{@code RuleId.BTL_BG_280} — {@code
+     * autoTransition}'s own second arm concludes the battle on the very next loop iteration, once
+     * {@code pendingRetreat} is seen still empty) or hands off to whichever retreat the outcome
      * requires ({@code RuleId.BTL_BG_260}'s excess-only retreat, {@code RuleId.BTL_BG_290}'s full
-     * mandatory one) — see {@link #requiredRetreatCount}.
-     * {@code attackerPendingDiscard}/{@code defenderPendingDiscard} are the just-finalized
-     * skirmish's own cards, not yet reflected in {@code state.players()}'s discard piles (that
-     * fold belongs to the {@code Event.SkirmishResolved} already appended to {@code events}, not
-     * yet applied) — {@link #closeBattleFinal} needs them so a {@code BTL-BG-340} Healing draw
-     * reshuffling from an apparently-empty discard pile doesn't wrongly ignore cards that are, in
-     * truth, about to land there in the very same fold.
+     * mandatory one) — see {@link #requiredRetreatCount}. Unlike the pre-refactor {@code
+     * closeBattle}, this never looks back at its own not-yet-applied events: it only ever runs
+     * *after* the prior loop iteration's own {@code Applier.applyAll} has already folded {@code
+     * Event.UnitDestroyed}/{@code Event.SkirmishResolved} (which already moves both sides' placed
+     * cards to their discard piles — see {@code BattleApplier.applySkirmishResolved}), so {@code
+     * state.units()}/{@code state.players()} are already accurate.
      */
-    private static List<Event> closeBattle(
-            GameState state, Catalog catalog, Frame.BattleFrame frame, List<Event> events,
-            PSet<CardId> attackerPendingDiscard, PSet<CardId> defenderPendingDiscard) {
+    private static List<Event> concludeBattleOutcome(GameState state, Catalog catalog, Frame.BattleFrame frame) {
+        List<Event> events = new ArrayList<>();
         events.add(new Event.BattleStepAdvanced(BattleStep.RESOLVE_SPLASH_DAMAGE));
         events.add(new Event.BattleStepAdvanced(BattleStep.RESOLVE_RETREATS));
 
-        Set<UnitId> destroyedSoFar = unitsDestroyedSoFar(events);
-        List<UnitId> attackerSurvivors = survivors(state, frame, frame.attacker(), destroyedSoFar);
-        List<UnitId> defenderSurvivors = survivors(state, frame, frame.defender(), destroyedSoFar);
+        List<UnitId> attackerSurvivors = survivors(state, frame, frame.attacker());
+        List<UnitId> defenderSurvivors = survivors(state, frame, frame.defender());
 
         BattleOutcome outcome = classify(attackerSurvivors, defenderSurvivors);
         events.add(new Event.BattleOutcomeDetermined(frame.order(), outcome));
 
         int requiredRetreatCount = requiredRetreatCount(catalog, frame, outcome, attackerSurvivors.size());
         if (requiredRetreatCount == 0) {
-            return closeBattleFinal(state, frame, events, attackerPendingDiscard, defenderPendingDiscard);
+            return events;
         }
         if (!hasAnyRetreatDestination(state, catalog, frame.attacker(), frame.planet(), frame.areaIndex())) {
             for (UnitId unit : attackerSurvivors.subList(0, requiredRetreatCount)) {
                 events.add(new Event.UnitDestroyed(frame.attacker(), unit));
             }
-            return closeBattleFinal(state, frame, events, attackerPendingDiscard, defenderPendingDiscard);
+            return events;
         }
         events.add(new Event.RetreatPending(frame.order(), BattleSide.ATTACKER, requiredRetreatCount));
         return events;
     }
 
-    /** Every {@link Event.UnitDestroyed} target already appended to {@code events} this {@code decide} call. */
-    private static Set<UnitId> unitsDestroyedSoFar(List<Event> events) {
-        Set<UnitId> destroyed = new HashSet<>();
-        for (Event event : events) {
-            if (event instanceof Event.UnitDestroyed destroyedEvent) {
-                destroyed.add(destroyedEvent.unit());
-            }
-        }
-        return destroyed;
-    }
-
-    /** {@code controller}'s own units in {@code frame}'s contested area, minus any {@code destroyedThisCall} already emitted this {@code decide} call. */
-    private static List<UnitId> survivors(
-            GameState state, Frame.BattleFrame frame, PlayerId controller, Set<UnitId> destroyedThisCall) {
-        return BattleQuery.unitsInContestedArea(state, frame, controller).stream()
-                .filter(unit -> !destroyedThisCall.contains(unit))
-                .toList();
+    /**
+     * {@code controller}'s own units in {@code frame}'s contested area. Reads {@code state}
+     * directly with no "destroyed so far this call" bookkeeping: {@link #concludeBattleOutcome}
+     * only ever runs after the prior auto-transition loop iteration's own destruction/resolution
+     * events are already folded, so {@code state.units()} is already accurate — see that method's
+     * own Javadoc.
+     */
+    private static List<UnitId> survivors(GameState state, Frame.BattleFrame frame, PlayerId controller) {
+        return BattleQuery.unitsInContestedArea(state, frame, controller);
     }
 
     /**
@@ -986,8 +978,7 @@ final class BattleDecider {
                 events.add(new Event.UnitDestroyed(retreat.player(), unit));
             }
         }
-        return new Decider.DecideOutcome.Decided(
-                closeBattleFinal(state, frame, events, HashTreePSet.empty(), HashTreePSet.empty()));
+        return new Decider.DecideOutcome.Decided(concludeBattle(state, frame, events));
     }
 
     /**
@@ -995,42 +986,38 @@ final class BattleDecider {
      * participant draws 1 Combat card ({@code BTL-BG-340}'s Healing racial ability, attacker then
      * defender — reusing {@link #drawCombatCards} and {@link Event.CombatCardsDrawn} verbatim, the
      * same generic "player draws N cards" shape {@code BTL-BG-040}'s Step 3 draw already uses),
-     * then pops the {@code Frame.BattleFrame} ({@link Event.BattleConcluded}) and folds in the
-     * ordinary order-return/turn-advance tail {@code MobilizeDecider.decidePassMobilizeStep}
-     * deferred when the battle began. {@code attackerPendingDiscard}/{@code defenderPendingDiscard}
-     * — see {@link #closeBattle} — patch each side's own discard pile before it's handed to {@link
-     * #maybeHealingDraw}, so {@code RCH-BG-080}'s reshuffle-on-exhaustion sees the true pool.
+     * then pops the {@code Frame.BattleFrame} ({@link Event.BattleConcluded}) and appends a bare
+     * {@code Event.OrderReturned} — {@code Decider.closeOrderTail} supplies the ordinary
+     * turn-advance-or-phase-end tail, via the same auto-transition loop, once this returns.
+     * {@code events} already carries whatever this call's own leading events are — the automatic
+     * conclusion arm ({@code BattleDecider.autoTransition}) passes a fresh list, {@link
+     * #decideRetreat} passes its own already-appended {@code Event.UnitMoved}/{@code UnitDestroyed}
+     * events. Reads {@code state.players()} directly with no discard-pile bookkeeping of its own
+     * (unlike the pre-refactor {@code closeBattleFinal}): this only ever runs after the skirmish
+     * that placed those cards was already resolved and folded in an earlier loop iteration or an
+     * earlier line of this same command's own event list, so {@code state.players()}' discard
+     * piles are already accurate by the time {@link #maybeHealingDraw} reads them.
      */
-    private static List<Event> closeBattleFinal(
-            GameState state, Frame.BattleFrame frame, List<Event> events, PSet<CardId> attackerPendingDiscard,
-            PSet<CardId> defenderPendingDiscard) {
+    private static List<Event> concludeBattle(GameState state, Frame.BattleFrame frame, List<Event> events) {
         Rng rng = state.rng();
-        rng = maybeHealingDraw(state, rng, frame.attacker(), attackerPendingDiscard, events);
-        rng = maybeHealingDraw(state, rng, frame.defender(), defenderPendingDiscard, events);
+        rng = maybeHealingDraw(state, rng, frame.attacker(), events);
+        rng = maybeHealingDraw(state, rng, frame.defender(), events);
 
         events.add(new Event.BattleConcluded(frame.order(), frame.planet(), frame.areaIndex(), frame.attacker(), frame.defender()));
-        return ExecutionDecider.returnOrderAndAdvance(state, frame.attacker(), frame.order(), frame.planet(), events);
+        events.add(new Event.OrderReturned(frame.order(), frame.planet()));
+        return events;
     }
 
     /**
      * {@code RuleId.BTL_BG_340}: {@code playerId} draws 1 Combat card if he's a {@link Race#ZERG}
-     * faction, else a no-op. {@code pendingDiscard} is folded onto {@code playerId}'s own discard
-     * pile before drawing — see {@link #closeBattle}.
+     * faction, else a no-op.
      */
-    private static Rng maybeHealingDraw(
-            GameState state, Rng rng, PlayerId playerId, PSet<CardId> pendingDiscard, List<Event> events) {
+    private static Rng maybeHealingDraw(GameState state, Rng rng, PlayerId playerId, List<Event> events) {
         Player player = state.players().get(playerId);
         if (player.faction().race() != Race.ZERG) {
             return rng;
         }
-        Player effective = pendingDiscard.isEmpty()
-                ? player
-                : new Player(
-                        player.id(), player.faction(), player.conquestPoints(), player.workerPool(),
-                        player.buildingLevels(), player.moduleCounts(), player.combatCardDrawPile(), player.hand(),
-                        player.discardPile().plusAll(pendingDiscard), player.technologyDeck(),
-                        player.playAreaTechnologies(), player.eliminated());
-        DrawResult draw = drawCombatCards(rng, effective, 1);
+        DrawResult draw = drawCombatCards(rng, player, 1);
         events.add(new Event.CombatCardsDrawn(playerId, draw.hand(), draw.drawPile(), draw.discardPile(), draw.rng()));
         return draw.rng();
     }

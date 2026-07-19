@@ -39,8 +39,8 @@ import org.pcollections.PVector;
  * Build-order construction/purchase content ({@code BLD-BG-*}, {@code UNIT-BG-030}, {@code
  * MOD-BG-020}): the five commands available while a {@code Frame.BuildFrame} is open, plus the
  * step-advance/close-out command that walks the frame through its fixed step order. Closing out
- * a Build order reaches the same turn-advance tail ordinary order resolution does — see {@link
- * ExecutionDecider#returnOrderAndAdvance}.
+ * a Build order emits a bare {@code Event.OrderReturned}, exactly like ordinary order resolution
+ * does — {@code Decider.closeOrderTail} supplies the turn-advance-or-phase-end tail.
  */
 final class BuildDecider {
 
@@ -55,8 +55,9 @@ final class BuildDecider {
      * {@code Rejection.NoBuildInProgress}). {@code RuleId.BLD_BG_030}: if another sub-step is
      * still reachable after the frame's current one, emits {@code Event.BuildStepAdvanced}; if
      * none is, this was the order's last reachable sub-step, so it closes out exactly like a
-     * non-Build {@code Command.ExecuteOrder} would — {@code Event.OrderReturned}/{@code
-     * ExecutionTurnAdvanced}, computed via {@code ExecutionTurnQuery.nextTurn} the same way.
+     * non-Build {@code Command.ExecuteOrder} would: a bare {@code Event.OrderReturned}, with
+     * {@code Decider.closeOrderTail} supplying the turn-advance-or-phase-end tail once this
+     * returns.
      */
     static Decider.DecideOutcome decidePassBuildStep(GameState state, Command.PassBuildStep pass) {
         BuildFrameCheck check = currentBuildFrame(state, pass.player(), pass.order());
@@ -70,7 +71,7 @@ final class BuildDecider {
             return new Decider.DecideOutcome.Decided(List.of(new Event.BuildStepAdvanced(pass.order(), next.get())));
         }
         return new Decider.DecideOutcome.Decided(
-                ExecutionDecider.returnOrderAndAdvance(state, pass.player(), pass.order(), buildFrame.planet(), List.of()));
+                List.of(new Event.OrderReturned(pass.order(), buildFrame.planet())));
     }
 
     /**

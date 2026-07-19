@@ -66,17 +66,16 @@ public final class Decider {
      * game: a fresh {@code GameState.newGame} bootstrap opens on {@code
      * SetupStep.DETERMINE_FIRST_PLAYER} with no prior command to have produced it, so this is the
      * only seam that can ever resolve {@code SET-BG-010} before the very first {@code
-     * Command.ChooseFaction} is dispatched — then dispatches {@code command} to its rule
-     * evaluation against the resulting state. If accepted, folds the prelude's own events onto the
-     * front of the command's, then — exactly once each, at this one seam, regardless of which
-     * branch handled the command — resolves elimination (M5.7), any obstruction ({@code
-     * RuleId.EXEC_BG_070}, M4.7) the command's own events hand control into, any pending
-     * Regrouping cascade (M5.3+), and finally {@code SetupDecider.resolveAutoSteps} again (this
-     * time trailing) so a Setup step transition the command itself just caused — e.g. {@code
-     * CHOOSE_FACTIONS}' last chooser reaching {@code ASSEMBLE_EVENT_DECK} — cascades immediately
-     * rather than waiting on a further no-op command. Centralizing every one of these checks here,
-     * rather than teaching each phase-ending branch to perform it itself, is what keeps this from
-     * becoming a separate copy of the same logic in every branch that can end a phase or step.
+     * Command.ChooseFaction} is dispatched. Deliberately narrower than the trailing seam below:
+     * every *other* frame type is only ever reached via a prior {@code decide} call's own trailing
+     * cascade (or, in a test, a fixture deliberately built to sit mid-cascade to isolate one rule in
+     * isolation) — running the full generalized loop pre-dispatch too would eagerly resolve such a
+     * fixture out from under the very command a test means to exercise against it. Then dispatches
+     * {@code command} to its rule evaluation against the resulting state. If accepted, folds the
+     * prelude's own events onto the front of the command's, then folds {@link #runAutoTransitions}
+     * to a fixed point: the single generalized cascade seam ({@code docs/architecture.md §3.1}'s
+     * predicted {@code react(state)} loop) that replaces order-closure/obstruction/elimination/
+     * Regrouping-cascade logic every terminal leaf used to have to remember to trigger itself.
      */
     public static DecideOutcome decide(GameState state, Catalog catalog, Command command) {
         PVector<Frame> stack = state.flow().stack();
@@ -89,12 +88,139 @@ public final class Decider {
         if (outcome instanceof DecideOutcome.Decided decided) {
             List<Event> combined = new ArrayList<>(setupPrelude);
             combined.addAll(decided.events());
-            List<Event> afterElimination = resolveElimination(state, combined);
-            List<Event> afterObstruction = resolveObstruction(state, afterElimination);
-            List<Event> afterRegrouping = resolveRegroupingCascade(state, catalog, afterObstruction);
-            return new DecideOutcome.Decided(resolveTrailingSetupCascade(state, catalog, afterRegrouping));
+            return new DecideOutcome.Decided(runAutoTransitions(state, catalog, combined));
         }
         return outcome;
+    }
+
+    /** Defensive fixpoint guard for {@link #runAutoTransitions} — see that method's own Javadoc. */
+    private static final int MAX_AUTO_TRANSITION_ITERATIONS = 500;
+
+    /**
+     * {@code docs/architecture.md §3.1}'s predicted {@code react(state)} cascade seam, generalized
+     * project-wide: folds {@code events} against {@code preState}, then repeatedly fires {@link
+     * #fireAutoTransition} — a pure router with no domain logic of its own beyond elimination's own
+     * always-checked-first precedence — folding each step's own events back through {@link Applier}
+     * before checking again, until nothing more is automatically implied. {@code preState} is
+     * threaded through unchanged on every iteration (the fixed reference {@code
+     * resolveEliminationAgainst} needs to tell a genuine loss apart from "never had one" — see
+     * {@link #fireAutoTransition}), while the folded {@code state} advances each pass. Termination
+     * is compositional, not just empirically likely: every arm {@link #fireAutoTransition} can
+     * reach already carries its own already-documented monotonic bound (a step cursor that only
+     * ever advances forward — {@code SetupStep}, {@code RegroupingStep}, {@code BattleStep} — or
+     * {@link #resolveObstruction}'s own {@code turnOrder.size()} bound), elimination can flag each
+     * player at most once (already-eliminated players are skipped), and frame *types* themselves
+     * only ever transition forward through the game's fixed phase sequence, terminating at {@code
+     * Frame.GameOverFrame} (which {@link #decide}'s own top-of-function guard already refuses
+     * further commands against, and which no arm here matches at all). {@code
+     * MAX_AUTO_TRANSITION_ITERATIONS} is a pure regression backstop on top of that argument, not a
+     * substitute for it — nothing in this design should ever approach it.
+     */
+    private static List<Event> runAutoTransitions(GameState preState, Catalog catalog, List<Event> events) {
+        List<Event> result = new ArrayList<>(events);
+        GameState state = Applier.applyAll(preState, events);
+        int iterations = 0;
+        while (true) {
+            if (++iterations > MAX_AUTO_TRANSITION_ITERATIONS) {
+                throw new IllegalStateException("fireAutoTransition exceeded " + MAX_AUTO_TRANSITION_ITERATIONS
+                        + " iterations without reaching a fixed point — likely a non-terminating cascade");
+            }
+            List<Event> step = fireAutoTransition(preState, state, catalog);
+            if (step.isEmpty()) {
+                return result;
+            }
+            result.addAll(step);
+            state = Applier.applyAll(state, step);
+        }
+    }
+
+    /**
+     * The pure router {@link #runAutoTransitions} loops to a fixed point. Checks elimination first,
+     * every iteration ({@code RuleId.WIN_BG_090}/{@code RuleId.WIN_BG_080}, M5.7's {@link
+     * #resolveEliminationAgainst} against the fixed {@code preState}/current-{@code state} pair):
+     * this is what lets a same-command elimination (a voluntary destroy command zeroing out the
+     * *current* player) immediately feed {@link #resolveObstruction}'s own {@code RuleId.WIN_BG_100}
+     * forced-discard branch on the very next iteration, rather than only being visible to some
+     * future command — the same relative timing a leaf-driven elimination always had before this
+     * seam existed. Otherwise dispatches purely on the flow stack's top frame *type*, delegating to
+     * whichever per-phase sibling already owns that frame's own zero-agency auto-cascade — {@code
+     * SetupDecider.resolveAutoSteps} unchanged (its own internal loop stays intact: ~30 tests call
+     * it directly, asserting its exact returned event list), {@link #resolveExecutionFrameAutoStep}
+     * (new — generalizes the order-close tail every terminal leaf used to compute and emit itself
+     * via the now-deleted {@code ExecutionDecider.returnOrderAndAdvance}, plus the existing
+     * obstruction check), {@link #resolveRegroupingCascade} unchanged, and {@code
+     * BattleDecider.autoTransition} (new — replaces the four leaf-owned call sites that used to
+     * converge on {@code closeBattle}/{@code closeBattleFinal}). {@code Frame.BuildFrame}/{@code
+     * Frame.MobilizeFrame} never auto-advance — closing either one is a genuine player decision
+     * ({@code Command.PassBuildStep}/{@code PassMobilizeStep}, "I'm done acting at this step"), not
+     * a fact derivable from state shape alone, so those frames fall to the default no-op case
+     * exactly like {@code Frame.GameOverFrame}. Checked only once {@code Frame.GameOverFrame} isn't
+     * already the stack's top frame: once a same-command elimination has already pushed it (this
+     * method's own elimination check, above, can do exactly that), nothing further ever auto-
+     * transitions — in particular, {@code WinQuery.eliminationVictoryWinner} carries no memory of
+     * whether {@code Event.GameEnded} already fired for the very survivor it would still recompute,
+     * so re-running the elimination check against an already-decided game would emit the same
+     * {@code Event.GameEnded} forever.
+     */
+    private static List<Event> fireAutoTransition(GameState preState, GameState state, Catalog catalog) {
+        PVector<Frame> stack = state.flow().stack();
+        if (!stack.isEmpty() && stack.get(0) instanceof Frame.GameOverFrame) {
+            return List.of();
+        }
+        List<Event> eliminationEvents = resolveEliminationAgainst(preState, state);
+        if (!eliminationEvents.isEmpty()) {
+            return eliminationEvents;
+        }
+        if (stack.isEmpty()) {
+            return List.of();
+        }
+        return switch (stack.get(0)) {
+            case Frame.SetupFrame ignored -> SetupDecider.resolveAutoSteps(state, catalog);
+            case Frame.ExecutionFrame frame -> resolveExecutionFrameAutoStep(state, frame);
+            case Frame.RegroupingFrame ignored -> resolveRegroupingCascade(state, catalog, List.of());
+            case Frame.BattleFrame frame -> BattleDecider.autoTransition(state, catalog, frame);
+            default -> List.of();
+        };
+    }
+
+    /**
+     * {@code Frame.ExecutionFrame}'s own auto-cascade arm: two mutually exclusive concerns. First —
+     * new — {@code frame.revealed()} names an order that is no longer in {@code state.orders()}:
+     * exactly the state shape any terminal leaf leaves behind the instant it emits a bare {@code
+     * Event.OrderReturned} without also emitting the turn-advance/phase-end tail itself ({@code
+     * ExecutionApplier.applyOrderReturned} never touches {@code revealed} — only {@code
+     * applyExecutionTurnAdvanced}/the Regrouping handoff do, so this shape is safe to leave
+     * momentarily stale within one {@code decide} call). {@link #closeOrderTail} supplies the
+     * missing tail. Second — the existing {@link #resolveObstruction} check, called wholesale and
+     * unchanged, exactly as it always was: it is only ever reachable once {@code revealed} is
+     * genuinely empty (an order that just closed always reaches this method's first branch before
+     * turn ever advances to a new current player), the same relative timing this refactor
+     * preserves rather than changes.
+     */
+    private static List<Event> resolveExecutionFrameAutoStep(GameState state, Frame.ExecutionFrame frame) {
+        if (frame.revealed().isPresent() && !state.orders().containsKey(frame.revealed().get())) {
+            return closeOrderTail(state, frame.current());
+        }
+        return resolveObstruction(state, List.of());
+    }
+
+    /**
+     * The order-close tail every terminal leaf used to compute and emit itself via the deleted
+     * {@code ExecutionDecider.returnOrderAndAdvance}: {@code RuleId.RND_BG_020} — end the phase
+     * ({@code Event.RegroupingPhaseBegan}) if {@code state.orders()} is now empty (the just-returned
+     * order, already gone by the time this runs, was the last one anywhere), or hand the turn to
+     * whoever's next ({@code Event.ExecutionTurnAdvanced} via {@code ExecutionTurnQuery.nextTurn}) —
+     * {@code decide}, not {@code Applier}, judges "who's next" (docs/architecture.md §3.1). Called
+     * post-fold (the order is already absent from {@code state.orders()}), so {@code nextTurn} is
+     * given {@code Optional.empty()} rather than a "pretend this one's already gone" hint — the same
+     * post-fold calling convention {@link #resolveObstruction} already uses for this same query.
+     */
+    private static List<Event> closeOrderTail(GameState state, PlayerId currentPlayer) {
+        if (state.orders().isEmpty()) {
+            return List.of(new Event.RegroupingPhaseBegan());
+        }
+        return List.of(new Event.ExecutionTurnAdvanced(
+                ExecutionTurnQuery.nextTurn(state, currentPlayer, Optional.empty())));
     }
 
     /** {@code Frame.GameOverFrame.kind} to the {@code WIN-BG-*} rule that produced it (see {@code Rejection.GameOver}). */
@@ -191,9 +317,9 @@ public final class Decider {
      * still advances past him, and any buried order of his is caught the next time the turn cycle
      * reaches him. Discarding his reachable order can itself be the Execution Phase's very last
      * order returning — unlike the classic obstruction branch, which never removes an order at all
-     * — so this checks {@code ExecutionDecider.isLastOrderOfExecutionPhase} the same way {@code
-     * ExecutionDecider.returnOrderAndAdvance} does for a genuine player-driven return, ending the
-     * phase ({@code Event.RegroupingPhaseBegan}) instead of advancing the turn when it fires.
+     * — so this checks {@code ExecutionDecider.isLastOrderOfExecutionPhase} the same way {@link
+     * #closeOrderTail} does for a genuine player-driven return, ending the phase ({@code
+     * Event.RegroupingPhaseBegan}) instead of advancing the turn when it fires.
      */
     private static List<Event> resolveObstruction(GameState preState, List<Event> events) {
         List<Event> result = new ArrayList<>(events);
@@ -269,39 +395,28 @@ public final class Decider {
     }
 
     /**
-     * {@code RuleId.WIN_BG_090}/{@code RuleId.WIN_BG_080} (M5.7): folds {@code events} against a
-     * local scratch copy of {@code preState}, then flags {@code Event.PlayerEliminated} for every
-     * not-yet-eliminated player who had at least one base or unit in {@code preState} and now has
-     * none ({@code WinQuery.isEliminated}) — checked after *every* command's own events fold,
-     * across every phase, not just Regrouping Step 1, since M4.6's voluntary destroy commands can
-     * already zero a player out mid-Execution-Phase on their own. The "had one in {@code preState}"
-     * half is load-bearing, not redundant: a player who never had a base or unit at all (a stand-in
-     * test fixture built for some other rule entirely, or — once real Setup exists, M6 — a genuinely
-     * unreachable configuration) must never read as newly eliminated just because {@code decide} was
-     * called against him at all; only an actual loss, mid-game, triggers {@code RuleId.WIN_BG_090}.
-     * Immediately after, checks {@code RuleId.WIN_BG_080}: if exactly one non-eliminated player now
-     * remains, appends {@code Event.GameEnded(ELIMINATION, {survivor})} — the sole survivor wins
-     * without waiting for Regrouping. {@link RegroupingDecider} calls {@link
-     * #resolveEliminationAgainst} directly (package-private) for the one other place a command's own
-     * events can newly eliminate someone: Regrouping Step 1's automatic base/transport destruction,
-     * folded from inside {@code RegroupingDecider.resolveSteps1Through7} itself, immediately after
-     * Step 1, so Step 6's Normal Victory check already sees accurate {@code Player.eliminated} flags.
-     */
-    private static List<Event> resolveElimination(GameState preState, List<Event> events) {
-        GameState state = Applier.applyAll(preState, events);
-        List<Event> result = new ArrayList<>(events);
-        result.addAll(resolveEliminationAgainst(preState, state));
-        return result;
-    }
-
-    /**
-     * The core of {@link #resolveElimination}, factored out so {@code RegroupingDecider} can fold
-     * it against its own locally-advanced scratch state mid-cascade (Regrouping Step 1) rather than
-     * re-deriving the same "who's newly eliminated, does a lone survivor remain" logic itself.
-     * {@code before} is the state immediately prior to whatever just folded into {@code after} — the
-     * reference {@link WinQuery#isEliminated} needs to tell a genuine loss apart from "never had
-     * one." A player absent from {@code after.players()} entirely (a minimal fixture that never
-     * seated him) is skipped outright — there is no {@code Player} record to flag.
+     * {@code RuleId.WIN_BG_090}/{@code RuleId.WIN_BG_080} (M5.7): flags {@code Event.PlayerEliminated}
+     * for every not-yet-eliminated player who had at least one base or unit in {@code before} and
+     * now has none in {@code after} ({@code WinQuery.isEliminated}) — checked, via {@link
+     * #fireAutoTransition}, first on every iteration of {@link #runAutoTransitions}'s loop, across
+     * every phase, not just Regrouping Step 1, since M4.6's voluntary destroy commands can already
+     * zero a player out mid-Execution-Phase on their own. The "had one in {@code before}" half is
+     * load-bearing, not redundant: a player who never had a base or unit at all (a stand-in test
+     * fixture built for some other rule entirely, or a genuinely unreachable configuration) must
+     * never read as newly eliminated just because {@code decide} was called against him at all;
+     * only an actual loss, mid-game, triggers {@code RuleId.WIN_BG_090}. Immediately after, checks
+     * {@code RuleId.WIN_BG_080}: if exactly one non-eliminated player now remains, appends {@code
+     * Event.GameEnded(ELIMINATION, {survivor})} — the sole survivor wins without waiting for
+     * Regrouping. {@code before} is the state immediately prior to whatever just folded into {@code
+     * after} — the reference {@link WinQuery#isEliminated} needs to tell a genuine loss apart from
+     * "never had one." A player absent from {@code after.players()} entirely (a minimal fixture
+     * that never seated him) is skipped outright — there is no {@code Player} record to flag.
+     * {@link RegroupingDecider} calls this directly (package-private) for the one other place a
+     * command's own events can newly eliminate someone against a *different* before/after pair than
+     * {@link #fireAutoTransition}'s own fixed {@code preState}: Regrouping Step 1's automatic
+     * base/transport destruction, folded from inside {@code RegroupingDecider.resolveSteps1Through7}
+     * itself, immediately after Step 1, so Step 6's Normal Victory check already sees accurate
+     * {@code Player.eliminated} flags.
      */
     static List<Event> resolveEliminationAgainst(GameState before, GameState after) {
         List<Event> events = new ArrayList<>();
@@ -352,24 +467,6 @@ public final class Decider {
             state = Applier.applyAll(state, steps1Through7);
         }
         result.addAll(RegroupingDecider.resolveStepConclusions(state, catalog));
-        return result;
-    }
-
-    /**
-     * {@code SetupDecider}'s own trailing half of the pre/post-dispatch pair {@link
-     * SetupDecider#resolveAutoSteps} needs (see that class's own Javadoc for why a Setup cascade,
-     * uniquely, needs both): folds {@code events} (already folded through every earlier cascade
-     * seam), then — a cheap no-op unless the state is genuinely sitting at {@code
-     * SetupStep.DETERMINE_FIRST_PLAYER} or {@code ASSEMBLE_EVENT_DECK} — resolves whatever comes
-     * next. This is what lets, e.g., {@code CHOOSE_FACTIONS}'s last {@code Event.FactionChosen}
-     * immediately cascade into {@code ASSEMBLE_EVENT_DECK}'s own auto-content within the same
-     * {@code decide} call, rather than waiting for a further no-op command to notice the step
-     * changed.
-     */
-    private static List<Event> resolveTrailingSetupCascade(GameState preState, Catalog catalog, List<Event> events) {
-        List<Event> result = new ArrayList<>(events);
-        GameState state = Applier.applyAll(preState, events);
-        result.addAll(SetupDecider.resolveAutoSteps(state, catalog));
         return result;
     }
 
