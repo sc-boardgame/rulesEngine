@@ -61,8 +61,9 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.MOB_BG_010}/{@code RuleId.MOB_BG_060} (whether a battle happens at all, and
-     * against whom): the bracketed battle-init event sequence for {@code attacker}'s Mobilize
+     * {@code RuleId.MOB_BG_010}/{@code RuleId.MOB_BG_060}/{@code RuleId.CBT_BG_010} (whether a
+     * battle happens at all, and against whom — {@code CBT-BG-010}'s own attacker/defender
+     * definition): the bracketed battle-init event sequence for {@code attacker}'s Mobilize
      * {@code order} on {@code planet}, or an empty list if Move Units never left him coexisting
      * with another player anywhere on it. When a battle does begin: {@link
      * Event#OrderTokenPlacedInBattle} (Step 1, {@code BTL-BG-020}), an auto-skip {@link
@@ -716,7 +717,12 @@ final class BattleDecider {
      * {@code RuleId.BTL_BG_130}/{@code RuleId.BTL_BG_230} (M8.5, sub-step c close-out): appends
      * {@link Event.SkirmishResolved} to {@code events}, then — only if {@code skirmishIndex} was
      * the last unresolved skirmish in {@code frame} — hands off to {@link #closeBattle} for Steps
-     * 8–9's real resolution (M8.6, replacing the deleted M8.2 placeholder wholesale).
+     * 8–9's real resolution (M8.6, replacing the deleted M8.2 placeholder wholesale). {@code
+     * RuleId.BTL_BG_140}'s three sub-steps ((a) reveal, (b) compare values, (c) destroy units and
+     * discard cards) span {@link #decideResolveSkirmish}/{@link #decideChooseSkirmishTarget} as a whole:
+     * (a)/(b) are {@link #revealEvent}'s {@code Event.SkirmishCardsRevealed}, (c) is {@link
+     * #resolveDestruction}'s destruction plus this method's own {@code Event.SkirmishResolved}
+     * discard.
      */
     private static List<Event> finalizeSkirmish(
             GameState state, Catalog catalog, Frame.BattleFrame frame, int skirmishIndex, List<Event> events) {
@@ -809,7 +815,10 @@ final class BattleDecider {
     }
 
     /**
-     * The outcome both survivor lists imply: {@code RuleId.BTL_BG_290} (both sides have
+     * {@code RuleId.CBT_BG_030}'s own end-of-battle definition ("a battle ends once all its
+     * skirmishes are resolved: if no defending units remain the attacker is victorious; if any
+     * remain the defender is victorious and the attacker must retreat"), refined to the four
+     * concrete outcomes both survivor lists imply: {@code RuleId.BTL_BG_290} (both sides have
      * survivors), {@code RuleId.BTL_BG_260} (only the attacker does), {@code RuleId.BTL_BG_270}
      * (only the defender does), or {@code RuleId.BTL_BG_280} (neither does — the area is empty).
      */

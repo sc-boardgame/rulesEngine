@@ -1631,6 +1631,406 @@ class EngineTest {
         assertEquals(state, roundTrip(state));
     }
 
+    /**
+     * {@code RuleId.GVF_BG_040}/{@code RuleId.BTL_BG_260}/{@code RuleId.BTL_BG_290}/{@code
+     * RuleId.BTL_BG_300}/{@code RuleId.BTL_BG_140} (M8.6, Steps 7 and 9 — {@code BTL-BG-140}'s own
+     * three sub-steps, reveal/compare/destroy, all fire within the one {@code
+     * Command.ResolveSkirmish} call below), through {@code legalCommands} end to end: the same
+     * Guardian-vs-Wraith-plus-Marine skirmish {@code BattleDeciderTest}'s own {@code
+     * resolveSkirmishAwaitsATargetChoiceWhenTheFrontLineCanOnlyReachASupportingUnit} proves at the
+     * {@code Decider.decide} layer — the Guardian (flying, can target ground but not flying) can't
+     * reach the Wraith front-line, only the Marine supporting it — driven instead through the real
+     * facade's {@code legalCommands}: {@code Command.ResolveSkirmish} is offered only to the
+     * attacker; resolving it leaves both front lines alive (neither's final attack reaches the
+     * other's final health) and awaits the defender's {@code Command.ChooseSkirmishTarget}
+     * (offered only to Raynor, naming the Marine as the sole candidate, never to Kerrigan);
+     * choosing it destroys the Marine and closes the skirmish, and since both front lines survived
+     * ({@code BattleOutcome.BOTH_SURVIVE}), {@code RuleId.BTL_BG_290} forces every attacker
+     * survivor — just the Guardian — to retreat, offering {@code Command.Retreat} only to
+     * Kerrigan, into her own empty area 0 (destination legality reuses {@code
+     * Command.TransportUnit}'s own route/friendly-area checks). A second, untouched Research order
+     * keeps this from being the round's very last order, so the automatic Regrouping cascade
+     * doesn't fire and complicate the assertions (mirrors {@code
+     * BattleDeciderTest.pendingTargetChoiceState}'s own reasoning).
+     */
+    @Test
+    void legalCommandsOffersChooseSkirmishTargetThenRetreatAcrossStepsSevenAndNine() {
+        PlayerId kerrigan = GameStateFixtures.KERRIGAN;
+        PlayerId raynor = GameStateFixtures.RAYNOR;
+        OrderId order = new OrderId(kerrigan, OrderType.MOBILIZE, false, 0);
+        OrderId untouchedOrder = new OrderId(raynor, OrderType.RESEARCH, false, 0);
+        UnitId guardian = new UnitId(CatalogFixtures.ZERG_GUARDIAN, 0);
+        UnitId wraith = new UnitId(CatalogFixtures.TERRAN_WRAITH, 0);
+        UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+        CardId guardianStandard = CatalogFixtures.m1Stub().factionCardPool().get(Faction.OVERMIND).get(6);
+        CardId wraithStandard = CatalogFixtures.m1Stub().factionCardPool().get(Faction.RAYNOR).get(0);
+        Skirmish skirmish = new Skirmish(
+                guardian, wraith, HashTreePSet.singleton(marine),
+                new Skirmish.CardPlacement(Optional.of(guardianStandard), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(wraithStandard), Optional.empty(), false));
+        Player kerriganPlayer = new Player(
+                kerrigan, GameStateFixtures.factionOf(kerrigan), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.singleton(new CardId(9999)), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), HashTreePSet.empty(), false);
+        Player raynorPlayer = new Player(
+                raynor, GameStateFixtures.factionOf(raynor), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(kerrigan)
+                .turnOrder(kerrigan, raynor)
+                .player(kerriganPlayer)
+                .player(raynorPlayer)
+                .planet(GameStateFixtures.PRIDEWATER, 2)
+                .unit(guardian, kerrigan, GameStateFixtures.PRIDEWATER, 1)
+                .unit(wraith, raynor, GameStateFixtures.PRIDEWATER, 1)
+                .unit(marine, raynor, GameStateFixtures.PRIDEWATER, 1)
+                .stack(
+                        new Frame.BattleFrame(
+                                BattleStep.RESOLVE_SKIRMISHES, Optional.empty(), order, GameStateFixtures.PRIDEWATER, 1,
+                                kerrigan, raynor, TreePVector.singleton(skirmish)),
+                        new Frame.ExecutionFrame(kerrigan, Optional.of(order)))
+                .order(untouchedOrder, GameStateFixtures.PRIDEWATER)
+                .order(order, GameStateFixtures.PRIDEWATER)
+                .build();
+
+        List<Command> beforeResolve = engine.legalCommands(state, kerrigan);
+        assertTrue(beforeResolve.contains(new Command.ResolveSkirmish(kerrigan, order, 0)));
+        assertTrue(engine.legalCommands(state, raynor).isEmpty(), "only the attacker resolves a skirmish");
+
+        GameState afterResolve = reduced(engine.reduce(state, new Command.ResolveSkirmish(kerrigan, order, 0)));
+        Frame.BattleFrame midChoice = assertInstanceOf(Frame.BattleFrame.class, afterResolve.flow().stack().get(0));
+        assertTrue(midChoice.pendingResolution().isPresent());
+        assertTrue(afterResolve.units().containsKey(guardian),
+                "sufficient strength but no reachable front line: neither dies yet");
+        assertTrue(afterResolve.units().containsKey(wraith));
+
+        List<Command> kerriganDuringChoice = engine.legalCommands(afterResolve, kerrigan);
+        assertTrue(kerriganDuringChoice.stream().noneMatch(c -> c instanceof Command.ChooseSkirmishTarget),
+                "Kerrigan's own front line reached nothing, so she owes no choice: " + kerriganDuringChoice);
+        List<Command> raynorDuringChoice = engine.legalCommands(afterResolve, raynor);
+        assertTrue(raynorDuringChoice.contains(new Command.ChooseSkirmishTarget(raynor, order, 0, marine)),
+                "the Marine is the sole reachable candidate: " + raynorDuringChoice);
+
+        GameState afterChoice = reduced(engine.reduce(
+                afterResolve, new Command.ChooseSkirmishTarget(raynor, order, 0, marine)));
+        assertFalse(afterChoice.units().containsKey(marine), "the chosen supporting unit is destroyed");
+        assertTrue(afterChoice.units().containsKey(guardian), "both front lines survive: BattleOutcome.BOTH_SURVIVE");
+        assertTrue(afterChoice.units().containsKey(wraith));
+
+        Frame.BattleFrame midRetreat = assertInstanceOf(Frame.BattleFrame.class, afterChoice.flow().stack().get(0));
+        assertEquals(BattleStep.RESOLVE_RETREATS, midRetreat.step());
+        assertEquals(Optional.of(new Frame.PendingRetreat(BattleSide.ATTACKER, 1)), midRetreat.pendingRetreat(),
+                "BOTH_SURVIVE forces every attacker survivor to retreat (RuleId.BTL_BG_290)");
+
+        List<Command> kerriganDuringRetreat = engine.legalCommands(afterChoice, kerrigan);
+        assertTrue(kerriganDuringRetreat.contains(
+                new Command.Retreat(kerrigan, order, List.of(guardian), Optional.empty(), 0)));
+        assertTrue(engine.legalCommands(afterChoice, raynor).isEmpty(),
+                "the base game never sends the defender into a retreat");
+
+        GameState afterRetreat = reduced(engine.reduce(
+                afterChoice, new Command.Retreat(kerrigan, order, List.of(guardian), Optional.empty(), 0)));
+        assertEquals(0, afterRetreat.units().get(guardian).areaIndex(), "the Guardian retreats to its own empty area 0");
+        assertInstanceOf(Frame.ExecutionFrame.class, afterRetreat.flow().stack().get(0),
+                "the battle concludes and pops back to the enclosing ExecutionFrame");
+        assertFalse(afterRetreat.orders().containsKey(order), "the attacker's order returns");
+
+        engine.viewFor(afterRetreat, kerrigan);
+        engine.viewFor(afterRetreat, raynor);
+        assertEquals(afterRetreat, roundTrip(afterRetreat));
+    }
+
+    /**
+     * {@code docs/plans/m8-combat-core-plan.md}'s M8.7 exit criterion (Decision 10): a full
+     * round — Planning, Execution including a real resolved battle ({@code RuleId.CBT_BG_010}'s own
+     * attacker/defender trigger, {@code RuleId.CBT_BG_020}'s single skirmish) through a mandatory
+     * retreat, Regrouping — folded from a recorded command log to a known final state, through the
+     * real facade alone. Kerrigan's Ultralisk (7 attack, 8 health with her seeded standard card) and
+     * Raynor's Battlecruiser (7 attack, 8 health with his) each survive the other's attack
+     * ({@code BattleOutcome.BOTH_SURVIVE}, {@code RuleId.CBT_BG_030}'s "if any defending units
+     * remain the defender is victorious and the attacker must retreat"), so {@code
+     * RuleId.BTL_BG_290} forces Kerrigan's own lone survivor to retreat — the mandatory-full-
+     * retreat branch M8.6's own {@code aMobilizeOrderThatEntersAnEnemyAreaResolvesTheBattleInit
+     * SequenceThroughTheEngineFacade} (mutual destruction) and {@code
+     * legalCommandsOffersChooseSkirmishTargetThenRetreatAcrossStepsSevenAndNine} (a target-choice
+     * detour) don't otherwise exercise here in a full-round context. Kerrigan's Zerg Healing draw
+     * ({@code RuleId.BTL_BG_340}) fires unconditionally at the battle's close; her seeded
+     * four-card draw pile covers Step 3's draw of three plus the healing draw exactly, and her
+     * resulting five-card hand never approaches Zerg's six-card limit, so {@code
+     * RuleId.REGR_BG_190}'s whole Steps 1-10 cascade folds automatically into the next round's
+     * Planning Phase within the round's very last {@code Command.PassMobilizeStep} — mirroring
+     * {@code aBuildOrderPurchasesAModuleThenFoundsABaseAcrossItsSubSteps}'s own "no Event cards,
+     * no hand-limit overflow" shape, the exact conditions under which the whole cascade needs zero
+     * further commands.
+     */
+    @Test
+    void aFullRoundWithARealResolvedBattleAndAMandatoryRetreatFoldsThroughRegroupingIntoTheNextPlanningPhase() {
+        PlayerId kerrigan = GameStateFixtures.KERRIGAN;
+        PlayerId raynor = GameStateFixtures.RAYNOR;
+        PlanetId pridewater = GameStateFixtures.PRIDEWATER;
+        PlanetId tarsonis = GameStateFixtures.TARSONIS;
+        UnitId ultralisk = new UnitId(CatalogFixtures.ZERG_ULTRALISK, 0);
+        UnitId battlecruiser = new UnitId(CatalogFixtures.TERRAN_BATTLECRUISER, 0);
+        UnitId raynorTarsonisPlaceholder = new UnitId(CatalogFixtures.TERRAN_MARINE, 5);
+        CardId ultraStandard = CatalogFixtures.m1Stub().factionCardPool().get(Faction.OVERMIND).get(7);
+        CardId bcStandard = CatalogFixtures.m1Stub().factionCardPool().get(Faction.RAYNOR).get(11);
+
+        Player kerriganPlayer = new Player(
+                kerrigan, GameStateFixtures.factionOf(kerrigan), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.from(List.of(
+                        new CardId(31001), new CardId(31002), new CardId(31003), new CardId(31004))),
+                HashTreePSet.singleton(ultraStandard), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+        Player raynorPlayer = new Player(
+                raynor, GameStateFixtures.factionOf(raynor), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.singleton(new CardId(32001)),
+                HashTreePSet.singleton(bcStandard), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+
+        var seatingOrder = TreePVector.from(List.of(kerrigan, raynor));
+        GameState state = new GameStateBuilder()
+                .firstPlayer(kerrigan)
+                .turnOrder(kerrigan, raynor)
+                .player(kerriganPlayer)
+                .player(raynorPlayer)
+                .planet(pridewater, 2)
+                .planet(tarsonis, 1)
+                .unit(ultralisk, kerrigan, pridewater, 0)
+                .unit(battlecruiser, raynor, pridewater, 1)
+                .unit(raynorTarsonisPlaceholder, raynor, tarsonis, 0)
+                .stack(new Frame.PlanningFrame(
+                        RoundQuery.fullPlacementSchedule(seatingOrder, CatalogFixtures.ORDERS_PER_ROUND)))
+                .build();
+
+        // Planning: 8 placements, 2 Mobilize + 2 Research each, Kerrigan on Pridewater (where her
+        // Ultralisk sits), Raynor on Tarsonis.
+        for (OrderType type : List.of(OrderType.MOBILIZE, OrderType.RESEARCH, OrderType.MOBILIZE, OrderType.RESEARCH)) {
+            state = reduced(engine.reduce(state, new Command.PlaceOrder(kerrigan, type, pridewater)));
+            state = reduced(engine.reduce(state, new Command.PlaceOrder(raynor, type, tarsonis)));
+        }
+        assertInstanceOf(Frame.ExecutionFrame.class, state.flow().stack().get(0));
+
+        OrderId kerriganResearch1 = new OrderId(kerrigan, OrderType.RESEARCH, false, 1);
+        OrderId kerriganMobilize1 = new OrderId(kerrigan, OrderType.MOBILIZE, false, 1);
+        OrderId kerriganResearch0 = new OrderId(kerrigan, OrderType.RESEARCH, false, 0);
+        OrderId kerriganMobilize0 = new OrderId(kerrigan, OrderType.MOBILIZE, false, 0);
+        OrderId raynorResearch1 = new OrderId(raynor, OrderType.RESEARCH, false, 1);
+        OrderId raynorMobilize1 = new OrderId(raynor, OrderType.MOBILIZE, false, 1);
+        OrderId raynorResearch0 = new OrderId(raynor, OrderType.RESEARCH, false, 0);
+        OrderId raynorMobilize0 = new OrderId(raynor, OrderType.MOBILIZE, false, 0);
+
+        // Turn 0: both Research orders (still a no-op through M10).
+        state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, kerriganResearch1)));
+        state = reduced(engine.reduce(state, new Command.ExecuteOrder(kerrigan, kerriganResearch1)));
+        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, raynorResearch1)));
+        state = reduced(engine.reduce(state, new Command.ExecuteOrder(raynor, raynorResearch1)));
+
+        // Turn 1: Kerrigan's real battle — Move Units, then all nine BTL-BG-010 steps through a
+        // mandatory retreat.
+        state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, kerriganMobilize1)));
+        state = reduced(engine.reduce(state, new Command.ExecuteOrder(kerrigan, kerriganMobilize1)));
+        state = reduced(engine.reduce(state, new Command.MoveUnit(kerrigan, kerriganMobilize1, ultralisk, 1)));
+        state = reduced(engine.reduce(state, new Command.PassMobilizeStep(kerrigan, kerriganMobilize1)));
+        assertInstanceOf(Frame.BattleFrame.class, state.flow().stack().get(0),
+                "Move Units leaves the battle open at Step 4 rather than resolving outright (M8.3)");
+
+        state = reduced(engine.reduce(
+                state, new Command.PairSkirmish(kerrigan, kerriganMobilize1, ultralisk, battlecruiser)));
+        state = reduced(engine.reduce(state, new Command.ConfirmArrangement(kerrigan, kerriganMobilize1)));
+        state = reduced(engine.reduce(state, new Command.ConfirmSupport(kerrigan, kerriganMobilize1)));
+        state = reduced(engine.reduce(state, new Command.ConfirmSupport(raynor, kerriganMobilize1)));
+        state = reduced(engine.reduce(
+                state, new Command.PlaceStandardCard(kerrigan, kerriganMobilize1, 0, ultraStandard)));
+        state = reduced(engine.reduce(state, new Command.ConfirmCardPlacement(kerrigan, kerriganMobilize1)));
+        state = reduced(engine.reduce(
+                state, new Command.PlaceStandardCard(raynor, kerriganMobilize1, 0, bcStandard)));
+        state = reduced(engine.reduce(state, new Command.ConfirmCardPlacement(raynor, kerriganMobilize1)));
+
+        GameState afterResolve = reduced(engine.reduce(
+                state, new Command.ResolveSkirmish(kerrigan, kerriganMobilize1, 0)));
+        assertTrue(afterResolve.units().containsKey(ultralisk), "7 attack < 8 health both ways: both front lines survive");
+        assertTrue(afterResolve.units().containsKey(battlecruiser));
+        Frame.BattleFrame midRetreat = assertInstanceOf(Frame.BattleFrame.class, afterResolve.flow().stack().get(0));
+        assertEquals(BattleStep.RESOLVE_RETREATS, midRetreat.step());
+        assertEquals(Optional.of(new Frame.PendingRetreat(BattleSide.ATTACKER, 1)), midRetreat.pendingRetreat(),
+                "BattleOutcome.BOTH_SURVIVE forces every attacker survivor to retreat (RuleId.BTL_BG_290)");
+        state = afterResolve;
+
+        state = reduced(engine.reduce(
+                state, new Command.Retreat(kerrigan, kerriganMobilize1, List.of(ultralisk), Optional.empty(), 0)));
+        assertEquals(0, state.units().get(ultralisk).areaIndex(), "the Ultralisk retreats back to its own empty area 0");
+        Frame.ExecutionFrame afterBattle = assertInstanceOf(Frame.ExecutionFrame.class, state.flow().stack().get(0),
+                "the battle concludes (RuleId.BTL_BG_320) and the order returns");
+        assertEquals(raynor, afterBattle.current(), "the turn hands off to Raynor next");
+
+        // Raynor's own Mobilize order: nothing of his sits on Tarsonis, so Move Units closes as a
+        // legal no-op (RuleId.MOB_BG_010).
+        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, raynorMobilize1)));
+        state = reduced(engine.reduce(state, new Command.ExecuteOrder(raynor, raynorMobilize1)));
+        state = reduced(engine.reduce(state, new Command.PassMobilizeStep(raynor, raynorMobilize1)));
+
+        // Turn 2: both Research orders again.
+        state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, kerriganResearch0)));
+        state = reduced(engine.reduce(state, new Command.ExecuteOrder(kerrigan, kerriganResearch0)));
+        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, raynorResearch0)));
+        state = reduced(engine.reduce(state, new Command.ExecuteOrder(raynor, raynorResearch0)));
+
+        // Turn 3: both remaining Mobilize orders, trivial no-op passes.
+        state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, kerriganMobilize0)));
+        state = reduced(engine.reduce(state, new Command.ExecuteOrder(kerrigan, kerriganMobilize0)));
+        state = reduced(engine.reduce(state, new Command.PassMobilizeStep(kerrigan, kerriganMobilize0)));
+        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, raynorMobilize0)));
+        state = reduced(engine.reduce(state, new Command.ExecuteOrder(raynor, raynorMobilize0)));
+        ReduceResult.Reduced lastReduced = assertInstanceOf(ReduceResult.Reduced.class,
+                engine.reduce(state, new Command.PassMobilizeStep(raynor, raynorMobilize0)));
+        state = lastReduced.state();
+
+        // Regrouping: nobody drew an Event card and nobody's hand exceeds their limit, so
+        // RuleId.REGR_BG_190's whole Steps 1-10 cascade folds automatically into the next round's
+        // Planning Phase within that very last PassMobilizeStep.
+        assertEquals(1, state.flow().stack().size());
+        Frame.PlanningFrame nextRoundFrame = assertInstanceOf(Frame.PlanningFrame.class, state.flow().stack().get(0),
+                "the round's last order returning cascades Regrouping straight into the next Planning Phase");
+        assertEquals(
+                RoundQuery.fullPlacementSchedule(
+                        TreePVector.from(List.of(raynor, kerrigan)), CatalogFixtures.ORDERS_PER_ROUND),
+                nextRoundFrame.pending(), "RuleId.REGR_BG_190: first player rotates to Raynor");
+        assertTrue(state.orders().isEmpty());
+        assertTrue(state.units().containsKey(ultralisk), "the Ultralisk survived the battle and its retreat");
+        assertTrue(state.units().containsKey(battlecruiser), "the Battlecruiser was never destroyed either");
+
+        engine.viewFor(state, kerrigan);
+        engine.viewFor(state, raynor);
+        assertEquals(state, roundTrip(state));
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_020}/{@code RuleId.BTL_BG_320} (M8.7's own multi-battle exit
+     * criterion), through the real facade: two independent battles close out within the same
+     * Execution Phase, each with a different attacker — Kerrigan's zergling against Raynor's
+     * marine on Pridewater, then (after the turn hands off) Raynor's own second marine against
+     * Kerrigan's second zergling on Tarsonis — both using the exact mutual-destruction combat-card
+     * combo {@link #aMobilizeOrderThatEntersAnEnemyAreaResolvesTheBattleInitSequenceThroughTheEngineFacade}
+     * already proves at the single-battle level (index-0 and index-1 standard cards give the same
+     * (attack, health) pair for both races, so the math is symmetric regardless of which player
+     * holds the attacker role). Each order's own token is placed into its own contested area
+     * ({@code BTL-BG-020}) and removed again the instant its battle concludes ({@code
+     * BTL-BG-320}) — proven here by the {@code Frame.BattleFrame} popping cleanly back to {@code
+     * Frame.ExecutionFrame} between the two battles, not just at the very end — and with both
+     * orders being the round's only two orders, the second battle's own conclusion also closes the
+     * round into Regrouping.
+     */
+    @Test
+    void twoDifferentPlayersEachResolveABattleInTheSameRoundThroughTheEngineFacade() {
+        PlayerId kerrigan = GameStateFixtures.KERRIGAN;
+        PlayerId raynor = GameStateFixtures.RAYNOR;
+        PlanetId pridewater = GameStateFixtures.PRIDEWATER;
+        PlanetId tarsonis = GameStateFixtures.TARSONIS;
+        OrderId kerriganOrder = new OrderId(kerrigan, OrderType.MOBILIZE, false, 0);
+        OrderId raynorOrder = new OrderId(raynor, OrderType.MOBILIZE, false, 0);
+        UnitId zergling0 = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId zergling1 = new UnitId(CatalogFixtures.ZERG_ZERGLING, 1);
+        UnitId marine0 = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId marine1 = new UnitId(CatalogFixtures.TERRAN_MARINE, 1);
+        CardId kerriganStandard0 = CatalogFixtures.m1Stub().factionCardPool().get(Faction.OVERMIND).get(0);
+        CardId kerriganStandard1 = CatalogFixtures.m1Stub().factionCardPool().get(Faction.OVERMIND).get(1);
+        CardId raynorStandard0 = CatalogFixtures.m1Stub().factionCardPool().get(Faction.RAYNOR).get(0);
+        CardId raynorStandard1 = CatalogFixtures.m1Stub().factionCardPool().get(Faction.RAYNOR).get(1);
+
+        Player kerriganPlayer = new Player(
+                kerrigan, GameStateFixtures.factionOf(kerrigan), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.from(List.of(
+                        new CardId(41001), new CardId(41002), new CardId(41003), new CardId(41004),
+                        new CardId(41005), new CardId(41006))),
+                HashTreePSet.from(List.of(kerriganStandard0, kerriganStandard1)),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false);
+        Player raynorPlayer = new Player(
+                raynor, GameStateFixtures.factionOf(raynor), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.from(List.of(
+                        new CardId(42001), new CardId(42002), new CardId(42003), new CardId(42004))),
+                HashTreePSet.from(List.of(raynorStandard0, raynorStandard1)),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(kerrigan)
+                .turnOrder(kerrigan, raynor)
+                .player(kerriganPlayer)
+                .player(raynorPlayer)
+                .planet(pridewater, 2)
+                .planet(tarsonis, 2)
+                .unit(zergling0, kerrigan, pridewater, 0)
+                .unit(marine0, raynor, pridewater, 1)
+                .unit(marine1, raynor, tarsonis, 0)
+                .unit(zergling1, kerrigan, tarsonis, 1)
+                .stack(
+                        new Frame.MobilizeFrame(kerriganOrder, pridewater),
+                        new Frame.ExecutionFrame(kerrigan, Optional.of(kerriganOrder)))
+                .order(kerriganOrder, pridewater)
+                .order(raynorOrder, tarsonis)
+                .build();
+
+        // Battle A: Kerrigan attacks Raynor on Pridewater — mutual destruction (M8.2's own combo).
+        state = reduced(engine.reduce(state, new Command.MoveUnit(kerrigan, kerriganOrder, zergling0, 1)));
+        state = reduced(engine.reduce(state, new Command.PassMobilizeStep(kerrigan, kerriganOrder)));
+        assertInstanceOf(Frame.BattleFrame.class, state.flow().stack().get(0),
+                "Battle A: RuleId.BTL_BG_020's token is placed");
+        state = reduced(engine.reduce(state, new Command.PairSkirmish(kerrigan, kerriganOrder, zergling0, marine0)));
+        state = reduced(engine.reduce(state, new Command.ConfirmArrangement(kerrigan, kerriganOrder)));
+        state = reduced(engine.reduce(state, new Command.ConfirmSupport(kerrigan, kerriganOrder)));
+        state = reduced(engine.reduce(state, new Command.ConfirmSupport(raynor, kerriganOrder)));
+        state = reduced(engine.reduce(state, new Command.PlaceStandardCard(kerrigan, kerriganOrder, 0, kerriganStandard0)));
+        state = reduced(engine.reduce(state, new Command.ConfirmCardPlacement(kerrigan, kerriganOrder)));
+        state = reduced(engine.reduce(state, new Command.PlaceStandardCard(raynor, kerriganOrder, 0, raynorStandard0)));
+        state = reduced(engine.reduce(state, new Command.ConfirmCardPlacement(raynor, kerriganOrder)));
+        state = reduced(engine.reduce(state, new Command.ResolveSkirmish(kerrigan, kerriganOrder, 0)));
+
+        assertFalse(state.units().containsKey(zergling0), "Battle A: mutual destruction");
+        assertFalse(state.units().containsKey(marine0));
+        Frame.ExecutionFrame betweenBattles = assertInstanceOf(Frame.ExecutionFrame.class, state.flow().stack().get(0),
+                "Battle A concludes (RuleId.BTL_BG_320's token removal) and pops cleanly back");
+        assertEquals(raynor, betweenBattles.current(), "the turn hands off to Raynor next");
+        assertFalse(state.orders().containsKey(kerriganOrder), "Kerrigan's own order fully returned");
+        assertTrue(state.orders().containsKey(raynorOrder), "Raynor's order is still untouched");
+
+        // Battle B: Raynor attacks Kerrigan on Tarsonis — the same combo, roles reversed.
+        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, raynorOrder)));
+        state = reduced(engine.reduce(state, new Command.ExecuteOrder(raynor, raynorOrder)));
+        state = reduced(engine.reduce(state, new Command.MoveUnit(raynor, raynorOrder, marine1, 1)));
+        state = reduced(engine.reduce(state, new Command.PassMobilizeStep(raynor, raynorOrder)));
+        assertInstanceOf(Frame.BattleFrame.class, state.flow().stack().get(0),
+                "Battle B: a fresh RuleId.BTL_BG_020 token placement");
+        state = reduced(engine.reduce(state, new Command.PairSkirmish(raynor, raynorOrder, marine1, zergling1)));
+        state = reduced(engine.reduce(state, new Command.ConfirmArrangement(raynor, raynorOrder)));
+        state = reduced(engine.reduce(state, new Command.ConfirmSupport(raynor, raynorOrder)));
+        state = reduced(engine.reduce(state, new Command.ConfirmSupport(kerrigan, raynorOrder)));
+        state = reduced(engine.reduce(state, new Command.PlaceStandardCard(raynor, raynorOrder, 0, raynorStandard1)));
+        state = reduced(engine.reduce(state, new Command.ConfirmCardPlacement(raynor, raynorOrder)));
+        state = reduced(engine.reduce(state, new Command.PlaceStandardCard(kerrigan, raynorOrder, 0, kerriganStandard1)));
+        state = reduced(engine.reduce(state, new Command.ConfirmCardPlacement(kerrigan, raynorOrder)));
+        ReduceResult.Reduced lastReduced = assertInstanceOf(ReduceResult.Reduced.class,
+                engine.reduce(state, new Command.ResolveSkirmish(raynor, raynorOrder, 0)));
+        state = lastReduced.state();
+
+        assertFalse(state.units().containsKey(marine1), "Battle B: mutual destruction again, roles reversed");
+        assertFalse(state.units().containsKey(zergling1));
+        assertTrue(state.orders().isEmpty(), "both of the round's only two orders have now returned");
+        assertInstanceOf(Frame.PlanningFrame.class, state.flow().stack().get(0),
+                "RuleId.RND_BG_020: the round's last order closes straight into Regrouping, and — nobody drew"
+                        + " an Event card, and neither Zerg hand (Kerrigan's own two healing draws land her"
+                        + " exactly at the six-card limit) exceeds its own limit — RuleId.REGR_BG_190 folds"
+                        + " the whole cascade straight into the next Planning Phase");
+
+        engine.viewFor(state, kerrigan);
+        engine.viewFor(state, raynor);
+        assertEquals(state, roundTrip(state));
+    }
+
     private static List<PlayerId> ownersOf(GameState state, PlanetId planet) {
         return state.orderStacks().get(planet).stream().map(OrderId::owner).toList();
     }

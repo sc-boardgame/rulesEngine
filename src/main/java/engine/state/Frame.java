@@ -220,8 +220,10 @@ public sealed interface Frame extends Serializable {
      * needs one side's input (M8.3 onward — every M8.2 step is fully automatic), names whose turn
      * it is without a separate "request" type, the same "read off the frame, don't restate"
      * reasoning {@code ExecutionFrame.revealed} already follows (docs/architecture.md §5). {@code
-     * skirmishes} is empty throughout M8.2; M8.3's {@code Command.PairSkirmish}/{@code
-     * UnpairSkirmish}/{@code ConfirmArrangement} are its first producers.
+     * skirmishes} is {@code RuleId.CBT_BG_020}'s own "a battle consists of one or more skirmishes,
+     * each an individual engagement resolved by the play of Combat cards" — empty throughout M8.2;
+     * M8.3's {@code Command.PairSkirmish}/{@code UnpairSkirmish}/{@code ConfirmArrangement} are
+     * its first producers.
      *
      * <p>Replaces the M7.3 stub wholesale (docs/plans/m7-mobilize-plan.md's Decision 6): that
      * shape carried no step cursor and was pushed/popped within a single {@code decide} call by

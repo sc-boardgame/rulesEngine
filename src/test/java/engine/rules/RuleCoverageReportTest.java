@@ -267,6 +267,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * in-flight {@code events} list at that point in the same {@code decide} call, not yet folded into
  * {@code state} — fixed by threading the pending-discard sets through {@code closeBattle}/{@code
  * closeBattleFinal}/{@code maybeHealingDraw} explicitly rather than reading them back from state.
+ * M8.7 (docs/plans/m8-combat-core-plan.md) closes M8 out: no new commands or events, just the
+ * integration layer the milestone promised — a golden replay through a real resolved battle and a
+ * mandatory retreat into the next Planning Phase, a multi-battle round proving {@code
+ * RuleId.BTL_BG_020}/{@code RuleId.BTL_BG_320}'s token placement/removal across two independent
+ * {@code Frame.BattleFrame} lifecycles, and {@code legalCommands} coverage of Step 7's {@code
+ * GVF-BG-040} target choice and Step 9's retreat. Four rule IDs that were always true by
+ * construction but never actually cited — {@code RuleId.CBT_BG_010} (a battle's own
+ * attacker/defender definition, {@code BattleDecider#battleInitEvents}), {@code
+ * RuleId.CBT_BG_020} ("a battle consists of one or more skirmishes", {@code
+ * Frame.BattleFrame#skirmishes}), {@code RuleId.CBT_BG_030} (the end-of-battle definition {@code
+ * BattleDecider#classify} implements as its four concrete outcomes), and {@code
+ * RuleId.BTL_BG_140} (the three reveal/compare/destroy sub-steps {@code
+ * BattleDecider#finalizeSkirmish}'s own Javadoc now spells out) — get their citations here, the
+ * only substantive change to production code this sub-milestone makes. Doc corrections (Decision
+ * 7/8's `docs/architecture.md` §4/§5 and `docs/implementation-plan.md` M8/M9 edits) had already
+ * landed during M8's own planning pass, ahead of M8.2, so M8.7 found nothing left to correct there.
  */
 class RuleCoverageReportTest {
 
@@ -274,7 +290,7 @@ class RuleCoverageReportTest {
      * Exactly what M3 + M4.1 + M4.2 + M4.3 + M4.4 + M4.5 + M4.6 + M4.7 + M5.1 + M5.2 + M5.3 + M5.4
      * + M5.5 + M5.6 + M5.7 + M6.3 + M6.4 + M6.5 + M6.6 + M6.7 + M6.8 + M6.9 + M7.1 + M7.2 + M7.3 +
      * the post-M7 Liftoff standalone fix + M8.1's catalog-only rules + M8.2 + M8.3 + M8.4 + M8.5 +
-     * M8.6 implement and test.
+     * M8.6 + M8.7 implement and test.
      */
     private static final Set<String> IMPLEMENTED_RULES = Set.of(
             "CORE-BG-030", "CORE-BG-050", "CORE-BG-070", "CORE-BG-080",
@@ -307,17 +323,19 @@ class RuleCoverageReportTest {
             "MOB-BG-040", "MOB-BG-050", "MOB-BG-060", "MOB-BG-070", "MOB-BG-080", "MOB-BG-090",
             "MOB-BG-100", "MOB-BG-110", "MOB-BG-120", "MOB-BG-130",
             "GVF-BG-010", "GVF-BG-020", "GVF-BG-030", "GVF-BG-040", "GVF-BG-050", "GVF-BG-060",
+            "CBT-BG-010", "CBT-BG-020", "CBT-BG-030",
             "CBT-BG-040", "CBT-BG-050", "CBT-BG-060", "CBT-BG-070", "CBT-BG-080", "CBT-BG-090", "CBT-BG-100",
             "CBT-BG-110", "CBT-BG-120", "CBT-BG-130",
             "BTL-BG-010", "BTL-BG-020", "BTL-BG-040", "BTL-BG-050", "BTL-BG-060", "BTL-BG-070", "BTL-BG-080",
-            "BTL-BG-090", "BTL-BG-100", "BTL-BG-110", "BTL-BG-120", "BTL-BG-130", "BTL-BG-150", "BTL-BG-160",
+            "BTL-BG-090", "BTL-BG-100", "BTL-BG-110", "BTL-BG-120", "BTL-BG-130", "BTL-BG-140",
+            "BTL-BG-150", "BTL-BG-160",
             "BTL-BG-170", "BTL-BG-180", "BTL-BG-190", "BTL-BG-200", "BTL-BG-230", "BTL-BG-330",
             "RCH-BG-080",
             "BTL-BG-250", "BTL-BG-260", "BTL-BG-270", "BTL-BG-280", "BTL-BG-290",
             "BTL-BG-300", "BTL-BG-310", "BTL-BG-320", "BTL-BG-340");
 
     @Test
-    void m3ThroughM86AreImplementedAndTestedAndNothingElseIsYet() {
+    void m3ThroughM87AreImplementedAndTestedAndNothingElseIsYet() {
         RuleCoverageReport.Coverage coverage = RuleCoverageReport.compute();
 
         assertEquals(349, coverage.total());
