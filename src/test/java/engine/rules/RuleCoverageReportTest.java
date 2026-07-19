@@ -211,14 +211,25 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * progress until the battle itself concludes. A standalone fix lands alongside M8.3 itself: {@code
  * UNIT-BG-070}'s own "except during a battle" clause, vacuously true throughout M7–M8.2 (a {@code
  * Frame.BattleFrame} was never left open across separate commands until now), becomes newly
- * reachable and is enforced for the first time in {@code Decider#destroyPrecondition}.
+ * reachable and is enforced for the first time in {@code Decider#destroyPrecondition}. M8.4
+ * (docs/plans/m8-combat-core-plan.md) gives Step 6 real commands: {@code RuleId.BTL_BG_070} (face-
+ * down card placement from hand, freely revisable via {@code Command.PlaceStandardCard}/{@code
+ * PlaceReinforcementCard}/{@code UnplaceCombatCard} until {@code Command.ConfirmCardPlacement}
+ * closes each side's own half, attacker-fully-then-defender-fully), {@code RuleId.BTL_BG_080} (a
+ * card played face-down from the top of a player's own Combat deck instead of from hand, via
+ * {@code Command.PlaceCombatCardFromDeck}), and {@code RuleId.BTL_BG_120} (the singleton-
+ * reinforcement redraw cascade, engine-driven with no player input) — {@code
+ * RuleId.CBT_BG_120}/{@code RuleId.CBT_BG_130} (already cited since M8.1's catalog-only pass) now
+ * gain real {@code decide}/test citations too. The temporary short-circuit moves forward once
+ * more, from immediately after Step 5's defender confirmation to immediately after Step 6's.
  */
 class RuleCoverageReportTest {
 
     /**
      * Exactly what M3 + M4.1 + M4.2 + M4.3 + M4.4 + M4.5 + M4.6 + M4.7 + M5.1 + M5.2 + M5.3 + M5.4
      * + M5.5 + M5.6 + M5.7 + M6.3 + M6.4 + M6.5 + M6.6 + M6.7 + M6.8 + M6.9 + M7.1 + M7.2 + M7.3 +
-     * the post-M7 Liftoff standalone fix + M8.1's catalog-only rules + M8.2 implement and test.
+     * the post-M7 Liftoff standalone fix + M8.1's catalog-only rules + M8.2 + M8.3 + M8.4 implement
+     * and test.
      */
     private static final Set<String> IMPLEMENTED_RULES = Set.of(
             "CORE-BG-030", "CORE-BG-050", "CORE-BG-070", "CORE-BG-080",
@@ -253,12 +264,12 @@ class RuleCoverageReportTest {
             "GVF-BG-010", "GVF-BG-020", "GVF-BG-060",
             "CBT-BG-040", "CBT-BG-050", "CBT-BG-060", "CBT-BG-070", "CBT-BG-080", "CBT-BG-090", "CBT-BG-100",
             "CBT-BG-110", "CBT-BG-120", "CBT-BG-130",
-            "BTL-BG-010", "BTL-BG-020", "BTL-BG-040", "BTL-BG-050", "BTL-BG-060", "BTL-BG-100", "BTL-BG-160",
-            "BTL-BG-170", "BTL-BG-330",
+            "BTL-BG-010", "BTL-BG-020", "BTL-BG-040", "BTL-BG-050", "BTL-BG-060", "BTL-BG-070", "BTL-BG-080",
+            "BTL-BG-100", "BTL-BG-120", "BTL-BG-160", "BTL-BG-170", "BTL-BG-330",
             "RCH-BG-080");
 
     @Test
-    void m3ThroughM83AreImplementedAndTestedAndNothingElseIsYet() {
+    void m3ThroughM84AreImplementedAndTestedAndNothingElseIsYet() {
         RuleCoverageReport.Coverage coverage = RuleCoverageReport.compute();
 
         assertEquals(349, coverage.total());

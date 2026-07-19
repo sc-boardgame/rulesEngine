@@ -2,24 +2,28 @@ package engine.reduce.applier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import engine.catalog.CatalogFixtures;
 import engine.event.Event;
 import engine.state.BattleSide;
 import engine.state.BattleStep;
 import engine.state.CardId;
+import engine.state.CombatCardSlot;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateFixtures;
 import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.Player;
+import engine.state.PlayerId;
 import engine.state.Skirmish;
 import engine.state.UnitId;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.pcollections.HashTreePSet;
+import org.pcollections.PSet;
 import org.pcollections.TreePVector;
 
 /**
@@ -202,5 +206,127 @@ class BattleApplierTest {
 
         Frame.BattleFrame battleFrame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
         assertEquals(HashTreePSet.empty(), battleFrame.skirmishes().get(0).supportingUnits());
+    }
+
+    /**
+     * {@code RuleId.CBT_BG_120} (M8.4): installs {@code event.card()} as the attacker's own
+     * standard card in the named skirmish, and removes it from {@code event.player()}'s hand —
+     * {@code GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen}'s Kerrigan already
+     * holds {@code CatalogFixtures.COMBAT_CARD_1} in hand (a real {@code
+     * CardDef.CombatCard.Standard}).
+     */
+    @Test
+    void standardCardPlacedInstallsTheCardAndRemovesItFromHand() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+        GameState paired = Applier.apply(state, new Event.SkirmishPaired(order, ATTACKER_UNIT, DEFENDER_UNIT));
+
+        GameState next = Applier.apply(
+                paired,
+                new Event.StandardCardPlaced(
+                        order, GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, CatalogFixtures.COMBAT_CARD_1));
+
+        Frame.BattleFrame battleFrame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
+        Skirmish skirmish = battleFrame.skirmishes().get(0);
+        assertEquals(Optional.of(CatalogFixtures.COMBAT_CARD_1), skirmish.attackerCards().standard());
+        assertEquals(Optional.empty(), skirmish.attackerCards().reinforcement());
+        assertEquals(Skirmish.CardPlacement.empty(), skirmish.defenderCards());
+        assertEquals(false, next.players().get(GameStateFixtures.KERRIGAN).hand().contains(CatalogFixtures.COMBAT_CARD_1));
+    }
+
+    /**
+     * {@code RuleId.CBT_BG_130} (M8.4): installs {@code event.card()} as the named side's own
+     * reinforcement card, leaving its own already-placed standard card untouched, and removes it
+     * from {@code event.player()}'s hand.
+     */
+    @Test
+    void reinforcementCardPlacedInstallsTheCardAlongsideAnExistingStandardAndRemovesItFromHand() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+        GameState paired = Applier.apply(state, new Event.SkirmishPaired(order, ATTACKER_UNIT, DEFENDER_UNIT));
+        GameState standardPlaced = Applier.apply(
+                paired,
+                new Event.StandardCardPlaced(
+                        order, GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, CatalogFixtures.COMBAT_CARD_1));
+        CardId reinforcement = new CardId(9001);
+        GameState withReinforcementInHand = withHand(standardPlaced, GameStateFixtures.KERRIGAN, HashTreePSet.singleton(reinforcement));
+
+        GameState next = Applier.apply(
+                withReinforcementInHand,
+                new Event.ReinforcementCardPlaced(order, GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, reinforcement));
+
+        Frame.BattleFrame battleFrame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
+        Skirmish.CardPlacement placement = battleFrame.skirmishes().get(0).attackerCards();
+        assertEquals(Optional.of(CatalogFixtures.COMBAT_CARD_1), placement.standard());
+        assertEquals(Optional.of(reinforcement), placement.reinforcement());
+        assertEquals(false, next.players().get(GameStateFixtures.KERRIGAN).hand().contains(reinforcement));
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_070} (M8.4): clears the named slot of the named side's own card
+     * placement, and returns the card to {@code event.player()}'s hand.
+     */
+    @Test
+    void combatCardUnplacedClearsTheSlotAndReturnsTheCardToHand() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+        GameState paired = Applier.apply(state, new Event.SkirmishPaired(order, ATTACKER_UNIT, DEFENDER_UNIT));
+        GameState standardPlaced = Applier.apply(
+                paired,
+                new Event.StandardCardPlaced(
+                        order, GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, CatalogFixtures.COMBAT_CARD_1));
+
+        GameState next = Applier.apply(
+                standardPlaced,
+                new Event.CombatCardUnplaced(
+                        order, GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, CombatCardSlot.STANDARD,
+                        CatalogFixtures.COMBAT_CARD_1));
+
+        Frame.BattleFrame battleFrame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
+        assertEquals(Skirmish.CardPlacement.empty(), battleFrame.skirmishes().get(0).attackerCards());
+        assertTrue(next.players().get(GameStateFixtures.KERRIGAN).hand().contains(CatalogFixtures.COMBAT_CARD_1));
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_080}/{@code RuleId.BTL_BG_120} (M8.4): installs {@code
+     * event.standardCard()} marked as played from the deck, and installs {@code event.player()}'s
+     * post-cascade hand/draw pile/discard pile verbatim — {@code decide} already computed all of
+     * it.
+     */
+    @Test
+    void combatCardPlacedFromDeckInstallsTheStandardCardAndThePostCascadePiles() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+        GameState paired = Applier.apply(state, new Event.SkirmishPaired(order, ATTACKER_UNIT, DEFENDER_UNIT));
+        CardId standardCard = new CardId(9002);
+        CardId remainingInPile = new CardId(9003);
+        CardId discardedReinforcement = new CardId(9004);
+
+        GameState next = Applier.apply(
+                paired,
+                new Event.CombatCardPlacedFromDeck(
+                        order, GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, standardCard,
+                        TreePVector.singleton(remainingInPile), HashTreePSet.singleton(discardedReinforcement),
+                        state.rng()));
+
+        Frame.BattleFrame battleFrame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
+        Skirmish.CardPlacement placement = battleFrame.skirmishes().get(0).attackerCards();
+        assertEquals(Optional.of(standardCard), placement.standard());
+        assertTrue(placement.standardFromDeck());
+        Player kerrigan = next.players().get(GameStateFixtures.KERRIGAN);
+        assertEquals(List.of(remainingInPile), kerrigan.combatCardDrawPile());
+        assertEquals(HashTreePSet.singleton(discardedReinforcement), kerrigan.discardPile());
+    }
+
+    private static GameState withHand(GameState state, PlayerId playerId, PSet<CardId> hand) {
+        Player player = state.players().get(playerId);
+        Player updated = new Player(
+                player.id(), player.faction(), player.conquestPoints(), player.workerPool(), player.buildingLevels(),
+                player.moduleCounts(), player.combatCardDrawPile(), hand, player.discardPile(),
+                player.technologyDeck(), player.playAreaTechnologies(), player.eliminated());
+        return new GameState(
+                state.flow(), state.rng(), state.ruleset(), state.players().plus(playerId, updated), state.planets(),
+                state.routes(), state.units(), state.orders(), state.orderStacks(), state.bases(), state.transports(),
+                state.resourceCards(), state.eventCards(), state.eventDeck());
     }
 }

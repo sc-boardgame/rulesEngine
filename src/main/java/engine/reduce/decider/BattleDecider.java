@@ -1,5 +1,7 @@
 package engine.reduce.decider;
 
+import engine.catalog.Catalog;
+import engine.catalog.CardDef;
 import engine.catalog.Race;
 import engine.command.Command;
 import engine.command.Rejection;
@@ -12,6 +14,7 @@ import engine.state.Base;
 import engine.state.BattleSide;
 import engine.state.BattleStep;
 import engine.state.CardId;
+import engine.state.CombatCardSlot;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.OrderId;
@@ -19,6 +22,7 @@ import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.Rng;
+import engine.state.Skirmish;
 import engine.state.Unit;
 import engine.state.UnitId;
 import java.util.ArrayList;
@@ -208,11 +212,12 @@ final class BattleDecider {
      * valid — {@code CBT-BG-090} places no further restriction on which skirmish.
      */
     static Decider.DecideOutcome decideAssignSupport(GameState state, Command.AssignSupport assign) {
-        StepFiveCheck check = currentStepFive(state, assign.order(), assign.player(), RuleId.CBT_BG_090);
-        if (check instanceof StepFiveCheck.Refused refused) {
+        AwaitedStepCheck check =
+                currentAwaitedStep(state, assign.order(), assign.player(), BattleStep.ASSIGN_SUPPORT, RuleId.CBT_BG_090);
+        if (check instanceof AwaitedStepCheck.Refused refused) {
             return new Decider.DecideOutcome.Refused(refused.rejection());
         }
-        Frame.BattleFrame frame = ((StepFiveCheck.Ok) check).frame();
+        Frame.BattleFrame frame = ((AwaitedStepCheck.Ok) check).frame();
 
         Unit entity = state.units().get(assign.supportingUnit());
         if (entity == null || !entity.controller().equals(assign.player()) || !entity.planet().equals(frame.planet())
@@ -243,11 +248,12 @@ final class BattleDecider {
      * (docs/architecture.md §3.1: {@code decide} computes the fact, the event carries it).
      */
     static Decider.DecideOutcome decideUnassignSupport(GameState state, Command.UnassignSupport unassign) {
-        StepFiveCheck check = currentStepFive(state, unassign.order(), unassign.player(), RuleId.CBT_BG_090);
-        if (check instanceof StepFiveCheck.Refused refused) {
+        AwaitedStepCheck check = currentAwaitedStep(
+                state, unassign.order(), unassign.player(), BattleStep.ASSIGN_SUPPORT, RuleId.CBT_BG_090);
+        if (check instanceof AwaitedStepCheck.Refused refused) {
             return new Decider.DecideOutcome.Refused(refused.rejection());
         }
-        Frame.BattleFrame frame = ((StepFiveCheck.Ok) check).frame();
+        Frame.BattleFrame frame = ((AwaitedStepCheck.Ok) check).frame();
 
         Optional<Integer> skirmishIndex = BattleQuery.skirmishIndexOfSupportingUnit(frame, unassign.supportingUnit());
         if (skirmishIndex.isEmpty()) {
@@ -272,12 +278,13 @@ final class BattleDecider {
      * 4–5 moves units or returns orders).
      */
     static Decider.DecideOutcome decideConfirmSupport(GameState state, Command.ConfirmSupport confirm) {
-        StepFiveCheck check = currentStepFive(state, confirm.order(), confirm.player(), RuleId.BTL_BG_060);
-        if (check instanceof StepFiveCheck.Refused refused) {
+        AwaitedStepCheck check =
+                currentAwaitedStep(state, confirm.order(), confirm.player(), BattleStep.ASSIGN_SUPPORT, RuleId.BTL_BG_060);
+        if (check instanceof AwaitedStepCheck.Refused refused) {
             return new Decider.DecideOutcome.Refused(refused.rejection());
         }
-        Frame.BattleFrame frame = ((StepFiveCheck.Ok) check).frame();
-        BattleSide side = ((StepFiveCheck.Ok) check).side();
+        Frame.BattleFrame frame = ((AwaitedStepCheck.Ok) check).frame();
+        BattleSide side = ((AwaitedStepCheck.Ok) check).side();
 
         if (!BattleQuery.supportAssignmentComplete(state, frame, confirm.player())) {
             return new Decider.DecideOutcome.Refused(new Rejection.SupportAssignmentIncomplete(RuleId.CBT_BG_070));
@@ -288,8 +295,210 @@ final class BattleDecider {
                     List.of(new Event.BattleSideAwaited(confirm.order(), BattleSide.DEFENDER)));
         }
 
+        return new Decider.DecideOutcome.Decided(List.of(
+                new Event.BattleStepAdvanced(BattleStep.PLACE_COMBAT_CARDS),
+                new Event.BattleSideAwaited(confirm.order(), BattleSide.ATTACKER)));
+    }
+
+    /**
+     * {@code RuleId.CBT_BG_120}/{@code RuleId.BTL_BG_070} (M8.4, Step 6): {@code place.player()}
+     * must be whichever side {@code frame.awaiting()} currently names; {@code place.card()} must be
+     * a {@code CardDef.CombatCard.Standard} currently in his own hand; the skirmish at {@code
+     * place.skirmishIndex()} must not already hold a standard card of his own ({@code
+     * BattleQuery.hasStandardCard}).
+     */
+    static Decider.DecideOutcome decidePlaceStandardCard(GameState state, Catalog catalog, Command.PlaceStandardCard place) {
+        AwaitedStepCheck check = currentAwaitedStep(
+                state, place.order(), place.player(), BattleStep.PLACE_COMBAT_CARDS, RuleId.BTL_BG_070);
+        if (check instanceof AwaitedStepCheck.Refused refused) {
+            return new Decider.DecideOutcome.Refused(refused.rejection());
+        }
+        Frame.BattleFrame frame = ((AwaitedStepCheck.Ok) check).frame();
+        BattleSide side = ((AwaitedStepCheck.Ok) check).side();
+
+        if (place.skirmishIndex() < 0 || place.skirmishIndex() >= frame.skirmishes().size()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.SkirmishIndexOutOfRange(place.skirmishIndex(), RuleId.CBT_BG_120));
+        }
+        Player player = state.players().get(place.player());
+        if (!player.hand().contains(place.card())) {
+            return new Decider.DecideOutcome.Refused(new Rejection.CardNotInHand(place.card(), RuleId.BTL_BG_070));
+        }
+        if (!(catalog.cards().get(place.card()) instanceof CardDef.CombatCard.Standard)) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.CardNotStandardCard(place.card(), RuleId.CBT_BG_120));
+        }
+        if (BattleQuery.hasStandardCard(frame, side, place.skirmishIndex())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.SkirmishAlreadyHasStandardCard(place.skirmishIndex(), RuleId.CBT_BG_120));
+        }
+        return new Decider.DecideOutcome.Decided(List.of(
+                new Event.StandardCardPlaced(place.order(), place.player(), side, place.skirmishIndex(), place.card())));
+    }
+
+    /**
+     * {@code RuleId.CBT_BG_130} (M8.4, Step 6): {@code place.player()} must be whichever side
+     * {@code frame.awaiting()} currently names; {@code place.card()} must be a {@code
+     * CardDef.CombatCard.Reinforcement} currently in his own hand; the skirmish at {@code
+     * place.skirmishIndex()} must already hold a hand-placed standard card of his own (not one from
+     * the deck, {@code RuleId.BTL_BG_080}) and no reinforcement yet.
+     */
+    static Decider.DecideOutcome decidePlaceReinforcementCard(
+            GameState state, Catalog catalog, Command.PlaceReinforcementCard place) {
+        AwaitedStepCheck check = currentAwaitedStep(
+                state, place.order(), place.player(), BattleStep.PLACE_COMBAT_CARDS, RuleId.BTL_BG_070);
+        if (check instanceof AwaitedStepCheck.Refused refused) {
+            return new Decider.DecideOutcome.Refused(refused.rejection());
+        }
+        Frame.BattleFrame frame = ((AwaitedStepCheck.Ok) check).frame();
+        BattleSide side = ((AwaitedStepCheck.Ok) check).side();
+
+        if (place.skirmishIndex() < 0 || place.skirmishIndex() >= frame.skirmishes().size()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.SkirmishIndexOutOfRange(place.skirmishIndex(), RuleId.CBT_BG_130));
+        }
+        Player player = state.players().get(place.player());
+        if (!player.hand().contains(place.card())) {
+            return new Decider.DecideOutcome.Refused(new Rejection.CardNotInHand(place.card(), RuleId.BTL_BG_070));
+        }
+        if (!(catalog.cards().get(place.card()) instanceof CardDef.CombatCard.Reinforcement)) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.CardNotReinforcementCard(place.card(), RuleId.CBT_BG_130));
+        }
+        Skirmish.CardPlacement existing = frame.skirmishes().get(place.skirmishIndex()).cardsOf(side);
+        if (existing.standard().isEmpty()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.SkirmishStandardCardMissing(place.skirmishIndex(), RuleId.CBT_BG_130));
+        }
+        if (existing.standardFromDeck()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.SkirmishStandardCardFromDeck(place.skirmishIndex(), RuleId.BTL_BG_080));
+        }
+        if (existing.reinforcement().isPresent()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.SkirmishAlreadyHasReinforcementCard(place.skirmishIndex(), RuleId.CBT_BG_130));
+        }
+        return new Decider.DecideOutcome.Decided(List.of(new Event.ReinforcementCardPlaced(
+                place.order(), place.player(), side, place.skirmishIndex(), place.card())));
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_080}/{@code RuleId.BTL_BG_120} (M8.4, Step 6): {@code place.player()}
+     * must be whichever side {@code frame.awaiting()} currently names; the skirmish at {@code
+     * place.skirmishIndex()} must not already hold a standard card of his own. Draws the top card
+     * of his own Combat deck, discarding and redrawing every reinforcement in a row ({@code
+     * BTL-BG-120}'s singleton cascade) until a standard card appears, reshuffling from his discard
+     * pile ({@code RCH-BG-080}) whenever the draw pile itself runs out mid-cascade.
+     */
+    static Decider.DecideOutcome decidePlaceCombatCardFromDeck(
+            GameState state, Catalog catalog, Command.PlaceCombatCardFromDeck place) {
+        AwaitedStepCheck check = currentAwaitedStep(
+                state, place.order(), place.player(), BattleStep.PLACE_COMBAT_CARDS, RuleId.BTL_BG_080);
+        if (check instanceof AwaitedStepCheck.Refused refused) {
+            return new Decider.DecideOutcome.Refused(refused.rejection());
+        }
+        Frame.BattleFrame frame = ((AwaitedStepCheck.Ok) check).frame();
+        BattleSide side = ((AwaitedStepCheck.Ok) check).side();
+
+        if (place.skirmishIndex() < 0 || place.skirmishIndex() >= frame.skirmishes().size()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.SkirmishIndexOutOfRange(place.skirmishIndex(), RuleId.BTL_BG_080));
+        }
+        if (BattleQuery.hasStandardCard(frame, side, place.skirmishIndex())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.SkirmishAlreadyHasStandardCard(place.skirmishIndex(), RuleId.BTL_BG_080));
+        }
+
+        Player player = state.players().get(place.player());
+        List<CardId> drawPile = new ArrayList<>(player.combatCardDrawPile());
+        List<CardId> discardPile = new ArrayList<>(player.discardPile());
+        Rng rng = state.rng();
+        CardId standard = null;
+        while (standard == null) {
+            if (drawPile.isEmpty()) {
+                Shuffled<CardId> reshuffled = shuffle(rng, discardPile);
+                drawPile = new ArrayList<>(reshuffled.items());
+                discardPile = new ArrayList<>();
+                rng = reshuffled.next();
+            }
+            CardId drawn = drawPile.remove(0);
+            if (catalog.cards().get(drawn) instanceof CardDef.CombatCard.Standard) {
+                standard = drawn;
+            } else {
+                discardPile.add(drawn);
+            }
+        }
+        return new Decider.DecideOutcome.Decided(List.of(new Event.CombatCardPlacedFromDeck(
+                place.order(), place.player(), side, place.skirmishIndex(), standard,
+                TreePVector.from(drawPile), HashTreePSet.from(discardPile), rng)));
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_070} (M8.4, Step 6): {@code unplace.player()} must be whichever side
+     * {@code frame.awaiting()} currently names; {@code unplace.slot()} of the skirmish at {@code
+     * unplace.skirmishIndex()} must currently hold one of his own hand-placed cards — rejected
+     * against a {@code CombatCardSlot.STANDARD} slot filled by {@code
+     * Command.PlaceCombatCardFromDeck} (Decision 11: committed the moment it's drawn).
+     */
+    static Decider.DecideOutcome decideUnplaceCombatCard(GameState state, Command.UnplaceCombatCard unplace) {
+        AwaitedStepCheck check = currentAwaitedStep(
+                state, unplace.order(), unplace.player(), BattleStep.PLACE_COMBAT_CARDS, RuleId.BTL_BG_070);
+        if (check instanceof AwaitedStepCheck.Refused refused) {
+            return new Decider.DecideOutcome.Refused(refused.rejection());
+        }
+        Frame.BattleFrame frame = ((AwaitedStepCheck.Ok) check).frame();
+        BattleSide side = ((AwaitedStepCheck.Ok) check).side();
+
+        if (unplace.skirmishIndex() < 0 || unplace.skirmishIndex() >= frame.skirmishes().size()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.SkirmishIndexOutOfRange(unplace.skirmishIndex(), RuleId.BTL_BG_070));
+        }
+        Skirmish.CardPlacement placement = frame.skirmishes().get(unplace.skirmishIndex()).cardsOf(side);
+        Optional<CardId> card = unplace.slot() == CombatCardSlot.STANDARD
+                ? placement.standard() : placement.reinforcement();
+        if (card.isEmpty()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.CombatCardSlotEmpty(
+                    unplace.skirmishIndex(), unplace.slot(), RuleId.BTL_BG_070));
+        }
+        if (unplace.slot() == CombatCardSlot.STANDARD && placement.standardFromDeck()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.CannotUnplaceCardPlayedFromDeck(unplace.skirmishIndex(), RuleId.BTL_BG_080));
+        }
+        return new Decider.DecideOutcome.Decided(List.of(new Event.CombatCardUnplaced(
+                unplace.order(), unplace.player(), side, unplace.skirmishIndex(), unplace.slot(), card.get())));
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_070}/{@code RuleId.CBT_BG_120} (M8.4, Step 6): {@code confirm.player()}
+     * must be whichever side {@code frame.awaiting()} currently names; every one of his own
+     * skirmishes must already hold a standard card ({@code BattleQuery.cardPlacementComplete}). The
+     * attacker's confirmation hands {@code awaiting} to the defender; the defender's confirmation
+     * closes Step 6 and — since Step 7 has no real commands until M8.5 — immediately fires the same
+     * temporary short-circuit used since M8.2, now moved one step later still: the placeholder
+     * outcome (defender's units/base in the contested area destroyed), {@link
+     * Event#BattleShortCircuited} popping the frame, and the ordinary order-return/turn-advance
+     * tail {@code MobilizeDecider.decidePassMobilizeStep} deferred when the battle began.
+     */
+    static Decider.DecideOutcome decideConfirmCardPlacement(GameState state, Command.ConfirmCardPlacement confirm) {
+        AwaitedStepCheck check = currentAwaitedStep(
+                state, confirm.order(), confirm.player(), BattleStep.PLACE_COMBAT_CARDS, RuleId.BTL_BG_070);
+        if (check instanceof AwaitedStepCheck.Refused refused) {
+            return new Decider.DecideOutcome.Refused(refused.rejection());
+        }
+        Frame.BattleFrame frame = ((AwaitedStepCheck.Ok) check).frame();
+        BattleSide side = ((AwaitedStepCheck.Ok) check).side();
+
+        if (!BattleQuery.cardPlacementComplete(frame, side)) {
+            return new Decider.DecideOutcome.Refused(new Rejection.CardPlacementIncomplete(RuleId.CBT_BG_120));
+        }
+
+        if (side == BattleSide.ATTACKER) {
+            return new Decider.DecideOutcome.Decided(
+                    List.of(new Event.BattleSideAwaited(confirm.order(), BattleSide.DEFENDER)));
+        }
+
         List<Event> events = new ArrayList<>();
-        events.add(new Event.BattleStepAdvanced(BattleStep.PLACE_COMBAT_CARDS));
+        events.add(new Event.BattleStepAdvanced(BattleStep.RESOLVE_SKIRMISHES));
         PlayerId attacker = frame.attacker();
         PlayerId defender = frame.defender();
         PlanetId planet = frame.planet();
@@ -334,39 +543,40 @@ final class BattleDecider {
         return new BattleFrameCheck.Ok(battleFrame);
     }
 
-    /** Rule evaluation's result for a Step-5 command: the frame and the acting side, or why it's refused. */
-    private sealed interface StepFiveCheck {
-        record Ok(Frame.BattleFrame frame, BattleSide side) implements StepFiveCheck {
+    /** Rule evaluation's result for a Step-5/Step-6 command: the frame and the acting side, or why it's refused. */
+    private sealed interface AwaitedStepCheck {
+        record Ok(Frame.BattleFrame frame, BattleSide side) implements AwaitedStepCheck {
         }
 
-        record Refused(Rejection rejection) implements StepFiveCheck {
+        record Refused(Rejection rejection) implements AwaitedStepCheck {
         }
     }
 
     /**
-     * The shared legality every Step-5 command needs: an open {@code Frame.BattleFrame} at {@code
-     * BattleStep.ASSIGN_SUPPORT} for exactly {@code order}, {@code player} is one of its two
-     * combatants ({@code Rejection.NotABattleParticipant}), and {@code player}'s side is exactly
-     * the one {@code frame.awaiting()} currently names ({@code Rejection.NotYourTurn}, citing
-     * {@code rule}).
+     * The shared legality every Step-5 (support assignment, M8.3) and Step-6 (card placement,
+     * M8.4) command needs: an open {@code Frame.BattleFrame} at {@code step} for exactly {@code
+     * order}, {@code player} is one of its two combatants ({@code
+     * Rejection.NotABattleParticipant}), and {@code player}'s side is exactly the one {@code
+     * frame.awaiting()} currently names ({@code Rejection.NotYourTurn}, citing {@code rule}).
      */
-    private static StepFiveCheck currentStepFive(GameState state, OrderId order, PlayerId player, RuleId rule) {
+    private static AwaitedStepCheck currentAwaitedStep(
+            GameState state, OrderId order, PlayerId player, BattleStep step, RuleId rule) {
         BattleFrameCheck check = currentBattleFrame(state, order);
         if (check instanceof BattleFrameCheck.Refused refused) {
-            return new StepFiveCheck.Refused(refused.rejection());
+            return new AwaitedStepCheck.Refused(refused.rejection());
         }
         Frame.BattleFrame frame = ((BattleFrameCheck.Ok) check).frame();
-        if (frame.step() != BattleStep.ASSIGN_SUPPORT) {
-            return new StepFiveCheck.Refused(new Rejection.WrongBattleStep(frame.step(), rule));
+        if (frame.step() != step) {
+            return new AwaitedStepCheck.Refused(new Rejection.WrongBattleStep(frame.step(), rule));
         }
         Optional<BattleSide> side = sideOf(frame, player);
         if (side.isEmpty()) {
-            return new StepFiveCheck.Refused(new Rejection.NotABattleParticipant(player, rule));
+            return new AwaitedStepCheck.Refused(new Rejection.NotABattleParticipant(player, rule));
         }
         if (frame.awaiting().isEmpty() || frame.awaiting().get() != side.get()) {
-            return new StepFiveCheck.Refused(new Rejection.NotYourTurn(awaitedPlayer(frame), player, rule));
+            return new AwaitedStepCheck.Refused(new Rejection.NotYourTurn(awaitedPlayer(frame), player, rule));
         }
-        return new StepFiveCheck.Ok(frame, side.get());
+        return new AwaitedStepCheck.Ok(frame, side.get());
     }
 
     /** Which side of {@code frame} {@code player} is, if either. */

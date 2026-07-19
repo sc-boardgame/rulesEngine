@@ -1,5 +1,6 @@
 package engine.query;
 
+import engine.state.BattleSide;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.PlanetId;
@@ -116,5 +117,26 @@ public final class BattleQuery {
             }
         }
         return Optional.empty();
+    }
+
+    /**
+     * {@code CBT-BG-120} (M8.4, Step 6): whether {@code side}'s own card placement in the skirmish
+     * at {@code skirmishIndex} already holds its mandatory standard card.
+     */
+    public static boolean hasStandardCard(Frame.BattleFrame frame, BattleSide side, int skirmishIndex) {
+        return frame.skirmishes().get(skirmishIndex).cardsOf(side).standard().isPresent();
+    }
+
+    /**
+     * {@code CBT-BG-120} (M8.4, Step 6): {@code side} has placed a standard card into every one of
+     * {@code frame}'s skirmishes — the gate {@code Command.ConfirmCardPlacement} enforces.
+     */
+    public static boolean cardPlacementComplete(Frame.BattleFrame frame, BattleSide side) {
+        for (Skirmish skirmish : frame.skirmishes()) {
+            if (skirmish.cardsOf(side).standard().isEmpty()) {
+                return false;
+            }
+        }
+        return true;
     }
 }

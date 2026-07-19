@@ -1,11 +1,14 @@
 package engine.reduce.applier;
 
 import engine.event.Event;
+import engine.state.BattleSide;
 import engine.state.BattleStep;
+import engine.state.CardId;
 import engine.state.Flow;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.Player;
+import engine.state.PlayerId;
 import engine.state.Skirmish;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
@@ -154,8 +157,97 @@ final class BattleApplier {
     }
 
     /**
-     * Shared fold for every M8.3 event that edits the top-of-stack {@code Frame.BattleFrame} in
-     * place, leaving the rest of the flow stack untouched — the same shape {@link
+     * {@code RuleId.CBT_BG_120} (M8.4, Step 6): installs {@code event.card()} as {@code
+     * event.side()}'s own standard card in the skirmish at {@code event.skirmishIndex()}, and
+     * removes it from {@code event.player()}'s hand — {@code decide} already validated both.
+     */
+    static GameState applyStandardCardPlaced(GameState state, Event.StandardCardPlaced event) {
+        GameState withSkirmish = updateCardPlacement(
+                state, event.side(), event.skirmishIndex(),
+                placement -> new Skirmish.CardPlacement(Optional.of(event.card()), placement.reinforcement(), false));
+        return withCardRemovedFromHand(withSkirmish, event.player(), event.card());
+    }
+
+    /**
+     * {@code RuleId.CBT_BG_130} (M8.4, Step 6): installs {@code event.card()} as {@code
+     * event.side()}'s own reinforcement card in the skirmish at {@code event.skirmishIndex()}, and
+     * removes it from {@code event.player()}'s hand.
+     */
+    static GameState applyReinforcementCardPlaced(GameState state, Event.ReinforcementCardPlaced event) {
+        GameState withSkirmish = updateCardPlacement(
+                state, event.side(), event.skirmishIndex(),
+                placement -> new Skirmish.CardPlacement(placement.standard(), Optional.of(event.card()), placement.standardFromDeck()));
+        return withCardRemovedFromHand(withSkirmish, event.player(), event.card());
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_070} (M8.4, Step 6): clears {@code event.slot()} of {@code
+     * event.side()}'s own card placement in the skirmish at {@code event.skirmishIndex()}, and
+     * returns {@code event.card()} to {@code event.player()}'s hand — {@code decide} already
+     * located the card there.
+     */
+    static GameState applyCombatCardUnplaced(GameState state, Event.CombatCardUnplaced event) {
+        GameState withSkirmish = updateCardPlacement(state, event.side(), event.skirmishIndex(), placement ->
+                switch (event.slot()) {
+                    case STANDARD -> new Skirmish.CardPlacement(Optional.empty(), placement.reinforcement(), false);
+                    case REINFORCEMENT ->
+                            new Skirmish.CardPlacement(placement.standard(), Optional.empty(), placement.standardFromDeck());
+                });
+        Player player = withSkirmish.players().get(event.player());
+        Player updated = Applier.withHand(player, player.hand().plus(event.card()));
+        return Applier.withPlayers(withSkirmish, withSkirmish.players().plus(event.player(), updated));
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_080}/{@code RuleId.BTL_BG_120} (M8.4, Step 6): installs {@code
+     * event.standardCard()} as {@code event.side()}'s own standard card in the skirmish at {@code
+     * event.skirmishIndex()}, marked as played from the deck, and installs {@code event.player()}'s
+     * post-cascade {@code combatCardDrawPile}/{@code discardPile} verbatim — {@code decide} already
+     * ran {@code BTL-BG-120}'s singleton cascade and any {@code RCH-BG-080} reshuffle it needed.
+     */
+    static GameState applyCombatCardPlacedFromDeck(GameState state, Event.CombatCardPlacedFromDeck event) {
+        GameState withSkirmish = updateCardPlacement(
+                state, event.side(), event.skirmishIndex(),
+                placement -> new Skirmish.CardPlacement(Optional.of(event.standardCard()), placement.reinforcement(), true));
+        Player player = withSkirmish.players().get(event.player());
+        Player updated = Applier.withHandDiscardAndCombatCardDrawPile(
+                player, player.hand(), event.combatCardDrawPile(), event.discardPile());
+        return Applier.withPlayers(withSkirmish, withSkirmish.players().plus(event.player(), updated));
+    }
+
+    /**
+     * Shared fold for every M8.4 card-placement event: applies {@code transform} to {@code side}'s
+     * own {@code Skirmish.CardPlacement} in the skirmish at {@code skirmishIndex}, leaving the
+     * other side's placement, the front-line pairing, and the supporting units untouched.
+     */
+    private static GameState updateCardPlacement(
+            GameState state, BattleSide side, int skirmishIndex, UnaryOperator<Skirmish.CardPlacement> transform) {
+        return replaceBattleFrame(state, frame -> {
+            Skirmish skirmish = frame.skirmishes().get(skirmishIndex);
+            Skirmish.CardPlacement updated = transform.apply(skirmish.cardsOf(side));
+            Skirmish updatedSkirmish = side == BattleSide.ATTACKER
+                    ? new Skirmish(
+                            skirmish.attackerUnit(), skirmish.defenderUnit(), skirmish.supportingUnits(), updated,
+                            skirmish.defenderCards())
+                    : new Skirmish(
+                            skirmish.attackerUnit(), skirmish.defenderUnit(), skirmish.supportingUnits(),
+                            skirmish.attackerCards(), updated);
+            return new Frame.BattleFrame(
+                    frame.step(), frame.awaiting(), frame.order(), frame.planet(), frame.areaIndex(),
+                    frame.attacker(), frame.defender(), frame.skirmishes().with(skirmishIndex, updatedSkirmish));
+        });
+    }
+
+    /** Removes {@code card} from {@code owner}'s hand — the shared tail every hand-placed M8.4 card event needs. */
+    private static GameState withCardRemovedFromHand(GameState state, PlayerId owner, CardId card) {
+        Player player = state.players().get(owner);
+        Player updated = Applier.withHand(player, player.hand().minus(card));
+        return Applier.withPlayers(state, state.players().plus(owner, updated));
+    }
+
+    /**
+     * Shared fold for every M8.3/M8.4 event that edits the top-of-stack {@code Frame.BattleFrame}
+     * in place, leaving the rest of the flow stack untouched — the same shape {@link
      * #applyBattleStepAdvanced} uses inline for its own single field.
      */
     private static GameState replaceBattleFrame(GameState state, UnaryOperator<Frame.BattleFrame> transform) {

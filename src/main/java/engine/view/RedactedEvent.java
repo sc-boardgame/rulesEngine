@@ -11,6 +11,7 @@ import engine.state.BattleStep;
 import engine.state.BuildStep;
 import engine.state.BuildingType;
 import engine.state.CardId;
+import engine.state.CombatCardSlot;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
 import engine.state.OrderType;
@@ -25,6 +26,7 @@ import engine.state.TransportId;
 import engine.state.UnitId;
 import engine.state.VictoryKind;
 import java.util.Map;
+import java.util.Optional;
 import org.pcollections.PSet;
 import org.pcollections.PVector;
 
@@ -400,5 +402,39 @@ public sealed interface RedactedEvent {
 
     /** {@code CBT-BG-090} (M8.3, Step 5): undoing a support assignment is just as public as making one. */
     record SupportUnassigned(UnitId supportingUnit, int skirmishIndex) implements RedactedEvent {
+    }
+
+    /**
+     * {@code CBT-BG-120}/{@code BTL-BG-070} (M8.4, Step 6): {@code card} carries {@code
+     * player}'s real card identity only for the viewer who is {@code player} himself — empty
+     * otherwise, the same private-reveal redaction {@link CombatCardsDrawn}'s own {@code hand}
+     * gets — until {@code BTL-BG-150} reveals it (M8.5). Step 6's first genuinely hidden battle
+     * fact, per {@code Frame.BattleFrame}'s own M8.2 Javadoc.
+     */
+    record StandardCardPlaced(PlayerId player, BattleSide side, int skirmishIndex, Optional<CardId> card)
+            implements RedactedEvent {
+    }
+
+    /** {@code CBT-BG-130} (M8.4, Step 6): same hidden treatment as {@link StandardCardPlaced}. */
+    record ReinforcementCardPlaced(PlayerId player, BattleSide side, int skirmishIndex, Optional<CardId> card)
+            implements RedactedEvent {
+    }
+
+    /** {@code BTL-BG-070} (M8.4, Step 6): same hidden treatment as {@link StandardCardPlaced} — a card returning to a private hand was never exposed to begin with. */
+    record CombatCardUnplaced(
+            PlayerId player, BattleSide side, int skirmishIndex, CombatCardSlot slot, Optional<CardId> card)
+            implements RedactedEvent {
+    }
+
+    /**
+     * {@code BTL-BG-080}/{@code BTL-BG-120} (M8.4, Step 6): {@code standardCard} gets {@link
+     * StandardCardPlaced}'s own hidden treatment; {@code discardPile} stays verbatim for every
+     * viewer, being face-up and physically public ({@code BTL-BG-230}) — any reinforcement {@code
+     * BTL-BG-120}'s cascade discarded along the way lands there openly, the same treatment {@link
+     * CombatCardsDrawn}'s own {@code discardPile} already gets.
+     */
+    record CombatCardPlacedFromDeck(
+            PlayerId player, BattleSide side, int skirmishIndex, Optional<CardId> standardCard, PSet<CardId> discardPile)
+            implements RedactedEvent {
     }
 }

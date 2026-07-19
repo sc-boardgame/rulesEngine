@@ -11,6 +11,7 @@ import engine.state.BattleStep;
 import engine.state.BuildStep;
 import engine.state.BuildingType;
 import engine.state.CardId;
+import engine.state.CombatCardSlot;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
 import engine.state.OrderId;
@@ -1021,5 +1022,70 @@ public sealed interface Event {
      * in this engine already follows.
      */
     record SupportUnassigned(OrderId order, UnitId supportingUnit, int skirmishIndex) implements Event {
+    }
+
+    /**
+     * {@code RuleId.CBT_BG_120}/{@code RuleId.BTL_BG_070} (M8.4, Step 6): {@code player} — whose
+     * hand loses {@code card} — places it as {@code side}'s own mandatory standard card in the
+     * skirmish at {@code skirmishIndex}. {@code order}'s open {@code Frame.BattleFrame} is always
+     * the attacker's own Mobilize order, regardless of which side acted (mirrors every other Step
+     * 4–6 event); {@code player}/{@code side} are both carried because {@code Applier} needs
+     * {@code side} to pick {@code Skirmish.attackerCards}/{@code defenderCards} and {@code
+     * EventRedactor} needs {@code player} to judge visibility, and neither can be derived from the
+     * other without re-deriving a fact {@code decide} already computed (docs/architecture.md §3.1).
+     * Not public: opaque to every viewer but {@code player} himself until {@code BTL-BG-150}
+     * reveals it (M8.5) — Step 6's first genuinely hidden battle fact.
+     */
+    record StandardCardPlaced(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId card)
+            implements Event {
+    }
+
+    /**
+     * {@code RuleId.CBT_BG_130} (M8.4, Step 6): {@code player} places {@code card}, a {@code
+     * CardDef.CombatCard.Reinforcement}, alongside {@code side}'s own standard card in the skirmish
+     * at {@code skirmishIndex} — always from hand ({@code BTL-BG-080} never lets a reinforcement
+     * come from the deck). Same hidden treatment as {@link StandardCardPlaced}.
+     */
+    record ReinforcementCardPlaced(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId card)
+            implements Event {
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_070} (M8.4, Step 6): {@code player} pulls {@code card} back out of
+     * {@code slot} of the skirmish at {@code skirmishIndex}'s own {@code side} card placement, into
+     * his hand — {@code decide} already located the card there (docs/architecture.md §3.1's "decide
+     * computes the fact, the event carries it"). Same hidden treatment as {@link
+     * StandardCardPlaced} while it was placed; returning to hand is simply a private zone regaining
+     * a card that was never exposed to begin with.
+     */
+    record CombatCardUnplaced(
+            OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CombatCardSlot slot, CardId card)
+            implements Event {
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_080}/{@code RuleId.BTL_BG_120} (M8.4, Step 6): {@code player} plays
+     * {@code standardCard} — the first standard card drawn off the top of his own Combat deck,
+     * after {@code BTL-BG-120}'s singleton-reinforcement cascade discarded zero or more
+     * reinforcement cards along the way — as {@code side}'s own mandatory standard card in the
+     * skirmish at {@code skirmishIndex}. {@code combatCardDrawPile}/{@code discardPile} carry the
+     * post-cascade remainder of both piles verbatim (any discarded reinforcements already folded
+     * in), mirroring {@link CombatCardsDrawn}'s own "whole draw-plus-reshuffle outcome in one
+     * event" shape rather than one event per cascade iteration — nothing else ever needs to observe
+     * an intermediate cascade step (CLAUDE.md's event-granularity convention). {@code rng} is the
+     * generator advanced past whatever {@code RCH-BG-080} reshuffling the cascade needed, unchanged
+     * if none was needed. {@code standardCard} gets {@link StandardCardPlaced}'s own hidden
+     * treatment; {@code discardPile} stays verbatim for every viewer, being face-up and physically
+     * public ({@code BTL-BG-230}) — any cascaded reinforcement lands there openly, exactly as
+     * {@code CombatCardsDrawn.discardPile} already does.
+     */
+    record CombatCardPlacedFromDeck(
+            OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId standardCard,
+            PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, Rng rng)
+            implements Event {
+        @Override
+        public Optional<Rng> rngAfter() {
+            return Optional.of(rng);
+        }
     }
 }

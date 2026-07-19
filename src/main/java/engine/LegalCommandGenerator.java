@@ -1,6 +1,7 @@
 package engine;
 
 import engine.catalog.BuildingDefId;
+import engine.catalog.CardDef;
 import engine.catalog.Catalog;
 import engine.catalog.Cost;
 import engine.catalog.Faction;
@@ -20,8 +21,11 @@ import engine.reduce.decider.Decider;
 import engine.reduce.decider.Decider.DecideOutcome;
 import engine.state.Base;
 import engine.state.BaseId;
+import engine.state.BattleSide;
+import engine.state.BattleStep;
 import engine.state.BuildStep;
 import engine.state.CardId;
+import engine.state.CombatCardSlot;
 import engine.state.EventCardId;
 import engine.state.Frame;
 import engine.state.GameState;
@@ -117,6 +121,11 @@ final class LegalCommandGenerator {
         legal.addAll(legalAssignSupport(state, player));
         legal.addAll(legalUnassignSupport(state, player));
         legal.addAll(legalConfirmSupport(state, player));
+        legal.addAll(legalPlaceStandardCards(state, player));
+        legal.addAll(legalPlaceReinforcementCards(state, player));
+        legal.addAll(legalPlaceCombatCardFromDeck(state, player));
+        legal.addAll(legalUnplaceCombatCards(state, player));
+        legal.addAll(legalConfirmCardPlacement(state, player));
         legal.addAll(legalDestroyUnits(state, player));
         legal.addAll(legalDestroyBases(state, player));
         legal.addAll(legalDestroyTransports(state, player));
@@ -808,6 +817,148 @@ final class LegalCommandGenerator {
         Command candidate = new Command.ConfirmSupport(player, frameOpt.get().order());
         return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided
                 ? List.of(candidate) : List.of();
+    }
+
+    /**
+     * {@code RuleId.CBT_BG_120}/{@code RuleId.BTL_BG_070} (M8.4, Step 6): every {@code
+     * CardDef.CombatCard.Standard} in {@code player}'s own hand is tried against every current
+     * skirmish index — a small, fully enumerable space like every other Step 4–6 cross-product this
+     * class tries unconditionally.
+     */
+    private List<Command> legalPlaceStandardCards(GameState state, PlayerId player) {
+        Optional<Frame.BattleFrame> frameOpt = openAwaitedBattleFrame(state, player, BattleStep.PLACE_COMBAT_CARDS);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Frame.BattleFrame frame = frameOpt.get();
+        Player p = state.players().get(player);
+
+        List<Command> legal = new ArrayList<>();
+        for (CardId card : sortedHand(p)) {
+            if (!(catalog.cards().get(card) instanceof CardDef.CombatCard.Standard)) {
+                continue;
+            }
+            for (int index = 0; index < frame.skirmishes().size(); index++) {
+                Command candidate = new Command.PlaceStandardCard(player, frame.order(), index, card);
+                if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                    legal.add(candidate);
+                }
+            }
+        }
+        return legal;
+    }
+
+    /**
+     * {@code RuleId.CBT_BG_130} (M8.4, Step 6): every {@code CardDef.CombatCard.Reinforcement} in
+     * {@code player}'s own hand is tried against every current skirmish index.
+     */
+    private List<Command> legalPlaceReinforcementCards(GameState state, PlayerId player) {
+        Optional<Frame.BattleFrame> frameOpt = openAwaitedBattleFrame(state, player, BattleStep.PLACE_COMBAT_CARDS);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Frame.BattleFrame frame = frameOpt.get();
+        Player p = state.players().get(player);
+
+        List<Command> legal = new ArrayList<>();
+        for (CardId card : sortedHand(p)) {
+            if (!(catalog.cards().get(card) instanceof CardDef.CombatCard.Reinforcement)) {
+                continue;
+            }
+            for (int index = 0; index < frame.skirmishes().size(); index++) {
+                Command candidate = new Command.PlaceReinforcementCard(player, frame.order(), index, card);
+                if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                    legal.add(candidate);
+                }
+            }
+        }
+        return legal;
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_080}/{@code RuleId.BTL_BG_120} (M8.4, Step 6): every current skirmish
+     * index is tried, with no card choice — the deck's own top card is unseen and unchosen.
+     */
+    private List<Command> legalPlaceCombatCardFromDeck(GameState state, PlayerId player) {
+        Optional<Frame.BattleFrame> frameOpt = openAwaitedBattleFrame(state, player, BattleStep.PLACE_COMBAT_CARDS);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Frame.BattleFrame frame = frameOpt.get();
+
+        List<Command> legal = new ArrayList<>();
+        for (int index = 0; index < frame.skirmishes().size(); index++) {
+            Command candidate = new Command.PlaceCombatCardFromDeck(player, frame.order(), index);
+            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                legal.add(candidate);
+            }
+        }
+        return legal;
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_070} (M8.4, Step 6): every current skirmish index is tried against both
+     * {@link CombatCardSlot} values — {@code decide} keeps only the ones {@code player}'s own side
+     * has actually hand-placed a card into.
+     */
+    private List<Command> legalUnplaceCombatCards(GameState state, PlayerId player) {
+        Optional<Frame.BattleFrame> frameOpt = openAwaitedBattleFrame(state, player, BattleStep.PLACE_COMBAT_CARDS);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Frame.BattleFrame frame = frameOpt.get();
+
+        List<Command> legal = new ArrayList<>();
+        for (int index = 0; index < frame.skirmishes().size(); index++) {
+            for (CombatCardSlot slot : CombatCardSlot.values()) {
+                Command candidate = new Command.UnplaceCombatCard(player, frame.order(), index, slot);
+                if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                    legal.add(candidate);
+                }
+            }
+        }
+        return legal;
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_070}/{@code RuleId.CBT_BG_120} (M8.4, Step 6): at most one candidate,
+     * tried for {@code player} as either side — {@code decide} keeps only whichever side {@code
+     * Frame.BattleFrame.awaiting} currently names, mirroring {@link #legalConfirmSupport}.
+     */
+    private List<Command> legalConfirmCardPlacement(GameState state, PlayerId player) {
+        Optional<Frame.BattleFrame> frameOpt = openBattleFrame(state);
+        if (frameOpt.isEmpty()
+                || (!player.equals(frameOpt.get().attacker()) && !player.equals(frameOpt.get().defender()))) {
+            return List.of();
+        }
+        Command candidate = new Command.ConfirmCardPlacement(player, frameOpt.get().order());
+        return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided
+                ? List.of(candidate) : List.of();
+    }
+
+    /** {@code player}'s own hand, in deterministic {@code CardId} order — the small enumerable pool Step 6's hand-placement commands try. */
+    private static List<CardId> sortedHand(Player player) {
+        return player.hand().stream().sorted(Comparator.comparingInt(CardId::index)).toList();
+    }
+
+    /**
+     * The open {@code Frame.BattleFrame}, if any, currently at {@code step} and awaiting {@code
+     * player}'s own side specifically (M8.4) — unlike {@link #openBattleFrame}, which either
+     * combatant may act on regardless of whose turn {@code awaiting} names (M8.3's {@code
+     * AssignSupport}/{@code UnassignSupport} accept either side at any point in Step 5; M8.4's
+     * hand/deck card-placement commands only ever accept the currently-awaited side).
+     */
+    private Optional<Frame.BattleFrame> openAwaitedBattleFrame(GameState state, PlayerId player, BattleStep step) {
+        Optional<Frame.BattleFrame> frameOpt = openBattleFrame(state);
+        if (frameOpt.isEmpty()) {
+            return Optional.empty();
+        }
+        Frame.BattleFrame frame = frameOpt.get();
+        if (frame.step() != step || frame.awaiting().isEmpty()) {
+            return Optional.empty();
+        }
+        PlayerId awaited = frame.awaiting().get() == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        return awaited.equals(player) ? Optional.of(frame) : Optional.empty();
     }
 
     /** The open {@code Frame.BattleFrame}, if any — independent of {@code player}, since either combatant may act on it (M8.3). */

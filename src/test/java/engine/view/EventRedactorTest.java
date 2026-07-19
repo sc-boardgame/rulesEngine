@@ -357,6 +357,104 @@ class EventRedactorTest {
         assertEquals(expected, forOwner);
     }
 
+    /**
+     * {@code RuleId.CBT_BG_120}/{@code RuleId.BTL_BG_070} (M8.4): a placed standard card's
+     * identity survives redaction only for the viewer who is {@code player} himself — Step 6's
+     * first genuinely hidden battle fact.
+     */
+    @Test
+    void standardCardPlacedHidesTheCardFromEveryoneButItsOwner() {
+        CardId card = new CardId(201);
+        Event.StandardCardPlaced placed = new Event.StandardCardPlaced(
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0), GameStateFixtures.KERRIGAN,
+                BattleSide.ATTACKER, 0, card);
+
+        RedactedEvent forOwner = EventRedactor.redact(placed, GameStateFixtures.KERRIGAN);
+        RedactedEvent forNonOwner = EventRedactor.redact(placed, GameStateFixtures.RAYNOR);
+
+        assertEquals(
+                new RedactedEvent.StandardCardPlaced(
+                        GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, java.util.Optional.of(card)),
+                forOwner);
+        assertEquals(
+                new RedactedEvent.StandardCardPlaced(
+                        GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, java.util.Optional.empty()),
+                forNonOwner);
+    }
+
+    /** {@code RuleId.CBT_BG_130} (M8.4): same hidden treatment as {@code StandardCardPlaced}. */
+    @Test
+    void reinforcementCardPlacedHidesTheCardFromEveryoneButItsOwner() {
+        CardId card = new CardId(202);
+        Event.ReinforcementCardPlaced placed = new Event.ReinforcementCardPlaced(
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0), GameStateFixtures.KERRIGAN,
+                BattleSide.ATTACKER, 0, card);
+
+        RedactedEvent forOwner = EventRedactor.redact(placed, GameStateFixtures.KERRIGAN);
+        RedactedEvent forNonOwner = EventRedactor.redact(placed, GameStateFixtures.RAYNOR);
+
+        assertEquals(
+                new RedactedEvent.ReinforcementCardPlaced(
+                        GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, java.util.Optional.of(card)),
+                forOwner);
+        assertEquals(
+                new RedactedEvent.ReinforcementCardPlaced(
+                        GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, java.util.Optional.empty()),
+                forNonOwner);
+    }
+
+    /** {@code RuleId.BTL_BG_070} (M8.4): a card returning to a private hand is just as hidden as it was while placed. */
+    @Test
+    void combatCardUnplacedHidesTheCardFromEveryoneButItsOwner() {
+        CardId card = new CardId(203);
+        Event.CombatCardUnplaced unplaced = new Event.CombatCardUnplaced(
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0), GameStateFixtures.KERRIGAN,
+                BattleSide.ATTACKER, 0, engine.state.CombatCardSlot.STANDARD, card);
+
+        RedactedEvent forOwner = EventRedactor.redact(unplaced, GameStateFixtures.KERRIGAN);
+        RedactedEvent forNonOwner = EventRedactor.redact(unplaced, GameStateFixtures.RAYNOR);
+
+        assertEquals(
+                new RedactedEvent.CombatCardUnplaced(
+                        GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, engine.state.CombatCardSlot.STANDARD,
+                        java.util.Optional.of(card)),
+                forOwner);
+        assertEquals(
+                new RedactedEvent.CombatCardUnplaced(
+                        GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, engine.state.CombatCardSlot.STANDARD,
+                        java.util.Optional.empty()),
+                forNonOwner);
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_080}/{@code RuleId.BTL_BG_120} (M8.4): {@code standardCard} gets the
+     * same hidden treatment as {@code StandardCardPlaced}; {@code discardPile} stays verbatim for
+     * every viewer, being face-up ({@code BTL-BG-230}).
+     */
+    @Test
+    void combatCardPlacedFromDeckHidesTheStandardCardButNotTheDiscardPile() {
+        CardId standardCard = new CardId(204);
+        CardId discarded = new CardId(205);
+        Event.CombatCardPlacedFromDeck placed = new Event.CombatCardPlacedFromDeck(
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0), GameStateFixtures.KERRIGAN,
+                BattleSide.ATTACKER, 0, standardCard, TreePVector.empty(), HashTreePSet.singleton(discarded),
+                Rng.seeded(0));
+
+        RedactedEvent forOwner = EventRedactor.redact(placed, GameStateFixtures.KERRIGAN);
+        RedactedEvent forNonOwner = EventRedactor.redact(placed, GameStateFixtures.RAYNOR);
+
+        assertEquals(
+                new RedactedEvent.CombatCardPlacedFromDeck(
+                        GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, java.util.Optional.of(standardCard),
+                        HashTreePSet.singleton(discarded)),
+                forOwner);
+        assertEquals(
+                new RedactedEvent.CombatCardPlacedFromDeck(
+                        GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, java.util.Optional.empty(),
+                        HashTreePSet.singleton(discarded)),
+                forNonOwner);
+    }
+
     /** {@code RuleId.UNIT_BG_070}: voluntarily destroying a unit is a physical act, visible to every viewer. */
     @Test
     void unitDestroyedIsFullyVisibleToEveryViewer() {

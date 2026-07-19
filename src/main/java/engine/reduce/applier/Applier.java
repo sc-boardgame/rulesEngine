@@ -96,6 +96,10 @@ public final class Applier {
             case Event.BattleSideAwaited awaited -> BattleApplier.applyBattleSideAwaited(state, awaited);
             case Event.SupportAssigned assigned -> BattleApplier.applySupportAssigned(state, assigned);
             case Event.SupportUnassigned unassigned -> BattleApplier.applySupportUnassigned(state, unassigned);
+            case Event.StandardCardPlaced placed -> BattleApplier.applyStandardCardPlaced(state, placed);
+            case Event.ReinforcementCardPlaced placed -> BattleApplier.applyReinforcementCardPlaced(state, placed);
+            case Event.CombatCardUnplaced unplaced -> BattleApplier.applyCombatCardUnplaced(state, unplaced);
+            case Event.CombatCardPlacedFromDeck placed -> BattleApplier.applyCombatCardPlacedFromDeck(state, placed);
             case Event.UnitDestroyed destroyed -> applyUnitDestroyed(state, destroyed);
             case Event.BaseDestroyed destroyed -> applyBaseDestroyed(state, destroyed);
             case Event.TransportDestroyed destroyed -> applyTransportDestroyed(state, destroyed);
@@ -410,6 +414,19 @@ public final class Applier {
                 player.technologyDeck(),
                 player.playAreaTechnologies(),
                 player.eliminated());
+    }
+
+    /**
+     * {@code RuleId.CBT_BG_120}/{@code RuleId.CBT_BG_130}/{@code RuleId.BTL_BG_070} (M8.4):
+     * installs {@code hand} verbatim, leaving every other field untouched — the plain hand-only
+     * mutation Step 6's own card-placement/unplacement events need (no draw pile or discard pile
+     * change, unlike {@link #withHandDiscardAndCombatCardDrawPile}'s deck-play fold).
+     */
+    static Player withHand(Player player, PSet<CardId> hand) {
+        return new Player(
+                player.id(), player.faction(), player.conquestPoints(), player.workerPool(), player.buildingLevels(),
+                player.moduleCounts(), player.combatCardDrawPile(), hand, player.discardPile(),
+                player.technologyDeck(), player.playAreaTechnologies(), player.eliminated());
     }
 
     /** {@code RuleId.SET_BG_090} (M6.8): installs the freshly-split technology deck/combat draw pile pair. */

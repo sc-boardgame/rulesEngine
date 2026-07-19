@@ -2,6 +2,7 @@ package engine.view;
 
 import engine.event.Event;
 import engine.state.PlayerId;
+import java.util.Optional;
 import org.pcollections.HashTreePSet;
 import org.pcollections.TreePVector;
 
@@ -82,8 +83,14 @@ import org.pcollections.TreePVector;
  * does M8.3's {@code SkirmishPaired}/{@code SkirmishUnpaired}/{@code BattleSideAwaited}/{@code
  * SupportAssigned}/{@code SupportUnassigned} — front-line pairings, whose turn it is to assign
  * support, and support assignments are all open, physical acts at the table, the same treatment
- * {@code OrderTokenPlacedInBattle}/{@code BattleStepAdvanced} already get; only Step 6's face-down
- * cards (M8.4) will introduce this milestone's first genuinely hidden battle fact.
+ * {@code OrderTokenPlacedInBattle}/{@code BattleStepAdvanced} already get. M8.4's {@code
+ * StandardCardPlaced}/{@code ReinforcementCardPlaced}/{@code CombatCardUnplaced}/{@code
+ * CombatCardPlacedFromDeck} are this milestone's first genuinely hidden battle facts: each
+ * carries a card identity that survives redaction only for the viewer who is the event's own
+ * {@code player}, the same private-reveal treatment {@code CombatCardsDrawn}'s own {@code hand}
+ * gets, until {@code BTL-BG-150} reveals it (M8.5). {@code CombatCardPlacedFromDeck}'s own {@code
+ * discardPile} stays verbatim for every viewer regardless, being face-up and physically public
+ * ({@code BTL-BG-230}) — any reinforcement {@code BTL-BG-120}'s cascade discarded along the way.
  */
 public final class EventRedactor {
 
@@ -205,6 +212,19 @@ public final class EventRedactor {
                     assigned.supportingUnit(), assigned.skirmishIndex());
             case Event.SupportUnassigned unassigned -> new RedactedEvent.SupportUnassigned(
                     unassigned.supportingUnit(), unassigned.skirmishIndex());
+            case Event.StandardCardPlaced placed -> new RedactedEvent.StandardCardPlaced(
+                    placed.player(), placed.side(), placed.skirmishIndex(),
+                    placed.player().equals(viewer) ? Optional.of(placed.card()) : Optional.empty());
+            case Event.ReinforcementCardPlaced placed -> new RedactedEvent.ReinforcementCardPlaced(
+                    placed.player(), placed.side(), placed.skirmishIndex(),
+                    placed.player().equals(viewer) ? Optional.of(placed.card()) : Optional.empty());
+            case Event.CombatCardUnplaced unplaced -> new RedactedEvent.CombatCardUnplaced(
+                    unplaced.player(), unplaced.side(), unplaced.skirmishIndex(), unplaced.slot(),
+                    unplaced.player().equals(viewer) ? Optional.of(unplaced.card()) : Optional.empty());
+            case Event.CombatCardPlacedFromDeck placed -> new RedactedEvent.CombatCardPlacedFromDeck(
+                    placed.player(), placed.side(), placed.skirmishIndex(),
+                    placed.player().equals(viewer) ? Optional.of(placed.standardCard()) : Optional.empty(),
+                    placed.discardPile());
         };
     }
 }

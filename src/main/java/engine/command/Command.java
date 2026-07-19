@@ -6,6 +6,7 @@ import engine.catalog.ModuleDefId;
 import engine.catalog.UnitDefId;
 import engine.state.BaseId;
 import engine.state.CardId;
+import engine.state.CombatCardSlot;
 import engine.state.EventCardId;
 import engine.state.OrderId;
 import engine.state.OrderType;
@@ -492,5 +493,67 @@ public sealed interface Command {
      * forward one step; deleted wholesale at M8.6).
      */
     record ConfirmSupport(PlayerId player, OrderId order) implements Command {
+    }
+
+    /**
+     * {@code RuleId.CBT_BG_120}/{@code RuleId.BTL_BG_070} (M8.4, Step 6): {@code player} —
+     * whichever side the open {@code Frame.BattleFrame.awaiting} currently names — places {@code
+     * card}, a {@code CardDef.CombatCard.Standard} currently in his own hand, face-down as the
+     * mandatory base card of the skirmish at {@code skirmishIndex}. Rejected if that skirmish
+     * already holds a standard card of his own ({@code CBT-BG-120}: exactly one). Freely revisable
+     * via {@code Command.UnplaceCombatCard} until {@code Command.ConfirmCardPlacement} closes this
+     * side's half of the step, the same incremental shape Decisions 5/11 already establish for
+     * arrangement, support, and card placement.
+     */
+    record PlaceStandardCard(PlayerId player, OrderId order, int skirmishIndex, CardId card) implements Command {
+    }
+
+    /**
+     * {@code RuleId.CBT_BG_130} (M8.4, Step 6): {@code player} places {@code card}, a {@code
+     * CardDef.CombatCard.Reinforcement} currently in his own hand, alongside the skirmish at
+     * {@code skirmishIndex}'s own standard card — rejected unless that standard card is already
+     * placed, came from hand rather than the deck ({@code RuleId.BTL_BG_080}'s "may not add a
+     * reinforcement card from hand to a card played from the deck"), and no reinforcement is
+     * already there ({@code CBT-BG-130}'s "at most one").
+     */
+    record PlaceReinforcementCard(PlayerId player, OrderId order, int skirmishIndex, CardId card)
+            implements Command {
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_080}/{@code RuleId.BTL_BG_120} (M8.4, Step 6): {@code player} plays the
+     * top card of his own Combat deck face-down as the skirmish at {@code skirmishIndex}'s standard
+     * card — rejected if that skirmish already holds a standard card of his. A card revealed as a
+     * reinforcement is discarded and another drawn in its place automatically ({@code
+     * BTL-BG-120}'s singleton cascade, Decision 9), with no further player input, until a standard
+     * card is drawn; at most one card is ever played this way per skirmish.
+     */
+    record PlaceCombatCardFromDeck(PlayerId player, OrderId order, int skirmishIndex) implements Command {
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_070} (M8.4, Step 6): {@code player} pulls his own previously hand-placed
+     * {@code slot} card back out of the skirmish at {@code skirmishIndex}, freeing it to be
+     * replaced or left off entirely before {@code Command.ConfirmCardPlacement} closes this side's
+     * half of the step. Rejected against a {@code CombatCardSlot.STANDARD} slot filled by {@code
+     * Command.PlaceCombatCardFromDeck} — Decision 11's "a deck-played card is committed the moment
+     * it's drawn", since undoing it would mean reversing already-spent {@code Rng} state.
+     */
+    record UnplaceCombatCard(PlayerId player, OrderId order, int skirmishIndex, CombatCardSlot slot)
+            implements Command {
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_070}/{@code RuleId.CBT_BG_120} (M8.4, Step 6): {@code player} —
+     * whichever side {@code Frame.BattleFrame.awaiting} currently names — declares his own Step 6
+     * card placement complete, rejected unless every one of his own skirmishes holds a standard
+     * card ({@code engine.query.BattleQuery#cardPlacementComplete}). The attacker's confirmation
+     * hands {@code awaiting} to the defender; the defender's confirmation closes {@code
+     * BattleStep.PLACE_COMBAT_CARDS} and opens {@code BattleStep.RESOLVE_SKIRMISHES} — content-free
+     * until M8.5, so this is also where M8.4's own temporary short-circuit fires
+     * (docs/plans/m8-combat-core-plan.md's M8.2 sub-milestone, moved forward once more; deleted
+     * wholesale at M8.6).
+     */
+    record ConfirmCardPlacement(PlayerId player, OrderId order) implements Command {
     }
 }

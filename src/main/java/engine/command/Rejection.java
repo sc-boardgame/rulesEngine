@@ -9,6 +9,7 @@ import engine.state.BaseId;
 import engine.state.BattleStep;
 import engine.state.BuildStep;
 import engine.state.CardId;
+import engine.state.CombatCardSlot;
 import engine.state.EventCardId;
 import engine.state.OrderId;
 import engine.state.OrderType;
@@ -257,7 +258,10 @@ public sealed interface Rejection {
 
     /**
      * {@code Command.DiscardCombatCards} named a {@code card} not currently in the acting player's
-     * hand ({@code RuleId.REGR_BG_180}: only cards actually held may be discarded).
+     * hand ({@code RuleId.REGR_BG_180}: only cards actually held may be discarded). Reused by
+     * {@code Command.PlaceStandardCard}/{@code PlaceReinforcementCard} (M8.4, {@code
+     * RuleId.BTL_BG_070}) for the same "must actually hold it" check against a hand-placed Combat
+     * card.
      */
     record CardNotInHand(CardId card, RuleId rule) implements Rejection {
     }
@@ -517,5 +521,73 @@ public sealed interface Rejection {
      * Command.DestroyUnit}'s own Javadoc).
      */
     record CannotDestroyDuringBattle(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.PlaceStandardCard} (M8.4, {@code RuleId.CBT_BG_120}) named a {@code card}
+     * whose catalog definition is not a {@code CardDef.CombatCard.Standard} — only a standard card
+     * may establish a skirmish's mandatory base combat value.
+     */
+    record CardNotStandardCard(CardId card, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.PlaceReinforcementCard} (M8.4, {@code RuleId.CBT_BG_130}) named a {@code card}
+     * whose catalog definition is not a {@code CardDef.CombatCard.Reinforcement}.
+     */
+    record CardNotReinforcementCard(CardId card, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.PlaceStandardCard}/{@code PlaceCombatCardFromDeck} (M8.4) named a {@code
+     * skirmishIndex} whose acting side already holds a standard card there — {@code CBT-BG-120}'s
+     * "exactly one standard card" per side per skirmish.
+     */
+    record SkirmishAlreadyHasStandardCard(int skirmishIndex, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.PlaceReinforcementCard} (M8.4, {@code RuleId.CBT_BG_130}) named a {@code
+     * skirmishIndex} whose acting side has no standard card placed yet — {@code CBT-BG-130}'s "may
+     * not be the sole card in a skirmish".
+     */
+    record SkirmishStandardCardMissing(int skirmishIndex, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.PlaceReinforcementCard} (M8.4, {@code RuleId.BTL_BG_080}) named a {@code
+     * skirmishIndex} whose acting side's own standard card was played from the deck — "may not add
+     * a reinforcement card from hand to a card played from the deck".
+     */
+    record SkirmishStandardCardFromDeck(int skirmishIndex, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.PlaceReinforcementCard} (M8.4, {@code RuleId.CBT_BG_130}) named a {@code
+     * skirmishIndex} whose acting side already holds a reinforcement card there — "at most one".
+     */
+    record SkirmishAlreadyHasReinforcementCard(int skirmishIndex, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.UnplaceCombatCard} (M8.4) named a {@code skirmishIndex}/{@code slot} the
+     * acting side has not actually placed a card into.
+     */
+    record CombatCardSlotEmpty(int skirmishIndex, CombatCardSlot slot, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.UnplaceCombatCard} (M8.4, {@code RuleId.BTL_BG_080}) named a {@code
+     * CombatCardSlot.STANDARD} slot filled by {@code Command.PlaceCombatCardFromDeck} — Decision
+     * 11's "a deck-played card is committed the moment it's drawn", not revisable like a hand play.
+     */
+    record CannotUnplaceCardPlayedFromDeck(int skirmishIndex, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.ConfirmCardPlacement} (M8.4, {@code RuleId.CBT_BG_120}) was submitted before
+     * the acting side has placed a standard card into every one of his own skirmishes.
+     */
+    record CardPlacementIncomplete(RuleId rule) implements Rejection {
     }
 }

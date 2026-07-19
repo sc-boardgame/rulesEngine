@@ -107,6 +107,22 @@ class MobilizeDeciderTest {
                 HashTreePSet.empty(), false);
     }
 
+    /**
+     * Same shape as {@link #playerWithCombatCards}, but with a non-empty {@code hand} too — M8.4's
+     * Step 6 card-placement commands need a real catalog {@code CardDef.CombatCard.Standard} to
+     * place from hand, unlike {@link #playerWithCombatCards}'s own draw-pile-only fixtures (whose
+     * {@code KERRIGAN_CARD_*}/{@code RAYNOR_CARD_*} ids are never looked up in the catalog, only
+     * counted).
+     */
+    private static Player playerWithCombatCardsAndHand(
+            PlayerId id, Faction faction, List<CardId> combatCardDrawPile, CardId handCard) {
+        return new Player(
+                id, faction, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                HashTreePMap.<BuildingType, Integer>empty().plus(BuildingType.FIRST, 1), HashTreePMap.empty(),
+                TreePVector.from(combatCardDrawPile), HashTreePSet.singleton(handCard), HashTreePSet.empty(),
+                HashTreePSet.empty(), HashTreePSet.empty(), false);
+    }
+
     /** A minimal Execution-Phase state with Kerrigan's {@code order}'s {@code Frame.MobilizeFrame} open on ABADDON. */
     private static GameStateBuilder mobilizeFrameState(OrderId order) {
         return new GameStateBuilder()
@@ -1029,28 +1045,33 @@ class MobilizeDeciderTest {
     }
 
     /**
-     * {@code RuleId.UNIT_BG_070}'s reused {@code Event.BaseDestroyed} covers M8.3's own short-circuit
+     * {@code RuleId.UNIT_BG_070}'s reused {@code Event.BaseDestroyed} covers the short-circuit
      * placeholder outcome's base-destruction branch too — the defender's base in the attacked area
      * is destroyed alongside his units, ahead of {@code Event.BattleShortCircuited}. Walks the
-     * battle all the way from {@code Command.PassMobilizeStep} through Steps 4–5's real commands
-     * (one skirmish pairing, both sides trivially confirming an empty support assignment) to
-     * exercise the deferred order-return/turn-advance tail end to end. {@code MARINE_1} and a
-     * second Raynor order keep this test isolated from the elimination/Regrouping cascades — this
-     * test is about the battle-init-through-short-circuit sequence itself, not {@code
-     * RuleId.WIN_BG_080}'s separate Elimination Victory cascade or {@code RND-BG-020}'s automatic
-     * Regrouping-Phase cascade, both of which {@code Decider.decide}'s top-level dispatcher would
-     * otherwise also fold in here.
+     * battle all the way from {@code Command.PassMobilizeStep} through Steps 4–6's real commands
+     * (one skirmish pairing, both sides trivially confirming an empty support assignment, then each
+     * side placing and confirming its own single standard card, M8.4) to exercise the deferred
+     * order-return/turn-advance tail end to end — the short-circuit having moved forward once more,
+     * from {@code decideConfirmSupport} (M8.3) to {@code decideConfirmCardPlacement} (M8.4). {@code
+     * MARINE_1} and a second Raynor order keep this test isolated from the elimination/Regrouping
+     * cascades — this test is about the battle-init-through-short-circuit sequence itself, not
+     * {@code RuleId.WIN_BG_080}'s separate Elimination Victory cascade or {@code RND-BG-020}'s
+     * automatic Regrouping-Phase cascade, both of which {@code Decider.decide}'s top-level
+     * dispatcher would otherwise also fold in here.
      */
     @Test
-    void confirmingSupportAfterAnEnemyEngagementDestroysTheDefendersBaseToo() {
+    void confirmingCardPlacementAfterAnEnemyEngagementDestroysTheDefendersBaseToo() {
         OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
         OrderId raynorOrder = new OrderId(RAYNOR, OrderType.MOBILIZE, false, 0);
         BaseId raynorBase = new BaseId(RAYNOR, 0);
+        CardId kerriganStandard = CATALOG.factionCardPool().get(Faction.OVERMIND).get(0);
+        CardId raynorStandard = CATALOG.factionCardPool().get(Faction.RAYNOR).get(0);
         GameState state = mobilizeFrameState(order)
-                .player(playerWithCombatCards(
+                .player(playerWithCombatCardsAndHand(
                         KERRIGAN, Faction.OVERMIND,
-                        List.of(KERRIGAN_CARD_1, KERRIGAN_CARD_2, KERRIGAN_CARD_3, KERRIGAN_CARD_4)))
-                .player(playerWithCombatCards(RAYNOR, Faction.RAYNOR, List.of(RAYNOR_CARD_1, RAYNOR_CARD_2)))
+                        List.of(KERRIGAN_CARD_1, KERRIGAN_CARD_2, KERRIGAN_CARD_3, KERRIGAN_CARD_4), kerriganStandard))
+                .player(playerWithCombatCardsAndHand(
+                        RAYNOR, Faction.RAYNOR, List.of(RAYNOR_CARD_1, RAYNOR_CARD_2), raynorStandard))
                 .unit(ZERGLING_0, KERRIGAN, ABADDON, 1)
                 .unit(MARINE_0, RAYNOR, ABADDON, 1)
                 .unit(MARINE_1, RAYNOR, TARSONIS, 0)
@@ -1077,13 +1098,36 @@ class MobilizeDeciderTest {
                 Decider.decide(afterArrangement, CATALOG, new Command.ConfirmSupport(KERRIGAN, order)));
         GameState afterAttackerSupport = Applier.applyAll(afterArrangement, attackerSupportDecided.events());
 
+        DecideOutcome.Decided defenderSupportDecided = assertInstanceOf(
+                DecideOutcome.Decided.class,
+                Decider.decide(afterAttackerSupport, CATALOG, new Command.ConfirmSupport(RAYNOR, order)));
+        GameState afterDefenderSupport = Applier.applyAll(afterAttackerSupport, defenderSupportDecided.events());
+
+        DecideOutcome.Decided attackerCardDecided = assertInstanceOf(
+                DecideOutcome.Decided.class,
+                Decider.decide(
+                        afterDefenderSupport, CATALOG,
+                        new Command.PlaceStandardCard(KERRIGAN, order, 0, kerriganStandard)));
+        GameState afterAttackerCard = Applier.applyAll(afterDefenderSupport, attackerCardDecided.events());
+
+        DecideOutcome.Decided attackerConfirmDecided = assertInstanceOf(
+                DecideOutcome.Decided.class,
+                Decider.decide(afterAttackerCard, CATALOG, new Command.ConfirmCardPlacement(KERRIGAN, order)));
+        GameState afterAttackerConfirm = Applier.applyAll(afterAttackerCard, attackerConfirmDecided.events());
+
+        DecideOutcome.Decided defenderCardDecided = assertInstanceOf(
+                DecideOutcome.Decided.class,
+                Decider.decide(
+                        afterAttackerConfirm, CATALOG, new Command.PlaceStandardCard(RAYNOR, order, 0, raynorStandard)));
+        GameState afterDefenderCard = Applier.applyAll(afterAttackerConfirm, defenderCardDecided.events());
+
         DecideOutcome outcome =
-                Decider.decide(afterAttackerSupport, CATALOG, new Command.ConfirmSupport(RAYNOR, order));
+                Decider.decide(afterDefenderCard, CATALOG, new Command.ConfirmCardPlacement(RAYNOR, order));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(
-                        new Event.BattleStepAdvanced(BattleStep.PLACE_COMBAT_CARDS),
+                        new Event.BattleStepAdvanced(BattleStep.RESOLVE_SKIRMISHES),
                         new Event.UnitDestroyed(RAYNOR, MARINE_0),
                         new Event.BaseDestroyed(RAYNOR, raynorBase),
                         new Event.BattleShortCircuited(ABADDON, 1, KERRIGAN, RAYNOR),

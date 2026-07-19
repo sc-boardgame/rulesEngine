@@ -18,6 +18,7 @@ import engine.state.BattleSide;
 import engine.state.BattleStep;
 import engine.state.BuildingType;
 import engine.state.CardId;
+import engine.state.CombatCardSlot;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
@@ -36,6 +37,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.pcollections.HashTreePMap;
 import org.pcollections.HashTreePSet;
+import org.pcollections.PSet;
 import org.pcollections.PVector;
 import org.pcollections.TreePVector;
 
@@ -61,11 +63,34 @@ class BattleDeciderTest {
     private static final UnitId DEFENDER_UNIT_2 = new UnitId(CatalogFixtures.TERRAN_MARINE, 1);
     private static final OrderId ORDER = new OrderId(ATTACKER, OrderType.MOBILIZE, false, 0);
 
+    // M8.4, Step 6: real catalog combat cards, one per race, indices 0-15 standard/16-17
+    // reinforcement (CatalogFixtures.COMBAT_CARDS_PER_RACE's own layout).
+    private static final CardId ZERG_STANDARD_1 = CATALOG.factionCardPool().get(Faction.OVERMIND).get(0);
+    private static final CardId ZERG_STANDARD_2 = CATALOG.factionCardPool().get(Faction.OVERMIND).get(1);
+    private static final CardId ZERG_REINFORCEMENT_1 = CATALOG.factionCardPool().get(Faction.OVERMIND).get(16);
+    private static final CardId ZERG_REINFORCEMENT_2 = CATALOG.factionCardPool().get(Faction.OVERMIND).get(17);
+    private static final CardId TERRAN_STANDARD_1 = CATALOG.factionCardPool().get(Faction.RAYNOR).get(0);
+    private static final CardId TERRAN_REINFORCEMENT_1 = CATALOG.factionCardPool().get(Faction.RAYNOR).get(16);
+
     private static Player player(PlayerId id, Faction faction, List<CardId> combatCardDrawPile, List<CardId> discardPile) {
         return new Player(
                 id, faction, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.<BuildingType, Integer>empty().plus(BuildingType.FIRST, 1), HashTreePMap.empty(),
                 TreePVector.from(combatCardDrawPile), HashTreePSet.empty(), HashTreePSet.from(discardPile),
+                HashTreePSet.empty(), HashTreePSet.empty(), false);
+    }
+
+    /**
+     * Same shape as {@link #player}, but with a non-empty {@code hand} and {@code
+     * combatCardDrawPile} — Step 6's card-placement commands (M8.4) need real hand/deck cards to
+     * place.
+     */
+    private static Player player(
+            PlayerId id, Faction faction, PSet<CardId> hand, List<CardId> combatCardDrawPile) {
+        return new Player(
+                id, faction, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                HashTreePMap.<BuildingType, Integer>empty().plus(BuildingType.FIRST, 1), HashTreePMap.empty(),
+                TreePVector.from(combatCardDrawPile), hand, HashTreePSet.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), false);
     }
 
@@ -104,6 +129,27 @@ class BattleDeciderTest {
                 .planet(PLANET, 2)
                 .stack(
                         new Frame.BattleFrame(step, awaiting, ORDER, PLANET, 0, ATTACKER, DEFENDER, skirmishes),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)));
+    }
+
+    /**
+     * Same shape as {@link #battleState}, fixed at {@code BattleStep.PLACE_COMBAT_CARDS} (M8.4,
+     * Step 6), with each side's own hand set to real catalog combat cards — the fixture every
+     * Step 6 command test needs.
+     */
+    private static GameStateBuilder cardPlacementState(
+            Optional<BattleSide> awaiting, PVector<Skirmish> skirmishes,
+            PSet<CardId> attackerHand, PSet<CardId> defenderHand) {
+        return new GameStateBuilder()
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(player(ATTACKER, Faction.OVERMIND, attackerHand, List.of()))
+                .player(player(DEFENDER, Faction.RAYNOR, defenderHand, List.of()))
+                .planet(PLANET, 2)
+                .stack(
+                        new Frame.BattleFrame(
+                                BattleStep.PLACE_COMBAT_CARDS, awaiting, ORDER, PLANET, 0, ATTACKER, DEFENDER,
+                                skirmishes),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)));
     }
 
@@ -578,24 +624,19 @@ class BattleDeciderTest {
      * CBT-BG-050} always leaves at most one side with leftover units (equal front-line counts
      * leave neither side any). Nothing here ever needed to special-case or reject this — the
      * defender's own {@code BattleQuery.supportAssignmentComplete} is trivially true — which is
-     * exactly what "M8 enforces nothing, vacuously satisfied" means in practice. Closes Step 5 and
-     * fires M8.3's own temporary short-circuit (destroying {@code DEFENDER_UNIT}), plus the
-     * deferred order-return/turn-advance tail. The defender keeps a base in the planet's other
-     * area (untouched by the contested-area-only short-circuit) so losing his one unit here doesn't
-     * also trigger {@code RuleId.WIN_BG_080}'s separate Elimination Victory cascade, which this test
-     * isn't about.
+     * exactly what "M8 enforces nothing, vacuously satisfied" means in practice. Since M8.4, this
+     * no longer closes the battle itself — it only advances to {@code BattleStep.PLACE_COMBAT_CARDS}
+     * and awaits the attacker; the short-circuit moved forward once more, to {@code
+     * decideConfirmCardPlacement}'s own defender-confirm branch (see {@link
+     * #confirmCardPlacementByTheDefenderClosesStepSixWithTheTemporaryShortCircuit}).
      */
     @Test
-    void confirmSupportByTheDefenderClosesTheBattleWithTheTemporaryShortCircuit() {
+    void confirmSupportByTheDefenderHandsAwaitingToTheAttackerAndOpensStepSixWithNoTrailingTail() {
         Skirmish supported = new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.singleton(ATTACKER_UNIT_2));
-        OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
         GameState state = battleState(BattleStep.ASSIGN_SUPPORT, Optional.of(BattleSide.DEFENDER), TreePVector.singleton(supported))
                 .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
                 .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
                 .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
-                .base(new BaseId(DEFENDER, 0), PLANET, 1)
-                .order(defenderOrder, PLANET)
-                .order(ORDER, PLANET)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ConfirmSupport(DEFENDER, ORDER));
@@ -604,6 +645,496 @@ class BattleDeciderTest {
         assertEquals(
                 List.of(
                         new Event.BattleStepAdvanced(BattleStep.PLACE_COMBAT_CARDS),
+                        new Event.BattleSideAwaited(ORDER, BattleSide.ATTACKER)),
+                decided.events());
+    }
+
+    // -- CBT-BG-120/BTL-BG-070: Command.PlaceStandardCard --
+
+    @Test
+    void placeStandardCardAcceptsAValidHandCard() {
+        GameState state = cardPlacementState(
+                        Optional.of(BattleSide.ATTACKER), TreePVector.singleton(new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT)),
+                        HashTreePSet.singleton(ZERG_STANDARD_1), HashTreePSet.empty())
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.PlaceStandardCard(ATTACKER, ORDER, 0, ZERG_STANDARD_1));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.StandardCardPlaced(ORDER, ATTACKER, BattleSide.ATTACKER, 0, ZERG_STANDARD_1)),
+                decided.events());
+    }
+
+    @Test
+    void placeStandardCardRefusesWhenSubmittedByTheNonAwaitedSide() {
+        GameState state = cardPlacementState(
+                        Optional.of(BattleSide.ATTACKER), TreePVector.singleton(new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT)),
+                        HashTreePSet.empty(), HashTreePSet.singleton(TERRAN_STANDARD_1))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.PlaceStandardCard(DEFENDER, ORDER, 0, TERRAN_STANDARD_1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NotYourTurn(ATTACKER, DEFENDER, RuleId.BTL_BG_070), refused.rejection());
+    }
+
+    @Test
+    void placeStandardCardRefusesOutsideStepSix() {
+        GameState state = battleState(
+                        BattleStep.ASSIGN_SUPPORT, Optional.of(BattleSide.ATTACKER),
+                        TreePVector.singleton(new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT)))
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.PlaceStandardCard(ATTACKER, ORDER, 0, ZERG_STANDARD_1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.WrongBattleStep(BattleStep.ASSIGN_SUPPORT, RuleId.BTL_BG_070), refused.rejection());
+    }
+
+    @Test
+    void placeStandardCardRefusesACardNotInHand() {
+        GameState state = cardPlacementState(
+                        Optional.of(BattleSide.ATTACKER), TreePVector.singleton(new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT)),
+                        HashTreePSet.empty(), HashTreePSet.empty())
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.PlaceStandardCard(ATTACKER, ORDER, 0, ZERG_STANDARD_1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.CardNotInHand(ZERG_STANDARD_1, RuleId.BTL_BG_070), refused.rejection());
+    }
+
+    @Test
+    void placeStandardCardRefusesANonStandardCard() {
+        GameState state = cardPlacementState(
+                        Optional.of(BattleSide.ATTACKER), TreePVector.singleton(new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT)),
+                        HashTreePSet.singleton(ZERG_REINFORCEMENT_1), HashTreePSet.empty())
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.PlaceStandardCard(ATTACKER, ORDER, 0, ZERG_REINFORCEMENT_1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.CardNotStandardCard(ZERG_REINFORCEMENT_1, RuleId.CBT_BG_120), refused.rejection());
+    }
+
+    @Test
+    void placeStandardCardRefusesASkirmishThatAlreadyHasAStandardCard() {
+        Skirmish alreadyPlaced = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                Skirmish.CardPlacement.empty());
+        GameState state = cardPlacementState(
+                        Optional.of(BattleSide.ATTACKER), TreePVector.singleton(alreadyPlaced),
+                        HashTreePSet.singleton(ZERG_STANDARD_2), HashTreePSet.empty())
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.PlaceStandardCard(ATTACKER, ORDER, 0, ZERG_STANDARD_2));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.SkirmishAlreadyHasStandardCard(0, RuleId.CBT_BG_120), refused.rejection());
+    }
+
+    @Test
+    void placeStandardCardRefusesAnOutOfRangeSkirmishIndex() {
+        GameState state = cardPlacementState(
+                        Optional.of(BattleSide.ATTACKER), TreePVector.empty(),
+                        HashTreePSet.singleton(ZERG_STANDARD_1), HashTreePSet.empty())
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.PlaceStandardCard(ATTACKER, ORDER, 0, ZERG_STANDARD_1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.SkirmishIndexOutOfRange(0, RuleId.CBT_BG_120), refused.rejection());
+    }
+
+    // -- CBT-BG-130/BTL-BG-080: Command.PlaceReinforcementCard --
+
+    @Test
+    void placeReinforcementCardAcceptsAValidHandCardAlongsideAHandPlacedStandard() {
+        Skirmish standardPlaced = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                Skirmish.CardPlacement.empty());
+        GameState state = cardPlacementState(
+                        Optional.of(BattleSide.ATTACKER), TreePVector.singleton(standardPlaced),
+                        HashTreePSet.singleton(ZERG_REINFORCEMENT_1), HashTreePSet.empty())
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.PlaceReinforcementCard(ATTACKER, ORDER, 0, ZERG_REINFORCEMENT_1));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.ReinforcementCardPlaced(ORDER, ATTACKER, BattleSide.ATTACKER, 0, ZERG_REINFORCEMENT_1)),
+                decided.events());
+    }
+
+    @Test
+    void placeReinforcementCardRefusesACardNotInHand() {
+        Skirmish standardPlaced = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                Skirmish.CardPlacement.empty());
+        GameState state = cardPlacementState(
+                        Optional.of(BattleSide.ATTACKER), TreePVector.singleton(standardPlaced),
+                        HashTreePSet.empty(), HashTreePSet.empty())
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.PlaceReinforcementCard(ATTACKER, ORDER, 0, ZERG_REINFORCEMENT_1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.CardNotInHand(ZERG_REINFORCEMENT_1, RuleId.BTL_BG_070), refused.rejection());
+    }
+
+    @Test
+    void placeReinforcementCardRefusesANonReinforcementCard() {
+        Skirmish standardPlaced = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                Skirmish.CardPlacement.empty());
+        GameState state = cardPlacementState(
+                        Optional.of(BattleSide.ATTACKER), TreePVector.singleton(standardPlaced),
+                        HashTreePSet.singleton(ZERG_STANDARD_2), HashTreePSet.empty())
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.PlaceReinforcementCard(ATTACKER, ORDER, 0, ZERG_STANDARD_2));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.CardNotReinforcementCard(ZERG_STANDARD_2, RuleId.CBT_BG_130), refused.rejection());
+    }
+
+    @Test
+    void placeReinforcementCardRefusesWhenTheSkirmishHasNoStandardCardYet() {
+        GameState state = cardPlacementState(
+                        Optional.of(BattleSide.ATTACKER), TreePVector.singleton(new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT)),
+                        HashTreePSet.singleton(ZERG_REINFORCEMENT_1), HashTreePSet.empty())
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.PlaceReinforcementCard(ATTACKER, ORDER, 0, ZERG_REINFORCEMENT_1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.SkirmishStandardCardMissing(0, RuleId.CBT_BG_130), refused.rejection());
+    }
+
+    @Test
+    void placeReinforcementCardRefusesWhenTheStandardCardWasPlayedFromTheDeck() {
+        Skirmish deckPlaced = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), true),
+                Skirmish.CardPlacement.empty());
+        GameState state = cardPlacementState(
+                        Optional.of(BattleSide.ATTACKER), TreePVector.singleton(deckPlaced),
+                        HashTreePSet.singleton(ZERG_REINFORCEMENT_1), HashTreePSet.empty())
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.PlaceReinforcementCard(ATTACKER, ORDER, 0, ZERG_REINFORCEMENT_1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.SkirmishStandardCardFromDeck(0, RuleId.BTL_BG_080), refused.rejection());
+    }
+
+    @Test
+    void placeReinforcementCardRefusesWhenTheSkirmishAlreadyHasAReinforcement() {
+        Skirmish bothPlaced = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.of(ZERG_REINFORCEMENT_1), false),
+                Skirmish.CardPlacement.empty());
+        GameState state = cardPlacementState(
+                        Optional.of(BattleSide.ATTACKER), TreePVector.singleton(bothPlaced),
+                        HashTreePSet.singleton(ZERG_REINFORCEMENT_2), HashTreePSet.empty())
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.PlaceReinforcementCard(ATTACKER, ORDER, 0, ZERG_REINFORCEMENT_2));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.SkirmishAlreadyHasReinforcementCard(0, RuleId.CBT_BG_130), refused.rejection());
+    }
+
+    // -- BTL-BG-080/BTL-BG-120: Command.PlaceCombatCardFromDeck --
+
+    @Test
+    void placeCombatCardFromDeckPlaysTheTopStandardCard() {
+        GameState state = cardPlacementState(
+                        Optional.of(BattleSide.ATTACKER), TreePVector.singleton(new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT)),
+                        HashTreePSet.empty(), HashTreePSet.empty())
+                .player(player(ATTACKER, Faction.OVERMIND, HashTreePSet.empty(), List.of(ZERG_STANDARD_1, ZERG_STANDARD_2)))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PlaceCombatCardFromDeck(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.CombatCardPlacedFromDeck placed =
+                assertInstanceOf(Event.CombatCardPlacedFromDeck.class, decided.events().get(0));
+        assertEquals(ATTACKER, placed.player());
+        assertEquals(BattleSide.ATTACKER, placed.side());
+        assertEquals(0, placed.skirmishIndex());
+        assertEquals(ZERG_STANDARD_1, placed.standardCard());
+        assertEquals(List.of(ZERG_STANDARD_2), placed.combatCardDrawPile());
+        assertEquals(HashTreePSet.empty(), placed.discardPile());
+        assertEquals(state.rng(), placed.rng(), "no reshuffle needed, so rng is unchanged");
+    }
+
+    @Test
+    void placeCombatCardFromDeckRefusesASkirmishThatAlreadyHasAStandardCard() {
+        Skirmish alreadyPlaced = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), true),
+                Skirmish.CardPlacement.empty());
+        GameState state = cardPlacementState(
+                        Optional.of(BattleSide.ATTACKER), TreePVector.singleton(alreadyPlaced),
+                        HashTreePSet.empty(), HashTreePSet.empty())
+                .player(player(ATTACKER, Faction.OVERMIND, HashTreePSet.empty(), List.of(ZERG_STANDARD_2)))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PlaceCombatCardFromDeck(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.SkirmishAlreadyHasStandardCard(0, RuleId.BTL_BG_080), refused.rejection());
+    }
+
+    @Test
+    void placeCombatCardFromDeckRefusesAnOutOfRangeSkirmishIndex() {
+        GameState state = cardPlacementState(
+                        Optional.of(BattleSide.ATTACKER), TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty())
+                .player(player(ATTACKER, Faction.OVERMIND, HashTreePSet.empty(), List.of(ZERG_STANDARD_1)))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PlaceCombatCardFromDeck(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.SkirmishIndexOutOfRange(0, RuleId.BTL_BG_080), refused.rejection());
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_120}: the deck's top two cards are both reinforcements, discarded in a
+     * row until the third, a standard card, is drawn — the singleton cascade, folded into one
+     * event with no per-iteration event of its own.
+     */
+    @Test
+    void placeCombatCardFromDeckCascadesPastReinforcementsUntilAStandardCardIsDrawn() {
+        GameState state = cardPlacementState(
+                        Optional.of(BattleSide.ATTACKER), TreePVector.singleton(new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT)),
+                        HashTreePSet.empty(), HashTreePSet.empty())
+                .player(player(
+                        ATTACKER, Faction.OVERMIND, HashTreePSet.empty(),
+                        List.of(ZERG_REINFORCEMENT_1, ZERG_REINFORCEMENT_2, ZERG_STANDARD_1)))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PlaceCombatCardFromDeck(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.CombatCardPlacedFromDeck placed =
+                assertInstanceOf(Event.CombatCardPlacedFromDeck.class, decided.events().get(0));
+        assertEquals(ZERG_STANDARD_1, placed.standardCard());
+        assertEquals(List.of(), placed.combatCardDrawPile());
+        assertEquals(HashTreePSet.from(List.of(ZERG_REINFORCEMENT_1, ZERG_REINFORCEMENT_2)), placed.discardPile());
+    }
+
+    /**
+     * {@code RuleId.RCH_BG_080} combined with {@code RuleId.BTL_BG_120}: the cascade's own draw
+     * pile runs out mid-cascade (after discarding one reinforcement), so the discard pile — which
+     * by then already holds that reinforcement — is reshuffled into a fresh draw pile and the
+     * cascade continues from there.
+     */
+    @Test
+    void placeCombatCardFromDeckReshufflesWhenThePileRunsOutMidCascade() {
+        GameState state = cardPlacementState(
+                        Optional.of(BattleSide.ATTACKER), TreePVector.singleton(new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT)),
+                        HashTreePSet.empty(), HashTreePSet.empty())
+                .player(new Player(
+                        ATTACKER, Faction.OVERMIND, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                        HashTreePMap.<BuildingType, Integer>empty().plus(BuildingType.FIRST, 1), HashTreePMap.empty(),
+                        TreePVector.singleton(ZERG_REINFORCEMENT_1), HashTreePSet.empty(),
+                        HashTreePSet.singleton(ZERG_STANDARD_1), HashTreePSet.empty(), HashTreePSet.empty(), false))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PlaceCombatCardFromDeck(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.CombatCardPlacedFromDeck placed =
+                assertInstanceOf(Event.CombatCardPlacedFromDeck.class, decided.events().get(0));
+        assertEquals(ZERG_STANDARD_1, placed.standardCard(), "the only standard card available is eventually drawn");
+        Set<CardId> accounted = new HashSet<>(placed.combatCardDrawPile());
+        accounted.addAll(placed.discardPile());
+        assertEquals(
+                Set.of(ZERG_REINFORCEMENT_1), accounted,
+                "the reinforcement discarded along the way is accounted for, wherever the reshuffle left it");
+        assertNotEquals(state.rng(), placed.rng(), "the reshuffle consumed randomness");
+    }
+
+    // -- BTL-BG-070: Command.UnplaceCombatCard --
+
+    @Test
+    void unplaceCombatCardReturnsAHandPlacedStandardCard() {
+        Skirmish standardPlaced = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                Skirmish.CardPlacement.empty());
+        GameState state = cardPlacementState(
+                        Optional.of(BattleSide.ATTACKER), TreePVector.singleton(standardPlaced),
+                        HashTreePSet.empty(), HashTreePSet.empty())
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG,
+                new Command.UnplaceCombatCard(ATTACKER, ORDER, 0, CombatCardSlot.STANDARD));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.CombatCardUnplaced(
+                        ORDER, ATTACKER, BattleSide.ATTACKER, 0, CombatCardSlot.STANDARD, ZERG_STANDARD_1)),
+                decided.events());
+    }
+
+    @Test
+    void unplaceCombatCardReturnsAHandPlacedReinforcementCard() {
+        Skirmish bothPlaced = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.of(ZERG_REINFORCEMENT_1), false),
+                Skirmish.CardPlacement.empty());
+        GameState state = cardPlacementState(
+                        Optional.of(BattleSide.ATTACKER), TreePVector.singleton(bothPlaced),
+                        HashTreePSet.empty(), HashTreePSet.empty())
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG,
+                new Command.UnplaceCombatCard(ATTACKER, ORDER, 0, CombatCardSlot.REINFORCEMENT));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.CombatCardUnplaced(
+                        ORDER, ATTACKER, BattleSide.ATTACKER, 0, CombatCardSlot.REINFORCEMENT,
+                        ZERG_REINFORCEMENT_1)),
+                decided.events());
+    }
+
+    @Test
+    void unplaceCombatCardRefusesAnEmptySlot() {
+        GameState state = cardPlacementState(
+                        Optional.of(BattleSide.ATTACKER), TreePVector.singleton(new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT)),
+                        HashTreePSet.empty(), HashTreePSet.empty())
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG,
+                new Command.UnplaceCombatCard(ATTACKER, ORDER, 0, CombatCardSlot.STANDARD));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.CombatCardSlotEmpty(0, CombatCardSlot.STANDARD, RuleId.BTL_BG_070),
+                refused.rejection());
+    }
+
+    @Test
+    void unplaceCombatCardRefusesADeckPlayedStandardCard() {
+        Skirmish deckPlaced = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), true),
+                Skirmish.CardPlacement.empty());
+        GameState state = cardPlacementState(
+                        Optional.of(BattleSide.ATTACKER), TreePVector.singleton(deckPlaced),
+                        HashTreePSet.empty(), HashTreePSet.empty())
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG,
+                new Command.UnplaceCombatCard(ATTACKER, ORDER, 0, CombatCardSlot.STANDARD));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.CannotUnplaceCardPlayedFromDeck(0, RuleId.BTL_BG_080), refused.rejection());
+    }
+
+    // -- BTL-BG-070/CBT-BG-120: Command.ConfirmCardPlacement --
+
+    @Test
+    void confirmCardPlacementByTheAttackerWithACompletePlacementHandsAwaitingToTheDefender() {
+        Skirmish standardPlaced = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                Skirmish.CardPlacement.empty());
+        GameState state = cardPlacementState(
+                        Optional.of(BattleSide.ATTACKER), TreePVector.singleton(standardPlaced),
+                        HashTreePSet.empty(), HashTreePSet.empty())
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ConfirmCardPlacement(ATTACKER, ORDER));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(List.of(new Event.BattleSideAwaited(ORDER, BattleSide.DEFENDER)), decided.events());
+    }
+
+    @Test
+    void confirmCardPlacementRefusesAnIncompletePlacement() {
+        GameState state = cardPlacementState(
+                        Optional.of(BattleSide.ATTACKER), TreePVector.singleton(new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT)),
+                        HashTreePSet.empty(), HashTreePSet.empty())
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ConfirmCardPlacement(ATTACKER, ORDER));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.CardPlacementIncomplete(RuleId.CBT_BG_120), refused.rejection());
+    }
+
+    @Test
+    void confirmCardPlacementRefusesTheSideNotCurrentlyAwaited() {
+        GameState state = cardPlacementState(
+                        Optional.of(BattleSide.ATTACKER), TreePVector.singleton(new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT)),
+                        HashTreePSet.empty(), HashTreePSet.empty())
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ConfirmCardPlacement(DEFENDER, ORDER));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NotYourTurn(ATTACKER, DEFENDER, RuleId.BTL_BG_070), refused.rejection());
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_070}/{@code RuleId.CBT_BG_120}: the defender's own confirmation, right
+     * after the attacker's, closes Step 6 and fires the temporary short-circuit — moved forward
+     * once more from {@code decideConfirmSupport} (M8.3) to here (M8.4). The defender keeps a base
+     * in the planet's other area so losing his one unit here doesn't also trigger {@code
+     * RuleId.WIN_BG_080}'s separate Elimination Victory cascade, which this test isn't about.
+     */
+    @Test
+    void confirmCardPlacementByTheDefenderClosesStepSixWithTheTemporaryShortCircuit() {
+        Skirmish bothPlaced = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
+        GameState state = cardPlacementState(
+                        Optional.of(BattleSide.DEFENDER), TreePVector.singleton(bothPlaced),
+                        HashTreePSet.empty(), HashTreePSet.empty())
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .base(new BaseId(DEFENDER, 0), PLANET, 1)
+                .order(defenderOrder, PLANET)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ConfirmCardPlacement(DEFENDER, ORDER));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.BattleStepAdvanced(BattleStep.RESOLVE_SKIRMISHES),
                         new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT),
                         new Event.BattleShortCircuited(PLANET, 0, ATTACKER, DEFENDER),
                         new Event.OrderReturned(ORDER, PLANET),

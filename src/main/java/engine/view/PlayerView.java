@@ -3,14 +3,18 @@ package engine.view;
 import engine.state.EventCard;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
+import engine.state.Flow;
+import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.OrderId;
 import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.Rng;
+import engine.state.Skirmish;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import org.pcollections.HashTreePMap;
 import org.pcollections.HashTreePSet;
 import org.pcollections.PMap;
@@ -84,6 +88,7 @@ public record PlayerView(
         GameState working = withoutOrders(state);
         working = withoutHiddenEventCards(working, player);
         working = withoutHiddenCards(working, player);
+        working = withoutHiddenBattleCards(working, player);
         working = withoutRngAndDeckOrder(working);
         return new PlayerView(
                 player,
@@ -211,6 +216,60 @@ public record PlayerView(
                 state.resourceCards(),
                 state.eventCards(),
                 state.eventDeck());
+    }
+
+    /**
+     * {@code CBT-BG-120}/{@code BTL-BG-070} (M8.4): if the flow stack's top frame is an open {@code
+     * Frame.BattleFrame}, blanks every skirmish's own {@code Skirmish.CardPlacement} standard/
+     * reinforcement card identity to empty for the side {@code viewer} does not control — the same
+     * "owner sees his own placed card in full, everyone else sees only that a face-down card sits
+     * there" redaction {@link EventRedactor} gives {@code Event.StandardCardPlaced} and its
+     * siblings, applied here to the bootstrap/reconnect channel instead of the steady-state event
+     * stream (the same pairing M6.8's hand-redaction fix established for {@code Player.hand}).
+     * {@code standardFromDeck} is not blanked — whether a skirmish's standard came from the deck is
+     * a physically observable fact (the deck's own count drops), not a hidden one. A no-op outside
+     * an open {@code Frame.BattleFrame}.
+     */
+    private static GameState withoutHiddenBattleCards(GameState state, PlayerId viewer) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.BattleFrame battleFrame)) {
+            return state;
+        }
+        PVector<Skirmish> redacted = TreePVector.empty();
+        for (Skirmish skirmish : battleFrame.skirmishes()) {
+            Skirmish.CardPlacement attackerCards = viewer.equals(battleFrame.attacker())
+                    ? skirmish.attackerCards() : blanked(skirmish.attackerCards());
+            Skirmish.CardPlacement defenderCards = viewer.equals(battleFrame.defender())
+                    ? skirmish.defenderCards() : blanked(skirmish.defenderCards());
+            redacted = redacted.plus(new Skirmish(
+                    skirmish.attackerUnit(), skirmish.defenderUnit(), skirmish.supportingUnits(), attackerCards,
+                    defenderCards));
+        }
+        Frame.BattleFrame redactedFrame = new Frame.BattleFrame(
+                battleFrame.step(), battleFrame.awaiting(), battleFrame.order(), battleFrame.planet(),
+                battleFrame.areaIndex(), battleFrame.attacker(), battleFrame.defender(), redacted);
+        PVector<Frame> newStack = stack.with(0, redactedFrame);
+        Flow flow = state.flow();
+        return new GameState(
+                new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack),
+                state.rng(),
+                state.ruleset(),
+                state.players(),
+                state.planets(),
+                state.routes(),
+                state.units(),
+                state.orders(),
+                state.orderStacks(),
+                state.bases(),
+                state.transports(),
+                state.resourceCards(),
+                state.eventCards(),
+                state.eventDeck());
+    }
+
+    /** {@code skirmish.cardsOf(side)} with its card identities blanked, {@code standardFromDeck} kept (see {@link #withoutHiddenBattleCards}). */
+    private static Skirmish.CardPlacement blanked(Skirmish.CardPlacement placement) {
+        return new Skirmish.CardPlacement(Optional.empty(), Optional.empty(), placement.standardFromDeck());
     }
 
     /**

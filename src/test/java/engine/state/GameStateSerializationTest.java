@@ -1,6 +1,7 @@
 package engine.state;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -155,6 +156,49 @@ class GameStateSerializationTest {
         Frame.BattleFrame frame = (Frame.BattleFrame) restored.flow().stack().get(0);
         assertEquals(java.util.Optional.of(BattleSide.DEFENDER), frame.awaiting());
         assertEquals(HashTreePSet.singleton(supportingUnit), frame.skirmishes().get(0).supportingUnits());
+    }
+
+    /**
+     * {@code Skirmish.CardPlacement} (M8.4): a populated Step 6 card placement — both a hand-placed
+     * standard/reinforcement pair on one side and a deck-played standard (marked {@code
+     * standardFromDeck}) on the other — round-trips too, exercising every field {@link
+     * #battleFrameAtStepFiveWithASupportAssignmentRoundTripsThroughSerialization} leaves untouched.
+     */
+    @Test
+    void battleFrameAtStepSixWithACardPlacementRoundTripsThroughSerialization() {
+        UnitId attackerUnit = new UnitId(new UnitDefId("zerg_zergling"), 0);
+        UnitId defenderUnit = new UnitId(new UnitDefId("terran_marine"), 0);
+        PlayerId attacker = new PlayerId("attacker");
+        PlayerId defender = new PlayerId("defender");
+        OrderId order = new OrderId(attacker, OrderType.MOBILIZE, false, 0);
+        CardId standardCard = new CardId(301);
+        CardId reinforcementCard = new CardId(302);
+        CardId deckStandardCard = new CardId(303);
+        Skirmish skirmish = new Skirmish(
+                attackerUnit, defenderUnit, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(
+                        java.util.Optional.of(standardCard), java.util.Optional.of(reinforcementCard), false),
+                new Skirmish.CardPlacement(java.util.Optional.of(deckStandardCard), java.util.Optional.empty(), true));
+        GameState original = new GameStateBuilder()
+                .firstPlayer(attacker)
+                .turnOrder(attacker, defender)
+                .planet(new PlanetId("abaddon"), 2)
+                .stack(new Frame.BattleFrame(
+                        BattleStep.PLACE_COMBAT_CARDS, java.util.Optional.of(BattleSide.DEFENDER), order,
+                        new PlanetId("abaddon"), 0, attacker, defender, TreePVector.singleton(skirmish)))
+                .build();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        Frame.BattleFrame frame = (Frame.BattleFrame) restored.flow().stack().get(0);
+        Skirmish restoredSkirmish = frame.skirmishes().get(0);
+        assertEquals(java.util.Optional.of(standardCard), restoredSkirmish.attackerCards().standard());
+        assertEquals(java.util.Optional.of(reinforcementCard), restoredSkirmish.attackerCards().reinforcement());
+        assertFalse(restoredSkirmish.attackerCards().standardFromDeck());
+        assertEquals(java.util.Optional.of(deckStandardCard), restoredSkirmish.defenderCards().standard());
+        assertTrue(restoredSkirmish.defenderCards().standardFromDeck());
     }
 
     /** {@code Frame.SetupFrame.pendingBaseDecision} (M6.5): a present {@code Optional} round-trips too. */

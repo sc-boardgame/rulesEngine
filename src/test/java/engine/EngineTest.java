@@ -21,6 +21,7 @@ import engine.state.BattleSide;
 import engine.state.BattleStep;
 import engine.state.BuildStep;
 import engine.state.CardId;
+import engine.state.CombatCardSlot;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
 import engine.state.Frame;
@@ -495,17 +496,91 @@ class EngineTest {
     }
 
     /**
+     * {@code RuleId.CBT_BG_120}/{@code RuleId.BTL_BG_070}/{@code RuleId.BTL_BG_080} (M8.4, Step 6):
+     * with the attacker awaited first, {@code Command.PlaceStandardCard} (from hand) and {@code
+     * Command.PlaceCombatCardFromDeck} are offered only to Kerrigan, and {@code
+     * Command.ConfirmCardPlacement} is withheld until his own skirmish holds a standard card;
+     * Raynor, not yet awaited, is offered neither. Placing from hand replaces the hand-placement
+     * offers with {@code Command.UnplaceCombatCard} and unlocks {@code Command.ConfirmCardPlacement};
+     * confirming through the real facade hands {@code awaiting} to Raynor, who is then offered his
+     * own hand/deck placement commands in turn.
+     */
+    @Test
+    void legalCommandsOffersCardPlacementCommandsGatedByTheAwaitedSideDuringStepSix() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0);
+        UnitId zergling0 = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+        CardId kerriganStandard = CatalogFixtures.m1Stub().factionCardPool().get(Faction.OVERMIND).get(0);
+        CardId kerriganStandardInDeck = CatalogFixtures.m1Stub().factionCardPool().get(Faction.OVERMIND).get(1);
+        CardId raynorStandard = CatalogFixtures.m1Stub().factionCardPool().get(Faction.RAYNOR).get(0);
+        CardId raynorStandardInDeck = CatalogFixtures.m1Stub().factionCardPool().get(Faction.RAYNOR).get(1);
+        Player kerriganPlayer = new Player(
+                GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.singleton(kerriganStandardInDeck), HashTreePSet.singleton(kerriganStandard),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false);
+        Player raynorPlayer = new Player(
+                GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.singleton(raynorStandardInDeck), HashTreePSet.singleton(raynorStandard),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .player(kerriganPlayer)
+                .player(raynorPlayer)
+                .planet(GameStateFixtures.PRIDEWATER, 2)
+                .unit(zergling0, GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .unit(marine, GameStateFixtures.RAYNOR, GameStateFixtures.PRIDEWATER, 0)
+                .stack(
+                        new Frame.BattleFrame(
+                                BattleStep.PLACE_COMBAT_CARDS, Optional.of(BattleSide.ATTACKER), order,
+                                GameStateFixtures.PRIDEWATER, 0, GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR,
+                                TreePVector.singleton(new Skirmish(zergling0, marine))),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.PRIDEWATER)
+                .build();
+
+        List<Command> kerriganOffered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+        assertTrue(kerriganOffered.contains(new Command.PlaceStandardCard(GameStateFixtures.KERRIGAN, order, 0, kerriganStandard)));
+        assertTrue(kerriganOffered.contains(new Command.PlaceCombatCardFromDeck(GameStateFixtures.KERRIGAN, order, 0)));
+        assertFalse(kerriganOffered.contains(new Command.ConfirmCardPlacement(GameStateFixtures.KERRIGAN, order)),
+                "no standard card placed yet: " + kerriganOffered);
+        List<Command> raynorOffered = engine.legalCommands(state, GameStateFixtures.RAYNOR);
+        assertTrue(raynorOffered.isEmpty(), "Raynor isn't awaited yet: " + raynorOffered);
+
+        GameState afterPlace = reduced(engine.reduce(
+                state, new Command.PlaceStandardCard(GameStateFixtures.KERRIGAN, order, 0, kerriganStandard)));
+        List<Command> afterPlaceOffered = engine.legalCommands(afterPlace, GameStateFixtures.KERRIGAN);
+        assertTrue(afterPlaceOffered.stream().noneMatch(command -> command instanceof Command.PlaceStandardCard
+                        || command instanceof Command.PlaceCombatCardFromDeck),
+                "the skirmish's only slot already holds a standard card: " + afterPlaceOffered);
+        assertTrue(afterPlaceOffered.contains(
+                new Command.UnplaceCombatCard(GameStateFixtures.KERRIGAN, order, 0, CombatCardSlot.STANDARD)));
+        assertTrue(afterPlaceOffered.contains(new Command.ConfirmCardPlacement(GameStateFixtures.KERRIGAN, order)));
+
+        GameState afterConfirm = reduced(engine.reduce(
+                afterPlace, new Command.ConfirmCardPlacement(GameStateFixtures.KERRIGAN, order)));
+        List<Command> kerriganAfterConfirm = engine.legalCommands(afterConfirm, GameStateFixtures.KERRIGAN);
+        assertTrue(kerriganAfterConfirm.isEmpty(), "Kerrigan already confirmed: " + kerriganAfterConfirm);
+        List<Command> raynorAfterConfirm = engine.legalCommands(afterConfirm, GameStateFixtures.RAYNOR);
+        assertTrue(raynorAfterConfirm.contains(new Command.PlaceStandardCard(GameStateFixtures.RAYNOR, order, 0, raynorStandard)));
+        assertTrue(raynorAfterConfirm.contains(new Command.PlaceCombatCardFromDeck(GameStateFixtures.RAYNOR, order, 0)));
+    }
+
+    /**
      * {@code RuleId.MOB_BG_010}/{@code MOB_BG_060}/{@code BTL_BG_020}/{@code BTL_BG_040}/{@code
-     * CBT_BG_040}/{@code CBT_BG_050}/{@code BTL_BG_060}/{@code CBT_BG_070}, M8.3's sub-milestone
-     * (docs/plans/m8-combat-core-plan.md): a golden replay through the {@link Engine} facade —
-     * moving into an enemy area, closing Move Units (which now only opens the battle through Step
-     * 4 rather than resolving it outright, since M8.3 leaves {@code Frame.BattleFrame} genuinely
-     * open across separate commands), pairing the one skirmish there is, confirming the
-     * arrangement, and both sides confirming their (empty) support assignment — folds
-     * deterministically to a final state with the defender's unit gone and the attacker's own
-     * survivor relocated, via M8.3's own temporary short-circuit (moved forward from immediately
-     * after Step 3 to immediately after Step 5). Raynor keeps a base on Tarsonis so this stays a
-     * plain battle-init replay, not also {@code RuleId.WIN_BG_080}'s Elimination Victory cascade.
+     * CBT_BG_040}/{@code CBT_BG_050}/{@code BTL_BG_060}/{@code CBT_BG_070}/{@code CBT_BG_120}/
+     * {@code BTL_BG_070}, M8.3–M8.4's sub-milestones (docs/plans/m8-combat-core-plan.md): a golden
+     * replay through the {@link Engine} facade — moving into an enemy area, closing Move Units
+     * (which now only opens the battle through Step 4 rather than resolving it outright), pairing
+     * the one skirmish there is, confirming the arrangement, both sides confirming their (empty)
+     * support assignment, and each side placing and confirming its own single standard card (M8.4)
+     * — folds deterministically to a final state with the defender's unit gone and the attacker's
+     * own survivor relocated, via the temporary short-circuit (moved forward once more, from
+     * immediately after Step 5 to immediately after Step 6). Raynor keeps a base on Tarsonis so
+     * this stays a plain battle-init replay, not also {@code RuleId.WIN_BG_080}'s Elimination
+     * Victory cascade.
      */
     @Test
     void aMobilizeOrderThatEntersAnEnemyAreaResolvesTheBattleInitSequenceThroughTheEngineFacade() {
@@ -513,17 +588,19 @@ class EngineTest {
         OrderId raynorOrder = new OrderId(GameStateFixtures.RAYNOR, OrderType.MOBILIZE, false, 0);
         UnitId zergling = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
         UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+        CardId kerriganStandard = CatalogFixtures.m1Stub().factionCardPool().get(Faction.OVERMIND).get(0);
+        CardId raynorStandard = CatalogFixtures.m1Stub().factionCardPool().get(Faction.RAYNOR).get(0);
         Player kerriganPlayer = new Player(
                 GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.from(List.of(new CardId(1001), new CardId(1002), new CardId(1003))),
-                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.singleton(kerriganStandard), HashTreePSet.empty(), HashTreePSet.empty(),
                 HashTreePSet.empty(), false);
         Player raynorPlayer = new Player(
                 GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.from(List.of(new CardId(2001))),
-                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.singleton(raynorStandard), HashTreePSet.empty(), HashTreePSet.empty(),
                 HashTreePSet.empty(), false);
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
@@ -557,13 +634,26 @@ class EngineTest {
                 afterArrangement, new Command.ConfirmSupport(GameStateFixtures.KERRIGAN, kerriganOrder)));
         GameState afterDefenderSupport = reduced(engine.reduce(
                 afterAttackerSupport, new Command.ConfirmSupport(GameStateFixtures.RAYNOR, kerriganOrder)));
+        assertInstanceOf(Frame.BattleFrame.class, afterDefenderSupport.flow().stack().get(0),
+                "the battle stays open at Step 6 rather than resolving outright (M8.4)");
+
+        GameState afterAttackerCard = reduced(engine.reduce(
+                afterDefenderSupport,
+                new Command.PlaceStandardCard(GameStateFixtures.KERRIGAN, kerriganOrder, 0, kerriganStandard)));
+        GameState afterAttackerCardConfirm = reduced(engine.reduce(
+                afterAttackerCard, new Command.ConfirmCardPlacement(GameStateFixtures.KERRIGAN, kerriganOrder)));
+        GameState afterDefenderCard = reduced(engine.reduce(
+                afterAttackerCardConfirm,
+                new Command.PlaceStandardCard(GameStateFixtures.RAYNOR, kerriganOrder, 0, raynorStandard)));
+        GameState afterDefenderCardConfirm = reduced(engine.reduce(
+                afterDefenderCard, new Command.ConfirmCardPlacement(GameStateFixtures.RAYNOR, kerriganOrder)));
 
         assertFalse(
-                afterDefenderSupport.units().containsKey(marine),
-                "Raynor's marine is destroyed by M8.3's placeholder outcome");
-        assertEquals(1, afterDefenderSupport.units().get(zergling).areaIndex());
+                afterDefenderCardConfirm.units().containsKey(marine),
+                "Raynor's marine is destroyed by the temporary placeholder outcome");
+        assertEquals(1, afterDefenderCardConfirm.units().get(zergling).areaIndex());
         Frame.ExecutionFrame executionFrame =
-                assertInstanceOf(Frame.ExecutionFrame.class, afterDefenderSupport.flow().stack().get(0));
+                assertInstanceOf(Frame.ExecutionFrame.class, afterDefenderCardConfirm.flow().stack().get(0));
         assertEquals(GameStateFixtures.RAYNOR, executionFrame.current());
     }
 
@@ -597,17 +687,19 @@ class EngineTest {
         UnitId zerglingAttacker = new UnitId(CatalogFixtures.ZERG_ZERGLING, 1);
         UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
         UnitId zealot = new UnitId(CatalogFixtures.PROTOSS_ZEALOT, 0);
+        CardId kerriganStandard = CatalogFixtures.m1Stub().factionCardPool().get(Faction.OVERMIND).get(0);
+        CardId raynorStandard = CatalogFixtures.m1Stub().factionCardPool().get(Faction.RAYNOR).get(0);
         Player kerriganPlayer = new Player(
                 kerrigan, GameStateFixtures.factionOf(kerrigan), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.from(List.of(new CardId(1001), new CardId(1002), new CardId(1003))),
-                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.singleton(kerriganStandard), HashTreePSet.empty(), HashTreePSet.empty(),
                 HashTreePSet.empty(), false);
         Player raynorPlayer = new Player(
                 raynor, GameStateFixtures.factionOf(raynor), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.from(List.of(new CardId(2001))),
-                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.singleton(raynorStandard), HashTreePSet.empty(), HashTreePSet.empty(),
                 HashTreePSet.empty(), false);
         Player tassadarPlayer = new Player(
                 tassadar, GameStateFixtures.factionOf(tassadar), 0,
@@ -651,22 +743,36 @@ class EngineTest {
                 afterArrangement, new Command.ConfirmSupport(kerrigan, kerriganOrder)));
         GameState afterDefenderSupport = reduced(engine.reduce(
                 afterAttackerSupport, new Command.ConfirmSupport(raynor, kerriganOrder)));
+        assertInstanceOf(Frame.BattleFrame.class, afterDefenderSupport.flow().stack().get(0),
+                "the battle stays open at Step 6 rather than resolving outright (M8.4)");
+
+        GameState afterAttackerCard = reduced(engine.reduce(
+                afterDefenderSupport, new Command.PlaceStandardCard(kerrigan, kerriganOrder, 0, kerriganStandard)));
+        GameState afterAttackerCardConfirm = reduced(engine.reduce(
+                afterAttackerCard, new Command.ConfirmCardPlacement(kerrigan, kerriganOrder)));
+        GameState afterDefenderCard = reduced(engine.reduce(
+                afterAttackerCardConfirm, new Command.PlaceStandardCard(raynor, kerriganOrder, 0, raynorStandard)));
+        GameState afterDefenderCardConfirm = reduced(engine.reduce(
+                afterDefenderCard, new Command.ConfirmCardPlacement(raynor, kerriganOrder)));
 
         assertFalse(
-                afterDefenderSupport.units().containsKey(marine), "Raynor's marine, the engaged defender, is destroyed");
-        assertEquals(helios, afterDefenderSupport.units().get(zealot).planet(), "Tassadar's zealot is never touched");
-        assertEquals(3, afterDefenderSupport.units().get(zealot).areaIndex());
+                afterDefenderCardConfirm.units().containsKey(marine),
+                "Raynor's marine, the engaged defender, is destroyed");
         assertEquals(
-                0, afterDefenderSupport.units().get(zerglingHome).areaIndex(), "Kerrigan's home-area unit never moved");
-        assertEquals(1, afterDefenderSupport.units().get(zerglingAttacker).areaIndex());
+                helios, afterDefenderCardConfirm.units().get(zealot).planet(), "Tassadar's zealot is never touched");
+        assertEquals(3, afterDefenderCardConfirm.units().get(zealot).areaIndex());
+        assertEquals(
+                0, afterDefenderCardConfirm.units().get(zerglingHome).areaIndex(),
+                "Kerrigan's home-area unit never moved");
+        assertEquals(1, afterDefenderCardConfirm.units().get(zerglingAttacker).areaIndex());
         Frame.ExecutionFrame executionFrame =
-                assertInstanceOf(Frame.ExecutionFrame.class, afterDefenderSupport.flow().stack().get(0));
+                assertInstanceOf(Frame.ExecutionFrame.class, afterDefenderCardConfirm.flow().stack().get(0));
         assertEquals(raynor, executionFrame.current(), "turn order hands off to Raynor next, not Tassadar");
 
-        engine.viewFor(afterDefenderSupport, kerrigan);
-        engine.viewFor(afterDefenderSupport, raynor);
-        engine.viewFor(afterDefenderSupport, tassadar);
-        assertEquals(afterDefenderSupport, roundTrip(afterDefenderSupport));
+        engine.viewFor(afterDefenderCardConfirm, kerrigan);
+        engine.viewFor(afterDefenderCardConfirm, raynor);
+        engine.viewFor(afterDefenderCardConfirm, tassadar);
+        assertEquals(afterDefenderCardConfirm, roundTrip(afterDefenderCardConfirm));
     }
 
     /**
