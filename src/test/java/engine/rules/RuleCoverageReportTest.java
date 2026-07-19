@@ -241,15 +241,40 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * temporary short-circuit moves forward a final time, from immediately after Step 6's defender
  * confirmation to {@code BattleDecider}'s own {@code finalizeSkirmish}, firing only once every
  * skirmish is resolved — still due for wholesale deletion at M8.6, once Steps 8–9's real outcome
- * classification and retreats replace it.
+ * classification and retreats replace it. M8.6 (docs/plans/m8-combat-core-plan.md) gives Steps 8–9
+ * their real content and deletes that short-circuit ({@code Event.BattleShortCircuited}) for good:
+ * {@code RuleId.BTL_BG_250} (Step 9's own outcome-classification/retreat hand-off, folded into
+ * {@code BattleDecider#closeBattle}; Step 8's plain-text {@code BTL-BG-240}, ground/flying splash
+ * damage, stays uncited — M9 scope, the same "skip the step, don't claim the rule" treatment
+ * {@code BTL-BG-030} already gets), the four outcomes {@code RuleId.BTL_BG_260}/{@code
+ * RuleId.BTL_BG_270}/{@code RuleId.BTL_BG_280}/{@code RuleId.BTL_BG_290} ({@code
+ * BattleDecider#classify}, from both sides' own surviving units in the contested area), {@code
+ * RuleId.BTL_BG_300}/{@code RuleId.BTL_BG_310} (retreat itself — a new {@code Command.Retreat},
+ * voluntary destination choice among friendly-or-empty areas reachable same-planet or by a
+ * player's own transport, with a new {@code Frame.BattleFrame.pendingRetreat} cursor genuinely
+ * stored across commands the same way M8.5's {@code pendingResolution} is, and named units beyond
+ * the destination's own remaining capacity force-destroyed instead), and {@code
+ * RuleId.BTL_BG_320}/{@code RuleId.BTL_BG_340} (closing the battle out — popping {@code
+ * Frame.BattleFrame} via a new {@code Event.BattleConcluded}, and a Zerg participant's own
+ * unconditional Healing draw regardless of the outcome). A correctness finding drove the whole
+ * milestone: the deleted short-circuit had bluntly destroyed the defender's base as part of
+ * closing every battle, but real combat never touches bases at all — {@code REGR-BG-020} destroys
+ * an enemy-occupied base at Regrouping Step 1, not during Mobilize's battle itself — so M8.6
+ * genuinely leaves a defender's base standing through a lost battle, corrected in the very
+ * {@code MobilizeDeciderTest} fixture the stub had gotten wrong. A related bug surfaced by the
+ * Healing draw: computing it from {@code state.players()}'s discard pile directly missed the
+ * just-finalized skirmish's own placed cards, since discarding them is still only pending in the
+ * in-flight {@code events} list at that point in the same {@code decide} call, not yet folded into
+ * {@code state} — fixed by threading the pending-discard sets through {@code closeBattle}/{@code
+ * closeBattleFinal}/{@code maybeHealingDraw} explicitly rather than reading them back from state.
  */
 class RuleCoverageReportTest {
 
     /**
      * Exactly what M3 + M4.1 + M4.2 + M4.3 + M4.4 + M4.5 + M4.6 + M4.7 + M5.1 + M5.2 + M5.3 + M5.4
      * + M5.5 + M5.6 + M5.7 + M6.3 + M6.4 + M6.5 + M6.6 + M6.7 + M6.8 + M6.9 + M7.1 + M7.2 + M7.3 +
-     * the post-M7 Liftoff standalone fix + M8.1's catalog-only rules + M8.2 + M8.3 + M8.4 + M8.5
-     * implement and test.
+     * the post-M7 Liftoff standalone fix + M8.1's catalog-only rules + M8.2 + M8.3 + M8.4 + M8.5 +
+     * M8.6 implement and test.
      */
     private static final Set<String> IMPLEMENTED_RULES = Set.of(
             "CORE-BG-030", "CORE-BG-050", "CORE-BG-070", "CORE-BG-080",
@@ -287,10 +312,12 @@ class RuleCoverageReportTest {
             "BTL-BG-010", "BTL-BG-020", "BTL-BG-040", "BTL-BG-050", "BTL-BG-060", "BTL-BG-070", "BTL-BG-080",
             "BTL-BG-090", "BTL-BG-100", "BTL-BG-110", "BTL-BG-120", "BTL-BG-130", "BTL-BG-150", "BTL-BG-160",
             "BTL-BG-170", "BTL-BG-180", "BTL-BG-190", "BTL-BG-200", "BTL-BG-230", "BTL-BG-330",
-            "RCH-BG-080");
+            "RCH-BG-080",
+            "BTL-BG-250", "BTL-BG-260", "BTL-BG-270", "BTL-BG-280", "BTL-BG-290",
+            "BTL-BG-300", "BTL-BG-310", "BTL-BG-320", "BTL-BG-340");
 
     @Test
-    void m3ThroughM85AreImplementedAndTestedAndNothingElseIsYet() {
+    void m3ThroughM86AreImplementedAndTestedAndNothingElseIsYet() {
         RuleCoverageReport.Coverage coverage = RuleCoverageReport.compute();
 
         assertEquals(349, coverage.total());

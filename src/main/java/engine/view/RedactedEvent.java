@@ -6,6 +6,7 @@ import engine.catalog.ModuleDefId;
 import engine.catalog.PlanetDefId;
 import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.state.BaseId;
+import engine.state.BattleOutcome;
 import engine.state.BattleSide;
 import engine.state.BattleStep;
 import engine.state.BuildStep;
@@ -372,10 +373,24 @@ public sealed interface RedactedEvent {
     }
 
     /**
-     * M8.2's own temporary placeholder — same visibility as {@link OrderTokenPlacedInBattle}.
-     * Deleted wholesale at M8.6, same fate {@code BattleStubResolved} already met here.
+     * {@code BTL-BG-260}…{@code 290} (M8.6, Step 9): a battle's classified outcome is always
+     * public — replaces M8.2's placeholder {@code BattleShortCircuited}, deleted wholesale here.
      */
-    record BattleShortCircuited(PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender)
+    record BattleOutcomeDetermined(BattleOutcome outcome) implements RedactedEvent {
+    }
+
+    /**
+     * {@code BTL-BG-260}/{@code BTL-BG-290} (M8.6, Step 9): whose turn it is to retreat, and how
+     * many units it covers, is always public, same treatment {@link BattleSideAwaited} gets.
+     */
+    record RetreatPending(BattleSide side, int requiredCount) implements RedactedEvent {
+    }
+
+    /**
+     * {@code BTL-BG-320} (M8.6, Step 9 close-out): a battle concluding is always public, same
+     * visibility {@link OrderTokenPlacedInBattle} gets.
+     */
+    record BattleConcluded(PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender)
             implements RedactedEvent {
     }
 

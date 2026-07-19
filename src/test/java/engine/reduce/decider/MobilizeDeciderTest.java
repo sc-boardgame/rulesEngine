@@ -2,6 +2,7 @@ package engine.reduce.decider;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import engine.catalog.Catalog;
 import engine.catalog.CatalogFixtures;
@@ -14,6 +15,7 @@ import engine.reduce.applier.Applier;
 import engine.reduce.decider.Decider.DecideOutcome;
 import engine.rules.RuleId;
 import engine.state.BaseId;
+import engine.state.BattleOutcome;
 import engine.state.BattleStep;
 import engine.state.BuildingType;
 import engine.state.CardId;
@@ -1045,29 +1047,29 @@ class MobilizeDeciderTest {
     }
 
     /**
-     * {@code RuleId.UNIT_BG_070}'s reused {@code Event.BaseDestroyed} covers the short-circuit
-     * placeholder outcome's base-destruction branch too — the defender's base in the attacked area
-     * is destroyed alongside his units, ahead of {@code Event.BattleShortCircuited}. Walks the
-     * battle all the way from {@code Command.PassMobilizeStep} through Steps 4–7's real commands
-     * (one skirmish pairing, both sides trivially confirming an empty support assignment, each side
-     * placing and confirming its own single standard card (M8.4), then resolving that one skirmish
-     * (M8.5)) to exercise the deferred order-return/turn-advance tail end to end — the short-circuit
-     * having moved forward once more, from {@code decideConfirmCardPlacement} (M8.4) to {@code
-     * decideResolveSkirmish}'s own {@code finalizeSkirmish} (M8.5), fired only once the skirmish
-     * — here the battle's only one — is the last still unresolved. The matched pairing (Zergling
-     * vs. Marine, both ground, each side's own catalog standard card matching its front-line unit)
-     * also destroys both front-line units for real via ordinary {@code GVF-BG-030}, ahead of the
-     * short-circuit's own blunt re-destruction of {@code MARINE_0} — a real, if currently redundant,
-     * combat outcome underneath the still-temporary placeholder. {@code MARINE_1}, {@code
-     * kerriganBase}, and a second Raynor order keep this test isolated from the elimination/
-     * Regrouping cascades (Kerrigan's own zergling dying for real to {@code GVF-BG-030} would
-     * otherwise eliminate her too, same as Raynor) — this test is about the battle-init-through-
-     * short-circuit sequence itself, not {@code RuleId.WIN_BG_080}'s separate Elimination Victory
-     * cascade or {@code RND-BG-020}'s automatic Regrouping-Phase cascade, both of which {@code
-     * Decider.decide}'s top-level dispatcher would otherwise also fold in here.
+     * {@code RuleId.BTL_BG_280}/{@code RuleId.BTL_BG_340} (M8.6): walks the battle all the way from
+     * {@code Command.PassMobilizeStep} through Steps 4–7's real commands (one skirmish pairing,
+     * both sides trivially confirming an empty support assignment, each side placing and confirming
+     * its own single standard card (M8.4), then resolving that one skirmish (M8.5)) to exercise
+     * Steps 8–9's real close-out end to end. The matched pairing (Zergling vs. Marine, both ground,
+     * each side's own catalog standard card matching its front-line unit) destroys both front-line
+     * units via ordinary {@code GVF-BG-030} — the only two units in the contested area, so Step 9
+     * classifies {@code BattleOutcome.MUTUAL_DESTRUCTION} once Step 8 auto-skips: no retreat owed,
+     * and {@code raynorBase} — sitting right there in the contested area throughout — is left
+     * completely untouched by the battle itself (unlike the deleted M8.2-era placeholder, which
+     * blindly destroyed it too); a base is never a combatant, and {@code REGR-BG-020}'s own
+     * Regrouping-time destruction doesn't apply either, since the area holds no *enemy* presence
+     * once combat ends. Kerrigan's own Zerg {@code BTL-BG-340} Healing draw fires from her real,
+     * partially-drawn-down Combat deck before the frame pops; Raynor (Terran) gets none. {@code
+     * MARINE_1}, {@code kerriganBase}, and a second Raynor order keep this test isolated from the
+     * elimination/Regrouping cascades (Kerrigan's own zergling dying for real to {@code GVF-BG-030}
+     * would otherwise eliminate her too, same as Raynor) — this test is about the battle-init-
+     * through-close-out sequence itself, not {@code RuleId.WIN_BG_080}'s separate Elimination
+     * Victory cascade or {@code RND-BG-020}'s automatic Regrouping-Phase cascade, both of which
+     * {@code Decider.decide}'s top-level dispatcher would otherwise also fold in here.
      */
     @Test
-    void resolvingTheOnlySkirmishAfterAnEnemyEngagementDestroysTheDefendersBaseToo() {
+    void resolvingTheOnlySkirmishAfterAnEnemyEngagementLeavesTheDefendersBaseUntouched() {
         OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
         OrderId raynorOrder = new OrderId(RAYNOR, OrderType.MOBILIZE, false, 0);
         BaseId kerriganBase = new BaseId(KERRIGAN, 0);
@@ -1149,21 +1151,27 @@ class MobilizeDeciderTest {
                         new Event.UnitDestroyed(RAYNOR, MARINE_0),
                         new Event.UnitDestroyed(KERRIGAN, ZERGLING_0),
                         new Event.SkirmishResolved(order, 0),
-                        new Event.UnitDestroyed(RAYNOR, MARINE_0),
-                        new Event.BaseDestroyed(RAYNOR, raynorBase),
-                        new Event.BattleShortCircuited(ABADDON, 1, KERRIGAN, RAYNOR),
+                        new Event.BattleStepAdvanced(BattleStep.RESOLVE_SPLASH_DAMAGE),
+                        new Event.BattleStepAdvanced(BattleStep.RESOLVE_RETREATS),
+                        new Event.BattleOutcomeDetermined(order, BattleOutcome.MUTUAL_DESTRUCTION),
+                        new Event.CombatCardsDrawn(
+                                KERRIGAN,
+                                HashTreePSet.from(List.of(KERRIGAN_CARD_1, KERRIGAN_CARD_2, KERRIGAN_CARD_3, KERRIGAN_CARD_4)),
+                                TreePVector.empty(), HashTreePSet.singleton(kerriganStandard), afterConfirm.rng()),
+                        new Event.BattleConcluded(order, ABADDON, 1, KERRIGAN, RAYNOR),
                         new Event.OrderReturned(order, ABADDON),
                         new Event.ExecutionTurnAdvanced(RAYNOR)),
                 decided.events());
+        assertTrue(afterConfirm.bases().containsKey(raynorBase), "the base is untouched until the events above fold");
     }
 
     /**
      * {@code RuleId.BTL_BG_330} — the Protoss racial ability Shields: closing out Move Units
      * against a Protoss defender draws him three Combat cards in Step 3, not one, while the
      * attacker's own draw stays at three regardless of his own race. {@code ZEALOT_1} survives in
-     * a different area of the same planet so Tassadar isn't eliminated when {@code ZEALOT_0} is
-     * destroyed by M8.2's placeholder outcome — this test only inspects the draw event itself, not
-     * the trailing cascade, but an eliminated defender would still change it.
+     * a different area of the same planet in case a future revision of this test walks the battle
+     * all the way through combat — this test only inspects the draw event itself (Steps 1–3), not
+     * any later resolution.
      */
     @Test
     void passMobilizeStepAgainstAProtossDefenderDrawsHimThreeCombatCardsInStepThree() {

@@ -252,4 +252,37 @@ public final class ConstructionQuery {
         return state.transports().values().stream().anyMatch(transport ->
                 transport.id().owner().equals(player) && transport.route().equals(route));
     }
+
+    /**
+     * {@code RuleId.BTL_BG_300} (M8.6): the planet on the far end of {@code route} from {@code
+     * planet}, if {@code route} genuinely has {@code planet} on one end — empty otherwise. Unlike
+     * {@link #routeConnectsToPlanet}'s plain membership test, a retreat destination names only the
+     * route, not the far planet directly, so {@code Command.Retreat}'s own {@code decide} must
+     * recover it.
+     */
+    public static Optional<PlanetId> otherEndOfRoute(GameState state, RouteId route, PlanetId planet) {
+        NavigationRoute navigationRoute = state.routes().get(route);
+        if (navigationRoute == null) {
+            return Optional.empty();
+        }
+        RouteEndpoint a;
+        RouteEndpoint b;
+        switch (navigationRoute) {
+            case NavigationRoute.NormalRoute normal -> {
+                a = normal.a();
+                b = normal.b();
+            }
+            case NavigationRoute.ZAxisRoute zAxis -> {
+                a = zAxis.majorEnd();
+                b = zAxis.minorEnd();
+            }
+        }
+        if (a.planet().equals(planet)) {
+            return Optional.of(b.planet());
+        }
+        if (b.planet().equals(planet)) {
+            return Optional.of(a.planet());
+        }
+        return Optional.empty();
+    }
 }

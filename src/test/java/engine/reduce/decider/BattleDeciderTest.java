@@ -11,9 +11,11 @@ import engine.catalog.Faction;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
+import engine.reduce.applier.Applier;
 import engine.reduce.decider.Decider.DecideOutcome;
 import engine.rules.RuleId;
 import engine.state.BaseId;
+import engine.state.BattleOutcome;
 import engine.state.BattleSide;
 import engine.state.BattleStep;
 import engine.state.BuildingType;
@@ -27,9 +29,13 @@ import engine.state.OrderType;
 import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
+import engine.state.RouteEndpoint;
+import engine.state.RouteId;
 import engine.state.Skirmish;
+import engine.state.TransportId;
 import engine.state.UnitId;
 import engine.state.WorkerPool;
+import engine.catalog.Side;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -57,6 +63,9 @@ class BattleDeciderTest {
     private static final PlayerId DEFENDER = new PlayerId("defender");
     private static final PlayerId THIRD_PARTY = new PlayerId("third-party");
     private static final PlanetId PLANET = new PlanetId(CatalogFixtures.PRIDEWATER.name());
+    private static final PlanetId OTHER_PLANET = new PlanetId(CatalogFixtures.TARSONIS.name());
+    private static final RouteId ROUTE = new RouteId(0);
+    private static final TransportId ATTACKER_TRANSPORT = new TransportId(ATTACKER, 0);
     private static final UnitId ATTACKER_UNIT = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
     private static final UnitId ATTACKER_UNIT_2 = new UnitId(CatalogFixtures.ZERG_ZERGLING, 1);
     private static final UnitId DEFENDER_UNIT = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
@@ -70,6 +79,9 @@ class BattleDeciderTest {
     private static final CardId ZERG_REINFORCEMENT_1 = CATALOG.factionCardPool().get(Faction.OVERMIND).get(16);
     private static final CardId ZERG_REINFORCEMENT_2 = CATALOG.factionCardPool().get(Faction.OVERMIND).get(17);
     private static final CardId TERRAN_STANDARD_1 = CATALOG.factionCardPool().get(Faction.RAYNOR).get(0);
+    // M8.6, Step 9: standard(5, 5, 2, 5, TERRAN_MARINE, TERRAN_GHOST) — major (5, 5), matches the
+    // Marine, one point of health higher than TERRAN_STANDARD_1's own major (5, 4).
+    private static final CardId TERRAN_STANDARD_3 = CATALOG.factionCardPool().get(Faction.RAYNOR).get(2);
     private static final CardId TERRAN_REINFORCEMENT_1 = CATALOG.factionCardPool().get(Faction.RAYNOR).get(16);
     // M8.5, Step 7: standard(8, 7, 3, 4, ZERG_ULTRALISK, ZERG_GUARDIAN) — major (8,7), matches the Guardian.
     private static final CardId ZERG_STANDARD_GUARDIAN = CATALOG.factionCardPool().get(Faction.OVERMIND).get(6);
@@ -1238,17 +1250,21 @@ class BattleDeciderTest {
      * RuleId.BTL_BG_170}/{@code RuleId.BTL_BG_190}/{@code RuleId.BTL_BG_200}/{@code
      * RuleId.BTL_BG_230}, {@code RuleId.GVF_BG_030}: the matched pairing (Zergling vs. Marine, both ground, each side's own card matching its own
      * front-line unit) reveals both sides' major values and destroys both front-line units for
-     * real; being the only skirmish, resolving it also closes the battle out via the still-
-     * temporary short-circuit (moved forward once more, from immediately after Step 6's defender
-     * confirmation to here — the spot the M8.2-vintage placeholder outcome has occupied since,
-     * still due for wholesale deletion at M8.6). Both sides keep a base in the planet's other area
-     * — real combat destroys both front-line units here, and either side losing its only unit with
-     * no base left would trigger {@code RuleId.WIN_BG_080}'s separate Elimination Victory cascade,
-     * which this test isn't about. A second, untouched Defender order keeps this from being the
-     * very last order of the Execution Phase — {@code Decider.decide}'s own top-level dispatcher
-     * would otherwise cascade a trivial Regrouping Phase straight through to the next Planning
-     * Phase, which this test also isn't about — so the tail is a plain {@code
-     * Event.ExecutionTurnAdvanced} hand-off instead.
+     * real; being the only skirmish, resolving it also closes the battle out (M8.6): Step 8
+     * auto-skips, Step 9 classifies {@code BattleOutcome.MUTUAL_DESTRUCTION} (both sides' own
+     * survivor count in the contested area is now zero), owing no retreat, and the Zerg attacker's
+     * {@code BTL-BG-340} Healing draw fires before the frame pops (the Terran defender gets none).
+     * The draw's own reshuffle-eligible pool already includes {@code ZERG_STANDARD_1} — this
+     * skirmish's own just-finalized standard card, discarded by the very same {@code
+     * Event.SkirmishResolved} this decide call already appended, not yet folded into {@code
+     * state.players()} — so the healing draw's {@code discardPile} field reflects it too.
+     * Both sides keep a base in the planet's other area — real combat destroys both front-line
+     * units here, and either side losing its only unit with no base left would trigger {@code
+     * RuleId.WIN_BG_080}'s separate Elimination Victory cascade, which this test isn't about. A
+     * second, untouched Defender order keeps this from being the very last order of the Execution
+     * Phase — {@code Decider.decide}'s own top-level dispatcher would otherwise cascade a trivial
+     * Regrouping Phase straight through to the next Planning Phase, which this test also isn't
+     * about — so the tail is a plain {@code Event.ExecutionTurnAdvanced} hand-off instead.
      */
     @Test
     void resolveSkirmishRevealsCardsDestroysBothMatchedFrontLinesAndClosesTheOnlyRemainingSkirmish() {
@@ -1264,6 +1280,7 @@ class BattleDeciderTest {
                 .base(new BaseId(DEFENDER, 0), PLANET, 1)
                 .order(defenderOrder, PLANET)
                 .order(ORDER, PLANET)
+                .player(player(ATTACKER, Faction.OVERMIND, List.of(ZERG_STANDARD_2), List.of()))
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
@@ -1279,8 +1296,65 @@ class BattleDeciderTest {
                         new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT),
                         new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT),
                         new Event.SkirmishResolved(ORDER, 0),
-                        new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT),
-                        new Event.BattleShortCircuited(PLANET, 0, ATTACKER, DEFENDER),
+                        new Event.BattleStepAdvanced(BattleStep.RESOLVE_SPLASH_DAMAGE),
+                        new Event.BattleStepAdvanced(BattleStep.RESOLVE_RETREATS),
+                        new Event.BattleOutcomeDetermined(ORDER, BattleOutcome.MUTUAL_DESTRUCTION),
+                        new Event.CombatCardsDrawn(
+                                ATTACKER, HashTreePSet.singleton(ZERG_STANDARD_2), TreePVector.empty(),
+                                HashTreePSet.singleton(ZERG_STANDARD_1), state.rng()),
+                        new Event.BattleConcluded(ORDER, PLANET, 0, ATTACKER, DEFENDER),
+                        new Event.OrderReturned(ORDER, PLANET),
+                        new Event.ExecutionTurnAdvanced(DEFENDER)),
+                decided.events());
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_270}: the defender's Marine (major 5/5, {@code TERRAN_STANDARD_3})
+     * out-toughs the attacker's Zergling (major 4/5, {@code ZERG_STANDARD_1}) — the defender's
+     * attack (5) still meets the attacker's health (5) and destroys the Zergling, but the
+     * attacker's attack (4) falls one short of the Marine's health (5), so the Marine survives.
+     * Step 9 therefore classifies {@code BattleOutcome.DEFENDER_WINS_BY_SURVIVAL}: the attacker
+     * has zero survivors in the contested area, so {@link #requiredRetreatCount} owes no retreat
+     * either way, and the battle closes out in this same {@code decide} call exactly like the
+     * {@code MUTUAL_DESTRUCTION} case above — including the Zerg attacker's own unconditional
+     * {@code BTL-BG-340} Healing draw (a loser still heals).
+     */
+    @Test
+    void resolveSkirmishDestroysOnlyTheAttackersFrontLineAndClosesOutADefenderSurvivalWin() {
+        Skirmish skirmish = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_3), Optional.empty(), false));
+        OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
+        GameState state = resolveSkirmishesState(TreePVector.singleton(skirmish), Optional.empty())
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .base(new BaseId(ATTACKER, 0), PLANET, 1)
+                .base(new BaseId(DEFENDER, 0), PLANET, 1)
+                .order(defenderOrder, PLANET)
+                .order(ORDER, PLANET)
+                .player(player(ATTACKER, Faction.OVERMIND, List.of(ZERG_STANDARD_2), List.of()))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.SkirmishCardsRevealed.SideResult attackerRevealed =
+                new Event.SkirmishCardsRevealed.SideResult(ZERG_STANDARD_1, Optional.empty(), false, true, 4, 5);
+        Event.SkirmishCardsRevealed.SideResult defenderRevealed =
+                new Event.SkirmishCardsRevealed.SideResult(TERRAN_STANDARD_3, Optional.empty(), false, true, 5, 5);
+        assertEquals(
+                List.of(
+                        new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
+                        new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT),
+                        new Event.SkirmishResolved(ORDER, 0),
+                        new Event.BattleStepAdvanced(BattleStep.RESOLVE_SPLASH_DAMAGE),
+                        new Event.BattleStepAdvanced(BattleStep.RESOLVE_RETREATS),
+                        new Event.BattleOutcomeDetermined(ORDER, BattleOutcome.DEFENDER_WINS_BY_SURVIVAL),
+                        new Event.CombatCardsDrawn(
+                                ATTACKER, HashTreePSet.singleton(ZERG_STANDARD_2), TreePVector.empty(),
+                                HashTreePSet.singleton(ZERG_STANDARD_1), state.rng()),
+                        new Event.BattleConcluded(ORDER, PLANET, 0, ATTACKER, DEFENDER),
                         new Event.OrderReturned(ORDER, PLANET),
                         new Event.ExecutionTurnAdvanced(DEFENDER)),
                 decided.events());
@@ -1288,7 +1362,7 @@ class BattleDeciderTest {
 
     /**
      * {@code RuleId.BTL_BG_130}: resolving one of two still-unresolved skirmishes leaves the
-     * battle open — no short-circuit, no order return — since {@code
+     * battle open — no Step 8/9 close-out, no order return — since {@code
      * engine.query.BattleQuery.unresolvedSkirmishIndices} still names the other one.
      */
     @Test
@@ -1313,10 +1387,10 @@ class BattleDeciderTest {
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
-        assertEquals(4, decided.events().size(), "reveal + two destroys + SkirmishResolved, no short-circuit tail");
+        assertEquals(4, decided.events().size(), "reveal + two destroys + SkirmishResolved, no close-out tail");
         assertInstanceOf(Event.SkirmishResolved.class, decided.events().get(decided.events().size() - 1));
         assertTrue(
-                decided.events().stream().noneMatch(e -> e instanceof Event.BattleShortCircuited),
+                decided.events().stream().noneMatch(e -> e instanceof Event.BattleOutcomeDetermined),
                 "a second skirmish is still unresolved");
     }
 
@@ -1385,34 +1459,63 @@ class BattleDeciderTest {
                 .base(new BaseId(DEFENDER, 0), PLANET, 1)
                 .order(defenderOrder, PLANET)
                 .order(ORDER, PLANET)
+                .player(player(ATTACKER, Faction.OVERMIND, List.of(ZERG_STANDARD_2), List.of()))
                 .build();
     }
 
     /**
      * The defender's only candidate (the Marine) is destroyed, closing the skirmish and — being
-     * the only one — the battle itself via the still-temporary short-circuit. The short-circuit's
-     * own blunt sweep over {@code state.units()} also re-destroys the Marine and destroys the
-     * (real-combat-surviving) Wraith; {@code state.units().values()}'s own iteration order over
-     * those two isn't a fact this test pins down, so that pair is asserted as a set.
+     * the only one — the battle itself (M8.6). Real combat leaves the Guardian (attacker) and the
+     * Wraith (defender) both standing, so Step 9 classifies {@code BattleOutcome.BOTH_SURVIVE} —
+     * the attack failed and the attacker's lone surviving Guardian owes a full mandatory retreat
+     * ({@code BTL-BG-290}). This fixture's planet has a real catalog area 2 that neither player
+     * ever touches, so it stays friendly-or-empty for the attacker — a legal retreat destination
+     * exists, and the battle stays open awaiting {@code Command.Retreat} rather than falling into
+     * {@code BTL-BG-310}'s "no eligible area" forced-destruction cascade. Once the attacker
+     * retreats the Guardian there, the battle closes: the Zerg attacker's {@code BTL-BG-340}
+     * Healing draw fires (its own reshuffle-eligible pool already including {@code
+     * ZERG_STANDARD_GUARDIAN} — this skirmish's own just-finalized standard card, already folded
+     * into the discard pile by {@code Applier.applyAll} between the two {@code decide} calls
+     * below), and the frame pops.
      */
     @Test
-    void chooseSkirmishTargetDestroysTheChosenCandidateAndClosesTheOnlyRemainingSkirmish() {
+    void chooseSkirmishTargetDestroysTheChosenCandidateAndAwaitsTheAttackersMandatoryRetreat() {
         GameState state = pendingTargetChoiceState();
 
         DecideOutcome outcome =
                 Decider.decide(state, CATALOG, new Command.ChooseSkirmishTarget(DEFENDER, ORDER, 0, DEFENDER_UNIT));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
-        List<Event> events = decided.events();
-        assertEquals(7, events.size());
-        assertEquals(new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT), events.get(0));
-        assertEquals(new Event.SkirmishResolved(ORDER, 0), events.get(1));
         assertEquals(
-                Set.of(new Event.UnitDestroyed(DEFENDER, WRAITH_UNIT), new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT)),
-                Set.copyOf(events.subList(2, 4)));
-        assertEquals(new Event.BattleShortCircuited(PLANET, 0, ATTACKER, DEFENDER), events.get(4));
-        assertEquals(new Event.OrderReturned(ORDER, PLANET), events.get(5));
-        assertEquals(new Event.ExecutionTurnAdvanced(DEFENDER), events.get(6));
+                List.of(
+                        new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT),
+                        new Event.SkirmishResolved(ORDER, 0),
+                        new Event.BattleStepAdvanced(BattleStep.RESOLVE_SPLASH_DAMAGE),
+                        new Event.BattleStepAdvanced(BattleStep.RESOLVE_RETREATS),
+                        new Event.BattleOutcomeDetermined(ORDER, BattleOutcome.BOTH_SURVIVE),
+                        new Event.RetreatPending(ORDER, BattleSide.ATTACKER, 1)),
+                decided.events());
+
+        GameState afterChoice = Applier.applyAll(state, decided.events());
+        Frame.BattleFrame battleFrame = assertInstanceOf(Frame.BattleFrame.class, afterChoice.flow().stack().get(0));
+        assertEquals(
+                Optional.of(new Frame.PendingRetreat(BattleSide.ATTACKER, 1)), battleFrame.pendingRetreat());
+
+        DecideOutcome retreatOutcome = Decider.decide(
+                afterChoice, CATALOG,
+                new Command.Retreat(ATTACKER, ORDER, List.of(GUARDIAN_UNIT), Optional.empty(), 2));
+
+        DecideOutcome.Decided retreatDecided = assertInstanceOf(DecideOutcome.Decided.class, retreatOutcome);
+        assertEquals(
+                List.of(
+                        new Event.UnitMoved(GUARDIAN_UNIT, PLANET, 2),
+                        new Event.CombatCardsDrawn(
+                                ATTACKER, HashTreePSet.singleton(ZERG_STANDARD_2), TreePVector.empty(),
+                                HashTreePSet.singleton(ZERG_STANDARD_GUARDIAN), afterChoice.rng()),
+                        new Event.BattleConcluded(ORDER, PLANET, 0, ATTACKER, DEFENDER),
+                        new Event.OrderReturned(ORDER, PLANET),
+                        new Event.ExecutionTurnAdvanced(DEFENDER)),
+                retreatDecided.events());
     }
 
     @Test
@@ -1463,5 +1566,210 @@ class BattleDeciderTest {
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.UnitNotAValidTarget(WRAITH_UNIT, RuleId.GVF_BG_040), refused.rejection());
+    }
+
+    // -- BTL-BG-300/BTL-BG-310: Command.Retreat (M8.6, Step 9) --
+
+    /**
+     * A generic two-player state with an already-open {@code Frame.BattleFrame} at {@code
+     * BattleStep.RESOLVE_RETREATS}, {@code pendingRetreat} pre-set as if {@code
+     * Event.RetreatPending} had already fired. The attacker's own Combat deck carries one real
+     * catalog card so a Zerg-attacker fixture can always fold {@code BTL-BG-340}'s Healing draw
+     * without crashing on an empty pile. Callers add whichever {@code .unit(...)}/{@code
+     * .order(...)}/{@code .route(...)}/{@code .transport(...)} placements the test needs — {@code
+     * ORDER} itself is not pre-added: a caller that wants the battle to actually close (reaching
+     * {@code ExecutionDecider.returnOrderAndAdvance}'s own order-return tail) must add it last,
+     * after any other order sharing {@code PLANET}'s stack ({@code RuleId.EXEC_BG_010}'s "always
+     * resolve/return the top of stack" invariant — {@code ExecutionApplier.removeOrderToken} pops
+     * blindly by position, not by id).
+     */
+    private static GameStateBuilder retreatState(Frame.PendingRetreat pendingRetreat) {
+        return new GameStateBuilder()
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(player(ATTACKER, Faction.OVERMIND, List.of(ZERG_STANDARD_2), List.of()))
+                .player(player(DEFENDER, Faction.RAYNOR, List.of(), List.of()))
+                .planet(PLANET, 3)
+                .planet(OTHER_PLANET, 3)
+                .stack(
+                        new Frame.BattleFrame(
+                                BattleStep.RESOLVE_RETREATS, Optional.empty(), ORDER, PLANET, 0, ATTACKER, DEFENDER,
+                                TreePVector.empty(), Optional.empty(), Optional.of(pendingRetreat)),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)));
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_250}/{@code RuleId.BTL_BG_290}/{@code RuleId.BTL_BG_300}/{@code
+     * RuleId.BTL_BG_320}: the sole retreating unit moves to a friendly-or-empty area of the same
+     * planet, the Zerg attacker's {@code BTL-BG-340} Healing draw fires, and the battle closes —
+     * a second, untouched Defender order (and a base of his own elsewhere on the planet, so his
+     * own order stays reachable rather than obstructed, {@code RuleId.EXEC_BG_070}) keeps this
+     * from being the very last order of the Execution Phase.
+     */
+    @Test
+    void retreatAcceptsAFullRetreatIntoAFriendlyEmptyAreaOnTheSamePlanet() {
+        OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
+        GameState state = retreatState(new Frame.PendingRetreat(BattleSide.ATTACKER, 1))
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .base(new BaseId(DEFENDER, 0), PLANET, 1)
+                .order(defenderOrder, PLANET)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.Retreat(ATTACKER, ORDER, List.of(ATTACKER_UNIT), Optional.empty(), 2));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.UnitMoved(ATTACKER_UNIT, PLANET, 2),
+                        new Event.CombatCardsDrawn(
+                                ATTACKER, HashTreePSet.singleton(ZERG_STANDARD_2), TreePVector.empty(),
+                                HashTreePSet.empty(), state.rng()),
+                        new Event.BattleConcluded(ORDER, PLANET, 0, ATTACKER, DEFENDER),
+                        new Event.OrderReturned(ORDER, PLANET),
+                        new Event.ExecutionTurnAdvanced(DEFENDER)),
+                decided.events());
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_300}/{@code RuleId.BTL_BG_310}: a route connecting the active planet to
+     * {@code OTHER_PLANET}, with the attacker's own transport on it, lets the retreat land there
+     * instead — reusing {@code ConstructionQuery.routeConnectsToPlanet}/{@code
+     * hasOwnTransportOnRoute}/{@code otherEndOfRoute} exactly as {@code Command.TransportUnit}'s
+     * own cross-planet move already does.
+     */
+    @Test
+    void retreatAcceptsACrossPlanetDestinationViaAFriendlyTransport() {
+        OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
+        GameState state = retreatState(new Frame.PendingRetreat(BattleSide.ATTACKER, 1))
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .base(new BaseId(DEFENDER, 0), PLANET, 1)
+                .route(ROUTE, new RouteEndpoint(PLANET, Side.NORTH), new RouteEndpoint(OTHER_PLANET, Side.WEST))
+                .transport(ATTACKER_TRANSPORT, ROUTE)
+                .order(defenderOrder, PLANET)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG,
+                new Command.Retreat(ATTACKER, ORDER, List.of(ATTACKER_UNIT), Optional.of(ROUTE), 1));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(new Event.UnitMoved(ATTACKER_UNIT, OTHER_PLANET, 1), decided.events().get(0));
+    }
+
+    @Test
+    void retreatRefusesOutsideStepNine() {
+        GameState state = battleState(BattleStep.RESOLVE_SKIRMISHES, Optional.empty(), TreePVector.empty())
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.Retreat(ATTACKER, ORDER, List.of(ATTACKER_UNIT), Optional.empty(), 1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.WrongBattleStep(BattleStep.RESOLVE_SKIRMISHES, RuleId.BTL_BG_300), refused.rejection());
+    }
+
+    @Test
+    void retreatRefusesWhenNoRetreatIsPending() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(player(ATTACKER, Faction.OVERMIND, List.of(), List.of()))
+                .player(player(DEFENDER, Faction.RAYNOR, List.of(), List.of()))
+                .planet(PLANET, 3)
+                .stack(
+                        new Frame.BattleFrame(BattleStep.RESOLVE_RETREATS, ORDER, PLANET, 0, ATTACKER, DEFENDER),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.Retreat(ATTACKER, ORDER, List.of(ATTACKER_UNIT), Optional.empty(), 1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NoRetreatPending(RuleId.BTL_BG_300), refused.rejection());
+    }
+
+    @Test
+    void retreatRefusesThePlayerNotOwedTheRetreat() {
+        GameState state = retreatState(new Frame.PendingRetreat(BattleSide.ATTACKER, 1))
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.Retreat(DEFENDER, ORDER, List.of(ATTACKER_UNIT), Optional.empty(), 1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NotYourTurn(ATTACKER, DEFENDER, RuleId.BTL_BG_300), refused.rejection());
+    }
+
+    @Test
+    void retreatRefusesAUnitCountMismatch() {
+        GameState state = retreatState(new Frame.PendingRetreat(BattleSide.ATTACKER, 1))
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG,
+                new Command.Retreat(ATTACKER, ORDER, List.of(ATTACKER_UNIT, ATTACKER_UNIT_2), Optional.empty(), 1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.RetreatUnitCountMismatch(1, 2, RuleId.BTL_BG_300), refused.rejection());
+    }
+
+    @Test
+    void retreatRefusesADestinationInTheSameArea() {
+        GameState state = retreatState(new Frame.PendingRetreat(BattleSide.ATTACKER, 1))
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.Retreat(ATTACKER, ORDER, List.of(ATTACKER_UNIT), Optional.empty(), 0));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.RetreatDestinationSameArea(RuleId.BTL_BG_300), refused.rejection());
+    }
+
+    @Test
+    void retreatRefusesAnEnemyDestination() {
+        GameState state = retreatState(new Frame.PendingRetreat(BattleSide.ATTACKER, 1))
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 1)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.Retreat(ATTACKER, ORDER, List.of(ATTACKER_UNIT), Optional.empty(), 1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.AreaOccupiedByEnemy(PLANET, 1, RuleId.BTL_BG_300), refused.rejection());
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_310}: the destination area (limit 3, per {@code CatalogFixtures}'
+     * real Pridewater data) already holds two of the attacker's own units, leaving room for only
+     * one of the two retreating units named — the first in the list retreats, the second is
+     * destroyed instead, in the order the attacker himself named them.
+     */
+    @Test
+    void retreatDestroysUnitsThatExceedTheDestinationsRemainingCapacity() {
+        GameState state = retreatState(new Frame.PendingRetreat(BattleSide.ATTACKER, 2))
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 2), ATTACKER, PLANET, 2)
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 3), ATTACKER, PLANET, 2)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG,
+                new Command.Retreat(ATTACKER, ORDER, List.of(ATTACKER_UNIT, ATTACKER_UNIT_2), Optional.empty(), 2));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(new Event.UnitMoved(ATTACKER_UNIT, PLANET, 2), decided.events().get(0));
+        assertEquals(new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT_2), decided.events().get(1));
     }
 }

@@ -257,37 +257,48 @@ public sealed interface Frame extends Serializable {
             PlayerId attacker,
             PlayerId defender,
             PVector<Skirmish> skirmishes,
-            Optional<PendingSkirmishResolution> pendingResolution
+            Optional<PendingSkirmishResolution> pendingResolution,
+            Optional<PendingRetreat> pendingRetreat
     ) implements Frame {
 
-        /** {@code awaiting} empty, {@code skirmishes} empty, {@code pendingResolution} empty — the shape every M8.2 step needs. */
+        /** {@code awaiting} empty, {@code skirmishes} empty, {@code pendingResolution}/{@code pendingRetreat} empty — the shape every M8.2 step needs. */
         public BattleFrame(
                 BattleStep step, OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender) {
             this(step, Optional.empty(), order, planet, areaIndex, attacker, defender, TreePVector.empty(),
-                    Optional.empty());
+                    Optional.empty(), Optional.empty());
         }
 
-        /** {@code pendingResolution} empty — the shape every pre-M8.5 caller building a frame with real {@code skirmishes} needs. */
+        /** {@code pendingResolution}/{@code pendingRetreat} empty — the shape every pre-M8.5 caller building a frame with real {@code skirmishes} needs. */
         public BattleFrame(
                 BattleStep step, Optional<BattleSide> awaiting, OrderId order, PlanetId planet, int areaIndex,
                 PlayerId attacker, PlayerId defender, PVector<Skirmish> skirmishes) {
-            this(step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, Optional.empty());
+            this(step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, Optional.empty(),
+                    Optional.empty());
+        }
+
+        /** {@code pendingRetreat} empty — the shape every pre-M8.6 caller carrying a real {@code pendingResolution} needs. */
+        public BattleFrame(
+                BattleStep step, Optional<BattleSide> awaiting, OrderId order, PlanetId planet, int areaIndex,
+                PlayerId attacker, PlayerId defender, PVector<Skirmish> skirmishes,
+                Optional<PendingSkirmishResolution> pendingResolution) {
+            this(step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pendingResolution,
+                    Optional.empty());
         }
 
         private Object writeReplace() {
             return new SerialProxy(
                     step, awaiting.orElse(null), order, planet, areaIndex, attacker, defender, skirmishes,
-                    pendingResolution.orElse(null));
+                    pendingResolution.orElse(null), pendingRetreat.orElse(null));
         }
 
         private record SerialProxy(
                 BattleStep step, BattleSide awaiting, OrderId order, PlanetId planet, int areaIndex,
                 PlayerId attacker, PlayerId defender, PVector<Skirmish> skirmishes,
-                PendingSkirmishResolution pendingResolution) implements Serializable {
+                PendingSkirmishResolution pendingResolution, PendingRetreat pendingRetreat) implements Serializable {
             private Object readResolve() {
                 return new BattleFrame(
                         step, Optional.ofNullable(awaiting), order, planet, areaIndex, attacker, defender,
-                        skirmishes, Optional.ofNullable(pendingResolution));
+                        skirmishes, Optional.ofNullable(pendingResolution), Optional.ofNullable(pendingRetreat));
             }
         }
     }
@@ -300,6 +311,21 @@ public sealed interface Frame extends Serializable {
      * finalized ({@code Event.SkirmishResolved}). See {@code Frame.BattleFrame.pendingResolution}.
      */
     record PendingSkirmishResolution(int skirmishIndex, PSet<BattleSide> awaitingChoice) implements Serializable {
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_260}/{@code RuleId.BTL_BG_290} (M8.6, Step 9): {@code side} owes a
+     * retreat of exactly {@code requiredCount} of his own units currently in the contested area —
+     * either {@code BTL-BG-290}'s full mandatory retreat (every surviving attacking unit, when the
+     * defender also has survivors) or {@code BTL-BG-260}'s narrower excess-only retreat (just
+     * enough attacking units to bring the area back within its printed unit limit, the attacker's
+     * own choice of which). A genuine stored cursor for the same reason {@code
+     * pendingResolution} is: once {@code Event.BattleOutcomeDetermined} classifies the outcome,
+     * nothing else in state records who still owes a retreat or how many units it covers — {@code
+     * Command.Retreat} reads this back to validate itself, and it is never populated when the
+     * battle closes with no retreat owed at all ({@code BTL-BG-270}/{@code 280}).
+     */
+    record PendingRetreat(BattleSide side, int requiredCount) implements Serializable {
     }
 
     /**

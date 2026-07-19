@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import engine.catalog.CatalogFixtures;
 import engine.event.Event;
+import engine.state.BattleOutcome;
 import engine.state.BattleSide;
 import engine.state.BattleStep;
 import engine.state.CardId;
@@ -29,11 +30,13 @@ import org.pcollections.TreePVector;
 /**
  * {@code BTL-BG-010}/{@code 020}/{@code 040}/{@code RCH-BG-080} (M8.2, docs/plans/
  * m8-combat-core-plan.md): {@code Event.OrderTokenPlacedInBattle}/{@code BattleStepAdvanced}/
- * {@code CombatCardsDrawn}/{@code BattleShortCircuited}'s folds — the {@code Frame.BattleFrame}
- * push/pop and step advances that replaced M7.3's stub. Mirrors {@code MobilizeApplierTest}'s own
- * {@code Frame.MobilizeFrame} coverage, which owned this job before the reshape. Also covers M8.3's
- * {@code SkirmishPaired}/{@code SkirmishUnpaired}/{@code BattleSideAwaited}/{@code
- * SupportAssigned}/{@code SupportUnassigned} folds.
+ * {@code CombatCardsDrawn}'s folds — the {@code Frame.BattleFrame} push and step advances that
+ * replaced M7.3's stub. Mirrors {@code MobilizeApplierTest}'s own {@code Frame.MobilizeFrame}
+ * coverage, which owned this job before the reshape. Also covers M8.3's {@code SkirmishPaired}/
+ * {@code SkirmishUnpaired}/{@code BattleSideAwaited}/{@code SupportAssigned}/{@code
+ * SupportUnassigned} folds, and M8.6's {@code BattleOutcomeDetermined}/{@code RetreatPending}/
+ * {@code BattleConcluded} — the frame pop that replaced the deleted M8.2 placeholder {@code
+ * BattleShortCircuited}.
  */
 class BattleApplierTest {
 
@@ -116,22 +119,55 @@ class BattleApplierTest {
     }
 
     /**
-     * {@code RuleId.MOB_BG_010} (M8.2's temporary short-circuit): pops the top-of-stack {@code
-     * Frame.BattleFrame}, restoring the {@code Frame.MobilizeFrame} beneath it — independent of
-     * whether {@code decide} would ever legally produce this event (docs/architecture.md §3.1).
+     * {@code RuleId.BTL_BG_320} (M8.6): pops the top-of-stack {@code Frame.BattleFrame}, restoring
+     * the {@code Frame.MobilizeFrame} beneath it — independent of whether {@code decide} would
+     * ever legally produce this event (docs/architecture.md §3.1).
      */
     @Test
-    void battleShortCircuitedPopsTheBattleFrame() {
+    void battleConcludedPopsTheBattleFrame() {
         GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
 
         GameState next = Applier.apply(
                 state,
-                new Event.BattleShortCircuited(
-                        GameStateFixtures.PRIDEWATER, 0, GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR));
+                new Event.BattleConcluded(
+                        order, GameStateFixtures.PRIDEWATER, 0, GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR));
 
         assertEquals(2, next.flow().stack().size());
         assertInstanceOf(Frame.MobilizeFrame.class, next.flow().stack().get(0));
         assertInstanceOf(Frame.ExecutionFrame.class, next.flow().stack().get(1));
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_260}…{@code 290} (M8.6): a genuine no-op fold — {@code decide} already
+     * classified the outcome purely from state this class already had.
+     */
+    @Test
+    void battleOutcomeDeterminedIsANoOp() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+
+        GameState next = Applier.apply(
+                state, new Event.BattleOutcomeDetermined(order, BattleOutcome.ATTACKER_WINS));
+
+        assertEquals(state, next);
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_260}/{@code RuleId.BTL_BG_290} (M8.6): installs {@code
+     * Frame.PendingRetreat(side, requiredCount)} as the open {@code
+     * Frame.BattleFrame.pendingRetreat}.
+     */
+    @Test
+    void retreatPendingInstallsThePendingRetreat() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+
+        GameState next = Applier.apply(state, new Event.RetreatPending(order, BattleSide.ATTACKER, 2));
+
+        Frame.BattleFrame battleFrame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
+        assertEquals(
+                Optional.of(new Frame.PendingRetreat(BattleSide.ATTACKER, 2)), battleFrame.pendingRetreat());
     }
 
     /**

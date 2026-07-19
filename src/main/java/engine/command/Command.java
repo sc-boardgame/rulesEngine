@@ -584,4 +584,27 @@ public sealed interface Command {
     record ChooseSkirmishTarget(PlayerId player, OrderId order, int skirmishIndex, UnitId target)
             implements Command {
     }
+
+    /**
+     * {@code RuleId.BTL_BG_300}/{@code RuleId.BTL_BG_310} (M8.6, Step 9): {@code player} — named
+     * by the open {@code Frame.BattleFrame.pendingRetreat}'s own {@code side} — moves {@code
+     * units}, exactly as many of his own units currently in the contested area as {@code
+     * pendingRetreat.requiredCount()} names ({@code BTL-BG-290}'s mandatory full retreat, or
+     * {@code BTL-BG-260}'s narrower excess-only one, his own choice of which), together to a
+     * single destination: {@code destAreaIndex} of the active planet if {@code route} is empty, or
+     * {@code destAreaIndex} of whichever planet sits on {@code route}'s far end from the active
+     * planet otherwise — reusing {@code engine.query.ConstructionQuery.routeConnectsToPlanet}/
+     * {@code hasOwnTransportOnRoute}/{@code otherEndOfRoute} exactly as {@code Command.
+     * TransportUnit} does for its own cross-planet move. The destination must be friendly-or-empty
+     * ({@code engine.query.ConstructionQuery.isFriendlyOrEmptyArea}); {@code units} are listed in
+     * the order {@code player} wants them prioritized — as many as fit within the destination's
+     * own printed unit limit retreat there ({@code Event.UnitMoved}), and any beyond that capacity
+     * are destroyed instead ({@code BTL-BG-310}, {@code Event.UnitDestroyed}). Once resolved, the
+     * battle closes ({@code Event.BattleConcluded}) and the order returns as usual. Never offered
+     * at all when no legal destination exists anywhere for {@code side} — {@code BattleDecider}
+     * destroys the required units directly instead the instant Step 9 opens.
+     */
+    record Retreat(PlayerId player, OrderId order, List<UnitId> units, Optional<RouteId> route, int destAreaIndex)
+            implements Command {
+    }
 }

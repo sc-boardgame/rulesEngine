@@ -6,6 +6,7 @@ import engine.catalog.ModuleDefId;
 import engine.catalog.PlanetDefId;
 import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.state.BaseId;
+import engine.state.BattleOutcome;
 import engine.state.BattleSide;
 import engine.state.BattleStep;
 import engine.state.BuildStep;
@@ -957,17 +958,38 @@ public sealed interface Event {
     }
 
     /**
-     * M8.2's own temporary placeholder (docs/plans/m8-combat-core-plan.md's M8.2 sub-milestone),
-     * moved forward one step by M8.3: pops the {@code Frame.BattleFrame} {@link
-     * OrderTokenPlacedInBattle} pushed, immediately after {@code Command.ConfirmSupport} closes
-     * Step 5 for the defender, with the same placeholder outcome the deleted M7.3 stub used (the
-     * attacker automatically wins, reusing {@link UnitDestroyed}/{@link BaseDestroyed} verbatim for
-     * the defender's wipeout) rather than leaving {@link BattleStep#PLACE_COMBAT_CARDS} open for
-     * commands that don't exist until M8.4. Marked for deletion wholesale at M8.6, once Steps 6–9's
-     * real resolution replaces it — the same fate {@code Event.BattleStubResolved} already met
-     * here.
+     * {@code RuleId.BTL_BG_260}…{@code 290} (M8.6, Step 9): {@code order}'s open {@code
+     * Frame.BattleFrame} has classified {@code outcome} from both sides' surviving units in the
+     * contested area, once Step 7's skirmishes (and Step 8's auto-skipped splash damage) are done.
+     * A genuine no-op fold ({@code Applier} installs nothing — the classification rides on the
+     * event purely for a client's benefit, docs/architecture.md §3.1's event-expressiveness bar);
+     * {@code BattleDecider} itself acts on {@code outcome} in the very same {@code decide} call
+     * that produced it, deciding whether a retreat is owed. Replaces M8.2's placeholder {@code
+     * Event.BattleShortCircuited}, deleted wholesale at M8.6 now that Steps 8–9 have real content.
      */
-    record BattleShortCircuited(PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender)
+    record BattleOutcomeDetermined(OrderId order, BattleOutcome outcome) implements Event {
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_260}/{@code RuleId.BTL_BG_290} (M8.6, Step 9): {@code order}'s open
+     * {@code Frame.BattleFrame} now awaits {@code side}'s own {@code Command.Retreat}, covering
+     * exactly {@code requiredCount} of his own units currently in the contested area — {@code
+     * BTL-BG-290}'s full mandatory retreat, or {@code BTL-BG-260}'s narrower excess-only one.
+     * Fired only when at least one legal retreat destination exists for {@code side}; when none
+     * does, {@code BattleDecider} destroys the required units directly instead ({@code
+     * RuleId.BTL_BG_310}'s "no eligible area" clause) and this event never fires.
+     */
+    record RetreatPending(OrderId order, BattleSide side, int requiredCount) implements Event {
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_320} (M8.6, Step 9 close-out): pops the {@code Frame.BattleFrame}
+     * {@link OrderTokenPlacedInBattle} pushed — the order token leaves the contested area and the
+     * battle is over. Fired either immediately after {@link BattleOutcomeDetermined} (no retreat
+     * owed, or the "no eligible area" forced-destruction cascade already resolved it) or later,
+     * once {@code Command.Retreat} resolves a genuine {@link RetreatPending} obligation.
+     */
+    record BattleConcluded(OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender)
             implements Event {
     }
 

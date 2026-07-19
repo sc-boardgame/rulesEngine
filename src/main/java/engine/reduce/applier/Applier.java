@@ -90,7 +90,10 @@ public final class Applier {
             case Event.OrderTokenPlacedInBattle started -> BattleApplier.applyOrderTokenPlacedInBattle(state, started);
             case Event.BattleStepAdvanced advanced -> BattleApplier.applyBattleStepAdvanced(state, advanced);
             case Event.CombatCardsDrawn drawn -> BattleApplier.applyCombatCardsDrawn(state, drawn);
-            case Event.BattleShortCircuited circuited -> BattleApplier.applyBattleShortCircuited(state, circuited);
+            case Event.BattleOutcomeDetermined determined ->
+                    BattleApplier.applyBattleOutcomeDetermined(state, determined);
+            case Event.RetreatPending pending -> BattleApplier.applyRetreatPending(state, pending);
+            case Event.BattleConcluded concluded -> BattleApplier.applyBattleConcluded(state, concluded);
             case Event.SkirmishPaired paired -> BattleApplier.applySkirmishPaired(state, paired);
             case Event.SkirmishUnpaired unpaired -> BattleApplier.applySkirmishUnpaired(state, unpaired);
             case Event.BattleSideAwaited awaited -> BattleApplier.applyBattleSideAwaited(state, awaited);

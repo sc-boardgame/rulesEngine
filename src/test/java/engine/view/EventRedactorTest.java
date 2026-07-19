@@ -8,6 +8,7 @@ import engine.catalog.PlanetDefId;
 import engine.catalog.UnitDefId;
 import engine.event.Event;
 import engine.state.BaseId;
+import engine.state.BattleOutcome;
 import engine.state.BattleSide;
 import engine.state.BattleStep;
 import engine.state.BuildStep;
@@ -268,16 +269,46 @@ class EventRedactorTest {
                 forNonOwner);
     }
 
-    /** {@code RuleId.MOB_BG_010} (M8.2's temporary short-circuit): resolution is always public too. */
+    /** {@code RuleId.BTL_BG_260}…{@code 290} (M8.6): a battle's classified outcome is always public. */
     @Test
-    void battleShortCircuitedIsFullyVisibleToEveryViewer() {
-        Event.BattleShortCircuited resolved = new Event.BattleShortCircuited(
+    void battleOutcomeDeterminedIsFullyVisibleToEveryViewer() {
+        Event.BattleOutcomeDetermined determined = new Event.BattleOutcomeDetermined(
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0), BattleOutcome.ATTACKER_WINS);
+
+        RedactedEvent forNonOwner = EventRedactor.redact(determined, GameStateFixtures.RAYNOR);
+        RedactedEvent forOwner = EventRedactor.redact(determined, GameStateFixtures.KERRIGAN);
+
+        RedactedEvent.BattleOutcomeDetermined expected =
+                new RedactedEvent.BattleOutcomeDetermined(BattleOutcome.ATTACKER_WINS);
+        assertEquals(expected, forNonOwner);
+        assertEquals(expected, forOwner);
+    }
+
+    /** {@code RuleId.BTL_BG_260}/{@code RuleId.BTL_BG_290} (M8.6): whose turn it is to retreat is always public. */
+    @Test
+    void retreatPendingIsFullyVisibleToEveryViewer() {
+        Event.RetreatPending pending = new Event.RetreatPending(
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0), BattleSide.ATTACKER, 2);
+
+        RedactedEvent forNonOwner = EventRedactor.redact(pending, GameStateFixtures.RAYNOR);
+        RedactedEvent forOwner = EventRedactor.redact(pending, GameStateFixtures.KERRIGAN);
+
+        RedactedEvent.RetreatPending expected = new RedactedEvent.RetreatPending(BattleSide.ATTACKER, 2);
+        assertEquals(expected, forNonOwner);
+        assertEquals(expected, forOwner);
+    }
+
+    /** {@code RuleId.BTL_BG_320} (M8.6): a battle concluding is always public. */
+    @Test
+    void battleConcludedIsFullyVisibleToEveryViewer() {
+        Event.BattleConcluded concluded = new Event.BattleConcluded(
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0),
                 GameStateFixtures.PRIDEWATER, 0, GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR);
 
-        RedactedEvent forNonOwner = EventRedactor.redact(resolved, GameStateFixtures.RAYNOR);
-        RedactedEvent forOwner = EventRedactor.redact(resolved, GameStateFixtures.KERRIGAN);
+        RedactedEvent forNonOwner = EventRedactor.redact(concluded, GameStateFixtures.RAYNOR);
+        RedactedEvent forOwner = EventRedactor.redact(concluded, GameStateFixtures.KERRIGAN);
 
-        RedactedEvent.BattleShortCircuited expected = new RedactedEvent.BattleShortCircuited(
+        RedactedEvent.BattleConcluded expected = new RedactedEvent.BattleConcluded(
                 GameStateFixtures.PRIDEWATER, 0, GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR);
         assertEquals(expected, forNonOwner);
         assertEquals(expected, forOwner);

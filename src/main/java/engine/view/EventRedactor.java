@@ -94,7 +94,11 @@ import org.pcollections.TreePVector;
  * M8.5's own {@code SkirmishCardsRevealed}/{@code SkirmishTargetChoiceAwaited}/{@code
  * SkirmishResolved} are all public again — {@code BTL-BG-150} is the "flip face-up" moment that
  * ends Step 6's hidden window, and every Step 7 fact after it (final values, who still owes a
- * {@code GVF-BG-040} target choice, a skirmish closing out) is an open, physical act.
+ * {@code GVF-BG-040} target choice, a skirmish closing out) is an open, physical act. M8.6's own
+ * {@code BattleOutcomeDetermined}/{@code RetreatPending}/{@code BattleConcluded} (replacing the
+ * deleted {@code BattleShortCircuited}) are all public too — a battle's classified outcome, whose
+ * turn it is to retreat, and the battle concluding are each just as open and physically visible
+ * as every other board event above.
  */
 public final class EventRedactor {
 
@@ -206,8 +210,12 @@ public final class EventRedactor {
                     drawn.player().equals(viewer) ? drawn.hand() : HashTreePSet.empty(),
                     drawn.player().equals(viewer) ? drawn.combatCardDrawPile() : TreePVector.empty(),
                     drawn.discardPile());
-            case Event.BattleShortCircuited resolved -> new RedactedEvent.BattleShortCircuited(
-                    resolved.planet(), resolved.areaIndex(), resolved.attacker(), resolved.defender());
+            case Event.BattleOutcomeDetermined determined ->
+                    new RedactedEvent.BattleOutcomeDetermined(determined.outcome());
+            case Event.RetreatPending pending -> new RedactedEvent.RetreatPending(
+                    pending.side(), pending.requiredCount());
+            case Event.BattleConcluded concluded -> new RedactedEvent.BattleConcluded(
+                    concluded.planet(), concluded.areaIndex(), concluded.attacker(), concluded.defender());
             case Event.SkirmishPaired paired -> new RedactedEvent.SkirmishPaired(
                     paired.attackerUnit(), paired.defenderUnit());
             case Event.SkirmishUnpaired unpaired -> new RedactedEvent.SkirmishUnpaired(unpaired.skirmishIndex());

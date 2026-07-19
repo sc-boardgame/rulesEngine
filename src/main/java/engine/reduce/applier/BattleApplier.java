@@ -79,12 +79,35 @@ final class BattleApplier {
     }
 
     /**
-     * Pops the top-of-stack {@code Frame.BattleFrame} {@link #applyOrderTokenPlacedInBattle} just
-     * pushed, once M8.2's placeholder outcome has been folded (docs/plans/m8-combat-core-plan.md's
-     * M8.2 sub-milestone; deleted wholesale at M8.6) — mirrors the deleted {@code
-     * MobilizeApplier#applyBattleStubResolved} exactly.
+     * {@code RuleId.BTL_BG_260}…{@code 290} (M8.6, Step 9): a genuine no-op fold, mirroring {@link
+     * #applySkirmishCardsRevealed} exactly — {@code decide} already classified {@code
+     * event.outcome()} purely from state this class already had; the event exists only for a
+     * client's own benefit.
      */
-    static GameState applyBattleShortCircuited(GameState state, Event.BattleShortCircuited event) {
+    static GameState applyBattleOutcomeDetermined(GameState state, Event.BattleOutcomeDetermined event) {
+        return state;
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_260}/{@code RuleId.BTL_BG_290} (M8.6, Step 9): installs {@code
+     * Frame.PendingRetreat(event.side(), event.requiredCount())} as the open {@code
+     * Frame.BattleFrame.pendingRetreat} — {@code decide} already computed who owes a retreat and
+     * how many units it covers.
+     */
+    static GameState applyRetreatPending(GameState state, Event.RetreatPending event) {
+        return replaceBattleFrame(state, frame -> new Frame.BattleFrame(
+                frame.step(), frame.awaiting(), frame.order(), frame.planet(), frame.areaIndex(), frame.attacker(),
+                frame.defender(), frame.skirmishes(), frame.pendingResolution(),
+                Optional.of(new Frame.PendingRetreat(event.side(), event.requiredCount()))));
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_320} (M8.6, Step 9 close-out): pops the top-of-stack {@code
+     * Frame.BattleFrame} {@link #applyOrderTokenPlacedInBattle} pushed — the order token leaves
+     * the contested area and the battle is over. Replaces the deleted M8.2 placeholder {@code
+     * Event.BattleShortCircuited}'s own fold, which did exactly this and nothing else.
+     */
+    static GameState applyBattleConcluded(GameState state, Event.BattleConcluded event) {
         PVector<Frame> stack = state.flow().stack();
         Flow flow = state.flow();
         return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), stack.minus(0)));

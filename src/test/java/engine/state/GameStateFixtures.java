@@ -149,7 +149,7 @@ public final class GameStateFixtures {
      * {@code RuleId.MOB_BG_010}/{@code MOB_BG_060}/{@code BTL_BG_020}) — the real stack shape
      * {@code Event.OrderTokenPlacedInBattle} produces mid-fold, sitting at {@code
      * BattleStep.ESTABLISH_SKIRMISHES} (Step 3's Combat-card draws already folded) until the
-     * matching {@code Event.BattleShortCircuited} pops it again. Exercises {@code
+     * matching {@code Event.BattleConcluded} pops it again. Exercises {@code
      * Frame.BattleFrame}'s own serialization round-trip.
      */
     public static GameState twoPlayerExecutionPhaseWithABattleFrameOpen() {

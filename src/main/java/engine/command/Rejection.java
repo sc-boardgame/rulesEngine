@@ -632,4 +632,30 @@ public sealed interface Rejection {
      */
     record UnitNotAValidTarget(UnitId target, RuleId rule) implements Rejection {
     }
+
+    /**
+     * {@code Command.Retreat} (M8.6, {@code RuleId.BTL_BG_300}) was submitted while the open
+     * {@code Frame.BattleFrame.pendingRetreat} is empty — nobody owes a retreat right now, either
+     * because the outcome never required one ({@code BTL-BG-270}/{@code 280}) or because {@code
+     * BattleDecider} already resolved it via the "no eligible area" forced-destruction cascade
+     * ({@code RuleId.BTL_BG_310}).
+     */
+    record NoRetreatPending(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.Retreat} (M8.6, {@code RuleId.BTL_BG_300}) named {@code actual} units instead
+     * of the open {@code Frame.BattleFrame.pendingRetreat}'s own {@code expected} — either too many
+     * (only the retreat-owing units may be named at all), too few (every one of them must retreat
+     * together), or a duplicate/non-owned unit inflating the count.
+     */
+    record RetreatUnitCountMismatch(int expected, int actual, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.Retreat} (M8.6, {@code RuleId.BTL_BG_300}) named the very area the retreating
+     * units are already in as its own same-planet destination — not a retreat at all.
+     */
+    record RetreatDestinationSameArea(RuleId rule) implements Rejection {
+    }
 }

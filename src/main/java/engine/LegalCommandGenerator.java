@@ -129,6 +129,7 @@ final class LegalCommandGenerator {
         legal.addAll(legalConfirmCardPlacement(state, player));
         legal.addAll(legalResolveSkirmishes(state, player));
         legal.addAll(legalChooseSkirmishTargets(state, player));
+        legal.addAll(legalRetreats(state, player));
         legal.addAll(legalDestroyUnits(state, player));
         legal.addAll(legalDestroyBases(state, player));
         legal.addAll(legalDestroyTransports(state, player));
@@ -998,6 +999,95 @@ final class LegalCommandGenerator {
     /** {@code player}'s own hand, in deterministic {@code CardId} order — the small enumerable pool Step 6's hand-placement commands try. */
     private static List<CardId> sortedHand(Player player) {
         return player.hand().stream().sorted(Comparator.comparingInt(CardId::index)).toList();
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_300}/{@code RuleId.BTL_BG_310} (M8.6, Step 9): every {@code
+     * pending.requiredCount()}-sized subset of the retreat-owing side's own units in the
+     * contested area ({@code BattleQuery.unitsInContestedArea}, deterministically ordered) is
+     * tried against every candidate destination — every other area of the active planet, or every
+     * area of a planet reached via a route connected to it that {@code player} has his own
+     * transport on (the same cross-product {@link #legalTransportUnits} already uses for its own
+     * destination search). The unit-subset space is small by construction: {@code
+     * requiredCount} is bounded by the area's own printed unit limit (plus at most {@code
+     * MOB-BG-090}'s +2), never large enough to need Finding 8's "don't enumerate a factorial
+     * space" treatment.
+     */
+    private List<Command> legalRetreats(GameState state, PlayerId player) {
+        Optional<Frame.BattleFrame> frameOpt = openBattleFrame(state);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Frame.BattleFrame frame = frameOpt.get();
+        if (frame.step() != BattleStep.RESOLVE_RETREATS || frame.pendingRetreat().isEmpty()) {
+            return List.of();
+        }
+        Frame.PendingRetreat pending = frame.pendingRetreat().get();
+        PlayerId expected = pending.side() == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        if (!player.equals(expected)) {
+            return List.of();
+        }
+
+        List<UnitId> ownUnits = BattleQuery.unitsInContestedArea(state, frame, player);
+        List<List<UnitId>> unitCombinations = combinations(ownUnits, pending.requiredCount());
+
+        List<RetreatDestination> destinations = new ArrayList<>();
+        PlanetDef activePlanetDef = catalog.planets().get(new PlanetDefId(frame.planet().name()));
+        for (int area = 0; area < activePlanetDef.areaCount(); area++) {
+            if (area != frame.areaIndex()) {
+                destinations.add(new RetreatDestination(Optional.empty(), area));
+            }
+        }
+        for (RouteId route : state.routes().keySet()) {
+            if (!ConstructionQuery.routeConnectsToPlanet(state, route, frame.planet())
+                    || !ConstructionQuery.hasOwnTransportOnRoute(state, player, route)) {
+                continue;
+            }
+            Optional<PlanetId> other = ConstructionQuery.otherEndOfRoute(state, route, frame.planet());
+            if (other.isEmpty()) {
+                continue;
+            }
+            PlanetDef otherDef = catalog.planets().get(new PlanetDefId(other.get().name()));
+            for (int area = 0; area < otherDef.areaCount(); area++) {
+                destinations.add(new RetreatDestination(Optional.of(route), area));
+            }
+        }
+
+        List<Command> legal = new ArrayList<>();
+        for (List<UnitId> units : unitCombinations) {
+            for (RetreatDestination destination : destinations) {
+                Command candidate =
+                        new Command.Retreat(player, frame.order(), units, destination.route(), destination.areaIndex());
+                if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                    legal.add(candidate);
+                }
+            }
+        }
+        return legal;
+    }
+
+    /** One candidate {@code Command.Retreat} destination — see {@link #legalRetreats}. */
+    private record RetreatDestination(Optional<RouteId> route, int areaIndex) {
+    }
+
+    /** Every {@code k}-sized subset of {@code items}, in deterministic order — small by construction (see {@link #legalRetreats}). */
+    private static List<List<UnitId>> combinations(List<UnitId> items, int k) {
+        List<List<UnitId>> result = new ArrayList<>();
+        combinationsHelper(items, k, 0, new ArrayList<>(), result);
+        return result;
+    }
+
+    private static void combinationsHelper(
+            List<UnitId> items, int k, int start, List<UnitId> current, List<List<UnitId>> result) {
+        if (current.size() == k) {
+            result.add(List.copyOf(current));
+            return;
+        }
+        for (int i = start; i < items.size(); i++) {
+            current.add(items.get(i));
+            combinationsHelper(items, k, i + 1, current, result);
+            current.remove(current.size() - 1);
+        }
     }
 
     /**

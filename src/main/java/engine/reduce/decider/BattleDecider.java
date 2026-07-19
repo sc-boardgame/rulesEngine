@@ -2,6 +2,8 @@ package engine.reduce.decider;
 
 import engine.catalog.Catalog;
 import engine.catalog.CardDef;
+import engine.catalog.PlanetDef;
+import engine.catalog.PlanetDefId;
 import engine.catalog.Race;
 import engine.catalog.UnitType;
 import engine.command.Command;
@@ -12,7 +14,7 @@ import engine.query.ConstructionQuery;
 import engine.rng.Prng;
 import engine.rules.CombatValueRules;
 import engine.rules.RuleId;
-import engine.state.Base;
+import engine.state.BattleOutcome;
 import engine.state.BattleSide;
 import engine.state.BattleStep;
 import engine.state.CardId;
@@ -24,6 +26,7 @@ import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.Rng;
+import engine.state.RouteId;
 import engine.state.Skirmish;
 import engine.state.Unit;
 import engine.state.UnitId;
@@ -479,9 +482,13 @@ final class BattleDecider {
      * closes Step 6 and opens {@code BattleStep.RESOLVE_SKIRMISHES} — real as of M8.5, so this no
      * longer short-circuits the battle itself; {@code Command.ResolveSkirmish} is what {@code
      * awaiting} now hands off to, with no order-return tail (mirrors {@code
-     * decideConfirmSupport}'s own M8.4 change exactly).
+     * decideConfirmSupport}'s own M8.4 change exactly). {@code frame.skirmishes()} can genuinely be
+     * empty here (the defender had zero units in the contested area to begin with — an undefended
+     * area entered under {@code MOB-BG-060}), in which case there is nothing for {@code
+     * Command.ResolveSkirmish} to ever legally resolve, so this closes the battle immediately via
+     * {@link #closeBattle} instead of opening Step 7 (M8.6).
      */
-    static Decider.DecideOutcome decideConfirmCardPlacement(GameState state, Command.ConfirmCardPlacement confirm) {
+    static Decider.DecideOutcome decideConfirmCardPlacement(GameState state, Catalog catalog, Command.ConfirmCardPlacement confirm) {
         AwaitedStepCheck check = currentAwaitedStep(
                 state, confirm.order(), confirm.player(), BattleStep.PLACE_COMBAT_CARDS, RuleId.BTL_BG_070);
         if (check instanceof AwaitedStepCheck.Refused refused) {
@@ -499,8 +506,13 @@ final class BattleDecider {
                     List.of(new Event.BattleSideAwaited(confirm.order(), BattleSide.DEFENDER)));
         }
 
-        return new Decider.DecideOutcome.Decided(
-                List.of(new Event.BattleStepAdvanced(BattleStep.RESOLVE_SKIRMISHES)));
+        List<Event> events = new ArrayList<>();
+        events.add(new Event.BattleStepAdvanced(BattleStep.RESOLVE_SKIRMISHES));
+        if (frame.skirmishes().isEmpty()) {
+            return new Decider.DecideOutcome.Decided(
+                    closeBattle(state, catalog, frame, events, HashTreePSet.empty(), HashTreePSet.empty()));
+        }
+        return new Decider.DecideOutcome.Decided(events);
     }
 
     /**
@@ -547,7 +559,7 @@ final class BattleDecider {
 
         PSet<BattleSide> awaiting = resolveDestruction(state, catalog, frame, skirmish, revealed, events);
         if (awaiting.isEmpty()) {
-            return new Decider.DecideOutcome.Decided(finalizeSkirmish(state, frame, resolve.skirmishIndex(), events));
+            return new Decider.DecideOutcome.Decided(finalizeSkirmish(state, catalog, frame, resolve.skirmishIndex(), events));
         }
         events.add(new Event.SkirmishTargetChoiceAwaited(resolve.order(), resolve.skirmishIndex(), awaiting));
         return new Decider.DecideOutcome.Decided(events);
@@ -607,7 +619,7 @@ final class BattleDecider {
         events.add(new Event.UnitDestroyed(pendingController, choose.target()));
         PSet<BattleSide> remaining = pending.awaitingChoice().minus(pendingSide);
         if (remaining.isEmpty()) {
-            return new Decider.DecideOutcome.Decided(finalizeSkirmish(state, frame, choose.skirmishIndex(), events));
+            return new Decider.DecideOutcome.Decided(finalizeSkirmish(state, catalog, frame, choose.skirmishIndex(), events));
         }
         events.add(new Event.SkirmishTargetChoiceAwaited(choose.order(), choose.skirmishIndex(), remaining));
         return new Decider.DecideOutcome.Decided(events);
@@ -702,37 +714,316 @@ final class BattleDecider {
 
     /**
      * {@code RuleId.BTL_BG_130}/{@code RuleId.BTL_BG_230} (M8.5, sub-step c close-out): appends
-     * {@link Event.SkirmishResolved} to {@code events}, then — only if {@code skirmishIndex} was the
-     * last unresolved skirmish in {@code frame} — appends the same temporary placeholder outcome
-     * used since M8.2 (destroy the defender's remaining units/base in the contested area, {@link
-     * Event.BattleShortCircuited} popping the frame) and the ordinary order-return/turn-advance tail
-     * {@code MobilizeDecider.decidePassMobilizeStep} deferred when the battle began. Still due for
-     * wholesale deletion at M8.6, once Steps 8–9's real resolution replaces it — moved forward once
-     * more, from immediately after Step 6's defender confirmation to Step 7's own last resolution.
+     * {@link Event.SkirmishResolved} to {@code events}, then — only if {@code skirmishIndex} was
+     * the last unresolved skirmish in {@code frame} — hands off to {@link #closeBattle} for Steps
+     * 8–9's real resolution (M8.6, replacing the deleted M8.2 placeholder wholesale).
      */
     private static List<Event> finalizeSkirmish(
-            GameState state, Frame.BattleFrame frame, int skirmishIndex, List<Event> events) {
+            GameState state, Catalog catalog, Frame.BattleFrame frame, int skirmishIndex, List<Event> events) {
         events.add(new Event.SkirmishResolved(frame.order(), skirmishIndex));
         if (BattleQuery.unresolvedSkirmishIndices(frame).size() > 1) {
             return events;
         }
+        Skirmish justResolved = frame.skirmishes().get(skirmishIndex);
+        return closeBattle(
+                state, catalog, frame, events, placedCards(justResolved.attackerCards()),
+                placedCards(justResolved.defenderCards()));
+    }
 
-        PlayerId attacker = frame.attacker();
-        PlayerId defender = frame.defender();
-        PlanetId planet = frame.planet();
-        int areaIndex = frame.areaIndex();
-        for (Unit unit : state.units().values()) {
-            if (unit.controller().equals(defender) && unit.planet().equals(planet) && unit.areaIndex() == areaIndex) {
-                events.add(new Event.UnitDestroyed(defender, unit.id()));
+    /** Every {@link CardId} a {@link Skirmish.CardPlacement} still holds — the cards {@code Event.SkirmishResolved}'s own fold is about to discard. */
+    private static PSet<CardId> placedCards(Skirmish.CardPlacement placement) {
+        PSet<CardId> cards = HashTreePSet.empty();
+        if (placement.standard().isPresent()) {
+            cards = cards.plus(placement.standard().get());
+        }
+        if (placement.reinforcement().isPresent()) {
+            cards = cards.plus(placement.reinforcement().get());
+        }
+        return cards;
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_250} (M8.6, Steps 8–9): {@code frame}'s last skirmish has just resolved
+     * (or it never had any — an undefended contested area, {@code decideConfirmCardPlacement}'s
+     * own zero-skirmish branch, both pending-discard sets empty). Auto-skips Step 8 ({@code
+     * RESOLVE_SPLASH_DAMAGE} — plain {@code BTL-BG-240} is M9's splash-damage content, never cited
+     * as a typed {@code RuleId} here since nothing about it is actually implemented, the same
+     * "skip the step, don't claim the rule" treatment {@code BTL-BG-030} already gets), opens Step
+     * 9, classifies the outcome from both sides' surviving units in the contested area ({@link
+     * Event.BattleOutcomeDetermined} — {@code decide} judges, the event just carries the verdict;
+     * see {@link #classify}), then either closes the battle outright (no retreat owed, {@code
+     * RuleId.BTL_BG_270}/{@code RuleId.BTL_BG_280}) or hands off to whichever retreat the outcome
+     * requires ({@code RuleId.BTL_BG_260}'s excess-only retreat, {@code RuleId.BTL_BG_290}'s full
+     * mandatory one) — see {@link #requiredRetreatCount}.
+     * {@code attackerPendingDiscard}/{@code defenderPendingDiscard} are the just-finalized
+     * skirmish's own cards, not yet reflected in {@code state.players()}'s discard piles (that
+     * fold belongs to the {@code Event.SkirmishResolved} already appended to {@code events}, not
+     * yet applied) — {@link #closeBattleFinal} needs them so a {@code BTL-BG-340} Healing draw
+     * reshuffling from an apparently-empty discard pile doesn't wrongly ignore cards that are, in
+     * truth, about to land there in the very same fold.
+     */
+    private static List<Event> closeBattle(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, List<Event> events,
+            PSet<CardId> attackerPendingDiscard, PSet<CardId> defenderPendingDiscard) {
+        events.add(new Event.BattleStepAdvanced(BattleStep.RESOLVE_SPLASH_DAMAGE));
+        events.add(new Event.BattleStepAdvanced(BattleStep.RESOLVE_RETREATS));
+
+        Set<UnitId> destroyedSoFar = unitsDestroyedSoFar(events);
+        List<UnitId> attackerSurvivors = survivors(state, frame, frame.attacker(), destroyedSoFar);
+        List<UnitId> defenderSurvivors = survivors(state, frame, frame.defender(), destroyedSoFar);
+
+        BattleOutcome outcome = classify(attackerSurvivors, defenderSurvivors);
+        events.add(new Event.BattleOutcomeDetermined(frame.order(), outcome));
+
+        int requiredRetreatCount = requiredRetreatCount(catalog, frame, outcome, attackerSurvivors.size());
+        if (requiredRetreatCount == 0) {
+            return closeBattleFinal(state, frame, events, attackerPendingDiscard, defenderPendingDiscard);
+        }
+        if (!hasAnyRetreatDestination(state, catalog, frame.attacker(), frame.planet(), frame.areaIndex())) {
+            for (UnitId unit : attackerSurvivors.subList(0, requiredRetreatCount)) {
+                events.add(new Event.UnitDestroyed(frame.attacker(), unit));
+            }
+            return closeBattleFinal(state, frame, events, attackerPendingDiscard, defenderPendingDiscard);
+        }
+        events.add(new Event.RetreatPending(frame.order(), BattleSide.ATTACKER, requiredRetreatCount));
+        return events;
+    }
+
+    /** Every {@link Event.UnitDestroyed} target already appended to {@code events} this {@code decide} call. */
+    private static Set<UnitId> unitsDestroyedSoFar(List<Event> events) {
+        Set<UnitId> destroyed = new HashSet<>();
+        for (Event event : events) {
+            if (event instanceof Event.UnitDestroyed destroyedEvent) {
+                destroyed.add(destroyedEvent.unit());
             }
         }
-        for (Base base : state.bases().values()) {
-            if (base.id().owner().equals(defender) && base.planet().equals(planet) && base.areaIndex() == areaIndex) {
-                events.add(new Event.BaseDestroyed(defender, base.id()));
+        return destroyed;
+    }
+
+    /** {@code controller}'s own units in {@code frame}'s contested area, minus any {@code destroyedThisCall} already emitted this {@code decide} call. */
+    private static List<UnitId> survivors(
+            GameState state, Frame.BattleFrame frame, PlayerId controller, Set<UnitId> destroyedThisCall) {
+        return BattleQuery.unitsInContestedArea(state, frame, controller).stream()
+                .filter(unit -> !destroyedThisCall.contains(unit))
+                .toList();
+    }
+
+    /**
+     * The outcome both survivor lists imply: {@code RuleId.BTL_BG_290} (both sides have
+     * survivors), {@code RuleId.BTL_BG_260} (only the attacker does), {@code RuleId.BTL_BG_270}
+     * (only the defender does), or {@code RuleId.BTL_BG_280} (neither does — the area is empty).
+     */
+    private static BattleOutcome classify(List<UnitId> attackerSurvivors, List<UnitId> defenderSurvivors) {
+        boolean attackerAlive = !attackerSurvivors.isEmpty();
+        boolean defenderAlive = !defenderSurvivors.isEmpty();
+        if (attackerAlive && defenderAlive) {
+            return BattleOutcome.BOTH_SURVIVE;
+        }
+        if (attackerAlive) {
+            return BattleOutcome.ATTACKER_WINS;
+        }
+        if (defenderAlive) {
+            return BattleOutcome.DEFENDER_WINS_BY_SURVIVAL;
+        }
+        return BattleOutcome.MUTUAL_DESTRUCTION;
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_260}/{@code RuleId.BTL_BG_290}: how many of the attacker's own {@code
+     * attackerSurvivorCount} units in the contested area must retreat — every one of them ({@code
+     * BOTH_SURVIVE}), just the amount over the area's own printed unit limit ({@code
+     * ATTACKER_WINS}, never negative), or none at all ({@code DEFENDER_WINS_BY_SURVIVAL}/{@code
+     * MUTUAL_DESTRUCTION} — no attacking survivors either way). The base game never sends the
+     * defender into a retreat of his own ({@code BTL-BG-290}'s all-Assist exception is M9's).
+     */
+    private static int requiredRetreatCount(
+            Catalog catalog, Frame.BattleFrame frame, BattleOutcome outcome, int attackerSurvivorCount) {
+        return switch (outcome) {
+            case BOTH_SURVIVE -> attackerSurvivorCount;
+            case ATTACKER_WINS -> {
+                PlanetDef planetDef = catalog.planets().get(new PlanetDefId(frame.planet().name()));
+                int limit = planetDef.unitLimitPerArea().get(frame.areaIndex());
+                yield Math.max(0, attackerSurvivorCount - limit);
+            }
+            case DEFENDER_WINS_BY_SURVIVAL, MUTUAL_DESTRUCTION -> 0;
+        };
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_300}: whether {@code player} has at least one legal retreat
+     * destination anywhere — a friendly-or-empty area of {@code planet} other than {@code
+     * excludeAreaIndex}, or a friendly-or-empty area of any planet reachable via a route
+     * connecting to {@code planet} that {@code player} has his own transport on ({@code
+     * ConstructionQuery.otherEndOfRoute}, mirroring {@code Command.TransportUnit}'s own
+     * eligibility check). Existence only — {@code Command.Retreat} itself validates the specific
+     * destination {@code player} actually names.
+     */
+    private static boolean hasAnyRetreatDestination(
+            GameState state, Catalog catalog, PlayerId player, PlanetId planet, int excludeAreaIndex) {
+        if (hasFriendlyOrEmptyAreaOtherThan(state, catalog, player, planet, excludeAreaIndex)) {
+            return true;
+        }
+        for (RouteId route : state.routes().keySet()) {
+            if (!ConstructionQuery.hasOwnTransportOnRoute(state, player, route)) {
+                continue;
+            }
+            Optional<PlanetId> other = ConstructionQuery.otherEndOfRoute(state, route, planet);
+            if (other.isPresent() && hasFriendlyOrEmptyAreaOtherThan(state, catalog, player, other.get(), -1)) {
+                return true;
             }
         }
-        events.add(new Event.BattleShortCircuited(planet, areaIndex, attacker, defender));
-        return ExecutionDecider.returnOrderAndAdvance(state, attacker, frame.order(), planet, events);
+        return false;
+    }
+
+    /** Every area of {@code planet} except {@code excludeAreaIndex}, tried against {@code ConstructionQuery.isFriendlyOrEmptyArea}. */
+    private static boolean hasFriendlyOrEmptyAreaOtherThan(
+            GameState state, Catalog catalog, PlayerId player, PlanetId planet, int excludeAreaIndex) {
+        PlanetDef planetDef = catalog.planets().get(new PlanetDefId(planet.name()));
+        for (int area = 0; area < planetDef.areaCount(); area++) {
+            if (area != excludeAreaIndex && ConstructionQuery.isFriendlyOrEmptyArea(state, player, planet, area)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_300}/{@code RuleId.BTL_BG_310} (M8.6, Step 9): {@code retreat.player()}
+     * must be whichever side the open {@code Frame.BattleFrame.pendingRetreat} currently names;
+     * {@code retreat.units()} must be exactly that many of his own units currently in the
+     * contested area, no duplicates. The destination is {@code retreat.destAreaIndex()} of the
+     * active planet (rejected if it's the same area — not a retreat at all) when {@code
+     * retreat.route()} is empty, or of whichever planet sits on that route's far end otherwise —
+     * reusing {@code ConstructionQuery.routeConnectsToPlanet}/{@code hasOwnTransportOnRoute}/{@code
+     * otherEndOfRoute} exactly as {@code Command.TransportUnit} does — and must be
+     * friendly-or-empty. As many of {@code retreat.units()}, in the order given, as fit within the
+     * destination's own remaining capacity actually retreat ({@code Event.UnitMoved}); any beyond
+     * that capacity are destroyed instead ({@code BTL-BG-310}). Closes the battle once resolved.
+     */
+    static Decider.DecideOutcome decideRetreat(GameState state, Catalog catalog, Command.Retreat retreat) {
+        BattleFrameCheck check = currentBattleFrame(state, retreat.order());
+        if (check instanceof BattleFrameCheck.Refused refused) {
+            return new Decider.DecideOutcome.Refused(refused.rejection());
+        }
+        Frame.BattleFrame frame = ((BattleFrameCheck.Ok) check).frame();
+        if (frame.step() != BattleStep.RESOLVE_RETREATS) {
+            return new Decider.DecideOutcome.Refused(new Rejection.WrongBattleStep(frame.step(), RuleId.BTL_BG_300));
+        }
+        if (frame.pendingRetreat().isEmpty()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.NoRetreatPending(RuleId.BTL_BG_300));
+        }
+        Frame.PendingRetreat pending = frame.pendingRetreat().get();
+        PlayerId expected = pending.side() == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        if (!retreat.player().equals(expected)) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NotYourTurn(expected, retreat.player(), RuleId.BTL_BG_300));
+        }
+
+        List<UnitId> units = retreat.units();
+        if (units.size() != pending.requiredCount() || new HashSet<>(units).size() != units.size()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.RetreatUnitCountMismatch(pending.requiredCount(), units.size(), RuleId.BTL_BG_300));
+        }
+        Set<UnitId> ownUnitsInArea = new HashSet<>(BattleQuery.unitsInContestedArea(state, frame, retreat.player()));
+        for (UnitId unit : units) {
+            if (!ownUnitsInArea.contains(unit)) {
+                return new Decider.DecideOutcome.Refused(new Rejection.UnitNotInContestedArea(
+                        unit, frame.planet(), frame.areaIndex(), RuleId.BTL_BG_300));
+            }
+        }
+
+        PlanetId destinationPlanet;
+        if (retreat.route().isPresent()) {
+            RouteId route = retreat.route().get();
+            if (!ConstructionQuery.routeConnectsToPlanet(state, route, frame.planet())) {
+                return new Decider.DecideOutcome.Refused(new Rejection.RouteNotConnected(route, RuleId.BTL_BG_300));
+            }
+            if (!ConstructionQuery.hasOwnTransportOnRoute(state, retreat.player(), route)) {
+                return new Decider.DecideOutcome.Refused(
+                        new Rejection.NoFriendlyTransportOnRoute(route, RuleId.BTL_BG_300));
+            }
+            Optional<PlanetId> other = ConstructionQuery.otherEndOfRoute(state, route, frame.planet());
+            if (other.isEmpty()) {
+                return new Decider.DecideOutcome.Refused(new Rejection.RouteNotConnected(route, RuleId.BTL_BG_300));
+            }
+            destinationPlanet = other.get();
+        } else {
+            if (retreat.destAreaIndex() == frame.areaIndex()) {
+                return new Decider.DecideOutcome.Refused(new Rejection.RetreatDestinationSameArea(RuleId.BTL_BG_300));
+            }
+            destinationPlanet = frame.planet();
+        }
+
+        PlanetDef destPlanetDef = catalog.planets().get(new PlanetDefId(destinationPlanet.name()));
+        if (retreat.destAreaIndex() < 0 || retreat.destAreaIndex() >= destPlanetDef.areaCount()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.AreaIndexOutOfRange(destinationPlanet, retreat.destAreaIndex(), RuleId.BTL_BG_300));
+        }
+        if (!ConstructionQuery.isFriendlyOrEmptyArea(state, retreat.player(), destinationPlanet, retreat.destAreaIndex())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.AreaOccupiedByEnemy(destinationPlanet, retreat.destAreaIndex(), RuleId.BTL_BG_300));
+        }
+
+        int limit = destPlanetDef.unitLimitPerArea().get(retreat.destAreaIndex());
+        int occupied = ConstructionQuery.unitCountInArea(state, destinationPlanet, retreat.destAreaIndex());
+        int capacity = Math.max(0, limit - occupied);
+
+        List<Event> events = new ArrayList<>();
+        for (int i = 0; i < units.size(); i++) {
+            UnitId unit = units.get(i);
+            if (i < capacity) {
+                events.add(new Event.UnitMoved(unit, destinationPlanet, retreat.destAreaIndex()));
+            } else {
+                events.add(new Event.UnitDestroyed(retreat.player(), unit));
+            }
+        }
+        return new Decider.DecideOutcome.Decided(
+                closeBattleFinal(state, frame, events, HashTreePSet.empty(), HashTreePSet.empty()));
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_320}/{@code RuleId.BTL_BG_340} (M8.6, Step 9 close-out): every Zerg
+     * participant draws 1 Combat card ({@code BTL-BG-340}'s Healing racial ability, attacker then
+     * defender — reusing {@link #drawCombatCards} and {@link Event.CombatCardsDrawn} verbatim, the
+     * same generic "player draws N cards" shape {@code BTL-BG-040}'s Step 3 draw already uses),
+     * then pops the {@code Frame.BattleFrame} ({@link Event.BattleConcluded}) and folds in the
+     * ordinary order-return/turn-advance tail {@code MobilizeDecider.decidePassMobilizeStep}
+     * deferred when the battle began. {@code attackerPendingDiscard}/{@code defenderPendingDiscard}
+     * — see {@link #closeBattle} — patch each side's own discard pile before it's handed to {@link
+     * #maybeHealingDraw}, so {@code RCH-BG-080}'s reshuffle-on-exhaustion sees the true pool.
+     */
+    private static List<Event> closeBattleFinal(
+            GameState state, Frame.BattleFrame frame, List<Event> events, PSet<CardId> attackerPendingDiscard,
+            PSet<CardId> defenderPendingDiscard) {
+        Rng rng = state.rng();
+        rng = maybeHealingDraw(state, rng, frame.attacker(), attackerPendingDiscard, events);
+        rng = maybeHealingDraw(state, rng, frame.defender(), defenderPendingDiscard, events);
+
+        events.add(new Event.BattleConcluded(frame.order(), frame.planet(), frame.areaIndex(), frame.attacker(), frame.defender()));
+        return ExecutionDecider.returnOrderAndAdvance(state, frame.attacker(), frame.order(), frame.planet(), events);
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_340}: {@code playerId} draws 1 Combat card if he's a {@link Race#ZERG}
+     * faction, else a no-op. {@code pendingDiscard} is folded onto {@code playerId}'s own discard
+     * pile before drawing — see {@link #closeBattle}.
+     */
+    private static Rng maybeHealingDraw(
+            GameState state, Rng rng, PlayerId playerId, PSet<CardId> pendingDiscard, List<Event> events) {
+        Player player = state.players().get(playerId);
+        if (player.faction().race() != Race.ZERG) {
+            return rng;
+        }
+        Player effective = pendingDiscard.isEmpty()
+                ? player
+                : new Player(
+                        player.id(), player.faction(), player.conquestPoints(), player.workerPool(),
+                        player.buildingLevels(), player.moduleCounts(), player.combatCardDrawPile(), player.hand(),
+                        player.discardPile().plusAll(pendingDiscard), player.technologyDeck(),
+                        player.playAreaTechnologies(), player.eliminated());
+        DrawResult draw = drawCombatCards(rng, effective, 1);
+        events.add(new Event.CombatCardsDrawn(playerId, draw.hand(), draw.drawPile(), draw.discardPile(), draw.rng()));
+        return draw.rng();
     }
 
     /** Rule evaluation's result for locating the open battle frame: the frame itself, or why there isn't one. */
