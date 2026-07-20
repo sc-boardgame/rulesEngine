@@ -44,6 +44,49 @@ class WireManifestTest {
                         + "will name exactly what drifted).");
     }
 
+    /**
+     * Every record reachable from the wire roots must be {@code public}. A record nested inside
+     * another record (unlike one nested in an interface) is package-private by default — its
+     * accessors are public but the class is not, so the server's reflection codec, sitting in a
+     * different package, fails with {@code IllegalAccessException} at runtime: an HTTP 500 on
+     * whatever command first emits the value, fired only *after* the command was already
+     * committed. Found live via {@code RedactedEvent.SkirmishCardsRevealed.SideResult}; this
+     * walk turns the whole bug class into a build failure.
+     */
+    @Test
+    void everyWireReachableRecordIsPublic() {
+        java.util.Set<Class<?>> visited = new java.util.HashSet<>();
+        java.util.List<String> offenders = new java.util.ArrayList<>();
+        for (Class<?> root : new Class<?>[] {
+                engine.command.Command.class, engine.view.RedactedEvent.class,
+                engine.command.Rejection.class, engine.view.PlayerView.class }) {
+            walk(root, visited, offenders);
+        }
+        assertTrue(offenders.isEmpty(),
+                "wire-reachable records must be declared public (reflection codec access): " + offenders);
+    }
+
+    private static void walk(Class<?> type, java.util.Set<Class<?>> visited, java.util.List<String> offenders) {
+        if (type == null || type.isPrimitive() || !visited.add(type)) return;
+        if (type.getPackageName().startsWith("java.") || type.getPackageName().startsWith("org.pcollections")) return;
+        if (type.isSealed()) {
+            for (Class<?> sub : type.getPermittedSubclasses()) walk(sub, visited, offenders);
+        }
+        if (!type.isRecord()) return;
+        if (!java.lang.reflect.Modifier.isPublic(type.getModifiers())) {
+            offenders.add(type.getName());
+        }
+        for (var component : type.getRecordComponents()) {
+            walk(component.getType(), visited, offenders);
+            // descend into List<X>/Set<X>/Map<K,V>/Optional<X> type arguments
+            if (component.getGenericType() instanceof java.lang.reflect.ParameterizedType p) {
+                for (var arg : p.getActualTypeArguments()) {
+                    if (arg instanceof Class<?> c) walk(c, visited, offenders);
+                }
+            }
+        }
+    }
+
     /** Structural invariants clients rely on (documented in both API references). */
     @Test
     void everyCommandNamesTheActingPlayerFirst() {

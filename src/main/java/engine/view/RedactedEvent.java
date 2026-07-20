@@ -462,8 +462,15 @@ public sealed interface RedactedEvent {
     record SkirmishCardsRevealed(int skirmishIndex, SideResult attacker, SideResult defender)
             implements RedactedEvent {
 
-        /** One side's own revealed cards and frozen final values — see {@code Event.SkirmishCardsRevealed.SideResult}. */
-        record SideResult(
+        /**
+         * One side's own revealed cards and frozen final values — see {@code
+         * Event.SkirmishCardsRevealed.SideResult}. Explicitly {@code public}: nested inside a
+         * record (not an interface), it would otherwise be package-private, and the server's
+         * reflection codec — in a different package — could not read its components (a runtime
+         * 500 on the first real skirmish resolution). {@code WireManifestTest} now guards this
+         * for every wire-reachable record.
+         */
+        public record SideResult(
                 CardId standard, Optional<CardId> reinforcement, boolean reinforcementEligible, boolean majorUsed,
                 int finalAttack, int finalHealth) {
         }
