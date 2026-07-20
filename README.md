@@ -30,6 +30,9 @@ which is what makes the engine deterministic and serializable.
 
 ## Documentation
 
+- [`docs/api-reference.md`](docs/api-reference.md) — the exact client/UI data contract:
+  the `Engine` facade, every `Command`, `Rejection`, `Event`, the redacted `PlayerView`,
+  the full `GameState` model, and the static `Catalog`.
 - [`docs/rules.md`](docs/rules.md) — every game rule, ID-tagged, the completeness
   checklist the engine is measured against.
 - [`docs/architecture.md`](docs/architecture.md) — the state model, the `Engine` facade,
