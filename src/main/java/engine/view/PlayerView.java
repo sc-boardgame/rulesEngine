@@ -1,5 +1,6 @@
 package engine.view;
 
+import engine.state.CardId;
 import engine.state.EventCard;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
@@ -181,11 +182,39 @@ public record PlayerView(
      * {@code viewer} — {@code discardPile}/{@code playAreaTechnologies} stay verbatim, both being
      * face-up and physically public.
      */
+    /**
+     * Order-blinded copy of a combat-card draw pile: the same cards, re-sorted by {@link
+     * CardId#index}. The owner may know their remaining deck's <em>composition</em> (derivable in
+     * the physical game from the printed faction pool minus everything already seen), but never
+     * its draw <em>order</em> — the pile is face-down, and exposing order would leak every future
+     * draw, the same reason {@code state.rng} and {@code state.eventDeck} are blanked for everyone
+     * ({@code docs/architecture.md §6}). Shared by {@link EventRedactor} for the events that carry
+     * the owner's pile ({@code FactionDecksSplit}/{@code StartingHandDrawn}/{@code
+     * CombatCardsDrawn}).
+     */
+    static PVector<CardId> orderBlinded(PVector<CardId> pile) {
+        java.util.List<CardId> sorted = new java.util.ArrayList<>(pile);
+        sorted.sort(java.util.Comparator.comparingInt(CardId::index));
+        return TreePVector.from(sorted);
+    }
+
     private static GameState withoutHiddenCards(GameState state, PlayerId viewer) {
         PMap<PlayerId, Player> redacted = HashTreePMap.empty();
         for (Player player : state.players().values()) {
             Player visible = player.id().equals(viewer)
-                    ? player
+                    ? new Player(
+                            player.id(),
+                            player.faction(),
+                            player.conquestPoints(),
+                            player.workerPool(),
+                            player.buildingLevels(),
+                            player.moduleCounts(),
+                            orderBlinded(player.combatCardDrawPile()),
+                            player.hand(),
+                            player.discardPile(),
+                            player.technologyDeck(),
+                            player.playAreaTechnologies(),
+                            player.eliminated())
                     : new Player(
                             player.id(),
                             player.faction(),

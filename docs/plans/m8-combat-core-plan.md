@@ -1236,3 +1236,26 @@ dispatched.
 closing the coverage gap the deleted zero-skirmish special case left behind); rule coverage is
 unchanged (182/182) — a pure internal restructuring, no rule behavior changed, no new `RuleId`
 citations. See `docs/architecture.md §3.1` for the seam's own updated description.
+
+### The owner's draw-pile order leak (order-blinding, post-M8.7)
+
+Live client work (`ui-console`) surfaced a per-player-visibility gap none of the milestone
+tests had caught: `PlayerView` (via `withoutHiddenCards`) passed the **viewer's own**
+`combatCardDrawPile` through verbatim — an *ordered* `PVector` naming every future draw —
+and `EventRedactor` did the same on the owner branches of `FactionDecksSplit`/
+`StartingHandDrawn`/`CombatCardsDrawn`. Owner-only was the right *visibility* call (M6.8),
+but order is future randomness, the exact leak class M6.3 closed for `state.rng()`/
+`state.eventDeck()`. The pile's *composition* is legitimately owner-derivable in the physical
+game (printed pool minus everything seen), so the fix preserves content and destroys order:
+`PlayerView.orderBlinded(pile)` re-sorts a copy by `CardId.index`, applied in the view's own
+projection and shared by the redactor's three owner branches. No wire-shape change (the codec
+and the wire manifest are untouched). Two new tests
+(`PlayerViewTest.ownDrawPileKeepsItsContentButLosesItsOrder`,
+`EventRedactorTest.ownDrawPileInEventsIsOrderBlinded`) pin the behavior.
+
+Landed alongside: test repairs for the standalone fixture correction `a579299` (permanent
+MINERAL resource capacity 2 → 4 in `CatalogFixtures`), which had left
+`CatalogExporterTest`'s golden file and two query-test expectations
+(`ResourcePaymentQueryTest.aPermanentResourceMayNeverBeForceMined`,
+`WinQueryTest.totalResourcesSumsOwnedCardCapacitiesPlusPermanentResources`) asserting the old
+capacity.

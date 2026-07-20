@@ -5726,7 +5726,7 @@
   "permanentResources": [
     {
       "type": "MINERAL",
-      "capacity": 2
+      "capacity": 4
     },
     {
       "type": "GAS",

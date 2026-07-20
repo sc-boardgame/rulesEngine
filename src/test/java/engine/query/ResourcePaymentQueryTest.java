@@ -148,9 +148,9 @@ class ResourcePaymentQueryTest {
                 new ResourceCardId.PermanentResourceId(GameStateFixtures.KERRIGAN, 0);
 
         assertEquals(PaymentOutcome.NORMAL,
-                ResourcePaymentQuery.classify(state, CATALOG, GameStateFixtures.KERRIGAN, permanent, 2));
+                ResourcePaymentQuery.classify(state, CATALOG, GameStateFixtures.KERRIGAN, permanent, 4));
         assertEquals(PaymentOutcome.ILLEGAL,
-                ResourcePaymentQuery.classify(state, CATALOG, GameStateFixtures.KERRIGAN, permanent, 3));
+                ResourcePaymentQuery.classify(state, CATALOG, GameStateFixtures.KERRIGAN, permanent, 5));
     }
 
     @Test

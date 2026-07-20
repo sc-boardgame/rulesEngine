@@ -193,11 +193,11 @@ public final class EventRedactor {
             case Event.FactionDecksSplit split -> new RedactedEvent.FactionDecksSplit(
                     split.player(),
                     split.player().equals(viewer) ? split.technologyDeck() : HashTreePSet.empty(),
-                    split.player().equals(viewer) ? split.combatCardDrawPile() : TreePVector.empty());
+                    split.player().equals(viewer) ? PlayerView.orderBlinded(split.combatCardDrawPile()) : TreePVector.empty());
             case Event.StartingHandDrawn drawn -> new RedactedEvent.StartingHandDrawn(
                     drawn.player(),
                     drawn.player().equals(viewer) ? drawn.hand() : HashTreePSet.empty(),
-                    drawn.player().equals(viewer) ? drawn.combatCardDrawPile() : TreePVector.empty());
+                    drawn.player().equals(viewer) ? PlayerView.orderBlinded(drawn.combatCardDrawPile()) : TreePVector.empty());
             case Event.MobilizationStarted started -> new RedactedEvent.MobilizationStarted(
                     started.order().owner(), started.planet());
             case Event.UnitMoved moved -> new RedactedEvent.UnitMoved(moved.unit(), moved.planet(), moved.areaIndex());
@@ -208,7 +208,7 @@ public final class EventRedactor {
             case Event.CombatCardsDrawn drawn -> new RedactedEvent.CombatCardsDrawn(
                     drawn.player(),
                     drawn.player().equals(viewer) ? drawn.hand() : HashTreePSet.empty(),
-                    drawn.player().equals(viewer) ? drawn.combatCardDrawPile() : TreePVector.empty(),
+                    drawn.player().equals(viewer) ? PlayerView.orderBlinded(drawn.combatCardDrawPile()) : TreePVector.empty(),
                     drawn.discardPile());
             case Event.BattleOutcomeDetermined determined ->
                     new RedactedEvent.BattleOutcomeDetermined(determined.outcome());

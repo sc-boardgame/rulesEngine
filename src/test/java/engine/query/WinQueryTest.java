@@ -106,8 +106,8 @@ class WinQueryTest {
                 .resourceCard(CHAR_CARD, KERRIGAN)
                 .build();
 
-        assertEquals(3 + 4, WinQuery.totalResources(state, CATALOG, KERRIGAN));
-        assertEquals(4, WinQuery.totalResources(state, CATALOG, RAYNOR));
+        assertEquals(3 + 6, WinQuery.totalResources(state, CATALOG, KERRIGAN));
+        assertEquals(6, WinQuery.totalResources(state, CATALOG, RAYNOR));
     }
 
     /** {@code RuleId.WIN_BG_030}'s third tiebreaker: a count of bases, not areas or units. */

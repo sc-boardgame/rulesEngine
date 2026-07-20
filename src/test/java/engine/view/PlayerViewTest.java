@@ -234,4 +234,39 @@ class PlayerViewTest {
         assertEquals(1, view.handSizes().get(GameStateFixtures.RAYNOR));
         assertNull(view.handSizes().get(GameStateFixtures.KERRIGAN), "own hand size isn't restated — it's visible in full");
     }
+
+    /**
+     * {@code docs/architecture.md §6}, same leak class as {@code state.rng()}/{@code
+     * state.eventDeck()} (M6.3): the viewer's own {@code combatCardDrawPile} is face-down, so its
+     * draw ORDER must never reach even its owner — exposing it would name every future draw
+     * ({@code SET-BG-090}'s split and {@code BTL-BG-040}'s draws are shuffle-backed precisely so
+     * nobody knows). The composition, by contrast, is legitimately owner-derivable (printed pool
+     * minus everything seen), so the view keeps the cards but re-sorts them by {@code
+     * CardId.index} — order-blinded, content-preserved.
+     */
+    @Test
+    void ownDrawPileKeepsItsContentButLosesItsOrder() {
+        CardId third = new CardId(9);
+        CardId first = new CardId(2);
+        CardId second = new CardId(5);
+        Player kerrigan = new Player(
+                GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.<CardId>empty().plus(third).plus(first).plus(second), // stored order: 9, 2, 5
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                false);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN)
+                .stack(new Frame.PlanningFrame(TreePVector.empty()))
+                .player(kerrigan)
+                .build();
+
+        PlayerView view = engine.viewFor(state, GameStateFixtures.KERRIGAN);
+
+        Player ownView = view.state().players().get(GameStateFixtures.KERRIGAN);
+        assertEquals(
+                TreePVector.<CardId>empty().plus(first).plus(second).plus(third), // sorted: 2, 5, 9
+                ownView.combatCardDrawPile());
+    }
 }

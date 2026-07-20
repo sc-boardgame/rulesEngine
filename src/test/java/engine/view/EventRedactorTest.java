@@ -764,4 +764,30 @@ class EventRedactorTest {
                         TreePVector.from(List.of(remainderCard))),
                 forOwner);
     }
+
+    /**
+     * {@code docs/architecture.md §6}, mirroring {@link PlayerViewTest}'s own-draw-pile test: the
+     * events that carry the owner's remaining pile ({@code SET-BG-090}'s split, {@code
+     * SET-BG-100}'s starting draw, {@code BTL-BG-040}'s combat draws) hand it over
+     * order-blinded — same cards, re-sorted by {@code CardId.index} — because the pile is
+     * face-down and its order would name every future draw, even to its owner.
+     */
+    @Test
+    void ownDrawPileInEventsIsOrderBlinded() {
+        List<CardId> storedOrder = List.of(new CardId(9), new CardId(2), new CardId(5));
+        List<CardId> blinded = List.of(new CardId(2), new CardId(5), new CardId(9));
+
+        Event.StartingHandDrawn drawn = new Event.StartingHandDrawn(
+                GameStateFixtures.KERRIGAN, HashTreePSet.empty(),
+                TreePVector.from(storedOrder), Rng.seeded(1L));
+        RedactedEvent.StartingHandDrawn drawnForOwner =
+                (RedactedEvent.StartingHandDrawn) EventRedactor.redact(drawn, GameStateFixtures.KERRIGAN);
+        assertEquals(TreePVector.from(blinded), drawnForOwner.combatCardDrawPile());
+
+        Event.FactionDecksSplit split = new Event.FactionDecksSplit(
+                GameStateFixtures.KERRIGAN, HashTreePSet.empty(), TreePVector.from(storedOrder));
+        RedactedEvent.FactionDecksSplit splitForOwner =
+                (RedactedEvent.FactionDecksSplit) EventRedactor.redact(split, GameStateFixtures.KERRIGAN);
+        assertEquals(TreePVector.from(blinded), splitForOwner.combatCardDrawPile());
+    }
 }
