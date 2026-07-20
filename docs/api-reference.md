@@ -1,0 +1,899 @@
+# Rules Engine — API Reference
+
+> **Audience:** client / UI developers building against the engine (directly, or through the
+> [server](../../server) that wraps it over HTTP/SSE — see that repo's
+> [`docs/api-reference.md`](../../server/docs/api-reference.md) for the network layer).
+>
+> **What this document is:** the exact, field-by-field contract of everything a client sends to and
+> receives from the engine — the `Engine` facade, every `Command` (input) with its typed
+> `Rejection`s, every `Event` (delta) and its redacted wire form, the per-player `PlayerView`
+> snapshot, the full `GameState` model, and the static `Catalog`. It is a *reference*, not a
+> tutorial; for the narrative design see [`architecture.md`](architecture.md) and the rule catalogue
+> [`rules.md`](rules.md).
+>
+> **Scope / status:** the engine implements StarCraft: The Board Game (base game) through
+> milestone **M8** (Setup, Planning, Execution incl. Build/Mobilize, full Combat, Regrouping,
+> win conditions). Research (M10), abilities/keywords (M9), and the Brood War expansion (M12) are
+> not yet implemented — commands/fields for them are noted where relevant. Rule IDs like
+> `PLAN-BG-040` reference [`rules.md`](rules.md).
+
+---
+
+## 1. Core concepts (read this first)
+
+The engine is a **pure, deterministic, serializable reducer**. There is no networking, no
+persistence, no session concept — those belong to the [server](../../server). Everything is
+immutable Java `record`s and `sealed interface`s; all cross-entity references are **IDs, never
+object pointers**.
+
+```
+            ┌─────────────────────────────────────────────────────────┐
+  Command ─▶│  Engine.reduce(state, command)                          │─▶ ReduceResult
+            │     = Decider.decide(...)   → events | Rejection         │    ( Reduced{state,events}
+            │       then fold each event through Applier.apply(...)    │      | Refused{rejection} )
+            └─────────────────────────────────────────────────────────┘
+                         │ full GameState (authoritative, unredacted)
+                         ▼
+            ┌─────────────────────────────────────────────────────────┐
+  PlayerId ─▶│  Engine.viewFor(state, player)      → PlayerView        │  (bootstrap / reconnect)
+  PlayerId ─▶│  Engine.legalCommands(state, player) → List<Command>    │  (what a seat may do now)
+  Event    ─▶│  EventRedactor.redact(event, player) → RedactedEvent    │  (steady-state deltas)
+            └─────────────────────────────────────────────────────────┘
+```
+
+The five **non-negotiable properties** that shape the whole contract:
+
+1. **Deterministic** — `reduce` is a pure function of `(state, command)`. All randomness flows
+   through a seeded `Rng` carried *inside* state; an event that consumed randomness carries the
+   advanced generator on `Event.rngAfter()`.
+2. **Serializable** — state is normalized, ID-keyed records; relationships are IDs. Any state can be
+   serialized, stored, and reloaded to an `equals` copy.
+3. **Replayable** — folding the command log back through `reduce` regenerates state exactly.
+4. **Per-player visibility** — hidden information (face-down orders, secret cards, deck order, the
+   RNG) is **stripped on the way out** by the view projector, never in the reducer. The reducer
+   always operates on full state. A UI must render from the **redacted** channel (`PlayerView` +
+   `RedactedEvent`), never the raw `GameState`.
+5. **Events are self-sufficient** — every `Event` carries enough that a client *could* update its UI
+   from the event alone, without re-running game logic.
+
+### How a client stays current
+
+- **Bootstrap / reconnect:** call `viewFor(state, me)` → a `PlayerView` snapshot (redacted). Render
+  the whole board from it.
+- **Steady state:** consume the stream of `RedactedEvent` deltas (each the redacted form of one
+  `Event` the reducer emitted) and animate/patch your local model. The redacted view and the
+  redacted event stream are produced by the **same** redaction mechanism, so they never disagree.
+- **Deciding what's actionable:** call `legalCommands(state, me)` → the exact list of `Command`
+  objects this seat may submit right now. This drives buttons/affordances, bots, and validation.
+
+---
+
+## 2. The `Engine` facade
+
+`interface engine.Engine` — the single entry point. One implementation, `EngineImpl`, constructed
+with the one `Catalog` instance (see [§9](#9-catalog--static-game-data)).
+
+| Method | Signature | Returns | Notes |
+|---|---|---|---|
+| `reduce` | `ReduceResult reduce(GameState state, Command command)` | `ReduceResult` | Pure. Applies one command. Never mutates `state`. |
+| `viewFor` | `PlayerView viewFor(GameState state, PlayerId player)` | `PlayerView` | Redacted snapshot for bootstrap/reconnect. |
+| `legalCommands` | `List<Command> legalCommands(GameState state, PlayerId player)` | `List<Command>` | Every command `player` may legally submit now. |
+
+### `ReduceResult` (`sealed interface engine.ReduceResult`)
+
+The outcome of `reduce`. Exactly one of:
+
+| Variant | Components | Meaning |
+|---|---|---|
+| `Reduced` | `(GameState state, List<Event> events)` | Command accepted. `state` is the next authoritative state; `events` are the ordered deltas that produced it (redact each per-viewer before sending to a client). |
+| `Refused` | `(Rejection rejection)` | Command rejected. `state` is unchanged. `rejection` is the typed reason (see [§4](#4-rejections-why-a-command-was-refused)). |
+
+`reduce` internally runs `Decider.decide` (all rule evaluation) and, if accepted, folds each
+returned event through `Applier.apply` (a mechanical state fold) in order. `ReduceResult`
+deliberately carries **no** "what's legal next" field — that is always a separate `legalCommands`
+call.
+
+### `legalCommands` contract
+
+Returns a `List<Command>` of fully-formed, ready-to-submit command objects (with concrete IDs /
+indices / payment stubs filled in). The property the test suite enforces: **every command offered
+is accepted by `reduce`, and every command `reduce` would accept was offered.** Note it does *not*
+enumerate the combinatorial payment space for construction commands — those are offered as
+representative shapes; the client fills in the exact `payment` map. Empty list ⇒ this seat has
+nothing to do right now (it is someone else's turn, or the game is over).
+
+---
+
+## 3. Commands (client → engine input)
+
+`sealed interface engine.command.Command`. Every command names the acting `PlayerId` as its first
+component. The engine — not the client — assigns derived facts (an order's stack index, a minted
+`UnitId`, etc.); those are never client-chosen. Below, commands are grouped by the phase/step they
+belong to. "Rejections" lists the typed reasons `reduce` may return `Refused` with (all rejection
+shapes are detailed in [§4](#4-rejections-why-a-command-was-refused)).
+
+A structural guard applies to **all** commands: once the game is over (`GameOverFrame` on top of the
+flow stack) every command is refused with `Rejection.GameOver`.
+
+### 3.1 Setup phase — factions & the galaxy (`SET-BG-*`, `GAL-BG-*`)
+
+| Command | Components | What it does | Key rejections |
+|---|---|---|---|
+| `ChooseFaction` | `(PlayerId player, Faction faction)` | Claims `faction` on `player`'s Setup turn; **creates** the `Player` entity (seats are absent until they choose) and installs the level-1 starting building. | `WrongSetupStep`, `FactionAlreadyClaimed`, `NotYourTurn` |
+| `PlacePlanet` | `(PlayerId player, PlanetId planet, Optional<Attachment> attachment)` | Places one of `player`'s two in-hand planets. `attachment` is empty **only** for the game's first (center) planet; every later one must name one. Forced extra routes (`GAL-BG-060`) are auto-detected. | `PlanetNotInHand`, `AttachmentRequired`, `PlanetNotYetPlaced`, `ConnectorSideOccupied`, `ConnectorSideNotPrinted`, `TargetPositionOccupied` |
+| ↳ `Attachment` | `(PlanetId existingPlanet, Side existingSide, Side newPlanetPrintedSide)` | Nested. Anchors the new planet to `existingSide` of an already-placed planet, using `newPlanetPrintedSide` (a printed connector of the new tile, pre-rotation) as the join. | — |
+| `PlaceBase` | `(PlayerId player, PlanetId planet, int areaIndex)` | Founds `player`'s base in `areaIndex`; automatically claims every Resource card printed on `planet` (`GAL-BG-130`). Legal only while `SetupFrame.pendingBaseDecision` names this `(player, planet)`. | `NoBaseDecisionPending`, `AreaIndexOutOfRange` |
+| `DeclineBasePlacement` | `(PlayerId player)` | Declines the base on the just-placed planet. Round 1 only (mandatory in round 2). | `NoBaseDecisionPending` |
+| `PlaceZAxisRoute` | `(PlayerId player, RouteEndpoint majorEnd, RouteEndpoint minorEnd)` | Places `player`'s one z-axis route between open connector slots of two different planets. Both endpoints are in each planet's *printed* frame (no rotation). | `ZAxisEndpointsShareSamePlanet`, `ConnectorSideOccupied`, `ConnectorSideNotPrinted`, `NotYourTurn` |
+| `PlaceStartingForces` | `(PlayerId player, List<Integer> unitAreaIndexes, RouteId transportRoute)` | Bundled: places `player`'s whole starting-unit roster (`unitAreaIndexes` index-aligned to the catalog roster's fixed order), the starting transport on `transportRoute`, and the automatic worker grant. | `StartingUnitCountMismatch`, `AreaUnitLimitExceeded`, `RouteNotConnected` |
+
+> Setup auto-steps (first-player determination, event-deck assembly, planet draw, deck split,
+> starting-hand draw, and `GAL-BG-120`'s forced z-axis bounce) require **no** command — the engine
+> folds them automatically and emits the corresponding events. See [§5](#5-events-engine--client-deltas).
+
+### 3.2 Planning phase (`PLAN-BG-*`)
+
+| Command | Components | What it does | Key rejections |
+|---|---|---|---|
+| `PlaceOrder` | `(PlayerId player, OrderType type, PlanetId planet)` | Places one face-down order token of `type` on `planet`. The engine assigns the resulting `OrderId` and stack position. | `NotYourTurn`, `NoFriendlyPresence`, `OrderTypeExhausted`, `WrongPhase` |
+
+### 3.3 Execution phase — reveal & resolve (`EXEC-BG-*`)
+
+Each turn a player **must** first `RevealOrder`, then choose exactly one follow-up (`ExecuteOrder`
+or `TakeEventCardOption`). There is deliberately no "pass" command (`EXEC-BG-040`).
+
+| Command | Components | What it does | Key rejections |
+|---|---|---|---|
+| `RevealOrder` | `(PlayerId player, OrderId order)` | Mandatory first act: reveals the top-of-stack `order`, making its type public. | `OrderNotRevealable`, `OrderAlreadyRevealed`, `NotYourTurn`, `WrongPhase` |
+| `ExecuteOrder` | `(PlayerId player, OrderId order)` | Commits to executing the revealed `order`. For a Build order pushes `BuildFrame`; for a Mobilize order pushes `MobilizeFrame`; Research is a no-op (until M10); otherwise the token returns and the turn advances. | `OrderNotRevealed` |
+| `TakeEventCardOption` | `(PlayerId player, OrderId order)` | Declines to execute; draws an Event card instead (`EXEC-BG-050`). The token returns, ability unused. Only before `ExecuteOrder` has committed. | `OrderNotRevealed` |
+
+### 3.4 Build order sub-steps (`BLD-BG-*`) — while a `BuildFrame` is open
+
+A `BuildFrame` walks a fixed sub-step cursor: `UNITS` → `BASE` → `UPGRADES`. All construction
+commands pay via a `Map<ResourceCardId, Integer>` `payment` (worker→resource-card assignment,
+atomic with the build). `PassBuildStep` advances the cursor (and, at the last step, closes the
+order out).
+
+| Command | Components | Step | What it does | Key rejections |
+|---|---|---|---|---|
+| `PassBuildStep` | `(PlayerId player, OrderId order)` | any | Advance past the current sub-step (or close the order if last). | `NoBuildInProgress` |
+| `BuildWorkers` | `(PlayerId player, OrderId order, int count, Map<ResourceCardId,Integer> payment)` | `UNITS` | Build `count` workers (arrive already-spent, in `unavailable`). | `WrongBuildStep`, `IllegalResourcePayment`, `InsufficientWorkers`, `IncorrectResourcePayment` |
+| `BuildTransport` | `(PlayerId player, OrderId order, RouteId route, Map<ResourceCardId,Integer> payment)` | `UNITS` | Build one transport on `route`. | `WrongBuildStep`, `RouteNotConnected`, `TransportAlreadyOnRoute`, payment rejections |
+| `BuildUnit` | `(PlayerId player, OrderId order, UnitDefId unit, int areaIndex, Map<ResourceCardId,Integer> payment)` | `UNITS` | Build one `unit` in `areaIndex`. One per command; bounded by the unit build limit. | `WrongBuildStep`, `UnitBuildLimitExceeded`, `UnitTypeNotUnlocked`, `AreaOccupiedByEnemy`, payment rejections |
+| `BuildBase` | `(PlayerId player, OrderId order, int areaIndex, Map<ResourceCardId,Integer> payment)` | `BASE` | Build one base (area must hold a friendly unit; ≤1 base per planet; once per order). | `WrongBuildStep`, `NoFriendlyUnitInArea`, `BaseAlreadyOnPlanet`, `BaseAlreadyBuiltThisOrder`, `AreaOccupiedByEnemy`, payment rejections |
+| `PurchaseBuildingOrModule` | `(PlayerId player, OrderId order, Upgrade upgrade, Map<ResourceCardId,Integer> payment)` | `UPGRADES` | Purchase one building level **or** one module (≤1 of each per order). Applies to all of `player`'s bases. | `WrongBuildStep`, `BuildingAlreadyPurchasedThisOrder`, `ModuleAlreadyPurchasedThisOrder`, payment rejections |
+| ↳ `Upgrade.Building` | `(BuildingDefId id)` | | Names a building level. | — |
+| ↳ `Upgrade.Module` | `(ModuleDefId id)` | | Names a module. | — |
+
+### 3.5 Mobilize order — Move Units (`MOB-BG-*`) — while a `MobilizeFrame` is open
+
+| Command | Components | What it does | Key rejections |
+|---|---|---|---|
+| `MoveUnit` | `(PlayerId player, OrderId order, UnitId unit, int destAreaIndex)` | Move one of `player`'s units within the active planet to `destAreaIndex` (friendly-or-empty within the area limit, or the order's one enemy area up to limit+2). | `NoMobilizeInProgress`, `UnitNotOnActivePlanet`, `AreaUnitLimitExceeded`, `SecondEnemyAreaThisOrder`, `AreaOccupiedByEnemy` |
+| `TransportUnit` | `(PlayerId player, OrderId order, UnitId unit, RouteId route, int destAreaIndex)` | Bring a unit in from an adjacent planet across a friendly transport on `route` to `destAreaIndex`. Same destination legality as `MoveUnit`. | `NoMobilizeInProgress`, `UnitAlreadyOnActivePlanet`, `NoFriendlyTransportOnRoute`, `RouteNotConnected`, `SecondEnemyAreaThisOrder` |
+| `LiftBase` | `(PlayerId player, OrderId order, BaseId base, int destAreaIndex)` | **Terran only** (Liftoff): relocate a base to a genuinely *friendly* area of the active planet. | `RaceLacksAbility`, `BaseNotOnActivePlanet`, `AreaNotFriendly` |
+| `PassMobilizeStep` | `(PlayerId player, OrderId order)` | Close Move Units. If units now share an area with an enemy, opens a `BattleFrame` (combat); otherwise returns the order and advances the turn. | `NoMobilizeInProgress` |
+
+### 3.6 Combat — while a `BattleFrame` is open (`BTL-BG-*`, `CBT-BG-*`, `GVF-BG-*`)
+
+Combat is a nine-step cursor (`BattleStep`). The **attacker** arranges skirmishes; both sides
+assign support and place cards; skirmishes resolve one at a time. Note: while *any* `BattleFrame` is
+on the stack, the voluntary destroy commands ([§3.8](#38-voluntary-destruction-unit-bg-070)) are
+refused (`CannotDestroyDuringBattle`).
+
+| Command | Components | Step | What it does | Key rejections |
+|---|---|---|---|---|
+| `PairSkirmish` | `(PlayerId player, OrderId order, UnitId attackerUnit, UnitId defenderUnit)` | 4 Establish skirmishes | Attacker pairs one of his units against a defender unit. | `NoBattleInProgress`, `WrongBattleStep`, `UnitNotInContestedArea`, `UnitAlreadyFrontLine` |
+| `UnpairSkirmish` | `(PlayerId player, OrderId order, int skirmishIndex)` | 4 | Undo a pairing (later indices shift down). | `SkirmishIndexOutOfRange` |
+| `ConfirmArrangement` | `(PlayerId player, OrderId order)` | 4 | Attacker closes arrangement (must be maximal). Opens support with attacker awaited. | `ArrangementIncomplete` |
+| `AssignSupport` | `(PlayerId player, OrderId order, UnitId supportingUnit, int skirmishIndex)` | 5 Assign support | The awaited side assigns an unpaired unit to a skirmish. | `NotABattleParticipant`, `UnitNotInContestedArea`, `UnitAlreadyFrontLine`, `UnitAlreadyAssignedAsSupport`, `SkirmishIndexOutOfRange` |
+| `UnassignSupport` | `(PlayerId player, OrderId order, UnitId supportingUnit)` | 5 | Undo a support assignment. | `SupportNotAssigned` |
+| `ConfirmSupport` | `(PlayerId player, OrderId order)` | 5 | The awaited side confirms (every non-front-line unit assigned). Attacker→defender→open cards. | `SupportAssignmentIncomplete` |
+| `PlaceStandardCard` | `(PlayerId player, OrderId order, int skirmishIndex, CardId card)` | 6 Place cards | Place a Standard combat card (from hand) as a skirmish's mandatory base card. | `CardNotInHand`, `CardNotStandardCard`, `SkirmishAlreadyHasStandardCard` |
+| `PlaceReinforcementCard` | `(PlayerId player, OrderId order, int skirmishIndex, CardId card)` | 6 | Add a Reinforcement card (from hand) alongside a standard card. | `CardNotInHand`, `CardNotReinforcementCard`, `SkirmishStandardCardMissing`, `SkirmishStandardCardFromDeck`, `SkirmishAlreadyHasReinforcementCard` |
+| `PlaceCombatCardFromDeck` | `(PlayerId player, OrderId order, int skirmishIndex)` | 6 | Play the top of your Combat deck face-down as a skirmish's standard card (auto-redraws through reinforcements). | `SkirmishAlreadyHasStandardCard` |
+| `UnplaceCombatCard` | `(PlayerId player, OrderId order, int skirmishIndex, CombatCardSlot slot)` | 6 | Pull a hand-placed card back out. Cannot undo a deck-played standard. | `CombatCardSlotEmpty`, `CannotUnplaceCardPlayedFromDeck` |
+| `ConfirmCardPlacement` | `(PlayerId player, OrderId order)` | 6 | The awaited side confirms (every own skirmish has a standard card). Attacker→defender→resolve. | `CardPlacementIncomplete` |
+| `ResolveSkirmish` | `(PlayerId player, OrderId order, int skirmishIndex)` | 7 Resolve | Attacker chooses the next skirmish to resolve: reveal cards, compute values, destroy/discard. | `SkirmishResolutionPending`, `SkirmishAlreadyResolved`, `SkirmishIndexOutOfRange` |
+| `ChooseSkirmishTarget` | `(PlayerId player, OrderId order, int skirmishIndex, UnitId target)` | 7 | Choose which own supporting unit is destroyed when the front-line unit can't be targeted (`GVF-BG-040`). | `NoSkirmishTargetChoicePending`, `NotAwaitingTargetChoice`, `UnitNotAValidTarget` |
+| `Retreat` | `(PlayerId player, OrderId order, List<UnitId> units, Optional<RouteId> route, int destAreaIndex)` | 9 Retreat | Move exactly the retreat-owing `units` together to a friendly-or-empty destination (same planet, or across `route`); units beyond capacity are destroyed. | `NoRetreatPending`, `RetreatUnitCountMismatch`, `RetreatDestinationSameArea` |
+
+### 3.7 Regrouping phase — Steps 8 & 9 (`REGR-BG-*`)
+
+Regrouping Steps 1–7 are automatic (no command). Steps 8 (play Event cards) and 9 (hand-limit
+discard) are interactive.
+
+| Command | Components | What it does | Key rejections |
+|---|---|---|---|
+| `PlayEventCard` | `(PlayerId player, EventCardId card)` | Step 8: execute one of your revealed Event cards (mandatory "The End Draws Near" cards resolve together). Leftover cards are force-discarded, turn ends. | `NoEventCardTurnPending`, `EventCardNotHeld`, `EndDrawsNearCardMustBePlayedFirst` |
+| `DeclineEventCards` | `(PlayerId player)` | Step 8: execute none; all held cards force-discarded. Refused if you hold a mandatory card. | `NoEventCardTurnPending`, `EndDrawsNearCardMustBePlayedFirst` |
+| `DiscardCombatCards` | `(PlayerId player, Set<CardId> cards)` | Step 9: discard `cards` from your hand toward your limit. May take several commands; `cards` may be empty. | `NoDiscardOwed`, `CardNotInHand` |
+
+### 3.8 Voluntary destruction (`UNIT-BG-070`)
+
+Legal any time it is `player`'s Execution turn (independent of an open `BuildFrame`), but **refused
+while any `BattleFrame` is on the stack**.
+
+| Command | Components | Key rejections |
+|---|---|---|
+| `DestroyUnit` | `(PlayerId player, UnitId unit)` | `UnitNotOwnedByPlayer`, `CannotDestroyDuringBattle` |
+| `DestroyBase` | `(PlayerId player, BaseId base)` | `BaseNotOwnedByPlayer`, `CannotDestroyDuringBattle` |
+| `DestroyTransport` | `(PlayerId player, TransportId transport)` | `TransportNotOwnedByPlayer`, `CannotDestroyDuringBattle` |
+
+---
+
+## 4. Rejections (why a command was refused)
+
+`sealed interface engine.command.Rejection`. Returned inside `ReduceResult.Refused`. **Never a bare
+boolean** — every rejection carries the typed data a client needs to explain the failure, plus the
+`RuleId rule` that governs it (the last component of every variant; omitted from the tables above
+for brevity). Group by theme:
+
+**Turn / phase structure**
+
+| Variant | Components (excl. `RuleId rule`) | Meaning |
+|---|---|---|
+| `NotYourTurn` | `(PlayerId expected, PlayerId actual)` | Acted out of turn; `expected` is whose turn it is. |
+| `WrongPhase` | `()` | Command doesn't belong to the active phase. |
+| `GameOver` | `()` | Game already ended; `rule` names the winning condition. |
+
+**Planning**
+
+| Variant | Components | Meaning |
+|---|---|---|
+| `NoFriendlyPresence` | `(PlanetId planet)` | No friendly presence on/adjacent to `planet` (`PLAN-BG-040`). |
+| `OrderTypeExhausted` | `(OrderType type)` | No unused `type` tokens left this round (`PLAN-BG-015`). |
+
+**Execution reveal/resolve**
+
+| Variant | Components | Meaning |
+|---|---|---|
+| `OrderNotRevealable` | `(OrderId order)` | Not the visible top-of-stack token, or not yours. |
+| `OrderNotRevealed` | `(OrderId order)` | Named order isn't the one currently revealed for you. |
+| `OrderAlreadyRevealed` | `(OrderId revealed)` | You already have an order revealed and pending. |
+
+**Build / construction**
+
+| Variant | Components | Meaning |
+|---|---|---|
+| `NoBuildInProgress` | `(OrderId order)` | No `BuildFrame` open for that order. |
+| `WrongBuildStep` | `(BuildStep actual)` | Command belongs to a different sub-step. |
+| `IllegalResourcePayment` | `(ResourceCardId card)` | A payment card is illegal (`RES-BG-*`). |
+| `InsufficientWorkers` | `()` | Payment would spend more workers than available. |
+| `IncorrectResourcePayment` | `(Cost cost)` | Payment split doesn't match the printed `cost`. |
+| `UnitBuildLimitExceeded` | `(int limit)` | Build order past its unit build limit. |
+| `UnitTypeNotUnlocked` | `(UnitDefId unit)` | No constructed building unlocks that unit type. |
+| `AreaOccupiedByEnemy` | `(PlanetId planet, int areaIndex)` | Target area holds an enemy. |
+| `NoFriendlyUnitInArea` | `(PlanetId planet, int areaIndex)` | Base needs a friendly unit present. |
+| `BaseAlreadyOnPlanet` | `(PlanetId planet)` | Already a base on that planet. |
+| `BaseAlreadyBuiltThisOrder` | `()` | ≤1 base per order. |
+| `RouteNotConnected` | `(RouteId route)` | Route doesn't connect to the active planet. |
+| `TransportAlreadyOnRoute` | `(RouteId route)` | You already have a transport there. |
+| `BuildingAlreadyPurchasedThisOrder` | `()` | ≤1 building per order. |
+| `ModuleAlreadyPurchasedThisOrder` | `()` | ≤1 module per order. |
+
+**Voluntary destruction**
+
+| Variant | Components | Meaning |
+|---|---|---|
+| `UnitNotOwnedByPlayer` | `(UnitId unit)` | Not your unit / doesn't exist. |
+| `BaseNotOwnedByPlayer` | `(BaseId base)` | Not your base / doesn't exist. |
+| `TransportNotOwnedByPlayer` | `(TransportId transport)` | Not your transport / doesn't exist. |
+| `CannotDestroyDuringBattle` | `()` | A `BattleFrame` is on the stack. |
+
+**Regrouping Steps 8–9**
+
+| Variant | Components | Meaning |
+|---|---|---|
+| `NoEventCardTurnPending` | `()` | Nobody owes a Step 8 turn. |
+| `EventCardNotHeld` | `(EventCardId card)` | Card isn't currently revealed for you. |
+| `EndDrawsNearCardMustBePlayedFirst` | `()` | A mandatory card must be played, not skipped/declined. |
+| `NoDiscardOwed` | `()` | You aren't on the discard roster. |
+| `CardNotInHand` | `(CardId card)` | Card not in your hand (reused by combat card placement). |
+
+**Setup / galaxy**
+
+| Variant | Components | Meaning |
+|---|---|---|
+| `WrongSetupStep` | `(SetupStep actual)` | Right phase (Setup), wrong step. |
+| `FactionAlreadyClaimed` | `(Faction faction)` | Someone already claimed it. |
+| `PlanetNotInHand` | `(PlanetId planet)` | Not one of your in-hand planets. |
+| `AttachmentRequired` | `()` | Attachment present/absent wrongly for this placement. |
+| `PlanetNotYetPlaced` | `(PlanetId planet)` | Attachment names an unplaced planet. |
+| `ConnectorSideOccupied` | `(PlanetId planet, Side side)` | That connector already carries a route. |
+| `TargetPositionOccupied` | `()` | Derived grid position already holds a planet. |
+| `ConnectorSideNotPrinted` | `(PlanetId planet, Side side)` | No printed connector on that side. |
+| `NoBaseDecisionPending` | `()` | No pending base decision for you. |
+| `AreaIndexOutOfRange` | `(PlanetId planet, int areaIndex)` | Area index outside the planet's area count. |
+| `ZAxisEndpointsShareSamePlanet` | `(PlanetId planet)` | Both z-axis ends on one planet. |
+| `StartingUnitCountMismatch` | `(int expected, int actual)` | Wrong number of starting-unit area indexes. |
+| `AreaUnitLimitExceeded` | `(PlanetId planet, int areaIndex, int limit)` | Would exceed the area's unit limit. |
+
+**Mobilize**
+
+| Variant | Components | Meaning |
+|---|---|---|
+| `NoMobilizeInProgress` | `(OrderId order)` | No `MobilizeFrame` open for that order. |
+| `UnitNotOnActivePlanet` | `(UnitId unit, PlanetId activePlanet)` | `MoveUnit` unit isn't on the active planet. |
+| `UnitAlreadyOnActivePlanet` | `(UnitId unit, PlanetId activePlanet)` | `TransportUnit` unit is already there. |
+| `NoFriendlyTransportOnRoute` | `(RouteId route)` | No friendly transport on the route. |
+| `SecondEnemyAreaThisOrder` | `(PlanetId planet, int areaIndex)` | A Mobilize order may start ≤1 battle. |
+| `RaceLacksAbility` | `(Race race)` | Liftoff is Terran-only. |
+| `BaseNotOnActivePlanet` | `(BaseId base, PlanetId activePlanet)` | `LiftBase` base isn't on the active planet. |
+| `AreaNotFriendly` | `(PlanetId planet, int areaIndex)` | Liftoff destination must be genuinely friendly. |
+
+**Combat**
+
+| Variant | Components | Meaning |
+|---|---|---|
+| `NoBattleInProgress` | `(OrderId order)` | No `BattleFrame` for that order on top of the stack. |
+| `WrongBattleStep` | `(BattleStep actual)` | Command only legal during a different battle step. |
+| `UnitNotInContestedArea` | `(UnitId unit, PlanetId planet, int areaIndex)` | Unit not yours / not in the contested area. |
+| `UnitAlreadyFrontLine` | `(UnitId unit)` | Already a front-line unit (or front-line vs support conflict). |
+| `SkirmishIndexOutOfRange` | `(int skirmishIndex)` | Index outside the skirmish list. |
+| `ArrangementIncomplete` | `()` | Pairing not yet maximal. |
+| `NotABattleParticipant` | `(PlayerId player)` | Player is neither attacker nor defender. |
+| `UnitAlreadyAssignedAsSupport` | `(UnitId unit)` | Unit already supporting a skirmish. |
+| `SupportNotAssigned` | `(UnitId unit)` | Unit isn't assigned as support. |
+| `SupportAssignmentIncomplete` | `()` | Some unit still unassigned. |
+| `CardNotStandardCard` | `(CardId card)` | Not a Standard combat card. |
+| `CardNotReinforcementCard` | `(CardId card)` | Not a Reinforcement card. |
+| `SkirmishAlreadyHasStandardCard` | `(int skirmishIndex)` | Side already placed a standard there. |
+| `SkirmishStandardCardMissing` | `(int skirmishIndex)` | Reinforcement needs a standard first. |
+| `SkirmishStandardCardFromDeck` | `(int skirmishIndex)` | Can't add a hand reinforcement to a deck-played standard. |
+| `SkirmishAlreadyHasReinforcementCard` | `(int skirmishIndex)` | ≤1 reinforcement. |
+| `CombatCardSlotEmpty` | `(int skirmishIndex, CombatCardSlot slot)` | Nothing placed in that slot. |
+| `CannotUnplaceCardPlayedFromDeck` | `(int skirmishIndex)` | A deck-played standard is committed. |
+| `CardPlacementIncomplete` | `()` | Not every own skirmish has a standard. |
+| `SkirmishResolutionPending` | `(int skirmishIndex)` | Another skirmish is mid-resolution. |
+| `SkirmishAlreadyResolved` | `(int skirmishIndex)` | Already resolved. |
+| `NoSkirmishTargetChoicePending` | `()` | No pending target choice / wrong skirmish. |
+| `NotAwaitingTargetChoice` | `(PlayerId player)` | Your side isn't owed a choice. |
+| `UnitNotAValidTarget` | `(UnitId target)` | Target outside the valid candidate set. |
+| `NoRetreatPending` | `()` | Nobody owes a retreat. |
+| `RetreatUnitCountMismatch` | `(int expected, int actual)` | Wrong number of retreating units. |
+| `RetreatDestinationSameArea` | `()` | Destination is the units' current area. |
+
+---
+
+## 5. Events (engine → client deltas)
+
+`sealed interface engine.event.Event`. `reduce` returns these on `ReduceResult.Reduced.events`, in
+order. They are the **full-fidelity** domain deltas — replayable and used by `Applier`. Before
+reaching a client, each is redacted per-viewer into a `RedactedEvent` ([§6](#6-redaction--the-wire-form-redactedevent)).
+
+Every event exposes `default Optional<Rng> rngAfter()` — non-empty **only** on events whose `decide`
+consumed randomness (they carry the advanced generator so replay stays deterministic; the RNG is
+never sent to clients). Events that override it are flagged **[rng]** below.
+
+### 5.1 Planning & round flow
+
+| Event | Components | Meaning |
+|---|---|---|
+| `OrderPlaced` | `(OrderId id, PlanetId planet)` | A face-down order placed; appended to `planet`'s stack. |
+| `ExecutionPhaseBegan` | `(PlayerId firstPlayer)` | Planning ended; Execution begins. |
+| `PlanningPhaseBegan` | `(PlayerId firstPlayer, PVector<PlayerId> pending)` | A fresh round's Planning phase; `pending` is the full placement schedule. |
+| `RegroupingPhaseBegan` | `()` | Execution ended; Regrouping begins. |
+
+### 5.2 Execution — reveal / resolve / turn
+
+| Event | Components | Meaning |
+|---|---|---|
+| `OrderRevealed` | `(OrderId order, PlanetId planet)` | Order revealed (type now public). |
+| `OrderReturned` | `(OrderId order, PlanetId planet)` | Token returns to the play area. |
+| `ExecutionTurnAdvanced` | `(PlayerId next)` | Execution cursor moves to `next`. |
+| `EventCardDrawn` | `(PlayerId player, EventCardId card)` | `player` drew `card` (opaque even to `player` — see redaction). |
+
+### 5.3 Build construction
+
+| Event | Components | Meaning |
+|---|---|---|
+| `BuildingStarted` | `(OrderId order, PlanetId planet, BuildStep step)` | `BuildFrame` opened at its first reachable step. |
+| `BuildStepAdvanced` | `(OrderId order, BuildStep step)` | Build sub-step cursor advanced. |
+| `WorkersBuilt` | `(OrderId order, int count, Map<ResourceCardId,CardPayment> payments)` | Built `count` workers. |
+| `TransportBuilt` | `(OrderId order, TransportId transport, RouteId route, Map<ResourceCardId,CardPayment> payments)` | Built a transport. |
+| `UnitBuilt` | `(OrderId order, UnitId unit, PlanetId planet, int areaIndex, int unitsBuiltThisOrder, Map<ResourceCardId,CardPayment> payments)` | Built a unit; `unitsBuiltThisOrder` is the running tally. |
+| `BaseBuilt` | `(OrderId order, BaseId base, PlanetId planet, int areaIndex, Map<ResourceCardId,CardPayment> payments)` | Built a base. |
+| `BuildingPurchased` | `(OrderId order, BuildingDefId building, BuildingType track, int level, Map<ResourceCardId,CardPayment> payments)` | Purchased a building level. |
+| `ModulePurchased` | `(OrderId order, ModuleDefId module, Map<ResourceCardId,CardPayment> payments)` | Purchased a module. |
+
+> `CardPayment` is a value from `engine.query.ResourcePaymentQuery` describing one resource card's
+> role in a payment (see [§9](#9-catalog--static-game-data) / the `engine.query` package).
+
+### 5.4 Mobilize & voluntary destruction
+
+| Event | Components | Meaning |
+|---|---|---|
+| `MobilizationStarted` | `(OrderId order, PlanetId planet)` | `MobilizeFrame` opened. |
+| `UnitMoved` | `(UnitId unit, PlanetId planet, int areaIndex)` | Unit relocated (intra-planet move or transport-in). |
+| `BaseMoved` | `(BaseId base, PlanetId planet, int areaIndex)` | Terran Liftoff relocation. |
+| `UnitDestroyed` | `(PlayerId player, UnitId unit)` | A unit left the board. |
+| `BaseDestroyed` | `(PlayerId player, BaseId base)` | A base left the board. |
+| `TransportDestroyed` | `(PlayerId player, TransportId transport)` | A transport left the board. |
+
+### 5.5 Regrouping steps
+
+| Event | Components | Meaning |
+|---|---|---|
+| `RegroupingStepAdvanced` | `(RegroupingStep step)` | Regrouping cursor advanced. |
+| `ResourceCardLost` | `(PlayerId player, ResourceCardId.AreaResourceCardId card)` | Lost a Resource card (Step 2). |
+| `ResourceCardGained` | `(PlayerId player, ResourceCardId.AreaResourceCardId card)` | Gained a Resource card (Step 3). |
+| `WorkersRetrieved` | `(PlayerId player)` | Workers returned to the pool (Step 4). |
+| `ConquestPointsGained` | `(PlayerId player, int amount)` | Gained `amount` conquest points (Step 5). |
+| `EventCardsRevealedToOwner` | `(PlayerId player, PSet<EventCardId> cards)` | Step 8: `player` privately reads his drawn cards. |
+| `EventCardExecuted` | `(PlayerId player, EventCardId card, EventCardLocation resultLocation)` | Step 8: executed a card; `resultLocation` is where it lands. |
+| `EventCardsDiscardedUnexecuted` | `(PlayerId player, PSet<EventCardId> cards)` | Step 8: leftover cards revealed & discarded. |
+| `HandLimitExceeded` | `(PlayerId player)` | Step 9: `player` is over hand limit. |
+| `CombatCardsDiscarded` | `(PlayerId player, PSet<CardId> cards)` | Step 9: discarded to the pile. |
+| `HandLimitSatisfied` | `(PlayerId player)` | Step 9: `player` now at/under limit. |
+| `FirstPlayerPassed` | `(PlayerId next)` | Step 10: first-player token passes. |
+
+### 5.6 Win conditions & elimination
+
+| Event | Components | Meaning |
+|---|---|---|
+| `GameEnded` | `(VictoryKind kind, PSet<PlayerId> winners)` | Game over; `winners` may be several (shared victory). |
+| `PlayerEliminated` | `(PlayerId player)` | `player` has no bases or units left. |
+
+### 5.7 Setup & galaxy (mostly auto-cascaded)
+
+| Event | Components | Meaning |
+|---|---|---|
+| `SetupStepAdvanced` | `(SetupStep step)` | Setup cursor advanced. |
+| `FirstPlayerDetermined` **[rng]** | `(PlayerId player, Rng rng)` | Randomly-determined first player (`SET-BG-010`). |
+| `FactionChosen` | `(PlayerId player, Faction faction)` | Claimed a faction + starting building. |
+| `EventDeckAssembled` **[rng]** | `(PVector<EventCardId> deckOrder, Rng rng)` | Event deck shuffled/stacked; `deckOrder` never sent to clients. |
+| `PlanetsDrawn` **[rng]** | `(Map<PlayerId,PVector<PlanetDefId>> hands, Map<PlanetDefId,Integer> areaCounts, Rng rng)` | Each player drew two planets. |
+| `PlanetPlaced` | `(PlayerId player, PlanetId planet)` | Placed a planet tile. |
+| `NavigationRouteCreated` | `(RouteId route, RouteEndpoint a, RouteEndpoint b)` | A normal route appeared. |
+| `BaseDecisionPending` | `(PlayerId player, PlanetId planet)` | Whose turn to decide a base. |
+| `BasePlaced` | `(PlayerId player, BaseId base, PlanetId planet, int areaIndex, PSet<ResourceCardId.AreaResourceCardId> claimedResourceCards)` | Founded a base + claimed cards. |
+| `BasePlacementDeclined` | `(PlayerId player, PlanetId planet)` | Declined a base. |
+| `ZAxisRoutePlacementBegan` | `(PVector<PlayerId> pending)` | Z-axis placement turn cycle begins. |
+| `ZAxisRouteCreated` | `(RouteId route, RouteEndpoint majorEnd, RouteEndpoint minorEnd, PlayerId player)` | A z-axis route appeared. |
+| `ZAxisRouteUnplaceable` | `(PlayerId player)` | Forced bounce — no legal slots. |
+| `StartingForcesPlaced` | `(PlayerId player, PlanetId planet, Map<UnitId,Integer> unitAreas, TransportId transport, RouteId route, int workersGranted)` | Placed starting roster + transport + worker grant. |
+| `FactionDecksSplit` | `(PlayerId player, PSet<CardId> technologyDeck, PVector<CardId> combatCardDrawPile)` | Split faction card pool (private to owner). |
+| `StartingHandDrawn` **[rng]** | `(PlayerId player, PSet<CardId> hand, PVector<CardId> combatCardDrawPile, Rng rng)` | Shuffled & drew starting hand (private to owner). |
+
+### 5.8 Combat
+
+| Event | Components | Meaning |
+|---|---|---|
+| `OrderTokenPlacedInBattle` | `(OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender)` | Step 1: `BattleFrame` pushed. |
+| `BattleStepAdvanced` | `(BattleStep step)` | Battle cursor advanced. |
+| `CombatCardsDrawn` **[rng]** | `(PlayerId player, PSet<CardId> hand, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, Rng rng)` | Step 3: drew combat cards (hand private to owner). |
+| `SkirmishPaired` | `(OrderId order, UnitId attackerUnit, UnitId defenderUnit)` | Step 4: new pairing appended. |
+| `SkirmishUnpaired` | `(OrderId order, int skirmishIndex)` | Step 4: pairing removed. |
+| `BattleSideAwaited` | `(OrderId order, BattleSide side)` | Step 5: which side is awaited. |
+| `SupportAssigned` | `(OrderId order, UnitId supportingUnit, int skirmishIndex)` | Step 5: support assigned. |
+| `SupportUnassigned` | `(OrderId order, UnitId supportingUnit, int skirmishIndex)` | Step 5: support removed. |
+| `StandardCardPlaced` | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId card)` | Step 6: standard card placed (hidden until reveal). |
+| `ReinforcementCardPlaced` | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId card)` | Step 6: reinforcement placed (hidden). |
+| `CombatCardUnplaced` | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CombatCardSlot slot, CardId card)` | Step 6: card pulled back to hand. |
+| `CombatCardPlacedFromDeck` **[rng]** | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId standardCard, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, Rng rng)` | Step 6: standard played off the deck. |
+| `SkirmishCardsRevealed` | `(OrderId order, int skirmishIndex, SideResult attacker, SideResult defender)` | Step 7: cards flipped, final values frozen (public). |
+| ↳ `SideResult` | `(CardId standard, Optional<CardId> reinforcement, boolean reinforcementEligible, boolean majorUsed, int finalAttack, int finalHealth)` | One side's revealed cards + final values. |
+| `SkirmishTargetChoiceAwaited` | `(OrderId order, int skirmishIndex, PSet<BattleSide> awaiting)` | Step 7: sides owing a target choice. |
+| `SkirmishResolved` | `(OrderId order, int skirmishIndex)` | Step 7: skirmish resolved, cards discarded. |
+| `BattleOutcomeDetermined` | `(OrderId order, BattleOutcome outcome)` | Step 9: classified outcome. |
+| `RetreatPending` | `(OrderId order, BattleSide side, int requiredCount)` | Step 9: `side` owes a retreat of `requiredCount`. |
+| `BattleConcluded` | `(OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender)` | Step 9: battle over, `BattleFrame` popped. |
+
+---
+
+## 6. Redaction — the wire form (`RedactedEvent`)
+
+Clients never receive raw `Event`s. `engine.view.EventRedactor.redact(event, viewer)` produces a
+`RedactedEvent` (`sealed interface engine.view.RedactedEvent`) — the same event with anything
+`viewer` may not see stripped out. **`viewFor` and `EventRedactor` use the same redaction rules**, so
+a bootstrap snapshot and the live event stream never disagree.
+
+**The overwhelming majority of events are fully public** and their `RedactedEvent` is a near-identical
+copy (often dropping only internal fields like `rng`, catalog data the client already has, or the
+`order` id on battle events since only one battle is ever open). The handful of genuinely-redacted
+events:
+
+| Raw event | Redacted form / what's hidden |
+|---|---|
+| `OrderPlaced` | `RedactedEvent.OrderPlaced(PlayerId owner, PlanetId planet)` — only the owner is public; the **type is hidden from everyone**, including the owner (face-down, `PLAN-BG-060`). Stack position is implicit in list order. |
+| `EventCardDrawn` | `RedactedEvent.EventCardDrawn(PlayerId player)` — **which card is hidden from everyone**, including `player`. |
+| `EventCardsRevealedToOwner` | `(PlayerId player, PSet<EventCardId> cards)` — `cards` is full **only for `player`**, empty for everyone else. |
+| `EventDeckAssembled` | `(int deckSize)` — only the size; `deckOrder`/`rng` never sent (would leak all future draws). |
+| `PlanetsDrawn` | `(Map<PlayerId,PVector<PlanetDefId>> hands)` — hands are public; `areaCounts`/`rng` dropped. |
+| `FactionDecksSplit` | `(PlayerId player, PSet<CardId> technologyDeck, PVector<CardId> combatCardDrawPile)` — card identities **only for `player`**, empty otherwise. |
+| `StartingHandDrawn` | `(PlayerId player, PSet<CardId> hand, PVector<CardId> combatCardDrawPile)` — **only for `player`**; `rng` dropped. |
+| `CombatCardsDrawn` | `(PlayerId player, PSet<CardId> hand, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile)` — `hand`/`drawPile` **only for `player`**; `discardPile` public; `rng` dropped. |
+| `StandardCardPlaced` / `ReinforcementCardPlaced` / `CombatCardUnplaced` | `card` is `Optional<CardId>` — **present only for its owner** until `BTL-BG-150` reveal; empty for other viewers. |
+| `CombatCardPlacedFromDeck` | `(PlayerId player, BattleSide side, int skirmishIndex, Optional<CardId> standardCard, PSet<CardId> discardPile)` — `standardCard` owner-only; `discardPile` public. |
+| `SkirmishCardsRevealed` | public to everyone (this *is* the reveal) — `SideResult(CardId standard, Optional<CardId> reinforcement, boolean reinforcementEligible, boolean majorUsed, int finalAttack, int finalHealth)`. |
+
+`RedactedOrder` (used in `PlayerView.orderStacks`): `record RedactedOrder(PlayerId owner)` — all a
+face-down order exposes is its owner. Its type and `OrderId` are never included, for any viewer.
+
+Every other `RedactedEvent` variant mirrors its raw event's public fields; see
+[`RedactedEvent.java`](../src/main/java/engine/view/RedactedEvent.java) for the exact per-variant
+component lists (they match the raw events in [§5](#5-events-engine--client-deltas) minus the hidden
+fields noted above).
+
+---
+
+## 7. `PlayerView` — the bootstrap / reconnect snapshot
+
+`record engine.view.PlayerView(...)` — a redacted projection of `GameState` for one player, for
+bootstrap and reconnection (not the steady-state channel, which is `RedactedEvent`s).
+
+| Component | Type | Meaning |
+|---|---|---|
+| `player` | `PlayerId` | The viewer this snapshot is for. |
+| `state` | `GameState` | A **redacted** copy of the full state (see below). |
+| `orderStacks` | `PMap<PlanetId, PVector<RedactedOrder>>` | Each planet's order stack, bottom-to-top, as owner-only `RedactedOrder`s (the raw `state.orders`/`orderStacks` are blanked). |
+| `drawnEventCardCounts` | `PMap<PlayerId, Integer>` | Opaque count of face-down/unread Event cards each *other* player holds. |
+| `handSizes` | `PMap<PlayerId, Integer>` | Opaque Combat-card hand size of each *other* player. |
+| `eventDeckSize` | `int` | Remaining Event-deck size (the deck order itself is blanked to empty). |
+
+What the embedded `state` has stripped, per `PlayerView.of`:
+
+- **Orders:** `state.orders` and `state.orderStacks` are emptied; the redacted stacks live on
+  `PlayerView.orderStacks`.
+- **Hidden Event cards:** `DrawnUnread` cards, and `Revealed` cards belonging to *other* players,
+  are removed from `state.eventCards`; counts move to `drawnEventCardCounts`. Your own `Revealed`
+  cards stay in full.
+- **Hidden hands/decks:** every *other* player's `hand` / `combatCardDrawPile` / `technologyDeck` are
+  zeroed (sizes move to `handSizes`); `discardPile` / `playAreaTechnologies` stay (face-up).
+- **Face-down combat cards:** in an open `BattleFrame`, each skirmish's `CardPlacement` for the side
+  you don't control has its card identities blanked (unless already revealed).
+- **RNG & deck order:** `state.rng` is blanked to a fixed placeholder; `state.eventDeck` is emptied
+  (size is on `eventDeckSize`). Neither may ever reach a client (they'd leak future randomness).
+
+Everything else on `state` — the flow stack, planets, routes, units, bases, transports, resource
+cards, your own player record in full — is present verbatim.
+
+---
+## 8. State model (`GameState`)
+
+`record engine.state.GameState` and everything it holds. This is the **full, authoritative,
+un-redacted** state (what the reducer operates on). A UI never renders from it directly — render
+from the redacted `PlayerView.state` and `RedactedEvent`s. It is documented here because those
+redacted forms are the *same records* with hidden fields blanked, so this is the shape your client
+model mirrors.
+
+**Package-wide conventions:**
+
+- Every type implements `java.io.Serializable`.
+- **All cross-entity relationships are IDs**, never object references. A field typed `*Id` is a
+  lookup key into one of `GameState`'s maps (or into the static `Catalog`).
+- Collections are PCollections: `PMap` (persistent map), `PVector` (persistent list, order-
+  significant), `PSet` (persistent set).
+- Records wrapping an `Optional<...>` carry a private serialization proxy (invisible to callers —
+  the accessor still returns `Optional`). Affected: `Planet`, `ResourceCard`, `SetupFrame`,
+  `ExecutionFrame`, `BattleFrame`, `Skirmish.CardPlacement`.
+
+### 8.1 Root — `GameState`
+
+```java
+public record GameState(
+        Flow flow, Rng rng, Ruleset ruleset,
+        PMap<PlayerId, Player> players,
+        PMap<PlanetId, Planet> planets,
+        PMap<RouteId, NavigationRoute> routes,
+        PMap<UnitId, Unit> units,
+        PMap<OrderId, Order> orders,
+        PMap<PlanetId, PVector<OrderId>> orderStacks,
+        PMap<BaseId, Base> bases,
+        PMap<TransportId, Transport> transports,
+        PMap<ResourceCardId.AreaResourceCardId, ResourceCard> resourceCards,
+        PMap<EventCardId, EventCard> eventCards,
+        PVector<EventCardId> eventDeck
+) implements Serializable
+```
+
+| # | Field | Type | Holds |
+|---|---|---|---|
+| 1 | `flow` | `Flow` | Round, first player, turn order, and the frame stack (the phase/turn machine). |
+| 2 | `rng` | `Rng` | Seeded in-state PRNG; all randomness flows through it (**blanked in redacted views**). |
+| 3 | `ruleset` | `Ruleset` | BG/BW toggle + active variants; fixed at creation. |
+| 4 | `players` | `PMap<PlayerId, Player>` | Per-player state. |
+| 5 | `planets` | `PMap<PlanetId, Planet>` | Placed/held planets. |
+| 6 | `routes` | `PMap<RouteId, NavigationRoute>` | Navigation routes (normal + z-axis). |
+| 7 | `units` | `PMap<UnitId, Unit>` | Every unit token on the board. |
+| 8 | `orders` | `PMap<OrderId, Order>` | Placed order tokens (**emptied in redacted views**). |
+| 9 | `orderStacks` | `PMap<PlanetId, PVector<OrderId>>` | Per-planet order stacks; list order **is** stack order, bottom→top (**emptied in redacted views**; see `PlayerView.orderStacks`). |
+| 10 | `bases` | `PMap<BaseId, Base>` | Base tokens. |
+| 11 | `transports` | `PMap<TransportId, Transport>` | Transport tokens. |
+| 12 | `resourceCards` | `PMap<ResourceCardId.AreaResourceCardId, ResourceCard>` | Area-tied Resource cards only (permanent resources have no entry). |
+| 13 | `eventCards` | `PMap<EventCardId, EventCard>` | Event cards **not** in the deck, with their location. |
+| 14 | `eventDeck` | `PVector<EventCardId>` | Face-down Event draw deck, in draw order (**emptied in redacted views**). |
+
+There is deliberately **no** `activePlayer` field (it's whatever the top of `flow.stack()` names)
+and **no** `phase` field (the bottom-most phase frame in the stack is the phase). New games are
+minted by `GameState.newGame(PVector<PlayerId> players, Ruleset ruleset, long seed)`.
+
+### 8.2 Flow & Frames
+
+```java
+public record Flow(int round, PlayerId firstPlayer, PVector<PlayerId> turnOrder, PVector<Frame> stack)
+```
+
+`stack`'s head is the frame currently being resolved. `firstPlayer` rotates each round and can skip
+eliminated seats, so it is stored, not recomputed.
+
+`sealed interface Frame extends Serializable` — permitted: `SetupFrame`, `PlanningFrame`,
+`ExecutionFrame`, `BuildFrame`, `RegroupingFrame`, `MobilizeFrame`, `BattleFrame`, `GameOverFrame`.
+(The nested cursor records `PendingBaseDecision`, `PendingSkirmishResolution`, `PendingRetreat`
+implement `Serializable`, **not** `Frame` — they are fields of other frames, never stack entries.)
+
+| Frame | Components | Role |
+|---|---|---|
+| `SetupFrame` | `(SetupStep step, Optional<PendingBaseDecision> pendingBaseDecision, PVector<PlayerId> pendingZAxisRoutePlacement)` | Setup's 10-step cursor; first frame any game holds. Extra fields empty outside their step. |
+| ↳ `PendingBaseDecision` | `(PlayerId player, PlanetId planet)` | `player` placed `planet`, owes a base decision. |
+| `PlanningFrame` | `(PVector<PlayerId> pending)` | Flat repeating cycle of whose turn to place an order. |
+| `ExecutionFrame` | `(PlayerId current, Optional<OrderId> revealed)` | `current`'s turn; `revealed` = the order awaiting resolution (empty ⇒ must `RevealOrder`). |
+| `BuildFrame` | `(BuildStep step, OrderId order, PlanetId planet, int unitsBuilt, boolean baseBuilt, boolean buildingPurchased, boolean modulePurchased)` | Build order sub-step cursor + per-order tallies. |
+| `MobilizeFrame` | `(OrderId order, PlanetId planet)` | Mobilize order's Move Units step. |
+| `BattleFrame` | `(BattleStep step, Optional<BattleSide> awaiting, OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender, PVector<Skirmish> skirmishes, Optional<PendingSkirmishResolution> pendingResolution, Optional<PendingRetreat> pendingRetreat)` | 9-step battle cursor. `awaiting` = whose input; `skirmishes` = the engagements. |
+| ↳ `PendingSkirmishResolution` | `(int skirmishIndex, PSet<BattleSide> awaitingChoice)` | Step 7: skirmish revealed, side(s) still owe a target choice. |
+| ↳ `PendingRetreat` | `(BattleSide side, int requiredCount)` | Step 9: `side` owes a retreat of `requiredCount`. |
+| `GameOverFrame` | `(VictoryKind kind, PSet<PlayerId> winners)` | Terminal; every command refused with `Rejection.GameOver`. |
+
+### 8.3 Entities
+
+All are thin id + mutable-fact records; owner/type resolve from the id unless a field overrides.
+
+```java
+public record Player(
+        PlayerId id, Faction faction, int conquestPoints, WorkerPool workerPool,
+        PMap<BuildingType, Integer> buildingLevels, PMap<ModuleType, Integer> moduleCounts,
+        PVector<CardId> combatCardDrawPile,   // hidden: owner-only
+        PSet<CardId> hand,                     // hidden: owner-only
+        PSet<CardId> discardPile,              // public (face-up)
+        PSet<CardId> technologyDeck,           // hidden: owner-only
+        PSet<CardId> playAreaTechnologies,     // public (face-up)
+        boolean eliminated)
+```
+`player.faction().race()` resolves the race. `combatCardDrawPile`/`hand`/`technologyDeck` are
+redacted to owner-only in views (others see sizes via `PlayerView.handSizes`).
+
+```java
+public record Unit(UnitId id, PlayerId controller, PlanetId planet, int areaIndex)
+public record Order(OrderId id, PlanetId planet)              // no type field — redacted structurally
+public record Base(BaseId id, PlanetId planet, int areaIndex)
+public record Transport(TransportId id, RouteId route)        // located by the route it sits on
+public record Planet(PlanetId id, Optional<PlayerId> inPlayerHand, PVector<Depletion> depletion)
+public record RouteEndpoint(PlanetId planet, Side side)       // side = printed connector side (catalog Side)
+public record ResourceCard(ResourceCardId.AreaResourceCardId id, Optional<PlayerId> owner)
+public record EventCard(EventCardId id, EventCardLocation location)
+public record WorkerPool(int available, int unavailable, PMap<ResourceCardId, Integer> working)
+```
+
+`Unit.controller` is genuinely mutable (Mind Control) and may differ from the id-implied owner — the
+only entity with a controller override. A face-down `Order` is omitted wholesale from a non-owner's
+view (its `OrderId` carries owner/type/special, so there is no type field to hide — it's hidden
+structurally). `Planet.inPlayerHand` is present only for a drawn-but-unplaced planet during Setup.
+
+`sealed interface NavigationRoute extends Serializable` (`RouteId id()`):
+```java
+record NormalRoute(RouteId id, RouteEndpoint a, RouteEndpoint b)
+record ZAxisRoute(RouteId id, RouteEndpoint majorEnd, RouteEndpoint minorEnd)
+```
+
+`sealed interface EventCardLocation extends Serializable` — where an Event card is:
+| Variant | Components | Visibility |
+|---|---|---|
+| `DrawnUnread` | `(PlayerId player)` | Hidden from **everyone**, including the owner, until Step 8. |
+| `Revealed` | `(PlayerId player)` | Visible to `player` only (the one asymmetric case). |
+| `InPlayArea` | `(PlayerId player)` | Public (kept card, `REGR-BG-150`). |
+| `InCommonPlayArea` | `()` | Public, ownerless ("The End Draws Near"). |
+| `Discarded` | `()` | Public. |
+
+### 8.4 Combat state
+
+```java
+public record Skirmish(
+        UnitId attackerUnit, UnitId defenderUnit, PSet<UnitId> supportingUnits,
+        CardPlacement attackerCards, CardPlacement defenderCards)
+```
+Held in `BattleFrame.skirmishes`, **addressed by index, no id of its own**. `supportingUnits` is one
+flat set of both sides' supporting units (side inferred by controller). Helper
+`cardsOf(BattleSide)`.
+
+```java
+public record CardPlacement(Optional<CardId> standard, Optional<CardId> reinforcement, boolean standardFromDeck)
+```
+One side's Step 6 face-down cards. `standardFromDeck` marks a deck-played standard (committed — can't
+be pulled back, blocks a reinforcement). A placed card's identity is redacted to its owner until the
+`BTL-BG-150` reveal.
+
+### 8.5 Enums
+
+| Enum | Constants |
+|---|---|
+| `OrderType` | `BUILD`, `MOBILIZE`, `RESEARCH` |
+| `BuildStep` | `UNITS`, `UPGRADES`, `BASE` |
+| `BattleStep` | `PLACE_ORDER_TOKEN`, `START_OF_BATTLE_ABILITIES`, `DRAW_COMBAT_CARDS`, `ESTABLISH_SKIRMISHES`, `ASSIGN_SUPPORT`, `PLACE_COMBAT_CARDS`, `RESOLVE_SKIRMISHES`, `RESOLVE_SPLASH_DAMAGE`, `RESOLVE_RETREATS` |
+| `BattleSide` | `ATTACKER`, `DEFENDER` |
+| `BattleOutcome` | `ATTACKER_WINS`, `DEFENDER_WINS_BY_SURVIVAL`, `MUTUAL_DESTRUCTION`, `BOTH_SURVIVE` |
+| `RegroupingStep` | `DESTROY_BASES_AND_TRANSPORTS`, `LOSE_RESOURCE_CARDS`, `GAIN_RESOURCE_CARDS`, `RETRIEVE_WORKERS`, `GAIN_CONQUEST_POINTS`, `CHECK_NORMAL_VICTORY`, `CHECK_SPECIAL_VICTORY`, `PLAY_EVENT_CARDS`, `DISCARD_COMBAT_CARDS`, `PASS_FIRST_PLAYER_TOKEN` |
+| `SetupStep` | `DETERMINE_FIRST_PLAYER`, `CHOOSE_FACTIONS`, `ASSEMBLE_EVENT_DECK`, `DRAW_PLANETS`, `PLACE_PLANETS_ROUND_1`, `PLACE_PLANETS_ROUND_2`, `PLACE_Z_AXIS_ROUTES`, `PLACE_STARTING_FORCES`, `SPLIT_DECKS`, `DRAW_STARTING_HANDS` |
+| `VictoryKind` | `NORMAL`, `END_GAME`, `ELIMINATION` (no `SPECIAL` yet) |
+| `BuildingType` | `FIRST`, `SECOND`, `THIRD` |
+| `ModuleType` | `SUPPLY`, `RESEARCH_AND_DEVELOPMENT`, `AIR_SUPPORT` |
+| `CombatCardSlot` | `STANDARD`, `REINFORCEMENT` |
+| `Depletion` | `NONE`, `PARTIALLY_DEPLETED`, `FULLY_DEPLETED` |
+| `Variant` | `GALACTIC_CONQUEST`, `TEAM_PLAY`, `RANDOMIZED_FACTIONS`, `DISPOSABLE_SPECIAL_ORDERS`, `MORE_STARTING_PLANET_TOKENS`, `LARGER_GALAXY`, `NO_LEADERSHIP_CARDS`, `SURVIVAL`, `SCENARIO` |
+
+`Ruleset` pairs the BG/BW toggle with a set of `Variant`s (encoded on the wire as
+`{"broodWar":<bool>,"variants":[...]}`).
+
+### 8.6 Identifiers
+
+All are `record ... implements Serializable`, opaque keys. Ownership/type is baked in where noted (so
+entities need not store separate owner/type fields).
+
+| Id | Declaration | Notes |
+|---|---|---|
+| `PlayerId` | `(String leader)` | A player = the leader they play, e.g. `"kerrigan"`. |
+| `PlanetId` | `(String name)` | Printed planet name, e.g. `"char"`. |
+| `UnitId` | `(UnitDefId type, int index)` | Catalog type + disambiguating index. |
+| `OrderId` | `(PlayerId owner, OrderType type, boolean special, int index)` | Owner/type/special are part of identity. |
+| `BaseId` | `(PlayerId owner, int index)` | |
+| `TransportId` | `(PlayerId owner, int index)` | |
+| `RouteId` | `(int index)` | Neutral (no owner). |
+| `CardId` | `(int index)` | Combat/Technology card; direct catalog key. |
+| `EventCardId` | `(int index)` | Neutral shared deck. |
+| `ResourceCardId` | *sealed* | `AreaResourceCardId(PlanetId planet, int areaIndex)` \| `PermanentResourceId(PlayerId owner, int index)`. |
+
+> **Wire note:** single-scalar ids serialize as the **bare scalar** (`PlayerId("raynor")` → `"raynor"`,
+> `CardId(47)` → `47`); composite ids serialize as objects; sealed ids get a `@kind` tag. See the
+> [server codec](../../server/docs/api-reference.md#3-serialization--wire-format).
+
+---
+
+## 9. Catalog — static game data
+
+`record engine.catalog.Catalog` — the game's static, owner-neutral, **printed** definitions (units,
+cards, planets, factions, costs). It is a plain data value constructed once and handed to the
+`Engine`; the same instance is what `CatalogExporter` serializes, so exported reference data can
+never drift from what the rules resolve against. State references it by id; no game state lives here.
+A client typically fetches it **once** as JSON ([server `GET /api/catalog`](../../server/docs/api-reference.md#1-endpoint-table))
+and uses it to render names, costs, icons, and limits.
+
+### 9.1 `Catalog` root (20 components, declaration order)
+
+| # | Component | Type | Holds |
+|---|---|---|---|
+| 1 | `cards` | `Map<CardId, CardDef>` | Every Combat/Technology card design. |
+| 2 | `units` | `Map<UnitDefId, UnitDef>` | Every printed unit type (25 base-game), incl. combat stats. |
+| 3 | `planets` | `Map<PlanetDefId, PlanetDef>` | Each planet's printed layout. |
+| 4 | `normalOrderTokenCounts` | `Map<OrderType, Integer>` | Normal order tokens per type (2/2/2). |
+| 5 | `specialOrderTokenCounts` | `Map<OrderType, Integer>` | Special order tokens per type. |
+| 6 | `buildings` | `Map<BuildingDefId, BuildingDef>` | Each race's building at each level. |
+| 7 | `workers` | `Map<Race, WorkerDef>` | Per-race worker facts. |
+| 8 | `transports` | `Map<Race, TransportDef>` | Per-race transport facts. |
+| 9 | `bases` | `Map<Race, BaseDef>` | Per-race base facts. |
+| 10 | `modules` | `Map<ModuleDefId, ModuleDef>` | Per-(race, module-type); not every pair exists (Zerg have no Supply). |
+| 11 | `resourceCards` | `Map<ResourceCardId.AreaResourceCardId, ResourceCardDef>` | Planet+area Resource card defs. |
+| 12 | `permanentResources` | `PVector<ResourceCardDef>` | The 2 per-player permanent resources (index-aligned to `PermanentResourceId.index`). |
+| 13 | `eventCards` | `Map<EventCardId, EventCardDef>` | Every Event card (70-card deck). |
+| 14 | `combatCardHandLimit` | `Map<Race, Integer>` | Per-race hand limit (6, or 8 Terran). |
+| 15 | `ordersPerRound` | `int` | Orders each player places per round (= 4). |
+| 16 | `factionCardPool` | `Map<Faction, PVector<CardId>>` | Each faction's full Combat+Technology pool. |
+| 17 | `startingUnits` | `Map<Faction, PVector<UnitDefId>>` | Each faction's starting roster. |
+| 18 | `startingWorkers` | `Map<Faction, Integer>` | Each faction's starting worker count. |
+| 19 | `startingTransports` | `Map<Faction, Integer>` | Each faction's starting transport count (all 1). |
+| 20 | `eventDeckRemovalCounts` | `Map<Integer, Integer>` | Player-count → cards removed per stage. |
+
+### 9.2 Definition types
+
+```java
+public record UnitDef(
+        UnitDefId id, Race race, String printedName, Cost cost, int componentCount,
+        UnitType type,               // GROUND | FLYING
+        boolean canTargetGround,     // what it can attack (not its own type)
+        boolean canTargetFlying,
+        Optional<Integer> supportValue)   // absent ≠ printed 0
+```
+
+`sealed interface CardDef` — `CardId id(); String printedName(); String cardText();`:
+- `sealed interface CardDef.CombatCard` adds `UnitIconSet matchingUnits()`:
+  - `record Standard(CardId id, String printedName, int majorAttack, int majorHealth, int minorAttack, int minorHealth, UnitIconSet matchingUnits, String cardText)`
+  - `record Reinforcement(CardId id, String printedName, UnitIconSet matchingUnits, boolean matchesSupportUnits, String cardText)` — no base values (blank columns are structurally unrepresentable).
+- `record CardDef.TechnologyCard(CardId id, String printedName, String techName, Cost cost, TechnologyOutcome outcome, String cardText)`
+
+`sealed interface TechnologyOutcome`:
+- `record JoinsCombatDeckAsStandard(int majorAttack, int majorHealth, int minorAttack, int minorHealth, UnitIconSet matchingUnits)`
+- `record JoinsCombatDeckAsReinforcement(UnitIconSet matchingUnits, boolean matchesSupportUnits)`
+- `record PermanentPlayAreaEffect()`
+
+`sealed interface UnitIconSet` (`boolean matches(UnitDefId)`):
+- `record Specific(Set<UnitDefId> units)` — matches iff in the set.
+- `record Any()` — the printed "Any" wildcard; always matches.
+
+```java
+public record PlanetDef(PlanetDefId id, String printedName, int areaCount,
+        List<Integer> conquestPointValues,   // index-aligned to areaIndex
+        Set<Side> connectorSides,             // printed sides bearing a connector
+        List<Integer> unitLimitPerArea)       // per-area unit limit
+
+public record EventCardDef(String printedName, EventCardKind kind, Stage stage,
+        boolean keepInPlayArea, String cardText)
+
+public record ModuleDef(ModuleDefId id, Cost cost, int componentCount)
+public record BuildingDef(BuildingDefId id, Race race, String printedName, int level, Cost cost,
+        UnitDefId unlocksUnit, BuildingType track)
+public record BaseDef(Race race, Cost cost, int componentCount)
+public record TransportDef(Race race, Cost cost, int componentCount)
+public record WorkerDef(Race race, Cost cost, int componentCount)
+public record ResourceCardDef(ResourceType type, int capacity)
+public record Cost(int mineral, int gas)
+```
+
+Catalog id types: `UnitDefId(String key)`, `BuildingDefId(String key)`, `PlanetDefId(String name)`,
+`ModuleDefId(Race race, ModuleType type)`.
+
+### 9.3 Catalog enums
+
+| Enum | Constants |
+|---|---|
+| `Faction` | `OVERMIND`, `KERRIGAN` (→ZERG); `RAYNOR`, `MENGSK` (→TERRAN); `TASSADAR`, `ALDARIS` (→PROTOSS) — via `race()` |
+| `Race` | `ZERG`, `TERRAN`, `PROTOSS` |
+| `Side` | `NORTH`, `EAST`, `SOUTH`, `WEST` |
+| `Stage` | `I`, `II`, `III` |
+| `ResourceType` | `MINERAL`, `GAS` |
+| `EventCardKind` | `NORMAL`, `END_DRAWS_NEAR` |
+| `UnitType` | `GROUND`, `FLYING` |
+
+Six factions' starting data: OVERMIND (Z) 8 workers · KERRIGAN (Z) 7 · RAYNOR (T) 8 · MENGSK (T) 8 ·
+TASSADAR (P) 8 · ALDARIS (P) 7 — every faction 1 transport; hand limit 6 (8 for Terran).
+
+### 9.4 JSON export — `CatalogExporter`
+
+`public static String toJson(Catalog)` renders the catalog as pretty JSON; `CATALOG_SCHEMA_VERSION`
+is currently **16** (bumped whenever the shape changes; enforced by a golden-file test). The exporter
+is fully reflection-driven (walks `getRecordComponents()`), so the catalog can grow without a
+hand-written serializer. Serialization rules:
+
+- **Record** → object, one key per component in declaration order.
+- A record implementing a **sealed** interface additionally gets `"kind"` (its simple class name),
+  emitted first — e.g. `"Standard"`, `"Reinforcement"`, `"TechnologyCard"`, `"Any"`,
+  `"AreaResourceCardId"`.
+- **Id-unwrap:** a single-scalar record → the bare scalar (`UnitDefId("zerg_zergling")` →
+  `"zerg_zergling"`, `CardId(47)` → `47`). (A single-scalar *sealed* variant does not unwrap.)
+- **Enum** → `name()`. **List/Set** → array. **Optional** → value or `null`.
+- **Map** → array of entry objects; the key merges in as `"id"`, or `{"id":…,"value":…}` for scalar
+  values. Entries are sorted deterministically by stringified id.
+
+Top-level shape: `{"schemaVersion":16, <one key per Catalog component in declaration order>}`.
+Example fragment:
+
+```json
+{
+  "schemaVersion": 16,
+  "cards": [
+    { "kind": "Standard", "id": 1, "printedName": "Assault",
+      "majorAttack": 1, "majorHealth": 1, "minorAttack": 1, "minorHealth": 1,
+      "matchingUnits": { "kind": "Any" }, "cardText": "" }
+  ],
+  "combatCardHandLimit": [ { "id": "PROTOSS", "value": 6 }, { "id": "TERRAN", "value": 8 }, { "id": "ZERG", "value": 6 } ],
+  "ordersPerRound": 4,
+  "startingWorkers": [ { "id": "ALDARIS", "value": 7 }, { "id": "MENGSK", "value": 8 } ]
+}
+```
+
+> The server's `CatalogExporter` value tagging (`@kind`) differs slightly from the standalone
+> exporter's (`"kind"`) — see the [server codec section](../../server/docs/api-reference.md#3-serialization--wire-format).
+> The engine's own `CatalogExporter` uses `"kind"`; the server's outbound event/view codec uses
+> `@kind`/`@type`.
+
+---
+
+## 10. Where to go next
+
+- **Rendering from the wire:** the [server API reference](../../server/docs/api-reference.md) — HTTP
+  endpoints, the SSE event feed, `Last-Event-ID` reconnect, JSON encoding of these types, and auth.
+- **Rules by ID:** [`rules.md`](rules.md) — every `PLAN-BG-*` / `BTL-BG-*` etc. rule this contract
+  cites.
+- **Design rationale:** [`architecture.md`](architecture.md) (the decide/apply split, the flow
+  machine, redaction) and the milestone plans under [`plans/`](plans/).
+
