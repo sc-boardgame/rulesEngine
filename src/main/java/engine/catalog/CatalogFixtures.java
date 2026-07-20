@@ -1082,7 +1082,7 @@ public final class CatalogFixtures {
      */
     private static PVector<ResourceCardDef> permanentResources() {
         return TreePVector.from(List.of(
-                new ResourceCardDef(ResourceType.MINERAL, 2),
+                new ResourceCardDef(ResourceType.MINERAL, 4),
                 new ResourceCardDef(ResourceType.GAS, 2)
         ));
     }
