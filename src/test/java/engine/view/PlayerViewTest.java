@@ -190,9 +190,11 @@ class PlayerViewTest {
     /**
      * {@code docs/architecture.md §6}/{@code RuleId.SET_BG_090}/{@code RuleId.SET_BG_100} (M6.8):
      * "your own hand in full; opponents' hands as counts" extended to {@code combatCardDrawPile}/
-     * {@code technologyDeck} — both hidden entirely, with no count exposed for either (unlike
-     * {@code hand}, nothing yet needs an opponent's remaining deck size). {@code discardPile} stays
-     * verbatim for every viewer, since discarded Combat cards are face-up and physically public.
+     * {@code technologyDeck} — both hidden entirely, with {@code combatCardDrawPileSizes}/{@code
+     * technologyDeckSizes} carrying the opaque count replacement (unlike {@code handSizes}, every
+     * player's own size is included too — see this milestone's post-M8.7 fix). {@code discardPile}
+     * stays verbatim for every viewer, since discarded Combat cards are face-up and physically
+     * public.
      */
     @Test
     void opponentHandAndDecksAreRedactedButOwnHandStaysVisible() {
@@ -233,27 +235,30 @@ class PlayerViewTest {
 
         assertEquals(1, view.handSizes().get(GameStateFixtures.RAYNOR));
         assertNull(view.handSizes().get(GameStateFixtures.KERRIGAN), "own hand size isn't restated — it's visible in full");
+
+        assertEquals(1, view.combatCardDrawPileSizes().get(GameStateFixtures.RAYNOR));
+        assertEquals(1, view.technologyDeckSizes().get(GameStateFixtures.RAYNOR));
     }
 
     /**
      * {@code docs/architecture.md §6}, same leak class as {@code state.rng()}/{@code
-     * state.eventDeck()} (M6.3): the viewer's own {@code combatCardDrawPile} is face-down, so its
-     * draw ORDER must never reach even its owner — exposing it would name every future draw
-     * ({@code SET-BG-090}'s split and {@code BTL-BG-040}'s draws are shuffle-backed precisely so
-     * nobody knows). The composition, by contrast, is legitimately owner-derivable (printed pool
-     * minus everything seen), so the view keeps the cards but re-sorts them by {@code
-     * CardId.index} — order-blinded, content-preserved.
+     * state.eventDeck()} (M6.3), post-M8.7: the viewer's own {@code combatCardDrawPile}/{@code
+     * technologyDeck} are face-down, so neither their draw ORDER nor their composition may reach
+     * even their own owner — a face-down pile is hidden entirely, same as {@code state.eventDeck()};
+     * only {@code combatCardDrawPileSizes}/{@code technologyDeckSizes} carry the pile's size,
+     * uniformly for every viewer including the owner himself.
      */
     @Test
-    void ownDrawPileKeepsItsContentButLosesItsOrder() {
+    void ownDrawPileAndTechnologyDeckAreHiddenEntirelyButTheirSizeIsExposed() {
         CardId third = new CardId(9);
         CardId first = new CardId(2);
         CardId second = new CardId(5);
+        CardId techCard = new CardId(11);
         Player kerrigan = new Player(
                 GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.<CardId>empty().plus(third).plus(first).plus(second), // stored order: 9, 2, 5
-                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.singleton(techCard), HashTreePSet.empty(),
                 false);
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
@@ -265,8 +270,9 @@ class PlayerViewTest {
         PlayerView view = engine.viewFor(state, GameStateFixtures.KERRIGAN);
 
         Player ownView = view.state().players().get(GameStateFixtures.KERRIGAN);
-        assertEquals(
-                TreePVector.<CardId>empty().plus(first).plus(second).plus(third), // sorted: 2, 5, 9
-                ownView.combatCardDrawPile());
+        assertTrue(ownView.combatCardDrawPile().isEmpty());
+        assertTrue(ownView.technologyDeck().isEmpty());
+        assertEquals(3, view.combatCardDrawPileSizes().get(GameStateFixtures.KERRIGAN));
+        assertEquals(1, view.technologyDeckSizes().get(GameStateFixtures.KERRIGAN));
     }
 }

@@ -307,20 +307,23 @@ public sealed interface RedactedEvent {
     }
 
     /**
-     * {@code RuleId.SET_BG_090} (M6.8): {@code technologyDeck}/{@code combatCardDrawPile} carry
-     * {@code player}'s real card identities only for the viewer who is {@code player} himself —
-     * empty otherwise, the same {@link EventCardsRevealedToOwner}-style private-reveal redaction.
+     * {@code RuleId.SET_BG_090} (M6.8): identity is never exposed for either pile, to any viewer
+     * including {@code player} himself (see {@code PlayerView}'s own Javadoc for why a face-down
+     * pile's composition is hidden even from its owner) — {@code technologyDeckSize}/{@code
+     * combatCardDrawPileSize} carry the opaque count replacement, public to every viewer uniformly,
+     * the same "count, not identity" shape {@code PlayerView.handSizes} gives a redacted hand.
      */
-    record FactionDecksSplit(PlayerId player, PSet<CardId> technologyDeck, PVector<CardId> combatCardDrawPile)
+    record FactionDecksSplit(PlayerId player, int technologyDeckSize, int combatCardDrawPileSize)
             implements RedactedEvent {
     }
 
     /**
-     * {@code RuleId.SET_BG_100} (M6.8): {@code hand}/{@code combatCardDrawPile} carry {@code
-     * player}'s real card identities only for the viewer who is {@code player} himself — empty
-     * otherwise, same redaction as {@link FactionDecksSplit}.
+     * {@code RuleId.SET_BG_100} (M6.8): {@code hand} carries {@code player}'s real card identities
+     * only for the viewer who is {@code player} himself — empty otherwise. {@code
+     * combatCardDrawPileSize} is public to every viewer uniformly, same treatment as {@link
+     * FactionDecksSplit}.
      */
-    record StartingHandDrawn(PlayerId player, PSet<CardId> hand, PVector<CardId> combatCardDrawPile)
+    record StartingHandDrawn(PlayerId player, PSet<CardId> hand, int combatCardDrawPileSize)
             implements RedactedEvent {
     }
 
@@ -362,13 +365,14 @@ public sealed interface RedactedEvent {
     }
 
     /**
-     * {@code BTL-BG-040}/{@code BTL-BG-330}/{@code RCH-BG-080} (M8.2): {@code hand}/{@code
-     * combatCardDrawPile} carry {@code player}'s real card identities only for the viewer who is
-     * {@code player} himself — empty otherwise, same redaction as {@link
-     * engine.event.Event.StartingHandDrawn}. {@code discardPile} stays verbatim for every viewer,
-     * being face-up and physically public ({@code BTL-BG-230}).
+     * {@code BTL-BG-040}/{@code BTL-BG-330}/{@code RCH-BG-080} (M8.2): {@code hand} carries {@code
+     * player}'s real card identities only for the viewer who is {@code player} himself — empty
+     * otherwise, same redaction as {@link engine.event.Event.StartingHandDrawn}. {@code
+     * combatCardDrawPileSize} is public to every viewer uniformly, same treatment as {@link
+     * FactionDecksSplit}. {@code discardPile} stays verbatim for every viewer, being face-up and
+     * physically public ({@code BTL-BG-230}).
      */
-    record CombatCardsDrawn(PlayerId player, PSet<CardId> hand, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile)
+    record CombatCardsDrawn(PlayerId player, PSet<CardId> hand, int combatCardDrawPileSize, PSet<CardId> discardPile)
             implements RedactedEvent {
     }
 
@@ -443,13 +447,15 @@ public sealed interface RedactedEvent {
 
     /**
      * {@code BTL-BG-080}/{@code BTL-BG-120} (M8.4, Step 6): {@code standardCard} gets {@link
-     * StandardCardPlaced}'s own hidden treatment; {@code discardPile} stays verbatim for every
-     * viewer, being face-up and physically public ({@code BTL-BG-230}) — any reinforcement {@code
-     * BTL-BG-120}'s cascade discarded along the way lands there openly, the same treatment {@link
-     * CombatCardsDrawn}'s own {@code discardPile} already gets.
+     * StandardCardPlaced}'s own hidden treatment; {@code combatCardDrawPileSize} is public to every
+     * viewer uniformly, same treatment as {@link FactionDecksSplit}; {@code discardPile} stays
+     * verbatim for every viewer, being face-up and physically public ({@code BTL-BG-230}) — any
+     * reinforcement {@code BTL-BG-120}'s cascade discarded along the way lands there openly, the
+     * same treatment {@link CombatCardsDrawn}'s own {@code discardPile} already gets.
      */
     record CombatCardPlacedFromDeck(
-            PlayerId player, BattleSide side, int skirmishIndex, Optional<CardId> standardCard, PSet<CardId> discardPile)
+            PlayerId player, BattleSide side, int skirmishIndex, Optional<CardId> standardCard,
+            int combatCardDrawPileSize, PSet<CardId> discardPile)
             implements RedactedEvent {
     }
 

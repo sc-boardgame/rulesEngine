@@ -13,9 +13,11 @@ import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.Rng;
 import engine.state.Skirmish;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 import org.pcollections.HashTreePMap;
 import org.pcollections.HashTreePSet;
 import org.pcollections.PMap;
@@ -69,10 +71,19 @@ import org.pcollections.TreePVector;
  * {@code playAreaTechnologies} verbatim for everyone, since both are face-up and physically public
  * ({@code BTL-BG-230}; {@code TechnologyOutcome.PermanentPlayAreaEffect}'s own docs/architecture.md §4
  * note). {@code handSizes} is the opaque replacement for a redacted hand, the same "count, not
- * identity" shape {@code drawnEventCardCounts} already gives a face-down Event card; unlike that
- * map, {@code combatCardDrawPile}/{@code technologyDeck} get no size counterpart of their own —
- * nothing in {@code docs/rules.md} yet makes an opponent's remaining deck size a fact a player
- * needs, so this stays minimal rather than speculative.
+ * identity" shape {@code drawnEventCardCounts} already gives a face-down Event card.
+ *
+ * <p>A post-M8.7 fix first order-blinded the viewer's own {@code combatCardDrawPile} (re-sorted by
+ * {@code CardId.index}, content preserved) rather than hiding it outright, on the theory that a
+ * face-down pile's composition is legitimately owner-derivable from the printed faction pool minus
+ * everything already seen. A second pass supersedes that: identity is never exposed for either
+ * {@code combatCardDrawPile} or {@code technologyDeck}, for any viewer including the pile's own
+ * owner — both are blanked to empty uniformly, the same treatment {@code state.eventDeck()} already
+ * gets. {@code combatCardDrawPileSizes}/{@code technologyDeckSizes} are the opaque replacement, one
+ * count per player for every player (including the viewer's own), the same "count, not identity"
+ * shape {@code handSizes}/{@code eventDeckSize} already establish — unlike {@code handSizes}, a
+ * viewer's own pile sizes are included here, since (unlike a hand held face-up before its owner) a
+ * face-down pile's remaining count is not otherwise visible to him from {@code state.players()}.
  */
 public record PlayerView(
         PlayerId player,
@@ -80,6 +91,8 @@ public record PlayerView(
         PMap<PlanetId, PVector<RedactedOrder>> orderStacks,
         PMap<PlayerId, Integer> drawnEventCardCounts,
         PMap<PlayerId, Integer> handSizes,
+        PMap<PlayerId, Integer> combatCardDrawPileSizes,
+        PMap<PlayerId, Integer> technologyDeckSizes,
         int eventDeckSize
 ) {
 
@@ -97,6 +110,8 @@ public record PlayerView(
                 redactedOrderStacks(state),
                 drawnEventCardCounts(state, player),
                 handSizes(state, player),
+                pileSizes(state, Player::combatCardDrawPile),
+                pileSizes(state, Player::technologyDeck),
                 state.eventDeck().size());
     }
 
@@ -178,56 +193,29 @@ public record PlayerView(
     /**
      * {@code docs/architecture.md §6} ("your own hand in full; opponents' hands as counts"), extended
      * to the two other fields {@code SET-BG-090}/{@code SET-BG-100} first populate: zeroes out
-     * {@code hand}/{@code combatCardDrawPile}/{@code technologyDeck} for every player other than
-     * {@code viewer} — {@code discardPile}/{@code playAreaTechnologies} stay verbatim, both being
+     * {@code hand} for every player other than {@code viewer}, and {@code combatCardDrawPile}/
+     * {@code technologyDeck} for <em>every</em> player including {@code viewer} himself — both are
+     * face-down piles whose identity is never exposed to anyone (see this class's own top-level
+     * Javadoc); {@link #combatCardDrawPileSizes}/{@link #technologyDeckSizes} carry the opaque
+     * count replacement. {@code discardPile}/{@code playAreaTechnologies} stay verbatim, both being
      * face-up and physically public.
      */
-    /**
-     * Order-blinded copy of a combat-card draw pile: the same cards, re-sorted by {@link
-     * CardId#index}. The owner may know their remaining deck's <em>composition</em> (derivable in
-     * the physical game from the printed faction pool minus everything already seen), but never
-     * its draw <em>order</em> — the pile is face-down, and exposing order would leak every future
-     * draw, the same reason {@code state.rng} and {@code state.eventDeck} are blanked for everyone
-     * ({@code docs/architecture.md §6}). Shared by {@link EventRedactor} for the events that carry
-     * the owner's pile ({@code FactionDecksSplit}/{@code StartingHandDrawn}/{@code
-     * CombatCardsDrawn}).
-     */
-    static PVector<CardId> orderBlinded(PVector<CardId> pile) {
-        java.util.List<CardId> sorted = new java.util.ArrayList<>(pile);
-        sorted.sort(java.util.Comparator.comparingInt(CardId::index));
-        return TreePVector.from(sorted);
-    }
-
     private static GameState withoutHiddenCards(GameState state, PlayerId viewer) {
         PMap<PlayerId, Player> redacted = HashTreePMap.empty();
         for (Player player : state.players().values()) {
-            Player visible = player.id().equals(viewer)
-                    ? new Player(
-                            player.id(),
-                            player.faction(),
-                            player.conquestPoints(),
-                            player.workerPool(),
-                            player.buildingLevels(),
-                            player.moduleCounts(),
-                            orderBlinded(player.combatCardDrawPile()),
-                            player.hand(),
-                            player.discardPile(),
-                            player.technologyDeck(),
-                            player.playAreaTechnologies(),
-                            player.eliminated())
-                    : new Player(
-                            player.id(),
-                            player.faction(),
-                            player.conquestPoints(),
-                            player.workerPool(),
-                            player.buildingLevels(),
-                            player.moduleCounts(),
-                            TreePVector.empty(),
-                            HashTreePSet.empty(),
-                            player.discardPile(),
-                            HashTreePSet.empty(),
-                            player.playAreaTechnologies(),
-                            player.eliminated());
+            Player visible = new Player(
+                    player.id(),
+                    player.faction(),
+                    player.conquestPoints(),
+                    player.workerPool(),
+                    player.buildingLevels(),
+                    player.moduleCounts(),
+                    TreePVector.empty(),
+                    player.id().equals(viewer) ? player.hand() : HashTreePSet.empty(),
+                    player.discardPile(),
+                    HashTreePSet.empty(),
+                    player.playAreaTechnologies(),
+                    player.eliminated());
             redacted = redacted.plus(player.id(), visible);
         }
         return new GameState(
@@ -329,6 +317,22 @@ public record PlayerView(
             if (!player.id().equals(viewer)) {
                 sizes.put(player.id(), player.hand().size());
             }
+        }
+        return HashTreePMap.from(sizes);
+    }
+
+    /**
+     * The opaque count replacement for a blanked face-down pile ({@link #withoutHiddenCards}): every
+     * player, including the viewer's own, mapped to {@code pile}'s real size — unlike {@link
+     * #handSizes}, the viewer's own entry is not omitted, since a face-down pile's remaining count
+     * (unlike a hand held face-up before its owner) isn't otherwise visible to him via {@code
+     * state.players()}.
+     */
+    private static PMap<PlayerId, Integer> pileSizes(
+            GameState state, Function<Player, ? extends Collection<CardId>> pile) {
+        Map<PlayerId, Integer> sizes = new LinkedHashMap<>();
+        for (Player player : state.players().values()) {
+            sizes.put(player.id(), pile.apply(player).size());
         }
         return HashTreePMap.from(sizes);
     }

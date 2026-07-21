@@ -236,14 +236,14 @@ class EventRedactorTest {
     }
 
     /**
-     * {@code RuleId.BTL_BG_040}/{@code RCH_BG_080} (M8.2): {@code hand}/{@code combatCardDrawPile}
-     * are visible only to the drawing player himself; {@code discardPile} stays public for every
-     * viewer, being face-up ({@code BTL-BG-230}) — mirrors {@code StartingHandDrawn}'s own
-     * redaction, plus the always-public discard pile {@code FactionDecksSplit}/{@code
-     * StartingHandDrawn} don't carry at all.
+     * {@code RuleId.BTL_BG_040}/{@code RCH_BG_080} (M8.2): {@code hand} is visible only to the
+     * drawing player himself; {@code combatCardDrawPileSize} is public to every viewer uniformly —
+     * identity is never exposed for the pile, even to its own owner (post-M8.7 fix, see {@code
+     * PlayerView}'s Javadoc) — and {@code discardPile} stays public for every viewer, being
+     * face-up ({@code BTL-BG-230}).
      */
     @Test
-    void combatCardsDrawnHidesHandAndDrawPileFromEveryoneButTheDrawingPlayer() {
+    void combatCardsDrawnHidesHandAndDrawPileIdentityButExposesPileSizeToEveryone() {
         CardId inHand = new CardId(101);
         CardId inDrawPile = new CardId(102);
         CardId inDiscardPile = new CardId(103);
@@ -259,12 +259,12 @@ class EventRedactorTest {
 
         assertEquals(
                 new RedactedEvent.CombatCardsDrawn(
-                        GameStateFixtures.KERRIGAN, HashTreePSet.singleton(inHand), TreePVector.singleton(inDrawPile),
+                        GameStateFixtures.KERRIGAN, HashTreePSet.singleton(inHand), 1,
                         HashTreePSet.singleton(inDiscardPile)),
                 forOwner);
         assertEquals(
                 new RedactedEvent.CombatCardsDrawn(
-                        GameStateFixtures.KERRIGAN, HashTreePSet.empty(), TreePVector.empty(),
+                        GameStateFixtures.KERRIGAN, HashTreePSet.empty(), 1,
                         HashTreePSet.singleton(inDiscardPile)),
                 forNonOwner);
     }
@@ -459,11 +459,12 @@ class EventRedactorTest {
 
     /**
      * {@code RuleId.BTL_BG_080}/{@code RuleId.BTL_BG_120} (M8.4): {@code standardCard} gets the
-     * same hidden treatment as {@code StandardCardPlaced}; {@code discardPile} stays verbatim for
-     * every viewer, being face-up ({@code BTL-BG-230}).
+     * same hidden treatment as {@code StandardCardPlaced}; {@code combatCardDrawPileSize} is public
+     * to every viewer uniformly (post-M8.7 fix); {@code discardPile} stays verbatim for every
+     * viewer, being face-up ({@code BTL-BG-230}).
      */
     @Test
-    void combatCardPlacedFromDeckHidesTheStandardCardButNotTheDiscardPile() {
+    void combatCardPlacedFromDeckHidesTheStandardCardButNotTheDiscardPileOrPileSize() {
         CardId standardCard = new CardId(204);
         CardId discarded = new CardId(205);
         Event.CombatCardPlacedFromDeck placed = new Event.CombatCardPlacedFromDeck(
@@ -477,12 +478,12 @@ class EventRedactorTest {
         assertEquals(
                 new RedactedEvent.CombatCardPlacedFromDeck(
                         GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, java.util.Optional.of(standardCard),
-                        HashTreePSet.singleton(discarded)),
+                        0, HashTreePSet.singleton(discarded)),
                 forOwner);
         assertEquals(
                 new RedactedEvent.CombatCardPlacedFromDeck(
                         GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, java.util.Optional.empty(),
-                        HashTreePSet.singleton(discarded)),
+                        0, HashTreePSet.singleton(discarded)),
                 forNonOwner);
     }
 
@@ -717,12 +718,14 @@ class EventRedactorTest {
     }
 
     /**
-     * {@code RuleId.SET_BG_090} (M6.8): a player's still-unseparated deck contents are private —
-     * full card identities only for the player himself, empty for every other viewer, the same
-     * treatment {@code EventCardsRevealedToOwner} already gets.
+     * {@code RuleId.SET_BG_090} (M6.8, post-M8.7 fix): a player's still-unseparated deck contents
+     * are never exposed by identity to any viewer, including the player himself — only
+     * {@code technologyDeckSize}/{@code combatCardDrawPileSize} survive redaction, uniformly public
+     * for every viewer, the same "count, not identity" shape {@code PlayerView.handSizes} gives a
+     * redacted hand.
      */
     @Test
-    void factionDecksSplitIsFullOnlyForTheOwnerHimself() {
+    void factionDecksSplitExposesOnlySizesToEveryViewer() {
         CardId tech = new CardId(1);
         CardId combat = new CardId(2);
         Event.FactionDecksSplit split = new Event.FactionDecksSplit(
@@ -731,21 +734,18 @@ class EventRedactorTest {
         RedactedEvent forNonOwner = EventRedactor.redact(split, GameStateFixtures.RAYNOR);
         RedactedEvent forOwner = EventRedactor.redact(split, GameStateFixtures.KERRIGAN);
 
-        assertEquals(
-                new RedactedEvent.FactionDecksSplit(GameStateFixtures.KERRIGAN, HashTreePSet.empty(), TreePVector.empty()),
-                forNonOwner);
-        assertEquals(
-                new RedactedEvent.FactionDecksSplit(
-                        GameStateFixtures.KERRIGAN, HashTreePSet.singleton(tech), TreePVector.from(List.of(combat))),
-                forOwner);
+        RedactedEvent.FactionDecksSplit expected = new RedactedEvent.FactionDecksSplit(GameStateFixtures.KERRIGAN, 1, 1);
+        assertEquals(expected, forNonOwner);
+        assertEquals(expected, forOwner);
     }
 
     /**
-     * {@code RuleId.SET_BG_100} (M6.8): a freshly-drawn starting hand is private — same
-     * owner-only redaction as {@link #factionDecksSplitIsFullOnlyForTheOwnerHimself}.
+     * {@code RuleId.SET_BG_100} (M6.8): a freshly-drawn starting hand is private — full identities
+     * only for the player himself; {@code combatCardDrawPileSize} is public to every viewer
+     * uniformly, same treatment as {@link #factionDecksSplitExposesOnlySizesToEveryViewer}.
      */
     @Test
-    void startingHandDrawnIsFullOnlyForTheOwnerHimself() {
+    void startingHandDrawnIsFullOnlyForTheOwnerHimselfButPileSizeIsPublic() {
         CardId handCard = new CardId(3);
         CardId remainderCard = new CardId(4);
         Event.StartingHandDrawn drawn = new Event.StartingHandDrawn(
@@ -756,38 +756,10 @@ class EventRedactorTest {
         RedactedEvent forOwner = EventRedactor.redact(drawn, GameStateFixtures.KERRIGAN);
 
         assertEquals(
-                new RedactedEvent.StartingHandDrawn(GameStateFixtures.KERRIGAN, HashTreePSet.empty(), TreePVector.empty()),
+                new RedactedEvent.StartingHandDrawn(GameStateFixtures.KERRIGAN, HashTreePSet.empty(), 1),
                 forNonOwner);
         assertEquals(
-                new RedactedEvent.StartingHandDrawn(
-                        GameStateFixtures.KERRIGAN, HashTreePSet.singleton(handCard),
-                        TreePVector.from(List.of(remainderCard))),
+                new RedactedEvent.StartingHandDrawn(GameStateFixtures.KERRIGAN, HashTreePSet.singleton(handCard), 1),
                 forOwner);
-    }
-
-    /**
-     * {@code docs/architecture.md §6}, mirroring {@link PlayerViewTest}'s own-draw-pile test: the
-     * events that carry the owner's remaining pile ({@code SET-BG-090}'s split, {@code
-     * SET-BG-100}'s starting draw, {@code BTL-BG-040}'s combat draws) hand it over
-     * order-blinded — same cards, re-sorted by {@code CardId.index} — because the pile is
-     * face-down and its order would name every future draw, even to its owner.
-     */
-    @Test
-    void ownDrawPileInEventsIsOrderBlinded() {
-        List<CardId> storedOrder = List.of(new CardId(9), new CardId(2), new CardId(5));
-        List<CardId> blinded = List.of(new CardId(2), new CardId(5), new CardId(9));
-
-        Event.StartingHandDrawn drawn = new Event.StartingHandDrawn(
-                GameStateFixtures.KERRIGAN, HashTreePSet.empty(),
-                TreePVector.from(storedOrder), Rng.seeded(1L));
-        RedactedEvent.StartingHandDrawn drawnForOwner =
-                (RedactedEvent.StartingHandDrawn) EventRedactor.redact(drawn, GameStateFixtures.KERRIGAN);
-        assertEquals(TreePVector.from(blinded), drawnForOwner.combatCardDrawPile());
-
-        Event.FactionDecksSplit split = new Event.FactionDecksSplit(
-                GameStateFixtures.KERRIGAN, HashTreePSet.empty(), TreePVector.from(storedOrder));
-        RedactedEvent.FactionDecksSplit splitForOwner =
-                (RedactedEvent.FactionDecksSplit) EventRedactor.redact(split, GameStateFixtures.KERRIGAN);
-        assertEquals(TreePVector.from(blinded), splitForOwner.combatCardDrawPile());
     }
 }

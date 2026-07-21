@@ -4,7 +4,6 @@ import engine.event.Event;
 import engine.state.PlayerId;
 import java.util.Optional;
 import org.pcollections.HashTreePSet;
-import org.pcollections.TreePVector;
 
 /**
  * Redacts an {@link Event} for {@code viewer} (docs/architecture.md §6) — the same "who can see what"
@@ -64,11 +63,13 @@ import org.pcollections.TreePVector;
  * has every player reveal his draw), but {@code areaCounts} (catalog data, not a game fact) and
  * {@code rng} still don't belong on the wire, the same "drop what a client already has or must
  * never predict from" reasoning {@code EventDeckAssembled} already established. M6.8's {@code
- * FactionDecksSplit}/{@code StartingHandDrawn} get the same private-reveal redaction {@code
- * EventCardsRevealedToOwner} does: a player's still-unseparated deck contents and freshly-drawn
- * hand are exactly what {@code docs/architecture.md §6}'s "your own hand in full; opponents' hands
- * as counts" is about, so full card identities survive only for the viewer who is the event's own
- * {@code player}, emptied out for every other viewer. Nor does M7.1's {@code
+ * FactionDecksSplit}/{@code StartingHandDrawn} originally gave {@code technologyDeck}/{@code
+ * combatCardDrawPile} the same private-reveal redaction {@code EventCardsRevealedToOwner} does; a
+ * post-M8.7 fix supersedes that for both face-down piles specifically (a player's freshly-drawn
+ * {@code hand} keeps the private-reveal treatment): identity is never exposed for either pile, to
+ * any viewer including the event's own {@code player}, and {@code technologyDeckSize}/{@code
+ * combatCardDrawPileSize} carry the opaque count replacement instead, public to every viewer
+ * uniformly — see {@code PlayerView}'s own Javadoc for the full rationale. Nor does M7.1's {@code
  * MobilizationStarted}/{@code UnitMoved} — committing to a Mobilize order and a unit's new
  * location are both open, physical acts at the table, the same treatment {@code BuildingStarted}/
  * M4.6's destroy events already get. Nor does M8.2's {@code OrderTokenPlacedInBattle}/{@code
@@ -76,10 +77,10 @@ import org.pcollections.TreePVector;
  * BattleStarted}/{@code BattleStubResolved}, same treatment) — a battle's order-token placement,
  * step advances, and its (still-placeholder) outcome are just as open and physically visible as
  * every other board event above; the destruction events it brackets already reuse M4.6's own
- * fully-public redaction verbatim. {@code CombatCardsDrawn} gets the same private-reveal
- * redaction {@code FactionDecksSplit}/{@code StartingHandDrawn} do for {@code hand}/{@code
- * combatCardDrawPile}, but — unlike either — also carries a genuinely public field of its own,
- * {@code discardPile} (face-up, {@code BTL-BG-230}), which survives verbatim for every viewer. Nor
+ * fully-public redaction verbatim. {@code CombatCardsDrawn} gets the same {@code hand}/{@code
+ * combatCardDrawPileSize} treatment {@code FactionDecksSplit}/{@code StartingHandDrawn} do, but —
+ * unlike either — also carries a genuinely public field of its own, {@code discardPile} (face-up,
+ * {@code BTL-BG-230}), which survives verbatim for every viewer. Nor
  * does M8.3's {@code SkirmishPaired}/{@code SkirmishUnpaired}/{@code BattleSideAwaited}/{@code
  * SupportAssigned}/{@code SupportUnassigned} — front-line pairings, whose turn it is to assign
  * support, and support assignments are all open, physical acts at the table, the same treatment
@@ -191,13 +192,11 @@ public final class EventRedactor {
                     placed.player(), placed.planet(), placed.unitAreas(), placed.transport(), placed.route(),
                     placed.workersGranted());
             case Event.FactionDecksSplit split -> new RedactedEvent.FactionDecksSplit(
-                    split.player(),
-                    split.player().equals(viewer) ? split.technologyDeck() : HashTreePSet.empty(),
-                    split.player().equals(viewer) ? PlayerView.orderBlinded(split.combatCardDrawPile()) : TreePVector.empty());
+                    split.player(), split.technologyDeck().size(), split.combatCardDrawPile().size());
             case Event.StartingHandDrawn drawn -> new RedactedEvent.StartingHandDrawn(
                     drawn.player(),
                     drawn.player().equals(viewer) ? drawn.hand() : HashTreePSet.empty(),
-                    drawn.player().equals(viewer) ? PlayerView.orderBlinded(drawn.combatCardDrawPile()) : TreePVector.empty());
+                    drawn.combatCardDrawPile().size());
             case Event.MobilizationStarted started -> new RedactedEvent.MobilizationStarted(
                     started.order().owner(), started.planet());
             case Event.UnitMoved moved -> new RedactedEvent.UnitMoved(moved.unit(), moved.planet(), moved.areaIndex());
@@ -208,7 +207,7 @@ public final class EventRedactor {
             case Event.CombatCardsDrawn drawn -> new RedactedEvent.CombatCardsDrawn(
                     drawn.player(),
                     drawn.player().equals(viewer) ? drawn.hand() : HashTreePSet.empty(),
-                    drawn.player().equals(viewer) ? PlayerView.orderBlinded(drawn.combatCardDrawPile()) : TreePVector.empty(),
+                    drawn.combatCardDrawPile().size(),
                     drawn.discardPile());
             case Event.BattleOutcomeDetermined determined ->
                     new RedactedEvent.BattleOutcomeDetermined(determined.outcome());
@@ -236,7 +235,7 @@ public final class EventRedactor {
             case Event.CombatCardPlacedFromDeck placed -> new RedactedEvent.CombatCardPlacedFromDeck(
                     placed.player(), placed.side(), placed.skirmishIndex(),
                     placed.player().equals(viewer) ? Optional.of(placed.standardCard()) : Optional.empty(),
-                    placed.discardPile());
+                    placed.combatCardDrawPile().size(), placed.discardPile());
             case Event.SkirmishCardsRevealed revealed -> new RedactedEvent.SkirmishCardsRevealed(
                     revealed.skirmishIndex(), toRedactedSideResult(revealed.attacker()),
                     toRedactedSideResult(revealed.defender()));

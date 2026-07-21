@@ -1259,3 +1259,47 @@ MINERAL resource capacity 2 → 4 in `CatalogFixtures`), which had left
 (`ResourcePaymentQueryTest.aPermanentResourceMayNeverBeForceMined`,
 `WinQueryTest.totalResourcesSumsOwnedCardCapacitiesPlusPermanentResources`) asserting the old
 capacity.
+
+### Draw-pile composition hidden entirely, count-only (supersedes order-blinding, post-M8.7)
+
+A follow-up request tightened the fix above further: order-blinding still handed a face-down
+pile's *composition* to its own owner, on the theory (borrowed from the physical game) that it's
+derivable from the printed faction pool minus everything already seen. The user rejected that for
+the digital engine — a hidden pile should read as opaque even to its owner, exactly like
+`state.eventDeck()` already does; a client should see a count and nothing else. This supersedes,
+not just extends, the order-blinding fix: `PlayerView.orderBlinded` is deleted, and both
+`combatCardDrawPile` and `technologyDeck` (a face-down pile that had never gotten the order-leak
+fix at all, since a `PSet` carries no order to begin with, but still leaked full composition) are
+now blanked to empty for **every** player in `PlayerView`, including the viewer's own — not just
+non-viewers, as `withoutHiddenCards` did before M6.8's own hand-redaction precedent. Two new
+uniform fields, `combatCardDrawPileSizes`/`technologyDeckSizes` (`PMap<PlayerId, Integer>`, one
+entry per player, viewer included — unlike `handSizes`, which omits the viewer's own since his hand
+stays visible in full), carry the opaque count replacement.
+
+The same tightening applies to the wire event shapes: `RedactedEvent.FactionDecksSplit`/
+`StartingHandDrawn`/`CombatCardsDrawn`/`CombatCardPlacedFromDeck` drop their owner-gated
+`PSet<CardId>`/`PVector<CardId>` pile fields in favor of a plain `int` size — public to *every*
+viewer uniformly, not just the pile's owner, since a count is not sensitive information (the same
+"opponents' hands as counts" precedent `handSizes` already sets). `hand` and a battle's placed
+`standardCard` are unaffected — both are genuinely different from a face-down draw pile (a hand is
+held, a placed card is a single revealed-later fact) and keep their existing owner-only redaction.
+`docs/data/wire-manifest.json` was regenerated (`WireManifestTest`'s drift alarm caught the four
+changed record shapes); dependent clients (`ui-console`) need the same field-shape update.
+
+Event cards were checked against the same standard and found already consistent: `state.eventDeck()`
+was already blanked to empty with only `eventDeckSize` surviving (M6.3), a player's own
+`DrawnUnread` cards were already opaque counts even to their own holder (`drawnEventCardCounts`,
+stricter than a Combat/Technology pile ever was), and `Revealed` cards are the hand-equivalent (a
+player's own already-read cards) and correctly keep full identity for their owner. No change
+needed there.
+
+Tests: `PlayerViewTest.ownDrawPileKeepsItsContentButLosesItsOrder` is replaced by
+`ownDrawPileAndTechnologyDeckAreHiddenEntirelyButTheirSizeIsExposed`;
+`opponentHandAndDecksAreRedactedButOwnHandStaysVisible` gained size-field assertions.
+`EventRedactorTest.ownDrawPileInEventsIsOrderBlinded` is deleted outright (no more order to blind);
+`combatCardsDrawnHidesHandAndDrawPileFromEveryoneButTheDrawingPlayer`,
+`combatCardPlacedFromDeckHidesTheStandardCardButNotTheDiscardPile`,
+`factionDecksSplitIsFullOnlyForTheOwnerHimself`, and `startingHandDrawnIsFullOnlyForTheOwnerHimself`
+are renamed and rewritten for the new size-is-public/identity-is-never-exposed shape. `./gradlew
+verify` is clean (643 tests); rule coverage unchanged (182/182) — a pure redaction tightening, no
+rule behavior changed, no new `RuleId` citations.
