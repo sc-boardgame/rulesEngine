@@ -44,7 +44,7 @@ doc for everything else. If a standalone fix happened between milestones, fold i
 milestone's own bullet (or the next one's) in one sentence — its full account goes in the plan
 doc's own "Standalone fixes" section, not inline here.
 
-**M0–M5 done. M6.1–M6.10 done. M7.1–M7.3 done. M8.1–M8.7 done (M8 complete). M9 not yet started.**
+**M0–M5 done. M6.1–M6.10 done. M7.1–M7.3 done. M8.1–M8.7 done (M8 complete). M9.1 done.**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
@@ -244,6 +244,22 @@ doc's own "Standalone fixes" section, not inline here.
   4-stage pipeline, plus `BattleDecider`'s own four leaf-owned battle-conclusion call sites) into
   one `runAutoTransitions`/`fireAutoTransition` fixed-point loop — `docs/architecture.md §3.1`'s
   predicted `react(state)` seam, finally built; see that plan doc's own "Standalone fixes" section.
+- **M9.1** — the effect/hook system is born: `engine.effect` (`HookPoint`, a 12-value enum naming
+  every hook point `docs/plans/m9-combat-cards-keywords-plan.md`'s card-derived catalogue names;
+  `HookRegistry`, the exhaustive `switch` that classifies which point each `Ability` variant fires
+  at, since `Ability` is plain data with no code escape hatch and no dependency on `effect`;
+  `ValuePipeline`, `BTL-BG-160` sub-step (b) reshaped into Decision 6's four ordered stages —
+  capability modification, support modification, additive bonuses, absolute overrides) and
+  `engine.catalog.Ability` (new sealed hierarchy, one variant so far: `Gain`, `KEY-BG-110`'s
+  unconditional case). Zero behavior change: `CombatValueRules.finalValues` is untouched;
+  `BattleDecider.sideResult` now calls `ValuePipeline.compute` with an always-empty ability list
+  (no `CardDef` carries real `Ability` data until M9.2), so `CombatValueRulesTest`/
+  `BattleDeciderTest` and every M8 golden replay pass byte-for-byte unmodified — the milestone's own
+  acceptance criterion. `KEY-BG-010` (an ability's effect lasts only to end of skirmish) is encoded
+  structurally — no field in `ValuePipeline`/`HookRegistry` can carry state across calls — and
+  proven by a direct test rather than left as an incidental property. `./gradlew verify` is clean
+  (652 tests); rule coverage is 184 implemented/tested (up from 182). Full detail:
+  `docs/plans/m9-combat-cards-keywords-plan.md`'s M9.1 "As implemented" note.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

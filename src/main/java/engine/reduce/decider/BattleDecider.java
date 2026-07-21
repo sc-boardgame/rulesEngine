@@ -8,6 +8,7 @@ import engine.catalog.Race;
 import engine.catalog.UnitType;
 import engine.command.Command;
 import engine.command.Rejection;
+import engine.effect.ValuePipeline;
 import engine.event.Event;
 import engine.query.BattleQuery;
 import engine.query.ConstructionQuery;
@@ -662,7 +663,12 @@ final class BattleDecider {
         return new Event.SkirmishCardsRevealed(order, skirmishIndex, attackerResult, defenderResult);
     }
 
-    /** One side's own {@link Event.SkirmishCardsRevealed.SideResult}, per {@link CombatValueRules#finalValues}/{@link CombatValueRules#reinforcementEligible}. */
+    /**
+     * One side's own {@link Event.SkirmishCardsRevealed.SideResult}, per {@link
+     * ValuePipeline#compute}/{@link CombatValueRules#reinforcementEligible}. {@code
+     * activeAbilities} is empty until {@code CardDef} itself carries {@code Ability} data (M9.2),
+     * so the pipeline currently reproduces {@link CombatValueRules#finalValues} exactly.
+     */
     private static Event.SkirmishCardsRevealed.SideResult sideResult(
             GameState state, Catalog catalog, Skirmish skirmish, BattleSide side, PlayerId controller,
             UnitId frontLine, UnitId opposingFrontLine) {
@@ -671,8 +677,8 @@ final class BattleDecider {
                 (CardDef.CombatCard.Standard) catalog.cards().get(placement.standard().orElseThrow());
         Set<UnitId> ownSupport = ownSupportingUnits(state, skirmish, controller);
         UnitType opposingType = catalog.units().get(opposingFrontLine.type()).type();
-        CombatValueRules.SideValues values =
-                CombatValueRules.finalValues(catalog, standard, frontLine, ownSupport, opposingType);
+        CombatValueRules.SideValues values = ValuePipeline.compute(
+                catalog, standard, frontLine, ownSupport, opposingType, TreePVector.empty());
 
         boolean reinforcementEligible = false;
         if (placement.reinforcement().isPresent()) {

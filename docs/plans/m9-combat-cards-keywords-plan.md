@@ -293,6 +293,45 @@ keywords, so a mistake is cheap to correct.
 
 **Exit:** the hook system exists, dispatches, and computes exactly what M8 computed.
 
+**As implemented.** `engine.catalog.Ability` is a new sealed interface with exactly one variant,
+`Gain(int attackBonus, int healthBonus)` (`KEY-BG-110`'s unconditional case; the conditional "vs."
+form, `KEY-BG-070`, is left for M9.2 to design as its own variant) — the minimum Java requires a
+sealed type to have, and the first thing M9.2 needs. It carries no dependency on `engine.effect`
+(catalog depends on nothing, per `docs/architecture.md §10`); no `CardDef` yet carries a non-empty
+ability list — that per-card wiring is M9.2's.
+
+`engine.effect` gained three files. `HookPoint` is a 12-value enum naming every hook point from
+this doc's own catalogue table, so the full seam is named up front even though only one point gets
+real dispatch this sub-milestone. `HookRegistry.pointOf`/`.at` is the "registration" the design
+calls for: since `Ability` is plain data (Decision 1), there is nothing to register *as code* —
+`HookRegistry` itself is the exhaustive `switch` deciding which point each `Ability` variant fires
+at (`Gain` → `COMPUTE_VALUES`), so a new variant fails the build here until this file says where it
+fires. `ValuePipeline.compute` is `BTL-BG-160` sub-step (b) reshaped into Decision 6's four ordered
+stages (capability modification → support modification → additive bonuses → absolute overrides);
+today only the additive-bonus stage has a real consumer (`Gain`), so the other three stages are
+identity functions with a Javadoc pointer to the M9.4 abilities that will fill them
+(Lockdown/Dark Swarm, Ensnare, Stasis Field respectively) — deliberately not pre-built ahead of
+those variants existing.
+
+The refactor is a new caller, not a changed method: `CombatValueRules.finalValues` is untouched
+(term (1)/(4) — the base card value and support total), so `CombatValueRules` and its own test
+class (`CombatValueRulesTest`) are byte-for-byte unmodified. `BattleDecider.sideResult` now calls
+`ValuePipeline.compute` instead, passing an empty `PVector<Ability>` (`TreePVector.empty()`) at
+its one call site — so `BattleDeciderTest` and every M8 golden replay observe identical output,
+satisfying the acceptance criterion directly rather than by inspection alone. `KEY-BG-010` is
+encoded structurally: neither `ValuePipeline` nor `HookRegistry` has a field, cache, or other seam
+that could carry an ability's effect past the single call it was supplied for — proven by a direct
+test (`ValuePipelineTest.anAbilitySuppliedForOneCallHasNoEffectOnANextCallThatOmitsIt`) rather than
+left as an incidental property of the code shape.
+
+New tests: `AbilityTest` (a plain serialization round-trip, matching every other catalog type's own
+convention), `HookRegistryTest`, and `ValuePipelineTest` (zero-behavior-change parity against
+`CombatValueRules.finalValues` for both the major- and minor-value cases, a real `Gain` bonus
+applying correctly, and the `KEY-BG-010` statelessness proof). `RuleCoverageReportTest`'s milestone
+snapshot renamed `m3ThroughM87…` → `m3ThroughM91…`, gaining `KEY-BG-010`/`KEY-BG-110`'s first real
+citations (184 implemented/tested, up from 182). `./gradlew verify` is clean: 652 tests, no
+regressions — `CombatValueRulesTest` and `BattleDeciderTest` pass completely unmodified.
+
 ### M9.2 — Value-modifying abilities (the bulk of the card set)
 
 **Goal:** `BTL-BG-160` terms (2) and (3), which M8 left at zero.

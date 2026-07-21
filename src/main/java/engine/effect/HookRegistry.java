@@ -1,0 +1,46 @@
+package engine.effect;
+
+import engine.catalog.Ability;
+import java.util.ArrayList;
+import java.util.List;
+import org.pcollections.PVector;
+import org.pcollections.TreePVector;
+
+/**
+ * Classifies which {@link HookPoint} an {@link Ability} fires at, and filters a context's active
+ * abilities down to the ones a given point cares about. The "registration" this project's design
+ * calls for (docs/architecture.md §8) is this classification switch, not code registered by each
+ * card: {@link Ability} is plain data (docs/plans/m9-combat-cards-keywords-plan.md's Decision 1),
+ * so {@code engine.catalog} never depends on {@code engine.effect} — the dependency runs the
+ * other way, per docs/architecture.md §10. The exhaustive {@code switch} means a new {@link
+ * Ability} variant fails the build here until this registry says where it fires.
+ *
+ * <p>{@code RuleId.KEY_BG_010}: an ability's effect lasts only until the end of the current
+ * skirmish. Nothing here stores an ability list across calls — every method is a pure function of
+ * the {@code abilities} its caller supplies, and that list is exactly the set of abilities
+ * genuinely active in one skirmish's one pipeline call. There is no field, cache, or other seam a
+ * handler could use to leak effect into a later skirmish.
+ */
+public final class HookRegistry {
+
+    private HookRegistry() {
+    }
+
+    /** Which {@link HookPoint} {@code ability} fires at. */
+    public static HookPoint pointOf(Ability ability) {
+        return switch (ability) {
+            case Ability.Gain g -> HookPoint.COMPUTE_VALUES;
+        };
+    }
+
+    /** The subsequence of {@code abilities} that fire at {@code point}, in their original order. */
+    public static PVector<Ability> at(HookPoint point, PVector<Ability> abilities) {
+        List<Ability> matched = new ArrayList<>();
+        for (Ability ability : abilities) {
+            if (pointOf(ability) == point) {
+                matched.add(ability);
+            }
+        }
+        return TreePVector.from(matched);
+    }
+}
