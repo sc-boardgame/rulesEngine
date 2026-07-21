@@ -1776,7 +1776,11 @@ class EngineTest {
         UnitId battlecruiser = new UnitId(CatalogFixtures.TERRAN_BATTLECRUISER, 0);
         UnitId raynorTarsonisPlaceholder = new UnitId(CatalogFixtures.TERRAN_MARINE, 5);
         CardId ultraStandard = CatalogFixtures.m1Stub().factionCardPool().get(Faction.OVERMIND).get(7);
-        CardId bcStandard = CatalogFixtures.m1Stub().factionCardPool().get(Faction.RAYNOR).get(11);
+        // Terran Combat 11 (index 10): major (7, 7) plus M9.2's own "if your front-line unit is a
+        // Battlecruiser, gain +1 health" — final (7, 8), preserving this test's scripted
+        // "7 attack < 8 health both ways" arithmetic exactly (index 11's card grants +1 attack too,
+        // which would let the Battlecruiser destroy the Ultralisk instead).
+        CardId bcStandard = CatalogFixtures.m1Stub().factionCardPool().get(Faction.RAYNOR).get(10);
 
         Player kerriganPlayer = new Player(
                 kerrigan, GameStateFixtures.factionOf(kerrigan), 0, new WorkerPool(0, 0, HashTreePMap.empty()),

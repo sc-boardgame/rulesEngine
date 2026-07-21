@@ -44,7 +44,7 @@ doc for everything else. If a standalone fix happened between milestones, fold i
 milestone's own bullet (or the next one's) in one sentence — its full account goes in the plan
 doc's own "Standalone fixes" section, not inline here.
 
-**M0–M5 done. M6.1–M6.10 done. M7.1–M7.3 done. M8.1–M8.7 done (M8 complete). M9.1 done.**
+**M0–M5 done. M6.1–M6.10 done. M7.1–M7.3 done. M8.1–M8.7 done (M8 complete). M9.1–M9.2 done.**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
@@ -260,6 +260,29 @@ doc's own "Standalone fixes" section, not inline here.
   proven by a direct test rather than left as an incidental property. `./gradlew verify` is clean
   (652 tests); rule coverage is 184 implemented/tested (up from 182). Full detail:
   `docs/plans/m9-combat-cards-keywords-plan.md`'s M9.1 "As implemented" note.
+- **M9.2** — `BTL-BG-160` terms (2)/(3), the bulk of the card set: `KEY-BG-110` **Gain** and
+  `KEY-BG-070` **vs.** both flow through one `Ability.Gain(attackBonus, healthBonus, conditions)`,
+  gated by a new small sealed `engine.catalog.GainCondition` (`OwnFrontLineIs`,
+  `OpposingFrontLineType`, `OwnSupportingUnitPresent`, `OwnBaseInBattleArea`) that ANDs together
+  rather than one `Ability` variant per printed condition-combination. `CardDef.CombatCard.Standard`/
+  `Reinforcement` and `TechnologyOutcome.JoinsCombatDeckAsStandard`/`AsReinforcement` each gained a
+  real `abilities: PVector<Ability>` field (legacy constructors keep every M8.1-vintage call site
+  compiling). `ValuePipeline.compute` now takes the standard and reinforcement card's ability lists
+  separately, applying `RuleId.BTL_BG_180`'s icon-match gate to the former (computed early, ahead of
+  the still-identity stages 1/2) while the latter carries no further gate — `BattleDecider.sideResult`
+  only ever supplies it once `CombatValueRules.reinforcementEligible` already holds. Real ability data
+  now covers the large majority of the 54 Combat-card designs plus the base-relative Technology cards
+  (Bunker/Shield Battery/Sunken Colony, via a new `ConstructionQuery.hasFriendlyBaseInArea`); cards
+  whose whole printed text is out of scope (Cancel, Splash, Cloaking/Detector, capability-stripping,
+  start-of-battle/play-area, end-of-Destroy-Units-step) keep an empty `abilities` list for M9.3–M9.7 to
+  fill in, and a few technology cards got only their `Gain` portion authored, leaving a keyword
+  alongside it for a later sub-milestone — a card's `abilities` list accumulates across sub-milestones
+  by design. A genuine finding was left open rather than guessed at: Terran Combat 17/18's "move a
+  worker to your Unavailable Pool" clause names a state shape no rule ID describes yet. A standalone
+  fix repointed an M8.6 `EngineTest` golden replay at a different real Battlecruiser card after M9.2's
+  own authoring gave its original card a combat-relevant ability. `./gradlew verify` is clean (667
+  tests, up from 652); rule coverage is 185 implemented/tested (up from 184). Full detail:
+  `docs/plans/m9-combat-cards-keywords-plan.md`'s M9.2 "As implemented" note.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

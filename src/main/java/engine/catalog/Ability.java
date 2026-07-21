@@ -1,6 +1,8 @@
 package engine.catalog;
 
 import java.io.Serializable;
+import org.pcollections.PVector;
+import org.pcollections.TreePVector;
 
 /**
  * A card's printed special ability, expressed as typed data rather than code
@@ -12,19 +14,26 @@ import java.io.Serializable;
  * that consumes abilities exhaustively {@code switch}-able, so a new variant fails the build until
  * every consumer handles it.
  *
- * <p>M9.1 introduces only the one variant needed to stand up {@code engine.effect}'s value
- * pipeline with zero behavior change; M9.2 onward adds the remaining {@code KEY-BG-*} variants as
- * each sub-milestone's own real card data arrives. No {@code CardDef} carries a non-empty ability
- * list yet — that wiring, and the ~94 cards' worth of authored data, is M9.2's.
+ * <p>M9.1 introduced only the one variant needed to stand up {@code engine.effect}'s value
+ * pipeline with zero behavior change. M9.2 gives {@link Gain} its full {@code KEY-BG-110}/
+ * {@code KEY-BG-070} shape ({@link GainCondition}, an AND-list of primitive gates) and wires
+ * {@code CardDef}/{@code TechnologyOutcome} to actually carry ability data.
  */
 public sealed interface Ability extends Serializable {
 
     /**
-     * {@code RuleId.KEY_BG_110} **Gain**: an unconditional flat bonus to a side's final attack
-     * and/or health (unconditional case only — the conditional "vs." form, KEY-BG-070, is a
-     * separate, not-yet-authored variant). Contributes to {@code BTL-BG-160} term (2)/(3): the
-     * standard card's own special-ability bonus, or a reinforcement card's bonus.
+     * {@code RuleId.KEY_BG_110} **Gain**: a flat bonus to a side's final attack and/or health,
+     * applying only if every one of {@code conditions} holds (empty = unconditional). {@code
+     * RuleId.KEY_BG_070} **vs.** is one such condition ({@link GainCondition.OpposingFrontLineType}),
+     * not a separate {@code Ability} variant — see {@link GainCondition}'s own Javadoc for why.
+     * Contributes to {@code BTL-BG-160} term (2)/(3): the standard card's own special-ability
+     * bonus, or a reinforcement card's bonus.
      */
-    record Gain(int attackBonus, int healthBonus) implements Ability {
+    record Gain(int attackBonus, int healthBonus, PVector<GainCondition> conditions) implements Ability {
+
+        /** Unconditional — the shape every M9.1 call site used before {@link GainCondition} existed. */
+        public Gain(int attackBonus, int healthBonus) {
+            this(attackBonus, healthBonus, TreePVector.empty());
+        }
     }
 }

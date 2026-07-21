@@ -182,6 +182,16 @@ public final class ConstructionQuery {
     }
 
     /**
+     * Bunker/Shield Battery/Sunken Colony's shared "if you have a base in the area of the battle"
+     * condition ({@code GainCondition.OwnBaseInBattleArea}, M9.2): whether {@code player} owns a
+     * base in this exact area — the mirror image of {@link #hasEnemyBaseInArea}.
+     */
+    public static boolean hasFriendlyBaseInArea(GameState state, PlayerId player, PlanetId planet, int areaIndex) {
+        return state.bases().values().stream().anyMatch(base ->
+                base.planet().equals(planet) && base.areaIndex() == areaIndex && base.id().owner().equals(player));
+    }
+
+    /**
      * {@code RuleId.UNIT_BG_030}/{@code RuleId.UNIT_BG_080}: {@code player}'s unit build limit for
      * the currently-open Build order. Zerg factions have no Supply modules ({@code
      * CatalogFixtures.modules()} mints no {@code ModuleDefId(ZERG, SUPPLY)} at all); instead their

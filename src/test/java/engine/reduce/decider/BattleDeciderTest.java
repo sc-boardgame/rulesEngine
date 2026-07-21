@@ -87,6 +87,10 @@ class BattleDeciderTest {
     private static final CardId ZERG_STANDARD_GUARDIAN = CATALOG.factionCardPool().get(Faction.OVERMIND).get(6);
     private static final UnitId GUARDIAN_UNIT = new UnitId(CatalogFixtures.ZERG_GUARDIAN, 0);
     private static final UnitId WRAITH_UNIT = new UnitId(CatalogFixtures.TERRAN_WRAITH, 0);
+    // M9.2: ZERG_STANDARD_GUARDIAN also carries Ability.Gain(0, 1, [OwnFrontLineIs(ZERG_ULTRALISK)])
+    // — "if your front-line unit is an Ultralisk, gain +1 health" — silent for the Guardian front
+    // line above, real for this one.
+    private static final UnitId ULTRALISK_UNIT = new UnitId(CatalogFixtures.ZERG_ULTRALISK, 0);
 
     private static Player player(PlayerId id, Faction faction, List<CardId> combatCardDrawPile, List<CardId> discardPile) {
         return new Player(
@@ -1474,6 +1478,112 @@ class BattleDeciderTest {
                         new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
                         new Event.SkirmishTargetChoiceAwaited(ORDER, 0, HashTreePSet.singleton(BattleSide.DEFENDER))),
                 decided.events());
+    }
+
+    // -- M9.2: BTL-BG-160 terms (2)/(3), KEY-BG-110/070, BTL-BG-180 --
+
+    /**
+     * {@code RuleId.KEY_BG_110} (M9.2): {@code ZERG_STANDARD_GUARDIAN}'s own front-line-conditional
+     * Gain ("if your front-line unit is an Ultralisk, gain +1 health") fires here — an Ultralisk
+     * front line, unlike {@link #resolveSkirmishAwaitsATargetChoiceWhenTheFrontLineCanOnlyReachASupportingUnit}'s
+     * Guardian front line, where the same card's ability stays silent even though both match its
+     * printed icons ({@code RuleId.BTL_BG_180}'s icon-match gate is satisfied either way — the
+     * ability's own narrower condition is what actually decides it). Only the reveal event is
+     * asserted; the destruction/outcome cascade this skirmish's lopsided values would trigger isn't
+     * what this test is about.
+     */
+    @Test
+    void resolveSkirmishAppliesTheStandardCardsOwnFrontLineConditionalGainWhenItMatches() {
+        Skirmish skirmish = new Skirmish(
+                ULTRALISK_UNIT, WRAITH_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_GUARDIAN), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
+        GameState state = resolveSkirmishesState(TreePVector.singleton(skirmish), Optional.empty())
+                .unit(ULTRALISK_UNIT, ATTACKER, PLANET, 0)
+                .unit(WRAITH_UNIT, DEFENDER, PLANET, 0)
+                .base(new BaseId(ATTACKER, 0), PLANET, 1)
+                .base(new BaseId(DEFENDER, 0), PLANET, 1)
+                .order(defenderOrder, PLANET)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.SkirmishCardsRevealed.SideResult attackerRevealed = new Event.SkirmishCardsRevealed.SideResult(
+                ZERG_STANDARD_GUARDIAN, Optional.empty(), false, true, 8, 8);
+        Event.SkirmishCardsRevealed.SideResult defenderRevealed = new Event.SkirmishCardsRevealed.SideResult(
+                TERRAN_STANDARD_1, Optional.empty(), false, false, 2, 5);
+        assertEquals(
+                new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
+                decided.events().get(0));
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_160} term (3) (M9.2): once {@code TERRAN_REINFORCEMENT_1} is eligible
+     * ({@code RuleId.BTL_BG_090} — its own printed icons name the Wraith directly), its {@code
+     * Ability.Gain(0, 1)} adds to the defender's final health on top of {@code TERRAN_STANDARD_1}'s
+     * own minor values (the Wraith doesn't match that card's icons). Only the reveal event is
+     * asserted, same reasoning as above.
+     */
+    @Test
+    void resolveSkirmishAppliesAnEligibleReinforcementsGain() {
+        Skirmish skirmish = new Skirmish(
+                ATTACKER_UNIT, WRAITH_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.of(TERRAN_REINFORCEMENT_1), false));
+        OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
+        GameState state = resolveSkirmishesState(TreePVector.singleton(skirmish), Optional.empty())
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(WRAITH_UNIT, DEFENDER, PLANET, 0)
+                .base(new BaseId(ATTACKER, 0), PLANET, 1)
+                .base(new BaseId(DEFENDER, 0), PLANET, 1)
+                .order(defenderOrder, PLANET)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.SkirmishCardsRevealed.SideResult attackerRevealed = new Event.SkirmishCardsRevealed.SideResult(
+                ZERG_STANDARD_1, Optional.empty(), false, true, 4, 5);
+        Event.SkirmishCardsRevealed.SideResult defenderRevealed = new Event.SkirmishCardsRevealed.SideResult(
+                TERRAN_STANDARD_1, Optional.of(TERRAN_REINFORCEMENT_1), true, false, 2, 6);
+        assertEquals(
+                new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
+                decided.events().get(0));
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_070} **vs.** (M9.2): a real Zerg Combat 5 card's "if your front-line
+     * unit is a Hydralisk, gain +1 attack vs. a flying unit" — both halves of the condition must
+     * hold, so a ground opponent leaves the bonus silent even with a matching front line.
+     */
+    @Test
+    void resolveSkirmishAppliesTheVsConditionOnlyAgainstAMatchingOpposingType() {
+        CardId zergHydraliskVsFlying = CATALOG.factionCardPool().get(Faction.OVERMIND).get(4);
+        UnitId hydraliskUnit = new UnitId(CatalogFixtures.ZERG_HYDRALISK, 0);
+        Skirmish skirmish = new Skirmish(
+                hydraliskUnit, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(zergHydraliskVsFlying), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
+        GameState state = resolveSkirmishesState(TreePVector.singleton(skirmish), Optional.empty())
+                .unit(hydraliskUnit, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .base(new BaseId(ATTACKER, 0), PLANET, 1)
+                .base(new BaseId(DEFENDER, 0), PLANET, 1)
+                .order(defenderOrder, PLANET)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.SkirmishCardsRevealed revealed = (Event.SkirmishCardsRevealed) decided.events().get(0);
+        assertEquals(5, revealed.attacker().finalAttack(),
+                "TERRAN_MARINE is GROUND — the Hydralisk-vs-flying condition must not fire (major attack 5, no bonus)");
     }
 
     // -- GVF-BG-040: Command.ChooseSkirmishTarget --

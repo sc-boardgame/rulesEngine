@@ -421,25 +421,76 @@ public final class CatalogFixtures {
      */
     private sealed interface CombatCardValues {
         record Standard(
-                int majorAttack, int majorHealth, int minorAttack, int minorHealth, UnitIconSet matchingUnits)
+                int majorAttack, int majorHealth, int minorAttack, int minorHealth, UnitIconSet matchingUnits,
+                PVector<Ability> abilities)
                 implements CombatCardValues {
         }
 
-        record Reinforcement(UnitIconSet matchingUnits, boolean matchesSupportUnits) implements CombatCardValues {
+        record Reinforcement(UnitIconSet matchingUnits, boolean matchesSupportUnits, PVector<Ability> abilities)
+                implements CombatCardValues {
         }
+    }
+
+    private static final PVector<Ability> NO_ABILITIES = TreePVector.empty();
+
+    /** M9.2: {@code CardDef.CombatCard}'s {@code abilities} list, hand-transcribed per card against {@code cardText}. */
+    private static PVector<Ability> abilities(Ability... a) {
+        return TreePVector.from(List.of(a));
+    }
+
+    /** {@code RuleId.KEY_BG_110} **Gain**, gated by every one of {@code conditions} ({@code RuleId.KEY_BG_070} **vs.** among them). */
+    private static Ability.Gain gain(int attackBonus, int healthBonus, GainCondition... conditions) {
+        return new Ability.Gain(attackBonus, healthBonus, TreePVector.from(List.of(conditions)));
+    }
+
+    /** {@code RuleId.KEY_BG_110}: "if your front-line unit is a/an X". */
+    private static GainCondition ownFrontLineIs(UnitDefId unit) {
+        return new GainCondition.OwnFrontLineIs(unit);
+    }
+
+    /** {@code RuleId.KEY_BG_070} **vs.**: "vs. a ground/flying unit". */
+    private static GainCondition vsOpposingType(UnitType type) {
+        return new GainCondition.OpposingFrontLineType(type);
+    }
+
+    /** "if you have at least one supporting unit in this skirmish" (Zerg Combat 17/18). */
+    private static GainCondition ownSupportPresent() {
+        return new GainCondition.OwnSupportingUnitPresent();
+    }
+
+    /** "if you have a base in the area of the battle" (Bunker, Shield Battery, Sunken Colony). */
+    private static GainCondition ownBaseInArea() {
+        return new GainCondition.OwnBaseInBattleArea();
     }
 
     private static CombatCardValues standard(
             int majorAttack, int majorHealth, int minorAttack, int minorHealth, UnitDefId... matchingUnits) {
-        return new CombatCardValues.Standard(majorAttack, majorHealth, minorAttack, minorHealth, icons(matchingUnits));
+        return standard(majorAttack, majorHealth, minorAttack, minorHealth, NO_ABILITIES, matchingUnits);
+    }
+
+    private static CombatCardValues standard(
+            int majorAttack, int majorHealth, int minorAttack, int minorHealth, PVector<Ability> abilities,
+            UnitDefId... matchingUnits) {
+        return new CombatCardValues.Standard(
+                majorAttack, majorHealth, minorAttack, minorHealth, icons(matchingUnits), abilities);
     }
 
     private static CombatCardValues reinforcement(UnitIconSet matchingUnits, boolean matchesSupportUnits) {
-        return new CombatCardValues.Reinforcement(matchingUnits, matchesSupportUnits);
+        return reinforcement(matchingUnits, matchesSupportUnits, NO_ABILITIES);
+    }
+
+    private static CombatCardValues reinforcement(
+            UnitIconSet matchingUnits, boolean matchesSupportUnits, PVector<Ability> abilities) {
+        return new CombatCardValues.Reinforcement(matchingUnits, matchesSupportUnits, abilities);
     }
 
     private static CombatCardValues reinforcement(boolean matchesSupportUnits, UnitDefId... matchingUnits) {
-        return reinforcement(icons(matchingUnits), matchesSupportUnits);
+        return reinforcement(icons(matchingUnits), matchesSupportUnits, NO_ABILITIES);
+    }
+
+    private static CombatCardValues reinforcement(
+            boolean matchesSupportUnits, PVector<Ability> abilities, UnitDefId... matchingUnits) {
+        return reinforcement(icons(matchingUnits), matchesSupportUnits, abilities);
     }
 
     private static UnitIconSet icons(UnitDefId... units) {
@@ -452,11 +503,12 @@ public final class CatalogFixtures {
             standard(7, 5, 2, 5, PROTOSS_ZEALOT),
             standard(5, 6, 2, 5, PROTOSS_ZEALOT),
             standard(5, 7, 1, 6, PROTOSS_ZEALOT, PROTOSS_DRAGOON),
-            standard(6, 6, 1, 6, PROTOSS_ZEALOT, PROTOSS_DRAGOON),
+            standard(6, 6, 1, 6, abilities(gain(1, 0, ownFrontLineIs(PROTOSS_DRAGOON), vsOpposingType(UnitType.FLYING))),
+                    PROTOSS_ZEALOT, PROTOSS_DRAGOON),
             standard(8, 7, 3, 4, PROTOSS_SCOUT, PROTOSS_DRAGOON),
-            standard(7, 7, 3, 4, PROTOSS_SCOUT, PROTOSS_DRAGOON),
+            standard(7, 7, 3, 4, abilities(gain(1, 0, vsOpposingType(UnitType.FLYING))), PROTOSS_SCOUT, PROTOSS_DRAGOON),
             standard(7, 8, 4, 3, PROTOSS_SCOUT),
-            standard(7, 8, 4, 3, PROTOSS_SCOUT),
+            standard(7, 8, 4, 3, abilities(gain(1, 0, vsOpposingType(UnitType.FLYING))), PROTOSS_SCOUT),
             standard(7, 8, 3, 4, PROTOSS_CARRIER, PROTOSS_REAVER),
             standard(8, 8, 3, 4, PROTOSS_CARRIER, PROTOSS_REAVER),
             standard(8, 8, 2, 5, PROTOSS_ARCHON, PROTOSS_REAVER),
@@ -464,30 +516,37 @@ public final class CatalogFixtures {
             standard(9, 8, 5, 2, PROTOSS_CARRIER, PROTOSS_ARCHON),
             standard(8, 9, 2, 5, PROTOSS_CARRIER, PROTOSS_ARCHON),
             standard(7, 7, 3, 4, PROTOSS_REAVER),
-            reinforcement(UnitIconSet.any(), false),
-            reinforcement(UnitIconSet.any(), false)
+            reinforcement(UnitIconSet.any(), false, abilities(gain(0, 1))),
+            reinforcement(UnitIconSet.any(), false, abilities(gain(0, 1)))
     );
 
     /** {@code RuleId.CBT_BG_120}/{@code RuleId.CBT_BG_130}, index 0 = printed card number 1 — see {@link #TERRAN_COMBAT_CARD_TEXT}. */
     private static final List<CombatCardValues> TERRAN_COMBAT_CARD_VALUES = List.of(
             standard(6, 4, 2, 5, TERRAN_MARINE, TERRAN_GHOST, TERRAN_FIREBAT),
-            standard(5, 4, 2, 5, TERRAN_MARINE, TERRAN_GHOST),
-            standard(5, 5, 2, 5, TERRAN_MARINE, TERRAN_GHOST),
+            standard(5, 4, 2, 5, abilities(gain(1, 0, vsOpposingType(UnitType.FLYING))), TERRAN_MARINE, TERRAN_GHOST),
+            standard(5, 5, 2, 5, abilities(gain(1, 0, vsOpposingType(UnitType.FLYING))), TERRAN_MARINE, TERRAN_GHOST),
             standard(6, 6, 3, 4, TERRAN_FIREBAT, TERRAN_MARINE),
             standard(5, 5, 3, 4, TERRAN_FIREBAT, TERRAN_MARINE),
             standard(6, 5, 4, 3, TERRAN_VULTURE, TERRAN_FIREBAT),
             standard(6, 6, 4, 3, TERRAN_VULTURE, TERRAN_FIREBAT),
             standard(5, 6, 3, 4, TERRAN_VULTURE, TERRAN_GHOST),
-            standard(6, 7, 3, 4, TERRAN_GOLIATH, TERRAN_WRAITH),
-            standard(6, 7, 3, 4, TERRAN_GOLIATH, TERRAN_WRAITH),
-            standard(7, 7, 4, 3, TERRAN_BATTLECRUISER, TERRAN_WRAITH),
-            standard(7, 8, 4, 3, TERRAN_BATTLECRUISER, TERRAN_WRAITH),
-            standard(7, 8, 5, 2, TERRAN_BATTLECRUISER, TERRAN_SIEGE_TANK),
-            standard(8, 8, 5, 2, TERRAN_BATTLECRUISER, TERRAN_SIEGE_TANK),
-            standard(7, 7, 2, 5, TERRAN_VULTURE, TERRAN_GOLIATH, TERRAN_SIEGE_TANK),
-            standard(7, 8, 2, 5, TERRAN_GOLIATH, TERRAN_SIEGE_TANK),
-            reinforcement(false, TERRAN_BATTLECRUISER, TERRAN_WRAITH, TERRAN_SCIENCE_VESSEL, TERRAN_VULTURE, TERRAN_SIEGE_TANK, TERRAN_GOLIATH),
-            reinforcement(false, TERRAN_BATTLECRUISER, TERRAN_WRAITH, TERRAN_SCIENCE_VESSEL, TERRAN_VULTURE, TERRAN_SIEGE_TANK, TERRAN_GOLIATH)
+            standard(6, 7, 3, 4, abilities(gain(2, 0, ownFrontLineIs(TERRAN_GOLIATH), vsOpposingType(UnitType.FLYING))),
+                    TERRAN_GOLIATH, TERRAN_WRAITH),
+            standard(6, 7, 3, 4, abilities(gain(1, 0, vsOpposingType(UnitType.FLYING))), TERRAN_GOLIATH, TERRAN_WRAITH),
+            standard(7, 7, 4, 3, abilities(gain(0, 1, ownFrontLineIs(TERRAN_BATTLECRUISER))), TERRAN_BATTLECRUISER, TERRAN_WRAITH),
+            standard(7, 8, 4, 3, abilities(gain(1, 1, ownFrontLineIs(TERRAN_BATTLECRUISER))), TERRAN_BATTLECRUISER, TERRAN_WRAITH),
+            standard(7, 8, 5, 2, abilities(gain(1, 0, ownFrontLineIs(TERRAN_BATTLECRUISER))), TERRAN_BATTLECRUISER, TERRAN_SIEGE_TANK),
+            standard(8, 8, 5, 2, abilities(gain(1, 0, ownFrontLineIs(TERRAN_BATTLECRUISER))), TERRAN_BATTLECRUISER, TERRAN_SIEGE_TANK),
+            standard(7, 7, 2, 5, abilities(gain(1, 0, ownFrontLineIs(TERRAN_GOLIATH), vsOpposingType(UnitType.FLYING))),
+                    TERRAN_VULTURE, TERRAN_GOLIATH, TERRAN_SIEGE_TANK),
+            standard(7, 8, 2, 5, abilities(gain(1, 0, ownFrontLineIs(TERRAN_SIEGE_TANK))), TERRAN_GOLIATH, TERRAN_SIEGE_TANK),
+            // "...and, if able, move one worker from your Worker Pool to your Unavailable Pool" has
+            // no home in state yet (no rule ID names an "Unavailable Pool" — a genuine gap, distinct
+            // from KEY-BG-120's Finding 3); only the Gain(0, 1) portion is authored here.
+            reinforcement(false, abilities(gain(0, 1)),
+                    TERRAN_BATTLECRUISER, TERRAN_WRAITH, TERRAN_SCIENCE_VESSEL, TERRAN_VULTURE, TERRAN_SIEGE_TANK, TERRAN_GOLIATH),
+            reinforcement(false, abilities(gain(0, 1)),
+                    TERRAN_BATTLECRUISER, TERRAN_WRAITH, TERRAN_SCIENCE_VESSEL, TERRAN_VULTURE, TERRAN_SIEGE_TANK, TERRAN_GOLIATH)
     );
 
     /** {@code RuleId.CBT_BG_120}/{@code RuleId.CBT_BG_130}, index 0 = printed card number 1 — see {@link #ZERG_COMBAT_CARD_TEXT}. */
@@ -496,11 +555,12 @@ public final class CatalogFixtures {
             standard(5, 4, 4, 3, ZERG_ZERGLING),
             standard(6, 3, 4, 3, ZERG_ZERGLING),
             standard(5, 5, 1, 6, ZERG_ZERGLING, ZERG_HYDRALISK),
-            standard(5, 6, 1, 6, ZERG_ZERGLING, ZERG_HYDRALISK),
-            standard(6, 6, 2, 5, ZERG_HYDRALISK),
-            standard(8, 7, 3, 4, ZERG_ULTRALISK, ZERG_GUARDIAN),
+            standard(5, 6, 1, 6, abilities(gain(1, 0, ownFrontLineIs(ZERG_HYDRALISK), vsOpposingType(UnitType.FLYING))),
+                    ZERG_ZERGLING, ZERG_HYDRALISK),
+            standard(6, 6, 2, 5, abilities(gain(1, 0, vsOpposingType(UnitType.FLYING))), ZERG_HYDRALISK),
+            standard(8, 7, 3, 4, abilities(gain(0, 1, ownFrontLineIs(ZERG_ULTRALISK))), ZERG_ULTRALISK, ZERG_GUARDIAN),
             standard(7, 8, 3, 4, ZERG_ULTRALISK, ZERG_GUARDIAN),
-            standard(8, 8, 5, 2, ZERG_ULTRALISK, ZERG_GUARDIAN),
+            standard(8, 8, 5, 2, abilities(gain(0, 1, ownFrontLineIs(ZERG_ULTRALISK))), ZERG_ULTRALISK, ZERG_GUARDIAN),
             standard(0, 8, 5, 2, ZERG_SCOURGE),
             standard(0, 8, 5, 2, ZERG_SCOURGE),
             standard(0, 9, 5, 2, ZERG_SCOURGE),
@@ -508,8 +568,8 @@ public final class CatalogFixtures {
             standard(7, 8, 3, 4, ZERG_MUTALISK),
             standard(7, 7, 3, 4, ZERG_MUTALISK),
             standard(8, 7, 3, 4, ZERG_MUTALISK),
-            reinforcement(UnitIconSet.any(), false),
-            reinforcement(UnitIconSet.any(), false)
+            reinforcement(UnitIconSet.any(), false, abilities(gain(1, 0, ownSupportPresent()))),
+            reinforcement(UnitIconSet.any(), false, abilities(gain(1, 0, ownSupportPresent())))
     );
 
     private static List<CombatCardValues> combatCardValues(Race race) {
@@ -524,9 +584,9 @@ public final class CatalogFixtures {
         return switch (values) {
             case CombatCardValues.Standard s -> new CardDef.CombatCard.Standard(
                     id, printedName, s.majorAttack(), s.majorHealth(), s.minorAttack(), s.minorHealth(),
-                    s.matchingUnits(), cardText);
+                    s.matchingUnits(), cardText, s.abilities());
             case CombatCardValues.Reinforcement r -> new CardDef.CombatCard.Reinforcement(
-                    id, printedName, r.matchingUnits(), r.matchesSupportUnits(), cardText);
+                    id, printedName, r.matchingUnits(), r.matchesSupportUnits(), cardText, r.abilities());
         };
     }
 
@@ -565,13 +625,25 @@ public final class CatalogFixtures {
 
     private static TechCardSpec techReinforcement(
             String name, int mineralCost, int gasCost, UnitIconSet matchingUnits, boolean matchesSupportUnits, String cardText) {
+        return techReinforcement(name, mineralCost, gasCost, matchingUnits, matchesSupportUnits, cardText, NO_ABILITIES);
+    }
+
+    private static TechCardSpec techReinforcement(
+            String name, int mineralCost, int gasCost, UnitIconSet matchingUnits, boolean matchesSupportUnits,
+            String cardText, PVector<Ability> abilities) {
         return new TechCardSpec(name, mineralCost, gasCost,
-                new TechnologyOutcome.JoinsCombatDeckAsReinforcement(matchingUnits, matchesSupportUnits), cardText);
+                new TechnologyOutcome.JoinsCombatDeckAsReinforcement(matchingUnits, matchesSupportUnits, abilities), cardText);
     }
 
     private static TechCardSpec techReinforcement(
             String name, int mineralCost, int gasCost, boolean matchesSupportUnits, String cardText, UnitDefId... matchingUnits) {
-        return techReinforcement(name, mineralCost, gasCost, icons(matchingUnits), matchesSupportUnits, cardText);
+        return techReinforcement(name, mineralCost, gasCost, icons(matchingUnits), matchesSupportUnits, cardText, NO_ABILITIES);
+    }
+
+    private static TechCardSpec techReinforcement(
+            String name, int mineralCost, int gasCost, boolean matchesSupportUnits, String cardText,
+            PVector<Ability> abilities, UnitDefId... matchingUnits) {
+        return techReinforcement(name, mineralCost, gasCost, icons(matchingUnits), matchesSupportUnits, cardText, abilities);
     }
 
     private static TechCardSpec techPlayArea(String name, int mineralCost, int gasCost, String cardText) {
@@ -593,14 +665,19 @@ public final class CatalogFixtures {
             techStandard("Increased Reaver Capacity", 1, 0, 10, 8, 6, 5, PROTOSS_REAVER, "Ground Splash Damage Return to your Technology deck after use."),
             techPlayArea("Observers", 0, 1,
                     "After purchasing, place in your play area. At the start of the battle: You may pay 1 gas to have all your units in the battle gain Detector."),
-            techReinforcement("Psionic Storm", 1, 2, icons(PROTOSS_HIGH_TEMPLAR), true, "Gain +2 attack, Detector, and Ground/Flying Splash Damage."),
-            techReinforcement("Psionic Storm", 1, 2, icons(PROTOSS_HIGH_TEMPLAR), true, "Gain +2 attack, Detector, and Ground/Flying Splash Damage."),
+            // Detector/Splash left unauthored (M9.4/M9.7); the Gain(2, 0) portion is in M9.2 scope.
+            techReinforcement("Psionic Storm", 1, 2, icons(PROTOSS_HIGH_TEMPLAR), true,
+                    "Gain +2 attack, Detector, and Ground/Flying Splash Damage.", abilities(gain(2, 0))),
+            techReinforcement("Psionic Storm", 1, 2, icons(PROTOSS_HIGH_TEMPLAR), true,
+                    "Gain +2 attack, Detector, and Ground/Flying Splash Damage.", abilities(gain(2, 0))),
             techPlayArea("Recall", 0, 2,
                     "After purchasing, place in your play area. After moving units during a Mobilize order: You may move one of your units from any planet to any area on the active planet that contains one of your Arbiters."),
-            techReinforcement("Shield Battery", 1, 0, UnitIconSet.any(), false, "If you have a base in the area of the battle, gain +2 health."),
-            techReinforcement("Shield Battery", 1, 0, UnitIconSet.any(), false, "If you have a base in the area of the battle, gain +2 health."),
-            techReinforcement("Singularity Charge", 0, 1, icons(PROTOSS_DRAGOON), true, "Gain +1 attack."),
-            techReinforcement("Singularity Charge", 0, 1, icons(PROTOSS_DRAGOON), true, "Gain +1 attack."),
+            techReinforcement("Shield Battery", 1, 0, UnitIconSet.any(), false,
+                    "If you have a base in the area of the battle, gain +2 health.", abilities(gain(0, 2, ownBaseInArea()))),
+            techReinforcement("Shield Battery", 1, 0, UnitIconSet.any(), false,
+                    "If you have a base in the area of the battle, gain +2 health.", abilities(gain(0, 2, ownBaseInArea()))),
+            techReinforcement("Singularity Charge", 0, 1, icons(PROTOSS_DRAGOON), true, "Gain +1 attack.", abilities(gain(1, 0))),
+            techReinforcement("Singularity Charge", 0, 1, icons(PROTOSS_DRAGOON), true, "Gain +1 attack.", abilities(gain(1, 0))),
             techReinforcement("Stasis Field", 1, 2, icons(PROTOSS_ARBITER), true, "Both you and your opponent have a final attack value of 0 in this skirmish."),
             techReinforcement("Stasis Field", 1, 2, icons(PROTOSS_ARBITER), true, "Both you and your opponent have a final attack value of 0 in this skirmish."),
             techPlayArea("Summon Archon", 0, 1,
@@ -609,9 +686,9 @@ public final class CatalogFixtures {
 
     private static final List<TechCardSpec> TERRAN_TECH_CARDS = List.of(
             techReinforcement("Bunker", 1, 0, false, "If you have a base in the area of the battle, gain +3 health.",
-                    TERRAN_FIREBAT, TERRAN_MARINE, TERRAN_GHOST),
+                    abilities(gain(0, 3, ownBaseInArea())), TERRAN_FIREBAT, TERRAN_MARINE, TERRAN_GHOST),
             techReinforcement("Bunker", 1, 0, false, "If you have a base in the area of the battle, gain +3 health.",
-                    TERRAN_FIREBAT, TERRAN_MARINE, TERRAN_GHOST),
+                    abilities(gain(0, 3, ownBaseInArea())), TERRAN_FIREBAT, TERRAN_MARINE, TERRAN_GHOST),
             techReinforcement("Cloaking Field", 0, 2, true, "Your Wraith and Ghost units in this skirmish gain Cloaking.",
                     TERRAN_WRAITH, TERRAN_GHOST),
             techReinforcement("Cloaking Field", 0, 2, true, "Your Wraith and Ghost units in this skirmish gain Cloaking.",
@@ -620,10 +697,13 @@ public final class CatalogFixtures {
                     "Cancel your opponent's Reinforcement card. In addition, gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit."),
             techReinforcement("EMP Shockwave", 0, 2, icons(TERRAN_SCIENCE_VESSEL), true,
                     "Cancel your opponent's Reinforcement card. In addition, gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit."),
+            // Splash left unauthored (M9.7); the Gain(1, 0) portion is in M9.2 scope.
             techReinforcement("Irradiate", 0, 1, icons(TERRAN_SCIENCE_VESSEL), true,
-                    "Gain +1 attack and Ground/Flying Splash Damage. This splash damage can only destroy a Marine, Firebat, Ghost, Zealot, High Templar or Zerg unit."),
+                    "Gain +1 attack and Ground/Flying Splash Damage. This splash damage can only destroy a Marine, Firebat, Ghost, Zealot, High Templar or Zerg unit.",
+                    abilities(gain(1, 0))),
             techReinforcement("Irradiate", 0, 1, icons(TERRAN_SCIENCE_VESSEL), true,
-                    "Gain +1 attack and Ground/Flying Splash Damage. This splash damage can only destroy a Marine, Firebat, Ghost, Zealot, High Templar or Zerg unit."),
+                    "Gain +1 attack and Ground/Flying Splash Damage. This splash damage can only destroy a Marine, Firebat, Ghost, Zealot, High Templar or Zerg unit.",
+                    abilities(gain(1, 0))),
             techReinforcement("Lockdown", 0, 1, icons(TERRAN_GHOST), true,
                     "Opposing Vultures, Goliaths, Siege Tanks, Wraiths, Science Vessels, Battlecruisers, Carriers, Scouts, Reavers, and Dragoons in this skirmish lose ground and air attack capabilities."),
             techReinforcement("Lockdown", 0, 1, icons(TERRAN_GHOST), true,
@@ -655,12 +735,17 @@ public final class CatalogFixtures {
                     "After purchasing, place in your play area. At the start of a battle: If you have a Defiler in the battle, you may destroy one of your units in the battle or a worker from your Worker Pool to draw 3 Combat cards."),
             techReinforcement("Dark Swarm", 0, 2, icons(ZERG_DEFILER), true, "All units in this skirmish except Firebats, Zerglings, Ultralisks and Zealots lose ground attack capability."),
             techReinforcement("Dark Swarm", 0, 2, icons(ZERG_DEFILER), true, "All units in this skirmish except Firebats, Zerglings, Ultralisks and Zealots lose ground attack capability."),
-            techReinforcement("Ensnare", 0, 1, icons(ZERG_QUEEN), true, "Detector Gain +1 health. Opposing units in this skirmish have their support values reduced to 0."),
-            techReinforcement("Ensnare", 0, 1, icons(ZERG_QUEEN), true, "Detector Gain +1 health. Opposing units in this skirmish have their support values reduced to 0."),
+            // Detector + support-nullification left unauthored (M9.4); the Gain(0, 1) portion is in M9.2 scope.
+            techReinforcement("Ensnare", 0, 1, icons(ZERG_QUEEN), true,
+                    "Detector Gain +1 health. Opposing units in this skirmish have their support values reduced to 0.",
+                    abilities(gain(0, 1))),
+            techReinforcement("Ensnare", 0, 1, icons(ZERG_QUEEN), true,
+                    "Detector Gain +1 health. Opposing units in this skirmish have their support values reduced to 0.",
+                    abilities(gain(0, 1))),
             techPlayArea("Guardian Aspect", 0, 1,
                     "After purchasing, place in your play area. You may now build Guardian units by paying 1 gas and destroying one friendly Mutalisk on the active planet."),
-            techReinforcement("Improved Carapace", 1, 1, UnitIconSet.any(), false, "Gain +1 health."),
-            techReinforcement("Improved Carapace", 1, 1, UnitIconSet.any(), false, "Gain +1 health."),
+            techReinforcement("Improved Carapace", 1, 1, UnitIconSet.any(), false, "Gain +1 health.", abilities(gain(0, 1))),
+            techReinforcement("Improved Carapace", 1, 1, UnitIconSet.any(), false, "Gain +1 health.", abilities(gain(0, 1))),
             techStandard("Improved Flyer Attack", 1, 1, 9, 8, 5, 4, ZERG_GUARDIAN, ""),
             techStandard("Improved Flyer Attack", 1, 1, 10, 8, 5, 4, ZERG_GUARDIAN, ""),
             techPlayArea("Metabolic Boost", 0, 2,
@@ -675,8 +760,12 @@ public final class CatalogFixtures {
                     "End of the Destroy Units step: Your opponent must choose and destroy one of his Marine, Firebat, Ghost, Vulture, Goliath, Siege Tank, Zealot, Dragoon, High Templar, or Zerg ground units in this skirmish."),
             techReinforcement("Spawn Broodling", 0, 2, icons(ZERG_QUEEN), true,
                     "End of the Destroy Units step: Your opponent must choose and destroy one of his Marine, Firebat, Ghost, Vulture, Goliath, Siege Tank, Zealot, Dragoon, High Templar, or Zerg ground units in this skirmish."),
-            techReinforcement("Sunken Colony", 1, 0, UnitIconSet.any(), false, "If you have a base in the area of the battle, gain +2 attack vs. a ground unit."),
-            techReinforcement("Sunken Colony", 1, 0, UnitIconSet.any(), false, "If you have a base in the area of the battle, gain +2 attack vs. a ground unit.")
+            techReinforcement("Sunken Colony", 1, 0, UnitIconSet.any(), false,
+                    "If you have a base in the area of the battle, gain +2 attack vs. a ground unit.",
+                    abilities(gain(2, 0, ownBaseInArea(), vsOpposingType(UnitType.GROUND)))),
+            techReinforcement("Sunken Colony", 1, 0, UnitIconSet.any(), false,
+                    "If you have a base in the area of the battle, gain +2 attack vs. a ground unit.",
+                    abilities(gain(2, 0, ownBaseInArea(), vsOpposingType(UnitType.GROUND))))
     );
 
     private static String raceDisplayName(Race race) {

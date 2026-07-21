@@ -3,6 +3,7 @@ package engine.effect;
 import engine.catalog.Ability;
 import engine.catalog.Catalog;
 import engine.catalog.CardDef;
+import engine.catalog.GainCondition;
 import engine.catalog.UnitType;
 import engine.rules.CombatValueRules;
 import engine.state.UnitId;
@@ -17,19 +18,19 @@ import org.pcollections.PVector;
  * ordering is what lets a later stage's ability override an earlier stage's result rather than
  * merely adding to it.
  *
- * <p>M9.1 stands up the shape with zero behavior change: {@link Ability} has only one variant
- * ({@link Ability#Gain}, the only one M9.2 needs first), so the capability-modification and
- * support-modification stages (M9.4: Lockdown/Dark Swarm, Ensnare) and the absolute-override stage
- * (M9.4: Stasis Field) have no ability variant that could ever populate them yet and stay
- * identity functions until those variants exist; only the additive-bonus stage has a real
- * consumer today. {@code CombatValueRules.finalValues} — {@code BTL-BG-160} terms (1) and (4), M8
- * unchanged — supplies the base values the additive stage adds {@code Gain} on top of, per terms
- * (2)/(3). Every {@code BattleDecider} call site passes an empty ability list until {@code
- * CardDef} itself carries abilities (M9.2), so {@link CombatValueRules}'s and {@code
- * BattleDecider}'s existing tests observe exactly M8's output.
+ * <p>M9.2 gives the additive-bonus stage its real content: {@code standardAbilities} contributes
+ * {@code BTL-BG-160} term (2) only if {@code RuleId.BTL_BG_180}'s icon match holds ({@code
+ * majorUsed}, computed early — before {@link #modifyCapabilities}/{@link #modifySupport} run, since
+ * neither stage has a real consumer yet and {@code majorUsed} needs no support data); {@code
+ * reinforcementAbilities} contributes term (3) unconditionally — the caller ({@code
+ * BattleDecider}) only ever supplies a reinforcement's abilities once {@code
+ * CombatValueRules.reinforcementEligible} already holds, so no further gate belongs here. The
+ * capability-modification and support-modification stages (M9.4: Lockdown/Dark Swarm, Ensnare) and
+ * the absolute-override stage (M9.4: Stasis Field) still have no {@link Ability} variant that could
+ * populate them and stay identity functions.
  *
- * <p>{@code RuleId.KEY_BG_010}: nothing here is stateful across calls — {@code activeAbilities}
- * is supplied fresh by the caller every time, so no ability can leak past the skirmish it was
+ * <p>{@code RuleId.KEY_BG_010}: nothing here is stateful across calls — every ability list is
+ * supplied fresh by the caller every time, so no ability can leak past the skirmish it was
  * computed for.
  */
 public final class ValuePipeline {
@@ -38,20 +39,30 @@ public final class ValuePipeline {
     }
 
     /**
-     * One side's final attack/health for {@code BTL-BG-160} sub-step (b), threading {@code
-     * activeAbilities} (every {@link Ability} currently in effect for this side in this skirmish —
-     * e.g. from its standard and reinforcement cards, once M9.2 wires {@code CardDef} to carry
-     * them) through the four ordered stages.
+     * One side's final attack/health for {@code BTL-BG-160} sub-step (b). {@code
+     * ownBaseInBattleArea} is {@code GainCondition.OwnBaseInBattleArea}'s one piece of context
+     * {@link CombatValueRules} has no reason to know about (Bunker/Shield Battery/Sunken Colony).
      */
     public static CombatValueRules.SideValues compute(
             Catalog catalog, CardDef.CombatCard.Standard standard, UnitId frontLine,
-            Set<UnitId> ownSupportingUnits, UnitType opposingFrontLineType, PVector<Ability> activeAbilities) {
+            Set<UnitId> ownSupportingUnits, UnitType opposingFrontLineType,
+            PVector<Ability> standardAbilities, PVector<Ability> reinforcementAbilities,
+            boolean ownBaseInBattleArea) {
+        // RuleId.BTL_BG_180: the standard card's own ability applies only if one of its printed
+        // icons matches the front-line unit — the same gate BTL-BG-170 uses for major/minor values,
+        // computed directly rather than waiting on CombatValueRules.finalValues below, since neither
+        // stage 1 nor stage 2 needs it and both run first.
+        boolean majorUsed = standard.matchingUnits().matches(frontLine.type());
+        PVector<Ability> activeAbilities =
+                majorUsed ? standardAbilities.plusAll(reinforcementAbilities) : reinforcementAbilities;
+
         Set<UnitId> capableSupport = modifyCapabilities(ownSupportingUnits, activeAbilities);
         Set<UnitId> effectiveSupport = modifySupport(capableSupport, activeAbilities);
 
         CombatValueRules.SideValues base =
                 CombatValueRules.finalValues(catalog, standard, frontLine, effectiveSupport, opposingFrontLineType);
-        CombatValueRules.SideValues withBonuses = applyAdditiveBonuses(base, activeAbilities);
+        CombatValueRules.SideValues withBonuses = applyAdditiveBonuses(
+                base, activeAbilities, frontLine, ownSupportingUnits, opposingFrontLineType, ownBaseInBattleArea);
         return applyOverrides(withBonuses, activeAbilities);
     }
 
@@ -74,19 +85,40 @@ public final class ValuePipeline {
 
     /**
      * Stage 3, {@code BTL-BG-160} terms (2)/(3): {@code RuleId.KEY_BG_110} Gain abilities add
-     * their flat bonus on top of the base values.
+     * their flat bonus on top of the base values, gated by every one of their own {@link
+     * GainCondition}s ({@code RuleId.KEY_BG_070} **vs.** among them).
      */
     private static CombatValueRules.SideValues applyAdditiveBonuses(
-            CombatValueRules.SideValues base, PVector<Ability> activeAbilities) {
+            CombatValueRules.SideValues base, PVector<Ability> activeAbilities, UnitId frontLine,
+            Set<UnitId> ownSupportingUnits, UnitType opposingFrontLineType, boolean ownBaseInBattleArea) {
         int attack = base.finalAttack();
         int health = base.finalHealth();
         for (Ability ability : HookRegistry.at(HookPoint.COMPUTE_VALUES, activeAbilities)) {
-            if (ability instanceof Ability.Gain gain) {
+            if (ability instanceof Ability.Gain gain
+                    && conditionsHold(gain.conditions(), frontLine, ownSupportingUnits, opposingFrontLineType, ownBaseInBattleArea)) {
                 attack += gain.attackBonus();
                 health += gain.healthBonus();
             }
         }
         return new CombatValueRules.SideValues(base.majorUsed(), attack, health);
+    }
+
+    /** Every one of {@code conditions} must hold — an AND-list, per {@link GainCondition}'s own Javadoc. */
+    private static boolean conditionsHold(
+            PVector<GainCondition> conditions, UnitId frontLine, Set<UnitId> ownSupportingUnits,
+            UnitType opposingFrontLineType, boolean ownBaseInBattleArea) {
+        for (GainCondition condition : conditions) {
+            boolean holds = switch (condition) {
+                case GainCondition.OwnFrontLineIs c -> frontLine.type().equals(c.unit());
+                case GainCondition.OpposingFrontLineType c -> c.type() == opposingFrontLineType;
+                case GainCondition.OwnSupportingUnitPresent c -> !ownSupportingUnits.isEmpty();
+                case GainCondition.OwnBaseInBattleArea c -> ownBaseInBattleArea;
+            };
+            if (!holds) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**

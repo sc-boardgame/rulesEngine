@@ -2,6 +2,8 @@ package engine.catalog;
 
 import engine.state.CardId;
 import java.io.Serializable;
+import org.pcollections.PVector;
+import org.pcollections.TreePVector;
 
 /**
  * Printed, owner-neutral facts about one Combat or Technology card (docs/architecture.md §4 "Card").
@@ -38,7 +40,8 @@ public sealed interface CardDef extends Serializable {
         /**
          * Establishes a skirmish's base combat value ({@code RuleId.CBT_BG_120}). {@code major*} apply
          * when one of {@code matchingUnits} is the front-line unit ({@code RuleId.BTL_BG_170}); {@code
-         * minor*} otherwise.
+         * minor*} otherwise. {@code abilities} (M9.2) is {@code BTL-BG-160} term (2) — applied only
+         * if {@code RuleId.BTL_BG_180}'s icon match holds, per {@code engine.effect.ValuePipeline}.
          */
         record Standard(
                 CardId id,
@@ -48,8 +51,17 @@ public sealed interface CardDef extends Serializable {
                 int minorAttack,
                 int minorHealth,
                 UnitIconSet matchingUnits,
-                String cardText
+                String cardText,
+                PVector<Ability> abilities
         ) implements CombatCard {
+
+            /** No printed ability — the shape every M8.1-vintage call site used before M9.2. */
+            public Standard(
+                    CardId id, String printedName, int majorAttack, int majorHealth, int minorAttack,
+                    int minorHealth, UnitIconSet matchingUnits, String cardText) {
+                this(id, printedName, majorAttack, majorHealth, minorAttack, minorHealth, matchingUnits, cardText,
+                        TreePVector.empty());
+            }
         }
 
         /**
@@ -57,14 +69,24 @@ public sealed interface CardDef extends Serializable {
          * ({@code RuleId.CBT_BG_130}); carries no printed base values of its own.
          * {@code matchesSupportUnits} is {@code RuleId.BTL_BG_100}'s specialty support icon, which
          * widens eligibility to a matching supporting unit as well as a matching front-line one.
+         * {@code abilities} (M9.2) is {@code BTL-BG-160} term (3), applied whenever {@code
+         * CombatValueRules.reinforcementEligible} holds.
          */
         record Reinforcement(
                 CardId id,
                 String printedName,
                 UnitIconSet matchingUnits,
                 boolean matchesSupportUnits,
-                String cardText
+                String cardText,
+                PVector<Ability> abilities
         ) implements CombatCard {
+
+            /** No printed ability — the shape every M8.1-vintage call site used before M9.2. */
+            public Reinforcement(
+                    CardId id, String printedName, UnitIconSet matchingUnits, boolean matchesSupportUnits,
+                    String cardText) {
+                this(id, printedName, matchingUnits, matchesSupportUnits, cardText, TreePVector.empty());
+            }
         }
     }
 

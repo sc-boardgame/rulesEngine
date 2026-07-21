@@ -1,6 +1,8 @@
 package engine.catalog;
 
 import java.io.Serializable;
+import org.pcollections.PVector;
+import org.pcollections.TreePVector;
 
 /**
  * What happens to a purchased Technology card (docs/architecture.md §4 "Card"; {@code RCH-BG-060}).
@@ -17,26 +19,42 @@ public sealed interface TechnologyOutcome extends Serializable {
 
     /**
      * Shuffled into the purchaser's Combat deck as a standard card ({@code RCH-BG-070},
-     * {@code RuleId.CBT_BG_120}, {@code RuleId.BTL_BG_160}/{@code RuleId.BTL_BG_170}).
+     * {@code RuleId.CBT_BG_120}, {@code RuleId.BTL_BG_160}/{@code RuleId.BTL_BG_170}). {@code
+     * abilities} (M9.2) mirrors {@link CardDef.CombatCard.Standard#abilities()} — a Technology
+     * card in the Combat deck is a Combat card, {@code RCH-BG-060}.
      */
     record JoinsCombatDeckAsStandard(
             int majorAttack,
             int majorHealth,
             int minorAttack,
             int minorHealth,
-            UnitIconSet matchingUnits
+            UnitIconSet matchingUnits,
+            PVector<Ability> abilities
     ) implements TechnologyOutcome {
+
+        /** No printed ability — the shape every M8.1-vintage call site used before M9.2. */
+        public JoinsCombatDeckAsStandard(
+                int majorAttack, int majorHealth, int minorAttack, int minorHealth, UnitIconSet matchingUnits) {
+            this(majorAttack, majorHealth, minorAttack, minorHealth, matchingUnits, TreePVector.empty());
+        }
     }
 
     /**
      * Shuffled into the purchaser's Combat deck as a reinforcement card ({@code RCH-BG-070},
      * {@code RuleId.CBT_BG_130}). {@code matchesSupportUnits} is {@code RuleId.BTL_BG_100}'s
-     * specialty support icon.
+     * specialty support icon. {@code abilities} (M9.2) mirrors {@link
+     * CardDef.CombatCard.Reinforcement#abilities()}.
      */
     record JoinsCombatDeckAsReinforcement(
             UnitIconSet matchingUnits,
-            boolean matchesSupportUnits
+            boolean matchesSupportUnits,
+            PVector<Ability> abilities
     ) implements TechnologyOutcome {
+
+        /** No printed ability — the shape every M8.1-vintage call site used before M9.2. */
+        public JoinsCombatDeckAsReinforcement(UnitIconSet matchingUnits, boolean matchesSupportUnits) {
+            this(matchingUnits, matchesSupportUnits, TreePVector.empty());
+        }
     }
 
     /** The technology instructs otherwise: the card sits face-up in the player's play area instead. */

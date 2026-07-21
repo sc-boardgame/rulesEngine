@@ -1,5 +1,6 @@
 package engine.reduce.decider;
 
+import engine.catalog.Ability;
 import engine.catalog.Catalog;
 import engine.catalog.CardDef;
 import engine.catalog.PlanetDef;
@@ -655,10 +656,10 @@ final class BattleDecider {
             GameState state, Catalog catalog, Frame.BattleFrame frame, OrderId order, int skirmishIndex,
             Skirmish skirmish) {
         Event.SkirmishCardsRevealed.SideResult attackerResult = sideResult(
-                state, catalog, skirmish, BattleSide.ATTACKER, frame.attacker(), skirmish.attackerUnit(),
+                state, catalog, frame, skirmish, BattleSide.ATTACKER, frame.attacker(), skirmish.attackerUnit(),
                 skirmish.defenderUnit());
         Event.SkirmishCardsRevealed.SideResult defenderResult = sideResult(
-                state, catalog, skirmish, BattleSide.DEFENDER, frame.defender(), skirmish.defenderUnit(),
+                state, catalog, frame, skirmish, BattleSide.DEFENDER, frame.defender(), skirmish.defenderUnit(),
                 skirmish.attackerUnit());
         return new Event.SkirmishCardsRevealed(order, skirmishIndex, attackerResult, defenderResult);
     }
@@ -666,26 +667,36 @@ final class BattleDecider {
     /**
      * One side's own {@link Event.SkirmishCardsRevealed.SideResult}, per {@link
      * ValuePipeline#compute}/{@link CombatValueRules#reinforcementEligible}. {@code
-     * activeAbilities} is empty until {@code CardDef} itself carries {@code Ability} data (M9.2),
-     * so the pipeline currently reproduces {@link CombatValueRules#finalValues} exactly.
+     * reinforcementEligible} is computed first (M9.2): only an eligible reinforcement's {@code
+     * abilities} contribute {@code BTL-BG-160} term (3) — the standard card's own term (2) gate
+     * ({@code RuleId.BTL_BG_180}) lives inside {@link ValuePipeline#compute} itself, since it needs
+     * {@code majorUsed}, which isn't known until the pipeline runs.
      */
     private static Event.SkirmishCardsRevealed.SideResult sideResult(
-            GameState state, Catalog catalog, Skirmish skirmish, BattleSide side, PlayerId controller,
-            UnitId frontLine, UnitId opposingFrontLine) {
+            GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish, BattleSide side,
+            PlayerId controller, UnitId frontLine, UnitId opposingFrontLine) {
         Skirmish.CardPlacement placement = skirmish.cardsOf(side);
         CardDef.CombatCard.Standard standard =
                 (CardDef.CombatCard.Standard) catalog.cards().get(placement.standard().orElseThrow());
         Set<UnitId> ownSupport = ownSupportingUnits(state, skirmish, controller);
         UnitType opposingType = catalog.units().get(opposingFrontLine.type()).type();
-        CombatValueRules.SideValues values = ValuePipeline.compute(
-                catalog, standard, frontLine, ownSupport, opposingType, TreePVector.empty());
 
         boolean reinforcementEligible = false;
+        PVector<Ability> reinforcementAbilities = TreePVector.empty();
         if (placement.reinforcement().isPresent()) {
             CardDef.CombatCard.Reinforcement reinforcement =
                     (CardDef.CombatCard.Reinforcement) catalog.cards().get(placement.reinforcement().get());
             reinforcementEligible = CombatValueRules.reinforcementEligible(reinforcement, frontLine, ownSupport);
+            if (reinforcementEligible) {
+                reinforcementAbilities = reinforcement.abilities();
+            }
         }
+        boolean ownBaseInBattleArea =
+                ConstructionQuery.hasFriendlyBaseInArea(state, controller, frame.planet(), frame.areaIndex());
+        CombatValueRules.SideValues values = ValuePipeline.compute(
+                catalog, standard, frontLine, ownSupport, opposingType, standard.abilities(), reinforcementAbilities,
+                ownBaseInBattleArea);
+
         return new Event.SkirmishCardsRevealed.SideResult(
                 placement.standard().orElseThrow(), placement.reinforcement(), reinforcementEligible,
                 values.majorUsed(), values.finalAttack(), values.finalHealth());

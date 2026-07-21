@@ -346,6 +346,108 @@ regressions — `CombatValueRulesTest` and `BattleDeciderTest` pass completely u
 
 **Exit:** every purely additive/conditional card computes its real values.
 
+**As implemented.** `engine.catalog.GainCondition` is a new small sealed hierarchy — four
+primitive gates (`OwnFrontLineIs`, `OpposingFrontLineType` [`KEY-BG-070` **vs.**],
+`OwnSupportingUnitPresent`, `OwnBaseInBattleArea`) that AND together on an `Ability.Gain`, rather
+than one `Ability` variant per printed condition-combination: `KEY-BG-070`/`KEY-BG-110` both
+describe the same additive-bonus mechanic gated by different printed text, and real cards combine
+two conditions at once (e.g. "if your front-line unit is a Dragoon, gain +1 attack vs. a flying
+unit" is `OwnFrontLineIs` + `OpposingFrontLineType` together) — composing primitives covers every
+printed combination without a combinatorial explosion of near-duplicate `Gain`-shaped variants.
+This reads as a refinement of Decision 1 rather than a departure from it: Decision 1's own driving
+concerns (catalog exportability, exhaustive `switch`-ability, serializability) all hold for
+`GainCondition` exactly as they do for `Ability` itself, and `HookRegistry`'s classification switch
+is untouched — conditions don't change *where* an ability fires, only whether it applies once
+there. `Ability.Gain` gained a third field, `conditions: PVector<GainCondition>` (empty = the
+unconditional case), via a new 2-arg secondary constructor delegating to the 3-arg canonical one —
+every M9.1 call site (`new Ability.Gain(attack, health)`) compiles unchanged, the same secondary-
+constructor convention `Frame.BattleFrame` already established across M8's own sub-milestones.
+
+`CardDef.CombatCard.Standard`/`Reinforcement` and `TechnologyOutcome.JoinsCombatDeckAsStandard`/
+`AsReinforcement` each gained an `abilities: PVector<Ability>` field the same way — a legacy
+constructor defaulting to empty keeps every M8.1-vintage call site (`CatalogFixtures`'s own
+`COMBAT_CARD_1`/`TECH_CARD_1` stub, `CatalogExporterTest`, `CombatValueRulesTest`) compiling with
+no edits. `CatalogExporter` needed no changes at all beyond bumping `CATALOG_SCHEMA_VERSION` to 17
+and regenerating the golden file: its reflection-based walk already serializes any `PVector`
+(a `Collection`) and any sealed record (tagged `"kind"`) generically, so `Ability`/`GainCondition`
+export correctly with zero exporter-specific code.
+
+`engine.effect.ValuePipeline.compute` now takes `standardAbilities`/`reinforcementAbilities` as two
+separate lists rather than one pre-merged one, because `RuleId.BTL_BG_180`'s gate on the *standard*
+card's own abilities needs `majorUsed` — computed early, directly from `standard.matchingUnits()`
+against `frontLine`, before stage 1/2 run (both are still identity functions, so recomputing the
+same one-line predicate `CombatValueRules.finalValues` also computes internally costs nothing and
+duplicates no branching logic). A reinforcement's abilities carry no further gate inside the
+pipeline at all: the caller (`BattleDecider.sideResult`) only ever supplies them once
+`CombatValueRules.reinforcementEligible` already holds, so `RuleId.BTL_BG_090`/`100`'s eligibility
+check and `RuleId.BTL_BG_180`'s icon-match check stay each in their own place rather than merging
+into one combined gate. `sideResult` itself was reordered to compute `reinforcementEligible`
+*before* building the ability list (previously it ran after `ValuePipeline.compute`, when M8 had
+no ability data to gate) and gained one new query, `ConstructionQuery.hasFriendlyBaseInArea` (the
+mirror image of the existing `hasEnemyBaseInArea`), for `GainCondition.OwnBaseInBattleArea`
+(Bunker/Shield Battery/Sunken Colony). `Decider`/`Applier`'s split is untouched: every fact
+`ValuePipeline` needs was already computable inside `decide` from state already in scope, and
+`Event.SkirmishCardsRevealed.SideResult` already carried plain `finalAttack`/`finalHealth` ints, so
+`Applier` still just installs whatever `decide` computed, unchanged since M8.5.
+
+**Card authoring, by scope.** Every `KEY-BG-110`/`070` case among the 54 Combat-card designs plus
+the in-scope Technology cards got a real `Ability.Gain`: both halves of the "vs." + own-front-line
+combination (Zerg Combat 5, Terran Combat 9/15, Protoss Combat 5), the plain "vs." cases (Protoss
+Combat 7/9, Terran Combat 2/3, Zerg Combat 6), the plain own-front-line cases (Terran Combat
+11–14/16, Zerg Combat 7/9), the "if you have a supporting unit" case (Zerg Combat 17/18, a
+condition this milestone's own scope list didn't name up front but that `KEY-BG-110`'s "sometimes
+conditional" text already covers), the two unconditional reinforcement cases (Protoss Combat
+17/18), and the three base-relative Technology cards (Bunker, Shield Battery, Sunken Colony —
+Sunken Colony combining `OwnBaseInBattleArea` with `OpposingFrontLineType(GROUND)`). Four more
+Technology cards (Psionic Storm, Irradiate, Ensnare, Improved Carapace) carry a genuine printed
+`Gain` alongside a keyword this milestone doesn't cover yet (Detector, Splash, support
+nullification) — each got only its `Gain` portion authored now, with the rest of its `cardText`
+left for M9.4/M9.7 to fill in as a second `Ability` list entry, since a card's `abilities` list is
+additive across sub-milestones by design, not a single milestone's one-shot transcription. Every
+card whose *entire* printed ability is out of scope (Cancel: Hallucination, EMP Shockwave; Splash:
+the fifteen-plus splash-bearing standard/reinforcement/technology cards; Cloaking/Detector: Burrow,
+Cloaking Field ×2, Parasite; capability-stripping: Lockdown, Dark Swarm; support-override: Stasis
+Field; end-of-Destroy-Units-step: the three Scourge standard cards, Spawn Broodling, Nuke;
+start-of-battle/play-area: Consume, Observers, Recall, Defense Matrix, Scanner Sweep, Guardian
+Aspect, Metabolic Boost, Summon Archon) keeps an empty `abilities` list, unchanged from M9.1,
+exactly as `docs/plans/m9-combat-cards-keywords-plan.md`'s own sub-milestone map assigns.
+
+**A genuine finding, left open.** Terran Combat 17/18's printed text — "Gain +1 health and, if
+able, move one worker from your Worker Pool to your Unavailable Pool" — names a state shape
+(`docs/rules.md` has a `Worker Pool` but no `Unavailable Pool` anywhere) that no rule ID in
+`docs/rules.md` currently describes, unlike `KEY-BG-120`'s already-named-but-unmodeled Technology
+deck return (M9's own Finding 3). Only the card's `Gain(0, 1)` portion is authored; the worker-move
+clause is left as unauthored `cardText` with an inline comment flagging the gap, since it affects
+no `BTL-BG-160` value and inventing a state shape for a single card's flavor mechanic on the spot
+would be exactly the design-on-the-fly `CLAUDE.md` warns against — a real gap for a future
+milestone (or its own standalone fix) to size and place, not this one to guess at.
+
+**A standalone correction, in the same pass.** M8.6's `EngineTest` golden replay
+(`aFullRoundWithARealResolvedBattleAndAMandatoryRetreatFoldsThroughRegroupingIntoTheNextPlanningPhase`)
+scripted its Battlecruiser side onto Terran Combat 12 (`RAYNOR` pool index 11), which M9.2's own
+authoring gives a real `Gain(+1 attack, +1 health)` ability ("if your front-line unit is a
+Battlecruiser, gain +1 health and +1 attack") — enough to let that side destroy the attacking
+Ultralisk outright and invalidate the test's whole scripted "both survive, mandatory retreat"
+narrative. Fixed by pointing the fixture at Terran Combat 11 (index 10) instead: its own printed
+ability ("...gain +1 health", no attack bonus) computes to the exact same final (7, 8) the test
+already hardcoded, so the fix is a one-line index change plus a comment, not a rewritten test.
+
+New tests: `engine.catalog.GainConditionTest` (serialization round-trips for all four variants,
+matching every other catalog type's own convention); `AbilityTest` gained the 2-arg constructor's
+unconditional-shape proof and a `Gain`-with-conditions serialization round-trip;
+`ValuePipelineTest` gained six cases — `RuleId.BTL_BG_180`'s standard-card gate (silent in the
+minor-values case), an eligible reinforcement's unconditional term-(3) bonus, `RuleId.KEY_BG_070`'s
+own vs.-type gate, a real-catalog-data proof of `RuleId.KEY_BG_110`'s own-front-line condition
+(`ZERG_STANDARD_GUARDIAN`'s Ultralisk-only bonus, contrasted against the Guardian front-line case
+`BattleDeciderTest` already exercised at M8.5), and both the base-in-area and supporting-unit-
+present conditions; `BattleDeciderTest` gained three `Command.ResolveSkirmish`-level cases proving
+the same real catalog data end to end through the real facade (own-front-line gain, an eligible
+reinforcement's gain, and the vs.-type gate), each asserting only the `Event.SkirmishCardsRevealed`
+reveal event rather than the full destruction/outcome cascade, which isn't what those tests are
+about. `./gradlew verify` is clean: 667 tests (up from 652), no regressions; rule coverage is 185
+implemented/tested (up from 184 — `KEY-BG-070` is the only newly-cited rule ID, since `KEY-BG-110`
+was already cited at M9.1 and `BTL-BG-180` was already implemented+tested since M8.7).
+
 ### M9.3 — Cancel, timing, and simultaneous-ability ordering
 
 **Goal:** the resolution-order rules — the part most likely to produce subtle, order-dependent bugs,

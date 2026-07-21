@@ -9,6 +9,7 @@ import engine.catalog.Catalog;
 import engine.catalog.CardDef;
 import engine.catalog.CatalogFixtures;
 import engine.catalog.Faction;
+import engine.catalog.GainCondition;
 import engine.catalog.UnitType;
 import engine.rules.CombatValueRules;
 import engine.state.UnitId;
@@ -23,24 +24,40 @@ import org.pcollections.TreePVector;
  * CombatValueRules#finalValues} alone already computed (mirrored from {@code
  * engine.rules.CombatValueRulesTest}) — plus proof that the one real stage (additive bonuses) and
  * the pipeline's statelessness ({@code RuleId.KEY_BG_010}) actually work.
+ *
+ * <p>M9.2 extends this with {@code RuleId.KEY_BG_110}/{@code RuleId.KEY_BG_070}'s gated bonuses
+ * and {@code RuleId.BTL_BG_180}'s standard-card gate.
  */
 class ValuePipelineTest {
 
     private static final Catalog CATALOG = CatalogFixtures.m1Stub();
     private static final UnitId ZERGLING = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
     private static final UnitId HYDRALISK = new UnitId(CatalogFixtures.ZERG_HYDRALISK, 0);
+    private static final UnitId ULTRALISK = new UnitId(CatalogFixtures.ZERG_ULTRALISK, 0);
+    private static final UnitId GUARDIAN = new UnitId(CatalogFixtures.ZERG_GUARDIAN, 0);
 
     // Faction card pool index 0: standard(4, 5, 4, 3, ZERG_ZERGLING) — major (4,5), minor (4,3).
     private static final CardDef.CombatCard.Standard ZERG_STANDARD_1 = (CardDef.CombatCard.Standard)
             CATALOG.cards().get(CATALOG.factionCardPool().get(Faction.OVERMIND).get(0));
+
+    // Faction card pool index 6: standard(8, 7, 3, 4, ZERG_ULTRALISK, ZERG_GUARDIAN) with
+    // Ability.Gain(0, 1, [OwnFrontLineIs(ZERG_ULTRALISK)]) — "if your front-line unit is an
+    // Ultralisk, gain +1 health" (M9.2).
+    private static final CardDef.CombatCard.Standard ZERG_STANDARD_ULTRALISK_CONDITIONAL =
+            (CardDef.CombatCard.Standard) CATALOG.cards().get(CATALOG.factionCardPool().get(Faction.OVERMIND).get(6));
+
+    private static CombatValueRules.SideValues compute(
+            CardDef.CombatCard.Standard standard, UnitId frontLine, UnitType opposingFrontLineType) {
+        return ValuePipeline.compute(
+                CATALOG, standard, frontLine, Set.of(), opposingFrontLineType, standard.abilities(), TreePVector.empty(), false);
+    }
 
     @Test
     void withNoActiveAbilitiesComputesExactlyWhatCombatValueRulesAlreadyDid() {
         CombatValueRules.SideValues expected =
                 CombatValueRules.finalValues(CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND);
 
-        CombatValueRules.SideValues actual = ValuePipeline.compute(
-                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND, TreePVector.empty());
+        CombatValueRules.SideValues actual = compute(ZERG_STANDARD_1, ZERGLING, UnitType.GROUND);
 
         assertEquals(expected, actual);
     }
@@ -50,8 +67,7 @@ class ValuePipelineTest {
         CombatValueRules.SideValues expected =
                 CombatValueRules.finalValues(CATALOG, ZERG_STANDARD_1, HYDRALISK, Set.of(), UnitType.GROUND);
 
-        CombatValueRules.SideValues actual = ValuePipeline.compute(
-                CATALOG, ZERG_STANDARD_1, HYDRALISK, Set.of(), UnitType.GROUND, TreePVector.empty());
+        CombatValueRules.SideValues actual = compute(ZERG_STANDARD_1, HYDRALISK, UnitType.GROUND);
 
         assertFalse(actual.majorUsed());
         assertEquals(expected, actual);
@@ -64,7 +80,7 @@ class ValuePipelineTest {
 
         CombatValueRules.SideValues withGain = ValuePipeline.compute(
                 CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND,
-                TreePVector.<Ability>empty().plus(new Ability.Gain(2, 1)));
+                TreePVector.<Ability>empty().plus(new Ability.Gain(2, 1)), TreePVector.empty(), false);
 
         assertEquals(base.finalAttack() + 2, withGain.finalAttack());
         assertEquals(base.finalHealth() + 1, withGain.finalHealth());
@@ -79,14 +95,124 @@ class ValuePipelineTest {
     void anAbilitySuppliedForOneCallHasNoEffectOnANextCallThatOmitsIt() {
         ValuePipeline.compute(
                 CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND,
-                TreePVector.<Ability>empty().plus(new Ability.Gain(99, 99)));
+                TreePVector.<Ability>empty().plus(new Ability.Gain(99, 99)), TreePVector.empty(), false);
 
         CombatValueRules.SideValues expected =
                 CombatValueRules.finalValues(CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND);
-        CombatValueRules.SideValues nextCall = ValuePipeline.compute(
-                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND, TreePVector.empty());
+        CombatValueRules.SideValues nextCall = compute(ZERG_STANDARD_1, ZERGLING, UnitType.GROUND);
 
         assertEquals(expected, nextCall);
         assertTrue(nextCall.finalAttack() < 99, "the previous call's Gain must not have leaked forward");
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_180}: the standard card's own ability applies only when its printed
+     * icon matches the front-line unit ({@code majorUsed}) — a Gain supplied as {@code
+     * standardAbilities} must not apply in the minor-values case.
+     */
+    @Test
+    void standardCardsOwnAbilityIsIgnoredWhenMinorValuesApply() {
+        CombatValueRules.SideValues base =
+                CombatValueRules.finalValues(CATALOG, ZERG_STANDARD_1, HYDRALISK, Set.of(), UnitType.GROUND);
+
+        CombatValueRules.SideValues actual = ValuePipeline.compute(
+                CATALOG, ZERG_STANDARD_1, HYDRALISK, Set.of(), UnitType.GROUND,
+                TreePVector.<Ability>empty().plus(new Ability.Gain(5, 5)), TreePVector.empty(), false);
+
+        assertFalse(actual.majorUsed());
+        assertEquals(base, actual, "a standard card's own ability must not fire when its icon doesn't match (BTL-BG-180)");
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_160} term (3): a reinforcement's ability applies unconditionally once
+     * supplied — the caller already gates it on {@code CombatValueRules.reinforcementEligible}
+     * before ever including it here, so {@code ValuePipeline} applies no further gate of its own.
+     */
+    @Test
+    void reinforcementAbilityAppliesEvenWhenTheStandardCardIsMinor() {
+        CombatValueRules.SideValues base =
+                CombatValueRules.finalValues(CATALOG, ZERG_STANDARD_1, HYDRALISK, Set.of(), UnitType.GROUND);
+
+        CombatValueRules.SideValues actual = ValuePipeline.compute(
+                CATALOG, ZERG_STANDARD_1, HYDRALISK, Set.of(), UnitType.GROUND,
+                TreePVector.empty(), TreePVector.<Ability>empty().plus(new Ability.Gain(3, 0)), false);
+
+        assertEquals(base.finalAttack() + 3, actual.finalAttack());
+    }
+
+    /** {@code RuleId.KEY_BG_070} **vs.**: the bonus applies only if the opposing front-line unit's type matches. */
+    @Test
+    void gainVsConditionGatesOnTheOpposingFrontLineType() {
+        Ability.Gain vsFlying = new Ability.Gain(1, 0,
+                TreePVector.<GainCondition>empty().plus(new GainCondition.OpposingFrontLineType(UnitType.FLYING)));
+
+        CombatValueRules.SideValues vsGround = ValuePipeline.compute(
+                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND,
+                TreePVector.<Ability>empty().plus(vsFlying), TreePVector.empty(), false);
+        CombatValueRules.SideValues vsFlyingOpponent = ValuePipeline.compute(
+                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.FLYING,
+                TreePVector.<Ability>empty().plus(vsFlying), TreePVector.empty(), false);
+
+        CombatValueRules.SideValues base =
+                CombatValueRules.finalValues(CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND);
+        assertEquals(base.finalAttack(), vsGround.finalAttack(), "no bonus vs. a ground opponent");
+        assertEquals(base.finalAttack() + 1, vsFlyingOpponent.finalAttack(), "bonus applies vs. a flying opponent");
+    }
+
+    /** {@code RuleId.KEY_BG_110}: "if your front-line unit is an Ultralisk" — real catalog data. */
+    @Test
+    void gainOwnFrontLineConditionUsesTheRealCatalogCard() {
+        CombatValueRules.SideValues withUltralisk =
+                compute(ZERG_STANDARD_ULTRALISK_CONDITIONAL, ULTRALISK, UnitType.GROUND);
+        CombatValueRules.SideValues withGuardian =
+                compute(ZERG_STANDARD_ULTRALISK_CONDITIONAL, GUARDIAN, UnitType.GROUND);
+
+        CombatValueRules.SideValues baseWithGuardian =
+                CombatValueRules.finalValues(CATALOG, ZERG_STANDARD_ULTRALISK_CONDITIONAL, GUARDIAN, Set.of(), UnitType.GROUND);
+        assertTrue(withUltralisk.majorUsed());
+        assertTrue(withGuardian.majorUsed(), "both Ultralisk and Guardian match the card's printed icons");
+        assertEquals(8, withUltralisk.finalHealth(), "the +1 health bonus applies only for the Ultralisk specifically");
+        assertEquals(baseWithGuardian.finalHealth(), withGuardian.finalHealth(), "no bonus when the front-line unit is the Guardian instead");
+    }
+
+    /** The Bunker/Shield Battery/Sunken Colony condition: gated on a flag the caller supplies, not derived here. */
+    @Test
+    void gainOwnBaseInBattleAreaConditionGatesOnTheSuppliedFlag() {
+        Ability.Gain ifBase = new Ability.Gain(0, 2,
+                TreePVector.<GainCondition>empty().plus(new GainCondition.OwnBaseInBattleArea()));
+
+        CombatValueRules.SideValues withoutBase = ValuePipeline.compute(
+                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND,
+                TreePVector.empty(), TreePVector.<Ability>empty().plus(ifBase), false);
+        CombatValueRules.SideValues withBase = ValuePipeline.compute(
+                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND,
+                TreePVector.empty(), TreePVector.<Ability>empty().plus(ifBase), true);
+
+        CombatValueRules.SideValues base =
+                CombatValueRules.finalValues(CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND);
+        assertEquals(base.finalHealth(), withoutBase.finalHealth());
+        assertEquals(base.finalHealth() + 2, withBase.finalHealth());
+    }
+
+    /** "if you have at least one supporting unit in this skirmish" (Zerg Combat 17/18). */
+    @Test
+    void gainOwnSupportingUnitPresentConditionGatesOnAnyAssignedSupport() {
+        Ability.Gain ifSupport = new Ability.Gain(1, 0,
+                TreePVector.<GainCondition>empty().plus(new GainCondition.OwnSupportingUnitPresent()));
+
+        CombatValueRules.SideValues withoutSupport = ValuePipeline.compute(
+                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND,
+                TreePVector.<Ability>empty().plus(ifSupport), TreePVector.empty(), false);
+        CombatValueRules.SideValues withSupport = ValuePipeline.compute(
+                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(HYDRALISK), UnitType.GROUND,
+                TreePVector.<Ability>empty().plus(ifSupport), TreePVector.empty(), false);
+        CombatValueRules.SideValues baseWithSameSupportButNoAbility =
+                CombatValueRules.finalValues(CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(HYDRALISK), UnitType.GROUND);
+
+        CombatValueRules.SideValues base =
+                CombatValueRules.finalValues(CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND);
+        assertEquals(base.finalAttack(), withoutSupport.finalAttack(), "no bonus with no supporting unit assigned");
+        assertEquals(baseWithSameSupportButNoAbility.finalAttack() + 1, withSupport.finalAttack(),
+                "the +1 bonus applies on top of the Hydralisk's own support value once a supporting unit is present");
     }
 }

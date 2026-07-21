@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 16,
+  "schemaVersion": 17,
   "cards": [
     {
       "kind": "Standard",
@@ -12,7 +12,8 @@
       "matchingUnits": {
         "kind": "Any"
       },
-      "cardText": ""
+      "cardText": "",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -29,7 +30,8 @@
           "zerg_guardian"
         ]
       },
-      "cardText": ""
+      "cardText": "",
+      "abilities": []
     },
     {
       "kind": "Reinforcement",
@@ -47,7 +49,15 @@
         ]
       },
       "matchesSupportUnits": false,
-      "cardText": "Gain +1 health and, if able, move one worker from your Worker Pool to your Unavailable Pool."
+      "cardText": "Gain +1 health and, if able, move one worker from your Worker Pool to your Unavailable Pool.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 0,
+          "healthBonus": 1,
+          "conditions": []
+        }
+      ]
     },
     {
       "kind": "TechnologyCard",
@@ -68,7 +78,19 @@
             "terran_ghost"
           ]
         },
-        "matchesSupportUnits": false
+        "matchesSupportUnits": false,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 0,
+            "healthBonus": 3,
+            "conditions": [
+              {
+                "kind": "OwnBaseInBattleArea"
+              }
+            ]
+          }
+        ]
       },
       "cardText": "If you have a base in the area of the battle, gain +3 health."
     },
@@ -91,7 +113,19 @@
             "terran_ghost"
           ]
         },
-        "matchesSupportUnits": false
+        "matchesSupportUnits": false,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 0,
+            "healthBonus": 3,
+            "conditions": [
+              {
+                "kind": "OwnBaseInBattleArea"
+              }
+            ]
+          }
+        ]
       },
       "cardText": "If you have a base in the area of the battle, gain +3 health."
     },
@@ -113,7 +147,8 @@
             "terran_ghost"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": []
       },
       "cardText": "Your Wraith and Ghost units in this skirmish gain Cloaking."
     },
@@ -135,7 +170,8 @@
             "terran_ghost"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": []
       },
       "cardText": "Your Wraith and Ghost units in this skirmish gain Cloaking."
     },
@@ -156,7 +192,8 @@
             "terran_science_vessel"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": []
       },
       "cardText": "Cancel your opponent's Reinforcement card. In addition, gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit."
     },
@@ -177,7 +214,8 @@
             "terran_science_vessel"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": []
       },
       "cardText": "Cancel your opponent's Reinforcement card. In addition, gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit."
     },
@@ -198,7 +236,15 @@
             "terran_science_vessel"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 1,
+            "healthBonus": 0,
+            "conditions": []
+          }
+        ]
       },
       "cardText": "Gain +1 attack and Ground/Flying Splash Damage. This splash damage can only destroy a Marine, Firebat, Ghost, Zealot, High Templar or Zerg unit."
     },
@@ -219,7 +265,15 @@
             "terran_science_vessel"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 1,
+            "healthBonus": 0,
+            "conditions": []
+          }
+        ]
       },
       "cardText": "Gain +1 attack and Ground/Flying Splash Damage. This splash damage can only destroy a Marine, Firebat, Ghost, Zealot, High Templar or Zerg unit."
     },
@@ -240,7 +294,8 @@
             "terran_ghost"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": []
       },
       "cardText": "Opposing Vultures, Goliaths, Siege Tanks, Wraiths, Science Vessels, Battlecruisers, Carriers, Scouts, Reavers, and Dragoons in this skirmish lose ground and air attack capabilities."
     },
@@ -259,7 +314,20 @@
           "zerg_guardian"
         ]
       },
-      "cardText": "If your front-line unit is an Ultralisk, gain +1 health."
+      "cardText": "If your front-line unit is an Ultralisk, gain +1 health.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 0,
+          "healthBonus": 1,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "zerg_ultralisk"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "TechnologyCard",
@@ -278,7 +346,8 @@
             "terran_ghost"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": []
       },
       "cardText": "Opposing Vultures, Goliaths, Siege Tanks, Wraiths, Science Vessels, Battlecruisers, Carriers, Scouts, Reavers, and Dragoons in this skirmish lose ground and air attack capabilities."
     },
@@ -302,7 +371,8 @@
           "units": [
             "terran_ghost"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, then your opponent must destroy two additional units at the end of the Splash Damage step. Return to your Technology deck after use."
     },
@@ -326,7 +396,8 @@
           "units": [
             "terran_siege_tank"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": "Ground Splash Damage"
     },
@@ -350,7 +421,8 @@
           "units": [
             "terran_siege_tank"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": "Ground Splash Damage"
     },
@@ -374,7 +446,8 @@
           "units": [
             "terran_vulture"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": "If none of your opponent's units in this skirmish have the Detector ability, gain Ground Splash Damage."
     },
@@ -398,7 +471,8 @@
           "units": [
             "terran_vulture"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": "If none of your opponent's units in this skirmish have the Detector ability, gain Ground Splash Damage."
     },
@@ -423,7 +497,8 @@
             "terran_marine",
             "terran_firebat"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": ""
     },
@@ -448,7 +523,8 @@
             "terran_marine",
             "terran_firebat"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": ""
     },
@@ -472,7 +548,8 @@
           "units": [
             "terran_battlecruiser"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": ""
     },
@@ -496,7 +573,8 @@
           "units": [
             "terran_battlecruiser"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": ""
     },
@@ -514,7 +592,8 @@
           "zerg_scourge"
         ]
       },
-      "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, destroy it. If this happens, and your opponent's front-line unit is flying, it is also destroyed. This does not trigger any Splash Damage abilities."
+      "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, destroy it. If this happens, and your opponent's front-line unit is flying, it is also destroyed. This does not trigger any Splash Damage abilities.",
+      "abilities": []
     },
     {
       "kind": "TechnologyCard",
@@ -560,7 +639,8 @@
           "terran_firebat"
         ]
       },
-      "cardText": ""
+      "cardText": "",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -577,7 +657,20 @@
           "terran_ghost"
         ]
       },
-      "cardText": "Gain +1 attack vs. a flying unit."
+      "cardText": "Gain +1 attack vs. a flying unit.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OpposingFrontLineType",
+              "type": "FLYING"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -594,7 +687,20 @@
           "terran_ghost"
         ]
       },
-      "cardText": "Gain +1 attack vs. a flying unit."
+      "cardText": "Gain +1 attack vs. a flying unit.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OpposingFrontLineType",
+              "type": "FLYING"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -611,7 +717,8 @@
           "terran_marine"
         ]
       },
-      "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit."
+      "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit.",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -628,7 +735,8 @@
           "terran_marine"
         ]
       },
-      "cardText": ""
+      "cardText": "",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -645,7 +753,8 @@
           "terran_firebat"
         ]
       },
-      "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit."
+      "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit.",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -662,7 +771,8 @@
           "terran_firebat"
         ]
       },
-      "cardText": ""
+      "cardText": "",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -679,7 +789,8 @@
           "terran_ghost"
         ]
       },
-      "cardText": ""
+      "cardText": "",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -695,7 +806,8 @@
           "zerg_scourge"
         ]
       },
-      "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, destroy it. If this happens, and your opponent's front-line unit is flying, it is also destroyed. This does not trigger any Splash Damage abilities."
+      "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, destroy it. If this happens, and your opponent's front-line unit is flying, it is also destroyed. This does not trigger any Splash Damage abilities.",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -712,7 +824,24 @@
           "terran_wraith"
         ]
       },
-      "cardText": "If your front-line unit is a Goliath, gain +2 attack vs. a flying unit."
+      "cardText": "If your front-line unit is a Goliath, gain +2 attack vs. a flying unit.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 2,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "terran_goliath"
+            },
+            {
+              "kind": "OpposingFrontLineType",
+              "type": "FLYING"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -729,7 +858,20 @@
           "terran_wraith"
         ]
       },
-      "cardText": "Gain +1 attack vs. a flying unit."
+      "cardText": "Gain +1 attack vs. a flying unit.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OpposingFrontLineType",
+              "type": "FLYING"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -746,7 +888,20 @@
           "terran_wraith"
         ]
       },
-      "cardText": "If your front-line unit is a Battlecruiser, gain +1 health."
+      "cardText": "If your front-line unit is a Battlecruiser, gain +1 health.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 0,
+          "healthBonus": 1,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "terran_battlecruiser"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -763,7 +918,20 @@
           "terran_wraith"
         ]
       },
-      "cardText": "If your front-line unit is a Battlecruiser, gain +1 health and +1 attack."
+      "cardText": "If your front-line unit is a Battlecruiser, gain +1 health and +1 attack.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 1,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "terran_battlecruiser"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -780,7 +948,20 @@
           "terran_siege_tank"
         ]
       },
-      "cardText": "If your front-line unit is a Battlecruiser, gain +1 attack."
+      "cardText": "If your front-line unit is a Battlecruiser, gain +1 attack.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "terran_battlecruiser"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -797,7 +978,20 @@
           "terran_siege_tank"
         ]
       },
-      "cardText": "If your front-line unit is a Battlecruiser, gain +1 attack."
+      "cardText": "If your front-line unit is a Battlecruiser, gain +1 attack.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "terran_battlecruiser"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -815,7 +1009,24 @@
           "terran_siege_tank"
         ]
       },
-      "cardText": "If your front-line unit is a Goliath, gain +1 attack vs. a flying unit."
+      "cardText": "If your front-line unit is a Goliath, gain +1 attack vs. a flying unit.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "terran_goliath"
+            },
+            {
+              "kind": "OpposingFrontLineType",
+              "type": "FLYING"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -832,7 +1043,20 @@
           "terran_siege_tank"
         ]
       },
-      "cardText": "If your front-line unit is a Siege Tank, gain +1 attack."
+      "cardText": "If your front-line unit is a Siege Tank, gain +1 attack.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "terran_siege_tank"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "Reinforcement",
@@ -850,7 +1074,15 @@
         ]
       },
       "matchesSupportUnits": false,
-      "cardText": "Gain +1 health and, if able, move one worker from your Worker Pool to your Unavailable Pool."
+      "cardText": "Gain +1 health and, if able, move one worker from your Worker Pool to your Unavailable Pool.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 0,
+          "healthBonus": 1,
+          "conditions": []
+        }
+      ]
     },
     {
       "kind": "Reinforcement",
@@ -868,7 +1100,15 @@
         ]
       },
       "matchesSupportUnits": false,
-      "cardText": "Gain +1 health and, if able, move one worker from your Worker Pool to your Unavailable Pool."
+      "cardText": "Gain +1 health and, if able, move one worker from your Worker Pool to your Unavailable Pool.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 0,
+          "healthBonus": 1,
+          "conditions": []
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -884,7 +1124,8 @@
           "zerg_scourge"
         ]
       },
-      "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, destroy it. If this happens, and your opponent's front-line unit is flying, it is also destroyed. This does not trigger any Splash Damage abilities."
+      "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, destroy it. If this happens, and your opponent's front-line unit is flying, it is also destroyed. This does not trigger any Splash Damage abilities.",
+      "abilities": []
     },
     {
       "kind": "TechnologyCard",
@@ -905,7 +1146,19 @@
             "terran_ghost"
           ]
         },
-        "matchesSupportUnits": false
+        "matchesSupportUnits": false,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 0,
+            "healthBonus": 3,
+            "conditions": [
+              {
+                "kind": "OwnBaseInBattleArea"
+              }
+            ]
+          }
+        ]
       },
       "cardText": "If you have a base in the area of the battle, gain +3 health."
     },
@@ -928,7 +1181,19 @@
             "terran_ghost"
           ]
         },
-        "matchesSupportUnits": false
+        "matchesSupportUnits": false,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 0,
+            "healthBonus": 3,
+            "conditions": [
+              {
+                "kind": "OwnBaseInBattleArea"
+              }
+            ]
+          }
+        ]
       },
       "cardText": "If you have a base in the area of the battle, gain +3 health."
     },
@@ -950,7 +1215,8 @@
             "terran_ghost"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": []
       },
       "cardText": "Your Wraith and Ghost units in this skirmish gain Cloaking."
     },
@@ -972,7 +1238,8 @@
             "terran_ghost"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": []
       },
       "cardText": "Your Wraith and Ghost units in this skirmish gain Cloaking."
     },
@@ -993,7 +1260,8 @@
             "terran_science_vessel"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": []
       },
       "cardText": "Cancel your opponent's Reinforcement card. In addition, gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit."
     },
@@ -1014,7 +1282,8 @@
             "terran_science_vessel"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": []
       },
       "cardText": "Cancel your opponent's Reinforcement card. In addition, gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit."
     },
@@ -1035,7 +1304,15 @@
             "terran_science_vessel"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 1,
+            "healthBonus": 0,
+            "conditions": []
+          }
+        ]
       },
       "cardText": "Gain +1 attack and Ground/Flying Splash Damage. This splash damage can only destroy a Marine, Firebat, Ghost, Zealot, High Templar or Zerg unit."
     },
@@ -1056,7 +1333,15 @@
             "terran_science_vessel"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 1,
+            "healthBonus": 0,
+            "conditions": []
+          }
+        ]
       },
       "cardText": "Gain +1 attack and Ground/Flying Splash Damage. This splash damage can only destroy a Marine, Firebat, Ghost, Zealot, High Templar or Zerg unit."
     },
@@ -1077,7 +1362,8 @@
             "terran_ghost"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": []
       },
       "cardText": "Opposing Vultures, Goliaths, Siege Tanks, Wraiths, Science Vessels, Battlecruisers, Carriers, Scouts, Reavers, and Dragoons in this skirmish lose ground and air attack capabilities."
     },
@@ -1098,7 +1384,8 @@
             "terran_ghost"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": []
       },
       "cardText": "Opposing Vultures, Goliaths, Siege Tanks, Wraiths, Science Vessels, Battlecruisers, Carriers, Scouts, Reavers, and Dragoons in this skirmish lose ground and air attack capabilities."
     },
@@ -1117,7 +1404,8 @@
           "zerg_hydralisk"
         ]
       },
-      "cardText": ""
+      "cardText": "",
+      "abilities": []
     },
     {
       "kind": "TechnologyCard",
@@ -1139,7 +1427,8 @@
           "units": [
             "terran_ghost"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, then your opponent must destroy two additional units at the end of the Splash Damage step. Return to your Technology deck after use."
     },
@@ -1163,7 +1452,8 @@
           "units": [
             "terran_siege_tank"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": "Ground Splash Damage"
     },
@@ -1187,7 +1477,8 @@
           "units": [
             "terran_siege_tank"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": "Ground Splash Damage"
     },
@@ -1211,7 +1502,8 @@
           "units": [
             "terran_vulture"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": "If none of your opponent's units in this skirmish have the Detector ability, gain Ground Splash Damage."
     },
@@ -1235,7 +1527,8 @@
           "units": [
             "terran_vulture"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": "If none of your opponent's units in this skirmish have the Detector ability, gain Ground Splash Damage."
     },
@@ -1260,7 +1553,8 @@
             "terran_marine",
             "terran_firebat"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": ""
     },
@@ -1285,7 +1579,8 @@
             "terran_marine",
             "terran_firebat"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": ""
     },
@@ -1309,7 +1604,8 @@
           "units": [
             "terran_battlecruiser"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": ""
     },
@@ -1333,7 +1629,8 @@
           "units": [
             "terran_battlecruiser"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": ""
     },
@@ -1365,7 +1662,8 @@
           "zerg_mutalisk"
         ]
       },
-      "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit."
+      "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit.",
+      "abilities": []
     },
     {
       "kind": "TechnologyCard",
@@ -1395,7 +1693,8 @@
           "protoss_zealot"
         ]
       },
-      "cardText": ""
+      "cardText": "",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -1411,7 +1710,8 @@
           "protoss_zealot"
         ]
       },
-      "cardText": ""
+      "cardText": "",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -1427,7 +1727,8 @@
           "protoss_zealot"
         ]
       },
-      "cardText": ""
+      "cardText": "",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -1444,7 +1745,8 @@
           "protoss_dragoon"
         ]
       },
-      "cardText": ""
+      "cardText": "",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -1461,7 +1763,24 @@
           "protoss_dragoon"
         ]
       },
-      "cardText": "If your front-line unit is a Dragoon, gain +1 attack vs. a flying unit."
+      "cardText": "If your front-line unit is a Dragoon, gain +1 attack vs. a flying unit.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "protoss_dragoon"
+            },
+            {
+              "kind": "OpposingFrontLineType",
+              "type": "FLYING"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -1478,7 +1797,8 @@
           "protoss_dragoon"
         ]
       },
-      "cardText": ""
+      "cardText": "",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -1495,7 +1815,20 @@
           "protoss_dragoon"
         ]
       },
-      "cardText": "Gain +1 attack vs. a flying unit."
+      "cardText": "Gain +1 attack vs. a flying unit.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OpposingFrontLineType",
+              "type": "FLYING"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -1511,7 +1844,8 @@
           "protoss_scout"
         ]
       },
-      "cardText": ""
+      "cardText": "",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -1527,7 +1861,20 @@
           "protoss_scout"
         ]
       },
-      "cardText": "Gain +1 attack vs. a flying unit."
+      "cardText": "Gain +1 attack vs. a flying unit.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OpposingFrontLineType",
+              "type": "FLYING"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -1543,7 +1890,8 @@
           "zerg_mutalisk"
         ]
       },
-      "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit."
+      "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit.",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -1560,7 +1908,8 @@
           "protoss_reaver"
         ]
       },
-      "cardText": ""
+      "cardText": "",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -1577,7 +1926,8 @@
           "protoss_reaver"
         ]
       },
-      "cardText": ""
+      "cardText": "",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -1594,7 +1944,8 @@
           "protoss_reaver"
         ]
       },
-      "cardText": "Ground Splash Damage"
+      "cardText": "Ground Splash Damage",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -1610,7 +1961,8 @@
           "protoss_archon"
         ]
       },
-      "cardText": "Ground/Flying Splash Damage"
+      "cardText": "Ground/Flying Splash Damage",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -1627,7 +1979,8 @@
           "protoss_archon"
         ]
       },
-      "cardText": "If your front-line unit is an Archon, gain Ground/Flying Splash Damage."
+      "cardText": "If your front-line unit is an Archon, gain Ground/Flying Splash Damage.",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -1644,7 +1997,8 @@
           "protoss_archon"
         ]
       },
-      "cardText": "If your front-line unit is an Archon, gain Ground/Flying Splash Damage."
+      "cardText": "If your front-line unit is an Archon, gain Ground/Flying Splash Damage.",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -1660,7 +2014,8 @@
           "protoss_reaver"
         ]
       },
-      "cardText": "Ground Splash Damage"
+      "cardText": "Ground Splash Damage",
+      "abilities": []
     },
     {
       "kind": "Reinforcement",
@@ -1670,7 +2025,15 @@
         "kind": "Any"
       },
       "matchesSupportUnits": false,
-      "cardText": "Gain +1 health."
+      "cardText": "Gain +1 health.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 0,
+          "healthBonus": 1,
+          "conditions": []
+        }
+      ]
     },
     {
       "kind": "Reinforcement",
@@ -1680,7 +2043,15 @@
         "kind": "Any"
       },
       "matchesSupportUnits": false,
-      "cardText": "Gain +1 health."
+      "cardText": "Gain +1 health.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 0,
+          "healthBonus": 1,
+          "conditions": []
+        }
+      ]
     },
     {
       "kind": "TechnologyCard",
@@ -1710,7 +2081,8 @@
           "zerg_mutalisk"
         ]
       },
-      "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit."
+      "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit.",
+      "abilities": []
     },
     {
       "kind": "TechnologyCard",
@@ -1729,7 +2101,8 @@
             "protoss_high_templar"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": []
       },
       "cardText": "Cancel your opponent's normal Combat card. He must play a new one (from his choice of his hand or the top of his deck)."
     },
@@ -1750,7 +2123,8 @@
             "protoss_high_templar"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": []
       },
       "cardText": "Cancel your opponent's normal Combat card. He must play a new one (from his choice of his hand or the top of his deck)."
     },
@@ -1774,7 +2148,8 @@
           "units": [
             "protoss_carrier"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": "Return to your Technology deck after use."
     },
@@ -1798,7 +2173,8 @@
           "units": [
             "protoss_carrier"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": "Return to your Technology deck after use."
     },
@@ -1822,7 +2198,8 @@
           "units": [
             "protoss_carrier"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": "Return to your Technology deck after use."
     },
@@ -1846,7 +2223,8 @@
           "units": [
             "protoss_reaver"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": "Ground Splash Damage Return to your Technology deck after use."
     },
@@ -1870,7 +2248,8 @@
           "units": [
             "protoss_reaver"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": "Ground Splash Damage Return to your Technology deck after use."
     },
@@ -1894,7 +2273,8 @@
           "units": [
             "protoss_reaver"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": "Ground Splash Damage Return to your Technology deck after use."
     },
@@ -1929,7 +2309,15 @@
             "protoss_high_templar"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 2,
+            "healthBonus": 0,
+            "conditions": []
+          }
+        ]
       },
       "cardText": "Gain +2 attack, Detector, and Ground/Flying Splash Damage."
     },
@@ -1941,7 +2329,19 @@
         "kind": "Any"
       },
       "matchesSupportUnits": false,
-      "cardText": "Gain +1 attack if you have at least one supporting unit in this skirmish."
+      "cardText": "Gain +1 attack if you have at least one supporting unit in this skirmish.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OwnSupportingUnitPresent"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "TechnologyCard",
@@ -1960,7 +2360,15 @@
             "protoss_high_templar"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 2,
+            "healthBonus": 0,
+            "conditions": []
+          }
+        ]
       },
       "cardText": "Gain +2 attack, Detector, and Ground/Flying Splash Damage."
     },
@@ -1992,7 +2400,19 @@
         "matchingUnits": {
           "kind": "Any"
         },
-        "matchesSupportUnits": false
+        "matchesSupportUnits": false,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 0,
+            "healthBonus": 2,
+            "conditions": [
+              {
+                "kind": "OwnBaseInBattleArea"
+              }
+            ]
+          }
+        ]
       },
       "cardText": "If you have a base in the area of the battle, gain +2 health."
     },
@@ -2010,7 +2430,19 @@
         "matchingUnits": {
           "kind": "Any"
         },
-        "matchesSupportUnits": false
+        "matchesSupportUnits": false,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 0,
+            "healthBonus": 2,
+            "conditions": [
+              {
+                "kind": "OwnBaseInBattleArea"
+              }
+            ]
+          }
+        ]
       },
       "cardText": "If you have a base in the area of the battle, gain +2 health."
     },
@@ -2031,7 +2463,15 @@
             "protoss_dragoon"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 1,
+            "healthBonus": 0,
+            "conditions": []
+          }
+        ]
       },
       "cardText": "Gain +1 attack."
     },
@@ -2052,7 +2492,15 @@
             "protoss_dragoon"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 1,
+            "healthBonus": 0,
+            "conditions": []
+          }
+        ]
       },
       "cardText": "Gain +1 attack."
     },
@@ -2073,7 +2521,8 @@
             "protoss_arbiter"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": []
       },
       "cardText": "Both you and your opponent have a final attack value of 0 in this skirmish."
     },
@@ -2094,7 +2543,8 @@
             "protoss_arbiter"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": []
       },
       "cardText": "Both you and your opponent have a final attack value of 0 in this skirmish."
     },
@@ -2126,7 +2576,8 @@
           "protoss_zealot"
         ]
       },
-      "cardText": ""
+      "cardText": "",
+      "abilities": []
     },
     {
       "kind": "TechnologyCard",
@@ -2145,7 +2596,8 @@
         "minorHealth": 1,
         "matchingUnits": {
           "kind": "Any"
-        }
+        },
+        "abilities": []
       },
       "cardText": ""
     },
@@ -2157,7 +2609,19 @@
         "kind": "Any"
       },
       "matchesSupportUnits": false,
-      "cardText": "Gain +1 attack if you have at least one supporting unit in this skirmish."
+      "cardText": "Gain +1 attack if you have at least one supporting unit in this skirmish.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OwnSupportingUnitPresent"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -2173,7 +2637,8 @@
           "protoss_zealot"
         ]
       },
-      "cardText": ""
+      "cardText": "",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -2189,7 +2654,8 @@
           "protoss_zealot"
         ]
       },
-      "cardText": ""
+      "cardText": "",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -2206,7 +2672,8 @@
           "protoss_dragoon"
         ]
       },
-      "cardText": ""
+      "cardText": "",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -2223,7 +2690,24 @@
           "protoss_dragoon"
         ]
       },
-      "cardText": "If your front-line unit is a Dragoon, gain +1 attack vs. a flying unit."
+      "cardText": "If your front-line unit is a Dragoon, gain +1 attack vs. a flying unit.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "protoss_dragoon"
+            },
+            {
+              "kind": "OpposingFrontLineType",
+              "type": "FLYING"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -2240,7 +2724,8 @@
           "protoss_dragoon"
         ]
       },
-      "cardText": ""
+      "cardText": "",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -2257,7 +2742,20 @@
           "protoss_dragoon"
         ]
       },
-      "cardText": "Gain +1 attack vs. a flying unit."
+      "cardText": "Gain +1 attack vs. a flying unit.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OpposingFrontLineType",
+              "type": "FLYING"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -2273,7 +2771,8 @@
           "protoss_scout"
         ]
       },
-      "cardText": ""
+      "cardText": "",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -2289,7 +2788,20 @@
           "protoss_scout"
         ]
       },
-      "cardText": "Gain +1 attack vs. a flying unit."
+      "cardText": "Gain +1 attack vs. a flying unit.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OpposingFrontLineType",
+              "type": "FLYING"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -2306,7 +2818,8 @@
           "protoss_reaver"
         ]
       },
-      "cardText": ""
+      "cardText": "",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -2323,7 +2836,8 @@
           "protoss_reaver"
         ]
       },
-      "cardText": ""
+      "cardText": "",
+      "abilities": []
     },
     {
       "kind": "TechnologyCard",
@@ -2347,7 +2861,8 @@
             "zerg_hydralisk",
             "zerg_defiler"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": "All of your Zergling, Hydralisk, and Defiler units in this skirmish gain Cloaking."
     },
@@ -2366,7 +2881,8 @@
           "protoss_reaver"
         ]
       },
-      "cardText": "Ground Splash Damage"
+      "cardText": "Ground Splash Damage",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -2382,7 +2898,8 @@
           "protoss_archon"
         ]
       },
-      "cardText": "Ground/Flying Splash Damage"
+      "cardText": "Ground/Flying Splash Damage",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -2399,7 +2916,8 @@
           "protoss_archon"
         ]
       },
-      "cardText": "If your front-line unit is an Archon, gain Ground/Flying Splash Damage."
+      "cardText": "If your front-line unit is an Archon, gain Ground/Flying Splash Damage.",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -2416,7 +2934,8 @@
           "protoss_archon"
         ]
       },
-      "cardText": "If your front-line unit is an Archon, gain Ground/Flying Splash Damage."
+      "cardText": "If your front-line unit is an Archon, gain Ground/Flying Splash Damage.",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -2432,7 +2951,8 @@
           "protoss_reaver"
         ]
       },
-      "cardText": "Ground Splash Damage"
+      "cardText": "Ground Splash Damage",
+      "abilities": []
     },
     {
       "kind": "Reinforcement",
@@ -2442,7 +2962,15 @@
         "kind": "Any"
       },
       "matchesSupportUnits": false,
-      "cardText": "Gain +1 health."
+      "cardText": "Gain +1 health.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 0,
+          "healthBonus": 1,
+          "conditions": []
+        }
+      ]
     },
     {
       "kind": "Reinforcement",
@@ -2452,7 +2980,15 @@
         "kind": "Any"
       },
       "matchesSupportUnits": false,
-      "cardText": "Gain +1 health."
+      "cardText": "Gain +1 health.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 0,
+          "healthBonus": 1,
+          "conditions": []
+        }
+      ]
     },
     {
       "kind": "TechnologyCard",
@@ -2485,7 +3021,8 @@
             "protoss_high_templar"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": []
       },
       "cardText": "Cancel your opponent's normal Combat card. He must play a new one (from his choice of his hand or the top of his deck)."
     },
@@ -2506,7 +3043,8 @@
             "protoss_high_templar"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": []
       },
       "cardText": "Cancel your opponent's normal Combat card. He must play a new one (from his choice of his hand or the top of his deck)."
     },
@@ -2532,7 +3070,8 @@
             "zerg_hydralisk",
             "zerg_defiler"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": "All of your Zergling, Hydralisk, and Defiler units in this skirmish gain Cloaking."
     },
@@ -2556,7 +3095,8 @@
           "units": [
             "protoss_carrier"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": "Return to your Technology deck after use."
     },
@@ -2580,7 +3120,8 @@
           "units": [
             "protoss_carrier"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": "Return to your Technology deck after use."
     },
@@ -2604,7 +3145,8 @@
           "units": [
             "protoss_carrier"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": "Return to your Technology deck after use."
     },
@@ -2628,7 +3170,8 @@
           "units": [
             "protoss_reaver"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": "Ground Splash Damage Return to your Technology deck after use."
     },
@@ -2652,7 +3195,8 @@
           "units": [
             "protoss_reaver"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": "Ground Splash Damage Return to your Technology deck after use."
     },
@@ -2676,7 +3220,8 @@
           "units": [
             "protoss_reaver"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": "Ground Splash Damage Return to your Technology deck after use."
     },
@@ -2711,7 +3256,15 @@
             "protoss_high_templar"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 2,
+            "healthBonus": 0,
+            "conditions": []
+          }
+        ]
       },
       "cardText": "Gain +2 attack, Detector, and Ground/Flying Splash Damage."
     },
@@ -2732,7 +3285,15 @@
             "protoss_high_templar"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 2,
+            "healthBonus": 0,
+            "conditions": []
+          }
+        ]
       },
       "cardText": "Gain +2 attack, Detector, and Ground/Flying Splash Damage."
     },
@@ -2770,7 +3331,8 @@
           "units": [
             "zerg_ultralisk"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": ""
     },
@@ -2788,7 +3350,19 @@
         "matchingUnits": {
           "kind": "Any"
         },
-        "matchesSupportUnits": false
+        "matchesSupportUnits": false,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 0,
+            "healthBonus": 2,
+            "conditions": [
+              {
+                "kind": "OwnBaseInBattleArea"
+              }
+            ]
+          }
+        ]
       },
       "cardText": "If you have a base in the area of the battle, gain +2 health."
     },
@@ -2806,7 +3380,19 @@
         "matchingUnits": {
           "kind": "Any"
         },
-        "matchesSupportUnits": false
+        "matchesSupportUnits": false,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 0,
+            "healthBonus": 2,
+            "conditions": [
+              {
+                "kind": "OwnBaseInBattleArea"
+              }
+            ]
+          }
+        ]
       },
       "cardText": "If you have a base in the area of the battle, gain +2 health."
     },
@@ -2827,7 +3413,15 @@
             "protoss_dragoon"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 1,
+            "healthBonus": 0,
+            "conditions": []
+          }
+        ]
       },
       "cardText": "Gain +1 attack."
     },
@@ -2848,7 +3442,15 @@
             "protoss_dragoon"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 1,
+            "healthBonus": 0,
+            "conditions": []
+          }
+        ]
       },
       "cardText": "Gain +1 attack."
     },
@@ -2869,7 +3471,8 @@
             "protoss_arbiter"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": []
       },
       "cardText": "Both you and your opponent have a final attack value of 0 in this skirmish."
     },
@@ -2890,7 +3493,8 @@
             "protoss_arbiter"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": []
       },
       "cardText": "Both you and your opponent have a final attack value of 0 in this skirmish."
     },
@@ -2928,7 +3532,8 @@
           "units": [
             "zerg_ultralisk"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": ""
     },
@@ -2963,7 +3568,8 @@
             "zerg_defiler"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": []
       },
       "cardText": "All units in this skirmish except Firebats, Zerglings, Ultralisks and Zealots lose ground attack capability."
     },
@@ -2984,7 +3590,8 @@
             "zerg_defiler"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": []
       },
       "cardText": "All units in this skirmish except Firebats, Zerglings, Ultralisks and Zealots lose ground attack capability."
     },
@@ -3005,7 +3612,15 @@
             "zerg_queen"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 0,
+            "healthBonus": 1,
+            "conditions": []
+          }
+        ]
       },
       "cardText": "Detector Gain +1 health. Opposing units in this skirmish have their support values reduced to 0."
     },
@@ -3026,7 +3641,15 @@
             "zerg_queen"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 0,
+            "healthBonus": 1,
+            "conditions": []
+          }
+        ]
       },
       "cardText": "Detector Gain +1 health. Opposing units in this skirmish have their support values reduced to 0."
     },
@@ -3044,7 +3667,8 @@
           "zerg_zergling"
         ]
       },
-      "cardText": ""
+      "cardText": "",
+      "abilities": []
     },
     {
       "kind": "TechnologyCard",
@@ -3074,7 +3698,15 @@
         "matchingUnits": {
           "kind": "Any"
         },
-        "matchesSupportUnits": false
+        "matchesSupportUnits": false,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 0,
+            "healthBonus": 1,
+            "conditions": []
+          }
+        ]
       },
       "cardText": "Gain +1 health."
     },
@@ -3092,7 +3724,15 @@
         "matchingUnits": {
           "kind": "Any"
         },
-        "matchesSupportUnits": false
+        "matchesSupportUnits": false,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 0,
+            "healthBonus": 1,
+            "conditions": []
+          }
+        ]
       },
       "cardText": "Gain +1 health."
     },
@@ -3116,7 +3756,8 @@
           "units": [
             "zerg_guardian"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": ""
     },
@@ -3140,7 +3781,8 @@
           "units": [
             "zerg_guardian"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": ""
     },
@@ -3189,7 +3831,8 @@
             "zerg_defiler"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": []
       },
       "cardText": "Detector Ground/Flying Splash Damage This card's splash damage is triggered regardless of whether or not you destroy a unit in this skirmish."
     },
@@ -3210,7 +3853,8 @@
             "zerg_defiler"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": []
       },
       "cardText": "Detector Ground/Flying Splash Damage This card's splash damage is triggered regardless of whether or not you destroy a unit in this skirmish."
     },
@@ -3231,7 +3875,8 @@
             "zerg_queen"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": []
       },
       "cardText": "End of the Destroy Units step: Your opponent must choose and destroy one of his Marine, Firebat, Ghost, Vulture, Goliath, Siege Tank, Zealot, Dragoon, High Templar, or Zerg ground units in this skirmish."
     },
@@ -3249,7 +3894,8 @@
           "zerg_zergling"
         ]
       },
-      "cardText": ""
+      "cardText": "",
+      "abilities": []
     },
     {
       "kind": "TechnologyCard",
@@ -3268,7 +3914,8 @@
             "zerg_queen"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": []
       },
       "cardText": "End of the Destroy Units step: Your opponent must choose and destroy one of his Marine, Firebat, Ghost, Vulture, Goliath, Siege Tank, Zealot, Dragoon, High Templar, or Zerg ground units in this skirmish."
     },
@@ -3286,7 +3933,23 @@
         "matchingUnits": {
           "kind": "Any"
         },
-        "matchesSupportUnits": false
+        "matchesSupportUnits": false,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 2,
+            "healthBonus": 0,
+            "conditions": [
+              {
+                "kind": "OwnBaseInBattleArea"
+              },
+              {
+                "kind": "OpposingFrontLineType",
+                "type": "GROUND"
+              }
+            ]
+          }
+        ]
       },
       "cardText": "If you have a base in the area of the battle, gain +2 attack vs. a ground unit."
     },
@@ -3304,7 +3967,23 @@
         "matchingUnits": {
           "kind": "Any"
         },
-        "matchesSupportUnits": false
+        "matchesSupportUnits": false,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 2,
+            "healthBonus": 0,
+            "conditions": [
+              {
+                "kind": "OwnBaseInBattleArea"
+              },
+              {
+                "kind": "OpposingFrontLineType",
+                "type": "GROUND"
+              }
+            ]
+          }
+        ]
       },
       "cardText": "If you have a base in the area of the battle, gain +2 attack vs. a ground unit."
     },
@@ -3322,7 +4001,8 @@
           "zerg_zergling"
         ]
       },
-      "cardText": ""
+      "cardText": "",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -3338,7 +4018,8 @@
           "zerg_zergling"
         ]
       },
-      "cardText": ""
+      "cardText": "",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -3354,7 +4035,8 @@
           "zerg_zergling"
         ]
       },
-      "cardText": ""
+      "cardText": "",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -3371,7 +4053,8 @@
           "zerg_hydralisk"
         ]
       },
-      "cardText": ""
+      "cardText": "",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -3388,7 +4071,24 @@
           "zerg_hydralisk"
         ]
       },
-      "cardText": "If your front-line unit is a Hydralisk, gain +1 attack vs. a flying unit."
+      "cardText": "If your front-line unit is a Hydralisk, gain +1 attack vs. a flying unit.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "zerg_hydralisk"
+            },
+            {
+              "kind": "OpposingFrontLineType",
+              "type": "FLYING"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -3404,7 +4104,20 @@
           "zerg_hydralisk"
         ]
       },
-      "cardText": "Gain +1 attack vs. a flying unit."
+      "cardText": "Gain +1 attack vs. a flying unit.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OpposingFrontLineType",
+              "type": "FLYING"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -3421,7 +4134,20 @@
           "zerg_guardian"
         ]
       },
-      "cardText": "If your front-line unit is an Ultralisk, gain +1 health."
+      "cardText": "If your front-line unit is an Ultralisk, gain +1 health.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 0,
+          "healthBonus": 1,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "zerg_ultralisk"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -3437,7 +4163,8 @@
           "zerg_zergling"
         ]
       },
-      "cardText": ""
+      "cardText": "",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -3454,7 +4181,8 @@
           "zerg_guardian"
         ]
       },
-      "cardText": ""
+      "cardText": "",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -3471,7 +4199,20 @@
           "zerg_guardian"
         ]
       },
-      "cardText": "If your front-line unit is an Ultralisk, gain +1 health."
+      "cardText": "If your front-line unit is an Ultralisk, gain +1 health.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 0,
+          "healthBonus": 1,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "zerg_ultralisk"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -3487,7 +4228,8 @@
           "zerg_scourge"
         ]
       },
-      "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, destroy it. If this happens, and your opponent's front-line unit is flying, it is also destroyed. This does not trigger any Splash Damage abilities."
+      "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, destroy it. If this happens, and your opponent's front-line unit is flying, it is also destroyed. This does not trigger any Splash Damage abilities.",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -3503,7 +4245,8 @@
           "zerg_scourge"
         ]
       },
-      "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, destroy it. If this happens, and your opponent's front-line unit is flying, it is also destroyed. This does not trigger any Splash Damage abilities."
+      "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, destroy it. If this happens, and your opponent's front-line unit is flying, it is also destroyed. This does not trigger any Splash Damage abilities.",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -3519,7 +4262,8 @@
           "zerg_scourge"
         ]
       },
-      "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, destroy it. If this happens, and your opponent's front-line unit is flying, it is also destroyed. This does not trigger any Splash Damage abilities."
+      "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, destroy it. If this happens, and your opponent's front-line unit is flying, it is also destroyed. This does not trigger any Splash Damage abilities.",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -3536,7 +4280,8 @@
           "zerg_hydralisk"
         ]
       },
-      "cardText": ""
+      "cardText": "",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -3552,7 +4297,8 @@
           "zerg_mutalisk"
         ]
       },
-      "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit."
+      "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit.",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -3568,7 +4314,8 @@
           "zerg_mutalisk"
         ]
       },
-      "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit."
+      "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit.",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -3584,7 +4331,8 @@
           "zerg_mutalisk"
         ]
       },
-      "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit."
+      "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit.",
+      "abilities": []
     },
     {
       "kind": "Reinforcement",
@@ -3594,7 +4342,19 @@
         "kind": "Any"
       },
       "matchesSupportUnits": false,
-      "cardText": "Gain +1 attack if you have at least one supporting unit in this skirmish."
+      "cardText": "Gain +1 attack if you have at least one supporting unit in this skirmish.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OwnSupportingUnitPresent"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -3611,7 +4371,8 @@
           "zerg_hydralisk"
         ]
       },
-      "cardText": ""
+      "cardText": "",
+      "abilities": []
     },
     {
       "kind": "Reinforcement",
@@ -3621,7 +4382,19 @@
         "kind": "Any"
       },
       "matchesSupportUnits": false,
-      "cardText": "Gain +1 attack if you have at least one supporting unit in this skirmish."
+      "cardText": "Gain +1 attack if you have at least one supporting unit in this skirmish.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OwnSupportingUnitPresent"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "TechnologyCard",
@@ -3645,7 +4418,8 @@
             "zerg_hydralisk",
             "zerg_defiler"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": "All of your Zergling, Hydralisk, and Defiler units in this skirmish gain Cloaking."
     },
@@ -3671,7 +4445,8 @@
             "zerg_hydralisk",
             "zerg_defiler"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": "All of your Zergling, Hydralisk, and Defiler units in this skirmish gain Cloaking."
     },
@@ -3695,7 +4470,8 @@
           "units": [
             "zerg_ultralisk"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": ""
     },
@@ -3719,7 +4495,8 @@
           "units": [
             "zerg_ultralisk"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": ""
     },
@@ -3754,7 +4531,8 @@
             "zerg_defiler"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": []
       },
       "cardText": "All units in this skirmish except Firebats, Zerglings, Ultralisks and Zealots lose ground attack capability."
     },
@@ -3775,7 +4553,8 @@
             "zerg_defiler"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": []
       },
       "cardText": "All units in this skirmish except Firebats, Zerglings, Ultralisks and Zealots lose ground attack capability."
     },
@@ -3796,7 +4575,15 @@
             "zerg_queen"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 0,
+            "healthBonus": 1,
+            "conditions": []
+          }
+        ]
       },
       "cardText": "Detector Gain +1 health. Opposing units in this skirmish have their support values reduced to 0."
     },
@@ -3817,7 +4604,15 @@
             "zerg_queen"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 0,
+            "healthBonus": 1,
+            "conditions": []
+          }
+        ]
       },
       "cardText": "Detector Gain +1 health. Opposing units in this skirmish have their support values reduced to 0."
     },
@@ -3836,7 +4631,24 @@
           "zerg_hydralisk"
         ]
       },
-      "cardText": "If your front-line unit is a Hydralisk, gain +1 attack vs. a flying unit."
+      "cardText": "If your front-line unit is a Hydralisk, gain +1 attack vs. a flying unit.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "zerg_hydralisk"
+            },
+            {
+              "kind": "OpposingFrontLineType",
+              "type": "FLYING"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "TechnologyCard",
@@ -3866,7 +4678,15 @@
         "matchingUnits": {
           "kind": "Any"
         },
-        "matchesSupportUnits": false
+        "matchesSupportUnits": false,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 0,
+            "healthBonus": 1,
+            "conditions": []
+          }
+        ]
       },
       "cardText": "Gain +1 health."
     },
@@ -3884,7 +4704,15 @@
         "matchingUnits": {
           "kind": "Any"
         },
-        "matchesSupportUnits": false
+        "matchesSupportUnits": false,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 0,
+            "healthBonus": 1,
+            "conditions": []
+          }
+        ]
       },
       "cardText": "Gain +1 health."
     },
@@ -3908,7 +4736,8 @@
           "units": [
             "zerg_guardian"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": ""
     },
@@ -3932,7 +4761,8 @@
           "units": [
             "zerg_guardian"
           ]
-        }
+        },
+        "abilities": []
       },
       "cardText": ""
     },
@@ -3981,7 +4811,8 @@
             "zerg_defiler"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": []
       },
       "cardText": "Detector Ground/Flying Splash Damage This card's splash damage is triggered regardless of whether or not you destroy a unit in this skirmish."
     },
@@ -4002,7 +4833,8 @@
             "zerg_defiler"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": []
       },
       "cardText": "Detector Ground/Flying Splash Damage This card's splash damage is triggered regardless of whether or not you destroy a unit in this skirmish."
     },
@@ -4023,7 +4855,8 @@
             "zerg_queen"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": []
       },
       "cardText": "End of the Destroy Units step: Your opponent must choose and destroy one of his Marine, Firebat, Ghost, Vulture, Goliath, Siege Tank, Zealot, Dragoon, High Templar, or Zerg ground units in this skirmish."
     },
@@ -4041,7 +4874,20 @@
           "zerg_hydralisk"
         ]
       },
-      "cardText": "Gain +1 attack vs. a flying unit."
+      "cardText": "Gain +1 attack vs. a flying unit.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OpposingFrontLineType",
+              "type": "FLYING"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "TechnologyCard",
@@ -4060,7 +4906,8 @@
             "zerg_queen"
           ]
         },
-        "matchesSupportUnits": true
+        "matchesSupportUnits": true,
+        "abilities": []
       },
       "cardText": "End of the Destroy Units step: Your opponent must choose and destroy one of his Marine, Firebat, Ghost, Vulture, Goliath, Siege Tank, Zealot, Dragoon, High Templar, or Zerg ground units in this skirmish."
     },
@@ -4078,7 +4925,23 @@
         "matchingUnits": {
           "kind": "Any"
         },
-        "matchesSupportUnits": false
+        "matchesSupportUnits": false,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 2,
+            "healthBonus": 0,
+            "conditions": [
+              {
+                "kind": "OwnBaseInBattleArea"
+              },
+              {
+                "kind": "OpposingFrontLineType",
+                "type": "GROUND"
+              }
+            ]
+          }
+        ]
       },
       "cardText": "If you have a base in the area of the battle, gain +2 attack vs. a ground unit."
     },
@@ -4096,7 +4959,23 @@
         "matchingUnits": {
           "kind": "Any"
         },
-        "matchesSupportUnits": false
+        "matchesSupportUnits": false,
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 2,
+            "healthBonus": 0,
+            "conditions": [
+              {
+                "kind": "OwnBaseInBattleArea"
+              },
+              {
+                "kind": "OpposingFrontLineType",
+                "type": "GROUND"
+              }
+            ]
+          }
+        ]
       },
       "cardText": "If you have a base in the area of the battle, gain +2 attack vs. a ground unit."
     },
@@ -4116,7 +4995,8 @@
           "terran_firebat"
         ]
       },
-      "cardText": ""
+      "cardText": "",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -4133,7 +5013,20 @@
           "terran_ghost"
         ]
       },
-      "cardText": "Gain +1 attack vs. a flying unit."
+      "cardText": "Gain +1 attack vs. a flying unit.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OpposingFrontLineType",
+              "type": "FLYING"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -4150,7 +5043,20 @@
           "terran_ghost"
         ]
       },
-      "cardText": "Gain +1 attack vs. a flying unit."
+      "cardText": "Gain +1 attack vs. a flying unit.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OpposingFrontLineType",
+              "type": "FLYING"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -4167,7 +5073,8 @@
           "terran_marine"
         ]
       },
-      "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit."
+      "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit.",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -4184,7 +5091,8 @@
           "terran_marine"
         ]
       },
-      "cardText": ""
+      "cardText": "",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -4201,7 +5109,8 @@
           "terran_firebat"
         ]
       },
-      "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit."
+      "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit.",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -4218,7 +5127,8 @@
           "terran_firebat"
         ]
       },
-      "cardText": ""
+      "cardText": "",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -4235,7 +5145,20 @@
           "zerg_guardian"
         ]
       },
-      "cardText": "If your front-line unit is an Ultralisk, gain +1 health."
+      "cardText": "If your front-line unit is an Ultralisk, gain +1 health.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 0,
+          "healthBonus": 1,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "zerg_ultralisk"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -4252,7 +5175,8 @@
           "terran_ghost"
         ]
       },
-      "cardText": ""
+      "cardText": "",
+      "abilities": []
     },
     {
       "kind": "Standard",
@@ -4269,7 +5193,24 @@
           "terran_wraith"
         ]
       },
-      "cardText": "If your front-line unit is a Goliath, gain +2 attack vs. a flying unit."
+      "cardText": "If your front-line unit is a Goliath, gain +2 attack vs. a flying unit.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 2,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "terran_goliath"
+            },
+            {
+              "kind": "OpposingFrontLineType",
+              "type": "FLYING"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -4286,7 +5227,20 @@
           "terran_wraith"
         ]
       },
-      "cardText": "Gain +1 attack vs. a flying unit."
+      "cardText": "Gain +1 attack vs. a flying unit.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OpposingFrontLineType",
+              "type": "FLYING"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -4303,7 +5257,20 @@
           "terran_wraith"
         ]
       },
-      "cardText": "If your front-line unit is a Battlecruiser, gain +1 health."
+      "cardText": "If your front-line unit is a Battlecruiser, gain +1 health.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 0,
+          "healthBonus": 1,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "terran_battlecruiser"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -4320,7 +5287,20 @@
           "terran_wraith"
         ]
       },
-      "cardText": "If your front-line unit is a Battlecruiser, gain +1 health and +1 attack."
+      "cardText": "If your front-line unit is a Battlecruiser, gain +1 health and +1 attack.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 1,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "terran_battlecruiser"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -4337,7 +5317,20 @@
           "terran_siege_tank"
         ]
       },
-      "cardText": "If your front-line unit is a Battlecruiser, gain +1 attack."
+      "cardText": "If your front-line unit is a Battlecruiser, gain +1 attack.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "terran_battlecruiser"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -4354,7 +5347,20 @@
           "terran_siege_tank"
         ]
       },
-      "cardText": "If your front-line unit is a Battlecruiser, gain +1 attack."
+      "cardText": "If your front-line unit is a Battlecruiser, gain +1 attack.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "terran_battlecruiser"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -4372,7 +5378,24 @@
           "terran_siege_tank"
         ]
       },
-      "cardText": "If your front-line unit is a Goliath, gain +1 attack vs. a flying unit."
+      "cardText": "If your front-line unit is a Goliath, gain +1 attack vs. a flying unit.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "terran_goliath"
+            },
+            {
+              "kind": "OpposingFrontLineType",
+              "type": "FLYING"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -4389,7 +5412,20 @@
           "terran_siege_tank"
         ]
       },
-      "cardText": "If your front-line unit is a Siege Tank, gain +1 attack."
+      "cardText": "If your front-line unit is a Siege Tank, gain +1 attack.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "terran_siege_tank"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "Reinforcement",
@@ -4407,7 +5443,15 @@
         ]
       },
       "matchesSupportUnits": false,
-      "cardText": "Gain +1 health and, if able, move one worker from your Worker Pool to your Unavailable Pool."
+      "cardText": "Gain +1 health and, if able, move one worker from your Worker Pool to your Unavailable Pool.",
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 0,
+          "healthBonus": 1,
+          "conditions": []
+        }
+      ]
     }
   ],
   "units": [
