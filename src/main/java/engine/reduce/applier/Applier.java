@@ -107,6 +107,13 @@ public final class Applier {
             case Event.SkirmishTargetChoiceAwaited awaited ->
                     BattleApplier.applySkirmishTargetChoiceAwaited(state, awaited);
             case Event.SkirmishResolved resolved -> BattleApplier.applySkirmishResolved(state, resolved);
+            case Event.CombatCardCanceled canceled -> BattleApplier.applyCombatCardCanceled(state, canceled);
+            case Event.CancelReplacementAwaited awaited ->
+                    BattleApplier.applyCancelReplacementAwaited(state, awaited);
+            case Event.CancelReplacementFulfilled fulfilled ->
+                    BattleApplier.applyCancelReplacementFulfilled(state, fulfilled);
+            case Event.EndOfDestroyUnitsCasualtyAwaited awaited ->
+                    BattleApplier.applyEndOfDestroyUnitsCasualtyAwaited(state, awaited);
             case Event.UnitDestroyed destroyed -> applyUnitDestroyed(state, destroyed);
             case Event.BaseDestroyed destroyed -> applyBaseDestroyed(state, destroyed);
             case Event.TransportDestroyed destroyed -> applyTransportDestroyed(state, destroyed);

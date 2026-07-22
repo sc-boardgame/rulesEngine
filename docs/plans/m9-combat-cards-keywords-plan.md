@@ -462,6 +462,116 @@ taken early while the API is still malleable.
 
 **Exit:** ordering is deterministic and rule-cited at every point two abilities could contend.
 
+**As implemented.** Two new `Ability` variants beyond `Cancel`: `Ability.Scourge()` (no fields —
+every printed copy is identical) and `Ability.SpawnBroodling(UnitIconSet eligibleTargets)`, both
+classified by `HookRegistry.pointOf` to `HookPoint.END_OF_DESTROY_UNITS`; `Ability.Cancel(CombatCardSlot
+target)` reuses `engine.state.CombatCardSlot` rather than a duplicate catalog-local enum (the same
+kind of `engine.state` ID-type reference `CardDef`'s own `CardId` key already makes). `ValuePipeline`
+gained a public `activeAbilities` (extracted from `compute`'s own private logic) so `BattleDecider`
+can look up a side's currently-active end-of-Destroy-Units abilities without duplicating `BTL-BG-180`'s
+icon-match gate.
+
+**Cancel (`KEY-BG-050`/`060`).** `BattleDecider.resolveCancels` evaluates strictly attacker-then-
+defender against the skirmish's own placement as submitted, attacker's result checked first and
+felt immediately by the defender's own evaluation (a Cancel-bearing card the attacker's own Cancel
+just canceled never itself resolves) — proven directly by
+`attackersCancelResolvesBeforeDefendersOwnAndCanPreemptIt`. A card carrying Cancel is gated by the
+same eligibility every other ability of its kind already has: `BTL-BG-180`'s icon match if it's the
+standard card, `BTL-BG-090`/`100` reinforcement eligibility otherwise — Hallucination/EMP Shockwave
+both carry it on their reinforcement, so both go through the latter gate, proven directly rather than
+assumed. Canceling `CombatCardSlot.REINFORCEMENT` (EMP Shockwave) is a same-call, no-pause fold: the
+card is discarded immediately (`Event.CombatCardCanceled`) and simply absent from the value
+computation that follows in the same `decide` call. Canceling `CombatCardSlot.STANDARD` (Hallucination)
+is not: `CBT-BG-120`'s "exactly one standard card" is mandatory, so the affected side owes a genuine
+replacement — a new stored cursor, `Frame.BattleFrame.pendingCancelReplacement`
+(`Frame.PendingCancelReplacement(skirmishIndex, awaitingReplacement: PSet<BattleSide>)`, a `PSet`
+because a mirrored double-Hallucination exchange can cancel *both* sides' standard cards in the same
+skirmish at once), mirroring `pendingResolution`'s own "genuine stored cursor" precedent exactly.
+
+**The replacement itself reuses `Command.PlaceStandardCard`/`PlaceCombatCardFromDeck` rather than
+new commands** — Hallucination's own printed text ("a new one, from his choice of his hand or the
+top of his deck") is exactly those two mechanisms, just legal outside their ordinary `BattleStep.
+PLACE_COMBAT_CARDS` context. A new `BattleDecider.currentCardPlacementContext` (a `PlacementContext`
+sealed result, mirroring `AwaitedStepCheck`) tries the ordinary Step 6 context first, then a
+`BattleStep.RESOLVE_SKIRMISHES`-plus-matching-`pendingCancelReplacement` context; `LegalCommandGenerator`
+gained the same dual try (`openCancelReplacementFor`, `addLegalStandardCardPlacements`/
+`addLegalPlaceCombatCardFromDeck` factored out for both). Once every awaiting side has replaced
+(`Event.CancelReplacementFulfilled` narrows `awaitingReplacement`, clearing it once empty), Step 7
+resolution of that skirmish continues in the very same `decide` call
+(`BattleDecider.fulfillCancelReplacement` → `continueSkirmishResolution`, a new shared tail both
+`decideResolveSkirmish`'s straight-through path and the replacement-fulfilled path call).
+
+**A real, load-bearing bug fix `KEY-BG-050` exposed:** `BattleQuery.isSkirmishResolved` had checked
+only the *attacker's* own standard slot for emptiness (`BTL-BG-230`'s "both sides always resolved
+together" made that equivalent to checking either side, pre-M9.3). Once Cancel can empty exactly one
+side's own slot mid-resolution, that single-sided check would misread a paused, defender-owed
+skirmish as already resolved. Fixed to take the frame and skirmish index directly and check `frame`'s
+own `pendingCancelReplacement`/`pendingEndOfDestroyUnitsChoice` first (never misread a genuinely
+paused skirmish, including the both-sides-canceled-at-once case a bare "both slots empty" check would
+still get wrong), falling back to "both sides' standard slots empty" otherwise. `BattleApplier.
+updateCardPlacement` — reused by the replacement fold, now firing mid-Step-7 for the first time —
+was also fixed to preserve every pending cursor via the full field-listing constructor rather than
+the short, field-defaulting one every other M8.3/M8.4-vintage caller in that class still uses (safe
+for those only because none of the four pending fields is ever set at the steps they fire in).
+
+**Timing and ordering (`BTL-BG-210`/`220`), Scourge and Spawn Broodling.** `BattleDecider.
+resolveEndOfDestroyUnitsThenFinalize` runs once Step 7 sub-step (c)'s ordinary `GVF-BG-*` destruction
+is fully known (called from both `continueSkirmishResolution`'s no-target-choice-needed path and
+`decideChooseSkirmishTarget`'s own last-choice-resolved tail), processing attacker's then defender's
+own active end-of-Destroy-Units abilities in that fixed order (`BTL-BG-220`, no more specific rule
+governing this pair than the general one — unlike Cancel's own `KEY-BG-060` instance of the same
+principle). Scourge (a card-text-fixed, no-field `Ability`) is deterministic: if its own front-line
+survived combat, it self-destructs, and if the opposing front-line is flying, destroys that too,
+checked against a `destroyed` accumulator that unions this call's own not-yet-applied destructions
+with `!state.units().containsKey(unit)` for anything already folded from an earlier call. Spawn
+Broodling is not deterministic — it names a real player choice — so it pauses the skirmish
+(`Event.EndOfDestroyUnitsCasualtyAwaited`, a new `Frame.PendingEndOfDestroyUnitsChoice(skirmishIndex,
+abilityOwner)` cursor mirroring `pendingResolution`'s own shape) for a new `Command.
+ChooseEndOfDestroyUnitsCasualty`, whose own `decide` branch destroys the chosen unit and — since
+`BTL-BG-220`'s ordering means an attacker-owned trigger is always the one that paused — either
+continues into the defender's own abilities (`resolveEndOfDestroyUnitsThenFinalize` again, `startSide
+= DEFENDER`) or finalizes directly (a defender-owned trigger has nothing left to hand off to).
+`Command.ResolveSkirmish` also gained two new pre-checks (mirroring its existing `pendingResolution`
+guard) refusing to open a second skirmish while any one of the three Step-7 pending cursors is
+outstanding on another — proven directly by
+`resolveSkirmishRefusesWhileAnotherSkirmishOwesA{CancelReplacement,EndOfDestroyUnitsChoice}`. A
+same-side, multiple-simultaneous-end-of-Destroy-Units-abilities case (`BTL-BG-220`'s own "a player
+with multiple simultaneous abilities chooses their order" clause) is deliberately left unhandled:
+processed in a fixed standard-then-reinforcement order instead of offering a choice, since no card
+combination in the shipped base-game data can actually reach it (Scourge's own matching unit and
+Spawn Broodling's own matching unit never coincide as one side's front line at once) — a documented
+scope narrowing, not a silent gap.
+
+**Card authoring.** Hallucination and EMP Shockwave (both Protoss/Terran Technology reinforcements)
+got their real `Ability.Cancel` (`STANDARD`/`REINFORCEMENT` respectively); the three Zerg Scourge
+standard combat cards got `Ability.Scourge()`; Spawn Broodling (Zerg Technology reinforcement) got
+`Ability.SpawnBroodling` with its full printed eligible-unit list resolved against this catalog's own
+`UnitDef.type()` data (`Zerg ground units` = Zergling/Hydralisk/Ultralisk/Defiler — Queen and Scourge
+are both printed `UnitType.FLYING` here). EMP Shockwave's own "gain +3 attack vs. an Archon unit or
++1 attack vs. any other Protoss unit" clause needs a `GainCondition` this milestone's vocabulary
+doesn't have (a specific-opposing-unit-or-race gate, distinct from `KEY-BG-070`'s ground/flying
+"vs."); only its `Cancel` portion is authored, mirroring M9.2's own "author what the vocabulary
+covers, leave the rest for later" treatment. Nuke is left **fully** unauthored: its own end-of-
+Destroy-Units trigger condition is Scourge's own ("front-line not destroyed"), but its consequence
+reaches into Step 8's own casualty resolution (M9.7's own bullet names "Nuke's extra casualties"
+explicitly) and its "return to your Technology deck after use" clause needs Finding 3's still-unbuilt
+state shape (M9.5) — a card genuinely split across three sub-milestones by design, not a guess. The
+`END_OF_DESTROY_UNITS` hook point is still evidenced by two real consumers (Scourge, Spawn Broodling)
+even so, satisfying the hook catalogue's own "named by at least two real card designs" bar.
+
+**Testing/serialization mechanics that needed a fixture of their own:** Hallucination/EMP
+Shockwave/Spawn Broodling are Technology cards — `catalog.cards()` resolves their real ids to
+`CardDef.TechnologyCard`, never `CombatCard`, since `RCH-BG-060` purchase (M10) is what would ever
+put one in a player's actual Combat deck. Per this plan doc's own "fully testable here from a
+fixture that seeds one into a Combat deck" claim, tests inject plain `CombatCard.Reinforcement` test
+doubles carrying the same `Ability` data under a fresh `CardId`, into a copy of the real catalog
+(`BattleDeciderTest.withExtraCards`) — the same technique `ValuePipelineTest` already used at M9.2
+for Bunker/Shield Battery/Sunken Colony, just made reusable and applied at the `Command.
+ResolveSkirmish` integration level this time. `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped to 18
+(new `Ability` variants; the golden file was regenerated). `./gradlew verify` is clean: 693 tests (up
+from 667); rule coverage is 189 implemented/tested (up from 185 — `KEY-BG-050`/`060`, `BTL-BG-210`/
+`220`).
+
 ### M9.4 — Cloaking, Detector, and the capability/support modifiers
 
 **Goal:** the abilities that change what units *are*, not what values they have.

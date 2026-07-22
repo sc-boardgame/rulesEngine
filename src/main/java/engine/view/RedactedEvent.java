@@ -489,4 +489,24 @@ public sealed interface RedactedEvent {
     /** {@code BTL-BG-130}/{@code BTL-BG-230} (M8.5, Step 7 sub-step c): a skirmish's resolution finishing is public. */
     record SkirmishResolved(int skirmishIndex) implements RedactedEvent {
     }
+
+    /**
+     * {@code KEY-BG-050}/{@code KEY-BG-060} (M9.3): a canceled card's identity is public — {@code
+     * BTL-BG-150}'s reveal already made every card in the skirmish visible before Cancel resolves.
+     */
+    record CombatCardCanceled(int skirmishIndex, BattleSide side, CombatCardSlot slot, CardId card)
+            implements RedactedEvent {
+    }
+
+    /** {@code KEY-BG-050} (M9.3): which side(s) still owe a Cancel replacement standard card is public. */
+    record CancelReplacementAwaited(int skirmishIndex, PSet<BattleSide> awaiting) implements RedactedEvent {
+    }
+
+    /** {@code KEY-BG-050} (M9.3): a side's own Cancel replacement being fulfilled is public. */
+    record CancelReplacementFulfilled(int skirmishIndex, BattleSide side) implements RedactedEvent {
+    }
+
+    /** {@code BTL-BG-210} (M9.3): whose end-of-Destroy-Units-step ability triggered a forced casualty is public. */
+    record EndOfDestroyUnitsCasualtyAwaited(int skirmishIndex, BattleSide abilityOwner) implements RedactedEvent {
+    }
 }

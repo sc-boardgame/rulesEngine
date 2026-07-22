@@ -14,6 +14,7 @@ import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.UnaryOperator;
+import org.pcollections.PSet;
 import org.pcollections.PVector;
 
 /**
@@ -311,7 +312,13 @@ final class BattleApplier {
     /**
      * Shared fold for every M8.4 card-placement event: applies {@code transform} to {@code side}'s
      * own {@code Skirmish.CardPlacement} in the skirmish at {@code skirmishIndex}, leaving the
-     * other side's placement, the front-line pairing, and the supporting units untouched.
+     * other side's placement, the front-line pairing, and the supporting units untouched. Preserves
+     * every pending cursor verbatim (M9.3) rather than the short, field-defaulting {@code
+     * Frame.BattleFrame} constructor other M8.3-vintage folds in this class still use: unlike those,
+     * {@code StandardCardPlaced}/{@code CombatCardPlacedFromDeck} now also fire mid-{@code
+     * BattleStep.RESOLVE_SKIRMISHES} (a {@code RuleId.KEY_BG_050} Cancel replacement), exactly when
+     * {@code pendingCancelReplacement} is genuinely non-empty — silently defaulting it away here
+     * would erase the very cursor {@code Event.CancelReplacementFulfilled} still needs to narrow.
      */
     private static GameState updateCardPlacement(
             GameState state, BattleSide side, int skirmishIndex, UnaryOperator<Skirmish.CardPlacement> transform) {
@@ -327,8 +334,83 @@ final class BattleApplier {
                             skirmish.attackerCards(), updated);
             return new Frame.BattleFrame(
                     frame.step(), frame.awaiting(), frame.order(), frame.planet(), frame.areaIndex(),
-                    frame.attacker(), frame.defender(), frame.skirmishes().with(skirmishIndex, updatedSkirmish));
+                    frame.attacker(), frame.defender(), frame.skirmishes().with(skirmishIndex, updatedSkirmish),
+                    frame.pendingResolution(), frame.pendingRetreat(), frame.pendingCancelReplacement(),
+                    frame.pendingEndOfDestroyUnitsChoice());
         });
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_050} (M9.3, Step 7 sub-step a): clears {@code event.slot()} of {@code
+     * event.side()}'s own card placement in the skirmish at {@code event.skirmishIndex()} — mirrors
+     * {@link #applyCombatCardUnplaced}'s own clearing fold — and moves {@code event.card()} directly
+     * into {@code event.side()}'s owner's discard pile (KEY-BG-050: a canceled card is discarded
+     * immediately, not left for {@link #applySkirmishResolved}'s own end-of-skirmish sweep, since a
+     * canceled standard slot must already read empty while its replacement is still pending).
+     */
+    static GameState applyCombatCardCanceled(GameState state, Event.CombatCardCanceled event) {
+        Frame.BattleFrame frame = (Frame.BattleFrame) state.flow().stack().get(0);
+        PlayerId owner = event.side() == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        GameState withSlotCleared = updateCardPlacement(state, event.side(), event.skirmishIndex(), placement ->
+                switch (event.slot()) {
+                    case STANDARD -> new Skirmish.CardPlacement(Optional.empty(), placement.reinforcement(), false);
+                    case REINFORCEMENT ->
+                            new Skirmish.CardPlacement(placement.standard(), Optional.empty(), placement.standardFromDeck());
+                });
+        Player player = withSlotCleared.players().get(owner);
+        Player updated = Applier.withHandAndDiscardPile(player, player.hand(), player.discardPile().plus(event.card()));
+        return Applier.withPlayers(withSlotCleared, withSlotCleared.players().plus(owner, updated));
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_050} (M9.3, Step 7 sub-step a): installs {@code
+     * Frame.PendingCancelReplacement(event.skirmishIndex(), event.awaiting())} as the open {@code
+     * Frame.BattleFrame.pendingCancelReplacement} — {@code decide} already computed which side(s)
+     * owe a replacement standard card.
+     */
+    static GameState applyCancelReplacementAwaited(GameState state, Event.CancelReplacementAwaited event) {
+        return replaceBattleFrame(state, frame -> new Frame.BattleFrame(
+                frame.step(), frame.awaiting(), frame.order(), frame.planet(), frame.areaIndex(), frame.attacker(),
+                frame.defender(), frame.skirmishes(), frame.pendingResolution(), frame.pendingRetreat(),
+                Optional.of(new Frame.PendingCancelReplacement(event.skirmishIndex(), event.awaiting())),
+                frame.pendingEndOfDestroyUnitsChoice()));
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_050} (M9.3, Step 7 sub-step a): narrows the open {@code
+     * Frame.BattleFrame.pendingCancelReplacement}'s own {@code awaitingReplacement} by {@code
+     * event.side()} — {@code decide} already confirmed the match before emitting this alongside
+     * {@code Event.StandardCardPlaced}/{@code CombatCardPlacedFromDeck}; clears the cursor back to
+     * empty once nobody is left owing a replacement.
+     */
+    static GameState applyCancelReplacementFulfilled(GameState state, Event.CancelReplacementFulfilled event) {
+        return replaceBattleFrame(state, frame -> {
+            Frame.PendingCancelReplacement pending = frame.pendingCancelReplacement().orElseThrow();
+            PSet<BattleSide> remaining = pending.awaitingReplacement().minus(event.side());
+            Optional<Frame.PendingCancelReplacement> next = remaining.isEmpty()
+                    ? Optional.empty() : Optional.of(new Frame.PendingCancelReplacement(pending.skirmishIndex(), remaining));
+            return new Frame.BattleFrame(
+                    frame.step(), frame.awaiting(), frame.order(), frame.planet(), frame.areaIndex(), frame.attacker(),
+                    frame.defender(), frame.skirmishes(), frame.pendingResolution(), frame.pendingRetreat(), next,
+                    frame.pendingEndOfDestroyUnitsChoice());
+        });
+    }
+
+    /**
+     * {@code BTL-BG-210} (M9.3, Step 7's end-of-Destroy-Units timing): installs {@code
+     * Frame.PendingEndOfDestroyUnitsChoice(event.skirmishIndex(), event.abilityOwner())} as the open
+     * {@code Frame.BattleFrame.pendingEndOfDestroyUnitsChoice} — {@code decide} already computed
+     * whose ability triggered the forced casualty. An unconditional install (mirrors {@link
+     * #applySkirmishTargetChoiceAwaited}): a fresh trigger for the opposing side simply overwrites
+     * whatever this cursor held a moment before, which is always empty by the time a second trigger
+     * can fire (M9.3's own sequential attacker-then-defender resolution).
+     */
+    static GameState applyEndOfDestroyUnitsCasualtyAwaited(GameState state, Event.EndOfDestroyUnitsCasualtyAwaited event) {
+        return replaceBattleFrame(state, frame -> new Frame.BattleFrame(
+                frame.step(), frame.awaiting(), frame.order(), frame.planet(), frame.areaIndex(), frame.attacker(),
+                frame.defender(), frame.skirmishes(), frame.pendingResolution(), frame.pendingRetreat(),
+                frame.pendingCancelReplacement(),
+                Optional.of(new Frame.PendingEndOfDestroyUnitsChoice(event.skirmishIndex(), event.abilityOwner()))));
     }
 
     /** Removes {@code card} from {@code owner}'s hand — the shared tail every hand-placed M8.4 card event needs. */

@@ -141,17 +141,32 @@ public final class BattleQuery {
     }
 
     /**
-     * {@code BTL-BG-130}/{@code RuleId.BTL_BG_230} (M8.5, Step 7): whether {@code skirmish} has
-     * already been fully resolved — derived from its own now-emptied {@code
-     * Skirmish.CardPlacement.standard} rather than a second stored flag ({@code
-     * Event.SkirmishResolved} clears both sides' card placement back to empty once a skirmish's
-     * destruction and discard finalize). Every skirmish still open in Step 7 is guaranteed to hold
-     * a standard card on both sides — {@code BattleStep.PLACE_COMBAT_CARDS} never closes into Step
-     * 7 otherwise ({@code CBT-BG-120}) — so an empty standard slot unambiguously means "already
-     * resolved", never "not yet placed".
+     * {@code BTL-BG-130}/{@code RuleId.BTL_BG_230} (M8.5, Step 7): whether the skirmish at {@code
+     * skirmishIndex} has already been fully resolved — primarily derived from its own now-emptied
+     * {@code Skirmish.CardPlacement.standard} (both sides, M9.3: {@code Event.SkirmishResolved}
+     * always clears both together) rather than a second stored flag. Every skirmish still open in
+     * Step 7 is guaranteed to hold a standard card on both sides when it first opens ({@code
+     * BattleStep.PLACE_COMBAT_CARDS} never closes into Step 7 otherwise, {@code CBT-BG-120}), so an
+     * empty standard slot unambiguously means "already resolved" — <em>except</em> for the one
+     * genuine mid-resolution gap {@code RuleId.KEY_BG_050} Cancel opens: a canceled standard card
+     * empties its slot before a replacement is placed, and if a same-skirmish Hallucination-style
+     * exchange cancels <em>both</em> sides' standard cards at once, "both slots empty" alone would
+     * misread that still-paused skirmish as resolved. {@code frame}'s own {@code
+     * pendingCancelReplacement}/{@code pendingEndOfDestroyUnitsChoice}, when either still targets
+     * {@code skirmishIndex}, are checked first and take priority — the same "ask the genuine stored
+     * cursor, not a derived proxy, whenever one exists" reasoning those fields' own Javadoc gives.
      */
-    public static boolean isSkirmishResolved(Skirmish skirmish) {
-        return skirmish.attackerCards().standard().isEmpty();
+    public static boolean isSkirmishResolved(Frame.BattleFrame frame, int skirmishIndex) {
+        if (frame.pendingCancelReplacement().isPresent()
+                && frame.pendingCancelReplacement().get().skirmishIndex() == skirmishIndex) {
+            return false;
+        }
+        if (frame.pendingEndOfDestroyUnitsChoice().isPresent()
+                && frame.pendingEndOfDestroyUnitsChoice().get().skirmishIndex() == skirmishIndex) {
+            return false;
+        }
+        Skirmish skirmish = frame.skirmishes().get(skirmishIndex);
+        return skirmish.attackerCards().standard().isEmpty() && skirmish.defenderCards().standard().isEmpty();
     }
 
     /**
@@ -161,7 +176,7 @@ public final class BattleQuery {
     public static List<Integer> unresolvedSkirmishIndices(Frame.BattleFrame frame) {
         List<Integer> unresolved = new ArrayList<>();
         for (int i = 0; i < frame.skirmishes().size(); i++) {
-            if (!isSkirmishResolved(frame.skirmishes().get(i))) {
+            if (!isSkirmishResolved(frame, i)) {
                 unresolved.add(i);
             }
         }

@@ -201,6 +201,75 @@ class GameStateSerializationTest {
         assertTrue(restoredSkirmish.defenderCards().standardFromDeck());
     }
 
+    /** {@code Frame.BattleFrame.pendingCancelReplacement} (M9.3, {@code RuleId.KEY_BG_050}): a present cursor round-trips too. */
+    @Test
+    void battleFrameWithAPendingCancelReplacementRoundTripsThroughSerialization() {
+        UnitId attackerUnit = new UnitId(new UnitDefId("zerg_zergling"), 0);
+        UnitId defenderUnit = new UnitId(new UnitDefId("terran_marine"), 0);
+        PlayerId attacker = new PlayerId("attacker");
+        PlayerId defender = new PlayerId("defender");
+        OrderId order = new OrderId(attacker, OrderType.MOBILIZE, false, 0);
+        CardId standardCard = new CardId(301);
+        Skirmish skirmish = new Skirmish(
+                attackerUnit, defenderUnit, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(java.util.Optional.of(standardCard), java.util.Optional.empty(), false),
+                Skirmish.CardPlacement.empty());
+        GameState original = new GameStateBuilder()
+                .firstPlayer(attacker)
+                .turnOrder(attacker, defender)
+                .planet(new PlanetId("abaddon"), 2)
+                .stack(new Frame.BattleFrame(
+                        BattleStep.RESOLVE_SKIRMISHES, java.util.Optional.empty(), order, new PlanetId("abaddon"), 0,
+                        attacker, defender, TreePVector.singleton(skirmish), java.util.Optional.empty(),
+                        java.util.Optional.empty(),
+                        java.util.Optional.of(new Frame.PendingCancelReplacement(
+                                0, HashTreePSet.singleton(BattleSide.DEFENDER))),
+                        java.util.Optional.empty()))
+                .build();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        Frame.BattleFrame frame = (Frame.BattleFrame) restored.flow().stack().get(0);
+        assertEquals(
+                java.util.Optional.of(new Frame.PendingCancelReplacement(0, HashTreePSet.singleton(BattleSide.DEFENDER))),
+                frame.pendingCancelReplacement());
+    }
+
+    /** {@code Frame.BattleFrame.pendingEndOfDestroyUnitsChoice} (M9.3, {@code BTL-BG-210}): a present cursor round-trips too. */
+    @Test
+    void battleFrameWithAPendingEndOfDestroyUnitsChoiceRoundTripsThroughSerialization() {
+        UnitId attackerUnit = new UnitId(new UnitDefId("zerg_zergling"), 0);
+        UnitId defenderUnit = new UnitId(new UnitDefId("terran_marine"), 0);
+        PlayerId attacker = new PlayerId("attacker");
+        PlayerId defender = new PlayerId("defender");
+        OrderId order = new OrderId(attacker, OrderType.MOBILIZE, false, 0);
+        Skirmish skirmish = new Skirmish(
+                attackerUnit, defenderUnit, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(java.util.Optional.of(new CardId(301)), java.util.Optional.empty(), false),
+                new Skirmish.CardPlacement(java.util.Optional.of(new CardId(302)), java.util.Optional.empty(), false));
+        GameState original = new GameStateBuilder()
+                .firstPlayer(attacker)
+                .turnOrder(attacker, defender)
+                .planet(new PlanetId("abaddon"), 2)
+                .stack(new Frame.BattleFrame(
+                        BattleStep.RESOLVE_SKIRMISHES, java.util.Optional.empty(), order, new PlanetId("abaddon"), 0,
+                        attacker, defender, TreePVector.singleton(skirmish), java.util.Optional.empty(),
+                        java.util.Optional.empty(), java.util.Optional.empty(),
+                        java.util.Optional.of(new Frame.PendingEndOfDestroyUnitsChoice(0, BattleSide.ATTACKER))))
+                .build();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        Frame.BattleFrame frame = (Frame.BattleFrame) restored.flow().stack().get(0);
+        assertEquals(
+                java.util.Optional.of(new Frame.PendingEndOfDestroyUnitsChoice(0, BattleSide.ATTACKER)),
+                frame.pendingEndOfDestroyUnitsChoice());
+    }
+
     /** {@code Frame.SetupFrame.pendingBaseDecision} (M6.5): a present {@code Optional} round-trips too. */
     @Test
     void setupFrameWithAPendingBaseDecisionRoundTripsThroughSerialization() {

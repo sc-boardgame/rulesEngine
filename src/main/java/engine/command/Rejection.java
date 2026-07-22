@@ -658,4 +658,39 @@ public sealed interface Rejection {
      */
     record RetreatDestinationSameArea(RuleId rule) implements Rejection {
     }
+
+    /**
+     * {@code Command.PlaceStandardCard}/{@code PlaceCombatCardFromDeck} (M9.3, {@code
+     * RuleId.KEY_BG_050}) was submitted outside {@code BattleStep.PLACE_COMBAT_CARDS} naming a
+     * {@code skirmishIndex} with no pending Cancel replacement at all, or one whose {@code
+     * Frame.BattleFrame.pendingCancelReplacement} names a different skirmish index.
+     */
+    record NoCancelReplacementPending(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.PlaceStandardCard}/{@code PlaceCombatCardFromDeck} (M9.3, {@code
+     * RuleId.KEY_BG_050}) was submitted by {@code player}, a genuine battle participant, but his own
+     * {@link engine.state.BattleSide} isn't named in the pending replacement's own {@code
+     * awaitingReplacement} — either the other side owes the only remaining replacement, or {@code
+     * player}'s own side never owed one to begin with.
+     */
+    record NotAwaitingCancelReplacement(PlayerId player, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.ChooseEndOfDestroyUnitsCasualty} (M9.3, {@code BTL-BG-210}) named a {@code
+     * skirmishIndex} with no pending end-of-Destroy-Units choice at all, or one whose {@code
+     * Frame.BattleFrame.pendingEndOfDestroyUnitsChoice} names a different skirmish index.
+     */
+    record NoEndOfDestroyUnitsChoicePending(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.ChooseEndOfDestroyUnitsCasualty} (M9.3, {@code BTL-BG-210}) named a {@code
+     * target} outside the recomputed candidate set — either not one of the affected side's own
+     * eligible ground units present in the skirmish, or already destroyed.
+     */
+    record UnitNotAnEligibleCasualty(UnitId target, RuleId rule) implements Rejection {
+    }
 }

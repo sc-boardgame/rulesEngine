@@ -99,7 +99,11 @@ import org.pcollections.HashTreePSet;
  * {@code BattleOutcomeDetermined}/{@code RetreatPending}/{@code BattleConcluded} (replacing the
  * deleted {@code BattleShortCircuited}) are all public too — a battle's classified outcome, whose
  * turn it is to retreat, and the battle concluding are each just as open and physically visible
- * as every other board event above.
+ * as every other board event above. M9.3's own {@code CombatCardCanceled}/{@code
+ * CancelReplacementAwaited}/{@code CancelReplacementFulfilled}/{@code
+ * EndOfDestroyUnitsCasualtyAwaited} are public too — {@code BTL-BG-150}'s reveal has already
+ * happened by the moment any of these fire, so a canceled card's identity and whose turn it is to
+ * replace or supply a forced casualty are all open, physical facts, same as Step 7's other events.
  */
 public final class EventRedactor {
 
@@ -242,6 +246,14 @@ public final class EventRedactor {
             case Event.SkirmishTargetChoiceAwaited awaited -> new RedactedEvent.SkirmishTargetChoiceAwaited(
                     awaited.skirmishIndex(), awaited.awaiting());
             case Event.SkirmishResolved resolved -> new RedactedEvent.SkirmishResolved(resolved.skirmishIndex());
+            case Event.CombatCardCanceled canceled -> new RedactedEvent.CombatCardCanceled(
+                    canceled.skirmishIndex(), canceled.side(), canceled.slot(), canceled.card());
+            case Event.CancelReplacementAwaited awaited -> new RedactedEvent.CancelReplacementAwaited(
+                    awaited.skirmishIndex(), awaited.awaiting());
+            case Event.CancelReplacementFulfilled fulfilled -> new RedactedEvent.CancelReplacementFulfilled(
+                    fulfilled.skirmishIndex(), fulfilled.side());
+            case Event.EndOfDestroyUnitsCasualtyAwaited awaited -> new RedactedEvent.EndOfDestroyUnitsCasualtyAwaited(
+                    awaited.skirmishIndex(), awaited.abilityOwner());
         };
     }
 

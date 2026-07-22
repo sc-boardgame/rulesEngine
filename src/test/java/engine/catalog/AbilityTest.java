@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import engine.state.CombatCardSlot;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -59,6 +60,51 @@ class AbilityTest {
         Ability original = new Ability.Gain(1, 0, TreePVector.<GainCondition>empty()
                 .plus(new GainCondition.OwnFrontLineIs(CatalogFixtures.ZERG_ULTRALISK))
                 .plus(new GainCondition.OpposingFrontLineType(UnitType.FLYING)));
+
+        Ability restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+    }
+
+    @Test
+    void cancelCarriesItsTarget() {
+        Ability.Cancel cancel = new Ability.Cancel(CombatCardSlot.STANDARD);
+
+        assertEquals(CombatCardSlot.STANDARD, cancel.target());
+    }
+
+    @Test
+    void cancelRoundTripsThroughSerialization() throws IOException, ClassNotFoundException {
+        Ability original = new Ability.Cancel(CombatCardSlot.REINFORCEMENT);
+
+        Ability restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+    }
+
+    @Test
+    void scourgeRoundTripsThroughSerialization() throws IOException, ClassNotFoundException {
+        Ability original = new Ability.Scourge();
+
+        Ability restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+    }
+
+    @Test
+    void spawnBroodlingCarriesItsEligibleTargets() {
+        Ability.SpawnBroodling spawnBroodling =
+                new Ability.SpawnBroodling(UnitIconSet.of(CatalogFixtures.TERRAN_MARINE));
+
+        assertEquals(UnitIconSet.of(CatalogFixtures.TERRAN_MARINE), spawnBroodling.eligibleTargets());
+    }
+
+    @Test
+    void spawnBroodlingRoundTripsThroughSerialization() throws IOException, ClassNotFoundException {
+        Ability original = new Ability.SpawnBroodling(UnitIconSet.of(CatalogFixtures.ZERG_ZERGLING));
 
         Ability restored = roundTrip(original);
 

@@ -249,6 +249,26 @@ public sealed interface Frame extends Serializable {
      * flag, but the mid-resolution "awaiting a choice" moment has no such footprint to derive from.
      * Empty at every other step, and empty again the instant the pending skirmish's last choice
      * closes it out ({@code Event.SkirmishResolved}).
+     *
+     * <p>{@code pendingCancelReplacement} (M9.3, {@code RuleId.KEY_BG_050}): present only while the
+     * skirmish at {@link PendingCancelReplacement#skirmishIndex} has had its {@code
+     * CombatCardSlot.STANDARD} card canceled ({@code KEY-BG-050} **Cancel**, e.g. Hallucination) and
+     * the affected side(s) still owe a replacement standard card — Hallucination's own "he must play
+     * a new one, from his choice of his hand or the top of his deck" is exactly {@code
+     * Command.PlaceStandardCard}/{@code PlaceCombatCardFromDeck} reused outside their ordinary {@link
+     * BattleStep#PLACE_COMBAT_CARDS} context. The same genuine-stored-cursor reasoning {@code
+     * pendingResolution} already gives: once a card is canceled, nothing else in state records who
+     * still owes a replacement. Mutually exclusive with {@code pendingResolution}/{@code
+     * pendingEndOfDestroyUnitsChoice} in practice — {@code Command.ResolveSkirmish} refuses to open a
+     * second skirmish while any of the three are outstanding — so the short, field-defaulting
+     * constructors below never observably clobber one for another.
+     *
+     * <p>{@code pendingEndOfDestroyUnitsChoice} (M9.3, {@code BTL-BG-210}): present only while the
+     * skirmish at {@link PendingEndOfDestroyUnitsChoice#skirmishIndex} is mid its own end-of-
+     * Destroy-Units-step abilities (Spawn Broodling) and the side opposing {@code abilityOwner}
+     * still owes {@code Command.ChooseEndOfDestroyUnitsCasualty}. Empty at every other time, cleared
+     * once that choice resolves, the same shape {@code pendingResolution} already establishes for
+     * {@code GVF-BG-040}'s own mid-skirmish choice.
      */
     record BattleFrame(
             BattleStep step,
@@ -260,47 +280,63 @@ public sealed interface Frame extends Serializable {
             PlayerId defender,
             PVector<Skirmish> skirmishes,
             Optional<PendingSkirmishResolution> pendingResolution,
-            Optional<PendingRetreat> pendingRetreat
+            Optional<PendingRetreat> pendingRetreat,
+            Optional<PendingCancelReplacement> pendingCancelReplacement,
+            Optional<PendingEndOfDestroyUnitsChoice> pendingEndOfDestroyUnitsChoice
     ) implements Frame {
 
-        /** {@code awaiting} empty, {@code skirmishes} empty, {@code pendingResolution}/{@code pendingRetreat} empty — the shape every M8.2 step needs. */
+        /** {@code awaiting} empty, {@code skirmishes} empty, every pending field empty — the shape every M8.2 step needs. */
         public BattleFrame(
                 BattleStep step, OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender) {
             this(step, Optional.empty(), order, planet, areaIndex, attacker, defender, TreePVector.empty(),
-                    Optional.empty(), Optional.empty());
+                    Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
         }
 
-        /** {@code pendingResolution}/{@code pendingRetreat} empty — the shape every pre-M8.5 caller building a frame with real {@code skirmishes} needs. */
+        /** Every pending field empty — the shape every pre-M8.5 caller building a frame with real {@code skirmishes} needs. */
         public BattleFrame(
                 BattleStep step, Optional<BattleSide> awaiting, OrderId order, PlanetId planet, int areaIndex,
                 PlayerId attacker, PlayerId defender, PVector<Skirmish> skirmishes) {
             this(step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, Optional.empty(),
-                    Optional.empty());
+                    Optional.empty(), Optional.empty(), Optional.empty());
         }
 
-        /** {@code pendingRetreat} empty — the shape every pre-M8.6 caller carrying a real {@code pendingResolution} needs. */
+        /** {@code pendingRetreat}/{@code pendingCancelReplacement}/{@code pendingEndOfDestroyUnitsChoice} empty — the shape every pre-M8.6 caller carrying a real {@code pendingResolution} needs. */
         public BattleFrame(
                 BattleStep step, Optional<BattleSide> awaiting, OrderId order, PlanetId planet, int areaIndex,
                 PlayerId attacker, PlayerId defender, PVector<Skirmish> skirmishes,
                 Optional<PendingSkirmishResolution> pendingResolution) {
             this(step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pendingResolution,
-                    Optional.empty());
+                    Optional.empty(), Optional.empty(), Optional.empty());
+        }
+
+        /** {@code pendingCancelReplacement}/{@code pendingEndOfDestroyUnitsChoice} empty — the shape every pre-M9.3 caller carrying a real {@code pendingResolution}/{@code pendingRetreat} needs. */
+        public BattleFrame(
+                BattleStep step, Optional<BattleSide> awaiting, OrderId order, PlanetId planet, int areaIndex,
+                PlayerId attacker, PlayerId defender, PVector<Skirmish> skirmishes,
+                Optional<PendingSkirmishResolution> pendingResolution, Optional<PendingRetreat> pendingRetreat) {
+            this(step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pendingResolution,
+                    pendingRetreat, Optional.empty(), Optional.empty());
         }
 
         private Object writeReplace() {
             return new SerialProxy(
                     step, awaiting.orElse(null), order, planet, areaIndex, attacker, defender, skirmishes,
-                    pendingResolution.orElse(null), pendingRetreat.orElse(null));
+                    pendingResolution.orElse(null), pendingRetreat.orElse(null),
+                    pendingCancelReplacement.orElse(null), pendingEndOfDestroyUnitsChoice.orElse(null));
         }
 
         private record SerialProxy(
                 BattleStep step, BattleSide awaiting, OrderId order, PlanetId planet, int areaIndex,
                 PlayerId attacker, PlayerId defender, PVector<Skirmish> skirmishes,
-                PendingSkirmishResolution pendingResolution, PendingRetreat pendingRetreat) implements Serializable {
+                PendingSkirmishResolution pendingResolution, PendingRetreat pendingRetreat,
+                PendingCancelReplacement pendingCancelReplacement,
+                PendingEndOfDestroyUnitsChoice pendingEndOfDestroyUnitsChoice) implements Serializable {
             private Object readResolve() {
                 return new BattleFrame(
                         step, Optional.ofNullable(awaiting), order, planet, areaIndex, attacker, defender,
-                        skirmishes, Optional.ofNullable(pendingResolution), Optional.ofNullable(pendingRetreat));
+                        skirmishes, Optional.ofNullable(pendingResolution), Optional.ofNullable(pendingRetreat),
+                        Optional.ofNullable(pendingCancelReplacement),
+                        Optional.ofNullable(pendingEndOfDestroyUnitsChoice));
             }
         }
     }
@@ -328,6 +364,26 @@ public sealed interface Frame extends Serializable {
      * battle closes with no retreat owed at all ({@code BTL-BG-270}/{@code 280}).
      */
     record PendingRetreat(BattleSide side, int requiredCount) implements Serializable {
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_050} (M9.3): the skirmish at {@code skirmishIndex} has had its {@code
+     * CombatCardSlot.STANDARD} card canceled for every side named in {@code awaitingReplacement} —
+     * each must place a new standard card ({@code Command.PlaceStandardCard}/{@code
+     * PlaceCombatCardFromDeck}) before Step 7 resolution of that skirmish can continue. See {@code
+     * Frame.BattleFrame.pendingCancelReplacement}.
+     */
+    record PendingCancelReplacement(int skirmishIndex, PSet<BattleSide> awaitingReplacement) implements Serializable {
+    }
+
+    /**
+     * {@code BTL-BG-210} (M9.3): the skirmish at {@code skirmishIndex}'s end-of-Destroy-Units-step
+     * abilities have triggered a Spawn Broodling-style forced casualty owned by {@code
+     * abilityOwner}'s own placed card — the side opposing {@code abilityOwner} must choose and
+     * destroy one of {@code Command.ChooseEndOfDestroyUnitsCasualty}'s own recomputed candidates.
+     * See {@code Frame.BattleFrame.pendingEndOfDestroyUnitsChoice}.
+     */
+    record PendingEndOfDestroyUnitsChoice(int skirmishIndex, BattleSide abilityOwner) implements Serializable {
     }
 
     /**

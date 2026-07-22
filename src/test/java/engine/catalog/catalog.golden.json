@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 17,
+  "schemaVersion": 18,
   "cards": [
     {
       "kind": "Standard",
@@ -193,7 +193,12 @@
           ]
         },
         "matchesSupportUnits": true,
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "Cancel",
+            "target": "REINFORCEMENT"
+          }
+        ]
       },
       "cardText": "Cancel your opponent's Reinforcement card. In addition, gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit."
     },
@@ -215,7 +220,12 @@
           ]
         },
         "matchesSupportUnits": true,
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "Cancel",
+            "target": "REINFORCEMENT"
+          }
+        ]
       },
       "cardText": "Cancel your opponent's Reinforcement card. In addition, gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit."
     },
@@ -593,7 +603,11 @@
         ]
       },
       "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, destroy it. If this happens, and your opponent's front-line unit is flying, it is also destroyed. This does not trigger any Splash Damage abilities.",
-      "abilities": []
+      "abilities": [
+        {
+          "kind": "Scourge"
+        }
+      ]
     },
     {
       "kind": "TechnologyCard",
@@ -807,7 +821,11 @@
         ]
       },
       "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, destroy it. If this happens, and your opponent's front-line unit is flying, it is also destroyed. This does not trigger any Splash Damage abilities.",
-      "abilities": []
+      "abilities": [
+        {
+          "kind": "Scourge"
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -1125,7 +1143,11 @@
         ]
       },
       "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, destroy it. If this happens, and your opponent's front-line unit is flying, it is also destroyed. This does not trigger any Splash Damage abilities.",
-      "abilities": []
+      "abilities": [
+        {
+          "kind": "Scourge"
+        }
+      ]
     },
     {
       "kind": "TechnologyCard",
@@ -1261,7 +1283,12 @@
           ]
         },
         "matchesSupportUnits": true,
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "Cancel",
+            "target": "REINFORCEMENT"
+          }
+        ]
       },
       "cardText": "Cancel your opponent's Reinforcement card. In addition, gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit."
     },
@@ -1283,7 +1310,12 @@
           ]
         },
         "matchesSupportUnits": true,
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "Cancel",
+            "target": "REINFORCEMENT"
+          }
+        ]
       },
       "cardText": "Cancel your opponent's Reinforcement card. In addition, gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit."
     },
@@ -2102,7 +2134,12 @@
           ]
         },
         "matchesSupportUnits": true,
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "Cancel",
+            "target": "STANDARD"
+          }
+        ]
       },
       "cardText": "Cancel your opponent's normal Combat card. He must play a new one (from his choice of his hand or the top of his deck)."
     },
@@ -2124,7 +2161,12 @@
           ]
         },
         "matchesSupportUnits": true,
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "Cancel",
+            "target": "STANDARD"
+          }
+        ]
       },
       "cardText": "Cancel your opponent's normal Combat card. He must play a new one (from his choice of his hand or the top of his deck)."
     },
@@ -3022,7 +3064,12 @@
           ]
         },
         "matchesSupportUnits": true,
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "Cancel",
+            "target": "STANDARD"
+          }
+        ]
       },
       "cardText": "Cancel your opponent's normal Combat card. He must play a new one (from his choice of his hand or the top of his deck)."
     },
@@ -3044,7 +3091,12 @@
           ]
         },
         "matchesSupportUnits": true,
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "Cancel",
+            "target": "STANDARD"
+          }
+        ]
       },
       "cardText": "Cancel your opponent's normal Combat card. He must play a new one (from his choice of his hand or the top of his deck)."
     },
@@ -3876,7 +3928,29 @@
           ]
         },
         "matchesSupportUnits": true,
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "SpawnBroodling",
+            "eligibleTargets": {
+              "kind": "Specific",
+              "units": [
+                "terran_marine",
+                "terran_firebat",
+                "terran_ghost",
+                "terran_vulture",
+                "terran_goliath",
+                "terran_siege_tank",
+                "protoss_zealot",
+                "protoss_dragoon",
+                "protoss_high_templar",
+                "zerg_zergling",
+                "zerg_hydralisk",
+                "zerg_ultralisk",
+                "zerg_defiler"
+              ]
+            }
+          }
+        ]
       },
       "cardText": "End of the Destroy Units step: Your opponent must choose and destroy one of his Marine, Firebat, Ghost, Vulture, Goliath, Siege Tank, Zealot, Dragoon, High Templar, or Zerg ground units in this skirmish."
     },
@@ -3915,7 +3989,29 @@
           ]
         },
         "matchesSupportUnits": true,
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "SpawnBroodling",
+            "eligibleTargets": {
+              "kind": "Specific",
+              "units": [
+                "terran_marine",
+                "terran_firebat",
+                "terran_ghost",
+                "terran_vulture",
+                "terran_goliath",
+                "terran_siege_tank",
+                "protoss_zealot",
+                "protoss_dragoon",
+                "protoss_high_templar",
+                "zerg_zergling",
+                "zerg_hydralisk",
+                "zerg_ultralisk",
+                "zerg_defiler"
+              ]
+            }
+          }
+        ]
       },
       "cardText": "End of the Destroy Units step: Your opponent must choose and destroy one of his Marine, Firebat, Ghost, Vulture, Goliath, Siege Tank, Zealot, Dragoon, High Templar, or Zerg ground units in this skirmish."
     },
@@ -4229,7 +4325,11 @@
         ]
       },
       "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, destroy it. If this happens, and your opponent's front-line unit is flying, it is also destroyed. This does not trigger any Splash Damage abilities.",
-      "abilities": []
+      "abilities": [
+        {
+          "kind": "Scourge"
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -4246,7 +4346,11 @@
         ]
       },
       "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, destroy it. If this happens, and your opponent's front-line unit is flying, it is also destroyed. This does not trigger any Splash Damage abilities.",
-      "abilities": []
+      "abilities": [
+        {
+          "kind": "Scourge"
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -4263,7 +4367,11 @@
         ]
       },
       "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, destroy it. If this happens, and your opponent's front-line unit is flying, it is also destroyed. This does not trigger any Splash Damage abilities.",
-      "abilities": []
+      "abilities": [
+        {
+          "kind": "Scourge"
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -4856,7 +4964,29 @@
           ]
         },
         "matchesSupportUnits": true,
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "SpawnBroodling",
+            "eligibleTargets": {
+              "kind": "Specific",
+              "units": [
+                "terran_marine",
+                "terran_firebat",
+                "terran_ghost",
+                "terran_vulture",
+                "terran_goliath",
+                "terran_siege_tank",
+                "protoss_zealot",
+                "protoss_dragoon",
+                "protoss_high_templar",
+                "zerg_zergling",
+                "zerg_hydralisk",
+                "zerg_ultralisk",
+                "zerg_defiler"
+              ]
+            }
+          }
+        ]
       },
       "cardText": "End of the Destroy Units step: Your opponent must choose and destroy one of his Marine, Firebat, Ghost, Vulture, Goliath, Siege Tank, Zealot, Dragoon, High Templar, or Zerg ground units in this skirmish."
     },
@@ -4907,7 +5037,29 @@
           ]
         },
         "matchesSupportUnits": true,
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "SpawnBroodling",
+            "eligibleTargets": {
+              "kind": "Specific",
+              "units": [
+                "terran_marine",
+                "terran_firebat",
+                "terran_ghost",
+                "terran_vulture",
+                "terran_goliath",
+                "terran_siege_tank",
+                "protoss_zealot",
+                "protoss_dragoon",
+                "protoss_high_templar",
+                "zerg_zergling",
+                "zerg_hydralisk",
+                "zerg_ultralisk",
+                "zerg_defiler"
+              ]
+            }
+          }
+        ]
       },
       "cardText": "End of the Destroy Units step: Your opponent must choose and destroy one of his Marine, Firebat, Ghost, Vulture, Goliath, Siege Tank, Zealot, Dragoon, High Templar, or Zerg ground units in this skirmish."
     },

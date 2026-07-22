@@ -48,13 +48,7 @@ public final class ValuePipeline {
             Set<UnitId> ownSupportingUnits, UnitType opposingFrontLineType,
             PVector<Ability> standardAbilities, PVector<Ability> reinforcementAbilities,
             boolean ownBaseInBattleArea) {
-        // RuleId.BTL_BG_180: the standard card's own ability applies only if one of its printed
-        // icons matches the front-line unit — the same gate BTL-BG-170 uses for major/minor values,
-        // computed directly rather than waiting on CombatValueRules.finalValues below, since neither
-        // stage 1 nor stage 2 needs it and both run first.
-        boolean majorUsed = standard.matchingUnits().matches(frontLine.type());
-        PVector<Ability> activeAbilities =
-                majorUsed ? standardAbilities.plusAll(reinforcementAbilities) : reinforcementAbilities;
+        PVector<Ability> activeAbilities = activeAbilities(standard, frontLine, standardAbilities, reinforcementAbilities);
 
         Set<UnitId> capableSupport = modifyCapabilities(ownSupportingUnits, activeAbilities);
         Set<UnitId> effectiveSupport = modifySupport(capableSupport, activeAbilities);
@@ -64,6 +58,22 @@ public final class ValuePipeline {
         CombatValueRules.SideValues withBonuses = applyAdditiveBonuses(
                 base, activeAbilities, frontLine, ownSupportingUnits, opposingFrontLineType, ownBaseInBattleArea);
         return applyOverrides(withBonuses, activeAbilities);
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_180}: the standard card's own abilities apply only if one of its printed
+     * icons matches the front-line unit — the same gate {@code BTL-BG-170} uses for major/minor
+     * values. Reinforcement abilities carry no further gate here (the caller only ever supplies
+     * them once {@code CombatValueRules.reinforcementEligible} already holds). Exposed publicly
+     * (M9.3) so {@code engine.reduce.decider.BattleDecider} can look up a side's currently-active
+     * abilities for hook points {@link #compute} doesn't itself dispatch (e.g. {@link
+     * HookPoint#END_OF_DESTROY_UNITS}) without duplicating this same gate.
+     */
+    public static PVector<Ability> activeAbilities(
+            CardDef.CombatCard.Standard standard, UnitId frontLine, PVector<Ability> standardAbilities,
+            PVector<Ability> reinforcementAbilities) {
+        boolean majorUsed = standard.matchingUnits().matches(frontLine.type());
+        return majorUsed ? standardAbilities.plusAll(reinforcementAbilities) : reinforcementAbilities;
     }
 
     /**

@@ -569,6 +569,66 @@ class EngineTest {
     }
 
     /**
+     * {@code RuleId.KEY_BG_050} (M9.3): once a Cancel ability empties a side's own standard slot
+     * mid-Step-7 ({@code BattleStep.RESOLVE_SKIRMISHES}, not {@code PLACE_COMBAT_CARDS}), {@code
+     * Command.PlaceStandardCard}/{@code PlaceCombatCardFromDeck} are still offered to exactly the
+     * owing side — {@code LegalCommandGenerator}'s own second, replacement-context try, alongside
+     * its ordinary Step 6 one.
+     */
+    @Test
+    void legalCommandsOffersCardReplacementCommandsDuringACancelReplacement() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0);
+        UnitId zergling0 = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+        CardId kerriganStandard = CatalogFixtures.m1Stub().factionCardPool().get(Faction.OVERMIND).get(0);
+        CardId raynorReplacement = CatalogFixtures.m1Stub().factionCardPool().get(Faction.RAYNOR).get(0);
+        CardId raynorReplacementInDeck = CatalogFixtures.m1Stub().factionCardPool().get(Faction.RAYNOR).get(1);
+        Player kerriganPlayer = new Player(
+                GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+        Player raynorPlayer = new Player(
+                GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.singleton(raynorReplacementInDeck), HashTreePSet.singleton(raynorReplacement),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false);
+        // The attacker's own standard card is already placed and untouched — only the defender's
+        // was canceled (KEY-BG-050, Hallucination-style); the canceling card itself already
+        // resolved and isn't part of this fixture, only the resulting pendingCancelReplacement is.
+        Skirmish skirmish = new Skirmish(
+                zergling0, marine, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(kerriganStandard), Optional.empty(), false),
+                Skirmish.CardPlacement.empty());
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .player(kerriganPlayer)
+                .player(raynorPlayer)
+                .planet(GameStateFixtures.PRIDEWATER, 2)
+                .unit(zergling0, GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .unit(marine, GameStateFixtures.RAYNOR, GameStateFixtures.PRIDEWATER, 0)
+                .order(order, GameStateFixtures.PRIDEWATER)
+                .stack(
+                        new Frame.BattleFrame(
+                                BattleStep.RESOLVE_SKIRMISHES, Optional.empty(), order, GameStateFixtures.PRIDEWATER, 0,
+                                GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR, TreePVector.singleton(skirmish),
+                                Optional.empty(), Optional.empty(),
+                                Optional.of(new Frame.PendingCancelReplacement(0, HashTreePSet.singleton(BattleSide.DEFENDER))),
+                                Optional.empty()),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .build();
+
+        List<Command> kerriganOffered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+        assertTrue(kerriganOffered.isEmpty(), "the attacker owes nothing: " + kerriganOffered);
+
+        List<Command> raynorOffered = engine.legalCommands(state, GameStateFixtures.RAYNOR);
+        assertTrue(raynorOffered.contains(
+                new Command.PlaceStandardCard(GameStateFixtures.RAYNOR, order, 0, raynorReplacement)));
+        assertTrue(raynorOffered.contains(new Command.PlaceCombatCardFromDeck(GameStateFixtures.RAYNOR, order, 0)));
+    }
+
+    /**
      * {@code RuleId.MOB_BG_010}/{@code MOB_BG_060}/{@code BTL_BG_020}/{@code BTL_BG_040}/{@code
      * CBT_BG_040}/{@code CBT_BG_050}/{@code BTL_BG_060}/{@code CBT_BG_070}/{@code CBT_BG_120}/
      * {@code BTL_BG_070}/{@code BTL_BG_130}/{@code GVF_BG_030}, M8.3–M8.5's sub-milestones

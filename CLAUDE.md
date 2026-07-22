@@ -44,7 +44,7 @@ doc for everything else. If a standalone fix happened between milestones, fold i
 milestone's own bullet (or the next one's) in one sentence — its full account goes in the plan
 doc's own "Standalone fixes" section, not inline here.
 
-**M0–M5 done. M6.1–M6.10 done. M7.1–M7.3 done. M8.1–M8.7 done (M8 complete). M9.1–M9.2 done.**
+**M0–M5 done. M6.1–M6.10 done. M7.1–M7.3 done. M8.1–M8.7 done (M8 complete). M9.1–M9.3 done.**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
@@ -283,6 +283,27 @@ doc's own "Standalone fixes" section, not inline here.
   own authoring gave its original card a combat-relevant ability. `./gradlew verify` is clean (667
   tests, up from 652); rule coverage is 185 implemented/tested (up from 184). Full detail:
   `docs/plans/m9-combat-cards-keywords-plan.md`'s M9.2 "As implemented" note.
+- **M9.3** — `KEY-BG-050`/`060` **Cancel**, `BTL-BG-210`/`220` timing and simultaneous-ability
+  ordering, Scourge, and Spawn Broodling: two new `Ability` variants (`Cancel(CombatCardSlot
+  target)`, `Scourge()`, `SpawnBroodling(UnitIconSet eligibleTargets)`) classified to a new-real
+  `HookPoint.ON_CARDS_REVEALED`/`END_OF_DESTROY_UNITS` dispatch. `BattleDecider.resolveCancels`
+  resolves attacker-then-defender, strictly enough that the attacker's own Cancel can preempt a
+  Cancel-bearing card the defender never gets to fire. Canceling a reinforcement is a same-call
+  no-op fold; canceling the mandatory standard card opens a genuine new stored cursor, `Frame.
+  BattleFrame.pendingCancelReplacement`, resolved by reusing `Command.PlaceStandardCard`/
+  `PlaceCombatCardFromDeck` outside their ordinary Step 6 context (Hallucination's own printed
+  "play a new one, from hand or the top of your deck") rather than new commands. End-of-Destroy-
+  Units abilities (Scourge's deterministic self-destruct-plus-kill-if-flying; Spawn Broodling's
+  genuine forced-casualty player choice, a new `Command.ChooseEndOfDestroyUnitsCasualty` and its
+  own `Frame.PendingEndOfDestroyUnitsChoice` cursor) resolve in the same attacker-then-defender
+  order. A real bug fix fell out of Cancel's own new mid-resolution pause: `BattleQuery.
+  isSkirmishResolved` had checked only the attacker's own standard slot for emptiness — harmless
+  before Cancel could ever empty just one side's, wrong the instant it can. Nuke is deliberately
+  left fully unauthored — its own consequence reaches into M9.7's Step-8 casualty resolution and
+  M9.5's technology-deck-return state shape, a card split across three sub-milestones by design,
+  not a guess. `./gradlew verify` is clean (693 tests, up from 667); rule coverage is 189
+  implemented/tested (up from 185). Full detail: `docs/plans/m9-combat-cards-keywords-plan.md`'s
+  M9.3 "As implemented" note.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

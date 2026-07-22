@@ -30,6 +30,9 @@ public final class HookRegistry {
     public static HookPoint pointOf(Ability ability) {
         return switch (ability) {
             case Ability.Gain g -> HookPoint.COMPUTE_VALUES;
+            case Ability.Cancel c -> HookPoint.ON_CARDS_REVEALED;
+            case Ability.Scourge s -> HookPoint.END_OF_DESTROY_UNITS;
+            case Ability.SpawnBroodling s -> HookPoint.END_OF_DESTROY_UNITS;
         };
     }
 

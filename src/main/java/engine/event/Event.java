@@ -1171,4 +1171,51 @@ public sealed interface Event {
      */
     record SkirmishResolved(OrderId order, int skirmishIndex) implements Event {
     }
+
+    /**
+     * {@code RuleId.KEY_BG_050}/{@code RuleId.KEY_BG_060} **Cancel** (M9.3, Step 7 sub-step a): the
+     * open {@code Frame.BattleFrame}'s skirmish at {@code skirmishIndex} has {@code card}, {@code
+     * side}'s own {@code slot}, canceled by the opposing side's own Cancel ability — sent directly
+     * to {@code side}'s owner's discard pile and cleared back to empty, its effects ignored ({@code
+     * KEY-BG-050}). Not redacted: {@code BTL-BG-150}'s "flip face-up" reveal is what makes a Cancel
+     * ability's own target visible in the first place, so by the moment this fires every card in the
+     * skirmish is already public, the same "public again past the reveal moment" treatment {@code
+     * Event.SkirmishCardsRevealed} itself gets.
+     */
+    record CombatCardCanceled(OrderId order, int skirmishIndex, BattleSide side, CombatCardSlot slot, CardId card)
+            implements Event {
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_050} (M9.3, Step 7 sub-step a): the open {@code Frame.BattleFrame}'s
+     * skirmish at {@code skirmishIndex} now awaits a replacement standard card from every side named
+     * in {@code awaiting} — each must submit {@code Command.PlaceStandardCard}/{@code
+     * PlaceCombatCardFromDeck} before this skirmish's Step 7 resolution can continue. Mirrors {@link
+     * SkirmishTargetChoiceAwaited}'s own shape exactly, for a different mid-skirmish pause.
+     */
+    record CancelReplacementAwaited(OrderId order, int skirmishIndex, PSet<BattleSide> awaiting) implements Event {
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_050} (M9.3, Step 7 sub-step a): {@code side}'s own replacement standard
+     * card for the skirmish at {@code skirmishIndex} is in — {@code decide} already confirmed it
+     * against the open {@code Frame.BattleFrame.pendingCancelReplacement} before emitting {@link
+     * Event.StandardCardPlaced}/{@link Event.CombatCardPlacedFromDeck} alongside this one; {@code
+     * Applier} only ever narrows {@code pendingCancelReplacement.awaitingReplacement} by {@code
+     * side} (clearing the cursor back to empty once nobody is left owing one), never re-derives
+     * whether the match holds itself (docs/architecture.md §3.1).
+     */
+    record CancelReplacementFulfilled(OrderId order, int skirmishIndex, BattleSide side) implements Event {
+    }
+
+    /**
+     * {@code BTL-BG-210} (M9.3, Step 7's own end-of-Destroy-Units-step timing): the open {@code
+     * Frame.BattleFrame}'s skirmish at {@code skirmishIndex} has triggered a forced-casualty ability
+     * (Spawn Broodling) owned by {@code abilityOwner}'s own placed card — the opposing side owes
+     * {@code Command.ChooseEndOfDestroyUnitsCasualty}. Mirrors {@link SkirmishTargetChoiceAwaited}'s
+     * own shape, for a later, separate trigger than {@code GVF-BG-040}'s.
+     */
+    record EndOfDestroyUnitsCasualtyAwaited(OrderId order, int skirmishIndex, BattleSide abilityOwner)
+            implements Event {
+    }
 }

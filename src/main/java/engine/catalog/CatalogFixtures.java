@@ -2,6 +2,7 @@ package engine.catalog;
 
 import engine.state.BuildingType;
 import engine.state.CardId;
+import engine.state.CombatCardSlot;
 import engine.state.EventCardId;
 import engine.state.ModuleType;
 import engine.state.OrderType;
@@ -443,6 +444,21 @@ public final class CatalogFixtures {
         return new Ability.Gain(attackBonus, healthBonus, TreePVector.from(List.of(conditions)));
     }
 
+    /** {@code RuleId.KEY_BG_050} **Cancel** (M9.3): Hallucination/EMP Shockwave. */
+    private static Ability.Cancel cancel(CombatCardSlot target) {
+        return new Ability.Cancel(target);
+    }
+
+    /** {@code BTL-BG-210}'s own timing card (M9.3): the three Scourge standard cards. */
+    private static Ability.Scourge scourge() {
+        return new Ability.Scourge();
+    }
+
+    /** {@code BTL-BG-210}'s own timing card (M9.3): Spawn Broodling. */
+    private static Ability.SpawnBroodling spawnBroodling(UnitDefId... eligibleTargets) {
+        return new Ability.SpawnBroodling(icons(eligibleTargets));
+    }
+
     /** {@code RuleId.KEY_BG_110}: "if your front-line unit is a/an X". */
     private static GainCondition ownFrontLineIs(UnitDefId unit) {
         return new GainCondition.OwnFrontLineIs(unit);
@@ -561,9 +577,9 @@ public final class CatalogFixtures {
             standard(8, 7, 3, 4, abilities(gain(0, 1, ownFrontLineIs(ZERG_ULTRALISK))), ZERG_ULTRALISK, ZERG_GUARDIAN),
             standard(7, 8, 3, 4, ZERG_ULTRALISK, ZERG_GUARDIAN),
             standard(8, 8, 5, 2, abilities(gain(0, 1, ownFrontLineIs(ZERG_ULTRALISK))), ZERG_ULTRALISK, ZERG_GUARDIAN),
-            standard(0, 8, 5, 2, ZERG_SCOURGE),
-            standard(0, 8, 5, 2, ZERG_SCOURGE),
-            standard(0, 9, 5, 2, ZERG_SCOURGE),
+            standard(0, 8, 5, 2, abilities(scourge()), ZERG_SCOURGE),
+            standard(0, 8, 5, 2, abilities(scourge()), ZERG_SCOURGE),
+            standard(0, 9, 5, 2, abilities(scourge()), ZERG_SCOURGE),
             standard(7, 6, 2, 5, ZERG_MUTALISK, ZERG_HYDRALISK),
             standard(7, 8, 3, 4, ZERG_MUTALISK),
             standard(7, 7, 3, 4, ZERG_MUTALISK),
@@ -654,9 +670,11 @@ public final class CatalogFixtures {
             techPlayArea("Cloaking Field", 0, 1,
                     "After purchasing, place in your play area. When you have an Arbiter supporting in a battle, all of your non-Arbiter units in the same skirmish gain cloaking."),
             techReinforcement("Hallucination", 0, 2, icons(PROTOSS_HIGH_TEMPLAR), true,
-                    "Cancel your opponent's normal Combat card. He must play a new one (from his choice of his hand or the top of his deck)."),
+                    "Cancel your opponent's normal Combat card. He must play a new one (from his choice of his hand or the top of his deck).",
+                    abilities(cancel(CombatCardSlot.STANDARD))),
             techReinforcement("Hallucination", 0, 2, icons(PROTOSS_HIGH_TEMPLAR), true,
-                    "Cancel your opponent's normal Combat card. He must play a new one (from his choice of his hand or the top of his deck)."),
+                    "Cancel your opponent's normal Combat card. He must play a new one (from his choice of his hand or the top of his deck).",
+                    abilities(cancel(CombatCardSlot.STANDARD))),
             techStandard("Increased Carrier Capacity", 1, 0, 9, 8, 5, 6, PROTOSS_CARRIER, "Return to your Technology deck after use."),
             techStandard("Increased Carrier Capacity", 1, 0, 9, 9, 5, 6, PROTOSS_CARRIER, "Return to your Technology deck after use."),
             techStandard("Increased Carrier Capacity", 1, 0, 10, 9, 5, 6, PROTOSS_CARRIER, "Return to your Technology deck after use."),
@@ -693,10 +711,22 @@ public final class CatalogFixtures {
                     TERRAN_WRAITH, TERRAN_GHOST),
             techReinforcement("Cloaking Field", 0, 2, true, "Your Wraith and Ghost units in this skirmish gain Cloaking.",
                     TERRAN_WRAITH, TERRAN_GHOST),
+            // "gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit" needs a
+            // GainCondition this milestone's own vocabulary doesn't have (a specific-opposing-unit
+            // or opposing-race gate, distinct from KEY-BG-070's ground/flying "vs."); only the
+            // Cancel(REINFORCEMENT) portion is authored here, mirroring M9.2's own "author what the
+            // vocabulary covers, leave the rest of cardText for later" treatment.
             techReinforcement("EMP Shockwave", 0, 2, icons(TERRAN_SCIENCE_VESSEL), true,
-                    "Cancel your opponent's Reinforcement card. In addition, gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit."),
+                    "Cancel your opponent's Reinforcement card. In addition, gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit.",
+                    abilities(cancel(CombatCardSlot.REINFORCEMENT))),
+            // "gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit" needs a
+            // GainCondition this milestone's own vocabulary doesn't have (a specific-opposing-unit
+            // or opposing-race gate, distinct from KEY-BG-070's ground/flying "vs."); only the
+            // Cancel(REINFORCEMENT) portion is authored here, mirroring M9.2's own "author what the
+            // vocabulary covers, leave the rest of cardText for later" treatment.
             techReinforcement("EMP Shockwave", 0, 2, icons(TERRAN_SCIENCE_VESSEL), true,
-                    "Cancel your opponent's Reinforcement card. In addition, gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit."),
+                    "Cancel your opponent's Reinforcement card. In addition, gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit.",
+                    abilities(cancel(CombatCardSlot.REINFORCEMENT))),
             // Splash left unauthored (M9.7); the Gain(1, 0) portion is in M9.2 scope.
             techReinforcement("Irradiate", 0, 1, icons(TERRAN_SCIENCE_VESSEL), true,
                     "Gain +1 attack and Ground/Flying Splash Damage. This splash damage can only destroy a Marine, Firebat, Ghost, Zealot, High Templar or Zerg unit.",
@@ -708,6 +738,13 @@ public final class CatalogFixtures {
                     "Opposing Vultures, Goliaths, Siege Tanks, Wraiths, Science Vessels, Battlecruisers, Carriers, Scouts, Reavers, and Dragoons in this skirmish lose ground and air attack capabilities."),
             techReinforcement("Lockdown", 0, 1, icons(TERRAN_GHOST), true,
                     "Opposing Vultures, Goliaths, Siege Tanks, Wraiths, Science Vessels, Battlecruisers, Carriers, Scouts, Reavers, and Dragoons in this skirmish lose ground and air attack capabilities."),
+            // Nuke's own "End of the Destroy Units Step" trigger condition is otherwise exactly
+            // Scourge's own ("front-line unit not destroyed"), but its consequence reaches into
+            // Step 8's own casualty resolution (M9.7, "Nuke's extra casualties" per
+            // docs/plans/m9-combat-cards-keywords-plan.md's own M9.7 bullet) and its "return to your
+            // Technology deck after use" clause needs Finding 3's still-unbuilt state shape (M9.5).
+            // Left fully unauthored here rather than guessing at a Step-8-reaching Ability shape
+            // this milestone has no consumer for yet.
             techStandard("Nuke", 1, 2, 0, 6, 7, 4, TERRAN_GHOST,
                     "End of the Destroy Units Step: If your front-line unit was not destroyed, then your opponent must destroy two additional units at the end of the Splash Damage step. Return to your Technology deck after use."),
             techStandard("Siege Mode", 1, 1, 8, 8, 6, 5, TERRAN_SIEGE_TANK, "Ground Splash Damage"),
@@ -756,10 +793,24 @@ public final class CatalogFixtures {
                     "Detector Ground/Flying Splash Damage This card's splash damage is triggered regardless of whether or not you destroy a unit in this skirmish."),
             techReinforcement("Plague", 1, 2, icons(ZERG_DEFILER), true,
                     "Detector Ground/Flying Splash Damage This card's splash damage is triggered regardless of whether or not you destroy a unit in this skirmish."),
+            // "or Zerg ground units" resolves (per this catalog's own UnitDef.type data) to every
+            // Zerg unit actually typed UnitType.GROUND: Zergling, Hydralisk, Ultralisk, Defiler —
+            // Queen and Scourge are both UnitType.FLYING here, so neither belongs in this list.
             techReinforcement("Spawn Broodling", 0, 2, icons(ZERG_QUEEN), true,
-                    "End of the Destroy Units step: Your opponent must choose and destroy one of his Marine, Firebat, Ghost, Vulture, Goliath, Siege Tank, Zealot, Dragoon, High Templar, or Zerg ground units in this skirmish."),
+                    "End of the Destroy Units step: Your opponent must choose and destroy one of his Marine, Firebat, Ghost, Vulture, Goliath, Siege Tank, Zealot, Dragoon, High Templar, or Zerg ground units in this skirmish.",
+                    abilities(spawnBroodling(
+                            TERRAN_MARINE, TERRAN_FIREBAT, TERRAN_GHOST, TERRAN_VULTURE, TERRAN_GOLIATH, TERRAN_SIEGE_TANK,
+                            PROTOSS_ZEALOT, PROTOSS_DRAGOON, PROTOSS_HIGH_TEMPLAR,
+                            ZERG_ZERGLING, ZERG_HYDRALISK, ZERG_ULTRALISK, ZERG_DEFILER))),
+            // "or Zerg ground units" resolves (per this catalog's own UnitDef.type data) to every
+            // Zerg unit actually typed UnitType.GROUND: Zergling, Hydralisk, Ultralisk, Defiler —
+            // Queen and Scourge are both UnitType.FLYING here, so neither belongs in this list.
             techReinforcement("Spawn Broodling", 0, 2, icons(ZERG_QUEEN), true,
-                    "End of the Destroy Units step: Your opponent must choose and destroy one of his Marine, Firebat, Ghost, Vulture, Goliath, Siege Tank, Zealot, Dragoon, High Templar, or Zerg ground units in this skirmish."),
+                    "End of the Destroy Units step: Your opponent must choose and destroy one of his Marine, Firebat, Ghost, Vulture, Goliath, Siege Tank, Zealot, Dragoon, High Templar, or Zerg ground units in this skirmish.",
+                    abilities(spawnBroodling(
+                            TERRAN_MARINE, TERRAN_FIREBAT, TERRAN_GHOST, TERRAN_VULTURE, TERRAN_GOLIATH, TERRAN_SIEGE_TANK,
+                            PROTOSS_ZEALOT, PROTOSS_DRAGOON, PROTOSS_HIGH_TEMPLAR,
+                            ZERG_ZERGLING, ZERG_HYDRALISK, ZERG_ULTRALISK, ZERG_DEFILER))),
             techReinforcement("Sunken Colony", 1, 0, UnitIconSet.any(), false,
                     "If you have a base in the area of the battle, gain +2 attack vs. a ground unit.",
                     abilities(gain(2, 0, ownBaseInArea(), vsOpposingType(UnitType.GROUND)))),

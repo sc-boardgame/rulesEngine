@@ -5,9 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
+import engine.catalog.Ability;
+import engine.catalog.CardDef;
 import engine.catalog.Catalog;
 import engine.catalog.CatalogFixtures;
 import engine.catalog.Faction;
+import engine.catalog.UnitIconSet;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
@@ -36,8 +39,10 @@ import engine.state.TransportId;
 import engine.state.UnitId;
 import engine.state.WorkerPool;
 import engine.catalog.Side;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -91,6 +96,51 @@ class BattleDeciderTest {
     // — "if your front-line unit is an Ultralisk, gain +1 health" — silent for the Guardian front
     // line above, real for this one.
     private static final UnitId ULTRALISK_UNIT = new UnitId(CatalogFixtures.ZERG_ULTRALISK, 0);
+
+    // M9.3: the three real Scourge standard cards (KEY-BG-050 doesn't need a fixture — Scourge is
+    // an ordinary printed Combat card, already real catalog data).
+    private static final CardId ZERG_SCOURGE_STANDARD = CATALOG.factionCardPool().get(Faction.OVERMIND).get(9);
+    private static final UnitId SCOURGE_UNIT = new UnitId(CatalogFixtures.ZERG_SCOURGE, 0);
+
+    // M9.3: Hallucination/EMP Shockwave/Spawn Broodling are all Technology cards — catalog.cards()
+    // resolves their real ids to CardDef.TechnologyCard, not CombatCard, since RCH-BG-060 purchase
+    // (M10) is what would ever put one in a player's actual Combat deck. Per
+    // docs/plans/m9-combat-cards-keywords-plan.md's own "fully testable here from a fixture that
+    // seeds one into a Combat deck" — these are that fixture: plain CombatCard.Reinforcement test
+    // doubles carrying the same Ability data the real cards do, injected into a copy of CATALOG via
+    // withExtraCards, addressed by a fresh CardId disjoint from every real one.
+    private static final CardId CANCEL_STANDARD_CARD = new CardId(9001);
+    private static final CardId CANCEL_REINFORCEMENT_CARD = new CardId(9002);
+    private static final CardId SPAWN_BROODLING_TEST_CARD = new CardId(9003);
+
+    private static final CardDef.CombatCard.Reinforcement CANCEL_STANDARD_REINFORCEMENT =
+            new CardDef.CombatCard.Reinforcement(
+                    CANCEL_STANDARD_CARD, "Test Hallucination", UnitIconSet.any(), true, "",
+                    TreePVector.<Ability>empty().plus(new Ability.Cancel(CombatCardSlot.STANDARD)));
+    private static final CardDef.CombatCard.Reinforcement CANCEL_REINFORCEMENT_REINFORCEMENT =
+            new CardDef.CombatCard.Reinforcement(
+                    CANCEL_REINFORCEMENT_CARD, "Test EMP Shockwave", UnitIconSet.any(), true, "",
+                    TreePVector.<Ability>empty().plus(new Ability.Cancel(CombatCardSlot.REINFORCEMENT)));
+    private static final CardDef.CombatCard.Reinforcement SPAWN_BROODLING_REINFORCEMENT =
+            new CardDef.CombatCard.Reinforcement(
+                    SPAWN_BROODLING_TEST_CARD, "Test Spawn Broodling", UnitIconSet.any(), true, "",
+                    TreePVector.<Ability>empty()
+                            .plus(new Ability.SpawnBroodling(UnitIconSet.of(CatalogFixtures.TERRAN_MARINE))));
+
+    /** {@code CATALOG} plus {@code extra}'s own cards, addressed by their own ids — see the M9.3 fixtures above. */
+    private static Catalog withExtraCards(CardDef... extra) {
+        Map<CardId, CardDef> cards = new HashMap<>(CATALOG.cards());
+        for (CardDef card : extra) {
+            cards.put(card.id(), card);
+        }
+        return new Catalog(
+                cards, CATALOG.units(), CATALOG.planets(), CATALOG.normalOrderTokenCounts(),
+                CATALOG.specialOrderTokenCounts(), CATALOG.buildings(), CATALOG.workers(), CATALOG.transports(),
+                CATALOG.bases(), CATALOG.modules(), CATALOG.resourceCards(), CATALOG.permanentResources(),
+                CATALOG.eventCards(), CATALOG.combatCardHandLimit(), CATALOG.ordersPerRound(),
+                CATALOG.factionCardPool(), CATALOG.startingUnits(), CATALOG.startingWorkers(),
+                CATALOG.startingTransports(), CATALOG.eventDeckRemovalCounts());
+    }
 
     private static Player player(PlayerId id, Faction faction, List<CardId> combatCardDrawPile, List<CardId> discardPile) {
         return new Player(
@@ -1584,6 +1634,482 @@ class BattleDeciderTest {
         Event.SkirmishCardsRevealed revealed = (Event.SkirmishCardsRevealed) decided.events().get(0);
         assertEquals(5, revealed.attacker().finalAttack(),
                 "TERRAN_MARINE is GROUND — the Hydralisk-vs-flying condition must not fire (major attack 5, no bonus)");
+    }
+
+    // -- M9.3: KEY-BG-050/060 Cancel, BTL-BG-210/220 timing and ordering, Scourge, Spawn Broodling --
+
+    /**
+     * {@code RuleId.KEY_BG_050} (Hallucination's own shape): the attacker's reinforcement carries
+     * {@code Ability.Cancel(STANDARD)}, always eligible ({@code UnitIconSet.any()}). Canceling a
+     * {@code CombatCardSlot.STANDARD} slot forces a replacement — {@code decideResolveSkirmish}
+     * pauses right there, before any reveal or value computation.
+     */
+    @Test
+    void resolveSkirmishCancelsTheOpponentsStandardCardAndAwaitsAReplacement() {
+        Skirmish skirmish = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.of(CANCEL_STANDARD_CARD), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Catalog testCatalog = withExtraCards(CANCEL_STANDARD_REINFORCEMENT);
+        GameState state = resolveSkirmishesState(TreePVector.singleton(skirmish), Optional.empty())
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.CombatCardCanceled(
+                                ORDER, 0, BattleSide.DEFENDER, CombatCardSlot.STANDARD, TERRAN_STANDARD_1),
+                        new Event.CancelReplacementAwaited(ORDER, 0, HashTreePSet.singleton(BattleSide.DEFENDER))),
+                decided.events());
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_050} (EMP Shockwave's own shape): canceling a {@code
+     * CombatCardSlot.REINFORCEMENT} slot never forces a replacement (a reinforcement is always
+     * optional) — resolution continues straight through in the same {@code decide} call, and the
+     * canceled reinforcement's own bonus never applies.
+     */
+    @Test
+    void resolveSkirmishCancelsTheOpponentsReinforcementCardWithoutPausing() {
+        Skirmish resolvingThis = new Skirmish(
+                ATTACKER_UNIT, WRAITH_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.of(CANCEL_REINFORCEMENT_CARD), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.of(TERRAN_REINFORCEMENT_1), false));
+        Skirmish stillOpen = new Skirmish(
+                ATTACKER_UNIT_2, DEFENDER_UNIT_2, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Catalog testCatalog = withExtraCards(CANCEL_REINFORCEMENT_REINFORCEMENT);
+        GameState state = resolveSkirmishesState(
+                        TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty())
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(WRAITH_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 0)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                new Event.CombatCardCanceled(
+                        ORDER, 0, BattleSide.DEFENDER, CombatCardSlot.REINFORCEMENT, TERRAN_REINFORCEMENT_1),
+                decided.events().get(0));
+        Event.SkirmishCardsRevealed revealed = assertInstanceOf(Event.SkirmishCardsRevealed.class, decided.events().get(1));
+        assertEquals(Optional.empty(), revealed.defender().reinforcement(), "the canceled card is gone from the reveal");
+        assertEquals(5, revealed.defender().finalHealth(), "the canceled reinforcement's own +1 health never applied");
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_060}/{@code RuleId.BTL_BG_220}: the attacker's own Cancel resolves before
+     * the defender's — here, the attacker's reinforcement cancels the defender's own reinforcement
+     * slot, which is exactly where the defender's own (would-be) Cancel-bearing card sits. That card
+     * never gets the chance to fire: only one card is ever canceled, and the attacker's standard
+     * card survives untouched.
+     */
+    @Test
+    void attackersCancelResolvesBeforeDefendersOwnAndCanPreemptIt() {
+        Skirmish resolvingThis = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.of(CANCEL_REINFORCEMENT_CARD), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.of(CANCEL_STANDARD_CARD), false));
+        Skirmish stillOpen = new Skirmish(
+                ATTACKER_UNIT_2, DEFENDER_UNIT_2, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Catalog testCatalog = withExtraCards(CANCEL_REINFORCEMENT_REINFORCEMENT, CANCEL_STANDARD_REINFORCEMENT);
+        GameState state = resolveSkirmishesState(
+                        TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty())
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 0)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                new Event.CombatCardCanceled(
+                        ORDER, 0, BattleSide.DEFENDER, CombatCardSlot.REINFORCEMENT, CANCEL_STANDARD_CARD),
+                decided.events().get(0));
+        assertEquals(
+                1, decided.events().stream().filter(e -> e instanceof Event.CombatCardCanceled).count(),
+                "the defender's own Cancel-bearing card was itself canceled before it could fire");
+        assertTrue(
+                decided.events().stream().noneMatch(e -> e instanceof Event.CancelReplacementAwaited),
+                "only a reinforcement was canceled — no replacement is ever owed");
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_050}: once every side owing a Cancel replacement has replaced (here, just
+     * the defender), Step 7 resolution of the paused skirmish continues in this same {@code decide}
+     * call — {@code Command.PlaceStandardCard} reused outside its ordinary Step 6 context.
+     */
+    @Test
+    void placeStandardCardFulfillsAPendingCancelReplacementAndContinuesResolution() {
+        Skirmish resolvingThis = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                Skirmish.CardPlacement.empty());
+        Skirmish stillOpen = new Skirmish(
+                ATTACKER_UNIT_2, DEFENDER_UNIT_2, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        GameState state = new GameStateBuilder()
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(player(ATTACKER, Faction.OVERMIND, List.of(), List.of()))
+                .player(player(DEFENDER, Faction.RAYNOR, HashTreePSet.singleton(TERRAN_STANDARD_3), List.of()))
+                .planet(PLANET, 2)
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 0)
+                .order(ORDER, PLANET)
+                .stack(
+                        new Frame.BattleFrame(
+                                BattleStep.RESOLVE_SKIRMISHES, Optional.empty(), ORDER, PLANET, 0, ATTACKER, DEFENDER,
+                                TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty(), Optional.empty(),
+                                Optional.of(new Frame.PendingCancelReplacement(0, HashTreePSet.singleton(BattleSide.DEFENDER))),
+                                Optional.empty()),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
+                .build();
+
+        DecideOutcome outcome =
+                Decider.decide(state, CATALOG, new Command.PlaceStandardCard(DEFENDER, ORDER, 0, TERRAN_STANDARD_3));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.SkirmishCardsRevealed.SideResult attackerRevealed =
+                new Event.SkirmishCardsRevealed.SideResult(ZERG_STANDARD_1, Optional.empty(), false, true, 4, 5);
+        Event.SkirmishCardsRevealed.SideResult defenderRevealed =
+                new Event.SkirmishCardsRevealed.SideResult(TERRAN_STANDARD_3, Optional.empty(), false, true, 5, 5);
+        assertEquals(
+                List.of(
+                        new Event.StandardCardPlaced(ORDER, DEFENDER, BattleSide.DEFENDER, 0, TERRAN_STANDARD_3),
+                        new Event.CancelReplacementFulfilled(ORDER, 0, BattleSide.DEFENDER),
+                        new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
+                        new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT),
+                        new Event.SkirmishResolved(ORDER, 0)),
+                decided.events());
+    }
+
+    /**
+     * Same fixture and outcome as {@link #placeStandardCardFulfillsAPendingCancelReplacementAndContinuesResolution},
+     * replaced from the deck instead of hand ({@code Command.PlaceCombatCardFromDeck}).
+     */
+    @Test
+    void placeCombatCardFromDeckFulfillsAPendingCancelReplacementAndContinuesResolution() {
+        Skirmish resolvingThis = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                Skirmish.CardPlacement.empty());
+        Skirmish stillOpen = new Skirmish(
+                ATTACKER_UNIT_2, DEFENDER_UNIT_2, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        GameState state = new GameStateBuilder()
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(player(ATTACKER, Faction.OVERMIND, List.of(), List.of()))
+                .player(player(DEFENDER, Faction.RAYNOR, List.of(TERRAN_STANDARD_3), List.of()))
+                .planet(PLANET, 2)
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 0)
+                .order(ORDER, PLANET)
+                .stack(
+                        new Frame.BattleFrame(
+                                BattleStep.RESOLVE_SKIRMISHES, Optional.empty(), ORDER, PLANET, 0, ATTACKER, DEFENDER,
+                                TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty(), Optional.empty(),
+                                Optional.of(new Frame.PendingCancelReplacement(0, HashTreePSet.singleton(BattleSide.DEFENDER))),
+                                Optional.empty()),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
+                .build();
+
+        DecideOutcome outcome =
+                Decider.decide(state, CATALOG, new Command.PlaceCombatCardFromDeck(DEFENDER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                new Event.CombatCardPlacedFromDeck(
+                        ORDER, DEFENDER, BattleSide.DEFENDER, 0, TERRAN_STANDARD_3, TreePVector.empty(),
+                        HashTreePSet.empty(), state.rng()),
+                decided.events().get(0));
+        assertEquals(new Event.CancelReplacementFulfilled(ORDER, 0, BattleSide.DEFENDER), decided.events().get(1));
+        assertInstanceOf(Event.SkirmishCardsRevealed.class, decided.events().get(2));
+    }
+
+    @Test
+    void placeStandardCardRefusesWhenNoCancelReplacementIsPending() {
+        GameState state = resolveSkirmishesState(
+                        TreePVector.singleton(new Skirmish(
+                                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false))),
+                        Optional.empty())
+                .player(player(DEFENDER, Faction.RAYNOR, HashTreePSet.singleton(TERRAN_STANDARD_3), List.of()))
+                .build();
+
+        DecideOutcome outcome =
+                Decider.decide(state, CATALOG, new Command.PlaceStandardCard(DEFENDER, ORDER, 0, TERRAN_STANDARD_3));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NoCancelReplacementPending(RuleId.BTL_BG_070), refused.rejection());
+    }
+
+    @Test
+    void placeStandardCardRefusesTheSideNotAwaitingReplacement() {
+        Skirmish skirmish = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(), Skirmish.CardPlacement.empty(),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        GameState state = new GameStateBuilder()
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(player(ATTACKER, Faction.OVERMIND, HashTreePSet.singleton(ZERG_STANDARD_2), List.of()))
+                .player(player(DEFENDER, Faction.RAYNOR, List.of(), List.of()))
+                .planet(PLANET, 2)
+                .stack(
+                        new Frame.BattleFrame(
+                                BattleStep.RESOLVE_SKIRMISHES, Optional.empty(), ORDER, PLANET, 0, ATTACKER, DEFENDER,
+                                TreePVector.singleton(skirmish), Optional.empty(), Optional.empty(),
+                                Optional.of(new Frame.PendingCancelReplacement(0, HashTreePSet.singleton(BattleSide.DEFENDER))),
+                                Optional.empty()),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
+                .build();
+
+        DecideOutcome outcome =
+                Decider.decide(state, CATALOG, new Command.PlaceStandardCard(ATTACKER, ORDER, 0, ZERG_STANDARD_2));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NotAwaitingCancelReplacement(ATTACKER, RuleId.BTL_BG_070), refused.rejection());
+    }
+
+    @Test
+    void resolveSkirmishRefusesWhileAnotherSkirmishOwesACancelReplacement() {
+        Skirmish pending = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                Skirmish.CardPlacement.empty());
+        Skirmish other = new Skirmish(
+                ATTACKER_UNIT_2, DEFENDER_UNIT_2, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        GameState state = new GameStateBuilder()
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(player(ATTACKER, Faction.OVERMIND, List.of(), List.of()))
+                .player(player(DEFENDER, Faction.RAYNOR, List.of(), List.of()))
+                .planet(PLANET, 2)
+                .stack(
+                        new Frame.BattleFrame(
+                                BattleStep.RESOLVE_SKIRMISHES, Optional.empty(), ORDER, PLANET, 0, ATTACKER, DEFENDER,
+                                TreePVector.from(List.of(pending, other)), Optional.empty(), Optional.empty(),
+                                Optional.of(new Frame.PendingCancelReplacement(0, HashTreePSet.singleton(BattleSide.DEFENDER))),
+                                Optional.empty()),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.SkirmishResolutionPending(0, RuleId.BTL_BG_130), refused.rejection());
+    }
+
+    @Test
+    void resolveSkirmishRefusesWhileAnotherSkirmishOwesAnEndOfDestroyUnitsChoice() {
+        Skirmish pending = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Skirmish other = new Skirmish(
+                ATTACKER_UNIT_2, DEFENDER_UNIT_2, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        GameState state = new GameStateBuilder()
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(player(ATTACKER, Faction.OVERMIND, List.of(), List.of()))
+                .player(player(DEFENDER, Faction.RAYNOR, List.of(), List.of()))
+                .planet(PLANET, 2)
+                .stack(
+                        new Frame.BattleFrame(
+                                BattleStep.RESOLVE_SKIRMISHES, Optional.empty(), ORDER, PLANET, 0, ATTACKER, DEFENDER,
+                                TreePVector.from(List.of(pending, other)), Optional.empty(), Optional.empty(),
+                                Optional.empty(),
+                                Optional.of(new Frame.PendingEndOfDestroyUnitsChoice(0, BattleSide.ATTACKER))),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.SkirmishResolutionPending(0, RuleId.BTL_BG_130), refused.rejection());
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_210} (Scourge): a front-line Scourge that survives ordinary combat
+     * destroys itself at the end of the Destroy Units step — and, since the opposing front line (a
+     * Wraith) is flying, destroys it too.
+     */
+    @Test
+    void scourgeSelfDestructsAndDestroysAFlyingOpposingFrontLineWhenItSurvivesCombat() {
+        Skirmish resolvingThis = new Skirmish(
+                SCOURGE_UNIT, WRAITH_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_SCOURGE_STANDARD), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Skirmish stillOpen = new Skirmish(
+                ATTACKER_UNIT_2, DEFENDER_UNIT_2, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        GameState state = resolveSkirmishesState(
+                        TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty())
+                .unit(SCOURGE_UNIT, ATTACKER, PLANET, 0)
+                .unit(WRAITH_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 0)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.SkirmishCardsRevealed.SideResult attackerRevealed =
+                new Event.SkirmishCardsRevealed.SideResult(ZERG_SCOURGE_STANDARD, Optional.empty(), false, true, 0, 8);
+        Event.SkirmishCardsRevealed.SideResult defenderRevealed =
+                new Event.SkirmishCardsRevealed.SideResult(TERRAN_STANDARD_1, Optional.empty(), false, false, 2, 5);
+        assertEquals(
+                List.of(
+                        new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
+                        new Event.UnitDestroyed(ATTACKER, SCOURGE_UNIT),
+                        new Event.UnitDestroyed(DEFENDER, WRAITH_UNIT),
+                        new Event.SkirmishResolved(ORDER, 0)),
+                decided.events());
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_210} (Spawn Broodling): both front lines die to ordinary combat, but the
+     * defender's own supporting Marine survives — Spawn Broodling's own trigger doesn't depend on
+     * whether the attacker's front line survived (unlike Scourge), so it still fires and finds that
+     * Marine as its one eligible candidate, pausing for {@code Command.ChooseEndOfDestroyUnitsCasualty}.
+     */
+    @Test
+    void spawnBroodlingAwaitsAForcedCasualtyChoiceWhenAnEligibleTargetSurvives() {
+        Skirmish resolvingThis = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.singleton(DEFENDER_UNIT_2),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.of(SPAWN_BROODLING_TEST_CARD), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Catalog testCatalog = withExtraCards(SPAWN_BROODLING_REINFORCEMENT);
+        GameState state = resolveSkirmishesState(TreePVector.singleton(resolvingThis), Optional.empty())
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 0)
+                .base(new BaseId(ATTACKER, 0), PLANET, 1)
+                .base(new BaseId(DEFENDER, 0), PLANET, 1)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.SkirmishCardsRevealed revealed = assertInstanceOf(Event.SkirmishCardsRevealed.class, decided.events().get(0));
+        assertEquals(
+                List.of(
+                        new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT),
+                        new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT),
+                        new Event.EndOfDestroyUnitsCasualtyAwaited(ORDER, 0, BattleSide.ATTACKER)),
+                decided.events().subList(1, decided.events().size()));
+        assertEquals(4, revealed.attacker().finalAttack(), "the reveal itself is untouched by the later pause");
+    }
+
+    /**
+     * The paused skirmish's own card placement is still exactly what {@code Command.ResolveSkirmish}
+     * revealed it to — {@code Event.SkirmishResolved} only ever clears it once every end-of-Destroy-
+     * Units ability has finished, which hasn't happened yet — so {@code endOfDestroyUnitsAbilities}
+     * can re-derive {@code Ability.SpawnBroodling} the same way it did the first time. {@code
+     * ATTACKER_UNIT}/{@code DEFENDER_UNIT} (the skirmish's own front line) are deliberately absent
+     * from {@code state.units()}: ordinary combat already destroyed both before this pause began.
+     */
+    private static GameState pendingSpawnBroodlingChoiceState() {
+        Skirmish resolvingThis = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.singleton(DEFENDER_UNIT_2),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.of(SPAWN_BROODLING_TEST_CARD), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Skirmish stillOpen = new Skirmish(
+                ATTACKER_UNIT_2, new UnitId(CatalogFixtures.TERRAN_MARINE, 2), HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        return new GameStateBuilder()
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(player(ATTACKER, Faction.OVERMIND, List.of(), List.of()))
+                .player(player(DEFENDER, Faction.RAYNOR, List.of(), List.of()))
+                .planet(PLANET, 2)
+                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
+                .unit(new UnitId(CatalogFixtures.TERRAN_MARINE, 2), DEFENDER, PLANET, 0)
+                .order(ORDER, PLANET)
+                .stack(
+                        new Frame.BattleFrame(
+                                BattleStep.RESOLVE_SKIRMISHES, Optional.empty(), ORDER, PLANET, 0, ATTACKER, DEFENDER,
+                                TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty(), Optional.empty(),
+                                Optional.empty(),
+                                Optional.of(new Frame.PendingEndOfDestroyUnitsChoice(0, BattleSide.ATTACKER))),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
+                .build();
+    }
+
+    @Test
+    void chooseEndOfDestroyUnitsCasualtyDestroysTheChosenUnitAndFinalizes() {
+        GameState state = pendingSpawnBroodlingChoiceState();
+        Catalog testCatalog = withExtraCards(SPAWN_BROODLING_REINFORCEMENT);
+
+        DecideOutcome outcome = Decider.decide(
+                state, testCatalog, new Command.ChooseEndOfDestroyUnitsCasualty(DEFENDER, ORDER, 0, DEFENDER_UNIT_2));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT_2),
+                        new Event.SkirmishResolved(ORDER, 0)),
+                decided.events());
+    }
+
+    @Test
+    void chooseEndOfDestroyUnitsCasualtyRefusesWhenNoChoiceIsPending() {
+        GameState state = resolveSkirmishesState(
+                        TreePVector.singleton(new Skirmish(
+                                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false))),
+                        Optional.empty())
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.ChooseEndOfDestroyUnitsCasualty(DEFENDER, ORDER, 0, DEFENDER_UNIT));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NoEndOfDestroyUnitsChoicePending(RuleId.BTL_BG_210), refused.rejection());
+    }
+
+    @Test
+    void chooseEndOfDestroyUnitsCasualtyRefusesATargetOutsideTheCandidateSet() {
+        GameState state = pendingSpawnBroodlingChoiceState();
+        Catalog testCatalog = withExtraCards(SPAWN_BROODLING_REINFORCEMENT);
+
+        DecideOutcome outcome = Decider.decide(
+                state, testCatalog, new Command.ChooseEndOfDestroyUnitsCasualty(DEFENDER, ORDER, 0, ATTACKER_UNIT_2));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.UnitNotAnEligibleCasualty(ATTACKER_UNIT_2, RuleId.BTL_BG_210), refused.rejection());
     }
 
     // -- GVF-BG-040: Command.ChooseSkirmishTarget --

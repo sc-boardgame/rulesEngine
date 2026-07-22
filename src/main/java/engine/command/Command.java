@@ -607,4 +607,17 @@ public sealed interface Command {
     record Retreat(PlayerId player, OrderId order, List<UnitId> units, Optional<RouteId> route, int destAreaIndex)
             implements Command {
     }
+
+    /**
+     * {@code BTL-BG-210} (M9.3, Spawn Broodling's own end-of-Destroy-Units-step ability): {@code
+     * player} — the side opposing whichever side the open {@code Frame.BattleFrame.
+     * pendingEndOfDestroyUnitsChoice}'s own {@code abilityOwner} names — destroys his own {@code
+     * target}, one of the printed-type-restricted ground units {@code
+     * engine.reduce.decider.BattleDecider} recomputes as eligible (front-line or supporting, present
+     * in the skirmish, not already destroyed). Mirrors {@code Command.ChooseSkirmishTarget}'s own
+     * shape exactly, scoped to this later, separate trigger rather than {@code GVF-BG-040}'s.
+     */
+    record ChooseEndOfDestroyUnitsCasualty(PlayerId player, OrderId order, int skirmishIndex, UnitId target)
+            implements Command {
+    }
 }

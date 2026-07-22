@@ -354,6 +354,89 @@ class BattleApplierTest {
         assertEquals(HashTreePSet.singleton(discardedReinforcement), kerrigan.discardPile());
     }
 
+    // -- M9.3: KEY-BG-050 Cancel, BTL-BG-210 end-of-Destroy-Units --
+
+    /**
+     * {@code RuleId.KEY_BG_050}: clears the named slot of the named side's own card placement — the
+     * same fold {@link #combatCardUnplacedClearsTheSlotAndReturnsTheCardToHand} uses — but sends the
+     * card straight to its owner's discard pile instead of back to his hand.
+     */
+    @Test
+    void combatCardCanceledClearsTheSlotAndDiscardsTheCard() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+        GameState paired = Applier.apply(state, new Event.SkirmishPaired(order, ATTACKER_UNIT, DEFENDER_UNIT));
+        GameState standardPlaced = Applier.apply(
+                paired,
+                new Event.StandardCardPlaced(
+                        order, GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, CatalogFixtures.COMBAT_CARD_1));
+
+        GameState next = Applier.apply(
+                standardPlaced,
+                new Event.CombatCardCanceled(
+                        order, 0, BattleSide.ATTACKER, CombatCardSlot.STANDARD, CatalogFixtures.COMBAT_CARD_1));
+
+        Frame.BattleFrame battleFrame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
+        assertEquals(Skirmish.CardPlacement.empty(), battleFrame.skirmishes().get(0).attackerCards());
+        Player kerrigan = next.players().get(GameStateFixtures.KERRIGAN);
+        assertTrue(kerrigan.discardPile().contains(CatalogFixtures.COMBAT_CARD_1));
+        assertEquals(false, kerrigan.hand().contains(CatalogFixtures.COMBAT_CARD_1), "not returned to hand — KEY-BG-050 discards it");
+    }
+
+    /** {@code RuleId.KEY_BG_050}: installs {@code Frame.PendingCancelReplacement} as the open {@code Frame.BattleFrame.pendingCancelReplacement}. */
+    @Test
+    void cancelReplacementAwaitedInstallsThePendingReplacement() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+
+        GameState next = Applier.apply(
+                state, new Event.CancelReplacementAwaited(order, 0, HashTreePSet.singleton(BattleSide.DEFENDER)));
+
+        Frame.BattleFrame battleFrame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
+        assertEquals(
+                Optional.of(new Frame.PendingCancelReplacement(0, HashTreePSet.singleton(BattleSide.DEFENDER))),
+                battleFrame.pendingCancelReplacement());
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_050}: narrows {@code pendingCancelReplacement.awaitingReplacement} by the
+     * fulfilling side, clearing the cursor back to empty once nobody is left owing one.
+     */
+    @Test
+    void cancelReplacementFulfilledNarrowsThenClearsThePendingReplacement() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+        PSet<BattleSide> both = HashTreePSet.<BattleSide>empty().plus(BattleSide.ATTACKER).plus(BattleSide.DEFENDER);
+        GameState awaited = Applier.apply(state, new Event.CancelReplacementAwaited(order, 0, both));
+
+        GameState afterOne = Applier.apply(awaited, new Event.CancelReplacementFulfilled(order, 0, BattleSide.DEFENDER));
+
+        Frame.BattleFrame afterOneFrame = assertInstanceOf(Frame.BattleFrame.class, afterOne.flow().stack().get(0));
+        assertEquals(
+                Optional.of(new Frame.PendingCancelReplacement(0, HashTreePSet.singleton(BattleSide.ATTACKER))),
+                afterOneFrame.pendingCancelReplacement());
+
+        GameState afterBoth = Applier.apply(afterOne, new Event.CancelReplacementFulfilled(order, 0, BattleSide.ATTACKER));
+
+        Frame.BattleFrame afterBothFrame = assertInstanceOf(Frame.BattleFrame.class, afterBoth.flow().stack().get(0));
+        assertEquals(Optional.empty(), afterBothFrame.pendingCancelReplacement());
+    }
+
+    /** {@code BTL-BG-210}: installs {@code Frame.PendingEndOfDestroyUnitsChoice} as the open {@code Frame.BattleFrame.pendingEndOfDestroyUnitsChoice}. */
+    @Test
+    void endOfDestroyUnitsCasualtyAwaitedInstallsThePendingChoice() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+
+        GameState next = Applier.apply(
+                state, new Event.EndOfDestroyUnitsCasualtyAwaited(order, 0, BattleSide.ATTACKER));
+
+        Frame.BattleFrame battleFrame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
+        assertEquals(
+                Optional.of(new Frame.PendingEndOfDestroyUnitsChoice(0, BattleSide.ATTACKER)),
+                battleFrame.pendingEndOfDestroyUnitsChoice());
+    }
+
     private static GameState withHand(GameState state, PlayerId playerId, PSet<CardId> hand) {
         Player player = state.players().get(playerId);
         Player updated = new Player(

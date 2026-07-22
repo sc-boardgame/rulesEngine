@@ -129,6 +129,7 @@ final class LegalCommandGenerator {
         legal.addAll(legalConfirmCardPlacement(state, player));
         legal.addAll(legalResolveSkirmishes(state, player));
         legal.addAll(legalChooseSkirmishTargets(state, player));
+        legal.addAll(legalChooseEndOfDestroyUnitsCasualties(state, player));
         legal.addAll(legalRetreats(state, player));
         legal.addAll(legalDestroyUnits(state, player));
         legal.addAll(legalDestroyBases(state, player));
@@ -824,32 +825,42 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * {@code RuleId.CBT_BG_120}/{@code RuleId.BTL_BG_070} (M8.4, Step 6): every {@code
-     * CardDef.CombatCard.Standard} in {@code player}'s own hand is tried against every current
-     * skirmish index — a small, fully enumerable space like every other Step 4–6 cross-product this
-     * class tries unconditionally.
+     * {@code RuleId.CBT_BG_120}/{@code RuleId.BTL_BG_070} (M8.4, Step 6), plus {@code
+     * RuleId.KEY_BG_050} (M9.3, a Cancel replacement): every {@code CardDef.CombatCard.Standard} in
+     * {@code player}'s own hand is tried against every current skirmish index in the ordinary Step 6
+     * context, and again against just the pending skirmish index in a Cancel-replacement context —
+     * a small, fully enumerable space like every other Step 4–6 cross-product this class tries
+     * unconditionally.
      */
     private List<Command> legalPlaceStandardCards(GameState state, PlayerId player) {
-        Optional<Frame.BattleFrame> frameOpt = openAwaitedBattleFrame(state, player, BattleStep.PLACE_COMBAT_CARDS);
-        if (frameOpt.isEmpty()) {
-            return List.of();
-        }
-        Frame.BattleFrame frame = frameOpt.get();
-        Player p = state.players().get(player);
-
         List<Command> legal = new ArrayList<>();
+        Optional<Frame.BattleFrame> stepFrame = openAwaitedBattleFrame(state, player, BattleStep.PLACE_COMBAT_CARDS);
+        if (stepFrame.isPresent()) {
+            addLegalStandardCardPlacements(state, player, stepFrame.get(), allSkirmishIndices(stepFrame.get()), legal);
+        }
+        Optional<CancelReplacementCandidate> replacement = openCancelReplacementFor(state, player);
+        if (replacement.isPresent()) {
+            addLegalStandardCardPlacements(
+                    state, player, replacement.get().frame(), List.of(replacement.get().skirmishIndex()), legal);
+        }
+        return legal;
+    }
+
+    private void addLegalStandardCardPlacements(
+            GameState state, PlayerId player, Frame.BattleFrame frame, List<Integer> skirmishIndices,
+            List<Command> legal) {
+        Player p = state.players().get(player);
         for (CardId card : sortedHand(p)) {
             if (!(catalog.cards().get(card) instanceof CardDef.CombatCard.Standard)) {
                 continue;
             }
-            for (int index = 0; index < frame.skirmishes().size(); index++) {
+            for (int index : skirmishIndices) {
                 Command candidate = new Command.PlaceStandardCard(player, frame.order(), index, card);
                 if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                     legal.add(candidate);
                 }
             }
         }
-        return legal;
     }
 
     /**
@@ -880,21 +891,115 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * {@code RuleId.BTL_BG_080}/{@code RuleId.BTL_BG_120} (M8.4, Step 6): every current skirmish
-     * index is tried, with no card choice — the deck's own top card is unseen and unchosen.
+     * {@code RuleId.BTL_BG_080}/{@code RuleId.BTL_BG_120} (M8.4, Step 6), plus {@code
+     * RuleId.KEY_BG_050} (M9.3, a Cancel replacement): every current skirmish index is tried in the
+     * ordinary Step 6 context, and again against just the pending skirmish index in a
+     * Cancel-replacement context — no card choice either way, the deck's own top card is unseen and
+     * unchosen.
      */
     private List<Command> legalPlaceCombatCardFromDeck(GameState state, PlayerId player) {
-        Optional<Frame.BattleFrame> frameOpt = openAwaitedBattleFrame(state, player, BattleStep.PLACE_COMBAT_CARDS);
+        List<Command> legal = new ArrayList<>();
+        Optional<Frame.BattleFrame> stepFrame = openAwaitedBattleFrame(state, player, BattleStep.PLACE_COMBAT_CARDS);
+        if (stepFrame.isPresent()) {
+            addLegalPlaceCombatCardFromDeck(state, player, stepFrame.get(), allSkirmishIndices(stepFrame.get()), legal);
+        }
+        Optional<CancelReplacementCandidate> replacement = openCancelReplacementFor(state, player);
+        if (replacement.isPresent()) {
+            addLegalPlaceCombatCardFromDeck(
+                    state, player, replacement.get().frame(), List.of(replacement.get().skirmishIndex()), legal);
+        }
+        return legal;
+    }
+
+    private void addLegalPlaceCombatCardFromDeck(
+            GameState state, PlayerId player, Frame.BattleFrame frame, List<Integer> skirmishIndices,
+            List<Command> legal) {
+        for (int index : skirmishIndices) {
+            Command candidate = new Command.PlaceCombatCardFromDeck(player, frame.order(), index);
+            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                legal.add(candidate);
+            }
+        }
+    }
+
+    /** One candidate {@code (frame, skirmishIndex)} pair a Cancel replacement is pending for — see {@link #openCancelReplacementFor}. */
+    private record CancelReplacementCandidate(Frame.BattleFrame frame, int skirmishIndex) {
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_050} (M9.3): the open {@code Frame.BattleFrame}, if any, currently at
+     * {@code BattleStep.RESOLVE_SKIRMISHES} with a {@code pendingCancelReplacement} that both exists
+     * and still awaits {@code player}'s own side.
+     */
+    private Optional<CancelReplacementCandidate> openCancelReplacementFor(GameState state, PlayerId player) {
+        Optional<Frame.BattleFrame> frameOpt = openBattleFrame(state);
+        if (frameOpt.isEmpty()) {
+            return Optional.empty();
+        }
+        Frame.BattleFrame frame = frameOpt.get();
+        if (frame.step() != BattleStep.RESOLVE_SKIRMISHES || frame.pendingCancelReplacement().isEmpty()) {
+            return Optional.empty();
+        }
+        Frame.PendingCancelReplacement pending = frame.pendingCancelReplacement().get();
+        BattleSide side;
+        if (player.equals(frame.attacker())) {
+            side = BattleSide.ATTACKER;
+        } else if (player.equals(frame.defender())) {
+            side = BattleSide.DEFENDER;
+        } else {
+            return Optional.empty();
+        }
+        if (!pending.awaitingReplacement().contains(side)) {
+            return Optional.empty();
+        }
+        return Optional.of(new CancelReplacementCandidate(frame, pending.skirmishIndex()));
+    }
+
+    /** Every index of {@code frame.skirmishes()}, in order — the ordinary Step 6 candidate range. */
+    private static List<Integer> allSkirmishIndices(Frame.BattleFrame frame) {
+        List<Integer> indices = new ArrayList<>();
+        for (int i = 0; i < frame.skirmishes().size(); i++) {
+            indices.add(i);
+        }
+        return indices;
+    }
+
+    /**
+     * {@code BTL-BG-210} (M9.3, Spawn Broodling): every unit in the opposing side's own front-line
+     * plus supporting-unit pool is tried as a candidate casualty — over-inclusive (type/ownership
+     * restrictions and "already destroyed" are {@code decide}'s job), the same "small enumerable
+     * pool, let decide filter" shape {@link #legalChooseSkirmishTargets} already uses.
+     */
+    private List<Command> legalChooseEndOfDestroyUnitsCasualties(GameState state, PlayerId player) {
+        Optional<Frame.BattleFrame> frameOpt = openBattleFrame(state);
         if (frameOpt.isEmpty()) {
             return List.of();
         }
         Frame.BattleFrame frame = frameOpt.get();
+        if (frame.pendingEndOfDestroyUnitsChoice().isEmpty()) {
+            return List.of();
+        }
+        Frame.PendingEndOfDestroyUnitsChoice pending = frame.pendingEndOfDestroyUnitsChoice().get();
+        BattleSide opponentSide = pending.abilityOwner() == BattleSide.ATTACKER ? BattleSide.DEFENDER : BattleSide.ATTACKER;
+        PlayerId expected = opponentSide == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        if (!player.equals(expected)) {
+            return List.of();
+        }
+        Skirmish skirmish = frame.skirmishes().get(pending.skirmishIndex());
+        UnitId opponentFrontLine = opponentSide == BattleSide.ATTACKER ? skirmish.attackerUnit() : skirmish.defenderUnit();
+
+        Set<UnitId> pool = new LinkedHashSet<>();
+        pool.add(opponentFrontLine);
+        pool.addAll(skirmish.supportingUnits());
 
         List<Command> legal = new ArrayList<>();
-        for (int index = 0; index < frame.skirmishes().size(); index++) {
-            Command candidate = new Command.PlaceCombatCardFromDeck(player, frame.order(), index);
-            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
-                legal.add(candidate);
+        for (UnitId candidate : pool.stream()
+                .sorted(Comparator.comparing((UnitId id) -> id.type().key()).thenComparingInt(UnitId::index))
+                .toList()) {
+            Command command = new Command.ChooseEndOfDestroyUnitsCasualty(
+                    player, frame.order(), pending.skirmishIndex(), candidate);
+            if (Decider.decide(state, catalog, command) instanceof DecideOutcome.Decided) {
+                legal.add(command);
             }
         }
         return legal;

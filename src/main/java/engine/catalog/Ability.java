@@ -1,5 +1,6 @@
 package engine.catalog;
 
+import engine.state.CombatCardSlot;
 import java.io.Serializable;
 import org.pcollections.PVector;
 import org.pcollections.TreePVector;
@@ -35,5 +36,42 @@ public sealed interface Ability extends Serializable {
         public Gain(int attackBonus, int healthBonus) {
             this(attackBonus, healthBonus, TreePVector.empty());
         }
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_050}/{@code RuleId.KEY_BG_060} **Cancel** (M9.3, Hallucination/EMP
+     * Shockwave): sends the opponent's own card in {@code target} to his discard pile and its
+     * effects are ignored — {@code CombatCardSlot.STANDARD} (Hallucination: the opponent must play
+     * a new one) or {@code CombatCardSlot.REINFORCEMENT} (EMP Shockwave: simply omitted, being
+     * optional). {@code target} reuses {@code engine.state.CombatCardSlot} rather than a duplicate
+     * catalog-local enum — a plain two-value vocabulary type, the same kind of {@code engine.state}
+     * reference {@link CardDef}'s own {@code CardId} key already makes, not a dependency on any
+     * state record or logic. {@code KEY-BG-060}: whichever side's own card carries this resolves
+     * before the other's, attacker first — {@code engine.effect} dispatch order, not a field here.
+     */
+    record Cancel(CombatCardSlot target) implements Ability {
+    }
+
+    /**
+     * {@code BTL-BG-210}'s own timing card, Zerg's three Scourge standard cards (M9.3): "End of the
+     * Destroy Units Step: if your front-line unit was not destroyed, destroy it; if that happens and
+     * your opponent's front-line unit is flying, it is also destroyed." No fields — every printed
+     * copy is identical, and the unit-type/self-destruct shape is fixed rather than parameterized,
+     * per Decision 1's "every genuine one-off gets its own record variant" (this is that decision's
+     * own named example). The printed "this does not trigger any Splash Damage abilities" clause
+     * needs no code yet — nothing splash-related exists until M9.7.
+     */
+    record Scourge() implements Ability {
+    }
+
+    /**
+     * {@code BTL-BG-210}'s own timing card, Zerg's Spawn Broodling reinforcement (M9.3): "End of the
+     * Destroy Units step: your opponent must choose and destroy one of his [listed] ground units in
+     * this skirmish." {@code eligibleTargets} is the printed enumerated unit list (never {@code
+     * UnitIconSet.any()} in the shipped data) — restricted to {@code UnitType.GROUND} at resolution
+     * time, not encoded here, since the restriction is a fixed part of this ability's own printed
+     * text rather than a second field.
+     */
+    record SpawnBroodling(UnitIconSet eligibleTargets) implements Ability {
     }
 }
