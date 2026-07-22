@@ -20,10 +20,17 @@ import engine.state.OrderType;
 import engine.state.Player;
 import engine.state.RegroupingStep;
 import engine.state.Rng;
+import engine.state.PlanetId;
 import engine.state.WorkerPool;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import org.junit.jupiter.api.Test;
 import org.pcollections.HashTreePMap;
 import org.pcollections.HashTreePSet;
+import org.pcollections.PMap;
 import org.pcollections.TreePVector;
 
 /**
@@ -72,6 +79,63 @@ class PlayerViewTest {
                 .orderStacks().get(GameStateFixtures.PRIDEWATER).get(0);
 
         assertEquals(new RedactedOrder(fromEvent.owner()), fromView);
+    }
+
+    /**
+     * {@code RuleId.PLAN_BG_030}/{@code RuleId.PLAN_BG_060}: the viewer's own placed orders are
+     * exposed as an {@code OrderId → PlanetId} join key, correctly per planet even when two of them
+     * share an {@code index} across different {@code (type)} piles — the exact case a client mis-maps
+     * without this field, since {@code OrderId.index} is minted per {@code (owner, type, special)},
+     * not globally per owner (Kerrigan's BUILD#0 and MOBILIZE#0 sit on different planets). Strictly
+     * viewer-scoped: no other player's order appears, since that would leak the type/placement facts
+     * {@link RedactedOrder} deliberately blurs.
+     */
+    @Test
+    void ownOrdersAreMappedToTheirPlanetsAcrossTypesWhileOthersAreExcluded() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .stack(new Frame.PlanningFrame(TreePVector.empty()))
+                .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.PRIDEWATER)
+                .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0), GameStateFixtures.TARSONIS)
+                .order(new OrderId(GameStateFixtures.RAYNOR, OrderType.BUILD, false, 0), GameStateFixtures.PRIDEWATER)
+                .build();
+
+        PlayerView view = engine.viewFor(state, GameStateFixtures.KERRIGAN);
+
+        assertEquals(2, view.orderLocations().size());
+        assertEquals(
+                GameStateFixtures.PRIDEWATER,
+                view.orderLocations().get(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0)));
+        assertEquals(
+                GameStateFixtures.TARSONIS,
+                view.orderLocations().get(new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0)));
+        assertNull(
+                view.orderLocations().get(new OrderId(GameStateFixtures.RAYNOR, OrderType.BUILD, false, 0)),
+                "another player's order location must never leak into the viewer's join key");
+    }
+
+    /**
+     * {@code RuleId.PLAN_BG_030}/{@code RuleId.PLAN_BG_060}, from the opposite viewer: Raynor sees
+     * only his own order's location, never either of Kerrigan's.
+     */
+    @Test
+    void orderLocationsAreScopedToTheViewerFromEitherSide() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .stack(new Frame.PlanningFrame(TreePVector.empty()))
+                .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.PRIDEWATER)
+                .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0), GameStateFixtures.TARSONIS)
+                .order(new OrderId(GameStateFixtures.RAYNOR, OrderType.BUILD, false, 0), GameStateFixtures.PRIDEWATER)
+                .build();
+
+        PlayerView view = engine.viewFor(state, GameStateFixtures.RAYNOR);
+
+        assertEquals(1, view.orderLocations().size());
+        assertEquals(
+                GameStateFixtures.PRIDEWATER,
+                view.orderLocations().get(new OrderId(GameStateFixtures.RAYNOR, OrderType.BUILD, false, 0)));
     }
 
     /**
@@ -132,6 +196,38 @@ class PlayerViewTest {
         assertTrue(view.state().eventCards().values().stream()
                 .noneMatch(card -> card.location() instanceof EventCardLocation.Revealed));
         assertEquals(1, view.drawnEventCardCounts().getOrDefault(GameStateFixtures.KERRIGAN, 0));
+    }
+
+    /**
+     * CLAUDE.md "Serialization is proven continuously": the new {@code PMap<OrderId, PlanetId>}
+     * shape {@code orderLocations} introduces round-trips (serialize → deserialize → equals) like
+     * every other state/view shape. {@code OrderId}/{@code PlanetId} are already {@link
+     * java.io.Serializable} state records; this proves the map composing them survives too.
+     */
+    @Test
+    void orderLocationsMapRoundTripsThroughSerialization() {
+        PMap<OrderId, PlanetId> original = HashTreePMap.<OrderId, PlanetId>empty()
+                .plus(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.PRIDEWATER)
+                .plus(new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0), GameStateFixtures.TARSONIS);
+
+        PMap<OrderId, PlanetId> restored = roundTrip(original);
+
+        assertEquals(original, restored);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static PMap<OrderId, PlanetId> roundTrip(PMap<OrderId, PlanetId> original) {
+        try {
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
+                out.writeObject(original);
+            }
+            try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
+                return (PMap<OrderId, PlanetId>) in.readObject();
+            }
+        } catch (IOException | ClassNotFoundException e) {
+            throw new AssertionError(e);
+        }
     }
 
     private static GameState twoPlayerRegroupingStepEightWithKerriganHoldingOneRevealedCard() {
