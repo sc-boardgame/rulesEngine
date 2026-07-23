@@ -15,6 +15,8 @@ import engine.state.CardId;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.pcollections.PVector;
+import org.pcollections.TreePVector;
 
 /**
  * M8.1's deferred data-fidelity pass: {@link TechnologyOutcome}'s two new variants
@@ -43,10 +45,14 @@ class TechnologyOutcomeCatalogTest {
         TechnologyOutcome.JoinsCombatDeckAsStandard third =
                 assertInstanceOf(TechnologyOutcome.JoinsCombatDeckAsStandard.class, techCardAt(Faction.TASSADAR, 5).outcome());
 
+        PVector<Ability> returnsToDeck = TreePVector.<Ability>empty().plus(new Ability.ReturnsToTechnologyDeck());
         assertEquals("Increased Carrier Capacity", techCardAt(Faction.TASSADAR, 3).techName());
-        assertEquals(new TechnologyOutcome.JoinsCombatDeckAsStandard(9, 8, 5, 6, UnitIconSet.of(CatalogFixtures.PROTOSS_CARRIER)), first);
-        assertEquals(new TechnologyOutcome.JoinsCombatDeckAsStandard(9, 9, 5, 6, UnitIconSet.of(CatalogFixtures.PROTOSS_CARRIER)), second);
-        assertEquals(new TechnologyOutcome.JoinsCombatDeckAsStandard(10, 9, 5, 6, UnitIconSet.of(CatalogFixtures.PROTOSS_CARRIER)), third);
+        assertEquals(new TechnologyOutcome.JoinsCombatDeckAsStandard(
+                9, 8, 5, 6, UnitIconSet.of(CatalogFixtures.PROTOSS_CARRIER), returnsToDeck), first);
+        assertEquals(new TechnologyOutcome.JoinsCombatDeckAsStandard(
+                9, 9, 5, 6, UnitIconSet.of(CatalogFixtures.PROTOSS_CARRIER), returnsToDeck), second);
+        assertEquals(new TechnologyOutcome.JoinsCombatDeckAsStandard(
+                10, 9, 5, 6, UnitIconSet.of(CatalogFixtures.PROTOSS_CARRIER), returnsToDeck), third);
     }
 
     @Test

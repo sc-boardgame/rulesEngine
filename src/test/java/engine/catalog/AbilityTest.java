@@ -197,6 +197,117 @@ class AbilityTest {
         assertEquals(original, restored);
     }
 
+    @Test
+    void returnsToTechnologyDeckRoundTripsThroughSerialization() throws IOException, ClassNotFoundException {
+        Ability original = new Ability.ReturnsToTechnologyDeck();
+
+        Ability restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+    }
+
+    @Test
+    void grantsBattleWideDetectorForCostCarriesItsCost() {
+        Ability.GrantsBattleWideDetectorForCost ability = new Ability.GrantsBattleWideDetectorForCost(new Cost(0, 1));
+
+        assertEquals(new Cost(0, 1), ability.cost());
+    }
+
+    @Test
+    void grantsBattleWideDetectorForCostRoundTripsThroughSerialization() throws IOException, ClassNotFoundException {
+        Ability original = new Ability.GrantsBattleWideDetectorForCost(new Cost(1, 0));
+
+        Ability restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+    }
+
+    @Test
+    void grantsBattleWideDetectorForCardReturnRoundTripsThroughSerialization() throws IOException, ClassNotFoundException {
+        Ability original = new Ability.GrantsBattleWideDetectorForCardReturn();
+
+        Ability restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+    }
+
+    @Test
+    void destroyForCombatCardsCarriesItsRequiredUnitAndCount() {
+        Ability.DestroyForCombatCards ability =
+                new Ability.DestroyForCombatCards(UnitIconSet.of(CatalogFixtures.ZERG_DEFILER), 3);
+
+        assertEquals(UnitIconSet.of(CatalogFixtures.ZERG_DEFILER), ability.requiredUnitPresent());
+        assertEquals(3, ability.cardsDrawn());
+    }
+
+    @Test
+    void destroyForCombatCardsRoundTripsThroughSerialization() throws IOException, ClassNotFoundException {
+        Ability original = new Ability.DestroyForCombatCards(UnitIconSet.of(CatalogFixtures.ZERG_DEFILER), 3);
+
+        Ability restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+    }
+
+    @Test
+    void grantsCloakingIfSupportingUnitPresentCarriesItsFields() {
+        Ability.GrantsCloakingIfSupportingUnitPresent ability = new Ability.GrantsCloakingIfSupportingUnitPresent(
+                CatalogFixtures.PROTOSS_ARBITER, UnitIconSet.of(CatalogFixtures.PROTOSS_ZEALOT));
+
+        assertEquals(CatalogFixtures.PROTOSS_ARBITER, ability.requiredSupportingUnit());
+        assertEquals(UnitIconSet.of(CatalogFixtures.PROTOSS_ZEALOT), ability.targets());
+    }
+
+    @Test
+    void grantsCloakingIfSupportingUnitPresentRoundTripsThroughSerialization() throws IOException, ClassNotFoundException {
+        Ability original = new Ability.GrantsCloakingIfSupportingUnitPresent(
+                CatalogFixtures.PROTOSS_ARBITER, UnitIconSet.of(CatalogFixtures.PROTOSS_ZEALOT));
+
+        Ability restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+    }
+
+    @Test
+    void grantsDetectorIfUnitPresentCarriesItsRequiredUnit() {
+        Ability.GrantsDetectorIfUnitPresent ability =
+                new Ability.GrantsDetectorIfUnitPresent(UnitIconSet.of(CatalogFixtures.ZERG_QUEEN));
+
+        assertEquals(UnitIconSet.of(CatalogFixtures.ZERG_QUEEN), ability.requiredUnit());
+    }
+
+    @Test
+    void grantsDetectorIfUnitPresentRoundTripsThroughSerialization() throws IOException, ClassNotFoundException {
+        Ability original = new Ability.GrantsDetectorIfUnitPresent(UnitIconSet.of(CatalogFixtures.ZERG_QUEEN));
+
+        Ability restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+    }
+
+    @Test
+    void recallsOneUnitCarriesItsDestinationRequirement() {
+        Ability.RecallsOneUnit ability = new Ability.RecallsOneUnit(CatalogFixtures.PROTOSS_ARBITER);
+
+        assertEquals(CatalogFixtures.PROTOSS_ARBITER, ability.destinationRequiresUnit());
+    }
+
+    @Test
+    void recallsOneUnitRoundTripsThroughSerialization() throws IOException, ClassNotFoundException {
+        Ability original = new Ability.RecallsOneUnit(CatalogFixtures.PROTOSS_ARBITER);
+
+        Ability restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+    }
+
     private static Ability roundTrip(Ability original) throws IOException, ClassNotFoundException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {

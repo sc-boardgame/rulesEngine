@@ -1,5 +1,6 @@
 package engine;
 
+import engine.catalog.Ability;
 import engine.catalog.BuildingDefId;
 import engine.catalog.CardDef;
 import engine.catalog.Catalog;
@@ -9,6 +10,7 @@ import engine.catalog.ModuleDefId;
 import engine.catalog.PlanetDef;
 import engine.catalog.PlanetDefId;
 import engine.catalog.ResourceType;
+import engine.catalog.TechnologyOutcome;
 import engine.catalog.UnitDefId;
 import engine.command.Command;
 import engine.query.BattleQuery;
@@ -115,7 +117,11 @@ final class LegalCommandGenerator {
         legal.addAll(legalMoveUnits(state, player));
         legal.addAll(legalTransportUnits(state, player));
         legal.addAll(legalLiftBases(state, player));
+        legal.addAll(legalUseRecall(state, player));
         legal.addAll(legalPassMobilizeSteps(state, player));
+        legal.addAll(legalUseStartOfBattleAbilities(state, player));
+        legal.addAll(legalUseConsume(state, player));
+        legal.addAll(legalPassStartOfBattleAbilities(state, player));
         legal.addAll(legalPairSkirmishes(state, player));
         legal.addAll(legalUnpairSkirmishes(state, player));
         legal.addAll(legalConfirmArrangements(state, player));
@@ -682,6 +688,135 @@ final class LegalCommandGenerator {
             Command candidate = new Command.PassMobilizeStep(player, id);
             if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                 legal.add(candidate);
+            }
+        }
+        return legal;
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_030} (M9.5, Step 2): every {@code CardId} in {@code player}'s own {@code
+     * Player.playAreaTechnologies} (deterministic index order) is tried — {@code decide} keeps only
+     * the ones whose own ability is {@code Ability.GrantsBattleWideDetectorForCost}/{@code
+     * GrantsBattleWideDetectorForCardReturn} (Observers/Scanner Sweep). A resource-costed ability's
+     * payment follows the same canonical-payment convention {@code generate}'s own Javadoc
+     * documents for the five construction commands; a free one (Scanner Sweep) tries an empty
+     * payment directly.
+     */
+    private List<Command> legalUseStartOfBattleAbilities(GameState state, PlayerId player) {
+        Optional<Frame.BattleFrame> frameOpt = openAwaitedBattleFrame(state, player, BattleStep.START_OF_BATTLE_ABILITIES);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Frame.BattleFrame frame = frameOpt.get();
+        Player owner = state.players().get(player);
+        List<CardId> owned = owner.playAreaTechnologies().stream().sorted(Comparator.comparingInt(CardId::index)).toList();
+
+        List<Command> legal = new ArrayList<>();
+        for (CardId card : owned) {
+            if (!(catalog.cards().get(card) instanceof CardDef.TechnologyCard tech)
+                    || !(tech.outcome() instanceof TechnologyOutcome.PermanentPlayAreaEffect effect)) {
+                continue;
+            }
+            for (Ability ability : effect.abilities()) {
+                Map<ResourceCardId, Integer> payment;
+                if (ability instanceof Ability.GrantsBattleWideDetectorForCost cost) {
+                    Optional<Map<ResourceCardId, Integer>> canonical = canonicalPayment(state, player, cost.cost());
+                    if (canonical.isEmpty()) {
+                        continue;
+                    }
+                    payment = canonical.get();
+                } else if (ability instanceof Ability.GrantsBattleWideDetectorForCardReturn) {
+                    payment = Map.of();
+                } else {
+                    continue;
+                }
+                Command candidate = new Command.UseStartOfBattleAbility(player, frame.order(), card, payment);
+                if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                    legal.add(candidate);
+                }
+            }
+        }
+        return legal;
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_030} (M9.5, Step 2, Consume): every {@code CardId} in {@code player}'s
+     * own {@code Player.playAreaTechnologies} whose own ability is {@code Ability.
+     * DestroyForCombatCards} is tried against an empty {@code unitToDestroy} (a worker) and every
+     * unit {@code player} currently controls in the contested area ({@code
+     * BattleQuery.unitsInContestedArea}) — a small, fully enumerable space.
+     */
+    private List<Command> legalUseConsume(GameState state, PlayerId player) {
+        Optional<Frame.BattleFrame> frameOpt = openAwaitedBattleFrame(state, player, BattleStep.START_OF_BATTLE_ABILITIES);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Frame.BattleFrame frame = frameOpt.get();
+        Player owner = state.players().get(player);
+        List<CardId> owned = owner.playAreaTechnologies().stream().sorted(Comparator.comparingInt(CardId::index)).toList();
+
+        List<Command> legal = new ArrayList<>();
+        for (CardId card : owned) {
+            if (!(catalog.cards().get(card) instanceof CardDef.TechnologyCard tech)
+                    || !(tech.outcome() instanceof TechnologyOutcome.PermanentPlayAreaEffect effect)) {
+                continue;
+            }
+            for (Ability ability : effect.abilities()) {
+                if (!(ability instanceof Ability.DestroyForCombatCards)) {
+                    continue;
+                }
+                Command destroyWorker = new Command.UseConsume(player, frame.order(), card, Optional.empty());
+                if (Decider.decide(state, catalog, destroyWorker) instanceof DecideOutcome.Decided) {
+                    legal.add(destroyWorker);
+                }
+                for (UnitId unit : BattleQuery.unitsInContestedArea(state, frame, player)) {
+                    Command candidate = new Command.UseConsume(player, frame.order(), card, Optional.of(unit));
+                    if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                        legal.add(candidate);
+                    }
+                }
+            }
+        }
+        return legal;
+    }
+
+    /** {@code RuleId.BTL_BG_030} (M9.5, Step 2): {@code player}'s own decline, tried whenever Step 2 currently awaits him. */
+    private List<Command> legalPassStartOfBattleAbilities(GameState state, PlayerId player) {
+        Optional<Frame.BattleFrame> frameOpt = openAwaitedBattleFrame(state, player, BattleStep.START_OF_BATTLE_ABILITIES);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Command candidate = new Command.PassStartOfBattleAbilities(player, frameOpt.get().order());
+        return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided ? List.of(candidate) : List.of();
+    }
+
+    /**
+     * {@code KEY-BG-130} (M9.5, Recall): every one of {@code player}'s own units, on any planet
+     * (deterministic {@code (type, index)} order), is tried against every area of the open {@code
+     * Frame.MobilizeFrame}'s active planet — {@code decide} keeps only the ones landing in an area
+     * containing one of {@code player}'s own Arbiters, per {@code Ability.RecallsOneUnit}'s own
+     * printed destination condition.
+     */
+    private List<Command> legalUseRecall(GameState state, PlayerId player) {
+        Optional<Frame.MobilizeFrame> frameOpt = openMobilizeFrame(state, player);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Frame.MobilizeFrame frame = frameOpt.get();
+        PlanetDef planetDef = catalog.planets().get(new PlanetDefId(frame.planet().name()));
+        List<UnitId> ownUnits = state.units().values().stream()
+                .filter(unit -> unit.controller().equals(player))
+                .map(Unit::id)
+                .sorted(Comparator.comparing((UnitId id) -> id.type().key()).thenComparingInt(UnitId::index))
+                .toList();
+
+        List<Command> legal = new ArrayList<>();
+        for (UnitId unit : ownUnits) {
+            for (int area = 0; area < planetDef.areaCount(); area++) {
+                Command candidate = new Command.UseRecall(player, frame.order(), unit, area);
+                if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                    legal.add(candidate);
+                }
             }
         }
         return legal;

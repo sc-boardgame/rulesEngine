@@ -1,15 +1,20 @@
 package engine.reduce.decider;
 
+import engine.catalog.Ability;
 import engine.catalog.Catalog;
+import engine.catalog.CardDef;
 import engine.catalog.PlanetDef;
 import engine.catalog.PlanetDefId;
 import engine.catalog.Race;
+import engine.catalog.TechnologyOutcome;
+import engine.catalog.UnitDefId;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.ConstructionQuery;
 import engine.rules.RuleId;
 import engine.state.Base;
+import engine.state.CardId;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.OrderId;
@@ -194,6 +199,91 @@ final class MobilizeDecider {
 
         return new Decider.DecideOutcome.Decided(
                 List.of(new Event.BaseMoved(lift.base(), frame.planet(), lift.destAreaIndex())));
+    }
+
+    /**
+     * {@code KEY-BG-130} (M9.5, Recall): {@code use.player()} must own Recall in his {@code
+     * Player.playAreaTechnologies}, and the open {@code Frame.MobilizeFrame.recallUsed} must not
+     * already be {@code true} ({@code Rejection.RecallAlreadyUsed} — usable at most once per
+     * order). {@code use.unit()} must be his own, on any planet (no adjacency or same-planet
+     * restriction, unlike {@code Command.MoveUnit}/{@code TransportUnit}); {@code
+     * use.destAreaIndex()} must be a valid area of the active planet containing one of his own
+     * Arbiters (the card's own printed destination condition, checked directly rather than via
+     * {@code ConstructionQuery.isFriendlyOrEmptyArea} — an owned Arbiter there already implies a
+     * legal destination) and stay within {@code UNIT-BG-010}'s ordinary per-area limit (no printed
+     * exception the way {@code MOB-BG-090}'s enemy-area allowance is). Emits {@code
+     * Event.UnitMoved} (reused verbatim) then {@code Event.RecallUsed}.
+     */
+    static Decider.DecideOutcome decideUseRecall(GameState state, Catalog catalog, Command.UseRecall use) {
+        MobilizeFrameCheck check = currentMobilizeFrame(state, use.player(), use.order());
+        if (check instanceof MobilizeFrameCheck.Refused refused) {
+            return new Decider.DecideOutcome.Refused(refused.rejection());
+        }
+        Frame.MobilizeFrame frame = ((MobilizeFrameCheck.Ok) check).frame();
+        if (frame.recallUsed()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.RecallAlreadyUsed(RuleId.KEY_BG_130));
+        }
+
+        Player player = state.players().get(use.player());
+        Optional<Ability.RecallsOneUnit> recall = ownedRecallAbility(catalog, player);
+        if (recall.isEmpty()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.RecallNotOwned(RuleId.KEY_BG_130));
+        }
+
+        Unit unit = state.units().get(use.unit());
+        if (unit == null || !unit.controller().equals(use.player())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.UnitNotOwnedByPlayer(use.unit(), RuleId.KEY_BG_130));
+        }
+
+        PlanetDef planetDef = catalog.planets().get(new PlanetDefId(frame.planet().name()));
+        if (use.destAreaIndex() < 0 || use.destAreaIndex() >= planetDef.areaCount()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.AreaIndexOutOfRange(frame.planet(), use.destAreaIndex(), RuleId.KEY_BG_130));
+        }
+        if (!hasFriendlyUnitOfTypeInArea(
+                state, use.player(), frame.planet(), use.destAreaIndex(), recall.get().destinationRequiresUnit())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NoFriendlyArbiterInArea(frame.planet(), use.destAreaIndex(), RuleId.KEY_BG_130));
+        }
+        int limit = planetDef.unitLimitPerArea().get(use.destAreaIndex());
+        int projected =
+                ConstructionQuery.ownUnitCountInAreaExcluding(state, use.player(), frame.planet(), use.destAreaIndex(), use.unit()) + 1;
+        if (projected > limit) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.AreaUnitLimitExceeded(frame.planet(), use.destAreaIndex(), limit, RuleId.UNIT_BG_010));
+        }
+
+        return new Decider.DecideOutcome.Decided(List.of(
+                new Event.UnitMoved(use.unit(), frame.planet(), use.destAreaIndex()),
+                new Event.RecallUsed(use.order())));
+    }
+
+    /** {@code player}'s own owned {@code Ability.RecallsOneUnit}, if any of his {@code Player.playAreaTechnologies} carries one. */
+    private static Optional<Ability.RecallsOneUnit> ownedRecallAbility(Catalog catalog, Player player) {
+        for (CardId card : player.playAreaTechnologies()) {
+            if (catalog.cards().get(card) instanceof CardDef.TechnologyCard tech
+                    && tech.outcome() instanceof TechnologyOutcome.PermanentPlayAreaEffect effect) {
+                for (Ability ability : effect.abilities()) {
+                    if (ability instanceof Ability.RecallsOneUnit recall) {
+                        return Optional.of(recall);
+                    }
+                }
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** Whether {@code player} controls a unit of exactly {@code type} in this exact area — Recall's own printed destination condition. */
+    private static boolean hasFriendlyUnitOfTypeInArea(
+            GameState state, PlayerId player, PlanetId planet, int areaIndex, UnitDefId type) {
+        for (Unit unit : state.units().values()) {
+            if (unit.controller().equals(player) && unit.planet().equals(planet) && unit.areaIndex() == areaIndex
+                    && unit.id().type().equals(type)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

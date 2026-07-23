@@ -279,6 +279,10 @@ public final class Decider {
                     BattleDecider.decideWithdrawCloakedUnit(state, catalog, withdraw);
             case Command.DeclineCloakWithdrawal decline ->
                     BattleDecider.decideDeclineCloakWithdrawal(state, catalog, decline);
+            case Command.UseStartOfBattleAbility use -> BattleDecider.decideUseStartOfBattleAbility(state, catalog, use);
+            case Command.UseConsume use -> BattleDecider.decideUseConsume(state, catalog, use);
+            case Command.PassStartOfBattleAbilities pass -> BattleDecider.decidePassStartOfBattleAbilities(state, pass);
+            case Command.UseRecall use -> MobilizeDecider.decideUseRecall(state, catalog, use);
             case Command.DestroyUnit destroy -> decideDestroyUnit(state, destroy);
             case Command.DestroyBase destroy -> decideDestroyBase(state, destroy);
             case Command.DestroyTransport destroy -> decideDestroyTransport(state, destroy);

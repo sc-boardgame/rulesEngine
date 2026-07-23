@@ -43,4 +43,22 @@ public sealed interface GainCondition extends Serializable {
      */
     record OwnBaseInBattleArea() implements GainCondition {
     }
+
+    /**
+     * {@code KEY-BG-130} (M9.5, Defense Matrix): the bonus applies only if the player has a
+     * supporting unit of exactly {@code unit} present in this skirmish — narrower than {@link
+     * OwnSupportingUnitPresent}'s "any supporting unit at all", the same specific-type narrowing
+     * {@link OwnFrontLineIs} gives {@link OwnSupportingUnitPresent}'s front-line counterpart.
+     */
+    record OwnSupportingUnitIs(UnitDefId unit) implements GainCondition {
+    }
+
+    /**
+     * {@code KEY-BG-130} (M9.5, Metabolic Boost): the bonus applies only while the player is the
+     * battle's attacker ({@code CBT-BG-010}) — no base-game card conditions a {@code Gain} on
+     * being the <em>defender</em> instead, so this is the one role-based gate the printed data
+     * actually needs, rather than a two-value {@code engine.state.BattleSide} field.
+     */
+    record IsAttacker() implements GainCondition {
+    }
 }

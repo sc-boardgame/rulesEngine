@@ -280,7 +280,8 @@ public record PlayerView(
                 battleFrame.step(), battleFrame.awaiting(), battleFrame.order(), battleFrame.planet(),
                 battleFrame.areaIndex(), battleFrame.attacker(), battleFrame.defender(), redacted,
                 battleFrame.pendingResolution(), battleFrame.pendingRetreat(), battleFrame.pendingCancelReplacement(),
-                battleFrame.pendingEndOfDestroyUnitsChoice(), battleFrame.pendingCloakWithdrawal());
+                battleFrame.pendingEndOfDestroyUnitsChoice(), battleFrame.pendingCloakWithdrawal(),
+                battleFrame.battleWideDetector());
         PVector<Frame> newStack = stack.with(0, redactedFrame);
         Flow flow = state.flow();
         return new GameState(

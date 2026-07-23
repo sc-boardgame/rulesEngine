@@ -430,6 +430,64 @@ class EngineTest {
     }
 
     /**
+     * {@code RuleId.BTL_BG_030} (M9.5, Step 2): with the attacker (Kerrigan, Zerg) awaited and
+     * owning Consume, {@code legalCommands} offers his own {@code Command.
+     * PassStartOfBattleAbilities} unconditionally and {@code Command.UseConsume} twice — once
+     * destroying his own Defiler (the unit present in the contested area) and once destroying a
+     * worker instead ({@code Optional.empty()}) — since Consume's own printed condition (a Defiler
+     * present) holds. Raynor, not yet awaited, is offered neither.
+     */
+    @Test
+    void legalCommandsOffersUseConsumeAndPassStartOfBattleAbilitiesDuringStepTwo() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0);
+        UnitId defiler = new UnitId(CatalogFixtures.ZERG_DEFILER, 0);
+        UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+        CardId consumeCard = CatalogFixtures.m1Stub().factionCardPool().get(Faction.OVERMIND).stream()
+                .filter(id -> CatalogFixtures.m1Stub().cards().get(id) instanceof CardDef.TechnologyCard tech
+                        && tech.techName().equals("Consume"))
+                .findFirst().orElseThrow();
+        Player kerriganPlayer = new Player(
+                GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
+                new WorkerPool(1, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.from(List.of(new CardId(9601), new CardId(9602), new CardId(9603))),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.singleton(consumeCard), false);
+        Player raynorPlayer = new Player(
+                GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .player(kerriganPlayer)
+                .player(raynorPlayer)
+                .planet(GameStateFixtures.PRIDEWATER, 2)
+                .unit(defiler, GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .unit(marine, GameStateFixtures.RAYNOR, GameStateFixtures.PRIDEWATER, 0)
+                .stack(
+                        new Frame.BattleFrame(
+                                BattleStep.START_OF_BATTLE_ABILITIES, Optional.of(BattleSide.ATTACKER), order,
+                                GameStateFixtures.PRIDEWATER, 0, GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR,
+                                TreePVector.empty()),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.PRIDEWATER)
+                .build();
+
+        List<Command> kerriganOffered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+        assertTrue(kerriganOffered.contains(new Command.PassStartOfBattleAbilities(GameStateFixtures.KERRIGAN, order)));
+        assertTrue(kerriganOffered.contains(
+                new Command.UseConsume(GameStateFixtures.KERRIGAN, order, consumeCard, Optional.of(defiler))));
+        assertTrue(kerriganOffered.contains(
+                new Command.UseConsume(GameStateFixtures.KERRIGAN, order, consumeCard, Optional.empty())));
+
+        List<Command> raynorOffered = engine.legalCommands(state, GameStateFixtures.RAYNOR);
+        assertTrue(raynorOffered.stream().noneMatch(command ->
+                        command instanceof Command.PassStartOfBattleAbilities || command instanceof Command.UseConsume),
+                "Raynor isn't awaited yet: " + raynorOffered);
+    }
+
+    /**
      * {@code RuleId.BTL_BG_060}/{@code RuleId.CBT_BG_070}/{@code RuleId.CBT_BG_080}/{@code
      * RuleId.CBT_BG_090} (M8.3, Step 5): with the attacker awaited first, {@code
      * Command.AssignSupport} is offered only to Kerrigan (his own leftover unit against the one
@@ -689,10 +747,17 @@ class EngineTest {
         GameState afterPass = reduced(engine.reduce(
                 afterMove, new Command.PassMobilizeStep(GameStateFixtures.KERRIGAN, kerriganOrder)));
         assertInstanceOf(Frame.BattleFrame.class, afterPass.flow().stack().get(0),
+                "the battle stays open at Step 2 rather than resolving outright (M9.5)");
+
+        GameState afterAttackerStartOfBattle = reduced(engine.reduce(
+                afterPass, new Command.PassStartOfBattleAbilities(GameStateFixtures.KERRIGAN, kerriganOrder)));
+        GameState afterStartOfBattle = reduced(engine.reduce(
+                afterAttackerStartOfBattle, new Command.PassStartOfBattleAbilities(GameStateFixtures.RAYNOR, kerriganOrder)));
+        assertInstanceOf(Frame.BattleFrame.class, afterStartOfBattle.flow().stack().get(0),
                 "the battle stays open at Step 4 rather than resolving outright (M8.3)");
 
         GameState afterPair = reduced(engine.reduce(
-                afterPass, new Command.PairSkirmish(GameStateFixtures.KERRIGAN, kerriganOrder, zergling, marine)));
+                afterStartOfBattle, new Command.PairSkirmish(GameStateFixtures.KERRIGAN, kerriganOrder, zergling, marine)));
         GameState afterArrangement = reduced(engine.reduce(
                 afterPair, new Command.ConfirmArrangement(GameStateFixtures.KERRIGAN, kerriganOrder)));
         GameState afterAttackerSupport = reduced(engine.reduce(
@@ -806,10 +871,17 @@ class EngineTest {
         GameState afterPass = reduced(engine.reduce(
                 afterMove, new Command.PassMobilizeStep(kerrigan, kerriganOrder)));
         assertInstanceOf(Frame.BattleFrame.class, afterPass.flow().stack().get(0),
+                "the battle stays open at Step 2 rather than resolving outright (M9.5)");
+
+        GameState afterAttackerStartOfBattle = reduced(engine.reduce(
+                afterPass, new Command.PassStartOfBattleAbilities(kerrigan, kerriganOrder)));
+        GameState afterStartOfBattle = reduced(engine.reduce(
+                afterAttackerStartOfBattle, new Command.PassStartOfBattleAbilities(raynor, kerriganOrder)));
+        assertInstanceOf(Frame.BattleFrame.class, afterStartOfBattle.flow().stack().get(0),
                 "the battle stays open at Step 4 rather than resolving outright (M8.3)");
 
         GameState afterPair = reduced(engine.reduce(
-                afterPass, new Command.PairSkirmish(kerrigan, kerriganOrder, zerglingAttacker, marine)));
+                afterStartOfBattle, new Command.PairSkirmish(kerrigan, kerriganOrder, zerglingAttacker, marine)));
         GameState afterArrangement = reduced(engine.reduce(
                 afterPair, new Command.ConfirmArrangement(kerrigan, kerriganOrder)));
         GameState afterAttackerSupport = reduced(engine.reduce(
@@ -1901,7 +1973,11 @@ class EngineTest {
         state = reduced(engine.reduce(state, new Command.MoveUnit(kerrigan, kerriganMobilize1, ultralisk, 1)));
         state = reduced(engine.reduce(state, new Command.PassMobilizeStep(kerrigan, kerriganMobilize1)));
         assertInstanceOf(Frame.BattleFrame.class, state.flow().stack().get(0),
-                "Move Units leaves the battle open at Step 4 rather than resolving outright (M8.3)");
+                "Move Units leaves the battle open at Step 2 rather than resolving outright (M9.5)");
+        state = reduced(engine.reduce(state, new Command.PassStartOfBattleAbilities(kerrigan, kerriganMobilize1)));
+        state = reduced(engine.reduce(state, new Command.PassStartOfBattleAbilities(raynor, kerriganMobilize1)));
+        assertInstanceOf(Frame.BattleFrame.class, state.flow().stack().get(0),
+                "Step 2 closing leaves the battle open at Step 4 rather than resolving outright (M8.3)");
 
         state = reduced(engine.reduce(
                 state, new Command.PairSkirmish(kerrigan, kerriganMobilize1, ultralisk, battlecruiser)));
@@ -2044,6 +2120,8 @@ class EngineTest {
         state = reduced(engine.reduce(state, new Command.PassMobilizeStep(kerrigan, kerriganOrder)));
         assertInstanceOf(Frame.BattleFrame.class, state.flow().stack().get(0),
                 "Battle A: RuleId.BTL_BG_020's token is placed");
+        state = reduced(engine.reduce(state, new Command.PassStartOfBattleAbilities(kerrigan, kerriganOrder)));
+        state = reduced(engine.reduce(state, new Command.PassStartOfBattleAbilities(raynor, kerriganOrder)));
         state = reduced(engine.reduce(state, new Command.PairSkirmish(kerrigan, kerriganOrder, zergling0, marine0)));
         state = reduced(engine.reduce(state, new Command.ConfirmArrangement(kerrigan, kerriganOrder)));
         state = reduced(engine.reduce(state, new Command.ConfirmSupport(kerrigan, kerriganOrder)));
@@ -2069,6 +2147,8 @@ class EngineTest {
         state = reduced(engine.reduce(state, new Command.PassMobilizeStep(raynor, raynorOrder)));
         assertInstanceOf(Frame.BattleFrame.class, state.flow().stack().get(0),
                 "Battle B: a fresh RuleId.BTL_BG_020 token placement");
+        state = reduced(engine.reduce(state, new Command.PassStartOfBattleAbilities(raynor, raynorOrder)));
+        state = reduced(engine.reduce(state, new Command.PassStartOfBattleAbilities(kerrigan, raynorOrder)));
         state = reduced(engine.reduce(state, new Command.PairSkirmish(raynor, raynorOrder, marine1, zergling1)));
         state = reduced(engine.reduce(state, new Command.ConfirmArrangement(raynor, raynorOrder)));
         state = reduced(engine.reduce(state, new Command.ConfirmSupport(raynor, raynorOrder)));

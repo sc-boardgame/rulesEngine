@@ -3,10 +3,14 @@ package engine.reduce.decider;
 import engine.catalog.Ability;
 import engine.catalog.Catalog;
 import engine.catalog.CardDef;
+import engine.catalog.Cost;
 import engine.catalog.PlanetDef;
 import engine.catalog.PlanetDefId;
 import engine.catalog.Race;
+import engine.catalog.TechnologyOutcome;
 import engine.catalog.UnitDef;
+import engine.catalog.UnitDefId;
+import engine.catalog.UnitIconSet;
 import engine.catalog.UnitType;
 import engine.command.Command;
 import engine.command.Rejection;
@@ -16,6 +20,8 @@ import engine.effect.ValuePipeline;
 import engine.event.Event;
 import engine.query.BattleQuery;
 import engine.query.ConstructionQuery;
+import engine.query.ResourcePaymentQuery.CardPayment;
+import engine.reduce.applier.Applier;
 import engine.rng.Prng;
 import engine.rules.CombatValueRules;
 import engine.rules.RuleId;
@@ -30,6 +36,7 @@ import engine.state.OrderId;
 import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
+import engine.state.ResourceCardId;
 import engine.state.Rng;
 import engine.state.RouteId;
 import engine.state.Skirmish;
@@ -39,6 +46,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.pcollections.HashTreePMap;
@@ -73,14 +81,16 @@ final class BattleDecider {
      * definition): the bracketed battle-init event sequence for {@code attacker}'s Mobilize
      * {@code order} on {@code planet}, or an empty list if Move Units never left him coexisting
      * with another player anywhere on it. When a battle does begin: {@link
-     * Event#OrderTokenPlacedInBattle} (Step 1, {@code BTL-BG-020}), an auto-skip {@link
-     * Event#BattleStepAdvanced} into Step 2 and then Step 3, the attacker's and defender's {@link
-     * Event#CombatCardsDrawn} (Step 3, {@code BTL-BG-040}/{@code BTL-BG-330}), and one more {@code
-     * BattleStepAdvanced} into Step 4 — left open there for {@code Command.PairSkirmish}/{@code
-     * UnpairSkirmish}/{@code ConfirmArrangement} (M8.3). Unlike every other order-resolving
-     * command's own tail, {@code MobilizeDecider.decidePassMobilizeStep} does not emit a bare
-     * {@code Event.OrderReturned} when this list is non-empty: the order stays in progress until
-     * the battle itself concludes ({@link #autoTransition}'s own tail).
+     * Event#OrderTokenPlacedInBattle} (Step 1, {@code BTL-BG-020}) and an {@link
+     * Event#BattleStepAdvanced} into Step 2, left open there awaiting the attacker ({@code
+     * Event.BattleSideAwaited}) for {@code Command.UseStartOfBattleAbility}/{@code UseConsume}/
+     * {@code PassStartOfBattleAbilities} (M9.5) — no longer auto-skipped, unlike every other step
+     * this class still auto-skips until M9 gives it real content. Step 2 closing (either side's own
+     * turn there) is what pushes Step 3's Combat-card draw and Step 4's opening ({@link
+     * #closeStartOfBattleTurn}). Unlike every other order-resolving command's own tail, {@code
+     * MobilizeDecider.decidePassMobilizeStep} does not emit a bare {@code Event.OrderReturned} when
+     * this list is non-empty: the order stays in progress until the battle itself concludes
+     * ({@link #autoTransition}'s own tail).
      */
     static List<Event> battleInitEvents(GameState state, OrderId order, PlayerId attacker, PlanetId planet) {
         Optional<Integer> engaged = ConstructionQuery.enemyEngagementArea(state, attacker, planet);
@@ -93,23 +103,207 @@ final class BattleDecider {
         List<Event> events = new ArrayList<>();
         events.add(new Event.OrderTokenPlacedInBattle(order, planet, areaIndex, attacker, defender));
         events.add(new Event.BattleStepAdvanced(BattleStep.START_OF_BATTLE_ABILITIES));
-        events.add(new Event.BattleStepAdvanced(BattleStep.DRAW_COMBAT_CARDS));
+        events.add(new Event.BattleSideAwaited(order, BattleSide.ATTACKER));
+        return events;
+    }
 
+    /**
+     * {@code RuleId.BTL_BG_030} (M9.5, Step 2): {@code use.player()} — named by the open {@code
+     * Frame.BattleFrame.awaiting} — uses the start-of-battle ability on {@code use.ability()}, one
+     * of his own owned {@code Player.playAreaTechnologies} (Observers/Scanner Sweep). {@code
+     * use.payment()} is validated via {@code BuildDecider.classifyPayment} against {@code
+     * Ability.GrantsBattleWideDetectorForCost}'s own printed cost (Observers); a card whose own
+     * ability is instead {@code Ability.GrantsBattleWideDetectorForCardReturn} (Scanner Sweep) must
+     * submit an empty payment, its own cost being {@code Event.PlayAreaTechnologyReturnedToDeck}
+     * instead. Either way, the whole-battle Detector grant ({@code Event.
+     * BattleWideDetectorGranted}) is followed by {@link #closeStartOfBattleTurn}.
+     */
+    static Decider.DecideOutcome decideUseStartOfBattleAbility(
+            GameState state, Catalog catalog, Command.UseStartOfBattleAbility use) {
+        AwaitedStepCheck check = currentAwaitedStep(
+                state, use.order(), use.player(), BattleStep.START_OF_BATTLE_ABILITIES, RuleId.BTL_BG_030);
+        if (check instanceof AwaitedStepCheck.Refused refused) {
+            return new Decider.DecideOutcome.Refused(refused.rejection());
+        }
+        Frame.BattleFrame frame = ((AwaitedStepCheck.Ok) check).frame();
+        BattleSide side = ((AwaitedStepCheck.Ok) check).side();
+
+        Player player = state.players().get(use.player());
+        if (!player.playAreaTechnologies().contains(use.ability())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.PlayAreaTechnologyNotOwned(use.ability(), RuleId.BTL_BG_030));
+        }
+        Optional<Ability> ability = startOfBattleAbilityOf(catalog, use.ability());
+
+        List<Event> events = new ArrayList<>();
+        if (ability.isPresent() && ability.get() instanceof Ability.GrantsBattleWideDetectorForCost cost) {
+            BuildDecider.PaymentResult paymentResult =
+                    BuildDecider.classifyPayment(state, catalog, use.player(), use.payment(), cost.cost());
+            if (paymentResult instanceof BuildDecider.PaymentResult.Failed failed) {
+                return new Decider.DecideOutcome.Refused(failed.rejection());
+            }
+            Map<ResourceCardId, CardPayment> payments = ((BuildDecider.PaymentResult.Ok) paymentResult).payments();
+            events.add(new Event.BattleWideDetectorGranted(use.order(), side, payments));
+        } else if (ability.isPresent() && ability.get() instanceof Ability.GrantsBattleWideDetectorForCardReturn) {
+            if (!use.payment().isEmpty()) {
+                return new Decider.DecideOutcome.Refused(
+                        new Rejection.IncorrectResourcePayment(new Cost(0, 0), RuleId.BTL_BG_030));
+            }
+            events.add(new Event.PlayAreaTechnologyReturnedToDeck(use.player(), use.ability()));
+            events.add(new Event.BattleWideDetectorGranted(use.order(), side, Map.of()));
+        } else {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NotAStartOfBattleAbility(use.ability(), RuleId.BTL_BG_030));
+        }
+
+        events.addAll(closeStartOfBattleTurn(state, state.rng(), frame, side));
+        return new Decider.DecideOutcome.Decided(events);
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_030} (M9.5, Step 2, Consume): {@code use.player()} — named by the open
+     * {@code Frame.BattleFrame.awaiting} — uses Consume, usable only with a unit matching {@code
+     * Ability.DestroyForCombatCards.requiredUnitPresent} (a Defiler) anywhere in the contested area
+     * ({@code BattleQuery.unitsInContestedArea}). Destroys {@code use.unitToDestroy()} if present —
+     * one of his own units there — or, if empty, a worker from his Worker Pool, to draw the
+     * ability's own {@code cardsDrawn} Combat cards ({@code Event.CombatCardsDrawn}, reusing the
+     * ordinary Step-3 draw's own shape/reshuffle). Threads the advanced {@link Rng} into {@link
+     * #closeStartOfBattleTurn} so a defender's own Consume draw is never double-spent against the
+     * ordinary Step-3 draw that might follow in the very same call.
+     */
+    static Decider.DecideOutcome decideUseConsume(GameState state, Catalog catalog, Command.UseConsume use) {
+        AwaitedStepCheck check = currentAwaitedStep(
+                state, use.order(), use.player(), BattleStep.START_OF_BATTLE_ABILITIES, RuleId.BTL_BG_030);
+        if (check instanceof AwaitedStepCheck.Refused refused) {
+            return new Decider.DecideOutcome.Refused(refused.rejection());
+        }
+        Frame.BattleFrame frame = ((AwaitedStepCheck.Ok) check).frame();
+        BattleSide side = ((AwaitedStepCheck.Ok) check).side();
+
+        Player player = state.players().get(use.player());
+        if (!player.playAreaTechnologies().contains(use.ability())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.PlayAreaTechnologyNotOwned(use.ability(), RuleId.BTL_BG_030));
+        }
+        Optional<Ability> ability = startOfBattleAbilityOf(catalog, use.ability());
+        if (ability.isEmpty() || !(ability.get() instanceof Ability.DestroyForCombatCards consume)) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NotAStartOfBattleAbility(use.ability(), RuleId.BTL_BG_030));
+        }
+        boolean requiredUnitPresent = BattleQuery.unitsInContestedArea(state, frame, use.player()).stream()
+                .anyMatch(unit -> consume.requiredUnitPresent().matches(unit.type()));
+        if (!requiredUnitPresent) {
+            return new Decider.DecideOutcome.Refused(new Rejection.ConsumeRequiresUnitPresent(RuleId.BTL_BG_030));
+        }
+
+        List<Event> events = new ArrayList<>();
+        if (use.unitToDestroy().isPresent()) {
+            UnitId unit = use.unitToDestroy().get();
+            Unit entity = state.units().get(unit);
+            if (entity == null || !entity.controller().equals(use.player()) || !entity.planet().equals(frame.planet())
+                    || entity.areaIndex() != frame.areaIndex()) {
+                return new Decider.DecideOutcome.Refused(
+                        new Rejection.UnitNotInContestedArea(unit, frame.planet(), frame.areaIndex(), RuleId.BTL_BG_030));
+            }
+            events.add(new Event.UnitDestroyed(use.player(), unit));
+        } else {
+            if (player.workerPool().available() <= 0) {
+                return new Decider.DecideOutcome.Refused(new Rejection.NoWorkersAvailable(RuleId.BTL_BG_030));
+            }
+            events.add(new Event.WorkerDestroyed(use.player()));
+        }
+
+        DrawResult draw = drawCombatCards(state.rng(), player, consume.cardsDrawn());
+        events.add(new Event.CombatCardsDrawn(use.player(), draw.hand(), draw.drawPile(), draw.discardPile(), draw.rng()));
+
+        // RuleId.BTL_BG_040: if this call also closes Step 2 (the defender's own action), Step 3's
+        // draw must read use.player()'s post-Consume hand/pile, not state's stale pre-draw one —
+        // folded locally first, the same cascade-and-recheck seam Decider.resolveObstruction/
+        // RegroupingDecider's own Steps already use.
+        GameState afterConsumeDraw = Applier.applyAll(state, events);
+        events.addAll(closeStartOfBattleTurn(afterConsumeDraw, draw.rng(), frame, side));
+        return new Decider.DecideOutcome.Decided(events);
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_030} (M9.5, Step 2): {@code pass.player()} — named by the open {@code
+     * Frame.BattleFrame.awaiting} — declines every start-of-battle ability available to him this
+     * battle. Mirrors {@code Command.UseStartOfBattleAbility}/{@code UseConsume}'s own tail.
+     */
+    static Decider.DecideOutcome decidePassStartOfBattleAbilities(
+            GameState state, Command.PassStartOfBattleAbilities pass) {
+        AwaitedStepCheck check = currentAwaitedStep(
+                state, pass.order(), pass.player(), BattleStep.START_OF_BATTLE_ABILITIES, RuleId.BTL_BG_030);
+        if (check instanceof AwaitedStepCheck.Refused refused) {
+            return new Decider.DecideOutcome.Refused(refused.rejection());
+        }
+        Frame.BattleFrame frame = ((AwaitedStepCheck.Ok) check).frame();
+        BattleSide side = ((AwaitedStepCheck.Ok) check).side();
+        return new Decider.DecideOutcome.Decided(closeStartOfBattleTurn(state, state.rng(), frame, side));
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_030} (M9.5): once {@code side} has used or declined its own one Step-2
+     * opportunity, hands {@code Frame.BattleFrame.awaiting} to the other side (the attacker just
+     * acted) or closes Step 2 into Step 3's Combat-card draw (the defender just acted) — mirrors
+     * {@code decideConfirmSupport}'s own Step-5 tail shape exactly. {@code rng} is whatever this
+     * call's own caller already advanced past its own draw (Consume), or the untouched {@code
+     * state.rng()} otherwise — never re-read from {@code state} directly, so a Consume draw earlier
+     * in the same call is never double-spent.
+     */
+    private static List<Event> closeStartOfBattleTurn(GameState state, Rng rng, Frame.BattleFrame frame, BattleSide side) {
+        if (side == BattleSide.ATTACKER) {
+            List<Event> events = new ArrayList<>();
+            events.add(new Event.BattleSideAwaited(frame.order(), BattleSide.DEFENDER));
+            return events;
+        }
+        List<Event> events = new ArrayList<>();
+        events.add(new Event.BattleStepAdvanced(BattleStep.DRAW_COMBAT_CARDS));
+        events.addAll(drawCombatCardsForBattle(state, rng, frame.attacker(), frame.defender()));
+        return events;
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_040}/{@code RuleId.BTL_BG_330} (Step 3): the attacker's and defender's
+     * own Combat-card draw plus the {@code Event.BattleStepAdvanced} into Step 4 — shared by {@link
+     * #battleInitEvents}'s own pre-M9.5 auto-skip call site and {@link #closeStartOfBattleTurn}'s
+     * now-interactive one. {@code startingRng} is threaded rather than re-read from {@code
+     * state.rng()}, so a caller that already consumed randomness earlier in the same {@code decide}
+     * call (Consume's own draw) never has it double-spent.
+     */
+    static List<Event> drawCombatCardsForBattle(GameState state, Rng startingRng, PlayerId attacker, PlayerId defender) {
+        List<Event> events = new ArrayList<>();
         Player attackerPlayer = state.players().get(attacker);
-        DrawResult attackerDraw = drawCombatCards(state.rng(), attackerPlayer, 3);
+        DrawResult attackerDraw = drawCombatCards(startingRng, attackerPlayer, 3);
         events.add(new Event.CombatCardsDrawn(
-                attacker, attackerDraw.hand(), attackerDraw.drawPile(), attackerDraw.discardPile(),
-                attackerDraw.rng()));
+                attacker, attackerDraw.hand(), attackerDraw.drawPile(), attackerDraw.discardPile(), attackerDraw.rng()));
 
         Player defenderPlayer = state.players().get(defender);
         int defenderDrawCount = defenderPlayer.faction().race() == Race.PROTOSS ? 3 : 1;
         DrawResult defenderDraw = drawCombatCards(attackerDraw.rng(), defenderPlayer, defenderDrawCount);
         events.add(new Event.CombatCardsDrawn(
-                defender, defenderDraw.hand(), defenderDraw.drawPile(), defenderDraw.discardPile(),
-                defenderDraw.rng()));
+                defender, defenderDraw.hand(), defenderDraw.drawPile(), defenderDraw.discardPile(), defenderDraw.rng()));
 
         events.add(new Event.BattleStepAdvanced(BattleStep.ESTABLISH_SKIRMISHES));
         return events;
+    }
+
+    /**
+     * {@code use.ability()}'s own {@code HookPoint#START_OF_BATTLE}-classified ability, if {@code
+     * card} is currently a {@code CardDef.TechnologyCard} with a {@code TechnologyOutcome.
+     * PermanentPlayAreaEffect} outcome carrying one (Observers/Scanner Sweep/Consume each carry
+     * exactly one in the shipped data).
+     */
+    private static Optional<Ability> startOfBattleAbilityOf(Catalog catalog, CardId card) {
+        if (catalog.cards().get(card) instanceof CardDef.TechnologyCard tech
+                && tech.outcome() instanceof TechnologyOutcome.PermanentPlayAreaEffect effect) {
+            for (Ability ability : effect.abilities()) {
+                if (HookRegistry.pointOf(ability) == HookPoint.START_OF_BATTLE) {
+                    return Optional.of(ability);
+                }
+            }
+        }
+        return Optional.empty();
     }
 
     /**
@@ -775,7 +969,8 @@ final class BattleDecider {
                 ConstructionQuery.hasFriendlyBaseInArea(state, controller, frame.planet(), frame.areaIndex());
         CombatValueRules.SideValues values = ValuePipeline.compute(
                 catalog, standard, frontLine, ownSupport, opposingType, standard.abilities(), reinforcementAbilities,
-                opposingActiveAbilities, overrides, ownBaseInBattleArea);
+                playAreaAbilitiesFor(state, catalog, controller), opposingActiveAbilities, overrides,
+                ownBaseInBattleArea, side == BattleSide.ATTACKER);
 
         return new Event.SkirmishCardsRevealed.SideResult(
                 placement.standard().orElseThrow(), placement.reinforcement(), reinforcementEligible,
@@ -808,7 +1003,29 @@ final class BattleDecider {
                 reinforcementAbilities = reinforcement.abilities();
             }
         }
-        return ValuePipeline.activeAbilities(standard, frontLine, standard.abilities(), reinforcementAbilities);
+        return ValuePipeline.activeAbilities(
+                standard, frontLine, standard.abilities(), reinforcementAbilities,
+                playAreaAbilitiesFor(state, catalog, controller));
+    }
+
+    /**
+     * {@code KEY-BG-130} (M9.5): {@code player}'s own currently-owned {@code
+     * TechnologyOutcome.PermanentPlayAreaEffect} abilities (Defense Matrix, Cloaking Field,
+     * Metabolic Boost, Parasite) — unlike a Combat card's, these apply for as long as the
+     * technology stays in {@code Player.playAreaTechnologies}, not just one skirmish, so they carry
+     * no {@code BTL-BG-180} icon gate of their own ({@link ValuePipeline#activeAbilities} appends
+     * them ungated).
+     */
+    private static PVector<Ability> playAreaAbilitiesFor(GameState state, Catalog catalog, PlayerId player) {
+        Player controller = state.players().get(player);
+        List<Ability> abilities = new ArrayList<>();
+        for (CardId card : controller.playAreaTechnologies()) {
+            if (catalog.cards().get(card) instanceof CardDef.TechnologyCard tech
+                    && tech.outcome() instanceof TechnologyOutcome.PermanentPlayAreaEffect effect) {
+                abilities.addAll(effect.abilities());
+            }
+        }
+        return TreePVector.from(abilities);
     }
 
     /**
@@ -891,35 +1108,66 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.KEY_BG_020}/{@code RuleId.KEY_BG_040} (M9.4): whether {@code victim} currently
-     * has cloaking active (one of {@code victimSide}'s own active {@code Ability.GrantsCloaking}
-     * abilities names a matching unit type) and is not detected (the opposing side has no active
-     * {@code Ability.GrantsDetector} — one such ability anywhere on that side cancels every one of
-     * {@code victimSide}'s own cloaked units in this skirmish, per {@code KEY-BG-040}'s own "one
-     * front-line or supporting unit with detector suffices").
+     * {@code RuleId.KEY_BG_020}/{@code RuleId.KEY_BG_040} (M9.4, extended M9.5): whether {@code
+     * victim} currently has cloaking active — one of {@code victimSide}'s own active {@code
+     * Ability.GrantsCloaking} abilities names a matching unit type, or {@code
+     * Ability.GrantsCloakingIfSupportingUnitPresent} (Cloaking Field — Protoss) does and its own
+     * required supporting unit (an Arbiter) is present — and is not detected: the opposing side has
+     * no active {@code Ability.GrantsDetector} (one such ability anywhere on that side cancels every
+     * one of {@code victimSide}'s own cloaked units in this skirmish, {@code KEY-BG-040}'s own "one
+     * front-line or supporting unit with detector suffices"), no active {@code
+     * Ability.GrantsDetectorIfUnitPresent} (Parasite) whose own required unit (a Queen) is present,
+     * and hasn't triggered a whole-battle Detector grant ({@code Frame.BattleFrame.
+     * battleWideDetector}, M9.5's own Observers/Scanner Sweep).
      */
     private static boolean isCloakedAndUndetected(
             GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish, BattleSide victimSide,
             UnitId victim) {
+        PlayerId ownController = victimSide == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        Set<UnitId> ownSupport = ownSupportingUnits(state, skirmish, ownController);
         PVector<Ability> own = activeAbilitiesFor(state, catalog, frame, skirmish, victimSide);
         boolean cloaked = false;
         for (Ability ability : HookRegistry.at(HookPoint.GRANT_KEYWORD, own)) {
             if (ability instanceof Ability.GrantsCloaking grants && grants.targets().matches(victim.type())) {
                 cloaked = true;
-                break;
+            } else if (ability instanceof Ability.GrantsCloakingIfSupportingUnitPresent grants
+                    && grants.targets().matches(victim.type())
+                    && hasUnitOfType(ownSupport, grants.requiredSupportingUnit())) {
+                cloaked = true;
             }
         }
         if (!cloaked) {
             return false;
         }
         BattleSide opposingSide = victimSide == BattleSide.ATTACKER ? BattleSide.DEFENDER : BattleSide.ATTACKER;
+        if (frame.battleWideDetector().contains(opposingSide)) {
+            return false;
+        }
+        PlayerId opposingController = opposingSide == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        UnitId opposingFrontLine = opposingSide == BattleSide.ATTACKER ? skirmish.attackerUnit() : skirmish.defenderUnit();
+        Set<UnitId> opposingSupport = ownSupportingUnits(state, skirmish, opposingController);
         PVector<Ability> opposing = activeAbilitiesFor(state, catalog, frame, skirmish, opposingSide);
         for (Ability ability : HookRegistry.at(HookPoint.GRANT_KEYWORD, opposing)) {
             if (ability instanceof Ability.GrantsDetector) {
                 return false;
             }
+            if (ability instanceof Ability.GrantsDetectorIfUnitPresent grants
+                    && (grants.requiredUnit().matches(opposingFrontLine.type())
+                            || anyUnitMatches(opposingSupport, grants.requiredUnit()))) {
+                return false;
+            }
         }
         return true;
+    }
+
+    /** Whether any unit in {@code units} is exactly {@code type} — Cloaking Field's own presence gate. */
+    private static boolean hasUnitOfType(Set<UnitId> units, UnitDefId type) {
+        return units.stream().anyMatch(unit -> unit.type().equals(type));
+    }
+
+    /** Whether any unit in {@code units} matches {@code icons} — Parasite's own presence gate. */
+    private static boolean anyUnitMatches(Set<UnitId> units, UnitIconSet icons) {
+        return units.stream().anyMatch(unit -> icons.matches(unit.type()));
     }
 
     /**
@@ -980,9 +1228,43 @@ final class BattleDecider {
      * #revealEvent}'s {@code Event.SkirmishCardsRevealed}, (c) is {@link #resolveDestruction}'s
      * destruction plus this method's own {@code Event.SkirmishResolved} discard.
      */
-    private static List<Event> finalizeSkirmish(OrderId order, int skirmishIndex, List<Event> events) {
-        events.add(new Event.SkirmishResolved(order, skirmishIndex));
+    private static List<Event> finalizeSkirmish(
+            Catalog catalog, Skirmish skirmish, OrderId order, int skirmishIndex, List<Event> events) {
+        events.add(new Event.SkirmishResolved(order, skirmishIndex, cardsReturningToTechnologyDeck(catalog, skirmish)));
         return events;
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_120} (M9.5): among {@code skirmish}'s own placed standard/reinforcement
+     * cards (both sides), those carrying {@code Ability.ReturnsToTechnologyDeck} (Increased
+     * Carrier/Reaver Capacity, Nuke) — {@code Applier}'s own {@code Event.SkirmishResolved} fold
+     * files these into their owner's Technology deck instead of his discard pile. Checked directly
+     * against the card's own full ability list, not {@link ValuePipeline#activeAbilities}'s {@code
+     * BTL-BG-180} gate: the keyword fires whenever the card was genuinely used, regardless of
+     * whether its own major/minor ability applied that particular time.
+     */
+    private static PSet<CardId> cardsReturningToTechnologyDeck(Catalog catalog, Skirmish skirmish) {
+        Set<CardId> result = new HashSet<>();
+        addIfReturnsToTechnologyDeck(catalog, skirmish.attackerCards(), result);
+        addIfReturnsToTechnologyDeck(catalog, skirmish.defenderCards(), result);
+        return HashTreePSet.from(result);
+    }
+
+    private static void addIfReturnsToTechnologyDeck(Catalog catalog, Skirmish.CardPlacement placement, Set<CardId> result) {
+        placement.standard().ifPresent(id -> addIfReturnsToTechnologyDeck(catalog, id, result));
+        placement.reinforcement().ifPresent(id -> addIfReturnsToTechnologyDeck(catalog, id, result));
+    }
+
+    private static void addIfReturnsToTechnologyDeck(Catalog catalog, CardId id, Set<CardId> result) {
+        if (catalog.cards().get(id) instanceof CardDef.CombatCard card) {
+            PVector<Ability> abilities = switch (card) {
+                case CardDef.CombatCard.Standard s -> s.abilities();
+                case CardDef.CombatCard.Reinforcement r -> r.abilities();
+            };
+            if (abilities.stream().anyMatch(a -> a instanceof Ability.ReturnsToTechnologyDeck)) {
+                result.add(id);
+            }
+        }
     }
 
     /**
@@ -1205,7 +1487,7 @@ final class BattleDecider {
                 }
             }
         }
-        return finalizeSkirmish(order, skirmishIndex, events);
+        return finalizeSkirmish(catalog, skirmish, order, skirmishIndex, events);
     }
 
     /** Whether {@code unit} is already gone — this call's own {@code destroyed} accumulator, or already removed from {@code state}. */
@@ -1301,7 +1583,7 @@ final class BattleDecider {
                     state, catalog, frame, choose.order(), choose.skirmishIndex(), skirmish, destroyed,
                     BattleSide.DEFENDER));
         } else {
-            finalizeSkirmish(choose.order(), choose.skirmishIndex(), events);
+            finalizeSkirmish(catalog, skirmish, choose.order(), choose.skirmishIndex(), events);
         }
         return new Decider.DecideOutcome.Decided(events);
     }

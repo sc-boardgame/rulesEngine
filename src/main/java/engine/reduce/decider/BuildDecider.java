@@ -296,8 +296,14 @@ final class BuildDecider {
         return new BuildFrameCheck.Ok(buildFrame);
     }
 
-    /** Rule evaluation's result for a proposed resource payment: the per-card outcome map, or why it was refused. */
-    private sealed interface PaymentResult {
+    /**
+     * Rule evaluation's result for a proposed resource payment: the per-card outcome map, or why
+     * it was refused. Package-private (M9.5): {@code BattleDecider} reuses {@link #classifyPayment}
+     * verbatim for {@code BTL-BG-030}'s Observers, since a card ability's resource cost is paid by
+     * the same worker-to-Resource-card mechanism {@code RES-BG-020} gives construction — there is
+     * no second payment mechanism anywhere in the rules to reimplement.
+     */
+    sealed interface PaymentResult {
         record Ok(Map<ResourceCardId, CardPayment> payments) implements PaymentResult {
         }
 
@@ -315,7 +321,7 @@ final class BuildDecider {
      * RuleId.RES_BG_020}: "each worker placed pays one resource, matching the card"). Only once
      * every check passes does it return the per-card outcome map a construction event carries.
      */
-    private static PaymentResult classifyPayment(
+    static PaymentResult classifyPayment(
             GameState state, Catalog catalog, PlayerId player, Map<ResourceCardId, Integer> assignment, Cost cost) {
         Set<ResourceCardId> available = ResourcePaymentQuery.availableResourceCards(state, player);
         Map<ResourceCardId, CardPayment> payments = new HashMap<>();

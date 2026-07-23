@@ -116,6 +116,11 @@ public final class Applier {
                     BattleApplier.applyEndOfDestroyUnitsCasualtyAwaited(state, awaited);
             case Event.CloakWithdrawalAwaited awaited -> BattleApplier.applyCloakWithdrawalAwaited(state, awaited);
             case Event.CloakWithdrawalResolved resolved -> BattleApplier.applyCloakWithdrawalResolved(state, resolved);
+            case Event.BattleWideDetectorGranted granted -> BattleApplier.applyBattleWideDetectorGranted(state, granted);
+            case Event.PlayAreaTechnologyReturnedToDeck returned ->
+                    BattleApplier.applyPlayAreaTechnologyReturnedToDeck(state, returned);
+            case Event.WorkerDestroyed destroyed -> BattleApplier.applyWorkerDestroyed(state, destroyed);
+            case Event.RecallUsed used -> MobilizeApplier.applyRecallUsed(state, used);
             case Event.UnitDestroyed destroyed -> applyUnitDestroyed(state, destroyed);
             case Event.BaseDestroyed destroyed -> applyBaseDestroyed(state, destroyed);
             case Event.TransportDestroyed destroyed -> applyTransportDestroyed(state, destroyed);
@@ -433,6 +438,27 @@ public final class Applier {
     }
 
     /**
+     * {@code RuleId.KEY_BG_120} (M9.5): installs a new discard-pile/Technology-deck pair — a
+     * skirmish's own used cards split between the two, per {@code Event.SkirmishResolved.
+     * returnedToTechnologyDeck}.
+     */
+    static Player withDiscardPileAndTechnologyDeck(Player player, PSet<CardId> discardPile, PSet<CardId> technologyDeck) {
+        return new Player(
+                player.id(),
+                player.faction(),
+                player.conquestPoints(),
+                player.workerPool(),
+                player.buildingLevels(),
+                player.moduleCounts(),
+                player.combatCardDrawPile(),
+                player.hand(),
+                discardPile,
+                technologyDeck,
+                player.playAreaTechnologies(),
+                player.eliminated());
+    }
+
+    /**
      * {@code RuleId.CBT_BG_120}/{@code RuleId.CBT_BG_130}/{@code RuleId.BTL_BG_070} (M8.4):
      * installs {@code hand} verbatim, leaving every other field untouched — the plain hand-only
      * mutation Step 6's own card-placement/unplacement events need (no draw pile or discard pile
@@ -443,6 +469,28 @@ public final class Applier {
                 player.id(), player.faction(), player.conquestPoints(), player.workerPool(), player.buildingLevels(),
                 player.moduleCounts(), player.combatCardDrawPile(), hand, player.discardPile(),
                 player.technologyDeck(), player.playAreaTechnologies(), player.eliminated());
+    }
+
+    /**
+     * {@code KEY-BG-130} (M9.5, Scanner Sweep): installs a new Technology-deck/play-area-technology
+     * pair — {@code Event.PlayAreaTechnologyReturnedToDeck}'s own fold, a card leaving the play area
+     * and returning to the deck it was purchased from.
+     */
+    static Player withPlayAreaTechnologiesAndTechnologyDeck(
+            Player player, PSet<CardId> playAreaTechnologies, PSet<CardId> technologyDeck) {
+        return new Player(
+                player.id(),
+                player.faction(),
+                player.conquestPoints(),
+                player.workerPool(),
+                player.buildingLevels(),
+                player.moduleCounts(),
+                player.combatCardDrawPile(),
+                player.hand(),
+                player.discardPile(),
+                technologyDeck,
+                playAreaTechnologies,
+                player.eliminated());
     }
 
     /** {@code RuleId.SET_BG_090} (M6.8): installs the freshly-split technology deck/combat draw pile pair. */

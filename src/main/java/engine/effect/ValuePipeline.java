@@ -41,19 +41,25 @@ public final class ValuePipeline {
     /**
      * One side's final attack/health for {@code BTL-BG-160} sub-step (b). {@code
      * ownBaseInBattleArea} is {@code GainCondition.OwnBaseInBattleArea}'s one piece of context
-     * {@link CombatValueRules} has no reason to know about (Bunker/Shield Battery/Sunken Colony).
-     * {@code opposingActiveAbilities} is the opposing side's own already-gated active list (M9.4,
-     * {@code engine.reduce.decider.BattleDecider}'s own {@code activeAbilitiesFor} computes it the
-     * same way this side's is computed); {@code overrides} is {@link #capabilityOverrides}'
+     * {@link CombatValueRules} has no reason to know about (Bunker/Shield Battery/Sunken Colony);
+     * {@code isAttacker} is {@code GainCondition.IsAttacker}'s own (Metabolic Boost). {@code
+     * playAreaAbilities} (M9.5) is the side's own owned {@code TechnologyOutcome.
+     * PermanentPlayAreaEffect} abilities (Defense Matrix) — merged into the active list ungated by
+     * {@code BTL-BG-180}'s icon match, since no card in this skirmish carries them at all. {@code
+     * opposingActiveAbilities} is the opposing side's own already-gated active list (M9.4, {@code
+     * engine.reduce.decider.BattleDecider}'s own {@code activeAbilitiesFor} computes it the same
+     * way this side's is computed); {@code overrides} is {@link #capabilityOverrides}'
      * skirmish-wide result.
      */
     public static CombatValueRules.SideValues compute(
             Catalog catalog, CardDef.CombatCard.Standard standard, UnitId frontLine,
             Set<UnitId> ownSupportingUnits, UnitType opposingFrontLineType,
             PVector<Ability> standardAbilities, PVector<Ability> reinforcementAbilities,
+            PVector<Ability> playAreaAbilities,
             PVector<Ability> opposingActiveAbilities, CombatValueRules.CapabilityOverrides overrides,
-            boolean ownBaseInBattleArea) {
-        PVector<Ability> activeAbilities = activeAbilities(standard, frontLine, standardAbilities, reinforcementAbilities);
+            boolean ownBaseInBattleArea, boolean isAttacker) {
+        PVector<Ability> activeAbilities =
+                activeAbilities(standard, frontLine, standardAbilities, reinforcementAbilities, playAreaAbilities);
 
         Set<UnitId> capableSupport = modifyCapabilities(ownSupportingUnits, opposingFrontLineType, overrides);
         Set<UnitId> effectiveSupport = modifySupport(capableSupport, opposingActiveAbilities);
@@ -61,7 +67,8 @@ public final class ValuePipeline {
         CombatValueRules.SideValues base =
                 CombatValueRules.finalValues(catalog, standard, frontLine, effectiveSupport, opposingFrontLineType);
         CombatValueRules.SideValues withBonuses = applyAdditiveBonuses(
-                base, activeAbilities, frontLine, ownSupportingUnits, opposingFrontLineType, ownBaseInBattleArea);
+                base, activeAbilities, frontLine, ownSupportingUnits, opposingFrontLineType, ownBaseInBattleArea,
+                isAttacker);
         return applyOverrides(withBonuses, activeAbilities, opposingActiveAbilities);
     }
 
@@ -73,13 +80,17 @@ public final class ValuePipeline {
      * (M9.3) so {@code engine.reduce.decider.BattleDecider} can look up a side's currently-active
      * abilities for hook points {@link #compute} doesn't itself dispatch (e.g. {@link
      * HookPoint#END_OF_DESTROY_UNITS}, {@link HookPoint#GRANT_KEYWORD}) without duplicating this
-     * same gate.
+     * same gate. {@code playAreaAbilities} (M9.5) is appended ungated — a play-area technology's
+     * own ability isn't attached to any card placed in this skirmish, so {@code BTL-BG-180}'s icon
+     * match has nothing to check it against; it applies whenever its own {@code GainCondition}s
+     * (or lack thereof) say so.
      */
     public static PVector<Ability> activeAbilities(
             CardDef.CombatCard.Standard standard, UnitId frontLine, PVector<Ability> standardAbilities,
-            PVector<Ability> reinforcementAbilities) {
+            PVector<Ability> reinforcementAbilities, PVector<Ability> playAreaAbilities) {
         boolean majorUsed = standard.matchingUnits().matches(frontLine.type());
-        return majorUsed ? standardAbilities.plusAll(reinforcementAbilities) : reinforcementAbilities;
+        PVector<Ability> gated = majorUsed ? standardAbilities.plusAll(reinforcementAbilities) : reinforcementAbilities;
+        return gated.plusAll(playAreaAbilities);
     }
 
     /**
@@ -188,12 +199,14 @@ public final class ValuePipeline {
      */
     private static CombatValueRules.SideValues applyAdditiveBonuses(
             CombatValueRules.SideValues base, PVector<Ability> activeAbilities, UnitId frontLine,
-            Set<UnitId> ownSupportingUnits, UnitType opposingFrontLineType, boolean ownBaseInBattleArea) {
+            Set<UnitId> ownSupportingUnits, UnitType opposingFrontLineType, boolean ownBaseInBattleArea,
+            boolean isAttacker) {
         int attack = base.finalAttack();
         int health = base.finalHealth();
         for (Ability ability : HookRegistry.at(HookPoint.COMPUTE_VALUES, activeAbilities)) {
             if (ability instanceof Ability.Gain gain
-                    && conditionsHold(gain.conditions(), frontLine, ownSupportingUnits, opposingFrontLineType, ownBaseInBattleArea)) {
+                    && conditionsHold(gain.conditions(), frontLine, ownSupportingUnits, opposingFrontLineType,
+                            ownBaseInBattleArea, isAttacker)) {
                 attack += gain.attackBonus();
                 health += gain.healthBonus();
             }
@@ -204,13 +217,16 @@ public final class ValuePipeline {
     /** Every one of {@code conditions} must hold — an AND-list, per {@link GainCondition}'s own Javadoc. */
     private static boolean conditionsHold(
             PVector<GainCondition> conditions, UnitId frontLine, Set<UnitId> ownSupportingUnits,
-            UnitType opposingFrontLineType, boolean ownBaseInBattleArea) {
+            UnitType opposingFrontLineType, boolean ownBaseInBattleArea, boolean isAttacker) {
         for (GainCondition condition : conditions) {
             boolean holds = switch (condition) {
                 case GainCondition.OwnFrontLineIs c -> frontLine.type().equals(c.unit());
                 case GainCondition.OpposingFrontLineType c -> c.type() == opposingFrontLineType;
                 case GainCondition.OwnSupportingUnitPresent c -> !ownSupportingUnits.isEmpty();
                 case GainCondition.OwnBaseInBattleArea c -> ownBaseInBattleArea;
+                case GainCondition.OwnSupportingUnitIs c ->
+                        ownSupportingUnits.stream().anyMatch(unit -> unit.type().equals(c.unit()));
+                case GainCondition.IsAttacker c -> isAttacker;
             };
             if (!holds) {
                 return false;

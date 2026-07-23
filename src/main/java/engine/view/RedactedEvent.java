@@ -351,6 +351,15 @@ public sealed interface RedactedEvent {
     }
 
     /**
+     * {@code KEY-BG-130} (M9.5, Recall): a Mobilize order's own Recall use is spent — public, the
+     * same treatment {@link #UnitMoved} (its own accompanying move) already gets. Drops {@code
+     * order}, the same treatment {@link BattleSideAwaited} already gives its own — a client already
+     * has the order from context.
+     */
+    record RecallUsed() implements RedactedEvent {
+    }
+
+    /**
      * {@code MOB-BG-010}/{@code MOB-BG-060}/{@code BTL-BG-020} (M8.2): a battle's order-token
      * placement in {@code areaIndex} of {@code planet}, between {@code attacker} and {@code
      * defender}, is always public — replaces {@code BattleStarted} (M7.3's stub, deleted at M8.2),
@@ -413,6 +422,32 @@ public sealed interface RedactedEvent {
 
     /** {@code BTL-BG-060} (M8.3, Step 5): whose turn it is to assign support is always public. */
     record BattleSideAwaited(BattleSide side) implements RedactedEvent {
+    }
+
+    /**
+     * {@code BTL-BG-030} (M9.5, Observers/Scanner Sweep): a whole-battle Detector grant is always
+     * public — units visibly gaining a printed ability, the same treatment every other physically
+     * visible battle event gets. {@code payments} is carried verbatim, same as every construction
+     * event's own ({@link WorkersBuilt} et al.) — worker-to-Resource-card assignment is physically
+     * visible too.
+     */
+    record BattleWideDetectorGranted(BattleSide side, Map<ResourceCardId, CardPayment> payment)
+            implements RedactedEvent {
+    }
+
+    /**
+     * {@code KEY-BG-130} (M9.5, Scanner Sweep): a play-area technology returning to its owner's
+     * Technology deck is always public — {@code discardPile}/{@code playAreaTechnologies} are both
+     * face-up per {@code engine.view.PlayerView}'s own Javadoc, so nothing here is hidden.
+     */
+    record PlayAreaTechnologyReturnedToDeck(PlayerId player, CardId card) implements RedactedEvent {
+    }
+
+    /**
+     * {@code BTL-BG-030} (M9.5, Consume): a worker's destruction is always public — a physical
+     * token leaving the board, the same treatment {@link #UnitMoved} and its own kin get.
+     */
+    record WorkerDestroyed(PlayerId player) implements RedactedEvent {
     }
 
     /** {@code CBT-BG-080}/{@code CBT-BG-090} (M8.3, Step 5): a support assignment is a physical, public act. */
@@ -486,8 +521,13 @@ public sealed interface RedactedEvent {
     record SkirmishTargetChoiceAwaited(int skirmishIndex, PSet<BattleSide> awaiting) implements RedactedEvent {
     }
 
-    /** {@code BTL-BG-130}/{@code BTL-BG-230} (M8.5, Step 7 sub-step c): a skirmish's resolution finishing is public. */
-    record SkirmishResolved(int skirmishIndex) implements RedactedEvent {
+    /**
+     * {@code BTL-BG-130}/{@code BTL-BG-230} (M8.5, Step 7 sub-step c): a skirmish's resolution
+     * finishing is public. {@code returnedToTechnologyDeck} (M9.5, {@code RuleId.KEY_BG_120}) is
+     * carried verbatim too — every card involved was already publicly revealed by {@code
+     * Event.SkirmishCardsRevealed}, so naming which ones return to the deck leaks nothing new.
+     */
+    record SkirmishResolved(int skirmishIndex, PSet<CardId> returnedToTechnologyDeck) implements RedactedEvent {
     }
 
     /**

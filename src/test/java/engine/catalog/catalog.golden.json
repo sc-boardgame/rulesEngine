@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 19,
+  "schemaVersion": 20,
   "cards": [
     {
       "kind": "Standard",
@@ -446,7 +446,11 @@
             "terran_ghost"
           ]
         },
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "ReturnsToTechnologyDeck"
+          }
+        ]
       },
       "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, then your opponent must destroy two additional units at the end of the Splash Damage step. Return to your Technology deck after use."
     },
@@ -683,7 +687,20 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "PermanentPlayAreaEffect"
+        "kind": "PermanentPlayAreaEffect",
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 0,
+            "healthBonus": 1,
+            "conditions": [
+              {
+                "kind": "OwnSupportingUnitIs",
+                "unit": "terran_science_vessel"
+              }
+            ]
+          }
+        ]
       },
       "cardText": "After purchasing, place in your play area. Gain +1 health in each skirmish where you have a Science Vessel supporting."
     },
@@ -697,7 +714,12 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "PermanentPlayAreaEffect"
+        "kind": "PermanentPlayAreaEffect",
+        "abilities": [
+          {
+            "kind": "GrantsBattleWideDetectorForCardReturn"
+          }
+        ]
       },
       "cardText": "After purchasing, place in your play area. At the start of a battle: You may return this card to your Technology deck to have all your units in the battle gain Detector."
     },
@@ -1588,7 +1610,11 @@
             "terran_ghost"
           ]
         },
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "ReturnsToTechnologyDeck"
+          }
+        ]
       },
       "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, then your opponent must destroy two additional units at the end of the Splash Damage step. Return to your Technology deck after use."
     },
@@ -1804,7 +1830,20 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "PermanentPlayAreaEffect"
+        "kind": "PermanentPlayAreaEffect",
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 0,
+            "healthBonus": 1,
+            "conditions": [
+              {
+                "kind": "OwnSupportingUnitIs",
+                "unit": "terran_science_vessel"
+              }
+            ]
+          }
+        ]
       },
       "cardText": "After purchasing, place in your play area. Gain +1 health in each skirmish where you have a Science Vessel supporting."
     },
@@ -1835,7 +1874,12 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "PermanentPlayAreaEffect"
+        "kind": "PermanentPlayAreaEffect",
+        "abilities": [
+          {
+            "kind": "GrantsBattleWideDetectorForCardReturn"
+          }
+        ]
       },
       "cardText": "After purchasing, place in your play area. At the start of a battle: You may return this card to your Technology deck to have all your units in the battle gain Detector."
     },
@@ -2223,7 +2267,25 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "PermanentPlayAreaEffect"
+        "kind": "PermanentPlayAreaEffect",
+        "abilities": [
+          {
+            "kind": "GrantsCloakingIfSupportingUnitPresent",
+            "requiredSupportingUnit": "protoss_arbiter",
+            "targets": {
+              "kind": "Specific",
+              "units": [
+                "protoss_zealot",
+                "protoss_dragoon",
+                "protoss_high_templar",
+                "protoss_reaver",
+                "protoss_scout",
+                "protoss_carrier",
+                "protoss_archon"
+              ]
+            }
+          }
+        ]
       },
       "cardText": "After purchasing, place in your play area. When you have an Arbiter supporting in a battle, all of your non-Arbiter units in the same skirmish gain cloaking."
     },
@@ -2319,7 +2381,11 @@
             "protoss_carrier"
           ]
         },
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "ReturnsToTechnologyDeck"
+          }
+        ]
       },
       "cardText": "Return to your Technology deck after use."
     },
@@ -2344,7 +2410,11 @@
             "protoss_carrier"
           ]
         },
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "ReturnsToTechnologyDeck"
+          }
+        ]
       },
       "cardText": "Return to your Technology deck after use."
     },
@@ -2369,7 +2439,11 @@
             "protoss_carrier"
           ]
         },
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "ReturnsToTechnologyDeck"
+          }
+        ]
       },
       "cardText": "Return to your Technology deck after use."
     },
@@ -2394,7 +2468,11 @@
             "protoss_reaver"
           ]
         },
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "ReturnsToTechnologyDeck"
+          }
+        ]
       },
       "cardText": "Ground Splash Damage Return to your Technology deck after use."
     },
@@ -2419,7 +2497,11 @@
             "protoss_reaver"
           ]
         },
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "ReturnsToTechnologyDeck"
+          }
+        ]
       },
       "cardText": "Ground Splash Damage Return to your Technology deck after use."
     },
@@ -2444,7 +2526,11 @@
             "protoss_reaver"
           ]
         },
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "ReturnsToTechnologyDeck"
+          }
+        ]
       },
       "cardText": "Ground Splash Damage Return to your Technology deck after use."
     },
@@ -2458,7 +2544,16 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "PermanentPlayAreaEffect"
+        "kind": "PermanentPlayAreaEffect",
+        "abilities": [
+          {
+            "kind": "GrantsBattleWideDetectorForCost",
+            "cost": {
+              "mineral": 0,
+              "gas": 1
+            }
+          }
+        ]
       },
       "cardText": "After purchasing, place in your play area. At the start of the battle: You may pay 1 gas to have all your units in the battle gain Detector."
     },
@@ -2558,7 +2653,13 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "PermanentPlayAreaEffect"
+        "kind": "PermanentPlayAreaEffect",
+        "abilities": [
+          {
+            "kind": "RecallsOneUnit",
+            "destinationRequiresUnit": "protoss_arbiter"
+          }
+        ]
       },
       "cardText": "After purchasing, place in your play area. After moving units during a Mobilize order: You may move one of your units from any planet to any area on the active planet that contains one of your Arbiters."
     },
@@ -2742,7 +2843,8 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "PermanentPlayAreaEffect"
+        "kind": "PermanentPlayAreaEffect",
+        "abilities": []
       },
       "cardText": "After purchasing, place in your play area. You may now build Archon units by paying 1 gas and destroying two friendly High Templar units on the active planet."
     },
@@ -3196,7 +3298,25 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "PermanentPlayAreaEffect"
+        "kind": "PermanentPlayAreaEffect",
+        "abilities": [
+          {
+            "kind": "GrantsCloakingIfSupportingUnitPresent",
+            "requiredSupportingUnit": "protoss_arbiter",
+            "targets": {
+              "kind": "Specific",
+              "units": [
+                "protoss_zealot",
+                "protoss_dragoon",
+                "protoss_high_templar",
+                "protoss_reaver",
+                "protoss_scout",
+                "protoss_carrier",
+                "protoss_archon"
+              ]
+            }
+          }
+        ]
       },
       "cardText": "After purchasing, place in your play area. When you have an Arbiter supporting in a battle, all of your non-Arbiter units in the same skirmish gain cloaking."
     },
@@ -3314,7 +3434,11 @@
             "protoss_carrier"
           ]
         },
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "ReturnsToTechnologyDeck"
+          }
+        ]
       },
       "cardText": "Return to your Technology deck after use."
     },
@@ -3339,7 +3463,11 @@
             "protoss_carrier"
           ]
         },
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "ReturnsToTechnologyDeck"
+          }
+        ]
       },
       "cardText": "Return to your Technology deck after use."
     },
@@ -3364,7 +3492,11 @@
             "protoss_carrier"
           ]
         },
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "ReturnsToTechnologyDeck"
+          }
+        ]
       },
       "cardText": "Return to your Technology deck after use."
     },
@@ -3389,7 +3521,11 @@
             "protoss_reaver"
           ]
         },
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "ReturnsToTechnologyDeck"
+          }
+        ]
       },
       "cardText": "Ground Splash Damage Return to your Technology deck after use."
     },
@@ -3414,7 +3550,11 @@
             "protoss_reaver"
           ]
         },
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "ReturnsToTechnologyDeck"
+          }
+        ]
       },
       "cardText": "Ground Splash Damage Return to your Technology deck after use."
     },
@@ -3439,7 +3579,11 @@
             "protoss_reaver"
           ]
         },
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "ReturnsToTechnologyDeck"
+          }
+        ]
       },
       "cardText": "Ground Splash Damage Return to your Technology deck after use."
     },
@@ -3453,7 +3597,16 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "PermanentPlayAreaEffect"
+        "kind": "PermanentPlayAreaEffect",
+        "abilities": [
+          {
+            "kind": "GrantsBattleWideDetectorForCost",
+            "cost": {
+              "mineral": 0,
+              "gas": 1
+            }
+          }
+        ]
       },
       "cardText": "After purchasing, place in your play area. At the start of the battle: You may pay 1 gas to have all your units in the battle gain Detector."
     },
@@ -3531,7 +3684,13 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "PermanentPlayAreaEffect"
+        "kind": "PermanentPlayAreaEffect",
+        "abilities": [
+          {
+            "kind": "RecallsOneUnit",
+            "destinationRequiresUnit": "protoss_arbiter"
+          }
+        ]
       },
       "cardText": "After purchasing, place in your play area. After moving units during a Mobilize order: You may move one of your units from any planet to any area on the active planet that contains one of your Arbiters."
     },
@@ -3740,7 +3899,8 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "PermanentPlayAreaEffect"
+        "kind": "PermanentPlayAreaEffect",
+        "abilities": []
       },
       "cardText": "After purchasing, place in your play area. You may now build Archon units by paying 1 gas and destroying two friendly High Templar units on the active planet."
     },
@@ -3779,7 +3939,19 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "PermanentPlayAreaEffect"
+        "kind": "PermanentPlayAreaEffect",
+        "abilities": [
+          {
+            "kind": "DestroyForCombatCards",
+            "requiredUnitPresent": {
+              "kind": "Specific",
+              "units": [
+                "zerg_defiler"
+              ]
+            },
+            "cardsDrawn": 3
+          }
+        ]
       },
       "cardText": "After purchasing, place in your play area. At the start of a battle: If you have a Defiler in the battle, you may destroy one of your units in the battle or a worker from your Worker Pool to draw 3 Combat cards."
     },
@@ -3950,7 +4122,8 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "PermanentPlayAreaEffect"
+        "kind": "PermanentPlayAreaEffect",
+        "abilities": []
       },
       "cardText": "After purchasing, place in your play area. You may now build Guardian units by paying 1 gas and destroying one friendly Mutalisk on the active planet."
     },
@@ -4066,7 +4239,27 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "PermanentPlayAreaEffect"
+        "kind": "PermanentPlayAreaEffect",
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 0,
+            "healthBonus": 2,
+            "conditions": [
+              {
+                "kind": "IsAttacker"
+              },
+              {
+                "kind": "OwnFrontLineIs",
+                "unit": "zerg_zergling"
+              },
+              {
+                "kind": "OpposingFrontLineType",
+                "type": "GROUND"
+              }
+            ]
+          }
+        ]
       },
       "cardText": "After purchasing, place in your play area. When you are the attacker, gain +2 health in each skirmish that your front-line Zergling has sufficient strength vs. an enemy ground unit."
     },
@@ -4080,7 +4273,18 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "PermanentPlayAreaEffect"
+        "kind": "PermanentPlayAreaEffect",
+        "abilities": [
+          {
+            "kind": "GrantsDetectorIfUnitPresent",
+            "requiredUnit": {
+              "kind": "Specific",
+              "units": [
+                "zerg_queen"
+              ]
+            }
+          }
+        ]
       },
       "cardText": "After purchasing, place in your play area. Your Queen units gain Detector. In addition when you are the defender, your opponent must play his Combat cards faceup in skirmishes containing your Queen unit(s)."
     },
@@ -4868,7 +5072,19 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "PermanentPlayAreaEffect"
+        "kind": "PermanentPlayAreaEffect",
+        "abilities": [
+          {
+            "kind": "DestroyForCombatCards",
+            "requiredUnitPresent": {
+              "kind": "Specific",
+              "units": [
+                "zerg_defiler"
+              ]
+            },
+            "cardsDrawn": 3
+          }
+        ]
       },
       "cardText": "After purchasing, place in your play area. At the start of a battle: If you have a Defiler in the battle, you may destroy one of your units in the battle or a worker from your Worker Pool to draw 3 Combat cards."
     },
@@ -5056,7 +5272,8 @@
         "gas": 1
       },
       "outcome": {
-        "kind": "PermanentPlayAreaEffect"
+        "kind": "PermanentPlayAreaEffect",
+        "abilities": []
       },
       "cardText": "After purchasing, place in your play area. You may now build Guardian units by paying 1 gas and destroying one friendly Mutalisk on the active planet."
     },
@@ -5172,7 +5389,27 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "PermanentPlayAreaEffect"
+        "kind": "PermanentPlayAreaEffect",
+        "abilities": [
+          {
+            "kind": "Gain",
+            "attackBonus": 0,
+            "healthBonus": 2,
+            "conditions": [
+              {
+                "kind": "IsAttacker"
+              },
+              {
+                "kind": "OwnFrontLineIs",
+                "unit": "zerg_zergling"
+              },
+              {
+                "kind": "OpposingFrontLineType",
+                "type": "GROUND"
+              }
+            ]
+          }
+        ]
       },
       "cardText": "After purchasing, place in your play area. When you are the attacker, gain +2 health in each skirmish that your front-line Zergling has sufficient strength vs. an enemy ground unit."
     },
@@ -5186,7 +5423,18 @@
         "gas": 2
       },
       "outcome": {
-        "kind": "PermanentPlayAreaEffect"
+        "kind": "PermanentPlayAreaEffect",
+        "abilities": [
+          {
+            "kind": "GrantsDetectorIfUnitPresent",
+            "requiredUnit": {
+              "kind": "Specific",
+              "units": [
+                "zerg_queen"
+              ]
+            }
+          }
+        ]
       },
       "cardText": "After purchasing, place in your play area. Your Queen units gain Detector. In addition when you are the defender, your opponent must play his Combat cards faceup in skirmishes containing your Queen unit(s)."
     },

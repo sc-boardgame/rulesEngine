@@ -39,6 +39,13 @@ public final class HookRegistry {
             case Ability.StripsGroundCapabilityExcept s -> HookPoint.MODIFY_CAPABILITIES;
             case Ability.NullifiesOpposingSupport s -> HookPoint.MODIFY_SUPPORT;
             case Ability.SetsBothAttackToZero s -> HookPoint.COMPUTE_VALUES;
+            case Ability.ReturnsToTechnologyDeck r -> HookPoint.ON_CARD_DISCARDED;
+            case Ability.GrantsBattleWideDetectorForCost g -> HookPoint.START_OF_BATTLE;
+            case Ability.GrantsBattleWideDetectorForCardReturn g -> HookPoint.START_OF_BATTLE;
+            case Ability.DestroyForCombatCards d -> HookPoint.START_OF_BATTLE;
+            case Ability.GrantsCloakingIfSupportingUnitPresent g -> HookPoint.GRANT_KEYWORD;
+            case Ability.GrantsDetectorIfUnitPresent g -> HookPoint.GRANT_KEYWORD;
+            case Ability.RecallsOneUnit r -> HookPoint.AFTER_MOBILIZE_MOVE;
         };
     }
 

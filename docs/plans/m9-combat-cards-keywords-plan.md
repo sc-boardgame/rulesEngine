@@ -664,6 +664,83 @@ it directly rather than leaving it to be caught by accident.
 **Exit:** step 2 is interactive and correctly limited to one ability per player; play-area cards
 trigger; returned cards are re-acquirable.
 
+**As implemented.** Step 2 stops auto-skipping by reusing Step 5's own turn-flip machinery
+verbatim: `battleInitEvents` now opens `BattleStep.START_OF_BATTLE_ABILITIES` and emits `Event.
+BattleSideAwaited(ATTACKER)` instead of racing straight through to the Step 3 draw, and three new
+commands — `Command.UseStartOfBattleAbility`/`UseConsume`/`PassStartOfBattleAbilities` — share
+`BattleDecider.currentAwaitedStep` (the exact helper `ConfirmSupport` already used) and a new
+`closeStartOfBattleTurn` tail: the attacker's own action hands `awaiting` to the defender via
+`Event.BattleSideAwaited`; the defender's closes Step 2 into Step 3's draw, extracted from the
+former `battleInitEvents` body into a reusable `drawCombatCardsForBattle`. `BTL-BG-030`'s own
+"one per player" cap holds by construction, the same way M8's step cursor already enforces
+turn order — no separate counter needed.
+
+Seven new `Ability` variants: `ReturnsToTechnologyDeck` (`KEY-BG-120`, `ON_CARD_DISCARDED`),
+`GrantsBattleWideDetectorForCost`/`GrantsBattleWideDetectorForCardReturn`/`DestroyForCombatCards`
+(all `START_OF_BATTLE` — Observers/Scanner Sweep/Consume), `GrantsCloakingIfSupportingUnitPresent`/
+`GrantsDetectorIfUnitPresent` (both `GRANT_KEYWORD` — Cloaking Field/Parasite's own conditional
+grants, distinct from M9.4's unconditional `GrantsCloaking`/`GrantsDetector`), and `RecallsOneUnit`
+(`AFTER_MOBILIZE_MOVE`). Two new `GainCondition` variants extend Defense Matrix/Metabolic Boost's
+own printed text: `OwnSupportingUnitIs` (a specific supporting unit type, narrower than M9.2's
+`OwnSupportingUnitPresent`) and `IsAttacker` (the one role-based gate the shipped data actually
+needs — no card conditions a `Gain` on being the *defender* instead). `ValuePipeline.compute`/
+`activeAbilities` both gained an `isAttacker`/`playAreaAbilities` parameter respectively; play-area
+abilities are appended **ungated** by `BTL-BG-180`'s icon match, since no card in the skirmish
+carries them at all — `BattleDecider.playAreaAbilitiesFor` (new) collects a controller's owned
+`Player.playAreaTechnologies`' own ability lists, called from both `sideResult` (value computation)
+and `activeAbilitiesFor` (the GRANT_KEYWORD/END_OF_DESTROY_UNITS path `isCloakedAndUndetected`
+already used), so a Cloaking Field/Parasite/Defense Matrix grant reaches every consumer through the
+one seam. `TechnologyOutcome.PermanentPlayAreaEffect` gained the `abilities` field this all needs
+(a legacy no-arg constructor keeps `techPlayArea`'s own pre-M9.5 call sites compiling).
+
+**`KEY-BG-120`'s Finding 3 turned out to already be resolved**: `Player.technologyDeck` has existed
+since the M1 stub (populated for real since M6.8's `SET-BG-090`) — the plan's own Finding 3 was
+stale by the time M9.5 landed, not a gap to fill. `Event.SkirmishResolved` gained a
+`returnedToTechnologyDeck: PSet<CardId>` field, computed by a new `BattleDecider.
+cardsReturningToTechnologyDeck` (checked directly against a card's own full ability list, not
+`ValuePipeline`'s `BTL-BG-180` gate — the keyword fires whenever a card was genuinely used,
+regardless of whether its own major/minor ability applied that time) and installed by
+`BattleApplier.applySkirmishResolved`/`discardSkirmishCards`'s own split fold (a new `Applier.
+withDiscardPileAndTechnologyDeck`). A legacy 2-arg constructor on the event keeps every pre-M9.5
+call site compiling. Increased Carrier/Reaver Capacity (×3 each) and Nuke are authored with
+`ReturnsToTechnologyDeck` now; their own splash/Step-8 clauses stay unauthored, M9.7 scope exactly
+as M9.3 left them.
+
+**Recall** (`KEY-BG-130`, proving Decision 3's "not battle-only" claim for real): `Command.
+UseRecall` fires during an open `Frame.MobilizeFrame` (no battle in sight), gated on a new,
+genuinely stored cursor, `Frame.MobilizeFrame.recallUsed` (a legacy 2-arg constructor mirrors every
+other milestone's own field-growth pattern), and on owning `Ability.RecallsOneUnit` among `Player.
+playAreaTechnologies` — the ability carries its own `destinationRequiresUnit: UnitDefId` (an
+Arbiter) as a field rather than a hardcoded catalog constant in `MobilizeDecider`, the same
+"deciders operate generically off ability data" discipline every other conditional `Ability`
+variant already follows. Reuses `Event.UnitMoved` verbatim for the relocation itself (no origin
+field to generalize — it never had one) plus a new `Event.RecallUsed` for the flag flip.
+
+**A genuine bug found and fixed during implementation:** `Command.UseConsume`'s own Combat-card
+draw and Step 2's own turn-closing draw (`drawCombatCardsForBattle`) both read `state.players()`
+directly; when the *defender* is the one who uses Consume — always the side that closes Step 2,
+per `BTL-BG-030`'s attacker-then-defender order — the closing draw was reading the pre-Consume,
+stale player record, so its own `Event.CombatCardsDrawn` would re-derive from the same undrawn pile
+and silently overwrite Consume's own draw once `Applier` folded the later event over the earlier
+one. Fixed by folding Consume's own event onto a local copy of `state` via `Applier.applyAll`
+before computing the closing draw — the same cascade-and-recheck seam `Decider.resolveObstruction`/
+`RegroupingDecider`'s own multi-step folds already use — and proven directly by a new regression
+test asserting the closing draw's own final hand/pile reflect both draws correctly, not a
+re-derivation that would lose or duplicate cards.
+
+**Two genuine gaps, left undirected by design, not by oversight:** Guardian Aspect and Summon
+Archon (`BLG-BG-070`/`080`/`090`'s own Build-order unlock) carry no `Ability` at all — this is not
+combat or Mobilize content, and "acquired the required technology" needs M10's own Research/
+purchase flow to mean anything at all; unauthored, the same "no consumer exists yet" treatment M9.3
+gave Nuke's own Step-8-reaching clause. Parasite's own "opponent must play his Combat cards faceup"
+clause needs `HookPoint.CARD_PLAY_CONSTRAINTS`, whose only other named consumer (Advanced
+Reconnaissance) isn't in the shipped card data either, and no Step-6 command yet enforces "played
+face-up" at all — only Parasite's own Detector-grant portion is authored, mirroring M9.2/M9.3's own
+"author what the vocabulary covers" treatment.
+
+`./gradlew verify` is clean (770 tests, up from 725); rule coverage is 196 implemented/tested (up
+from 193 — `BTL-BG-030`/`KEY-BG-120`/`KEY-BG-130` all get their first real citations).
+
 ### M9.6 — Assist
 
 **Goal:** `KEY-BG-080`/`090`/`100` plus `BTL-BG-290`'s exception — the first family that reaches

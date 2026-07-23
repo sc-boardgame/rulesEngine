@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import engine.catalog.Ability;
+import engine.catalog.CatalogFixtures;
+import engine.catalog.Cost;
 import engine.catalog.UnitIconSet;
 import org.junit.jupiter.api.Test;
 import org.pcollections.PVector;
@@ -29,7 +31,40 @@ class HookRegistryTest {
 
         assertEquals(TreePVector.<Ability>empty().plus(gain), HookRegistry.at(HookPoint.COMPUTE_VALUES, abilities));
         assertTrue(HookRegistry.at(HookPoint.START_OF_BATTLE, abilities).isEmpty(),
-                "no Ability variant fires at START_OF_BATTLE yet (M9.5)");
+                "no COMPUTE_VALUES ability also fires at START_OF_BATTLE");
+    }
+
+    /** {@code BTL-BG-030} (M9.5): all three start-of-battle ability shapes fire at the same point. */
+    @Test
+    void startOfBattleAbilitiesFireAtStartOfBattle() {
+        assertEquals(HookPoint.START_OF_BATTLE,
+                HookRegistry.pointOf(new Ability.GrantsBattleWideDetectorForCost(new Cost(0, 1))));
+        assertEquals(HookPoint.START_OF_BATTLE, HookRegistry.pointOf(new Ability.GrantsBattleWideDetectorForCardReturn()));
+        assertEquals(HookPoint.START_OF_BATTLE,
+                HookRegistry.pointOf(new Ability.DestroyForCombatCards(UnitIconSet.any(), 3)));
+    }
+
+    /** {@code RuleId.KEY_BG_120} (M9.5): Increased Carrier/Reaver Capacity, Nuke. */
+    @Test
+    void returnsToTechnologyDeckFiresAtOnCardDiscarded() {
+        assertEquals(HookPoint.ON_CARD_DISCARDED, HookRegistry.pointOf(new Ability.ReturnsToTechnologyDeck()));
+    }
+
+    /** {@code KEY-BG-130} (M9.5, Cloaking Field/Parasite): both conditional keyword grants fire alongside the unconditional ones. */
+    @Test
+    void conditionalKeywordGrantsFireAtGrantKeywordToo() {
+        assertEquals(HookPoint.GRANT_KEYWORD,
+                HookRegistry.pointOf(new Ability.GrantsCloakingIfSupportingUnitPresent(
+                        CatalogFixtures.PROTOSS_ARBITER, UnitIconSet.any())));
+        assertEquals(HookPoint.GRANT_KEYWORD,
+                HookRegistry.pointOf(new Ability.GrantsDetectorIfUnitPresent(UnitIconSet.any())));
+    }
+
+    /** {@code KEY-BG-130} (M9.5, Recall): the one hook point this milestone proves is not battle-only. */
+    @Test
+    void recallsOneUnitFiresAtAfterMobilizeMove() {
+        assertEquals(HookPoint.AFTER_MOBILIZE_MOVE,
+                HookRegistry.pointOf(new Ability.RecallsOneUnit(CatalogFixtures.PROTOSS_ARBITER)));
     }
 
     /** {@code RuleId.KEY_BG_020}/{@code KEY_BG_040} (M9.4): both keyword-granting abilities fire at the same point. */

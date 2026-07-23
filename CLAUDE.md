@@ -44,7 +44,7 @@ doc for everything else. If a standalone fix happened between milestones, fold i
 milestone's own bullet (or the next one's) in one sentence — its full account goes in the plan
 doc's own "Standalone fixes" section, not inline here.
 
-**M0–M5 done. M6.1–M6.10 done. M7.1–M7.3 done. M8.1–M8.7 done (M8 complete). M9.1–M9.4 done.**
+**M0–M5 done. M6.1–M6.10 done. M7.1–M7.3 done. M8.1–M8.7 done (M8 complete). M9.1–M9.5 done.**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
@@ -322,6 +322,28 @@ doc's own "Standalone fixes" section, not inline here.
   instant one holds real state. `./gradlew verify` is clean (725 tests, up from 693); rule coverage
   is 193 implemented/tested (up from 189). Full detail: `docs/plans/m9-combat-cards-keywords-plan.md`'s
   M9.4 "As implemented" note.
+- **M9.5** — `BTL-BG-030` Step 2 stops auto-skipping: `Command.UseStartOfBattleAbility`/
+  `UseConsume`/`PassStartOfBattleAbilities` reuse Step 5's own attacker-then-defender turn-flip
+  machinery (`Frame.BattleFrame.awaiting`/`Event.BattleSideAwaited`) via a new shared
+  `BattleDecider.closeStartOfBattleTurn`. Seven new `Ability` variants cover Observers/Scanner
+  Sweep/Consume (`START_OF_BATTLE`), Cloaking Field/Parasite's conditional keyword grants
+  (`GRANT_KEYWORD`, distinct from M9.4's unconditional ones), `KEY-BG-120`'s `ReturnsToTechnologyDeck`,
+  and Recall's `RecallsOneUnit` (`AFTER_MOBILIZE_MOVE` — the milestone's own proof the hook system
+  isn't battle-only, via a new `Command.UseRecall`/`Frame.MobilizeFrame.recallUsed`). Two new
+  `GainCondition` variants (`OwnSupportingUnitIs`, `IsAttacker`) give Defense Matrix/Metabolic Boost
+  their own text; a new `BattleDecider.playAreaAbilitiesFor` feeds every owned play-area
+  technology's abilities into both `ValuePipeline` and the GRANT_KEYWORD path ungated by
+  `BTL-BG-180`'s icon match, since no skirmish card carries them at all. `Event.SkirmishResolved`
+  gained `returnedToTechnologyDeck`, routing `KEY-BG-120` cards into `Player.technologyDeck`
+  (already real state since the M1 stub — Finding 3 was stale) instead of the discard pile. A real
+  bug was found and fixed: Consume's own draw and Step 2's closing draw both read `state` directly,
+  so the defender (always the side that closes Step 2) using Consume would silently lose its own
+  draw to a stale re-derivation — fixed by folding Consume's event locally first, the same
+  cascade-and-recheck seam `Decider.resolveObstruction` already uses. Guardian Aspect/Summon Archon
+  (Build-order unlocks, M10 scope) and Parasite's own face-up-play clause
+  (`HookPoint.CARD_PLAY_CONSTRAINTS`, no consumer yet) stay deliberately unauthored. `./gradlew
+  verify` is clean (770 tests, up from 725); rule coverage is 196 implemented/tested (up from 193).
+  Full detail: `docs/plans/m9-combat-cards-keywords-plan.md`'s M9.5 "As implemented" note.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

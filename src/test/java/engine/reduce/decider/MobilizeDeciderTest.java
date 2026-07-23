@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import engine.catalog.Catalog;
+import engine.catalog.CardDef;
 import engine.catalog.CatalogFixtures;
 import engine.catalog.Faction;
 import engine.catalog.Race;
@@ -16,9 +17,11 @@ import engine.reduce.decider.Decider.DecideOutcome;
 import engine.rules.RuleId;
 import engine.state.BaseId;
 import engine.state.BattleOutcome;
+import engine.state.BattleSide;
 import engine.state.BattleStep;
 import engine.state.BuildingType;
 import engine.state.CardId;
+import engine.state.Flow;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
@@ -39,6 +42,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.pcollections.HashTreePMap;
 import org.pcollections.HashTreePSet;
+import org.pcollections.PSet;
 import org.pcollections.TreePVector;
 
 /**
@@ -86,6 +90,23 @@ class MobilizeDeciderTest {
     private static final UnitId DRAGOON_0 = new UnitId(CatalogFixtures.PROTOSS_DRAGOON, 0);
     private static final UnitId DRAGOON_1 = new UnitId(CatalogFixtures.PROTOSS_DRAGOON, 1);
     private static final UnitId DRAGOON_2 = new UnitId(CatalogFixtures.PROTOSS_DRAGOON, 2);
+
+    // M9.5 (KEY-BG-130, Recall): a real, already-authored TechnologyOutcome.PermanentPlayAreaEffect
+    // card, referenced by its own printed techName — Recall is never placed into a Skirmish.
+    // CardPlacement at all (only owned via Player.playAreaTechnologies), so there's no
+    // CombatCard/TechnologyCard type mismatch to work around the way M9.3's own fixtures do.
+    private static CardId techCardNamed(Faction faction, String techName) {
+        for (CardId id : CATALOG.factionCardPool().get(faction)) {
+            if (CATALOG.cards().get(id) instanceof CardDef.TechnologyCard tech
+                    && tech.techName().equals(techName)) {
+                return id;
+            }
+        }
+        throw new IllegalStateException("no such tech card in " + faction + "'s pool: " + techName);
+    }
+
+    private static final CardId RECALL_CARD = techCardNamed(Faction.TASSADAR, "Recall");
+    private static final UnitId ARBITER_0 = new UnitId(CatalogFixtures.PROTOSS_ARBITER, 0);
 
     private static Player player(PlayerId id, Faction faction) {
         return new Player(
@@ -156,6 +177,37 @@ class MobilizeDeciderTest {
                 .stack(
                         new Frame.MobilizeFrame(order, ABADDON),
                         new Frame.ExecutionFrame(RAYNOR, Optional.of(order)))
+                .order(order, ABADDON);
+    }
+
+    /**
+     * Same shape as {@link #player}, but owning {@code playAreaTechnologies} — the fixture M9.5's
+     * {@code Command.UseRecall} tests need.
+     */
+    private static Player playerWithPlayAreaTech(PlayerId id, Faction faction, PSet<CardId> playAreaTechnologies) {
+        return new Player(
+                id, faction, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                HashTreePMap.<BuildingType, Integer>empty().plus(BuildingType.FIRST, 1), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                playAreaTechnologies, false);
+    }
+
+    /**
+     * Same shape as {@link #mobilizeFrameState}, but with Tassadar (Protoss) as the acting player —
+     * {@code Command.UseRecall}'s own tests need a Protoss actor to plausibly own Recall.
+     * {@code tassadarPlayAreaTechnologies} lets each test seed exactly what Tassadar owns.
+     */
+    private static GameStateBuilder mobilizeFrameStateForTassadar(OrderId order, PSet<CardId> tassadarPlayAreaTechnologies) {
+        return new GameStateBuilder()
+                .firstPlayer(TASSADAR)
+                .turnOrder(TASSADAR, RAYNOR)
+                .player(playerWithPlayAreaTech(TASSADAR, Faction.TASSADAR, tassadarPlayAreaTechnologies))
+                .player(player(RAYNOR, Faction.RAYNOR))
+                .planet(ABADDON, 2)
+                .planet(TARSONIS, 3)
+                .stack(
+                        new Frame.MobilizeFrame(order, ABADDON),
+                        new Frame.ExecutionFrame(TASSADAR, Optional.of(order)))
                 .order(order, ABADDON);
     }
 
@@ -1000,17 +1052,19 @@ class MobilizeDeciderTest {
 
     /**
      * {@code RuleId.MOB_BG_010}/{@code RuleId.MOB_BG_060}/{@code RuleId.BTL_BG_020}/{@code
-     * RuleId.BTL_BG_040}, M8.3's sub-milestone (docs/plans/m8-combat-core-plan.md): closing out
-     * Move Units with Kerrigan's units left coexisting with Raynor's in an area emits the real
-     * Steps 1–3 of the battle sequence — {@code OrderTokenPlacedInBattle}, the auto-skip into Step
-     * 3, both players' {@code CombatCardsDrawn} (three for Kerrigan the attacker, one for Raynor
-     * the non-Protoss defender) — and the advance into Step 4, where the sequence now stops: unlike
-     * M8.2, {@code Frame.BattleFrame} is left genuinely open for {@code Command.PairSkirmish}/etc.
-     * rather than immediately short-circuited, so this {@code decide} call carries no {@code
-     * OrderReturned}/{@code ExecutionTurnAdvanced} tail at all — the order stays in progress until
-     * the battle itself concludes (see {@code BattleDeciderTest} for that). Neither player's draw
-     * pile runs out, so no {@code RCH-BG-080} reshuffle fires and {@code rng} stays {@code
-     * state.rng()} throughout.
+     * RuleId.BTL_BG_040}, M8.3's sub-milestone (docs/plans/m8-combat-core-plan.md), extended M9.5:
+     * closing out Move Units with Kerrigan's units left coexisting with Raynor's in an area opens
+     * the real battle sequence — {@code OrderTokenPlacedInBattle}, then Step 2 ({@code BTL-BG-030})
+     * left genuinely open awaiting the attacker (M9.5, no longer auto-skipped). Both sides
+     * declining their own start-of-battle opportunity ({@code Command.PassStartOfBattleAbilities})
+     * closes Step 2 into Step 3's draw — both players' {@code CombatCardsDrawn} (three for Kerrigan
+     * the attacker, one for Raynor the non-Protoss defender) — and the advance into Step 4, where
+     * the sequence now stops: unlike M8.2, {@code Frame.BattleFrame} is left genuinely open for
+     * {@code Command.PairSkirmish}/etc. rather than immediately short-circuited, so none of these
+     * {@code decide} calls carries an {@code OrderReturned}/{@code ExecutionTurnAdvanced} tail at
+     * all — the order stays in progress until the battle itself concludes (see {@code
+     * BattleDeciderTest} for that). Neither player's draw pile runs out, so no {@code RCH-BG-080}
+     * reshuffle fires and {@code rng} stays {@code state.rng()} throughout.
      */
     @Test
     void passMobilizeStepWithAnEnemyEngagementEmitsTheBattleInitSequenceAndLeavesTheFrameOpen() {
@@ -1027,13 +1081,28 @@ class MobilizeDeciderTest {
                 .order(raynorOrder, TARSONIS)
                 .build();
 
-        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PassMobilizeStep(KERRIGAN, order));
-
-        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        DecideOutcome.Decided passDecided = assertInstanceOf(
+                DecideOutcome.Decided.class, Decider.decide(state, CATALOG, new Command.PassMobilizeStep(KERRIGAN, order)));
         assertEquals(
                 List.of(
                         new Event.OrderTokenPlacedInBattle(order, ABADDON, 1, KERRIGAN, RAYNOR),
                         new Event.BattleStepAdvanced(BattleStep.START_OF_BATTLE_ABILITIES),
+                        new Event.BattleSideAwaited(order, BattleSide.ATTACKER)),
+                passDecided.events());
+        GameState afterPass = Applier.applyAll(state, passDecided.events());
+
+        DecideOutcome.Decided attackerPassDecided = assertInstanceOf(
+                DecideOutcome.Decided.class,
+                Decider.decide(afterPass, CATALOG, new Command.PassStartOfBattleAbilities(KERRIGAN, order)));
+        assertEquals(List.of(new Event.BattleSideAwaited(order, BattleSide.DEFENDER)), attackerPassDecided.events());
+        GameState afterAttackerPass = Applier.applyAll(afterPass, attackerPassDecided.events());
+
+        DecideOutcome outcome =
+                Decider.decide(afterAttackerPass, CATALOG, new Command.PassStartOfBattleAbilities(RAYNOR, order));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
                         new Event.BattleStepAdvanced(BattleStep.DRAW_COMBAT_CARDS),
                         new Event.CombatCardsDrawn(
                                 KERRIGAN,
@@ -1094,10 +1163,20 @@ class MobilizeDeciderTest {
                 DecideOutcome.Decided.class, Decider.decide(state, CATALOG, new Command.PassMobilizeStep(KERRIGAN, order)));
         GameState afterPass = Applier.applyAll(state, passDecided.events());
 
+        DecideOutcome.Decided attackerStartOfBattleDecided = assertInstanceOf(
+                DecideOutcome.Decided.class,
+                Decider.decide(afterPass, CATALOG, new Command.PassStartOfBattleAbilities(KERRIGAN, order)));
+        GameState afterAttackerStartOfBattle = Applier.applyAll(afterPass, attackerStartOfBattleDecided.events());
+
+        DecideOutcome.Decided defenderStartOfBattleDecided = assertInstanceOf(
+                DecideOutcome.Decided.class,
+                Decider.decide(afterAttackerStartOfBattle, CATALOG, new Command.PassStartOfBattleAbilities(RAYNOR, order)));
+        GameState afterStartOfBattle = Applier.applyAll(afterAttackerStartOfBattle, defenderStartOfBattleDecided.events());
+
         DecideOutcome.Decided pairDecided = assertInstanceOf(
                 DecideOutcome.Decided.class,
-                Decider.decide(afterPass, CATALOG, new Command.PairSkirmish(KERRIGAN, order, ZERGLING_0, MARINE_0)));
-        GameState afterPair = Applier.applyAll(afterPass, pairDecided.events());
+                Decider.decide(afterStartOfBattle, CATALOG, new Command.PairSkirmish(KERRIGAN, order, ZERGLING_0, MARINE_0)));
+        GameState afterPair = Applier.applyAll(afterStartOfBattle, pairDecided.events());
 
         DecideOutcome.Decided arrangementDecided = assertInstanceOf(
                 DecideOutcome.Decided.class,
@@ -1202,13 +1281,97 @@ class MobilizeDeciderTest {
                 .order(tassadarOrder, TARSONIS)
                 .build();
 
-        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PassMobilizeStep(RAYNOR, order));
+        DecideOutcome.Decided passDecided = assertInstanceOf(
+                DecideOutcome.Decided.class, Decider.decide(state, CATALOG, new Command.PassMobilizeStep(RAYNOR, order)));
+        GameState afterPass = Applier.applyAll(state, passDecided.events());
+
+        DecideOutcome.Decided attackerStartOfBattleDecided = assertInstanceOf(
+                DecideOutcome.Decided.class,
+                Decider.decide(afterPass, CATALOG, new Command.PassStartOfBattleAbilities(RAYNOR, order)));
+        GameState afterAttackerStartOfBattle = Applier.applyAll(afterPass, attackerStartOfBattleDecided.events());
+
+        DecideOutcome outcome = Decider.decide(
+                afterAttackerStartOfBattle, CATALOG, new Command.PassStartOfBattleAbilities(TASSADAR, order));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
-        Event.CombatCardsDrawn tassadarDraw = (Event.CombatCardsDrawn) decided.events().get(4);
+        Event.CombatCardsDrawn tassadarDraw = (Event.CombatCardsDrawn) decided.events().get(2);
         assertEquals(TASSADAR, tassadarDraw.player());
         assertEquals(
                 HashTreePSet.from(List.of(tassadarCard1, tassadarCard2, tassadarCard3)), tassadarDraw.hand());
         assertEquals(TreePVector.singleton(tassadarCard4), tassadarDraw.combatCardDrawPile());
+    }
+
+    // -- KEY-BG-130 (M9.5): Command.UseRecall --
+
+    @Test
+    void useRecallMovesTheUnitAndMarksRecallUsed() {
+        OrderId order = new OrderId(TASSADAR, OrderType.MOBILIZE, false, 0);
+        GameState state = mobilizeFrameStateForTassadar(order, HashTreePSet.singleton(RECALL_CARD))
+                .unit(ARBITER_0, TASSADAR, ABADDON, 1)
+                .unit(ZEALOT_0, TASSADAR, TARSONIS, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.UseRecall(TASSADAR, order, ZEALOT_0, 1));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.UnitMoved(ZEALOT_0, ABADDON, 1), new Event.RecallUsed(order)), decided.events());
+
+        GameState folded = Applier.applyAll(state, decided.events());
+        assertEquals(ABADDON, folded.units().get(ZEALOT_0).planet());
+        assertEquals(1, folded.units().get(ZEALOT_0).areaIndex());
+        Frame.MobilizeFrame frame = assertInstanceOf(Frame.MobilizeFrame.class, folded.flow().stack().get(0));
+        assertTrue(frame.recallUsed());
+    }
+
+    @Test
+    void useRecallRefusesWithoutAnArbiterInTheDestinationArea() {
+        OrderId order = new OrderId(TASSADAR, OrderType.MOBILIZE, false, 0);
+        GameState state = mobilizeFrameStateForTassadar(order, HashTreePSet.singleton(RECALL_CARD))
+                .unit(ZEALOT_0, TASSADAR, TARSONIS, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.UseRecall(TASSADAR, order, ZEALOT_0, 1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NoFriendlyArbiterInArea(ABADDON, 1, RuleId.KEY_BG_130), refused.rejection());
+    }
+
+    @Test
+    void useRecallRefusesWhenNotOwned() {
+        OrderId order = new OrderId(TASSADAR, OrderType.MOBILIZE, false, 0);
+        GameState state = mobilizeFrameStateForTassadar(order, HashTreePSet.empty())
+                .unit(ARBITER_0, TASSADAR, ABADDON, 1)
+                .unit(ZEALOT_0, TASSADAR, TARSONIS, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.UseRecall(TASSADAR, order, ZEALOT_0, 1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.RecallNotOwned(RuleId.KEY_BG_130), refused.rejection());
+    }
+
+    @Test
+    void useRecallRefusesWhenAlreadyUsedThisOrder() {
+        OrderId order = new OrderId(TASSADAR, OrderType.MOBILIZE, false, 0);
+        GameState withUsedFrame = mobilizeFrameStateForTassadar(order, HashTreePSet.singleton(RECALL_CARD))
+                .unit(ARBITER_0, TASSADAR, ABADDON, 1)
+                .unit(ZEALOT_0, TASSADAR, TARSONIS, 0)
+                .unit(ZEALOT_1, TASSADAR, TARSONIS, 0)
+                .build();
+        Frame.MobilizeFrame usedFrame = new Frame.MobilizeFrame(order, ABADDON, true);
+        GameState state = new GameState(
+                new Flow(
+                        withUsedFrame.flow().round(), withUsedFrame.flow().firstPlayer(),
+                        withUsedFrame.flow().turnOrder(), withUsedFrame.flow().stack().with(0, usedFrame)),
+                withUsedFrame.rng(), withUsedFrame.ruleset(), withUsedFrame.players(), withUsedFrame.planets(),
+                withUsedFrame.routes(), withUsedFrame.units(), withUsedFrame.orders(), withUsedFrame.orderStacks(),
+                withUsedFrame.bases(), withUsedFrame.transports(), withUsedFrame.resourceCards(),
+                withUsedFrame.eventCards(), withUsedFrame.eventDeck());
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.UseRecall(TASSADAR, order, ZEALOT_1, 1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.RecallAlreadyUsed(RuleId.KEY_BG_130), refused.rejection());
     }
 }

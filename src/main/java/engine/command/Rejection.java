@@ -702,4 +702,61 @@ public sealed interface Rejection {
      */
     record NoCloakWithdrawalPending(RuleId rule) implements Rejection {
     }
+
+    /**
+     * {@code Command.UseStartOfBattleAbility}/{@code UseConsume} (M9.5, {@code BTL-BG-030}) named
+     * {@code card}, but it isn't currently in the acting player's own {@code
+     * Player.playAreaTechnologies}.
+     */
+    record PlayAreaTechnologyNotOwned(CardId card, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.UseStartOfBattleAbility}/{@code UseConsume} (M9.5, {@code BTL-BG-030}) named
+     * {@code card}, but none of its own printed abilities classify to {@code
+     * engine.effect.HookPoint#START_OF_BATTLE} at all, or none matches the specific command
+     * variant submitted (e.g. {@code UseConsume} naming Observers instead of Consume).
+     */
+    record NotAStartOfBattleAbility(CardId card, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.UseConsume} (M9.5, Consume) was submitted, but the acting player has no unit
+     * matching the ability's own required unit (a Defiler) anywhere in the contested area.
+     */
+    record ConsumeRequiresUnitPresent(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.UseConsume} (M9.5, Consume) named an empty {@code unitToDestroy} (destroy a
+     * worker instead), but the acting player has no worker currently {@code
+     * WorkerPool.available} to destroy.
+     */
+    record NoWorkersAvailable(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.UseRecall} (M9.5, {@code KEY-BG-130}) was submitted, but the open {@code
+     * Frame.MobilizeFrame.recallUsed} is already {@code true} — Recall is usable at most once per
+     * Mobilize order.
+     */
+    record RecallAlreadyUsed(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.UseRecall} (M9.5, {@code KEY-BG-130}) was submitted, but the acting player
+     * owns no play-area technology carrying {@code Ability.RecallsOneUnit} — unlike {@code
+     * Command.UseStartOfBattleAbility}/{@code UseConsume}, this command names no specific {@code
+     * CardId} to point {@code PlayAreaTechnologyNotOwned} at.
+     */
+    record RecallNotOwned(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.UseRecall} (M9.5, {@code KEY-BG-130}) named {@code destAreaIndex} of {@code
+     * planet}, but it contains none of the acting player's own Arbiters — the card's own printed
+     * destination condition.
+     */
+    record NoFriendlyArbiterInArea(PlanetId planet, int areaIndex, RuleId rule) implements Rejection {
+    }
 }

@@ -29,6 +29,7 @@ import engine.state.UnitId;
 import engine.state.VictoryKind;
 import java.util.Map;
 import java.util.Optional;
+import org.pcollections.HashTreePSet;
 import org.pcollections.PSet;
 import org.pcollections.PVector;
 
@@ -905,6 +906,16 @@ public sealed interface Event {
     }
 
     /**
+     * {@code KEY-BG-130} (M9.5, Recall): the open {@code Frame.MobilizeFrame.recallUsed} becomes
+     * {@code true} — {@code order}'s own Recall use is spent for the rest of this Mobilize order.
+     * The unit's own relocation is a separate {@link UnitMoved}, reused verbatim from {@code
+     * Command.MoveUnit}/{@code TransportUnit}'s own shape, since nothing about installing a new
+     * location differs for a Recall-driven move.
+     */
+    record RecallUsed(OrderId order) implements Event {
+    }
+
+    /**
      * {@code RuleId.MOB_BG_010}/{@code RuleId.MOB_BG_060}/{@code RuleId.BTL_BG_020} (M8.2,
      * docs/plans/m8-combat-core-plan.md's Decision 3): {@code Command.PassMobilizeStep} found
      * {@code attacker}'s units coexisting with {@code defender}'s in {@code areaIndex} of {@code
@@ -1025,6 +1036,37 @@ public sealed interface Event {
      * which this is).
      */
     record BattleSideAwaited(OrderId order, BattleSide side) implements Event {
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_030} (M9.5, Step 2, Observers/Scanner Sweep): {@code side}'s controller
+     * grants whole-battle Detector to all his own units, paying {@code payment} (empty for a free
+     * ability like Scanner Sweep, whose own cost is {@link PlayAreaTechnologyReturnedToDeck}
+     * instead) — {@code decide} already classified the legal per-card resource outcome, the same
+     * shape every ordinary construction event ({@code Event.WorkersBuilt} et al.) already carries;
+     * {@code Applier} folds {@code payment} via {@code ResourcePaymentApplier.applyResourcePayment}
+     * and adds {@code side} to {@code Frame.BattleFrame.battleWideDetector}.
+     */
+    record BattleWideDetectorGranted(OrderId order, BattleSide side, Map<ResourceCardId, CardPayment> payment)
+            implements Event {
+    }
+
+    /**
+     * {@code KEY-BG-130} (M9.5, Scanner Sweep): {@code player}'s own owned play-area technology
+     * {@code card} leaves his {@code Player.playAreaTechnologies} and returns to his Technology
+     * deck — the cost Scanner Sweep's own printed ability names for triggering {@link
+     * BattleWideDetectorGranted}, distinct from {@code RuleId.KEY_BG_120}'s Combat-card return,
+     * which fires from {@code Event.SkirmishResolved}'s own discard flow instead.
+     */
+    record PlayAreaTechnologyReturnedToDeck(PlayerId player, CardId card) implements Event {
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_030} (M9.5, Consume): {@code player} destroys a worker from his Worker
+     * Pool ({@code WorkerPool.available}) as part of Consume's own printed cost — the one way a
+     * worker is destroyed outside ordinary resource payment.
+     */
+    record WorkerDestroyed(PlayerId player) implements Event {
     }
 
     /**
@@ -1164,12 +1206,22 @@ public sealed interface Event {
      * {@code RuleId.GVF_BG_040}/{@code RuleId.GVF_BG_050} produced has already been emitted as its own {@link
      * engine.event.Event.UnitDestroyed}; this event is only the discard-and-close tail: {@code
      * Applier} moves both sides' own placed cards (standard plus any reinforcement, eligible or
-     * not) to their owner's discard pile and clears the skirmish's own {@code
-     * Skirmish.CardPlacement} back to empty — the same "cards leave the skirmish once used" fact
-     * {@code engine.query.BattleQuery.isSkirmishResolved} then reads back to know this skirmish is
-     * done, rather than a second stored flag (see {@code Frame.BattleFrame.pendingResolution}).
+     * not) to their owner's discard pile — except {@code returnedToTechnologyDeck} (M9.5, {@code
+     * RuleId.KEY_BG_120}: Increased Carrier/Reaver Capacity, Nuke), which files into the owner's
+     * Technology deck instead — and clears the skirmish's own {@code Skirmish.CardPlacement} back
+     * to empty — the same "cards leave the skirmish once used" fact {@code
+     * engine.query.BattleQuery.isSkirmishResolved} then reads back to know this skirmish is done,
+     * rather than a second stored flag (see {@code Frame.BattleFrame.pendingResolution}). {@code
+     * decide} already classified each placed card via its own printed abilities
+     * ({@code engine.reduce.decider.BattleDecider.cardsReturningToTechnologyDeck}); {@code Applier}
+     * only ever installs the split it's told.
      */
-    record SkirmishResolved(OrderId order, int skirmishIndex) implements Event {
+    record SkirmishResolved(OrderId order, int skirmishIndex, PSet<CardId> returnedToTechnologyDeck) implements Event {
+
+        /** No card returns to the Technology deck — the shape every pre-M9.5 call site used. */
+        public SkirmishResolved(OrderId order, int skirmishIndex) {
+            this(order, skirmishIndex, HashTreePSet.empty());
+        }
     }
 
     /**

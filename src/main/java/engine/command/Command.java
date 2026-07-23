@@ -644,4 +644,55 @@ public sealed interface Command {
      */
     record DeclineCloakWithdrawal(PlayerId player, OrderId order, int skirmishIndex) implements Command {
     }
+
+    /**
+     * {@code RuleId.BTL_BG_030} (M9.5, Step 2, Observers/Scanner Sweep): {@code player} — whichever
+     * side the open {@code Frame.BattleFrame.awaiting} currently names — uses the start-of-battle
+     * ability on {@code ability}, one of his own owned {@code Player.playAreaTechnologies}. {@code
+     * payment} is his worker-to-Resource-card assignment for a resource-costed ability (Observers'
+     * {@code Ability.GrantsBattleWideDetectorForCost}: 1 gas); empty for a free one (Scanner Sweep's
+     * {@code Ability.GrantsBattleWideDetectorForCardReturn}, whose own cost is returning {@code
+     * ability} to the Technology deck instead). Legal at most once per player per battle ({@code
+     * BTL-BG-030}'s own cap) — using or {@code Command.PassStartOfBattleAbilities} hands {@code
+     * awaiting} to the other side, or advances Step 2 into Step 3 if the defender was the one who
+     * just acted.
+     */
+    record UseStartOfBattleAbility(PlayerId player, OrderId order, CardId ability, Map<ResourceCardId, Integer> payment)
+            implements Command {
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_030} (M9.5, Step 2, Consume): {@code player} — whichever side {@code
+     * Frame.BattleFrame.awaiting} currently names — uses the start-of-battle ability on {@code
+     * ability} (Zerg's Consume, only usable with a Defiler present in the contested area),
+     * destroying {@code unitToDestroy} — one of his own units currently there — or, if empty, a
+     * worker from his Worker Pool, to draw three Combat cards ({@code Ability.
+     * DestroyForCombatCards}). Mirrors {@code Command.UseStartOfBattleAbility}'s own turn-handoff.
+     */
+    record UseConsume(PlayerId player, OrderId order, CardId ability, Optional<UnitId> unitToDestroy)
+            implements Command {
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_030} (M9.5, Step 2): {@code player} — whichever side {@code
+     * Frame.BattleFrame.awaiting} currently names — declines every start-of-battle ability
+     * available to him this battle (Step 2 is entirely optional, per its own printed "may"). Hands
+     * {@code awaiting} to the other side, or advances Step 2 into Step 3 (Draw Combat Cards) if the
+     * defender was the one who just passed.
+     */
+    record PassStartOfBattleAbilities(PlayerId player, OrderId order) implements Command {
+    }
+
+    /**
+     * {@code KEY-BG-130} (M9.5, Recall): after Move Units closes on the open {@code
+     * Frame.MobilizeFrame}, {@code player} moves {@code unit} — one of his own units on any planet,
+     * not just the active one — to {@code destAreaIndex} of the active planet, an area that must
+     * contain one of his own Arbiters (the card's own printed destination condition, checked
+     * directly rather than via {@code ConstructionQuery.isFriendlyOrEmptyArea}, since an owned
+     * Arbiter there already implies a friendly area). Legal at most once per Mobilize order ({@code
+     * Frame.MobilizeFrame.recallUsed}), and only for a player who owns Recall in his {@code
+     * Player.playAreaTechnologies}.
+     */
+    record UseRecall(PlayerId player, OrderId order, UnitId unit, int destAreaIndex) implements Command {
+    }
 }

@@ -57,7 +57,18 @@ public sealed interface TechnologyOutcome extends Serializable {
         }
     }
 
-    /** The technology instructs otherwise: the card sits face-up in the player's play area instead. */
-    record PermanentPlayAreaEffect() implements TechnologyOutcome {
+    /**
+     * The technology instructs otherwise: the card sits face-up in the player's play area instead
+     * ({@code RuleId.KEY_BG_130}), owned via {@code Player.playAreaTechnologies}. {@code abilities}
+     * (M9.5) mirrors {@link CardDef.CombatCard.Standard#abilities()} — unlike a Combat card's own,
+     * these apply for as long as the card stays in the play area (every relevant battle/Mobilize
+     * order), not just one skirmish.
+     */
+    record PermanentPlayAreaEffect(PVector<Ability> abilities) implements TechnologyOutcome {
+
+        /** No printed ability wired yet — Guardian Aspect/Summon Archon's build-unlock text is M10 scope. */
+        public PermanentPlayAreaEffect() {
+            this(TreePVector.empty());
+        }
     }
 }

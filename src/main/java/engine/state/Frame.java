@@ -204,8 +204,18 @@ public sealed interface Frame extends Serializable {
      * value here. No {@code player} field either, the same reasoning {@code BuildFrame} gives:
      * this frame's entire lifetime is bounded within one player's turn, so the enclosing {@code
      * ExecutionFrame.current} is always read off the stack rather than duplicated here.
+     *
+     * <p>{@code recallUsed} (M9.5, {@code KEY-BG-130}): whether {@code Command.UseRecall} has
+     * already fired this Mobilize order — Recall's own printed ability is usable at most once per
+     * order, the same "genuine stored cursor, nothing else derives it" reasoning {@code
+     * Frame.BattleFrame.battleWideDetector} gives its own once-per-battle grant.
      */
-    record MobilizeFrame(OrderId order, PlanetId planet) implements Frame {
+    record MobilizeFrame(OrderId order, PlanetId planet, boolean recallUsed) implements Frame {
+
+        /** {@code recallUsed} false — the shape every pre-M9.5 call site used. */
+        public MobilizeFrame(OrderId order, PlanetId planet) {
+            this(order, planet, false);
+        }
     }
 
     /**
@@ -283,6 +293,15 @@ public sealed interface Frame extends Serializable {
      * cloak decision for the very same skirmish simultaneously (each side's own front line
      * destroying the other's, both cloaked) — hence a map rather than a single {@code BattleSide}/
      * {@code UnitId} pair.
+     *
+     * <p>{@code battleWideDetector} (M9.5, {@code BTL-BG-030}): the {@link BattleSide}s that have
+     * triggered a whole-battle Detector grant (Observers/Scanner Sweep) — unlike a Combat card's
+     * own {@code Ability.GrantsDetector}, which only ever covers the one skirmish it was played
+     * into, these two Technology cards' own printed text grants Detector to every one of the
+     * triggering side's units for the <em>rest of the battle</em>, so it has to persist across
+     * skirmishes rather than being recomputed per skirmish the way every other Step-7 ability list
+     * already is. Empty until Step 2's {@code Command.UseStartOfBattleAbility} sets it; never
+     * cleared again once set (the battle is the whole scope of the grant).
      */
     record BattleFrame(
             BattleStep step,
@@ -297,14 +316,16 @@ public sealed interface Frame extends Serializable {
             Optional<PendingRetreat> pendingRetreat,
             Optional<PendingCancelReplacement> pendingCancelReplacement,
             Optional<PendingEndOfDestroyUnitsChoice> pendingEndOfDestroyUnitsChoice,
-            Optional<PendingCloakWithdrawal> pendingCloakWithdrawal
+            Optional<PendingCloakWithdrawal> pendingCloakWithdrawal,
+            PSet<BattleSide> battleWideDetector
     ) implements Frame {
 
         /** {@code awaiting} empty, {@code skirmishes} empty, every pending field empty — the shape every M8.2 step needs. */
         public BattleFrame(
                 BattleStep step, OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender) {
             this(step, Optional.empty(), order, planet, areaIndex, attacker, defender, TreePVector.empty(),
-                    Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
+                    Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
+                    HashTreePSet.empty());
         }
 
         /** Every pending field empty — the shape every pre-M8.5 caller building a frame with real {@code skirmishes} needs. */
@@ -312,7 +333,7 @@ public sealed interface Frame extends Serializable {
                 BattleStep step, Optional<BattleSide> awaiting, OrderId order, PlanetId planet, int areaIndex,
                 PlayerId attacker, PlayerId defender, PVector<Skirmish> skirmishes) {
             this(step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, Optional.empty(),
-                    Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
+                    Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), HashTreePSet.empty());
         }
 
         /** {@code pendingRetreat}/{@code pendingCancelReplacement}/{@code pendingEndOfDestroyUnitsChoice}/{@code pendingCloakWithdrawal} empty — the shape every pre-M8.6 caller carrying a real {@code pendingResolution} needs. */
@@ -321,7 +342,7 @@ public sealed interface Frame extends Serializable {
                 PlayerId attacker, PlayerId defender, PVector<Skirmish> skirmishes,
                 Optional<PendingSkirmishResolution> pendingResolution) {
             this(step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pendingResolution,
-                    Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
+                    Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), HashTreePSet.empty());
         }
 
         /** {@code pendingCancelReplacement}/{@code pendingEndOfDestroyUnitsChoice}/{@code pendingCloakWithdrawal} empty — the shape every pre-M9.3 caller carrying a real {@code pendingResolution}/{@code pendingRetreat} needs. */
@@ -330,10 +351,10 @@ public sealed interface Frame extends Serializable {
                 PlayerId attacker, PlayerId defender, PVector<Skirmish> skirmishes,
                 Optional<PendingSkirmishResolution> pendingResolution, Optional<PendingRetreat> pendingRetreat) {
             this(step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pendingResolution,
-                    pendingRetreat, Optional.empty(), Optional.empty(), Optional.empty());
+                    pendingRetreat, Optional.empty(), Optional.empty(), Optional.empty(), HashTreePSet.empty());
         }
 
-        /** {@code pendingCloakWithdrawal} empty — the shape every pre-M9.4 caller carrying real {@code pendingCancelReplacement}/{@code pendingEndOfDestroyUnitsChoice} needs. */
+        /** {@code pendingCloakWithdrawal}/{@code battleWideDetector} empty — the shape every pre-M9.4 caller carrying real {@code pendingCancelReplacement}/{@code pendingEndOfDestroyUnitsChoice} needs. */
         public BattleFrame(
                 BattleStep step, Optional<BattleSide> awaiting, OrderId order, PlanetId planet, int areaIndex,
                 PlayerId attacker, PlayerId defender, PVector<Skirmish> skirmishes,
@@ -341,7 +362,21 @@ public sealed interface Frame extends Serializable {
                 Optional<PendingCancelReplacement> pendingCancelReplacement,
                 Optional<PendingEndOfDestroyUnitsChoice> pendingEndOfDestroyUnitsChoice) {
             this(step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pendingResolution,
-                    pendingRetreat, pendingCancelReplacement, pendingEndOfDestroyUnitsChoice, Optional.empty());
+                    pendingRetreat, pendingCancelReplacement, pendingEndOfDestroyUnitsChoice, Optional.empty(),
+                    HashTreePSet.empty());
+        }
+
+        /** {@code battleWideDetector} empty — the shape every pre-M9.5 caller carrying a real {@code pendingCloakWithdrawal} needs. */
+        public BattleFrame(
+                BattleStep step, Optional<BattleSide> awaiting, OrderId order, PlanetId planet, int areaIndex,
+                PlayerId attacker, PlayerId defender, PVector<Skirmish> skirmishes,
+                Optional<PendingSkirmishResolution> pendingResolution, Optional<PendingRetreat> pendingRetreat,
+                Optional<PendingCancelReplacement> pendingCancelReplacement,
+                Optional<PendingEndOfDestroyUnitsChoice> pendingEndOfDestroyUnitsChoice,
+                Optional<PendingCloakWithdrawal> pendingCloakWithdrawal) {
+            this(step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pendingResolution,
+                    pendingRetreat, pendingCancelReplacement, pendingEndOfDestroyUnitsChoice, pendingCloakWithdrawal,
+                    HashTreePSet.empty());
         }
 
         private Object writeReplace() {
@@ -349,7 +384,7 @@ public sealed interface Frame extends Serializable {
                     step, awaiting.orElse(null), order, planet, areaIndex, attacker, defender, skirmishes,
                     pendingResolution.orElse(null), pendingRetreat.orElse(null),
                     pendingCancelReplacement.orElse(null), pendingEndOfDestroyUnitsChoice.orElse(null),
-                    pendingCloakWithdrawal.orElse(null));
+                    pendingCloakWithdrawal.orElse(null), battleWideDetector);
         }
 
         private record SerialProxy(
@@ -358,14 +393,15 @@ public sealed interface Frame extends Serializable {
                 PendingSkirmishResolution pendingResolution, PendingRetreat pendingRetreat,
                 PendingCancelReplacement pendingCancelReplacement,
                 PendingEndOfDestroyUnitsChoice pendingEndOfDestroyUnitsChoice,
-                PendingCloakWithdrawal pendingCloakWithdrawal) implements Serializable {
+                PendingCloakWithdrawal pendingCloakWithdrawal,
+                PSet<BattleSide> battleWideDetector) implements Serializable {
             private Object readResolve() {
                 return new BattleFrame(
                         step, Optional.ofNullable(awaiting), order, planet, areaIndex, attacker, defender,
                         skirmishes, Optional.ofNullable(pendingResolution), Optional.ofNullable(pendingRetreat),
                         Optional.ofNullable(pendingCancelReplacement),
                         Optional.ofNullable(pendingEndOfDestroyUnitsChoice),
-                        Optional.ofNullable(pendingCloakWithdrawal));
+                        Optional.ofNullable(pendingCloakWithdrawal), battleWideDetector);
             }
         }
     }

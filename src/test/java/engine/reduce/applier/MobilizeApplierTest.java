@@ -94,4 +94,17 @@ class MobilizeApplierTest {
         assertInstanceOf(Frame.ExecutionFrame.class, next.flow().stack().get(0));
         assertFalse(next.orders().containsKey(id));
     }
+
+    /** {@code KEY-BG-130} (M9.5, Recall): flips the open {@code Frame.MobilizeFrame.recallUsed} to {@code true}. */
+    @Test
+    void recallUsedFlipsTheOpenMobilizeFramesFlag() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansMobilizeFrameOpen();
+        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+
+        GameState next = Applier.apply(state, new Event.RecallUsed(id));
+
+        Frame.MobilizeFrame mobilizeFrame = assertInstanceOf(Frame.MobilizeFrame.class, next.flow().stack().get(0));
+        assertEquals(id, mobilizeFrame.order());
+        assertEquals(true, mobilizeFrame.recallUsed());
+    }
 }

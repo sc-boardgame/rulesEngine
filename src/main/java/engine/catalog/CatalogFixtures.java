@@ -509,6 +509,52 @@ public final class CatalogFixtures {
         return new GainCondition.OwnBaseInBattleArea();
     }
 
+    /** {@code KEY-BG-130} (M9.5): "if you have a [unit] supporting" (Defense Matrix). */
+    private static GainCondition ownSupportUnitIs(UnitDefId unit) {
+        return new GainCondition.OwnSupportingUnitIs(unit);
+    }
+
+    /** {@code KEY-BG-130} (M9.5): "when you are the attacker" (Metabolic Boost). */
+    private static GainCondition isAttacker() {
+        return new GainCondition.IsAttacker();
+    }
+
+    /** {@code RuleId.KEY_BG_120} (M9.5): Increased Carrier/Reaver Capacity, Nuke. */
+    private static Ability.ReturnsToTechnologyDeck returnsToTechnologyDeck() {
+        return new Ability.ReturnsToTechnologyDeck();
+    }
+
+    /** {@code BTL-BG-030} (M9.5, Observers): pay {@code cost} for whole-battle Detector. */
+    private static Ability.GrantsBattleWideDetectorForCost grantsBattleWideDetectorForCost(int mineralCost, int gasCost) {
+        return new Ability.GrantsBattleWideDetectorForCost(new Cost(mineralCost, gasCost));
+    }
+
+    /** {@code BTL-BG-030} (M9.5, Scanner Sweep): return this card for whole-battle Detector. */
+    private static Ability.GrantsBattleWideDetectorForCardReturn grantsBattleWideDetectorForCardReturn() {
+        return new Ability.GrantsBattleWideDetectorForCardReturn();
+    }
+
+    /** {@code BTL-BG-030} (M9.5, Consume): if {@code requiredUnit} is present, destroy to draw {@code cardsDrawn}. */
+    private static Ability.DestroyForCombatCards destroyForCombatCards(int cardsDrawn, UnitDefId requiredUnit) {
+        return new Ability.DestroyForCombatCards(icons(requiredUnit), cardsDrawn);
+    }
+
+    /** {@code KEY-BG-130} (M9.5, Cloaking Field — Protoss): conditioned on a supporting {@code requiredSupportingUnit}. */
+    private static Ability.GrantsCloakingIfSupportingUnitPresent grantsCloakingIfSupporting(
+            UnitDefId requiredSupportingUnit, UnitDefId... targets) {
+        return new Ability.GrantsCloakingIfSupportingUnitPresent(requiredSupportingUnit, icons(targets));
+    }
+
+    /** {@code KEY-BG-130} (M9.5, Parasite): conditioned on {@code requiredUnit} present (front-line or supporting). */
+    private static Ability.GrantsDetectorIfUnitPresent grantsDetectorIfUnitPresent(UnitDefId requiredUnit) {
+        return new Ability.GrantsDetectorIfUnitPresent(icons(requiredUnit));
+    }
+
+    /** {@code KEY-BG-130} (M9.5, Recall): {@code engine.effect.HookPoint#AFTER_MOBILIZE_MOVE}. */
+    private static Ability.RecallsOneUnit recallsOneUnit(UnitDefId destinationRequiresUnit) {
+        return new Ability.RecallsOneUnit(destinationRequiresUnit);
+    }
+
     private static CombatCardValues standard(
             int majorAttack, int majorHealth, int minorAttack, int minorHealth, UnitDefId... matchingUnits) {
         return standard(majorAttack, majorHealth, minorAttack, minorHealth, NO_ABILITIES, matchingUnits);
@@ -702,26 +748,44 @@ public final class CatalogFixtures {
     }
 
     private static TechCardSpec techPlayArea(String name, int mineralCost, int gasCost, String cardText) {
-        return new TechCardSpec(name, mineralCost, gasCost, new TechnologyOutcome.PermanentPlayAreaEffect(), cardText);
+        return techPlayArea(name, mineralCost, gasCost, cardText, NO_ABILITIES);
+    }
+
+    private static TechCardSpec techPlayArea(
+            String name, int mineralCost, int gasCost, String cardText, PVector<Ability> abilities) {
+        return new TechCardSpec(
+                name, mineralCost, gasCost, new TechnologyOutcome.PermanentPlayAreaEffect(abilities), cardText);
     }
 
     private static final List<TechCardSpec> PROTOSS_TECH_CARDS = List.of(
             techPlayArea("Cloaking Field", 0, 1,
-                    "After purchasing, place in your play area. When you have an Arbiter supporting in a battle, all of your non-Arbiter units in the same skirmish gain cloaking."),
+                    "After purchasing, place in your play area. When you have an Arbiter supporting in a battle, all of your non-Arbiter units in the same skirmish gain cloaking.",
+                    abilities(grantsCloakingIfSupporting(PROTOSS_ARBITER,
+                            PROTOSS_ZEALOT, PROTOSS_DRAGOON, PROTOSS_HIGH_TEMPLAR, PROTOSS_REAVER, PROTOSS_SCOUT,
+                            PROTOSS_CARRIER, PROTOSS_ARCHON))),
             techReinforcement("Hallucination", 0, 2, icons(PROTOSS_HIGH_TEMPLAR), true,
                     "Cancel your opponent's normal Combat card. He must play a new one (from his choice of his hand or the top of his deck).",
                     abilities(cancel(CombatCardSlot.STANDARD))),
             techReinforcement("Hallucination", 0, 2, icons(PROTOSS_HIGH_TEMPLAR), true,
                     "Cancel your opponent's normal Combat card. He must play a new one (from his choice of his hand or the top of his deck).",
                     abilities(cancel(CombatCardSlot.STANDARD))),
-            techStandard("Increased Carrier Capacity", 1, 0, 9, 8, 5, 6, PROTOSS_CARRIER, "Return to your Technology deck after use."),
-            techStandard("Increased Carrier Capacity", 1, 0, 9, 9, 5, 6, PROTOSS_CARRIER, "Return to your Technology deck after use."),
-            techStandard("Increased Carrier Capacity", 1, 0, 10, 9, 5, 6, PROTOSS_CARRIER, "Return to your Technology deck after use."),
-            techStandard("Increased Reaver Capacity", 1, 0, 9, 7, 6, 5, PROTOSS_REAVER, "Ground Splash Damage Return to your Technology deck after use."),
-            techStandard("Increased Reaver Capacity", 1, 0, 9, 8, 6, 5, PROTOSS_REAVER, "Ground Splash Damage Return to your Technology deck after use."),
-            techStandard("Increased Reaver Capacity", 1, 0, 10, 8, 6, 5, PROTOSS_REAVER, "Ground Splash Damage Return to your Technology deck after use."),
+            techStandard("Increased Carrier Capacity", 1, 0, 9, 8, 5, 6, icons(PROTOSS_CARRIER),
+                    "Return to your Technology deck after use.", abilities(returnsToTechnologyDeck())),
+            techStandard("Increased Carrier Capacity", 1, 0, 9, 9, 5, 6, icons(PROTOSS_CARRIER),
+                    "Return to your Technology deck after use.", abilities(returnsToTechnologyDeck())),
+            techStandard("Increased Carrier Capacity", 1, 0, 10, 9, 5, 6, icons(PROTOSS_CARRIER),
+                    "Return to your Technology deck after use.", abilities(returnsToTechnologyDeck())),
+            // Ground Splash Damage left unauthored (M9.7); KEY-BG-120's return-to-deck is this
+            // milestone's own scope.
+            techStandard("Increased Reaver Capacity", 1, 0, 9, 7, 6, 5, icons(PROTOSS_REAVER),
+                    "Ground Splash Damage Return to your Technology deck after use.", abilities(returnsToTechnologyDeck())),
+            techStandard("Increased Reaver Capacity", 1, 0, 9, 8, 6, 5, icons(PROTOSS_REAVER),
+                    "Ground Splash Damage Return to your Technology deck after use.", abilities(returnsToTechnologyDeck())),
+            techStandard("Increased Reaver Capacity", 1, 0, 10, 8, 6, 5, icons(PROTOSS_REAVER),
+                    "Ground Splash Damage Return to your Technology deck after use.", abilities(returnsToTechnologyDeck())),
             techPlayArea("Observers", 0, 1,
-                    "After purchasing, place in your play area. At the start of the battle: You may pay 1 gas to have all your units in the battle gain Detector."),
+                    "After purchasing, place in your play area. At the start of the battle: You may pay 1 gas to have all your units in the battle gain Detector.",
+                    abilities(grantsBattleWideDetectorForCost(0, 1))),
             // Splash left unauthored (M9.7); the Gain(2, 0)/Detector portions are M9.2/M9.4 scope.
             techReinforcement("Psionic Storm", 1, 2, icons(PROTOSS_HIGH_TEMPLAR), true,
                     "Gain +2 attack, Detector, and Ground/Flying Splash Damage.",
@@ -730,7 +794,8 @@ public final class CatalogFixtures {
                     "Gain +2 attack, Detector, and Ground/Flying Splash Damage.",
                     abilities(gain(2, 0), grantsDetector())),
             techPlayArea("Recall", 0, 2,
-                    "After purchasing, place in your play area. After moving units during a Mobilize order: You may move one of your units from any planet to any area on the active planet that contains one of your Arbiters."),
+                    "After purchasing, place in your play area. After moving units during a Mobilize order: You may move one of your units from any planet to any area on the active planet that contains one of your Arbiters.",
+                    abilities(recallsOneUnit(PROTOSS_ARBITER))),
             techReinforcement("Shield Battery", 1, 0, UnitIconSet.any(), false,
                     "If you have a base in the area of the battle, gain +2 health.", abilities(gain(0, 2, ownBaseInArea()))),
             techReinforcement("Shield Battery", 1, 0, UnitIconSet.any(), false,
@@ -743,6 +808,10 @@ public final class CatalogFixtures {
             techReinforcement("Stasis Field", 1, 2, icons(PROTOSS_ARBITER), true,
                     "Both you and your opponent have a final attack value of 0 in this skirmish.",
                     abilities(setsBothAttackToZero())),
+            // Not combat/Mobilize content at all — a Build-order unlock (BLG-BG-070/080/090), whose
+            // "acquired the required technology" precondition needs M10's own Research/purchase flow
+            // to mean anything. Left fully unauthored, the same "no consumer exists yet" treatment
+            // M9.3 gave Nuke's own Step-8-reaching clause.
             techPlayArea("Summon Archon", 0, 1,
                     "After purchasing, place in your play area. You may now build Archon units by paying 1 gas and destroying two friendly High Templar units on the active planet.")
     );
@@ -792,12 +861,13 @@ public final class CatalogFixtures {
             // Nuke's own "End of the Destroy Units Step" trigger condition is otherwise exactly
             // Scourge's own ("front-line unit not destroyed"), but its consequence reaches into
             // Step 8's own casualty resolution (M9.7, "Nuke's extra casualties" per
-            // docs/plans/m9-combat-cards-keywords-plan.md's own M9.7 bullet) and its "return to your
-            // Technology deck after use" clause needs Finding 3's still-unbuilt state shape (M9.5).
-            // Left fully unauthored here rather than guessing at a Step-8-reaching Ability shape
-            // this milestone has no consumer for yet.
-            techStandard("Nuke", 1, 2, 0, 6, 7, 4, TERRAN_GHOST,
-                    "End of the Destroy Units Step: If your front-line unit was not destroyed, then your opponent must destroy two additional units at the end of the Splash Damage step. Return to your Technology deck after use."),
+            // docs/plans/m9-combat-cards-keywords-plan.md's own M9.7 bullet) — left unauthored here,
+            // the same "no consumer exists yet" treatment as M9.3. KEY-BG-120's own "return to your
+            // Technology deck after use" clause is this milestone's own scope, though (Finding 3 is
+            // resolved: Player.technologyDeck already exists), so that portion is authored now.
+            techStandard("Nuke", 1, 2, 0, 6, 7, 4, icons(TERRAN_GHOST),
+                    "End of the Destroy Units Step: If your front-line unit was not destroyed, then your opponent must destroy two additional units at the end of the Splash Damage step. Return to your Technology deck after use.",
+                    abilities(returnsToTechnologyDeck())),
             techStandard("Siege Mode", 1, 1, 8, 8, 6, 5, TERRAN_SIEGE_TANK, "Ground Splash Damage"),
             techStandard("Siege Mode", 1, 1, 9, 8, 6, 5, TERRAN_SIEGE_TANK, "Ground Splash Damage"),
             techStandard("Spider Mines", 0, 1, 7, 7, 5, 6, TERRAN_VULTURE, "If none of your opponent's units in this skirmish have the Detector ability, gain Ground Splash Damage."),
@@ -807,9 +877,11 @@ public final class CatalogFixtures {
             techStandard("Yamato Gun", 1, 1, 9, 9, 4, 7, TERRAN_BATTLECRUISER, ""),
             techStandard("Yamato Gun", 1, 1, 10, 9, 4, 7, TERRAN_BATTLECRUISER, ""),
             techPlayArea("Defense Matrix", 0, 1,
-                    "After purchasing, place in your play area. Gain +1 health in each skirmish where you have a Science Vessel supporting."),
+                    "After purchasing, place in your play area. Gain +1 health in each skirmish where you have a Science Vessel supporting.",
+                    abilities(gain(0, 1, ownSupportUnitIs(TERRAN_SCIENCE_VESSEL)))),
             techPlayArea("Scanner Sweep", 0, 1,
-                    "After purchasing, place in your play area. At the start of a battle: You may return this card to your Technology deck to have all your units in the battle gain Detector.")
+                    "After purchasing, place in your play area. At the start of a battle: You may return this card to your Technology deck to have all your units in the battle gain Detector.",
+                    abilities(grantsBattleWideDetectorForCardReturn()))
     );
 
     private static final List<TechCardSpec> ZERG_TECH_CARDS = List.of(
@@ -822,7 +894,8 @@ public final class CatalogFixtures {
             techStandard("Chitinous Plating", 1, 1, 8, 10, 4, 5, ZERG_ULTRALISK, ""),
             techStandard("Chitinous Plating", 1, 1, 9, 9, 4, 5, ZERG_ULTRALISK, ""),
             techPlayArea("Consume", 0, 1,
-                    "After purchasing, place in your play area. At the start of a battle: If you have a Defiler in the battle, you may destroy one of your units in the battle or a worker from your Worker Pool to draw 3 Combat cards."),
+                    "After purchasing, place in your play area. At the start of a battle: If you have a Defiler in the battle, you may destroy one of your units in the battle or a worker from your Worker Pool to draw 3 Combat cards.",
+                    abilities(destroyForCombatCards(3, ZERG_DEFILER))),
             techReinforcement("Dark Swarm", 0, 2, icons(ZERG_DEFILER), true,
                     "All units in this skirmish except Firebats, Zerglings, Ultralisks and Zealots lose ground attack capability.",
                     abilities(stripsGroundCapabilityExcept(TERRAN_FIREBAT, ZERG_ZERGLING, ZERG_ULTRALISK, PROTOSS_ZEALOT))),
@@ -835,16 +908,32 @@ public final class CatalogFixtures {
             techReinforcement("Ensnare", 0, 1, icons(ZERG_QUEEN), true,
                     "Detector Gain +1 health. Opposing units in this skirmish have their support values reduced to 0.",
                     abilities(gain(0, 1), grantsDetector(), nullifiesOpposingSupport())),
+            // Not combat/Mobilize content at all — a Build-order unlock (BLG-BG-070/080/090), whose
+            // "acquired the required technology" precondition needs M10's own Research/purchase flow
+            // to mean anything. Left fully unauthored, the same "no consumer exists yet" treatment
+            // M9.3 gave Nuke's own Step-8-reaching clause.
             techPlayArea("Guardian Aspect", 0, 1,
                     "After purchasing, place in your play area. You may now build Guardian units by paying 1 gas and destroying one friendly Mutalisk on the active planet."),
             techReinforcement("Improved Carapace", 1, 1, UnitIconSet.any(), false, "Gain +1 health.", abilities(gain(0, 1))),
             techReinforcement("Improved Carapace", 1, 1, UnitIconSet.any(), false, "Gain +1 health.", abilities(gain(0, 1))),
             techStandard("Improved Flyer Attack", 1, 1, 9, 8, 5, 4, ZERG_GUARDIAN, ""),
             techStandard("Improved Flyer Attack", 1, 1, 10, 8, 5, 4, ZERG_GUARDIAN, ""),
+            // "has sufficient strength vs. an enemy ground unit" reads as KEY-BG-070's own "vs."
+            // gate (GainCondition.OpposingFrontLineType(GROUND)) — the same condition Sunken Colony
+            // already uses for its own "vs. a ground unit" text — combined with "when you are the
+            // attacker" (GainCondition.IsAttacker, new this milestone) and "your front-line Zergling"
+            // (OwnFrontLineIs).
             techPlayArea("Metabolic Boost", 0, 2,
-                    "After purchasing, place in your play area. When you are the attacker, gain +2 health in each skirmish that your front-line Zergling has sufficient strength vs. an enemy ground unit."),
+                    "After purchasing, place in your play area. When you are the attacker, gain +2 health in each skirmish that your front-line Zergling has sufficient strength vs. an enemy ground unit.",
+                    abilities(gain(0, 2, isAttacker(), ownFrontLineIs(ZERG_ZERGLING), vsOpposingType(UnitType.GROUND)))),
+            // The "opponent must play his Combat cards faceup" clause needs
+            // HookPoint.CARD_PLAY_CONSTRAINTS, whose only other named consumer (Advanced
+            // Reconnaissance) isn't in the shipped card data either — no real Step-6 command exists
+            // yet to enforce "played face-up" at all. Only the Detector-grant portion is authored,
+            // mirroring M9.2/M9.3's own "author what the vocabulary covers" treatment.
             techPlayArea("Parasite", 0, 2,
-                    "After purchasing, place in your play area. Your Queen units gain Detector. In addition when you are the defender, your opponent must play his Combat cards faceup in skirmishes containing your Queen unit(s)."),
+                    "After purchasing, place in your play area. Your Queen units gain Detector. In addition when you are the defender, your opponent must play his Combat cards faceup in skirmishes containing your Queen unit(s).",
+                    abilities(grantsDetectorIfUnitPresent(ZERG_QUEEN))),
             techReinforcement("Plague", 1, 2, icons(ZERG_DEFILER), true,
                     "Detector Ground/Flying Splash Damage This card's splash damage is triggered regardless of whether or not you destroy a unit in this skirmish.",
                     abilities(grantsDetector())),

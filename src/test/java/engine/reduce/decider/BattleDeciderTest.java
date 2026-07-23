@@ -1,6 +1,7 @@
 package engine.reduce.decider;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -9,6 +10,7 @@ import engine.catalog.Ability;
 import engine.catalog.CardDef;
 import engine.catalog.Catalog;
 import engine.catalog.CatalogFixtures;
+import engine.catalog.Cost;
 import engine.catalog.Faction;
 import engine.catalog.UnitIconSet;
 import engine.command.Command;
@@ -32,6 +34,7 @@ import engine.state.OrderType;
 import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
+import engine.state.ResourceCardId;
 import engine.state.RouteEndpoint;
 import engine.state.RouteId;
 import engine.state.Skirmish;
@@ -175,6 +178,40 @@ class BattleDeciderTest {
                     SETS_BOTH_ATTACK_ZERO_CARD, "Test Stasis Field", UnitIconSet.any(), true, "",
                     TreePVector.<Ability>empty().plus(new Ability.SetsBothAttackToZero()));
 
+    // M9.5: BTL-BG-030 Step 2 (Observers/Scanner Sweep/Consume) and KEY-BG-130 play-area
+    // conditional keyword grants (Cloaking Field/Parasite)/Gain (Defense Matrix) are all real,
+    // already-authored TechnologyOutcome.PermanentPlayAreaEffect cards — unlike M9.3's Hallucination
+    // etc., a play-area technology is never placed into a Skirmish.CardPlacement at all (only
+    // referenced via Player.playAreaTechnologies), so there's no CombatCard/TechnologyCard type
+    // mismatch to work around: the real CardId, looked up by printed techName, is used directly.
+    private static CardId techCardNamed(Faction faction, String techName) {
+        for (CardId id : CATALOG.factionCardPool().get(faction)) {
+            if (CATALOG.cards().get(id) instanceof CardDef.TechnologyCard tech && tech.techName().equals(techName)) {
+                return id;
+            }
+        }
+        throw new IllegalStateException("no such tech card in " + faction + "'s pool: " + techName);
+    }
+
+    private static final CardId OBSERVERS_CARD = techCardNamed(Faction.TASSADAR, "Observers");
+    private static final CardId SCANNER_SWEEP_CARD = techCardNamed(Faction.RAYNOR, "Scanner Sweep");
+    private static final CardId CONSUME_CARD = techCardNamed(Faction.OVERMIND, "Consume");
+    private static final CardId CLOAKING_FIELD_PLAY_AREA_CARD = techCardNamed(Faction.TASSADAR, "Cloaking Field");
+    private static final CardId PARASITE_CARD = techCardNamed(Faction.OVERMIND, "Parasite");
+    private static final CardId DEFENSE_MATRIX_CARD = techCardNamed(Faction.RAYNOR, "Defense Matrix");
+
+    // KEY-BG-120 (Increased Carrier Capacity/Increased Reaver Capacity/Nuke): real catalog data,
+    // but — same reasoning as the M9.3 fixtures above — these are Technology cards
+    // (JoinsCombatDeckAsStandard), never a real CardDef.CombatCard.Standard in catalog.cards()
+    // until RCH-BG-070 purchase (M10) actually shuffles one into the Combat deck. A plain
+    // CombatCard.Standard test double carrying the same Ability.ReturnsToTechnologyDeck works
+    // around that one genuine type mismatch, addressed by its own fresh CardId.
+    private static final CardId RETURNS_TO_TECH_DECK_STANDARD_CARD = new CardId(9017);
+    private static final CardDef.CombatCard.Standard RETURNS_TO_TECH_DECK_STANDARD =
+            new CardDef.CombatCard.Standard(
+                    RETURNS_TO_TECH_DECK_STANDARD_CARD, "Test Increased Carrier Capacity", 9, 8, 5, 6,
+                    UnitIconSet.any(), "", TreePVector.<Ability>empty().plus(new Ability.ReturnsToTechnologyDeck()));
+
     /** {@code CATALOG} plus {@code extra}'s own cards, addressed by their own ids — see the M9.3 fixtures above. */
     private static Catalog withExtraCards(CardDef... extra) {
         Map<CardId, CardDef> cards = new HashMap<>(CATALOG.cards());
@@ -196,6 +233,20 @@ class BattleDeciderTest {
                 HashTreePMap.<BuildingType, Integer>empty().plus(BuildingType.FIRST, 1), HashTreePMap.empty(),
                 TreePVector.from(combatCardDrawPile), HashTreePSet.empty(), HashTreePSet.from(discardPile),
                 HashTreePSet.empty(), HashTreePSet.empty(), false);
+    }
+
+    /**
+     * Same shape as {@link #player(PlayerId, Faction, List, List)}, but owning {@code
+     * playAreaTechnologies} with one worker available — the fixture every M9.5 Step 2 command test
+     * needs (Observers' own resource payment, Consume's own worker destruction).
+     */
+    private static Player playerWithPlayAreaTech(
+            PlayerId id, Faction faction, List<CardId> combatCardDrawPile, PSet<CardId> playAreaTechnologies) {
+        return new Player(
+                id, faction, 0, new WorkerPool(1, 0, HashTreePMap.empty()),
+                HashTreePMap.<BuildingType, Integer>empty().plus(BuildingType.FIRST, 1), HashTreePMap.empty(),
+                TreePVector.from(combatCardDrawPile), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), playAreaTechnologies, false);
     }
 
     /**
@@ -248,6 +299,35 @@ class BattleDeciderTest {
                 .stack(
                         new Frame.BattleFrame(step, awaiting, ORDER, PLANET, 0, ATTACKER, DEFENDER, skirmishes),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)));
+    }
+
+    /**
+     * A two-player state with an already-open {@code Frame.BattleFrame} at {@code
+     * BattleStep.START_OF_BATTLE_ABILITIES} (M9.5, Step 2) awaiting {@code awaiting} — the fixture
+     * every Step 2 command test needs. {@code attackerPlayAreaTechnologies}/{@code
+     * defenderPlayAreaTechnologies} let each test seed exactly the play-area technologies it needs
+     * owned. Both sides' own draw piles carry four real cards each (ample for Step 3's own draw)
+     * so a test closing Step 2 all the way into Step 3 never runs the pile dry.
+     */
+    private static GameStateBuilder startOfBattleState(
+            BattleSide awaiting, PSet<CardId> attackerPlayAreaTechnologies, PSet<CardId> defenderPlayAreaTechnologies) {
+        List<CardId> attackerDraw =
+                List.of(new CardId(9101), new CardId(9102), new CardId(9103), new CardId(9104));
+        List<CardId> defenderDraw =
+                List.of(new CardId(9111), new CardId(9112), new CardId(9113), new CardId(9114));
+        return new GameStateBuilder()
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(playerWithPlayAreaTech(ATTACKER, Faction.OVERMIND, attackerDraw, attackerPlayAreaTechnologies))
+                .player(playerWithPlayAreaTech(DEFENDER, Faction.RAYNOR, defenderDraw, defenderPlayAreaTechnologies))
+                .planet(PLANET, 2)
+                .stack(
+                        new Frame.BattleFrame(
+                                BattleStep.START_OF_BATTLE_ABILITIES, Optional.of(awaiting), ORDER, PLANET, 0,
+                                ATTACKER, DEFENDER, TreePVector.empty()),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0);
     }
 
     /**
@@ -321,12 +401,14 @@ class BattleDeciderTest {
         List<CardId> attackerPile = List.of(new CardId(1), new CardId(2), new CardId(3), new CardId(4));
         List<CardId> defenderPile = List.of(new CardId(11), new CardId(12));
         GameState state = engagedState(Faction.RAYNOR, attackerPile, defenderPile, List.of()).build();
-        OrderId order = new OrderId(ATTACKER, OrderType.MOBILIZE, false, 0);
 
-        List<Event> events = BattleDecider.battleInitEvents(state, order, ATTACKER, PLANET);
+        // Step 2 (M9.5) no longer auto-skips into Step 3's draw — drawCombatCardsForBattle is the
+        // shared helper both battleInitEvents' pre-M9.5 auto-skip and Step 2's own interactive
+        // close now call, exercised directly here per this test's own RCH-BG-080 focus.
+        List<Event> events = BattleDecider.drawCombatCardsForBattle(state, state.rng(), ATTACKER, DEFENDER);
 
-        Event.CombatCardsDrawn attackerDraw = assertInstanceOf(Event.CombatCardsDrawn.class, events.get(3));
-        Event.CombatCardsDrawn defenderDraw = assertInstanceOf(Event.CombatCardsDrawn.class, events.get(4));
+        Event.CombatCardsDrawn attackerDraw = assertInstanceOf(Event.CombatCardsDrawn.class, events.get(0));
+        Event.CombatCardsDrawn defenderDraw = assertInstanceOf(Event.CombatCardsDrawn.class, events.get(1));
         assertEquals(ATTACKER, attackerDraw.player());
         assertEquals(3, attackerDraw.hand().size());
         assertEquals(1, attackerDraw.combatCardDrawPile().size());
@@ -353,11 +435,10 @@ class BattleDeciderTest {
         List<CardId> defenderPile = List.of(inDrawPile);
         List<CardId> defenderDiscard = List.of(discard1, discard2, discard3);
         GameState state = engagedState(Faction.TASSADAR, attackerPile, defenderPile, defenderDiscard).build();
-        OrderId order = new OrderId(ATTACKER, OrderType.MOBILIZE, false, 0);
 
-        List<Event> events = BattleDecider.battleInitEvents(state, order, ATTACKER, PLANET);
+        List<Event> events = BattleDecider.drawCombatCardsForBattle(state, state.rng(), ATTACKER, DEFENDER);
 
-        Event.CombatCardsDrawn defenderDraw = assertInstanceOf(Event.CombatCardsDrawn.class, events.get(4));
+        Event.CombatCardsDrawn defenderDraw = assertInstanceOf(Event.CombatCardsDrawn.class, events.get(1));
         assertEquals(DEFENDER, defenderDraw.player());
         assertEquals(3, defenderDraw.hand().size(), "Protoss Shields: three cards despite the pile running out");
         assertNotEquals(state.rng(), defenderDraw.rng(), "the reshuffle consumed randomness");
@@ -2885,5 +2966,344 @@ class BattleDeciderTest {
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.NoCloakWithdrawalPending(RuleId.KEY_BG_020), refused.rejection());
+    }
+
+    // -- BTL-BG-030 (M9.5, Step 2): Command.UseStartOfBattleAbility/UseConsume/PassStartOfBattleAbilities --
+
+    @Test
+    void useStartOfBattleAbilityWithACostGrantsWholeBattleDetectorAndPaysTheCost() {
+        GameState state = startOfBattleState(
+                        BattleSide.ATTACKER, HashTreePSet.singleton(OBSERVERS_CARD), HashTreePSet.empty())
+                .build();
+        Map<ResourceCardId, Integer> payment = Map.of(new ResourceCardId.PermanentResourceId(ATTACKER, 1), 1);
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.UseStartOfBattleAbility(ATTACKER, ORDER, OBSERVERS_CARD, payment));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(2, decided.events().size());
+        Event.BattleWideDetectorGranted granted =
+                assertInstanceOf(Event.BattleWideDetectorGranted.class, decided.events().get(0));
+        assertEquals(BattleSide.ATTACKER, granted.side());
+        assertFalse(granted.payment().isEmpty(), "the 1-gas cost is paid");
+        assertEquals(new Event.BattleSideAwaited(ORDER, BattleSide.DEFENDER), decided.events().get(1));
+    }
+
+    @Test
+    void useStartOfBattleAbilityRefusesAnIncorrectPayment() {
+        GameState state = startOfBattleState(
+                        BattleSide.ATTACKER, HashTreePSet.singleton(OBSERVERS_CARD), HashTreePSet.empty())
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.UseStartOfBattleAbility(ATTACKER, ORDER, OBSERVERS_CARD, Map.of()));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.IncorrectResourcePayment(new Cost(0, 1), RuleId.RES_BG_020), refused.rejection());
+    }
+
+    @Test
+    void useStartOfBattleAbilityRefusesACardNotOwned() {
+        GameState state = startOfBattleState(BattleSide.ATTACKER, HashTreePSet.empty(), HashTreePSet.empty()).build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.UseStartOfBattleAbility(ATTACKER, ORDER, OBSERVERS_CARD, Map.of()));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.PlayAreaTechnologyNotOwned(OBSERVERS_CARD, RuleId.BTL_BG_030), refused.rejection());
+    }
+
+    @Test
+    void useStartOfBattleAbilityWithACardReturnGrantsDetectorAndReturnsTheCardToTheDeck() {
+        GameState state = startOfBattleState(
+                        BattleSide.ATTACKER, HashTreePSet.singleton(SCANNER_SWEEP_CARD), HashTreePSet.empty())
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.UseStartOfBattleAbility(ATTACKER, ORDER, SCANNER_SWEEP_CARD, Map.of()));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.PlayAreaTechnologyReturnedToDeck(ATTACKER, SCANNER_SWEEP_CARD),
+                        new Event.BattleWideDetectorGranted(ORDER, BattleSide.ATTACKER, Map.of()),
+                        new Event.BattleSideAwaited(ORDER, BattleSide.DEFENDER)),
+                decided.events());
+
+        GameState folded = Applier.applyAll(state, decided.events());
+        assertFalse(folded.players().get(ATTACKER).playAreaTechnologies().contains(SCANNER_SWEEP_CARD),
+                "the card leaves the play area");
+        assertTrue(folded.players().get(ATTACKER).technologyDeck().contains(SCANNER_SWEEP_CARD),
+                "and returns to the Technology deck");
+        Frame.BattleFrame frame = assertInstanceOf(Frame.BattleFrame.class, folded.flow().stack().get(0));
+        assertEquals(HashTreePSet.singleton(BattleSide.ATTACKER), frame.battleWideDetector());
+    }
+
+    @Test
+    void useStartOfBattleAbilityRefusesACardWhoseOwnAbilityIsNotAStartOfBattleDetectorGrant() {
+        GameState state = startOfBattleState(
+                        BattleSide.ATTACKER, HashTreePSet.singleton(CONSUME_CARD), HashTreePSet.empty())
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.UseStartOfBattleAbility(ATTACKER, ORDER, CONSUME_CARD, Map.of()));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NotAStartOfBattleAbility(CONSUME_CARD, RuleId.BTL_BG_030), refused.rejection());
+    }
+
+    @Test
+    void useStartOfBattleAbilityRefusesOutOfTurn() {
+        GameState state = startOfBattleState(
+                        BattleSide.ATTACKER, HashTreePSet.empty(), HashTreePSet.singleton(OBSERVERS_CARD))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.UseStartOfBattleAbility(DEFENDER, ORDER, OBSERVERS_CARD, Map.of()));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NotYourTurn(ATTACKER, DEFENDER, RuleId.BTL_BG_030), refused.rejection());
+    }
+
+    private static final UnitId DEFILER_UNIT = new UnitId(CatalogFixtures.ZERG_DEFILER, 0);
+
+    @Test
+    void useConsumeDestroysAChosenUnitToDrawCombatCards() {
+        GameState state = startOfBattleState(
+                        BattleSide.ATTACKER, HashTreePSet.singleton(CONSUME_CARD), HashTreePSet.empty())
+                .unit(DEFILER_UNIT, ATTACKER, PLANET, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.UseConsume(ATTACKER, ORDER, CONSUME_CARD, Optional.of(DEFILER_UNIT)));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(new Event.UnitDestroyed(ATTACKER, DEFILER_UNIT), decided.events().get(0));
+        Event.CombatCardsDrawn drawn = assertInstanceOf(Event.CombatCardsDrawn.class, decided.events().get(1));
+        assertEquals(ATTACKER, drawn.player());
+        assertEquals(3, drawn.hand().size());
+        assertEquals(new Event.BattleSideAwaited(ORDER, BattleSide.DEFENDER), decided.events().get(2));
+    }
+
+    @Test
+    void useConsumeDestroysAWorkerWhenNoUnitIsChosen() {
+        GameState state = startOfBattleState(
+                        BattleSide.ATTACKER, HashTreePSet.singleton(CONSUME_CARD), HashTreePSet.empty())
+                .unit(DEFILER_UNIT, ATTACKER, PLANET, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.UseConsume(ATTACKER, ORDER, CONSUME_CARD, Optional.empty()));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(new Event.WorkerDestroyed(ATTACKER), decided.events().get(0));
+    }
+
+    /**
+     * A regression for a real bug this milestone's own implementation caught: when Consume is the
+     * side that closes Step 2 (always the defender, per {@code BTL-BG-030}'s attacker-then-defender
+     * order), the immediately-following Step 3 draw must read the defender's own post-Consume-draw
+     * pile, not {@code state}'s stale pre-draw one — otherwise Step 3 would re-derive from the same
+     * un-drawn pile and hand back cards Consume's own draw already took, silently losing them once
+     * {@code Applier} folds the later {@code Event.CombatCardsDrawn} over the earlier one.
+     */
+    @Test
+    void useConsumeAsTheDefenderClosingStepTwoDoesNotLoseItsOwnDrawToStepThrees() {
+        GameState state = startOfBattleState(
+                        BattleSide.DEFENDER, HashTreePSet.empty(), HashTreePSet.singleton(CONSUME_CARD))
+                .unit(DEFILER_UNIT, DEFENDER, PLANET, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.UseConsume(DEFENDER, ORDER, CONSUME_CARD, Optional.of(DEFILER_UNIT)));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.CombatCardsDrawn consumeDraw = assertInstanceOf(Event.CombatCardsDrawn.class, decided.events().get(1));
+        assertEquals(DEFENDER, consumeDraw.player());
+        assertEquals(3, consumeDraw.hand().size());
+        assertEquals(1, consumeDraw.combatCardDrawPile().size(), "one card (9114) left after Consume's own 3-card draw");
+
+        // Step 3's own draw (a non-Protoss defender draws just one card) must continue from
+        // Consume's own post-draw pile (the single remaining 9114) rather than re-deriving from
+        // state's stale, pre-Consume 4-card pile: the buggy version would see all 4 cards still
+        // undrawn from that stale pile and duplicate three of Consume's own cards into this event's
+        // hand instead of the real one, or spuriously reshuffle an empty discard pile.
+        Event.CombatCardsDrawn stepThreeDefenderDraw = assertInstanceOf(Event.CombatCardsDrawn.class, decided.events().get(4));
+        assertEquals(DEFENDER, stepThreeDefenderDraw.player());
+        assertEquals(4, stepThreeDefenderDraw.hand().size(), "cumulative: Consume's own 3 plus Step 3's own 1");
+        assertTrue(stepThreeDefenderDraw.hand().containsAll(consumeDraw.hand()),
+                "Consume's own drawn cards must still be in hand, not overwritten by a re-derived draw");
+        assertTrue(stepThreeDefenderDraw.combatCardDrawPile().isEmpty(), "every card was drawn, none left");
+        assertTrue(stepThreeDefenderDraw.discardPile().isEmpty(),
+                "no reshuffle was needed: exactly one real card remained for Step 3's own one-card draw");
+    }
+
+    @Test
+    void useConsumeRefusesWithoutTheRequiredUnitPresent() {
+        GameState state = startOfBattleState(
+                        BattleSide.ATTACKER, HashTreePSet.singleton(CONSUME_CARD), HashTreePSet.empty())
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.UseConsume(ATTACKER, ORDER, CONSUME_CARD, Optional.empty()));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.ConsumeRequiresUnitPresent(RuleId.BTL_BG_030), refused.rejection());
+    }
+
+    @Test
+    void useConsumeRefusesWhenNoWorkersAreAvailable() {
+        GameState withNoDefiler = startOfBattleState(
+                        BattleSide.ATTACKER, HashTreePSet.singleton(CONSUME_CARD), HashTreePSet.empty())
+                .unit(DEFILER_UNIT, ATTACKER, PLANET, 0)
+                .build();
+        Player attacker = withNoDefiler.players().get(ATTACKER);
+        Player noWorkers = new Player(
+                attacker.id(), attacker.faction(), attacker.conquestPoints(), new WorkerPool(0, 0, HashTreePMap.empty()),
+                attacker.buildingLevels(), attacker.moduleCounts(), attacker.combatCardDrawPile(), attacker.hand(),
+                attacker.discardPile(), attacker.technologyDeck(), attacker.playAreaTechnologies(), attacker.eliminated());
+        GameState state = new GameState(
+                withNoDefiler.flow(), withNoDefiler.rng(), withNoDefiler.ruleset(),
+                withNoDefiler.players().plus(ATTACKER, noWorkers), withNoDefiler.planets(), withNoDefiler.routes(),
+                withNoDefiler.units(), withNoDefiler.orders(), withNoDefiler.orderStacks(), withNoDefiler.bases(),
+                withNoDefiler.transports(), withNoDefiler.resourceCards(), withNoDefiler.eventCards(),
+                withNoDefiler.eventDeck());
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.UseConsume(ATTACKER, ORDER, CONSUME_CARD, Optional.empty()));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NoWorkersAvailable(RuleId.BTL_BG_030), refused.rejection());
+    }
+
+    @Test
+    void passStartOfBattleAbilitiesHandsOffToTheDefenderThenClosesIntoStepThree() {
+        GameState state = startOfBattleState(BattleSide.ATTACKER, HashTreePSet.empty(), HashTreePSet.empty()).build();
+
+        DecideOutcome.Decided attackerPass = assertInstanceOf(DecideOutcome.Decided.class,
+                Decider.decide(state, CATALOG, new Command.PassStartOfBattleAbilities(ATTACKER, ORDER)));
+        assertEquals(List.of(new Event.BattleSideAwaited(ORDER, BattleSide.DEFENDER)), attackerPass.events());
+        GameState afterAttackerPass = Applier.applyAll(state, attackerPass.events());
+
+        DecideOutcome outcome =
+                Decider.decide(afterAttackerPass, CATALOG, new Command.PassStartOfBattleAbilities(DEFENDER, ORDER));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(BattleStep.DRAW_COMBAT_CARDS, ((Event.BattleStepAdvanced) decided.events().get(0)).step());
+        assertInstanceOf(Event.CombatCardsDrawn.class, decided.events().get(1));
+        assertInstanceOf(Event.CombatCardsDrawn.class, decided.events().get(2));
+        assertEquals(BattleStep.ESTABLISH_SKIRMISHES, ((Event.BattleStepAdvanced) decided.events().get(3)).step());
+    }
+
+    // -- RuleId.KEY_BG_120 (M9.5): a card returns to its owner's Technology deck instead of the discard pile --
+
+    @Test
+    void skirmishResolvedReturnsAMarkedCardToTheTechnologyDeckInsteadOfDiscard() {
+        Skirmish skirmish = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(RETURNS_TO_TECH_DECK_STANDARD_CARD), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        GameState state = resolveSkirmishesState(TreePVector.singleton(skirmish), Optional.empty())
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .build();
+        Catalog testCatalog = withExtraCards(RETURNS_TO_TECH_DECK_STANDARD);
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.SkirmishResolved resolved = decided.events().stream()
+                .filter(Event.SkirmishResolved.class::isInstance).map(Event.SkirmishResolved.class::cast)
+                .findFirst().orElseThrow();
+        assertEquals(HashTreePSet.singleton(RETURNS_TO_TECH_DECK_STANDARD_CARD), resolved.returnedToTechnologyDeck());
+
+        GameState folded = Applier.applyAll(state, decided.events());
+        assertTrue(folded.players().get(ATTACKER).technologyDeck().contains(RETURNS_TO_TECH_DECK_STANDARD_CARD));
+        assertFalse(folded.players().get(ATTACKER).discardPile().contains(RETURNS_TO_TECH_DECK_STANDARD_CARD));
+        assertTrue(folded.players().get(DEFENDER).discardPile().contains(TERRAN_STANDARD_1),
+                "an ordinary card without the keyword still discards normally");
+    }
+
+    // -- KEY-BG-130 (M9.5): play-area conditional keyword grants (Cloaking Field/Parasite) --
+
+    /**
+     * A {@link #resolveSkirmishesState}-shaped state, but with {@code DEFENDER} playing {@code
+     * defenderFaction}/{@code defenderUnit} and owning {@code CLOAKING_FIELD_PLAY_AREA_CARD}
+     * (M9.5) — {@code GameStateBuilder} has no fluent setter for {@code
+     * Player.playAreaTechnologies}, so this builds the {@code Player} directly instead of going
+     * through the shared {@code player(...)} helper. A base for the defender at area 1 keeps an
+     * outright destruction of his only unit from also triggering {@code RuleId.WIN_BG_080}'s
+     * Elimination cascade; the attacker's own {@code ZERG_STANDARD_2} draw-pile card and both
+     * orders registered keep the eventual battle-close cascade (Zerg Healing, {@code
+     * Event.ExecutionTurnAdvanced}) from crashing on missing fixture state, mirroring {@code
+     * cloakWithdrawalPendingState}'s own established shape.
+     */
+    private static GameState cloakingFieldPlayAreaState(
+            Faction defenderFaction, UnitId defenderUnit, Skirmish skirmish, boolean withArbiterSupporting) {
+        OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
+        GameStateBuilder builder = new GameStateBuilder()
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(player(ATTACKER, Faction.OVERMIND, List.of(ZERG_STANDARD_2), List.of()))
+                .player(new Player(
+                        DEFENDER, defenderFaction, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                        HashTreePMap.<BuildingType, Integer>empty().plus(BuildingType.FIRST, 1), HashTreePMap.empty(),
+                        TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                        HashTreePSet.singleton(CLOAKING_FIELD_PLAY_AREA_CARD), false))
+                .planet(PLANET, 2)
+                .base(new BaseId(DEFENDER, 0), PLANET, 1)
+                .stack(
+                        new Frame.BattleFrame(
+                                BattleStep.RESOLVE_SKIRMISHES, Optional.empty(), ORDER, PLANET, 0, ATTACKER, DEFENDER,
+                                TreePVector.singleton(skirmish), Optional.empty()),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
+                .unit(defenderUnit, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .order(defenderOrder, PLANET)
+                .order(ORDER, PLANET);
+        if (withArbiterSupporting) {
+            builder.unit(new UnitId(CatalogFixtures.PROTOSS_ARBITER, 0), DEFENDER, PLANET, 0);
+        }
+        return builder.build();
+    }
+
+    @Test
+    void grantsCloakingIfSupportingUnitPresentCloaksWhenTheRequiredUnitIsSupporting() {
+        // Cloaking Field's own printed targets are the controller's own non-Arbiter Protoss units,
+        // so the defender must genuinely play Protoss here (unlike the Terran Marine used below,
+        // where the ability's own condition is irrelevant to the reject path being tested).
+        UnitId zealot = new UnitId(CatalogFixtures.PROTOSS_ZEALOT, 0);
+        UnitId arbiter = new UnitId(CatalogFixtures.PROTOSS_ARBITER, 0);
+        CardId zealotStandard = CATALOG.factionCardPool().get(Faction.TASSADAR).get(1); // major (7, 5)
+        Skirmish skirmish = new Skirmish(
+                ATTACKER_UNIT, zealot, HashTreePSet.singleton(arbiter),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_2), Optional.empty(), false), // major (5, 4)
+                new Skirmish.CardPlacement(Optional.of(zealotStandard), Optional.empty(), false));
+        GameState state = cloakingFieldPlayAreaState(Faction.TASSADAR, zealot, skirmish, true);
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        // The Zealot (attack 7, health 5) would be destroyed by the Zergling's own attack (5 >=
+        // 5); cloaked-and-undetected (Arbiter supporting, no opposing Detector) diverts it into a
+        // withdrawal decision instead of an ordinary destruction.
+        assertTrue(decided.events().stream().anyMatch(Event.CloakWithdrawalAwaited.class::isInstance),
+                "Cloaking Field's own conditional grant (Arbiter supporting) cloaks the Zealot");
+    }
+
+    @Test
+    void grantsCloakingIfSupportingUnitPresentDoesNotCloakWithoutTheRequiredUnit() {
+        Skirmish skirmish = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        GameState state = cloakingFieldPlayAreaState(Faction.RAYNOR, DEFENDER_UNIT, skirmish, false);
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertTrue(decided.events().stream().anyMatch(Event.UnitDestroyed.class::isInstance),
+                "no Arbiter supporting: the Marine is destroyed outright, not cloaked");
+        assertTrue(decided.events().stream().noneMatch(Event.CloakWithdrawalAwaited.class::isInstance));
     }
 }

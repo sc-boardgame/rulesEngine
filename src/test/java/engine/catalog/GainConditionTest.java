@@ -31,11 +31,21 @@ class GainConditionTest {
     }
 
     @Test
+    void ownSupportingUnitIsCarriesItsUnit() {
+        GainCondition.OwnSupportingUnitIs condition =
+                new GainCondition.OwnSupportingUnitIs(CatalogFixtures.TERRAN_SCIENCE_VESSEL);
+
+        assertEquals(CatalogFixtures.TERRAN_SCIENCE_VESSEL, condition.unit());
+    }
+
+    @Test
     void everyVariantRoundTripsThroughSerialization() throws IOException, ClassNotFoundException {
         assertRoundTrips(new GainCondition.OwnFrontLineIs(CatalogFixtures.TERRAN_BATTLECRUISER));
         assertRoundTrips(new GainCondition.OpposingFrontLineType(UnitType.GROUND));
         assertRoundTrips(new GainCondition.OwnSupportingUnitPresent());
         assertRoundTrips(new GainCondition.OwnBaseInBattleArea());
+        assertRoundTrips(new GainCondition.OwnSupportingUnitIs(CatalogFixtures.TERRAN_SCIENCE_VESSEL));
+        assertRoundTrips(new GainCondition.IsAttacker());
     }
 
     private static void assertRoundTrips(GainCondition original) throws IOException, ClassNotFoundException {

@@ -57,4 +57,18 @@ final class MobilizeApplier {
         Base moved = new Base(base.id(), event.planet(), event.areaIndex());
         return Applier.withBases(state, state.bases().plus(event.base(), moved));
     }
+
+    /**
+     * {@code KEY-BG-130} (M9.5, Recall): flips the open {@code Frame.MobilizeFrame.recallUsed} to
+     * {@code true} — {@code decide} already confirmed Recall's own once-per-order use was still
+     * available.
+     */
+    static GameState applyRecallUsed(GameState state, Event.RecallUsed event) {
+        PVector<Frame> stack = state.flow().stack();
+        Frame.MobilizeFrame frame = (Frame.MobilizeFrame) stack.get(0);
+        Frame.MobilizeFrame updated = new Frame.MobilizeFrame(frame.order(), frame.planet(), true);
+        PVector<Frame> newStack = stack.with(0, updated);
+        Flow flow = state.flow();
+        return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
+    }
 }

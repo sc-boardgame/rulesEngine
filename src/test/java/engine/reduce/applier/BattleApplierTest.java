@@ -6,11 +6,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import engine.catalog.CatalogFixtures;
 import engine.event.Event;
+import engine.query.ResourcePaymentQuery.CardPayment;
+import engine.query.ResourcePaymentQuery.LegalPaymentOutcome;
 import engine.state.BattleOutcome;
 import engine.state.BattleSide;
 import engine.state.BattleStep;
 import engine.state.CardId;
 import engine.state.CombatCardSlot;
+import engine.state.Flow;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateFixtures;
@@ -18,14 +21,18 @@ import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.Player;
 import engine.state.PlayerId;
+import engine.state.ResourceCardId;
 import engine.state.Skirmish;
 import engine.state.UnitId;
+import engine.state.WorkerPool;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.pcollections.HashTreePMap;
 import org.pcollections.HashTreePSet;
 import org.pcollections.PSet;
+import org.pcollections.PVector;
 import org.pcollections.TreePVector;
 
 /**
@@ -509,5 +516,119 @@ class BattleApplierTest {
                 state.flow(), state.rng(), state.ruleset(), state.players().plus(playerId, updated), state.planets(),
                 state.routes(), state.units(), state.orders(), state.orderStacks(), state.bases(), state.transports(),
                 state.resourceCards(), state.eventCards(), state.eventDeck());
+    }
+
+    private static GameState withPlayAreaTechnologies(GameState state, PlayerId playerId, PSet<CardId> playAreaTechnologies) {
+        Player player = state.players().get(playerId);
+        Player updated = new Player(
+                player.id(), player.faction(), player.conquestPoints(), player.workerPool(), player.buildingLevels(),
+                player.moduleCounts(), player.combatCardDrawPile(), player.hand(), player.discardPile(),
+                player.technologyDeck(), playAreaTechnologies, player.eliminated());
+        return new GameState(
+                state.flow(), state.rng(), state.ruleset(), state.players().plus(playerId, updated), state.planets(),
+                state.routes(), state.units(), state.orders(), state.orderStacks(), state.bases(), state.transports(),
+                state.resourceCards(), state.eventCards(), state.eventDeck());
+    }
+
+    private static GameState withWorkerPool(GameState state, PlayerId playerId, WorkerPool pool) {
+        Player player = state.players().get(playerId);
+        Player updated = new Player(
+                player.id(), player.faction(), player.conquestPoints(), pool, player.buildingLevels(),
+                player.moduleCounts(), player.combatCardDrawPile(), player.hand(), player.discardPile(),
+                player.technologyDeck(), player.playAreaTechnologies(), player.eliminated());
+        return new GameState(
+                state.flow(), state.rng(), state.ruleset(), state.players().plus(playerId, updated), state.planets(),
+                state.routes(), state.units(), state.orders(), state.orderStacks(), state.bases(), state.transports(),
+                state.resourceCards(), state.eventCards(), state.eventDeck());
+    }
+
+    // -- M9.5 (BTL-BG-030, Step 2): Event.BattleWideDetectorGranted/PlayAreaTechnologyReturnedToDeck/WorkerDestroyed --
+
+    /**
+     * {@code RuleId.BTL_BG_030} (M9.5, Observers/Scanner Sweep): adds {@code event.side()} to the
+     * open {@code Frame.BattleFrame.battleWideDetector} and folds {@code event.payment()} via
+     * {@code ResourcePaymentApplier} — independent of whether {@code decide} would ever legally
+     * produce this event.
+     */
+    @Test
+    void battleWideDetectorGrantedAddsTheSideAndFoldsPayment() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+        Map<ResourceCardId, CardPayment> payment = Map.of(
+                new ResourceCardId.PermanentResourceId(GameStateFixtures.KERRIGAN, 1),
+                new CardPayment(1, LegalPaymentOutcome.NORMAL));
+
+        GameState next = Applier.apply(state, new Event.BattleWideDetectorGranted(order, BattleSide.ATTACKER, payment));
+
+        Frame.BattleFrame battleFrame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
+        assertEquals(HashTreePSet.singleton(BattleSide.ATTACKER), battleFrame.battleWideDetector());
+    }
+
+    /** {@code KEY-BG-130} (M9.5, Scanner Sweep): moves the card from the play area into the Technology deck. */
+    @Test
+    void playAreaTechnologyReturnedToDeckMovesTheCardFromPlayAreaToDeck() {
+        CardId card = new CardId(9500);
+        GameState state = withPlayAreaTechnologies(
+                GameStateFixtures.twoPlayerExecutionPhase(), GameStateFixtures.KERRIGAN, HashTreePSet.singleton(card));
+
+        GameState next = Applier.apply(state, new Event.PlayAreaTechnologyReturnedToDeck(GameStateFixtures.KERRIGAN, card));
+
+        Player kerrigan = next.players().get(GameStateFixtures.KERRIGAN);
+        assertTrue(kerrigan.technologyDeck().contains(card));
+        assertEquals(0, kerrigan.playAreaTechnologies().size());
+    }
+
+    /** {@code RuleId.BTL_BG_030} (M9.5, Consume): decrements {@code WorkerPool.available} by one. */
+    @Test
+    void workerDestroyedDecrementsAvailableWorkers() {
+        GameState state = withWorkerPool(
+                GameStateFixtures.twoPlayerExecutionPhase(), GameStateFixtures.KERRIGAN,
+                new WorkerPool(3, 1, HashTreePMap.empty()));
+
+        GameState next = Applier.apply(state, new Event.WorkerDestroyed(GameStateFixtures.KERRIGAN));
+
+        Player kerrigan = next.players().get(GameStateFixtures.KERRIGAN);
+        assertEquals(2, kerrigan.workerPool().available());
+        assertEquals(1, kerrigan.workerPool().unavailable());
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_120} (M9.5): {@code Event.SkirmishResolved.returnedToTechnologyDeck}
+     * routes exactly the named cards into their owner's Technology deck instead of his discard
+     * pile, leaving every other used card discarded normally.
+     */
+    @Test
+    void skirmishResolvedRoutesMarkedCardsToTheTechnologyDeckInsteadOfDiscard() {
+        GameState base = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        CardId attackerReturns = new CardId(9501);
+        CardId defenderOrdinary = new CardId(9502);
+        Skirmish skirmish = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(attackerReturns), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(defenderOrdinary), Optional.empty(), false));
+        GameState state = replaceBattleFrameSkirmishes(base, TreePVector.singleton(skirmish));
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+
+        GameState next = Applier.apply(
+                state, new Event.SkirmishResolved(order, 0, HashTreePSet.singleton(attackerReturns)));
+
+        Player attacker = next.players().get(GameStateFixtures.KERRIGAN);
+        Player defender = next.players().get(GameStateFixtures.RAYNOR);
+        assertTrue(attacker.technologyDeck().contains(attackerReturns));
+        assertEquals(0, attacker.discardPile().size());
+        assertTrue(defender.discardPile().contains(defenderOrdinary));
+    }
+
+    private static GameState replaceBattleFrameSkirmishes(GameState state, PVector<Skirmish> skirmishes) {
+        Frame.BattleFrame frame = (Frame.BattleFrame) state.flow().stack().get(0);
+        Frame.BattleFrame updated = new Frame.BattleFrame(
+                frame.step(), frame.awaiting(), frame.order(), frame.planet(), frame.areaIndex(), frame.attacker(),
+                frame.defender(), skirmishes);
+        Flow flow = state.flow();
+        return new GameState(
+                new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), flow.stack().with(0, updated)),
+                state.rng(), state.ruleset(), state.players(), state.planets(), state.routes(), state.units(),
+                state.orders(), state.orderStacks(), state.bases(), state.transports(), state.resourceCards(),
+                state.eventCards(), state.eventDeck());
     }
 }

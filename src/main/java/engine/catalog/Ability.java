@@ -129,4 +129,73 @@ public sealed interface Ability extends Serializable {
      */
     record SetsBothAttackToZero() implements Ability {
     }
+
+    /**
+     * {@code RuleId.KEY_BG_120} (M9.5): after this card is used and would otherwise go to its
+     * owner's discard pile ({@code BTL-BG-230}), it returns to his Technology deck instead —
+     * Increased Carrier/Reaver Capacity, Nuke. No fields: every printed copy behaves identically.
+     */
+    record ReturnsToTechnologyDeck() implements Ability {
+    }
+
+    /**
+     * {@code BTL-BG-030} (M9.5, Observers): a start-of-battle ability paid for with {@code cost}
+     * (Observers: 1 gas) rather than free — grants Detector to every one of the player's own units
+     * for the rest of the battle (every skirmish, not just one — {@code
+     * engine.reduce.decider.BattleDecider}'s own {@code Frame.BattleFrame.battleWideDetector},
+     * distinct from a per-skirmish card's {@link GrantsDetector}).
+     */
+    record GrantsBattleWideDetectorForCost(Cost cost) implements Ability {
+    }
+
+    /**
+     * {@code BTL-BG-030} (M9.5, Scanner Sweep): a start-of-battle ability paid for by returning
+     * this very card to the owner's Technology deck (not a printed {@code KEY-BG-120} keyword —
+     * the card's own ability text names the cost directly) — the same whole-battle Detector grant
+     * as {@link GrantsBattleWideDetectorForCost}.
+     */
+    record GrantsBattleWideDetectorForCardReturn() implements Ability {
+    }
+
+    /**
+     * {@code BTL-BG-030} (M9.5, Consume): usable only if the player has a unit matching {@code
+     * requiredUnitPresent} (a Defiler) anywhere in the contested area; destroys one of the
+     * player's own units there, or a worker from his Worker Pool (the command's own choice of
+     * target — see {@code Command.UseConsume}), to draw {@code cardsDrawn} Combat cards.
+     */
+    record DestroyForCombatCards(UnitIconSet requiredUnitPresent, int cardsDrawn) implements Ability {
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_020}/{@code KEY_BG_130} (M9.5, Cloaking Field — Protoss): unlike {@link
+     * GrantsCloaking}'s unconditional per-card grant, this play-area technology's own printed
+     * condition applies only in a skirmish where one of the player's own <em>supporting</em> units
+     * is {@code requiredSupportingUnit} (an Arbiter) — every one of his own units matching {@code
+     * targets} (every non-Arbiter unit) then gains cloaking for that skirmish.
+     */
+    record GrantsCloakingIfSupportingUnitPresent(UnitDefId requiredSupportingUnit, UnitIconSet targets)
+            implements Ability {
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_040}/{@code KEY_BG_130} (M9.5, Parasite): unlike {@link
+     * GrantsDetector}'s unconditional per-card grant, this play-area technology's own printed
+     * condition ("Your Queen units gain Detector") applies only in a skirmish where one of the
+     * player's own units (front-line or supporting) matches {@code requiredUnit} (a Queen) —
+     * {@code KEY-BG-040}'s "one such unit suffices" then grants the whole side Detector.
+     */
+    record GrantsDetectorIfUnitPresent(UnitIconSet requiredUnit) implements Ability {
+    }
+
+    /**
+     * {@code KEY-BG-130} (M9.5, Recall): fires at {@code engine.effect.HookPoint#AFTER_MOBILIZE_MOVE}
+     * — after a Mobilize order's Move Units step closes, the player may move one of his own units
+     * from any planet to any area of the active planet containing one of his own units matching
+     * {@code destinationRequiresUnit} (an Arbiter) — {@code Command.UseRecall}. A field rather than
+     * a hardcoded catalog reference, the same reasoning every other conditional {@code Ability}
+     * variant already follows: {@code engine.reduce.decider} operates generically off ability data,
+     * never off a specific unit's own catalog id.
+     */
+    record RecallsOneUnit(UnitDefId destinationRequiresUnit) implements Ability {
+    }
 }

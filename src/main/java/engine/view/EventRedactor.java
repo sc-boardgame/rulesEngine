@@ -223,6 +223,12 @@ public final class EventRedactor {
                     paired.attackerUnit(), paired.defenderUnit());
             case Event.SkirmishUnpaired unpaired -> new RedactedEvent.SkirmishUnpaired(unpaired.skirmishIndex());
             case Event.BattleSideAwaited awaited -> new RedactedEvent.BattleSideAwaited(awaited.side());
+            case Event.BattleWideDetectorGranted granted -> new RedactedEvent.BattleWideDetectorGranted(
+                    granted.side(), granted.payment());
+            case Event.PlayAreaTechnologyReturnedToDeck returned -> new RedactedEvent.PlayAreaTechnologyReturnedToDeck(
+                    returned.player(), returned.card());
+            case Event.WorkerDestroyed destroyed -> new RedactedEvent.WorkerDestroyed(destroyed.player());
+            case Event.RecallUsed used -> new RedactedEvent.RecallUsed();
             case Event.SupportAssigned assigned -> new RedactedEvent.SupportAssigned(
                     assigned.supportingUnit(), assigned.skirmishIndex());
             case Event.SupportUnassigned unassigned -> new RedactedEvent.SupportUnassigned(
@@ -245,7 +251,8 @@ public final class EventRedactor {
                     toRedactedSideResult(revealed.defender()));
             case Event.SkirmishTargetChoiceAwaited awaited -> new RedactedEvent.SkirmishTargetChoiceAwaited(
                     awaited.skirmishIndex(), awaited.awaiting());
-            case Event.SkirmishResolved resolved -> new RedactedEvent.SkirmishResolved(resolved.skirmishIndex());
+            case Event.SkirmishResolved resolved -> new RedactedEvent.SkirmishResolved(
+                    resolved.skirmishIndex(), resolved.returnedToTechnologyDeck());
             case Event.CombatCardCanceled canceled -> new RedactedEvent.CombatCardCanceled(
                     canceled.skirmishIndex(), canceled.side(), canceled.slot(), canceled.card());
             case Event.CancelReplacementAwaited awaited -> new RedactedEvent.CancelReplacementAwaited(
