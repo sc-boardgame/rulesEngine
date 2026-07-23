@@ -37,6 +37,19 @@ public final class CombatValueRules {
     public record SideValues(boolean majorUsed, int finalAttack, int finalHealth) {
     }
 
+    /**
+     * {@code RuleId.GVF_BG_020} (M9.4, Lockdown/Dark Swarm): which units currently have their
+     * printed ground/air combat capability stripped for the rest of the skirmish — computed once
+     * per skirmish resolution by {@code engine.effect.ValuePipeline.capabilityOverrides} from both
+     * sides' active abilities, and threaded through {@link #targetOutcome} (front-line/support
+     * targeting) independently of {@link ValuePipeline}'s own support-total filtering (which applies
+     * the same sets directly to the supporting-unit pool it sums over). {@link #NONE} is the
+     * identity value every pre-M9.4 caller (and every {@code CombatValueRulesTest} case) still gets.
+     */
+    public record CapabilityOverrides(PSet<UnitId> groundStripped, PSet<UnitId> airStripped) {
+        public static final CapabilityOverrides NONE = new CapabilityOverrides(HashTreePSet.empty(), HashTreePSet.empty());
+    }
+
     /** {@code RuleId.GVF_BG_030}/{@code RuleId.GVF_BG_040}/{@code RuleId.GVF_BG_050}: what a side with sufficient strength destroys. */
     public sealed interface TargetOutcome {
 
@@ -83,13 +96,16 @@ public final class CombatValueRules {
     }
 
     /**
-     * {@code RuleId.BTL_BG_090}/{@code RuleId.BTL_BG_100}: whether {@code reinforcement} stays in
-     * effect once revealed — one of its own unit icons matches {@code frontLine}, or ({@code
-     * matchesSupportUnits}) matches one of {@code ownSupportingUnits} — discarded without further
-     * effect otherwise (still folded into the skirmish's own end-of-resolution discard either way;
-     * M8 never reads {@code cardText}, so this flag has no other observable M8 effect). {@code
-     * RuleId.BTL_BG_110}: once this returns {@code true}, the caller never re-evaluates it later in
-     * the same skirmish — the eligibility check happens exactly once, at reveal.
+     * {@code RuleId.BTL_BG_090}/{@code RuleId.BTL_BG_100}/{@code RuleId.KEY_BG_230} (the last is
+     * this method's {@code matchesSupportUnits} branch itself — a reinforcement's specialty support
+     * icon widening eligibility to a matching supporting unit, not just the front line): whether
+     * {@code reinforcement} stays in effect once revealed — one of its own unit icons matches {@code
+     * frontLine}, or ({@code matchesSupportUnits}) matches one of {@code ownSupportingUnits} —
+     * discarded without further effect otherwise (still folded into the skirmish's own
+     * end-of-resolution discard either way; M8 never reads {@code cardText}, so this flag has no
+     * other observable M8 effect). {@code RuleId.BTL_BG_110}: once this returns {@code true}, the
+     * caller never re-evaluates it later in the same skirmish — the eligibility check happens
+     * exactly once, at reveal.
      */
     public static boolean reinforcementEligible(
             CardDef.CombatCard.Reinforcement reinforcement, UnitId frontLine, Set<UnitId> ownSupportingUnits) {
@@ -115,15 +131,27 @@ public final class CombatValueRules {
      */
     public static TargetOutcome targetOutcome(
             Catalog catalog, UnitId ownFrontLine, UnitId opposingFrontLine, Set<UnitId> opposingSupportingUnits) {
+        return targetOutcome(catalog, ownFrontLine, opposingFrontLine, opposingSupportingUnits, CapabilityOverrides.NONE);
+    }
+
+    /**
+     * {@code RuleId.GVF_BG_020}/{@code RuleId.GVF_BG_030}/{@code RuleId.GVF_BG_040}/{@code
+     * RuleId.GVF_BG_050} (M9.4): as {@link #targetOutcome(Catalog, UnitId, UnitId, Set)}, but
+     * {@code ownFrontLine}'s own capability is checked against {@code overrides} too (Lockdown/Dark
+     * Swarm may have stripped it mid-skirmish, on top of whatever {@link UnitDef} prints).
+     */
+    public static TargetOutcome targetOutcome(
+            Catalog catalog, UnitId ownFrontLine, UnitId opposingFrontLine, Set<UnitId> opposingSupportingUnits,
+            CapabilityOverrides overrides) {
         UnitDef ownDef = catalog.units().get(ownFrontLine.type());
         UnitDef opposingFrontLineDef = catalog.units().get(opposingFrontLine.type());
-        if (canTarget(ownDef, opposingFrontLineDef.type())) {
+        if (canTarget(ownDef, ownFrontLine, opposingFrontLineDef.type(), overrides)) {
             return new TargetOutcome.DestroyFrontLine();
         }
         PSet<UnitId> candidates = HashTreePSet.empty();
         for (UnitId supporter : opposingSupportingUnits) {
             UnitDef supporterDef = catalog.units().get(supporter.type());
-            if (canTarget(ownDef, supporterDef.type())) {
+            if (canTarget(ownDef, ownFrontLine, supporterDef.type(), overrides)) {
                 candidates = candidates.plus(supporter);
             }
         }
@@ -134,5 +162,20 @@ public final class CombatValueRules {
     /** {@code RuleId.GVF_BG_020}: whether {@code attacker}'s combat capabilities let it target a unit of {@code targetType}. */
     public static boolean canTarget(UnitDef attacker, UnitType targetType) {
         return targetType == UnitType.GROUND ? attacker.canTargetGround() : attacker.canTargetFlying();
+    }
+
+    /**
+     * {@code RuleId.GVF_BG_020} (M9.4): as {@link #canTarget(UnitDef, UnitType)}, but {@code
+     * attackerUnit}'s own relevant capability is additionally refused if {@code overrides} strips
+     * it (Lockdown/Dark Swarm) — printed capability and a mid-skirmish override both have to hold.
+     */
+    public static boolean canTarget(
+            UnitDef attacker, UnitId attackerUnit, UnitType targetType, CapabilityOverrides overrides) {
+        if (!canTarget(attacker, targetType)) {
+            return false;
+        }
+        return targetType == UnitType.GROUND
+                ? !overrides.groundStripped().contains(attackerUnit)
+                : !overrides.airStripped().contains(attackerUnit);
     }
 }

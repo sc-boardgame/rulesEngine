@@ -33,6 +33,12 @@ public final class HookRegistry {
             case Ability.Cancel c -> HookPoint.ON_CARDS_REVEALED;
             case Ability.Scourge s -> HookPoint.END_OF_DESTROY_UNITS;
             case Ability.SpawnBroodling s -> HookPoint.END_OF_DESTROY_UNITS;
+            case Ability.GrantsCloaking g -> HookPoint.GRANT_KEYWORD;
+            case Ability.GrantsDetector g -> HookPoint.GRANT_KEYWORD;
+            case Ability.StripsOpposingCapability s -> HookPoint.MODIFY_CAPABILITIES;
+            case Ability.StripsGroundCapabilityExcept s -> HookPoint.MODIFY_CAPABILITIES;
+            case Ability.NullifiesOpposingSupport s -> HookPoint.MODIFY_SUPPORT;
+            case Ability.SetsBothAttackToZero s -> HookPoint.COMPUTE_VALUES;
         };
     }
 

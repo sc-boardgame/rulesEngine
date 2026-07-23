@@ -74,4 +74,59 @@ public sealed interface Ability extends Serializable {
      */
     record SpawnBroodling(UnitIconSet eligibleTargets) implements Ability {
     }
+
+    /**
+     * {@code RuleId.KEY_BG_020} **Cloaking** (M9.4, Burrow/Cloaking Field): every one of the
+     * card-playing side's own units in this skirmish (front-line or supporting) whose type matches
+     * {@code targets} gains cloaking — see {@link engine.reduce.decider.BattleDecider}'s own
+     * destroy-or-withdraw handling for how a cloaked unit's would-be destruction resolves
+     * ({@code RuleId.KEY_BG_030}).
+     */
+    record GrantsCloaking(UnitIconSet targets) implements Ability {
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_040} **Detector** (M9.4, Ensnare/Psionic Storm/Plague): the card-playing
+     * side has a detector-capable unit present in this skirmish, canceling every one of the
+     * opposing side's own {@link GrantsCloaking} abilities for this skirmish. No fields: every
+     * shipped card grants Detector to its whole side rather than to a specifically-listed unit set,
+     * unlike {@link GrantsCloaking}'s own printed icon list.
+     */
+    record GrantsDetector() implements Ability {
+    }
+
+    /**
+     * {@code RuleId.GVF_BG_020} capability stripping (M9.4, Lockdown): every one of the
+     * <em>opposing</em> side's own units in this skirmish (front-line or supporting) whose type
+     * matches {@code targets} loses the named capabilities for the rest of the skirmish — distinct
+     * from {@link StripsGroundCapabilityExcept} (Dark Swarm), which is exemption- rather than
+     * inclusion-listed and applies to both sides at once.
+     */
+    record StripsOpposingCapability(UnitIconSet targets, boolean ground, boolean air) implements Ability {
+    }
+
+    /**
+     * {@code RuleId.GVF_BG_020} capability stripping (M9.4, Dark Swarm): every unit in this
+     * skirmish, either side, whose type does <em>not</em> match {@code exempt} loses its ground
+     * attack capability for the rest of the skirmish (air capability, if any, is untouched).
+     */
+    record StripsGroundCapabilityExcept(UnitIconSet exempt) implements Ability {
+    }
+
+    /**
+     * {@code RuleId.GVF_BG_060} support nullification (M9.4, Ensnare): every one of the
+     * <em>opposing</em> side's own supporting units in this skirmish contributes nothing to his
+     * final attack/health total, regardless of the unit's own printed support value or capability.
+     */
+    record NullifiesOpposingSupport() implements Ability {
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_160} absolute override (M9.4, Stasis Field): both sides' final attack
+     * value in this skirmish becomes 0 — health is untouched. Symmetric by design: whichever side's
+     * card carries this, it applies to both sides identically, so no field distinguishes "mine" from
+     * "theirs".
+     */
+    record SetsBothAttackToZero() implements Ability {
+    }
 }

@@ -96,6 +96,13 @@ class BattleDeciderTest {
     // — "if your front-line unit is an Ultralisk, gain +1 health" — silent for the Guardian front
     // line above, real for this one.
     private static final UnitId ULTRALISK_UNIT = new UnitId(CatalogFixtures.ZERG_ULTRALISK, 0);
+    // M9.4: a Hydralisk can target both ground and flying (unlike ATTACKER_UNIT's own Zergling,
+    // which can't target flying at all) — needed so a flying cloaked unit like WRAITH_UNIT is
+    // actually a legal destroy-front-line target absent cloaking.
+    private static final UnitId HYDRALISK_UNIT = new UnitId(CatalogFixtures.ZERG_HYDRALISK, 0);
+
+    // M9.4: standard(5, 5, 1, 6, ZERG_ZERGLING, ZERG_HYDRALISK) — major (5,5), matches HYDRALISK_UNIT.
+    private static final CardId ZERG_STANDARD_HYDRALISK = CATALOG.factionCardPool().get(Faction.OVERMIND).get(3);
 
     // M9.3: the three real Scourge standard cards (KEY-BG-050 doesn't need a fixture — Scourge is
     // an ordinary printed Combat card, already real catalog data).
@@ -126,6 +133,47 @@ class BattleDeciderTest {
                     SPAWN_BROODLING_TEST_CARD, "Test Spawn Broodling", UnitIconSet.any(), true, "",
                     TreePVector.<Ability>empty()
                             .plus(new Ability.SpawnBroodling(UnitIconSet.of(CatalogFixtures.TERRAN_MARINE))));
+
+    // M9.4: capability/keyword ability test doubles, mirroring the M9.3 fixtures above — real
+    // Combat/Technology cards carry the same Ability data (CatalogFixtures' own Burrow/Cloaking
+    // Field/Lockdown/Dark Swarm/Ensnare/Stasis Field), but a fresh reinforcement addressed by its
+    // own CardId keeps each test's icon/target set independent of any one real card's printed
+    // matching-unit list.
+    private static final CardId GRANTS_CLOAKING_CARD = new CardId(9004);
+    private static final CardId GRANTS_DETECTOR_CARD = new CardId(9005);
+    private static final CardId STRIPS_OPPOSING_CAPABILITY_CARD = new CardId(9006);
+    private static final CardId STRIPS_GROUND_EXCEPT_CARD = new CardId(9007);
+    private static final CardId NULLIFIES_SUPPORT_CARD = new CardId(9008);
+    private static final CardId SETS_BOTH_ATTACK_ZERO_CARD = new CardId(9009);
+
+    private static final CardDef.CombatCard.Reinforcement GRANTS_CLOAKING_REINFORCEMENT =
+            new CardDef.CombatCard.Reinforcement(
+                    GRANTS_CLOAKING_CARD, "Test Cloaking Field", UnitIconSet.any(), true, "",
+                    TreePVector.<Ability>empty().plus(new Ability.GrantsCloaking(UnitIconSet.of(CatalogFixtures.TERRAN_WRAITH))));
+    private static final CardDef.CombatCard.Reinforcement GRANTS_DETECTOR_REINFORCEMENT =
+            new CardDef.CombatCard.Reinforcement(
+                    GRANTS_DETECTOR_CARD, "Test Detector", UnitIconSet.any(), true, "",
+                    TreePVector.<Ability>empty().plus(new Ability.GrantsDetector()));
+    private static final CardDef.CombatCard.Reinforcement STRIPS_OPPOSING_CAPABILITY_REINFORCEMENT =
+            new CardDef.CombatCard.Reinforcement(
+                    STRIPS_OPPOSING_CAPABILITY_CARD, "Test Lockdown", UnitIconSet.any(), true, "",
+                    TreePVector.<Ability>empty().plus(new Ability.StripsOpposingCapability(
+                            UnitIconSet.of(CatalogFixtures.ZERG_HYDRALISK), true, true)));
+    // Exempts a unit type unrelated to either combatant in its own test, so the ability strips
+    // ground capability from both sides alike (see stripsGroundCapabilityExceptAppliesToBothSidesAlike).
+    private static final CardDef.CombatCard.Reinforcement STRIPS_GROUND_EXCEPT_REINFORCEMENT =
+            new CardDef.CombatCard.Reinforcement(
+                    STRIPS_GROUND_EXCEPT_CARD, "Test Dark Swarm", UnitIconSet.any(), true, "",
+                    TreePVector.<Ability>empty()
+                            .plus(new Ability.StripsGroundCapabilityExcept(UnitIconSet.of(CatalogFixtures.PROTOSS_ZEALOT))));
+    private static final CardDef.CombatCard.Reinforcement NULLIFIES_SUPPORT_REINFORCEMENT =
+            new CardDef.CombatCard.Reinforcement(
+                    NULLIFIES_SUPPORT_CARD, "Test Ensnare", UnitIconSet.any(), true, "",
+                    TreePVector.<Ability>empty().plus(new Ability.NullifiesOpposingSupport()));
+    private static final CardDef.CombatCard.Reinforcement SETS_BOTH_ATTACK_ZERO_REINFORCEMENT =
+            new CardDef.CombatCard.Reinforcement(
+                    SETS_BOTH_ATTACK_ZERO_CARD, "Test Stasis Field", UnitIconSet.any(), true, "",
+                    TreePVector.<Ability>empty().plus(new Ability.SetsBothAttackToZero()));
 
     /** {@code CATALOG} plus {@code extra}'s own cards, addressed by their own ids — see the M9.3 fixtures above. */
     private static Catalog withExtraCards(CardDef... extra) {
@@ -2453,5 +2501,389 @@ class BattleDeciderTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(new Event.UnitMoved(ATTACKER_UNIT, PLANET, 2), decided.events().get(0));
         assertEquals(new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT_2), decided.events().get(1));
+    }
+
+    // -- M9.4: KEY-BG-020/030/040, GVF-BG-020, GVF-BG-060, BTL-BG-160 (Stasis Field) --
+
+    /**
+     * {@code RuleId.KEY_BG_020}/{@code RuleId.KEY_BG_030}: the defender's Wraith would ordinarily
+     * be destroyed (a Hydralisk can target flying, unlike {@code ATTACKER_UNIT}'s own Zergling) but
+     * is cloaked and undetected — {@code Command.ResolveSkirmish} diverts the destruction into a
+     * withdrawal pause instead of an ordinary {@code Event.UnitDestroyed}, since a legal
+     * friendly-or-empty destination (area 1) exists.
+     */
+    @Test
+    void resolveSkirmishDivertsACloakedUndetectedFrontLineDestructionIntoAWithdrawalPause() {
+        Skirmish skirmish = new Skirmish(
+                HYDRALISK_UNIT, WRAITH_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_HYDRALISK), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.of(GRANTS_CLOAKING_CARD), false));
+        Catalog testCatalog = withExtraCards(GRANTS_CLOAKING_REINFORCEMENT);
+        GameState state = resolveSkirmishesState(TreePVector.singleton(skirmish), Optional.empty())
+                .unit(HYDRALISK_UNIT, ATTACKER, PLANET, 0)
+                .unit(WRAITH_UNIT, DEFENDER, PLANET, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.SkirmishCardsRevealed.SideResult attackerRevealed =
+                new Event.SkirmishCardsRevealed.SideResult(ZERG_STANDARD_HYDRALISK, Optional.empty(), false, true, 5, 5);
+        Event.SkirmishCardsRevealed.SideResult defenderRevealed = new Event.SkirmishCardsRevealed.SideResult(
+                TERRAN_STANDARD_1, Optional.of(GRANTS_CLOAKING_CARD), true, false, 2, 5);
+        assertEquals(
+                List.of(
+                        new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
+                        new Event.CloakWithdrawalAwaited(ORDER, 0, BattleSide.DEFENDER, WRAITH_UNIT)),
+                decided.events());
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_040}: the attacker's own active Detector cancels the defender's Wraith
+     * cloaking for this skirmish entirely — the destruction proceeds as an ordinary {@code
+     * Event.UnitDestroyed}, no pause. A second, untouched skirmish keeps the battle from closing
+     * out within this same call, the same "stillOpen" shape {@code
+     * scourgeSelfDestructsAndDestroysAFlyingOpposingFrontLineWhenItSurvivesCombat} already uses.
+     */
+    @Test
+    void detectorCancelsTheOpposingSidesCloakingSoDestructionProceedsNormally() {
+        Skirmish resolvingThis = new Skirmish(
+                HYDRALISK_UNIT, WRAITH_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_HYDRALISK), Optional.of(GRANTS_DETECTOR_CARD), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.of(GRANTS_CLOAKING_CARD), false));
+        Skirmish stillOpen = new Skirmish(
+                ATTACKER_UNIT_2, DEFENDER_UNIT_2, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Catalog testCatalog = withExtraCards(GRANTS_CLOAKING_REINFORCEMENT, GRANTS_DETECTOR_REINFORCEMENT);
+        GameState state = resolveSkirmishesState(TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty())
+                .unit(HYDRALISK_UNIT, ATTACKER, PLANET, 0)
+                .unit(WRAITH_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.SkirmishCardsRevealed.SideResult attackerRevealed = new Event.SkirmishCardsRevealed.SideResult(
+                ZERG_STANDARD_HYDRALISK, Optional.of(GRANTS_DETECTOR_CARD), true, true, 5, 5);
+        Event.SkirmishCardsRevealed.SideResult defenderRevealed = new Event.SkirmishCardsRevealed.SideResult(
+                TERRAN_STANDARD_1, Optional.of(GRANTS_CLOAKING_CARD), true, false, 2, 5);
+        assertEquals(
+                List.of(
+                        new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
+                        new Event.UnitDestroyed(DEFENDER, WRAITH_UNIT),
+                        new Event.SkirmishResolved(ORDER, 0)),
+                decided.events());
+    }
+
+    /**
+     * {@code RuleId.GVF_BG_020}/{@code RuleId.GVF_BG_050} (Lockdown): the defender's own {@code
+     * Ability.StripsOpposingCapability} strips the attacker's Hydralisk of both its ground and air
+     * capability mid-skirmish — despite otherwise-sufficient strength, the Hydralisk can no longer
+     * target anything, so no destruction occurs at all (not even a pause: {@code
+     * isCloakedAndUndetected} is never reached because {@code targetOutcome} itself now returns
+     * {@code NoDestruction}).
+     */
+    @Test
+    void stripsOpposingCapabilityPreventsDestructionDespiteSufficientStrength() {
+        Skirmish resolvingThis = new Skirmish(
+                HYDRALISK_UNIT, WRAITH_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_HYDRALISK), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.of(STRIPS_OPPOSING_CAPABILITY_CARD), false));
+        Skirmish stillOpen = new Skirmish(
+                ATTACKER_UNIT_2, DEFENDER_UNIT_2, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Catalog testCatalog = withExtraCards(STRIPS_OPPOSING_CAPABILITY_REINFORCEMENT);
+        GameState state = resolveSkirmishesState(TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty())
+                .unit(HYDRALISK_UNIT, ATTACKER, PLANET, 0)
+                .unit(WRAITH_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.SkirmishCardsRevealed.SideResult attackerRevealed =
+                new Event.SkirmishCardsRevealed.SideResult(ZERG_STANDARD_HYDRALISK, Optional.empty(), false, true, 5, 5);
+        Event.SkirmishCardsRevealed.SideResult defenderRevealed = new Event.SkirmishCardsRevealed.SideResult(
+                TERRAN_STANDARD_1, Optional.of(STRIPS_OPPOSING_CAPABILITY_CARD), true, false, 2, 5);
+        assertEquals(
+                List.of(
+                        new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
+                        new Event.SkirmishResolved(ORDER, 0)),
+                decided.events(),
+                "sufficient strength (5 >= 5) but no eligible target: GVF-BG-050 destroys nothing");
+    }
+
+    /**
+     * {@code RuleId.GVF_BG_020} (Dark Swarm): the defender's own {@code
+     * Ability.StripsGroundCapabilityExcept}, exempting a third, unrelated unit type, strips ground
+     * capability from <em>both</em> combatants — neither the attacker's Zergling nor the defender's
+     * own Marine can target the other's (ground) front line anymore, so both sides survive despite
+     * each having otherwise-sufficient strength against the other.
+     */
+    @Test
+    void stripsGroundCapabilityExceptAppliesToBothSidesAlike() {
+        Skirmish resolvingThis = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.of(STRIPS_GROUND_EXCEPT_CARD), false));
+        Skirmish stillOpen = new Skirmish(
+                ATTACKER_UNIT_2, DEFENDER_UNIT_2, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Catalog testCatalog = withExtraCards(STRIPS_GROUND_EXCEPT_REINFORCEMENT);
+        GameState state = resolveSkirmishesState(TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty())
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.SkirmishCardsRevealed.SideResult attackerRevealed =
+                new Event.SkirmishCardsRevealed.SideResult(ZERG_STANDARD_1, Optional.empty(), false, true, 4, 5);
+        Event.SkirmishCardsRevealed.SideResult defenderRevealed = new Event.SkirmishCardsRevealed.SideResult(
+                TERRAN_STANDARD_1, Optional.of(STRIPS_GROUND_EXCEPT_CARD), true, true, 6, 4);
+        assertEquals(
+                List.of(
+                        new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
+                        new Event.SkirmishResolved(ORDER, 0)),
+                decided.events());
+    }
+
+    /**
+     * {@code RuleId.GVF_BG_060} (Ensnare): the defender's own {@code
+     * Ability.NullifiesOpposingSupport} zeroes the attacker's Hydralisk support contribution
+     * entirely — the revealed {@code finalAttack} is the Zergling's own major attack (4) alone, not
+     * 4 + the Hydralisk's printed support value (1); still sufficient here (4 >= the Marine's own
+     * major health 4), and the defender's own Marine still destroys the Zergling back.
+     */
+    @Test
+    void nullifiesOpposingSupportZeroesTheOtherSidesSupportContribution() {
+        Skirmish skirmish = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.singleton(HYDRALISK_UNIT),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.of(NULLIFIES_SUPPORT_CARD), false));
+        Skirmish stillOpen = new Skirmish(
+                ATTACKER_UNIT_2, DEFENDER_UNIT_2, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Catalog testCatalog = withExtraCards(NULLIFIES_SUPPORT_REINFORCEMENT);
+        GameState state = resolveSkirmishesState(TreePVector.from(List.of(skirmish, stillOpen)), Optional.empty())
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(HYDRALISK_UNIT, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.SkirmishCardsRevealed revealed = assertInstanceOf(Event.SkirmishCardsRevealed.class, decided.events().get(0));
+        assertEquals(4, revealed.attacker().finalAttack(),
+                "the Hydralisk's own support value must not count once the defender's Ensnare nullifies it");
+        assertEquals(
+                List.of(
+                        new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT),
+                        new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT),
+                        new Event.SkirmishResolved(ORDER, 0)),
+                decided.events().subList(1, decided.events().size()));
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_160} (Stasis Field): the attacker's own {@code
+     * Ability.SetsBothAttackToZero} zeroes <em>both</em> sides' final attack for this skirmish —
+     * neither side has sufficient strength against the other's health regardless of their cards'
+     * own printed major values, so nothing is destroyed.
+     */
+    @Test
+    void setsBothAttackToZeroPreventsDestructionOnBothSides() {
+        Skirmish skirmish = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.of(SETS_BOTH_ATTACK_ZERO_CARD), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Skirmish stillOpen = new Skirmish(
+                ATTACKER_UNIT_2, DEFENDER_UNIT_2, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Catalog testCatalog = withExtraCards(SETS_BOTH_ATTACK_ZERO_REINFORCEMENT);
+        GameState state = resolveSkirmishesState(TreePVector.from(List.of(skirmish, stillOpen)), Optional.empty())
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.SkirmishCardsRevealed.SideResult attackerRevealed = new Event.SkirmishCardsRevealed.SideResult(
+                ZERG_STANDARD_1, Optional.of(SETS_BOTH_ATTACK_ZERO_CARD), true, true, 0, 5);
+        Event.SkirmishCardsRevealed.SideResult defenderRevealed =
+                new Event.SkirmishCardsRevealed.SideResult(TERRAN_STANDARD_1, Optional.empty(), false, true, 0, 4);
+        assertEquals(
+                List.of(
+                        new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
+                        new Event.SkirmishResolved(ORDER, 0)),
+                decided.events());
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_030}: with every other area of the active planet enemy-occupied, the
+     * cloaked Wraith has no eligible withdrawal destination at all — it is destroyed outright, the
+     * same ordinary {@code Event.UnitDestroyed} an undetected-but-uncloaked unit would get.
+     */
+    @Test
+    void cloakedUnitWithNoLegalWithdrawalDestinationIsDestroyedOutright() {
+        Skirmish resolvingThis = new Skirmish(
+                HYDRALISK_UNIT, WRAITH_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_HYDRALISK), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.of(GRANTS_CLOAKING_CARD), false));
+        Skirmish stillOpen = new Skirmish(
+                ATTACKER_UNIT_2, DEFENDER_UNIT_2, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Catalog testCatalog = withExtraCards(GRANTS_CLOAKING_REINFORCEMENT);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(player(ATTACKER, Faction.OVERMIND, List.of(), List.of()))
+                .player(player(DEFENDER, Faction.RAYNOR, List.of(), List.of()))
+                .planet(PLANET, 3)
+                .unit(HYDRALISK_UNIT, ATTACKER, PLANET, 0)
+                .unit(WRAITH_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 0)
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 5), ATTACKER, PLANET, 1)
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 6), ATTACKER, PLANET, 2)
+                .stack(
+                        new Frame.BattleFrame(
+                                BattleStep.RESOLVE_SKIRMISHES, Optional.empty(), ORDER, PLANET, 0, ATTACKER, DEFENDER,
+                                TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty()),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertTrue(decided.events().contains(new Event.UnitDestroyed(DEFENDER, WRAITH_UNIT)),
+                "no legal withdrawal destination anywhere: KEY-BG-030 destroys the cloaked unit outright: " + decided.events());
+        assertTrue(decided.events().stream().noneMatch(event -> event instanceof Event.CloakWithdrawalAwaited));
+    }
+
+    /** {@code cloakPendingSkirmish}'s own card placement — see {@link #cloakWithdrawalPendingState}. */
+    private static Skirmish cloakPendingSkirmish() {
+        return new Skirmish(
+                HYDRALISK_UNIT, WRAITH_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_HYDRALISK), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.of(GRANTS_CLOAKING_CARD), false));
+    }
+
+    /**
+     * A battle already mid-{@code KEY-BG-020} withdrawal decision: the skirmish's own cards are
+     * still present (unresolved — {@code Event.SkirmishResolved} hasn't fired yet), and {@code
+     * Frame.BattleFrame.pendingCloakWithdrawal} already names the defender's own Wraith. A base for
+     * the defender at area 1 (the intended withdrawal destination) proves a friendly-owned
+     * destination is legal too, not just an empty one; the attacker's own {@code ZERG_STANDARD_2}
+     * draw-pile card and the untouched second defender order keep the eventual battle-close cascade
+     * (Zerg Healing, {@code Event.ExecutionTurnAdvanced}) from crashing on missing fixture state,
+     * mirroring {@code resolveSkirmishRevealsCardsDestroysBothMatchedFrontLinesAndClosesTheOnlyRemainingSkirmish}'s
+     * own established shape.
+     */
+    private static GameStateBuilder cloakWithdrawalPendingState() {
+        OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
+        return new GameStateBuilder()
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(player(ATTACKER, Faction.OVERMIND, List.of(ZERG_STANDARD_2), List.of()))
+                .player(player(DEFENDER, Faction.RAYNOR, List.of(), List.of()))
+                .planet(PLANET, 2)
+                .unit(HYDRALISK_UNIT, ATTACKER, PLANET, 0)
+                .unit(WRAITH_UNIT, DEFENDER, PLANET, 0)
+                .base(new BaseId(DEFENDER, 0), PLANET, 1)
+                .stack(
+                        new Frame.BattleFrame(
+                                BattleStep.RESOLVE_SKIRMISHES, Optional.empty(), ORDER, PLANET, 0, ATTACKER, DEFENDER,
+                                TreePVector.singleton(cloakPendingSkirmish()), Optional.empty(), Optional.empty(),
+                                Optional.empty(), Optional.empty(),
+                                Optional.of(new Frame.PendingCloakWithdrawal(
+                                        0, HashTreePMap.singleton(BattleSide.DEFENDER, WRAITH_UNIT)))),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
+                .order(defenderOrder, PLANET)
+                .order(ORDER, PLANET);
+    }
+
+    @Test
+    void withdrawCloakedUnitMovesTheUnitAndContinuesSkirmishResolution() {
+        GameState state = cloakWithdrawalPendingState().build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, withExtraCards(GRANTS_CLOAKING_REINFORCEMENT),
+                new Command.WithdrawCloakedUnit(DEFENDER, ORDER, 0, 1));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(new Event.UnitMoved(WRAITH_UNIT, PLANET, 1), decided.events().get(0));
+        assertEquals(new Event.CloakWithdrawalResolved(ORDER, 0, BattleSide.DEFENDER), decided.events().get(1));
+        assertEquals(new Event.SkirmishResolved(ORDER, 0), decided.events().get(2));
+    }
+
+    @Test
+    void declineCloakWithdrawalLeavesTheUnitInPlaceAndContinuesSkirmishResolution() {
+        GameState state = cloakWithdrawalPendingState().build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, withExtraCards(GRANTS_CLOAKING_REINFORCEMENT),
+                new Command.DeclineCloakWithdrawal(DEFENDER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(new Event.CloakWithdrawalResolved(ORDER, 0, BattleSide.DEFENDER), decided.events().get(0));
+        assertEquals(new Event.SkirmishResolved(ORDER, 0), decided.events().get(1));
+        assertTrue(decided.events().stream().noneMatch(event -> event instanceof Event.UnitMoved),
+                "declining must never move the unit: " + decided.events());
+    }
+
+    @Test
+    void withdrawCloakedUnitRefusesAnEnemyOccupiedDestination() {
+        GameState state = cloakWithdrawalPendingState()
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 5), ATTACKER, PLANET, 1)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, withExtraCards(GRANTS_CLOAKING_REINFORCEMENT),
+                new Command.WithdrawCloakedUnit(DEFENDER, ORDER, 0, 1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.AreaOccupiedByEnemy(PLANET, 1, RuleId.KEY_BG_020), refused.rejection());
+    }
+
+    @Test
+    void withdrawCloakedUnitRefusesWhenNoDecisionIsPending() {
+        GameState state = resolveSkirmishesState(TreePVector.empty(), Optional.empty()).build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.WithdrawCloakedUnit(DEFENDER, ORDER, 0, 1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NoCloakWithdrawalPending(RuleId.KEY_BG_020), refused.rejection());
+    }
+
+    @Test
+    void withdrawCloakedUnitRefusesTheSideNotOwedTheDecision() {
+        GameState state = cloakWithdrawalPendingState().build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, withExtraCards(GRANTS_CLOAKING_REINFORCEMENT),
+                new Command.WithdrawCloakedUnit(ATTACKER, ORDER, 0, 1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NoCloakWithdrawalPending(RuleId.KEY_BG_020), refused.rejection());
     }
 }

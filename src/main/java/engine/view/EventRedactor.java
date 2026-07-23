@@ -254,6 +254,10 @@ public final class EventRedactor {
                     fulfilled.skirmishIndex(), fulfilled.side());
             case Event.EndOfDestroyUnitsCasualtyAwaited awaited -> new RedactedEvent.EndOfDestroyUnitsCasualtyAwaited(
                     awaited.skirmishIndex(), awaited.abilityOwner());
+            case Event.CloakWithdrawalAwaited awaited -> new RedactedEvent.CloakWithdrawalAwaited(
+                    awaited.skirmishIndex(), awaited.side(), awaited.unit());
+            case Event.CloakWithdrawalResolved resolved -> new RedactedEvent.CloakWithdrawalResolved(
+                    resolved.skirmishIndex(), resolved.side());
         };
     }
 

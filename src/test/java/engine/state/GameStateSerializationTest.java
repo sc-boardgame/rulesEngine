@@ -270,6 +270,42 @@ class GameStateSerializationTest {
                 frame.pendingEndOfDestroyUnitsChoice());
     }
 
+    /** {@code Frame.BattleFrame.pendingCloakWithdrawal} (M9.4, {@code RuleId.KEY_BG_020}): a present cursor, with both sides owing a decision, round-trips too. */
+    @Test
+    void battleFrameWithAPendingCloakWithdrawalRoundTripsThroughSerialization() {
+        UnitId attackerUnit = new UnitId(new UnitDefId("zerg_zergling"), 0);
+        UnitId defenderUnit = new UnitId(new UnitDefId("terran_marine"), 0);
+        PlayerId attacker = new PlayerId("attacker");
+        PlayerId defender = new PlayerId("defender");
+        OrderId order = new OrderId(attacker, OrderType.MOBILIZE, false, 0);
+        Skirmish skirmish = new Skirmish(
+                attackerUnit, defenderUnit, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(java.util.Optional.of(new CardId(301)), java.util.Optional.empty(), false),
+                new Skirmish.CardPlacement(java.util.Optional.of(new CardId(302)), java.util.Optional.empty(), false));
+        org.pcollections.PMap<BattleSide, UnitId> awaitingWithdrawal =
+                org.pcollections.HashTreePMap.<BattleSide, UnitId>singleton(BattleSide.DEFENDER, defenderUnit)
+                        .plus(BattleSide.ATTACKER, attackerUnit);
+        GameState original = new GameStateBuilder()
+                .firstPlayer(attacker)
+                .turnOrder(attacker, defender)
+                .planet(new PlanetId("abaddon"), 2)
+                .stack(new Frame.BattleFrame(
+                        BattleStep.RESOLVE_SKIRMISHES, java.util.Optional.empty(), order, new PlanetId("abaddon"), 0,
+                        attacker, defender, TreePVector.singleton(skirmish), java.util.Optional.empty(),
+                        java.util.Optional.empty(), java.util.Optional.empty(), java.util.Optional.empty(),
+                        java.util.Optional.of(new Frame.PendingCloakWithdrawal(0, awaitingWithdrawal))))
+                .build();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        Frame.BattleFrame frame = (Frame.BattleFrame) restored.flow().stack().get(0);
+        assertEquals(
+                java.util.Optional.of(new Frame.PendingCloakWithdrawal(0, awaitingWithdrawal)),
+                frame.pendingCloakWithdrawal());
+    }
+
     /** {@code Frame.SetupFrame.pendingBaseDecision} (M6.5): a present {@code Optional} round-trips too. */
     @Test
     void setupFrameWithAPendingBaseDecisionRoundTripsThroughSerialization() {

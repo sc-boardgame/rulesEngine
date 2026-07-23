@@ -459,6 +459,36 @@ public final class CatalogFixtures {
         return new Ability.SpawnBroodling(icons(eligibleTargets));
     }
 
+    /** {@code RuleId.KEY_BG_020} **Cloaking** (M9.4): Burrow, Cloaking Field. */
+    private static Ability.GrantsCloaking grantsCloaking(UnitDefId... targets) {
+        return new Ability.GrantsCloaking(icons(targets));
+    }
+
+    /** {@code RuleId.KEY_BG_040} **Detector** (M9.4): Ensnare, Psionic Storm, Plague. */
+    private static Ability.GrantsDetector grantsDetector() {
+        return new Ability.GrantsDetector();
+    }
+
+    /** {@code RuleId.GVF_BG_020} capability stripping (M9.4): Lockdown. */
+    private static Ability.StripsOpposingCapability stripsOpposingCapability(boolean ground, boolean air, UnitDefId... targets) {
+        return new Ability.StripsOpposingCapability(icons(targets), ground, air);
+    }
+
+    /** {@code RuleId.GVF_BG_020} capability stripping (M9.4): Dark Swarm. */
+    private static Ability.StripsGroundCapabilityExcept stripsGroundCapabilityExcept(UnitDefId... exempt) {
+        return new Ability.StripsGroundCapabilityExcept(icons(exempt));
+    }
+
+    /** {@code RuleId.GVF_BG_060} support nullification (M9.4): Ensnare. */
+    private static Ability.NullifiesOpposingSupport nullifiesOpposingSupport() {
+        return new Ability.NullifiesOpposingSupport();
+    }
+
+    /** {@code RuleId.BTL_BG_160} absolute override (M9.4): Stasis Field. */
+    private static Ability.SetsBothAttackToZero setsBothAttackToZero() {
+        return new Ability.SetsBothAttackToZero();
+    }
+
     /** {@code RuleId.KEY_BG_110}: "if your front-line unit is a/an X". */
     private static GainCondition ownFrontLineIs(UnitDefId unit) {
         return new GainCondition.OwnFrontLineIs(unit);
@@ -626,8 +656,17 @@ public final class CatalogFixtures {
             String name, int mineralCost, int gasCost,
             int majorAttack, int majorHealth, int minorAttack, int minorHealth,
             UnitIconSet matchingUnits, String cardText) {
+        return techStandard(name, mineralCost, gasCost, majorAttack, majorHealth, minorAttack, minorHealth,
+                matchingUnits, cardText, NO_ABILITIES);
+    }
+
+    private static TechCardSpec techStandard(
+            String name, int mineralCost, int gasCost,
+            int majorAttack, int majorHealth, int minorAttack, int minorHealth,
+            UnitIconSet matchingUnits, String cardText, PVector<Ability> abilities) {
         return new TechCardSpec(name, mineralCost, gasCost,
-                new TechnologyOutcome.JoinsCombatDeckAsStandard(majorAttack, majorHealth, minorAttack, minorHealth, matchingUnits),
+                new TechnologyOutcome.JoinsCombatDeckAsStandard(
+                        majorAttack, majorHealth, minorAttack, minorHealth, matchingUnits, abilities),
                 cardText);
     }
 
@@ -683,11 +722,13 @@ public final class CatalogFixtures {
             techStandard("Increased Reaver Capacity", 1, 0, 10, 8, 6, 5, PROTOSS_REAVER, "Ground Splash Damage Return to your Technology deck after use."),
             techPlayArea("Observers", 0, 1,
                     "After purchasing, place in your play area. At the start of the battle: You may pay 1 gas to have all your units in the battle gain Detector."),
-            // Detector/Splash left unauthored (M9.4/M9.7); the Gain(2, 0) portion is in M9.2 scope.
+            // Splash left unauthored (M9.7); the Gain(2, 0)/Detector portions are M9.2/M9.4 scope.
             techReinforcement("Psionic Storm", 1, 2, icons(PROTOSS_HIGH_TEMPLAR), true,
-                    "Gain +2 attack, Detector, and Ground/Flying Splash Damage.", abilities(gain(2, 0))),
+                    "Gain +2 attack, Detector, and Ground/Flying Splash Damage.",
+                    abilities(gain(2, 0), grantsDetector())),
             techReinforcement("Psionic Storm", 1, 2, icons(PROTOSS_HIGH_TEMPLAR), true,
-                    "Gain +2 attack, Detector, and Ground/Flying Splash Damage.", abilities(gain(2, 0))),
+                    "Gain +2 attack, Detector, and Ground/Flying Splash Damage.",
+                    abilities(gain(2, 0), grantsDetector())),
             techPlayArea("Recall", 0, 2,
                     "After purchasing, place in your play area. After moving units during a Mobilize order: You may move one of your units from any planet to any area on the active planet that contains one of your Arbiters."),
             techReinforcement("Shield Battery", 1, 0, UnitIconSet.any(), false,
@@ -696,8 +737,12 @@ public final class CatalogFixtures {
                     "If you have a base in the area of the battle, gain +2 health.", abilities(gain(0, 2, ownBaseInArea()))),
             techReinforcement("Singularity Charge", 0, 1, icons(PROTOSS_DRAGOON), true, "Gain +1 attack.", abilities(gain(1, 0))),
             techReinforcement("Singularity Charge", 0, 1, icons(PROTOSS_DRAGOON), true, "Gain +1 attack.", abilities(gain(1, 0))),
-            techReinforcement("Stasis Field", 1, 2, icons(PROTOSS_ARBITER), true, "Both you and your opponent have a final attack value of 0 in this skirmish."),
-            techReinforcement("Stasis Field", 1, 2, icons(PROTOSS_ARBITER), true, "Both you and your opponent have a final attack value of 0 in this skirmish."),
+            techReinforcement("Stasis Field", 1, 2, icons(PROTOSS_ARBITER), true,
+                    "Both you and your opponent have a final attack value of 0 in this skirmish.",
+                    abilities(setsBothAttackToZero())),
+            techReinforcement("Stasis Field", 1, 2, icons(PROTOSS_ARBITER), true,
+                    "Both you and your opponent have a final attack value of 0 in this skirmish.",
+                    abilities(setsBothAttackToZero())),
             techPlayArea("Summon Archon", 0, 1,
                     "After purchasing, place in your play area. You may now build Archon units by paying 1 gas and destroying two friendly High Templar units on the active planet.")
     );
@@ -708,9 +753,9 @@ public final class CatalogFixtures {
             techReinforcement("Bunker", 1, 0, false, "If you have a base in the area of the battle, gain +3 health.",
                     abilities(gain(0, 3, ownBaseInArea())), TERRAN_FIREBAT, TERRAN_MARINE, TERRAN_GHOST),
             techReinforcement("Cloaking Field", 0, 2, true, "Your Wraith and Ghost units in this skirmish gain Cloaking.",
-                    TERRAN_WRAITH, TERRAN_GHOST),
+                    abilities(grantsCloaking(TERRAN_WRAITH, TERRAN_GHOST)), TERRAN_WRAITH, TERRAN_GHOST),
             techReinforcement("Cloaking Field", 0, 2, true, "Your Wraith and Ghost units in this skirmish gain Cloaking.",
-                    TERRAN_WRAITH, TERRAN_GHOST),
+                    abilities(grantsCloaking(TERRAN_WRAITH, TERRAN_GHOST)), TERRAN_WRAITH, TERRAN_GHOST),
             // "gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit" needs a
             // GainCondition this milestone's own vocabulary doesn't have (a specific-opposing-unit
             // or opposing-race gate, distinct from KEY-BG-070's ground/flying "vs."); only the
@@ -735,9 +780,15 @@ public final class CatalogFixtures {
                     "Gain +1 attack and Ground/Flying Splash Damage. This splash damage can only destroy a Marine, Firebat, Ghost, Zealot, High Templar or Zerg unit.",
                     abilities(gain(1, 0))),
             techReinforcement("Lockdown", 0, 1, icons(TERRAN_GHOST), true,
-                    "Opposing Vultures, Goliaths, Siege Tanks, Wraiths, Science Vessels, Battlecruisers, Carriers, Scouts, Reavers, and Dragoons in this skirmish lose ground and air attack capabilities."),
+                    "Opposing Vultures, Goliaths, Siege Tanks, Wraiths, Science Vessels, Battlecruisers, Carriers, Scouts, Reavers, and Dragoons in this skirmish lose ground and air attack capabilities.",
+                    abilities(stripsOpposingCapability(true, true,
+                            TERRAN_VULTURE, TERRAN_GOLIATH, TERRAN_SIEGE_TANK, TERRAN_WRAITH, TERRAN_SCIENCE_VESSEL,
+                            TERRAN_BATTLECRUISER, PROTOSS_CARRIER, PROTOSS_SCOUT, PROTOSS_REAVER, PROTOSS_DRAGOON))),
             techReinforcement("Lockdown", 0, 1, icons(TERRAN_GHOST), true,
-                    "Opposing Vultures, Goliaths, Siege Tanks, Wraiths, Science Vessels, Battlecruisers, Carriers, Scouts, Reavers, and Dragoons in this skirmish lose ground and air attack capabilities."),
+                    "Opposing Vultures, Goliaths, Siege Tanks, Wraiths, Science Vessels, Battlecruisers, Carriers, Scouts, Reavers, and Dragoons in this skirmish lose ground and air attack capabilities.",
+                    abilities(stripsOpposingCapability(true, true,
+                            TERRAN_VULTURE, TERRAN_GOLIATH, TERRAN_SIEGE_TANK, TERRAN_WRAITH, TERRAN_SCIENCE_VESSEL,
+                            TERRAN_BATTLECRUISER, PROTOSS_CARRIER, PROTOSS_SCOUT, PROTOSS_REAVER, PROTOSS_DRAGOON))),
             // Nuke's own "End of the Destroy Units Step" trigger condition is otherwise exactly
             // Scourge's own ("front-line unit not destroyed"), but its consequence reaches into
             // Step 8's own casualty resolution (M9.7, "Nuke's extra casualties" per
@@ -763,22 +814,27 @@ public final class CatalogFixtures {
 
     private static final List<TechCardSpec> ZERG_TECH_CARDS = List.of(
             techStandard("Burrow", 0, 1, 0, 5, 4, 6, icons(ZERG_ZERGLING, ZERG_HYDRALISK, ZERG_DEFILER),
-                    "All of your Zergling, Hydralisk, and Defiler units in this skirmish gain Cloaking."),
+                    "All of your Zergling, Hydralisk, and Defiler units in this skirmish gain Cloaking.",
+                    abilities(grantsCloaking(ZERG_ZERGLING, ZERG_HYDRALISK, ZERG_DEFILER))),
             techStandard("Burrow", 0, 1, 0, 6, 4, 6, icons(ZERG_ZERGLING, ZERG_HYDRALISK, ZERG_DEFILER),
-                    "All of your Zergling, Hydralisk, and Defiler units in this skirmish gain Cloaking."),
+                    "All of your Zergling, Hydralisk, and Defiler units in this skirmish gain Cloaking.",
+                    abilities(grantsCloaking(ZERG_ZERGLING, ZERG_HYDRALISK, ZERG_DEFILER))),
             techStandard("Chitinous Plating", 1, 1, 8, 10, 4, 5, ZERG_ULTRALISK, ""),
             techStandard("Chitinous Plating", 1, 1, 9, 9, 4, 5, ZERG_ULTRALISK, ""),
             techPlayArea("Consume", 0, 1,
                     "After purchasing, place in your play area. At the start of a battle: If you have a Defiler in the battle, you may destroy one of your units in the battle or a worker from your Worker Pool to draw 3 Combat cards."),
-            techReinforcement("Dark Swarm", 0, 2, icons(ZERG_DEFILER), true, "All units in this skirmish except Firebats, Zerglings, Ultralisks and Zealots lose ground attack capability."),
-            techReinforcement("Dark Swarm", 0, 2, icons(ZERG_DEFILER), true, "All units in this skirmish except Firebats, Zerglings, Ultralisks and Zealots lose ground attack capability."),
-            // Detector + support-nullification left unauthored (M9.4); the Gain(0, 1) portion is in M9.2 scope.
+            techReinforcement("Dark Swarm", 0, 2, icons(ZERG_DEFILER), true,
+                    "All units in this skirmish except Firebats, Zerglings, Ultralisks and Zealots lose ground attack capability.",
+                    abilities(stripsGroundCapabilityExcept(TERRAN_FIREBAT, ZERG_ZERGLING, ZERG_ULTRALISK, PROTOSS_ZEALOT))),
+            techReinforcement("Dark Swarm", 0, 2, icons(ZERG_DEFILER), true,
+                    "All units in this skirmish except Firebats, Zerglings, Ultralisks and Zealots lose ground attack capability.",
+                    abilities(stripsGroundCapabilityExcept(TERRAN_FIREBAT, ZERG_ZERGLING, ZERG_ULTRALISK, PROTOSS_ZEALOT))),
             techReinforcement("Ensnare", 0, 1, icons(ZERG_QUEEN), true,
                     "Detector Gain +1 health. Opposing units in this skirmish have their support values reduced to 0.",
-                    abilities(gain(0, 1))),
+                    abilities(gain(0, 1), grantsDetector(), nullifiesOpposingSupport())),
             techReinforcement("Ensnare", 0, 1, icons(ZERG_QUEEN), true,
                     "Detector Gain +1 health. Opposing units in this skirmish have their support values reduced to 0.",
-                    abilities(gain(0, 1))),
+                    abilities(gain(0, 1), grantsDetector(), nullifiesOpposingSupport())),
             techPlayArea("Guardian Aspect", 0, 1,
                     "After purchasing, place in your play area. You may now build Guardian units by paying 1 gas and destroying one friendly Mutalisk on the active planet."),
             techReinforcement("Improved Carapace", 1, 1, UnitIconSet.any(), false, "Gain +1 health.", abilities(gain(0, 1))),
@@ -790,9 +846,11 @@ public final class CatalogFixtures {
             techPlayArea("Parasite", 0, 2,
                     "After purchasing, place in your play area. Your Queen units gain Detector. In addition when you are the defender, your opponent must play his Combat cards faceup in skirmishes containing your Queen unit(s)."),
             techReinforcement("Plague", 1, 2, icons(ZERG_DEFILER), true,
-                    "Detector Ground/Flying Splash Damage This card's splash damage is triggered regardless of whether or not you destroy a unit in this skirmish."),
+                    "Detector Ground/Flying Splash Damage This card's splash damage is triggered regardless of whether or not you destroy a unit in this skirmish.",
+                    abilities(grantsDetector())),
             techReinforcement("Plague", 1, 2, icons(ZERG_DEFILER), true,
-                    "Detector Ground/Flying Splash Damage This card's splash damage is triggered regardless of whether or not you destroy a unit in this skirmish."),
+                    "Detector Ground/Flying Splash Damage This card's splash damage is triggered regardless of whether or not you destroy a unit in this skirmish.",
+                    abilities(grantsDetector())),
             // "or Zerg ground units" resolves (per this catalog's own UnitDef.type data) to every
             // Zerg unit actually typed UnitType.GROUND: Zergling, Hydralisk, Ultralisk, Defiler —
             // Queen and Scourge are both UnitType.FLYING here, so neither belongs in this list.

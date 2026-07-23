@@ -41,7 +41,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import org.pcollections.HashTreePMap;
 import org.pcollections.HashTreePSet;
+import org.pcollections.PMap;
 import org.pcollections.PSet;
 import org.pcollections.PVector;
 import org.pcollections.TreePVector;
@@ -597,6 +599,10 @@ final class BattleDecider {
             return new Decider.DecideOutcome.Refused(new Rejection.SkirmishResolutionPending(
                     frame.pendingEndOfDestroyUnitsChoice().get().skirmishIndex(), RuleId.BTL_BG_130));
         }
+        if (frame.pendingCloakWithdrawal().isPresent()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.SkirmishResolutionPending(
+                    frame.pendingCloakWithdrawal().get().skirmishIndex(), RuleId.BTL_BG_130));
+        }
         if (resolve.skirmishIndex() < 0 || resolve.skirmishIndex() >= frame.skirmishes().size()) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.SkirmishIndexOutOfRange(resolve.skirmishIndex(), RuleId.BTL_BG_130));
@@ -638,15 +644,13 @@ final class BattleDecider {
         Event.SkirmishCardsRevealed revealed = revealEvent(state, catalog, frame, order, skirmishIndex, skirmish);
         events.add(revealed);
 
-        PSet<BattleSide> awaiting = resolveDestruction(state, catalog, frame, skirmish, revealed, events);
+        PSet<BattleSide> awaiting =
+                resolveDestruction(state, catalog, frame, skirmish, revealed, order, skirmishIndex, events);
         if (!awaiting.isEmpty()) {
             events.add(new Event.SkirmishTargetChoiceAwaited(order, skirmishIndex, awaiting));
             return events;
         }
-        Set<UnitId> destroyed = destroyedUnitsSoFar(events);
-        events.addAll(resolveEndOfDestroyUnitsThenFinalize(
-                state, catalog, frame, order, skirmishIndex, skirmish, destroyed, BattleSide.ATTACKER));
-        return events;
+        return continueOrFinalize(state, catalog, frame, order, skirmishIndex, skirmish, events, Optional.empty());
     }
 
     /**
@@ -691,8 +695,9 @@ final class BattleDecider {
         PlayerId pendingController = pendingSide == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
         Set<UnitId> pendingSupport = ownSupportingUnits(state, skirmish, pendingController);
 
-        CombatValueRules.TargetOutcome outcome =
-                CombatValueRules.targetOutcome(catalog, attackingFrontLine, pendingFrontLine, pendingSupport);
+        CombatValueRules.CapabilityOverrides overrides = capabilityOverridesFor(state, catalog, frame, skirmish);
+        CombatValueRules.TargetOutcome outcome = CombatValueRules.targetOutcome(
+                catalog, attackingFrontLine, pendingFrontLine, pendingSupport, overrides);
         if (!(outcome instanceof CombatValueRules.TargetOutcome.ChooseAmongSupportingUnits choice)
                 || !choice.candidates().contains(choose.target())) {
             return new Decider.DecideOutcome.Refused(
@@ -700,13 +705,13 @@ final class BattleDecider {
         }
 
         List<Event> events = new ArrayList<>();
-        events.add(new Event.UnitDestroyed(pendingController, choose.target()));
+        destroyOrCloak(
+                state, catalog, frame, choose.order(), choose.skirmishIndex(), skirmish, pendingSide,
+                choose.target(), events);
         PSet<BattleSide> remaining = pending.awaitingChoice().minus(pendingSide);
         if (remaining.isEmpty()) {
-            Set<UnitId> destroyed = destroyedUnitsSoFar(events);
-            events.addAll(resolveEndOfDestroyUnitsThenFinalize(
-                    state, catalog, frame, frame.order(), choose.skirmishIndex(), skirmish, destroyed,
-                    BattleSide.ATTACKER));
+            events = continueOrFinalize(
+                    state, catalog, frame, frame.order(), choose.skirmishIndex(), skirmish, events, Optional.empty());
             return new Decider.DecideOutcome.Decided(events);
         }
         events.add(new Event.SkirmishTargetChoiceAwaited(choose.order(), choose.skirmishIndex(), remaining));
@@ -721,12 +726,18 @@ final class BattleDecider {
     private static Event.SkirmishCardsRevealed revealEvent(
             GameState state, Catalog catalog, Frame.BattleFrame frame, OrderId order, int skirmishIndex,
             Skirmish skirmish) {
+        PVector<Ability> attackerActive = activeAbilitiesFor(state, catalog, frame, skirmish, BattleSide.ATTACKER);
+        PVector<Ability> defenderActive = activeAbilitiesFor(state, catalog, frame, skirmish, BattleSide.DEFENDER);
+        CombatValueRules.CapabilityOverrides overrides = ValuePipeline.capabilityOverrides(
+                skirmish.attackerUnit(), ownSupportingUnits(state, skirmish, frame.attacker()), attackerActive,
+                skirmish.defenderUnit(), ownSupportingUnits(state, skirmish, frame.defender()), defenderActive);
+
         Event.SkirmishCardsRevealed.SideResult attackerResult = sideResult(
                 state, catalog, frame, skirmish, BattleSide.ATTACKER, frame.attacker(), skirmish.attackerUnit(),
-                skirmish.defenderUnit());
+                skirmish.defenderUnit(), defenderActive, overrides);
         Event.SkirmishCardsRevealed.SideResult defenderResult = sideResult(
                 state, catalog, frame, skirmish, BattleSide.DEFENDER, frame.defender(), skirmish.defenderUnit(),
-                skirmish.attackerUnit());
+                skirmish.attackerUnit(), attackerActive, overrides);
         return new Event.SkirmishCardsRevealed(order, skirmishIndex, attackerResult, defenderResult);
     }
 
@@ -736,11 +747,14 @@ final class BattleDecider {
      * reinforcementEligible} is computed first (M9.2): only an eligible reinforcement's {@code
      * abilities} contribute {@code BTL-BG-160} term (3) — the standard card's own term (2) gate
      * ({@code RuleId.BTL_BG_180}) lives inside {@link ValuePipeline#compute} itself, since it needs
-     * {@code majorUsed}, which isn't known until the pipeline runs.
+     * {@code majorUsed}, which isn't known until the pipeline runs. {@code opposingActiveAbilities}/
+     * {@code overrides} (M9.4) are the opposing side's own already-gated active list and the
+     * skirmish-wide capability overrides {@link #revealEvent} computed once for both sides.
      */
     private static Event.SkirmishCardsRevealed.SideResult sideResult(
             GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish, BattleSide side,
-            PlayerId controller, UnitId frontLine, UnitId opposingFrontLine) {
+            PlayerId controller, UnitId frontLine, UnitId opposingFrontLine, PVector<Ability> opposingActiveAbilities,
+            CombatValueRules.CapabilityOverrides overrides) {
         Skirmish.CardPlacement placement = skirmish.cardsOf(side);
         CardDef.CombatCard.Standard standard =
                 (CardDef.CombatCard.Standard) catalog.cards().get(placement.standard().orElseThrow());
@@ -761,11 +775,55 @@ final class BattleDecider {
                 ConstructionQuery.hasFriendlyBaseInArea(state, controller, frame.planet(), frame.areaIndex());
         CombatValueRules.SideValues values = ValuePipeline.compute(
                 catalog, standard, frontLine, ownSupport, opposingType, standard.abilities(), reinforcementAbilities,
-                ownBaseInBattleArea);
+                opposingActiveAbilities, overrides, ownBaseInBattleArea);
 
         return new Event.SkirmishCardsRevealed.SideResult(
                 placement.standard().orElseThrow(), placement.reinforcement(), reinforcementEligible,
                 values.majorUsed(), values.finalAttack(), values.finalHealth());
+    }
+
+    /**
+     * {@code side}'s own currently-active abilities for {@code skirmish} (M9.4): the standard
+     * card's own {@code RuleId.BTL_BG_180}-gated list, plus the reinforcement's if {@code
+     * CombatValueRules.reinforcementEligible} holds — the same {@link ValuePipeline#activeAbilities}
+     * gate {@link #sideResult} itself feeds into {@link ValuePipeline#compute}, exposed standalone
+     * so callers that need a side's active list without a full value computation (capability
+     * overrides, end-of-Destroy-Units abilities, cloak/detector checks) don't have to derive it from
+     * a {@code SideResult} indirectly.
+     */
+    private static PVector<Ability> activeAbilitiesFor(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish, BattleSide side) {
+        PlayerId controller = side == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        UnitId frontLine = side == BattleSide.ATTACKER ? skirmish.attackerUnit() : skirmish.defenderUnit();
+        Skirmish.CardPlacement placement = skirmish.cardsOf(side);
+        CardDef.CombatCard.Standard standard =
+                (CardDef.CombatCard.Standard) catalog.cards().get(placement.standard().orElseThrow());
+        Set<UnitId> ownSupport = ownSupportingUnits(state, skirmish, controller);
+
+        PVector<Ability> reinforcementAbilities = TreePVector.empty();
+        if (placement.reinforcement().isPresent()) {
+            CardDef.CombatCard.Reinforcement reinforcement =
+                    (CardDef.CombatCard.Reinforcement) catalog.cards().get(placement.reinforcement().get());
+            if (CombatValueRules.reinforcementEligible(reinforcement, frontLine, ownSupport)) {
+                reinforcementAbilities = reinforcement.abilities();
+            }
+        }
+        return ValuePipeline.activeAbilities(standard, frontLine, standard.abilities(), reinforcementAbilities);
+    }
+
+    /**
+     * {@code RuleId.GVF_BG_020} (M9.4): the skirmish-wide capability overrides Lockdown/Dark Swarm
+     * currently impose, recomputed fresh from {@code state}/{@code skirmish} — the same
+     * "recompute, don't persist" treatment {@link #endOfDestroyUnitsAbilities} already gives a
+     * side's active abilities.
+     */
+    private static CombatValueRules.CapabilityOverrides capabilityOverridesFor(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish) {
+        PVector<Ability> attackerActive = activeAbilitiesFor(state, catalog, frame, skirmish, BattleSide.ATTACKER);
+        PVector<Ability> defenderActive = activeAbilitiesFor(state, catalog, frame, skirmish, BattleSide.DEFENDER);
+        return ValuePipeline.capabilityOverrides(
+                skirmish.attackerUnit(), ownSupportingUnits(state, skirmish, frame.attacker()), attackerActive,
+                skirmish.defenderUnit(), ownSupportingUnits(state, skirmish, frame.defender()), defenderActive);
     }
 
     /**
@@ -777,15 +835,18 @@ final class BattleDecider {
      */
     private static PSet<BattleSide> resolveDestruction(
             GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish,
-            Event.SkirmishCardsRevealed revealed, List<Event> events) {
+            Event.SkirmishCardsRevealed revealed, OrderId order, int skirmishIndex, List<Event> events) {
         PSet<BattleSide> awaiting = HashTreePSet.empty();
+        CombatValueRules.CapabilityOverrides overrides = capabilityOverridesFor(state, catalog, frame, skirmish);
 
         if (revealed.attacker().finalAttack() >= revealed.defender().finalHealth()) {
             Set<UnitId> defenderSupport = ownSupportingUnits(state, skirmish, frame.defender());
             CombatValueRules.TargetOutcome outcome = CombatValueRules.targetOutcome(
-                    catalog, skirmish.attackerUnit(), skirmish.defenderUnit(), defenderSupport);
+                    catalog, skirmish.attackerUnit(), skirmish.defenderUnit(), defenderSupport, overrides);
             if (outcome instanceof CombatValueRules.TargetOutcome.DestroyFrontLine) {
-                events.add(new Event.UnitDestroyed(frame.defender(), skirmish.defenderUnit()));
+                destroyOrCloak(
+                        state, catalog, frame, order, skirmishIndex, skirmish, BattleSide.DEFENDER,
+                        skirmish.defenderUnit(), events);
             } else if (outcome instanceof CombatValueRules.TargetOutcome.ChooseAmongSupportingUnits) {
                 awaiting = awaiting.plus(BattleSide.DEFENDER);
             }
@@ -793,14 +854,106 @@ final class BattleDecider {
         if (revealed.defender().finalAttack() >= revealed.attacker().finalHealth()) {
             Set<UnitId> attackerSupport = ownSupportingUnits(state, skirmish, frame.attacker());
             CombatValueRules.TargetOutcome outcome = CombatValueRules.targetOutcome(
-                    catalog, skirmish.defenderUnit(), skirmish.attackerUnit(), attackerSupport);
+                    catalog, skirmish.defenderUnit(), skirmish.attackerUnit(), attackerSupport, overrides);
             if (outcome instanceof CombatValueRules.TargetOutcome.DestroyFrontLine) {
-                events.add(new Event.UnitDestroyed(frame.attacker(), skirmish.attackerUnit()));
+                destroyOrCloak(
+                        state, catalog, frame, order, skirmishIndex, skirmish, BattleSide.ATTACKER,
+                        skirmish.attackerUnit(), events);
             } else if (outcome instanceof CombatValueRules.TargetOutcome.ChooseAmongSupportingUnits) {
                 awaiting = awaiting.plus(BattleSide.ATTACKER);
             }
         }
         return awaiting;
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_020}/{@code RuleId.KEY_BG_030} (M9.4): {@code victim}, controlled by
+     * {@code victimSide}, would be destroyed — appends an ordinary {@link Event.UnitDestroyed}
+     * unless {@code victim} is cloaked and undetected ({@link #isCloakedAndUndetected}) and its
+     * controller has at least one legal withdrawal destination ({@link
+     * #hasFriendlyOrEmptyAreaOtherThan}, the same existence check {@link #hasAnyRetreatDestination}
+     * uses for {@code BTL-BG-300}), in which case it appends {@link Event.CloakWithdrawalAwaited}
+     * instead — his own {@code Command.WithdrawCloakedUnit}/{@code DeclineCloakWithdrawal} decides
+     * what actually happens to it. {@code RuleId.KEY_BG_030}: with no eligible destination anywhere,
+     * cloaking has nothing left to offer, so this destroys {@code victim} after all rather than
+     * opening a decision with no legal answer.
+     */
+    private static void destroyOrCloak(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, OrderId order, int skirmishIndex,
+            Skirmish skirmish, BattleSide victimSide, UnitId victim, List<Event> events) {
+        PlayerId controller = victimSide == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        if (isCloakedAndUndetected(state, catalog, frame, skirmish, victimSide, victim)
+                && hasFriendlyOrEmptyAreaOtherThan(state, catalog, controller, frame.planet(), frame.areaIndex())) {
+            events.add(new Event.CloakWithdrawalAwaited(order, skirmishIndex, victimSide, victim));
+            return;
+        }
+        events.add(new Event.UnitDestroyed(controller, victim));
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_020}/{@code RuleId.KEY_BG_040} (M9.4): whether {@code victim} currently
+     * has cloaking active (one of {@code victimSide}'s own active {@code Ability.GrantsCloaking}
+     * abilities names a matching unit type) and is not detected (the opposing side has no active
+     * {@code Ability.GrantsDetector} — one such ability anywhere on that side cancels every one of
+     * {@code victimSide}'s own cloaked units in this skirmish, per {@code KEY-BG-040}'s own "one
+     * front-line or supporting unit with detector suffices").
+     */
+    private static boolean isCloakedAndUndetected(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish, BattleSide victimSide,
+            UnitId victim) {
+        PVector<Ability> own = activeAbilitiesFor(state, catalog, frame, skirmish, victimSide);
+        boolean cloaked = false;
+        for (Ability ability : HookRegistry.at(HookPoint.GRANT_KEYWORD, own)) {
+            if (ability instanceof Ability.GrantsCloaking grants && grants.targets().matches(victim.type())) {
+                cloaked = true;
+                break;
+            }
+        }
+        if (!cloaked) {
+            return false;
+        }
+        BattleSide opposingSide = victimSide == BattleSide.ATTACKER ? BattleSide.DEFENDER : BattleSide.ATTACKER;
+        PVector<Ability> opposing = activeAbilitiesFor(state, catalog, frame, skirmish, opposingSide);
+        for (Ability ability : HookRegistry.at(HookPoint.GRANT_KEYWORD, opposing)) {
+            if (ability instanceof Ability.GrantsDetector) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_210} (M9.3/M9.4): once a skirmish's own destruction/target-choice/cloak-
+     * withdrawal decisions are all settled, continues into {@link
+     * #resolveEndOfDestroyUnitsThenFinalize}; otherwise returns {@code events} unchanged, still
+     * waiting. "Settled" means: no {@link Event.CloakWithdrawalAwaited} was just appended to {@code
+     * events} this call, and {@code frame}'s own (pre-this-call) {@code pendingCloakWithdrawal} —
+     * minus {@code justResolvedCloakSide}, if this call is itself resolving one side's decision —
+     * is empty. Shared by {@link #continueSkirmishResolution}'s own tail, {@link
+     * #decideChooseSkirmishTarget}'s own {@code remaining.isEmpty()} tail, and {@code
+     * Command.WithdrawCloakedUnit}/{@code DeclineCloakWithdrawal}'s own tail — the one seam where
+     * every path that can possibly finish a skirmish's Step 7 resolution converges.
+     */
+    private static List<Event> continueOrFinalize(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, OrderId order, int skirmishIndex,
+            Skirmish skirmish, List<Event> events, Optional<BattleSide> justResolvedCloakSide) {
+        for (Event event : events) {
+            if (event instanceof Event.CloakWithdrawalAwaited) {
+                return events;
+            }
+        }
+        PMap<BattleSide, UnitId> stillPendingCloak = frame.pendingCloakWithdrawal()
+                .map(Frame.PendingCloakWithdrawal::awaitingWithdrawal).orElse(HashTreePMap.empty());
+        if (justResolvedCloakSide.isPresent()) {
+            stillPendingCloak = stillPendingCloak.minus(justResolvedCloakSide.get());
+        }
+        if (!stillPendingCloak.isEmpty()) {
+            return events;
+        }
+        Set<UnitId> destroyed = destroyedUnitsSoFar(events);
+        events.addAll(resolveEndOfDestroyUnitsThenFinalize(
+                state, catalog, frame, order, skirmishIndex, skirmish, destroyed, BattleSide.ATTACKER));
+        return events;
     }
 
     /** {@code controller}'s own units among {@code skirmish.supportingUnits()} — both sides share the one unsplit set. */
@@ -1062,29 +1215,14 @@ final class BattleDecider {
 
     /**
      * {@code side}'s own {@code HookPoint#END_OF_DESTROY_UNITS} abilities, recomputed fresh from
-     * {@code state} (mirrors {@code decideChooseSkirmishTarget}'s own "pure given nothing else
-     * touches a skirmish's cards or supporting units" recomputation, rather than threading {@code
-     * Event.SkirmishCardsRevealed} across a possible {@code Command.ChooseEndOfDestroyUnitsCasualty}
-     * pause boundary).
+     * {@code state} via {@link #activeAbilitiesFor} (mirrors {@code decideChooseSkirmishTarget}'s
+     * own "pure given nothing else touches a skirmish's cards or supporting units" recomputation,
+     * rather than threading {@code Event.SkirmishCardsRevealed} across a possible {@code
+     * Command.ChooseEndOfDestroyUnitsCasualty} pause boundary).
      */
     private static PVector<Ability> endOfDestroyUnitsAbilities(
             GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish, BattleSide side) {
-        PlayerId controller = side == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
-        UnitId frontLine = side == BattleSide.ATTACKER ? skirmish.attackerUnit() : skirmish.defenderUnit();
-        UnitId opposingFrontLine = side == BattleSide.ATTACKER ? skirmish.defenderUnit() : skirmish.attackerUnit();
-        Event.SkirmishCardsRevealed.SideResult result =
-                sideResult(state, catalog, frame, skirmish, side, controller, frontLine, opposingFrontLine);
-
-        CardDef.CombatCard.Standard standard = (CardDef.CombatCard.Standard) catalog.cards().get(result.standard());
-        PVector<Ability> reinforcementAbilities = TreePVector.empty();
-        if (result.reinforcementEligible()) {
-            CardDef.CombatCard.Reinforcement reinforcement =
-                    (CardDef.CombatCard.Reinforcement) catalog.cards().get(result.reinforcement().orElseThrow());
-            reinforcementAbilities = reinforcement.abilities();
-        }
-        PVector<Ability> active =
-                ValuePipeline.activeAbilities(standard, frontLine, standard.abilities(), reinforcementAbilities);
-        return HookRegistry.at(HookPoint.END_OF_DESTROY_UNITS, active);
+        return HookRegistry.at(HookPoint.END_OF_DESTROY_UNITS, activeAbilitiesFor(state, catalog, frame, skirmish, side));
     }
 
     /**
@@ -1409,6 +1547,115 @@ final class BattleDecider {
             }
         }
         return new Decider.DecideOutcome.Decided(concludeBattle(state, frame, events));
+    }
+
+    /** Rule evaluation's result for a {@code Command.WithdrawCloakedUnit}/{@code DeclineCloakWithdrawal}: the frame, acting side, and the pending unit, or why it's refused. */
+    private sealed interface CloakWithdrawalCheck {
+        record Ok(Frame.BattleFrame frame, BattleSide side, UnitId unit) implements CloakWithdrawalCheck {
+        }
+
+        record Refused(Rejection rejection) implements CloakWithdrawalCheck {
+        }
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_020} (M9.4): the shared legality {@code Command.WithdrawCloakedUnit}/
+     * {@code DeclineCloakWithdrawal} both need: an open {@code Frame.BattleFrame} for exactly {@code
+     * order}, {@code player} is one of its two combatants, and {@code
+     * frame.pendingCloakWithdrawal()} names {@code skirmishIndex} and {@code player}'s own side
+     * among its own {@code awaitingWithdrawal}.
+     */
+    private static CloakWithdrawalCheck currentCloakWithdrawal(
+            GameState state, OrderId order, PlayerId player, int skirmishIndex, RuleId rule) {
+        BattleFrameCheck check = currentBattleFrame(state, order);
+        if (check instanceof BattleFrameCheck.Refused refused) {
+            return new CloakWithdrawalCheck.Refused(refused.rejection());
+        }
+        Frame.BattleFrame frame = ((BattleFrameCheck.Ok) check).frame();
+        Optional<BattleSide> side = sideOf(frame, player);
+        if (side.isEmpty()) {
+            return new CloakWithdrawalCheck.Refused(new Rejection.NotABattleParticipant(player, rule));
+        }
+        if (frame.pendingCloakWithdrawal().isEmpty()
+                || frame.pendingCloakWithdrawal().get().skirmishIndex() != skirmishIndex
+                || !frame.pendingCloakWithdrawal().get().awaitingWithdrawal().containsKey(side.get())) {
+            return new CloakWithdrawalCheck.Refused(new Rejection.NoCloakWithdrawalPending(rule));
+        }
+        UnitId unit = frame.pendingCloakWithdrawal().get().awaitingWithdrawal().get(side.get());
+        return new CloakWithdrawalCheck.Ok(frame, side.get(), unit);
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_020} (M9.4): {@code withdraw.player()} — named by the open {@code
+     * Frame.BattleFrame.pendingCloakWithdrawal}'s own {@code awaitingWithdrawal} for his side —
+     * moves his own pending unit to {@code withdraw.destAreaIndex()} of the active planet, which
+     * must be a different, friendly-or-empty area within its own printed unit limit ({@code
+     * RuleId.KEY_BG_030}, mirroring {@code Command.Retreat}'s own destination legality). Once every
+     * side named in {@code awaitingWithdrawal} has resolved, this skirmish's resolution continues
+     * ({@link #continueOrFinalize}).
+     */
+    static Decider.DecideOutcome decideWithdrawCloakedUnit(
+            GameState state, Catalog catalog, Command.WithdrawCloakedUnit withdraw) {
+        CloakWithdrawalCheck check =
+                currentCloakWithdrawal(state, withdraw.order(), withdraw.player(), withdraw.skirmishIndex(), RuleId.KEY_BG_020);
+        if (check instanceof CloakWithdrawalCheck.Refused refused) {
+            return new Decider.DecideOutcome.Refused(refused.rejection());
+        }
+        CloakWithdrawalCheck.Ok ok = (CloakWithdrawalCheck.Ok) check;
+        Frame.BattleFrame frame = ok.frame();
+
+        PlanetDef planetDef = catalog.planets().get(new PlanetDefId(frame.planet().name()));
+        if (withdraw.destAreaIndex() < 0 || withdraw.destAreaIndex() >= planetDef.areaCount()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.AreaIndexOutOfRange(frame.planet(), withdraw.destAreaIndex(), RuleId.KEY_BG_020));
+        }
+        if (withdraw.destAreaIndex() == frame.areaIndex()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.RetreatDestinationSameArea(RuleId.KEY_BG_020));
+        }
+        if (!ConstructionQuery.isFriendlyOrEmptyArea(state, withdraw.player(), frame.planet(), withdraw.destAreaIndex())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.AreaOccupiedByEnemy(frame.planet(), withdraw.destAreaIndex(), RuleId.KEY_BG_020));
+        }
+        int limit = planetDef.unitLimitPerArea().get(withdraw.destAreaIndex());
+        int occupied = ConstructionQuery.unitCountInArea(state, frame.planet(), withdraw.destAreaIndex());
+        if (occupied + 1 > limit) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.AreaUnitLimitExceeded(frame.planet(), withdraw.destAreaIndex(), limit, RuleId.KEY_BG_030));
+        }
+
+        List<Event> events = new ArrayList<>();
+        events.add(new Event.UnitMoved(ok.unit(), frame.planet(), withdraw.destAreaIndex()));
+        events.add(new Event.CloakWithdrawalResolved(withdraw.order(), withdraw.skirmishIndex(), ok.side()));
+        Skirmish skirmish = frame.skirmishes().get(withdraw.skirmishIndex());
+        events = continueOrFinalize(
+                state, catalog, frame, withdraw.order(), withdraw.skirmishIndex(), skirmish, events,
+                Optional.of(ok.side()));
+        return new Decider.DecideOutcome.Decided(events);
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_020} (M9.4): {@code decline.player()} — named by the open {@code
+     * Frame.BattleFrame.pendingCloakWithdrawal}'s own {@code awaitingWithdrawal} for his side —
+     * declines to withdraw his own pending unit; it simply is never destroyed. Mirrors {@link
+     * #decideWithdrawCloakedUnit}'s own tail exactly, minus the move.
+     */
+    static Decider.DecideOutcome decideDeclineCloakWithdrawal(
+            GameState state, Catalog catalog, Command.DeclineCloakWithdrawal decline) {
+        CloakWithdrawalCheck check =
+                currentCloakWithdrawal(state, decline.order(), decline.player(), decline.skirmishIndex(), RuleId.KEY_BG_020);
+        if (check instanceof CloakWithdrawalCheck.Refused refused) {
+            return new Decider.DecideOutcome.Refused(refused.rejection());
+        }
+        CloakWithdrawalCheck.Ok ok = (CloakWithdrawalCheck.Ok) check;
+        Frame.BattleFrame frame = ok.frame();
+
+        List<Event> events = new ArrayList<>();
+        events.add(new Event.CloakWithdrawalResolved(decline.order(), decline.skirmishIndex(), ok.side()));
+        Skirmish skirmish = frame.skirmishes().get(decline.skirmishIndex());
+        events = continueOrFinalize(
+                state, catalog, frame, decline.order(), decline.skirmishIndex(), skirmish, events,
+                Optional.of(ok.side()));
+        return new Decider.DecideOutcome.Decided(events);
     }
 
     /**

@@ -620,4 +620,28 @@ public sealed interface Command {
     record ChooseEndOfDestroyUnitsCasualty(PlayerId player, OrderId order, int skirmishIndex, UnitId target)
             implements Command {
     }
+
+    /**
+     * {@code RuleId.KEY_BG_020} (M9.4, Cloaking): {@code player} — named by the open {@code
+     * Frame.BattleFrame.pendingCloakWithdrawal}'s own {@code awaitingWithdrawal} for his side —
+     * withdraws his own cloaked-and-undetected unit from the battle, moving it to {@code
+     * destAreaIndex} of the active planet. The destination must be friendly-or-empty and other than
+     * the contested area itself ({@code engine.query.ConstructionQuery.isFriendlyOrEmptyArea}), and
+     * stay within its own printed unit limit. Once every side named in {@code awaitingWithdrawal}
+     * has resolved (this or {@code Command.DeclineCloakWithdrawal}), this skirmish's resolution
+     * continues.
+     */
+    record WithdrawCloakedUnit(PlayerId player, OrderId order, int skirmishIndex, int destAreaIndex)
+            implements Command {
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_020} (M9.4, Cloaking): {@code player} — named by the open {@code
+     * Frame.BattleFrame.pendingCloakWithdrawal}'s own {@code awaitingWithdrawal} for his side —
+     * declines to withdraw his own cloaked-and-undetected unit; it simply is not destroyed and
+     * remains in the contested area for the rest of the battle. Mirrors {@code Command.
+     * WithdrawCloakedUnit}'s own resolution-continuation shape.
+     */
+    record DeclineCloakWithdrawal(PlayerId player, OrderId order, int skirmishIndex) implements Command {
+    }
 }

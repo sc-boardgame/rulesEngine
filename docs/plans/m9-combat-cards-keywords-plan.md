@@ -588,6 +588,65 @@ from 667); rule coverage is 189 implemented/tested (up from 185 — `KEY-BG-050`
 **Exit:** targeting and support respond correctly to mid-skirmish capability changes; cloaked units
 withdraw or die per `KEY-BG-030`.
 
+**As implemented.** Six new `Ability` variants: `GrantsCloaking(UnitIconSet targets)`/
+`GrantsDetector()` (both `HookPoint.GRANT_KEYWORD`), `StripsOpposingCapability(UnitIconSet targets,
+boolean ground, boolean air)`/`StripsGroundCapabilityExcept(UnitIconSet exempt)` (both
+`HookPoint.MODIFY_CAPABILITIES` — two variants rather than one shared shape, since Lockdown's
+inclusion-listed "opposing side only" and Dark Swarm's exemption-listed "both sides" are genuinely
+different targeting shapes, not one ability with two parameterizations), `NullifiesOpposingSupport()`
+(`HookPoint.MODIFY_SUPPORT`), and `SetsBothAttackToZero()` (`HookPoint.COMPUTE_VALUES`, alongside
+`Gain`).
+
+Cloaking/Detector are boolean traits, not numeric bonuses, so they never enter `ValuePipeline.compute`
+at all — `BattleDecider.isCloakedAndUndetected` reads a side's `GRANT_KEYWORD`-classified active
+abilities directly at the one moment they matter: immediately before a would-be destruction. The
+capability/support/override stages, by contrast, needed a real design change `ValuePipeline` didn't
+yet support: Lockdown/Ensnare/Stasis Field are all *cross-side* effects (the card that strips/nullifies/
+zeroes lives on one side but affects the other's own computation), so `ValuePipeline.compute` gained
+two new parameters — `opposingActiveAbilities` and a new `CombatValueRules.CapabilityOverrides`
+record (`PSet<UnitId> groundStripped`/`airStripped`) — neither of which M9.1's original four-stage
+signature could express. `BattleDecider.revealEvent` computes both sides' active-ability lists once
+and a single skirmish-wide `CapabilityOverrides` once (via the new public `ValuePipeline.
+capabilityOverrides`), then supplies each side's own `SideResult` call with the *other* side's list —
+mirroring `activeAbilitiesFor`, a new shared helper that replaced `endOfDestroyUnitsAbilities`'s own
+duplicate reconstruction of a side's active list wholesale. `CombatValueRules.targetOutcome`/
+`canTarget` each gained an overrides-aware overload (the un-overridden ones stay byte-for-byte
+identical, still exactly what `CombatValueRulesTest` exercises) so front-line targeting (`GVF-BG-030`/
+`040`/`050`) honors a stripped capability exactly the same way `ValuePipeline`'s own support-total
+stage does.
+
+Cloaking's own withdraw-or-die decision is a genuine new player choice, not a silent substitution:
+`Frame.BattleFrame.pendingCloakWithdrawal` (a new `Optional<PendingCloakWithdrawal>`, the record's
+13th field) names, per `BattleSide`, exactly which unit is up for a decision — a `PMap<BattleSide,
+UnitId>` rather than a single pair, since both sides' own front lines can simultaneously destroy each
+other while both cloaked, a real reachable case given the shipped card data. `BattleDecider.
+destroyOrCloak` is the one seam every would-be destruction in Step 7 now passes through (`
+resolveDestruction`'s two branches, `decideChooseSkirmishTarget`'s own GVF-BG-040 resolution) —
+cloaked-and-undetected diverts into `Event.CloakWithdrawalAwaited` if a legal friendly-or-empty
+destination exists anywhere on the active planet (`hasFriendlyOrEmptyAreaOtherThan`, reused verbatim
+from `hasAnyRetreatDestination`'s own `BTL-BG-300` existence check), or falls through to an ordinary
+`Event.UnitDestroyed` otherwise — `KEY-BG-030`'s own "no eligible area, destroyed instead" as an
+automatic consequence, not a punishment for a failed attempt. Two new commands, `Command.
+WithdrawCloakedUnit`/`DeclineCloakWithdrawal`, resolve a pending decision (destination legality
+mirrors `Command.Retreat`'s own, minus its cross-planet/transport branch — `KEY-BG-020` never leaves
+the active planet); a new shared continuation, `BattleDecider.continueOrFinalize`, is the one seam
+every path that might finish a skirmish's Step 7 resolution converges through — it replaces the three
+former direct calls to `resolveEndOfDestroyUnitsThenFinalize`, checking both "did this call just open
+a new cloak pause" and "does `frame`'s own pre-existing `pendingCloakWithdrawal` still name an
+unresolved side" before proceeding.
+
+A standalone fix landed alongside M9.4, not deferred: `PlayerView.withoutHiddenBattleCards` had
+reconstructed the redacted `Frame.BattleFrame` via the short constructor that defaults every pending
+field newer than `pendingResolution` to empty since M8.6 introduced `pendingRetreat` — invisible while
+those fields stayed empty in every M8.6–M9.3 fixture exercised so far, but a real per-player-visibility
+bug the instant one holds real state during a battle a player is actually viewing (a retreat, a Cancel
+replacement, an end-of-Destroy-Units choice, or now a cloak withdrawal, silently vanishing from that
+player's own view). Now reconstructed with every pending field preserved; a new `PlayerViewTest` proves
+it directly rather than leaving it to be caught by accident.
+
+`./gradlew verify` is clean (725 tests, up from 693); rule coverage is 193 implemented/tested (up from
+189) — `KEY-BG-020`/`030`/`040`/`230` all get their first real citations.
+
 ### M9.5 — Start-of-battle abilities, play-area technologies, and card return
 
 **Goal:** `BTL-BG-030`'s step 2 — no longer auto-skipped — plus the two card-lifecycle keywords.

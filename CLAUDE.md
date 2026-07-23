@@ -44,7 +44,7 @@ doc for everything else. If a standalone fix happened between milestones, fold i
 milestone's own bullet (or the next one's) in one sentence — its full account goes in the plan
 doc's own "Standalone fixes" section, not inline here.
 
-**M0–M5 done. M6.1–M6.10 done. M7.1–M7.3 done. M8.1–M8.7 done (M8 complete). M9.1–M9.3 done.**
+**M0–M5 done. M6.1–M6.10 done. M7.1–M7.3 done. M8.1–M8.7 done (M8 complete). M9.1–M9.4 done.**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
@@ -304,6 +304,24 @@ doc's own "Standalone fixes" section, not inline here.
   not a guess. `./gradlew verify` is clean (693 tests, up from 667); rule coverage is 189
   implemented/tested (up from 185). Full detail: `docs/plans/m9-combat-cards-keywords-plan.md`'s
   M9.3 "As implemented" note.
+- **M9.4** — Cloaking, Detector, and the capability/support/override modifiers, closing out the
+  four `ValuePipeline` stages M9.1 left as identities: six new `Ability` variants
+  (`GrantsCloaking`/`GrantsDetector`, `StripsOpposingCapability`/`StripsGroundCapabilityExcept`,
+  `NullifiesOpposingSupport`, `SetsBothAttackToZero`). Lockdown/Ensnare/Stasis Field are all
+  cross-side effects, so `ValuePipeline.compute` gained an `opposingActiveAbilities` parameter and a
+  new `CombatValueRules.CapabilityOverrides` record; `targetOutcome`/`canTarget` each gained an
+  overrides-aware overload so front-line targeting honors a stripped capability the same way the
+  support-total stage does. Cloaking's own withdraw-or-die choice is a genuine new player decision:
+  `Frame.BattleFrame.pendingCloakWithdrawal` (a `PMap<BattleSide, UnitId>`, since both front lines
+  can destroy each other while both cloaked) and two new commands, `Command.WithdrawCloakedUnit`/
+  `DeclineCloakWithdrawal`, resolved through a new shared continuation, `BattleDecider.
+  continueOrFinalize`, replacing the three former direct calls into the Step-7 finalize tail. A
+  standalone fix landed alongside it: `PlayerView.withoutHiddenBattleCards` had silently dropped
+  every pending battle cursor newer than `pendingResolution` from a player's own view since M8.6 —
+  harmless while they stayed empty in every fixture exercised so far, a real visibility bug the
+  instant one holds real state. `./gradlew verify` is clean (725 tests, up from 693); rule coverage
+  is 193 implemented/tested (up from 189). Full detail: `docs/plans/m9-combat-cards-keywords-plan.md`'s
+  M9.4 "As implemented" note.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

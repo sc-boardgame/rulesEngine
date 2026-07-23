@@ -13,6 +13,7 @@
     { "name": "ConfirmCardPlacement", "fields": ["player", "order"] },
     { "name": "ConfirmSupport", "fields": ["player", "order"] },
     { "name": "DeclineBasePlacement", "fields": ["player"] },
+    { "name": "DeclineCloakWithdrawal", "fields": ["player", "order", "skirmishIndex"] },
     { "name": "DeclineEventCards", "fields": ["player"] },
     { "name": "DestroyBase", "fields": ["player", "base"] },
     { "name": "DestroyTransport", "fields": ["player", "transport"] },
@@ -41,7 +42,8 @@
     { "name": "TransportUnit", "fields": ["player", "order", "unit", "route", "destAreaIndex"] },
     { "name": "UnassignSupport", "fields": ["player", "order", "supportingUnit"] },
     { "name": "UnpairSkirmish", "fields": ["player", "order", "skirmishIndex"] },
-    { "name": "UnplaceCombatCard", "fields": ["player", "order", "skirmishIndex", "slot"] }
+    { "name": "UnplaceCombatCard", "fields": ["player", "order", "skirmishIndex", "slot"] },
+    { "name": "WithdrawCloakedUnit", "fields": ["player", "order", "skirmishIndex", "destAreaIndex"] }
   ],
   "redactedEvents": [
     { "name": "BaseBuilt", "fields": ["owner", "base", "planet", "areaIndex", "payments"] },
@@ -59,6 +61,8 @@
     { "name": "BuildingStarted", "fields": ["owner", "planet", "step"] },
     { "name": "CancelReplacementAwaited", "fields": ["skirmishIndex", "awaiting"] },
     { "name": "CancelReplacementFulfilled", "fields": ["skirmishIndex", "side"] },
+    { "name": "CloakWithdrawalAwaited", "fields": ["skirmishIndex", "side", "unit"] },
+    { "name": "CloakWithdrawalResolved", "fields": ["skirmishIndex", "side"] },
     { "name": "CombatCardCanceled", "fields": ["skirmishIndex", "side", "slot", "card"] },
     { "name": "CombatCardPlacedFromDeck", "fields": ["player", "side", "skirmishIndex", "standardCard", "combatCardDrawPileSize", "discardPile"] },
     { "name": "CombatCardUnplaced", "fields": ["player", "side", "skirmishIndex", "slot", "card"] },
@@ -152,6 +156,7 @@
     { "name": "NoBattleInProgress", "fields": ["order", "rule"] },
     { "name": "NoBuildInProgress", "fields": ["order", "rule"] },
     { "name": "NoCancelReplacementPending", "fields": ["rule"] },
+    { "name": "NoCloakWithdrawalPending", "fields": ["rule"] },
     { "name": "NoDiscardOwed", "fields": ["rule"] },
     { "name": "NoEndOfDestroyUnitsChoicePending", "fields": ["rule"] },
     { "name": "NoEventCardTurnPending", "fields": ["rule"] },

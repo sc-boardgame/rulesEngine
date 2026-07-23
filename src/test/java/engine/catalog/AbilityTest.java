@@ -112,6 +112,91 @@ class AbilityTest {
         assertEquals(original, restored);
     }
 
+    @Test
+    void grantsCloakingCarriesItsTargets() {
+        Ability.GrantsCloaking grantsCloaking = new Ability.GrantsCloaking(UnitIconSet.of(CatalogFixtures.TERRAN_WRAITH));
+
+        assertEquals(UnitIconSet.of(CatalogFixtures.TERRAN_WRAITH), grantsCloaking.targets());
+    }
+
+    @Test
+    void grantsCloakingRoundTripsThroughSerialization() throws IOException, ClassNotFoundException {
+        Ability original = new Ability.GrantsCloaking(UnitIconSet.of(CatalogFixtures.ZERG_HYDRALISK));
+
+        Ability restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+    }
+
+    @Test
+    void grantsDetectorRoundTripsThroughSerialization() throws IOException, ClassNotFoundException {
+        Ability original = new Ability.GrantsDetector();
+
+        Ability restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+    }
+
+    @Test
+    void stripsOpposingCapabilityCarriesItsTargetsAndFlags() {
+        Ability.StripsOpposingCapability strips =
+                new Ability.StripsOpposingCapability(UnitIconSet.of(CatalogFixtures.PROTOSS_DRAGOON), true, false);
+
+        assertEquals(UnitIconSet.of(CatalogFixtures.PROTOSS_DRAGOON), strips.targets());
+        assertTrue(strips.ground());
+        assertEquals(false, strips.air());
+    }
+
+    @Test
+    void stripsOpposingCapabilityRoundTripsThroughSerialization() throws IOException, ClassNotFoundException {
+        Ability original = new Ability.StripsOpposingCapability(UnitIconSet.of(CatalogFixtures.TERRAN_WRAITH), true, true);
+
+        Ability restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+    }
+
+    @Test
+    void stripsGroundCapabilityExceptCarriesItsExemptSet() {
+        Ability.StripsGroundCapabilityExcept strips =
+                new Ability.StripsGroundCapabilityExcept(UnitIconSet.of(CatalogFixtures.PROTOSS_ZEALOT));
+
+        assertEquals(UnitIconSet.of(CatalogFixtures.PROTOSS_ZEALOT), strips.exempt());
+    }
+
+    @Test
+    void stripsGroundCapabilityExceptRoundTripsThroughSerialization() throws IOException, ClassNotFoundException {
+        Ability original = new Ability.StripsGroundCapabilityExcept(UnitIconSet.of(CatalogFixtures.TERRAN_FIREBAT));
+
+        Ability restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+    }
+
+    @Test
+    void nullifiesOpposingSupportRoundTripsThroughSerialization() throws IOException, ClassNotFoundException {
+        Ability original = new Ability.NullifiesOpposingSupport();
+
+        Ability restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+    }
+
+    @Test
+    void setsBothAttackToZeroRoundTripsThroughSerialization() throws IOException, ClassNotFoundException {
+        Ability original = new Ability.SetsBothAttackToZero();
+
+        Ability restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+    }
+
     private static Ability roundTrip(Ability original) throws IOException, ClassNotFoundException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {

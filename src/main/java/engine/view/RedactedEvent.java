@@ -509,4 +509,12 @@ public sealed interface RedactedEvent {
     /** {@code BTL-BG-210} (M9.3): whose end-of-Destroy-Units-step ability triggered a forced casualty is public. */
     record EndOfDestroyUnitsCasualtyAwaited(int skirmishIndex, BattleSide abilityOwner) implements RedactedEvent {
     }
+
+    /** {@code KEY-BG-020} (M9.4): which unit is up for a Cloaking withdrawal decision is public — its identity was already revealed at {@code BTL-BG-150}. */
+    record CloakWithdrawalAwaited(int skirmishIndex, BattleSide side, UnitId unit) implements RedactedEvent {
+    }
+
+    /** {@code KEY-BG-020} (M9.4): a side's own withdraw-or-stay decision resolving is public. */
+    record CloakWithdrawalResolved(int skirmishIndex, BattleSide side) implements RedactedEvent {
+    }
 }

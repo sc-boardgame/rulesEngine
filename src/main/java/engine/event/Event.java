@@ -1218,4 +1218,27 @@ public sealed interface Event {
     record EndOfDestroyUnitsCasualtyAwaited(OrderId order, int skirmishIndex, BattleSide abilityOwner)
             implements Event {
     }
+
+    /**
+     * {@code RuleId.KEY_BG_020} (M9.4, Cloaking): the open {@code Frame.BattleFrame}'s skirmish at
+     * {@code skirmishIndex} would have destroyed {@code side}'s own {@code unit}, but {@code unit}
+     * is cloaked and undetected — {@code side}'s controller now owes {@code Command.
+     * WithdrawCloakedUnit}/{@code DeclineCloakWithdrawal} before this skirmish's resolution can
+     * continue. Mirrors {@link SkirmishTargetChoiceAwaited}'s own shape, for a later, independent
+     * pause than {@code GVF-BG-040}'s.
+     */
+    record CloakWithdrawalAwaited(OrderId order, int skirmishIndex, BattleSide side, UnitId unit) implements Event {
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_020} (M9.4, Cloaking): {@code side}'s own withdraw-or-stay decision for
+     * the skirmish at {@code skirmishIndex} is resolved — {@code decide} already emitted {@code
+     * Event.UnitMoved} alongside this one if he chose to withdraw; a bare {@code
+     * CloakWithdrawalResolved} with no accompanying move means he declined. {@code Applier} only
+     * ever narrows {@code pendingCloakWithdrawal.awaitingWithdrawal} by {@code side}, clearing the
+     * cursor back to empty once nobody is left owing a decision — mirrors {@link
+     * CancelReplacementFulfilled}'s own shape exactly.
+     */
+    record CloakWithdrawalResolved(OrderId order, int skirmishIndex, BattleSide side) implements Event {
+    }
 }

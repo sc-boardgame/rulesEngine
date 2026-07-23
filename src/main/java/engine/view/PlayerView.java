@@ -279,7 +279,8 @@ public record PlayerView(
         Frame.BattleFrame redactedFrame = new Frame.BattleFrame(
                 battleFrame.step(), battleFrame.awaiting(), battleFrame.order(), battleFrame.planet(),
                 battleFrame.areaIndex(), battleFrame.attacker(), battleFrame.defender(), redacted,
-                battleFrame.pendingResolution());
+                battleFrame.pendingResolution(), battleFrame.pendingRetreat(), battleFrame.pendingCancelReplacement(),
+                battleFrame.pendingEndOfDestroyUnitsChoice(), battleFrame.pendingCloakWithdrawal());
         PVector<Frame> newStack = stack.with(0, redactedFrame);
         Flow flow = state.flow();
         return new GameState(

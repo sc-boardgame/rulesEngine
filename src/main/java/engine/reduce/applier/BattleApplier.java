@@ -10,10 +10,13 @@ import engine.state.GameState;
 import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.Skirmish;
+import engine.state.UnitId;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.UnaryOperator;
+import org.pcollections.HashTreePMap;
+import org.pcollections.PMap;
 import org.pcollections.PSet;
 import org.pcollections.PVector;
 
@@ -336,7 +339,7 @@ final class BattleApplier {
                     frame.step(), frame.awaiting(), frame.order(), frame.planet(), frame.areaIndex(),
                     frame.attacker(), frame.defender(), frame.skirmishes().with(skirmishIndex, updatedSkirmish),
                     frame.pendingResolution(), frame.pendingRetreat(), frame.pendingCancelReplacement(),
-                    frame.pendingEndOfDestroyUnitsChoice());
+                    frame.pendingEndOfDestroyUnitsChoice(), frame.pendingCloakWithdrawal());
         });
     }
 
@@ -373,7 +376,7 @@ final class BattleApplier {
                 frame.step(), frame.awaiting(), frame.order(), frame.planet(), frame.areaIndex(), frame.attacker(),
                 frame.defender(), frame.skirmishes(), frame.pendingResolution(), frame.pendingRetreat(),
                 Optional.of(new Frame.PendingCancelReplacement(event.skirmishIndex(), event.awaiting())),
-                frame.pendingEndOfDestroyUnitsChoice()));
+                frame.pendingEndOfDestroyUnitsChoice(), frame.pendingCloakWithdrawal()));
     }
 
     /**
@@ -392,7 +395,7 @@ final class BattleApplier {
             return new Frame.BattleFrame(
                     frame.step(), frame.awaiting(), frame.order(), frame.planet(), frame.areaIndex(), frame.attacker(),
                     frame.defender(), frame.skirmishes(), frame.pendingResolution(), frame.pendingRetreat(), next,
-                    frame.pendingEndOfDestroyUnitsChoice());
+                    frame.pendingEndOfDestroyUnitsChoice(), frame.pendingCloakWithdrawal());
         });
     }
 
@@ -410,7 +413,50 @@ final class BattleApplier {
                 frame.step(), frame.awaiting(), frame.order(), frame.planet(), frame.areaIndex(), frame.attacker(),
                 frame.defender(), frame.skirmishes(), frame.pendingResolution(), frame.pendingRetreat(),
                 frame.pendingCancelReplacement(),
-                Optional.of(new Frame.PendingEndOfDestroyUnitsChoice(event.skirmishIndex(), event.abilityOwner()))));
+                Optional.of(new Frame.PendingEndOfDestroyUnitsChoice(event.skirmishIndex(), event.abilityOwner())),
+                frame.pendingCloakWithdrawal()));
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_020} (M9.4): merges {@code (event.side(), event.unit())} into the open
+     * {@code Frame.BattleFrame.pendingCloakWithdrawal}'s own {@code awaitingWithdrawal} — creating
+     * the cursor if this is the skirmish's first cloak-withdrawal pause, or adding a second entry
+     * if the other side already owes one (both sides' own front lines destroying each other,
+     * each cloaked). {@code decide} already confirmed {@code event.unit()} is cloaked and
+     * undetected with at least one legal destination.
+     */
+    static GameState applyCloakWithdrawalAwaited(GameState state, Event.CloakWithdrawalAwaited event) {
+        return replaceBattleFrame(state, frame -> {
+            PMap<BattleSide, UnitId> current = frame.pendingCloakWithdrawal()
+                    .map(Frame.PendingCloakWithdrawal::awaitingWithdrawal).orElse(HashTreePMap.empty());
+            PMap<BattleSide, UnitId> updated = current.plus(event.side(), event.unit());
+            return new Frame.BattleFrame(
+                    frame.step(), frame.awaiting(), frame.order(), frame.planet(), frame.areaIndex(), frame.attacker(),
+                    frame.defender(), frame.skirmishes(), frame.pendingResolution(), frame.pendingRetreat(),
+                    frame.pendingCancelReplacement(), frame.pendingEndOfDestroyUnitsChoice(),
+                    Optional.of(new Frame.PendingCloakWithdrawal(event.skirmishIndex(), updated)));
+        });
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_020} (M9.4): narrows the open {@code
+     * Frame.BattleFrame.pendingCloakWithdrawal}'s own {@code awaitingWithdrawal} by {@code
+     * event.side()} — {@code decide} already resolved his decision (a preceding {@code
+     * Event.UnitMoved} if he withdrew, none if he declined) before emitting this; clears the cursor
+     * back to empty once nobody is left owing one. Mirrors {@link #applyCancelReplacementFulfilled}
+     * exactly.
+     */
+    static GameState applyCloakWithdrawalResolved(GameState state, Event.CloakWithdrawalResolved event) {
+        return replaceBattleFrame(state, frame -> {
+            Frame.PendingCloakWithdrawal pending = frame.pendingCloakWithdrawal().orElseThrow();
+            PMap<BattleSide, UnitId> remaining = pending.awaitingWithdrawal().minus(event.side());
+            Optional<Frame.PendingCloakWithdrawal> next = remaining.isEmpty()
+                    ? Optional.empty() : Optional.of(new Frame.PendingCloakWithdrawal(pending.skirmishIndex(), remaining));
+            return new Frame.BattleFrame(
+                    frame.step(), frame.awaiting(), frame.order(), frame.planet(), frame.areaIndex(), frame.attacker(),
+                    frame.defender(), frame.skirmishes(), frame.pendingResolution(), frame.pendingRetreat(),
+                    frame.pendingCancelReplacement(), frame.pendingEndOfDestroyUnitsChoice(), next);
+        });
     }
 
     /** Removes {@code card} from {@code owner}'s hand — the shared tail every hand-placed M8.4 card event needs. */

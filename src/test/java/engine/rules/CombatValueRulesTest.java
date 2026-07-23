@@ -99,13 +99,14 @@ class CombatValueRulesTest {
         assertTrue(CombatValueRules.reinforcementEligible(reinforcement, ZERGLING, Set.of()));
     }
 
+    /** {@code RuleId.BTL_BG_100}/{@code RuleId.KEY_BG_230} (M9.4, the specialty support icon's own ability meaning): the same widening. */
     @Test
     void reinforcementEligibleViaASpecialtySupportIconMatchingAnOwnSupportingUnit() {
         CardDef.CombatCard.Reinforcement reinforcement = new CardDef.CombatCard.Reinforcement(
                 new CardId(901), "Test", UnitIconSet.of(CatalogFixtures.ZERG_HYDRALISK), true, "");
 
         assertTrue(CombatValueRules.reinforcementEligible(reinforcement, ZERGLING, Set.of(HYDRALISK)),
-                "RuleId.BTL_BG_100: matchesSupportUnits widens eligibility to a matching supporting unit");
+                "RuleId.BTL_BG_100/RuleId.KEY_BG_230: matchesSupportUnits widens eligibility to a matching supporting unit");
     }
 
     @Test

@@ -130,6 +130,8 @@ final class LegalCommandGenerator {
         legal.addAll(legalResolveSkirmishes(state, player));
         legal.addAll(legalChooseSkirmishTargets(state, player));
         legal.addAll(legalChooseEndOfDestroyUnitsCasualties(state, player));
+        legal.addAll(legalWithdrawCloakedUnits(state, player));
+        legal.addAll(legalDeclineCloakWithdrawals(state, player));
         legal.addAll(legalRetreats(state, player));
         legal.addAll(legalDestroyUnits(state, player));
         legal.addAll(legalDestroyBases(state, player));
@@ -1003,6 +1005,58 @@ final class LegalCommandGenerator {
             }
         }
         return legal;
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_020} (M9.4): every area index of the active planet is tried as a
+     * candidate withdrawal destination, for {@code player} named by the open {@code
+     * Frame.BattleFrame.pendingCloakWithdrawal}'s own {@code awaitingWithdrawal} — {@code decide}
+     * keeps only the friendly-or-empty ones within their own unit limit, the same "small enumerable
+     * pool, let decide filter" shape {@link #legalRetreats} already uses for its own destination
+     * search.
+     */
+    private List<Command> legalWithdrawCloakedUnits(GameState state, PlayerId player) {
+        Optional<Frame.BattleFrame> frameOpt = openBattleFrame(state);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Frame.BattleFrame frame = frameOpt.get();
+        if (frame.pendingCloakWithdrawal().isEmpty()) {
+            return List.of();
+        }
+        Frame.PendingCloakWithdrawal pending = frame.pendingCloakWithdrawal().get();
+        Optional<BattleSide> side = player.equals(frame.attacker()) ? Optional.of(BattleSide.ATTACKER)
+                : player.equals(frame.defender()) ? Optional.of(BattleSide.DEFENDER) : Optional.empty();
+        if (side.isEmpty() || !pending.awaitingWithdrawal().containsKey(side.get())) {
+            return List.of();
+        }
+        PlanetDef planetDef = catalog.planets().get(new PlanetDefId(frame.planet().name()));
+
+        List<Command> legal = new ArrayList<>();
+        for (int area = 0; area < planetDef.areaCount(); area++) {
+            Command candidate = new Command.WithdrawCloakedUnit(player, frame.order(), pending.skirmishIndex(), area);
+            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                legal.add(candidate);
+            }
+        }
+        return legal;
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_020} (M9.4): at most one candidate, for {@code player} named by the
+     * open {@code Frame.BattleFrame.pendingCloakWithdrawal}'s own {@code awaitingWithdrawal}.
+     */
+    private List<Command> legalDeclineCloakWithdrawals(GameState state, PlayerId player) {
+        Optional<Frame.BattleFrame> frameOpt = openBattleFrame(state);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Frame.BattleFrame frame = frameOpt.get();
+        if (frame.pendingCloakWithdrawal().isEmpty()) {
+            return List.of();
+        }
+        Command candidate = new Command.DeclineCloakWithdrawal(player, frame.order(), frame.pendingCloakWithdrawal().get().skirmishIndex());
+        return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided ? List.of(candidate) : List.of();
     }
 
     /**

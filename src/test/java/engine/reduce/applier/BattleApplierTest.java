@@ -23,6 +23,7 @@ import engine.state.UnitId;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.pcollections.HashTreePMap;
 import org.pcollections.HashTreePSet;
 import org.pcollections.PSet;
 import org.pcollections.TreePVector;
@@ -435,6 +436,67 @@ class BattleApplierTest {
         assertEquals(
                 Optional.of(new Frame.PendingEndOfDestroyUnitsChoice(0, BattleSide.ATTACKER)),
                 battleFrame.pendingEndOfDestroyUnitsChoice());
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_020} (M9.4): installs {@code Frame.PendingCloakWithdrawal} as the open
+     * {@code Frame.BattleFrame.pendingCloakWithdrawal} — a fresh cursor for the skirmish's first
+     * cloak-withdrawal pause, or one more entry merged into an existing cursor if the other side
+     * already owes a decision for the same skirmish (both front lines destroying each other, both
+     * cloaked).
+     */
+    @Test
+    void cloakWithdrawalAwaitedMergesIntoThePendingWithdrawal() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+
+        GameState afterFirst = Applier.apply(
+                state, new Event.CloakWithdrawalAwaited(order, 0, BattleSide.DEFENDER, DEFENDER_UNIT));
+
+        Frame.BattleFrame afterFirstFrame = assertInstanceOf(Frame.BattleFrame.class, afterFirst.flow().stack().get(0));
+        assertEquals(
+                Optional.of(new Frame.PendingCloakWithdrawal(
+                        0, HashTreePMap.singleton(BattleSide.DEFENDER, DEFENDER_UNIT))),
+                afterFirstFrame.pendingCloakWithdrawal());
+
+        GameState afterBoth = Applier.apply(
+                afterFirst, new Event.CloakWithdrawalAwaited(order, 0, BattleSide.ATTACKER, ATTACKER_UNIT));
+
+        Frame.BattleFrame afterBothFrame = assertInstanceOf(Frame.BattleFrame.class, afterBoth.flow().stack().get(0));
+        assertEquals(
+                Optional.of(new Frame.PendingCloakWithdrawal(
+                        0,
+                        HashTreePMap.<BattleSide, UnitId>singleton(BattleSide.DEFENDER, DEFENDER_UNIT)
+                                .plus(BattleSide.ATTACKER, ATTACKER_UNIT))),
+                afterBothFrame.pendingCloakWithdrawal());
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_020} (M9.4): narrows {@code pendingCloakWithdrawal.awaitingWithdrawal}
+     * by the resolving side, clearing the cursor back to empty once nobody is left owing one —
+     * mirrors {@link #cancelReplacementFulfilledNarrowsThenClearsThePendingReplacement} exactly.
+     */
+    @Test
+    void cloakWithdrawalResolvedNarrowsThenClearsThePendingWithdrawal() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+        GameState awaited = Applier.apply(
+                state, new Event.CloakWithdrawalAwaited(order, 0, BattleSide.DEFENDER, DEFENDER_UNIT));
+        GameState bothAwaited = Applier.apply(
+                awaited, new Event.CloakWithdrawalAwaited(order, 0, BattleSide.ATTACKER, ATTACKER_UNIT));
+
+        GameState afterOne = Applier.apply(bothAwaited, new Event.CloakWithdrawalResolved(order, 0, BattleSide.DEFENDER));
+
+        Frame.BattleFrame afterOneFrame = assertInstanceOf(Frame.BattleFrame.class, afterOne.flow().stack().get(0));
+        assertEquals(
+                Optional.of(new Frame.PendingCloakWithdrawal(
+                        0, HashTreePMap.singleton(BattleSide.ATTACKER, ATTACKER_UNIT))),
+                afterOneFrame.pendingCloakWithdrawal());
+
+        GameState afterBoth = Applier.apply(afterOne, new Event.CloakWithdrawalResolved(order, 0, BattleSide.ATTACKER));
+
+        Frame.BattleFrame afterBothFrame = assertInstanceOf(Frame.BattleFrame.class, afterBoth.flow().stack().get(0));
+        assertEquals(Optional.empty(), afterBothFrame.pendingCloakWithdrawal());
     }
 
     private static GameState withHand(GameState state, PlayerId playerId, PSet<CardId> hand) {

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 18,
+  "schemaVersion": 19,
   "cards": [
     {
       "kind": "Standard",
@@ -148,7 +148,18 @@
           ]
         },
         "matchesSupportUnits": true,
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "GrantsCloaking",
+            "targets": {
+              "kind": "Specific",
+              "units": [
+                "terran_wraith",
+                "terran_ghost"
+              ]
+            }
+          }
+        ]
       },
       "cardText": "Your Wraith and Ghost units in this skirmish gain Cloaking."
     },
@@ -171,7 +182,18 @@
           ]
         },
         "matchesSupportUnits": true,
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "GrantsCloaking",
+            "targets": {
+              "kind": "Specific",
+              "units": [
+                "terran_wraith",
+                "terran_ghost"
+              ]
+            }
+          }
+        ]
       },
       "cardText": "Your Wraith and Ghost units in this skirmish gain Cloaking."
     },
@@ -305,7 +327,28 @@
           ]
         },
         "matchesSupportUnits": true,
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "StripsOpposingCapability",
+            "targets": {
+              "kind": "Specific",
+              "units": [
+                "terran_vulture",
+                "terran_goliath",
+                "terran_siege_tank",
+                "terran_wraith",
+                "terran_science_vessel",
+                "terran_battlecruiser",
+                "protoss_carrier",
+                "protoss_scout",
+                "protoss_reaver",
+                "protoss_dragoon"
+              ]
+            },
+            "ground": true,
+            "air": true
+          }
+        ]
       },
       "cardText": "Opposing Vultures, Goliaths, Siege Tanks, Wraiths, Science Vessels, Battlecruisers, Carriers, Scouts, Reavers, and Dragoons in this skirmish lose ground and air attack capabilities."
     },
@@ -357,7 +400,28 @@
           ]
         },
         "matchesSupportUnits": true,
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "StripsOpposingCapability",
+            "targets": {
+              "kind": "Specific",
+              "units": [
+                "terran_vulture",
+                "terran_goliath",
+                "terran_siege_tank",
+                "terran_wraith",
+                "terran_science_vessel",
+                "terran_battlecruiser",
+                "protoss_carrier",
+                "protoss_scout",
+                "protoss_reaver",
+                "protoss_dragoon"
+              ]
+            },
+            "ground": true,
+            "air": true
+          }
+        ]
       },
       "cardText": "Opposing Vultures, Goliaths, Siege Tanks, Wraiths, Science Vessels, Battlecruisers, Carriers, Scouts, Reavers, and Dragoons in this skirmish lose ground and air attack capabilities."
     },
@@ -1238,7 +1302,18 @@
           ]
         },
         "matchesSupportUnits": true,
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "GrantsCloaking",
+            "targets": {
+              "kind": "Specific",
+              "units": [
+                "terran_wraith",
+                "terran_ghost"
+              ]
+            }
+          }
+        ]
       },
       "cardText": "Your Wraith and Ghost units in this skirmish gain Cloaking."
     },
@@ -1261,7 +1336,18 @@
           ]
         },
         "matchesSupportUnits": true,
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "GrantsCloaking",
+            "targets": {
+              "kind": "Specific",
+              "units": [
+                "terran_wraith",
+                "terran_ghost"
+              ]
+            }
+          }
+        ]
       },
       "cardText": "Your Wraith and Ghost units in this skirmish gain Cloaking."
     },
@@ -1395,7 +1481,28 @@
           ]
         },
         "matchesSupportUnits": true,
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "StripsOpposingCapability",
+            "targets": {
+              "kind": "Specific",
+              "units": [
+                "terran_vulture",
+                "terran_goliath",
+                "terran_siege_tank",
+                "terran_wraith",
+                "terran_science_vessel",
+                "terran_battlecruiser",
+                "protoss_carrier",
+                "protoss_scout",
+                "protoss_reaver",
+                "protoss_dragoon"
+              ]
+            },
+            "ground": true,
+            "air": true
+          }
+        ]
       },
       "cardText": "Opposing Vultures, Goliaths, Siege Tanks, Wraiths, Science Vessels, Battlecruisers, Carriers, Scouts, Reavers, and Dragoons in this skirmish lose ground and air attack capabilities."
     },
@@ -1417,7 +1524,28 @@
           ]
         },
         "matchesSupportUnits": true,
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "StripsOpposingCapability",
+            "targets": {
+              "kind": "Specific",
+              "units": [
+                "terran_vulture",
+                "terran_goliath",
+                "terran_siege_tank",
+                "terran_wraith",
+                "terran_science_vessel",
+                "terran_battlecruiser",
+                "protoss_carrier",
+                "protoss_scout",
+                "protoss_reaver",
+                "protoss_dragoon"
+              ]
+            },
+            "ground": true,
+            "air": true
+          }
+        ]
       },
       "cardText": "Opposing Vultures, Goliaths, Siege Tanks, Wraiths, Science Vessels, Battlecruisers, Carriers, Scouts, Reavers, and Dragoons in this skirmish lose ground and air attack capabilities."
     },
@@ -2358,6 +2486,9 @@
             "attackBonus": 2,
             "healthBonus": 0,
             "conditions": []
+          },
+          {
+            "kind": "GrantsDetector"
           }
         ]
       },
@@ -2409,6 +2540,9 @@
             "attackBonus": 2,
             "healthBonus": 0,
             "conditions": []
+          },
+          {
+            "kind": "GrantsDetector"
           }
         ]
       },
@@ -2564,7 +2698,11 @@
           ]
         },
         "matchesSupportUnits": true,
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "SetsBothAttackToZero"
+          }
+        ]
       },
       "cardText": "Both you and your opponent have a final attack value of 0 in this skirmish."
     },
@@ -2586,7 +2724,11 @@
           ]
         },
         "matchesSupportUnits": true,
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "SetsBothAttackToZero"
+          }
+        ]
       },
       "cardText": "Both you and your opponent have a final attack value of 0 in this skirmish."
     },
@@ -2904,7 +3046,19 @@
             "zerg_defiler"
           ]
         },
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "GrantsCloaking",
+            "targets": {
+              "kind": "Specific",
+              "units": [
+                "zerg_zergling",
+                "zerg_hydralisk",
+                "zerg_defiler"
+              ]
+            }
+          }
+        ]
       },
       "cardText": "All of your Zergling, Hydralisk, and Defiler units in this skirmish gain Cloaking."
     },
@@ -3123,7 +3277,19 @@
             "zerg_defiler"
           ]
         },
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "GrantsCloaking",
+            "targets": {
+              "kind": "Specific",
+              "units": [
+                "zerg_zergling",
+                "zerg_hydralisk",
+                "zerg_defiler"
+              ]
+            }
+          }
+        ]
       },
       "cardText": "All of your Zergling, Hydralisk, and Defiler units in this skirmish gain Cloaking."
     },
@@ -3315,6 +3481,9 @@
             "attackBonus": 2,
             "healthBonus": 0,
             "conditions": []
+          },
+          {
+            "kind": "GrantsDetector"
           }
         ]
       },
@@ -3344,6 +3513,9 @@
             "attackBonus": 2,
             "healthBonus": 0,
             "conditions": []
+          },
+          {
+            "kind": "GrantsDetector"
           }
         ]
       },
@@ -3524,7 +3696,11 @@
           ]
         },
         "matchesSupportUnits": true,
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "SetsBothAttackToZero"
+          }
+        ]
       },
       "cardText": "Both you and your opponent have a final attack value of 0 in this skirmish."
     },
@@ -3546,7 +3722,11 @@
           ]
         },
         "matchesSupportUnits": true,
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "SetsBothAttackToZero"
+          }
+        ]
       },
       "cardText": "Both you and your opponent have a final attack value of 0 in this skirmish."
     },
@@ -3621,7 +3801,20 @@
           ]
         },
         "matchesSupportUnits": true,
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "StripsGroundCapabilityExcept",
+            "exempt": {
+              "kind": "Specific",
+              "units": [
+                "terran_firebat",
+                "zerg_zergling",
+                "zerg_ultralisk",
+                "protoss_zealot"
+              ]
+            }
+          }
+        ]
       },
       "cardText": "All units in this skirmish except Firebats, Zerglings, Ultralisks and Zealots lose ground attack capability."
     },
@@ -3643,7 +3836,20 @@
           ]
         },
         "matchesSupportUnits": true,
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "StripsGroundCapabilityExcept",
+            "exempt": {
+              "kind": "Specific",
+              "units": [
+                "terran_firebat",
+                "zerg_zergling",
+                "zerg_ultralisk",
+                "protoss_zealot"
+              ]
+            }
+          }
+        ]
       },
       "cardText": "All units in this skirmish except Firebats, Zerglings, Ultralisks and Zealots lose ground attack capability."
     },
@@ -3671,6 +3877,12 @@
             "attackBonus": 0,
             "healthBonus": 1,
             "conditions": []
+          },
+          {
+            "kind": "GrantsDetector"
+          },
+          {
+            "kind": "NullifiesOpposingSupport"
           }
         ]
       },
@@ -3700,6 +3912,12 @@
             "attackBonus": 0,
             "healthBonus": 1,
             "conditions": []
+          },
+          {
+            "kind": "GrantsDetector"
+          },
+          {
+            "kind": "NullifiesOpposingSupport"
           }
         ]
       },
@@ -3884,7 +4102,11 @@
           ]
         },
         "matchesSupportUnits": true,
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "GrantsDetector"
+          }
+        ]
       },
       "cardText": "Detector Ground/Flying Splash Damage This card's splash damage is triggered regardless of whether or not you destroy a unit in this skirmish."
     },
@@ -3906,7 +4128,11 @@
           ]
         },
         "matchesSupportUnits": true,
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "GrantsDetector"
+          }
+        ]
       },
       "cardText": "Detector Ground/Flying Splash Damage This card's splash damage is triggered regardless of whether or not you destroy a unit in this skirmish."
     },
@@ -4527,7 +4753,19 @@
             "zerg_defiler"
           ]
         },
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "GrantsCloaking",
+            "targets": {
+              "kind": "Specific",
+              "units": [
+                "zerg_zergling",
+                "zerg_hydralisk",
+                "zerg_defiler"
+              ]
+            }
+          }
+        ]
       },
       "cardText": "All of your Zergling, Hydralisk, and Defiler units in this skirmish gain Cloaking."
     },
@@ -4554,7 +4792,19 @@
             "zerg_defiler"
           ]
         },
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "GrantsCloaking",
+            "targets": {
+              "kind": "Specific",
+              "units": [
+                "zerg_zergling",
+                "zerg_hydralisk",
+                "zerg_defiler"
+              ]
+            }
+          }
+        ]
       },
       "cardText": "All of your Zergling, Hydralisk, and Defiler units in this skirmish gain Cloaking."
     },
@@ -4640,7 +4890,20 @@
           ]
         },
         "matchesSupportUnits": true,
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "StripsGroundCapabilityExcept",
+            "exempt": {
+              "kind": "Specific",
+              "units": [
+                "terran_firebat",
+                "zerg_zergling",
+                "zerg_ultralisk",
+                "protoss_zealot"
+              ]
+            }
+          }
+        ]
       },
       "cardText": "All units in this skirmish except Firebats, Zerglings, Ultralisks and Zealots lose ground attack capability."
     },
@@ -4662,7 +4925,20 @@
           ]
         },
         "matchesSupportUnits": true,
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "StripsGroundCapabilityExcept",
+            "exempt": {
+              "kind": "Specific",
+              "units": [
+                "terran_firebat",
+                "zerg_zergling",
+                "zerg_ultralisk",
+                "protoss_zealot"
+              ]
+            }
+          }
+        ]
       },
       "cardText": "All units in this skirmish except Firebats, Zerglings, Ultralisks and Zealots lose ground attack capability."
     },
@@ -4690,6 +4966,12 @@
             "attackBonus": 0,
             "healthBonus": 1,
             "conditions": []
+          },
+          {
+            "kind": "GrantsDetector"
+          },
+          {
+            "kind": "NullifiesOpposingSupport"
           }
         ]
       },
@@ -4719,6 +5001,12 @@
             "attackBonus": 0,
             "healthBonus": 1,
             "conditions": []
+          },
+          {
+            "kind": "GrantsDetector"
+          },
+          {
+            "kind": "NullifiesOpposingSupport"
           }
         ]
       },
@@ -4920,7 +5208,11 @@
           ]
         },
         "matchesSupportUnits": true,
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "GrantsDetector"
+          }
+        ]
       },
       "cardText": "Detector Ground/Flying Splash Damage This card's splash damage is triggered regardless of whether or not you destroy a unit in this skirmish."
     },
@@ -4942,7 +5234,11 @@
           ]
         },
         "matchesSupportUnits": true,
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "GrantsDetector"
+          }
+        ]
       },
       "cardText": "Detector Ground/Flying Splash Damage This card's splash damage is triggered regardless of whether or not you destroy a unit in this skirmish."
     },

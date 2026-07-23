@@ -114,6 +114,8 @@ public final class Applier {
                     BattleApplier.applyCancelReplacementFulfilled(state, fulfilled);
             case Event.EndOfDestroyUnitsCasualtyAwaited awaited ->
                     BattleApplier.applyEndOfDestroyUnitsCasualtyAwaited(state, awaited);
+            case Event.CloakWithdrawalAwaited awaited -> BattleApplier.applyCloakWithdrawalAwaited(state, awaited);
+            case Event.CloakWithdrawalResolved resolved -> BattleApplier.applyCloakWithdrawalResolved(state, resolved);
             case Event.UnitDestroyed destroyed -> applyUnitDestroyed(state, destroyed);
             case Event.BaseDestroyed destroyed -> applyBaseDestroyed(state, destroyed);
             case Event.TransportDestroyed destroyed -> applyTransportDestroyed(state, destroyed);

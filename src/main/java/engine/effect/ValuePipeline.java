@@ -7,7 +7,9 @@ import engine.catalog.GainCondition;
 import engine.catalog.UnitType;
 import engine.rules.CombatValueRules;
 import engine.state.UnitId;
+import java.util.HashSet;
 import java.util.Set;
+import org.pcollections.HashTreePSet;
 import org.pcollections.PVector;
 
 /**
@@ -18,16 +20,14 @@ import org.pcollections.PVector;
  * ordering is what lets a later stage's ability override an earlier stage's result rather than
  * merely adding to it.
  *
- * <p>M9.2 gives the additive-bonus stage its real content: {@code standardAbilities} contributes
- * {@code BTL-BG-160} term (2) only if {@code RuleId.BTL_BG_180}'s icon match holds ({@code
- * majorUsed}, computed early — before {@link #modifyCapabilities}/{@link #modifySupport} run, since
- * neither stage has a real consumer yet and {@code majorUsed} needs no support data); {@code
- * reinforcementAbilities} contributes term (3) unconditionally — the caller ({@code
- * BattleDecider}) only ever supplies a reinforcement's abilities once {@code
- * CombatValueRules.reinforcementEligible} already holds, so no further gate belongs here. The
- * capability-modification and support-modification stages (M9.4: Lockdown/Dark Swarm, Ensnare) and
- * the absolute-override stage (M9.4: Stasis Field) still have no {@link Ability} variant that could
- * populate them and stay identity functions.
+ * <p>M9.2 gave the additive-bonus stage its real content ({@code Ability.Gain}). M9.4 gives the
+ * remaining three stages theirs: capability modification (Lockdown/Dark Swarm, {@code
+ * RuleId.GVF_BG_020}), support modification (Ensnare, {@code RuleId.GVF_BG_060}), and absolute
+ * override (Stasis Field). Unlike the additive-bonus stage, all three of these can be triggered by
+ * the <em>opposing</em> side's own card — {@code opposingActiveAbilities} carries that side's
+ * already-gated active list into {@link #compute} for exactly this reason (Decision 6's own
+ * "layered modifiers" shape assumed a single side's abilities until this milestone actually needed
+ * cross-side ones).
  *
  * <p>{@code RuleId.KEY_BG_010}: nothing here is stateful across calls — every ability list is
  * supplied fresh by the caller every time, so no ability can leak past the skirmish it was
@@ -42,22 +42,27 @@ public final class ValuePipeline {
      * One side's final attack/health for {@code BTL-BG-160} sub-step (b). {@code
      * ownBaseInBattleArea} is {@code GainCondition.OwnBaseInBattleArea}'s one piece of context
      * {@link CombatValueRules} has no reason to know about (Bunker/Shield Battery/Sunken Colony).
+     * {@code opposingActiveAbilities} is the opposing side's own already-gated active list (M9.4,
+     * {@code engine.reduce.decider.BattleDecider}'s own {@code activeAbilitiesFor} computes it the
+     * same way this side's is computed); {@code overrides} is {@link #capabilityOverrides}'
+     * skirmish-wide result.
      */
     public static CombatValueRules.SideValues compute(
             Catalog catalog, CardDef.CombatCard.Standard standard, UnitId frontLine,
             Set<UnitId> ownSupportingUnits, UnitType opposingFrontLineType,
             PVector<Ability> standardAbilities, PVector<Ability> reinforcementAbilities,
+            PVector<Ability> opposingActiveAbilities, CombatValueRules.CapabilityOverrides overrides,
             boolean ownBaseInBattleArea) {
         PVector<Ability> activeAbilities = activeAbilities(standard, frontLine, standardAbilities, reinforcementAbilities);
 
-        Set<UnitId> capableSupport = modifyCapabilities(ownSupportingUnits, activeAbilities);
-        Set<UnitId> effectiveSupport = modifySupport(capableSupport, activeAbilities);
+        Set<UnitId> capableSupport = modifyCapabilities(ownSupportingUnits, opposingFrontLineType, overrides);
+        Set<UnitId> effectiveSupport = modifySupport(capableSupport, opposingActiveAbilities);
 
         CombatValueRules.SideValues base =
                 CombatValueRules.finalValues(catalog, standard, frontLine, effectiveSupport, opposingFrontLineType);
         CombatValueRules.SideValues withBonuses = applyAdditiveBonuses(
                 base, activeAbilities, frontLine, ownSupportingUnits, opposingFrontLineType, ownBaseInBattleArea);
-        return applyOverrides(withBonuses, activeAbilities);
+        return applyOverrides(withBonuses, activeAbilities, opposingActiveAbilities);
     }
 
     /**
@@ -67,7 +72,8 @@ public final class ValuePipeline {
      * them once {@code CombatValueRules.reinforcementEligible} already holds). Exposed publicly
      * (M9.3) so {@code engine.reduce.decider.BattleDecider} can look up a side's currently-active
      * abilities for hook points {@link #compute} doesn't itself dispatch (e.g. {@link
-     * HookPoint#END_OF_DESTROY_UNITS}) without duplicating this same gate.
+     * HookPoint#END_OF_DESTROY_UNITS}, {@link HookPoint#GRANT_KEYWORD}) without duplicating this
+     * same gate.
      */
     public static PVector<Ability> activeAbilities(
             CardDef.CombatCard.Standard standard, UnitId frontLine, PVector<Ability> standardAbilities,
@@ -77,19 +83,101 @@ public final class ValuePipeline {
     }
 
     /**
-     * Stage 1 (M9.4: Lockdown, Dark Swarm strip a unit's ground/air attack capability mid-
-     * skirmish). No {@link Ability} variant targets this stage yet, so it is the identity
-     * function.
+     * {@code RuleId.GVF_BG_020} (M9.4, Lockdown/Dark Swarm): every skirmish-wide capability
+     * override in effect, derived once from both sides' front-line/supporting units and active
+     * ability lists — shared verbatim by this class's own Stage 1 (below) and {@code
+     * engine.reduce.decider.BattleDecider}'s own front-line targeting ({@code
+     * CombatValueRules.targetOutcome}), so a unit's stripped capability is honored identically
+     * whether it's contributing support or standing as a front-line target. {@code
+     * Ability.StripsOpposingCapability} (Lockdown) strips only the side <em>opposing</em> its own
+     * player; {@code Ability.StripsGroundCapabilityExcept} (Dark Swarm) strips every unit on
+     * either side not in its own exempt list, regardless of who played it.
      */
-    private static Set<UnitId> modifyCapabilities(Set<UnitId> ownSupportingUnits, PVector<Ability> activeAbilities) {
-        return ownSupportingUnits;
+    public static CombatValueRules.CapabilityOverrides capabilityOverrides(
+            UnitId attackerFrontLine, Set<UnitId> attackerSupport, PVector<Ability> attackerActiveAbilities,
+            UnitId defenderFrontLine, Set<UnitId> defenderSupport, PVector<Ability> defenderActiveAbilities) {
+        Set<UnitId> attackerUnits = new HashSet<>(attackerSupport);
+        attackerUnits.add(attackerFrontLine);
+        Set<UnitId> defenderUnits = new HashSet<>(defenderSupport);
+        defenderUnits.add(defenderFrontLine);
+
+        Set<UnitId> groundStripped = new HashSet<>();
+        Set<UnitId> airStripped = new HashSet<>();
+
+        stripOpposingCapability(attackerActiveAbilities, defenderUnits, groundStripped, airStripped);
+        stripOpposingCapability(defenderActiveAbilities, attackerUnits, groundStripped, airStripped);
+
+        stripGroundExcept(attackerActiveAbilities, attackerUnits, groundStripped);
+        stripGroundExcept(attackerActiveAbilities, defenderUnits, groundStripped);
+        stripGroundExcept(defenderActiveAbilities, attackerUnits, groundStripped);
+        stripGroundExcept(defenderActiveAbilities, defenderUnits, groundStripped);
+
+        return new CombatValueRules.CapabilityOverrides(HashTreePSet.from(groundStripped), HashTreePSet.from(airStripped));
+    }
+
+    /** {@code Ability.StripsOpposingCapability} (Lockdown): {@code sourceAbilities}' own side strips its printed capabilities from every matching unit in {@code targetUnits}. */
+    private static void stripOpposingCapability(
+            PVector<Ability> sourceAbilities, Set<UnitId> targetUnits, Set<UnitId> groundStripped, Set<UnitId> airStripped) {
+        for (Ability ability : HookRegistry.at(HookPoint.MODIFY_CAPABILITIES, sourceAbilities)) {
+            if (ability instanceof Ability.StripsOpposingCapability strip) {
+                for (UnitId unit : targetUnits) {
+                    if (strip.targets().matches(unit.type())) {
+                        if (strip.ground()) {
+                            groundStripped.add(unit);
+                        }
+                        if (strip.air()) {
+                            airStripped.add(unit);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** {@code Ability.StripsGroundCapabilityExcept} (Dark Swarm): strips ground capability from every unit in {@code targetUnits} not in the ability's own exempt list. */
+    private static void stripGroundExcept(PVector<Ability> sourceAbilities, Set<UnitId> targetUnits, Set<UnitId> groundStripped) {
+        for (Ability ability : HookRegistry.at(HookPoint.MODIFY_CAPABILITIES, sourceAbilities)) {
+            if (ability instanceof Ability.StripsGroundCapabilityExcept strip) {
+                for (UnitId unit : targetUnits) {
+                    if (!strip.exempt().matches(unit.type())) {
+                        groundStripped.add(unit);
+                    }
+                }
+            }
+        }
     }
 
     /**
-     * Stage 2 (M9.4: Ensnare zeroes opposing support values). No {@link Ability} variant targets
-     * this stage yet, so it is the identity function.
+     * Stage 1 (M9.4, {@code RuleId.GVF_BG_020}/{@code RuleId.GVF_BG_060}): a supporting unit whose
+     * relevant capability (targeting {@code opposingFrontLineType}) is stripped by {@code overrides}
+     * contributes nothing — removed from the set outright, so {@code CombatValueRules.finalValues}
+     * (unchanged since M8.5) simply never sums it, the same "contributes 0" result a unit lacking
+     * the printed capability already gets there.
      */
-    private static Set<UnitId> modifySupport(Set<UnitId> ownSupportingUnits, PVector<Ability> activeAbilities) {
+    private static Set<UnitId> modifyCapabilities(
+            Set<UnitId> ownSupportingUnits, UnitType opposingFrontLineType, CombatValueRules.CapabilityOverrides overrides) {
+        Set<UnitId> result = new HashSet<>();
+        for (UnitId unit : ownSupportingUnits) {
+            boolean stripped = opposingFrontLineType == UnitType.GROUND
+                    ? overrides.groundStripped().contains(unit) : overrides.airStripped().contains(unit);
+            if (!stripped) {
+                result.add(unit);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Stage 2 (M9.4, {@code RuleId.GVF_BG_060}, Ensnare): if the <em>opposing</em> side has an
+     * active {@code Ability.NullifiesOpposingSupport}, this side's own supporting units contribute
+     * nothing at all, regardless of capability — the whole set is cleared rather than filtered.
+     */
+    private static Set<UnitId> modifySupport(Set<UnitId> ownSupportingUnits, PVector<Ability> opposingActiveAbilities) {
+        for (Ability ability : HookRegistry.at(HookPoint.MODIFY_SUPPORT, opposingActiveAbilities)) {
+            if (ability instanceof Ability.NullifiesOpposingSupport) {
+                return Set.of();
+            }
+        }
         return ownSupportingUnits;
     }
 
@@ -132,11 +220,25 @@ public final class ValuePipeline {
     }
 
     /**
-     * Stage 4 (M9.4: Stasis Field sets both sides' final attack to 0). No {@link Ability} variant
-     * targets this stage yet, so it is the identity function.
+     * Stage 4 (M9.4, Stasis Field): if either side's own active abilities carry {@code
+     * Ability.SetsBothAttackToZero}, this side's final attack becomes 0 — symmetric by the card's
+     * own printed text ("both you and your opponent"), so both {@code activeAbilities} and {@code
+     * opposingActiveAbilities} are checked identically.
      */
     private static CombatValueRules.SideValues applyOverrides(
-            CombatValueRules.SideValues values, PVector<Ability> activeAbilities) {
-        return values;
+            CombatValueRules.SideValues values, PVector<Ability> activeAbilities, PVector<Ability> opposingActiveAbilities) {
+        if (!hasSetsBothAttackToZero(activeAbilities) && !hasSetsBothAttackToZero(opposingActiveAbilities)) {
+            return values;
+        }
+        return new CombatValueRules.SideValues(values.majorUsed(), 0, values.finalHealth());
+    }
+
+    private static boolean hasSetsBothAttackToZero(PVector<Ability> abilities) {
+        for (Ability ability : HookRegistry.at(HookPoint.COMPUTE_VALUES, abilities)) {
+            if (ability instanceof Ability.SetsBothAttackToZero) {
+                return true;
+            }
+        }
+        return false;
     }
 }

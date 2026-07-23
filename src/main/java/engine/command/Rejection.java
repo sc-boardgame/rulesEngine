@@ -693,4 +693,13 @@ public sealed interface Rejection {
      */
     record UnitNotAnEligibleCasualty(UnitId target, RuleId rule) implements Rejection {
     }
+
+    /**
+     * {@code Command.WithdrawCloakedUnit}/{@code DeclineCloakWithdrawal} (M9.4, {@code
+     * RuleId.KEY_BG_020}) was submitted by {@code player}, but the open {@code
+     * Frame.BattleFrame.pendingCloakWithdrawal} either doesn't exist, names a different skirmish
+     * index, or doesn't name {@code player}'s own side among its own {@code awaitingWithdrawal}.
+     */
+    record NoCloakWithdrawalPending(RuleId rule) implements Rejection {
+    }
 }

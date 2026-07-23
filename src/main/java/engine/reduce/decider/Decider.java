@@ -275,6 +275,10 @@ public final class Decider {
             case Command.Retreat retreat -> BattleDecider.decideRetreat(state, catalog, retreat);
             case Command.ChooseEndOfDestroyUnitsCasualty choose ->
                     BattleDecider.decideChooseEndOfDestroyUnitsCasualty(state, catalog, choose);
+            case Command.WithdrawCloakedUnit withdraw ->
+                    BattleDecider.decideWithdrawCloakedUnit(state, catalog, withdraw);
+            case Command.DeclineCloakWithdrawal decline ->
+                    BattleDecider.decideDeclineCloakWithdrawal(state, catalog, decline);
             case Command.DestroyUnit destroy -> decideDestroyUnit(state, destroy);
             case Command.DestroyBase destroy -> decideDestroyBase(state, destroy);
             case Command.DestroyTransport destroy -> decideDestroyTransport(state, destroy);
