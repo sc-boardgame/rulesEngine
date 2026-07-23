@@ -25,7 +25,13 @@ public enum HookPoint {
     MODIFY_SUPPORT,
     /** {@code BTL-BG-160} sub-step (b): the ordered value pipeline itself ({@link ValuePipeline}). */
     COMPUTE_VALUES,
-    /** During value computation: a unit or side gains a keyword for the skirmish (e.g. Cloaking, Detector). */
+    /**
+     * During value computation: a unit or side gains a keyword for the skirmish (e.g. Cloaking,
+     * Detector). {@code KEY-BG-080} Assist (M9.6) is classified here too but consumed on a
+     * different timeline: it must be known before {@code BattleStep.ESTABLISH_SKIRMISHES} even
+     * opens, so {@code engine.query.BattleQuery#hasAssist} reads it directly off a player's own
+     * play-area technologies rather than through {@link ValuePipeline}'s per-skirmish gate.
+     */
     GRANT_KEYWORD,
     /** {@code BTL-BG-210} timing: resolves at the end of the Destroy Units step (e.g. Scourge, Nuke). */
     END_OF_DESTROY_UNITS,

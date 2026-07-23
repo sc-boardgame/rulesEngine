@@ -161,6 +161,18 @@ class BattleApplierTest {
         assertEquals(state, next);
     }
 
+    /** {@code RuleId.KEY_BG_100} (M9.6): {@code BTL-BG-290}'s Assist exception is just another no-op-fold outcome value. */
+    @Test
+    void battleOutcomeDeterminedIsANoOpForTheAssistExceptionToo() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+
+        GameState next = Applier.apply(
+                state, new Event.BattleOutcomeDetermined(order, BattleOutcome.ATTACKER_WINS_BY_DEFENDER_ASSIST));
+
+        assertEquals(state, next);
+    }
+
     /**
      * {@code RuleId.BTL_BG_260}/{@code RuleId.BTL_BG_290} (M8.6): installs {@code
      * Frame.PendingRetreat(side, requiredCount)} as the open {@code
@@ -176,6 +188,23 @@ class BattleApplierTest {
         Frame.BattleFrame battleFrame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
         assertEquals(
                 Optional.of(new Frame.PendingRetreat(BattleSide.ATTACKER, 2)), battleFrame.pendingRetreat());
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_100} (M9.6, {@code BTL-BG-290}'s exception): the same fold, but for the
+     * defender's own retreat obligation — {@code Frame.PendingRetreat} was already generic over
+     * {@code BattleSide} since M8.6, so this is the same code path proven with the other side.
+     */
+    @Test
+    void retreatPendingInstallsThePendingRetreatForTheDefenderToo() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+
+        GameState next = Applier.apply(state, new Event.RetreatPending(order, BattleSide.DEFENDER, 1));
+
+        Frame.BattleFrame battleFrame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
+        assertEquals(
+                Optional.of(new Frame.PendingRetreat(BattleSide.DEFENDER, 1)), battleFrame.pendingRetreat());
     }
 
     /**

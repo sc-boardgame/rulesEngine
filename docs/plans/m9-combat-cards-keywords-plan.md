@@ -756,6 +756,60 @@ back into M8's formation code (Finding 4).
 
 **Exit:** all four Assist rules hold, and M8's outcome classifier handles the inversion.
 
+**As implemented.** A genuine finding surfaced before any code was written: Finding 4's own claim
+that Assist "arrives via card abilities" doesn't hold against the real shipped data —
+`docs/data/*_combat_cards.ods`/`*_tech_cards.ods` (all six factions) and `docs/data/units.csv`
+contain zero instances of the word "assist," in any card's printed text or any unit's Faction
+Sheet, transcription errors aside. Re-deriving the timing resolves why: `KEY-BG-080` must be known
+before `BattleStep.ESTABLISH_SKIRMISHES` (Step 4) even opens, well before any Combat card is ever
+placed (Step 6) or revealed (Step 7) — so a per-skirmish card, the source every other M9.2–M9.5
+keyword uses, could never grant it in time to affect formation regardless of what the data
+contains. A permanent play-area technology (already owned when the battle begins, per M9.5's own
+`Player.playAreaTechnologies`) is the only source shape the ability's own timing allows. `Ability.
+GrantsAssist(UnitIconSet targets)` is authored as that shape and classified at `HookPoint.
+GRANT_KEYWORD` alongside Cloaking/Detector (Decision 1 still holds — typed data, no code escape
+hatch — Assist just has no shipped card instantiating it yet, the same "authored ahead of/
+independent from real card evidence" treatment this project already gives Nuke and other
+data-incomplete cards). `KEY-BG-080`/`090`/`100`/`BTL-BG-290`'s exception are implemented and
+proven with a synthetic play-area technology test double (`BattleDeciderTest`'s own
+`GRANTS_ASSIST_ANY`/`HYDRALISK`/`MARINE_TECHNOLOGY`), mirroring the same test-double convention
+M9.3/M9.4 already established for keywords tested independent of one specific real printed card.
+
+`engine.query.BattleQuery` gained the read side: `hasAssist` (a unit's type against its
+controller's own `playAreaAbilitiesFor` — moved here from a private `BattleDecider` copy of the
+same name, since a formation-time read belongs in `query` per `docs/architecture.md §10`'s
+dependency direction, not `reduce`), a private `frontLineEligibleCount` (`KEY-BG-080`'s exclusion,
+or `KEY-BG-100`'s one-unit exception when a side's non-Assist count is zero), and `unpairedUnits`/
+`arrangementComplete` rewritten against both. `KEY-BG-100`'s own "that battle then has only one
+skirmish" needed no separate special case at all: capping either side's own eligible count to 1
+already caps `arrangementComplete`'s `min(attackerCount, defenderCount)` — and so the whole
+battle's skirmish count — to 1 by construction. `KEY-BG-090` needed no code of its own either
+(Finding 4 undersold this): once `KEY-BG-080` can leave *both* sides with more front-line-eligible
+units than the capped skirmish count allows, M8.3's own `unassignedSupportCandidates`/
+`AssignSupport`/`ConfirmSupport` machinery — already generic over which side has leftover units,
+per-side asymmetry was only ever a consequence of the old unconditional `min()`, never a hardcoded
+rule — handles both sides having supporting units simultaneously with zero changes, making the
+`CBT-BG-100` citation `BattleDeciderTest`'s own M8.3-vintage comment called "vacuously satisfied"
+genuinely real for the first time.
+
+`BattleDecider.decidePairSkirmish`/`checkUnpaired` gained a new `Rejection.UnitHasAssist` for a
+named unit currently outside the eligible pool; `decideConfirmArrangement` now threads `Catalog`
+through to `BattleQuery.arrangementComplete`. `BattleOutcome` gained a fifth value,
+`ATTACKER_WINS_BY_DEFENDER_ASSIST` (`BTL-BG-290`'s own exception, kept distinct from plain
+`ATTACKER_WINS` — "no defending units remain" — since the defender's own units are still standing,
+just forced to retreat); `classify` computes it directly (every one of the defender's own
+survivors has Assist); a new `retreatingSide(BattleOutcome)` replaces `concludeBattleOutcome`'s old
+attacker-only assumption, and `requiredRetreatCount` now reads a `retreatingSurvivorCount` generic
+over whichever side `retreatingSide` names. Both needed zero changes: `Event.RetreatPending`/
+`Frame.PendingRetreat` were already generic over `BattleSide` since M8.6 (a forward-compatible
+shape, not this milestone's own addition), and `Command.Retreat`'s own legality already reads
+`pending.side()` to resolve the acting player, so the defender's own retreat flows through the
+exact same command unmodified. `docs/data/wire-manifest.json` picked up `UnitHasAssist`'s own
+field shape; `CatalogExporter`'s own schema version needed no bump, since no real `CardDef` in
+`CatalogFixtures` carries `Ability.GrantsAssist` — the exported catalog's byte content is
+unchanged. `./gradlew verify` is clean (782 tests, up from 770); rule coverage is 199
+implemented/tested (up from 196).
+
 ### M9.7 — Splash damage
 
 **Goal:** `KEY-BG-140`…`220`, `BTL-BG-240`, `BTL-BG-230`'s exception — the only cross-skirmish

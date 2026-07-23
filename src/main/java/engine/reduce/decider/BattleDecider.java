@@ -331,12 +331,14 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.CBT_BG_040} (M8.3, Step 4): {@code pair.player()} must be the open {@code
-     * Frame.BattleFrame}'s {@code attacker} — the only side who arranges front-line pairings —
-     * and both named units must currently be unpaired members of their own controller's presence
-     * in the contested area ({@code BattleQuery.unpairedUnits}).
+     * {@code RuleId.CBT_BG_040}/{@code RuleId.KEY_BG_080} (M8.3, extended M9.6, Step 4): {@code
+     * pair.player()} must be the open {@code Frame.BattleFrame}'s {@code attacker} — the only side
+     * who arranges front-line pairings — and both named units must currently be unpaired,
+     * front-line-eligible members of their own controller's presence in the contested area ({@code
+     * BattleQuery.unpairedUnits}, which excludes Assist units per {@code KEY-BG-080} unless {@code
+     * KEY-BG-100}'s all-Assist exception applies).
      */
-    static Decider.DecideOutcome decidePairSkirmish(GameState state, Command.PairSkirmish pair) {
+    static Decider.DecideOutcome decidePairSkirmish(GameState state, Catalog catalog, Command.PairSkirmish pair) {
         BattleFrameCheck check = currentBattleFrame(state, pair.order());
         if (check instanceof BattleFrameCheck.Refused refused) {
             return new Decider.DecideOutcome.Refused(refused.rejection());
@@ -352,12 +354,12 @@ final class BattleDecider {
 
         Set<UnitId> frontLine = BattleQuery.frontLineUnits(frame);
         Optional<Decider.DecideOutcome.Refused> attackerCheck =
-                checkUnpaired(state, frame, frame.attacker(), pair.attackerUnit(), frontLine);
+                checkUnpaired(state, catalog, frame, frame.attacker(), pair.attackerUnit(), frontLine);
         if (attackerCheck.isPresent()) {
             return attackerCheck.get();
         }
         Optional<Decider.DecideOutcome.Refused> defenderCheck =
-                checkUnpaired(state, frame, frame.defender(), pair.defenderUnit(), frontLine);
+                checkUnpaired(state, catalog, frame, frame.defender(), pair.defenderUnit(), frontLine);
         if (defenderCheck.isPresent()) {
             return defenderCheck.get();
         }
@@ -366,9 +368,17 @@ final class BattleDecider {
                 List.of(new Event.SkirmishPaired(pair.order(), pair.attackerUnit(), pair.defenderUnit())));
     }
 
-    /** Shared {@code CBT-BG-040} legality {@link #decidePairSkirmish} needs for each side of a proposed pairing. */
+    /**
+     * Shared {@code CBT-BG-040}/{@code KEY-BG-080} legality {@link #decidePairSkirmish} needs for
+     * each side of a proposed pairing: present, owned, and located in the contested area; not
+     * already a front-line unit; and, per M9.6, currently front-line-eligible ({@code
+     * BattleQuery.unpairedUnits}'s own pool, which already folds in both checks above — this method
+     * still checks {@code frontLine} directly first so an already-paired unit gets the more specific
+     * {@code UnitAlreadyFrontLine} rejection rather than the generic Assist one).
+     */
     private static Optional<Decider.DecideOutcome.Refused> checkUnpaired(
-            GameState state, Frame.BattleFrame frame, PlayerId controller, UnitId unit, Set<UnitId> frontLine) {
+            GameState state, Catalog catalog, Frame.BattleFrame frame, PlayerId controller, UnitId unit,
+            Set<UnitId> frontLine) {
         Unit entity = state.units().get(unit);
         if (entity == null || !entity.controller().equals(controller) || !entity.planet().equals(frame.planet())
                 || entity.areaIndex() != frame.areaIndex()) {
@@ -378,6 +388,10 @@ final class BattleDecider {
         if (frontLine.contains(unit)) {
             return Optional.of(
                     new Decider.DecideOutcome.Refused(new Rejection.UnitAlreadyFrontLine(unit, RuleId.CBT_BG_040)));
+        }
+        if (!BattleQuery.unpairedUnits(state, catalog, frame, controller).contains(unit)) {
+            return Optional.of(
+                    new Decider.DecideOutcome.Refused(new Rejection.UnitHasAssist(unit, RuleId.KEY_BG_080)));
         }
         return Optional.empty();
     }
@@ -409,12 +423,13 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.CBT_BG_050} (M8.3, Step 4): {@code confirm.player()} must be the open {@code
-     * Frame.BattleFrame}'s {@code attacker}; the current pairing must already be maximal ({@code
-     * BattleQuery.arrangementComplete}). Opens Step 5 with the attacker awaited first ({@code
-     * RuleId.BTL_BG_060}).
+     * {@code RuleId.CBT_BG_050} (M8.3, extended M9.6, Step 4): {@code confirm.player()} must be the
+     * open {@code Frame.BattleFrame}'s {@code attacker}; the current pairing must already be maximal
+     * ({@code BattleQuery.arrangementComplete}, {@code KEY-BG-100}'s all-Assist exception folded in).
+     * Opens Step 5 with the attacker awaited first ({@code RuleId.BTL_BG_060}).
      */
-    static Decider.DecideOutcome decideConfirmArrangement(GameState state, Command.ConfirmArrangement confirm) {
+    static Decider.DecideOutcome decideConfirmArrangement(
+            GameState state, Catalog catalog, Command.ConfirmArrangement confirm) {
         BattleFrameCheck check = currentBattleFrame(state, confirm.order());
         if (check instanceof BattleFrameCheck.Refused refused) {
             return new Decider.DecideOutcome.Refused(refused.rejection());
@@ -427,7 +442,7 @@ final class BattleDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.NotYourTurn(frame.attacker(), confirm.player(), RuleId.CBT_BG_050));
         }
-        if (!BattleQuery.arrangementComplete(state, frame)) {
+        if (!BattleQuery.arrangementComplete(state, catalog, frame)) {
             return new Decider.DecideOutcome.Refused(new Rejection.ArrangementIncomplete(RuleId.CBT_BG_050));
         }
         return new Decider.DecideOutcome.Decided(List.of(
@@ -1014,18 +1029,12 @@ final class BattleDecider {
      * Metabolic Boost, Parasite) — unlike a Combat card's, these apply for as long as the
      * technology stays in {@code Player.playAreaTechnologies}, not just one skirmish, so they carry
      * no {@code BTL-BG-180} icon gate of their own ({@link ValuePipeline#activeAbilities} appends
-     * them ungated).
+     * them ungated). Moved to {@code BattleQuery.playAreaAbilitiesFor} at M9.6 so {@code
+     * BattleQuery.hasAssist}'s own formation-time (Step 4) read can share it too; kept as a
+     * package-private delegate here rather than rewriting every existing call site below.
      */
     private static PVector<Ability> playAreaAbilitiesFor(GameState state, Catalog catalog, PlayerId player) {
-        Player controller = state.players().get(player);
-        List<Ability> abilities = new ArrayList<>();
-        for (CardId card : controller.playAreaTechnologies()) {
-            if (catalog.cards().get(card) instanceof CardDef.TechnologyCard tech
-                    && tech.outcome() instanceof TechnologyOutcome.PermanentPlayAreaEffect effect) {
-                abilities.addAll(effect.abilities());
-            }
-        }
-        return TreePVector.from(abilities);
+        return BattleQuery.playAreaAbilitiesFor(state, catalog, player);
     }
 
     /**
@@ -1613,7 +1622,8 @@ final class BattleDecider {
      * autoTransition}'s own second arm concludes the battle on the very next loop iteration, once
      * {@code pendingRetreat} is seen still empty) or hands off to whichever retreat the outcome
      * requires ({@code RuleId.BTL_BG_260}'s excess-only retreat, {@code RuleId.BTL_BG_290}'s full
-     * mandatory one) — see {@link #requiredRetreatCount}. Unlike the pre-refactor {@code
+     * mandatory one — owed by the defender instead of the attacker under {@code KEY-BG-100}'s M9.6
+     * exception, see {@link #retreatingSide}) — see {@link #requiredRetreatCount}. Unlike the pre-refactor {@code
      * closeBattle}, this never looks back at its own not-yet-applied events: it only ever runs
      * *after* the prior loop iteration's own {@code Applier.applyAll} has already folded {@code
      * Event.UnitDestroyed}/{@code Event.SkirmishResolved} (which already moves both sides' placed
@@ -1628,20 +1638,27 @@ final class BattleDecider {
         List<UnitId> attackerSurvivors = survivors(state, frame, frame.attacker());
         List<UnitId> defenderSurvivors = survivors(state, frame, frame.defender());
 
-        BattleOutcome outcome = classify(attackerSurvivors, defenderSurvivors);
+        BattleOutcome outcome = classify(state, catalog, frame.defender(), attackerSurvivors, defenderSurvivors);
         events.add(new Event.BattleOutcomeDetermined(frame.order(), outcome));
 
-        int requiredRetreatCount = requiredRetreatCount(catalog, frame, outcome, attackerSurvivors.size());
+        BattleSide retreatingSide = retreatingSide(outcome);
+        if (retreatingSide == null) {
+            return events;
+        }
+        PlayerId retreatingPlayer = retreatingSide == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        List<UnitId> retreatingSurvivors = retreatingSide == BattleSide.ATTACKER ? attackerSurvivors : defenderSurvivors;
+
+        int requiredRetreatCount = requiredRetreatCount(catalog, frame, outcome, retreatingSurvivors.size());
         if (requiredRetreatCount == 0) {
             return events;
         }
-        if (!hasAnyRetreatDestination(state, catalog, frame.attacker(), frame.planet(), frame.areaIndex())) {
-            for (UnitId unit : attackerSurvivors.subList(0, requiredRetreatCount)) {
-                events.add(new Event.UnitDestroyed(frame.attacker(), unit));
+        if (!hasAnyRetreatDestination(state, catalog, retreatingPlayer, frame.planet(), frame.areaIndex())) {
+            for (UnitId unit : retreatingSurvivors.subList(0, requiredRetreatCount)) {
+                events.add(new Event.UnitDestroyed(retreatingPlayer, unit));
             }
             return events;
         }
-        events.add(new Event.RetreatPending(frame.order(), BattleSide.ATTACKER, requiredRetreatCount));
+        events.add(new Event.RetreatPending(frame.order(), retreatingSide, requiredRetreatCount));
         return events;
     }
 
@@ -1659,16 +1676,23 @@ final class BattleDecider {
     /**
      * {@code RuleId.CBT_BG_030}'s own end-of-battle definition ("a battle ends once all its
      * skirmishes are resolved: if no defending units remain the attacker is victorious; if any
-     * remain the defender is victorious and the attacker must retreat"), refined to the four
+     * remain the defender is victorious and the attacker must retreat"), refined to the five
      * concrete outcomes both survivor lists imply: {@code RuleId.BTL_BG_290} (both sides have
-     * survivors), {@code RuleId.BTL_BG_260} (only the attacker does), {@code RuleId.BTL_BG_270}
-     * (only the defender does), or {@code RuleId.BTL_BG_280} (neither does — the area is empty).
+     * survivors — or, {@code RuleId.KEY_BG_100}'s exception, both sides have survivors but every one
+     * of the defender's own has Assist), {@code RuleId.BTL_BG_260} (only the attacker does), {@code
+     * RuleId.BTL_BG_270} (only the defender does), or {@code RuleId.BTL_BG_280} (neither does — the
+     * area is empty).
      */
-    private static BattleOutcome classify(List<UnitId> attackerSurvivors, List<UnitId> defenderSurvivors) {
+    private static BattleOutcome classify(
+            GameState state, Catalog catalog, PlayerId defender,
+            List<UnitId> attackerSurvivors, List<UnitId> defenderSurvivors) {
         boolean attackerAlive = !attackerSurvivors.isEmpty();
         boolean defenderAlive = !defenderSurvivors.isEmpty();
         if (attackerAlive && defenderAlive) {
-            return BattleOutcome.BOTH_SURVIVE;
+            boolean allDefenderSurvivorsHaveAssist = defenderSurvivors.stream()
+                    .allMatch(unit -> BattleQuery.hasAssist(state, catalog, defender, unit));
+            return allDefenderSurvivorsHaveAssist
+                    ? BattleOutcome.ATTACKER_WINS_BY_DEFENDER_ASSIST : BattleOutcome.BOTH_SURVIVE;
         }
         if (attackerAlive) {
             return BattleOutcome.ATTACKER_WINS;
@@ -1680,21 +1704,40 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.BTL_BG_260}/{@code RuleId.BTL_BG_290}: how many of the attacker's own {@code
-     * attackerSurvivorCount} units in the contested area must retreat — every one of them ({@code
-     * BOTH_SURVIVE}), just the amount over the area's own printed unit limit ({@code
-     * ATTACKER_WINS}, never negative), or none at all ({@code DEFENDER_WINS_BY_SURVIVAL}/{@code
-     * MUTUAL_DESTRUCTION} — no attacking survivors either way). The base game never sends the
-     * defender into a retreat of his own ({@code BTL-BG-290}'s all-Assist exception is M9's).
+     * {@code RuleId.BTL_BG_260}/{@code RuleId.BTL_BG_290}/{@code RuleId.KEY_BG_100}: which side
+     * owes a retreat for {@code outcome} — the attacker for the ordinary {@code BOTH_SURVIVE}/{@code
+     * ATTACKER_WINS} cases (the latter often owing none at all, see {@link #requiredRetreatCount}),
+     * the defender for {@code BTL-BG-290}'s Assist exception, or {@code null} when neither owes one
+     * ({@code DEFENDER_WINS_BY_SURVIVAL}/{@code MUTUAL_DESTRUCTION} — no attacking survivors either
+     * way).
+     */
+    private static BattleSide retreatingSide(BattleOutcome outcome) {
+        return switch (outcome) {
+            case BOTH_SURVIVE, ATTACKER_WINS -> BattleSide.ATTACKER;
+            case ATTACKER_WINS_BY_DEFENDER_ASSIST -> BattleSide.DEFENDER;
+            case DEFENDER_WINS_BY_SURVIVAL, MUTUAL_DESTRUCTION -> null;
+        };
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_260}/{@code RuleId.BTL_BG_290}: how many of the retreating side's own
+     * {@code retreatingSurvivorCount} units in the contested area must retreat — every one of them
+     * ({@code BOTH_SURVIVE}, or {@code KEY-BG-100}'s exception, {@code
+     * ATTACKER_WINS_BY_DEFENDER_ASSIST} — {@code retreatingSurvivorCount} is already the defender's
+     * own count there, per {@link #retreatingSide}), just the amount over the area's own printed
+     * unit limit ({@code ATTACKER_WINS}, never negative — only the attacker ever retreats for this
+     * one), or none at all ({@code DEFENDER_WINS_BY_SURVIVAL}/{@code MUTUAL_DESTRUCTION} — {@link
+     * #retreatingSide} already returns {@code null} for both, so {@link #concludeBattleOutcome}
+     * never actually reaches this method for them; the switch still names them for exhaustiveness).
      */
     private static int requiredRetreatCount(
-            Catalog catalog, Frame.BattleFrame frame, BattleOutcome outcome, int attackerSurvivorCount) {
+            Catalog catalog, Frame.BattleFrame frame, BattleOutcome outcome, int retreatingSurvivorCount) {
         return switch (outcome) {
-            case BOTH_SURVIVE -> attackerSurvivorCount;
+            case BOTH_SURVIVE, ATTACKER_WINS_BY_DEFENDER_ASSIST -> retreatingSurvivorCount;
             case ATTACKER_WINS -> {
                 PlanetDef planetDef = catalog.planets().get(new PlanetDefId(frame.planet().name()));
                 int limit = planetDef.unitLimitPerArea().get(frame.areaIndex());
-                yield Math.max(0, attackerSurvivorCount - limit);
+                yield Math.max(0, retreatingSurvivorCount - limit);
             }
             case DEFENDER_WINS_BY_SURVIVAL, MUTUAL_DESTRUCTION -> 0;
         };

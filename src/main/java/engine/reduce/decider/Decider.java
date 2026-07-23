@@ -255,9 +255,9 @@ public final class Decider {
             case Command.TransportUnit transport -> MobilizeDecider.decideTransportUnit(state, catalog, transport);
             case Command.LiftBase lift -> MobilizeDecider.decideLiftBase(state, catalog, lift);
             case Command.PassMobilizeStep pass -> MobilizeDecider.decidePassMobilizeStep(state, pass);
-            case Command.PairSkirmish pair -> BattleDecider.decidePairSkirmish(state, pair);
+            case Command.PairSkirmish pair -> BattleDecider.decidePairSkirmish(state, catalog, pair);
             case Command.UnpairSkirmish unpair -> BattleDecider.decideUnpairSkirmish(state, unpair);
-            case Command.ConfirmArrangement confirm -> BattleDecider.decideConfirmArrangement(state, confirm);
+            case Command.ConfirmArrangement confirm -> BattleDecider.decideConfirmArrangement(state, catalog, confirm);
             case Command.AssignSupport assign -> BattleDecider.decideAssignSupport(state, assign);
             case Command.UnassignSupport unassign -> BattleDecider.decideUnassignSupport(state, unassign);
             case Command.ConfirmSupport confirm -> BattleDecider.decideConfirmSupport(state, confirm);

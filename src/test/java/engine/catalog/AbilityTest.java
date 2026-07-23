@@ -292,6 +292,23 @@ class AbilityTest {
     }
 
     @Test
+    void grantsAssistCarriesItsTargets() {
+        Ability.GrantsAssist grantsAssist = new Ability.GrantsAssist(UnitIconSet.of(CatalogFixtures.PROTOSS_CARRIER));
+
+        assertEquals(UnitIconSet.of(CatalogFixtures.PROTOSS_CARRIER), grantsAssist.targets());
+    }
+
+    @Test
+    void grantsAssistRoundTripsThroughSerialization() throws IOException, ClassNotFoundException {
+        Ability original = new Ability.GrantsAssist(UnitIconSet.of(CatalogFixtures.PROTOSS_REAVER));
+
+        Ability restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+    }
+
+    @Test
     void recallsOneUnitCarriesItsDestinationRequirement() {
         Ability.RecallsOneUnit ability = new Ability.RecallsOneUnit(CatalogFixtures.PROTOSS_ARBITER);
 

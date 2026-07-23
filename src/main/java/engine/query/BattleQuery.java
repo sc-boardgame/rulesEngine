@@ -1,9 +1,15 @@
 package engine.query;
 
+import engine.catalog.Ability;
+import engine.catalog.CardDef;
+import engine.catalog.Catalog;
+import engine.catalog.TechnologyOutcome;
 import engine.state.BattleSide;
+import engine.state.CardId;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.PlanetId;
+import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.Skirmish;
 import engine.state.Unit;
@@ -14,13 +20,19 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import org.pcollections.PVector;
+import org.pcollections.TreePVector;
 
 /**
  * Pure reads over an open {@code Frame.BattleFrame}'s skirmish-formation state (M8.3, {@code
  * CBT-BG-040}…{@code 100}): who's still unpaired, who's still unassigned as support, and whether
  * each side has finished its half of the current step. Every method here is a plain fact lookup —
  * no rule judgment beyond "is this set empty" — the same role {@code BuildOrderQuery}/{@code
- * ConstructionQuery} play for their own phases.
+ * ConstructionQuery} play for their own phases. M9.6 folds {@code KEY-BG-080}/{@code 090}/{@code
+ * 100} Assist into that same formation-state reading: {@link #hasAssist} and {@link
+ * #playAreaAbilitiesFor} (the latter moved here from a private {@code BattleDecider} copy) are the
+ * one seam this class now reaches outside a bare {@code Frame.BattleFrame} into {@code Catalog}/
+ * {@code Player.playAreaTechnologies}, since Assist must be known before formation even starts.
  */
 public final class BattleQuery {
 
@@ -66,29 +78,108 @@ public final class BattleQuery {
     }
 
     /**
-     * {@code CBT-BG-040}: {@code controller}'s own units in the contested area not yet paired as a
-     * front-line unit — the pool {@code Command.PairSkirmish} draws from.
+     * {@code CBT-BG-040}/{@code RuleId.KEY_BG_080}/{@code RuleId.KEY_BG_100}: {@code controller}'s
+     * own units in the contested area currently eligible to be named as a <em>new</em> front-line
+     * pairing — the pool {@code Command.PairSkirmish} draws from. Normally every not-yet-paired unit
+     * lacking Assist ({@code KEY-BG-080}: an Assist unit is left out of the attacker's match-ups
+     * entirely). If {@code controller} has no non-Assist unit at all, one of his own units may still
+     * become his battle's own sole front-line unit ({@code KEY-BG-100}'s exception) — every one of
+     * them is offered until he has fielded it (at which point {@code frontLineUnits(frame)} already
+     * contains one of his own, so the pool empties back out).
      */
-    public static List<UnitId> unpairedUnits(GameState state, Frame.BattleFrame frame, PlayerId controller) {
+    public static List<UnitId> unpairedUnits(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, PlayerId controller) {
         Set<UnitId> frontLine = frontLineUnits(frame);
-        return unitsInContestedArea(state, frame, controller).stream().filter(id -> !frontLine.contains(id)).toList();
+        List<UnitId> all = unitsInContestedArea(state, frame, controller);
+        List<UnitId> nonAssist = all.stream().filter(id -> !hasAssist(state, catalog, controller, id)).toList();
+        if (!nonAssist.isEmpty()) {
+            return nonAssist.stream().filter(id -> !frontLine.contains(id)).toList();
+        }
+        if (all.stream().anyMatch(frontLine::contains)) {
+            return List.of();
+        }
+        return all;
     }
 
     /**
-     * {@code CBT-BG-050}: the current pairing is maximal — as many skirmishes exist as the smaller
-     * side has units in the contested area.
+     * {@code RuleId.KEY_BG_080}/{@code RuleId.KEY_BG_100}: how many of {@code controller}'s own
+     * units in the contested area may ever become front-line units this battle — every non-Assist
+     * one, or, if all of them have Assist, exactly one ({@code KEY-BG-100}'s exception; zero if
+     * {@code controller} has no units there at all). Unlike {@link #unpairedUnits}, this doesn't
+     * shrink as pairings are made — it's the fixed target {@link #arrangementComplete} compares
+     * {@code frame.skirmishes().size()} against.
      */
-    public static boolean arrangementComplete(GameState state, Frame.BattleFrame frame) {
-        int attackerCount = unitsInContestedArea(state, frame, frame.attacker()).size();
-        int defenderCount = unitsInContestedArea(state, frame, frame.defender()).size();
+    private static int frontLineEligibleCount(GameState state, Catalog catalog, Frame.BattleFrame frame, PlayerId controller) {
+        List<UnitId> all = unitsInContestedArea(state, frame, controller);
+        long nonAssistCount = all.stream().filter(id -> !hasAssist(state, catalog, controller, id)).count();
+        if (nonAssistCount > 0) {
+            return (int) nonAssistCount;
+        }
+        return all.isEmpty() ? 0 : 1;
+    }
+
+    /**
+     * {@code CBT-BG-050}/{@code RuleId.KEY_BG_100}: the current pairing is maximal — as many
+     * skirmishes exist as {@link #frontLineEligibleCount} allows the smaller side. {@code
+     * KEY-BG-100}'s all-Assist exception falls out of this formula automatically: capping either
+     * side's own eligible count to 1 caps the {@code min(...)} — and so the whole battle's skirmish
+     * count — to 1 as well, without a separate "only one skirmish" special case.
+     */
+    public static boolean arrangementComplete(GameState state, Catalog catalog, Frame.BattleFrame frame) {
+        int attackerCount = frontLineEligibleCount(state, catalog, frame, frame.attacker());
+        int defenderCount = frontLineEligibleCount(state, catalog, frame, frame.defender());
         return frame.skirmishes().size() == Math.min(attackerCount, defenderCount);
+    }
+
+    /**
+     * {@code KEY-BG-130}: {@code player}'s own currently-owned {@code
+     * TechnologyOutcome.PermanentPlayAreaEffect} abilities (Defense Matrix, Cloaking Field,
+     * Metabolic Boost, Parasite, Assist-granting technologies) — unlike a Combat card's, these apply
+     * for as long as the technology stays in {@code Player.playAreaTechnologies}, not just one
+     * skirmish or even one battle's own Step 6/7. Moved here at M9.6 from a private {@code
+     * BattleDecider} copy of the same name so {@link #hasAssist} — a formation-time (Step 4) read,
+     * ahead of any per-skirmish {@code Frame.BattleFrame.skirmishes} entry — can share it too; {@code
+     * BattleDecider} now calls this one instead of keeping its own.
+     */
+    public static PVector<Ability> playAreaAbilitiesFor(GameState state, Catalog catalog, PlayerId player) {
+        Player controller = state.players().get(player);
+        List<Ability> abilities = new ArrayList<>();
+        for (CardId card : controller.playAreaTechnologies()) {
+            if (catalog.cards().get(card) instanceof CardDef.TechnologyCard tech
+                    && tech.outcome() instanceof TechnologyOutcome.PermanentPlayAreaEffect effect) {
+                abilities.addAll(effect.abilities());
+            }
+        }
+        return TreePVector.from(abilities);
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_080}: whether {@code unit}, owned by {@code controller}, currently has
+     * Assist — one of {@code controller}'s own {@link #playAreaAbilitiesFor} carries an {@code
+     * Ability.GrantsAssist} whose own {@code targets} matches {@code unit}'s type. Known before
+     * {@code BattleStep.ESTABLISH_SKIRMISHES} even opens, unlike a per-skirmish card's own keyword
+     * grant — see {@code Ability.GrantsAssist}'s own Javadoc for why only a play-area technology can
+     * be this ability's source.
+     */
+    public static boolean hasAssist(GameState state, Catalog catalog, PlayerId controller, UnitId unit) {
+        for (Ability ability : playAreaAbilitiesFor(state, catalog, controller)) {
+            if (ability instanceof Ability.GrantsAssist grants && grants.targets().matches(unit.type())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
      * {@code CBT-BG-070}/{@code 090}: {@code controller}'s own units in the contested area that are
      * neither a front-line unit nor already assigned as a supporting unit — the pool {@code
      * Command.AssignSupport} draws from, and what {@code Command.ConfirmSupport} requires to be
-     * empty.
+     * empty. Needs no Assist-specific logic of its own: {@code RuleId.KEY_BG_090} ("when units with
+     * Assist are present on both sides, both players assign supporting units") is a pure consequence
+     * of {@link #unpairedUnits}'/{@link #arrangementComplete}'s own {@code KEY-BG-080} exclusion —
+     * once that shrinks a side's own front-line-eligible count, this method already offers every one
+     * of its remaining units as an unassigned support candidate, symmetrically for both sides, with
+     * no code path here caring which side (or neither) has Assist at all.
      */
     public static List<UnitId> unassignedSupportCandidates(GameState state, Frame.BattleFrame frame, PlayerId controller) {
         Set<UnitId> frontLine = frontLineUnits(frame);

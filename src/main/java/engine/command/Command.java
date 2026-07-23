@@ -415,11 +415,13 @@ public sealed interface Command {
     }
 
     /**
-     * {@code RuleId.CBT_BG_040} (M8.3, Step 4): {@code player} — who must be the open {@code
-     * Frame.BattleFrame}'s {@code attacker}, the only side who arranges front-line pairings — pairs
-     * his own {@code attackerUnit} against the {@code defender}'s own {@code defenderUnit}, both
-     * currently sitting unpaired in the contested area ({@code engine.query.BattleQuery}'s
-     * unpaired-units read). May be issued any number of times while {@code
+     * {@code RuleId.CBT_BG_040}/{@code RuleId.KEY_BG_080} (M8.3, extended M9.6, Step 4): {@code
+     * player} — who must be the open {@code Frame.BattleFrame}'s {@code attacker}, the only side who
+     * arranges front-line pairings — pairs his own {@code attackerUnit} against the {@code
+     * defender}'s own {@code defenderUnit}, both currently sitting unpaired and front-line-eligible
+     * in the contested area ({@code engine.query.BattleQuery.unpairedUnits} — {@code KEY-BG-080}
+     * excludes Assist units from this pool entirely, unless {@code KEY-BG-100}'s all-Assist
+     * exception applies to that unit's own side). May be issued any number of times while {@code
      * BattleStep.ESTABLISH_SKIRMISHES} is open, freely interleaved with {@code
      * Command.UnpairSkirmish} (docs/plans/m8-combat-core-plan.md's Decision 5) — nothing is
      * committed until {@code Command.ConfirmArrangement} closes the step. One pairing per command,
@@ -444,12 +446,13 @@ public sealed interface Command {
     }
 
     /**
-     * {@code RuleId.CBT_BG_050} (M8.3, Step 4): {@code player} — the open {@code
+     * {@code RuleId.CBT_BG_050} (M8.3, extended M9.6, Step 4): {@code player} — the open {@code
      * Frame.BattleFrame}'s {@code attacker} — closes {@code BattleStep.ESTABLISH_SKIRMISHES},
      * refused unless the current pairing is already maximal ({@code
      * engine.query.BattleQuery#arrangementComplete}: as many skirmishes exist as the smaller
-     * side has units). Opens {@code BattleStep.ASSIGN_SUPPORT} with the attacker awaited first
-     * ({@code RuleId.BTL_BG_060}).
+     * side's own front-line-eligible unit count, {@code KEY-BG-080}/{@code KEY-BG-100} folded in).
+     * Opens {@code BattleStep.ASSIGN_SUPPORT} with the attacker awaited first ({@code
+     * RuleId.BTL_BG_060}).
      */
     record ConfirmArrangement(PlayerId player, OrderId order) implements Command {
     }
@@ -483,10 +486,11 @@ public sealed interface Command {
      * isn't already a front-line unit has been assigned to some skirmish ({@code
      * engine.query.BattleQuery#supportAssignmentComplete}). The attacker's confirmation hands
      * {@code awaiting} to the defender, who must confirm in turn (even with nothing of his own to
-     * assign — {@code RuleId.CBT_BG_100}'s "normally only one side has supporting units" is an
-     * observation, not a constraint M8 enforces (vacuously satisfied: nothing here ever refuses a
-     * side for having supporting units when the other side does too), so both sides always confirm
-     * explicitly); the
+     * assign — {@code RuleId.CBT_BG_100}'s "normally only one side has supporting units" was only an
+     * observation at M8, never a constraint this command enforces: nothing here ever refuses a side
+     * for having supporting units when the other side does too. {@code KEY-BG-090} (M9.6) makes that
+     * genuinely reachable rather than merely unrefused — Assist can leave both sides with leftover
+     * units simultaneously — so both sides always confirm explicitly regardless); the
      * defender's confirmation closes {@code BattleStep.ASSIGN_SUPPORT} and opens {@code
      * BattleStep.PLACE_COMBAT_CARDS} — content-free until M8.4, so this is also where M8.3's own
      * temporary short-circuit fires (docs/plans/m8-combat-core-plan.md's M8.2 sub-milestone moved

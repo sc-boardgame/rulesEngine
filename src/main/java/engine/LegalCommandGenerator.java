@@ -835,8 +835,8 @@ final class LegalCommandGenerator {
             return List.of();
         }
         Frame.BattleFrame frame = frameOpt.get();
-        List<UnitId> unpairedAttacker = BattleQuery.unpairedUnits(state, frame, frame.attacker());
-        List<UnitId> unpairedDefender = BattleQuery.unpairedUnits(state, frame, frame.defender());
+        List<UnitId> unpairedAttacker = BattleQuery.unpairedUnits(state, catalog, frame, frame.attacker());
+        List<UnitId> unpairedDefender = BattleQuery.unpairedUnits(state, catalog, frame, frame.defender());
 
         List<Command> legal = new ArrayList<>();
         for (UnitId attackerUnit : unpairedAttacker) {

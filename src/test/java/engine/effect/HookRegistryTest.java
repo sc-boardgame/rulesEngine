@@ -74,6 +74,16 @@ class HookRegistryTest {
         assertEquals(HookPoint.GRANT_KEYWORD, HookRegistry.pointOf(new Ability.GrantsDetector()));
     }
 
+    /**
+     * {@code RuleId.KEY_BG_080} (M9.6): classified alongside Cloaking/Detector, though {@code
+     * engine.query.BattleQuery#hasAssist} reads it directly rather than through {@code
+     * ValuePipeline}'s per-skirmish gate — see {@code HookPoint#GRANT_KEYWORD}'s own Javadoc.
+     */
+    @Test
+    void grantsAssistFiresAtGrantKeyword() {
+        assertEquals(HookPoint.GRANT_KEYWORD, HookRegistry.pointOf(new Ability.GrantsAssist(UnitIconSet.any())));
+    }
+
     /** {@code RuleId.GVF_BG_020} (M9.4, Lockdown/Dark Swarm): both capability-stripping shapes fire at the same point. */
     @Test
     void capabilityStrippingFiresAtModifyCapabilities() {

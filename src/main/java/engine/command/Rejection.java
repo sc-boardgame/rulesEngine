@@ -474,6 +474,17 @@ public sealed interface Rejection {
     record UnitAlreadyFrontLine(UnitId unit, RuleId rule) implements Rejection {
     }
 
+    /**
+     * {@code Command.PairSkirmish} (M9.6, {@code RuleId.KEY_BG_080}) named a {@code unit} currently
+     * ineligible to become a front-line unit: it has the Assist keyword and either {@code
+     * controller} still has a non-Assist unit available (Assist units are excluded from the
+     * attacker's match-ups entirely) or {@code controller}'s own {@code KEY-BG-100} one-exception
+     * front-liner has already been fielded this battle ({@code
+     * engine.query.BattleQuery#unpairedUnits}).
+     */
+    record UnitHasAssist(UnitId unit, RuleId rule) implements Rejection {
+    }
+
     /** {@code Command.UnpairSkirmish}/{@code AssignSupport} named a {@code skirmishIndex} outside {@code Frame.BattleFrame.skirmishes}. */
     record SkirmishIndexOutOfRange(int skirmishIndex, RuleId rule) implements Rejection {
     }

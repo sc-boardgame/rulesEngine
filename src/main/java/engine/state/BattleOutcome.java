@@ -16,5 +16,11 @@ public enum BattleOutcome {
     /** {@code BTL-BG-280}: every unit on both sides was destroyed; the area is left empty. */
     MUTUAL_DESTRUCTION,
     /** {@code BTL-BG-290}: units on both sides survive; the attack failed and the attacker must retreat. */
-    BOTH_SURVIVE
+    BOTH_SURVIVE,
+    /**
+     * {@code BTL-BG-290}'s own Assist exception ({@code KEY-BG-100}, M9.6): units on both sides
+     * survive, but every one of the defender's own survivors has the Assist keyword — the attacker
+     * is victorious after all, and the defender must retreat instead.
+     */
+    ATTACKER_WINS_BY_DEFENDER_ASSIST
 }

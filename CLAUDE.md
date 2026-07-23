@@ -44,7 +44,7 @@ doc for everything else. If a standalone fix happened between milestones, fold i
 milestone's own bullet (or the next one's) in one sentence — its full account goes in the plan
 doc's own "Standalone fixes" section, not inline here.
 
-**M0–M5 done. M6.1–M6.10 done. M7.1–M7.3 done. M8.1–M8.7 done (M8 complete). M9.1–M9.5 done.**
+**M0–M5 done. M6.1–M6.10 done. M7.1–M7.3 done. M8.1–M8.7 done (M8 complete). M9.1–M9.6 done.**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
@@ -344,6 +344,20 @@ doc's own "Standalone fixes" section, not inline here.
   (`HookPoint.CARD_PLAY_CONSTRAINTS`, no consumer yet) stay deliberately unauthored. `./gradlew
   verify` is clean (770 tests, up from 725); rule coverage is 196 implemented/tested (up from 193).
   Full detail: `docs/plans/m9-combat-cards-keywords-plan.md`'s M9.5 "As implemented" note.
+- **M9.6** — Assist (`KEY-BG-080`/`090`/`100`, `BTL-BG-290`'s exception), the first keyword family
+  that reaches back into M8.3's formation code. A genuine finding preceded any code: no shipped
+  Combat/Technology card or unit carries Assist at all, and the timing explains why — `KEY-BG-080`
+  must be known before Step 4 formation, well before any per-skirmish card is ever placed or
+  revealed, so only a permanent play-area technology (`Ability.GrantsAssist`, tested via a synthetic
+  fixture) can ever be its source. `engine.query.BattleQuery` gained `hasAssist` and rewrote
+  `unpairedUnits`/`arrangementComplete` around a front-line-eligible-count formula that derives
+  `KEY-BG-100`'s "only one skirmish" exception for free from `min()`; `KEY-BG-090`'s "both sides
+  assign support" needed zero new code, falling out of M8.3's already-generic `AssignSupport`
+  machinery once `KEY-BG-080` can leave both sides with leftover units. `BattleOutcome` gained
+  `ATTACKER_WINS_BY_DEFENDER_ASSIST`; a new `retreatingSide` helper generalizes
+  `concludeBattleOutcome` off its old attacker-only assumption — `Event.RetreatPending`/
+  `Command.Retreat` needed no changes at all, having been generic over `BattleSide` since M8.6.
+  Full detail: `docs/plans/m9-combat-cards-keywords-plan.md`'s M9.6 "As implemented" note.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of
