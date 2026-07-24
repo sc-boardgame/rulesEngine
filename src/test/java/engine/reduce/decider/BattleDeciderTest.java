@@ -334,7 +334,8 @@ class BattleDeciderTest {
                 .player(player(DEFENDER, Faction.RAYNOR, List.of(), List.of()))
                 .planet(PLANET, 2)
                 .stack(
-                        new Frame.BattleFrame(step, awaiting, ORDER, PLANET, 0, ATTACKER, DEFENDER, skirmishes),
+                        new Frame.BattleFrame(step, ORDER, PLANET, 0, ATTACKER, DEFENDER)
+                                .withAwaiting(awaiting).withSkirmishes(skirmishes),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)));
     }
 
@@ -353,7 +354,8 @@ class BattleDeciderTest {
                 .player(playerWithPlayAreaTech(DEFENDER, Faction.RAYNOR, List.of(), defenderPlayAreaTechnologies))
                 .planet(PLANET, 2)
                 .stack(
-                        new Frame.BattleFrame(step, awaiting, ORDER, PLANET, 0, ATTACKER, DEFENDER, skirmishes),
+                        new Frame.BattleFrame(step, ORDER, PLANET, 0, ATTACKER, DEFENDER)
+                                .withAwaiting(awaiting).withSkirmishes(skirmishes),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)));
     }
 
@@ -378,9 +380,8 @@ class BattleDeciderTest {
                 .player(playerWithPlayAreaTech(DEFENDER, Faction.RAYNOR, defenderDraw, defenderPlayAreaTechnologies))
                 .planet(PLANET, 2)
                 .stack(
-                        new Frame.BattleFrame(
-                                BattleStep.START_OF_BATTLE_ABILITIES, Optional.of(awaiting), ORDER, PLANET, 0,
-                                ATTACKER, DEFENDER, TreePVector.empty()),
+                        new Frame.BattleFrame(BattleStep.START_OF_BATTLE_ABILITIES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
+                                .withAwaiting(Optional.of(awaiting)),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
                 .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
                 .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0);
@@ -401,9 +402,8 @@ class BattleDeciderTest {
                 .player(player(DEFENDER, Faction.RAYNOR, defenderHand, List.of()))
                 .planet(PLANET, 2)
                 .stack(
-                        new Frame.BattleFrame(
-                                BattleStep.PLACE_COMBAT_CARDS, awaiting, ORDER, PLANET, 0, ATTACKER, DEFENDER,
-                                skirmishes),
+                        new Frame.BattleFrame(BattleStep.PLACE_COMBAT_CARDS, ORDER, PLANET, 0, ATTACKER, DEFENDER)
+                                .withAwaiting(awaiting).withSkirmishes(skirmishes),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)));
     }
 
@@ -422,9 +422,8 @@ class BattleDeciderTest {
                 .player(player(DEFENDER, Faction.RAYNOR, List.of(), List.of()))
                 .planet(PLANET, 2)
                 .stack(
-                        new Frame.BattleFrame(
-                                BattleStep.RESOLVE_SKIRMISHES, Optional.empty(), ORDER, PLANET, 0, ATTACKER, DEFENDER,
-                                skirmishes, pendingResolution),
+                        new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
+                                .withSkirmishes(skirmishes).withPendingResolution(pendingResolution),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)));
     }
 
@@ -1051,9 +1050,9 @@ class BattleDeciderTest {
                         new Event.BattleSideAwaited(ORDER, BattleSide.ATTACKER)),
                 decided.events());
 
-        Frame.BattleFrame confirmedFrame = new Frame.BattleFrame(
-                BattleStep.ASSIGN_SUPPORT, Optional.of(BattleSide.ATTACKER), ORDER, PLANET, 0, ATTACKER, DEFENDER,
-                TreePVector.singleton(onlySkirmish));
+        Frame.BattleFrame confirmedFrame = new Frame.BattleFrame(BattleStep.ASSIGN_SUPPORT, ORDER, PLANET, 0, ATTACKER, DEFENDER)
+                .withAwaiting(Optional.of(BattleSide.ATTACKER))
+                .withSkirmishes(TreePVector.singleton(onlySkirmish));
         assertEquals(List.of(ATTACKER_UNIT), BattleQuery.unassignedSupportCandidates(state, confirmedFrame, ATTACKER));
         assertEquals(
                 List.of(DEFENDER_UNIT_2), BattleQuery.unassignedSupportCandidates(state, confirmedFrame, DEFENDER));
@@ -1106,9 +1105,8 @@ class BattleDeciderTest {
                 .planet(PLANET, 2)
                 .base(new BaseId(DEFENDER, 0), PLANET, 1)
                 .stack(
-                        new Frame.BattleFrame(
-                                BattleStep.RESOLVE_SKIRMISHES, Optional.empty(), ORDER, PLANET, 0, ATTACKER, DEFENDER,
-                                TreePVector.singleton(skirmish), Optional.empty()),
+                        new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
+                                .withSkirmishes(TreePVector.singleton(skirmish)),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
                 .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
                 .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
@@ -2169,11 +2167,10 @@ class BattleDeciderTest {
                 .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 0)
                 .order(ORDER, PLANET)
                 .stack(
-                        new Frame.BattleFrame(
-                                BattleStep.RESOLVE_SKIRMISHES, Optional.empty(), ORDER, PLANET, 0, ATTACKER, DEFENDER,
-                                TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty(), Optional.empty(),
-                                Optional.of(new Frame.PendingCancelReplacement(0, HashTreePSet.singleton(BattleSide.DEFENDER))),
-                                Optional.empty()),
+                        new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
+                                .withSkirmishes(TreePVector.from(List.of(resolvingThis, stillOpen)))
+                                .withPendingCancelReplacement(Optional.of(
+                                        new Frame.PendingCancelReplacement(0, HashTreePSet.singleton(BattleSide.DEFENDER)))),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
                 .build();
 
@@ -2221,11 +2218,10 @@ class BattleDeciderTest {
                 .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 0)
                 .order(ORDER, PLANET)
                 .stack(
-                        new Frame.BattleFrame(
-                                BattleStep.RESOLVE_SKIRMISHES, Optional.empty(), ORDER, PLANET, 0, ATTACKER, DEFENDER,
-                                TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty(), Optional.empty(),
-                                Optional.of(new Frame.PendingCancelReplacement(0, HashTreePSet.singleton(BattleSide.DEFENDER))),
-                                Optional.empty()),
+                        new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
+                                .withSkirmishes(TreePVector.from(List.of(resolvingThis, stillOpen)))
+                                .withPendingCancelReplacement(Optional.of(
+                                        new Frame.PendingCancelReplacement(0, HashTreePSet.singleton(BattleSide.DEFENDER)))),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
                 .build();
 
@@ -2272,11 +2268,10 @@ class BattleDeciderTest {
                 .player(player(DEFENDER, Faction.RAYNOR, List.of(), List.of()))
                 .planet(PLANET, 2)
                 .stack(
-                        new Frame.BattleFrame(
-                                BattleStep.RESOLVE_SKIRMISHES, Optional.empty(), ORDER, PLANET, 0, ATTACKER, DEFENDER,
-                                TreePVector.singleton(skirmish), Optional.empty(), Optional.empty(),
-                                Optional.of(new Frame.PendingCancelReplacement(0, HashTreePSet.singleton(BattleSide.DEFENDER))),
-                                Optional.empty()),
+                        new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
+                                .withSkirmishes(TreePVector.singleton(skirmish))
+                                .withPendingCancelReplacement(Optional.of(
+                                        new Frame.PendingCancelReplacement(0, HashTreePSet.singleton(BattleSide.DEFENDER)))),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
                 .build();
 
@@ -2304,11 +2299,10 @@ class BattleDeciderTest {
                 .player(player(DEFENDER, Faction.RAYNOR, List.of(), List.of()))
                 .planet(PLANET, 2)
                 .stack(
-                        new Frame.BattleFrame(
-                                BattleStep.RESOLVE_SKIRMISHES, Optional.empty(), ORDER, PLANET, 0, ATTACKER, DEFENDER,
-                                TreePVector.from(List.of(pending, other)), Optional.empty(), Optional.empty(),
-                                Optional.of(new Frame.PendingCancelReplacement(0, HashTreePSet.singleton(BattleSide.DEFENDER))),
-                                Optional.empty()),
+                        new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
+                                .withSkirmishes(TreePVector.from(List.of(pending, other)))
+                                .withPendingCancelReplacement(Optional.of(
+                                        new Frame.PendingCancelReplacement(0, HashTreePSet.singleton(BattleSide.DEFENDER)))),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
                 .build();
 
@@ -2335,11 +2329,10 @@ class BattleDeciderTest {
                 .player(player(DEFENDER, Faction.RAYNOR, List.of(), List.of()))
                 .planet(PLANET, 2)
                 .stack(
-                        new Frame.BattleFrame(
-                                BattleStep.RESOLVE_SKIRMISHES, Optional.empty(), ORDER, PLANET, 0, ATTACKER, DEFENDER,
-                                TreePVector.from(List.of(pending, other)), Optional.empty(), Optional.empty(),
-                                Optional.empty(),
-                                Optional.of(new Frame.PendingEndOfDestroyUnitsChoice(0, BattleSide.ATTACKER))),
+                        new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
+                                .withSkirmishes(TreePVector.from(List.of(pending, other)))
+                                .withPendingEndOfDestroyUnitsChoice(
+                                        Optional.of(new Frame.PendingEndOfDestroyUnitsChoice(0, BattleSide.ATTACKER))),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
                 .build();
 
@@ -2452,11 +2445,10 @@ class BattleDeciderTest {
                 .unit(new UnitId(CatalogFixtures.TERRAN_MARINE, 2), DEFENDER, PLANET, 0)
                 .order(ORDER, PLANET)
                 .stack(
-                        new Frame.BattleFrame(
-                                BattleStep.RESOLVE_SKIRMISHES, Optional.empty(), ORDER, PLANET, 0, ATTACKER, DEFENDER,
-                                TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty(), Optional.empty(),
-                                Optional.empty(),
-                                Optional.of(new Frame.PendingEndOfDestroyUnitsChoice(0, BattleSide.ATTACKER))),
+                        new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
+                                .withSkirmishes(TreePVector.from(List.of(resolvingThis, stillOpen)))
+                                .withPendingEndOfDestroyUnitsChoice(
+                                        Optional.of(new Frame.PendingEndOfDestroyUnitsChoice(0, BattleSide.ATTACKER))),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
                 .build();
     }
@@ -2668,9 +2660,8 @@ class BattleDeciderTest {
                 .planet(PLANET, 3)
                 .planet(OTHER_PLANET, 3)
                 .stack(
-                        new Frame.BattleFrame(
-                                BattleStep.RESOLVE_RETREATS, Optional.empty(), ORDER, PLANET, 0, ATTACKER, DEFENDER,
-                                TreePVector.empty(), Optional.empty(), Optional.of(pendingRetreat)),
+                        new Frame.BattleFrame(BattleStep.RESOLVE_RETREATS, ORDER, PLANET, 0, ATTACKER, DEFENDER)
+                                .withPendingRetreat(Optional.of(pendingRetreat)),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)));
     }
 
@@ -3111,9 +3102,8 @@ class BattleDeciderTest {
                 .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 5), ATTACKER, PLANET, 1)
                 .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 6), ATTACKER, PLANET, 2)
                 .stack(
-                        new Frame.BattleFrame(
-                                BattleStep.RESOLVE_SKIRMISHES, Optional.empty(), ORDER, PLANET, 0, ATTACKER, DEFENDER,
-                                TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty()),
+                        new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
+                                .withSkirmishes(TreePVector.from(List.of(resolvingThis, stillOpen))),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
                 .build();
 
@@ -3156,11 +3146,9 @@ class BattleDeciderTest {
                 .unit(WRAITH_UNIT, DEFENDER, PLANET, 0)
                 .base(new BaseId(DEFENDER, 0), PLANET, 1)
                 .stack(
-                        new Frame.BattleFrame(
-                                BattleStep.RESOLVE_SKIRMISHES, Optional.empty(), ORDER, PLANET, 0, ATTACKER, DEFENDER,
-                                TreePVector.singleton(cloakPendingSkirmish()), Optional.empty(), Optional.empty(),
-                                Optional.empty(), Optional.empty(),
-                                Optional.of(new Frame.PendingCloakWithdrawal(
+                        new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
+                                .withSkirmishes(TreePVector.singleton(cloakPendingSkirmish()))
+                                .withPendingCloakWithdrawal(Optional.of(new Frame.PendingCloakWithdrawal(
                                         0, HashTreePMap.singleton(BattleSide.DEFENDER, WRAITH_UNIT)))),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
                 .order(defenderOrder, PLANET)
@@ -3518,9 +3506,8 @@ class BattleDeciderTest {
                 .planet(PLANET, 2)
                 .base(new BaseId(DEFENDER, 0), PLANET, 1)
                 .stack(
-                        new Frame.BattleFrame(
-                                BattleStep.RESOLVE_SKIRMISHES, Optional.empty(), ORDER, PLANET, 0, ATTACKER, DEFENDER,
-                                TreePVector.singleton(skirmish), Optional.empty()),
+                        new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
+                                .withSkirmishes(TreePVector.singleton(skirmish)),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
                 .unit(defenderUnit, DEFENDER, PLANET, 0)
                 .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)

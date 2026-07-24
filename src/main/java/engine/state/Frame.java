@@ -320,7 +320,17 @@ public sealed interface Frame extends Serializable {
             PSet<BattleSide> battleWideDetector
     ) implements Frame {
 
-        /** {@code awaiting} empty, {@code skirmishes} empty, every pending field empty — the shape every M8.2 step needs. */
+        /**
+         * {@code awaiting} empty, {@code skirmishes} empty, every pending field empty, {@code
+         * battleWideDetector} empty — the shape a battle's own {@code Event.OrderTokenPlacedInBattle}
+         * pushes fresh at Step 1, before anything else about it is known. Every other field
+         * combination is reached from here via the {@code withX} methods below, not via a second
+         * constructor: a record this wide grew a telescoping constructor per milestone that added a
+         * new pending cursor (M8.5 through M9.5) until updating just one field meant re-listing all
+         * fourteen positionally — the exact shape that let a short-cut constructor "silently drop" a
+         * newly-added field, as more than one caller below is careful to avoid. A {@code withX}
+         * always copies every other field from {@code this}, so that failure mode can't recur.
+         */
         public BattleFrame(
                 BattleStep step, OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender) {
             this(step, Optional.empty(), order, planet, areaIndex, attacker, defender, TreePVector.empty(),
@@ -328,55 +338,77 @@ public sealed interface Frame extends Serializable {
                     HashTreePSet.empty());
         }
 
-        /** Every pending field empty — the shape every pre-M8.5 caller building a frame with real {@code skirmishes} needs. */
-        public BattleFrame(
-                BattleStep step, Optional<BattleSide> awaiting, OrderId order, PlanetId planet, int areaIndex,
-                PlayerId attacker, PlayerId defender, PVector<Skirmish> skirmishes) {
-            this(step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, Optional.empty(),
-                    Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), HashTreePSet.empty());
-        }
-
-        /** {@code pendingRetreat}/{@code pendingCancelReplacement}/{@code pendingEndOfDestroyUnitsChoice}/{@code pendingCloakWithdrawal} empty — the shape every pre-M8.6 caller carrying a real {@code pendingResolution} needs. */
-        public BattleFrame(
-                BattleStep step, Optional<BattleSide> awaiting, OrderId order, PlanetId planet, int areaIndex,
-                PlayerId attacker, PlayerId defender, PVector<Skirmish> skirmishes,
-                Optional<PendingSkirmishResolution> pendingResolution) {
-            this(step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pendingResolution,
-                    Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), HashTreePSet.empty());
-        }
-
-        /** {@code pendingCancelReplacement}/{@code pendingEndOfDestroyUnitsChoice}/{@code pendingCloakWithdrawal} empty — the shape every pre-M9.3 caller carrying a real {@code pendingResolution}/{@code pendingRetreat} needs. */
-        public BattleFrame(
-                BattleStep step, Optional<BattleSide> awaiting, OrderId order, PlanetId planet, int areaIndex,
-                PlayerId attacker, PlayerId defender, PVector<Skirmish> skirmishes,
-                Optional<PendingSkirmishResolution> pendingResolution, Optional<PendingRetreat> pendingRetreat) {
-            this(step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pendingResolution,
-                    pendingRetreat, Optional.empty(), Optional.empty(), Optional.empty(), HashTreePSet.empty());
-        }
-
-        /** {@code pendingCloakWithdrawal}/{@code battleWideDetector} empty — the shape every pre-M9.4 caller carrying real {@code pendingCancelReplacement}/{@code pendingEndOfDestroyUnitsChoice} needs. */
-        public BattleFrame(
-                BattleStep step, Optional<BattleSide> awaiting, OrderId order, PlanetId planet, int areaIndex,
-                PlayerId attacker, PlayerId defender, PVector<Skirmish> skirmishes,
-                Optional<PendingSkirmishResolution> pendingResolution, Optional<PendingRetreat> pendingRetreat,
-                Optional<PendingCancelReplacement> pendingCancelReplacement,
-                Optional<PendingEndOfDestroyUnitsChoice> pendingEndOfDestroyUnitsChoice) {
-            this(step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pendingResolution,
-                    pendingRetreat, pendingCancelReplacement, pendingEndOfDestroyUnitsChoice, Optional.empty(),
-                    HashTreePSet.empty());
-        }
-
-        /** {@code battleWideDetector} empty — the shape every pre-M9.5 caller carrying a real {@code pendingCloakWithdrawal} needs. */
-        public BattleFrame(
-                BattleStep step, Optional<BattleSide> awaiting, OrderId order, PlanetId planet, int areaIndex,
-                PlayerId attacker, PlayerId defender, PVector<Skirmish> skirmishes,
-                Optional<PendingSkirmishResolution> pendingResolution, Optional<PendingRetreat> pendingRetreat,
-                Optional<PendingCancelReplacement> pendingCancelReplacement,
-                Optional<PendingEndOfDestroyUnitsChoice> pendingEndOfDestroyUnitsChoice,
-                Optional<PendingCloakWithdrawal> pendingCloakWithdrawal) {
-            this(step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pendingResolution,
+        /** {@code this} with {@code step} replaced — every other field carried over verbatim. */
+        public BattleFrame withStep(BattleStep step) {
+            return new BattleFrame(
+                    step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pendingResolution,
                     pendingRetreat, pendingCancelReplacement, pendingEndOfDestroyUnitsChoice, pendingCloakWithdrawal,
-                    HashTreePSet.empty());
+                    battleWideDetector);
+        }
+
+        /** {@code this} with {@code awaiting} replaced — every other field carried over verbatim. */
+        public BattleFrame withAwaiting(Optional<BattleSide> awaiting) {
+            return new BattleFrame(
+                    step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pendingResolution,
+                    pendingRetreat, pendingCancelReplacement, pendingEndOfDestroyUnitsChoice, pendingCloakWithdrawal,
+                    battleWideDetector);
+        }
+
+        /** {@code this} with {@code skirmishes} replaced — every other field carried over verbatim. */
+        public BattleFrame withSkirmishes(PVector<Skirmish> skirmishes) {
+            return new BattleFrame(
+                    step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pendingResolution,
+                    pendingRetreat, pendingCancelReplacement, pendingEndOfDestroyUnitsChoice, pendingCloakWithdrawal,
+                    battleWideDetector);
+        }
+
+        /** {@code this} with {@code pendingResolution} replaced — every other field carried over verbatim. */
+        public BattleFrame withPendingResolution(Optional<PendingSkirmishResolution> pendingResolution) {
+            return new BattleFrame(
+                    step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pendingResolution,
+                    pendingRetreat, pendingCancelReplacement, pendingEndOfDestroyUnitsChoice, pendingCloakWithdrawal,
+                    battleWideDetector);
+        }
+
+        /** {@code this} with {@code pendingRetreat} replaced — every other field carried over verbatim. */
+        public BattleFrame withPendingRetreat(Optional<PendingRetreat> pendingRetreat) {
+            return new BattleFrame(
+                    step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pendingResolution,
+                    pendingRetreat, pendingCancelReplacement, pendingEndOfDestroyUnitsChoice, pendingCloakWithdrawal,
+                    battleWideDetector);
+        }
+
+        /** {@code this} with {@code pendingCancelReplacement} replaced — every other field carried over verbatim. */
+        public BattleFrame withPendingCancelReplacement(Optional<PendingCancelReplacement> pendingCancelReplacement) {
+            return new BattleFrame(
+                    step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pendingResolution,
+                    pendingRetreat, pendingCancelReplacement, pendingEndOfDestroyUnitsChoice, pendingCloakWithdrawal,
+                    battleWideDetector);
+        }
+
+        /** {@code this} with {@code pendingEndOfDestroyUnitsChoice} replaced — every other field carried over verbatim. */
+        public BattleFrame withPendingEndOfDestroyUnitsChoice(
+                Optional<PendingEndOfDestroyUnitsChoice> pendingEndOfDestroyUnitsChoice) {
+            return new BattleFrame(
+                    step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pendingResolution,
+                    pendingRetreat, pendingCancelReplacement, pendingEndOfDestroyUnitsChoice, pendingCloakWithdrawal,
+                    battleWideDetector);
+        }
+
+        /** {@code this} with {@code pendingCloakWithdrawal} replaced — every other field carried over verbatim. */
+        public BattleFrame withPendingCloakWithdrawal(Optional<PendingCloakWithdrawal> pendingCloakWithdrawal) {
+            return new BattleFrame(
+                    step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pendingResolution,
+                    pendingRetreat, pendingCancelReplacement, pendingEndOfDestroyUnitsChoice, pendingCloakWithdrawal,
+                    battleWideDetector);
+        }
+
+        /** {@code this} with {@code battleWideDetector} replaced — every other field carried over verbatim. */
+        public BattleFrame withBattleWideDetector(PSet<BattleSide> battleWideDetector) {
+            return new BattleFrame(
+                    step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pendingResolution,
+                    pendingRetreat, pendingCancelReplacement, pendingEndOfDestroyUnitsChoice, pendingCloakWithdrawal,
+                    battleWideDetector);
         }
 
         private Object writeReplace() {

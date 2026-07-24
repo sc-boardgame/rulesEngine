@@ -650,9 +650,7 @@ class BattleApplierTest {
 
     private static GameState replaceBattleFrameSkirmishes(GameState state, PVector<Skirmish> skirmishes) {
         Frame.BattleFrame frame = (Frame.BattleFrame) state.flow().stack().get(0);
-        Frame.BattleFrame updated = new Frame.BattleFrame(
-                frame.step(), frame.awaiting(), frame.order(), frame.planet(), frame.areaIndex(), frame.attacker(),
-                frame.defender(), skirmishes);
+        Frame.BattleFrame updated = frame.withSkirmishes(skirmishes);
         Flow flow = state.flow();
         return new GameState(
                 new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), flow.stack().with(0, updated)),

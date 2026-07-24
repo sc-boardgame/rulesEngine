@@ -58,23 +58,13 @@ final class BattleApplier {
      * Installs {@code event.step()} as the top-of-stack {@code Frame.BattleFrame.step} — {@code
      * decide} already computed which step comes next (docs/architecture.md §3.1); this never
      * re-derives it. Mirrors {@code BuildApplier#applyBuildStepAdvanced}/{@code
-     * RegroupingApplier#applyRegroupingStepAdvanced} exactly. Preserves {@code
-     * battleWideDetector} explicitly (M9.5): a step advance out of {@code
-     * BattleStep.START_OF_BATTLE_ABILITIES} is exactly the moment that field can first hold real
-     * state, so the short, field-defaulting constructor other steps' own advances still get away
-     * with using would silently drop it.
+     * RegroupingApplier#applyRegroupingStepAdvanced} exactly. {@code Frame.BattleFrame.withStep}
+     * carries every other field — including {@code battleWideDetector} — over from the current
+     * frame verbatim, so a step advance out of {@code BattleStep.START_OF_BATTLE_ABILITIES} (the
+     * first point that field can hold real state, M9.5) can't lose it.
      */
     static GameState applyBattleStepAdvanced(GameState state, Event.BattleStepAdvanced event) {
-        PVector<Frame> stack = state.flow().stack();
-        Frame.BattleFrame frame = (Frame.BattleFrame) stack.get(0);
-        Frame.BattleFrame advanced = new Frame.BattleFrame(
-                event.step(), frame.awaiting(), frame.order(), frame.planet(), frame.areaIndex(), frame.attacker(),
-                frame.defender(), frame.skirmishes(), frame.pendingResolution(), frame.pendingRetreat(),
-                frame.pendingCancelReplacement(), frame.pendingEndOfDestroyUnitsChoice(),
-                frame.pendingCloakWithdrawal(), frame.battleWideDetector());
-        PVector<Frame> newStack = stack.with(0, advanced);
-        Flow flow = state.flow();
-        return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
+        return replaceBattleFrame(state, frame -> frame.withStep(event.step()));
     }
 
     /**
@@ -107,12 +97,8 @@ final class BattleApplier {
      * how many units it covers.
      */
     static GameState applyRetreatPending(GameState state, Event.RetreatPending event) {
-        return replaceBattleFrame(state, frame -> new Frame.BattleFrame(
-                frame.step(), frame.awaiting(), frame.order(), frame.planet(), frame.areaIndex(), frame.attacker(),
-                frame.defender(), frame.skirmishes(), frame.pendingResolution(),
-                Optional.of(new Frame.PendingRetreat(event.side(), event.requiredCount())),
-                frame.pendingCancelReplacement(), frame.pendingEndOfDestroyUnitsChoice(),
-                frame.pendingCloakWithdrawal(), frame.battleWideDetector()));
+        return replaceBattleFrame(state, frame -> frame.withPendingRetreat(
+                Optional.of(new Frame.PendingRetreat(event.side(), event.requiredCount()))));
     }
 
     /**
@@ -135,11 +121,8 @@ final class BattleApplier {
      * Event.OrderPlaced}'s own stack fold already uses).
      */
     static GameState applySkirmishPaired(GameState state, Event.SkirmishPaired event) {
-        return replaceBattleFrame(state, frame -> new Frame.BattleFrame(
-                frame.step(), frame.awaiting(), frame.order(), frame.planet(), frame.areaIndex(), frame.attacker(),
-                frame.defender(), frame.skirmishes().plus(new Skirmish(event.attackerUnit(), event.defenderUnit())),
-                frame.pendingResolution(), frame.pendingRetreat(), frame.pendingCancelReplacement(),
-                frame.pendingEndOfDestroyUnitsChoice(), frame.pendingCloakWithdrawal(), frame.battleWideDetector()));
+        return replaceBattleFrame(state, frame -> frame.withSkirmishes(
+                frame.skirmishes().plus(new Skirmish(event.attackerUnit(), event.defenderUnit()))));
     }
 
     /**
@@ -148,25 +131,16 @@ final class BattleApplier {
      * already validated the index.
      */
     static GameState applySkirmishUnpaired(GameState state, Event.SkirmishUnpaired event) {
-        return replaceBattleFrame(state, frame -> new Frame.BattleFrame(
-                frame.step(), frame.awaiting(), frame.order(), frame.planet(), frame.areaIndex(), frame.attacker(),
-                frame.defender(), frame.skirmishes().minus(event.skirmishIndex()), frame.pendingResolution(),
-                frame.pendingRetreat(), frame.pendingCancelReplacement(), frame.pendingEndOfDestroyUnitsChoice(),
-                frame.pendingCloakWithdrawal(), frame.battleWideDetector()));
+        return replaceBattleFrame(state, frame -> frame.withSkirmishes(frame.skirmishes().minus(event.skirmishIndex())));
     }
 
     /**
      * {@code RuleId.BTL_BG_060} (M8.3, Step 5; also Step 2, M9.5): installs {@code event.side()} as
      * the open {@code Frame.BattleFrame.awaiting} — {@code decide} already computed which side comes
-     * next. Preserves {@code battleWideDetector} explicitly (M9.5): the attacker-to-defender handoff
-     * mid Step 2 is exactly the moment this field can first hold real state.
+     * next.
      */
     static GameState applyBattleSideAwaited(GameState state, Event.BattleSideAwaited event) {
-        return replaceBattleFrame(state, frame -> new Frame.BattleFrame(
-                frame.step(), Optional.of(event.side()), frame.order(), frame.planet(), frame.areaIndex(),
-                frame.attacker(), frame.defender(), frame.skirmishes(), frame.pendingResolution(),
-                frame.pendingRetreat(), frame.pendingCancelReplacement(), frame.pendingEndOfDestroyUnitsChoice(),
-                frame.pendingCloakWithdrawal(), frame.battleWideDetector()));
+        return replaceBattleFrame(state, frame -> frame.withAwaiting(Optional.of(event.side())));
     }
 
     /**
@@ -180,11 +154,7 @@ final class BattleApplier {
             Skirmish updated = new Skirmish(
                     skirmish.attackerUnit(), skirmish.defenderUnit(),
                     skirmish.supportingUnits().plus(event.supportingUnit()));
-            return new Frame.BattleFrame(
-                    frame.step(), frame.awaiting(), frame.order(), frame.planet(), frame.areaIndex(),
-                    frame.attacker(), frame.defender(), frame.skirmishes().with(event.skirmishIndex(), updated),
-                    frame.pendingResolution(), frame.pendingRetreat(), frame.pendingCancelReplacement(),
-                    frame.pendingEndOfDestroyUnitsChoice(), frame.pendingCloakWithdrawal(), frame.battleWideDetector());
+            return frame.withSkirmishes(frame.skirmishes().with(event.skirmishIndex(), updated));
         });
     }
 
@@ -199,11 +169,7 @@ final class BattleApplier {
             Skirmish updated = new Skirmish(
                     skirmish.attackerUnit(), skirmish.defenderUnit(),
                     skirmish.supportingUnits().minus(event.supportingUnit()));
-            return new Frame.BattleFrame(
-                    frame.step(), frame.awaiting(), frame.order(), frame.planet(), frame.areaIndex(),
-                    frame.attacker(), frame.defender(), frame.skirmishes().with(event.skirmishIndex(), updated),
-                    frame.pendingResolution(), frame.pendingRetreat(), frame.pendingCancelReplacement(),
-                    frame.pendingEndOfDestroyUnitsChoice(), frame.pendingCloakWithdrawal(), frame.battleWideDetector());
+            return frame.withSkirmishes(frame.skirmishes().with(event.skirmishIndex(), updated));
         });
     }
 
@@ -290,12 +256,8 @@ final class BattleApplier {
      * a {@code Command.ChooseSkirmishTarget}.
      */
     static GameState applySkirmishTargetChoiceAwaited(GameState state, Event.SkirmishTargetChoiceAwaited event) {
-        return replaceBattleFrame(state, frame -> new Frame.BattleFrame(
-                frame.step(), frame.awaiting(), frame.order(), frame.planet(), frame.areaIndex(), frame.attacker(),
-                frame.defender(), frame.skirmishes(),
-                Optional.of(new Frame.PendingSkirmishResolution(event.skirmishIndex(), event.awaiting())),
-                frame.pendingRetreat(), frame.pendingCancelReplacement(), frame.pendingEndOfDestroyUnitsChoice(),
-                frame.pendingCloakWithdrawal(), frame.battleWideDetector()));
+        return replaceBattleFrame(state, frame -> frame.withPendingResolution(
+                Optional.of(new Frame.PendingSkirmishResolution(event.skirmishIndex(), event.awaiting()))));
     }
 
     /**
@@ -319,12 +281,9 @@ final class BattleApplier {
         Skirmish cleared = new Skirmish(
                 skirmish.attackerUnit(), skirmish.defenderUnit(), skirmish.supportingUnits(),
                 Skirmish.CardPlacement.empty(), Skirmish.CardPlacement.empty());
-        return replaceBattleFrame(withDiscards, current -> new Frame.BattleFrame(
-                current.step(), current.awaiting(), current.order(), current.planet(), current.areaIndex(),
-                current.attacker(), current.defender(), current.skirmishes().with(event.skirmishIndex(), cleared),
-                Optional.empty(), current.pendingRetreat(), current.pendingCancelReplacement(),
-                current.pendingEndOfDestroyUnitsChoice(), current.pendingCloakWithdrawal(),
-                current.battleWideDetector()));
+        return replaceBattleFrame(withDiscards, current -> current
+                .withSkirmishes(current.skirmishes().with(event.skirmishIndex(), cleared))
+                .withPendingResolution(Optional.empty()));
     }
 
     /**
@@ -357,13 +316,12 @@ final class BattleApplier {
     /**
      * Shared fold for every M8.4 card-placement event: applies {@code transform} to {@code side}'s
      * own {@code Skirmish.CardPlacement} in the skirmish at {@code skirmishIndex}, leaving the
-     * other side's placement, the front-line pairing, and the supporting units untouched. Preserves
-     * every pending cursor verbatim (M9.3) rather than the short, field-defaulting {@code
-     * Frame.BattleFrame} constructor other M8.3-vintage folds in this class still use: unlike those,
-     * {@code StandardCardPlaced}/{@code CombatCardPlacedFromDeck} now also fire mid-{@code
+     * other side's placement, the front-line pairing, and the supporting units untouched.
+     * {@code withSkirmishes} carries every pending cursor over from {@code frame} verbatim (M9.3):
+     * {@code StandardCardPlaced}/{@code CombatCardPlacedFromDeck} also fire mid-{@code
      * BattleStep.RESOLVE_SKIRMISHES} (a {@code RuleId.KEY_BG_050} Cancel replacement), exactly when
-     * {@code pendingCancelReplacement} is genuinely non-empty — silently defaulting it away here
-     * would erase the very cursor {@code Event.CancelReplacementFulfilled} still needs to narrow.
+     * {@code pendingCancelReplacement} is genuinely non-empty — losing it here would erase the very
+     * cursor {@code Event.CancelReplacementFulfilled} still needs to narrow.
      */
     private static GameState updateCardPlacement(
             GameState state, BattleSide side, int skirmishIndex, UnaryOperator<Skirmish.CardPlacement> transform) {
@@ -377,11 +335,7 @@ final class BattleApplier {
                     : new Skirmish(
                             skirmish.attackerUnit(), skirmish.defenderUnit(), skirmish.supportingUnits(),
                             skirmish.attackerCards(), updated);
-            return new Frame.BattleFrame(
-                    frame.step(), frame.awaiting(), frame.order(), frame.planet(), frame.areaIndex(),
-                    frame.attacker(), frame.defender(), frame.skirmishes().with(skirmishIndex, updatedSkirmish),
-                    frame.pendingResolution(), frame.pendingRetreat(), frame.pendingCancelReplacement(),
-                    frame.pendingEndOfDestroyUnitsChoice(), frame.pendingCloakWithdrawal(), frame.battleWideDetector());
+            return frame.withSkirmishes(frame.skirmishes().with(skirmishIndex, updatedSkirmish));
         });
     }
 
@@ -414,11 +368,8 @@ final class BattleApplier {
      * owe a replacement standard card.
      */
     static GameState applyCancelReplacementAwaited(GameState state, Event.CancelReplacementAwaited event) {
-        return replaceBattleFrame(state, frame -> new Frame.BattleFrame(
-                frame.step(), frame.awaiting(), frame.order(), frame.planet(), frame.areaIndex(), frame.attacker(),
-                frame.defender(), frame.skirmishes(), frame.pendingResolution(), frame.pendingRetreat(),
-                Optional.of(new Frame.PendingCancelReplacement(event.skirmishIndex(), event.awaiting())),
-                frame.pendingEndOfDestroyUnitsChoice(), frame.pendingCloakWithdrawal(), frame.battleWideDetector()));
+        return replaceBattleFrame(state, frame -> frame.withPendingCancelReplacement(
+                Optional.of(new Frame.PendingCancelReplacement(event.skirmishIndex(), event.awaiting()))));
     }
 
     /**
@@ -434,10 +385,7 @@ final class BattleApplier {
             PSet<BattleSide> remaining = pending.awaitingReplacement().minus(event.side());
             Optional<Frame.PendingCancelReplacement> next = remaining.isEmpty()
                     ? Optional.empty() : Optional.of(new Frame.PendingCancelReplacement(pending.skirmishIndex(), remaining));
-            return new Frame.BattleFrame(
-                    frame.step(), frame.awaiting(), frame.order(), frame.planet(), frame.areaIndex(), frame.attacker(),
-                    frame.defender(), frame.skirmishes(), frame.pendingResolution(), frame.pendingRetreat(), next,
-                    frame.pendingEndOfDestroyUnitsChoice(), frame.pendingCloakWithdrawal(), frame.battleWideDetector());
+            return frame.withPendingCancelReplacement(next);
         });
     }
 
@@ -451,12 +399,8 @@ final class BattleApplier {
      * can fire (M9.3's own sequential attacker-then-defender resolution).
      */
     static GameState applyEndOfDestroyUnitsCasualtyAwaited(GameState state, Event.EndOfDestroyUnitsCasualtyAwaited event) {
-        return replaceBattleFrame(state, frame -> new Frame.BattleFrame(
-                frame.step(), frame.awaiting(), frame.order(), frame.planet(), frame.areaIndex(), frame.attacker(),
-                frame.defender(), frame.skirmishes(), frame.pendingResolution(), frame.pendingRetreat(),
-                frame.pendingCancelReplacement(),
-                Optional.of(new Frame.PendingEndOfDestroyUnitsChoice(event.skirmishIndex(), event.abilityOwner())),
-                frame.pendingCloakWithdrawal(), frame.battleWideDetector()));
+        return replaceBattleFrame(state, frame -> frame.withPendingEndOfDestroyUnitsChoice(
+                Optional.of(new Frame.PendingEndOfDestroyUnitsChoice(event.skirmishIndex(), event.abilityOwner()))));
     }
 
     /**
@@ -472,11 +416,8 @@ final class BattleApplier {
             PMap<BattleSide, UnitId> current = frame.pendingCloakWithdrawal()
                     .map(Frame.PendingCloakWithdrawal::awaitingWithdrawal).orElse(HashTreePMap.empty());
             PMap<BattleSide, UnitId> updated = current.plus(event.side(), event.unit());
-            return new Frame.BattleFrame(
-                    frame.step(), frame.awaiting(), frame.order(), frame.planet(), frame.areaIndex(), frame.attacker(),
-                    frame.defender(), frame.skirmishes(), frame.pendingResolution(), frame.pendingRetreat(),
-                    frame.pendingCancelReplacement(), frame.pendingEndOfDestroyUnitsChoice(),
-                    Optional.of(new Frame.PendingCloakWithdrawal(event.skirmishIndex(), updated)), frame.battleWideDetector());
+            return frame.withPendingCloakWithdrawal(
+                    Optional.of(new Frame.PendingCloakWithdrawal(event.skirmishIndex(), updated)));
         });
     }
 
@@ -494,10 +435,7 @@ final class BattleApplier {
             PMap<BattleSide, UnitId> remaining = pending.awaitingWithdrawal().minus(event.side());
             Optional<Frame.PendingCloakWithdrawal> next = remaining.isEmpty()
                     ? Optional.empty() : Optional.of(new Frame.PendingCloakWithdrawal(pending.skirmishIndex(), remaining));
-            return new Frame.BattleFrame(
-                    frame.step(), frame.awaiting(), frame.order(), frame.planet(), frame.areaIndex(), frame.attacker(),
-                    frame.defender(), frame.skirmishes(), frame.pendingResolution(), frame.pendingRetreat(),
-                    frame.pendingCancelReplacement(), frame.pendingEndOfDestroyUnitsChoice(), next, frame.battleWideDetector());
+            return frame.withPendingCloakWithdrawal(next);
         });
     }
 
@@ -513,11 +451,8 @@ final class BattleApplier {
         GameState afterPayment = event.payment().isEmpty()
                 ? state
                 : ResourcePaymentApplier.applyResourcePayment(state, player, event.payment());
-        return replaceBattleFrame(afterPayment, current -> new Frame.BattleFrame(
-                current.step(), current.awaiting(), current.order(), current.planet(), current.areaIndex(),
-                current.attacker(), current.defender(), current.skirmishes(), current.pendingResolution(),
-                current.pendingRetreat(), current.pendingCancelReplacement(), current.pendingEndOfDestroyUnitsChoice(),
-                current.pendingCloakWithdrawal(), current.battleWideDetector().plus(event.side())));
+        return replaceBattleFrame(afterPayment, current -> current.withBattleWideDetector(
+                current.battleWideDetector().plus(event.side())));
     }
 
     /**

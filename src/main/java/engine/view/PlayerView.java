@@ -276,12 +276,7 @@ public record PlayerView(
                     skirmish.attackerUnit(), skirmish.defenderUnit(), skirmish.supportingUnits(), attackerCards,
                     defenderCards));
         }
-        Frame.BattleFrame redactedFrame = new Frame.BattleFrame(
-                battleFrame.step(), battleFrame.awaiting(), battleFrame.order(), battleFrame.planet(),
-                battleFrame.areaIndex(), battleFrame.attacker(), battleFrame.defender(), redacted,
-                battleFrame.pendingResolution(), battleFrame.pendingRetreat(), battleFrame.pendingCancelReplacement(),
-                battleFrame.pendingEndOfDestroyUnitsChoice(), battleFrame.pendingCloakWithdrawal(),
-                battleFrame.battleWideDetector());
+        Frame.BattleFrame redactedFrame = battleFrame.withSkirmishes(redacted);
         PVector<Frame> newStack = stack.with(0, redactedFrame);
         Flow flow = state.flow();
         return new GameState(

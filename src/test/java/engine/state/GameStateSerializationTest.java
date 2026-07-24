@@ -144,9 +144,9 @@ class GameStateSerializationTest {
                 .firstPlayer(attacker)
                 .turnOrder(attacker, defender)
                 .planet(new PlanetId("abaddon"), 2)
-                .stack(new Frame.BattleFrame(
-                        BattleStep.ASSIGN_SUPPORT, java.util.Optional.of(BattleSide.DEFENDER), order,
-                        new PlanetId("abaddon"), 0, attacker, defender, TreePVector.singleton(skirmish)))
+                .stack(new Frame.BattleFrame(BattleStep.ASSIGN_SUPPORT, order, new PlanetId("abaddon"), 0, attacker, defender)
+                        .withAwaiting(java.util.Optional.of(BattleSide.DEFENDER))
+                        .withSkirmishes(TreePVector.singleton(skirmish)))
                 .build();
 
         GameState restored = roundTrip(original);
@@ -183,9 +183,9 @@ class GameStateSerializationTest {
                 .firstPlayer(attacker)
                 .turnOrder(attacker, defender)
                 .planet(new PlanetId("abaddon"), 2)
-                .stack(new Frame.BattleFrame(
-                        BattleStep.PLACE_COMBAT_CARDS, java.util.Optional.of(BattleSide.DEFENDER), order,
-                        new PlanetId("abaddon"), 0, attacker, defender, TreePVector.singleton(skirmish)))
+                .stack(new Frame.BattleFrame(BattleStep.PLACE_COMBAT_CARDS, order, new PlanetId("abaddon"), 0, attacker, defender)
+                        .withAwaiting(java.util.Optional.of(BattleSide.DEFENDER))
+                        .withSkirmishes(TreePVector.singleton(skirmish)))
                 .build();
 
         GameState restored = roundTrip(original);
@@ -218,13 +218,10 @@ class GameStateSerializationTest {
                 .firstPlayer(attacker)
                 .turnOrder(attacker, defender)
                 .planet(new PlanetId("abaddon"), 2)
-                .stack(new Frame.BattleFrame(
-                        BattleStep.RESOLVE_SKIRMISHES, java.util.Optional.empty(), order, new PlanetId("abaddon"), 0,
-                        attacker, defender, TreePVector.singleton(skirmish), java.util.Optional.empty(),
-                        java.util.Optional.empty(),
-                        java.util.Optional.of(new Frame.PendingCancelReplacement(
-                                0, HashTreePSet.singleton(BattleSide.DEFENDER))),
-                        java.util.Optional.empty()))
+                .stack(new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, order, new PlanetId("abaddon"), 0, attacker, defender)
+                        .withSkirmishes(TreePVector.singleton(skirmish))
+                        .withPendingCancelReplacement(java.util.Optional.of(new Frame.PendingCancelReplacement(
+                                0, HashTreePSet.singleton(BattleSide.DEFENDER)))))
                 .build();
 
         GameState restored = roundTrip(original);
@@ -253,11 +250,10 @@ class GameStateSerializationTest {
                 .firstPlayer(attacker)
                 .turnOrder(attacker, defender)
                 .planet(new PlanetId("abaddon"), 2)
-                .stack(new Frame.BattleFrame(
-                        BattleStep.RESOLVE_SKIRMISHES, java.util.Optional.empty(), order, new PlanetId("abaddon"), 0,
-                        attacker, defender, TreePVector.singleton(skirmish), java.util.Optional.empty(),
-                        java.util.Optional.empty(), java.util.Optional.empty(),
-                        java.util.Optional.of(new Frame.PendingEndOfDestroyUnitsChoice(0, BattleSide.ATTACKER))))
+                .stack(new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, order, new PlanetId("abaddon"), 0, attacker, defender)
+                        .withSkirmishes(TreePVector.singleton(skirmish))
+                        .withPendingEndOfDestroyUnitsChoice(
+                                java.util.Optional.of(new Frame.PendingEndOfDestroyUnitsChoice(0, BattleSide.ATTACKER))))
                 .build();
 
         GameState restored = roundTrip(original);
@@ -289,11 +285,9 @@ class GameStateSerializationTest {
                 .firstPlayer(attacker)
                 .turnOrder(attacker, defender)
                 .planet(new PlanetId("abaddon"), 2)
-                .stack(new Frame.BattleFrame(
-                        BattleStep.RESOLVE_SKIRMISHES, java.util.Optional.empty(), order, new PlanetId("abaddon"), 0,
-                        attacker, defender, TreePVector.singleton(skirmish), java.util.Optional.empty(),
-                        java.util.Optional.empty(), java.util.Optional.empty(), java.util.Optional.empty(),
-                        java.util.Optional.of(new Frame.PendingCloakWithdrawal(0, awaitingWithdrawal))))
+                .stack(new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, order, new PlanetId("abaddon"), 0, attacker, defender)
+                        .withSkirmishes(TreePVector.singleton(skirmish))
+                        .withPendingCloakWithdrawal(java.util.Optional.of(new Frame.PendingCloakWithdrawal(0, awaitingWithdrawal))))
                 .build();
 
         GameState restored = roundTrip(original);

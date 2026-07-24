@@ -467,9 +467,9 @@ class EngineTest {
                 .unit(marine, GameStateFixtures.RAYNOR, GameStateFixtures.PRIDEWATER, 0)
                 .stack(
                         new Frame.BattleFrame(
-                                BattleStep.START_OF_BATTLE_ABILITIES, Optional.of(BattleSide.ATTACKER), order,
-                                GameStateFixtures.PRIDEWATER, 0, GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR,
-                                TreePVector.empty()),
+                                BattleStep.START_OF_BATTLE_ABILITIES, order, GameStateFixtures.PRIDEWATER, 0,
+                                GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                                .withAwaiting(Optional.of(BattleSide.ATTACKER)),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
                 .order(order, GameStateFixtures.PRIDEWATER)
                 .build();
@@ -524,9 +524,10 @@ class EngineTest {
                 .unit(marine, GameStateFixtures.RAYNOR, GameStateFixtures.PRIDEWATER, 0)
                 .stack(
                         new Frame.BattleFrame(
-                                BattleStep.ASSIGN_SUPPORT, Optional.of(BattleSide.ATTACKER), order,
-                                GameStateFixtures.PRIDEWATER, 0, GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR,
-                                TreePVector.singleton(new Skirmish(zergling0, marine))),
+                                BattleStep.ASSIGN_SUPPORT, order, GameStateFixtures.PRIDEWATER, 0,
+                                GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                                .withAwaiting(Optional.of(BattleSide.ATTACKER))
+                                .withSkirmishes(TreePVector.singleton(new Skirmish(zergling0, marine))),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
                 .order(order, GameStateFixtures.PRIDEWATER)
                 .build();
@@ -592,9 +593,10 @@ class EngineTest {
                 .unit(marine, GameStateFixtures.RAYNOR, GameStateFixtures.PRIDEWATER, 0)
                 .stack(
                         new Frame.BattleFrame(
-                                BattleStep.PLACE_COMBAT_CARDS, Optional.of(BattleSide.ATTACKER), order,
-                                GameStateFixtures.PRIDEWATER, 0, GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR,
-                                TreePVector.singleton(new Skirmish(zergling0, marine))),
+                                BattleStep.PLACE_COMBAT_CARDS, order, GameStateFixtures.PRIDEWATER, 0,
+                                GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                                .withAwaiting(Optional.of(BattleSide.ATTACKER))
+                                .withSkirmishes(TreePVector.singleton(new Skirmish(zergling0, marine))),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
                 .order(order, GameStateFixtures.PRIDEWATER)
                 .build();
@@ -669,11 +671,11 @@ class EngineTest {
                 .order(order, GameStateFixtures.PRIDEWATER)
                 .stack(
                         new Frame.BattleFrame(
-                                BattleStep.RESOLVE_SKIRMISHES, Optional.empty(), order, GameStateFixtures.PRIDEWATER, 0,
-                                GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR, TreePVector.singleton(skirmish),
-                                Optional.empty(), Optional.empty(),
-                                Optional.of(new Frame.PendingCancelReplacement(0, HashTreePSet.singleton(BattleSide.DEFENDER))),
-                                Optional.empty()),
+                                BattleStep.RESOLVE_SKIRMISHES, order, GameStateFixtures.PRIDEWATER, 0,
+                                GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                                .withSkirmishes(TreePVector.singleton(skirmish))
+                                .withPendingCancelReplacement(Optional.of(new Frame.PendingCancelReplacement(
+                                        0, HashTreePSet.singleton(BattleSide.DEFENDER)))),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
                 .build();
 
@@ -1820,9 +1822,8 @@ class EngineTest {
                 .unit(wraith, raynor, GameStateFixtures.PRIDEWATER, 1)
                 .unit(marine, raynor, GameStateFixtures.PRIDEWATER, 1)
                 .stack(
-                        new Frame.BattleFrame(
-                                BattleStep.RESOLVE_SKIRMISHES, Optional.empty(), order, GameStateFixtures.PRIDEWATER, 1,
-                                kerrigan, raynor, TreePVector.singleton(skirmish)),
+                        new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, order, GameStateFixtures.PRIDEWATER, 1, kerrigan, raynor)
+                                .withSkirmishes(TreePVector.singleton(skirmish)),
                         new Frame.ExecutionFrame(kerrigan, Optional.of(order)))
                 .order(untouchedOrder, GameStateFixtures.PRIDEWATER)
                 .order(order, GameStateFixtures.PRIDEWATER)
