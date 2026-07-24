@@ -227,7 +227,8 @@ public sealed interface Frame extends Serializable {
      * the battle concludes ({@code BTL-BG-320}). {@code step} only ever advances forward ({@code
      * Event.BattleStepAdvanced}), mirroring {@code BuildFrame.step}/{@code RegroupingFrame.step}
      * exactly; {@link BattleStep#START_OF_BATTLE_ABILITIES}/{@link BattleStep#RESOLVE_SPLASH_DAMAGE}
-     * (steps 2, 8) are content-free until M9. {@code awaiting}, present only once a step genuinely
+     * (steps 2, 8) were content-free through M8, real as of M9.5/M9.7 respectively. {@code
+     * awaiting}, present only once a step genuinely
      * needs one side's input (M8.3 onward — every M8.2 step is fully automatic), names whose turn
      * it is without a separate "request" type, the same "read off the frame, don't restate"
      * reasoning {@code ExecutionFrame.revealed} already follows (docs/architecture.md §5). {@code
@@ -302,6 +303,15 @@ public sealed interface Frame extends Serializable {
      * skirmishes rather than being recomputed per skirmish the way every other Step-7 ability list
      * already is. Empty until Step 2's {@code Command.UseStartOfBattleAbility} sets it; never
      * cleared again once set (the battle is the whole scope of the grant).
+     *
+     * <p>{@code triggeredSplash} (M9.7, {@code KEY-BG-140}/{@code KEY-BG-170}): every splash-damage
+     * casualty obligation accumulated so far this battle — see {@code engine.state.TriggeredSplash}
+     * — held face-up "near the battle" ({@code BTL-BG-230}'s own exception to the ordinary Step 6/7
+     * discard) from the skirmish that triggered it until {@code BTL-BG-240} resolves it at Step 8.
+     * One field serves both roles (battle-wide accumulator through Steps 4–7, then a resolution
+     * queue at Step 8) rather than a separate pair: it only ever grows while {@code step} is before
+     * {@code RESOLVE_SPLASH_DAMAGE} and only ever shrinks once {@code step} reaches it, two phases
+     * of this same battle that never overlap.
      */
     record BattleFrame(
             BattleStep step,
@@ -317,7 +327,8 @@ public sealed interface Frame extends Serializable {
             Optional<PendingCancelReplacement> pendingCancelReplacement,
             Optional<PendingEndOfDestroyUnitsChoice> pendingEndOfDestroyUnitsChoice,
             Optional<PendingCloakWithdrawal> pendingCloakWithdrawal,
-            PSet<BattleSide> battleWideDetector
+            PSet<BattleSide> battleWideDetector,
+            PVector<TriggeredSplash> triggeredSplash
     ) implements Frame {
 
         /**
@@ -335,7 +346,7 @@ public sealed interface Frame extends Serializable {
                 BattleStep step, OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender) {
             this(step, Optional.empty(), order, planet, areaIndex, attacker, defender, TreePVector.empty(),
                     Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
-                    HashTreePSet.empty());
+                    HashTreePSet.empty(), TreePVector.empty());
         }
 
         /** {@code this} with {@code step} replaced — every other field carried over verbatim. */
@@ -343,7 +354,7 @@ public sealed interface Frame extends Serializable {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pendingResolution,
                     pendingRetreat, pendingCancelReplacement, pendingEndOfDestroyUnitsChoice, pendingCloakWithdrawal,
-                    battleWideDetector);
+                    battleWideDetector, triggeredSplash);
         }
 
         /** {@code this} with {@code awaiting} replaced — every other field carried over verbatim. */
@@ -351,7 +362,7 @@ public sealed interface Frame extends Serializable {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pendingResolution,
                     pendingRetreat, pendingCancelReplacement, pendingEndOfDestroyUnitsChoice, pendingCloakWithdrawal,
-                    battleWideDetector);
+                    battleWideDetector, triggeredSplash);
         }
 
         /** {@code this} with {@code skirmishes} replaced — every other field carried over verbatim. */
@@ -359,7 +370,7 @@ public sealed interface Frame extends Serializable {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pendingResolution,
                     pendingRetreat, pendingCancelReplacement, pendingEndOfDestroyUnitsChoice, pendingCloakWithdrawal,
-                    battleWideDetector);
+                    battleWideDetector, triggeredSplash);
         }
 
         /** {@code this} with {@code pendingResolution} replaced — every other field carried over verbatim. */
@@ -367,7 +378,7 @@ public sealed interface Frame extends Serializable {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pendingResolution,
                     pendingRetreat, pendingCancelReplacement, pendingEndOfDestroyUnitsChoice, pendingCloakWithdrawal,
-                    battleWideDetector);
+                    battleWideDetector, triggeredSplash);
         }
 
         /** {@code this} with {@code pendingRetreat} replaced — every other field carried over verbatim. */
@@ -375,7 +386,7 @@ public sealed interface Frame extends Serializable {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pendingResolution,
                     pendingRetreat, pendingCancelReplacement, pendingEndOfDestroyUnitsChoice, pendingCloakWithdrawal,
-                    battleWideDetector);
+                    battleWideDetector, triggeredSplash);
         }
 
         /** {@code this} with {@code pendingCancelReplacement} replaced — every other field carried over verbatim. */
@@ -383,7 +394,7 @@ public sealed interface Frame extends Serializable {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pendingResolution,
                     pendingRetreat, pendingCancelReplacement, pendingEndOfDestroyUnitsChoice, pendingCloakWithdrawal,
-                    battleWideDetector);
+                    battleWideDetector, triggeredSplash);
         }
 
         /** {@code this} with {@code pendingEndOfDestroyUnitsChoice} replaced — every other field carried over verbatim. */
@@ -392,7 +403,7 @@ public sealed interface Frame extends Serializable {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pendingResolution,
                     pendingRetreat, pendingCancelReplacement, pendingEndOfDestroyUnitsChoice, pendingCloakWithdrawal,
-                    battleWideDetector);
+                    battleWideDetector, triggeredSplash);
         }
 
         /** {@code this} with {@code pendingCloakWithdrawal} replaced — every other field carried over verbatim. */
@@ -400,7 +411,7 @@ public sealed interface Frame extends Serializable {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pendingResolution,
                     pendingRetreat, pendingCancelReplacement, pendingEndOfDestroyUnitsChoice, pendingCloakWithdrawal,
-                    battleWideDetector);
+                    battleWideDetector, triggeredSplash);
         }
 
         /** {@code this} with {@code battleWideDetector} replaced — every other field carried over verbatim. */
@@ -408,7 +419,15 @@ public sealed interface Frame extends Serializable {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pendingResolution,
                     pendingRetreat, pendingCancelReplacement, pendingEndOfDestroyUnitsChoice, pendingCloakWithdrawal,
-                    battleWideDetector);
+                    battleWideDetector, triggeredSplash);
+        }
+
+        /** {@code this} with {@code triggeredSplash} replaced — every other field carried over verbatim. */
+        public BattleFrame withTriggeredSplash(PVector<TriggeredSplash> triggeredSplash) {
+            return new BattleFrame(
+                    step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pendingResolution,
+                    pendingRetreat, pendingCancelReplacement, pendingEndOfDestroyUnitsChoice, pendingCloakWithdrawal,
+                    battleWideDetector, triggeredSplash);
         }
 
         private Object writeReplace() {
@@ -416,7 +435,7 @@ public sealed interface Frame extends Serializable {
                     step, awaiting.orElse(null), order, planet, areaIndex, attacker, defender, skirmishes,
                     pendingResolution.orElse(null), pendingRetreat.orElse(null),
                     pendingCancelReplacement.orElse(null), pendingEndOfDestroyUnitsChoice.orElse(null),
-                    pendingCloakWithdrawal.orElse(null), battleWideDetector);
+                    pendingCloakWithdrawal.orElse(null), battleWideDetector, triggeredSplash);
         }
 
         private record SerialProxy(
@@ -426,14 +445,14 @@ public sealed interface Frame extends Serializable {
                 PendingCancelReplacement pendingCancelReplacement,
                 PendingEndOfDestroyUnitsChoice pendingEndOfDestroyUnitsChoice,
                 PendingCloakWithdrawal pendingCloakWithdrawal,
-                PSet<BattleSide> battleWideDetector) implements Serializable {
+                PSet<BattleSide> battleWideDetector, PVector<TriggeredSplash> triggeredSplash) implements Serializable {
             private Object readResolve() {
                 return new BattleFrame(
                         step, Optional.ofNullable(awaiting), order, planet, areaIndex, attacker, defender,
                         skirmishes, Optional.ofNullable(pendingResolution), Optional.ofNullable(pendingRetreat),
                         Optional.ofNullable(pendingCancelReplacement),
                         Optional.ofNullable(pendingEndOfDestroyUnitsChoice),
-                        Optional.ofNullable(pendingCloakWithdrawal), battleWideDetector);
+                        Optional.ofNullable(pendingCloakWithdrawal), battleWideDetector, triggeredSplash);
             }
         }
     }

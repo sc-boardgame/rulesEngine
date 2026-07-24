@@ -1228,7 +1228,9 @@ class MobilizeDeciderTest {
                 List.of(
                         new Event.SkirmishCardsRevealed(order, 0, kerriganRevealed, raynorRevealed),
                         new Event.UnitDestroyed(RAYNOR, MARINE_0),
+                        new Event.SplashTriggerCredited(order, 0, BattleSide.ATTACKER),
                         new Event.UnitDestroyed(KERRIGAN, ZERGLING_0),
+                        new Event.SplashTriggerCredited(order, 0, BattleSide.DEFENDER),
                         new Event.SkirmishResolved(order, 0),
                         new Event.BattleStepAdvanced(BattleStep.RESOLVE_SPLASH_DAMAGE),
                         new Event.BattleStepAdvanced(BattleStep.RESOLVE_RETREATS),

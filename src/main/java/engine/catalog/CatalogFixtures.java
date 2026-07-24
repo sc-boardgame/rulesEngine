@@ -524,6 +524,31 @@ public final class CatalogFixtures {
         return new Ability.ReturnsToTechnologyDeck();
     }
 
+    /** {@code KEY-BG-140}…{@code 220} **Splash damage** (M9.7): unconditional, no further icon restriction beyond {@code restriction}. */
+    private static Ability.Splash splash(SplashRestriction restriction) {
+        return new Ability.Splash(restriction);
+    }
+
+    /** Splash damage (M9.7), restricted to {@code eligibleTargets} — "this splash damage can only destroy a ..." cards. */
+    private static Ability.Splash splash(SplashRestriction restriction, UnitDefId... eligibleTargets) {
+        return new Ability.Splash(restriction, icons(eligibleTargets));
+    }
+
+    /** Splash damage (M9.7), gated by {@code conditions} — "if your front-line unit is an Archon, gain..." cards. */
+    private static Ability.Splash splash(SplashRestriction restriction, GainCondition... conditions) {
+        return new Ability.Splash(restriction, UnitIconSet.any(), false, TreePVector.from(List.of(conditions)));
+    }
+
+    /** {@code KEY-BG-150}'s own override (M9.7, Plague): triggers regardless of whether a unit was destroyed this skirmish. */
+    private static Ability.Splash splashAlwaysTriggers(SplashRestriction restriction) {
+        return new Ability.Splash(restriction, UnitIconSet.any(), true, TreePVector.empty());
+    }
+
+    /** {@code BTL-BG-210}'s own timing card (M9.7, Nuke): schedules two extra Step-8 casualties if the front line survived. */
+    private static Ability.NukeExtraCasualties nukeExtraCasualties() {
+        return new Ability.NukeExtraCasualties();
+    }
+
     /** {@code BTL-BG-030} (M9.5, Observers): pay {@code cost} for whole-battle Detector. */
     private static Ability.GrantsBattleWideDetectorForCost grantsBattleWideDetectorForCost(int mineralCost, int gasCost) {
         return new Ability.GrantsBattleWideDetectorForCost(new Cost(mineralCost, gasCost));
@@ -603,11 +628,13 @@ public final class CatalogFixtures {
             standard(7, 8, 4, 3, abilities(gain(1, 0, vsOpposingType(UnitType.FLYING))), PROTOSS_SCOUT),
             standard(7, 8, 3, 4, PROTOSS_CARRIER, PROTOSS_REAVER),
             standard(8, 8, 3, 4, PROTOSS_CARRIER, PROTOSS_REAVER),
-            standard(8, 8, 2, 5, PROTOSS_ARCHON, PROTOSS_REAVER),
-            standard(9, 8, 5, 2, PROTOSS_ARCHON),
-            standard(9, 8, 5, 2, PROTOSS_CARRIER, PROTOSS_ARCHON),
-            standard(8, 9, 2, 5, PROTOSS_CARRIER, PROTOSS_ARCHON),
-            standard(7, 7, 3, 4, PROTOSS_REAVER),
+            standard(8, 8, 2, 5, abilities(splash(SplashRestriction.GROUND)), PROTOSS_ARCHON, PROTOSS_REAVER),
+            standard(9, 8, 5, 2, abilities(splash(SplashRestriction.GROUND_OR_FLYING)), PROTOSS_ARCHON),
+            standard(9, 8, 5, 2, abilities(splash(SplashRestriction.GROUND_OR_FLYING, ownFrontLineIs(PROTOSS_ARCHON))),
+                    PROTOSS_CARRIER, PROTOSS_ARCHON),
+            standard(8, 9, 2, 5, abilities(splash(SplashRestriction.GROUND_OR_FLYING, ownFrontLineIs(PROTOSS_ARCHON))),
+                    PROTOSS_CARRIER, PROTOSS_ARCHON),
+            standard(7, 7, 3, 4, abilities(splash(SplashRestriction.GROUND)), PROTOSS_REAVER),
             reinforcement(UnitIconSet.any(), false, abilities(gain(0, 1))),
             reinforcement(UnitIconSet.any(), false, abilities(gain(0, 1)))
     );
@@ -617,9 +644,11 @@ public final class CatalogFixtures {
             standard(6, 4, 2, 5, TERRAN_MARINE, TERRAN_GHOST, TERRAN_FIREBAT),
             standard(5, 4, 2, 5, abilities(gain(1, 0, vsOpposingType(UnitType.FLYING))), TERRAN_MARINE, TERRAN_GHOST),
             standard(5, 5, 2, 5, abilities(gain(1, 0, vsOpposingType(UnitType.FLYING))), TERRAN_MARINE, TERRAN_GHOST),
-            standard(6, 6, 3, 4, TERRAN_FIREBAT, TERRAN_MARINE),
+            standard(6, 6, 3, 4, abilities(splash(SplashRestriction.GROUND, TERRAN_MARINE, PROTOSS_ZEALOT, ZERG_ZERGLING)),
+                    TERRAN_FIREBAT, TERRAN_MARINE),
             standard(5, 5, 3, 4, TERRAN_FIREBAT, TERRAN_MARINE),
-            standard(6, 5, 4, 3, TERRAN_VULTURE, TERRAN_FIREBAT),
+            standard(6, 5, 4, 3, abilities(splash(SplashRestriction.GROUND, TERRAN_MARINE, PROTOSS_ZEALOT, ZERG_ZERGLING)),
+                    TERRAN_VULTURE, TERRAN_FIREBAT),
             standard(6, 6, 4, 3, TERRAN_VULTURE, TERRAN_FIREBAT),
             standard(5, 6, 3, 4, TERRAN_VULTURE, TERRAN_GHOST),
             standard(6, 7, 3, 4, abilities(gain(2, 0, ownFrontLineIs(TERRAN_GOLIATH), vsOpposingType(UnitType.FLYING))),
@@ -657,9 +686,12 @@ public final class CatalogFixtures {
             standard(0, 8, 5, 2, abilities(scourge()), ZERG_SCOURGE),
             standard(0, 9, 5, 2, abilities(scourge()), ZERG_SCOURGE),
             standard(7, 6, 2, 5, ZERG_MUTALISK, ZERG_HYDRALISK),
-            standard(7, 8, 3, 4, ZERG_MUTALISK),
-            standard(7, 7, 3, 4, ZERG_MUTALISK),
-            standard(8, 7, 3, 4, ZERG_MUTALISK),
+            standard(7, 8, 3, 4, abilities(splash(SplashRestriction.GROUND, TERRAN_MARINE, PROTOSS_ZEALOT, ZERG_ZERGLING)),
+                    ZERG_MUTALISK),
+            standard(7, 7, 3, 4, abilities(splash(SplashRestriction.GROUND, TERRAN_MARINE, PROTOSS_ZEALOT, ZERG_ZERGLING)),
+                    ZERG_MUTALISK),
+            standard(8, 7, 3, 4, abilities(splash(SplashRestriction.GROUND, TERRAN_MARINE, PROTOSS_ZEALOT, ZERG_ZERGLING)),
+                    ZERG_MUTALISK),
             reinforcement(UnitIconSet.any(), false, abilities(gain(1, 0, ownSupportPresent()))),
             reinforcement(UnitIconSet.any(), false, abilities(gain(1, 0, ownSupportPresent())))
     );
@@ -775,24 +807,24 @@ public final class CatalogFixtures {
                     "Return to your Technology deck after use.", abilities(returnsToTechnologyDeck())),
             techStandard("Increased Carrier Capacity", 1, 0, 10, 9, 5, 6, icons(PROTOSS_CARRIER),
                     "Return to your Technology deck after use.", abilities(returnsToTechnologyDeck())),
-            // Ground Splash Damage left unauthored (M9.7); KEY-BG-120's return-to-deck is this
-            // milestone's own scope.
             techStandard("Increased Reaver Capacity", 1, 0, 9, 7, 6, 5, icons(PROTOSS_REAVER),
-                    "Ground Splash Damage Return to your Technology deck after use.", abilities(returnsToTechnologyDeck())),
+                    "Ground Splash Damage Return to your Technology deck after use.",
+                    abilities(splash(SplashRestriction.GROUND), returnsToTechnologyDeck())),
             techStandard("Increased Reaver Capacity", 1, 0, 9, 8, 6, 5, icons(PROTOSS_REAVER),
-                    "Ground Splash Damage Return to your Technology deck after use.", abilities(returnsToTechnologyDeck())),
+                    "Ground Splash Damage Return to your Technology deck after use.",
+                    abilities(splash(SplashRestriction.GROUND), returnsToTechnologyDeck())),
             techStandard("Increased Reaver Capacity", 1, 0, 10, 8, 6, 5, icons(PROTOSS_REAVER),
-                    "Ground Splash Damage Return to your Technology deck after use.", abilities(returnsToTechnologyDeck())),
+                    "Ground Splash Damage Return to your Technology deck after use.",
+                    abilities(splash(SplashRestriction.GROUND), returnsToTechnologyDeck())),
             techPlayArea("Observers", 0, 1,
                     "After purchasing, place in your play area. At the start of the battle: You may pay 1 gas to have all your units in the battle gain Detector.",
                     abilities(grantsBattleWideDetectorForCost(0, 1))),
-            // Splash left unauthored (M9.7); the Gain(2, 0)/Detector portions are M9.2/M9.4 scope.
             techReinforcement("Psionic Storm", 1, 2, icons(PROTOSS_HIGH_TEMPLAR), true,
                     "Gain +2 attack, Detector, and Ground/Flying Splash Damage.",
-                    abilities(gain(2, 0), grantsDetector())),
+                    abilities(gain(2, 0), grantsDetector(), splash(SplashRestriction.GROUND_OR_FLYING))),
             techReinforcement("Psionic Storm", 1, 2, icons(PROTOSS_HIGH_TEMPLAR), true,
                     "Gain +2 attack, Detector, and Ground/Flying Splash Damage.",
-                    abilities(gain(2, 0), grantsDetector())),
+                    abilities(gain(2, 0), grantsDetector(), splash(SplashRestriction.GROUND_OR_FLYING))),
             techPlayArea("Recall", 0, 2,
                     "After purchasing, place in your play area. After moving units during a Mobilize order: You may move one of your units from any planet to any area on the active planet that contains one of your Arbiters.",
                     abilities(recallsOneUnit(PROTOSS_ARBITER))),
@@ -841,13 +873,20 @@ public final class CatalogFixtures {
             techReinforcement("EMP Shockwave", 0, 2, icons(TERRAN_SCIENCE_VESSEL), true,
                     "Cancel your opponent's Reinforcement card. In addition, gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit.",
                     abilities(cancel(CombatCardSlot.REINFORCEMENT))),
-            // Splash left unauthored (M9.7); the Gain(1, 0) portion is in M9.2 scope.
+            // "or Zerg unit" (no "ground" qualifier, unlike Spawn Broodling's own "or Zerg ground
+            // units") resolves to every Zerg unit regardless of type — all eight.
             techReinforcement("Irradiate", 0, 1, icons(TERRAN_SCIENCE_VESSEL), true,
                     "Gain +1 attack and Ground/Flying Splash Damage. This splash damage can only destroy a Marine, Firebat, Ghost, Zealot, High Templar or Zerg unit.",
-                    abilities(gain(1, 0))),
+                    abilities(gain(1, 0), splash(SplashRestriction.GROUND_OR_FLYING,
+                            TERRAN_MARINE, TERRAN_FIREBAT, TERRAN_GHOST, PROTOSS_ZEALOT, PROTOSS_HIGH_TEMPLAR,
+                            ZERG_ZERGLING, ZERG_HYDRALISK, ZERG_ULTRALISK, ZERG_QUEEN, ZERG_DEFILER, ZERG_SCOURGE,
+                            ZERG_MUTALISK, ZERG_GUARDIAN))),
             techReinforcement("Irradiate", 0, 1, icons(TERRAN_SCIENCE_VESSEL), true,
                     "Gain +1 attack and Ground/Flying Splash Damage. This splash damage can only destroy a Marine, Firebat, Ghost, Zealot, High Templar or Zerg unit.",
-                    abilities(gain(1, 0))),
+                    abilities(gain(1, 0), splash(SplashRestriction.GROUND_OR_FLYING,
+                            TERRAN_MARINE, TERRAN_FIREBAT, TERRAN_GHOST, PROTOSS_ZEALOT, PROTOSS_HIGH_TEMPLAR,
+                            ZERG_ZERGLING, ZERG_HYDRALISK, ZERG_ULTRALISK, ZERG_QUEEN, ZERG_DEFILER, ZERG_SCOURGE,
+                            ZERG_MUTALISK, ZERG_GUARDIAN))),
             techReinforcement("Lockdown", 0, 1, icons(TERRAN_GHOST), true,
                     "Opposing Vultures, Goliaths, Siege Tanks, Wraiths, Science Vessels, Battlecruisers, Carriers, Scouts, Reavers, and Dragoons in this skirmish lose ground and air attack capabilities.",
                     abilities(stripsOpposingCapability(true, true,
@@ -858,18 +897,18 @@ public final class CatalogFixtures {
                     abilities(stripsOpposingCapability(true, true,
                             TERRAN_VULTURE, TERRAN_GOLIATH, TERRAN_SIEGE_TANK, TERRAN_WRAITH, TERRAN_SCIENCE_VESSEL,
                             TERRAN_BATTLECRUISER, PROTOSS_CARRIER, PROTOSS_SCOUT, PROTOSS_REAVER, PROTOSS_DRAGOON))),
-            // Nuke's own "End of the Destroy Units Step" trigger condition is otherwise exactly
-            // Scourge's own ("front-line unit not destroyed"), but its consequence reaches into
-            // Step 8's own casualty resolution (M9.7, "Nuke's extra casualties" per
-            // docs/plans/m9-combat-cards-keywords-plan.md's own M9.7 bullet) — left unauthored here,
-            // the same "no consumer exists yet" treatment as M9.3. KEY-BG-120's own "return to your
-            // Technology deck after use" clause is this milestone's own scope, though (Finding 3 is
-            // resolved: Player.technologyDeck already exists), so that portion is authored now.
             techStandard("Nuke", 1, 2, 0, 6, 7, 4, icons(TERRAN_GHOST),
                     "End of the Destroy Units Step: If your front-line unit was not destroyed, then your opponent must destroy two additional units at the end of the Splash Damage step. Return to your Technology deck after use.",
-                    abilities(returnsToTechnologyDeck())),
-            techStandard("Siege Mode", 1, 1, 8, 8, 6, 5, TERRAN_SIEGE_TANK, "Ground Splash Damage"),
-            techStandard("Siege Mode", 1, 1, 9, 8, 6, 5, TERRAN_SIEGE_TANK, "Ground Splash Damage"),
+                    abilities(nukeExtraCasualties(), returnsToTechnologyDeck())),
+            techStandard("Siege Mode", 1, 1, 8, 8, 6, 5, icons(TERRAN_SIEGE_TANK), "Ground Splash Damage",
+                    abilities(splash(SplashRestriction.GROUND))),
+            techStandard("Siege Mode", 1, 1, 9, 8, 6, 5, icons(TERRAN_SIEGE_TANK), "Ground Splash Damage",
+                    abilities(splash(SplashRestriction.GROUND))),
+            // "If none of your opponent's units in this skirmish have the Detector ability" needs a
+            // GainCondition this milestone's own vocabulary doesn't have (an opposing-side-lacks-
+            // keyword gate, distinct from every existing condition, all of which read the card's own
+            // side) — left unauthored, the same "author what the vocabulary covers, leave the rest
+            // for later" treatment M9.2's own EMP Shockwave/Terran 17-18 already established.
             techStandard("Spider Mines", 0, 1, 7, 7, 5, 6, TERRAN_VULTURE, "If none of your opponent's units in this skirmish have the Detector ability, gain Ground Splash Damage."),
             techStandard("Spider Mines", 0, 1, 8, 7, 5, 6, TERRAN_VULTURE, "If none of your opponent's units in this skirmish have the Detector ability, gain Ground Splash Damage."),
             techStandard("Stim Packs", 1, 1, 7, 3, 6, 5, icons(TERRAN_MARINE, TERRAN_FIREBAT), ""),
@@ -936,10 +975,10 @@ public final class CatalogFixtures {
                     abilities(grantsDetectorIfUnitPresent(ZERG_QUEEN))),
             techReinforcement("Plague", 1, 2, icons(ZERG_DEFILER), true,
                     "Detector Ground/Flying Splash Damage This card's splash damage is triggered regardless of whether or not you destroy a unit in this skirmish.",
-                    abilities(grantsDetector())),
+                    abilities(grantsDetector(), splashAlwaysTriggers(SplashRestriction.GROUND_OR_FLYING))),
             techReinforcement("Plague", 1, 2, icons(ZERG_DEFILER), true,
                     "Detector Ground/Flying Splash Damage This card's splash damage is triggered regardless of whether or not you destroy a unit in this skirmish.",
-                    abilities(grantsDetector())),
+                    abilities(grantsDetector(), splashAlwaysTriggers(SplashRestriction.GROUND_OR_FLYING))),
             // "or Zerg ground units" resolves (per this catalog's own UnitDef.type data) to every
             // Zerg unit actually typed UnitType.GROUND: Zergling, Hydralisk, Ultralisk, Defiler —
             // Queen and Scourge are both UnitType.FLYING here, so neither belongs in this list.

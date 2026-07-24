@@ -24,6 +24,7 @@ import engine.state.RouteEndpoint;
 import engine.state.RouteId;
 import engine.state.SetupStep;
 import engine.state.TransportId;
+import engine.state.TriggeredSplash;
 import engine.state.UnitId;
 import engine.state.VictoryKind;
 import java.util.Map;
@@ -523,11 +524,13 @@ public sealed interface RedactedEvent {
 
     /**
      * {@code BTL-BG-130}/{@code BTL-BG-230} (M8.5, Step 7 sub-step c): a skirmish's resolution
-     * finishing is public. {@code returnedToTechnologyDeck} (M9.5, {@code RuleId.KEY_BG_120}) is
-     * carried verbatim too — every card involved was already publicly revealed by {@code
-     * Event.SkirmishCardsRevealed}, so naming which ones return to the deck leaks nothing new.
+     * finishing is public. {@code returnedToTechnologyDeck} (M9.5, {@code RuleId.KEY_BG_120}) and
+     * {@code triggeredSplash} (M9.7, {@code KEY-BG-140}/{@code KEY-BG-170}) are carried verbatim too
+     * — every card involved was already publicly revealed by {@code Event.SkirmishCardsRevealed},
+     * so naming which ones return to the deck or trigger splash leaks nothing new.
      */
-    record SkirmishResolved(int skirmishIndex, PSet<CardId> returnedToTechnologyDeck) implements RedactedEvent {
+    record SkirmishResolved(int skirmishIndex, PSet<CardId> returnedToTechnologyDeck, PVector<TriggeredSplash> triggeredSplash)
+            implements RedactedEvent {
     }
 
     /**
@@ -556,5 +559,17 @@ public sealed interface RedactedEvent {
 
     /** {@code KEY-BG-020} (M9.4): a side's own withdraw-or-stay decision resolving is public. */
     record CloakWithdrawalResolved(int skirmishIndex, BattleSide side) implements RedactedEvent {
+    }
+
+    /** {@code KEY-BG-150}/{@code KEY-BG-220} (M9.7): which side destroyed an opposing unit in a skirmish's Destroy Units step is public. */
+    record SplashTriggerCredited(int skirmishIndex, BattleSide side) implements RedactedEvent {
+    }
+
+    /** {@code BTL-BG-210} (M9.7, Nuke): the extra Step-8 casualty obligation Nuke's own trigger schedules is public. */
+    record ExtraCasualtiesScheduled(BattleSide side, int count) implements RedactedEvent {
+    }
+
+    /** {@code KEY-BG-190}/{@code KEY-BG-210}/{@code BTL-BG-240} (M9.7, Step 8): a triggered splash entry resolving is public. */
+    record SplashCasualtyResolved(TriggeredSplash resolved, boolean returnedToTechnologyDeck) implements RedactedEvent {
     }
 }

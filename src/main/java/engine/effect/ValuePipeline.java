@@ -214,8 +214,13 @@ public final class ValuePipeline {
         return new CombatValueRules.SideValues(base.majorUsed(), attack, health);
     }
 
-    /** Every one of {@code conditions} must hold — an AND-list, per {@link GainCondition}'s own Javadoc. */
-    private static boolean conditionsHold(
+    /**
+     * Every one of {@code conditions} must hold — an AND-list, per {@link GainCondition}'s own
+     * Javadoc. Public (M9.7) so {@code engine.reduce.decider.BattleDecider} can gate {@code
+     * Ability.Splash}'s own {@code conditions} through the identical evaluator {@link Ability.Gain}
+     * already uses, rather than duplicating the switch.
+     */
+    public static boolean conditionsHold(
             PVector<GainCondition> conditions, UnitId frontLine, Set<UnitId> ownSupportingUnits,
             UnitType opposingFrontLineType, boolean ownBaseInBattleArea, boolean isAttacker) {
         for (GainCondition condition : conditions) {

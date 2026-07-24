@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 20,
+  "schemaVersion": 21,
   "cards": [
     {
       "kind": "Standard",
@@ -275,6 +275,30 @@
             "attackBonus": 1,
             "healthBonus": 0,
             "conditions": []
+          },
+          {
+            "kind": "Splash",
+            "restriction": "GROUND_OR_FLYING",
+            "eligibleTargets": {
+              "kind": "Specific",
+              "units": [
+                "terran_marine",
+                "terran_firebat",
+                "terran_ghost",
+                "protoss_zealot",
+                "protoss_high_templar",
+                "zerg_zergling",
+                "zerg_hydralisk",
+                "zerg_ultralisk",
+                "zerg_queen",
+                "zerg_defiler",
+                "zerg_scourge",
+                "zerg_mutalisk",
+                "zerg_guardian"
+              ]
+            },
+            "triggersWithoutDestruction": false,
+            "conditions": []
           }
         ]
       },
@@ -303,6 +327,30 @@
             "kind": "Gain",
             "attackBonus": 1,
             "healthBonus": 0,
+            "conditions": []
+          },
+          {
+            "kind": "Splash",
+            "restriction": "GROUND_OR_FLYING",
+            "eligibleTargets": {
+              "kind": "Specific",
+              "units": [
+                "terran_marine",
+                "terran_firebat",
+                "terran_ghost",
+                "protoss_zealot",
+                "protoss_high_templar",
+                "zerg_zergling",
+                "zerg_hydralisk",
+                "zerg_ultralisk",
+                "zerg_queen",
+                "zerg_defiler",
+                "zerg_scourge",
+                "zerg_mutalisk",
+                "zerg_guardian"
+              ]
+            },
+            "triggersWithoutDestruction": false,
             "conditions": []
           }
         ]
@@ -448,6 +496,9 @@
         },
         "abilities": [
           {
+            "kind": "NukeExtraCasualties"
+          },
+          {
             "kind": "ReturnsToTechnologyDeck"
           }
         ]
@@ -475,7 +526,17 @@
             "terran_siege_tank"
           ]
         },
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "Splash",
+            "restriction": "GROUND",
+            "eligibleTargets": {
+              "kind": "Any"
+            },
+            "triggersWithoutDestruction": false,
+            "conditions": []
+          }
+        ]
       },
       "cardText": "Ground Splash Damage"
     },
@@ -500,7 +561,17 @@
             "terran_siege_tank"
           ]
         },
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "Splash",
+            "restriction": "GROUND",
+            "eligibleTargets": {
+              "kind": "Any"
+            },
+            "triggersWithoutDestruction": false,
+            "conditions": []
+          }
+        ]
       },
       "cardText": "Ground Splash Damage"
     },
@@ -818,7 +889,22 @@
         ]
       },
       "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit.",
-      "abilities": []
+      "abilities": [
+        {
+          "kind": "Splash",
+          "restriction": "GROUND",
+          "eligibleTargets": {
+            "kind": "Specific",
+            "units": [
+              "terran_marine",
+              "protoss_zealot",
+              "zerg_zergling"
+            ]
+          },
+          "triggersWithoutDestruction": false,
+          "conditions": []
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -854,7 +940,22 @@
         ]
       },
       "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit.",
-      "abilities": []
+      "abilities": [
+        {
+          "kind": "Splash",
+          "restriction": "GROUND",
+          "eligibleTargets": {
+            "kind": "Specific",
+            "units": [
+              "terran_marine",
+              "protoss_zealot",
+              "zerg_zergling"
+            ]
+          },
+          "triggersWithoutDestruction": false,
+          "conditions": []
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -1451,6 +1552,30 @@
             "attackBonus": 1,
             "healthBonus": 0,
             "conditions": []
+          },
+          {
+            "kind": "Splash",
+            "restriction": "GROUND_OR_FLYING",
+            "eligibleTargets": {
+              "kind": "Specific",
+              "units": [
+                "terran_marine",
+                "terran_firebat",
+                "terran_ghost",
+                "protoss_zealot",
+                "protoss_high_templar",
+                "zerg_zergling",
+                "zerg_hydralisk",
+                "zerg_ultralisk",
+                "zerg_queen",
+                "zerg_defiler",
+                "zerg_scourge",
+                "zerg_mutalisk",
+                "zerg_guardian"
+              ]
+            },
+            "triggersWithoutDestruction": false,
+            "conditions": []
           }
         ]
       },
@@ -1479,6 +1604,30 @@
             "kind": "Gain",
             "attackBonus": 1,
             "healthBonus": 0,
+            "conditions": []
+          },
+          {
+            "kind": "Splash",
+            "restriction": "GROUND_OR_FLYING",
+            "eligibleTargets": {
+              "kind": "Specific",
+              "units": [
+                "terran_marine",
+                "terran_firebat",
+                "terran_ghost",
+                "protoss_zealot",
+                "protoss_high_templar",
+                "zerg_zergling",
+                "zerg_hydralisk",
+                "zerg_ultralisk",
+                "zerg_queen",
+                "zerg_defiler",
+                "zerg_scourge",
+                "zerg_mutalisk",
+                "zerg_guardian"
+              ]
+            },
+            "triggersWithoutDestruction": false,
             "conditions": []
           }
         ]
@@ -1612,6 +1761,9 @@
         },
         "abilities": [
           {
+            "kind": "NukeExtraCasualties"
+          },
+          {
             "kind": "ReturnsToTechnologyDeck"
           }
         ]
@@ -1639,7 +1791,17 @@
             "terran_siege_tank"
           ]
         },
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "Splash",
+            "restriction": "GROUND",
+            "eligibleTargets": {
+              "kind": "Any"
+            },
+            "triggersWithoutDestruction": false,
+            "conditions": []
+          }
+        ]
       },
       "cardText": "Ground Splash Damage"
     },
@@ -1664,7 +1826,17 @@
             "terran_siege_tank"
           ]
         },
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "Splash",
+            "restriction": "GROUND",
+            "eligibleTargets": {
+              "kind": "Any"
+            },
+            "triggersWithoutDestruction": false,
+            "conditions": []
+          }
+        ]
       },
       "cardText": "Ground Splash Damage"
     },
@@ -1862,7 +2034,22 @@
         ]
       },
       "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit.",
-      "abilities": []
+      "abilities": [
+        {
+          "kind": "Splash",
+          "restriction": "GROUND",
+          "eligibleTargets": {
+            "kind": "Specific",
+            "units": [
+              "terran_marine",
+              "protoss_zealot",
+              "zerg_zergling"
+            ]
+          },
+          "triggersWithoutDestruction": false,
+          "conditions": []
+        }
+      ]
     },
     {
       "kind": "TechnologyCard",
@@ -2095,7 +2282,22 @@
         ]
       },
       "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit.",
-      "abilities": []
+      "abilities": [
+        {
+          "kind": "Splash",
+          "restriction": "GROUND",
+          "eligibleTargets": {
+            "kind": "Specific",
+            "units": [
+              "terran_marine",
+              "protoss_zealot",
+              "zerg_zergling"
+            ]
+          },
+          "triggersWithoutDestruction": false,
+          "conditions": []
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -2149,7 +2351,17 @@
         ]
       },
       "cardText": "Ground Splash Damage",
-      "abilities": []
+      "abilities": [
+        {
+          "kind": "Splash",
+          "restriction": "GROUND",
+          "eligibleTargets": {
+            "kind": "Any"
+          },
+          "triggersWithoutDestruction": false,
+          "conditions": []
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -2166,7 +2378,17 @@
         ]
       },
       "cardText": "Ground/Flying Splash Damage",
-      "abilities": []
+      "abilities": [
+        {
+          "kind": "Splash",
+          "restriction": "GROUND_OR_FLYING",
+          "eligibleTargets": {
+            "kind": "Any"
+          },
+          "triggersWithoutDestruction": false,
+          "conditions": []
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -2184,7 +2406,22 @@
         ]
       },
       "cardText": "If your front-line unit is an Archon, gain Ground/Flying Splash Damage.",
-      "abilities": []
+      "abilities": [
+        {
+          "kind": "Splash",
+          "restriction": "GROUND_OR_FLYING",
+          "eligibleTargets": {
+            "kind": "Any"
+          },
+          "triggersWithoutDestruction": false,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "protoss_archon"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -2202,7 +2439,22 @@
         ]
       },
       "cardText": "If your front-line unit is an Archon, gain Ground/Flying Splash Damage.",
-      "abilities": []
+      "abilities": [
+        {
+          "kind": "Splash",
+          "restriction": "GROUND_OR_FLYING",
+          "eligibleTargets": {
+            "kind": "Any"
+          },
+          "triggersWithoutDestruction": false,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "protoss_archon"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -2219,7 +2471,17 @@
         ]
       },
       "cardText": "Ground Splash Damage",
-      "abilities": []
+      "abilities": [
+        {
+          "kind": "Splash",
+          "restriction": "GROUND",
+          "eligibleTargets": {
+            "kind": "Any"
+          },
+          "triggersWithoutDestruction": false,
+          "conditions": []
+        }
+      ]
     },
     {
       "kind": "Reinforcement",
@@ -2304,7 +2566,22 @@
         ]
       },
       "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit.",
-      "abilities": []
+      "abilities": [
+        {
+          "kind": "Splash",
+          "restriction": "GROUND",
+          "eligibleTargets": {
+            "kind": "Specific",
+            "units": [
+              "terran_marine",
+              "protoss_zealot",
+              "zerg_zergling"
+            ]
+          },
+          "triggersWithoutDestruction": false,
+          "conditions": []
+        }
+      ]
     },
     {
       "kind": "TechnologyCard",
@@ -2470,6 +2747,15 @@
         },
         "abilities": [
           {
+            "kind": "Splash",
+            "restriction": "GROUND",
+            "eligibleTargets": {
+              "kind": "Any"
+            },
+            "triggersWithoutDestruction": false,
+            "conditions": []
+          },
+          {
             "kind": "ReturnsToTechnologyDeck"
           }
         ]
@@ -2499,6 +2785,15 @@
         },
         "abilities": [
           {
+            "kind": "Splash",
+            "restriction": "GROUND",
+            "eligibleTargets": {
+              "kind": "Any"
+            },
+            "triggersWithoutDestruction": false,
+            "conditions": []
+          },
+          {
             "kind": "ReturnsToTechnologyDeck"
           }
         ]
@@ -2527,6 +2822,15 @@
           ]
         },
         "abilities": [
+          {
+            "kind": "Splash",
+            "restriction": "GROUND",
+            "eligibleTargets": {
+              "kind": "Any"
+            },
+            "triggersWithoutDestruction": false,
+            "conditions": []
+          },
           {
             "kind": "ReturnsToTechnologyDeck"
           }
@@ -2584,6 +2888,15 @@
           },
           {
             "kind": "GrantsDetector"
+          },
+          {
+            "kind": "Splash",
+            "restriction": "GROUND_OR_FLYING",
+            "eligibleTargets": {
+              "kind": "Any"
+            },
+            "triggersWithoutDestruction": false,
+            "conditions": []
           }
         ]
       },
@@ -2638,6 +2951,15 @@
           },
           {
             "kind": "GrantsDetector"
+          },
+          {
+            "kind": "Splash",
+            "restriction": "GROUND_OR_FLYING",
+            "eligibleTargets": {
+              "kind": "Any"
+            },
+            "triggersWithoutDestruction": false,
+            "conditions": []
           }
         ]
       },
@@ -3180,7 +3502,17 @@
         ]
       },
       "cardText": "Ground Splash Damage",
-      "abilities": []
+      "abilities": [
+        {
+          "kind": "Splash",
+          "restriction": "GROUND",
+          "eligibleTargets": {
+            "kind": "Any"
+          },
+          "triggersWithoutDestruction": false,
+          "conditions": []
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -3197,7 +3529,17 @@
         ]
       },
       "cardText": "Ground/Flying Splash Damage",
-      "abilities": []
+      "abilities": [
+        {
+          "kind": "Splash",
+          "restriction": "GROUND_OR_FLYING",
+          "eligibleTargets": {
+            "kind": "Any"
+          },
+          "triggersWithoutDestruction": false,
+          "conditions": []
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -3215,7 +3557,22 @@
         ]
       },
       "cardText": "If your front-line unit is an Archon, gain Ground/Flying Splash Damage.",
-      "abilities": []
+      "abilities": [
+        {
+          "kind": "Splash",
+          "restriction": "GROUND_OR_FLYING",
+          "eligibleTargets": {
+            "kind": "Any"
+          },
+          "triggersWithoutDestruction": false,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "protoss_archon"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -3233,7 +3590,22 @@
         ]
       },
       "cardText": "If your front-line unit is an Archon, gain Ground/Flying Splash Damage.",
-      "abilities": []
+      "abilities": [
+        {
+          "kind": "Splash",
+          "restriction": "GROUND_OR_FLYING",
+          "eligibleTargets": {
+            "kind": "Any"
+          },
+          "triggersWithoutDestruction": false,
+          "conditions": [
+            {
+              "kind": "OwnFrontLineIs",
+              "unit": "protoss_archon"
+            }
+          ]
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -3250,7 +3622,17 @@
         ]
       },
       "cardText": "Ground Splash Damage",
-      "abilities": []
+      "abilities": [
+        {
+          "kind": "Splash",
+          "restriction": "GROUND",
+          "eligibleTargets": {
+            "kind": "Any"
+          },
+          "triggersWithoutDestruction": false,
+          "conditions": []
+        }
+      ]
     },
     {
       "kind": "Reinforcement",
@@ -3523,6 +3905,15 @@
         },
         "abilities": [
           {
+            "kind": "Splash",
+            "restriction": "GROUND",
+            "eligibleTargets": {
+              "kind": "Any"
+            },
+            "triggersWithoutDestruction": false,
+            "conditions": []
+          },
+          {
             "kind": "ReturnsToTechnologyDeck"
           }
         ]
@@ -3552,6 +3943,15 @@
         },
         "abilities": [
           {
+            "kind": "Splash",
+            "restriction": "GROUND",
+            "eligibleTargets": {
+              "kind": "Any"
+            },
+            "triggersWithoutDestruction": false,
+            "conditions": []
+          },
+          {
             "kind": "ReturnsToTechnologyDeck"
           }
         ]
@@ -3580,6 +3980,15 @@
           ]
         },
         "abilities": [
+          {
+            "kind": "Splash",
+            "restriction": "GROUND",
+            "eligibleTargets": {
+              "kind": "Any"
+            },
+            "triggersWithoutDestruction": false,
+            "conditions": []
+          },
           {
             "kind": "ReturnsToTechnologyDeck"
           }
@@ -3637,6 +4046,15 @@
           },
           {
             "kind": "GrantsDetector"
+          },
+          {
+            "kind": "Splash",
+            "restriction": "GROUND_OR_FLYING",
+            "eligibleTargets": {
+              "kind": "Any"
+            },
+            "triggersWithoutDestruction": false,
+            "conditions": []
           }
         ]
       },
@@ -3669,6 +4087,15 @@
           },
           {
             "kind": "GrantsDetector"
+          },
+          {
+            "kind": "Splash",
+            "restriction": "GROUND_OR_FLYING",
+            "eligibleTargets": {
+              "kind": "Any"
+            },
+            "triggersWithoutDestruction": false,
+            "conditions": []
           }
         ]
       },
@@ -4309,6 +4736,15 @@
         "abilities": [
           {
             "kind": "GrantsDetector"
+          },
+          {
+            "kind": "Splash",
+            "restriction": "GROUND_OR_FLYING",
+            "eligibleTargets": {
+              "kind": "Any"
+            },
+            "triggersWithoutDestruction": true,
+            "conditions": []
           }
         ]
       },
@@ -4335,6 +4771,15 @@
         "abilities": [
           {
             "kind": "GrantsDetector"
+          },
+          {
+            "kind": "Splash",
+            "restriction": "GROUND_OR_FLYING",
+            "eligibleTargets": {
+              "kind": "Any"
+            },
+            "triggersWithoutDestruction": true,
+            "conditions": []
           }
         ]
       },
@@ -4836,7 +5281,22 @@
         ]
       },
       "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit.",
-      "abilities": []
+      "abilities": [
+        {
+          "kind": "Splash",
+          "restriction": "GROUND",
+          "eligibleTargets": {
+            "kind": "Specific",
+            "units": [
+              "terran_marine",
+              "protoss_zealot",
+              "zerg_zergling"
+            ]
+          },
+          "triggersWithoutDestruction": false,
+          "conditions": []
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -4853,7 +5313,22 @@
         ]
       },
       "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit.",
-      "abilities": []
+      "abilities": [
+        {
+          "kind": "Splash",
+          "restriction": "GROUND",
+          "eligibleTargets": {
+            "kind": "Specific",
+            "units": [
+              "terran_marine",
+              "protoss_zealot",
+              "zerg_zergling"
+            ]
+          },
+          "triggersWithoutDestruction": false,
+          "conditions": []
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -4870,7 +5345,22 @@
         ]
       },
       "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit.",
-      "abilities": []
+      "abilities": [
+        {
+          "kind": "Splash",
+          "restriction": "GROUND",
+          "eligibleTargets": {
+            "kind": "Specific",
+            "units": [
+              "terran_marine",
+              "protoss_zealot",
+              "zerg_zergling"
+            ]
+          },
+          "triggersWithoutDestruction": false,
+          "conditions": []
+        }
+      ]
     },
     {
       "kind": "Reinforcement",
@@ -5459,6 +5949,15 @@
         "abilities": [
           {
             "kind": "GrantsDetector"
+          },
+          {
+            "kind": "Splash",
+            "restriction": "GROUND_OR_FLYING",
+            "eligibleTargets": {
+              "kind": "Any"
+            },
+            "triggersWithoutDestruction": true,
+            "conditions": []
           }
         ]
       },
@@ -5485,6 +5984,15 @@
         "abilities": [
           {
             "kind": "GrantsDetector"
+          },
+          {
+            "kind": "Splash",
+            "restriction": "GROUND_OR_FLYING",
+            "eligibleTargets": {
+              "kind": "Any"
+            },
+            "triggersWithoutDestruction": true,
+            "conditions": []
           }
         ]
       },
@@ -5770,7 +6278,22 @@
         ]
       },
       "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit.",
-      "abilities": []
+      "abilities": [
+        {
+          "kind": "Splash",
+          "restriction": "GROUND",
+          "eligibleTargets": {
+            "kind": "Specific",
+            "units": [
+              "terran_marine",
+              "protoss_zealot",
+              "zerg_zergling"
+            ]
+          },
+          "triggersWithoutDestruction": false,
+          "conditions": []
+        }
+      ]
     },
     {
       "kind": "Standard",
@@ -5806,7 +6329,22 @@
         ]
       },
       "cardText": "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit.",
-      "abilities": []
+      "abilities": [
+        {
+          "kind": "Splash",
+          "restriction": "GROUND",
+          "eligibleTargets": {
+            "kind": "Specific",
+            "units": [
+              "terran_marine",
+              "protoss_zealot",
+              "zerg_zergling"
+            ]
+          },
+          "triggersWithoutDestruction": false,
+          "conditions": []
+        }
+      ]
     },
     {
       "kind": "Standard",

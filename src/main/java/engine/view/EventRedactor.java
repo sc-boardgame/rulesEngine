@@ -104,6 +104,9 @@ import org.pcollections.HashTreePSet;
  * EndOfDestroyUnitsCasualtyAwaited} are public too — {@code BTL-BG-150}'s reveal has already
  * happened by the moment any of these fire, so a canceled card's identity and whose turn it is to
  * replace or supply a forced casualty are all open, physical facts, same as Step 7's other events.
+ * M9.7's own {@code SplashTriggerCredited}/{@code ExtraCasualtiesScheduled}/{@code
+ * SplashCasualtyResolved} are public too, the same reasoning — every one of them fires strictly
+ * after {@code BTL-BG-150}'s own reveal.
  */
 public final class EventRedactor {
 
@@ -252,7 +255,7 @@ public final class EventRedactor {
             case Event.SkirmishTargetChoiceAwaited awaited -> new RedactedEvent.SkirmishTargetChoiceAwaited(
                     awaited.skirmishIndex(), awaited.awaiting());
             case Event.SkirmishResolved resolved -> new RedactedEvent.SkirmishResolved(
-                    resolved.skirmishIndex(), resolved.returnedToTechnologyDeck());
+                    resolved.skirmishIndex(), resolved.returnedToTechnologyDeck(), resolved.triggeredSplash());
             case Event.CombatCardCanceled canceled -> new RedactedEvent.CombatCardCanceled(
                     canceled.skirmishIndex(), canceled.side(), canceled.slot(), canceled.card());
             case Event.CancelReplacementAwaited awaited -> new RedactedEvent.CancelReplacementAwaited(
@@ -265,6 +268,12 @@ public final class EventRedactor {
                     awaited.skirmishIndex(), awaited.side(), awaited.unit());
             case Event.CloakWithdrawalResolved resolved -> new RedactedEvent.CloakWithdrawalResolved(
                     resolved.skirmishIndex(), resolved.side());
+            case Event.SplashTriggerCredited credited -> new RedactedEvent.SplashTriggerCredited(
+                    credited.skirmishIndex(), credited.side());
+            case Event.ExtraCasualtiesScheduled scheduled -> new RedactedEvent.ExtraCasualtiesScheduled(
+                    scheduled.side(), scheduled.count());
+            case Event.SplashCasualtyResolved resolved -> new RedactedEvent.SplashCasualtyResolved(
+                    resolved.resolved(), resolved.returnedToTechnologyDeck());
         };
     }
 

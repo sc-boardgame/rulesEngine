@@ -44,7 +44,7 @@ doc for everything else. If a standalone fix happened between milestones, fold i
 milestone's own bullet (or the next one's) in one sentence — its full account goes in the plan
 doc's own "Standalone fixes" section, not inline here.
 
-**M0–M5 done. M6.1–M6.10 done. M7.1–M7.3 done. M8.1–M8.7 done (M8 complete). M9.1–M9.6 done.**
+**M0–M5 done. M6.1–M6.10 done. M7.1–M7.3 done. M8.1–M8.7 done (M8 complete). M9.1–M9.7 done.**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
@@ -358,6 +358,29 @@ doc's own "Standalone fixes" section, not inline here.
   `concludeBattleOutcome` off its old attacker-only assumption — `Event.RetreatPending`/
   `Command.Retreat` needed no changes at all, having been generic over `BattleSide` since M8.6.
   Full detail: `docs/plans/m9-combat-cards-keywords-plan.md`'s M9.6 "As implemented" note.
+- **M9.7** — Splash damage (`KEY-BG-140`–`220`, `BTL-BG-230`'s exception, `BTL-BG-240`), the base
+  game's only cross-skirmish accumulator and the milestone that finally makes Step 8 real. New
+  `SplashRestriction` enum (`GROUND`/`FLYING`/`GROUND_OR_FLYING`, replacing an `Optional<UnitType>`
+  to dodge serialization-proxy ceremony) backs `Ability.Splash`, which reuses `GainCondition`'s own
+  vocabulary for its printed conditions; `Ability.NukeExtraCasualties` is Nuke's own distinct
+  `BTL-BG-210` trigger. A new top-level `engine.state.TriggeredSplash` (`CardTriggered`/
+  `ExtraCasualty`) backs `Frame.BattleFrame.triggeredSplash` — one field serving both the Steps 4–7
+  accumulator role and the Step 8 resolution-queue role. `KEY-BG-150`'s own trigger condition needed
+  a genuine new stored fact, `Skirmish.splashTriggeredBy`, credited via a new `Event.
+  SplashTriggerCredited` fired from `destroyOrCloak` (covering `KEY-BG-220`'s "cloaking doesn't save
+  the trigger") and Scourge/Spawn Broodling — a real bug surfaced and was fixed while wiring this:
+  `finalizeSkirmish`'s first draft re-derived the skirmish via a narrow `Applier.applyAll` fold that
+  silently dropped an outer caller's own already-built events (a Cancel replacement's own card
+  placement), fixed by threading the caller's own accumulated event list throughout instead.
+  `BattleQuery.nextSplashEntry` computes `KEY-BG-190`/`200`'s own resolution order (attacker before
+  defender, type-restricted before unrestricted) fresh every call; a new `Command.
+  ChooseSplashCasualty` plus an auto-skip path (`BattleDecider.autoTransitionSplash`) for an entry
+  with no eligible candidate close out Step 8's own `KEY-BG-210`/`BTL-BG-240` resolution. Eleven real
+  Combat cards, five Technology cards, and Irradiate/Nuke are now fully authored; Spider Mines' own
+  opponent-lacks-Detector gate stays deliberately unauthored (no `GainCondition` for it yet), the
+  same "author what the vocabulary covers" treatment M9.2 established. `./gradlew verify` is clean
+  (793 tests, up from 782); rule coverage is 209 implemented/tested (up from 199). Full detail:
+  `docs/plans/m9-combat-cards-keywords-plan.md`'s M9.7 "As implemented" note.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

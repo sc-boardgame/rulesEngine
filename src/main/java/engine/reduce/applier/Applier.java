@@ -120,6 +120,9 @@ public final class Applier {
             case Event.PlayAreaTechnologyReturnedToDeck returned ->
                     BattleApplier.applyPlayAreaTechnologyReturnedToDeck(state, returned);
             case Event.WorkerDestroyed destroyed -> BattleApplier.applyWorkerDestroyed(state, destroyed);
+            case Event.SplashTriggerCredited credited -> BattleApplier.applySplashTriggerCredited(state, credited);
+            case Event.ExtraCasualtiesScheduled scheduled -> BattleApplier.applyExtraCasualtiesScheduled(state, scheduled);
+            case Event.SplashCasualtyResolved resolved -> BattleApplier.applySplashCasualtyResolved(state, resolved);
             case Event.RecallUsed used -> MobilizeApplier.applyRecallUsed(state, used);
             case Event.UnitDestroyed destroyed -> applyUnitDestroyed(state, destroyed);
             case Event.BaseDestroyed destroyed -> applyBaseDestroyed(state, destroyed);

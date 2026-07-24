@@ -832,6 +832,88 @@ accumulator in the base game (Finding 5). Step 8 stops auto-skipping.
 **Exit:** splash accumulates across skirmishes and resolves correctly at step 8 under all
 restriction and ordering rules.
 
+**As implemented.** A new `SplashRestriction` enum (`GROUND`/`FLYING`/`GROUND_OR_FLYING`) replaces
+the `Optional<UnitType>` the design sketch implied — `KEY-BG-180`'s own text names exactly three
+cases, and this project avoids `Optional` inside anything that ends up nested in serialized state
+to sidestep the serialization-proxy ceremony that would otherwise need. `Ability.Splash(restriction,
+eligibleTargets, triggersWithoutDestruction, conditions)` reuses `GainCondition`'s own AND-list
+vocabulary for the printed condition a few splash cards carry (Archon-conditional Protoss
+cards use `OwnFrontLineIs`) rather than inventing a parallel vocabulary; `triggersWithoutDestruction`
+is Plague's own override. `Ability.NukeExtraCasualties` is Nuke's own `BTL-BG-210`-timed trigger,
+distinct from `Splash` itself: its own consequence — two unrestricted, cardless casualties owed at
+Step 8 — has no card of its own to discard once resolved.
+
+Finding 5 (`docs/plans/m9-combat-cards-keywords-plan.md`'s own text) turned out stale a second time
+here, the same way Finding 3 did at M9.5: `Frame.BattleFrame` reserved no `triggeredSplash`
+collection at M8.2 after all — M9.7 adds one for real, `PVector<TriggeredSplash>`, backed by a new
+top-level `engine.state.TriggeredSplash` sealed type (`CardTriggered`/`ExtraCasualty`) rather than a
+raw `CardId` list, precisely so `TriggeredSplash.CardTriggered` can round-trip to `Ability.Splash`'s
+own catalog data without `engine.state` ever holding a catalog *value* type (only ids, per
+`docs/architecture.md §10`). One field serves both the battle-wide accumulator role (Steps 4–7,
+grows) and the Step-8 resolution queue role (shrinks) — the two phases never overlap.
+
+`KEY-BG-150`'s own trigger condition ("a side... destroys an opposing unit") turned out to need a
+genuine new stored fact, `Skirmish.splashTriggeredBy: PSet<BattleSide>`, credited via a new `Event.
+SplashTriggerCredited` fired every time `destroyOrCloak` decides an opposing unit's fate (destroy or
+cloak-withdraw alike — `KEY-BG-220`'s own "cloaking does not save a unit at trigger time") and by
+Scourge's cross-kill / Spawn Broodling's forced casualty. This was not optional: a cloak-withdrawn
+or -declined victim leaves no other footprint in `GameState` distinguishing "was targeted for
+destruction" from "was never targeted at all" (the same class of gap `Frame.BattleFrame.
+pendingCloakWithdrawal`'s own Javadoc already argues for), and `KEY-BG-150`'s own evaluation happens
+only once, at each skirmish's end-of-Destroy-Units-step tail (`BattleDecider.finalizeSkirmish`,
+`evaluateSplashTriggers`) — by which point a same-call destruction could easily be several stack
+frames removed from where the field needs reading. A real correctness bug surfaced and was fixed
+during this: `finalizeSkirmish`'s first draft tried reconstructing the "effective" skirmish via
+`Applier.applyAll` against the events accumulated in only its own immediate caller, which silently
+dropped an outer caller's own already-built events (a Cancel replacement's `StandardCardPlaced`/
+`CancelReplacementFulfilled`) and threw `NoSuchElementException` reading a card placement that
+hadn't been folded in — fixed by threading the *caller's own accumulated `events` list* everywhere
+(a signature change to `resolveEndOfDestroyUnitsThenFinalize`, which now mutates and returns the
+same list rather than building a fresh one) and reading `Skirmish.splashTriggeredBy()` from the
+already-correct local `skirmish` parameter every other Step 7 helper already uses, unioned with a
+same-call scan of `events` for `Event.SplashTriggerCredited` (`splashCreditedThisCall`) — never from
+a fresh `Applier.applyAll` fold at all. `Ability.NukeExtraCasualties`'s own consequence uses the
+same "emit immediately, don't accumulate locally" fix for the identical reason (a Nuke-on-one-side/
+Spawn-Broodling-on-the-other skirmish is real, reachable card data, not a hypothetical).
+
+`BattleQuery.nextSplashEntry` computes `KEY-BG-190`/`KEY-BG-200`'s own resolution order (attacker-
+triggered entries before defender-triggered; within a group, type-restricted before unrestricted,
+stable on ties) fresh every call rather than storing an index — `Command.ChooseSplashCasualty`'s own
+`decide` names exactly the resolved entry on `Event.SplashCasualtyResolved`, and `Applier` removes it
+via `PVector.minus(Object)` (confirmed to remove a single first-matching occurrence, correct even
+when several structurally-identical `ExtraCasualty` entries are queued) rather than re-deriving
+"which one," honoring `apply`'s own "only ever installs what the event already carries" rule.
+`BattleDecider.autoTransitionSplash` auto-resolves an entry with an empty candidate pool (`KEY-BG-
+200`'s own "as many as possible") with no player command at all, mirroring `RESOLVE_RETREATS`'s own
+established "offer a command only when a genuine choice exists" shape; `autoTransition`'s own former
+two-arm router grew a third arm for `RESOLVE_SPLASH_DAMAGE`, and `concludeBattleOutcome` lost its own
+leading `BattleStepAdvanced(RESOLVE_SPLASH_DAMAGE)` line now that a dedicated arm owns that
+transition.
+
+Card authoring: all eleven real base-game standard/reinforcement Combat cards carrying Splash
+(Protoss 11/12/15/16 unconditional, 13/14 Archon-conditional; Terran 4/6; Zerg 14/15/16) plus five
+Technology cards (Increased Reaver Capacity ×3, Psionic Storm ×2, Siege Mode ×2, Plague ×2 — the
+last with `triggersWithoutDestruction`) and Irradiate ×2 (whose "or Zerg unit" restriction resolves,
+per `docs/plans/m9-combat-cards-keywords-plan.md`'s own Spawn Broodling precedent for "or Zerg ground
+units," to all eight Zerg units regardless of type, since Irradiate carries no "ground" qualifier)
+and Nuke (`Ability.NukeExtraCasualties` alongside its own already-shipped `ReturnsToTechnologyDeck`)
+are now real. Spider Mines' own "if none of your opponent's units in this skirmish have the Detector
+ability" gate is deliberately left unauthored: it needs a `GainCondition` this milestone's own
+vocabulary doesn't have (every existing condition reads the card's own side, not the opponent's) —
+the same "author what the vocabulary covers, leave the rest for later" treatment M9.2 already
+established for EMP Shockwave's own vs.-Archon gate.
+
+A new `BattleApplierTest`/`BattleDeciderTest`/`GameStateSerializationTest` layer covers `Skirmish.
+splashTriggeredBy`/`Frame.BattleFrame.triggeredSplash`'s own serialization round-trip, the trigger/
+accumulation/discard-deferral mechanics (`KEY-BG-140`/`150`/`160`/`170`, `BTL-BG-230`), Plague's own
+override, Step 8's own ordering/restriction/discard-vs-technology-deck resolution (`KEY-BG-180`/
+`190`/`200`/`210`, `BTL-BG-240`), and the auto-skip path for an entry with no eligible candidate.
+Twelve pre-existing `BattleDeciderTest`/`MobilizeDeciderTest` golden-event-list assertions needed
+updating for the new `Event.SplashTriggerCredited` events real combat destruction now always
+produces alongside `Event.UnitDestroyed`/`CloakWithdrawalAwaited` — a purely mechanical ripple, the
+same kind M9.1's own Scourge/Assist landings caused. `./gradlew verify` is clean (793 tests, up from
+782); rule coverage is 209 implemented/tested (up from 199).
+
 ### M9.8 — Ability authoring audit, integration, and doc corrections
 
 **Goal:** completeness — the thing this milestone is actually measured on.

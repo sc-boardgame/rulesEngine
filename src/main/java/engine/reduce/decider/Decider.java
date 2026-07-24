@@ -283,6 +283,7 @@ public final class Decider {
             case Command.UseConsume use -> BattleDecider.decideUseConsume(state, catalog, use);
             case Command.PassStartOfBattleAbilities pass -> BattleDecider.decidePassStartOfBattleAbilities(state, pass);
             case Command.UseRecall use -> MobilizeDecider.decideUseRecall(state, catalog, use);
+            case Command.ChooseSplashCasualty choose -> BattleDecider.decideChooseSplashCasualty(state, catalog, choose);
             case Command.DestroyUnit destroy -> decideDestroyUnit(state, destroy);
             case Command.DestroyBase destroy -> decideDestroyBase(state, destroy);
             case Command.DestroyTransport destroy -> decideDestroyTransport(state, destroy);

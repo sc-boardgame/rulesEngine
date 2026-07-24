@@ -274,7 +274,7 @@ public record PlayerView(
                     ? skirmish.defenderCards() : blanked(skirmish.defenderCards());
             redacted = redacted.plus(new Skirmish(
                     skirmish.attackerUnit(), skirmish.defenderUnit(), skirmish.supportingUnits(), attackerCards,
-                    defenderCards));
+                    defenderCards, skirmish.splashTriggeredBy()));
         }
         Frame.BattleFrame redactedFrame = battleFrame.withSkirmishes(redacted);
         PVector<Frame> newStack = stack.with(0, redactedFrame);

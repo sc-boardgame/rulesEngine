@@ -40,6 +40,7 @@ import engine.state.ResourceCardId;
 import engine.state.Rng;
 import engine.state.RouteId;
 import engine.state.Skirmish;
+import engine.state.TriggeredSplash;
 import engine.state.Unit;
 import engine.state.UnitId;
 import java.util.ArrayList;
@@ -311,23 +312,103 @@ final class BattleDecider {
      * dispatch replacing the four leaf-owned call sites ({@code decideConfirmCardPlacement}'s
      * zero-skirmish branch, {@code finalizeSkirmish} reached from two commands, {@code
      * decideRetreat}) that used to each independently reach {@code closeBattle}/{@code
-     * closeBattleFinal} inline. Two mutually exclusive, non-ambiguous guards (distinct {@code
+     * closeBattleFinal} inline. Three mutually exclusive, non-ambiguous guards (distinct {@code
      * BattleStep} values, so at most one matches per call): {@code RESOLVE_SKIRMISHES} with every
      * skirmish resolved ({@code BattleQuery.unresolvedSkirmishIndices} vacuously empty when {@code
      * frame.skirmishes()} itself is empty too, covering an undefended contested area with no
-     * special case) hands off to {@link #concludeBattleOutcome}; {@code RESOLVE_RETREATS} with
-     * {@code pendingRetreat} empty — true both when {@link #concludeBattleOutcome} never set it
-     * (no retreat owed, or one forced by destruction instead) and once {@link #decideRetreat} has
-     * just cleared the obligation it raised — hands off to {@link #concludeBattle}.
+     * special case) advances into {@code RESOLVE_SPLASH_DAMAGE} (M9.7, {@code BTL-BG-240}); that
+     * step itself hands off to {@link #autoTransitionSplash}; {@code RESOLVE_RETREATS} with {@code
+     * pendingRetreat} empty — true both when {@link #concludeBattleOutcome} never set it (no retreat
+     * owed, or one forced by destruction instead) and once {@link #decideRetreat} has just cleared
+     * the obligation it raised — hands off to {@link #concludeBattle}.
      */
     static List<Event> autoTransition(GameState state, Catalog catalog, Frame.BattleFrame frame) {
         if (frame.step() == BattleStep.RESOLVE_SKIRMISHES && BattleQuery.unresolvedSkirmishIndices(frame).isEmpty()) {
-            return concludeBattleOutcome(state, catalog, frame);
+            return List.of(new Event.BattleStepAdvanced(BattleStep.RESOLVE_SPLASH_DAMAGE));
+        }
+        if (frame.step() == BattleStep.RESOLVE_SPLASH_DAMAGE) {
+            return autoTransitionSplash(state, catalog, frame);
         }
         if (frame.step() == BattleStep.RESOLVE_RETREATS && frame.pendingRetreat().isEmpty()) {
             return concludeBattle(state, frame, new ArrayList<>());
         }
         return List.of();
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_240} (M9.7, Step 8): {@code BattleQuery.nextSplashEntry} names the next
+     * triggered-splash entry due, in {@code KEY-BG-190}/{@code KEY-BG-200} priority order. Once none
+     * remain, hands off to {@link #concludeBattleOutcome} (unchanged from pre-M9.7 except that it no
+     * longer advances the step into {@code RESOLVE_SPLASH_DAMAGE} itself — {@link #autoTransition}'s
+     * own first arm already did, on an earlier auto-transition loop iteration). Otherwise, if the
+     * affected player has no eligible surviving unit to destroy, resolves the entry automatically
+     * with no destruction ({@code KEY-BG-200}'s own "as many as possible" — nothing left for this
+     * one); if he does, returns no events at all — a real decision is owed, {@code
+     * Command.ChooseSplashCasualty}.
+     */
+    private static List<Event> autoTransitionSplash(GameState state, Catalog catalog, Frame.BattleFrame frame) {
+        Optional<TriggeredSplash> next = BattleQuery.nextSplashEntry(catalog, frame);
+        if (next.isEmpty()) {
+            return concludeBattleOutcome(state, catalog, frame);
+        }
+        PSet<UnitId> candidates = BattleQuery.splashCasualtyCandidates(state, catalog, frame, next.get());
+        if (!candidates.isEmpty()) {
+            return List.of();
+        }
+        return resolveSplashEntry(catalog, frame, next.get(), Optional.empty());
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_190}/{@code RuleId.KEY_BG_210} (M9.7, Step 8): the event(s) resolving
+     * {@code entry} — a preceding {@link Event.UnitDestroyed} when {@code target} is present,
+     * always followed by {@link Event.SplashCasualtyResolved} (removing {@code entry} from the open
+     * {@code Frame.BattleFrame.triggeredSplash} and, for a {@code TriggeredSplash.CardTriggered}
+     * entry, routing its own card to discard or the Technology deck per {@code KEY-BG-210}/{@code
+     * KEY-BG-120}).
+     */
+    private static List<Event> resolveSplashEntry(
+            Catalog catalog, Frame.BattleFrame frame, TriggeredSplash entry, Optional<UnitId> target) {
+        List<Event> events = new ArrayList<>();
+        target.ifPresent(unit -> events.add(new Event.UnitDestroyed(BattleQuery.affectedPlayer(frame, entry), unit)));
+        boolean returnsToTechDeck = entry instanceof TriggeredSplash.CardTriggered cardTriggered
+                && BattleQuery.hasReturnsToTechnologyDeck(catalog, cardTriggered.card());
+        events.add(new Event.SplashCasualtyResolved(frame.order(), entry, returnsToTechDeck));
+        return events;
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_190} (M9.7, Step 8): {@code choose.player()} must be {@link
+     * BattleQuery#affectedPlayer} for the current head of the open {@code
+     * Frame.BattleFrame.triggeredSplash} ({@code BattleQuery.nextSplashEntry}); {@code
+     * choose.target()} must be one of {@code BattleQuery.splashCasualtyCandidates}'s own recomputed
+     * pool for it.
+     */
+    static Decider.DecideOutcome decideChooseSplashCasualty(
+            GameState state, Catalog catalog, Command.ChooseSplashCasualty choose) {
+        BattleFrameCheck check = currentBattleFrame(state, choose.order());
+        if (check instanceof BattleFrameCheck.Refused refused) {
+            return new Decider.DecideOutcome.Refused(refused.rejection());
+        }
+        Frame.BattleFrame frame = ((BattleFrameCheck.Ok) check).frame();
+        if (frame.step() != BattleStep.RESOLVE_SPLASH_DAMAGE) {
+            return new Decider.DecideOutcome.Refused(new Rejection.WrongBattleStep(frame.step(), RuleId.KEY_BG_190));
+        }
+        Optional<TriggeredSplash> next = BattleQuery.nextSplashEntry(catalog, frame);
+        if (next.isEmpty()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.NoSplashCasualtyPending(RuleId.KEY_BG_190));
+        }
+        PlayerId affected = BattleQuery.affectedPlayer(frame, next.get());
+        if (!choose.player().equals(affected)) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NotYourTurn(affected, choose.player(), RuleId.KEY_BG_190));
+        }
+        PSet<UnitId> candidates = BattleQuery.splashCasualtyCandidates(state, catalog, frame, next.get());
+        if (!candidates.contains(choose.target())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.UnitNotAValidTarget(choose.target(), RuleId.KEY_BG_190));
+        }
+        return new Decider.DecideOutcome.Decided(
+                resolveSplashEntry(catalog, frame, next.get(), Optional.of(choose.target())));
     }
 
     /**
@@ -1102,18 +1183,24 @@ final class BattleDecider {
      * instead — his own {@code Command.WithdrawCloakedUnit}/{@code DeclineCloakWithdrawal} decides
      * what actually happens to it. {@code RuleId.KEY_BG_030}: with no eligible destination anywhere,
      * cloaking has nothing left to offer, so this destroys {@code victim} after all rather than
-     * opening a decision with no legal answer.
+     * opening a decision with no legal answer. {@code RuleId.KEY_BG_150}/{@code RuleId.KEY_BG_220}
+     * (M9.7): either way, also credits the opposing side ({@code destroyingSide}) with {@link
+     * Event.SplashTriggerCredited} — a cloak withdrawal still triggers splash, per {@code
+     * KEY-BG-220}.
      */
     private static void destroyOrCloak(
             GameState state, Catalog catalog, Frame.BattleFrame frame, OrderId order, int skirmishIndex,
             Skirmish skirmish, BattleSide victimSide, UnitId victim, List<Event> events) {
         PlayerId controller = victimSide == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        BattleSide destroyingSide = victimSide == BattleSide.ATTACKER ? BattleSide.DEFENDER : BattleSide.ATTACKER;
         if (isCloakedAndUndetected(state, catalog, frame, skirmish, victimSide, victim)
                 && hasFriendlyOrEmptyAreaOtherThan(state, catalog, controller, frame.planet(), frame.areaIndex())) {
             events.add(new Event.CloakWithdrawalAwaited(order, skirmishIndex, victimSide, victim));
+            events.add(new Event.SplashTriggerCredited(order, skirmishIndex, destroyingSide));
             return;
         }
         events.add(new Event.UnitDestroyed(controller, victim));
+        events.add(new Event.SplashTriggerCredited(order, skirmishIndex, destroyingSide));
     }
 
     /**
@@ -1208,9 +1295,8 @@ final class BattleDecider {
             return events;
         }
         Set<UnitId> destroyed = destroyedUnitsSoFar(events);
-        events.addAll(resolveEndOfDestroyUnitsThenFinalize(
-                state, catalog, frame, order, skirmishIndex, skirmish, destroyed, BattleSide.ATTACKER));
-        return events;
+        return resolveEndOfDestroyUnitsThenFinalize(
+                state, catalog, frame, order, skirmishIndex, skirmish, destroyed, BattleSide.ATTACKER, events);
     }
 
     /** {@code controller}'s own units among {@code skirmish.supportingUnits()} — both sides share the one unsplit set. */
@@ -1236,11 +1322,136 @@ final class BattleDecider {
      * #decideResolveSkirmish}/{@link #decideChooseSkirmishTarget} as a whole: (a)/(b) are {@link
      * #revealEvent}'s {@code Event.SkirmishCardsRevealed}, (c) is {@link #resolveDestruction}'s
      * destruction plus this method's own {@code Event.SkirmishResolved} discard.
+     *
+     * <p>{@code RuleId.KEY_BG_150}/{@code RuleId.KEY_BG_160} (M9.7): {@code skirmish} is the
+     * caller's own already-correct effective view (not re-derived from {@code state}, which a
+     * Cancel replacement's own local {@code effective} skirmish never gets folded back into before
+     * this runs) — the same "local view, not a fresh state read" treatment every other Step 7 helper
+     * in this class already gives it. Splash-trigger crediting reads {@code
+     * skirmish.splashTriggeredBy()} (accurate for a cross-call resume, e.g. Spawn Broodling's own
+     * pause) unioned with {@link #splashCreditedThisCall}'s own scan of {@code events} (accurate for
+     * same-call credits — a Cancel replacement's own local {@code effective} skirmish, like {@code
+     * state}, never gets one folded back in either).
      */
     private static List<Event> finalizeSkirmish(
-            Catalog catalog, Skirmish skirmish, OrderId order, int skirmishIndex, List<Event> events) {
-        events.add(new Event.SkirmishResolved(order, skirmishIndex, cardsReturningToTechnologyDeck(catalog, skirmish)));
+            Catalog catalog, GameState state, Frame.BattleFrame frame, Skirmish skirmish, OrderId order,
+            int skirmishIndex, List<Event> events) {
+        PSet<BattleSide> splashTriggeredBy =
+                skirmish.splashTriggeredBy().plusAll(splashCreditedThisCall(events, skirmishIndex));
+        PVector<TriggeredSplash> triggered =
+                evaluateSplashTriggers(state, catalog, frame, skirmish, splashTriggeredBy);
+        events.add(new Event.SkirmishResolved(
+                order, skirmishIndex, cardsReturningToTechnologyDeck(catalog, skirmish), triggered));
         return events;
+    }
+
+    /** {@code Event.SplashTriggerCredited} entries in {@code events} naming {@code skirmishIndex} — this call's own same-skirmish splash credits. */
+    private static PSet<BattleSide> splashCreditedThisCall(List<Event> events, int skirmishIndex) {
+        PSet<BattleSide> sides = HashTreePSet.empty();
+        for (Event event : events) {
+            if (event instanceof Event.SplashTriggerCredited credited && credited.skirmishIndex() == skirmishIndex) {
+                sides = sides.plus(credited.side());
+            }
+        }
+        return sides;
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_150}/{@code RuleId.KEY_BG_160}/{@code RuleId.BTL_BG_180} (M9.7): every
+     * {@code engine.state.TriggeredSplash.CardTriggered} entry {@code skirmish} triggers this call,
+     * both sides in turn.
+     */
+    private static PVector<TriggeredSplash> evaluateSplashTriggers(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish,
+            PSet<BattleSide> splashTriggeredBy) {
+        List<TriggeredSplash> triggered = new ArrayList<>();
+        triggered.addAll(splashTriggersFor(state, catalog, frame, skirmish, BattleSide.ATTACKER, splashTriggeredBy));
+        triggered.addAll(splashTriggersFor(state, catalog, frame, skirmish, BattleSide.DEFENDER, splashTriggeredBy));
+        return TreePVector.from(triggered);
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_150}/{@code RuleId.KEY_BG_220} (M9.7): {@code side}'s own {@link
+     * #splashCandidatesFor} that actually trigger — {@code splash.triggersWithoutDestruction()}
+     * (Plague's own override) or {@code splashTriggeredBy.contains(side)} ({@code KEY-BG-150},
+     * crediting a cloak withdrawal per {@code KEY-BG-220} — see {@code
+     * engine.state.Skirmish.splashTriggeredBy}'s own Javadoc), and every one of {@code splash}'s own
+     * {@code engine.catalog.GainCondition}s holds ({@code engine.effect.ValuePipeline#conditionsHold},
+     * the identical evaluator {@link Ability.Gain} uses).
+     */
+    private static List<TriggeredSplash> splashTriggersFor(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish, BattleSide side,
+            PSet<BattleSide> splashTriggeredBy) {
+        boolean destroyedOpposingUnit = splashTriggeredBy.contains(side);
+        PlayerId controller = side == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        UnitId frontLine = side == BattleSide.ATTACKER ? skirmish.attackerUnit() : skirmish.defenderUnit();
+        UnitId opposingFrontLine = side == BattleSide.ATTACKER ? skirmish.defenderUnit() : skirmish.attackerUnit();
+        Set<UnitId> ownSupport = ownSupportingUnits(state, skirmish, controller);
+        UnitType opposingFrontLineType = catalog.units().get(opposingFrontLine.type()).type();
+        boolean ownBaseInBattleArea =
+                ConstructionQuery.hasFriendlyBaseInArea(state, controller, frame.planet(), frame.areaIndex());
+        boolean isAttacker = side == BattleSide.ATTACKER;
+
+        List<TriggeredSplash> triggered = new ArrayList<>();
+        for (SplashCandidate candidate : splashCandidatesFor(state, catalog, frame, skirmish, side)) {
+            Ability.Splash splash = candidate.ability();
+            if (!splash.triggersWithoutDestruction() && !destroyedOpposingUnit) {
+                continue;
+            }
+            if (!ValuePipeline.conditionsHold(splash.conditions(), frontLine, ownSupport, opposingFrontLineType,
+                    ownBaseInBattleArea, isAttacker)) {
+                continue;
+            }
+            triggered.add(new TriggeredSplash.CardTriggered(side, candidate.card()));
+        }
+        return triggered;
+    }
+
+    /** One of {@code side}'s own placed cards and its own {@code Ability.Splash} — see {@link #splashCandidatesFor}. */
+    private record SplashCandidate(CardId card, Ability.Splash ability) {
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_180} (M9.7): {@code side}'s own currently-active {@code Ability.Splash}
+     * abilities this skirmish, paired with the card each came from — the standard card's own (gated
+     * by the icon match every other standard ability already needs) and the reinforcement's (gated
+     * by {@code CombatValueRules.reinforcementEligible}), mirroring {@link #activeAbilitiesFor}'s own
+     * gating exactly but keeping each ability's own {@code CardId} rather than merging into one flat
+     * list — {@code KEY-BG-210}'s own "goes to its owner's discard pile" needs the specific card.
+     * Play-area technologies are deliberately not scanned: no shipped one carries {@code
+     * Ability.Splash}, and {@code KEY-BG-210} presumes a card to discard, which a play-area ability
+     * (permanent, not placed into any one skirmish) does not have.
+     */
+    private static List<SplashCandidate> splashCandidatesFor(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish, BattleSide side) {
+        PlayerId controller = side == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        UnitId frontLine = side == BattleSide.ATTACKER ? skirmish.attackerUnit() : skirmish.defenderUnit();
+        Skirmish.CardPlacement placement = skirmish.cardsOf(side);
+
+        List<SplashCandidate> candidates = new ArrayList<>();
+        CardDef.CombatCard.Standard standard =
+                (CardDef.CombatCard.Standard) catalog.cards().get(placement.standard().orElseThrow());
+        if (standard.matchingUnits().matches(frontLine.type())) {
+            addSplashCandidates(standard.abilities(), placement.standard().get(), candidates);
+        }
+        if (placement.reinforcement().isPresent()) {
+            CardDef.CombatCard.Reinforcement reinforcement =
+                    (CardDef.CombatCard.Reinforcement) catalog.cards().get(placement.reinforcement().get());
+            Set<UnitId> ownSupport = ownSupportingUnits(state, skirmish, controller);
+            if (CombatValueRules.reinforcementEligible(reinforcement, frontLine, ownSupport)) {
+                addSplashCandidates(reinforcement.abilities(), placement.reinforcement().get(), candidates);
+            }
+        }
+        return candidates;
+    }
+
+    /** Every {@code Ability.Splash} among {@code abilities}, paired with {@code card} — see {@link #splashCandidatesFor}. */
+    private static void addSplashCandidates(PVector<Ability> abilities, CardId card, List<SplashCandidate> candidates) {
+        for (Ability ability : abilities) {
+            if (ability instanceof Ability.Splash splash) {
+                candidates.add(new SplashCandidate(card, splash));
+            }
+        }
     }
 
     /**
@@ -1448,10 +1659,10 @@ final class BattleDecider {
 
     /**
      * {@code RuleId.BTL_BG_210} (M9.3, {@code endOfDestroyUnits} timing): resolves {@code skirmish}'s
-     * own end-of-Destroy-Units-step abilities (Scourge, Spawn Broodling) in {@code
-     * startSide}-then-other order ({@code RuleId.BTL_BG_220}: attacker's abilities resolve before
-     * defender's — no more specific rule governs this pair, unlike {@code RuleId.KEY_BG_060}'s own
-     * Cancel-specific instance of the same principle), then finalizes —
+     * own end-of-Destroy-Units-step abilities (Scourge, Spawn Broodling, and — M9.7 — Nuke) in
+     * {@code startSide}-then-other order ({@code RuleId.BTL_BG_220}: attacker's abilities resolve
+     * before defender's — no more specific rule governs this pair, unlike {@code RuleId.KEY_BG_060}'s
+     * own Cancel-specific instance of the same principle), then finalizes —
      * unless a Spawn Broodling trigger pauses this skirmish awaiting {@code
      * Command.ChooseEndOfDestroyUnitsCasualty}, in which case this returns immediately with that
      * pause as its own last event, to be resumed by that command with {@code startSide ==
@@ -1459,12 +1670,19 @@ final class BattleDecider {
      * defender's own trigger, resolved second, always has nothing left to hand off to). {@code
      * destroyed} accumulates every unit removed so far this call (not yet reflected in {@code
      * state}), fed by the caller's own already-built destruction events and grown here by Scourge's
-     * self-destruct.
+     * self-destruct. {@code Ability.NukeExtraCasualties} (M9.7): if the card-playing side's own
+     * front-line unit survived, immediately emits {@link Event.ExtraCasualtiesScheduled} rather than
+     * destroying anything itself — this event, not a local accumulator, is what survives a possible
+     * Spawn Broodling pause on a later side in the very same call (an early {@code return} still
+     * carries every event appended so far). {@code events} (M9.7) is the caller's own accumulated
+     * list from the very start of this {@code decide} call — not a fresh one — appended to and
+     * returned in place: {@link #finalizeSkirmish}'s own {@link #splashCreditedThisCall} scan needs
+     * every {@code Event.SplashTriggerCredited} since {@code state} (card placements, the reveal,
+     * every destruction), not just whatever this one method call happens to add.
      */
     private static List<Event> resolveEndOfDestroyUnitsThenFinalize(
             GameState state, Catalog catalog, Frame.BattleFrame frame, OrderId order, int skirmishIndex,
-            Skirmish skirmish, Set<UnitId> destroyed, BattleSide startSide) {
-        List<Event> events = new ArrayList<>();
+            Skirmish skirmish, Set<UnitId> destroyed, BattleSide startSide, List<Event> events) {
         List<BattleSide> sidesToProcess = startSide == BattleSide.ATTACKER
                 ? List.of(BattleSide.ATTACKER, BattleSide.DEFENDER) : List.of(BattleSide.DEFENDER);
 
@@ -1484,7 +1702,12 @@ final class BattleDecider {
                         if (opposingType == UnitType.FLYING && !isDestroyed(state, destroyed, opposingFrontLine)) {
                             events.add(new Event.UnitDestroyed(opposingController, opposingFrontLine));
                             destroyed.add(opposingFrontLine);
+                            events.add(new Event.SplashTriggerCredited(order, skirmishIndex, side));
                         }
+                    }
+                } else if (ability instanceof Ability.NukeExtraCasualties) {
+                    if (!isDestroyed(state, destroyed, ownFrontLine)) {
+                        events.add(new Event.ExtraCasualtiesScheduled(order, side, 2));
                     }
                 } else if (ability instanceof Ability.SpawnBroodling spawnBroodling) {
                     PSet<UnitId> candidates = spawnBroodlingCandidates(
@@ -1496,7 +1719,7 @@ final class BattleDecider {
                 }
             }
         }
-        return finalizeSkirmish(catalog, skirmish, order, skirmishIndex, events);
+        return finalizeSkirmish(catalog, state, frame, skirmish, order, skirmishIndex, events);
     }
 
     /** Whether {@code unit} is already gone — this call's own {@code destroyed} accumulator, or already removed from {@code state}. */
@@ -1586,13 +1809,14 @@ final class BattleDecider {
 
         List<Event> events = new ArrayList<>();
         events.add(new Event.UnitDestroyed(expected, choose.target()));
+        events.add(new Event.SplashTriggerCredited(choose.order(), choose.skirmishIndex(), pending.abilityOwner()));
         if (pending.abilityOwner() == BattleSide.ATTACKER) {
             Set<UnitId> destroyed = destroyedUnitsSoFar(events);
-            events.addAll(resolveEndOfDestroyUnitsThenFinalize(
+            resolveEndOfDestroyUnitsThenFinalize(
                     state, catalog, frame, choose.order(), choose.skirmishIndex(), skirmish, destroyed,
-                    BattleSide.DEFENDER));
+                    BattleSide.DEFENDER, events);
         } else {
-            finalizeSkirmish(catalog, skirmish, choose.order(), choose.skirmishIndex(), events);
+            finalizeSkirmish(catalog, state, frame, skirmish, choose.order(), choose.skirmishIndex(), events);
         }
         return new Decider.DecideOutcome.Decided(events);
     }
@@ -1610,29 +1834,27 @@ final class BattleDecider {
 
     /**
      * {@code RuleId.BTL_BG_250} (M8.6, Steps 8–9): {@code Decider}'s own auto-transition loop's
-     * router arm ({@code BattleDecider.autoTransition}) reaches this once every one of {@code
-     * frame}'s skirmishes is resolved (or it never had any — an undefended contested area). Auto-
-     * skips Step 8 ({@code RESOLVE_SPLASH_DAMAGE} — plain {@code BTL-BG-240} is M9's splash-damage
-     * content, never cited as a typed {@code RuleId} here since nothing about it is actually
-     * implemented, the same "skip the step, don't claim the rule" treatment {@code BTL-BG-030}
-     * already gets), opens Step 9, classifies the outcome from both sides' surviving units in the
-     * contested area ({@link Event.BattleOutcomeDetermined} — {@code decide} judges, the event just
-     * carries the verdict; see {@link #classify}), then either leaves nothing further owed (no
-     * retreat owed, {@code RuleId.BTL_BG_270}/{@code RuleId.BTL_BG_280} — {@code
-     * autoTransition}'s own second arm concludes the battle on the very next loop iteration, once
-     * {@code pendingRetreat} is seen still empty) or hands off to whichever retreat the outcome
-     * requires ({@code RuleId.BTL_BG_260}'s excess-only retreat, {@code RuleId.BTL_BG_290}'s full
-     * mandatory one — owed by the defender instead of the attacker under {@code KEY-BG-100}'s M9.6
-     * exception, see {@link #retreatingSide}) — see {@link #requiredRetreatCount}. Unlike the pre-refactor {@code
+     * router arm ({@code BattleDecider.autoTransitionSplash}) reaches this once every triggered
+     * splash-damage casualty is resolved ({@code BTL-BG-240}, M9.7 — real as of this milestone,
+     * {@code frame.triggeredSplash()} vacuously empty when nothing ever triggered), opens Step 9,
+     * classifies the outcome from both sides' surviving units in the contested area ({@link
+     * Event.BattleOutcomeDetermined} — {@code decide} judges, the event just carries the verdict;
+     * see {@link #classify}), then either leaves nothing further owed (no retreat owed, {@code
+     * RuleId.BTL_BG_270}/{@code RuleId.BTL_BG_280} — {@code autoTransition}'s own third arm
+     * concludes the battle on the very next loop iteration, once {@code pendingRetreat} is seen
+     * still empty) or hands off to whichever retreat the outcome requires ({@code
+     * RuleId.BTL_BG_260}'s excess-only retreat, {@code RuleId.BTL_BG_290}'s full mandatory one —
+     * owed by the defender instead of the attacker under {@code KEY-BG-100}'s M9.6 exception, see
+     * {@link #retreatingSide}) — see {@link #requiredRetreatCount}. Unlike the pre-refactor {@code
      * closeBattle}, this never looks back at its own not-yet-applied events: it only ever runs
      * *after* the prior loop iteration's own {@code Applier.applyAll} has already folded {@code
-     * Event.UnitDestroyed}/{@code Event.SkirmishResolved} (which already moves both sides' placed
-     * cards to their discard piles — see {@code BattleApplier.applySkirmishResolved}), so {@code
-     * state.units()}/{@code state.players()} are already accurate.
+     * Event.UnitDestroyed}/{@code Event.SkirmishResolved}/{@code Event.SplashCasualtyResolved}
+     * (which already move every placed/triggered card to its owner's discard pile or Technology
+     * deck — see {@code BattleApplier.applySkirmishResolved}/{@code applySplashCasualtyResolved}),
+     * so {@code state.units()}/{@code state.players()} are already accurate.
      */
     private static List<Event> concludeBattleOutcome(GameState state, Catalog catalog, Frame.BattleFrame frame) {
         List<Event> events = new ArrayList<>();
-        events.add(new Event.BattleStepAdvanced(BattleStep.RESOLVE_SPLASH_DAMAGE));
         events.add(new Event.BattleStepAdvanced(BattleStep.RESOLVE_RETREATS));
 
         List<UnitId> attackerSurvivors = survivors(state, frame, frame.attacker());

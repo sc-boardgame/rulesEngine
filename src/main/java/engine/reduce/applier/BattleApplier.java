@@ -10,6 +10,7 @@ import engine.state.GameState;
 import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.Skirmish;
+import engine.state.TriggeredSplash;
 import engine.state.UnitId;
 import engine.state.WorkerPool;
 import java.util.HashSet;
@@ -272,30 +273,47 @@ final class BattleApplier {
     static GameState applySkirmishResolved(GameState state, Event.SkirmishResolved event) {
         Frame.BattleFrame frame = (Frame.BattleFrame) state.flow().stack().get(0);
         Skirmish skirmish = frame.skirmishes().get(event.skirmishIndex());
+        Set<CardId> triggeredCards = triggeredSplashCardIds(event.triggeredSplash());
 
         GameState withDiscards = discardSkirmishCards(
-                state, frame.attacker(), skirmish.attackerCards(), event.returnedToTechnologyDeck());
+                state, frame.attacker(), skirmish.attackerCards(), event.returnedToTechnologyDeck(), triggeredCards);
         withDiscards = discardSkirmishCards(
-                withDiscards, frame.defender(), skirmish.defenderCards(), event.returnedToTechnologyDeck());
+                withDiscards, frame.defender(), skirmish.defenderCards(), event.returnedToTechnologyDeck(), triggeredCards);
 
         Skirmish cleared = new Skirmish(
                 skirmish.attackerUnit(), skirmish.defenderUnit(), skirmish.supportingUnits(),
                 Skirmish.CardPlacement.empty(), Skirmish.CardPlacement.empty());
         return replaceBattleFrame(withDiscards, current -> current
                 .withSkirmishes(current.skirmishes().with(event.skirmishIndex(), cleared))
-                .withPendingResolution(Optional.empty()));
+                .withPendingResolution(Optional.empty())
+                .withTriggeredSplash(current.triggeredSplash().plusAll(event.triggeredSplash())));
+    }
+
+    /** {@code TriggeredSplash.CardTriggered}'s own {@code card} among {@code triggeredSplash}, if any (M9.7). */
+    private static Set<CardId> triggeredSplashCardIds(PVector<TriggeredSplash> triggeredSplash) {
+        Set<CardId> cards = new HashSet<>();
+        for (TriggeredSplash entry : triggeredSplash) {
+            if (entry instanceof TriggeredSplash.CardTriggered cardTriggered) {
+                cards.add(cardTriggered.card());
+            }
+        }
+        return cards;
     }
 
     /**
      * Moves {@code placement}'s own standard/reinforcement cards, if any, either into {@code
      * owner}'s discard pile or — for whichever of them {@code returnedToTechnologyDeck} (M9.5,
-     * {@code RuleId.KEY_BG_120}) names — into his Technology deck instead.
+     * {@code RuleId.KEY_BG_120}) names — into his Technology deck instead. {@code
+     * triggeredSplashCards} (M9.7, {@code BTL-BG-230}'s exception) are skipped entirely: their fate
+     * is decided later, at Step 8's own {@link #applySplashCasualtyResolved}.
      */
     private static GameState discardSkirmishCards(
-            GameState state, PlayerId owner, Skirmish.CardPlacement placement, PSet<CardId> returnedToTechnologyDeck) {
+            GameState state, PlayerId owner, Skirmish.CardPlacement placement, PSet<CardId> returnedToTechnologyDeck,
+            Set<CardId> triggeredSplashCards) {
         Set<CardId> used = new HashSet<>();
         placement.standard().ifPresent(used::add);
         placement.reinforcement().ifPresent(used::add);
+        used.removeAll(triggeredSplashCards);
         if (used.isEmpty()) {
             return state;
         }
@@ -477,6 +495,67 @@ final class BattleApplier {
         WorkerPool updated = new WorkerPool(pool.available() - 1, pool.unavailable(), pool.working());
         Player withPool = Applier.withWorkerPool(player, updated);
         return Applier.withPlayers(state, state.players().plus(event.player(), withPool));
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_150}/{@code RuleId.KEY_BG_220} (M9.7): adds {@code event.side()} to the
+     * skirmish at {@code event.skirmishIndex()}'s own {@code Skirmish.splashTriggeredBy} — {@code
+     * decide} already determined {@code side} destroyed (or attempted to, via cloaking) an opposing
+     * unit there.
+     */
+    static GameState applySplashTriggerCredited(GameState state, Event.SplashTriggerCredited event) {
+        return replaceBattleFrame(state, frame -> {
+            Skirmish skirmish = frame.skirmishes().get(event.skirmishIndex());
+            Skirmish updated = new Skirmish(
+                    skirmish.attackerUnit(), skirmish.defenderUnit(), skirmish.supportingUnits(),
+                    skirmish.attackerCards(), skirmish.defenderCards(),
+                    skirmish.splashTriggeredBy().plus(event.side()));
+            return frame.withSkirmishes(frame.skirmishes().with(event.skirmishIndex(), updated));
+        });
+    }
+
+    /**
+     * {@code BTL-BG-210} (M9.7, Nuke): appends {@code event.count()} copies of {@code
+     * TriggeredSplash.ExtraCasualty(event.side())} to the open {@code
+     * Frame.BattleFrame.triggeredSplash} — {@code decide} already confirmed {@code event.side()}'s
+     * own front line survived this skirmish.
+     */
+    static GameState applyExtraCasualtiesScheduled(GameState state, Event.ExtraCasualtiesScheduled event) {
+        return replaceBattleFrame(state, frame -> {
+            PVector<TriggeredSplash> updated = frame.triggeredSplash();
+            for (int i = 0; i < event.count(); i++) {
+                updated = updated.plus(new TriggeredSplash.ExtraCasualty(event.side()));
+            }
+            return frame.withTriggeredSplash(updated);
+        });
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_190}/{@code RuleId.KEY_BG_210}/{@code RuleId.BTL_BG_240} (M9.7, Step 8):
+     * removes {@code event.resolved()} from the open {@code Frame.BattleFrame.triggeredSplash} (the
+     * one occurrence {@code decide} determined comes next — {@code PVector.minus(Object)} removes a
+     * single matching element, correct even when several structurally-identical {@code
+     * TriggeredSplash.ExtraCasualty} entries are queued), and — for a {@code TriggeredSplash.
+     * CardTriggered} entry only — moves its own card into its owner's discard pile or Technology
+     * deck per {@code decide}'s own {@code event.returnedToTechnologyDeck()} classification ({@code
+     * KEY-BG-210}). Any destruction {@code decide} found is already a separate, preceding {@link
+     * Event.UnitDestroyed} this class installs generically.
+     */
+    static GameState applySplashCasualtyResolved(GameState state, Event.SplashCasualtyResolved event) {
+        Frame.BattleFrame frame = (Frame.BattleFrame) state.flow().stack().get(0);
+        GameState withCard = state;
+        if (event.resolved() instanceof TriggeredSplash.CardTriggered cardTriggered) {
+            PlayerId owner = cardTriggered.side() == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+            Player player = state.players().get(owner);
+            Player updated = event.returnedToTechnologyDeck()
+                    ? Applier.withDiscardPileAndTechnologyDeck(
+                            player, player.discardPile(), player.technologyDeck().plus(cardTriggered.card()))
+                    : Applier.withHandAndDiscardPile(
+                            player, player.hand(), player.discardPile().plus(cardTriggered.card()));
+            withCard = Applier.withPlayers(state, state.players().plus(owner, updated));
+        }
+        return replaceBattleFrame(withCard, current ->
+                current.withTriggeredSplash(current.triggeredSplash().minus(event.resolved())));
     }
 
     /** Removes {@code card} from {@code owner}'s hand — the shared tail every hand-placed M8.4 card event needs. */

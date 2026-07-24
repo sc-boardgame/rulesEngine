@@ -699,4 +699,18 @@ public sealed interface Command {
      */
     record UseRecall(PlayerId player, OrderId order, UnitId unit, int destAreaIndex) implements Command {
     }
+
+    /**
+     * {@code RuleId.KEY_BG_190} (M9.7, Step 8): {@code player} — {@code
+     * engine.query.BattleQuery#affectedPlayer} for the open {@code
+     * Frame.BattleFrame.triggeredSplash}'s own current head ({@code
+     * engine.query.BattleQuery#nextSplashEntry}'s {@code KEY-BG-190}/{@code KEY-BG-200} priority
+     * order) — destroys his own {@code target}, one of {@code
+     * engine.query.BattleQuery#splashCasualtyCandidates}'s own recomputed pool for it (his own
+     * surviving units in the contested area matching the entry's own type/icon restriction). Never
+     * offered for an entry with no eligible candidate at all — {@code BattleDecider} resolves that
+     * one automatically instead ({@code KEY-BG-200}'s own "as many as possible").
+     */
+    record ChooseSplashCasualty(PlayerId player, OrderId order, UnitId target) implements Command {
+    }
 }

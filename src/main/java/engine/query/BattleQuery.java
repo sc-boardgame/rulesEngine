@@ -3,7 +3,10 @@ package engine.query;
 import engine.catalog.Ability;
 import engine.catalog.CardDef;
 import engine.catalog.Catalog;
+import engine.catalog.SplashRestriction;
 import engine.catalog.TechnologyOutcome;
+import engine.catalog.UnitDef;
+import engine.catalog.UnitIconSet;
 import engine.state.BattleSide;
 import engine.state.CardId;
 import engine.state.Frame;
@@ -12,6 +15,7 @@ import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.Skirmish;
+import engine.state.TriggeredSplash;
 import engine.state.Unit;
 import engine.state.UnitId;
 import java.util.ArrayList;
@@ -20,6 +24,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import org.pcollections.HashTreePSet;
+import org.pcollections.PSet;
 import org.pcollections.PVector;
 import org.pcollections.TreePVector;
 
@@ -272,5 +278,102 @@ public final class BattleQuery {
             }
         }
         return unresolved;
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_190}/{@code RuleId.KEY_BG_200} (M9.7, Step 8): the {@code
+     * Frame.BattleFrame.triggeredSplash} entry {@code Command.ChooseSplashCasualty}/the engine's own
+     * auto-skip should resolve next, or empty once none remain — attacker-triggered entries before
+     * defender-triggered ({@code KEY-BG-190}'s "the attacker resolves his first, then the
+     * defender"), and, within either group, a ground-only or flying-only restriction before an
+     * unrestricted ground/flying one ({@code KEY-BG-200}'s own literal ordering — narrower pools are
+     * exhausted first so a later, less picky entry never wastes a casualty a more restricted one
+     * needed). Ties keep {@code triggeredSplash}'s own accumulation order (a stable sort).
+     */
+    public static Optional<TriggeredSplash> nextSplashEntry(Catalog catalog, Frame.BattleFrame frame) {
+        List<TriggeredSplash> remaining = new ArrayList<>(frame.triggeredSplash());
+        if (remaining.isEmpty()) {
+            return Optional.empty();
+        }
+        remaining.sort(Comparator
+                .comparingInt((TriggeredSplash entry) -> entry.side() == BattleSide.ATTACKER ? 0 : 1)
+                .thenComparingInt(entry -> restrictionRank(catalog, entry)));
+        return Optional.of(remaining.get(0));
+    }
+
+    /** 0 for a type-restricted entry (ground-only/flying-only), 1 for an unrestricted (ground/flying) one — {@link #nextSplashEntry}'s own sort key. */
+    private static int restrictionRank(Catalog catalog, TriggeredSplash entry) {
+        if (entry instanceof TriggeredSplash.CardTriggered cardTriggered) {
+            SplashRestriction restriction = splashAbilityOf(catalog, cardTriggered.card()).restriction();
+            return restriction == SplashRestriction.GROUND_OR_FLYING ? 1 : 0;
+        }
+        return 1;
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_190}: the player who must choose and destroy one of his own surviving
+     * units for {@code entry} — the side <em>opposing</em> {@code entry.side()} (the side whose own
+     * ability triggered it).
+     */
+    public static PlayerId affectedPlayer(Frame.BattleFrame frame, TriggeredSplash entry) {
+        return entry.side() == BattleSide.ATTACKER ? frame.defender() : frame.attacker();
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_190}: {@link #affectedPlayer}'s own units currently surviving in the
+     * contested area that match {@code entry}'s own type restriction and eligible-target icon set
+     * (unrestricted for {@link TriggeredSplash.ExtraCasualty} — Nuke's own printed text names
+     * neither).
+     */
+    public static PSet<UnitId> splashCasualtyCandidates(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, TriggeredSplash entry) {
+        SplashRestriction restriction = SplashRestriction.GROUND_OR_FLYING;
+        UnitIconSet eligibleTargets = UnitIconSet.any();
+        if (entry instanceof TriggeredSplash.CardTriggered cardTriggered) {
+            Ability.Splash splash = splashAbilityOf(catalog, cardTriggered.card());
+            restriction = splash.restriction();
+            eligibleTargets = splash.eligibleTargets();
+        }
+        PSet<UnitId> result = HashTreePSet.empty();
+        for (UnitId unit : unitsInContestedArea(state, affectedPlayer(frame, entry), frame.planet(), frame.areaIndex())) {
+            UnitDef def = catalog.units().get(unit.type());
+            if (restriction.matches(def.type()) && eligibleTargets.matches(unit.type())) {
+                result = result.plus(unit);
+            }
+        }
+        return result;
+    }
+
+    /** {@code card}'s own single {@code Ability.Splash} — every splash-bearing card in the shipped data carries exactly one. */
+    private static Ability.Splash splashAbilityOf(Catalog catalog, CardId card) {
+        for (Ability ability : abilitiesOf(catalog, card)) {
+            if (ability instanceof Ability.Splash splash) {
+                return splash;
+            }
+        }
+        throw new IllegalStateException("TriggeredSplash.CardTriggered names a card with no Ability.Splash: " + card);
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_120}/{@code RuleId.KEY_BG_210} (M9.7, Step 8): whether {@code card}
+     * carries {@code Ability.ReturnsToTechnologyDeck} — a triggered splash card's own eventual fate
+     * (Technology deck instead of discard pile) once resolved.
+     */
+    public static boolean hasReturnsToTechnologyDeck(Catalog catalog, CardId card) {
+        for (Ability ability : abilitiesOf(catalog, card)) {
+            if (ability instanceof Ability.ReturnsToTechnologyDeck) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** {@code card}'s own printed {@code Ability} list, standard or reinforcement alike. */
+    private static PVector<Ability> abilitiesOf(Catalog catalog, CardId card) {
+        return switch (catalog.cards().get(card)) {
+            case CardDef.CombatCard.Standard s -> s.abilities();
+            case CardDef.CombatCard.Reinforcement r -> r.abilities();
+            default -> throw new IllegalStateException("Not a Combat card: " + card);
+        };
     }
 }

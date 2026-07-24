@@ -367,10 +367,12 @@ class RuleCoverageReportTest {
             "KEY-BG-050", "KEY-BG-060", "BTL-BG-210", "BTL-BG-220",
             "KEY-BG-020", "KEY-BG-030", "KEY-BG-040", "KEY-BG-230",
             "BTL-BG-030", "KEY-BG-120", "KEY-BG-130",
-            "KEY-BG-080", "KEY-BG-090", "KEY-BG-100");
+            "KEY-BG-080", "KEY-BG-090", "KEY-BG-100",
+            "KEY-BG-140", "KEY-BG-150", "KEY-BG-160", "KEY-BG-170", "KEY-BG-180",
+            "KEY-BG-190", "KEY-BG-200", "KEY-BG-210", "KEY-BG-220", "BTL-BG-240");
 
     @Test
-    void m3ThroughM96AreImplementedAndTestedAndNothingElseIsYet() {
+    void m3ThroughM97AreImplementedAndTestedAndNothingElseIsYet() {
         RuleCoverageReport.Coverage coverage = RuleCoverageReport.compute();
 
         assertEquals(349, coverage.total());

@@ -770,4 +770,11 @@ public sealed interface Rejection {
      */
     record NoFriendlyArbiterInArea(PlanetId planet, int areaIndex, RuleId rule) implements Rejection {
     }
+
+    /**
+     * {@code Command.ChooseSplashCasualty} (M9.7, {@code KEY-BG-190}) was submitted, but the open
+     * {@code Frame.BattleFrame.triggeredSplash} is currently empty — nothing left to resolve.
+     */
+    record NoSplashCasualtyPending(RuleId rule) implements Rejection {
+    }
 }

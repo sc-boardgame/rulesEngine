@@ -42,6 +42,7 @@ import engine.state.ResourceCardId;
 import engine.state.RouteEndpoint;
 import engine.state.RouteId;
 import engine.state.Skirmish;
+import engine.state.TriggeredSplash;
 import engine.catalog.Side;
 import engine.state.TransportId;
 import engine.state.Unit;
@@ -139,6 +140,7 @@ final class LegalCommandGenerator {
         legal.addAll(legalWithdrawCloakedUnits(state, player));
         legal.addAll(legalDeclineCloakWithdrawals(state, player));
         legal.addAll(legalRetreats(state, player));
+        legal.addAll(legalChooseSplashCasualties(state, player));
         legal.addAll(legalDestroyUnits(state, player));
         legal.addAll(legalDestroyBases(state, player));
         legal.addAll(legalDestroyTransports(state, player));
@@ -1355,6 +1357,39 @@ final class LegalCommandGenerator {
                 if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                     legal.add(candidate);
                 }
+            }
+        }
+        return legal;
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_190} (M9.7, Step 8): every candidate {@code
+     * BattleQuery.splashCasualtyCandidates} offers for the open {@code
+     * Frame.BattleFrame.triggeredSplash}'s own current head ({@code BattleQuery.nextSplashEntry}),
+     * for the affected player only — mirrors {@link #legalChooseSkirmishTargets}'s own "small
+     * enumerable pool, let decide filter" shape. Never offers anything for an entry with no eligible
+     * candidate at all: {@code BattleDecider}'s own auto-transition resolves that one automatically.
+     */
+    private List<Command> legalChooseSplashCasualties(GameState state, PlayerId player) {
+        Optional<Frame.BattleFrame> frameOpt = openBattleFrame(state);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Frame.BattleFrame frame = frameOpt.get();
+        if (frame.step() != BattleStep.RESOLVE_SPLASH_DAMAGE) {
+            return List.of();
+        }
+        Optional<TriggeredSplash> next = BattleQuery.nextSplashEntry(catalog, frame);
+        if (next.isEmpty() || !player.equals(BattleQuery.affectedPlayer(frame, next.get()))) {
+            return List.of();
+        }
+        List<Command> legal = new ArrayList<>();
+        for (UnitId candidate : BattleQuery.splashCasualtyCandidates(state, catalog, frame, next.get()).stream()
+                .sorted(Comparator.comparing((UnitId id) -> id.type().key()).thenComparingInt(UnitId::index))
+                .toList()) {
+            Command command = new Command.ChooseSplashCasualty(player, frame.order(), candidate);
+            if (Decider.decide(state, catalog, command) instanceof DecideOutcome.Decided) {
+                legal.add(command);
             }
         }
         return legal;

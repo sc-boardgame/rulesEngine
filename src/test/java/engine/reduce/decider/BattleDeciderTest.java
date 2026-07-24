@@ -12,6 +12,7 @@ import engine.catalog.Catalog;
 import engine.catalog.CatalogFixtures;
 import engine.catalog.Cost;
 import engine.catalog.Faction;
+import engine.catalog.SplashRestriction;
 import engine.catalog.TechnologyOutcome;
 import engine.catalog.UnitIconSet;
 import engine.command.Command;
@@ -41,6 +42,7 @@ import engine.state.RouteEndpoint;
 import engine.state.RouteId;
 import engine.state.Skirmish;
 import engine.state.TransportId;
+import engine.state.TriggeredSplash;
 import engine.state.UnitId;
 import engine.state.WorkerPool;
 import engine.catalog.Side;
@@ -179,6 +181,32 @@ class BattleDeciderTest {
             new CardDef.CombatCard.Reinforcement(
                     SETS_BOTH_ATTACK_ZERO_CARD, "Test Stasis Field", UnitIconSet.any(), true, "",
                     TreePVector.<Ability>empty().plus(new Ability.SetsBothAttackToZero()));
+
+    // M9.7: Splash damage test doubles — a standard and a reinforcement both carrying the keyword
+    // (KEY-BG-160's own "both trigger"), plus a type-restricted/unrestricted pair for Step 8's own
+    // ordering (KEY-BG-200), and an always-triggers one (Plague's own KEY-BG-150 override).
+    private static final CardId SPLASH_STANDARD_CARD = new CardId(9020);
+    private static final CardId SPLASH_REINFORCEMENT_CARD = new CardId(9021);
+    private static final CardId SPLASH_GROUND_ONLY_CARD = new CardId(9022);
+    private static final CardId SPLASH_UNRESTRICTED_CARD = new CardId(9023);
+    private static final CardId SPLASH_ALWAYS_TRIGGERS_CARD = new CardId(9024);
+
+    private static final CardDef.CombatCard.Standard SPLASH_STANDARD = new CardDef.CombatCard.Standard(
+            SPLASH_STANDARD_CARD, "Test Splash Standard", 6, 8, 1, 1, UnitIconSet.of(CatalogFixtures.ZERG_ZERGLING), "",
+            TreePVector.<Ability>empty().plus(new Ability.Splash(SplashRestriction.GROUND_OR_FLYING)));
+    private static final CardDef.CombatCard.Reinforcement SPLASH_REINFORCEMENT = new CardDef.CombatCard.Reinforcement(
+            SPLASH_REINFORCEMENT_CARD, "Test Splash Reinforcement", UnitIconSet.of(CatalogFixtures.ZERG_ZERGLING), false, "",
+            TreePVector.<Ability>empty().plus(new Ability.Splash(SplashRestriction.GROUND_OR_FLYING)));
+    private static final CardDef.CombatCard.Standard SPLASH_GROUND_ONLY_STANDARD = new CardDef.CombatCard.Standard(
+            SPLASH_GROUND_ONLY_CARD, "Test Ground Splash", 6, 8, 1, 1, UnitIconSet.any(), "",
+            TreePVector.<Ability>empty().plus(new Ability.Splash(SplashRestriction.GROUND)));
+    private static final CardDef.CombatCard.Standard SPLASH_UNRESTRICTED_STANDARD = new CardDef.CombatCard.Standard(
+            SPLASH_UNRESTRICTED_CARD, "Test Unrestricted Splash", 6, 8, 1, 1, UnitIconSet.any(), "",
+            TreePVector.<Ability>empty().plus(new Ability.Splash(SplashRestriction.GROUND_OR_FLYING)));
+    private static final CardDef.CombatCard.Standard SPLASH_ALWAYS_TRIGGERS_STANDARD = new CardDef.CombatCard.Standard(
+            SPLASH_ALWAYS_TRIGGERS_CARD, "Test Plague", 1, 8, 1, 1, UnitIconSet.of(CatalogFixtures.ZERG_ZERGLING), "",
+            TreePVector.<Ability>empty().plus(new Ability.Splash(SplashRestriction.GROUND_OR_FLYING, UnitIconSet.any(), true,
+                    TreePVector.empty())));
 
     // M9.5: BTL-BG-030 Step 2 (Observers/Scanner Sweep/Consume) and KEY-BG-130 play-area
     // conditional keyword grants (Cloaking Field/Parasite)/Gain (Defense Matrix) are all real,
@@ -1786,7 +1814,9 @@ class BattleDeciderTest {
                 List.of(
                         new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
                         new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT),
+                        new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER),
                         new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT),
+                        new Event.SplashTriggerCredited(ORDER, 0, BattleSide.DEFENDER),
                         new Event.SkirmishResolved(ORDER, 0),
                         new Event.BattleStepAdvanced(BattleStep.RESOLVE_SPLASH_DAMAGE),
                         new Event.BattleStepAdvanced(BattleStep.RESOLVE_RETREATS),
@@ -1839,6 +1869,7 @@ class BattleDeciderTest {
                 List.of(
                         new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
                         new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT),
+                        new Event.SplashTriggerCredited(ORDER, 0, BattleSide.DEFENDER),
                         new Event.SkirmishResolved(ORDER, 0),
                         new Event.BattleStepAdvanced(BattleStep.RESOLVE_SPLASH_DAMAGE),
                         new Event.BattleStepAdvanced(BattleStep.RESOLVE_RETREATS),
@@ -1879,7 +1910,9 @@ class BattleDeciderTest {
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
-        assertEquals(4, decided.events().size(), "reveal + two destroys + SkirmishResolved, no close-out tail");
+        assertEquals(
+                6, decided.events().size(),
+                "reveal + two destroys + two SplashTriggerCredited + SkirmishResolved, no close-out tail");
         assertInstanceOf(Event.SkirmishResolved.class, decided.events().get(decided.events().size() - 1));
         assertTrue(
                 decided.events().stream().noneMatch(e -> e instanceof Event.BattleOutcomeDetermined),
@@ -2188,6 +2221,7 @@ class BattleDeciderTest {
                         new Event.CancelReplacementFulfilled(ORDER, 0, BattleSide.DEFENDER),
                         new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
                         new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT),
+                        new Event.SplashTriggerCredited(ORDER, 0, BattleSide.DEFENDER),
                         new Event.SkirmishResolved(ORDER, 0)),
                 decided.events());
     }
@@ -2378,6 +2412,7 @@ class BattleDeciderTest {
                         new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
                         new Event.UnitDestroyed(ATTACKER, SCOURGE_UNIT),
                         new Event.UnitDestroyed(DEFENDER, WRAITH_UNIT),
+                        new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER),
                         new Event.SkirmishResolved(ORDER, 0)),
                 decided.events());
     }
@@ -2411,7 +2446,9 @@ class BattleDeciderTest {
         assertEquals(
                 List.of(
                         new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT),
+                        new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER),
                         new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT),
+                        new Event.SplashTriggerCredited(ORDER, 0, BattleSide.DEFENDER),
                         new Event.EndOfDestroyUnitsCasualtyAwaited(ORDER, 0, BattleSide.ATTACKER)),
                 decided.events().subList(1, decided.events().size()));
         assertEquals(4, revealed.attacker().finalAttack(), "the reveal itself is untouched by the later pause");
@@ -2465,6 +2502,7 @@ class BattleDeciderTest {
         assertEquals(
                 List.of(
                         new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT_2),
+                        new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER),
                         new Event.SkirmishResolved(ORDER, 0)),
                 decided.events());
     }
@@ -2557,6 +2595,7 @@ class BattleDeciderTest {
         assertEquals(
                 List.of(
                         new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT),
+                        new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER),
                         new Event.SkirmishResolved(ORDER, 0),
                         new Event.BattleStepAdvanced(BattleStep.RESOLVE_SPLASH_DAMAGE),
                         new Event.BattleStepAdvanced(BattleStep.RESOLVE_RETREATS),
@@ -2847,7 +2886,9 @@ class BattleDeciderTest {
      * be destroyed (a Hydralisk can target flying, unlike {@code ATTACKER_UNIT}'s own Zergling) but
      * is cloaked and undetected — {@code Command.ResolveSkirmish} diverts the destruction into a
      * withdrawal pause instead of an ordinary {@code Event.UnitDestroyed}, since a legal
-     * friendly-or-empty destination (area 1) exists.
+     * friendly-or-empty destination (area 1) exists. {@code RuleId.KEY_BG_220}: the attacker is
+     * still credited with a splash trigger ({@code Event.SplashTriggerCredited}) despite the victim
+     * never actually being destroyed — cloaking only ever saves the physical unit, not the trigger.
      */
     @Test
     void resolveSkirmishDivertsACloakedUndetectedFrontLineDestructionIntoAWithdrawalPause() {
@@ -2871,7 +2912,8 @@ class BattleDeciderTest {
         assertEquals(
                 List.of(
                         new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
-                        new Event.CloakWithdrawalAwaited(ORDER, 0, BattleSide.DEFENDER, WRAITH_UNIT)),
+                        new Event.CloakWithdrawalAwaited(ORDER, 0, BattleSide.DEFENDER, WRAITH_UNIT),
+                        new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER)),
                 decided.events());
     }
 
@@ -2911,6 +2953,7 @@ class BattleDeciderTest {
                 List.of(
                         new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
                         new Event.UnitDestroyed(DEFENDER, WRAITH_UNIT),
+                        new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER),
                         new Event.SkirmishResolved(ORDER, 0)),
                 decided.events());
     }
@@ -3030,7 +3073,9 @@ class BattleDeciderTest {
         assertEquals(
                 List.of(
                         new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT),
+                        new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER),
                         new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT),
+                        new Event.SplashTriggerCredited(ORDER, 0, BattleSide.DEFENDER),
                         new Event.SkirmishResolved(ORDER, 0)),
                 decided.events().subList(1, decided.events().size()));
     }
@@ -3557,5 +3602,253 @@ class BattleDeciderTest {
         assertTrue(decided.events().stream().anyMatch(Event.UnitDestroyed.class::isInstance),
                 "no Arbiter supporting: the Marine is destroyed outright, not cloaked");
         assertTrue(decided.events().stream().noneMatch(Event.CloakWithdrawalAwaited.class::isInstance));
+    }
+
+    // M9.7: splash damage (KEY-BG-140...220, BTL-BG-230's exception, BTL-BG-240).
+
+    /**
+     * {@code RuleId.KEY_BG_140}/{@code RuleId.KEY_BG_150}/{@code RuleId.KEY_BG_160}/{@code
+     * RuleId.KEY_BG_170}/{@code RuleId.BTL_BG_230}: the attacker's own standard card AND
+     * reinforcement card both carry Splash and both trigger once the attacker destroys the
+     * defender's front line — {@code Event.SkirmishResolved} lists both as {@code triggeredSplash}
+     * (not resolved within this skirmish, {@code KEY-BG-140}) rather than an ordinary discard
+     * ({@code BTL-BG-230}). A second defender unit survives elsewhere in the contested area so Step
+     * 8 genuinely has a candidate and this decide() call stops right after advancing into it,
+     * rather than auto-draining into the full battle-conclusion tail.
+     */
+    @Test
+    void resolveSkirmishTriggersSplashOnBothStandardAndReinforcementAndDefersTheirDiscardToStep8() {
+        Skirmish skirmish = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(SPLASH_STANDARD_CARD), Optional.of(SPLASH_REINFORCEMENT_CARD), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Catalog testCatalog = withExtraCards(SPLASH_STANDARD, SPLASH_REINFORCEMENT);
+        GameState state = resolveSkirmishesState(TreePVector.singleton(skirmish), Optional.empty())
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.SkirmishCardsRevealed.SideResult attackerRevealed = new Event.SkirmishCardsRevealed.SideResult(
+                SPLASH_STANDARD_CARD, Optional.of(SPLASH_REINFORCEMENT_CARD), true, true, 6, 8);
+        Event.SkirmishCardsRevealed.SideResult defenderRevealed =
+                new Event.SkirmishCardsRevealed.SideResult(TERRAN_STANDARD_1, Optional.empty(), false, true, 6, 4);
+        PVector<TriggeredSplash> expectedTriggered = TreePVector.<TriggeredSplash>empty()
+                .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_STANDARD_CARD))
+                .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_REINFORCEMENT_CARD));
+        assertEquals(
+                List.of(
+                        new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
+                        new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT),
+                        new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER),
+                        new Event.SkirmishResolved(ORDER, 0, HashTreePSet.empty(), expectedTriggered),
+                        new Event.BattleStepAdvanced(BattleStep.RESOLVE_SPLASH_DAMAGE)),
+                decided.events());
+    }
+
+    /** {@code RuleId.KEY_BG_150}: no opposing unit destroyed at all means no trigger, ordinary Splash. */
+    @Test
+    void resolveSkirmishDoesNotTriggerOrdinarySplashWithoutAnOpposingDestruction() {
+        CardId weakSplashCardId = new CardId(9025);
+        CardDef.CombatCard.Standard weakSplashCard = new CardDef.CombatCard.Standard(
+                weakSplashCardId, "Test Weak Splash", 1, 8, 1, 1, UnitIconSet.of(CatalogFixtures.ZERG_ZERGLING), "",
+                TreePVector.<Ability>empty().plus(new Ability.Splash(SplashRestriction.GROUND_OR_FLYING)));
+        Skirmish skirmish = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(weakSplashCardId), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_3), Optional.empty(), false));
+        Catalog testCatalog = withExtraCards(weakSplashCard);
+        GameState state = resolveSkirmishesState(TreePVector.singleton(skirmish), Optional.empty())
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .build();
+
+        // The attacker's own attack (1) falls short of the Marine's health (5), and the Marine's own
+        // attack (5) falls short of the attacker's own health (8): nothing is destroyed either way.
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.SkirmishResolved resolved = onlySkirmishResolved(decided.events());
+        assertEquals(TreePVector.empty(), resolved.triggeredSplash());
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_150}'s own override (Plague): a card with {@code
+     * Ability.Splash#triggersWithoutDestruction} triggers even though neither side destroys
+     * anything this skirmish.
+     */
+    @Test
+    void resolveSkirmishTriggersSplashRegardlessOfDestructionWhenTheCardOverridesIt() {
+        Skirmish skirmish = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(SPLASH_ALWAYS_TRIGGERS_CARD), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_3), Optional.empty(), false));
+        Catalog testCatalog = withExtraCards(SPLASH_ALWAYS_TRIGGERS_STANDARD);
+        GameState state = resolveSkirmishesState(TreePVector.singleton(skirmish), Optional.empty())
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertTrue(decided.events().stream().noneMatch(Event.UnitDestroyed.class::isInstance),
+                "neither side has sufficient strength (major attack 1) to destroy the other");
+        Event.SkirmishResolved resolved = onlySkirmishResolved(decided.events());
+        assertEquals(
+                TreePVector.<TriggeredSplash>empty()
+                        .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_ALWAYS_TRIGGERS_CARD)),
+                resolved.triggeredSplash());
+    }
+
+    /** The single {@code Event.SkirmishResolved} among {@code events} — see the M9.7 splash tests above, whose own battle-conclusion tail can otherwise vary. */
+    private static Event.SkirmishResolved onlySkirmishResolved(List<Event> events) {
+        return events.stream()
+                .filter(Event.SkirmishResolved.class::isInstance)
+                .map(Event.SkirmishResolved.class::cast)
+                .findFirst()
+                .orElseThrow();
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_190}/{@code RuleId.KEY_BG_200}/{@code RuleId.KEY_BG_180}/{@code
+     * RuleId.BTL_BG_240} (Step 8): two triggered entries, one ground-only and one unrestricted, are
+     * queued deliberately out of restriction order — {@code BattleQuery.nextSplashEntry} still
+     * offers the ground-only one first ({@code KEY-BG-200}'s own "restricted before unrestricted",
+     * so the unrestricted entry never wastes the one ground-eligible candidate on a flying target it
+     * could equally have taken). A flying candidate is illegal for the ground-only entry ({@code
+     * KEY-BG-180}); once it resolves against the ground candidate, the unrestricted entry can then
+     * legally target the flying one.
+     */
+    @Test
+    void chooseSplashCasualtyOrdersRestrictedEntriesFirstAndEnforcesTheTypeRestriction() {
+        UnitId groundVictim = new UnitId(CatalogFixtures.TERRAN_MARINE, 5);
+        UnitId flyingVictim = new UnitId(CatalogFixtures.TERRAN_WRAITH, 5);
+        Catalog testCatalog = withExtraCards(SPLASH_GROUND_ONLY_STANDARD, SPLASH_UNRESTRICTED_STANDARD);
+        PVector<TriggeredSplash> triggered = TreePVector.<TriggeredSplash>empty()
+                .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_UNRESTRICTED_CARD))
+                .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_GROUND_ONLY_CARD));
+        GameState state = new GameStateBuilder()
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(player(ATTACKER, Faction.OVERMIND, List.of(), List.of()))
+                .player(player(DEFENDER, Faction.RAYNOR, List.of(), List.of()))
+                .planet(PLANET, 2)
+                .unit(groundVictim, DEFENDER, PLANET, 0)
+                .unit(flyingVictim, DEFENDER, PLANET, 0)
+                // A base elsewhere keeps the defender from being wiped out (WIN-BG-080) once both
+                // of these units die — beside the point of this test, which is Step 8's own
+                // ordering/restriction, not Elimination Victory.
+                .base(new BaseId(DEFENDER, 0), PLANET, 1)
+                .order(ORDER, PLANET)
+                .stack(
+                        new Frame.BattleFrame(BattleStep.RESOLVE_SPLASH_DAMAGE, ORDER, PLANET, 0, ATTACKER, DEFENDER)
+                                .withTriggeredSplash(triggered),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
+                .build();
+
+        DecideOutcome flyingAgainstGroundOnly = Decider.decide(
+                state, testCatalog, new Command.ChooseSplashCasualty(DEFENDER, ORDER, flyingVictim));
+        assertEquals(
+                new Rejection.UnitNotAValidTarget(flyingVictim, RuleId.KEY_BG_190),
+                assertInstanceOf(DecideOutcome.Refused.class, flyingAgainstGroundOnly).rejection());
+
+        DecideOutcome.Decided first = assertInstanceOf(DecideOutcome.Decided.class, Decider.decide(
+                state, testCatalog, new Command.ChooseSplashCasualty(DEFENDER, ORDER, groundVictim)));
+        assertEquals(
+                List.of(
+                        new Event.UnitDestroyed(DEFENDER, groundVictim),
+                        new Event.SplashCasualtyResolved(
+                                ORDER, new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_GROUND_ONLY_CARD), false)),
+                first.events());
+
+        GameState afterFirst = Applier.applyAll(state, first.events());
+        DecideOutcome.Decided second = assertInstanceOf(DecideOutcome.Decided.class, Decider.decide(
+                afterFirst, testCatalog, new Command.ChooseSplashCasualty(DEFENDER, ORDER, flyingVictim)));
+        // Beyond this prefix, the cascade continues into the battle's own conclusion (no skirmishes
+        // and no triggered splash left) — beside the point of this test, Step 8's own ordering.
+        assertEquals(
+                List.of(
+                        new Event.UnitDestroyed(DEFENDER, flyingVictim),
+                        new Event.SplashCasualtyResolved(
+                                ORDER, new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_UNRESTRICTED_CARD), false)),
+                second.events().subList(0, 2));
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_120}/{@code RuleId.KEY_BG_210}: a triggered splash card that also carries
+     * {@code Ability.ReturnsToTechnologyDeck} (mirrors real Increased Reaver Capacity's own dual
+     * ability list, per {@code CatalogFixtures}) resolves into {@code returnedToTechnologyDeck}, not
+     * the ordinary discard pile.
+     */
+    @Test
+    void chooseSplashCasualtyRoutesAReturnsToTechnologyDeckCardToTheTechnologyDeckInsteadOfDiscard() {
+        CardId returnsToDeckSplashCardId = new CardId(9026);
+        CardDef.CombatCard.Standard returnsToDeckSplashCard = new CardDef.CombatCard.Standard(
+                returnsToDeckSplashCardId, "Test Increased Reaver Capacity", 6, 8, 1, 1, UnitIconSet.any(), "",
+                TreePVector.<Ability>empty()
+                        .plus(new Ability.Splash(SplashRestriction.GROUND))
+                        .plus(new Ability.ReturnsToTechnologyDeck()));
+        Catalog testCatalog = withExtraCards(returnsToDeckSplashCard);
+        UnitId groundVictim = new UnitId(CatalogFixtures.TERRAN_MARINE, 5);
+        PVector<TriggeredSplash> triggered = TreePVector.<TriggeredSplash>empty()
+                .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, returnsToDeckSplashCardId));
+        GameState state = new GameStateBuilder()
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(player(ATTACKER, Faction.OVERMIND, List.of(), List.of()))
+                .player(player(DEFENDER, Faction.RAYNOR, List.of(), List.of()))
+                .planet(PLANET, 2)
+                .unit(groundVictim, DEFENDER, PLANET, 0)
+                .order(ORDER, PLANET)
+                .stack(
+                        new Frame.BattleFrame(BattleStep.RESOLVE_SPLASH_DAMAGE, ORDER, PLANET, 0, ATTACKER, DEFENDER)
+                                .withTriggeredSplash(triggered),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
+                .build();
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, Decider.decide(
+                state, testCatalog, new Command.ChooseSplashCasualty(DEFENDER, ORDER, groundVictim)));
+
+        // Beyond this prefix, the cascade continues into the battle's own conclusion (no skirmishes
+        // and no triggered splash left) — beside the point of this test, KEY-BG-120's own routing.
+        assertEquals(
+                List.of(
+                        new Event.UnitDestroyed(DEFENDER, groundVictim),
+                        new Event.SplashCasualtyResolved(
+                                ORDER, new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, returnsToDeckSplashCardId), true)),
+                decided.events().subList(0, 2));
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_200}'s own "as many as possible": an entry with no eligible candidate at
+     * all — Nuke's own unrestricted {@code TriggeredSplash.ExtraCasualty}, but the affected player
+     * has zero units left in the contested area — resolves automatically with no destruction,
+     * {@code Decider}'s own auto-transition arm rather than a player command.
+     */
+    @Test
+    void autoTransitionResolvesAnExtraCasualtyEntryWithNoEligibleCandidateWithoutDestroyingAnything() {
+        PVector<TriggeredSplash> triggered =
+                TreePVector.<TriggeredSplash>empty().plus(new TriggeredSplash.ExtraCasualty(BattleSide.ATTACKER));
+        Frame.BattleFrame frame = new Frame.BattleFrame(BattleStep.RESOLVE_SPLASH_DAMAGE, ORDER, PLANET, 0, ATTACKER, DEFENDER)
+                .withTriggeredSplash(triggered);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(player(ATTACKER, Faction.OVERMIND, List.of(), List.of()))
+                .player(player(DEFENDER, Faction.RAYNOR, List.of(), List.of()))
+                .planet(PLANET, 2)
+                .order(ORDER, PLANET)
+                .stack(frame, new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
+                .build();
+
+        List<Event> events = BattleDecider.autoTransition(state, CATALOG, frame);
+
+        assertEquals(
+                List.of(new Event.SplashCasualtyResolved(ORDER, new TriggeredSplash.ExtraCasualty(BattleSide.ATTACKER), false)),
+                events);
     }
 }

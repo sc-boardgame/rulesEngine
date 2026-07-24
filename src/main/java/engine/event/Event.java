@@ -25,6 +25,7 @@ import engine.state.RouteEndpoint;
 import engine.state.RouteId;
 import engine.state.SetupStep;
 import engine.state.TransportId;
+import engine.state.TriggeredSplash;
 import engine.state.UnitId;
 import engine.state.VictoryKind;
 import java.util.Map;
@@ -32,6 +33,7 @@ import java.util.Optional;
 import org.pcollections.HashTreePSet;
 import org.pcollections.PSet;
 import org.pcollections.PVector;
+import org.pcollections.TreePVector;
 
 /**
  * Typed deltas describing what happened (docs/architecture.md §3.1) — emitted by {@code Decider},
@@ -1215,12 +1217,27 @@ public sealed interface Event {
      * decide} already classified each placed card via its own printed abilities
      * ({@code engine.reduce.decider.BattleDecider.cardsReturningToTechnologyDeck}); {@code Applier}
      * only ever installs the split it's told.
+     *
+     * <p>{@code triggeredSplash} (M9.7, {@code BTL-BG-230}'s own exception): standard/reinforcement
+     * cards from <em>this</em> skirmish whose {@code Ability.Splash} just triggered ({@code
+     * KEY-BG-150}/{@code KEY-BG-160}) — excluded from both the ordinary discard fold above and
+     * {@code returnedToTechnologyDeck} (a triggered card's own eventual fate, discard pile or
+     * Technology deck, is decided later, at {@code BTL-BG-240}'s own Step 8 resolution) and instead
+     * appended to the open {@code Frame.BattleFrame.triggeredSplash} accumulator.
      */
-    record SkirmishResolved(OrderId order, int skirmishIndex, PSet<CardId> returnedToTechnologyDeck) implements Event {
+    record SkirmishResolved(
+            OrderId order, int skirmishIndex, PSet<CardId> returnedToTechnologyDeck,
+            PVector<TriggeredSplash> triggeredSplash)
+            implements Event {
 
-        /** No card returns to the Technology deck — the shape every pre-M9.5 call site used. */
+        /** No card returns to the Technology deck, no splash triggered — the shape every pre-M9.7 call site used. */
+        public SkirmishResolved(OrderId order, int skirmishIndex, PSet<CardId> returnedToTechnologyDeck) {
+            this(order, skirmishIndex, returnedToTechnologyDeck, TreePVector.empty());
+        }
+
+        /** No card returns to the Technology deck, no splash triggered — the shape every pre-M9.5 call site used. */
         public SkirmishResolved(OrderId order, int skirmishIndex) {
-            this(order, skirmishIndex, HashTreePSet.empty());
+            this(order, skirmishIndex, HashTreePSet.empty(), TreePVector.empty());
         }
     }
 
@@ -1292,5 +1309,54 @@ public sealed interface Event {
      * CancelReplacementFulfilled}'s own shape exactly.
      */
     record CloakWithdrawalResolved(OrderId order, int skirmishIndex, BattleSide side) implements Event {
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_150}/{@code RuleId.KEY_BG_220} (M9.7): {@code side} destroyed — or, per
+     * {@code KEY-BG-220}, attempted to destroy via a cloaked unit's own withdraw-or-stay decision —
+     * at least one opposing unit in the skirmish at {@code skirmishIndex}'s own Destroy Units step.
+     * Recorded independent of {@link UnitDestroyed}/{@link CloakWithdrawalAwaited} (which already
+     * carry the physical consequence) purely so {@code engine.reduce.decider.BattleDecider}'s own
+     * end-of-skirmish splash-trigger evaluation ({@code Ability.Splash}) can answer "did this side
+     * destroy an opposing unit" correctly even when the mechanism was a cloak withdrawal/decline
+     * that leaves no other footprint in {@code GameState} — see {@code engine.state.Skirmish.
+     * splashTriggeredBy}'s own Javadoc.
+     */
+    record SplashTriggerCredited(OrderId order, int skirmishIndex, BattleSide side) implements Event {
+    }
+
+    /**
+     * {@code BTL-BG-210} (M9.7, Nuke's own end-of-Destroy-Units timing): {@code side}'s own front
+     * line survived this skirmish, so his opponent must destroy {@code count} additional units at
+     * Step 8 — {@code count} unrestricted, cardless {@code engine.state.TriggeredSplash.
+     * ExtraCasualty(side)} entries are appended to the open {@code Frame.BattleFrame.triggeredSplash}
+     * immediately (rather than folded into {@link Event.SkirmishResolved}'s own batch, the ordinary
+     * splash-trigger treatment): unlike an ordinary {@code Ability.Splash} card, Nuke's own trigger
+     * is fully known the moment its own side's abilities are processed, and emitting it right away
+     * — not a local accumulator — is what survives a possible {@code Command.
+     * ChooseEndOfDestroyUnitsCasualty} pause on a later side within the very same skirmish (a
+     * cross-command scenario real card data can produce: Nuke on one side, Spawn Broodling on the
+     * other).
+     */
+    record ExtraCasualtiesScheduled(OrderId order, BattleSide side, int count) implements Event {
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_190}/{@code RuleId.KEY_BG_200}/{@code RuleId.KEY_BG_210}/{@code
+     * RuleId.BTL_BG_240} (M9.7, Step 8): {@code resolved} — the open {@code
+     * Frame.BattleFrame.triggeredSplash} entry {@code decide} determined comes next ({@code
+     * engine.query.BattleQuery.nextSplashEntry}'s own ordering) — is resolved and removed from that
+     * accumulator. {@code decide} already emitted a preceding {@link UnitDestroyed} when the
+     * affected player had at least one eligible surviving unit to destroy; a bare {@code
+     * SplashCasualtyResolved} with no accompanying destruction means none remained ({@code
+     * KEY-BG-200}'s own "as many as possible" — this entry is still consumed either way). {@code
+     * returnedToTechnologyDeck} — {@code decide}'s own classification of {@link
+     * engine.state.TriggeredSplash.CardTriggered}'s own card via its printed {@code Ability.
+     * ReturnsToTechnologyDeck} (Increased Reaver Capacity) — tells {@code Applier} which pile the
+     * card goes to ({@code KEY-BG-210}); meaningless (and always {@code false}) for {@code
+     * engine.state.TriggeredSplash.ExtraCasualty}, which names no card at all.
+     */
+    record SplashCasualtyResolved(OrderId order, TriggeredSplash resolved, boolean returnedToTechnologyDeck)
+            implements Event {
     }
 }

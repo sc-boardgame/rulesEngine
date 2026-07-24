@@ -206,6 +206,54 @@ public sealed interface Ability extends Serializable {
     }
 
     /**
+     * {@code RuleId.KEY_BG_140}…{@code KEY_BG_220} **Splash damage** (M9.7): accumulates across the
+     * battle rather than resolving within its own skirmish ({@code KEY-BG-140}) — classified at
+     * {@code engine.effect.HookPoint#ON_UNIT_DESTROYED}, evaluated by {@code
+     * engine.reduce.decider.BattleDecider} once a skirmish's Destroy Units step concludes. Triggers
+     * ({@code KEY-BG-150}) when the card-playing side has destroyed at least one opposing unit in
+     * that skirmish's own Destroy Units step (tracked via {@code engine.state.Skirmish.
+     * splashTriggeredBy}, which — per {@code KEY-BG-220} — also credits a cloaked unit's own
+     * withdraw-or-stay decision, since cloaking only lets the unit escape the physical destruction,
+     * not the trigger) — unless {@code triggersWithoutDestruction} (Plague's own override) makes it
+     * unconditional. {@code restriction}/{@code eligibleTargets} are {@code KEY-BG-180}'s own printed
+     * type gate and the real data's per-card narrower icon list (defaulting to {@code
+     * UnitIconSet.any()} when the card prints no further restriction). {@code conditions} reuses
+     * {@link GainCondition}'s own AND-list vocabulary (e.g. {@code OwnFrontLineIs} for "if your
+     * front-line unit is an Archon, gain..."), evaluated by {@code engine.effect.ValuePipeline.
+     * conditionsHold} the same way a {@link Gain}'s own conditions are — gating whether the ability
+     * is even active in a given skirmish, independent of whether it goes on to trigger.
+     */
+    record Splash(
+            SplashRestriction restriction, UnitIconSet eligibleTargets, boolean triggersWithoutDestruction,
+            PVector<GainCondition> conditions)
+            implements Ability {
+
+        /** Unconditional, ordinary trigger, no further icon restriction — the shape most splash-bearing cards use. */
+        public Splash(SplashRestriction restriction) {
+            this(restriction, UnitIconSet.any(), false, TreePVector.empty());
+        }
+
+        /** Unconditional, ordinary trigger, restricted to {@code eligibleTargets} — Terran/Zerg's "can only destroy a..." cards. */
+        public Splash(SplashRestriction restriction, UnitIconSet eligibleTargets) {
+            this(restriction, eligibleTargets, false, TreePVector.empty());
+        }
+    }
+
+    /**
+     * {@code BTL-BG-210}'s own timing card (M9.7, Nuke): "End of the Destroy Units Step: If your
+     * front-line unit was not destroyed, then your opponent must destroy two additional units at the
+     * end of the Splash Damage step." Mirrors {@link Scourge}'s own trigger condition exactly (the
+     * card-playing side's own front-line unit survived this skirmish) but its consequence reaches
+     * into Step 8 instead of resolving immediately — {@code engine.state.TriggeredSplash.
+     * ExtraCasualty}, an unrestricted, cardless casualty obligation (unlike {@link Splash}, no
+     * printed type/icon restriction and no card to discard once resolved — Nuke's own card is
+     * already accounted for by its own {@link ReturnsToTechnologyDeck}), is what {@code
+     * BattleDecider} schedules twice rather than destroying anything itself.
+     */
+    record NukeExtraCasualties() implements Ability {
+    }
+
+    /**
      * {@code KEY-BG-130} (M9.5, Recall): fires at {@code engine.effect.HookPoint#AFTER_MOBILIZE_MOVE}
      * — after a Mobilize order's Move Units step closes, the player may move one of his own units
      * from any planet to any area of the active planet containing one of his own units matching

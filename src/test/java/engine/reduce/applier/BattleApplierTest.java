@@ -23,6 +23,7 @@ import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.ResourceCardId;
 import engine.state.Skirmish;
+import engine.state.TriggeredSplash;
 import engine.state.UnitId;
 import engine.state.WorkerPool;
 import java.util.List;
@@ -646,6 +647,117 @@ class BattleApplierTest {
         assertTrue(attacker.technologyDeck().contains(attackerReturns));
         assertEquals(0, attacker.discardPile().size());
         assertTrue(defender.discardPile().contains(defenderOrdinary));
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_140}/{@code RuleId.KEY_BG_170}/{@code RuleId.BTL_BG_230} (M9.7): a
+     * triggered splash card is excluded from the ordinary discard fold and instead appended to the
+     * open {@code Frame.BattleFrame.triggeredSplash} — {@code KEY-BG-140}'s own "accumulates across
+     * all skirmishes" is exactly this field surviving {@code Event.SkirmishResolved} rather than
+     * being cleared by it.
+     */
+    @Test
+    void skirmishResolvedExcludesTriggeredSplashCardsFromDiscardAndAccumulatesThemOnTheFrame() {
+        GameState base = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        CardId attackerTriggered = new CardId(9503);
+        CardId defenderOrdinary = new CardId(9504);
+        Skirmish skirmish = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(attackerTriggered), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(defenderOrdinary), Optional.empty(), false));
+        GameState state = replaceBattleFrameSkirmishes(base, TreePVector.singleton(skirmish));
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+        PVector<TriggeredSplash> triggered = TreePVector.<TriggeredSplash>empty()
+                .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, attackerTriggered));
+
+        GameState next = Applier.apply(
+                state, new Event.SkirmishResolved(order, 0, HashTreePSet.empty(), triggered));
+
+        Player attacker = next.players().get(GameStateFixtures.KERRIGAN);
+        Player defender = next.players().get(GameStateFixtures.RAYNOR);
+        assertEquals(0, attacker.discardPile().size(), "the triggered card is held aside, not discarded yet");
+        assertTrue(defender.discardPile().contains(defenderOrdinary), "the untriggered card discards normally");
+        Frame.BattleFrame frame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
+        assertEquals(triggered, frame.triggeredSplash());
+    }
+
+    /** {@code RuleId.KEY_BG_150}/{@code RuleId.KEY_BG_220}: credits {@code side} onto the named skirmish's own {@code splashTriggeredBy}. */
+    @Test
+    void splashTriggerCreditedAddsTheSideToTheSkirmishOwnSplashTriggeredBy() {
+        GameState base = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        Skirmish skirmish = new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT);
+        GameState state = replaceBattleFrameSkirmishes(base, TreePVector.singleton(skirmish));
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+
+        GameState next = Applier.apply(state, new Event.SplashTriggerCredited(order, 0, BattleSide.DEFENDER));
+
+        Frame.BattleFrame frame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
+        assertEquals(HashTreePSet.singleton(BattleSide.DEFENDER), frame.skirmishes().get(0).splashTriggeredBy());
+    }
+
+    /** {@code BTL-BG-210} (M9.7, Nuke): appends {@code count} unrestricted, cardless casualty entries to the open {@code Frame.BattleFrame.triggeredSplash}. */
+    @Test
+    void extraCasualtiesScheduledAppendsTheGivenCountOfEntries() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+
+        GameState next = Applier.apply(state, new Event.ExtraCasualtiesScheduled(order, BattleSide.ATTACKER, 2));
+
+        Frame.BattleFrame frame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
+        assertEquals(
+                TreePVector.<TriggeredSplash>empty()
+                        .plus(new TriggeredSplash.ExtraCasualty(BattleSide.ATTACKER))
+                        .plus(new TriggeredSplash.ExtraCasualty(BattleSide.ATTACKER)),
+                frame.triggeredSplash());
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_210}/{@code RuleId.BTL_BG_240} (M9.7, Step 8): removes the resolved entry
+     * from the open {@code Frame.BattleFrame.triggeredSplash} and moves {@code
+     * TriggeredSplash.CardTriggered}'s own card to its owner's discard pile — or, when {@code
+     * returnedToTechnologyDeck}, his Technology deck instead ({@code KEY-BG-120}).
+     */
+    @Test
+    void splashCasualtyResolvedRemovesTheEntryAndDiscardsOrReturnsTheCardPerDecidesClassification() {
+        CardId ordinaryCard = new CardId(9505);
+        CardId returningCard = new CardId(9506);
+        TriggeredSplash ordinary = new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, ordinaryCard);
+        TriggeredSplash returning = new TriggeredSplash.CardTriggered(BattleSide.DEFENDER, returningCard);
+        TriggeredSplash extra = new TriggeredSplash.ExtraCasualty(BattleSide.ATTACKER);
+        PVector<TriggeredSplash> triggered =
+                TreePVector.<TriggeredSplash>empty().plus(ordinary).plus(returning).plus(extra);
+        GameState base = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        Frame.BattleFrame frame = (Frame.BattleFrame) base.flow().stack().get(0);
+        GameState state = withBattleFrame(base, frame.withTriggeredSplash(triggered));
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+
+        GameState afterOrdinary = Applier.apply(state, new Event.SplashCasualtyResolved(order, ordinary, false));
+        Frame.BattleFrame afterOrdinaryFrame = assertInstanceOf(Frame.BattleFrame.class, afterOrdinary.flow().stack().get(0));
+        assertEquals(TreePVector.<TriggeredSplash>empty().plus(returning).plus(extra), afterOrdinaryFrame.triggeredSplash());
+        assertTrue(afterOrdinary.players().get(GameStateFixtures.KERRIGAN).discardPile().contains(ordinaryCard));
+
+        GameState afterReturning = Applier.apply(state, new Event.SplashCasualtyResolved(order, returning, true));
+        Frame.BattleFrame afterReturningFrame = assertInstanceOf(Frame.BattleFrame.class, afterReturning.flow().stack().get(0));
+        assertEquals(TreePVector.<TriggeredSplash>empty().plus(ordinary).plus(extra), afterReturningFrame.triggeredSplash());
+        assertTrue(afterReturning.players().get(GameStateFixtures.RAYNOR).technologyDeck().contains(returningCard));
+        assertFalseCardInDiscard(afterReturning.players().get(GameStateFixtures.RAYNOR), returningCard);
+
+        GameState afterExtra = Applier.apply(state, new Event.SplashCasualtyResolved(order, extra, false));
+        Frame.BattleFrame afterExtraFrame = assertInstanceOf(Frame.BattleFrame.class, afterExtra.flow().stack().get(0));
+        assertEquals(TreePVector.<TriggeredSplash>empty().plus(ordinary).plus(returning), afterExtraFrame.triggeredSplash());
+    }
+
+    private static void assertFalseCardInDiscard(Player player, CardId card) {
+        assertEquals(false, player.discardPile().contains(card));
+    }
+
+    private static GameState withBattleFrame(GameState state, Frame.BattleFrame frame) {
+        Flow flow = state.flow();
+        return new GameState(
+                new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), flow.stack().with(0, frame)),
+                state.rng(), state.ruleset(), state.players(), state.planets(), state.routes(), state.units(),
+                state.orders(), state.orderStacks(), state.bases(), state.transports(), state.resourceCards(),
+                state.eventCards(), state.eventDeck());
     }
 
     private static GameState replaceBattleFrameSkirmishes(GameState state, PVector<Skirmish> skirmishes) {

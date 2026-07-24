@@ -27,23 +27,46 @@ import org.pcollections.PSet;
  * own independent obligation (every skirmish has both an attacker and a defender front-line unit,
  * so both sides always owe their own card set to the very same skirmish), so there is no shared
  * pool to answer "which side" the way {@code supportingUnits} can. See {@link CardPlacement}.
+ *
+ * <p>{@code splashTriggeredBy} (M9.7, {@code KEY-BG-150}/{@code KEY-BG-220}): which sides have
+ * destroyed — or, per {@code KEY-BG-220}, attempted to destroy via a cloaked unit's own
+ * withdraw-or-stay decision — at least one opposing unit during this skirmish's own Destroy Units
+ * step. A genuine stored fact, not a derived one: a cloak-withdrawn (or declined) victim leaves no
+ * other footprint in {@code GameState} distinguishing "was targeted for destruction" from "was
+ * never targeted at all", the same class of gap {@code Frame.BattleFrame.pendingCloakWithdrawal}'s
+ * own Javadoc argues for. Read once, at the skirmish's own end-of-Destroy-Units-step evaluation
+ * ({@code engine.reduce.decider.BattleDecider}), to decide whether each side's own {@code
+ * Ability.Splash} cards trigger; stale afterward (never read again once the skirmish resolves).
  */
 public record Skirmish(
         UnitId attackerUnit,
         UnitId defenderUnit,
         PSet<UnitId> supportingUnits,
         CardPlacement attackerCards,
-        CardPlacement defenderCards
+        CardPlacement defenderCards,
+        PSet<BattleSide> splashTriggeredBy
 ) implements Serializable {
 
-    /** {@code supportingUnits} empty, both sides' card placement empty — the shape every freshly-paired {@code Skirmish} starts in. */
+    /** {@code supportingUnits} empty, both sides' card placement empty, {@code splashTriggeredBy} empty — the shape every freshly-paired {@code Skirmish} starts in. */
     public Skirmish(UnitId attackerUnit, UnitId defenderUnit) {
-        this(attackerUnit, defenderUnit, HashTreePSet.empty(), CardPlacement.empty(), CardPlacement.empty());
+        this(attackerUnit, defenderUnit, HashTreePSet.empty(), CardPlacement.empty(), CardPlacement.empty(),
+                HashTreePSet.empty());
     }
 
-    /** Both sides' card placement empty — the shape every {@code Command.AssignSupport}/{@code UnassignSupport} fold uses (M8.3, before Step 6 opens). */
+    /** Both sides' card placement empty, {@code splashTriggeredBy} empty — the shape every {@code Command.AssignSupport}/{@code UnassignSupport} fold uses (M8.3, before Step 6 opens). */
     public Skirmish(UnitId attackerUnit, UnitId defenderUnit, PSet<UnitId> supportingUnits) {
-        this(attackerUnit, defenderUnit, supportingUnits, CardPlacement.empty(), CardPlacement.empty());
+        this(attackerUnit, defenderUnit, supportingUnits, CardPlacement.empty(), CardPlacement.empty(),
+                HashTreePSet.empty());
+    }
+
+    /**
+     * {@code splashTriggeredBy} empty — the shape every pre-M9.7 5-arg call site used (Step 6/7's
+     * own card-placement folds, before any Destroy Units step has run for this skirmish).
+     */
+    public Skirmish(
+            UnitId attackerUnit, UnitId defenderUnit, PSet<UnitId> supportingUnits, CardPlacement attackerCards,
+            CardPlacement defenderCards) {
+        this(attackerUnit, defenderUnit, supportingUnits, attackerCards, defenderCards, HashTreePSet.empty());
     }
 
     /** {@code side == BattleSide.ATTACKER ? attackerCards : defenderCards} — the one card-placement read every Step 6 rule needs. */
