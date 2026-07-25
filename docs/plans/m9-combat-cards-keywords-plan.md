@@ -949,6 +949,84 @@ same kind M9.1's own Scourge/Assist landings caused. `./gradlew verify` is clean
 
 **Exit:** M9 is done, and the base game's combat is feature-complete.
 
+**As implemented.** The authoring audit found the catalog closer to complete than the M9.2–M9.7
+"as implemented" notes' own running list of gaps suggested: cross-checking every card's `cardText`
+against its `abilities` list (a new `engine.catalog.AbilityAuthoringAuditTest`,
+`everyCardWithPrintedTextHasAtLeastOneTypedAbility`) found exactly one genuinely closeable gap —
+Spider Mines' own "if none of your opponent's units in this skirmish have the Detector ability,
+gain Ground Splash Damage" (flagged unauthored at M9.7) — plus two designs that are correctly,
+permanently out of scope. Terran Combat 17/18's own "move a worker to your Unavailable Pool" and
+EMP Shockwave's own "vs. an Archon/other Protoss unit" clauses (both flagged at M9.2) turned out to
+already carry a non-empty `abilities` list from their own already-authored `Gain`/`Cancel` portion,
+so the audit's actual bar — "no card with non-empty `cardText` and an empty ability list," the
+literal guard the test enforces — was already met for both; only their own secondary clauses stay
+textually uncaptured, exactly as those notes already said.
+
+Spider Mines closes via a new `Ability.Splash.requiresOpposingLacksDetector` boolean, deliberately
+*not* a new `GainCondition` variant: `GainCondition`'s existing vocabulary (and its one evaluator,
+`ValuePipeline.conditionsHold`) reads only the card-playing side's own facts, while this clause
+needs the *opposing* side's whole-battle Detector state (`Frame.BattleFrame.battleWideDetector`,
+Observers/Scanner Sweep) — context no other `GainCondition` has ever needed. A new
+`BattleDecider.hasActiveDetector` helper (shared with, and extracted from, `isCloakedAndUndetected`'s
+own opposing-side check — a real generalization, not just new code) backs both. Summon Archon/
+Guardian Aspect stay deliberately unauthored: their whole printed text is a Build-order unlock
+(`BLG-BG-070`/`080`/`090`), which is `engine.query.ConstructionQuery`/`Command.BuildUnit` territory
+(M10 scope), not `engine.effect`'s `HookPoint`/`Ability` vocabulary at all — authoring them now would
+guess at a shape M10's own design hasn't set yet, the exact trap CLAUDE.md's own standing feedback
+about not retrofitting ahead of a milestone's real design pass warns against. The guard test carries
+a narrow, cited two-entry allowlist for exactly these two designs, with a second test
+(`deliberatelyDeferredCardsAreStillUnauthored`) proving the exception stays exactly that size.
+
+The golden replay (`EngineTest.
+aFullRoundWithABattleWhereThreeDifferentKeywordFamiliesEachMateriallyChangeTheOutcome`) carries a
+full round through the real facade with a three-skirmish battle, each skirmish isolating one
+keyword family and proving it changes the actual outcome, not just fires inertly: Gain (`Terran
+Combat 12`'s own `ownFrontLineIs(BATTLECRUISER)` bonus is the only reason the Battlecruiser's attack
+reaches the Ultralisk's health at all — 7 alone falls short, 8 doesn't), Splash (`Zerg Combat 14`
+destroys a second, untouched Marine at Step 8 that ordinary combat alone never touches), and
+`BTL-BG-210`'s own Scourge timing (`Zerg Combat 10` mutually destroys both front lines at
+end-of-Destroy-Units despite neither one's own printed attack/health threatening the other in
+ordinary combat). Cloaking/Detector was the first family attempted for the third skirmish, but
+proved structurally impossible to reach through the real facade: every shipped source of
+`Ability.GrantsCloaking` is a Technology card (Burrow/Cloaking Field), and `Command.
+PlaceStandardCard`/`PlaceReinforcementCard` both require `catalog.cards().get(card) instanceof
+CardDef.CombatCard`, which a `CardDef.TechnologyCard` never satisfies — Technology cards can only
+ever join the Combat deck as playable cards through `RCH-BG-070`'s own purchase flow, which is M10
+scope and doesn't exist yet. Scourge substitutes as the third family for exactly this milestone
+group's reason: `BTL-BG-210` was already this milestone's own established third timing family
+(alongside Gain and Splash), and its two shipped Combat cards make it reachable without conjuring
+synthetic catalog data into an `EngineTest`-level test, which every other golden replay in that file
+deliberately avoids.
+
+`legalCommands` gained direct coverage for the three M9.5–M9.7 commands the original M9 plan named
+but no earlier sub-milestone's own facade-level test had reached: `Command.
+UseStartOfBattleAbility` (Scanner Sweep, free — `Command.UseConsume`, tested since M9.5, is a
+different command), `Command.WithdrawCloakedUnit`/`DeclineCloakWithdrawal` (a hand-built
+mid-withdrawal `Frame.BattleFrame`, mirroring `BattleDeciderTest.cloakWithdrawalPendingState`'s own
+shape but through `engine.legalCommands`), and `Command.ChooseSplashCasualty` (via a bare
+`TriggeredSplash.ExtraCasualty` entry, sidestepping the need for a real splash-bearing card
+reference).
+
+The driver-purity check (`engine.reduce.decider.BattleDeciderDriverPurityTest`) reads `BattleDecider.
+java`'s own committed source rather than infer purity from the tests above passing: every method
+that ever emits `Event.BattleStepAdvanced` (ten of them, traced by hand against `grep -n
+"BattleStepAdvanced("` and pinned by exact signature string so the lookup can't drift onto a call
+site instead of a definition) is asserted to contain no direct reference to `engine.catalog.Ability`
+at all — proven to actually catch a regression, not just pass vacuously, by injecting a fake
+`Ability` reference into `autoTransition` and confirming the test fails before reverting the
+injection.
+
+Doc corrections turned out to already be current: the §4 "bet 3 born at M9" note and M10.5's own
+placement/renumbering were both already correct (confirmed by re-reading, no edit needed) — M8.7's
+own doc-correction pass had already landed everything M9.8's own bullet asked to check.
+
+A schema-version bump (`CatalogExporter.CATALOG_SCHEMA_VERSION` 21 → 22) and a regenerated golden
+file (`src/test/java/engine/catalog/catalog.golden.json`) followed mechanically from `Ability.
+Splash`'s new field, per `CatalogExporterTest`'s own drift alarm. `./gradlew verify` is clean (807
+tests, up from 793); rule coverage holds at 209 implemented/tested (`KEY-BG-*`/M9-scoped
+`BTL-BG-*` needed no new rule IDs — Spider Mines' fix lands under the already-covered
+`KEY-BG-140`…`220`).
+
 ---
 
 ## Suggested execution order

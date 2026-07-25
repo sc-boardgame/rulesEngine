@@ -44,7 +44,8 @@ doc for everything else. If a standalone fix happened between milestones, fold i
 milestone's own bullet (or the next one's) in one sentence — its full account goes in the plan
 doc's own "Standalone fixes" section, not inline here.
 
-**M0–M5 done. M6.1–M6.10 done. M7.1–M7.3 done. M8.1–M8.7 done (M8 complete). M9.1–M9.7 done.**
+**M0–M5 done. M6.1–M6.10 done. M7.1–M7.3 done. M8.1–M8.7 done (M8 complete). M9.1–M9.8 done (M9
+complete).**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
@@ -389,6 +390,26 @@ doc's own "Standalone fixes" section, not inline here.
   caused two separate per-player-visibility bugs, and fixing a third, previously-latent one
   (`pendingEndOfDestroyUnitsChoice` was never cleared by any applier) for free; see that plan doc's
   own "Standalone fixes" section.
+
+- **M9.8** — closes M9 out: the authoring audit found the catalog closer to complete than the
+  M9.2–M9.7 notes' own running gap list suggested — only Spider Mines' own opponent-lacks-Detector
+  clause was genuinely closeable (a new `Ability.Splash.requiresOpposingLacksDetector` boolean,
+  backed by a new shared `BattleDecider.hasActiveDetector` helper), and a new
+  `AbilityAuthoringAuditTest` (`everyCardWithPrintedTextHasAtLeastOneTypedAbility`) makes that bar a
+  real mechanical gate rather than a manually-tracked list — with a narrow, cited two-entry allowlist
+  for Summon Archon/Guardian Aspect, whose whole printed text is a Build-order unlock (M10 scope, not
+  `engine.effect` territory at all). A new `EngineTest` golden replay carries a full round through a
+  three-skirmish battle where Gain, Splash, and `BTL-BG-210`'s own Scourge timing each materially
+  change which units survive — Cloaking was the first family attempted but proved unreachable through
+  the real facade (every shipped `GrantsCloaking` source is a Technology card, and Technology cards
+  can't yet be placed into a skirmish — that's M10's own purchase-flow scope). `legalCommands` gained
+  direct coverage for `Command.UseStartOfBattleAbility`/`WithdrawCloakedUnit`/
+  `DeclineCloakWithdrawal`/`ChooseSplashCasualty`, and a new `BattleDeciderDriverPurityTest` reads
+  `BattleDecider`'s own committed source to prove every step-sequencing method is genuinely blind to
+  `Ability` content (verified to actually catch a regression, not pass vacuously). Doc corrections
+  turned out to already be current. `./gradlew verify` is clean (807 tests, up from 793); rule
+  coverage holds at 209 implemented/tested — `KEY-BG-*`/M9-scoped `BTL-BG-*` needed no new rule IDs.
+  Full detail: `docs/plans/m9-combat-cards-keywords-plan.md`'s M9.8 "As implemented" note.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of
