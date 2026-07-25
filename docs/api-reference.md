@@ -12,10 +12,12 @@
 > [`rules.md`](rules.md).
 >
 > **Scope / status:** the engine implements StarCraft: The Board Game (base game) through
-> milestone **M8** (Setup, Planning, Execution incl. Build/Mobilize, full Combat, Regrouping,
-> win conditions). Research (M10), abilities/keywords (M9), and the Brood War expansion (M12) are
-> not yet implemented — commands/fields for them are noted where relevant. Rule IDs like
-> `PLAN-BG-040` reference [`rules.md`](rules.md).
+> milestone **M9** (Setup, Planning, Execution incl. Build/Mobilize, full Combat — including the
+> M9 combat-card/technology ability & keyword layer: Gain/vs., Cancel, Cloaking/Detector,
+> capability/support modifiers, start-of-battle & play-area technologies, Assist, Splash damage —
+> Regrouping, win conditions). Research (M10) and the Brood War expansion (M12) are not yet
+> implemented — commands/fields for them are noted where relevant. Rule IDs like `PLAN-BG-040`
+> reference [`rules.md`](rules.md).
 
 ---
 
@@ -173,31 +175,45 @@ order out).
 | `MoveUnit` | `(PlayerId player, OrderId order, UnitId unit, int destAreaIndex)` | Move one of `player`'s units within the active planet to `destAreaIndex` (friendly-or-empty within the area limit, or the order's one enemy area up to limit+2). | `NoMobilizeInProgress`, `UnitNotOnActivePlanet`, `AreaUnitLimitExceeded`, `SecondEnemyAreaThisOrder`, `AreaOccupiedByEnemy` |
 | `TransportUnit` | `(PlayerId player, OrderId order, UnitId unit, RouteId route, int destAreaIndex)` | Bring a unit in from an adjacent planet across a friendly transport on `route` to `destAreaIndex`. Same destination legality as `MoveUnit`. | `NoMobilizeInProgress`, `UnitAlreadyOnActivePlanet`, `NoFriendlyTransportOnRoute`, `RouteNotConnected`, `SecondEnemyAreaThisOrder` |
 | `LiftBase` | `(PlayerId player, OrderId order, BaseId base, int destAreaIndex)` | **Terran only** (Liftoff): relocate a base to a genuinely *friendly* area of the active planet. | `RaceLacksAbility`, `BaseNotOnActivePlanet`, `AreaNotFriendly` |
+| `UseRecall` | `(PlayerId player, OrderId order, UnitId unit, int destAreaIndex)` | **Play-area technology Recall** (`KEY-BG-130`, M9.5): after Move Units closes, relocate any of `player`'s own units (any planet, not just the active one) to `destAreaIndex` of the active planet — an area that must hold one of `player`'s own Arbiters. At most once per Mobilize order; requires owning Recall in `Player.playAreaTechnologies`. Proves the hook system isn't battle-only (`HookPoint.AFTER_MOBILIZE_MOVE`). | `RecallAlreadyUsed`, `RecallNotOwned`, `NoFriendlyArbiterInArea` |
 | `PassMobilizeStep` | `(PlayerId player, OrderId order)` | Close Move Units. If units now share an area with an enemy, opens a `BattleFrame` (combat); otherwise returns the order and advances the turn. | `NoMobilizeInProgress` |
 
-### 3.6 Combat — while a `BattleFrame` is open (`BTL-BG-*`, `CBT-BG-*`, `GVF-BG-*`)
+### 3.6 Combat — while a `BattleFrame` is open (`BTL-BG-*`, `CBT-BG-*`, `GVF-BG-*`, `KEY-BG-*`)
 
-Combat is a nine-step cursor (`BattleStep`). The **attacker** arranges skirmishes; both sides
-assign support and place cards; skirmishes resolve one at a time. Note: while *any* `BattleFrame` is
-on the stack, the voluntary destroy commands ([§3.8](#38-voluntary-destruction-unit-bg-070)) are
-refused (`CannotDestroyDuringBattle`).
+Combat is a nine-step cursor (`BattleStep`). As of M9, Step 2 (start-of-battle abilities) and
+Step 8 (splash damage) are no longer auto-skipped stubs — each opens a real player decision when
+the shipped card/technology data gives a side something to do there, and otherwise closes with no
+command at all, the same "offer a command only when a genuine choice exists" shape Step 9's
+retreat already established. The **attacker** arranges skirmishes; both sides assign support and
+place cards; skirmishes resolve one at a time, now subject to M9's keyword abilities (Gain/vs.,
+Cancel, Cloaking/Detector, capability/support modifiers, Assist, Splash) threaded through
+`engine.effect.ValuePipeline`/`HookRegistry`. Note: while *any* `BattleFrame` is on the stack, the
+voluntary destroy commands ([§3.8](#38-voluntary-destruction-unit-bg-070)) are refused
+(`CannotDestroyDuringBattle`).
 
 | Command | Components | Step | What it does | Key rejections |
 |---|---|---|---|---|
-| `PairSkirmish` | `(PlayerId player, OrderId order, UnitId attackerUnit, UnitId defenderUnit)` | 4 Establish skirmishes | Attacker pairs one of his units against a defender unit. | `NoBattleInProgress`, `WrongBattleStep`, `UnitNotInContestedArea`, `UnitAlreadyFrontLine` |
+| `UseStartOfBattleAbility` | `(PlayerId player, OrderId order, CardId ability, Map<ResourceCardId,Integer> payment)` | 2 Start-of-battle abilities | The awaited side uses an owned play-area technology's start-of-battle ability (e.g. Observers' whole-battle Detector grant), paying `payment` if it has a resource cost. Hands `awaiting` to the other side, or opens Step 3 if the defender just acted. | `WrongBattleStep`, `PlayAreaTechnologyNotOwned`, `NotAStartOfBattleAbility`, payment rejections |
+| `UseConsume` | `(PlayerId player, OrderId order, CardId ability, Optional<UnitId> unitToDestroy)` | 2 | Zerg-only Consume (requires a Defiler present): destroys `unitToDestroy` — one of `player`'s own units there — or, if empty, a worker from his pool, to draw three Combat cards. | `WrongBattleStep`, `PlayAreaTechnologyNotOwned`, `NotAStartOfBattleAbility`, `ConsumeRequiresUnitPresent`, `NoWorkersAvailable` |
+| `PassStartOfBattleAbilities` | `(PlayerId player, OrderId order)` | 2 | The awaited side declines every start-of-battle ability this battle (Step 2 is entirely optional). Hands `awaiting` to the other side, or opens Step 3 if the defender just passed. | `WrongBattleStep` |
+| `PairSkirmish` | `(PlayerId player, OrderId order, UnitId attackerUnit, UnitId defenderUnit)` | 4 Establish skirmishes | Attacker pairs one of his units against a defender unit. | `NoBattleInProgress`, `WrongBattleStep`, `UnitNotInContestedArea`, `UnitAlreadyFrontLine`, `UnitHasAssist` |
 | `UnpairSkirmish` | `(PlayerId player, OrderId order, int skirmishIndex)` | 4 | Undo a pairing (later indices shift down). | `SkirmishIndexOutOfRange` |
-| `ConfirmArrangement` | `(PlayerId player, OrderId order)` | 4 | Attacker closes arrangement (must be maximal). Opens support with attacker awaited. | `ArrangementIncomplete` |
+| `ConfirmArrangement` | `(PlayerId player, OrderId order)` | 4 | Attacker closes arrangement (must be maximal — `KEY-BG-080`/`100`'s Assist exclusion narrows what "maximal" means). Opens support with attacker awaited. | `ArrangementIncomplete` |
 | `AssignSupport` | `(PlayerId player, OrderId order, UnitId supportingUnit, int skirmishIndex)` | 5 Assign support | The awaited side assigns an unpaired unit to a skirmish. | `NotABattleParticipant`, `UnitNotInContestedArea`, `UnitAlreadyFrontLine`, `UnitAlreadyAssignedAsSupport`, `SkirmishIndexOutOfRange` |
 | `UnassignSupport` | `(PlayerId player, OrderId order, UnitId supportingUnit)` | 5 | Undo a support assignment. | `SupportNotAssigned` |
 | `ConfirmSupport` | `(PlayerId player, OrderId order)` | 5 | The awaited side confirms (every non-front-line unit assigned). Attacker→defender→open cards. | `SupportAssignmentIncomplete` |
-| `PlaceStandardCard` | `(PlayerId player, OrderId order, int skirmishIndex, CardId card)` | 6 Place cards | Place a Standard combat card (from hand) as a skirmish's mandatory base card. | `CardNotInHand`, `CardNotStandardCard`, `SkirmishAlreadyHasStandardCard` |
+| `PlaceStandardCard` | `(PlayerId player, OrderId order, int skirmishIndex, CardId card)` | 6 Place cards | Place a Standard combat card (from hand) as a skirmish's mandatory base card. Also reused outside Step 6 to fulfill a Cancel replacement (`KEY-BG-050`, see below). | `CardNotInHand`, `CardNotStandardCard`, `SkirmishAlreadyHasStandardCard`, `NoCancelReplacementPending`, `NotAwaitingCancelReplacement` |
 | `PlaceReinforcementCard` | `(PlayerId player, OrderId order, int skirmishIndex, CardId card)` | 6 | Add a Reinforcement card (from hand) alongside a standard card. | `CardNotInHand`, `CardNotReinforcementCard`, `SkirmishStandardCardMissing`, `SkirmishStandardCardFromDeck`, `SkirmishAlreadyHasReinforcementCard` |
-| `PlaceCombatCardFromDeck` | `(PlayerId player, OrderId order, int skirmishIndex)` | 6 | Play the top of your Combat deck face-down as a skirmish's standard card (auto-redraws through reinforcements). | `SkirmishAlreadyHasStandardCard` |
+| `PlaceCombatCardFromDeck` | `(PlayerId player, OrderId order, int skirmishIndex)` | 6 | Play the top of your Combat deck face-down as a skirmish's standard card (auto-redraws through reinforcements). Also reused for a Cancel replacement, same as `PlaceStandardCard`. | `SkirmishAlreadyHasStandardCard`, `NoCancelReplacementPending`, `NotAwaitingCancelReplacement` |
 | `UnplaceCombatCard` | `(PlayerId player, OrderId order, int skirmishIndex, CombatCardSlot slot)` | 6 | Pull a hand-placed card back out. Cannot undo a deck-played standard. | `CombatCardSlotEmpty`, `CannotUnplaceCardPlayedFromDeck` |
 | `ConfirmCardPlacement` | `(PlayerId player, OrderId order)` | 6 | The awaited side confirms (every own skirmish has a standard card). Attacker→defender→resolve. | `CardPlacementIncomplete` |
-| `ResolveSkirmish` | `(PlayerId player, OrderId order, int skirmishIndex)` | 7 Resolve | Attacker chooses the next skirmish to resolve: reveal cards, compute values, destroy/discard. | `SkirmishResolutionPending`, `SkirmishAlreadyResolved`, `SkirmishIndexOutOfRange` |
+| `ResolveSkirmish` | `(PlayerId player, OrderId order, int skirmishIndex)` | 7 Resolve | Attacker chooses the next skirmish to resolve: reveal cards (resolving any Cancel first, attacker-then-defender), compute values, destroy/discard. Refused while another skirmish still owes a Cancel replacement, target choice, cloak withdrawal, or end-of-Destroy-Units choice. | `SkirmishResolutionPending`, `SkirmishAlreadyResolved`, `SkirmishIndexOutOfRange` |
 | `ChooseSkirmishTarget` | `(PlayerId player, OrderId order, int skirmishIndex, UnitId target)` | 7 | Choose which own supporting unit is destroyed when the front-line unit can't be targeted (`GVF-BG-040`). | `NoSkirmishTargetChoicePending`, `NotAwaitingTargetChoice`, `UnitNotAValidTarget` |
-| `Retreat` | `(PlayerId player, OrderId order, List<UnitId> units, Optional<RouteId> route, int destAreaIndex)` | 9 Retreat | Move exactly the retreat-owing `units` together to a friendly-or-empty destination (same planet, or across `route`); units beyond capacity are destroyed. | `NoRetreatPending`, `RetreatUnitCountMismatch`, `RetreatDestinationSameArea` |
+| `WithdrawCloakedUnit` | `(PlayerId player, OrderId order, int skirmishIndex, int destAreaIndex)` | 7 | Withdraws `player`'s own cloaked-and-undetected unit that would otherwise be destroyed (`KEY-BG-020`), to a friendly-or-empty area of the active planet other than the contested one. | `NoCloakWithdrawalPending`, `AreaOccupiedByEnemy`, `AreaUnitLimitExceeded` |
+| `DeclineCloakWithdrawal` | `(PlayerId player, OrderId order, int skirmishIndex)` | 7 | Declines to withdraw; the cloaked unit simply is not destroyed and stays in the contested area. | `NoCloakWithdrawalPending` |
+| `ChooseEndOfDestroyUnitsCasualty` | `(PlayerId player, OrderId order, int skirmishIndex, UnitId target)` | 7 | The side opposing a triggered Spawn Broodling-style ability destroys his own `target` (`BTL-BG-210`). | `NoEndOfDestroyUnitsChoicePending`, `UnitNotAnEligibleCasualty` |
+| `ChooseSplashCasualty` | `(PlayerId player, OrderId order, UnitId target)` | 8 Resolve splash damage | Destroys `target` for whichever `triggeredSplash` entry is next in `KEY-BG-190`/`200`'s own priority order (attacker-triggered before defender-triggered; type-restricted before unrestricted). Never offered for an entry with no eligible candidate — `BattleDecider` auto-resolves that one instead. | `NoSplashCasualtyPending`, `UnitNotAnEligibleCasualty` |
+| `Retreat` | `(PlayerId player, OrderId order, List<UnitId> units, Optional<RouteId> route, int destAreaIndex)` | 9 Retreat | Move exactly the retreat-owing `units` together to a friendly-or-empty destination (same planet, or across `route`); units beyond capacity are destroyed. `BTL-BG-290`'s exception: if every remaining defender has Assist, the *attacker* wins and it's the **defender** who retreats — `pending`'s own `side` names whichever side genuinely owes it. | `NoRetreatPending`, `RetreatUnitCountMismatch`, `RetreatDestinationSameArea` |
 
 ### 3.7 Regrouping phase — Steps 8 & 9 (`REGR-BG-*`)
 
@@ -355,6 +371,25 @@ for brevity). Group by theme:
 | `RetreatUnitCountMismatch` | `(int expected, int actual)` | Wrong number of retreating units. |
 | `RetreatDestinationSameArea` | `()` | Destination is the units' current area. |
 
+**Combat — abilities & keywords (M9)**
+
+| Variant | Components | Meaning |
+|---|---|---|
+| `UnitHasAssist` | `(UnitId unit)` | `unit` has Assist (`KEY-BG-080`) and is excluded from front-line matchups while its controller still has a non-Assist unit available, or its own `KEY-BG-100` one-exception front-liner is already fielded. |
+| `NoCancelReplacementPending` | `()` | `PlaceStandardCard`/`PlaceCombatCardFromDeck` submitted outside Step 6 with no Cancel replacement owed for that skirmish. |
+| `NotAwaitingCancelReplacement` | `(PlayerId player)` | `player`'s own side doesn't owe the pending Cancel replacement (the other side does, or neither ever did). |
+| `NoEndOfDestroyUnitsChoicePending` | `()` | No Spawn Broodling-style forced casualty owed for that skirmish. |
+| `UnitNotAnEligibleCasualty` | `(UnitId target)` | `target` outside the recomputed eligible-casualty pool (reused by `ChooseEndOfDestroyUnitsCasualty` and `ChooseSplashCasualty` alike). |
+| `NoCloakWithdrawalPending` | `()` | No cloak withdraw-or-decline decision owed to `player` right now. |
+| `PlayAreaTechnologyNotOwned` | `(CardId card)` | `card` isn't currently in the acting player's own `Player.playAreaTechnologies`. |
+| `NotAStartOfBattleAbility` | `(CardId card)` | `card` carries no `HookPoint.START_OF_BATTLE` ability at all, or none matching the specific command submitted (e.g. `UseConsume` naming Observers). |
+| `ConsumeRequiresUnitPresent` | `()` | Consume needs a Defiler present in the contested area. |
+| `NoWorkersAvailable` | `()` | `UseConsume` named no unit to destroy (a worker instead), but none is currently `WorkerPool.available`. |
+| `RecallAlreadyUsed` | `()` | `Frame.MobilizeFrame.recallUsed` is already `true` — Recall is usable at most once per Mobilize order. |
+| `RecallNotOwned` | `()` | The acting player owns no play-area technology carrying Recall. |
+| `NoFriendlyArbiterInArea` | `(PlanetId planet, int areaIndex)` | Recall's named destination area holds none of the acting player's own Arbiters. |
+| `NoSplashCasualtyPending` | `()` | `Frame.BattleFrame.triggeredSplash` is currently empty — nothing left to resolve. |
+
 ---
 
 ## 5. Events (engine → client deltas)
@@ -406,7 +441,8 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 | Event | Components | Meaning |
 |---|---|---|
 | `MobilizationStarted` | `(OrderId order, PlanetId planet)` | `MobilizeFrame` opened. |
-| `UnitMoved` | `(UnitId unit, PlanetId planet, int areaIndex)` | Unit relocated (intra-planet move or transport-in). |
+| `UnitMoved` | `(UnitId unit, PlanetId planet, int areaIndex)` | Unit relocated (intra-planet move, transport-in, or a Recall). |
+| `RecallUsed` | `(OrderId order)` | `KEY-BG-130` (M9.5): `Frame.MobilizeFrame.recallUsed` becomes `true` — the order's one Recall use is spent. Paired with a separate `UnitMoved` for the relocation itself. |
 | `BaseMoved` | `(BaseId base, PlanetId planet, int areaIndex)` | Terran Liftoff relocation. |
 | `UnitDestroyed` | `(PlayerId player, UnitId unit)` | A unit left the board. |
 | `BaseDestroyed` | `(PlayerId player, BaseId base)` | A base left the board. |
@@ -459,26 +495,41 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 
 ### 5.8 Combat
 
+`RecallUsed` — the one M9 combat-adjacent event that fires **outside** a battle (during Move
+Units) — is documented in [§5.4](#54-mobilize--voluntary-destruction) instead.
+
 | Event | Components | Meaning |
 |---|---|---|
 | `OrderTokenPlacedInBattle` | `(OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender)` | Step 1: `BattleFrame` pushed. |
 | `BattleStepAdvanced` | `(BattleStep step)` | Battle cursor advanced. |
+| `BattleWideDetectorGranted` | `(OrderId order, BattleSide side, Map<ResourceCardId,CardPayment> payment)` | Step 2 (M9.5): `side`'s controller grants whole-battle Detector to all his own units (Observers/Scanner Sweep), paying `payment` (empty if the ability is free). |
+| `PlayAreaTechnologyReturnedToDeck` | `(PlayerId player, CardId card)` | Step 2 (M9.5): `player`'s owned play-area technology `card` returns to his Technology deck — Scanner Sweep's own printed cost, distinct from `KEY-BG-120`'s Combat-card return via `SkirmishResolved`. |
+| `WorkerDestroyed` | `(PlayerId player)` | Step 2 (M9.5): `player` destroys a worker from his Worker Pool — Consume's worker-cost option. |
 | `CombatCardsDrawn` **[rng]** | `(PlayerId player, PSet<CardId> hand, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, Rng rng)` | Step 3: drew combat cards (hand private to owner). |
 | `SkirmishPaired` | `(OrderId order, UnitId attackerUnit, UnitId defenderUnit)` | Step 4: new pairing appended. |
 | `SkirmishUnpaired` | `(OrderId order, int skirmishIndex)` | Step 4: pairing removed. |
-| `BattleSideAwaited` | `(OrderId order, BattleSide side)` | Step 5: which side is awaited. |
+| `BattleSideAwaited` | `(OrderId order, BattleSide side)` | Steps 2/5: which side is awaited (start-of-battle abilities, or support assignment). |
 | `SupportAssigned` | `(OrderId order, UnitId supportingUnit, int skirmishIndex)` | Step 5: support assigned. |
 | `SupportUnassigned` | `(OrderId order, UnitId supportingUnit, int skirmishIndex)` | Step 5: support removed. |
-| `StandardCardPlaced` | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId card)` | Step 6: standard card placed (hidden until reveal). |
+| `StandardCardPlaced` | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId card)` | Step 6 (or a Cancel replacement, M9.3): standard card placed (hidden until reveal). |
 | `ReinforcementCardPlaced` | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId card)` | Step 6: reinforcement placed (hidden). |
 | `CombatCardUnplaced` | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CombatCardSlot slot, CardId card)` | Step 6: card pulled back to hand. |
-| `CombatCardPlacedFromDeck` **[rng]** | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId standardCard, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, Rng rng)` | Step 6: standard played off the deck. |
+| `CombatCardPlacedFromDeck` **[rng]** | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId standardCard, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, Rng rng)` | Step 6 (or a Cancel replacement): standard played off the deck. |
 | `SkirmishCardsRevealed` | `(OrderId order, int skirmishIndex, SideResult attacker, SideResult defender)` | Step 7: cards flipped, final values frozen (public). |
-| ↳ `SideResult` | `(CardId standard, Optional<CardId> reinforcement, boolean reinforcementEligible, boolean majorUsed, int finalAttack, int finalHealth)` | One side's revealed cards + final values. |
-| `SkirmishTargetChoiceAwaited` | `(OrderId order, int skirmishIndex, PSet<BattleSide> awaiting)` | Step 7: sides owing a target choice. |
-| `SkirmishResolved` | `(OrderId order, int skirmishIndex)` | Step 7: skirmish resolved, cards discarded. |
-| `BattleOutcomeDetermined` | `(OrderId order, BattleOutcome outcome)` | Step 9: classified outcome. |
-| `RetreatPending` | `(OrderId order, BattleSide side, int requiredCount)` | Step 9: `side` owes a retreat of `requiredCount`. |
+| ↳ `SideResult` | `(CardId standard, Optional<CardId> reinforcement, boolean reinforcementEligible, boolean majorUsed, int finalAttack, int finalHealth)` | One side's revealed cards + final values (now reflecting M9's `ValuePipeline`, not just terms (1)/(4)). |
+| `CombatCardCanceled` | `(OrderId order, int skirmishIndex, BattleSide side, CombatCardSlot slot, CardId card)` | Step 7 (M9.3, `KEY-BG-050`/`060`): `side`'s own `card` in `slot` is canceled by the opposing side's Cancel ability; discarded, effect ignored. Not redacted (fires after the reveal). |
+| `CancelReplacementAwaited` | `(OrderId order, int skirmishIndex, PSet<BattleSide> awaiting)` | Step 7 (M9.3): a canceled mandatory standard card needs replacing; `awaiting` names the side(s) still owing one. |
+| `CancelReplacementFulfilled` | `(OrderId order, int skirmishIndex, BattleSide side)` | Step 7 (M9.3): `side`'s replacement standard card is in (paired with `StandardCardPlaced`/`CombatCardPlacedFromDeck`). |
+| `SkirmishTargetChoiceAwaited` | `(OrderId order, int skirmishIndex, PSet<BattleSide> awaiting)` | Step 7: sides owing a `GVF-BG-040` target choice. |
+| `CloakWithdrawalAwaited` | `(OrderId order, int skirmishIndex, BattleSide side, UnitId unit)` | Step 7 (M9.4, `KEY-BG-020`): `side`'s `unit` would be destroyed but is cloaked-and-undetected; its controller now owes `WithdrawCloakedUnit`/`DeclineCloakWithdrawal`. |
+| `CloakWithdrawalResolved` | `(OrderId order, int skirmishIndex, BattleSide side)` | Step 7 (M9.4): `side`'s withdraw-or-stay decision is resolved — a withdrawal also emits `UnitMoved`; a bare event means declined. |
+| `EndOfDestroyUnitsCasualtyAwaited` | `(OrderId order, int skirmishIndex, BattleSide abilityOwner)` | Step 7 (M9.3, `BTL-BG-210`): `abilityOwner`'s placed card triggered a forced casualty (Spawn Broodling); the opposing side owes `ChooseEndOfDestroyUnitsCasualty`. |
+| `SplashTriggerCredited` | `(OrderId order, int skirmishIndex, BattleSide side)` | Step 7 (M9.7, `KEY-BG-150`/`220`): `side` destroyed — or cloak-withdrew — at least one opposing unit, crediting the splash trigger condition independent of `UnitDestroyed`/`CloakWithdrawalAwaited`. |
+| `ExtraCasualtiesScheduled` | `(OrderId order, BattleSide side, int count)` | Step 7 (M9.7, Nuke, `BTL-BG-210`): `side`'s front line survived, so his opponent owes `count` extra unrestricted casualties at Step 8. |
+| `SkirmishResolved` | `(OrderId order, int skirmishIndex, PSet<CardId> returnedToTechnologyDeck, PVector<TriggeredSplash> triggeredSplash)` | Step 7: skirmish fully resolved; both sides' cards discarded except `returnedToTechnologyDeck` (M9.5, `KEY-BG-120` — files to the owner's Technology deck instead) and `triggeredSplash` (M9.7 — held aside near the battle for Step 8, `BTL-BG-230`'s exception to the ordinary discard). |
+| `SplashCasualtyResolved` | `(OrderId order, TriggeredSplash resolved, boolean returnedToTechnologyDeck)` | Step 8 (M9.7, `KEY-BG-190`/`200`/`210`, `BTL-BG-240`): the next queued `triggeredSplash` entry is resolved and removed. A preceding `UnitDestroyed` fires unless no eligible unit remained (`KEY-BG-200`'s "as many as possible" — the entry is still consumed either way). |
+| `BattleOutcomeDetermined` | `(OrderId order, BattleOutcome outcome)` | Step 9: classified outcome — now including `ATTACKER_WINS_BY_DEFENDER_ASSIST` (M9.6, `BTL-BG-290`'s exception). |
+| `RetreatPending` | `(OrderId order, BattleSide side, int requiredCount)` | Step 9: `side` owes a retreat of `requiredCount` — `side` may now be the **defender** under Assist's `BTL-BG-290` exception. |
 | `BattleConcluded` | `(OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender)` | Step 9: battle over, `BattleFrame` popped. |
 
 ---
@@ -621,8 +672,9 @@ eliminated seats, so it is stored, not recomputed.
 
 `sealed interface Frame extends Serializable` — permitted: `SetupFrame`, `PlanningFrame`,
 `ExecutionFrame`, `BuildFrame`, `RegroupingFrame`, `MobilizeFrame`, `BattleFrame`, `GameOverFrame`.
-(The nested cursor records `PendingBaseDecision`, `PendingSkirmishResolution`, `PendingRetreat`
-implement `Serializable`, **not** `Frame` — they are fields of other frames, never stack entries.)
+(The nested cursor record `PendingBaseDecision` and `engine.state.PendingBattleDecision`'s own two
+variants below implement `Serializable`, **not** `Frame` — they are fields of other frames, never
+stack entries.)
 
 | Frame | Components | Role |
 |---|---|---|
@@ -631,11 +683,24 @@ implement `Serializable`, **not** `Frame` — they are fields of other frames, n
 | `PlanningFrame` | `(PVector<PlayerId> pending)` | Flat repeating cycle of whose turn to place an order. |
 | `ExecutionFrame` | `(PlayerId current, Optional<OrderId> revealed)` | `current`'s turn; `revealed` = the order awaiting resolution (empty ⇒ must `RevealOrder`). |
 | `BuildFrame` | `(BuildStep step, OrderId order, PlanetId planet, int unitsBuilt, boolean baseBuilt, boolean buildingPurchased, boolean modulePurchased)` | Build order sub-step cursor + per-order tallies. |
-| `MobilizeFrame` | `(OrderId order, PlanetId planet)` | Mobilize order's Move Units step. |
-| `BattleFrame` | `(BattleStep step, Optional<BattleSide> awaiting, OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender, PVector<Skirmish> skirmishes, Optional<PendingSkirmishResolution> pendingResolution, Optional<PendingRetreat> pendingRetreat)` | 9-step battle cursor. `awaiting` = whose input; `skirmishes` = the engagements. |
-| ↳ `PendingSkirmishResolution` | `(int skirmishIndex, PSet<BattleSide> awaitingChoice)` | Step 7: skirmish revealed, side(s) still owe a target choice. |
-| ↳ `PendingRetreat` | `(BattleSide side, int requiredCount)` | Step 9: `side` owes a retreat of `requiredCount`. |
+| `MobilizeFrame` | `(OrderId order, PlanetId planet, boolean recallUsed)` | Mobilize order's Move Units step. `recallUsed` (M9.5, `KEY-BG-130`): whether `Command.UseRecall` has already fired this order — usable at most once. |
+| `BattleFrame` | `(BattleStep step, Optional<BattleSide> awaiting, OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender, PVector<Skirmish> skirmishes, Optional<PendingBattleDecision> pending, PSet<BattleSide> battleWideDetector, PVector<TriggeredSplash> triggeredSplash)` | 9-step battle cursor. `awaiting` = whose input; `skirmishes` = the engagements; `pending` = the one player decision this battle is genuinely paused on, if any (M9's consolidated cursor — see below); `battleWideDetector` (M9.5) = sides that triggered Observers'/Scanner Sweep's whole-battle Detector grant; `triggeredSplash` (M9.7) = accumulated splash-damage casualty obligations, from trigger (Steps 4–7) through Step 8 resolution. |
 | `GameOverFrame` | `(VictoryKind kind, PSet<PlayerId> winners)` | Terminal; every command refused with `Rejection.GameOver`. |
+
+`BattleFrame.pending` (`Optional<engine.state.PendingBattleDecision>`) consolidates what M8.5
+through M9.4 each shipped as their own separate `Optional<...>` field directly on `BattleFrame`
+(`pendingResolution`, `pendingRetreat`, `pendingCancelReplacement`, `pendingEndOfDestroyUnitsChoice`,
+`pendingCloakWithdrawal`) into one sealed type with two variants, closing off a
+telescoping-constructor bug class that had already dropped newly-added pending cursors from
+redacted views twice (see `docs/plans/m9-combat-cards-keywords-plan.md`'s "Standalone fixes"):
+
+| Variant | Components | Role |
+|---|---|---|
+| `PendingBattleDecision.SkirmishResolution` | `(int skirmishIndex, PSet<BattleSide> awaitingCancelReplacement, PSet<BattleSide> awaitingTargetChoice, PMap<BattleSide,UnitId> awaitingCloakWithdrawal, Optional<BattleSide> awaitingEndOfDestroyChoice)` | Step 7: the one skirmish at `skirmishIndex` mid-resolution and its concurrent pending sub-facets — all four can be genuinely outstanding at once (e.g. a Cancel replacement on one side and a target choice on the other, within the same skirmish). `hasOutstanding()` is `false` once every facet clears. |
+| `PendingBattleDecision.Retreat` | `(BattleSide side, int requiredCount)` | Step 9: `side` owes a retreat of `requiredCount`. Never coexists with a `SkirmishResolution` — by the time any retreat is owed, Step 7 has already closed every skirmish out. |
+
+`BattleFrame.resolvingSkirmish()` / `pendingRetreat()` narrow `pending` to each variant (empty if
+the wrong variant, or none, is currently present).
 
 ### 8.3 Entities
 
@@ -692,11 +757,17 @@ record ZAxisRoute(RouteId id, RouteEndpoint majorEnd, RouteEndpoint minorEnd)
 ```java
 public record Skirmish(
         UnitId attackerUnit, UnitId defenderUnit, PSet<UnitId> supportingUnits,
-        CardPlacement attackerCards, CardPlacement defenderCards)
+        CardPlacement attackerCards, CardPlacement defenderCards,
+        PSet<BattleSide> splashTriggeredBy)
 ```
 Held in `BattleFrame.skirmishes`, **addressed by index, no id of its own**. `supportingUnits` is one
-flat set of both sides' supporting units (side inferred by controller). Helper
-`cardsOf(BattleSide)`.
+flat set of both sides' supporting units (side inferred by controller) — unsplit-by-side because
+Assist (M9.6, `KEY-BG-*`) can leave both sides supporting the same skirmish at once. Helper
+`cardsOf(BattleSide)`. `splashTriggeredBy` (M9.7, `KEY-BG-150`/`220`): which sides destroyed — or
+cloak-withdraw-attempted — at least one opposing unit during this skirmish's own Destroy Units
+step; a genuine stored fact (a cloak-withdrawn or -declined victim leaves no other footprint
+distinguishing "targeted" from "never targeted"), read once at end-of-Destroy-Units-step evaluation
+and stale afterward.
 
 ```java
 public record CardPlacement(Optional<CardId> standard, Optional<CardId> reinforcement, boolean standardFromDeck)
@@ -704,6 +775,22 @@ public record CardPlacement(Optional<CardId> standard, Optional<CardId> reinforc
 One side's Step 6 face-down cards. `standardFromDeck` marks a deck-played standard (committed — can't
 be pulled back, blocks a reinforcement). A placed card's identity is redacted to its owner until the
 `BTL-BG-150` reveal.
+
+```java
+public sealed interface TriggeredSplash extends Serializable {
+    BattleSide side();
+    record CardTriggered(BattleSide side, CardId card) implements TriggeredSplash;
+    record ExtraCasualty(BattleSide side) implements TriggeredSplash;
+}
+```
+One splash-damage casualty obligation (M9.7, `KEY-BG-140`/`170`), held in `BattleFrame.
+triggeredSplash` from the moment it triggers (some skirmish, Step 7) until `BTL-BG-240` resolves it
+at Step 8. `side` is always the side whose own ability is responsible; `KEY-BG-190`'s "affected
+opponent" is derived as the opposing side, never stored redundantly. `CardTriggered.card` is looked
+up fresh against the catalog at resolution time (its own restriction/icon data and `KEY-BG-210`'s
+discard-vs.-Technology-deck fate); `ExtraCasualty` is Nuke's own unrestricted, cardless casualty
+obligation (two scheduled per trigger) — entries are otherwise resolved identically, one casualty
+at a time, regardless of variant.
 
 ### 8.5 Enums
 
@@ -713,7 +800,7 @@ be pulled back, blocks a reinforcement). A placed card's identity is redacted to
 | `BuildStep` | `UNITS`, `UPGRADES`, `BASE` |
 | `BattleStep` | `PLACE_ORDER_TOKEN`, `START_OF_BATTLE_ABILITIES`, `DRAW_COMBAT_CARDS`, `ESTABLISH_SKIRMISHES`, `ASSIGN_SUPPORT`, `PLACE_COMBAT_CARDS`, `RESOLVE_SKIRMISHES`, `RESOLVE_SPLASH_DAMAGE`, `RESOLVE_RETREATS` |
 | `BattleSide` | `ATTACKER`, `DEFENDER` |
-| `BattleOutcome` | `ATTACKER_WINS`, `DEFENDER_WINS_BY_SURVIVAL`, `MUTUAL_DESTRUCTION`, `BOTH_SURVIVE` |
+| `BattleOutcome` | `ATTACKER_WINS`, `DEFENDER_WINS_BY_SURVIVAL`, `MUTUAL_DESTRUCTION`, `BOTH_SURVIVE`, `ATTACKER_WINS_BY_DEFENDER_ASSIST` |
 | `RegroupingStep` | `DESTROY_BASES_AND_TRANSPORTS`, `LOSE_RESOURCE_CARDS`, `GAIN_RESOURCE_CARDS`, `RETRIEVE_WORKERS`, `GAIN_CONQUEST_POINTS`, `CHECK_NORMAL_VICTORY`, `CHECK_SPECIAL_VICTORY`, `PLAY_EVENT_CARDS`, `DISCARD_COMBAT_CARDS`, `PASS_FIRST_PLAYER_TOKEN` |
 | `SetupStep` | `DETERMINE_FIRST_PLAYER`, `CHOOSE_FACTIONS`, `ASSEMBLE_EVENT_DECK`, `DRAW_PLANETS`, `PLACE_PLANETS_ROUND_1`, `PLACE_PLANETS_ROUND_2`, `PLACE_Z_AXIS_ROUTES`, `PLACE_STARTING_FORCES`, `SPLIT_DECKS`, `DRAW_STARTING_HANDS` |
 | `VictoryKind` | `NORMAL`, `END_GAME`, `ELIMINATION` (no `SPECIAL` yet) |
@@ -797,14 +884,33 @@ public record UnitDef(
 
 `sealed interface CardDef` — `CardId id(); String printedName(); String cardText();`:
 - `sealed interface CardDef.CombatCard` adds `UnitIconSet matchingUnits()`:
-  - `record Standard(CardId id, String printedName, int majorAttack, int majorHealth, int minorAttack, int minorHealth, UnitIconSet matchingUnits, String cardText)`
-  - `record Reinforcement(CardId id, String printedName, UnitIconSet matchingUnits, boolean matchesSupportUnits, String cardText)` — no base values (blank columns are structurally unrepresentable).
+  - `record Standard(CardId id, String printedName, int majorAttack, int majorHealth, int minorAttack, int minorHealth, UnitIconSet matchingUnits, String cardText, PVector<Ability> abilities)`
+  - `record Reinforcement(CardId id, String printedName, UnitIconSet matchingUnits, boolean matchesSupportUnits, String cardText, PVector<Ability> abilities)` — no base values (blank columns are structurally unrepresentable).
 - `record CardDef.TechnologyCard(CardId id, String printedName, String techName, Cost cost, TechnologyOutcome outcome, String cardText)`
 
+`abilities` (M9.2) is the card's typed printed ability list — `BTL-BG-160` term (2)/(3) for a
+Standard/Reinforcement card respectively — empty for any card whose printed text carries no
+combat-relevant effect. See "Combat abilities (M9)" below.
+
 `sealed interface TechnologyOutcome`:
-- `record JoinsCombatDeckAsStandard(int majorAttack, int majorHealth, int minorAttack, int minorHealth, UnitIconSet matchingUnits)`
-- `record JoinsCombatDeckAsReinforcement(UnitIconSet matchingUnits, boolean matchesSupportUnits)`
-- `record PermanentPlayAreaEffect()`
+- `record JoinsCombatDeckAsStandard(int majorAttack, int majorHealth, int minorAttack, int minorHealth, UnitIconSet matchingUnits, PVector<Ability> abilities)`
+- `record JoinsCombatDeckAsReinforcement(UnitIconSet matchingUnits, boolean matchesSupportUnits, PVector<Ability> abilities)`
+- `record PermanentPlayAreaEffect(PVector<Ability> abilities)` — a play-area technology's own abilities apply for as long as it's owned (every relevant battle/Mobilize order), not just one skirmish (M9.5).
+
+**Combat abilities (M9).** `sealed interface engine.catalog.Ability extends Serializable` — the
+typed vocabulary every `abilities` list above draws from, dispatched by `engine.effect.HookRegistry`
+to the hook point (`engine.effect.HookPoint`) it fires at: `Gain` (attack/health bonus, gated by
+`GainCondition`), `Cancel`, `Scourge`, `SpawnBroodling`, `GrantsCloaking`/`GrantsDetector` (and their
+conditional variants `GrantsCloakingIfSupportingUnitPresent`/`GrantsDetectorIfUnitPresent`),
+`StripsOpposingCapability`/`StripsGroundCapabilityExcept`, `NullifiesOpposingSupport`,
+`SetsBothAttackToZero`, `ReturnsToTechnologyDeck`, `GrantsBattleWideDetectorForCost`/
+`GrantsBattleWideDetectorForCardReturn`, `DestroyForCombatCards`, `GrantsAssist`, `Splash`,
+`NukeExtraCasualties`, `RecallsOneUnit`. `sealed interface GainCondition` (AND-combined, used by
+both `Gain` and `Splash`): `OwnFrontLineIs`, `OpposingFrontLineType`, `OwnSupportingUnitPresent`,
+`OwnBaseInBattleArea`, `OwnSupportingUnitIs`, `IsAttacker`. `enum SplashRestriction`:
+`GROUND`/`FLYING`/`GROUND_OR_FLYING`. These are catalog-internal combat logic, not client-facing
+commands, but they are part of the exported `Catalog` JSON (`CardDef`/`TechnologyOutcome`'s own
+`abilities` fields) — see [§9.4](#94-json-export--catalogexporter).
 
 `sealed interface UnitIconSet` (`boolean matches(UnitDefId)`):
 - `record Specific(Set<UnitDefId> units)` — matches iff in the set.
@@ -850,7 +956,9 @@ TASSADAR (P) 8 · ALDARIS (P) 7 — every faction 1 transport; hand limit 6 (8 f
 ### 9.4 JSON export — `CatalogExporter`
 
 `public static String toJson(Catalog)` renders the catalog as pretty JSON; `CATALOG_SCHEMA_VERSION`
-is currently **16** (bumped whenever the shape changes; enforced by a golden-file test). The exporter
+is currently **21** (bumped whenever the shape changes — M9's new `Ability`/`GainCondition`/
+`SplashRestriction` variants and the `abilities` fields they back account for the jump from 16;
+enforced by a golden-file test). The exporter
 is fully reflection-driven (walks `getRecordComponents()`), so the catalog can grow without a
 hand-written serializer. Serialization rules:
 
@@ -864,16 +972,16 @@ hand-written serializer. Serialization rules:
 - **Map** → array of entry objects; the key merges in as `"id"`, or `{"id":…,"value":…}` for scalar
   values. Entries are sorted deterministically by stringified id.
 
-Top-level shape: `{"schemaVersion":16, <one key per Catalog component in declaration order>}`.
+Top-level shape: `{"schemaVersion":21, <one key per Catalog component in declaration order>}`.
 Example fragment:
 
 ```json
 {
-  "schemaVersion": 16,
+  "schemaVersion": 21,
   "cards": [
     { "kind": "Standard", "id": 1, "printedName": "Assault",
       "majorAttack": 1, "majorHealth": 1, "minorAttack": 1, "minorHealth": 1,
-      "matchingUnits": { "kind": "Any" }, "cardText": "" }
+      "matchingUnits": { "kind": "Any" }, "cardText": "", "abilities": [] }
   ],
   "combatCardHandLimit": [ { "id": "PROTOSS", "value": 6 }, { "id": "TERRAN", "value": 8 }, { "id": "ZERG", "value": 6 } ],
   "ordersPerRound": 4,
