@@ -218,6 +218,33 @@ public sealed interface Frame extends Serializable {
     }
 
     /**
+     * A Research order's cursor (M10.2, {@code RCH-BG-020}'s remaining two sub-steps), pushed
+     * above the {@code Frame.ExecutionFrame} it belongs to by {@code Event.ResearchStarted} (
+     * {@code Command.ExecuteOrder} commits unconditionally, mirroring {@code Frame.MobilizeFrame}
+     * — {@code RCH-BG-010}'s only precondition already gated placement, not execution, docs/plans/m10-research-modules-buildings-plan.md's
+     * Decision 7) and popped by {@code Event.OrderReturned}, mirroring {@code Frame.BuildFrame}'s
+     * own push/pop lifecycle. No {@code player} field, the same reasoning {@code BuildFrame}/
+     * {@code MobilizeFrame} give: this frame's entire lifetime is bounded within one player's turn.
+     *
+     * <p>{@code step} names which of Step 2 (Combat-card draw, {@code RCH-BG-040}) or Step 3
+     * (technology purchase, {@code RCH-BG-050}) is currently open — Step 1's mandatory Event-card
+     * draw never gets a cursor value of its own, having already happened by the time this frame
+     * exists. Unlike {@code BuildStep}, neither sub-step allows repeated action: each is a single,
+     * all-or-nothing move ("may draw three Combat cards"/"may purchase one technology"), so
+     * resolving either one — by acting or by {@code Command.PassResearchStep} declining — advances
+     * {@code step} (or, at {@code ResearchStep.TECHNOLOGY}, closes the order outright) in the same
+     * {@code decide} call; no further per-order tally field is needed the way {@code
+     * BuildFrame.unitsBuilt}/{@code buildingPurchased} track repeatable/once-only Build actions.
+     */
+    record ResearchFrame(OrderId order, PlanetId planet, ResearchStep step) implements Frame {
+
+        /** {@code step} starts at {@link ResearchStep#COMBAT_CARDS} — the shape {@code Event.ResearchStarted} always pushes. */
+        public ResearchFrame(OrderId order, PlanetId planet) {
+            this(order, planet, ResearchStep.COMBAT_CARDS);
+        }
+    }
+
+    /**
      * {@code BTL-BG-010}'s nine-step battle cursor (M8.2, docs/plans/m8-combat-core-plan.md's
      * Decision 3/6): pushed above the open {@code Frame.MobilizeFrame} by {@code
      * Event.OrderTokenPlacedInBattle} the instant {@code Command.PassMobilizeStep} finds {@code

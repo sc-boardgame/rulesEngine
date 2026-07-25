@@ -321,7 +321,8 @@ class RuleCoverageReportTest {
      * + M5.5 + M5.6 + M5.7 + M6.3 + M6.4 + M6.5 + M6.6 + M6.7 + M6.8 + M6.9 + M7.1 + M7.2 + M7.3 +
      * the post-M7 Liftoff standalone fix + M8.1's catalog-only rules + M8.2 + M8.3 + M8.4 + M8.5 +
      * M8.6 + M8.7 + M9.1 + M9.2 + M9.3 + M9.4 + M9.5 + M9.6 + M9.7 + M9.8 + M10.1 (buildings:
-     * level progression + tech-required units) implement and test.
+     * level progression + tech-required units) + M10.2 (Research: the order, start to finish)
+     * implement and test.
      */
     private static final Set<String> IMPLEMENTED_RULES = Set.of(
             "CORE-BG-030", "CORE-BG-050", "CORE-BG-070", "CORE-BG-080",
@@ -371,10 +372,11 @@ class RuleCoverageReportTest {
             "BTL-BG-030", "KEY-BG-120", "KEY-BG-130",
             "KEY-BG-080", "KEY-BG-090", "KEY-BG-100",
             "KEY-BG-140", "KEY-BG-150", "KEY-BG-160", "KEY-BG-170", "KEY-BG-180",
-            "KEY-BG-190", "KEY-BG-200", "KEY-BG-210", "KEY-BG-220", "BTL-BG-240");
+            "KEY-BG-190", "KEY-BG-200", "KEY-BG-210", "KEY-BG-220", "BTL-BG-240",
+            "RCH-BG-010", "RCH-BG-020", "RCH-BG-030", "RCH-BG-040", "RCH-BG-050", "RCH-BG-060", "RCH-BG-070");
 
     @Test
-    void m3ThroughM101AreImplementedAndTestedAndNothingElseIsYet() {
+    void m3ThroughM102AreImplementedAndTestedAndNothingElseIsYet() {
         RuleCoverageReport.Coverage coverage = RuleCoverageReport.compute();
 
         assertEquals(349, coverage.total());

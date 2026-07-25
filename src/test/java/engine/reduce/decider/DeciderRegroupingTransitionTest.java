@@ -82,20 +82,23 @@ class DeciderRegroupingTransitionTest {
             new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS));
 
     /**
-     * {@code Command.ExecuteOrder}'s ordinary no-op close-out path (Research, no content until
-     * M10) emits {@code Event.RegroupingPhaseBegan} instead of {@code
-     * Event.ExecutionTurnAdvanced} once this order is the very last one left anywhere.
+     * {@code Command.ExecuteOrder}'s ordinary no-reachable-steps close-out path (a Build order on
+     * a planet where Kerrigan holds no base or unit at all, {@code RuleId.BLD_BG_070} — Research's
+     * own {@code ExecuteOrder} path became real at M10.2, so it no longer closes in one command;
+     * see {@code GameStateFixtures.twoPlayerExecutionPhaseWithOnlyOneBuildOrderLeftAndNoReachableSteps})
+     * emits {@code Event.RegroupingPhaseBegan} instead of {@code Event.ExecutionTurnAdvanced} once
+     * this order is the very last one left anywhere.
      */
     @Test
     void executingTheLastOrderOfTheExecutionPhaseEndsItAndBeginsRegrouping() {
-        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithOnlyOneOrderLeft();
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithOnlyOneBuildOrderLeftAndNoReachableSteps();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
-                new Command.ExecuteOrder(GameStateFixtures.KERRIGAN, KERRIGAN_RESEARCH));
+                new Command.ExecuteOrder(GameStateFixtures.KERRIGAN, KERRIGAN_BUILD));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         List<Event> expected = new ArrayList<>(List.of(
-                new Event.OrderReturned(KERRIGAN_RESEARCH, GameStateFixtures.PRIDEWATER),
+                new Event.OrderReturned(KERRIGAN_BUILD, GameStateFixtures.TARSONIS),
                 new Event.RegroupingPhaseBegan()));
         expected.addAll(REGROUPING_CASCADE);
         expected.add(new Event.EventCardsRevealedToOwner(

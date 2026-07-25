@@ -51,16 +51,18 @@ final class ExecutionApplier {
      * stack in {@code orderStacks} ({@code RuleId.EXEC_BG_030}/{@code RuleId.EXEC_BG_050}: the
      * token "returns to the play area", revealing the next order below) — always folded after the
      * matching {@link #applyOrderRevealed}, possibly with an {@link #applyEventCardDrawn} in
-     * between for the voluntary-forfeiture case. Also pops a {@code Frame.BuildFrame} or {@code
-     * Frame.MobilizeFrame} (M7.1) for this same order if one is open on top of the stack ({@code
-     * RuleId.BLD_BG_030}/{@code RuleId.MOB_BG_020}) — mechanically, by id match alone, regardless
-     * of which sub-step the frame had reached; a Build or Mobilize order can only ever return once
-     * its frame (if any was ever opened) has nothing reachable left.
+     * between for the voluntary-forfeiture case. Also pops a {@code Frame.BuildFrame}, {@code
+     * Frame.MobilizeFrame} (M7.1), or {@code Frame.ResearchFrame} (M10.2) for this same order if
+     * one is open on top of the stack ({@code RuleId.BLD_BG_030}/{@code RuleId.MOB_BG_020}/{@code
+     * RCH_BG_020}) — mechanically, by id match alone, regardless of which sub-step the frame had
+     * reached; a Build, Mobilize, or Research order can only ever return once its frame (if any was
+     * ever opened) has nothing reachable left.
      */
     static GameState applyOrderReturned(GameState state, Event.OrderReturned event) {
         GameState afterBuildFrame = popMatchingBuildFrame(state, event.order());
         GameState afterMobilizeFrame = popMatchingMobilizeFrame(afterBuildFrame, event.order());
-        return removeOrderToken(afterMobilizeFrame, event.order());
+        GameState afterResearchFrame = popMatchingResearchFrame(afterMobilizeFrame, event.order());
+        return removeOrderToken(afterResearchFrame, event.order());
     }
 
     /** Pops the top-of-stack {@code Frame.BuildFrame} if (and only if) it belongs to {@code order}. */
@@ -84,6 +86,23 @@ final class ExecutionApplier {
         PVector<Frame> stack = state.flow().stack();
         if (stack.isEmpty() || !(stack.get(0) instanceof Frame.MobilizeFrame mobilizeFrame)
                 || !mobilizeFrame.order().equals(order)) {
+            return state;
+        }
+        Flow flow = state.flow();
+        return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), stack.minus(0)));
+    }
+
+    /**
+     * Pops the top-of-stack {@code Frame.ResearchFrame} if (and only if) it belongs to {@code
+     * order} ({@code RuleId.RCH_BG_020}, M10.2) — the Research-order counterpart of {@link
+     * #popMatchingBuildFrame}/{@link #popMatchingMobilizeFrame}; mutually exclusive with both (an
+     * order has exactly one type), so chaining all three in {@link #applyOrderReturned} is safe
+     * regardless of order.
+     */
+    private static GameState popMatchingResearchFrame(GameState state, OrderId order) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.ResearchFrame researchFrame)
+                || !researchFrame.order().equals(order)) {
             return state;
         }
         Flow flow = state.flow();

@@ -25,8 +25,11 @@ final class PlanningDecider {
     }
 
     /**
-     * {@code PLAN-BG-020} turn order, then {@code PLAN-BG-040} placement legality, then
-     * {@code PLAN-BG-015}'s fixed per-type token supply. Refused outright, before any of that, if
+     * {@code PLAN-BG-020} turn order, then {@code PLAN-BG-040} placement legality, then (M10.2,
+     * for a Research order only) {@code RCH-BG-010}'s own stricter placement precondition — a
+     * friendly base, not just presence, on the target planet itself ({@code
+     * OrderPlacementQuery.hasFriendlyBase}, {@code Rejection.NoFriendlyBase}) — then {@code
+     * PLAN-BG-015}'s fixed per-type token supply. Refused outright, before any of that, if
      * a {@code Frame.PlanningFrame} isn't the flow stack's root frame ({@code RuleId.RND_BG_030}) —
      * either the Execution Phase has already started, or (until M6's real Setup lands) no round has
      * been opened at all; either way there's no {@code pending} schedule to place against. A
@@ -51,6 +54,11 @@ final class PlanningDecider {
         if (!OrderPlacementQuery.mayPlaceOrder(state, place.player(), place.planet())) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.NoFriendlyPresence(place.planet(), RuleId.PLAN_BG_040));
+        }
+        if (place.type() == OrderType.RESEARCH
+                && !OrderPlacementQuery.hasFriendlyBase(state, place.player(), place.planet())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NoFriendlyBase(place.planet(), RuleId.RCH_BG_010));
         }
         // Command has no way to request a special order yet — SPO-BG-*/SPO-BW-* placement and
         // the R&D-module gate land at M10/M12.

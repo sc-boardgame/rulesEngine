@@ -182,12 +182,17 @@ class DeciderTest {
         assertEquals(new Rejection.NoFriendlyPresence(marSara, RuleId.PLAN_BG_040), refused.rejection());
     }
 
+    /**
+     * {@code RuleId.PLAN_BG_040}: presence on an adjacent planet is enough — a BUILD order, not
+     * Research, since M10.2's own {@code RCH-BG-010} additionally requires a friendly base on the
+     * target planet itself, which Kerrigan does not have on TARSONIS (Raynor's home planet).
+     */
     @Test
     void aPlanetAdjacentToFriendlyPresenceIsLegal() {
         GameState state = GameStateFixtures.twoPlayerRoundStart(); // Kerrigan has presence on PRIDEWATER only
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
-                new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.RESEARCH, GameStateFixtures.TARSONIS));
+                new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.TARSONIS));
 
         assertInstanceOf(DecideOutcome.Decided.class, outcome);
     }
@@ -395,14 +400,17 @@ class DeciderTest {
     }
 
     /**
-     * {@code RuleId.EXEC_BG_030}: executing a revealed Research order is still the ordinary no-op
-     * (M7.1 gives Mobilize its own real {@code Event.MobilizationStarted} branch instead — see
-     * {@code MobilizeDeciderTest}). This is also the Execution Phase's only remaining order
-     * anywhere, so ({@code RuleId.RND_BG_020}, M5.2) its return ends the phase: {@code
-     * Event.RegroupingPhaseBegan}, not {@code Event.ExecutionTurnAdvanced}.
+     * {@code RuleId.RCH_BG_010}/{@code RCH_BG_020} (M10.2): executing a revealed Research order
+     * commits unconditionally, exactly like Mobilize (see {@code MobilizeDeciderTest}) —
+     * {@code RCH-BG-010}'s only precondition (a friendly base) already gated placement, not
+     * execution — pushing {@code Frame.ResearchFrame} and folding in {@code RCH-BG-030}'s
+     * mandatory Event-card draw in the same {@code Decided} list. The order stays open (not
+     * returned), so the Execution Phase does not end here even though this is the only order left
+     * anywhere — closing it out is {@code Command.PassResearchStep}'s own job, exercised by {@code
+     * ResearchDeciderTest}.
      */
     @Test
-    void executingARevealedResearchOrderStillReturnsItImmediately() {
+    void executingARevealedResearchOrderOpensTheResearchFrameAndDrawsTheMandatoryEventCard() {
         OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.RESEARCH, false, 0);
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
@@ -412,17 +420,18 @@ class DeciderTest {
                 .player(emptyPlayer(GameStateFixtures.RAYNOR))
                 .stack(new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(id)))
                 .order(id, GameStateFixtures.PRIDEWATER)
+                .eventDeck(new EventCardId(10))
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
                 new Command.ExecuteOrder(GameStateFixtures.KERRIGAN, id));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
-        List<Event> expected = new ArrayList<>(List.of(
-                new Event.OrderReturned(id, GameStateFixtures.PRIDEWATER),
-                new Event.RegroupingPhaseBegan()));
-        expected.addAll(EMPTY_REGROUPING_CASCADE);
-        assertEquals(expected, decided.events());
+        assertEquals(
+                List.of(
+                        new Event.ResearchStarted(id, GameStateFixtures.PRIDEWATER),
+                        new Event.EventCardDrawn(GameStateFixtures.KERRIGAN, new EventCardId(10))),
+                decided.events());
     }
 
     /**

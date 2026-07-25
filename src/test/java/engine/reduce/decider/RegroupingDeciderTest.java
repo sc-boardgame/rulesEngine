@@ -11,6 +11,7 @@ import engine.command.Command;
 import engine.event.Event;
 import engine.reduce.decider.Decider.DecideOutcome;
 import engine.state.BaseId;
+import engine.state.BuildStep;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
@@ -43,9 +44,14 @@ import org.pcollections.TreePVector;
  * lose/gain/retrieve cascade, folded inline the instant a command's own events end the Execution
  * Phase — see {@code RegroupingDecider.resolveSteps1Through7} and {@code
  * Decider.resolveRegroupingCascade}. Every fixture here closes out Kerrigan's one remaining order
- * (a Research order on PRIDEWATER (still a no-op — M7.1 gave Mobilize real content)) via {@code Command.ExecuteOrder}, then asserts the cascade tail that
- * follows {@code Event.OrderReturned}/{@code Event.RegroupingPhaseBegan} — the leading two events
- * {@code DeciderRegroupingTransitionTest} already covers. Every fixture's expected tail now also
+ * (a BUILD order on PRIDEWATER whose {@code Frame.BuildFrame} is already open at {@link
+ * BuildStep#BASE} — the fixed order's last step, so {@code Command.PassBuildStep} closes it
+ * unconditionally regardless of board state, immune to whatever base/unit presence the individual
+ * fixture below gives Kerrigan on PRIDEWATER — mirrors {@code
+ * GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansOnlyOrderInBuildFrameAtBaseStep}) via
+ * {@code Command.PassBuildStep}, then asserts the cascade tail that follows {@code
+ * Event.OrderReturned}/{@code Event.RegroupingPhaseBegan} — the leading two events {@code
+ * DeciderRegroupingTransitionTest} already covers. Every fixture's expected tail now also
  * carries M5.4's Steps 5–7 continuation (see {@code RegroupingDeciderStepsFiveThroughSevenTest}
  * for that milestone's own dedicated coverage): with the real 12-planet galaxy (M6.1/M6.10),
  * PRIDEWATER's area 0 is worth 0 conquest points and TARSONIS's area 0 is worth 1, so a fixture
@@ -59,7 +65,7 @@ class RegroupingDeciderTest {
     private static final PlanetId TARSONIS = GameStateFixtures.TARSONIS;
     private static final PlayerId KERRIGAN = GameStateFixtures.KERRIGAN;
     private static final PlayerId RAYNOR = GameStateFixtures.RAYNOR;
-    private static final OrderId KERRIGAN_RESEARCH = new OrderId(KERRIGAN, OrderType.RESEARCH, false, 0);
+    private static final OrderId KERRIGAN_BUILD = new OrderId(KERRIGAN, OrderType.BUILD, false, 0);
 
     private static GameState withBoard(Consumer<GameStateBuilder> board) {
         GameStateBuilder builder = new GameStateBuilder()
@@ -67,8 +73,10 @@ class RegroupingDeciderTest {
                 .turnOrder(KERRIGAN, RAYNOR)
                 .player(emptyPlayer(KERRIGAN))
                 .player(emptyPlayer(RAYNOR))
-                .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(KERRIGAN_RESEARCH)))
-                .order(KERRIGAN_RESEARCH, PRIDEWATER);
+                .stack(
+                        new Frame.BuildFrame(BuildStep.BASE, KERRIGAN_BUILD, PRIDEWATER, 0, false, false, false),
+                        new Frame.ExecutionFrame(KERRIGAN, Optional.of(KERRIGAN_BUILD)))
+                .order(KERRIGAN_BUILD, PRIDEWATER);
         board.accept(builder);
         return builder.build();
     }
@@ -86,7 +94,7 @@ class RegroupingDeciderTest {
     }
 
     private static List<Event> cascadeTail(GameState state, Catalog catalog) {
-        DecideOutcome outcome = Decider.decide(state, catalog, new Command.ExecuteOrder(KERRIGAN, KERRIGAN_RESEARCH));
+        DecideOutcome outcome = Decider.decide(state, catalog, new Command.PassBuildStep(KERRIGAN, KERRIGAN_BUILD));
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         // events[0]=OrderReturned, events[1]=RegroupingPhaseBegan — DeciderRegroupingTransitionTest's scope.
         return decided.events().subList(2, decided.events().size());

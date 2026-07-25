@@ -16,6 +16,7 @@ import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
+import engine.state.ResearchStep;
 import engine.state.ResourceCardId;
 import engine.state.RouteId;
 import engine.state.SetupStep;
@@ -799,5 +800,21 @@ public sealed interface Rejection {
      * {@code Frame.BattleFrame.triggeredSplash} is currently empty — nothing left to resolve.
      */
     record NoSplashCasualtyPending(RuleId rule) implements Rejection {
+    }
+
+    /** {@code RuleId.RCH_BG_010} (M10.2): {@code player} has no friendly base on {@code planet} — a Research order's own placement precondition. */
+    record NoFriendlyBase(PlanetId planet, RuleId rule) implements Rejection {
+    }
+
+    /** {@code RuleId.RCH_BG_020} (M10.2): no {@code Frame.ResearchFrame} for {@code order} is open. */
+    record NoResearchInProgress(OrderId order, RuleId rule) implements Rejection {
+    }
+
+    /** {@code RuleId.RCH_BG_020} (M10.2): {@code actual} is not the sub-step the command's own rule requires. */
+    record WrongResearchStep(ResearchStep actual, RuleId rule) implements Rejection {
+    }
+
+    /** {@code RuleId.RCH_BG_050} (M10.2): {@code player}'s own {@code Player.technologyDeck} holds no card named {@code techName}. */
+    record TechnologyNotInDeck(String techName, RuleId rule) implements Rejection {
     }
 }

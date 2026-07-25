@@ -39,6 +39,7 @@ import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.PendingBattleDecision;
 import engine.state.PlanetId;
+import engine.state.ResearchStep;
 import engine.state.ResourceCard;
 import engine.state.ResourceCardId;
 import engine.state.RouteEndpoint;
@@ -117,6 +118,9 @@ final class LegalCommandGenerator {
         legal.addAll(legalBuildUnit(state, player));
         legal.addAll(legalBuildBase(state, player));
         legal.addAll(legalPurchaseBuildingOrModule(state, player));
+        legal.addAll(legalPassResearchSteps(state, player));
+        legal.addAll(legalDrawResearchCombatCards(state, player));
+        legal.addAll(legalPurchaseTechnology(state, player));
         legal.addAll(legalMoveUnits(state, player));
         legal.addAll(legalTransportUnits(state, player));
         legal.addAll(legalLiftBases(state, player));
@@ -611,6 +615,79 @@ final class LegalCommandGenerator {
             }
             Command candidate = new Command.PurchaseBuildingOrModule(
                     player, frame.order(), new Command.PurchaseBuildingOrModule.Upgrade.Module(id), payment.get());
+            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                legal.add(candidate);
+            }
+        }
+        return legal;
+    }
+
+    /**
+     * {@code RuleId.RCH_BG_020} (M10.2): every one of {@code player}'s own orders is tried as
+     * {@code PassResearchStep}'s named order (same deterministic order as {@link
+     * #legalExecuteOrders}); {@code decide} accepts only the one whose {@code Frame.ResearchFrame}
+     * is currently open for {@code player}.
+     */
+    private List<Command> legalPassResearchSteps(GameState state, PlayerId player) {
+        List<OrderId> candidateIds = state.orders().keySet().stream()
+                .filter(id -> id.owner().equals(player))
+                .sorted(Comparator.comparing(OrderId::type)
+                        .thenComparing(OrderId::special)
+                        .thenComparingInt(OrderId::index))
+                .toList();
+
+        List<Command> legal = new ArrayList<>();
+        for (OrderId id : candidateIds) {
+            Command candidate = new Command.PassResearchStep(player, id);
+            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                legal.add(candidate);
+            }
+        }
+        return legal;
+    }
+
+    /**
+     * {@code RuleId.RCH_BG_040} (M10.2): at most one candidate, tried while the open {@code
+     * Frame.ResearchFrame} sits at {@link ResearchStep#COMBAT_CARDS}.
+     */
+    private List<Command> legalDrawResearchCombatCards(GameState state, PlayerId player) {
+        Optional<Frame.ResearchFrame> frameOpt = openResearchFrame(state, player, ResearchStep.COMBAT_CARDS);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Command candidate = new Command.DrawResearchCombatCards(player, frameOpt.get().order());
+        return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided ? List.of(candidate) : List.of();
+    }
+
+    /**
+     * {@code RuleId.RCH_BG_050} (M10.2): every distinct {@code techName} still present in {@code
+     * player}'s own {@code Player.technologyDeck} (deterministic name order) is tried, while the
+     * open {@code Frame.ResearchFrame} sits at {@link ResearchStep#TECHNOLOGY}, against one
+     * canonical payment for that technology's shared cost — the same canonical-payment convention
+     * {@code generate}'s own Javadoc documents for the five construction commands.
+     */
+    private List<Command> legalPurchaseTechnology(GameState state, PlayerId player) {
+        Optional<Frame.ResearchFrame> frameOpt = openResearchFrame(state, player, ResearchStep.TECHNOLOGY);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Frame.ResearchFrame frame = frameOpt.get();
+        Player p = state.players().get(player);
+        List<CardDef.TechnologyCard> owned = p.technologyDeck().stream()
+                .map(id -> (CardDef.TechnologyCard) catalog.cards().get(id))
+                .toList();
+        List<String> techNames = owned.stream().map(CardDef.TechnologyCard::techName).distinct().sorted().toList();
+
+        List<Command> legal = new ArrayList<>();
+        for (String techName : techNames) {
+            Cost cost = owned.stream()
+                    .filter(tech -> tech.techName().equals(techName))
+                    .findFirst().orElseThrow().cost();
+            Optional<Map<ResourceCardId, Integer>> payment = canonicalPayment(state, player, cost);
+            if (payment.isEmpty()) {
+                continue;
+            }
+            Command candidate = new Command.PurchaseTechnology(player, frame.order(), techName, payment.get());
             if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                 legal.add(candidate);
             }
@@ -1618,6 +1695,18 @@ final class LegalCommandGenerator {
         Command candidate = new Command.DiscardCombatCards(player, cards);
         return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided
                 ? List.of(candidate) : List.of();
+    }
+
+    /** The open {@code Frame.ResearchFrame} belonging to {@code player}, if any, currently at {@code step}. */
+    private Optional<Frame.ResearchFrame> openResearchFrame(GameState state, PlayerId player, ResearchStep step) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.ResearchFrame researchFrame)) {
+            return Optional.empty();
+        }
+        if (!researchFrame.order().owner().equals(player) || researchFrame.step() != step) {
+            return Optional.empty();
+        }
+        return Optional.of(researchFrame);
     }
 
     /** The open {@code Frame.BuildFrame} belonging to {@code player}, if any, currently at {@code step}. */

@@ -67,6 +67,28 @@ class GameStateSerializationTest {
         assertEquals(original, restored);
     }
 
+    /** {@code Frame.ResearchFrame} (M10.2): every new state shape gets this treatment. */
+    @Test
+    void researchFrameRoundTripsThroughSerialization() {
+        PlayerId player1 = new PlayerId("player1");
+        PlayerId player2 = new PlayerId("player2");
+        OrderId order = new OrderId(player1, OrderType.RESEARCH, false, 0);
+        GameState original = new GameStateBuilder()
+                .firstPlayer(player1)
+                .turnOrder(player1, player2)
+                .planet(new PlanetId("abaddon"), 2)
+                .stack(
+                        new Frame.ResearchFrame(order, new PlanetId("abaddon"), ResearchStep.TECHNOLOGY),
+                        new Frame.ExecutionFrame(player1, java.util.Optional.of(order)))
+                .order(order, new PlanetId("abaddon"))
+                .build();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+    }
+
     /** {@code Frame.BattleFrame} (M7.3): every new state shape gets this treatment. */
     @Test
     void twoPlayerExecutionPhaseWithABattleFrameOpenRoundTripsThroughSerialization() {

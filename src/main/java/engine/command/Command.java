@@ -267,6 +267,41 @@ public sealed interface Command {
     }
 
     /**
+     * {@code RuleId.RCH_BG_040} (M10.2): {@code player} draws three Combat cards into hand from his
+     * own Combat deck ({@code RuleId.RCH_BG_080}'s reshuffle-on-exhaustion applies verbatim, the
+     * same shared helper Battle's own Step 3 draw uses), while the open {@code
+     * Frame.ResearchFrame} for {@code order} sits at {@link engine.state.ResearchStep#COMBAT_CARDS}
+     * — a single, all-or-nothing action: the frame advances to {@link
+     * engine.state.ResearchStep#TECHNOLOGY} the moment this resolves, whether {@code player} draws
+     * or instead declines via {@link Command.PassResearchStep}.
+     */
+    record DrawResearchCombatCards(PlayerId player, OrderId order) implements Command {
+    }
+
+    /**
+     * {@code RuleId.RCH_BG_020} (M10.2): {@code player} declines whichever of the open {@code
+     * Frame.ResearchFrame}'s two remaining sub-steps it currently sits at — mirrors {@code
+     * Command.PassBuildStep}'s role exactly. Declining {@link engine.state.ResearchStep#COMBAT_CARDS}
+     * advances to {@link engine.state.ResearchStep#TECHNOLOGY}; declining {@code TECHNOLOGY} (the
+     * order's own last sub-step) closes the order, the same shape {@code PassBuildStep} takes at its
+     * own last reachable step.
+     */
+    record PassResearchStep(PlayerId player, OrderId order) implements Command {
+    }
+
+    /**
+     * {@code RuleId.RCH_BG_050}/{@code RCH_BG_060}/{@code RCH_BG_070} (M10.2): {@code player}
+     * purchases every Technology card named {@code techName} from his own {@code
+     * Player.technologyDeck}, paying {@code payment} once for all of them, while the open {@code
+     * Frame.ResearchFrame} for {@code order} sits at {@link engine.state.ResearchStep#TECHNOLOGY} —
+     * {@code RCH-BG-020}'s own last sub-step, so a successful purchase closes the order immediately,
+     * the same single-action shape {@link Command.DrawResearchCombatCards} takes at its own step.
+     */
+    record PurchaseTechnology(PlayerId player, OrderId order, String techName, Map<ResourceCardId, Integer> payment)
+            implements Command {
+    }
+
+    /**
      * {@code player} voluntarily destroys his own {@code unit} ({@code RuleId.UNIT_BG_070}) —
      * legal any time {@code player} is {@code Frame.ExecutionFrame.current}, independent of
      * whether a {@code Frame.BuildFrame} also happens to be open for him (e.g. to make room under

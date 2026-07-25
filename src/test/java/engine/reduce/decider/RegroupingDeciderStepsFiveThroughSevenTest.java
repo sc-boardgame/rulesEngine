@@ -9,6 +9,7 @@ import engine.command.Command;
 import engine.event.Event;
 import engine.reduce.decider.Decider.DecideOutcome;
 import engine.state.BaseId;
+import engine.state.BuildStep;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
@@ -35,8 +36,11 @@ import org.pcollections.TreePVector;
  * check, and Special Victory's documented no-op — the continuation of {@code
  * RegroupingDeciderTest}'s M5.3 coverage, proving {@code RegroupingDecider} actually calls into
  * {@code engine.query.WinQuery} (which {@code WinQueryTest} exercises directly). Every fixture
- * closes out Kerrigan's one remaining order (a Research order on PRIDEWATER (still a no-op — M7.1 gave Mobilize real content)) via {@code
- * Command.ExecuteOrder}, then asserts the cascade tail from {@code
+ * closes out Kerrigan's one remaining order (a BUILD order on PRIDEWATER whose {@code
+ * Frame.BuildFrame} is already open at {@link BuildStep#BASE} — the fixed order's last step, so
+ * {@code Command.PassBuildStep} closes it unconditionally regardless of board state, mirroring
+ * {@code RegroupingDeciderTest}'s own fix once Research got real content at M10.2) via {@code
+ * Command.PassBuildStep}, then asserts the cascade tail from {@code
  * RegroupingStep.GAIN_CONQUEST_POINTS} onward.
  */
 class RegroupingDeciderStepsFiveThroughSevenTest {
@@ -46,14 +50,16 @@ class RegroupingDeciderStepsFiveThroughSevenTest {
     private static final PlayerId KERRIGAN = GameStateFixtures.KERRIGAN;
     private static final PlayerId RAYNOR = GameStateFixtures.RAYNOR;
     private static final PlayerId ALDARIS = new PlayerId("aldaris");
-    private static final OrderId KERRIGAN_RESEARCH = new OrderId(KERRIGAN, OrderType.RESEARCH, false, 0);
+    private static final OrderId KERRIGAN_BUILD = new OrderId(KERRIGAN, OrderType.BUILD, false, 0);
 
     private static GameState withBoard(List<PlayerId> turnOrder, List<Player> players, Consumer<GameStateBuilder> board) {
         GameStateBuilder builder = new GameStateBuilder()
                 .firstPlayer(turnOrder.get(0))
                 .turnOrder(turnOrder.toArray(new PlayerId[0]))
-                .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(KERRIGAN_RESEARCH)))
-                .order(KERRIGAN_RESEARCH, PRIDEWATER);
+                .stack(
+                        new Frame.BuildFrame(BuildStep.BASE, KERRIGAN_BUILD, PRIDEWATER, 0, false, false, false),
+                        new Frame.ExecutionFrame(KERRIGAN, Optional.of(KERRIGAN_BUILD)))
+                .order(KERRIGAN_BUILD, PRIDEWATER);
         for (Player player : players) {
             builder.player(player);
         }
@@ -75,7 +81,7 @@ class RegroupingDeciderStepsFiveThroughSevenTest {
     }
 
     private static List<Event> stepsFiveOnward(GameState state, Catalog catalog) {
-        DecideOutcome outcome = Decider.decide(state, catalog, new Command.ExecuteOrder(KERRIGAN, KERRIGAN_RESEARCH));
+        DecideOutcome outcome = Decider.decide(state, catalog, new Command.PassBuildStep(KERRIGAN, KERRIGAN_BUILD));
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         List<Event> events = decided.events();
         int index = events.indexOf(new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS));

@@ -97,8 +97,14 @@ final class ExecutionDecider {
      * building: emits only {@code Event.BuildingStarted}, leaving the order revealed and in
      * progress rather than returning it immediately. A Mobilize order ({@code RuleId.MOB_BG_010}/
      * {@code MOB_BG_020}, M7.1) is the same shape but unconditional — Move Units is always
-     * reachable — so it always commits, emitting only {@code Event.MobilizationStarted}. Every
-     * other case — Research, or a Build order with neither a friendly base nor unit at all
+     * reachable — so it always commits, emitting only {@code Event.MobilizationStarted}. A
+     * Research order ({@code RuleId.RCH_BG_010}/{@code RCH_BG_020}, M10.2) is unconditional too —
+     * {@code RCH-BG-010}'s only precondition (a friendly base) already gated placement, not
+     * execution (docs/plans/m10-research-modules-buildings-plan.md's Decision 7) — emitting
+     * {@code Event.ResearchStarted} plus the mandatory {@code RuleId.RCH_BG_030} Event-card draw
+     * together, reusing {@code Event.EventCardDrawn} verbatim (the same context-free shape every
+     * other Event-card draw in the engine already uses). Every other case — a Build order with
+     * neither a friendly base nor unit at all
      * ({@code RuleId.BLD_BG_070}) — emits a bare {@code Event.OrderReturned}; {@code
      * Decider.closeOrderTail} supplies the turn-advance-or-phase-end tail once this returns.
      */
@@ -122,6 +128,11 @@ final class ExecutionDecider {
         } else if (id.type() == OrderType.MOBILIZE) {
             return new Decider.DecideOutcome.Decided(
                     List.of(new Event.MobilizationStarted(id, order.planet())));
+        } else if (id.type() == OrderType.RESEARCH) {
+            EventCardId card = state.eventDeck().get(0);
+            return new Decider.DecideOutcome.Decided(List.of(
+                    new Event.ResearchStarted(id, order.planet()),
+                    new Event.EventCardDrawn(id.owner(), card)));
         }
         return new Decider.DecideOutcome.Decided(List.of(new Event.OrderReturned(id, order.planet())));
     }

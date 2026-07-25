@@ -19,10 +19,12 @@ import engine.state.OrderType;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
 import engine.state.RegroupingStep;
+import engine.state.ResearchStep;
 import engine.state.ResourceCardId;
 import engine.state.RouteEndpoint;
 import engine.state.RouteId;
 import engine.state.SetupStep;
+import engine.state.TechnologyDestination;
 import engine.state.TransportId;
 import engine.state.TriggeredSplash;
 import engine.state.UnitId;
@@ -145,6 +147,38 @@ public sealed interface RedactedEvent {
 
     /** {@code BLD-BG-150}: purchasing a module is fully public. */
     record ModulePurchased(PlayerId owner, ModuleDefId module, Map<ResourceCardId, CardPayment> payments)
+            implements RedactedEvent {
+    }
+
+    /** {@code RCH-BG-010}/{@code RCH_BG-020} (M10.2): committing to a Research order is fully public, the same treatment {@code MobilizationStarted} gets. */
+    record ResearchStarted(PlayerId owner, PlanetId planet) implements RedactedEvent {
+    }
+
+    /** {@code RCH-BG-020} (M10.2): the sub-step cursor is always public, the same treatment {@code BuildStepAdvanced} gets. */
+    record ResearchStepAdvanced(PlayerId owner, ResearchStep step) implements RedactedEvent {
+    }
+
+    /**
+     * {@code RCH-BG-050}/{@code RCH_BG-060}/{@code RCH_BG-070} (M10.2): {@code RCH-BG-060}'s own
+     * "must be announced to the other players and its effects explained" makes {@code techName}/
+     * {@code cardsGained}/{@code destination}/{@code payments} fully public, for every viewer,
+     * unlike an ordinary hand draw — the one purchase event whose card identities are never hidden
+     * even from opponents. {@code technologyDeckSize}/{@code combatCardDrawPileSize} still redact
+     * to opaque counts (M6.8's post-M8.7 fix, {@code CombatCardsDrawn}'s own treatment) — the
+     * remaining, unpurchased Technology deck and the reshuffled Combat draw pile stay hidden;
+     * {@code discardPile}/{@code playAreaTechnologies} stay verbatim, both being face-up/physically
+     * visible ({@code BTL-BG-230}; an owned play-area technology sits open on the table).
+     */
+    record TechnologyPurchased(
+            PlayerId owner,
+            String techName,
+            PSet<CardId> cardsGained,
+            TechnologyDestination destination,
+            int technologyDeckSize,
+            int combatCardDrawPileSize,
+            PSet<CardId> discardPile,
+            PSet<CardId> playAreaTechnologies,
+            Map<ResourceCardId, CardPayment> payments)
             implements RedactedEvent {
     }
 

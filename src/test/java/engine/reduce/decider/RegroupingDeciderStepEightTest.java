@@ -80,21 +80,25 @@ class RegroupingDeciderStepEightTest {
      */
     @Test
     void revealsOnlyPlayersWithDrawnCardsInSeatingOrderAndSkipsEveryoneElse() {
-        OrderId kerriganResearch = new OrderId(KERRIGAN, OrderType.RESEARCH, false, 0);
+        // A BUILD order, not Research (M10.2 gave Research real ExecuteOrder content) — Kerrigan
+        // holds no base or unit anywhere in this fixture, so it has nothing reachable
+        // (RuleId.BLD_BG_070) and still closes in one Command.ExecuteOrder, the still-no-op shape
+        // this test needs to reach Step 8's own reveal cascade in a single decide call.
+        OrderId kerriganBuild = new OrderId(KERRIGAN, OrderType.BUILD, false, 0);
         EventCardId kerriganCard = new EventCardId(101);
         EventCardId tassadarCard = new EventCardId(104);
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN)
                 .turnOrder(KERRIGAN, RAYNOR, TASSADAR)
                 .player(player(KERRIGAN)).player(player(RAYNOR)).player(player(TASSADAR))
-                .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(kerriganResearch)))
-                .order(kerriganResearch, GameStateFixtures.PRIDEWATER)
+                .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(kerriganBuild)))
+                .order(kerriganBuild, GameStateFixtures.PRIDEWATER)
                 .eventCard(kerriganCard, new EventCardLocation.DrawnUnread(KERRIGAN))
                 .eventCard(tassadarCard, new EventCardLocation.DrawnUnread(TASSADAR))
                 .build();
 
         DecideOutcome outcome = Decider.decide(
-                state, CatalogFixtures.m1Stub(), new Command.ExecuteOrder(KERRIGAN, kerriganResearch));
+                state, CatalogFixtures.m1Stub(), new Command.ExecuteOrder(KERRIGAN, kerriganBuild));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         List<Event> events = decided.events();

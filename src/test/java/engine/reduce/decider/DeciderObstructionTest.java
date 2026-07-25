@@ -29,9 +29,12 @@ class DeciderObstructionTest {
 
     /**
      * A single obstructed player's turn resolves automatically with no command from any client:
-     * Raynor's only remaining order stays buried once Kerrigan's executed order returns, so the
-     * cascade forces his draw and hands the turn on to Kerrigan (not obstructed) in the same
-     * {@code decide} call.
+     * Raynor's only remaining order stays buried once Kerrigan's order returns via {@code
+     * Command.TakeEventCardOption} (Kerrigan holds a base/unit on PRIDEWATER, so her RESEARCH
+     * order's own {@code Command.ExecuteOrder} path is real as of M10.2 and no longer closes in
+     * one command — voluntary forfeiture still does, order-type-agnostic, with its own forced
+     * draw), so the cascade forces Raynor's draw too and hands the turn on to Kerrigan (not
+     * obstructed) in the same {@code decide} call.
      */
     @Test
     void anObstructedPlayerIsAutomaticallyDrawnPastWithinTheSameDecideCall() {
@@ -39,14 +42,15 @@ class DeciderObstructionTest {
         OrderId kerriganResearch = new OrderId(GameStateFixtures.KERRIGAN, OrderType.RESEARCH, false, 0);
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
-                new Command.ExecuteOrder(GameStateFixtures.KERRIGAN, kerriganResearch));
+                new Command.TakeEventCardOption(GameStateFixtures.KERRIGAN, kerriganResearch));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(
+                        new Event.EventCardDrawn(GameStateFixtures.KERRIGAN, new EventCardId(10)),
                         new Event.OrderReturned(kerriganResearch, PRIDEWATER),
                         new Event.ExecutionTurnAdvanced(GameStateFixtures.RAYNOR),
-                        new Event.EventCardDrawn(GameStateFixtures.RAYNOR, new EventCardId(10)),
+                        new Event.EventCardDrawn(GameStateFixtures.RAYNOR, new EventCardId(11)),
                         new Event.ExecutionTurnAdvanced(GameStateFixtures.KERRIGAN)),
                 decided.events());
     }
@@ -60,15 +64,15 @@ class DeciderObstructionTest {
     @Test
     void aChainOfConsecutivelyObstructedPlayersAllResolveWithinOneDecideCall() {
         GameState state = GameStateFixtures.threePlayerExecutionPhaseWithConsecutiveObstruction();
-        OrderId kerriganResearch = new OrderId(GameStateFixtures.KERRIGAN, OrderType.RESEARCH, false, 0);
+        OrderId kerriganSecondBuild = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 1);
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
-                new Command.ExecuteOrder(GameStateFixtures.KERRIGAN, kerriganResearch));
+                new Command.ExecuteOrder(GameStateFixtures.KERRIGAN, kerriganSecondBuild));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(
-                        new Event.OrderReturned(kerriganResearch, PRIDEWATER),
+                        new Event.OrderReturned(kerriganSecondBuild, PRIDEWATER),
                         new Event.ExecutionTurnAdvanced(GameStateFixtures.RAYNOR),
                         new Event.EventCardDrawn(GameStateFixtures.RAYNOR, new EventCardId(10)),
                         new Event.ExecutionTurnAdvanced(GameStateFixtures.TASSADAR),
@@ -87,15 +91,15 @@ class DeciderObstructionTest {
     @Test
     void aFinishedPlayerIsBypassedWhileAnObstructedPlayerStillDrawsInTheSameCascade() {
         GameState state = GameStateFixtures.threePlayerExecutionPhaseMixedWithFinishedPlayer();
-        OrderId kerriganResearch = new OrderId(GameStateFixtures.KERRIGAN, OrderType.RESEARCH, false, 0);
+        OrderId kerriganSecondBuild = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 1);
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
-                new Command.ExecuteOrder(GameStateFixtures.KERRIGAN, kerriganResearch));
+                new Command.ExecuteOrder(GameStateFixtures.KERRIGAN, kerriganSecondBuild));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(
-                        new Event.OrderReturned(kerriganResearch, TARSONIS),
+                        new Event.OrderReturned(kerriganSecondBuild, TARSONIS),
                         new Event.ExecutionTurnAdvanced(GameStateFixtures.TASSADAR),
                         new Event.EventCardDrawn(GameStateFixtures.TASSADAR, new EventCardId(10)),
                         new Event.ExecutionTurnAdvanced(GameStateFixtures.KERRIGAN)),

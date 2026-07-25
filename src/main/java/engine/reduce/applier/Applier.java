@@ -84,6 +84,9 @@ public final class Applier {
             case Event.BaseBuilt built -> BuildApplier.applyBaseBuilt(state, built);
             case Event.BuildingPurchased purchased -> BuildApplier.applyBuildingPurchased(state, purchased);
             case Event.ModulePurchased purchased -> BuildApplier.applyModulePurchased(state, purchased);
+            case Event.ResearchStarted started -> ResearchApplier.applyResearchStarted(state, started);
+            case Event.ResearchStepAdvanced advanced -> ResearchApplier.applyResearchStepAdvanced(state, advanced);
+            case Event.TechnologyPurchased purchased -> ResearchApplier.applyTechnologyPurchased(state, purchased);
             case Event.MobilizationStarted started -> MobilizeApplier.applyMobilizationStarted(state, started);
             case Event.UnitMoved moved -> MobilizeApplier.applyUnitMoved(state, moved);
             case Event.BaseMoved moved -> MobilizeApplier.applyBaseMoved(state, moved);
@@ -493,6 +496,28 @@ public final class Applier {
                 player.discardPile(),
                 technologyDeck,
                 playAreaTechnologies,
+                player.eliminated());
+    }
+
+    /**
+     * {@code RuleId.RCH_BG_060}/{@code RCH_BG_070} (M10.2): installs a purchased technology's
+     * {@code TechnologyDestination.COMBAT_DECK} routing — a new Technology deck (the purchased
+     * cards removed) alongside the freshly reshuffled Combat draw pile/discard pile pair.
+     */
+    static Player withTechnologyDeckCombatCardDrawPileAndDiscardPile(
+            Player player, PSet<CardId> technologyDeck, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile) {
+        return new Player(
+                player.id(),
+                player.faction(),
+                player.conquestPoints(),
+                player.workerPool(),
+                player.buildingLevels(),
+                player.moduleCounts(),
+                combatCardDrawPile,
+                player.hand(),
+                discardPile,
+                technologyDeck,
+                player.playAreaTechnologies(),
                 player.eliminated());
     }
 

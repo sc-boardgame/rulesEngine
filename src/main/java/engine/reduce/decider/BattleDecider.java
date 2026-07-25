@@ -2386,8 +2386,12 @@ final class BattleDecider {
         return frame.awaiting().orElseThrow() == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
     }
 
-    /** One player's Combat-card draw outcome: his post-draw hand, draw pile, discard pile, and the advanced {@link Rng}. */
-    private record DrawResult(PSet<CardId> hand, PVector<CardId> drawPile, PSet<CardId> discardPile, Rng rng) {
+    /**
+     * One player's Combat-card draw outcome: his post-draw hand, draw pile, discard pile, and the
+     * advanced {@link Rng}. Package-private (M10.2): {@code ResearchDecider} reuses {@link
+     * #drawCombatCards} verbatim for {@code RCH-BG-040}'s own Step 2 draw.
+     */
+    record DrawResult(PSet<CardId> hand, PVector<CardId> drawPile, PSet<CardId> discardPile, Rng rng) {
     }
 
     /**
@@ -2396,9 +2400,10 @@ final class BattleDecider {
      * already-shuffled pile (last shuffled at {@code SET-BG-100}, or by an earlier reshuffle), so
      * this never shuffles the draw pile itself — only {@code RCH-BG-080}'s reshuffle-on-exhaustion
      * consumes {@code rng}, the instant the pile runs out mid-draw; {@code rng} comes back
-     * unchanged whenever a reshuffle was never needed.
+     * unchanged whenever a reshuffle was never needed. Package-private (M10.2): {@code
+     * ResearchDecider.decideDrawResearchCombatCards} reuses this verbatim for {@code RCH-BG-040}.
      */
-    private static DrawResult drawCombatCards(Rng rng, Player player, int count) {
+    static DrawResult drawCombatCards(Rng rng, Player player, int count) {
         List<CardId> drawPile = new ArrayList<>(player.combatCardDrawPile());
         List<CardId> discardPile = new ArrayList<>(player.discardPile());
         List<CardId> hand = new ArrayList<>(player.hand());
@@ -2415,12 +2420,20 @@ final class BattleDecider {
         return new DrawResult(HashTreePSet.from(hand), TreePVector.from(drawPile), HashTreePSet.from(discardPile), current);
     }
 
-    /** A shuffled copy of {@code items} plus the {@link Rng} advanced past every draw the shuffle consumed. */
-    private record Shuffled<T>(List<T> items, Rng next) {
+    /**
+     * A shuffled copy of {@code items} plus the {@link Rng} advanced past every draw the shuffle
+     * consumed. Package-private (M10.2): {@code ResearchDecider} reuses {@link #shuffle} verbatim
+     * for {@code RCH-BG-070}'s own whole-Combat-deck reshuffle.
+     */
+    record Shuffled<T>(List<T> items, Rng next) {
     }
 
-    /** An in-place Fisher–Yates shuffle over a fresh copy of {@code items}, deterministic given {@code rng}. */
-    private static <T> Shuffled<T> shuffle(Rng rng, List<T> items) {
+    /**
+     * An in-place Fisher–Yates shuffle over a fresh copy of {@code items}, deterministic given
+     * {@code rng}. Package-private (M10.2): reused verbatim by {@code ResearchDecider} — see
+     * {@link Shuffled}'s own Javadoc.
+     */
+    static <T> Shuffled<T> shuffle(Rng rng, List<T> items) {
         List<T> mutable = new ArrayList<>(items);
         Rng current = rng;
         for (int i = mutable.size() - 1; i > 0; i--) {

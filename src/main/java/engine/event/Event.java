@@ -19,8 +19,10 @@ import engine.state.OrderId;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
 import engine.state.RegroupingStep;
+import engine.state.ResearchStep;
 import engine.state.ResourceCardId;
 import engine.state.Rng;
+import engine.state.TechnologyDestination;
 import engine.state.RouteEndpoint;
 import engine.state.RouteId;
 import engine.state.SetupStep;
@@ -276,6 +278,72 @@ public sealed interface Event {
      */
     record ModulePurchased(OrderId order, ModuleDefId module, Map<ResourceCardId, CardPayment> payments)
             implements Event {
+    }
+
+    /**
+     * {@code RuleId.RCH_BG_010}/{@code RCH_BG_020} (M10.2): {@code order}'s owner committed to
+     * executing a Research order via {@code Command.ExecuteOrder} — always reachable, unconditionally
+     * (unlike a Build order's own reachable-sub-step guard): {@code RCH-BG-010}'s only precondition
+     * (a friendly base on the active planet) already gated placement, not execution (docs/plans/m10-research-modules-buildings-plan.md's
+     * Decision 7). {@code Applier} pushes {@code Frame.ResearchFrame(order, planet)} — mirrors
+     * {@code Event.MobilizationStarted} exactly, minus a sub-step cursor's starting value (Step 1's
+     * mandatory draw is a separate {@link EventCardDrawn}, folded into the same {@code Decided} list
+     * by {@code ExecutionDecider.decideExecuteOrder} rather than carried on this event itself, since
+     * {@code EventCardDrawn} is already the shared, order-independent shape every other Event-card
+     * draw in the engine uses).
+     */
+    record ResearchStarted(OrderId order, PlanetId planet) implements Event {
+    }
+
+    /**
+     * {@code RuleId.RCH_BG_020}: the open {@code Frame.ResearchFrame} for {@code order} advances to
+     * {@code step} — mirrors {@code Event.BuildStepAdvanced} exactly, fired either by {@code
+     * Command.DrawResearchCombatCards} resolving Step 2 or by {@code Command.PassResearchStep}
+     * declining it; {@code decide} computes {@code step} (there being only one next step, unlike
+     * {@code BuildStep}'s own reachability search), {@code Applier} only ever installs it.
+     */
+    record ResearchStepAdvanced(OrderId order, ResearchStep step) implements Event {
+    }
+
+    /**
+     * {@code RuleId.RCH_BG_050}/{@code RCH_BG_060}/{@code RCH_BG_070} (M10.2): {@code player}
+     * purchased every Technology card named {@code techName} ({@code cardsGained}) from his own
+     * {@code Player.technologyDeck}, paying {@code payments} once for all of them, while the open
+     * {@code Frame.ResearchFrame} for {@code order} sat at {@link ResearchStep#TECHNOLOGY} —
+     * {@code decide} already classified {@code destination} from the purchased technology's own
+     * {@code engine.catalog.TechnologyOutcome} ({@code RCH-BG-060}: unless the technology instructs
+     * otherwise, gained cards join the Combat deck), so {@code Applier} only ever installs it, never
+     * re-deriving it. {@code technologyDeck} is the full post-purchase remainder either way.
+     * {@code combatCardDrawPile}/{@code discardPile} carry the {@code RCH-BG-070} reshuffle's own
+     * result (the whole Combat deck, including prior discards and the newly gained cards, freshly
+     * shuffled — {@code rng} the advanced generator that consumed) when {@code destination} is
+     * {@link TechnologyDestination#COMBAT_DECK}, or {@code player}'s existing piles/rng unchanged
+     * (a harmless pass-through, the same convention {@code Event.CombatCardsDrawn} already follows
+     * when no reshuffle was needed) when it is instead {@link TechnologyDestination#PLAY_AREA} —
+     * {@code playAreaTechnologies} is the full post-purchase set either way, gaining nothing on the
+     * {@code COMBAT_DECK} branch. {@code decide} already classified every card in {@code payment}
+     * via {@code engine.query.ResourcePaymentQuery#classify} (mirroring every M4.5 construction
+     * event), so {@code Applier} folds {@code payments} the same mechanical way {@code
+     * ResourcePaymentApplier} always does. This is the order's own last sub-step, so it is always
+     * immediately followed, in the same {@code Decided} list, by a bare {@link OrderReturned}.
+     */
+    record TechnologyPurchased(
+            OrderId order,
+            PlayerId player,
+            String techName,
+            PSet<CardId> cardsGained,
+            TechnologyDestination destination,
+            PSet<CardId> technologyDeck,
+            PVector<CardId> combatCardDrawPile,
+            PSet<CardId> discardPile,
+            PSet<CardId> playAreaTechnologies,
+            Map<ResourceCardId, CardPayment> payments,
+            Rng rng)
+            implements Event {
+        @Override
+        public Optional<Rng> rngAfter() {
+            return Optional.of(rng);
+        }
     }
 
     /**

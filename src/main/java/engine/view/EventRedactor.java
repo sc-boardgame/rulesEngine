@@ -106,7 +106,13 @@ import org.pcollections.HashTreePSet;
  * replace or supply a forced casualty are all open, physical facts, same as Step 7's other events.
  * M9.7's own {@code SplashTriggerCredited}/{@code ExtraCasualtiesScheduled}/{@code
  * SplashCasualtyResolved} are public too, the same reasoning — every one of them fires strictly
- * after {@code BTL-BG-150}'s own reveal.
+ * after {@code BTL-BG-150}'s own reveal. M10.2's own {@code ResearchStarted}/{@code
+ * ResearchStepAdvanced} are public too, the same treatment {@code MobilizationStarted}/{@code
+ * BuildStepAdvanced} already get. {@code TechnologyPurchased} is the one M10.2 exception:
+ * {@code RCH-BG-060}'s own "must be announced to the other players" makes the purchased cards'
+ * identities public for every viewer, unlike an ordinary hand draw — only the remaining Technology
+ * deck and reshuffled Combat draw pile still redact to opaque counts, the same {@code
+ * CombatCardsDrawn} treatment.
  */
 public final class EventRedactor {
 
@@ -144,6 +150,14 @@ public final class EventRedactor {
                     purchased.payments());
             case Event.ModulePurchased purchased -> new RedactedEvent.ModulePurchased(
                     purchased.order().owner(), purchased.module(), purchased.payments());
+            case Event.ResearchStarted started -> new RedactedEvent.ResearchStarted(
+                    started.order().owner(), started.planet());
+            case Event.ResearchStepAdvanced advanced -> new RedactedEvent.ResearchStepAdvanced(
+                    advanced.order().owner(), advanced.step());
+            case Event.TechnologyPurchased purchased -> new RedactedEvent.TechnologyPurchased(
+                    purchased.player(), purchased.techName(), purchased.cardsGained(), purchased.destination(),
+                    purchased.technologyDeck().size(), purchased.combatCardDrawPile().size(),
+                    purchased.discardPile(), purchased.playAreaTechnologies(), purchased.payments());
             case Event.UnitDestroyed destroyed -> new RedactedEvent.UnitDestroyed(
                     destroyed.player(), destroyed.unit());
             case Event.BaseDestroyed destroyed -> new RedactedEvent.BaseDestroyed(

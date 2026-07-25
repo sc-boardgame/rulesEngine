@@ -1385,13 +1385,17 @@ class EngineTest {
 
         record Placement(PlayerId player, OrderType type, PlanetId planet) {
         }
+        // RCH-BG-010 (M10.2): a Research order needs a friendly base on the target planet itself,
+        // not just presence-or-adjacency — so each player's own RESEARCH placement targets his own
+        // home planet (kerrigan: char_, raynor: tarsonis), unlike BUILD/MOBILIZE below, which only
+        // need PLAN-BG-040's presence-or-adjacency and so can still cross onto the other's planet.
         List<Placement> placements = List.of(
                 new Placement(kerrigan, OrderType.BUILD, char_),
                 new Placement(raynor, OrderType.MOBILIZE, tarsonis),
                 new Placement(kerrigan, OrderType.RESEARCH, char_),
-                new Placement(raynor, OrderType.BUILD, tarsonis),
+                new Placement(raynor, OrderType.BUILD, char_),
                 new Placement(kerrigan, OrderType.BUILD, tarsonis),
-                new Placement(raynor, OrderType.RESEARCH, char_),
+                new Placement(raynor, OrderType.RESEARCH, tarsonis),
                 new Placement(kerrigan, OrderType.MOBILIZE, char_),
                 new Placement(raynor, OrderType.MOBILIZE, tarsonis));
 
@@ -1416,7 +1420,7 @@ class EngineTest {
         assertEquals(4, ownersOf(state, char_).size());
         assertEquals(4, ownersOf(state, tarsonis).size());
         assertEquals(List.of(kerrigan, kerrigan, raynor, kerrigan), ownersOf(state, char_));
-        assertEquals(List.of(raynor, raynor, kerrigan, raynor), ownersOf(state, tarsonis));
+        assertEquals(List.of(raynor, kerrigan, raynor, raynor), ownersOf(state, tarsonis));
     }
 
     /**
@@ -1489,11 +1493,16 @@ class EngineTest {
      * commands alone and opens the next round's Planning Phase, first player rotated ({@code
      * RuleId.REGR_BG_190}) and Kerrigan's seeded seven-card hand (one over Zerg's six-card limit)
      * brought back within it via {@code Command.DiscardCombatCards} ({@code RuleId.REGR_BG_180}).
-     * Every order is Mobilize/Research (never Build), so every execution either returns
-     * immediately (Research, still a no-op) or, for Mobilize (real content since M7.1), commits
-     * to {@code Frame.MobilizeFrame} and is closed straight back out via an immediate {@code
-     * Command.PassMobilizeStep} with nothing moved (itself a legal {@code MOB-BG-010} no-op) —
-     * this test's whole point is the round *loop*, not construction/movement content.
+     * Every order is Mobilize/Build (never Research — M10.2 gave Research a mandatory per-order
+     * Event-card draw, RCH-BG-030, which would give every order-holder a drawn card and break this
+     * test's own single-drawn-card Step 8/9 premise; ResearchDeciderTest and
+     * RegroupingDeciderStepEightTest cover that content directly), so every execution commits to
+     * either {@code Frame.MobilizeFrame} (real content since M7.1) or {@code Frame.BuildFrame}
+     * (each player has only a unit, no base, so {@code BuildStep.UPGRADES}/{@code BASE} are both
+     * reachable but {@code UNITS} is not, RuleId.BLD_BG_040/050/060) and is closed straight back
+     * out via immediate {@code Command.PassMobilizeStep}/{@code PassBuildStep} calls with nothing
+     * moved or purchased (each itself a legal no-op) — this test's whole point is the round
+     * *loop*, not construction/movement content.
      */
     @Test
     void aFullRoundClosesOutAndOpensTheNextRoundsPlanningPhase() {
@@ -1531,8 +1540,8 @@ class EngineTest {
                 .eventDeck(CatalogFixtures.EVENT_CARD_NORMAL)
                 .build();
 
-        // Planning: 8 placements in schedule order (Kerrigan, Raynor, ...), 2 Mobilize + 2 Research each.
-        for (OrderType type : List.of(OrderType.MOBILIZE, OrderType.RESEARCH, OrderType.MOBILIZE, OrderType.RESEARCH)) {
+        // Planning: 8 placements in schedule order (Kerrigan, Raynor, ...), 2 Mobilize + 2 Build each.
+        for (OrderType type : List.of(OrderType.MOBILIZE, OrderType.BUILD, OrderType.MOBILIZE, OrderType.BUILD)) {
             state = reduced(engine.reduce(state, new Command.PlaceOrder(kerrigan, type, char_)));
             state = reduced(engine.reduce(state, new Command.PlaceOrder(raynor, type, tarsonis)));
         }
@@ -1541,14 +1550,14 @@ class EngineTest {
         // Execution: 4 turns each, alternating Kerrigan/Raynor, top-of-stack first (LIFO placement
         // order reversed) — Kerrigan's first turn takes the Event-card option instead of executing.
         List<OrderId> kerriganExecOrder = List.of(
-                new OrderId(kerrigan, OrderType.RESEARCH, false, 1),
+                new OrderId(kerrigan, OrderType.BUILD, false, 1),
                 new OrderId(kerrigan, OrderType.MOBILIZE, false, 1),
-                new OrderId(kerrigan, OrderType.RESEARCH, false, 0),
+                new OrderId(kerrigan, OrderType.BUILD, false, 0),
                 new OrderId(kerrigan, OrderType.MOBILIZE, false, 0));
         List<OrderId> raynorExecOrder = List.of(
-                new OrderId(raynor, OrderType.RESEARCH, false, 1),
+                new OrderId(raynor, OrderType.BUILD, false, 1),
                 new OrderId(raynor, OrderType.MOBILIZE, false, 1),
-                new OrderId(raynor, OrderType.RESEARCH, false, 0),
+                new OrderId(raynor, OrderType.BUILD, false, 0),
                 new OrderId(raynor, OrderType.MOBILIZE, false, 0));
         for (int turn = 0; turn < 4; turn++) {
             OrderId ko = kerriganExecOrder.get(turn);
@@ -1558,6 +1567,11 @@ class EngineTest {
                     : new Command.ExecuteOrder(kerrigan, ko)));
             if (turn != 0 && ko.type() == OrderType.MOBILIZE) {
                 state = reduced(engine.reduce(state, new Command.PassMobilizeStep(kerrigan, ko)));
+            } else if (turn != 0 && ko.type() == OrderType.BUILD) {
+                // UPGRADES then BASE are both reachable (a unit, no base); PassBuildStep walks
+                // through each in turn, purchasing/founding nothing.
+                state = reduced(engine.reduce(state, new Command.PassBuildStep(kerrigan, ko)));
+                state = reduced(engine.reduce(state, new Command.PassBuildStep(kerrigan, ko)));
             }
 
             OrderId ro = raynorExecOrder.get(turn);
@@ -1565,6 +1579,9 @@ class EngineTest {
             state = reduced(engine.reduce(state, new Command.ExecuteOrder(raynor, ro)));
             if (ro.type() == OrderType.MOBILIZE) {
                 state = reduced(engine.reduce(state, new Command.PassMobilizeStep(raynor, ro)));
+            } else if (ro.type() == OrderType.BUILD) {
+                state = reduced(engine.reduce(state, new Command.PassBuildStep(raynor, ro)));
+                state = reduced(engine.reduce(state, new Command.PassBuildStep(raynor, ro)));
             }
         }
 
@@ -1774,10 +1791,10 @@ class EngineTest {
         PlayerId raynor = GameStateFixtures.RAYNOR;
         PlayerId tassadar = GameStateFixtures.TASSADAR;
         GameState state = GameStateFixtures.threePlayerExecutionPhaseWithConsecutiveObstruction();
-        OrderId kerriganResearch = new OrderId(kerrigan, OrderType.RESEARCH, false, 0);
+        OrderId kerriganSecondBuild = new OrderId(kerrigan, OrderType.BUILD, false, 1);
 
         ReduceResult.Reduced reduced = assertInstanceOf(ReduceResult.Reduced.class,
-                engine.reduce(state, new Command.ExecuteOrder(kerrigan, kerriganResearch)));
+                engine.reduce(state, new Command.ExecuteOrder(kerrigan, kerriganSecondBuild)));
 
         assertEquals(6, reduced.events().size(),
                 "OrderReturned + 2x(EventCardDrawn, ExecutionTurnAdvanced) + the command's own ExecutionTurnAdvanced");
@@ -1792,7 +1809,7 @@ class EngineTest {
                         .anyMatch(card -> card.location() instanceof EventCardLocation.DrawnUnread drawn
                                 && drawn.player().equals(tassadar)),
                 "Tassadar's forced draw was filed face-down");
-        assertFalse(next.orders().containsKey(kerriganResearch), "the one real execution actually returned its token");
+        assertFalse(next.orders().containsKey(kerriganSecondBuild), "the one real execution actually returned its token");
         assertEquals(3, next.orders().size(), "Raynor's and Tassadar's buried orders are untouched by the cascade");
     }
 
@@ -2105,28 +2122,36 @@ class EngineTest {
                         RoundQuery.fullPlacementSchedule(seatingOrder, CatalogFixtures.ORDERS_PER_ROUND)))
                 .build();
 
-        // Planning: 8 placements, 2 Mobilize + 2 Research each, Kerrigan on Pridewater (where her
-        // Ultralisk sits), Raynor on Tarsonis.
-        for (OrderType type : List.of(OrderType.MOBILIZE, OrderType.RESEARCH, OrderType.MOBILIZE, OrderType.RESEARCH)) {
+        // Planning: 8 placements, 2 Mobilize + 2 Build each, Kerrigan on Pridewater (where her
+        // Ultralisk sits), Raynor on Tarsonis. Build, not Research (M10.2 gave Research a mandatory
+        // per-order Event-card draw and RCH-BG-010 requires a friendly base neither player has
+        // here — only units): each Build order's UPGRADES/BASE steps are both reachable (a unit,
+        // no base, RuleId.BLD_BG_050/060) but purchase/found nothing, the same still-inert stand-in
+        // shape Research used to be.
+        for (OrderType type : List.of(OrderType.MOBILIZE, OrderType.BUILD, OrderType.MOBILIZE, OrderType.BUILD)) {
             state = reduced(engine.reduce(state, new Command.PlaceOrder(kerrigan, type, pridewater)));
             state = reduced(engine.reduce(state, new Command.PlaceOrder(raynor, type, tarsonis)));
         }
         assertInstanceOf(Frame.ExecutionFrame.class, state.flow().stack().get(0));
 
-        OrderId kerriganResearch1 = new OrderId(kerrigan, OrderType.RESEARCH, false, 1);
+        OrderId kerriganBuild1 = new OrderId(kerrigan, OrderType.BUILD, false, 1);
         OrderId kerriganMobilize1 = new OrderId(kerrigan, OrderType.MOBILIZE, false, 1);
-        OrderId kerriganResearch0 = new OrderId(kerrigan, OrderType.RESEARCH, false, 0);
+        OrderId kerriganBuild0 = new OrderId(kerrigan, OrderType.BUILD, false, 0);
         OrderId kerriganMobilize0 = new OrderId(kerrigan, OrderType.MOBILIZE, false, 0);
-        OrderId raynorResearch1 = new OrderId(raynor, OrderType.RESEARCH, false, 1);
+        OrderId raynorBuild1 = new OrderId(raynor, OrderType.BUILD, false, 1);
         OrderId raynorMobilize1 = new OrderId(raynor, OrderType.MOBILIZE, false, 1);
-        OrderId raynorResearch0 = new OrderId(raynor, OrderType.RESEARCH, false, 0);
+        OrderId raynorBuild0 = new OrderId(raynor, OrderType.BUILD, false, 0);
         OrderId raynorMobilize0 = new OrderId(raynor, OrderType.MOBILIZE, false, 0);
 
-        // Turn 0: both Research orders (still a no-op through M10).
-        state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, kerriganResearch1)));
-        state = reduced(engine.reduce(state, new Command.ExecuteOrder(kerrigan, kerriganResearch1)));
-        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, raynorResearch1)));
-        state = reduced(engine.reduce(state, new Command.ExecuteOrder(raynor, raynorResearch1)));
+        // Turn 0: both Build orders — UPGRADES then BASE, purchasing/founding nothing (still inert).
+        state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, kerriganBuild1)));
+        state = reduced(engine.reduce(state, new Command.ExecuteOrder(kerrigan, kerriganBuild1)));
+        state = reduced(engine.reduce(state, new Command.PassBuildStep(kerrigan, kerriganBuild1)));
+        state = reduced(engine.reduce(state, new Command.PassBuildStep(kerrigan, kerriganBuild1)));
+        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, raynorBuild1)));
+        state = reduced(engine.reduce(state, new Command.ExecuteOrder(raynor, raynorBuild1)));
+        state = reduced(engine.reduce(state, new Command.PassBuildStep(raynor, raynorBuild1)));
+        state = reduced(engine.reduce(state, new Command.PassBuildStep(raynor, raynorBuild1)));
 
         // Turn 1: Kerrigan's real battle — Move Units, then all nine BTL-BG-010 steps through a
         // mandatory retreat.
@@ -2176,11 +2201,15 @@ class EngineTest {
         state = reduced(engine.reduce(state, new Command.ExecuteOrder(raynor, raynorMobilize1)));
         state = reduced(engine.reduce(state, new Command.PassMobilizeStep(raynor, raynorMobilize1)));
 
-        // Turn 2: both Research orders again.
-        state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, kerriganResearch0)));
-        state = reduced(engine.reduce(state, new Command.ExecuteOrder(kerrigan, kerriganResearch0)));
-        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, raynorResearch0)));
-        state = reduced(engine.reduce(state, new Command.ExecuteOrder(raynor, raynorResearch0)));
+        // Turn 2: both Build orders again.
+        state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, kerriganBuild0)));
+        state = reduced(engine.reduce(state, new Command.ExecuteOrder(kerrigan, kerriganBuild0)));
+        state = reduced(engine.reduce(state, new Command.PassBuildStep(kerrigan, kerriganBuild0)));
+        state = reduced(engine.reduce(state, new Command.PassBuildStep(kerrigan, kerriganBuild0)));
+        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, raynorBuild0)));
+        state = reduced(engine.reduce(state, new Command.ExecuteOrder(raynor, raynorBuild0)));
+        state = reduced(engine.reduce(state, new Command.PassBuildStep(raynor, raynorBuild0)));
+        state = reduced(engine.reduce(state, new Command.PassBuildStep(raynor, raynorBuild0)));
 
         // Turn 3: both remaining Mobilize orders, trivial no-op passes.
         state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, kerriganMobilize0)));
@@ -2306,26 +2335,31 @@ class EngineTest {
                         RoundQuery.fullPlacementSchedule(seatingOrder, CatalogFixtures.ORDERS_PER_ROUND)))
                 .build();
 
-        // Planning: 8 placements, 2 Mobilize + 2 Research each (mirrors the M8.7 golden replay above).
-        for (OrderType type : List.of(OrderType.MOBILIZE, OrderType.RESEARCH, OrderType.MOBILIZE, OrderType.RESEARCH)) {
+        // Planning: 8 placements, 2 Mobilize + 2 Build each (mirrors the M8.7 golden replay above;
+        // Build, not Research — see that replay's own updated comment for why).
+        for (OrderType type : List.of(OrderType.MOBILIZE, OrderType.BUILD, OrderType.MOBILIZE, OrderType.BUILD)) {
             state = reduced(engine.reduce(state, new Command.PlaceOrder(kerrigan, type, pridewater)));
             state = reduced(engine.reduce(state, new Command.PlaceOrder(raynor, type, tarsonis)));
         }
         assertInstanceOf(Frame.ExecutionFrame.class, state.flow().stack().get(0));
 
-        OrderId kerriganResearch1 = new OrderId(kerrigan, OrderType.RESEARCH, false, 1);
+        OrderId kerriganBuild1 = new OrderId(kerrigan, OrderType.BUILD, false, 1);
         OrderId kerriganMobilize1 = new OrderId(kerrigan, OrderType.MOBILIZE, false, 1);
-        OrderId kerriganResearch0 = new OrderId(kerrigan, OrderType.RESEARCH, false, 0);
+        OrderId kerriganBuild0 = new OrderId(kerrigan, OrderType.BUILD, false, 0);
         OrderId kerriganMobilize0 = new OrderId(kerrigan, OrderType.MOBILIZE, false, 0);
-        OrderId raynorResearch1 = new OrderId(raynor, OrderType.RESEARCH, false, 1);
+        OrderId raynorBuild1 = new OrderId(raynor, OrderType.BUILD, false, 1);
         OrderId raynorMobilize1 = new OrderId(raynor, OrderType.MOBILIZE, false, 1);
-        OrderId raynorResearch0 = new OrderId(raynor, OrderType.RESEARCH, false, 0);
+        OrderId raynorBuild0 = new OrderId(raynor, OrderType.BUILD, false, 0);
         OrderId raynorMobilize0 = new OrderId(raynor, OrderType.MOBILIZE, false, 0);
 
-        state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, kerriganResearch1)));
-        state = reduced(engine.reduce(state, new Command.ExecuteOrder(kerrigan, kerriganResearch1)));
-        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, raynorResearch1)));
-        state = reduced(engine.reduce(state, new Command.ExecuteOrder(raynor, raynorResearch1)));
+        state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, kerriganBuild1)));
+        state = reduced(engine.reduce(state, new Command.ExecuteOrder(kerrigan, kerriganBuild1)));
+        state = reduced(engine.reduce(state, new Command.PassBuildStep(kerrigan, kerriganBuild1)));
+        state = reduced(engine.reduce(state, new Command.PassBuildStep(kerrigan, kerriganBuild1)));
+        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, raynorBuild1)));
+        state = reduced(engine.reduce(state, new Command.ExecuteOrder(raynor, raynorBuild1)));
+        state = reduced(engine.reduce(state, new Command.PassBuildStep(raynor, raynorBuild1)));
+        state = reduced(engine.reduce(state, new Command.PassBuildStep(raynor, raynorBuild1)));
 
         // Kerrigan's battle: Move Units brings all three attackers into Raynor's own area 1.
         state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, kerriganMobilize1)));
@@ -2410,11 +2444,15 @@ class EngineTest {
         state = reduced(engine.reduce(state, new Command.ExecuteOrder(raynor, raynorMobilize1)));
         state = reduced(engine.reduce(state, new Command.PassMobilizeStep(raynor, raynorMobilize1)));
 
-        // Both remaining Research orders, then both remaining Mobilize orders (trivial no-op passes).
-        state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, kerriganResearch0)));
-        state = reduced(engine.reduce(state, new Command.ExecuteOrder(kerrigan, kerriganResearch0)));
-        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, raynorResearch0)));
-        state = reduced(engine.reduce(state, new Command.ExecuteOrder(raynor, raynorResearch0)));
+        // Both remaining Build orders, then both remaining Mobilize orders (trivial no-op passes).
+        state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, kerriganBuild0)));
+        state = reduced(engine.reduce(state, new Command.ExecuteOrder(kerrigan, kerriganBuild0)));
+        state = reduced(engine.reduce(state, new Command.PassBuildStep(kerrigan, kerriganBuild0)));
+        state = reduced(engine.reduce(state, new Command.PassBuildStep(kerrigan, kerriganBuild0)));
+        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, raynorBuild0)));
+        state = reduced(engine.reduce(state, new Command.ExecuteOrder(raynor, raynorBuild0)));
+        state = reduced(engine.reduce(state, new Command.PassBuildStep(raynor, raynorBuild0)));
+        state = reduced(engine.reduce(state, new Command.PassBuildStep(raynor, raynorBuild0)));
         state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, kerriganMobilize0)));
         state = reduced(engine.reduce(state, new Command.ExecuteOrder(kerrigan, kerriganMobilize0)));
         state = reduced(engine.reduce(state, new Command.PassMobilizeStep(kerrigan, kerriganMobilize0)));

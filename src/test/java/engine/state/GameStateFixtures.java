@@ -168,14 +168,16 @@ public final class GameStateFixtures {
     /**
      * A two-player Execution-Phase snapshot (M4.7, {@code EXEC-BG-070}) built for a single
      * obstruction that resolves without cascading further: PRIDEWATER's order stack, bottom-to-top, is
-     * {@code [RAYNOR's order, KERRIGAN's BUILD order, KERRIGAN's RESEARCH order]} — Kerrigan's
-     * RESEARCH order (top, already revealed) is the one under test, a stand-in for "any order type
-     * whose execution is still a no-op" (M7.1 gave Mobilize real content, so this uses Research
-     * instead now). Executing it returns and pops
-     * only that top order, exposing Kerrigan's own BUILD order as PRIDEWATER's new top — leaving
-     * Raynor's order still buried, so Raynor reads as obstructed the instant the turn cursor
-     * reaches him, and the forced draw's turn-advance then lands back on Kerrigan (whose BUILD
-     * order is PRIDEWATER's top, not obstructed).
+     * {@code [RAYNOR's order, KERRIGAN's first BUILD order, KERRIGAN's RESEARCH order]} — Kerrigan
+     * has a base and unit on PRIDEWATER (via {@code baseTwoPlayerSetup}), so her own RESEARCH order
+     * (top, already revealed) can't close via a single {@code Command.ExecuteOrder} the way a
+     * no-content order type once could (M10.2 gave Research real content); the test returns it
+     * instead via {@code Command.TakeEventCardOption} (voluntary forfeiture — order-type-agnostic,
+     * still closes in one command with a single forced draw). Returning it pops only that top
+     * order, exposing Kerrigan's own BUILD order as PRIDEWATER's new top — leaving Raynor's order
+     * still buried, so Raynor reads as obstructed the instant the turn cursor reaches him, and the
+     * forced draw's turn-advance then lands back on Kerrigan (whose BUILD order is PRIDEWATER's
+     * top, not obstructed).
      */
     public static GameState twoPlayerExecutionPhaseWithSingleObstruction() {
         OrderId raynorOrder = new OrderId(RAYNOR, OrderType.BUILD, false, 0);
@@ -194,17 +196,21 @@ public final class GameStateFixtures {
      * A three-player Execution-Phase snapshot (M4.7) with Raynor and Tassadar both obstructed on
      * PRIDEWATER behind Kerrigan's two orders — {@code turnOrder} is {@code [KERRIGAN, RAYNOR,
      * TASSADAR]}, and PRIDEWATER's stack, bottom-to-top, is {@code [Raynor's order, Tassadar's order,
-     * Kerrigan's BUILD order, Kerrigan's RESEARCH order]}. Kerrigan's RESEARCH order (top, already
-     * revealed, a still-no-op stand-in — see {@link #twoPlayerExecutionPhaseWithSingleObstruction})
-     * is the one under test: executing it exposes Kerrigan's own BUILD order as the new
-     * top, so both Raynor and Tassadar stay buried — a chain of two consecutively-obstructed
-     * players resolving within one {@code Decider.decide} call before landing back on Kerrigan.
+     * Kerrigan's first BUILD order, Kerrigan's second BUILD order]}. Unlike {@link
+     * #twoPlayerExecutionPhaseWithSingleObstruction}, this fixture seats only {@code
+     * minimalPlayer}s with no base or unit anywhere, so Kerrigan's own top order (a second BUILD
+     * order, standing in for "any order type whose execution is still a no-op" the way Research
+     * itself used to before M10.2 — {@code BuildOrderQuery.firstReachableStep} finds nothing
+     * reachable, {@code RuleId.BLD_BG_070}) still closes via a single {@code Command.ExecuteOrder}.
+     * Executing it exposes Kerrigan's own first BUILD order as the new top, so both Raynor and
+     * Tassadar stay buried — a chain of two consecutively-obstructed players resolving within one
+     * {@code Decider.decide} call before landing back on Kerrigan.
      */
     public static GameState threePlayerExecutionPhaseWithConsecutiveObstruction() {
         OrderId raynorOrder = new OrderId(RAYNOR, OrderType.BUILD, false, 0);
         OrderId tassadarOrder = new OrderId(TASSADAR, OrderType.BUILD, false, 0);
         OrderId kerriganBuild = new OrderId(KERRIGAN, OrderType.BUILD, false, 0);
-        OrderId kerriganResearch = new OrderId(KERRIGAN, OrderType.RESEARCH, false, 0);
+        OrderId kerriganSecondBuild = new OrderId(KERRIGAN, OrderType.BUILD, false, 1);
         return new GameStateBuilder()
                 .round(1)
                 .firstPlayer(KERRIGAN)
@@ -214,11 +220,11 @@ public final class GameStateFixtures {
                 .player(minimalPlayer(RAYNOR))
                 .player(minimalPlayer(TASSADAR))
                 .planet(PRIDEWATER, 3)
-                .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(kerriganResearch)))
+                .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(kerriganSecondBuild)))
                 .order(raynorOrder, PRIDEWATER)
                 .order(tassadarOrder, PRIDEWATER)
                 .order(kerriganBuild, PRIDEWATER)
-                .order(kerriganResearch, PRIDEWATER)
+                .order(kerriganSecondBuild, PRIDEWATER)
                 .eventDeck(new EventCardId(10), new EventCardId(11), new EventCardId(12))
                 .build();
     }
@@ -227,18 +233,21 @@ public final class GameStateFixtures {
      * A three-player Execution-Phase snapshot (M4.7) mixing one obstructed player with one who has
      * already executed all four of his orders ({@code EXEC-BG-080}) — {@code turnOrder} is
      * {@code [KERRIGAN, RAYNOR, TASSADAR]}; Raynor has no orders left anywhere (finished); PRIDEWATER's
-     * stack, bottom-to-top, is {@code [Tassadar's order, Kerrigan's BUILD order]}; TARSONIS's stack
-     * is just {@code [Kerrigan's RESEARCH order]} (top, already revealed, a still-no-op stand-in —
-     * see {@link #twoPlayerExecutionPhaseWithSingleObstruction} — the one under test).
-     * Executing Kerrigan's RESEARCH order returns it and hands the turn to whoever's next: Raynor
-     * is skipped silently ({@code nextTurn}'s own zero-orders filter, not the obstruction cascade),
-     * landing on Tassadar, who reads as obstructed (his order stays buried under Kerrigan's BUILD
-     * order on PRIDEWATER) and is forced to draw before the turn finally lands back on Kerrigan.
+     * stack, bottom-to-top, is {@code [Tassadar's order, Kerrigan's first BUILD order]}; TARSONIS's
+     * stack is just {@code [Kerrigan's second BUILD order]} (top, already revealed; only {@code
+     * minimalPlayer}s are seated here, so Kerrigan holds no base or unit anywhere and this second
+     * order has nothing reachable, {@code RuleId.BLD_BG_070} — the same still-no-op stand-in
+     * Research itself used to be before M10.2, see {@link #twoPlayerExecutionPhaseWithSingleObstruction}
+     * — the one under test). Executing Kerrigan's second BUILD order returns it and hands the turn
+     * to whoever's next: Raynor is skipped silently ({@code nextTurn}'s own zero-orders filter, not
+     * the obstruction cascade), landing on Tassadar, who reads as obstructed (his order stays
+     * buried under Kerrigan's first BUILD order on PRIDEWATER) and is forced to draw before the
+     * turn finally lands back on Kerrigan.
      */
     public static GameState threePlayerExecutionPhaseMixedWithFinishedPlayer() {
         OrderId tassadarOrder = new OrderId(TASSADAR, OrderType.BUILD, false, 0);
         OrderId kerriganBuild = new OrderId(KERRIGAN, OrderType.BUILD, false, 0);
-        OrderId kerriganResearch = new OrderId(KERRIGAN, OrderType.RESEARCH, false, 0);
+        OrderId kerriganSecondBuild = new OrderId(KERRIGAN, OrderType.BUILD, false, 1);
         return new GameStateBuilder()
                 .round(1)
                 .firstPlayer(KERRIGAN)
@@ -249,10 +258,10 @@ public final class GameStateFixtures {
                 .player(minimalPlayer(TASSADAR))
                 .planet(PRIDEWATER, 3)
                 .planet(TARSONIS, 3)
-                .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(kerriganResearch)))
+                .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(kerriganSecondBuild)))
                 .order(tassadarOrder, PRIDEWATER)
                 .order(kerriganBuild, PRIDEWATER)
-                .order(kerriganResearch, TARSONIS)
+                .order(kerriganSecondBuild, TARSONIS)
                 .eventDeck(new EventCardId(10), new EventCardId(11))
                 .build();
     }
@@ -281,17 +290,37 @@ public final class GameStateFixtures {
     /**
      * A two-player Execution-Phase snapshot (M5.2, {@code RND-BG-020}) one order away from ending
      * the phase: Raynor has already executed all four of his orders (finished, {@code
-     * RuleId.EXEC_BG_080}); Kerrigan has exactly one order left — a revealed non-Build RESEARCH
-     * order on PRIDEWATER (still a no-op — M7.1 gave Mobilize real content, so this uses Research
-     * instead now) — so returning it (via {@code ExecuteOrder} or {@code TakeEventCardOption})
-     * leaves {@code state.orders()} empty, the precondition {@code Decider.isLastOrderOfExecutionPhase}
-     * checks.
+     * RuleId.EXEC_BG_080}); Kerrigan has exactly one order left — a revealed RESEARCH order on
+     * PRIDEWATER — so returning it via {@code Command.TakeEventCardOption} (the voluntary-
+     * forfeiture path, order-type-agnostic and unconditional regardless of content — M10.2 made
+     * Research's own {@code ExecuteOrder} path real, so it no longer closes in one command; see
+     * {@link #twoPlayerExecutionPhaseWithOnlyOneBuildOrderLeftAndNoReachableSteps} for that case)
+     * leaves {@code state.orders()} empty, the precondition {@code
+     * Decider.isLastOrderOfExecutionPhase} checks.
      */
     public static GameState twoPlayerExecutionPhaseWithOnlyOneOrderLeft() {
         OrderId kerriganResearch = new OrderId(KERRIGAN, OrderType.RESEARCH, false, 0);
         return baseTwoPlayerSetup()
                 .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(kerriganResearch)))
                 .order(kerriganResearch, PRIDEWATER)
+                .eventDeck(new EventCardId(10))
+                .build();
+    }
+
+    /**
+     * The same shape as {@link #twoPlayerExecutionPhaseWithOnlyOneOrderLeft()}, but Kerrigan's one
+     * remaining order is a BUILD order on TARSONIS — Raynor's home planet, per {@code
+     * baseTwoPlayerSetup}, where Kerrigan holds no base or unit at all — so {@code
+     * BuildOrderQuery.firstReachableStep} finds nothing reachable ({@code RuleId.BLD_BG_070}) and
+     * {@code Command.ExecuteOrder} falls straight through to a bare {@code Event.OrderReturned},
+     * exactly like every other order type's own "closes in one command via {@code ExecuteOrder}"
+     * case did before M7.1/M10.2 gave Mobilize/Research real content.
+     */
+    public static GameState twoPlayerExecutionPhaseWithOnlyOneBuildOrderLeftAndNoReachableSteps() {
+        OrderId kerriganBuild = new OrderId(KERRIGAN, OrderType.BUILD, false, 0);
+        return baseTwoPlayerSetup()
+                .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(kerriganBuild)))
+                .order(kerriganBuild, TARSONIS)
                 .eventDeck(new EventCardId(10))
                 .build();
     }
