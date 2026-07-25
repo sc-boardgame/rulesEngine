@@ -31,6 +31,12 @@ The design is already worked out in depth. Do not re-derive it — read the sour
 When a design question comes up, the answer is very likely already in one of these three. Cite
 the relevant section (e.g. "`docs/architecture.md §5`") rather than inventing a new approach.
 
+A fourth doc, **`docs/api-reference.md`**, is the field-by-field client/UI contract *derived*
+from these three plus the actual `Command`/`Event`/`Rejection`/`PlayerView`/`Catalog` shapes —
+it isn't source-of-truth design, so it's not required reading before writing code, but it must
+be kept current whenever code changes the contract it documents. See the "`docs/api-reference.md`
+is kept current..." convention below.
+
 ## Current status
 
 **Keep this section skimmable — one bullet per milestone, not per detail.** This list is read by
@@ -520,6 +526,17 @@ These are the standing rules from `docs/implementation-plan.md §2`:
   producer (e.g. `OrderPlaced`'s stack-append and schedule-advance) — that's designing for a
   hypothetical, not the real second use, the same over-engineering CLAUDE.md's top-level
   guidance already warns against.
+- **`docs/api-reference.md` is kept current in the same commit as the contract change.** It is
+  the field-by-field contract client/UI developers build against (`Engine` facade, every
+  `Command`/`Rejection`, every `Event` and its redacted wire form, `PlayerView`, `GameState`,
+  `Catalog`), and unlike `docs/rules.md`/`docs/architecture.md` it has no build-time check
+  keeping it honest — nothing fails if it drifts. Treat any change to one of those shapes as
+  incomplete until the reference reflects it: a new/changed `Command`, `Event`, `Rejection`,
+  `PlayerView`/`RedactedEvent` field, `GameState` shape, or `Catalog`/`CatalogExporter` schema
+  version gets its corresponding table/section updated right there, not deferred. The doc's own
+  "Scope / status" line, in the intro blockquote before §1, names the latest milestone
+  implemented — bump it whenever a milestone that changes the contract closes. See "Closing out
+  a milestone" below, where updating this doc is a standing step, not an afterthought.
 
 ## Package layout
 
@@ -638,8 +655,9 @@ subagents.
    load-bearing code and exercise both the success and failure paths of anything that gates (a
    test that should fail must actually fail).
 5. **Review.** Re-read your own diff as if reviewing someone else's PR: rule-ID coverage, purity,
-   BG/BW gating, dependency direction, the standing conventions above. Fix anything you find
-   rather than letting it ride.
+   BG/BW gating, dependency direction, the standing conventions above — including whether
+   `docs/api-reference.md` needs updating for any contract change this milestone made. Fix
+   anything you find rather than letting it ride.
 6. **Commit & report.** Commit directly to `main` in logically-scoped commits and end with a
    detailed report, per "Closing out a milestone" below.
 
@@ -722,9 +740,16 @@ finite: do not pour bulk implementation into your own context.
 - **Then update `CLAUDE.md`'s "Current status"** with a short bullet (3–6 lines) per the rule
   stated there, pointing at the plan doc for detail — write it condensed the first time, not as a
   full report to be shrunk down later.
+- **Update `docs/api-reference.md` for any contract change this milestone made** — new/changed
+  `Command`s, `Event`s, `Rejection`s, `PlayerView`/`RedactedEvent` fields, `GameState` shape, or
+  `Catalog`/`CatalogExporter` schema version, plus the doc's own "Scope / status" line if the
+  milestone moves that boundary. If the milestone touched none of those shapes, no update is
+  needed — but check, don't assume. This is a required step, not optional cleanup; see the
+  standing convention above.
 - **End with a detailed report to the user** (chat, not a file) of what changed, how it was
   verified, any corrections made during the Integrator/Verifier passes, and what the next
   milestone is — this is where the full narrative belongs, not in `CLAUDE.md`.
 - **Uphold the standing conventions** (rule-ID traceability, purity discipline, layered tests,
-  continuous serialization round-trips, BG/BW gating, `legalCommands` per phase) and keep the
-  rule-coverage dashboard (`./gradlew ruleCoverage`) as the objective progress metric.
+  continuous serialization round-trips, BG/BW gating, `legalCommands` per phase, keeping
+  `docs/api-reference.md` current) and keep the rule-coverage dashboard (`./gradlew
+  ruleCoverage`) as the objective progress metric.

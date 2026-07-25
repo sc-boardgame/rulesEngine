@@ -12,12 +12,18 @@
 > [`rules.md`](rules.md).
 >
 > **Scope / status:** the engine implements StarCraft: The Board Game (base game) through
-> milestone **M9** (Setup, Planning, Execution incl. Build/Mobilize, full Combat — including the
-> M9 combat-card/technology ability & keyword layer: Gain/vs., Cancel, Cloaking/Detector,
+> milestone **M10.1** (Setup, Planning, Execution incl. Build/Mobilize, full Combat — including
+> the M9 combat-card/technology ability & keyword layer: Gain/vs., Cancel, Cloaking/Detector,
 > capability/support modifiers, start-of-battle & play-area technologies, Assist, Splash damage —
-> Regrouping, win conditions). Research (M10) and the Brood War expansion (M12) are not yet
-> implemented — commands/fields for them are noted where relevant. Rule IDs like `PLAN-BG-040`
-> reference [`rules.md`](rules.md).
+> Regrouping, win conditions, and M10.1's building level progression / tech-required units).
+> Research orders (the rest of M10) and the Brood War expansion (M12) are not yet implemented —
+> commands/fields for them are noted where relevant. Rule IDs like `PLAN-BG-040` reference
+> [`rules.md`](rules.md).
+>
+> **Keeping this current:** this document has no build-time check keeping it honest — nothing
+> fails if it drifts from the actual `Command`/`Event`/`Rejection`/`PlayerView`/`GameState`/
+> `Catalog` shapes. Updating it is a required step of closing out any milestone that changes the
+> contract, not optional cleanup — see `CLAUDE.md`'s "Conventions" and "Closing out a milestone".
 
 ---
 
