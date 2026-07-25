@@ -162,10 +162,10 @@ order out).
 | `PassBuildStep` | `(PlayerId player, OrderId order)` | any | Advance past the current sub-step (or close the order if last). | `NoBuildInProgress` |
 | `BuildWorkers` | `(PlayerId player, OrderId order, int count, Map<ResourceCardId,Integer> payment)` | `UNITS` | Build `count` workers (arrive already-spent, in `unavailable`). | `WrongBuildStep`, `IllegalResourcePayment`, `InsufficientWorkers`, `IncorrectResourcePayment` |
 | `BuildTransport` | `(PlayerId player, OrderId order, RouteId route, Map<ResourceCardId,Integer> payment)` | `UNITS` | Build one transport on `route`. | `WrongBuildStep`, `RouteNotConnected`, `TransportAlreadyOnRoute`, payment rejections |
-| `BuildUnit` | `(PlayerId player, OrderId order, UnitDefId unit, int areaIndex, Map<ResourceCardId,Integer> payment)` | `UNITS` | Build one `unit` in `areaIndex`. One per command; bounded by the unit build limit. | `WrongBuildStep`, `UnitBuildLimitExceeded`, `UnitTypeNotUnlocked`, `AreaOccupiedByEnemy`, payment rejections |
+| `BuildUnit` | `(PlayerId player, OrderId order, UnitDefId unit, int areaIndex, Map<ResourceCardId,Integer> payment, Set<UnitId> destroys)` | `UNITS` | Build one `unit` in `areaIndex`. One per command; bounded by the unit build limit. `destroys` is empty for an ordinary unit; for a tech-required unit (Zerg Guardian / Protoss Archon, `BLG-BG-070`/`090`) it names exactly the friendly units of the required type in `areaIndex` destroyed as the build's additional cost, atomic with construction. `legalCommands` pre-fills a canonical `destroys` set, so a client can submit the offered command verbatim. | `WrongBuildStep`, `UnitBuildLimitExceeded`, `UnitTypeNotUnlocked`, `AreaOccupiedByEnemy`, `InvalidTechRequiredUnitDestroyCost`, payment rejections |
 | `BuildBase` | `(PlayerId player, OrderId order, int areaIndex, Map<ResourceCardId,Integer> payment)` | `BASE` | Build one base (area must hold a friendly unit; ≤1 base per planet; once per order). | `WrongBuildStep`, `NoFriendlyUnitInArea`, `BaseAlreadyOnPlanet`, `BaseAlreadyBuiltThisOrder`, `AreaOccupiedByEnemy`, payment rejections |
-| `PurchaseBuildingOrModule` | `(PlayerId player, OrderId order, Upgrade upgrade, Map<ResourceCardId,Integer> payment)` | `UPGRADES` | Purchase one building level **or** one module (≤1 of each per order). Applies to all of `player`'s bases. | `WrongBuildStep`, `BuildingAlreadyPurchasedThisOrder`, `ModuleAlreadyPurchasedThisOrder`, payment rejections |
-| ↳ `Upgrade.Building` | `(BuildingDefId id)` | | Names a building level. | — |
+| `PurchaseBuildingOrModule` | `(PlayerId player, OrderId order, Upgrade upgrade, Map<ResourceCardId,Integer> payment)` | `UPGRADES` | Purchase one building level **or** one module (≤1 of each per order). Applies to all of `player`'s bases. | `WrongBuildStep`, `BuildingAlreadyPurchasedThisOrder`, `ModuleAlreadyPurchasedThisOrder`, `BuildingLevelSkipped`, payment rejections |
+| ↳ `Upgrade.Building` | `(BuildingDefId id)` | | Names a building level. Must be exactly one level above the player's current level on that track (`BLG-BG-030`/`040`) — skipping a level is refused with `BuildingLevelSkipped`. | — |
 | ↳ `Upgrade.Module` | `(ModuleDefId id)` | | Names a module. | — |
 
 ### 3.5 Mobilize order — Move Units (`MOB-BG-*`) — while a `MobilizeFrame` is open
@@ -288,6 +288,8 @@ for brevity). Group by theme:
 | `TransportAlreadyOnRoute` | `(RouteId route)` | You already have a transport there. |
 | `BuildingAlreadyPurchasedThisOrder` | `()` | ≤1 building per order. |
 | `ModuleAlreadyPurchasedThisOrder` | `()` | ≤1 module per order. |
+| `BuildingLevelSkipped` | `(BuildingType track, int currentLevel, int attemptedLevel, rule)` | Building purchase skipped a level — must be exactly one above the current level on that track (`BLG-BG-030`/`040`, M10.1). |
+| `InvalidTechRequiredUnitDestroyCost` | `(UnitDefId requiredType, int requiredCount, rule)` | A tech-required unit build's `destroys` set didn't name exactly `requiredCount` friendly units of `requiredType` in the area (`BLG-BG-090`, M10.1). |
 
 **Voluntary destruction**
 
@@ -895,7 +897,7 @@ combat-relevant effect. See "Combat abilities (M9)" below.
 `sealed interface TechnologyOutcome`:
 - `record JoinsCombatDeckAsStandard(int majorAttack, int majorHealth, int minorAttack, int minorHealth, UnitIconSet matchingUnits, PVector<Ability> abilities)`
 - `record JoinsCombatDeckAsReinforcement(UnitIconSet matchingUnits, boolean matchesSupportUnits, PVector<Ability> abilities)`
-- `record PermanentPlayAreaEffect(PVector<Ability> abilities)` — a play-area technology's own abilities apply for as long as it's owned (every relevant battle/Mobilize order), not just one skirmish (M9.5).
+- `record PermanentPlayAreaEffect(PVector<Ability> abilities, Optional<TechRequiredUnitUnlock> unlock)` — a play-area technology's own abilities apply for as long as it's owned (every relevant battle/Mobilize order), not just one skirmish (M9.5). `unlock` (M10.1) is present on Summon Archon / Guardian Aspect: `record TechRequiredUnitUnlock(UnitDefId unit, Cost cost, UnitDefId destroys, int destroyCount)` — the tech-required unit made buildable, its extra `Cost`, and the `destroyCount` friendly units of type `destroys` a `BuildUnit` must additionally destroy (`BLG-BG-070`/`090`).
 
 **Combat abilities (M9).** `sealed interface engine.catalog.Ability extends Serializable` — the
 typed vocabulary every `abilities` list above draws from, dispatched by `engine.effect.HookRegistry`
