@@ -222,6 +222,31 @@ class EngineTest {
     }
 
     /**
+     * Standalone fix, {@code RuleId.BLG_BG_010}/{@code MOD_BG_010}: once Kerrigan's (Zerg) Build
+     * order sits at {@code BuildStep.UPGRADES}, {@code legalCommands} must never offer a
+     * {@code Command.PurchaseBuildingOrModule} naming a building/module cataloged under another
+     * race — confirms {@code LegalCommandGenerator.legalPurchaseBuildingOrModule}'s existing
+     * decide-filtered offered set excludes them for free now that {@code decide} itself refuses
+     * cross-race purchases with {@code Rejection.WrongRaceUpgrade}.
+     */
+    @Test
+    void legalCommandsExcludesCrossRaceBuildingAndModulePurchases() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.UPGRADES);
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+
+        assertTrue(offered.stream().noneMatch(command ->
+                        command instanceof Command.PurchaseBuildingOrModule purchase
+                                && switch (purchase.upgrade()) {
+                                    case Command.PurchaseBuildingOrModule.Upgrade.Building building ->
+                                            CatalogFixtures.m1Stub().buildings().get(building.id()).race() != Race.ZERG;
+                                    case Command.PurchaseBuildingOrModule.Upgrade.Module module ->
+                                            module.id().race() != Race.ZERG;
+                                }),
+                "legalCommands must never offer a building/module belonging to another race: " + offered);
+    }
+
+    /**
      * {@code RuleId.MOB_BG_010}/{@code MOB_BG_020} (M7.1): once a Mobilize order's {@code
      * Frame.MobilizeFrame} is open, {@code Command.MoveUnit} (one per unit Kerrigan controls on
      * the active planet, per legal destination area) and {@code Command.PassMobilizeStep} are

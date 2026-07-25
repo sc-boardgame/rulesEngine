@@ -247,6 +247,7 @@
     { "name": "WrongBattleStep", "fields": ["actual", "rule"] },
     { "name": "WrongBuildStep", "fields": ["actual", "rule"] },
     { "name": "WrongPhase", "fields": ["rule"] },
+    { "name": "WrongRaceUpgrade", "fields": ["attempted", "playerRace", "rule"] },
     { "name": "WrongResearchStep", "fields": ["actual", "rule"] },
     { "name": "WrongSetupStep", "fields": ["actual", "rule"] },
     { "name": "ZAxisEndpointsShareSamePlanet", "fields": ["planet", "rule"] }

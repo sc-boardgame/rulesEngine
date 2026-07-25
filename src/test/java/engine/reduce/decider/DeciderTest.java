@@ -1647,6 +1647,69 @@ class DeciderTest {
                 decided.events());
     }
 
+    // -- Standalone fix: BLG-BG-010/MOD-BG-010 cross-race purchase gating --
+
+    /**
+     * {@code RuleId.BLG_BG_010}: Kerrigan (Zerg) attempts to purchase a Terran Barracks — a
+     * building belonging to another race's own Faction Sheet — and is refused regardless of the
+     * race-agnostic level/payment math.
+     */
+    @Test
+    void purchaseBuildingOfAnotherRaceIsRefused() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState state = buildFrameState(BuildStep.UPGRADES, order, kerrigan(3, 0, HashTreePMap.empty()));
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.PurchaseBuildingOrModule(
+                GameStateFixtures.KERRIGAN, order,
+                new Command.PurchaseBuildingOrModule.Upgrade.Building(CatalogFixtures.TERRAN_BARRACKS_1),
+                Map.of(KERRIGAN_MINERAL, 1), false));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.WrongRaceUpgrade(Race.TERRAN, Race.ZERG, RuleId.BLG_BG_010), refused.rejection());
+    }
+
+    /**
+     * {@code RuleId.MOD_BG_010}: Kerrigan (Zerg) attempts to purchase a Terran Research and
+     * Development module — a module belonging to another race's own Faction Sheet.
+     */
+    @Test
+    void purchaseModuleOfAnotherRaceIsRefused() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState state = buildFrameState(BuildStep.UPGRADES, order, kerrigan(3, 0, HashTreePMap.empty()));
+        ModuleDefId module = new ModuleDefId(Race.TERRAN, ModuleType.RESEARCH_AND_DEVELOPMENT);
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.PurchaseBuildingOrModule(
+                GameStateFixtures.KERRIGAN, order,
+                new Command.PurchaseBuildingOrModule.Upgrade.Module(module),
+                Map.of(KERRIGAN_MINERAL, 2), false));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.WrongRaceUpgrade(Race.TERRAN, Race.ZERG, RuleId.MOD_BG_010), refused.rejection());
+    }
+
+    /**
+     * {@code RuleId.MOD_BG_010}/{@code MOD-BG-020}: Kerrigan (Zerg) attempts {@code
+     * ModuleDefId(ZERG, SUPPLY)} — a key with no catalog entry at all, since "Zerg factions have
+     * no Supply modules." The race check reads {@code module.id().race()} straight off the
+     * command-supplied key rather than off a looked-up {@code ModuleDef}, so it fires — and
+     * correctly refuses — before ever dereferencing the null {@code def} a catalog lookup would
+     * otherwise return.
+     */
+    @Test
+    void purchaseZergSupplyModuleIsRefusedWithoutNullDereference() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState state = buildFrameState(BuildStep.UPGRADES, order, kerrigan(3, 0, HashTreePMap.empty()));
+        ModuleDefId module = new ModuleDefId(Race.ZERG, ModuleType.SUPPLY);
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.PurchaseBuildingOrModule(
+                GameStateFixtures.KERRIGAN, order,
+                new Command.PurchaseBuildingOrModule.Upgrade.Module(module),
+                Map.of(KERRIGAN_MINERAL, 2), false));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.WrongRaceUpgrade(Race.ZERG, Race.ZERG, RuleId.MOD_BG_010), refused.rejection());
+    }
+
     // -- M10.1: BLG-BG-010..090 --
 
     /**

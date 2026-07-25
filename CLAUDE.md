@@ -490,6 +490,22 @@ complete). M10.1–M10.4 done.**
   carried `OrderId.special`, harmless while it was always `false`. `./gradlew verify` is clean (874
   tests, up from 849); rule coverage is 240 implemented/tested (up from 228). Full detail:
   `docs/plans/m10-research-modules-buildings-plan.md`'s M10.4 "As implemented" note.
+- **Standalone fix (post-M10.4)** — `BuildDecider.decidePurchaseBuildingOrModule` had never
+  checked that a purchased `BuildingDef`/`ModuleDef` belonged to the acting player's own race
+  (`RuleId.BLG_BG_010`/`MOD_BG_010`): a Protoss player could buy a Terran Barracks, and a Zerg
+  player could buy a Supply module even though `MOD-BG-020` says Zerg factions have none. Fixed
+  with a new `Rejection.WrongRaceUpgrade(Race attempted, Race playerRace, RuleId rule)`, checked
+  in both branches before any level/space-cap logic. The module branch needed a sharper guard
+  than the building branch: `ModuleDefId` bakes race into the key itself, so a same-race key with
+  no catalog entry at all (Zerg naming `ModuleDefId(ZERG, SUPPLY)`) doesn't trip a plain
+  race-mismatch check — the guard is `def == null || module.id().race() != player.faction().race()`
+  (catalog lookup moved earlier, before the space-cap check, so `def` is available for the
+  comparison), refusing that case too instead of falling through to a null-`def` dereference.
+  `LegalCommandGenerator.legalPurchaseBuildingOrModule` needed no change — it already filters
+  every candidate through `Decider.decide`, so cross-race entries drop out of the offered set for
+  free. `docs/api-reference.md`'s `PurchaseBuildingOrModule`/`Rejection` tables cover
+  `WrongRaceUpgrade`. `./gradlew verify` is clean (878 tests, up from 874); rule coverage holds at
+  240 implemented/tested (`BLG_BG_010`/`MOD_BG_010` already had citations elsewhere).
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

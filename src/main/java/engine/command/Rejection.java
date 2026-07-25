@@ -827,6 +827,14 @@ public sealed interface Rejection {
     }
 
     /**
+     * {@code Command.PurchaseBuildingOrModule} named a building/module belonging to a race other
+     * than {@code player}'s own ({@code RuleId.BLG_BG_010}/{@code RuleId.MOD_BG_010}: each race's
+     * buildings/modules occupy that race's own Faction Sheet — there is no cross-race purchase).
+     */
+    record WrongRaceUpgrade(Race attempted, Race playerRace, RuleId rule) implements Rejection {
+    }
+
+    /**
      * {@code Command.TransportUnit} (M10.3) named a {@code planet}/{@code areaIndex} containing a
      * base owned by another player who has built an Air Support module ({@code RuleId.MOD_BG_060}
      * Limited Orbital Defense) — the specific cross-planet-route case it blocks, and nothing else
