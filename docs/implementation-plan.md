@@ -474,7 +474,8 @@ cards for each `KEY-BG-*` keyword resolve correctly as registered handlers; the 
 contains no keyword-specific `if`s.
 
 ### M10 — Research, technologies, modules, special orders
-**Goal:** the remaining base-game order types and the systems they unlock.
+**Goal:** the remaining base-game order types and the systems they unlock. Full plan:
+`docs/plans/m10-research-modules-buildings-plan.md`.
 - `RCH-BG-*` (Event draw, Combat-card draw, technology purchase, deck reshuffle `RCH-BG-080`).
 - `MOD-BG-*` modules (Supply, R&D, the three Air Support abilities) as hook handlers.
 - `SPO-BG-*` special orders (special Build/Mobilize/Research), gated on R&D modules.
