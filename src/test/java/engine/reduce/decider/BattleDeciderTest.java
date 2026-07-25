@@ -34,6 +34,7 @@ import engine.state.GameState;
 import engine.state.GameStateBuilder;
 import engine.state.OrderId;
 import engine.state.OrderType;
+import engine.state.PendingBattleDecision;
 import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
@@ -437,12 +438,12 @@ class BattleDeciderTest {
 
     /**
      * Same shape as {@link #battleState}, fixed at {@code BattleStep.RESOLVE_SKIRMISHES} (M8.5,
-     * Step 7), with an optional {@code pendingResolution} — the fixture every Step 7 command test
-     * needs. Callers add whichever {@code .unit(...)}/{@code .order(...)}/{@code .base(...)}
-     * placements the test needs.
+     * Step 7), with an optional {@code pending} {@code SkirmishResolution} — the fixture every
+     * Step 7 command test needs. Callers add whichever {@code .unit(...)}/{@code .order(...)}/
+     * {@code .base(...)} placements the test needs.
      */
     private static GameStateBuilder resolveSkirmishesState(
-            PVector<Skirmish> skirmishes, Optional<Frame.PendingSkirmishResolution> pendingResolution) {
+            PVector<Skirmish> skirmishes, Optional<PendingBattleDecision.SkirmishResolution> pending) {
         return new GameStateBuilder()
                 .firstPlayer(ATTACKER)
                 .turnOrder(ATTACKER, DEFENDER)
@@ -451,7 +452,8 @@ class BattleDeciderTest {
                 .planet(PLANET, 2)
                 .stack(
                         new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
-                                .withSkirmishes(skirmishes).withPendingResolution(pendingResolution),
+                                .withSkirmishes(skirmishes)
+                                .withPending(pending.map(PendingBattleDecision.class::cast)),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)));
     }
 
@@ -1732,8 +1734,8 @@ class BattleDeciderTest {
                 new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
         GameState state = resolveSkirmishesState(
                         TreePVector.from(List.of(s0, s1)),
-                        Optional.of(new Frame.PendingSkirmishResolution(
-                                0, HashTreePSet.singleton(BattleSide.DEFENDER))))
+                        Optional.of(PendingBattleDecision.SkirmishResolution.beginning(0)
+                                .withAwaitingTargetChoice(HashTreePSet.singleton(BattleSide.DEFENDER))))
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 1));
@@ -2202,8 +2204,8 @@ class BattleDeciderTest {
                 .stack(
                         new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
                                 .withSkirmishes(TreePVector.from(List.of(resolvingThis, stillOpen)))
-                                .withPendingCancelReplacement(Optional.of(
-                                        new Frame.PendingCancelReplacement(0, HashTreePSet.singleton(BattleSide.DEFENDER)))),
+                                .withPending(Optional.of(PendingBattleDecision.SkirmishResolution.beginning(0)
+                                        .withAwaitingCancelReplacement(HashTreePSet.singleton(BattleSide.DEFENDER)))),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
                 .build();
 
@@ -2254,8 +2256,8 @@ class BattleDeciderTest {
                 .stack(
                         new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
                                 .withSkirmishes(TreePVector.from(List.of(resolvingThis, stillOpen)))
-                                .withPendingCancelReplacement(Optional.of(
-                                        new Frame.PendingCancelReplacement(0, HashTreePSet.singleton(BattleSide.DEFENDER)))),
+                                .withPending(Optional.of(PendingBattleDecision.SkirmishResolution.beginning(0)
+                                        .withAwaitingCancelReplacement(HashTreePSet.singleton(BattleSide.DEFENDER)))),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
                 .build();
 
@@ -2304,8 +2306,8 @@ class BattleDeciderTest {
                 .stack(
                         new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
                                 .withSkirmishes(TreePVector.singleton(skirmish))
-                                .withPendingCancelReplacement(Optional.of(
-                                        new Frame.PendingCancelReplacement(0, HashTreePSet.singleton(BattleSide.DEFENDER)))),
+                                .withPending(Optional.of(PendingBattleDecision.SkirmishResolution.beginning(0)
+                                        .withAwaitingCancelReplacement(HashTreePSet.singleton(BattleSide.DEFENDER)))),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
                 .build();
 
@@ -2335,8 +2337,8 @@ class BattleDeciderTest {
                 .stack(
                         new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
                                 .withSkirmishes(TreePVector.from(List.of(pending, other)))
-                                .withPendingCancelReplacement(Optional.of(
-                                        new Frame.PendingCancelReplacement(0, HashTreePSet.singleton(BattleSide.DEFENDER)))),
+                                .withPending(Optional.of(PendingBattleDecision.SkirmishResolution.beginning(0)
+                                        .withAwaitingCancelReplacement(HashTreePSet.singleton(BattleSide.DEFENDER)))),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
                 .build();
 
@@ -2365,8 +2367,8 @@ class BattleDeciderTest {
                 .stack(
                         new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
                                 .withSkirmishes(TreePVector.from(List.of(pending, other)))
-                                .withPendingEndOfDestroyUnitsChoice(
-                                        Optional.of(new Frame.PendingEndOfDestroyUnitsChoice(0, BattleSide.ATTACKER))),
+                                .withPending(Optional.of(PendingBattleDecision.SkirmishResolution.beginning(0)
+                                        .withAwaitingEndOfDestroyChoice(Optional.of(BattleSide.ATTACKER)))),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
                 .build();
 
@@ -2484,8 +2486,8 @@ class BattleDeciderTest {
                 .stack(
                         new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
                                 .withSkirmishes(TreePVector.from(List.of(resolvingThis, stillOpen)))
-                                .withPendingEndOfDestroyUnitsChoice(
-                                        Optional.of(new Frame.PendingEndOfDestroyUnitsChoice(0, BattleSide.ATTACKER))),
+                                .withPending(Optional.of(PendingBattleDecision.SkirmishResolution.beginning(0)
+                                        .withAwaitingEndOfDestroyChoice(Optional.of(BattleSide.ATTACKER)))),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
                 .build();
     }
@@ -2541,7 +2543,8 @@ class BattleDeciderTest {
     /**
      * The fixture {@code chooseSkirmishTarget*} tests share: the same Guardian-vs-Wraith-plus-
      * Marine skirmish {@link #resolveSkirmishAwaitsATargetChoiceWhenTheFrontLineCanOnlyReachASupportingUnit}
-     * builds, but already mid-resolution — {@code Frame.BattleFrame.pendingResolution} pre-set as
+     * builds, but already mid-resolution — {@code Frame.BattleFrame.pending}'s own {@code
+     * awaitingTargetChoice} pre-set as
      * if {@code Command.ResolveSkirmish} had already run. The defender keeps a base in the
      * planet's other area so losing every unit he has in the contested one doesn't also trigger
      * {@code RuleId.WIN_BG_080}'s separate Elimination Victory cascade. A second, untouched
@@ -2557,8 +2560,8 @@ class BattleDeciderTest {
         OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
         return resolveSkirmishesState(
                         TreePVector.singleton(skirmish),
-                        Optional.of(new Frame.PendingSkirmishResolution(
-                                0, HashTreePSet.singleton(BattleSide.DEFENDER))))
+                        Optional.of(PendingBattleDecision.SkirmishResolution.beginning(0)
+                                .withAwaitingTargetChoice(HashTreePSet.singleton(BattleSide.DEFENDER))))
                 .unit(GUARDIAN_UNIT, ATTACKER, PLANET, 0)
                 .unit(WRAITH_UNIT, DEFENDER, PLANET, 0)
                 .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
@@ -2606,7 +2609,7 @@ class BattleDeciderTest {
         GameState afterChoice = Applier.applyAll(state, decided.events());
         Frame.BattleFrame battleFrame = assertInstanceOf(Frame.BattleFrame.class, afterChoice.flow().stack().get(0));
         assertEquals(
-                Optional.of(new Frame.PendingRetreat(BattleSide.ATTACKER, 1)), battleFrame.pendingRetreat());
+                Optional.of(new PendingBattleDecision.Retreat(BattleSide.ATTACKER, 1)), battleFrame.pendingRetreat());
 
         DecideOutcome retreatOutcome = Decider.decide(
                 afterChoice, CATALOG,
@@ -2690,7 +2693,7 @@ class BattleDeciderTest {
      * resolve/return the top of stack" invariant — {@code ExecutionApplier.removeOrderToken} pops
      * blindly by position, not by id).
      */
-    private static GameStateBuilder retreatState(Frame.PendingRetreat pendingRetreat) {
+    private static GameStateBuilder retreatState(PendingBattleDecision.Retreat pendingRetreat) {
         return new GameStateBuilder()
                 .firstPlayer(ATTACKER)
                 .turnOrder(ATTACKER, DEFENDER)
@@ -2700,7 +2703,7 @@ class BattleDeciderTest {
                 .planet(OTHER_PLANET, 3)
                 .stack(
                         new Frame.BattleFrame(BattleStep.RESOLVE_RETREATS, ORDER, PLANET, 0, ATTACKER, DEFENDER)
-                                .withPendingRetreat(Optional.of(pendingRetreat)),
+                                .withPending(Optional.of(pendingRetreat)),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)));
     }
 
@@ -2715,7 +2718,7 @@ class BattleDeciderTest {
     @Test
     void retreatAcceptsAFullRetreatIntoAFriendlyEmptyAreaOnTheSamePlanet() {
         OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
-        GameState state = retreatState(new Frame.PendingRetreat(BattleSide.ATTACKER, 1))
+        GameState state = retreatState(new PendingBattleDecision.Retreat(BattleSide.ATTACKER, 1))
                 .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
                 .base(new BaseId(DEFENDER, 0), PLANET, 1)
                 .order(defenderOrder, PLANET)
@@ -2748,7 +2751,7 @@ class BattleDeciderTest {
     @Test
     void retreatAcceptsACrossPlanetDestinationViaAFriendlyTransport() {
         OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
-        GameState state = retreatState(new Frame.PendingRetreat(BattleSide.ATTACKER, 1))
+        GameState state = retreatState(new PendingBattleDecision.Retreat(BattleSide.ATTACKER, 1))
                 .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
                 .base(new BaseId(DEFENDER, 0), PLANET, 1)
                 .route(ROUTE, new RouteEndpoint(PLANET, Side.NORTH), new RouteEndpoint(OTHER_PLANET, Side.WEST))
@@ -2801,7 +2804,7 @@ class BattleDeciderTest {
 
     @Test
     void retreatRefusesThePlayerNotOwedTheRetreat() {
-        GameState state = retreatState(new Frame.PendingRetreat(BattleSide.ATTACKER, 1))
+        GameState state = retreatState(new PendingBattleDecision.Retreat(BattleSide.ATTACKER, 1))
                 .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
                 .build();
 
@@ -2814,7 +2817,7 @@ class BattleDeciderTest {
 
     @Test
     void retreatRefusesAUnitCountMismatch() {
-        GameState state = retreatState(new Frame.PendingRetreat(BattleSide.ATTACKER, 1))
+        GameState state = retreatState(new PendingBattleDecision.Retreat(BattleSide.ATTACKER, 1))
                 .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
                 .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
                 .build();
@@ -2829,7 +2832,7 @@ class BattleDeciderTest {
 
     @Test
     void retreatRefusesADestinationInTheSameArea() {
-        GameState state = retreatState(new Frame.PendingRetreat(BattleSide.ATTACKER, 1))
+        GameState state = retreatState(new PendingBattleDecision.Retreat(BattleSide.ATTACKER, 1))
                 .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
                 .build();
 
@@ -2842,7 +2845,7 @@ class BattleDeciderTest {
 
     @Test
     void retreatRefusesAnEnemyDestination() {
-        GameState state = retreatState(new Frame.PendingRetreat(BattleSide.ATTACKER, 1))
+        GameState state = retreatState(new PendingBattleDecision.Retreat(BattleSide.ATTACKER, 1))
                 .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
                 .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 1)
                 .build();
@@ -2862,7 +2865,7 @@ class BattleDeciderTest {
      */
     @Test
     void retreatDestroysUnitsThatExceedTheDestinationsRemainingCapacity() {
-        GameState state = retreatState(new Frame.PendingRetreat(BattleSide.ATTACKER, 2))
+        GameState state = retreatState(new PendingBattleDecision.Retreat(BattleSide.ATTACKER, 2))
                 .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
                 .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
                 .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 2), ATTACKER, PLANET, 2)
@@ -3171,7 +3174,7 @@ class BattleDeciderTest {
     /**
      * A battle already mid-{@code KEY-BG-020} withdrawal decision: the skirmish's own cards are
      * still present (unresolved — {@code Event.SkirmishResolved} hasn't fired yet), and {@code
-     * Frame.BattleFrame.pendingCloakWithdrawal} already names the defender's own Wraith. A base for
+     * Frame.BattleFrame.pending}'s own {@code awaitingCloakWithdrawal} already names the defender's own Wraith. A base for
      * the defender at area 1 (the intended withdrawal destination) proves a friendly-owned
      * destination is legal too, not just an empty one; the attacker's own {@code ZERG_STANDARD_2}
      * draw-pile card and the untouched second defender order keep the eventual battle-close cascade
@@ -3193,8 +3196,9 @@ class BattleDeciderTest {
                 .stack(
                         new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
                                 .withSkirmishes(TreePVector.singleton(cloakPendingSkirmish()))
-                                .withPendingCloakWithdrawal(Optional.of(new Frame.PendingCloakWithdrawal(
-                                        0, HashTreePMap.singleton(BattleSide.DEFENDER, WRAITH_UNIT)))),
+                                .withPending(Optional.of(PendingBattleDecision.SkirmishResolution.beginning(0)
+                                        .withAwaitingCloakWithdrawal(
+                                                HashTreePMap.singleton(BattleSide.DEFENDER, WRAITH_UNIT)))),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
                 .order(defenderOrder, PLANET)
                 .order(ORDER, PLANET);

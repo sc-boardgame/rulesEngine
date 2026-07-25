@@ -8,6 +8,7 @@ import engine.state.Flow;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.OrderId;
+import engine.state.PendingBattleDecision;
 import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
@@ -248,19 +249,25 @@ public record PlayerView(
      * an open {@code Frame.BattleFrame}.
      *
      * <p>{@code RuleId.BTL_BG_150} (M8.5): a skirmish currently named by {@code
-     * battleFrame.pendingResolution()} has already had its cards revealed to every viewer — {@code
-     * Event.SkirmishCardsRevealed} is never redacted (see {@code EventRedactor}) — so it's skipped
-     * here too, the same "bootstrap channel matches the steady-state event stream" pairing every
-     * other M8.4/M8.5 redaction fix follows. A skirmish already fully resolved needs no such check:
-     * {@code Event.SkirmishResolved} already cleared its own {@code Skirmish.CardPlacement} back to
-     * empty, so blanking an empty placement is a no-op regardless.
+     * battleFrame.resolvingSkirmish()}'s own {@code awaitingTargetChoice} has already had its cards
+     * revealed to every viewer — {@code Event.SkirmishCardsRevealed} is never redacted (see {@code
+     * EventRedactor}) — so it's skipped here too, the same "bootstrap channel matches the
+     * steady-state event stream" pairing every other M8.4/M8.5 redaction fix follows. A skirmish
+     * already fully resolved needs no such check: {@code Event.SkirmishResolved} already cleared its
+     * own {@code Skirmish.CardPlacement} back to empty, so blanking an empty placement is a no-op
+     * regardless. Gated specifically on {@code awaitingTargetChoice} (not {@code
+     * resolvingSkirmish()}'s bare presence): {@code awaitingCancelReplacement} names a skirmish
+     * whose cards have <em>not</em> been revealed yet (Cancel resolves before the reveal, {@code
+     * RuleId.KEY_BG_050}), so a bare presence check would wrongly leak an unrevealed card's identity.
      */
     private static GameState withoutHiddenBattleCards(GameState state, PlayerId viewer) {
         PVector<Frame> stack = state.flow().stack();
         if (stack.isEmpty() || !(stack.get(0) instanceof Frame.BattleFrame battleFrame)) {
             return state;
         }
-        Optional<Integer> revealedIndex = battleFrame.pendingResolution().map(Frame.PendingSkirmishResolution::skirmishIndex);
+        Optional<Integer> revealedIndex = battleFrame.resolvingSkirmish()
+                .filter(pending -> !pending.awaitingTargetChoice().isEmpty())
+                .map(PendingBattleDecision.SkirmishResolution::skirmishIndex);
         PVector<Skirmish> redacted = TreePVector.empty();
         for (int i = 0; i < battleFrame.skirmishes().size(); i++) {
             Skirmish skirmish = battleFrame.skirmishes().get(i);

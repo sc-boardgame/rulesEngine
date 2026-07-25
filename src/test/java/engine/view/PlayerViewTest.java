@@ -19,6 +19,7 @@ import engine.state.GameStateBuilder;
 import engine.state.GameStateFixtures;
 import engine.state.OrderId;
 import engine.state.OrderType;
+import engine.state.PendingBattleDecision;
 import engine.state.Player;
 import engine.state.RegroupingStep;
 import engine.state.Rng;
@@ -140,28 +141,41 @@ class PlayerViewTest {
 
     /**
      * A standalone fix alongside M9.4: {@code withoutHiddenBattleCards} used to rebuild the
-     * redacted {@code Frame.BattleFrame} via a constructor that silently defaulted {@code
-     * pendingRetreat}/{@code pendingCancelReplacement}/{@code pendingEndOfDestroyUnitsChoice}/
-     * {@code pendingCloakWithdrawal} back to empty — invisible while those fields stayed empty in
-     * every M8.6–M9.3 fixture, a real bug the instant one of them holds real state during an
-     * active battle a player is actually viewing. Every pending cursor must survive unchanged.
+     * redacted {@code Frame.BattleFrame} via a constructor that silently defaulted every pending
+     * cursor field newer than {@code pendingResolution} back to empty — invisible while those
+     * fields stayed empty in every M8.6–M9.3 fixture, a real bug the instant one of them held real
+     * state during an active battle a player is actually viewing. The M9.7 consolidation
+     * ({@code PendingBattleDecision}) closes the underlying bug class off structurally (a single
+     * {@code pending} field, always carried forward by {@code withSkirmishes}), but this still
+     * proves the pending cursor survives a player's own view redaction.
      */
     @Test
-    void everyPendingBattleCursorSurvivesAPlayersOwnView() {
+    void pendingRetreatSurvivesAPlayersOwnView() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+        GameState base = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        GameState withRetreat = Applier.apply(base, new Event.RetreatPending(order, BattleSide.ATTACKER, 1));
+
+        PlayerView view = engine.viewFor(withRetreat, GameStateFixtures.RAYNOR);
+
+        Frame.BattleFrame frame = (Frame.BattleFrame) view.state().flow().stack().get(0);
+        assertEquals(Optional.of(new PendingBattleDecision.Retreat(BattleSide.ATTACKER, 1)), frame.pendingRetreat());
+    }
+
+    /** Mirrors {@link #pendingRetreatSurvivesAPlayersOwnView} for a Step-7 {@code awaitingCloakWithdrawal} facet. */
+    @Test
+    void pendingCloakWithdrawalSurvivesAPlayersOwnView() {
         OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
         UnitId unit = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
         GameState base = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
-        GameState withRetreat = Applier.apply(base, new Event.RetreatPending(order, BattleSide.ATTACKER, 1));
-        GameState withBoth = Applier.apply(
-                withRetreat, new Event.CloakWithdrawalAwaited(order, 0, BattleSide.DEFENDER, unit));
+        GameState withCloak = Applier.apply(
+                base, new Event.CloakWithdrawalAwaited(order, 0, BattleSide.DEFENDER, unit));
 
-        PlayerView view = engine.viewFor(withBoth, GameStateFixtures.RAYNOR);
+        PlayerView view = engine.viewFor(withCloak, GameStateFixtures.RAYNOR);
 
         Frame.BattleFrame frame = (Frame.BattleFrame) view.state().flow().stack().get(0);
-        assertEquals(Optional.of(new Frame.PendingRetreat(BattleSide.ATTACKER, 1)), frame.pendingRetreat());
         assertEquals(
-                Optional.of(new Frame.PendingCloakWithdrawal(0, HashTreePMap.singleton(BattleSide.DEFENDER, unit))),
-                frame.pendingCloakWithdrawal());
+                HashTreePMap.singleton(BattleSide.DEFENDER, unit),
+                frame.resolvingSkirmish().orElseThrow().awaitingCloakWithdrawal());
     }
 
     private static GameState twoPlayerRegroupingStepEightWithKerriganHoldingOneRevealedCard() {

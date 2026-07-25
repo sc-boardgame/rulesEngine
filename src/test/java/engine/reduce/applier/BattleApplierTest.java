@@ -19,6 +19,7 @@ import engine.state.GameState;
 import engine.state.GameStateFixtures;
 import engine.state.OrderId;
 import engine.state.OrderType;
+import engine.state.PendingBattleDecision;
 import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.ResourceCardId;
@@ -176,8 +177,8 @@ class BattleApplierTest {
 
     /**
      * {@code RuleId.BTL_BG_260}/{@code RuleId.BTL_BG_290} (M8.6): installs {@code
-     * Frame.PendingRetreat(side, requiredCount)} as the open {@code
-     * Frame.BattleFrame.pendingRetreat}.
+     * PendingBattleDecision.Retreat(side, requiredCount)} as the open {@code
+     * Frame.BattleFrame.pending}.
      */
     @Test
     void retreatPendingInstallsThePendingRetreat() {
@@ -188,13 +189,13 @@ class BattleApplierTest {
 
         Frame.BattleFrame battleFrame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
         assertEquals(
-                Optional.of(new Frame.PendingRetreat(BattleSide.ATTACKER, 2)), battleFrame.pendingRetreat());
+                Optional.of(new PendingBattleDecision.Retreat(BattleSide.ATTACKER, 2)), battleFrame.pendingRetreat());
     }
 
     /**
      * {@code RuleId.KEY_BG_100} (M9.6, {@code BTL-BG-290}'s exception): the same fold, but for the
-     * defender's own retreat obligation — {@code Frame.PendingRetreat} was already generic over
-     * {@code BattleSide} since M8.6, so this is the same code path proven with the other side.
+     * defender's own retreat obligation — {@code PendingBattleDecision.Retreat} was already generic
+     * over {@code BattleSide} since M8.6, so this is the same code path proven with the other side.
      */
     @Test
     void retreatPendingInstallsThePendingRetreatForTheDefenderToo() {
@@ -205,7 +206,7 @@ class BattleApplierTest {
 
         Frame.BattleFrame battleFrame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
         assertEquals(
-                Optional.of(new Frame.PendingRetreat(BattleSide.DEFENDER, 1)), battleFrame.pendingRetreat());
+                Optional.of(new PendingBattleDecision.Retreat(BattleSide.DEFENDER, 1)), battleFrame.pendingRetreat());
     }
 
     /**
@@ -421,7 +422,7 @@ class BattleApplierTest {
         assertEquals(false, kerrigan.hand().contains(CatalogFixtures.COMBAT_CARD_1), "not returned to hand — KEY-BG-050 discards it");
     }
 
-    /** {@code RuleId.KEY_BG_050}: installs {@code Frame.PendingCancelReplacement} as the open {@code Frame.BattleFrame.pendingCancelReplacement}. */
+    /** {@code RuleId.KEY_BG_050}: installs {@code awaitingCancelReplacement} on a fresh {@code PendingBattleDecision.SkirmishResolution} as the open {@code Frame.BattleFrame.pending}. */
     @Test
     void cancelReplacementAwaitedInstallsThePendingReplacement() {
         GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
@@ -431,14 +432,16 @@ class BattleApplierTest {
                 state, new Event.CancelReplacementAwaited(order, 0, HashTreePSet.singleton(BattleSide.DEFENDER)));
 
         Frame.BattleFrame battleFrame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
-        assertEquals(
-                Optional.of(new Frame.PendingCancelReplacement(0, HashTreePSet.singleton(BattleSide.DEFENDER))),
-                battleFrame.pendingCancelReplacement());
+        assertEquals(HashTreePSet.singleton(BattleSide.DEFENDER),
+                battleFrame.resolvingSkirmish().orElseThrow().awaitingCancelReplacement());
+        assertEquals(0, battleFrame.resolvingSkirmish().orElseThrow().skirmishIndex());
     }
 
     /**
-     * {@code RuleId.KEY_BG_050}: narrows {@code pendingCancelReplacement.awaitingReplacement} by the
-     * fulfilling side, clearing the cursor back to empty once nobody is left owing one.
+     * {@code RuleId.KEY_BG_050}: narrows {@code pending}'s own {@code awaitingCancelReplacement} by
+     * the fulfilling side down to empty — {@code pending} itself stays present (this skirmish's
+     * resolution isn't over just because Cancel's own replacement is settled; only {@code
+     * Event.SkirmishResolved} clears the whole cursor).
      */
     @Test
     void cancelReplacementFulfilledNarrowsThenClearsThePendingReplacement() {
@@ -450,17 +453,16 @@ class BattleApplierTest {
         GameState afterOne = Applier.apply(awaited, new Event.CancelReplacementFulfilled(order, 0, BattleSide.DEFENDER));
 
         Frame.BattleFrame afterOneFrame = assertInstanceOf(Frame.BattleFrame.class, afterOne.flow().stack().get(0));
-        assertEquals(
-                Optional.of(new Frame.PendingCancelReplacement(0, HashTreePSet.singleton(BattleSide.ATTACKER))),
-                afterOneFrame.pendingCancelReplacement());
+        assertEquals(HashTreePSet.singleton(BattleSide.ATTACKER),
+                afterOneFrame.resolvingSkirmish().orElseThrow().awaitingCancelReplacement());
 
         GameState afterBoth = Applier.apply(afterOne, new Event.CancelReplacementFulfilled(order, 0, BattleSide.ATTACKER));
 
         Frame.BattleFrame afterBothFrame = assertInstanceOf(Frame.BattleFrame.class, afterBoth.flow().stack().get(0));
-        assertEquals(Optional.empty(), afterBothFrame.pendingCancelReplacement());
+        assertEquals(HashTreePSet.empty(), afterBothFrame.resolvingSkirmish().orElseThrow().awaitingCancelReplacement());
     }
 
-    /** {@code BTL-BG-210}: installs {@code Frame.PendingEndOfDestroyUnitsChoice} as the open {@code Frame.BattleFrame.pendingEndOfDestroyUnitsChoice}. */
+    /** {@code BTL-BG-210}: installs {@code awaitingEndOfDestroyChoice} on a fresh {@code PendingBattleDecision.SkirmishResolution} as the open {@code Frame.BattleFrame.pending}. */
     @Test
     void endOfDestroyUnitsCasualtyAwaitedInstallsThePendingChoice() {
         GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
@@ -470,17 +472,17 @@ class BattleApplierTest {
                 state, new Event.EndOfDestroyUnitsCasualtyAwaited(order, 0, BattleSide.ATTACKER));
 
         Frame.BattleFrame battleFrame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
-        assertEquals(
-                Optional.of(new Frame.PendingEndOfDestroyUnitsChoice(0, BattleSide.ATTACKER)),
-                battleFrame.pendingEndOfDestroyUnitsChoice());
+        assertEquals(Optional.of(BattleSide.ATTACKER),
+                battleFrame.resolvingSkirmish().orElseThrow().awaitingEndOfDestroyChoice());
+        assertEquals(0, battleFrame.resolvingSkirmish().orElseThrow().skirmishIndex());
     }
 
     /**
-     * {@code RuleId.KEY_BG_020} (M9.4): installs {@code Frame.PendingCloakWithdrawal} as the open
-     * {@code Frame.BattleFrame.pendingCloakWithdrawal} — a fresh cursor for the skirmish's first
-     * cloak-withdrawal pause, or one more entry merged into an existing cursor if the other side
-     * already owes a decision for the same skirmish (both front lines destroying each other, both
-     * cloaked).
+     * {@code RuleId.KEY_BG_020} (M9.4): installs {@code awaitingCloakWithdrawal} on the open {@code
+     * Frame.BattleFrame.pending}'s own {@code PendingBattleDecision.SkirmishResolution} — a fresh
+     * cursor for the skirmish's first cloak-withdrawal pause, or one more entry merged into an
+     * existing cursor if the other side already owes a decision for the same skirmish (both front
+     * lines destroying each other, both cloaked).
      */
     @Test
     void cloakWithdrawalAwaitedMergesIntoThePendingWithdrawal() {
@@ -492,26 +494,24 @@ class BattleApplierTest {
 
         Frame.BattleFrame afterFirstFrame = assertInstanceOf(Frame.BattleFrame.class, afterFirst.flow().stack().get(0));
         assertEquals(
-                Optional.of(new Frame.PendingCloakWithdrawal(
-                        0, HashTreePMap.singleton(BattleSide.DEFENDER, DEFENDER_UNIT))),
-                afterFirstFrame.pendingCloakWithdrawal());
+                HashTreePMap.singleton(BattleSide.DEFENDER, DEFENDER_UNIT),
+                afterFirstFrame.resolvingSkirmish().orElseThrow().awaitingCloakWithdrawal());
 
         GameState afterBoth = Applier.apply(
                 afterFirst, new Event.CloakWithdrawalAwaited(order, 0, BattleSide.ATTACKER, ATTACKER_UNIT));
 
         Frame.BattleFrame afterBothFrame = assertInstanceOf(Frame.BattleFrame.class, afterBoth.flow().stack().get(0));
         assertEquals(
-                Optional.of(new Frame.PendingCloakWithdrawal(
-                        0,
-                        HashTreePMap.<BattleSide, UnitId>singleton(BattleSide.DEFENDER, DEFENDER_UNIT)
-                                .plus(BattleSide.ATTACKER, ATTACKER_UNIT))),
-                afterBothFrame.pendingCloakWithdrawal());
+                HashTreePMap.<BattleSide, UnitId>singleton(BattleSide.DEFENDER, DEFENDER_UNIT)
+                        .plus(BattleSide.ATTACKER, ATTACKER_UNIT),
+                afterBothFrame.resolvingSkirmish().orElseThrow().awaitingCloakWithdrawal());
     }
 
     /**
-     * {@code RuleId.KEY_BG_020} (M9.4): narrows {@code pendingCloakWithdrawal.awaitingWithdrawal}
-     * by the resolving side, clearing the cursor back to empty once nobody is left owing one —
-     * mirrors {@link #cancelReplacementFulfilledNarrowsThenClearsThePendingReplacement} exactly.
+     * {@code RuleId.KEY_BG_020} (M9.4): narrows {@code pending}'s own {@code
+     * awaitingCloakWithdrawal} by the resolving side down to empty — {@code pending} itself stays
+     * present, mirrors {@link #cancelReplacementFulfilledNarrowsThenClearsThePendingReplacement}
+     * exactly.
      */
     @Test
     void cloakWithdrawalResolvedNarrowsThenClearsThePendingWithdrawal() {
@@ -526,14 +526,13 @@ class BattleApplierTest {
 
         Frame.BattleFrame afterOneFrame = assertInstanceOf(Frame.BattleFrame.class, afterOne.flow().stack().get(0));
         assertEquals(
-                Optional.of(new Frame.PendingCloakWithdrawal(
-                        0, HashTreePMap.singleton(BattleSide.ATTACKER, ATTACKER_UNIT))),
-                afterOneFrame.pendingCloakWithdrawal());
+                HashTreePMap.singleton(BattleSide.ATTACKER, ATTACKER_UNIT),
+                afterOneFrame.resolvingSkirmish().orElseThrow().awaitingCloakWithdrawal());
 
         GameState afterBoth = Applier.apply(afterOne, new Event.CloakWithdrawalResolved(order, 0, BattleSide.ATTACKER));
 
         Frame.BattleFrame afterBothFrame = assertInstanceOf(Frame.BattleFrame.class, afterBoth.flow().stack().get(0));
-        assertEquals(Optional.empty(), afterBothFrame.pendingCloakWithdrawal());
+        assertEquals(HashTreePMap.empty(), afterBothFrame.resolvingSkirmish().orElseThrow().awaitingCloakWithdrawal());
     }
 
     private static GameState withHand(GameState state, PlayerId playerId, PSet<CardId> hand) {
@@ -679,6 +678,64 @@ class BattleApplierTest {
         assertTrue(defender.discardPile().contains(defenderOrdinary), "the untriggered card discards normally");
         Frame.BattleFrame frame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
         assertEquals(triggered, frame.triggeredSplash());
+    }
+
+    /**
+     * The consolidation's own bug fix: before {@code PendingBattleDecision}, {@code
+     * applySkirmishResolved} cleared only {@code pendingResolution} — {@code
+     * pendingEndOfDestroyUnitsChoice} (Spawn Broodling's own facet) was never cleared by any
+     * applier at all, so it would silently survive into the next skirmish's own resolution and
+     * incorrectly block it. Under the grouped model {@code Event.SkirmishResolved} clears the whole
+     * {@code pending} cursor at once, so a populated {@code awaitingEndOfDestroyChoice} — deliberately
+     * left non-empty here, unlike a real end-to-end fold where it would already be resolved — must
+     * come back empty afterward.
+     */
+    @Test
+    void skirmishResolvedClearsAPopulatedAwaitingEndOfDestroyChoiceEntirely() {
+        GameState base = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        Skirmish skirmish = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(new CardId(9505)), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(new CardId(9506)), Optional.empty(), false));
+        GameState withSkirmish = replaceBattleFrameSkirmishes(base, TreePVector.singleton(skirmish));
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+        GameState state = Applier.apply(
+                withSkirmish, new Event.EndOfDestroyUnitsCasualtyAwaited(order, 0, BattleSide.ATTACKER));
+        Frame.BattleFrame beforeResolve = assertInstanceOf(Frame.BattleFrame.class, state.flow().stack().get(0));
+        assertTrue(beforeResolve.resolvingSkirmish().orElseThrow().awaitingEndOfDestroyChoice().isPresent(),
+                "fixture sanity: the facet is populated before SkirmishResolved fires");
+
+        GameState next = Applier.apply(state, new Event.SkirmishResolved(order, 0, HashTreePSet.empty()));
+
+        Frame.BattleFrame afterResolve = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
+        assertEquals(Optional.empty(), afterResolve.resolvingSkirmish(),
+                "the whole pending cursor clears, not just the facet SkirmishResolved's own predecessor read");
+    }
+
+    /**
+     * {@code BattleDecider.resolveDestruction} can, within one skirmish, open a {@code
+     * awaitingCloakWithdrawal} pause for one side and leave the other still owing a {@code
+     * GVF-BG-040} target choice ({@code awaitingTargetChoice}) — the structural reason the two
+     * couldn't be sealed alternatives of {@code PendingBattleDecision} and had to become concurrent
+     * facets of one {@code SkirmishResolution} instead (see that type's own Javadoc). Proves the
+     * two facets, installed by two separate awaited events, genuinely coexist in one {@code pending}.
+     */
+    @Test
+    void cloakWithdrawalAndTargetChoiceCoexistInOnePendingSkirmishResolution() {
+        GameState base = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        Skirmish skirmish = new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT);
+        GameState withSkirmish = replaceBattleFrameSkirmishes(base, TreePVector.singleton(skirmish));
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+
+        GameState afterCloak = Applier.apply(
+                withSkirmish, new Event.CloakWithdrawalAwaited(order, 0, BattleSide.DEFENDER, DEFENDER_UNIT));
+        GameState afterBoth = Applier.apply(
+                afterCloak, new Event.SkirmishTargetChoiceAwaited(order, 0, HashTreePSet.singleton(BattleSide.ATTACKER)));
+
+        Frame.BattleFrame frame = assertInstanceOf(Frame.BattleFrame.class, afterBoth.flow().stack().get(0));
+        PendingBattleDecision.SkirmishResolution pending = frame.resolvingSkirmish().orElseThrow();
+        assertEquals(HashTreePMap.singleton(BattleSide.DEFENDER, DEFENDER_UNIT), pending.awaitingCloakWithdrawal());
+        assertEquals(HashTreePSet.singleton(BattleSide.ATTACKER), pending.awaitingTargetChoice());
     }
 
     /** {@code RuleId.KEY_BG_150}/{@code RuleId.KEY_BG_220}: credits {@code side} onto the named skirmish's own {@code splashTriggeredBy}. */

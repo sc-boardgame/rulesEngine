@@ -565,8 +565,8 @@ public sealed interface Command {
      * {@code RuleId.BTL_BG_130} (M8.5, Step 7): {@code player} — the open {@code
      * Frame.BattleFrame}'s {@code attacker}, the only side who chooses resolution order — resolves
      * the not-yet-resolved skirmish at {@code skirmishIndex} next. Rejected while a different
-     * skirmish's own resolution is still mid-way through a {@code GVF-BG-040} target choice ({@code
-     * Frame.BattleFrame.pendingResolution} present) — {@code BTL-BG-140}'s three sub-steps finish
+     * skirmish's own resolution is still mid-way through any Step 7 facet ({@code
+     * Frame.BattleFrame.pending} present) — {@code BTL-BG-140}'s three sub-steps finish
      * one skirmish before another may begin. Reveals both sides' cards ({@code BTL-BG-150}),
      * computes final values ({@code BTL-BG-160}…{@code 190}), and destroys/discards immediately
      * when neither side needs a supporting-unit target choice — the common case, the same
@@ -578,11 +578,11 @@ public sealed interface Command {
 
     /**
      * {@code RuleId.GVF_BG_040} (M8.5, Step 7 sub-step c): {@code player} — the controller of the
-     * supporting units being targeted, named by {@code Frame.BattleFrame.pendingResolution}'s own
-     * {@code awaitingChoice} — destroys his own {@code target}, one of the candidates {@code
+     * supporting units being targeted, named by {@code Frame.BattleFrame.pending}'s own
+     * {@code awaitingTargetChoice} — destroys his own {@code target}, one of the candidates {@code
      * Command.ResolveSkirmish} already found (his front-line unit couldn't be targeted, but {@code
      * target} and possibly others of his own supporting units in the skirmish at {@code
-     * skirmishIndex} could be). Once every side named in {@code awaitingChoice} has chosen, the
+     * skirmishIndex} could be). Once every side named in {@code awaitingTargetChoice} has chosen, the
      * skirmish's destruction and discard finalize together ({@code Event.SkirmishResolved}).
      */
     record ChooseSkirmishTarget(PlayerId player, OrderId order, int skirmishIndex, UnitId target)
@@ -614,8 +614,8 @@ public sealed interface Command {
 
     /**
      * {@code BTL-BG-210} (M9.3, Spawn Broodling's own end-of-Destroy-Units-step ability): {@code
-     * player} — the side opposing whichever side the open {@code Frame.BattleFrame.
-     * pendingEndOfDestroyUnitsChoice}'s own {@code abilityOwner} names — destroys his own {@code
+     * player} — the side opposing whichever side the open {@code Frame.BattleFrame.pending}'s own
+     * {@code awaitingEndOfDestroyChoice} names — destroys his own {@code
      * target}, one of the printed-type-restricted ground units {@code
      * engine.reduce.decider.BattleDecider} recomputes as eligible (front-line or supporting, present
      * in the skirmish, not already destroyed). Mirrors {@code Command.ChooseSkirmishTarget}'s own
@@ -627,7 +627,7 @@ public sealed interface Command {
 
     /**
      * {@code RuleId.KEY_BG_020} (M9.4, Cloaking): {@code player} — named by the open {@code
-     * Frame.BattleFrame.pendingCloakWithdrawal}'s own {@code awaitingWithdrawal} for his side —
+     * Frame.BattleFrame.pending}'s own {@code awaitingCloakWithdrawal} for his side —
      * withdraws his own cloaked-and-undetected unit from the battle, moving it to {@code
      * destAreaIndex} of the active planet. The destination must be friendly-or-empty and other than
      * the contested area itself ({@code engine.query.ConstructionQuery.isFriendlyOrEmptyArea}), and
@@ -641,7 +641,7 @@ public sealed interface Command {
 
     /**
      * {@code RuleId.KEY_BG_020} (M9.4, Cloaking): {@code player} — named by the open {@code
-     * Frame.BattleFrame.pendingCloakWithdrawal}'s own {@code awaitingWithdrawal} for his side —
+     * Frame.BattleFrame.pending}'s own {@code awaitingCloakWithdrawal} for his side —
      * declines to withdraw his own cloaked-and-undetected unit; it simply is not destroyed and
      * remains in the contested area for the rest of the battle. Mirrors {@code Command.
      * WithdrawCloakedUnit}'s own resolution-continuation shape.

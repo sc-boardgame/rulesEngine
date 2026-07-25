@@ -36,6 +36,7 @@ import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.OrderId;
 import engine.state.OrderType;
+import engine.state.PendingBattleDecision;
 import engine.state.PlanetId;
 import engine.state.ResourceCard;
 import engine.state.ResourceCardId;
@@ -1067,8 +1068,8 @@ final class LegalCommandGenerator {
 
     /**
      * {@code RuleId.KEY_BG_050} (M9.3): the open {@code Frame.BattleFrame}, if any, currently at
-     * {@code BattleStep.RESOLVE_SKIRMISHES} with a {@code pendingCancelReplacement} that both exists
-     * and still awaits {@code player}'s own side.
+     * {@code BattleStep.RESOLVE_SKIRMISHES} with a {@code resolvingSkirmish} whose own {@code
+     * awaitingCancelReplacement} both exists and still awaits {@code player}'s own side.
      */
     private Optional<CancelReplacementCandidate> openCancelReplacementFor(GameState state, PlayerId player) {
         Optional<Frame.BattleFrame> frameOpt = openBattleFrame(state);
@@ -1076,10 +1077,10 @@ final class LegalCommandGenerator {
             return Optional.empty();
         }
         Frame.BattleFrame frame = frameOpt.get();
-        if (frame.step() != BattleStep.RESOLVE_SKIRMISHES || frame.pendingCancelReplacement().isEmpty()) {
+        if (frame.step() != BattleStep.RESOLVE_SKIRMISHES || frame.resolvingSkirmish().isEmpty()) {
             return Optional.empty();
         }
-        Frame.PendingCancelReplacement pending = frame.pendingCancelReplacement().get();
+        PendingBattleDecision.SkirmishResolution pending = frame.resolvingSkirmish().get();
         BattleSide side;
         if (player.equals(frame.attacker())) {
             side = BattleSide.ATTACKER;
@@ -1088,7 +1089,7 @@ final class LegalCommandGenerator {
         } else {
             return Optional.empty();
         }
-        if (!pending.awaitingReplacement().contains(side)) {
+        if (!pending.awaitingCancelReplacement().contains(side)) {
             return Optional.empty();
         }
         return Optional.of(new CancelReplacementCandidate(frame, pending.skirmishIndex()));
@@ -1115,11 +1116,12 @@ final class LegalCommandGenerator {
             return List.of();
         }
         Frame.BattleFrame frame = frameOpt.get();
-        if (frame.pendingEndOfDestroyUnitsChoice().isEmpty()) {
+        if (frame.resolvingSkirmish().isEmpty() || frame.resolvingSkirmish().get().awaitingEndOfDestroyChoice().isEmpty()) {
             return List.of();
         }
-        Frame.PendingEndOfDestroyUnitsChoice pending = frame.pendingEndOfDestroyUnitsChoice().get();
-        BattleSide opponentSide = pending.abilityOwner() == BattleSide.ATTACKER ? BattleSide.DEFENDER : BattleSide.ATTACKER;
+        PendingBattleDecision.SkirmishResolution pending = frame.resolvingSkirmish().get();
+        BattleSide abilityOwner = pending.awaitingEndOfDestroyChoice().get();
+        BattleSide opponentSide = abilityOwner == BattleSide.ATTACKER ? BattleSide.DEFENDER : BattleSide.ATTACKER;
         PlayerId expected = opponentSide == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
         if (!player.equals(expected)) {
             return List.of();
@@ -1147,7 +1149,7 @@ final class LegalCommandGenerator {
     /**
      * {@code RuleId.KEY_BG_020} (M9.4): every area index of the active planet is tried as a
      * candidate withdrawal destination, for {@code player} named by the open {@code
-     * Frame.BattleFrame.pendingCloakWithdrawal}'s own {@code awaitingWithdrawal} — {@code decide}
+     * Frame.BattleFrame.pending}'s own {@code awaitingCloakWithdrawal} — {@code decide}
      * keeps only the friendly-or-empty ones within their own unit limit, the same "small enumerable
      * pool, let decide filter" shape {@link #legalRetreats} already uses for its own destination
      * search.
@@ -1158,13 +1160,13 @@ final class LegalCommandGenerator {
             return List.of();
         }
         Frame.BattleFrame frame = frameOpt.get();
-        if (frame.pendingCloakWithdrawal().isEmpty()) {
+        if (frame.resolvingSkirmish().isEmpty()) {
             return List.of();
         }
-        Frame.PendingCloakWithdrawal pending = frame.pendingCloakWithdrawal().get();
+        PendingBattleDecision.SkirmishResolution pending = frame.resolvingSkirmish().get();
         Optional<BattleSide> side = player.equals(frame.attacker()) ? Optional.of(BattleSide.ATTACKER)
                 : player.equals(frame.defender()) ? Optional.of(BattleSide.DEFENDER) : Optional.empty();
-        if (side.isEmpty() || !pending.awaitingWithdrawal().containsKey(side.get())) {
+        if (side.isEmpty() || !pending.awaitingCloakWithdrawal().containsKey(side.get())) {
             return List.of();
         }
         PlanetDef planetDef = catalog.planets().get(new PlanetDefId(frame.planet().name()));
@@ -1181,7 +1183,7 @@ final class LegalCommandGenerator {
 
     /**
      * {@code RuleId.KEY_BG_020} (M9.4): at most one candidate, for {@code player} named by the
-     * open {@code Frame.BattleFrame.pendingCloakWithdrawal}'s own {@code awaitingWithdrawal}.
+     * open {@code Frame.BattleFrame.pending}'s own {@code awaitingCloakWithdrawal}.
      */
     private List<Command> legalDeclineCloakWithdrawals(GameState state, PlayerId player) {
         Optional<Frame.BattleFrame> frameOpt = openBattleFrame(state);
@@ -1189,10 +1191,10 @@ final class LegalCommandGenerator {
             return List.of();
         }
         Frame.BattleFrame frame = frameOpt.get();
-        if (frame.pendingCloakWithdrawal().isEmpty()) {
+        if (frame.resolvingSkirmish().isEmpty()) {
             return List.of();
         }
-        Command candidate = new Command.DeclineCloakWithdrawal(player, frame.order(), frame.pendingCloakWithdrawal().get().skirmishIndex());
+        Command candidate = new Command.DeclineCloakWithdrawal(player, frame.order(), frame.resolvingSkirmish().get().skirmishIndex());
         return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided ? List.of(candidate) : List.of();
     }
 
@@ -1247,7 +1249,7 @@ final class LegalCommandGenerator {
             return List.of();
         }
         Frame.BattleFrame frame = frameOpt.get();
-        if (frame.step() != BattleStep.RESOLVE_SKIRMISHES || frame.pendingResolution().isPresent()) {
+        if (frame.step() != BattleStep.RESOLVE_SKIRMISHES || frame.resolvingSkirmish().isPresent()) {
             return List.of();
         }
         List<Command> legal = new ArrayList<>();
@@ -1264,7 +1266,7 @@ final class LegalCommandGenerator {
      * {@code RuleId.GVF_BG_040} (M8.5, Step 7 sub-step c): every unit in the pending skirmish's own
      * {@code Skirmish.supportingUnits()} is tried as a candidate target, for {@code player} as
      * either side — {@code decide} keeps only the ones actually named by the pending skirmish's own
-     * {@code awaitingChoice} and actually targetable, the same "small enumerable pool, let decide
+     * {@code awaitingTargetChoice} and actually targetable, the same "small enumerable pool, let decide
      * filter" shape {@link #legalAssignSupport} already uses.
      */
     private List<Command> legalChooseSkirmishTargets(GameState state, PlayerId player) {
@@ -1273,11 +1275,11 @@ final class LegalCommandGenerator {
             return List.of();
         }
         Frame.BattleFrame frame = frameOpt.get();
-        if (frame.pendingResolution().isEmpty()
+        if (frame.resolvingSkirmish().isEmpty()
                 || (!player.equals(frame.attacker()) && !player.equals(frame.defender()))) {
             return List.of();
         }
-        int skirmishIndex = frame.pendingResolution().get().skirmishIndex();
+        int skirmishIndex = frame.resolvingSkirmish().get().skirmishIndex();
         Skirmish skirmish = frame.skirmishes().get(skirmishIndex);
 
         List<Command> legal = new ArrayList<>();
@@ -1318,7 +1320,7 @@ final class LegalCommandGenerator {
         if (frame.step() != BattleStep.RESOLVE_RETREATS || frame.pendingRetreat().isEmpty()) {
             return List.of();
         }
-        Frame.PendingRetreat pending = frame.pendingRetreat().get();
+        PendingBattleDecision.Retreat pending = frame.pendingRetreat().get();
         PlayerId expected = pending.side() == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
         if (!player.equals(expected)) {
             return List.of();

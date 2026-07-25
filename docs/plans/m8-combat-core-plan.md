@@ -842,7 +842,10 @@ most.
   clears it — no second stored flag needed). A new 8-arg convenience constructor (defaulting
   `pendingResolution` to empty) keeps every M8.2–M8.4 call site that builds a frame without it
   compiling unchanged — only the two new events that actually set or clear it use the full 9-arg
-  form.
+  form. **Superseded** by the post-M9.7 `PendingBattleDecision` consolidation — see
+  `docs/plans/m9-combat-cards-keywords-plan.md`'s own "Standalone fixes" entry — which folds this
+  field, four more added the same way across M8.6–M9.4, and the telescoping-constructor risk they
+  created together into one `Optional<PendingBattleDecision>`.
 - Two new commands exactly as planned, `Command.ResolveSkirmish(skirmishIndex)` (attacker-only,
   `BTL-BG-130`) and `Command.ChooseSkirmishTarget(skirmishIndex, target)` (`GVF-BG-040`, whichever
   side `pendingResolution.awaitingChoice` names) — plus five new `Rejection` variants
@@ -983,7 +986,11 @@ resolved battle pops cleanly back into the Execution Phase and the order returns
   `pendingResolution` (M8.5) is: once `Event.BattleOutcomeDetermined` classifies the outcome,
   nothing else in state records who still owes a retreat or how many units it covers. A new 9-arg
   convenience constructor (defaulting `pendingRetreat` to empty) keeps every M8.2–M8.5 call site
-  compiling unchanged, mirroring M8.5's own 8-arg-to-9-arg precedent one field further.
+  compiling unchanged, mirroring M8.5's own 8-arg-to-9-arg precedent one field further. **Renamed**
+  (not superseded) by the post-M9.7 `PendingBattleDecision` consolidation to
+  `PendingBattleDecision.Retreat`, moved off `Frame` entirely — see
+  `docs/plans/m9-combat-cards-keywords-plan.md`'s own "Standalone fixes" entry;
+  `pendingRetreat` stays the accessor name on `BattleFrame`.
 - Three new events replace the deleted `Event.BattleShortCircuited` wholesale:
   `Event.BattleOutcomeDetermined(outcome)` (Step 9's classification, `decide` judges and the event
   just carries the verdict — CLAUDE.md's non-negotiable #5), `Event.RetreatPending(side,

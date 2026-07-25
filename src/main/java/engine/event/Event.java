@@ -1213,7 +1213,8 @@ public sealed interface Event {
      * Technology deck instead — and clears the skirmish's own {@code Skirmish.CardPlacement} back
      * to empty — the same "cards leave the skirmish once used" fact {@code
      * engine.query.BattleQuery.isSkirmishResolved} then reads back to know this skirmish is done,
-     * rather than a second stored flag (see {@code Frame.BattleFrame.pendingResolution}). {@code
+     * rather than a second stored flag (see {@code Frame.BattleFrame.resolvingSkirmish}, which
+     * {@code Applier} clears entirely — every facet at once — the instant this event folds). {@code
      * decide} already classified each placed card via its own printed abilities
      * ({@code engine.reduce.decider.BattleDecider.cardsReturningToTechnologyDeck}); {@code Applier}
      * only ever installs the split it's told.
@@ -1268,11 +1269,12 @@ public sealed interface Event {
     /**
      * {@code RuleId.KEY_BG_050} (M9.3, Step 7 sub-step a): {@code side}'s own replacement standard
      * card for the skirmish at {@code skirmishIndex} is in — {@code decide} already confirmed it
-     * against the open {@code Frame.BattleFrame.pendingCancelReplacement} before emitting {@link
-     * Event.StandardCardPlaced}/{@link Event.CombatCardPlacedFromDeck} alongside this one; {@code
-     * Applier} only ever narrows {@code pendingCancelReplacement.awaitingReplacement} by {@code
-     * side} (clearing the cursor back to empty once nobody is left owing one), never re-derives
-     * whether the match holds itself (docs/architecture.md §3.1).
+     * against the open {@code Frame.BattleFrame.pending}'s own {@code awaitingCancelReplacement}
+     * before emitting {@link Event.StandardCardPlaced}/{@link Event.CombatCardPlacedFromDeck}
+     * alongside this one; {@code Applier} only ever narrows {@code awaitingCancelReplacement} by
+     * {@code side} (the skirmish's own other facets, if any, may still be outstanding — only {@link
+     * SkirmishResolved} clears {@code pending} entirely), never re-derives whether the match holds
+     * itself (docs/architecture.md §3.1).
      */
     record CancelReplacementFulfilled(OrderId order, int skirmishIndex, BattleSide side) implements Event {
     }
@@ -1304,9 +1306,8 @@ public sealed interface Event {
      * the skirmish at {@code skirmishIndex} is resolved — {@code decide} already emitted {@code
      * Event.UnitMoved} alongside this one if he chose to withdraw; a bare {@code
      * CloakWithdrawalResolved} with no accompanying move means he declined. {@code Applier} only
-     * ever narrows {@code pendingCloakWithdrawal.awaitingWithdrawal} by {@code side}, clearing the
-     * cursor back to empty once nobody is left owing a decision — mirrors {@link
-     * CancelReplacementFulfilled}'s own shape exactly.
+     * ever narrows {@code Frame.BattleFrame.pending}'s own {@code awaitingCloakWithdrawal} by
+     * {@code side} — mirrors {@link CancelReplacementFulfilled}'s own shape exactly.
      */
     record CloakWithdrawalResolved(OrderId order, int skirmishIndex, BattleSide side) implements Event {
     }

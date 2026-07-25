@@ -487,6 +487,9 @@ replacement — a new stored cursor, `Frame.BattleFrame.pendingCancelReplacement
 (`Frame.PendingCancelReplacement(skirmishIndex, awaitingReplacement: PSet<BattleSide>)`, a `PSet`
 because a mirrored double-Hallucination exchange can cancel *both* sides' standard cards in the same
 skirmish at once), mirroring `pendingResolution`'s own "genuine stored cursor" precedent exactly.
+(**Superseded** post-M9.7 — this doc's own "Standalone fixes" entry folds it, four siblings, and
+the growing-telescoping-constructor risk they created together into one
+`Optional<PendingBattleDecision>`.)
 
 **The replacement itself reuses `Command.PlaceStandardCard`/`PlaceCombatCardFromDeck` rather than
 new commands** — Hallucination's own printed text ("a new one, from his choice of his hand or the
@@ -534,7 +537,11 @@ continues into the defender's own abilities (`resolveEndOfDestroyUnitsThenFinali
 `Command.ResolveSkirmish` also gained two new pre-checks (mirroring its existing `pendingResolution`
 guard) refusing to open a second skirmish while any one of the three Step-7 pending cursors is
 outstanding on another — proven directly by
-`resolveSkirmishRefusesWhileAnotherSkirmishOwesA{CancelReplacement,EndOfDestroyUnitsChoice}`. A
+`resolveSkirmishRefusesWhileAnotherSkirmishOwesA{CancelReplacement,EndOfDestroyUnitsChoice}`.
+(`pendingEndOfDestroyUnitsChoice` itself: **superseded** post-M9.7, same consolidation as
+`pendingCancelReplacement` above — see this doc's own "Standalone fixes" entry, which also
+documents a real bug this field had: no applier ever cleared it, closed for free by the
+consolidation's own whole-cursor clear on `Event.SkirmishResolved`.) A
 same-side, multiple-simultaneous-end-of-Destroy-Units-abilities case (`BTL-BG-220`'s own "a player
 with multiple simultaneous abilities chooses their order" clause) is deliberately left unhandled:
 processed in a fixed standard-then-reinforcement order instead of offering a choice, since no card
@@ -617,9 +624,11 @@ stage does.
 
 Cloaking's own withdraw-or-die decision is a genuine new player choice, not a silent substitution:
 `Frame.BattleFrame.pendingCloakWithdrawal` (a new `Optional<PendingCloakWithdrawal>`, the record's
-13th field) names, per `BattleSide`, exactly which unit is up for a decision — a `PMap<BattleSide,
-UnitId>` rather than a single pair, since both sides' own front lines can simultaneously destroy each
-other while both cloaked, a real reachable case given the shipped card data. `BattleDecider.
+13th field — **superseded** post-M9.7 by the `PendingBattleDecision` consolidation, this doc's own
+"Standalone fixes" entry) names, per `BattleSide`, exactly which unit is up for a decision — a
+`PMap<BattleSide, UnitId>` rather than a single pair, since both sides' own front lines can
+simultaneously destroy each other while both cloaked, a real reachable case given the shipped card
+data. `BattleDecider.
 destroyOrCloak` is the one seam every would-be destruction in Step 7 now passes through (`
 resolveDestruction`'s two branches, `decideChooseSkirmishTarget`'s own GVF-BG-040 resolution) —
 cloaked-and-undetected diverts into `Event.CloakWithdrawalAwaited` if a legal friendly-or-empty
@@ -642,7 +651,10 @@ those fields stayed empty in every M8.6–M9.3 fixture exercised so far, but a r
 bug the instant one holds real state during a battle a player is actually viewing (a retreat, a Cancel
 replacement, an end-of-Destroy-Units choice, or now a cloak withdrawal, silently vanishing from that
 player's own view). Now reconstructed with every pending field preserved; a new `PlayerViewTest` proves
-it directly rather than leaving it to be caught by accident.
+it directly rather than leaving it to be caught by accident. This entire bug class — a field-defaulting
+constructor silently dropping a newly-added pending cursor — is what the post-M9.7
+`PendingBattleDecision` consolidation (this doc's own "Standalone fixes" entry) closes off
+structurally: one `pending` field, always carried forward by `withSkirmishes` and every other wither.
 
 `./gradlew verify` is clean (725 tests, up from 693); rule coverage is 193 implemented/tested (up from
 189) — `KEY-BG-020`/`030`/`040`/`230` all get their first real citations.
@@ -976,3 +988,111 @@ Per `CLAUDE.md`'s standing conventions, plus two specific to this milestone:
 8. **BG/BW gating** — handlers consult `Ruleset`; no `-BW-` keyword is authored.
 9. **`./gradlew verify` clean**, with both success and failure paths of anything that gates
    exercised.
+
+---
+
+## Standalone fixes
+
+### `BattleFrame`'s five pending-cursor fields consolidated into one `PendingBattleDecision` (after M9.7)
+
+`Frame.BattleFrame` accumulated five separate `Optional<...>` cursor fields, each wrapping its own
+dedicated record, one per sub-milestone between M8.5 and M9.4: `pendingResolution` (M8.5, `GVF-BG-040`
+target choice), `pendingRetreat` (M8.6, `BTL-BG-260`/`290`), `pendingCancelReplacement` (M9.3,
+`KEY-BG-050` Cancel), `pendingEndOfDestroyUnitsChoice` (M9.3, `BTL-BG-210` Spawn Broodling), and
+`pendingCloakWithdrawal` (M9.4, `KEY-BG-020`). Each addition grew the record's own `withX` wither
+count and its `SerialProxy`'s positional field list by one — by M9.4 the record carried fifteen
+fields, eleven of them withers re-listing every other field positionally on each call — and the
+design cost was not merely cosmetic: **two separate per-player-visibility bugs** (documented above,
+M8.5's own frame-rebuild fix and M9.4's `PlayerView.withoutHiddenBattleCards` fix) were both caused by
+exactly the same failure mode — a short, field-defaulting constructor or wither silently dropping a
+pending field a caller never knew to preserve, the instant a new one was added after that call site
+was written.
+
+**The consolidation.** A new top-level `engine.state.PendingBattleDecision` (mirroring
+`TriggeredSplash`'s own already-established own-file sealed-type precedent) replaces all five fields
+with one `Optional<PendingBattleDecision> pending` on `BattleFrame`. Two variants, not five:
+
+- `SkirmishResolution(skirmishIndex, awaitingCancelReplacement, awaitingTargetChoice,
+  awaitingCloakWithdrawal, awaitingEndOfDestroyChoice)` — Step 7's four facets, **fields of one
+  record rather than sealed alternatives of their own**, because they are not mutually exclusive.
+  Tracing `BattleDecider.continueSkirmishResolution`/`resolveDestruction` shows a single skirmish's
+  own destruction can open a cloak-withdrawal pause for one side (a destroyed-but-cloaked front line)
+  *and* leave the other side still owing a `GVF-BG-040` target choice, both set in the same `decide`
+  call — genuinely concurrent facets of resolving one skirmish, all sharing that skirmish's own index,
+  not alternative states of it. Only `Command.ResolveSkirmish`'s own guard (a second skirmish never
+  opens while any facet of the first is outstanding) keeps more than one `SkirmishResolution` from
+  ever existing at once — that invariant is exactly what collapses cleanly to a single
+  `frame.resolvingSkirmish().isPresent()` check, replacing the four separate `isPresent()` checks
+  `decideResolveSkirmish` used to run.
+- `Retreat(side, requiredCount)` — Step 9, moved off `Frame` verbatim (same fields, same accessor
+  name `pendingRetreat()` on `BattleFrame`). Never coexists with a `SkirmishResolution`: by the time
+  any retreat is owed, Step 7 has already closed every skirmish out.
+
+Two derived accessors on `BattleFrame` — `resolvingSkirmish()` and `pendingRetreat()` — narrow
+`pending` to each variant, so the bulk of the ~40 read sites across `BattleDecider`/`BattleQuery`/
+`LegalCommandGenerator`/`PlayerView` migrated mechanically (`frame.pendingResolution().get().
+awaitingChoice()` → `frame.resolvingSkirmish().get().awaitingTargetChoice()`, etc.) without a
+control-flow change anywhere. `BattleApplier`'s write side is the one genuine behavior change: every
+facet-setting applier now does get-or-create against `pending` (install a fresh `SkirmishResolution.
+beginning(skirmishIndex)` if none is open, or narrow the existing one's own facet), and — the
+substantive fix — `applySkirmishResolved` now clears the **whole** `pending` cursor at once rather
+than just `pendingResolution`, since every facet belongs to the one now-finished skirmish.
+
+**A real bug fixed for free.** `pendingEndOfDestroyUnitsChoice` was never cleared by any applier at
+all before this fix — only `pendingResolution` was ever reset to empty on `Event.SkirmishResolved`.
+After a Spawn Broodling-triggered skirmish, the field would stay populated indefinitely, which would
+have blocked `decideResolveSkirmish`'s guard and `BattleQuery.isSkirmishResolved` from ever treating a
+later skirmish as resolvable — a latent, previously-unexercised gap (no end-to-end Spawn-Broodling
+battle test existed). Under the grouped model this is closed structurally: `Event.SkirmishResolved`
+clearing the whole `pending` cursor clears every facet, including one nothing else ever explicitly
+reset. A new `BattleApplierTest` (`skirmishResolvedClearsAPopulatedAwaitingEndOfDestroyChoiceEntirely`)
+proves the fix directly — install the facet, fire `SkirmishResolved`, assert `pending` comes back
+empty — rather than leaving the fix to be inferred from the surrounding refactor.
+
+**`BattleQuery.isSkirmishResolved` simplifies and generalizes.** Its old two special-case checks
+(`pendingCancelReplacement`, `pendingEndOfDestroyUnitsChoice`, each necessary because those two
+facets can leave a skirmish's own `Skirmish.CardPlacement.standard` slot prematurely empty — a
+canceled-but-not-yet-replaced standard card) collapse to one: if `resolvingSkirmish()` names this
+skirmish index, it isn't resolved, full stop. This is a genuine generalization, not just a
+simplification — it now also short-circuits for `awaitingTargetChoice`/`awaitingCloakWithdrawal`,
+which the old code never checked at all (safely, since neither ever empties a standard slot
+prematurely — both occur only after `BTL-BG-150`'s reveal, past the point cards would be cleared —
+so the derived "both standard slots empty" fallback already answered correctly for those two; the
+generalization changes no observable answer, confirmed by the existing suite passing unchanged).
+
+**`PlayerView.withoutHiddenBattleCards` preserved exactly**, not just made safer: the "is this
+skirmish already revealed to everyone" check is deliberately gated on `awaitingTargetChoice`
+specifically (`resolvingSkirmish().filter(p -> !p.awaitingTargetChoice().isEmpty())`), not on
+`resolvingSkirmish()`'s bare presence — a skirmish mid-`awaitingCancelReplacement` has *not* yet had
+its cards revealed (Cancel resolves before the reveal, `KEY-BG-050`), so treating bare presence as
+"already public" would have leaked an unrevealed card's identity, a regression the byte-for-byte-
+preservation requirement this refactor was held to would not have caught by test count alone.
+
+**Test churn was almost entirely mechanical.** ~13 `withPendingX(...)` call sites became
+`withPending(...)`; ~36 `new Frame.PendingX(...)` constructions became `PendingBattleDecision.
+Retreat(...)`/`SkirmishResolution.beginning(...).withAwaitingX(...)`; ~19 `.pendingX()` reads became
+`.resolvingSkirmish()`/`.pendingRetreat()`. Three genuinely new tests were added rather than merely
+migrated: the Spawn-Broodling clearing regression above; a `GameStateSerializationTest` round-trip
+with all four `SkirmishResolution` facets populated at once (the prior suite only ever round-tripped
+one facet at a time); and a `BattleApplierTest` proving two facets — `awaitingCloakWithdrawal` and
+`awaitingTargetChoice` — genuinely coexist in one `pending` after the two events that set them each
+fold, the direct evidence for why the four Step-7 facets had to become fields of one record rather
+than sealed alternatives. One existing `PlayerViewTest` (`everyPendingBattleCursorSurvivesAPlayersOwnView`)
+split into two: it had combined `RetreatPending` and `CloakWithdrawalAwaited` into a single frame to
+exercise the old "every field, independently" bug — a combination the single-`pending` field's own
+mutual exclusion (Step 7 vs. Step 9) can no longer represent, since setting the second event's
+cursor would just overwrite the first's — so the two are now proven independently.
+
+**Documentation.** `docs/architecture.md §5`'s `BattleFrame` bullet (previously silent on every
+cursor) now names `pending`/`PendingBattleDecision` and the coexistence rationale; a separate,
+pre-existing inconsistency in the same section — prose asserting "no field on `GameState` [holds] a
+stored 'awaiting X' marker" sitting immediately above worked examples reading `BattleFrame.awaiting`
+directly — was corrected in the same pass (the disclaimed type is a *separate* `InputRequest`
+structure parallel to `Frame`, never a frame storing its own genuinely-undeniable cursor). The five
+superseded-field notes above (M8.5, M8.6, M9.3, M9.4) are left as written — this project's standing
+convention is to not rewrite milestone history — each with a forward pointer added to this entry.
+
+`./gradlew verify` is clean (797 tests, up from 793 — one bug-fix regression test, one
+all-facets-at-once serialization test, one facet-coexistence test, and a net one more from splitting
+the `PlayerViewTest` combination above); rule coverage is unchanged at 209/209 — a pure internal
+restructuring, no rule behavior changed, no `RuleId` added or removed.

@@ -33,6 +33,7 @@ import engine.state.CombatCardSlot;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.OrderId;
+import engine.state.PendingBattleDecision;
 import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
@@ -630,7 +631,7 @@ final class BattleDecider {
     /**
      * {@code RuleId.CBT_BG_120}/{@code RuleId.BTL_BG_070} (M8.4, Step 6) or {@code
      * RuleId.KEY_BG_050} (M9.3, a Cancel replacement — {@code place.player()} named by the open
-     * {@code Frame.BattleFrame.pendingCancelReplacement}'s own {@code awaitingReplacement} instead):
+     * {@code Frame.BattleFrame.pending}'s own {@code awaitingCancelReplacement} instead):
      * {@code place.card()} must be a {@code CardDef.CombatCard.Standard} currently in his own hand;
      * the skirmish at {@code place.skirmishIndex()} must not already hold a standard card of his own
      * ({@code BattleQuery.hasStandardCard} — always true of a just-canceled slot). In the
@@ -853,8 +854,8 @@ final class BattleDecider {
     /**
      * {@code RuleId.BTL_BG_130} (M8.5, Step 7): {@code resolve.player()} must be the open {@code
      * Frame.BattleFrame}'s {@code attacker}; no other skirmish may already be mid-resolution
-     * ({@code frame.pendingResolution()}/{@code pendingCancelReplacement()}/{@code
-     * pendingEndOfDestroyUnitsChoice()} all empty); {@code resolve.skirmishIndex()} must name a
+     * ({@code frame.resolvingSkirmish()} empty — its four facets are concurrent, not alternative,
+     * so one check covers all of them); {@code resolve.skirmishIndex()} must name a
      * not-yet-resolved skirmish ({@code BattleQuery.isSkirmishResolved}). {@code RuleId.KEY_BG_050}/
      * {@code RuleId.KEY_BG_060} Cancel resolves first (M9.3, sub-step (a), before any other ability
      * — {@link #resolveCancels}): if it empties a side's own standard slot, that side owes a
@@ -877,21 +878,9 @@ final class BattleDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.NotYourTurn(frame.attacker(), resolve.player(), RuleId.BTL_BG_130));
         }
-        if (frame.pendingResolution().isPresent()) {
+        if (frame.resolvingSkirmish().isPresent()) {
             return new Decider.DecideOutcome.Refused(new Rejection.SkirmishResolutionPending(
-                    frame.pendingResolution().get().skirmishIndex(), RuleId.BTL_BG_130));
-        }
-        if (frame.pendingCancelReplacement().isPresent()) {
-            return new Decider.DecideOutcome.Refused(new Rejection.SkirmishResolutionPending(
-                    frame.pendingCancelReplacement().get().skirmishIndex(), RuleId.BTL_BG_130));
-        }
-        if (frame.pendingEndOfDestroyUnitsChoice().isPresent()) {
-            return new Decider.DecideOutcome.Refused(new Rejection.SkirmishResolutionPending(
-                    frame.pendingEndOfDestroyUnitsChoice().get().skirmishIndex(), RuleId.BTL_BG_130));
-        }
-        if (frame.pendingCloakWithdrawal().isPresent()) {
-            return new Decider.DecideOutcome.Refused(new Rejection.SkirmishResolutionPending(
-                    frame.pendingCloakWithdrawal().get().skirmishIndex(), RuleId.BTL_BG_130));
+                    frame.resolvingSkirmish().get().skirmishIndex(), RuleId.BTL_BG_130));
         }
         if (resolve.skirmishIndex() < 0 || resolve.skirmishIndex() >= frame.skirmishes().size()) {
             return new Decider.DecideOutcome.Refused(
@@ -945,7 +934,7 @@ final class BattleDecider {
 
     /**
      * {@code RuleId.GVF_BG_040} (M8.5, Step 7 sub-step c): {@code choose.player()} must control the
-     * side named by the pending skirmish's own {@code awaitingChoice}; {@code choose.target()} must
+     * side named by the pending skirmish's own {@code awaitingTargetChoice}; {@code choose.target()} must
      * be one of the candidates {@code CombatValueRules.targetOutcome} recomputes for that side (pure
      * given nothing else touches a skirmish's cards or supporting units between {@code
      * Command.ResolveSkirmish} and this command). Destroys {@code choose.target()} for its own
@@ -962,17 +951,17 @@ final class BattleDecider {
         if (frame.step() != BattleStep.RESOLVE_SKIRMISHES) {
             return new Decider.DecideOutcome.Refused(new Rejection.WrongBattleStep(frame.step(), RuleId.GVF_BG_040));
         }
-        if (frame.pendingResolution().isEmpty()
-                || frame.pendingResolution().get().skirmishIndex() != choose.skirmishIndex()) {
+        if (frame.resolvingSkirmish().isEmpty()
+                || frame.resolvingSkirmish().get().skirmishIndex() != choose.skirmishIndex()) {
             return new Decider.DecideOutcome.Refused(new Rejection.NoSkirmishTargetChoicePending(RuleId.GVF_BG_040));
         }
-        Frame.PendingSkirmishResolution pending = frame.pendingResolution().get();
+        PendingBattleDecision.SkirmishResolution pending = frame.resolvingSkirmish().get();
         Optional<BattleSide> side = sideOf(frame, choose.player());
         if (side.isEmpty()) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.NotABattleParticipant(choose.player(), RuleId.GVF_BG_040));
         }
-        if (!pending.awaitingChoice().contains(side.get())) {
+        if (!pending.awaitingTargetChoice().contains(side.get())) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.NotAwaitingTargetChoice(choose.player(), RuleId.GVF_BG_040));
         }
@@ -998,7 +987,7 @@ final class BattleDecider {
         destroyOrCloak(
                 state, catalog, frame, choose.order(), choose.skirmishIndex(), skirmish, pendingSide,
                 choose.target(), events);
-        PSet<BattleSide> remaining = pending.awaitingChoice().minus(pendingSide);
+        PSet<BattleSide> remaining = pending.awaitingTargetChoice().minus(pendingSide);
         if (remaining.isEmpty()) {
             events = continueOrFinalize(
                     state, catalog, frame, frame.order(), choose.skirmishIndex(), skirmish, events, Optional.empty());
@@ -1271,10 +1260,10 @@ final class BattleDecider {
      * withdrawal decisions are all settled, continues into {@link
      * #resolveEndOfDestroyUnitsThenFinalize}; otherwise returns {@code events} unchanged, still
      * waiting. "Settled" means: no {@link Event.CloakWithdrawalAwaited} was just appended to {@code
-     * events} this call, and {@code frame}'s own (pre-this-call) {@code pendingCloakWithdrawal} —
-     * minus {@code justResolvedCloakSide}, if this call is itself resolving one side's decision —
-     * is empty. Shared by {@link #continueSkirmishResolution}'s own tail, {@link
-     * #decideChooseSkirmishTarget}'s own {@code remaining.isEmpty()} tail, and {@code
+     * events} this call, and {@code frame}'s own (pre-this-call) {@code pending}'s
+     * {@code awaitingCloakWithdrawal} — minus {@code justResolvedCloakSide}, if this call is itself
+     * resolving one side's decision — is empty. Shared by {@link #continueSkirmishResolution}'s own
+     * tail, {@link #decideChooseSkirmishTarget}'s own {@code remaining.isEmpty()} tail, and {@code
      * Command.WithdrawCloakedUnit}/{@code DeclineCloakWithdrawal}'s own tail — the one seam where
      * every path that can possibly finish a skirmish's Step 7 resolution converges.
      */
@@ -1286,8 +1275,8 @@ final class BattleDecider {
                 return events;
             }
         }
-        PMap<BattleSide, UnitId> stillPendingCloak = frame.pendingCloakWithdrawal()
-                .map(Frame.PendingCloakWithdrawal::awaitingWithdrawal).orElse(HashTreePMap.empty());
+        PMap<BattleSide, UnitId> stillPendingCloak = frame.resolvingSkirmish()
+                .map(PendingBattleDecision.SkirmishResolution::awaitingCloakWithdrawal).orElse(HashTreePMap.empty());
         if (justResolvedCloakSide.isPresent()) {
             stillPendingCloak = stillPendingCloak.minus(justResolvedCloakSide.get());
         }
@@ -1628,9 +1617,9 @@ final class BattleDecider {
     /**
      * {@code RuleId.KEY_BG_050} (M9.3): {@code side}'s own Cancel replacement standard card ({@code
      * placementEvent}) is in — appends it plus {@link Event.CancelReplacementFulfilled}, and, once
-     * {@code frame}'s own {@code pendingCancelReplacement} names nobody else still owing one,
-     * continues this skirmish's Step 7 resolution in this same call against {@code
-     * effectiveSkirmish} (the local view reflecting {@code side}'s brand-new card).
+     * {@code frame}'s own {@code pending} names nobody else still owing one via {@code
+     * awaitingCancelReplacement}, continues this skirmish's Step 7 resolution in this same call
+     * against {@code effectiveSkirmish} (the local view reflecting {@code side}'s brand-new card).
      */
     private static List<Event> fulfillCancelReplacement(
             GameState state, Catalog catalog, Frame.BattleFrame frame, OrderId order, int skirmishIndex,
@@ -1638,8 +1627,8 @@ final class BattleDecider {
         List<Event> events = new ArrayList<>();
         events.add(placementEvent);
         events.add(new Event.CancelReplacementFulfilled(order, skirmishIndex, side));
-        Frame.PendingCancelReplacement pending = frame.pendingCancelReplacement().orElseThrow();
-        PSet<BattleSide> remaining = pending.awaitingReplacement().minus(side);
+        PendingBattleDecision.SkirmishResolution pending = frame.resolvingSkirmish().orElseThrow();
+        PSet<BattleSide> remaining = pending.awaitingCancelReplacement().minus(side);
         if (remaining.isEmpty()) {
             events.addAll(continueSkirmishResolution(state, catalog, frame, order, skirmishIndex, effectiveSkirmish));
         }
@@ -1771,8 +1760,8 @@ final class BattleDecider {
 
     /**
      * {@code BTL-BG-210} (M9.3, Spawn Broodling): {@code choose.player()} must control the side
-     * opposing the open {@code Frame.BattleFrame.pendingEndOfDestroyUnitsChoice}'s own {@code
-     * abilityOwner}; {@code choose.target()} must be one of {@link #spawnBroodlingCandidates}'s own
+     * opposing the open {@code Frame.BattleFrame.pending}'s own {@code
+     * awaitingEndOfDestroyChoice}; {@code choose.target()} must be one of {@link #spawnBroodlingCandidates}'s own
      * recomputed candidates (pure given nothing else touches the skirmish between the trigger and
      * this command). Destroys {@code choose.target()}, then continues resolving any remaining
      * end-of-Destroy-Units abilities ({@code abilityOwner == ATTACKER} hands off to the defender's
@@ -1785,12 +1774,13 @@ final class BattleDecider {
             return new Decider.DecideOutcome.Refused(refused.rejection());
         }
         Frame.BattleFrame frame = ((BattleFrameCheck.Ok) check).frame();
-        if (frame.pendingEndOfDestroyUnitsChoice().isEmpty()
-                || frame.pendingEndOfDestroyUnitsChoice().get().skirmishIndex() != choose.skirmishIndex()) {
+        if (frame.resolvingSkirmish().isEmpty()
+                || frame.resolvingSkirmish().get().skirmishIndex() != choose.skirmishIndex()
+                || frame.resolvingSkirmish().get().awaitingEndOfDestroyChoice().isEmpty()) {
             return new Decider.DecideOutcome.Refused(new Rejection.NoEndOfDestroyUnitsChoicePending(RuleId.BTL_BG_210));
         }
-        Frame.PendingEndOfDestroyUnitsChoice pending = frame.pendingEndOfDestroyUnitsChoice().get();
-        BattleSide opponentSide = pending.abilityOwner() == BattleSide.ATTACKER ? BattleSide.DEFENDER : BattleSide.ATTACKER;
+        BattleSide abilityOwner = frame.resolvingSkirmish().get().awaitingEndOfDestroyChoice().get();
+        BattleSide opponentSide = abilityOwner == BattleSide.ATTACKER ? BattleSide.DEFENDER : BattleSide.ATTACKER;
         PlayerId expected = opponentSide == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
         if (!choose.player().equals(expected)) {
             return new Decider.DecideOutcome.Refused(
@@ -1798,10 +1788,10 @@ final class BattleDecider {
         }
 
         Skirmish skirmish = frame.skirmishes().get(choose.skirmishIndex());
-        Ability.SpawnBroodling ability = spawnBroodlingAbility(state, catalog, frame, skirmish, pending.abilityOwner());
+        Ability.SpawnBroodling ability = spawnBroodlingAbility(state, catalog, frame, skirmish, abilityOwner);
         Set<UnitId> destroyedSoFar = new HashSet<>();
         PSet<UnitId> candidates = spawnBroodlingCandidates(
-                state, catalog, frame, skirmish, pending.abilityOwner(), ability, destroyedSoFar);
+                state, catalog, frame, skirmish, abilityOwner, ability, destroyedSoFar);
         if (!candidates.contains(choose.target())) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.UnitNotAnEligibleCasualty(choose.target(), RuleId.BTL_BG_210));
@@ -1809,8 +1799,8 @@ final class BattleDecider {
 
         List<Event> events = new ArrayList<>();
         events.add(new Event.UnitDestroyed(expected, choose.target()));
-        events.add(new Event.SplashTriggerCredited(choose.order(), choose.skirmishIndex(), pending.abilityOwner()));
-        if (pending.abilityOwner() == BattleSide.ATTACKER) {
+        events.add(new Event.SplashTriggerCredited(choose.order(), choose.skirmishIndex(), abilityOwner));
+        if (abilityOwner == BattleSide.ATTACKER) {
             Set<UnitId> destroyed = destroyedUnitsSoFar(events);
             resolveEndOfDestroyUnitsThenFinalize(
                     state, catalog, frame, choose.order(), choose.skirmishIndex(), skirmish, destroyed,
@@ -1829,7 +1819,7 @@ final class BattleDecider {
                 return spawnBroodling;
             }
         }
-        throw new IllegalStateException("Frame.PendingEndOfDestroyUnitsChoice with no matching Ability.SpawnBroodling");
+        throw new IllegalStateException("awaitingEndOfDestroyChoice with no matching Ability.SpawnBroodling");
     }
 
     /**
@@ -2028,7 +2018,7 @@ final class BattleDecider {
         if (frame.pendingRetreat().isEmpty()) {
             return new Decider.DecideOutcome.Refused(new Rejection.NoRetreatPending(RuleId.BTL_BG_300));
         }
-        Frame.PendingRetreat pending = frame.pendingRetreat().get();
+        PendingBattleDecision.Retreat pending = frame.pendingRetreat().get();
         PlayerId expected = pending.side() == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
         if (!retreat.player().equals(expected)) {
             return new Decider.DecideOutcome.Refused(
@@ -2108,9 +2098,8 @@ final class BattleDecider {
     /**
      * {@code RuleId.KEY_BG_020} (M9.4): the shared legality {@code Command.WithdrawCloakedUnit}/
      * {@code DeclineCloakWithdrawal} both need: an open {@code Frame.BattleFrame} for exactly {@code
-     * order}, {@code player} is one of its two combatants, and {@code
-     * frame.pendingCloakWithdrawal()} names {@code skirmishIndex} and {@code player}'s own side
-     * among its own {@code awaitingWithdrawal}.
+     * order}, {@code player} is one of its two combatants, and {@code frame.resolvingSkirmish()}'s
+     * own {@code awaitingCloakWithdrawal} names {@code skirmishIndex} and {@code player}'s own side.
      */
     private static CloakWithdrawalCheck currentCloakWithdrawal(
             GameState state, OrderId order, PlayerId player, int skirmishIndex, RuleId rule) {
@@ -2123,18 +2112,18 @@ final class BattleDecider {
         if (side.isEmpty()) {
             return new CloakWithdrawalCheck.Refused(new Rejection.NotABattleParticipant(player, rule));
         }
-        if (frame.pendingCloakWithdrawal().isEmpty()
-                || frame.pendingCloakWithdrawal().get().skirmishIndex() != skirmishIndex
-                || !frame.pendingCloakWithdrawal().get().awaitingWithdrawal().containsKey(side.get())) {
+        if (frame.resolvingSkirmish().isEmpty()
+                || frame.resolvingSkirmish().get().skirmishIndex() != skirmishIndex
+                || !frame.resolvingSkirmish().get().awaitingCloakWithdrawal().containsKey(side.get())) {
             return new CloakWithdrawalCheck.Refused(new Rejection.NoCloakWithdrawalPending(rule));
         }
-        UnitId unit = frame.pendingCloakWithdrawal().get().awaitingWithdrawal().get(side.get());
+        UnitId unit = frame.resolvingSkirmish().get().awaitingCloakWithdrawal().get(side.get());
         return new CloakWithdrawalCheck.Ok(frame, side.get(), unit);
     }
 
     /**
      * {@code RuleId.KEY_BG_020} (M9.4): {@code withdraw.player()} — named by the open {@code
-     * Frame.BattleFrame.pendingCloakWithdrawal}'s own {@code awaitingWithdrawal} for his side —
+     * Frame.BattleFrame.pending}'s own {@code awaitingCloakWithdrawal} for his side —
      * moves his own pending unit to {@code withdraw.destAreaIndex()} of the active planet, which
      * must be a different, friendly-or-empty area within its own printed unit limit ({@code
      * RuleId.KEY_BG_030}, mirroring {@code Command.Retreat}'s own destination legality). Once every
@@ -2182,7 +2171,7 @@ final class BattleDecider {
 
     /**
      * {@code RuleId.KEY_BG_020} (M9.4): {@code decline.player()} — named by the open {@code
-     * Frame.BattleFrame.pendingCloakWithdrawal}'s own {@code awaitingWithdrawal} for his side —
+     * Frame.BattleFrame.pending}'s own {@code awaitingCloakWithdrawal} for his side —
      * declines to withdraw his own pending unit; it simply is never destroyed. Mirrors {@link
      * #decideWithdrawCloakedUnit}'s own tail exactly, minus the move.
      */
@@ -2321,9 +2310,9 @@ final class BattleDecider {
      * RuleId.KEY_BG_050} (M9.3, a Cancel replacement): either an open {@code Frame.BattleFrame} at
      * {@link BattleStep#PLACE_COMBAT_CARDS} with {@code player}'s own side currently awaited — the
      * ordinary path, {@link #currentAwaitedStep}'s own shape — or one at {@link
-     * BattleStep#RESOLVE_SKIRMISHES} whose {@code pendingCancelReplacement} both names {@code
-     * skirmishIndex} and still awaits {@code player}'s own side. Tried in that order: the ordinary
-     * path first, since the two steps never overlap.
+     * BattleStep#RESOLVE_SKIRMISHES} whose {@code pending}'s own {@code awaitingCancelReplacement}
+     * both names {@code skirmishIndex} and still awaits {@code player}'s own side. Tried in that
+     * order: the ordinary path first, since the two steps never overlap.
      */
     private static PlacementContext currentCardPlacementContext(
             GameState state, OrderId order, PlayerId player, int skirmishIndex, RuleId rule) {
@@ -2344,14 +2333,14 @@ final class BattleDecider {
             return new PlacementContext.Ok(frame, side.get(), false);
         }
 
-        if (frame.step() == BattleStep.RESOLVE_SKIRMISHES && frame.pendingCancelReplacement().isPresent()
-                && frame.pendingCancelReplacement().get().skirmishIndex() == skirmishIndex) {
-            Frame.PendingCancelReplacement pending = frame.pendingCancelReplacement().get();
+        if (frame.step() == BattleStep.RESOLVE_SKIRMISHES && frame.resolvingSkirmish().isPresent()
+                && frame.resolvingSkirmish().get().skirmishIndex() == skirmishIndex) {
+            PendingBattleDecision.SkirmishResolution pending = frame.resolvingSkirmish().get();
             Optional<BattleSide> side = sideOf(frame, player);
             if (side.isEmpty()) {
                 return new PlacementContext.Refused(new Rejection.NotABattleParticipant(player, rule));
             }
-            if (!pending.awaitingReplacement().contains(side.get())) {
+            if (!pending.awaitingCancelReplacement().contains(side.get())) {
                 return new PlacementContext.Refused(new Rejection.NotAwaitingCancelReplacement(player, rule));
             }
             return new PlacementContext.Ok(frame, side.get(), true);

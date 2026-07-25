@@ -380,7 +380,15 @@ doc's own "Standalone fixes" section, not inline here.
   opponent-lacks-Detector gate stays deliberately unauthored (no `GainCondition` for it yet), the
   same "author what the vocabulary covers" treatment M9.2 established. `./gradlew verify` is clean
   (793 tests, up from 782); rule coverage is 209 implemented/tested (up from 199). Full detail:
-  `docs/plans/m9-combat-cards-keywords-plan.md`'s M9.7 "As implemented" note.
+  `docs/plans/m9-combat-cards-keywords-plan.md`'s M9.7 "As implemented" note. A standalone fix after
+  M9.7 consolidated `Frame.BattleFrame`'s five separately-added `Optional<...>` pending-cursor
+  fields (`pendingResolution`/`pendingRetreat`/`pendingCancelReplacement`/
+  `pendingEndOfDestroyUnitsChoice`/`pendingCloakWithdrawal`) into one `Optional<PendingBattleDecision>`
+  — a new sealed type with `SkirmishResolution` (Step 7's four genuinely concurrent facets) and
+  `Retreat` (Step 9) variants — closing off the telescoping-constructor bug class that had already
+  caused two separate per-player-visibility bugs, and fixing a third, previously-latent one
+  (`pendingEndOfDestroyUnitsChoice` was never cleared by any applier) for free; see that plan doc's
+  own "Standalone fixes" section.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

@@ -31,6 +31,7 @@ import engine.state.GameStateFixtures;
 import engine.state.ModuleType;
 import engine.state.OrderId;
 import engine.state.OrderType;
+import engine.state.PendingBattleDecision;
 import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
@@ -674,8 +675,8 @@ class EngineTest {
                                 BattleStep.RESOLVE_SKIRMISHES, order, GameStateFixtures.PRIDEWATER, 0,
                                 GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
                                 .withSkirmishes(TreePVector.singleton(skirmish))
-                                .withPendingCancelReplacement(Optional.of(new Frame.PendingCancelReplacement(
-                                        0, HashTreePSet.singleton(BattleSide.DEFENDER)))),
+                                .withPending(Optional.of(PendingBattleDecision.SkirmishResolution.beginning(0)
+                                        .withAwaitingCancelReplacement(HashTreePSet.singleton(BattleSide.DEFENDER)))),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
                 .build();
 
@@ -1835,7 +1836,7 @@ class EngineTest {
 
         GameState afterResolve = reduced(engine.reduce(state, new Command.ResolveSkirmish(kerrigan, order, 0)));
         Frame.BattleFrame midChoice = assertInstanceOf(Frame.BattleFrame.class, afterResolve.flow().stack().get(0));
-        assertTrue(midChoice.pendingResolution().isPresent());
+        assertTrue(midChoice.resolvingSkirmish().isPresent());
         assertTrue(afterResolve.units().containsKey(guardian),
                 "sufficient strength but no reachable front line: neither dies yet");
         assertTrue(afterResolve.units().containsKey(wraith));
@@ -1855,7 +1856,7 @@ class EngineTest {
 
         Frame.BattleFrame midRetreat = assertInstanceOf(Frame.BattleFrame.class, afterChoice.flow().stack().get(0));
         assertEquals(BattleStep.RESOLVE_RETREATS, midRetreat.step());
-        assertEquals(Optional.of(new Frame.PendingRetreat(BattleSide.ATTACKER, 1)), midRetreat.pendingRetreat(),
+        assertEquals(Optional.of(new PendingBattleDecision.Retreat(BattleSide.ATTACKER, 1)), midRetreat.pendingRetreat(),
                 "BOTH_SURVIVE forces every attacker survivor to retreat (RuleId.BTL_BG_290)");
 
         List<Command> kerriganDuringRetreat = engine.legalCommands(afterChoice, kerrigan);
@@ -1998,7 +1999,7 @@ class EngineTest {
         assertTrue(afterResolve.units().containsKey(battlecruiser));
         Frame.BattleFrame midRetreat = assertInstanceOf(Frame.BattleFrame.class, afterResolve.flow().stack().get(0));
         assertEquals(BattleStep.RESOLVE_RETREATS, midRetreat.step());
-        assertEquals(Optional.of(new Frame.PendingRetreat(BattleSide.ATTACKER, 1)), midRetreat.pendingRetreat(),
+        assertEquals(Optional.of(new PendingBattleDecision.Retreat(BattleSide.ATTACKER, 1)), midRetreat.pendingRetreat(),
                 "BattleOutcome.BOTH_SURVIVE forces every attacker survivor to retreat (RuleId.BTL_BG_290)");
         state = afterResolve;
 

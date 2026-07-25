@@ -3,7 +3,6 @@ package engine.state;
 import java.io.Serializable;
 import java.util.Optional;
 import org.pcollections.HashTreePSet;
-import org.pcollections.PMap;
 import org.pcollections.PSet;
 import org.pcollections.PVector;
 import org.pcollections.TreePVector;
@@ -249,51 +248,17 @@ public sealed interface Frame extends Serializable {
      * substitutes the same serialization-proxy pattern {@code ExecutionFrame}/{@code SetupFrame}
      * already use.
      *
-     * <p>{@code pendingResolution} (M8.5, {@code RuleId.BTL_BG_130}/{@code RuleId.BTL_BG_200}): present only
-     * while the skirmish at {@link PendingSkirmishResolution#skirmishIndex} is mid Step-7
-     * resolution and at least one side still owes {@code GVF-BG-040}'s "the controller of those
-     * supporting units chooses which" target choice — a genuine stored cursor, the same exception
-     * {@code SetupFrame.pendingZAxisRoutePlacement}'s own Javadoc argues for: once {@code
-     * Command.ResolveSkirmish} reveals cards and computes both sides' final values, nothing else
-     * in state records which side(s) still owe a choice or which skirmish is admitting one at all
-     * — {@code engine.query.BattleQuery.isSkirmishResolved} derives "already fully resolved" from
-     * the skirmish's own now-emptied {@code Skirmish.CardPlacement} instead of a second stored
-     * flag, but the mid-resolution "awaiting a choice" moment has no such footprint to derive from.
-     * Empty at every other step, and empty again the instant the pending skirmish's last choice
-     * closes it out ({@code Event.SkirmishResolved}).
-     *
-     * <p>{@code pendingCancelReplacement} (M9.3, {@code RuleId.KEY_BG_050}): present only while the
-     * skirmish at {@link PendingCancelReplacement#skirmishIndex} has had its {@code
-     * CombatCardSlot.STANDARD} card canceled ({@code KEY-BG-050} **Cancel**, e.g. Hallucination) and
-     * the affected side(s) still owe a replacement standard card — Hallucination's own "he must play
-     * a new one, from his choice of his hand or the top of his deck" is exactly {@code
-     * Command.PlaceStandardCard}/{@code PlaceCombatCardFromDeck} reused outside their ordinary {@link
-     * BattleStep#PLACE_COMBAT_CARDS} context. The same genuine-stored-cursor reasoning {@code
-     * pendingResolution} already gives: once a card is canceled, nothing else in state records who
-     * still owes a replacement. Mutually exclusive with {@code pendingResolution}/{@code
-     * pendingEndOfDestroyUnitsChoice} in practice — {@code Command.ResolveSkirmish} refuses to open a
-     * second skirmish while any of the three are outstanding — so the short, field-defaulting
-     * constructors below never observably clobber one for another.
-     *
-     * <p>{@code pendingEndOfDestroyUnitsChoice} (M9.3, {@code BTL-BG-210}): present only while the
-     * skirmish at {@link PendingEndOfDestroyUnitsChoice#skirmishIndex} is mid its own end-of-
-     * Destroy-Units-step abilities (Spawn Broodling) and the side opposing {@code abilityOwner}
-     * still owes {@code Command.ChooseEndOfDestroyUnitsCasualty}. Empty at every other time, cleared
-     * once that choice resolves, the same shape {@code pendingResolution} already establishes for
-     * {@code GVF-BG-040}'s own mid-skirmish choice.
-     *
-     * <p>{@code pendingCloakWithdrawal} (M9.4, {@code RuleId.KEY_BG_020}): present only while the
-     * skirmish at {@link PendingCloakWithdrawal#skirmishIndex} has a unit that would have been
-     * destroyed but is cloaked and undetected — {@code awaitingWithdrawal} names, per {@link
-     * BattleSide} still owing a decision, exactly which of that side's own units is up for {@code
-     * Command.WithdrawCloakedUnit}/{@code DeclineCloakWithdrawal}. A genuine stored cursor for the
-     * same reason {@code pendingResolution}/{@code pendingEndOfDestroyUnitsChoice} are: once a
-     * destruction is diverted into a withdrawal decision instead of an {@code Event.UnitDestroyed},
-     * nothing else in state records which unit that was or who still owes the choice. Unlike those
-     * two (each scoped to a single side at a time), both sides can genuinely owe an independent
-     * cloak decision for the very same skirmish simultaneously (each side's own front line
-     * destroying the other's, both cloaked) — hence a map rather than a single {@code BattleSide}/
-     * {@code UnitId} pair.
+     * <p>{@code pending} ({@code Optional<PendingBattleDecision>}): the one player decision this
+     * battle is genuinely paused on, if any — see {@link PendingBattleDecision} for the two
+     * variants (a skirmish's own Step-7 resolution, or a Step-9 retreat) and why they don't split
+     * into more. Consolidates what M8.5 through M9.4 each shipped as their own dedicated {@code
+     * Optional<...>} field directly on this record ({@code pendingResolution}/{@code
+     * pendingCancelReplacement}/{@code pendingEndOfDestroyUnitsChoice}/{@code
+     * pendingCloakWithdrawal}/{@code pendingRetreat}) — see {@code
+     * docs/plans/m9-combat-cards-keywords-plan.md}'s "Standalone fixes" for the consolidation's own
+     * history and rationale. Empty outside Steps 7/9; {@code Command.ResolveSkirmish} refuses to
+     * open a second skirmish while a {@link PendingBattleDecision.SkirmishResolution} is present
+     * ({@code RuleId.BTL_BG_130}), so at most one is ever open at a time.
      *
      * <p>{@code battleWideDetector} (M9.5, {@code BTL-BG-030}): the {@link BattleSide}s that have
      * triggered a whole-battle Detector grant (Observers/Scanner Sweep) — unlike a Combat card's
@@ -308,7 +273,7 @@ public sealed interface Frame extends Serializable {
      * casualty obligation accumulated so far this battle — see {@code engine.state.TriggeredSplash}
      * — held face-up "near the battle" ({@code BTL-BG-230}'s own exception to the ordinary Step 6/7
      * discard) from the skirmish that triggered it until {@code BTL-BG-240} resolves it at Step 8.
-     * One field serves both roles (battle-wide accumulator through Steps 4–7, then a resolution
+     * One field serves both roles (battle-wide accumulator through Steps 4—7, then a resolution
      * queue at Step 8) rather than a separate pair: it only ever grows while {@code step} is before
      * {@code RESOLVE_SPLASH_DAMAGE} and only ever shrinks once {@code step} reaches it, two phases
      * of this same battle that never overlap.
@@ -322,195 +287,107 @@ public sealed interface Frame extends Serializable {
             PlayerId attacker,
             PlayerId defender,
             PVector<Skirmish> skirmishes,
-            Optional<PendingSkirmishResolution> pendingResolution,
-            Optional<PendingRetreat> pendingRetreat,
-            Optional<PendingCancelReplacement> pendingCancelReplacement,
-            Optional<PendingEndOfDestroyUnitsChoice> pendingEndOfDestroyUnitsChoice,
-            Optional<PendingCloakWithdrawal> pendingCloakWithdrawal,
+            Optional<PendingBattleDecision> pending,
             PSet<BattleSide> battleWideDetector,
             PVector<TriggeredSplash> triggeredSplash
     ) implements Frame {
 
         /**
-         * {@code awaiting} empty, {@code skirmishes} empty, every pending field empty, {@code
+         * {@code awaiting} empty, {@code skirmishes} empty, {@code pending} empty, {@code
          * battleWideDetector} empty — the shape a battle's own {@code Event.OrderTokenPlacedInBattle}
          * pushes fresh at Step 1, before anything else about it is known. Every other field
          * combination is reached from here via the {@code withX} methods below, not via a second
-         * constructor: a record this wide grew a telescoping constructor per milestone that added a
-         * new pending cursor (M8.5 through M9.5) until updating just one field meant re-listing all
-         * fourteen positionally — the exact shape that let a short-cut constructor "silently drop" a
-         * newly-added field, as more than one caller below is careful to avoid. A {@code withX}
-         * always copies every other field from {@code this}, so that failure mode can't recur.
+         * constructor: a record this wide once grew a telescoping constructor per milestone that
+         * added a new pending cursor (M8.5 through M9.5) until updating just one field meant
+         * re-listing all fourteen positionally — the exact shape that let a short-cut constructor
+         * "silently drop" a newly-added field, the failure {@link PendingBattleDecision}'s own
+         * consolidation closes off structurally. A {@code withX} always copies every other field
+         * from {@code this}, so that failure mode can't recur.
          */
         public BattleFrame(
                 BattleStep step, OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender) {
             this(step, Optional.empty(), order, planet, areaIndex, attacker, defender, TreePVector.empty(),
-                    Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
-                    HashTreePSet.empty(), TreePVector.empty());
+                    Optional.empty(), HashTreePSet.empty(), TreePVector.empty());
         }
 
         /** {@code this} with {@code step} replaced — every other field carried over verbatim. */
         public BattleFrame withStep(BattleStep step) {
             return new BattleFrame(
-                    step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pendingResolution,
-                    pendingRetreat, pendingCancelReplacement, pendingEndOfDestroyUnitsChoice, pendingCloakWithdrawal,
+                    step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
                     battleWideDetector, triggeredSplash);
         }
 
         /** {@code this} with {@code awaiting} replaced — every other field carried over verbatim. */
         public BattleFrame withAwaiting(Optional<BattleSide> awaiting) {
             return new BattleFrame(
-                    step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pendingResolution,
-                    pendingRetreat, pendingCancelReplacement, pendingEndOfDestroyUnitsChoice, pendingCloakWithdrawal,
+                    step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
                     battleWideDetector, triggeredSplash);
         }
 
         /** {@code this} with {@code skirmishes} replaced — every other field carried over verbatim. */
         public BattleFrame withSkirmishes(PVector<Skirmish> skirmishes) {
             return new BattleFrame(
-                    step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pendingResolution,
-                    pendingRetreat, pendingCancelReplacement, pendingEndOfDestroyUnitsChoice, pendingCloakWithdrawal,
+                    step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
                     battleWideDetector, triggeredSplash);
         }
 
-        /** {@code this} with {@code pendingResolution} replaced — every other field carried over verbatim. */
-        public BattleFrame withPendingResolution(Optional<PendingSkirmishResolution> pendingResolution) {
+        /** {@code this} with {@code pending} replaced — every other field carried over verbatim. */
+        public BattleFrame withPending(Optional<PendingBattleDecision> pending) {
             return new BattleFrame(
-                    step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pendingResolution,
-                    pendingRetreat, pendingCancelReplacement, pendingEndOfDestroyUnitsChoice, pendingCloakWithdrawal,
-                    battleWideDetector, triggeredSplash);
-        }
-
-        /** {@code this} with {@code pendingRetreat} replaced — every other field carried over verbatim. */
-        public BattleFrame withPendingRetreat(Optional<PendingRetreat> pendingRetreat) {
-            return new BattleFrame(
-                    step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pendingResolution,
-                    pendingRetreat, pendingCancelReplacement, pendingEndOfDestroyUnitsChoice, pendingCloakWithdrawal,
-                    battleWideDetector, triggeredSplash);
-        }
-
-        /** {@code this} with {@code pendingCancelReplacement} replaced — every other field carried over verbatim. */
-        public BattleFrame withPendingCancelReplacement(Optional<PendingCancelReplacement> pendingCancelReplacement) {
-            return new BattleFrame(
-                    step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pendingResolution,
-                    pendingRetreat, pendingCancelReplacement, pendingEndOfDestroyUnitsChoice, pendingCloakWithdrawal,
-                    battleWideDetector, triggeredSplash);
-        }
-
-        /** {@code this} with {@code pendingEndOfDestroyUnitsChoice} replaced — every other field carried over verbatim. */
-        public BattleFrame withPendingEndOfDestroyUnitsChoice(
-                Optional<PendingEndOfDestroyUnitsChoice> pendingEndOfDestroyUnitsChoice) {
-            return new BattleFrame(
-                    step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pendingResolution,
-                    pendingRetreat, pendingCancelReplacement, pendingEndOfDestroyUnitsChoice, pendingCloakWithdrawal,
-                    battleWideDetector, triggeredSplash);
-        }
-
-        /** {@code this} with {@code pendingCloakWithdrawal} replaced — every other field carried over verbatim. */
-        public BattleFrame withPendingCloakWithdrawal(Optional<PendingCloakWithdrawal> pendingCloakWithdrawal) {
-            return new BattleFrame(
-                    step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pendingResolution,
-                    pendingRetreat, pendingCancelReplacement, pendingEndOfDestroyUnitsChoice, pendingCloakWithdrawal,
+                    step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
                     battleWideDetector, triggeredSplash);
         }
 
         /** {@code this} with {@code battleWideDetector} replaced — every other field carried over verbatim. */
         public BattleFrame withBattleWideDetector(PSet<BattleSide> battleWideDetector) {
             return new BattleFrame(
-                    step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pendingResolution,
-                    pendingRetreat, pendingCancelReplacement, pendingEndOfDestroyUnitsChoice, pendingCloakWithdrawal,
+                    step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
                     battleWideDetector, triggeredSplash);
         }
 
         /** {@code this} with {@code triggeredSplash} replaced — every other field carried over verbatim. */
         public BattleFrame withTriggeredSplash(PVector<TriggeredSplash> triggeredSplash) {
             return new BattleFrame(
-                    step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pendingResolution,
-                    pendingRetreat, pendingCancelReplacement, pendingEndOfDestroyUnitsChoice, pendingCloakWithdrawal,
+                    step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
                     battleWideDetector, triggeredSplash);
+        }
+
+        /**
+         * {@code pending} narrowed to {@link PendingBattleDecision.SkirmishResolution} — empty
+         * unless a Step-7 skirmish resolution is genuinely open. The Step-7 read path's own
+         * accessor; mirrors {@link #pendingRetreat}.
+         */
+        public Optional<PendingBattleDecision.SkirmishResolution> resolvingSkirmish() {
+            return pending.filter(p -> p instanceof PendingBattleDecision.SkirmishResolution)
+                    .map(p -> (PendingBattleDecision.SkirmishResolution) p);
+        }
+
+        /**
+         * {@code pending} narrowed to {@link PendingBattleDecision.Retreat} — empty unless a
+         * Step-9 retreat is genuinely owed. Mirrors {@link #resolvingSkirmish}.
+         */
+        public Optional<PendingBattleDecision.Retreat> pendingRetreat() {
+            return pending.filter(p -> p instanceof PendingBattleDecision.Retreat)
+                    .map(p -> (PendingBattleDecision.Retreat) p);
         }
 
         private Object writeReplace() {
             return new SerialProxy(
                     step, awaiting.orElse(null), order, planet, areaIndex, attacker, defender, skirmishes,
-                    pendingResolution.orElse(null), pendingRetreat.orElse(null),
-                    pendingCancelReplacement.orElse(null), pendingEndOfDestroyUnitsChoice.orElse(null),
-                    pendingCloakWithdrawal.orElse(null), battleWideDetector, triggeredSplash);
+                    pending.orElse(null), battleWideDetector, triggeredSplash);
         }
 
         private record SerialProxy(
                 BattleStep step, BattleSide awaiting, OrderId order, PlanetId planet, int areaIndex,
                 PlayerId attacker, PlayerId defender, PVector<Skirmish> skirmishes,
-                PendingSkirmishResolution pendingResolution, PendingRetreat pendingRetreat,
-                PendingCancelReplacement pendingCancelReplacement,
-                PendingEndOfDestroyUnitsChoice pendingEndOfDestroyUnitsChoice,
-                PendingCloakWithdrawal pendingCloakWithdrawal,
+                PendingBattleDecision pending,
                 PSet<BattleSide> battleWideDetector, PVector<TriggeredSplash> triggeredSplash) implements Serializable {
             private Object readResolve() {
                 return new BattleFrame(
                         step, Optional.ofNullable(awaiting), order, planet, areaIndex, attacker, defender,
-                        skirmishes, Optional.ofNullable(pendingResolution), Optional.ofNullable(pendingRetreat),
-                        Optional.ofNullable(pendingCancelReplacement),
-                        Optional.ofNullable(pendingEndOfDestroyUnitsChoice),
-                        Optional.ofNullable(pendingCloakWithdrawal), battleWideDetector, triggeredSplash);
+                        skirmishes, Optional.ofNullable(pending), battleWideDetector, triggeredSplash);
             }
         }
-    }
-
-    /**
-     * {@code RuleId.GVF_BG_040} (M8.5): the skirmish at {@code skirmishIndex} has revealed its
-     * cards and computed both sides' final values, but {@code awaitingChoice} still names one or
-     * both {@link BattleSide}s whose controller owns a supporting unit {@code
-     * Command.ChooseSkirmishTarget} must name before the skirmish's destruction/discard can be
-     * finalized ({@code Event.SkirmishResolved}). See {@code Frame.BattleFrame.pendingResolution}.
-     */
-    record PendingSkirmishResolution(int skirmishIndex, PSet<BattleSide> awaitingChoice) implements Serializable {
-    }
-
-    /**
-     * {@code RuleId.BTL_BG_260}/{@code RuleId.BTL_BG_290} (M8.6, Step 9): {@code side} owes a
-     * retreat of exactly {@code requiredCount} of his own units currently in the contested area —
-     * either {@code BTL-BG-290}'s full mandatory retreat (every surviving attacking unit, when the
-     * defender also has survivors) or {@code BTL-BG-260}'s narrower excess-only retreat (just
-     * enough attacking units to bring the area back within its printed unit limit, the attacker's
-     * own choice of which). A genuine stored cursor for the same reason {@code
-     * pendingResolution} is: once {@code Event.BattleOutcomeDetermined} classifies the outcome,
-     * nothing else in state records who still owes a retreat or how many units it covers — {@code
-     * Command.Retreat} reads this back to validate itself, and it is never populated when the
-     * battle closes with no retreat owed at all ({@code BTL-BG-270}/{@code 280}).
-     */
-    record PendingRetreat(BattleSide side, int requiredCount) implements Serializable {
-    }
-
-    /**
-     * {@code RuleId.KEY_BG_050} (M9.3): the skirmish at {@code skirmishIndex} has had its {@code
-     * CombatCardSlot.STANDARD} card canceled for every side named in {@code awaitingReplacement} —
-     * each must place a new standard card ({@code Command.PlaceStandardCard}/{@code
-     * PlaceCombatCardFromDeck}) before Step 7 resolution of that skirmish can continue. See {@code
-     * Frame.BattleFrame.pendingCancelReplacement}.
-     */
-    record PendingCancelReplacement(int skirmishIndex, PSet<BattleSide> awaitingReplacement) implements Serializable {
-    }
-
-    /**
-     * {@code BTL-BG-210} (M9.3): the skirmish at {@code skirmishIndex}'s end-of-Destroy-Units-step
-     * abilities have triggered a Spawn Broodling-style forced casualty owned by {@code
-     * abilityOwner}'s own placed card — the side opposing {@code abilityOwner} must choose and
-     * destroy one of {@code Command.ChooseEndOfDestroyUnitsCasualty}'s own recomputed candidates.
-     * See {@code Frame.BattleFrame.pendingEndOfDestroyUnitsChoice}.
-     */
-    record PendingEndOfDestroyUnitsChoice(int skirmishIndex, BattleSide abilityOwner) implements Serializable {
-    }
-
-    /**
-     * {@code RuleId.KEY_BG_020} (M9.4): the skirmish at {@code skirmishIndex} has, for every {@link
-     * BattleSide} key in {@code awaitingWithdrawal}, a cloaked-and-undetected unit ({@code
-     * UnitId} value) that would otherwise have been destroyed — that side's controller owes {@code
-     * Command.WithdrawCloakedUnit}/{@code DeclineCloakWithdrawal} before this skirmish's own
-     * end-of-Destroy-Units abilities and finalization can proceed. See {@code
-     * Frame.BattleFrame.pendingCloakWithdrawal}.
-     */
-    record PendingCloakWithdrawal(int skirmishIndex, PMap<BattleSide, UnitId> awaitingWithdrawal) implements Serializable {
     }
 
     /**

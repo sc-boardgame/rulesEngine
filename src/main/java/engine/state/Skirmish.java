@@ -33,8 +33,9 @@ import org.pcollections.PSet;
  * withdraw-or-stay decision — at least one opposing unit during this skirmish's own Destroy Units
  * step. A genuine stored fact, not a derived one: a cloak-withdrawn (or declined) victim leaves no
  * other footprint in {@code GameState} distinguishing "was targeted for destruction" from "was
- * never targeted at all", the same class of gap {@code Frame.BattleFrame.pendingCloakWithdrawal}'s
- * own Javadoc argues for. Read once, at the skirmish's own end-of-Destroy-Units-step evaluation
+ * never targeted at all", the same class of gap {@code PendingBattleDecision.SkirmishResolution.
+ * awaitingCloakWithdrawal}'s own Javadoc argues for. Read once, at the skirmish's own
+ * end-of-Destroy-Units-step evaluation
  * ({@code engine.reduce.decider.BattleDecider}), to decide whether each side's own {@code
  * Ability.Splash} cards trigger; stale afterward (never read again once the skirmish resolves).
  */

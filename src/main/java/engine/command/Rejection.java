@@ -605,7 +605,7 @@ public sealed interface Rejection {
     /**
      * {@code Command.ResolveSkirmish} (M8.5, {@code RuleId.BTL_BG_130}) named a {@code
      * skirmishIndex} while a different skirmish, named by {@code skirmishIndex} here, is still
-     * mid-resolution ({@code Frame.BattleFrame.pendingResolution} present) — {@code BTL-BG-140}'s
+     * mid-resolution ({@code Frame.BattleFrame.pending} present) — {@code BTL-BG-140}'s
      * three sub-steps finish one skirmish before another may begin.
      */
     record SkirmishResolutionPending(int skirmishIndex, RuleId rule) implements Rejection {
@@ -621,7 +621,7 @@ public sealed interface Rejection {
     /**
      * {@code Command.ChooseSkirmishTarget} (M8.5, {@code RuleId.GVF_BG_040}) named a {@code
      * skirmishIndex} with no pending target choice at all, or one whose {@code
-     * Frame.BattleFrame.pendingResolution} names a different skirmish index.
+     * Frame.BattleFrame.resolvingSkirmish} names a different skirmish index.
      */
     record NoSkirmishTargetChoicePending(RuleId rule) implements Rejection {
     }
@@ -674,7 +674,7 @@ public sealed interface Rejection {
      * {@code Command.PlaceStandardCard}/{@code PlaceCombatCardFromDeck} (M9.3, {@code
      * RuleId.KEY_BG_050}) was submitted outside {@code BattleStep.PLACE_COMBAT_CARDS} naming a
      * {@code skirmishIndex} with no pending Cancel replacement at all, or one whose {@code
-     * Frame.BattleFrame.pendingCancelReplacement} names a different skirmish index.
+     * Frame.BattleFrame.resolvingSkirmish} names a different skirmish index.
      */
     record NoCancelReplacementPending(RuleId rule) implements Rejection {
     }
@@ -692,7 +692,8 @@ public sealed interface Rejection {
     /**
      * {@code Command.ChooseEndOfDestroyUnitsCasualty} (M9.3, {@code BTL-BG-210}) named a {@code
      * skirmishIndex} with no pending end-of-Destroy-Units choice at all, or one whose {@code
-     * Frame.BattleFrame.pendingEndOfDestroyUnitsChoice} names a different skirmish index.
+     * Frame.BattleFrame.resolvingSkirmish}'s own {@code awaitingEndOfDestroyChoice} names a
+     * different skirmish index.
      */
     record NoEndOfDestroyUnitsChoicePending(RuleId rule) implements Rejection {
     }
@@ -708,8 +709,8 @@ public sealed interface Rejection {
     /**
      * {@code Command.WithdrawCloakedUnit}/{@code DeclineCloakWithdrawal} (M9.4, {@code
      * RuleId.KEY_BG_020}) was submitted by {@code player}, but the open {@code
-     * Frame.BattleFrame.pendingCloakWithdrawal} either doesn't exist, names a different skirmish
-     * index, or doesn't name {@code player}'s own side among its own {@code awaitingWithdrawal}.
+     * Frame.BattleFrame.resolvingSkirmish} either doesn't exist, names a different skirmish
+     * index, or doesn't name {@code player}'s own side among its own {@code awaitingCloakWithdrawal}.
      */
     record NoCloakWithdrawalPending(RuleId rule) implements Rejection {
     }

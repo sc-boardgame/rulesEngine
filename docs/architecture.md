@@ -645,12 +645,16 @@ owes a placement" the way it does for, say, Execution's remaining orders (those 
 implied by which `Order`s exist, so that phase's frame won't need a `pending` list of its own). A
 frame names its own current player directly — `pending.get(0)` here — rather than restating the
 same fact as a second `TurnFrame` layered on top; there is no such type. Likewise there is no
-`InputRequest`/"awaiting" type, and no field on `GameState` to hold one: every consumer that
-needs to know what's legal next already has full read access to `stack` and the entity maps
-directly (`decide`, `legalCommands`), so a stored "awaiting X" marker would just be a second copy
-of a fact those predicates already determine on demand — and clients never consult `stack` at
-all, they only ever see emitted events and whatever `legalCommands` returns for them, so there's
-no legitimate consumer on that side either that a translation type would serve (§3).
+separate `InputRequest` type sitting alongside `Frame` on `GameState`: every consumer that needs
+to know what's legal next already has full read access to `stack` and the entity maps directly
+(`decide`, `legalCommands`), so a second, parallel structure would just duplicate a fact those
+predicates already determine on demand — and clients never consult `stack` at all, they only ever
+see emitted events and whatever `legalCommands` returns for them, so there's no legitimate
+consumer on that side either that a translation type would serve (§3). This does *not* rule out a
+frame storing its own "awaiting" field when the fact is genuinely not derivable any other way —
+`BattleFrame.awaiting` (below) is exactly that: once a step genuinely needs one side's input,
+nothing else in state records whose turn within the step it is, so the frame carries it directly
+rather than restating it via a second type.
 
 How a battle flows through this model, concretely, once `BattleFrame` exists (M8):
 
@@ -695,7 +699,18 @@ battle step's prerequisites are met); the mechanical question of what the stack 
   name here originally collided with. No separate `SkirmishFrame`: skirmishes are plain records
   held in the `BattleFrame` and addressed by index, because a skirmish is created and destroyed
   within one battle and has no printed component, so it could not earn ids without violating
-  principle 2 above (§4).
+  principle 2 above (§4). `pending: Optional<PendingBattleDecision>` is the one field the battle's
+  own paused-on-a-player-decision state lives in — a sealed type with two variants,
+  `SkirmishResolution` (Step 7's four concurrent sub-facets: a Cancel replacement, a `GVF-BG-040`
+  target choice, a cloak-withdrawal decision, an end-of-Destroy-Units forced casualty — all keyed
+  by the one skirmish genuinely mid-resolution, since `Command.ResolveSkirmish` never opens a
+  second one while the first is still open) and `Retreat` (Step 9, `BTL-BG-260`/`290`). The four
+  Step-7 facets are fields of one record rather than sealed alternatives of their own because they
+  are not mutually exclusive: a single skirmish's own destruction can open a cloak-withdrawal pause
+  for one side while the other still owes a target choice, both at once. Replaced five separate
+  `Optional<...>` fields directly on `BattleFrame` (one added per M8.5–M9.4 sub-milestone) with
+  this one consolidated field; see `docs/plans/m9-combat-cards-keywords-plan.md`'s own "Standalone
+  fixes" entry for the consolidation's history and rationale.
 - A reusable simultaneous commit/reveal frame (below) — collects sealed submissions from an
   outstanding *set* of players and only resolves once every required player has committed. Deferred
   to M12, not M8; see the correction under that heading.

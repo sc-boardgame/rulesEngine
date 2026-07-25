@@ -7,6 +7,7 @@ import engine.state.CardId;
 import engine.state.Flow;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.PendingBattleDecision;
 import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.Skirmish;
@@ -17,7 +18,6 @@ import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.UnaryOperator;
-import org.pcollections.HashTreePMap;
 import org.pcollections.HashTreePSet;
 import org.pcollections.PMap;
 import org.pcollections.PSet;
@@ -93,13 +93,13 @@ final class BattleApplier {
 
     /**
      * {@code RuleId.BTL_BG_260}/{@code RuleId.BTL_BG_290} (M8.6, Step 9): installs {@code
-     * Frame.PendingRetreat(event.side(), event.requiredCount())} as the open {@code
-     * Frame.BattleFrame.pendingRetreat} — {@code decide} already computed who owes a retreat and
-     * how many units it covers.
+     * PendingBattleDecision.Retreat(event.side(), event.requiredCount())} as the open {@code
+     * Frame.BattleFrame.pending} — {@code decide} already computed who owes a retreat and how many
+     * units it covers.
      */
     static GameState applyRetreatPending(GameState state, Event.RetreatPending event) {
-        return replaceBattleFrame(state, frame -> frame.withPendingRetreat(
-                Optional.of(new Frame.PendingRetreat(event.side(), event.requiredCount()))));
+        return replaceBattleFrame(state, frame -> frame.withPending(
+                Optional.of(new PendingBattleDecision.Retreat(event.side(), event.requiredCount()))));
     }
 
     /**
@@ -240,7 +240,7 @@ final class BattleApplier {
      * engine.reduce.decider.BattleDecider} already had — nothing about a skirmish's own {@code
      * Skirmish.CardPlacement} changes because it was "revealed" (the identities were already
      * present since Step 6; only their *visibility* changes, and visibility is a view-projector
-     * concern derived from {@code Frame.BattleFrame.pendingResolution}, not a persisted
+     * concern derived from {@code Frame.BattleFrame.resolvingSkirmish}, not a persisted
      * {@code GameState} fact — see {@code engine.view.PlayerView}/{@code EventRedactor}). The event
      * exists so a client rendering off the event stream alone can animate the flip
      * (docs/architecture.md §3.1's event-expressiveness bar), not because {@code apply} has
@@ -251,14 +251,15 @@ final class BattleApplier {
     }
 
     /**
-     * {@code RuleId.GVF_BG_040} (M8.5, Step 7 sub-step c): installs {@code
-     * Frame.PendingSkirmishResolution(event.skirmishIndex(), event.awaiting())} as the open {@code
-     * Frame.BattleFrame.pendingResolution} — {@code decide} already computed which side(s) still owe
-     * a {@code Command.ChooseSkirmishTarget}.
+     * {@code RuleId.GVF_BG_040} (M8.5, Step 7 sub-step c): installs {@code event.awaiting()} as the
+     * open {@code Frame.BattleFrame.pending}'s own {@code
+     * PendingBattleDecision.SkirmishResolution.awaitingTargetChoice} (opening a fresh {@code
+     * SkirmishResolution} at {@code event.skirmishIndex()} if none is open yet) — {@code decide}
+     * already computed which side(s) still owe a {@code Command.ChooseSkirmishTarget}.
      */
     static GameState applySkirmishTargetChoiceAwaited(GameState state, Event.SkirmishTargetChoiceAwaited event) {
-        return replaceBattleFrame(state, frame -> frame.withPendingResolution(
-                Optional.of(new Frame.PendingSkirmishResolution(event.skirmishIndex(), event.awaiting()))));
+        return replaceBattleFrame(state, frame -> frame.withPending(Optional.of(
+                skirmishResolution(frame, event.skirmishIndex()).withAwaitingTargetChoice(event.awaiting()))));
     }
 
     /**
@@ -266,9 +267,11 @@ final class BattleApplier {
      * sides' own placed cards (standard plus any reinforcement) at the skirmish's own {@code
      * Skirmish.CardPlacement} into their owner's discard pile, clears that placement back to empty
      * ({@code engine.query.BattleQuery.isSkirmishResolved} reads this back afterward), and clears
-     * the open {@code Frame.BattleFrame.pendingResolution} — {@code decide}'s own {@code
-     * RuleId.GVF_BG_030}/{@code RuleId.GVF_BG_040}/{@code RuleId.GVF_BG_050} destruction already folded in as separate {@code
-     * Event.UnitDestroyed} events before this one.
+     * the open {@code Frame.BattleFrame.pending} entirely (not just one facet — every one of {@code
+     * PendingBattleDecision.SkirmishResolution}'s facets belongs to this one now-finished skirmish,
+     * so a stale facet can never survive into the next skirmish's own resolution) — {@code
+     * decide}'s own {@code RuleId.GVF_BG_030}/{@code RuleId.GVF_BG_040}/{@code RuleId.GVF_BG_050}
+     * destruction already folded in as separate {@code Event.UnitDestroyed} events before this one.
      */
     static GameState applySkirmishResolved(GameState state, Event.SkirmishResolved event) {
         Frame.BattleFrame frame = (Frame.BattleFrame) state.flow().stack().get(0);
@@ -285,7 +288,7 @@ final class BattleApplier {
                 Skirmish.CardPlacement.empty(), Skirmish.CardPlacement.empty());
         return replaceBattleFrame(withDiscards, current -> current
                 .withSkirmishes(current.skirmishes().with(event.skirmishIndex(), cleared))
-                .withPendingResolution(Optional.empty())
+                .withPending(Optional.empty())
                 .withTriggeredSplash(current.triggeredSplash().plusAll(event.triggeredSplash())));
     }
 
@@ -335,11 +338,12 @@ final class BattleApplier {
      * Shared fold for every M8.4 card-placement event: applies {@code transform} to {@code side}'s
      * own {@code Skirmish.CardPlacement} in the skirmish at {@code skirmishIndex}, leaving the
      * other side's placement, the front-line pairing, and the supporting units untouched.
-     * {@code withSkirmishes} carries every pending cursor over from {@code frame} verbatim (M9.3):
+     * {@code withSkirmishes} carries {@code frame}'s own {@code pending} over verbatim (M9.3):
      * {@code StandardCardPlaced}/{@code CombatCardPlacedFromDeck} also fire mid-{@code
      * BattleStep.RESOLVE_SKIRMISHES} (a {@code RuleId.KEY_BG_050} Cancel replacement), exactly when
-     * {@code pendingCancelReplacement} is genuinely non-empty — losing it here would erase the very
-     * cursor {@code Event.CancelReplacementFulfilled} still needs to narrow.
+     * {@code pending}'s own {@code awaitingCancelReplacement} is genuinely non-empty — losing it
+     * here would erase the very cursor {@code Event.CancelReplacementFulfilled} still needs to
+     * narrow.
      */
     private static GameState updateCardPlacement(
             GameState state, BattleSide side, int skirmishIndex, UnaryOperator<Skirmish.CardPlacement> transform) {
@@ -380,81 +384,91 @@ final class BattleApplier {
     }
 
     /**
-     * {@code RuleId.KEY_BG_050} (M9.3, Step 7 sub-step a): installs {@code
-     * Frame.PendingCancelReplacement(event.skirmishIndex(), event.awaiting())} as the open {@code
-     * Frame.BattleFrame.pendingCancelReplacement} — {@code decide} already computed which side(s)
-     * owe a replacement standard card.
+     * {@code RuleId.KEY_BG_050} (M9.3, Step 7 sub-step a): installs {@code event.awaiting()} as the
+     * open {@code Frame.BattleFrame.pending}'s own {@code
+     * PendingBattleDecision.SkirmishResolution.awaitingCancelReplacement} (opening a fresh {@code
+     * SkirmishResolution} if none is open yet) — {@code decide} already computed which side(s) owe
+     * a replacement standard card.
      */
     static GameState applyCancelReplacementAwaited(GameState state, Event.CancelReplacementAwaited event) {
-        return replaceBattleFrame(state, frame -> frame.withPendingCancelReplacement(
-                Optional.of(new Frame.PendingCancelReplacement(event.skirmishIndex(), event.awaiting()))));
+        return replaceBattleFrame(state, frame -> frame.withPending(Optional.of(
+                skirmishResolution(frame, event.skirmishIndex()).withAwaitingCancelReplacement(event.awaiting()))));
     }
 
     /**
      * {@code RuleId.KEY_BG_050} (M9.3, Step 7 sub-step a): narrows the open {@code
-     * Frame.BattleFrame.pendingCancelReplacement}'s own {@code awaitingReplacement} by {@code
-     * event.side()} — {@code decide} already confirmed the match before emitting this alongside
-     * {@code Event.StandardCardPlaced}/{@code CombatCardPlacedFromDeck}; clears the cursor back to
-     * empty once nobody is left owing a replacement.
+     * Frame.BattleFrame.pending}'s own {@code awaitingCancelReplacement} by {@code event.side()} —
+     * {@code decide} already confirmed the match before emitting this alongside {@code
+     * Event.StandardCardPlaced}/{@code CombatCardPlacedFromDeck}. Narrowing to empty does not clear
+     * {@code pending} itself — the skirmish's own other facets (if any) may still be outstanding;
+     * {@link #applySkirmishResolved} is the only place the whole cursor clears.
      */
     static GameState applyCancelReplacementFulfilled(GameState state, Event.CancelReplacementFulfilled event) {
         return replaceBattleFrame(state, frame -> {
-            Frame.PendingCancelReplacement pending = frame.pendingCancelReplacement().orElseThrow();
-            PSet<BattleSide> remaining = pending.awaitingReplacement().minus(event.side());
-            Optional<Frame.PendingCancelReplacement> next = remaining.isEmpty()
-                    ? Optional.empty() : Optional.of(new Frame.PendingCancelReplacement(pending.skirmishIndex(), remaining));
-            return frame.withPendingCancelReplacement(next);
+            PendingBattleDecision.SkirmishResolution pending = frame.resolvingSkirmish().orElseThrow();
+            PSet<BattleSide> remaining = pending.awaitingCancelReplacement().minus(event.side());
+            return frame.withPending(Optional.of(pending.withAwaitingCancelReplacement(remaining)));
         });
     }
 
     /**
      * {@code BTL-BG-210} (M9.3, Step 7's end-of-Destroy-Units timing): installs {@code
-     * Frame.PendingEndOfDestroyUnitsChoice(event.skirmishIndex(), event.abilityOwner())} as the open
-     * {@code Frame.BattleFrame.pendingEndOfDestroyUnitsChoice} — {@code decide} already computed
-     * whose ability triggered the forced casualty. An unconditional install (mirrors {@link
+     * event.abilityOwner()} as the open {@code Frame.BattleFrame.pending}'s own {@code
+     * PendingBattleDecision.SkirmishResolution.awaitingEndOfDestroyChoice} (opening a fresh {@code
+     * SkirmishResolution} if none is open yet) — {@code decide} already computed whose ability
+     * triggered the forced casualty. An unconditional install (mirrors {@link
      * #applySkirmishTargetChoiceAwaited}): a fresh trigger for the opposing side simply overwrites
-     * whatever this cursor held a moment before, which is always empty by the time a second trigger
-     * can fire (M9.3's own sequential attacker-then-defender resolution).
+     * whatever this facet held a moment before, which is always empty by the time a second trigger
+     * can fire (M9.3's own sequential attacker-then-defender resolution) — and even if it weren't,
+     * {@link #applySkirmishResolved} clears the whole cursor the instant this skirmish finalizes,
+     * so a stale value here can never leak into a later skirmish's own resolution.
      */
     static GameState applyEndOfDestroyUnitsCasualtyAwaited(GameState state, Event.EndOfDestroyUnitsCasualtyAwaited event) {
-        return replaceBattleFrame(state, frame -> frame.withPendingEndOfDestroyUnitsChoice(
-                Optional.of(new Frame.PendingEndOfDestroyUnitsChoice(event.skirmishIndex(), event.abilityOwner()))));
+        return replaceBattleFrame(state, frame -> frame.withPending(Optional.of(skirmishResolution(
+                frame, event.skirmishIndex()).withAwaitingEndOfDestroyChoice(Optional.of(event.abilityOwner())))));
     }
 
     /**
      * {@code RuleId.KEY_BG_020} (M9.4): merges {@code (event.side(), event.unit())} into the open
-     * {@code Frame.BattleFrame.pendingCloakWithdrawal}'s own {@code awaitingWithdrawal} — creating
-     * the cursor if this is the skirmish's first cloak-withdrawal pause, or adding a second entry
-     * if the other side already owes one (both sides' own front lines destroying each other,
-     * each cloaked). {@code decide} already confirmed {@code event.unit()} is cloaked and
-     * undetected with at least one legal destination.
+     * {@code Frame.BattleFrame.pending}'s own {@code awaitingCloakWithdrawal} — opening a fresh
+     * {@code PendingBattleDecision.SkirmishResolution} if this is the skirmish's first cloak-
+     * withdrawal pause, or adding a second entry if the other side already owes one (both sides'
+     * own front lines destroying each other, each cloaked). {@code decide} already confirmed {@code
+     * event.unit()} is cloaked and undetected with at least one legal destination.
      */
     static GameState applyCloakWithdrawalAwaited(GameState state, Event.CloakWithdrawalAwaited event) {
         return replaceBattleFrame(state, frame -> {
-            PMap<BattleSide, UnitId> current = frame.pendingCloakWithdrawal()
-                    .map(Frame.PendingCloakWithdrawal::awaitingWithdrawal).orElse(HashTreePMap.empty());
-            PMap<BattleSide, UnitId> updated = current.plus(event.side(), event.unit());
-            return frame.withPendingCloakWithdrawal(
-                    Optional.of(new Frame.PendingCloakWithdrawal(event.skirmishIndex(), updated)));
+            PendingBattleDecision.SkirmishResolution pending = skirmishResolution(frame, event.skirmishIndex());
+            PMap<BattleSide, UnitId> updated = pending.awaitingCloakWithdrawal().plus(event.side(), event.unit());
+            return frame.withPending(Optional.of(pending.withAwaitingCloakWithdrawal(updated)));
         });
     }
 
     /**
-     * {@code RuleId.KEY_BG_020} (M9.4): narrows the open {@code
-     * Frame.BattleFrame.pendingCloakWithdrawal}'s own {@code awaitingWithdrawal} by {@code
-     * event.side()} — {@code decide} already resolved his decision (a preceding {@code
-     * Event.UnitMoved} if he withdrew, none if he declined) before emitting this; clears the cursor
-     * back to empty once nobody is left owing one. Mirrors {@link #applyCancelReplacementFulfilled}
-     * exactly.
+     * {@code RuleId.KEY_BG_020} (M9.4): narrows the open {@code Frame.BattleFrame.pending}'s own
+     * {@code awaitingCloakWithdrawal} by {@code event.side()} — {@code decide} already resolved his
+     * decision (a preceding {@code Event.UnitMoved} if he withdrew, none if he declined) before
+     * emitting this. Mirrors {@link #applyCancelReplacementFulfilled} exactly: narrowing to empty
+     * does not clear {@code pending} itself.
      */
     static GameState applyCloakWithdrawalResolved(GameState state, Event.CloakWithdrawalResolved event) {
         return replaceBattleFrame(state, frame -> {
-            Frame.PendingCloakWithdrawal pending = frame.pendingCloakWithdrawal().orElseThrow();
-            PMap<BattleSide, UnitId> remaining = pending.awaitingWithdrawal().minus(event.side());
-            Optional<Frame.PendingCloakWithdrawal> next = remaining.isEmpty()
-                    ? Optional.empty() : Optional.of(new Frame.PendingCloakWithdrawal(pending.skirmishIndex(), remaining));
-            return frame.withPendingCloakWithdrawal(next);
+            PendingBattleDecision.SkirmishResolution pending = frame.resolvingSkirmish().orElseThrow();
+            PMap<BattleSide, UnitId> remaining = pending.awaitingCloakWithdrawal().minus(event.side());
+            return frame.withPending(Optional.of(pending.withAwaitingCloakWithdrawal(remaining)));
         });
+    }
+
+    /**
+     * {@code frame.pending()}'s own {@code PendingBattleDecision.SkirmishResolution} if it's
+     * already open on {@code skirmishIndex}, otherwise a fresh one beginning there ({@code
+     * RuleId.BTL_BG_130}: at most one skirmish is ever mid-resolution, so an existing {@code
+     * pending} always matches). The shared get-or-create every facet-setting applier above uses.
+     */
+    private static PendingBattleDecision.SkirmishResolution skirmishResolution(Frame.BattleFrame frame, int skirmishIndex) {
+        return frame.resolvingSkirmish()
+                .filter(resolution -> resolution.skirmishIndex() == skirmishIndex)
+                .orElseGet(() -> PendingBattleDecision.SkirmishResolution.beginning(skirmishIndex));
     }
 
     /**

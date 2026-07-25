@@ -248,18 +248,17 @@ public final class BattleQuery {
      * genuine mid-resolution gap {@code RuleId.KEY_BG_050} Cancel opens: a canceled standard card
      * empties its slot before a replacement is placed, and if a same-skirmish Hallucination-style
      * exchange cancels <em>both</em> sides' standard cards at once, "both slots empty" alone would
-     * misread that still-paused skirmish as resolved. {@code frame}'s own {@code
-     * pendingCancelReplacement}/{@code pendingEndOfDestroyUnitsChoice}, when either still targets
-     * {@code skirmishIndex}, are checked first and take priority — the same "ask the genuine stored
-     * cursor, not a derived proxy, whenever one exists" reasoning those fields' own Javadoc gives.
+     * misread that still-paused skirmish as resolved. {@code frame}'s own {@code resolvingSkirmish},
+     * when it still targets {@code skirmishIndex}, is checked first and takes priority — the same
+     * "ask the genuine stored cursor, not a derived proxy, whenever one exists" reasoning {@link
+     * engine.state.PendingBattleDecision} itself gives. This generalizes past just the Cancel/Spawn-
+     * Broodling facets the pre-consolidation checks singled out: a target-choice or cloak-withdrawal
+     * pause also reports "not resolved" here now, though both already did so via the derived
+     * empty-slot check below (neither pause clears a standard slot), so the widened check changes no
+     * observable answer.
      */
     public static boolean isSkirmishResolved(Frame.BattleFrame frame, int skirmishIndex) {
-        if (frame.pendingCancelReplacement().isPresent()
-                && frame.pendingCancelReplacement().get().skirmishIndex() == skirmishIndex) {
-            return false;
-        }
-        if (frame.pendingEndOfDestroyUnitsChoice().isPresent()
-                && frame.pendingEndOfDestroyUnitsChoice().get().skirmishIndex() == skirmishIndex) {
+        if (frame.resolvingSkirmish().isPresent() && frame.resolvingSkirmish().get().skirmishIndex() == skirmishIndex) {
             return false;
         }
         Skirmish skirmish = frame.skirmishes().get(skirmishIndex);
