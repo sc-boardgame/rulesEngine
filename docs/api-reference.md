@@ -12,13 +12,13 @@
 > [`rules.md`](rules.md).
 >
 > **Scope / status:** the engine implements StarCraft: The Board Game (base game) through
-> milestone **M10.1** (Setup, Planning, Execution incl. Build/Mobilize, full Combat — including
-> the M9 combat-card/technology ability & keyword layer: Gain/vs., Cancel, Cloaking/Detector,
-> capability/support modifiers, start-of-battle & play-area technologies, Assist, Splash damage —
-> Regrouping, win conditions, and M10.1's building level progression / tech-required units).
-> Research orders (the rest of M10) and the Brood War expansion (M12) are not yet implemented —
-> commands/fields for them are noted where relevant. Rule IDs like `PLAN-BG-040` reference
-> [`rules.md`](rules.md).
+> milestone **M10.2** (Setup, Planning, Execution incl. Build/Mobilize/Research, full Combat —
+> including the M9 combat-card/technology ability & keyword layer: Gain/vs., Cancel,
+> Cloaking/Detector, capability/support modifiers, start-of-battle & play-area technologies,
+> Assist, Splash damage — Regrouping, win conditions, M10.1's building level progression /
+> tech-required units, and M10.2's Research order). Modules/special orders (the rest of M10) and
+> the Brood War expansion (M12) are not yet implemented — commands/fields for them are noted where
+> relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing
 > fails if it drifts from the actual `Command`/`Event`/`Rejection`/`PlayerView`/`GameState`/
@@ -153,7 +153,7 @@ or `TakeEventCardOption`). There is deliberately no "pass" command (`EXEC-BG-040
 | Command | Components | What it does | Key rejections |
 |---|---|---|---|
 | `RevealOrder` | `(PlayerId player, OrderId order)` | Mandatory first act: reveals the top-of-stack `order`, making its type public. | `OrderNotRevealable`, `OrderAlreadyRevealed`, `NotYourTurn`, `WrongPhase` |
-| `ExecuteOrder` | `(PlayerId player, OrderId order)` | Commits to executing the revealed `order`. For a Build order pushes `BuildFrame`; for a Mobilize order pushes `MobilizeFrame`; Research is a no-op (until M10); otherwise the token returns and the turn advances. | `OrderNotRevealed` |
+| `ExecuteOrder` | `(PlayerId player, OrderId order)` | Commits to executing the revealed `order`. For a Build order pushes `BuildFrame`; for a Mobilize order pushes `MobilizeFrame`; for a Research order pushes `ResearchFrame` and draws Step 1's mandatory Event card in the same event list (`ResearchStarted` + `EventCardDrawn`, §3.6 below); otherwise the token returns and the turn advances. | `OrderNotRevealed` |
 | `TakeEventCardOption` | `(PlayerId player, OrderId order)` | Declines to execute; draws an Event card instead (`EXEC-BG-050`). The token returns, ability unused. Only before `ExecuteOrder` has committed. | `OrderNotRevealed` |
 
 ### 3.4 Build order sub-steps (`BLD-BG-*`) — while a `BuildFrame` is open
@@ -184,7 +184,25 @@ order out).
 | `UseRecall` | `(PlayerId player, OrderId order, UnitId unit, int destAreaIndex)` | **Play-area technology Recall** (`KEY-BG-130`, M9.5): after Move Units closes, relocate any of `player`'s own units (any planet, not just the active one) to `destAreaIndex` of the active planet — an area that must hold one of `player`'s own Arbiters. At most once per Mobilize order; requires owning Recall in `Player.playAreaTechnologies`. Proves the hook system isn't battle-only (`HookPoint.AFTER_MOBILIZE_MOVE`). | `RecallAlreadyUsed`, `RecallNotOwned`, `NoFriendlyArbiterInArea` |
 | `PassMobilizeStep` | `(PlayerId player, OrderId order)` | Close Move Units. If units now share an area with an enemy, opens a `BattleFrame` (combat); otherwise returns the order and advances the turn. | `NoMobilizeInProgress` |
 
-### 3.6 Combat — while a `BattleFrame` is open (`BTL-BG-*`, `CBT-BG-*`, `GVF-BG-*`, `KEY-BG-*`)
+### 3.6 Research order (`RCH-BG-*`) — while a `ResearchFrame` is open
+
+`RCH-BG-010`'s own placement precondition is stricter than every other order type's: `PlaceOrder`
+for `OrderType.RESEARCH` additionally requires a friendly **base** (not just presence) on the
+target planet, refused with `NoFriendlyBase` otherwise — checked at placement time, so
+`ExecuteOrder` commits to a Research order unconditionally (mirroring Mobilize), pushing a
+`ResearchFrame` and drawing Step 1's mandatory Event card (`EventCardDrawn`) in the same event
+list as `ResearchStarted`. `ResearchStep` names which of the two remaining sub-steps
+(`COMBAT_CARDS`, `TECHNOLOGY`) is open; unlike `BuildStep`, neither allows repeated action —
+each is a single, all-or-nothing move, so acting *or* declining via `PassResearchStep` both
+advance the cursor (or, at `TECHNOLOGY` — the order's last sub-step — close the order) in one call.
+
+| Command | Components | Step | What it does | Key rejections |
+|---|---|---|---|---|
+| `DrawResearchCombatCards` | `(PlayerId player, OrderId order)` | `COMBAT_CARDS` | Draw three Combat cards into hand (`RCH-BG-040`; `RCH-BG-080` reshuffle-on-exhaustion applies, same shared helper Battle's own Step 3 draw uses). Always followed by advancing to `TECHNOLOGY`. | `NoResearchInProgress`, `WrongResearchStep` |
+| `PassResearchStep` | `(PlayerId player, OrderId order)` | any | Decline the current sub-step: at `COMBAT_CARDS` advances to `TECHNOLOGY`; at `TECHNOLOGY` (the last sub-step) closes the order. | `NoResearchInProgress` |
+| `PurchaseTechnology` | `(PlayerId player, OrderId order, String techName, Map<ResourceCardId,Integer> payment)` | `TECHNOLOGY` | Purchase **every** Technology card named `techName` from `player`'s own `Player.technologyDeck`, paying `payment` once for all of them (`RCH-BG-050`). Routes the gained cards per `RCH-BG-060`: a `JoinsCombatDeckAsStandard`/`AsReinforcement` outcome joins the Combat deck and triggers `RCH-BG-070`'s whole-deck reshuffle; a `PermanentPlayAreaEffect` outcome joins `Player.playAreaTechnologies` untouched, no reshuffle. Being the order's last sub-step, a successful purchase closes the order in the same event list. | `NoResearchInProgress`, `WrongResearchStep`, `TechnologyNotInDeck`, payment rejections |
+
+### 3.7 Combat — while a `BattleFrame` is open (`BTL-BG-*`, `CBT-BG-*`, `GVF-BG-*`, `KEY-BG-*`)
 
 Combat is a nine-step cursor (`BattleStep`). As of M9, Step 2 (start-of-battle abilities) and
 Step 8 (splash damage) are no longer auto-skipped stubs — each opens a real player decision when
@@ -194,7 +212,7 @@ retreat already established. The **attacker** arranges skirmishes; both sides as
 place cards; skirmishes resolve one at a time, now subject to M9's keyword abilities (Gain/vs.,
 Cancel, Cloaking/Detector, capability/support modifiers, Assist, Splash) threaded through
 `engine.effect.ValuePipeline`/`HookRegistry`. Note: while *any* `BattleFrame` is on the stack, the
-voluntary destroy commands ([§3.8](#38-voluntary-destruction-unit-bg-070)) are refused
+voluntary destroy commands ([§3.9](#39-voluntary-destruction-unit-bg-070)) are refused
 (`CannotDestroyDuringBattle`).
 
 | Command | Components | Step | What it does | Key rejections |
@@ -221,7 +239,7 @@ voluntary destroy commands ([§3.8](#38-voluntary-destruction-unit-bg-070)) are 
 | `ChooseSplashCasualty` | `(PlayerId player, OrderId order, UnitId target)` | 8 Resolve splash damage | Destroys `target` for whichever `triggeredSplash` entry is next in `KEY-BG-190`/`200`'s own priority order (attacker-triggered before defender-triggered; type-restricted before unrestricted). Never offered for an entry with no eligible candidate — `BattleDecider` auto-resolves that one instead. | `NoSplashCasualtyPending`, `UnitNotAnEligibleCasualty` |
 | `Retreat` | `(PlayerId player, OrderId order, List<UnitId> units, Optional<RouteId> route, int destAreaIndex)` | 9 Retreat | Move exactly the retreat-owing `units` together to a friendly-or-empty destination (same planet, or across `route`); units beyond capacity are destroyed. `BTL-BG-290`'s exception: if every remaining defender has Assist, the *attacker* wins and it's the **defender** who retreats — `pending`'s own `side` names whichever side genuinely owes it. | `NoRetreatPending`, `RetreatUnitCountMismatch`, `RetreatDestinationSameArea` |
 
-### 3.7 Regrouping phase — Steps 8 & 9 (`REGR-BG-*`)
+### 3.8 Regrouping phase — Steps 8 & 9 (`REGR-BG-*`)
 
 Regrouping Steps 1–7 are automatic (no command). Steps 8 (play Event cards) and 9 (hand-limit
 discard) are interactive.
@@ -232,7 +250,7 @@ discard) are interactive.
 | `DeclineEventCards` | `(PlayerId player)` | Step 8: execute none; all held cards force-discarded. Refused if you hold a mandatory card. | `NoEventCardTurnPending`, `EndDrawsNearCardMustBePlayedFirst` |
 | `DiscardCombatCards` | `(PlayerId player, Set<CardId> cards)` | Step 9: discard `cards` from your hand toward your limit. May take several commands; `cards` may be empty. | `NoDiscardOwed`, `CardNotInHand` |
 
-### 3.8 Voluntary destruction (`UNIT-BG-070`)
+### 3.9 Voluntary destruction (`UNIT-BG-070`)
 
 Legal any time it is `player`'s Execution turn (independent of an open `BuildFrame`), but **refused
 while any `BattleFrame` is on the stack**.
@@ -266,6 +284,7 @@ for brevity). Group by theme:
 |---|---|---|
 | `NoFriendlyPresence` | `(PlanetId planet)` | No friendly presence on/adjacent to `planet` (`PLAN-BG-040`). |
 | `OrderTypeExhausted` | `(OrderType type)` | No unused `type` tokens left this round (`PLAN-BG-015`). |
+| `NoFriendlyBase` | `(PlanetId planet)` | Placing a Research order needs a friendly **base** (not just presence) on `planet` (`RCH-BG-010`, M10.2). |
 
 **Execution reveal/resolve**
 
@@ -296,6 +315,14 @@ for brevity). Group by theme:
 | `ModuleAlreadyPurchasedThisOrder` | `()` | ≤1 module per order. |
 | `BuildingLevelSkipped` | `(BuildingType track, int currentLevel, int attemptedLevel, rule)` | Building purchase skipped a level — must be exactly one above the current level on that track (`BLG-BG-030`/`040`, M10.1). |
 | `InvalidTechRequiredUnitDestroyCost` | `(UnitDefId requiredType, int requiredCount, rule)` | A tech-required unit build's `destroys` set didn't name exactly `requiredCount` friendly units of `requiredType` in the area (`BLG-BG-090`, M10.1). |
+
+**Research (M10.2)**
+
+| Variant | Components | Meaning |
+|---|---|---|
+| `NoResearchInProgress` | `(OrderId order)` | No `ResearchFrame` open for that order. |
+| `WrongResearchStep` | `(ResearchStep actual)` | Command belongs to a different sub-step. |
+| `TechnologyNotInDeck` | `(String techName)` | Your `Player.technologyDeck` holds no card named `techName`. |
 
 **Voluntary destruction**
 
@@ -444,7 +471,15 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 > `CardPayment` is a value from `engine.query.ResourcePaymentQuery` describing one resource card's
 > role in a payment (see [§9](#9-catalog--static-game-data) / the `engine.query` package).
 
-### 5.4 Mobilize & voluntary destruction
+### 5.4 Research (M10.2)
+
+| Event | Components | Meaning |
+|---|---|---|
+| `ResearchStarted` | `(OrderId order, PlanetId planet)` | `ResearchFrame` opened (Step 1's mandatory draw is a separate, immediately-following `EventCardDrawn`). |
+| `ResearchStepAdvanced` | `(OrderId order, ResearchStep step)` | Research sub-step cursor advanced. |
+| `TechnologyPurchased` | `(OrderId order, PlayerId player, String techName, PSet<CardId> cardsGained, TechnologyDestination destination, PSet<CardId> technologyDeck, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, PSet<CardId> playAreaTechnologies, Map<ResourceCardId,CardPayment> payments, Rng rng)` **[rng]** | Purchased every card named `techName`; `technologyDeck`/`combatCardDrawPile`/`discardPile`/`playAreaTechnologies` are the full post-purchase piles (`RCH-BG-070`'s reshuffle only actually changes `combatCardDrawPile`/`discardPile` when `destination` is `COMBAT_DECK` — otherwise they pass through unchanged, same as a no-op `CombatCardsDrawn` reshuffle). `RCH-BG-060`'s "must be announced" makes this event's card identities public for every viewer, unlike an ordinary hand draw — see [§6](#6-redaction--the-wire-form-redactedevent). |
+
+### 5.5 Mobilize & voluntary destruction
 
 | Event | Components | Meaning |
 |---|---|---|
@@ -456,7 +491,7 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 | `BaseDestroyed` | `(PlayerId player, BaseId base)` | A base left the board. |
 | `TransportDestroyed` | `(PlayerId player, TransportId transport)` | A transport left the board. |
 
-### 5.5 Regrouping steps
+### 5.6 Regrouping steps
 
 | Event | Components | Meaning |
 |---|---|---|
@@ -473,14 +508,14 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 | `HandLimitSatisfied` | `(PlayerId player)` | Step 9: `player` now at/under limit. |
 | `FirstPlayerPassed` | `(PlayerId next)` | Step 10: first-player token passes. |
 
-### 5.6 Win conditions & elimination
+### 5.7 Win conditions & elimination
 
 | Event | Components | Meaning |
 |---|---|---|
 | `GameEnded` | `(VictoryKind kind, PSet<PlayerId> winners)` | Game over; `winners` may be several (shared victory). |
 | `PlayerEliminated` | `(PlayerId player)` | `player` has no bases or units left. |
 
-### 5.7 Setup & galaxy (mostly auto-cascaded)
+### 5.8 Setup & galaxy (mostly auto-cascaded)
 
 | Event | Components | Meaning |
 |---|---|---|
@@ -501,10 +536,10 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 | `FactionDecksSplit` | `(PlayerId player, PSet<CardId> technologyDeck, PVector<CardId> combatCardDrawPile)` | Split faction card pool (private to owner). |
 | `StartingHandDrawn` **[rng]** | `(PlayerId player, PSet<CardId> hand, PVector<CardId> combatCardDrawPile, Rng rng)` | Shuffled & drew starting hand (private to owner). |
 
-### 5.8 Combat
+### 5.9 Combat
 
 `RecallUsed` — the one M9 combat-adjacent event that fires **outside** a battle (during Move
-Units) — is documented in [§5.4](#54-mobilize--voluntary-destruction) instead.
+Units) — is documented in [§5.5](#55-mobilize--voluntary-destruction) instead.
 
 | Event | Components | Meaning |
 |---|---|---|
@@ -564,6 +599,7 @@ events:
 | `FactionDecksSplit` | `(PlayerId player, PSet<CardId> technologyDeck, PVector<CardId> combatCardDrawPile)` — card identities **only for `player`**, empty otherwise. |
 | `StartingHandDrawn` | `(PlayerId player, PSet<CardId> hand, PVector<CardId> combatCardDrawPile)` — **only for `player`**; `rng` dropped. |
 | `CombatCardsDrawn` | `(PlayerId player, PSet<CardId> hand, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile)` — `hand`/`drawPile` **only for `player`**; `discardPile` public; `rng` dropped. |
+| `TechnologyPurchased` | `(PlayerId owner, String techName, PSet<CardId> cardsGained, TechnologyDestination destination, int technologyDeckSize, int combatCardDrawPileSize, PSet<CardId> discardPile, PSet<CardId> playAreaTechnologies, Map<ResourceCardId,CardPayment> payments)` — the one M10.2 exception to "hand-shaped fields are owner-only": `RCH-BG-060`'s own "must be announced to the other players" makes `techName`/`cardsGained`/`destination`/`payments` fully **public**, for every viewer; only the remaining `technologyDeck`/`combatCardDrawPile` still redact to opaque sizes (`rng` dropped), the same `CombatCardsDrawn` treatment. |
 | `StandardCardPlaced` / `ReinforcementCardPlaced` / `CombatCardUnplaced` | `card` is `Optional<CardId>` — **present only for its owner** until `BTL-BG-150` reveal; empty for other viewers. |
 | `CombatCardPlacedFromDeck` | `(PlayerId player, BattleSide side, int skirmishIndex, Optional<CardId> standardCard, PSet<CardId> discardPile)` — `standardCard` owner-only; `discardPile` public. |
 | `SkirmishCardsRevealed` | public to everyone (this *is* the reveal) — `SideResult(CardId standard, Optional<CardId> reinforcement, boolean reinforcementEligible, boolean majorUsed, int finalAttack, int finalHealth)`. |
@@ -679,10 +715,10 @@ public record Flow(int round, PlayerId firstPlayer, PVector<PlayerId> turnOrder,
 eliminated seats, so it is stored, not recomputed.
 
 `sealed interface Frame extends Serializable` — permitted: `SetupFrame`, `PlanningFrame`,
-`ExecutionFrame`, `BuildFrame`, `RegroupingFrame`, `MobilizeFrame`, `BattleFrame`, `GameOverFrame`.
-(The nested cursor record `PendingBaseDecision` and `engine.state.PendingBattleDecision`'s own two
-variants below implement `Serializable`, **not** `Frame` — they are fields of other frames, never
-stack entries.)
+`ExecutionFrame`, `BuildFrame`, `RegroupingFrame`, `MobilizeFrame`, `ResearchFrame`, `BattleFrame`,
+`GameOverFrame`. (The nested cursor record `PendingBaseDecision` and
+`engine.state.PendingBattleDecision`'s own two variants below implement `Serializable`, **not**
+`Frame` — they are fields of other frames, never stack entries.)
 
 | Frame | Components | Role |
 |---|---|---|
@@ -692,6 +728,7 @@ stack entries.)
 | `ExecutionFrame` | `(PlayerId current, Optional<OrderId> revealed)` | `current`'s turn; `revealed` = the order awaiting resolution (empty ⇒ must `RevealOrder`). |
 | `BuildFrame` | `(BuildStep step, OrderId order, PlanetId planet, int unitsBuilt, boolean baseBuilt, boolean buildingPurchased, boolean modulePurchased)` | Build order sub-step cursor + per-order tallies. |
 | `MobilizeFrame` | `(OrderId order, PlanetId planet, boolean recallUsed)` | Mobilize order's Move Units step. `recallUsed` (M9.5, `KEY-BG-130`): whether `Command.UseRecall` has already fired this order — usable at most once. |
+| `ResearchFrame` | `(OrderId order, PlanetId planet, ResearchStep step)` | Research order's cursor (M10.2). `step` names which of the two remaining sub-steps (`COMBAT_CARDS`, `TECHNOLOGY`) is open — Step 1's mandatory Event draw has already happened by the time this frame exists. |
 | `BattleFrame` | `(BattleStep step, Optional<BattleSide> awaiting, OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender, PVector<Skirmish> skirmishes, Optional<PendingBattleDecision> pending, PSet<BattleSide> battleWideDetector, PVector<TriggeredSplash> triggeredSplash)` | 9-step battle cursor. `awaiting` = whose input; `skirmishes` = the engagements; `pending` = the one player decision this battle is genuinely paused on, if any (M9's consolidated cursor — see below); `battleWideDetector` (M9.5) = sides that triggered Observers'/Scanner Sweep's whole-battle Detector grant; `triggeredSplash` (M9.7) = accumulated splash-damage casualty obligations, from trigger (Steps 4–7) through Step 8 resolution. |
 | `GameOverFrame` | `(VictoryKind kind, PSet<PlayerId> winners)` | Terminal; every command refused with `Rejection.GameOver`. |
 
@@ -806,6 +843,8 @@ at a time, regardless of variant.
 |---|---|
 | `OrderType` | `BUILD`, `MOBILIZE`, `RESEARCH` |
 | `BuildStep` | `UNITS`, `UPGRADES`, `BASE` |
+| `ResearchStep` | `COMBAT_CARDS`, `TECHNOLOGY` |
+| `TechnologyDestination` | `COMBAT_DECK`, `PLAY_AREA` |
 | `BattleStep` | `PLACE_ORDER_TOKEN`, `START_OF_BATTLE_ABILITIES`, `DRAW_COMBAT_CARDS`, `ESTABLISH_SKIRMISHES`, `ASSIGN_SUPPORT`, `PLACE_COMBAT_CARDS`, `RESOLVE_SKIRMISHES`, `RESOLVE_SPLASH_DAMAGE`, `RESOLVE_RETREATS` |
 | `BattleSide` | `ATTACKER`, `DEFENDER` |
 | `BattleOutcome` | `ATTACKER_WINS`, `DEFENDER_WINS_BY_SURVIVAL`, `MUTUAL_DESTRUCTION`, `BOTH_SURVIVE`, `ATTACKER_WINS_BY_DEFENDER_ASSIST` |
