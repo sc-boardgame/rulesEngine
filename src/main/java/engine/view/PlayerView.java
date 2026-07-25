@@ -7,6 +7,7 @@ import engine.state.EventCardLocation;
 import engine.state.Flow;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.Order;
 import engine.state.OrderId;
 import engine.state.PendingBattleDecision;
 import engine.state.PlanetId;
@@ -33,7 +34,17 @@ import org.pcollections.TreePVector;
  * <p>M3 redacts face-down order tokens ({@code PLAN-BG-060}) — {@code state}'s {@code orders} and
  * {@code orderStacks} maps are always empty here, and this record's own {@code orderStacks}
  * carries the redacted replacement (every planet's stack, bottom-to-top, as {@link RedactedOrder}
- * s), uniformly for every viewer, including the order's own owner. M4.3 adds drawn-but-unread
+ * s), uniformly for every viewer, including the order's own owner. Alongside that uniform
+ * redaction this record also carries {@code orderLocations}: each of the <em>viewer's own</em>
+ * placed orders mapped to its planet ({@code OrderId → PlanetId}), and nothing about any other
+ * player's orders. It exists because {@code orderStacks} deliberately withholds the {@code OrderId}
+ * (hence the join key a client needs to tie a legal {@code RevealOrder}/{@code ExecuteOrder}
+ * command's real {@code OrderId} back to the planet its token sits on) — yet that key leaks nothing
+ * to its owner: an order's planet is public ({@code PLAN-BG-060}/{@code PLAN-BG-080}, the token
+ * physically sits there) and the viewer already knows his own orders' types ({@code PLAN-BG-030}
+ * hides the face from opponents only). It is strictly viewer-scoped; another player's {@code
+ * OrderId → planet} would leak exactly the type/placement facts {@link RedactedOrder} blurs, so it
+ * never appears here. See {@link #orderLocations(GameState, PlayerId)}. M4.3 adds drawn-but-unread
  * Event cards ({@code EXEC-BG-060}): {@code state.eventCards()} here never contains a
  * {@code DrawnUnread} entry (other locations — resolved/discarded cards — are public and stay),
  * and {@code drawnEventCardCounts} carries the opaque replacement, one count per holder, uniformly
@@ -90,6 +101,7 @@ public record PlayerView(
         PlayerId player,
         GameState state,
         PMap<PlanetId, PVector<RedactedOrder>> orderStacks,
+        PMap<OrderId, PlanetId> orderLocations,
         PMap<PlayerId, Integer> drawnEventCardCounts,
         PMap<PlayerId, Integer> handSizes,
         PMap<PlayerId, Integer> combatCardDrawPileSizes,
@@ -109,6 +121,7 @@ public record PlayerView(
                 player,
                 working,
                 redactedOrderStacks(state),
+                orderLocations(state, player),
                 drawnEventCardCounts(state, player),
                 handSizes(state, player),
                 pileSizes(state, Player::combatCardDrawPile),
@@ -382,6 +395,32 @@ public record PlayerView(
             PVector<RedactedOrder> redacted =
                     TreePVector.from(entry.getValue().stream().map(RedactedOrder::of).toList());
             result = result.plus(entry.getKey(), redacted);
+        }
+        return result;
+    }
+
+    /**
+     * {@code RuleId.PLAN_BG_030}/{@code RuleId.PLAN_BG_060}: the join key {@link #orderStacks}
+     * deliberately withholds — each of {@code viewer}'s <em>own</em> currently-placed orders mapped
+     * to the planet its token sits on, and nothing about any other player's orders. This leaks
+     * nothing the viewer can't already derive: an order token's <em>planet</em> is public (its token
+     * physically sits on that planet's board area, the same public position {@link #orderStacks}
+     * already exposes bottom-to-top per {@code RuleId.PLAN_BG_080}), and a viewer's own {@code
+     * OrderId} — hence its {@code type}, which {@code RuleId.PLAN_BG_030} hides only from
+     * <em>opponents</em> — is already surfaced to that viewer the instant the order appears in a
+     * legal {@code RevealOrder}/{@code ExecuteOrder} command he may issue. It is strictly scoped to
+     * {@code order.id().owner().equals(viewer)}: exposing another player's {@code OrderId → planet}
+     * <em>would</em> leak the very type/placement facts {@link RedactedOrder} blurs (the type baked
+     * into the {@code OrderId}, and a per-planet order count), so those are never included. Whereas
+     * {@link #orderStacks} is uniform for every viewer (owner included), this map is viewer-scoped,
+     * the same asymmetry {@code state.players()}' own-hand-in-full treatment already carries.
+     */
+    private static PMap<OrderId, PlanetId> orderLocations(GameState state, PlayerId viewer) {
+        PMap<OrderId, PlanetId> result = HashTreePMap.empty();
+        for (Order order : state.orders().values()) {
+            if (order.id().owner().equals(viewer)) {
+                result = result.plus(order.id(), order.planet());
+            }
         }
         return result;
     }
