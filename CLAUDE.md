@@ -51,7 +51,7 @@ milestone's own bullet (or the next one's) in one sentence — its full account 
 doc's own "Standalone fixes" section, not inline here.
 
 **M0–M5 done. M6.1–M6.10 done. M7.1–M7.3 done. M8.1–M8.7 done (M8 complete). M9.1–M9.8 done (M9
-complete). M10.1 done.**
+complete). M10.1–M10.2 done.**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
@@ -435,6 +435,26 @@ complete). M10.1 done.**
   Units step otherwise. `./gradlew verify` is clean (817 tests, up from 807); rule coverage is 216
   implemented/tested (up from 209). Full detail:
   `docs/plans/m10-research-modules-buildings-plan.md`'s M10.1 "As implemented" note.
+- **M10.2** — Research: the fourth order-execution flow, start to finish (`RCH-BG-010`–`080`).
+  `PlanningDecider.decidePlaceOrder` gates Research placement on a friendly *base*, not just
+  presence (`Rejection.NoFriendlyBase`); `ExecutionDecider.decideExecuteOrder`'s Research branch
+  commits unconditionally, mirroring Mobilize, pushing a new `Frame.ResearchFrame(order, planet,
+  ResearchStep step)` and folding in Step 1's mandatory Event-card draw. New `ResearchDecider`/
+  `ResearchApplier` pair: `Command.DrawResearchCombatCards`/`PassResearchStep` (Step 2, reusing
+  `BattleDecider.drawCombatCards`/`shuffle`, widened to package-private) and `Command.
+  PurchaseTechnology`/`PassResearchStep` (Step 3) — each of Research's two remaining sub-steps is a
+  single all-or-nothing action, so `ResearchFrame` needed no per-order tally field the way
+  `BuildFrame` does. `Event.TechnologyPurchased` carries the full post-purchase deck/pile snapshot
+  and is the one M10.2 event whose card identities stay public for every viewer (`RCH-BG-060`'s own
+  "must be announced"), unlike an ordinary hand draw. Special Research (`SPO-BG-090`–`110`) was
+  deliberately cut from this sub-milestone's own plan-doc bullet list — unreachable until M10.4
+  wires real special-order placement — landing at M10.4 instead. A large, purely mechanical test
+  ripple followed: `OrderType.RESEARCH` had stood in throughout the suite as the last inert
+  no-op-execution order type since M7.1 made Mobilize real; those fixtures now use a genuinely
+  reachable-nothing `OrderType.BUILD` order or `Command.TakeEventCardOption`'s order-type-agnostic
+  forfeiture. `./gradlew verify` is clean (840 tests, up from 817); rule coverage is 223
+  implemented/tested (up from 216). Full detail:
+  `docs/plans/m10-research-modules-buildings-plan.md`'s M10.2 "As implemented" note.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

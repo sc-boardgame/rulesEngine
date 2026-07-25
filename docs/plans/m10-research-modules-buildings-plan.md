@@ -415,6 +415,68 @@ technology purchase with correct Combat-deck-vs-play-area routing and reshuffle 
 `Engine`, end to end, in a golden replay; `legalCommands` covers every reachable
 step/pass/purchase combination.
 
+**As implemented.** Landed close to the plan, with one deliberate scope cut and one structural
+simplification the plan's own "Decision TBD" framing didn't lock in yet:
+
+- **Special Research (`SPO-BG-090`/`100`/`110`) was cut from this sub-milestone**, despite the plan
+  bullet above naming it. The milestone's own Goal line ("`RCH-BG-010`…`080`") and Exit criterion
+  (which never mentions a special-order capability) are the authoritative scope; the bullet was
+  forward-looking implementation guidance written before M10.4 (Special orders) had its own
+  placement-gate design. Building `Command.ChooseSpecialResearchCapability` now would mean shipping
+  a command with no way to ever reach it — `OrderId.special` stays hardcoded `false` in
+  `PlanningDecider.decidePlaceOrder` until M10.4 wires real special-order placement — a genuinely
+  unreachable, untestable-via-the-facade code path, the exact over-engineering CLAUDE.md's
+  top-level guidance warns against. `Frame.ResearchFrame` is `(OrderId order, PlanetId planet,
+  ResearchStep step)` with no `special`/`specialChoice` fields; M10.4 adds them (and the choice
+  command) when special placement itself lands.
+- **`Frame.ResearchFrame` needed no per-order tally field at all** — a real simplification versus
+  `Frame.BuildFrame`'s own `unitsBuilt`/`baseBuilt`/`buildingPurchased`/`modulePurchased` shape.
+  Unlike Build's `UNITS` step (any number of actions), Research's two remaining sub-steps are each
+  a single, all-or-nothing move ("may draw three Combat cards"/"may purchase one technology"), so
+  resolving either one — by acting or by `Command.PassResearchStep` declining — advances `step` (or,
+  at `TECHNOLOGY`, closes the order) in the same `decide` call. `Command.PurchaseTechnology`'s own
+  "at most one purchase per order" (`RCH-BG-050`) falls out of this for free: the order closes the
+  instant a purchase succeeds, so a second `PurchaseTechnology` call has no frame left to find.
+- **`Command.PurchaseTechnology`'s Decision-TBD event shape resolved to a full-snapshot record**,
+  not the "boolean/derived field" the plan sketched: `Event.TechnologyPurchased` carries the full
+  post-purchase `technologyDeck`/`combatCardDrawPile`/`discardPile`/`playAreaTechnologies` (a
+  pass-through of the unchanged piles on the branch that doesn't touch them), matching `Event.
+  CombatCardsDrawn`'s own established "full snapshot, `Applier` never re-derives" shape rather than
+  inventing a partial-delta encoding. The actual `RCH-BG-070` shuffle happens in `decide`
+  (`ResearchDecider.buildPurchaseEvent`, reusing `BattleDecider.shuffle` — widened from `private` to
+  package-private for exactly this reuse, alongside `drawCombatCards`/`DrawResult`/`Shuffled`) —
+  `Applier.applyTechnologyPurchased` only ever installs the already-classified `TechnologyDestination`
+  branch, never re-deriving which pile changed, per `docs/architecture.md §3.1`.
+- **`RCH-BG-010`'s placement precondition is genuinely stricter than every other order type's**: a
+  Research order needs a friendly *base* (`OrderPlacementQuery.hasFriendlyBase`), not merely
+  presence-or-adjacency (`PLAN-BG-040`, `OrderPlacementQuery.mayPlaceOrder`) — checked once, at
+  placement (`PlanningDecider.decidePlaceOrder`, new `Rejection.NoFriendlyBase`), so `ExecuteOrder`'s
+  own Research branch commits unconditionally, exactly mirroring Mobilize's own always-commits shape
+  (Decision 7). This differs from Build's own `BLD-BG-040`, an identically-worded "requires a
+  friendly base" rule enforced at *execution* reachability instead (`BuildOrderQuery.
+  firstReachableStep`) — Research has no rules-text carve-out analogous to `BLD-BG-070`'s "if no
+  base, skip sub-step 1," so there is no legal partial-Research-order shape to fall back to,
+  making a placement-time gate the only rules-faithful design.
+- **`RCH-BG-060`'s "must be announced to the other players" makes `Event.TechnologyPurchased` the
+  one M10.2 exception to the project's "hand-shaped fields redact to the owner only" convention**:
+  `EventRedactor`/`RedactedEvent.TechnologyPurchased` keep `techName`/`cardsGained`/`destination`/
+  `payments` fully public for every viewer — unlike `CombatCardsDrawn`'s own `hand` — while
+  `technologyDeck`/`combatCardDrawPile` still redact to opaque sizes (the remaining, unpurchased
+  deck and the reshuffled draw pile stay genuinely hidden).
+- A large, purely mechanical test ripple followed, the same shape M7.1's own note predicted:
+  `OrderType.RESEARCH` had stood in throughout the suite as a generic no-op-execution order type
+  (obstruction tests, Regrouping-cascade tests, several `EngineTest` golden replays) since M7.1 gave
+  `OrderType.MOBILIZE` real content and left Research as the last inert stand-in. With all three
+  order types now real, those fixtures switched to either a `Command.TakeEventCardOption`
+  (order-type-agnostic voluntary forfeiture, still closes any order in one command) or an
+  `OrderType.BUILD` order with no reachable steps (`BLD-BG-070`'s own fallthrough, for a player
+  fixture with no base/unit at all) — whichever kept the fixture's own original intent (obstruction
+  mechanics, phase-transition mechanics) intact without threading real Research content through
+  tests that were never about Research in the first place.
+- `./gradlew verify` is clean (840 tests, up from 817); rule coverage is 223 implemented/tested (up
+  from 216) — every M10.2-scoped rule ID (`RCH-BG-010`…`080`) now has both an implementation and a
+  test citation.
+
 ### M10.3 — Modules: space cap & Air Support
 
 **Goal:** `MOD-BG-010`/`040`/`050`/`060`/`070` (`020`/`030` already real, see Findings 1/6).
