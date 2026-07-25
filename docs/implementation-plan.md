@@ -485,12 +485,15 @@ contains no keyword-specific `if`s.
 rule-ID-covered; **the base game is feature-complete** *except* Event-card effects (M11).
 
 ### M11 — Event-card effects
-**Goal:** the 39 Event-card designs' actual content.
+**Goal:** the Event-card designs' actual content. Full plan:
+`docs/plans/m11-event-card-effects-plan.md` (that plan's own Finding 1 corrects this section's
+count to 37 real designs, not 39 — one name, "Retreat," is reprinted identically across two
+stages).
 
 This milestone closes a genuine hole rather than extending the plan: `REGR-BG-140`'s *flow* has
 worked since M5.5, but every card's effect has been an inert no-op, and `RegroupingDecider`'s own
 comment deferred them to "the hook system, M8+" — a milestone that was never actually written. All
-39 designs in `docs/data/event_cards.ods` carry real mechanical text (`Flawless Defense Plan`: +2
+37 designs in `docs/data/event_cards.ods` carry real mechanical text (`Flawless Defense Plan`: +2
 health per skirmish; `Retreat`: cancels a battle before cards are drawn; `Stellar Maelstrom`:
 destroys transports on a route; `Stalling Tactic`: grants a conquest point).
 

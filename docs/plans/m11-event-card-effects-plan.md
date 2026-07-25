@@ -1,0 +1,523 @@
+# M11 Event-card effects plan — detailed record
+
+The last hole in base-game feature-completeness (`docs/implementation-plan.md`'s own M10 exit
+criterion): every printed Event card design gets its actual mechanical text, replacing the inert
+no-op `Event.EventCardExecuted` has been since M5.5. `RegroupingDecider`'s own Step 8 flow
+(`RuleId.REGR_BG_140`…`170`) is real and tested; only the content of "resolve its effect" was ever
+missing. Once this lands, **the base game is genuinely feature-complete** — no milestone after this
+touches base-game scope again before Brood War (M12).
+
+Unlike M8/M9/M10, this milestone adds no rule IDs to `docs/rules.md` beyond one narrow gap (below)
+— `docs/rules.md §"Scope of this pass"` explicitly excludes "individual Combat/Technology/
+Leadership card texts" as component data, and Event cards are the same kind of component. M9's
+`KEY-BG-*` prefix is not a counterexample: those IDs capture the rulebook's own generic keyword
+*glossary* entries (Cloaking, Cancel, Assist, ...), each referenced by many cards, not per-card
+texts. Event cards have no such glossary in `docs/rules.md` today except the "Strategy" mutual-
+exclusion clause, which **is** a generic, printed-eight-times rule and earns the one new ID this
+milestone adds (Finding 4, below). Everything else is authored the same way M9 authored Combat/
+Technology-card `Ability` data: hand-transcribed typed data cited back to `EventCardDef.cardText`,
+with `RuleId` citations only where a card's effect touches an *already-ID'd* generic rule (resource
+depletion, unit/area limits, resource spending, the endgame check, ...).
+
+---
+
+## Confirmed scope boundary
+
+**In scope:** all 37 real Event-card designs in `CatalogFixtures.STAGE_I_EVENT_CARDS`/
+`STAGE_II_EVENT_CARDS`/`STAGE_III_EVENT_CARDS` (Finding 1 below reconciles this count against
+`docs/implementation-plan.md`'s "39"), split across six sub-milestones by mechanism family
+(Decision 4):
+
+- **M11.1** — battle-modifier cards (4 designs): Advanced Reconnaissance, Flawless Defense Plan,
+  Flawless Attack Plan, Retreat.
+- **M11.2** — the Strategy family (8 designs) and its mutual-exclusion rule.
+- **M11.3** — unit-gift cards (5 designs): Scouting Party, Air Support, Invasion Preparation,
+  Reinforcements, Flagship.
+- **M11.4** — resource/transport/galaxy cards (8 designs): Emergency Rerouting, Navigation Error,
+  Refinery Bombardement, Refinery Sabotage, Rich Vein, Stellar Maelstrom, Materials Shortage,
+  Surprise Assault.
+- **M11.5** — purchase cards (4 designs): Base Construction, Technological Advance, Brilliant
+  Engineering, Technological Breakthrough.
+- **M11.6** — Planning-phase cards, meta/cross-player/recursive cards, and close-out (8 designs):
+  Preemptive Action, Unexpected Action, Saboteur, Informant, Accelerated Progress, Stalling Tactic,
+  The End Draws Near, Double Time.
+
+4 + 8 + 5 + 8 + 4 + 8 = 37.
+
+Also in scope, per the answered questions above: **Navigation Error's runtime galaxy-topology
+mutation** (Decision 2 — no carve-out) and **the full cross-player/recursive family** — Saboteur,
+Informant, Accelerated Progress, Progressive Strategy's own Regrouping-start draw (Decision 3 — a
+single reentrant "resolve one Event card for player X" helper, not a special-cased one-off per
+recursive card).
+
+**Out of scope:**
+
+- **All `-BW-` rules** — M12, per the standing BG/BW convention. Nothing in the 70-card base-game
+  Event deck is Brood-War-specific, so this milestone adds no new `Ruleset.broodWar()` gates of its
+  own; existing gates (e.g. around Setup) are untouched.
+- **`VAR-BG-*`/`VAR-BW-*` variant flags** (Galactic Conquest, Team Play) — M13. Team Play's own
+  Event-card wrinkles (if any) are that milestone's problem, not this one's.
+- **Leadership cards** (Brood War, `LEAD-BW-*`) — a different card family entirely, M12 scope.
+
+---
+
+## Full Event-card inventory (verbatim, by mechanism family)
+
+Source: `CatalogFixtures.STAGE_I_EVENT_CARDS`/`STAGE_II_EVENT_CARDS`/`STAGE_III_EVENT_CARDS`
+(transcribed from `docs/data/event_cards.ods` at M6.10). `count` is the number of physical copies
+in that stage's deck; `keep` is `keepInPlayArea`. Two typos in the shipped source text
+(`Refinery Bombardement`, `paprtially`/`chose`/`friendy`) are preserved verbatim — not this
+milestone's concern to correct, same treatment M9's own transcription gave existing typos.
+
+### M11.1 — Battle-modifier cards
+
+- **Advanced Reconnaissance** (Stage I, ×2, keep) — "Discard at the start of a battle: Your
+  opponent must play his Combat cards first in the battle, and he must place them all faceup."
+- **Flawless Defense Plan** (Stage I, ×2, keep) — "Discard at the start of a battle: In this
+  battle, you gain +2 health in each skirmish."
+- **Flawless Attack Plan** (Stage II, ×2, keep) — "Discard at the start of a battle: In this
+  battle, you gain +2 attack in each skirmish."
+- **Retreat** (Stage I ×2 **and** Stage II ×2, keep — the one design reprinted across two stages,
+  4 physical copies total) — "Discard at the start of a battle: The battle is canceled and no
+  cards are drawn. Move all of your units from the area into one friendly or empty area on the
+  same planet. Units in excess of the unit limit are destroyed."
+
+### M11.2 — The Strategy family
+
+Every design below opens with "Strategy Place in your play area." and closes with "You must
+discard this card if you execute another Strategy Event card." (a few say "event" lowercase — the
+same clause either way).
+
+- **Aggressive Strategy** (Stage I, ×2) — "Your Combat card hand limit is increased by 1. In
+  addition, you may draw 1 additional Combat card each time you start a battle."
+- **Defensive Strategy** (Stage I, ×2) — "Whenever an opponent starts a battle against you, you
+  may draw 2 additional Combat cards."
+- **Versatile Strategy** (Stage I, ×2) — "You may execute 2 Event cards during each future
+  Regrouping Phase (instead of 1)."
+- **Adaptive Strategy** (Stage II, ×1) — "When playing a Combat card directly from your deck, you
+  may draw 2, look at them, and choose 1 to play and 1 to discard."
+- **Industrial Strategy** (Stage II, ×1) — "At the start of each Regrouping Phase: You may spend 1
+  mineral and 1 gas to gain 1 conquest point."
+- **Progressive Strategy** (Stage II, ×2) — "At the start of each Regrouping Phase: You may draw
+  the top card of the Event deck."
+- **Specialized Strategy** (Stage II, ×1) — "At the start of each Regrouping Phase: Choose up to 2
+  Combat cards from your discard pile or deck and add them to your hand."
+- **Unconventional Strategy** (Stage III, ×1) — "You may use each of your special orders each
+  Planning Phase (no matter how many R&D modules you have)."
+
+### M11.3 — Unit-gift cards
+
+- **Scouting Party** (Stage I, ×2) — "Immediately gain the following units in one friendly or
+  empty area. 2 free Marines OR 2 free Zerglings OR 1 free Zealot."
+- **Air Support** (Stage II, ×2) — "Immediately gain the following units in one friendly or empty
+  area. 1 free Wraith OR 1 free Mutalisk OR 1 free Scout"
+- **Invasion Preparation** (Stage II, ×2) — "Immediately gain 1 free transport in each of two
+  different navigation routes OR Gain 1 free Wraith, Scout, or Mutalisk in one friendly area."
+- **Reinforcements** (Stage II, ×2) — "Immediately gain the following units in one friendly or
+  empty area. 1 free Marine and 1 free Siege Tank OR 1 free Hydralisk and 1 free Ultralisk OR 1
+  free Zealot and 1 free Reaver"
+- **Flagship** (Stage III, ×2) — "Immediately gain the following units in one friendly or empty
+  area. 1 free Battlecruiser OR 1 free Guardian and 1 free Scourge OR 1 free Carrier"
+
+### M11.4 — Resource/transport/galaxy cards
+
+- **Emergency Rerouting** (Stage I, ×2) — "Move up to 2 of your transports to any other navigation
+  routes OR Gain 1 free transport on any navigation route."
+- **Navigation Error** (Stage I, ×2) — "Choose either end of any z-axis navigation route. Switch
+  its location with either end of any other z-axis navigation route. Transports on these routes
+  move as well. Both ends of a z-axis navigation route may never connect to the same planet."
+- **Refinery Bombardement** (Stage I, ×2) — "Choose one resource-providing area. If the resource
+  is partially depleted, deplete it. If the resource is undepleted, partially deplete it."
+- **Refinery Sabotage** (Stage II, ×2) — "Choose up to two resource-providing areas. In each of the
+  areas, if the resource is partially depleted, deplete it. If the resource is undepleted,
+  partially deplete it."
+- **Rich Vein** (Stage II, ×2) — "Immediately gain 2 free workers and place them in your Worker
+  Pool area. You may then remove a partially depleted token from one resource of your choice. (If
+  you do, also flip the corresponding Resource card faceup.)"
+- **Stellar Maelstrom** (Stage II, ×2) — "Immediately choose one navigation route. Any transports
+  in the navigation route are destroyed."
+- **Materials Shortage** (Stage III, ×1) — "Choose up to three resource-providing areas. In each of
+  the areas, if the resource is paprtially depleted, deplete it. If the resource is undepleted,
+  partially deplete it."
+- **Surprise Assault** (Stage III, ×2) — "Immediately choose one area. You may move up to two of
+  your units from the chose area to one empty or friendy area on any planet. Units in excess of
+  the unit limit are destroyed."
+
+### M11.5 — Purchase cards
+
+- **Base Construction** (Stage I, ×2) — "Immediately purchase one building or module at a discount
+  of 1 resource."
+- **Technological Advance** (Stage I, ×2) — "Immediately purchase the technology of your choice at
+  a discount of 1 resource. You may choose to add one of the purchased cards directly to your
+  hand. Then shuffle your discard pile into your Combat deck."
+- **Brilliant Engineering** (Stage II, ×1) — "Immediately receive one free building or module."
+- **Technological Breakthrough** (Stage III, ×2) — "Immediately receive the technology of your
+  choice for free. You may choose to add any of the newly gained Technology cards directly into
+  your hand. Then shuffle your discard pile into your Combat deck."
+
+### M11.6 — Planning-phase, meta/cross-player/recursive cards, and close-out
+
+- **Preemptive Action** (Stage I, ×1, keep) — "Discard at the start of the Planning Phase: Place
+  one of your orders on any planet (according to normal placement rules). You will still place 4
+  more orders during this planning phase."
+- **Unexpected Action** (Stage II, ×1, keep) — "Discard at the end of the Planning Phase: Place one
+  of your orders on any planet (according to normal placement rules). This will be the fifth order
+  you place this phase."
+- **Saboteur** (Stage II, ×2) — "Choose one Event card in an opponent's play area and discard it
+  from play."
+- **Informant** (Stage III, ×2) — "Immediately take one Event card that is in an opponent's play
+  area and execute it (place it in your play area instead)."
+- **Accelerated Progress** (Stage III, ×2) — "Draw the top card of the Event deck and immediately
+  execute it."
+- **Stalling Tactic** (Stage III, ×3) — "Gain 1 conquest point and shuffle this card back into the
+  Event card deck."
+- **The End Draws Near** (Stage III, ×3, `EventCardKind.END_DRAWS_NEAR`) — "You must immediately
+  execute this card and place it into the common play area. You may either gain 1 conquest point
+  OR execute another Event card. If two or more The End Draws Near cards are in the common play
+  area at the end of the Play Event Cards step, the game ends."
+- **Double Time** (Stage III, ×2, keep) — "Immediately before executing one of your orders: You
+  may discard this card to remove all of your workers from your Resource cards and place them in
+  your Worker Pool area."
+
+---
+
+## Codebase findings that drove the design
+
+### Finding 1 — the real count is 37 designs, not 39
+
+`docs/implementation-plan.md`'s M11 section says "the 39 Event-card designs." The actual data
+(`CatalogFixtures`, transcribed from the user's own `docs/data/event_cards.ods` at M6.10) has 38
+`EventCardSpec` entries — 13 Stage I + 15 Stage II + 10 Stage III — but one name, **Retreat**,
+appears twice (once in each of Stage I and Stage II) as the same design reprinted across two
+stages, identical text both times. That leaves **37 unique designs**. `docs/implementation-plan.md`
+will get its own one-line correction as part of this milestone's close-out; nothing here should
+guess at why "39" was originally written (most likely a manual miscount before the real data
+arrived at M6.10, since the sentence predates that milestone).
+
+### Finding 2 — `Ability`/`HookRegistry` is combat/Mobilize-scoped end to end; most cards don't fit it
+
+Every one of `HookPoint`'s 12 values (`engine/effect/HookPoint.java`) fires from inside a battle or
+a Mobilize order's Move Units step. Every `Ability` variant (`engine/catalog/Ability.java`)
+expresses a combat-value/keyword modifier — a bonus, a capability strip, a card-return rule — none
+of them carry an interactive per-command player choice (which area, which unit, which resource
+card). The 33 non-battle-modifier designs above (M11.2–M11.6) are one-shot actions requiring
+exactly that kind of choice, the same shape `Command.BuildUnit`/`Command.PurchaseTechnology`
+already have — not a value-pipeline modifier. Forcing them through new `HookPoint`s would mean
+inventing `Ability` variants that somehow carry command-shaped interactivity, which the hierarchy
+was never designed for (confirmed by Decision 1's hybrid split, below).
+
+The 4 M11.1 designs, by contrast, fit the *existing* combat seams cleanly:
+
+- **Flawless Defense/Attack Plan** ("discard at the start of a battle: gain a bonus") is the same
+  shape as Observers/Scanner Sweep/Consume (`BTL-BG-030`, M9.5) — a start-of-battle choice resolved
+  through `Command.UseStartOfBattleAbility`/`PassStartOfBattleAbilities`'s existing attacker-then-
+  defender turn cycle (`BattleDecider.closeStartOfBattleTurn`). The bonus itself is `Ability.Gain`
+  applied for the whole battle, the same shape `Frame.BattleFrame.battleWideDetector` already gives
+  Observers/Scanner Sweep's own whole-battle grant — no new `HookPoint` needed, just a new `Ability`
+  source (an Event card, not a Technology card) feeding the same start-of-battle turn cycle.
+- **Retreat** ("discard at the start of a battle: cancel the battle") is the same turn cycle's
+  first genuine full-battle-cancellation option — nothing currently short-circuits a battle before
+  Step 3's Combat-card draw, so this is new branch logic in `BattleDecider.battleInitEvents`'s
+  Step 2 window, not a new hook point.
+- **Advanced Reconnaissance** ("opponent must play Combat cards first, face-up") is
+  `HookPoint.CARD_PLAY_CONSTRAINTS` itself — declared by M9.1's own hook catalogue, cited nowhere
+  in the codebase since (confirmed: zero references to `CARD_PLAY_CONSTRAINTS` outside
+  `HookPoint.java` itself). This card is that hook point's first real consumer, gating Step 6's
+  existing attacker-then-defender ordering (`BTL-BG-070`/`080`) and forcing face-up placement
+  rather than the ordinary face-down default.
+
+### Finding 3 — the flow machine already has the right shape for every new trigger point M11 needs
+
+- **Start of a battle** — M9.5's Step 2 turn cycle (above) already exists; M11.1 only adds new
+  `Ability` sources into it.
+- **Start of each Regrouping Phase** — five of the eight Strategy cards (Industrial/Progressive/
+  Specialized Strategy, plus Aggressive/Defensive Strategy's own always-on modifiers) trigger here.
+  `RegroupingDecider`'s Step 1–7 automatic cascade (`docs/architecture.md §3.1`'s
+  `runAutoTransitions`) is the right seam to extend: one more automatically-implied fact per
+  Strategy-holding player, folded in before Step 8's existing reveal cascade, mirroring how Step 1's
+  destroy/lose/gain/retrieve cascade already folds in multiple players' facts in sequence.
+- **Start/end of the Planning Phase** — Preemptive Action/Unexpected Action need a genuinely new
+  trigger point `PlanningDecider` has never had (every other Planning-phase fact is either the
+  five-order cap itself or a per-command check) — a small, contained addition: a per-player check
+  at Planning-phase-open (mirrors Setup/Regrouping's own phase-open cascades) and at the moment
+  every player has finished placing (already a derivable condition, `PlanningFrame.pending`).
+- **Immediately before executing an order** — Double Time is the one design that needs a trigger
+  `ExecutionDecider` has never had (a hook between "order revealed" and "order committed to
+  execution"). Contained to one new optional command offered at that exact point, gated on holding
+  the card.
+
+No new `Frame` variant is needed for any of these — each is a small addition to an existing
+decider's own automatic-cascade or turn-cycle logic, the same "extend, don't reinvent" pattern
+`docs/architecture.md §3.1`'s `runAutoTransitions` was built to support.
+
+### Finding 4 — the Strategy mutual-exclusion clause is the one genuine rules-text gap
+
+`docs/rules.md §"Scope of this pass"` excludes "individual Combat/Technology/Leadership card
+texts" as component data — Event cards get the same treatment, which is why this milestone adds no
+`EVCD-BG-*`/similar prefix for the 37 designs' own effects (Finding 1's "39" correction aside).
+But the Strategy family's closing clause ("You must discard this card if you execute another
+Strategy Event card") is printed identically on all 8 designs — a generic, glossary-shaped rule
+`docs/rules.md` has no ID for today (confirmed: no hit for "strategy" in `docs/rules.md` outside a
+`_Tip:_` reader aid and an unrelated Brood War card-removal table). This earns exactly one new ID,
+gap-numbered into the existing `REGR` sequence: `REGR-BG-145` ("A Strategy Event card in a player's
+play area is discarded the moment that player executes a second Strategy Event card — 145`, between
+`REGR-BG-140` and `REGR-BG-150`). `RuleId.java` is regenerated via `RuleIdSourceGenerator` once this
+line lands, per the standing convention.
+
+### Finding 5 — the state model already has almost everything M11 needs; the gaps are narrow and named
+
+- **Resource depletion** (Refinery Bombardement/Sabotage, Materials Shortage): `Depletion`
+  (`NONE`/`PARTIALLY_DEPLETED`/`FULLY_DEPLETED`) and its step-up logic already exist
+  (`ResourcePaymentApplier.withDepletion`, M1/M5) — these three cards just choose which area(s) to
+  step up, no new state shape.
+- **Navigation routes and transports** (Navigation Error, Emergency Rerouting, Stellar Maelstrom):
+  `NavigationRoute` is already a top-level `RouteId`-keyed `GameState` entity (not embedded in
+  `Planet`), and `Transport(TransportId, RouteId)` is a thin id+location record — moving a
+  transport is just replacing its `route` field. Galaxy adjacency/orientation is derived from route
+  endpoints on every read, never cached (an M6 standalone fix specifically corrected this from a
+  stored-orientation design) — so Navigation Error's runtime endpoint swap needs no cache
+  invalidation anywhere else in the engine. This is the finding behind Decision 2's "include it,
+  it's tractable."
+- **Cross-player play-area visibility** (Saboteur/Informant): `EventCardLocation.InPlayArea
+  (PlayerId owner)` already names the owner; `PlayerView`/`EventRedactor` already treat
+  `InPlayArea` cards as fully public (`EventCardLocation`'s own Javadoc: "Fully public — revealing
+  these cards is the whole point of this rule" describes `EventCardsDiscardedUnexecuted`, and
+  `InPlayArea` cards are visible by the same reasoning — a played Strategy/kept card sits face-up
+  on the table). So Saboteur/Informant need no new visibility plumbing, only new cross-player
+  command legality (a command whose `player` is not the card's own owner).
+- **What's missing, narrowly:** (a) a way for an `EventCardId` to move *back into* `GameState
+  .eventDeck()` from a resolved location (Stalling Tactic) — today's `EventCardLocation` sealed
+  interface only models "not in the deck"; re-entering the deck is a `GameState.eventCards` map
+  removal plus an `eventDeck` insertion-and-shuffle, the same shape a Combat-deck reshuffle already
+  has, just for a different deck; (b) a genuinely new `RegroupingFrame` pending-choice cursor for
+  any card whose resolution needs more than one command (the same "worth a stored cursor" bar
+  `Frame.BattleFrame.pendingResolution`/`pendingCloakWithdrawal` already met at M8.5/M9.4).
+
+### Finding 6 — recursive execution needs one reentrant helper, not four special cases
+
+Accelerated Progress ("draw the top card of the Event deck and immediately execute it"), Informant
+("take an opponent's card and execute it"), and Progressive Strategy's own "draw the top card of
+the Event deck" at Regrouping-start all bottom out in the same primitive: **resolve one concrete
+`EventCardId` for a given player, right now**, which itself may draw/reveal a further card (an
+Accelerated Progress drawn by a Progressive Strategy trigger; an Informant-stolen card that happens
+to be another Informant), or may turn out to be a mandatory "The End Draws Near" (`REGR-BG-160`'s
+existing "must be played" rule applies regardless of *how* the player came to hold it). One shared
+`EventCardDecider` helper — call it `resolveCard(state, catalog, player, card)` — returns the
+events for executing exactly one card and is called both from the ordinary Step 8 turn cycle and
+from every recursive trigger, so nesting is a property of the call graph, not a hand-rolled
+per-card special case. A dedicated test exercises at least one genuine nesting chain (e.g.
+Accelerated Progress drawing a second Accelerated Progress) to prove the recursion actually
+terminates and folds correctly, rather than assuming it from the shared-helper shape alone.
+
+---
+
+## Decisions locked in
+
+**1. Hybrid architecture split (confirmed with the user).** `Ability`/`HookRegistry` is reused only
+for the 4 M11.1 battle-modifier designs, wired into M9.5's existing start-of-battle turn cycle and
+the still-unconsumed `CARD_PLAY_CONSTRAINTS` hook point — no new `HookPoint` values. The other 33
+designs get a new sealed `engine.catalog.EventCardEffect` hierarchy (the same "typed data, hand-
+authored, no code escape hatch" reasoning `Ability` was built on — `CatalogExporter` still can't
+export a Java handler) dispatched by a new `EventCardDecider`/`EventCardApplier` pair, reusing
+existing commands/queries wherever a card's effect is genuinely the same action a player could
+already take (`Command.PurchaseBuildingOrModule`/`PurchaseTechnology` with a discount/free flag —
+the exact M10.4 `useSpecialDiscount` pattern — for the M11.5 purchase cards; `Command.MoveUnit`/
+`TransportUnit`-shaped logic for Surprise Assault/Emergency Rerouting). Persistent Strategy
+modifiers (hand limit, order-count gating, per-Regrouping event-card-execution count) are read as
+direct queries against a player's `InPlayArea` Event cards at the exact existing check site
+(`Catalog.combatCardHandLimit`'s call site, `SPO-BG-020`'s R&D-count gate, `EventCardTurnQuery
+.mandatoryCards`'s sibling), never through the hook system — they are numeric overrides of an
+existing rule, not new dispatched behavior.
+
+**2. Navigation Error is in scope, unmodified (confirmed with the user).** Finding 5's derived-not-
+stored adjacency model makes the runtime endpoint swap contained: a new `Event
+.NavigationRouteEndpointsSwapped` mutates the two `NavigationRoute.ZAxisRoute` records directly (plus
+moving any transports on either route, per the card's own text), and the "never connect the same
+planet twice" constraint is checked in `decide` the same way every other placement legality is.
+
+**3. The full cross-player/recursive family is in scope, generalized (confirmed with the user).**
+One reentrant `EventCardDecider.resolveCard` helper (Finding 6) backs Accelerated Progress,
+Informant, and Progressive Strategy's own draw — proven by a nesting test, not assumed safe.
+
+**4. Sub-milestones are grouped by mechanism family, matching M9/M10's own granularity (confirmed
+with the user).** M11.1 (battle modifiers) → M11.2 (Strategy) → M11.3 (unit gifts) → M11.4
+(resource/transport/galaxy) → M11.5 (purchases) → M11.6 (Planning-phase + meta/cross-player/
+recursive + close-out), in that order — battle modifiers first because M9.5's turn cycle already
+exists and needs the least new infrastructure; Strategy second because M11.3–M11.6's own per-card
+effects don't depend on it; purchases late because they're the most mechanically similar to
+already-shipped M10 flows and carry the least risk; the recursive/meta family and close-out last
+because Informant/Accelerated Progress can reach into every other family's own resolution path
+(an Informant-stolen card could be *any* of the other 36 designs) and should only be built once
+those paths are proven.
+
+**5. One new `RuleId`: `REGR_BG_145`** (Finding 4) for the Strategy mutual-exclusion clause — added
+to `docs/rules.md`, regenerated into `RuleId.java` via `RuleIdSourceGenerator` before M11.1 starts
+(every sub-milestone cites it wherever a Strategy card's own discard-on-conflict fires, even though
+the trigger condition itself is first authored in M11.2).
+
+**6. `EventCardDef` gains two new fields: `strategy: boolean` and `effects: PVector<EventCardEffect>`.**
+`strategy` mirrors `keepInPlayArea`'s own flat-boolean shape (every Strategy card already sets
+`keepInPlayArea = true`, so `strategy` is a second, independent boolean rather than a third
+`EventCardKind` value — a Strategy card's Step 8 discard-or-keep behavior is ordinary `NORMAL`;
+only the *later*, cross-Regrouping discard-on-conflict is special). `effects` mirrors `CardDef`'s
+own `abilities` field exactly — authored per design, empty for the 4 M11.1 designs (which carry
+`Ability` data instead, on a synthetic per-card `CardDef`-shaped wrapper or directly referenced from
+`EventCardDef` — exact shape is an M11.1 implementation call, not pinned here).
+
+**7. Stalling Tactic's "shuffle this card back into the Event card deck" reuses the Combat-deck
+reshuffle shape (`RCH-BG-080`), applied to `GameState.eventDeck` instead.** A new `Event
+.EventCardShuffledBackIntoDeck` removes the card from `GameState.eventCards` (it becomes, again, "a
+card in the deck," which per `docs/architecture.md §4`'s "Event Card" section carries no `EventCard`
+entry at all) and reinserts its id into `eventDeck` at a `Rng`-drawn shuffled position — the same
+`Rng`-consumption discipline every other reshuffle already follows.
+
+**8. A new `RegroupingFrame` pending-choice cursor is added only when a design's own resolution
+needs more than one command.** Most of the 33 non-battle-modifier designs resolve in a single
+`decide` call once their one choice is known (an area, a unit, a resource card, a route) — these
+need no new cursor, the same "derive, don't store" bar every other milestone has held to. Designs
+whose printed text is genuinely a sequence of choices (e.g. Rich Vein's mandatory gain followed by
+an optional undeplete) still resolve in one command via an `Optional` field on that command, the
+same shape `Command.BuildUnit`'s `destroys` field already uses — a new stored `Frame` cursor is
+reserved for a design that turns out to need a genuine cross-command pause (expected candidate:
+none of the 33 confirmed yet; if M11.3–M11.6's own implementation passes find one, it follows
+`Frame.BattleFrame.pendingResolution`'s own precedent, not a new ad hoc shape).
+
+---
+
+## Sub-milestone breakdown
+
+### M11.1 — Battle-modifier cards
+
+**Goal:** Advanced Reconnaissance, Flawless Defense Plan, Flawless Attack Plan, Retreat.
+
+- Wire `HookPoint.CARD_PLAY_CONSTRAINTS` for real (Advanced Reconnaissance): Step 6's attacker-then-
+  defender card-placement order and face-down default both become conditional on whether the
+  opponent holds an active Advanced Reconnaissance grant.
+- Extend M9.5's start-of-battle turn cycle (`Command.UseStartOfBattleAbility`/
+  `PassStartOfBattleAbilities`) with two new options: playing Flawless Defense/Attack Plan (an
+  `Ability.Gain` applied battle-wide, the same shape Observers'/Scanner Sweep's whole-battle grant
+  already uses) and playing Retreat (a new battle-cancellation branch — no order token returned to
+  unused status, matching `BTL-BG-030`'s own framing of "a start-of-battle choice," but the battle
+  itself never opens Step 3).
+- All four designs are "discard at the start of a battle" cards held in a player's play area since
+  a prior Regrouping Phase — `Command.UseStartOfBattleAbility`'s existing `CardId ability` field
+  already generalizes over Technology-card and Event-card sources; confirm this holds without a
+  signature change, or widen it minimally if not.
+
+**Exit:** a battle where the attacker plays Advanced Reconnaissance and the defender plays Flawless
+Defense Plan resolves correctly end to end; a Retreat cancels a battle before any card is drawn,
+with excess-unit destruction on the retreat destination proven by a dedicated test.
+
+### M11.2 — The Strategy family
+
+**Goal:** all 8 Strategy designs and the mutual-exclusion rule (`RuleId.REGR_BG_145`).
+
+- `EventCardDef.strategy` (Decision 6); the discard-on-conflict check fires wherever a Strategy
+  card is newly placed into a player's play area (Step 8's own `Event.EventCardExecuted`, plus
+  Informant's cross-player variant in M11.6) — a new `Event.StrategyCardSuperseded` when it fires.
+- Aggressive Strategy/Defensive Strategy: read directly at `Catalog.combatCardHandLimit`'s call
+  site and at Step 3's Combat-card-draw call site respectively — a per-player override, not a hook.
+- Versatile Strategy: `EventCardTurnQuery`'s own per-Regrouping execution count gains a Strategy-
+  aware override (2 instead of 1).
+- Industrial/Progressive/Specialized Strategy: a new automatic Regrouping-phase-open cascade step
+  (Finding 3) offering each Strategy-holder's own choice before Step 1's existing cascade.
+- Adaptive Strategy: gates `Command.PlaceCombatCardFromDeck`'s existing draw-from-deck path with an
+  optional draw-2-choose-1 sub-choice.
+- Unconventional Strategy: a direct override at `SPO-BG-020`'s own R&D-module-count gate.
+
+**Exit:** a golden replay carries two Strategy cards through the same player's play area, proving
+the older one is discarded the instant the second is executed; each of the 8 designs' own modifier
+is proven by a direct `Decider.decide` test against the exact rule it overrides.
+
+### M11.3 — Unit-gift cards
+
+**Goal:** Scouting Party, Air Support, Invasion Preparation, Reinforcements, Flagship.
+
+- A shared `EventCardEffect.GainUnits(PVector<UnitGiftOption> options)` record (Decision 1's "one
+  record per shared shape" reasoning) where `UnitGiftOption` is a small list of `(UnitDefId,
+  count)` pairs — one option per printed "OR" branch. `Command.ResolveEventCard`-shaped choice
+  names the chosen option and the destination area, reusing `UNIT-BG-010`'s existing area-limit
+  check (`ConstructionQuery.unitCountInArea`) verbatim — a gifted unit is not exempt from the
+  ordinary area cap.
+- Invasion Preparation's own "OR gain a transport in each of two routes" branch needs a
+  `TransportGiftOption` alternative inside the same option list, or a second `EventCardEffect`
+  variant if the shapes don't unify cleanly — a real implementation call, not pinned here.
+
+**Exit:** each of the 5 designs' own unit/transport gift resolves into a legal destination area,
+rejected if the area is already full; a golden replay exercises at least one multi-unit gift
+(Reinforcements) and confirms both units land atomically.
+
+### M11.4 — Resource/transport/galaxy cards
+
+**Goal:** Emergency Rerouting, Navigation Error, Refinery Bombardement, Refinery Sabotage, Rich
+Vein, Stellar Maelstrom, Materials Shortage, Surprise Assault.
+
+- Refinery Bombardement/Sabotage/Materials Shortage share one `EventCardEffect.DepleteAreas(int
+  maxAreas)` record (1/2/3 respectively) — resolves via the existing `Depletion` step-up logic
+  (Finding 5), rejecting a choice of more areas than printed.
+- Rich Vein: worker gift (reuses `BuildWorkers`'s own worker-creation shape) plus an `Optional`
+  chosen area whose `Depletion` steps *down* one level — the one card in the whole milestone that
+  reverses depletion; confirm no existing rule assumes depletion is monotonic before authoring this
+  (a real risk worth a dedicated look, not assumed safe).
+- Emergency Rerouting/Stellar Maelstrom: `Transport.route` reassignment/destruction, reusing
+  `MOB-BG-*`'s existing route-adjacency queries for "any other navigation route" legality.
+- Navigation Error: `Event.NavigationRouteEndpointsSwapped` (Decision 2) — swaps two
+  `RouteEndpoint`s across two `ZAxisRoute` records and relocates any transports on either route;
+  the "never connect the same planet twice" check runs against the *post*-swap state.
+- Surprise Assault: reuses `Command.MoveUnit`'s own destination-legality shape but, per its printed
+  text, allows a destination on *any* planet (unlike ordinary Move Units' own-planet restriction) —
+  confirm this is a deliberately named exception in the effect's own Javadoc, not silently
+  overbroad.
+
+**Exit:** a golden replay exercises Navigation Error's endpoint swap and confirms galaxy adjacency
+(`GalaxyPlacementQuery`) recomputes correctly with no stale cache; each depletion-family card is
+proven against `CORE-BG-120`/`130`/`140`'s existing rule IDs.
+
+### M11.5 — Purchase cards
+
+**Goal:** Base Construction, Technological Advance, Brilliant Engineering, Technological
+Breakthrough.
+
+- All four reuse M10's existing purchase commands (`Command.PurchaseBuildingOrModule`/
+  `PurchaseTechnology`) with a new discount/free-of-charge flag sourced from "this purchase is
+  funded by Event card X" — the exact `SPO-BG-060`/M10.4 `useSpecialDiscount` pattern, generalized
+  from "one resource off" to also cover "entirely free" (Brilliant Engineering, Technological
+  Breakthrough).
+- Technological Advance/Breakthrough's own "add one purchased card directly to hand, then reshuffle
+  the rest" clause reuses `SPO-BG-110`/M10.4's own "pull one already-shuffled-in card back to hand"
+  design (Decision-equivalent, not re-litigated) rather than holding cards in limbo pending the
+  choice.
+
+**Exit:** a golden replay purchases a building at Base Construction's discount and a free
+technology at Technological Breakthrough, confirming the discount/free-of-charge flag never leaks
+into an ordinary (non-Event-card-funded) purchase's own cost check.
+
+### M11.6 — Planning-phase, meta/cross-player/recursive cards, and close-out
+
+**Goal:** Preemptive Action, Unexpected Action, Saboteur, Informant, Accelerated Progress, Stalling
+Tactic, The End Draws Near, Double Time — plus M11's own integration/audit pass.
+
+- Preemptive Action/Unexpected Action: the new Planning-phase-open/Planning-phase-close trigger
+  points (Finding 3), each offering an extra `Command.PlaceOrder` beyond `PLAN-BG-015`'s ordinary
+  cap for the card-holder only.
+- Double Time: the new pre-order-execution trigger point (Finding 3), offered once per order,
+  discarding the card and moving all of the player's workers off his Resource cards
+  (`ResourcePaymentApplier`'s existing worker-placement shape, reversed).
+- Saboteur/Informant: new cross-player-legal commands (`command.player() != card's owner`) —
+  Saboteur discards; Informant re-homes the card into the acting player's own play area and
+  immediately calls `EventCardDecider.resolveCard` (Finding 6) on it.
+- Accelerated Progress: draws the top of `eventDeck` and calls the same `resolveCard` helper.
+- Stalling Tactic: Decision 7's reshuffle-back-into-`eventDeck` event, plus the ordinary conquest-
+  point gain.
+- The End Draws Near: already-real `REGR-BG-160`/`170`/`WIN-BG-070` machinery gets its final
+  content — "gain 1 conquest point OR execute another Event card" is the one choice that was never
+  wired, resolved via the same `resolveCard` helper when the player chooses the second branch.
+- Close-out: the M9.8/M10.5-style integration pass — a full-round golden replay carrying a Strategy
+  card, a battle-modifier card, a unit-gift card, and a recursive Accelerated Progress chain through
+  the real facade; `legalCommands` coverage for every new command family; `docs/implementation-
+  plan.md`'s "39" correction (Finding 1); `docs/api-reference.md` updated for every new
+  `Command`/`Event`/`EventCardDef` field; `CLAUDE.md`'s "Current status" bullet for M11.
+
+**Exit (whole milestone):** every one of the 37 real Event-card designs resolves correctly when
+executed through the real facade, proven by at least one test per design; the base game is
+genuinely feature-complete (`docs/implementation-plan.md`'s own M11 exit criterion).
