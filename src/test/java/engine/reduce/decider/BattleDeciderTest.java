@@ -191,6 +191,14 @@ class BattleDeciderTest {
     private static final CardId SPLASH_GROUND_ONLY_CARD = new CardId(9022);
     private static final CardId SPLASH_UNRESTRICTED_CARD = new CardId(9023);
     private static final CardId SPLASH_ALWAYS_TRIGGERS_CARD = new CardId(9024);
+    // M9.8: Spider Mines' own dedicated gate — Ability.Splash.requiresOpposingLacksDetector.
+    private static final CardId SPLASH_IF_OPPOSING_UNDETECTED_CARD = new CardId(9026);
+
+    private static final CardDef.CombatCard.Standard SPLASH_IF_OPPOSING_UNDETECTED_STANDARD = new CardDef.CombatCard.Standard(
+            SPLASH_IF_OPPOSING_UNDETECTED_CARD, "Test Spider Mines", 6, 8, 1, 1,
+            UnitIconSet.of(CatalogFixtures.ZERG_ZERGLING), "",
+            TreePVector.<Ability>empty().plus(
+                    new Ability.Splash(SplashRestriction.GROUND, UnitIconSet.any(), false, TreePVector.empty(), true)));
 
     private static final CardDef.CombatCard.Standard SPLASH_STANDARD = new CardDef.CombatCard.Standard(
             SPLASH_STANDARD_CARD, "Test Splash Standard", 6, 8, 1, 1, UnitIconSet.of(CatalogFixtures.ZERG_ZERGLING), "",
@@ -207,7 +215,7 @@ class BattleDeciderTest {
     private static final CardDef.CombatCard.Standard SPLASH_ALWAYS_TRIGGERS_STANDARD = new CardDef.CombatCard.Standard(
             SPLASH_ALWAYS_TRIGGERS_CARD, "Test Plague", 1, 8, 1, 1, UnitIconSet.of(CatalogFixtures.ZERG_ZERGLING), "",
             TreePVector.<Ability>empty().plus(new Ability.Splash(SplashRestriction.GROUND_OR_FLYING, UnitIconSet.any(), true,
-                    TreePVector.empty())));
+                    TreePVector.empty(), false)));
 
     // M9.5: BTL-BG-030 Step 2 (Observers/Scanner Sweep/Consume) and KEY-BG-130 play-area
     // conditional keyword grants (Cloaking Field/Parasite)/Gain (Defense Matrix) are all real,
@@ -3672,6 +3680,57 @@ class BattleDeciderTest {
 
         // The attacker's own attack (1) falls short of the Marine's health (5), and the Marine's own
         // attack (5) falls short of the attacker's own health (8): nothing is destroyed either way.
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.SkirmishResolved resolved = onlySkirmishResolved(decided.events());
+        assertEquals(TreePVector.empty(), resolved.triggeredSplash());
+    }
+
+    /**
+     * {@code KEY-BG-140}…{@code 220} (M9.8, Spider Mines): {@code Ability.Splash.
+     * requiresOpposingLacksDetector} triggers normally when the opposing side carries no active
+     * Detector at all.
+     */
+    @Test
+    void resolveSkirmishTriggersSplashRequiringOpposingLacksDetectorWhenOpponentHasNoDetector() {
+        Skirmish skirmish = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(SPLASH_IF_OPPOSING_UNDETECTED_CARD), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Catalog testCatalog = withExtraCards(SPLASH_IF_OPPOSING_UNDETECTED_STANDARD);
+        GameState state = resolveSkirmishesState(TreePVector.singleton(skirmish), Optional.empty())
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.SkirmishResolved resolved = onlySkirmishResolved(decided.events());
+        assertEquals(
+                TreePVector.<TriggeredSplash>empty()
+                        .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_IF_OPPOSING_UNDETECTED_CARD)),
+                resolved.triggeredSplash());
+    }
+
+    /**
+     * {@code KEY-BG-140}…{@code 220} (M9.8, Spider Mines): the identical setup does not trigger once
+     * the defender's own {@code Ability.GrantsDetector} reinforcement is active — the opposing side
+     * (from the attacker's own splash-bearing card's perspective) now has an active Detector.
+     */
+    @Test
+    void resolveSkirmishDoesNotTriggerSplashRequiringOpposingLacksDetectorWhenOpponentHasDetector() {
+        Skirmish skirmish = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(SPLASH_IF_OPPOSING_UNDETECTED_CARD), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.of(GRANTS_DETECTOR_CARD), false));
+        Catalog testCatalog = withExtraCards(SPLASH_IF_OPPOSING_UNDETECTED_STANDARD, GRANTS_DETECTOR_REINFORCEMENT);
+        GameState state = resolveSkirmishesState(TreePVector.singleton(skirmish), Optional.empty())
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .build();
+
         DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);

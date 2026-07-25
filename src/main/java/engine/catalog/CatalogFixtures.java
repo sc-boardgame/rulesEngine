@@ -536,12 +536,21 @@ public final class CatalogFixtures {
 
     /** Splash damage (M9.7), gated by {@code conditions} — "if your front-line unit is an Archon, gain..." cards. */
     private static Ability.Splash splash(SplashRestriction restriction, GainCondition... conditions) {
-        return new Ability.Splash(restriction, UnitIconSet.any(), false, TreePVector.from(List.of(conditions)));
+        return new Ability.Splash(restriction, UnitIconSet.any(), false, TreePVector.from(List.of(conditions)), false);
     }
 
     /** {@code KEY-BG-150}'s own override (M9.7, Plague): triggers regardless of whether a unit was destroyed this skirmish. */
     private static Ability.Splash splashAlwaysTriggers(SplashRestriction restriction) {
-        return new Ability.Splash(restriction, UnitIconSet.any(), true, TreePVector.empty());
+        return new Ability.Splash(restriction, UnitIconSet.any(), true, TreePVector.empty(), false);
+    }
+
+    /**
+     * Splash damage (M9.8, Spider Mines): "if none of your opponent's units in this skirmish have
+     * the Detector ability, gain Ground Splash Damage" — {@code Ability.Splash.
+     * requiresOpposingLacksDetector}'s own dedicated gate, distinct from {@code conditions}.
+     */
+    private static Ability.Splash splashIfOpposingLacksDetector(SplashRestriction restriction) {
+        return new Ability.Splash(restriction, UnitIconSet.any(), false, TreePVector.empty(), true);
     }
 
     /** {@code BTL-BG-210}'s own timing card (M9.7, Nuke): schedules two extra Step-8 casualties if the front line survived. */
@@ -840,10 +849,12 @@ public final class CatalogFixtures {
             techReinforcement("Stasis Field", 1, 2, icons(PROTOSS_ARBITER), true,
                     "Both you and your opponent have a final attack value of 0 in this skirmish.",
                     abilities(setsBothAttackToZero())),
-            // Not combat/Mobilize content at all — a Build-order unlock (BLG-BG-070/080/090), whose
-            // "acquired the required technology" precondition needs M10's own Research/purchase flow
-            // to mean anything. Left fully unauthored, the same "no consumer exists yet" treatment
-            // M9.3 gave Nuke's own Step-8-reaching clause.
+            // Not combat/Mobilize content at all — a Build-order unlock (BLG-BG-070/080/090). M9.8's
+            // own authoring audit (engine.catalog.AbilityAuthoringAuditTest) confirms this is the
+            // project's two remaining, deliberate exceptions to "every card has typed abilities":
+            // engine.effect's HookPoint/Ability vocabulary dispatches battle/Mobilize-time behavior,
+            // not Command.BuildUnit legality (engine.query.ConstructionQuery, M10 scope) — authoring
+            // this now would guess at a shape M10's own Build-order-unlock design hasn't set yet.
             techPlayArea("Summon Archon", 0, 1,
                     "After purchasing, place in your play area. You may now build Archon units by paying 1 gas and destroying two friendly High Templar units on the active planet.")
     );
@@ -904,13 +915,12 @@ public final class CatalogFixtures {
                     abilities(splash(SplashRestriction.GROUND))),
             techStandard("Siege Mode", 1, 1, 9, 8, 6, 5, icons(TERRAN_SIEGE_TANK), "Ground Splash Damage",
                     abilities(splash(SplashRestriction.GROUND))),
-            // "If none of your opponent's units in this skirmish have the Detector ability" needs a
-            // GainCondition this milestone's own vocabulary doesn't have (an opposing-side-lacks-
-            // keyword gate, distinct from every existing condition, all of which read the card's own
-            // side) — left unauthored, the same "author what the vocabulary covers, leave the rest
-            // for later" treatment M9.2's own EMP Shockwave/Terran 17-18 already established.
-            techStandard("Spider Mines", 0, 1, 7, 7, 5, 6, TERRAN_VULTURE, "If none of your opponent's units in this skirmish have the Detector ability, gain Ground Splash Damage."),
-            techStandard("Spider Mines", 0, 1, 8, 7, 5, 6, TERRAN_VULTURE, "If none of your opponent's units in this skirmish have the Detector ability, gain Ground Splash Damage."),
+            // M9.8: closed via Ability.Splash.requiresOpposingLacksDetector, a dedicated gate rather
+            // than a GainCondition variant — see that field's own Javadoc for why.
+            techStandard("Spider Mines", 0, 1, 7, 7, 5, 6, icons(TERRAN_VULTURE), "If none of your opponent's units in this skirmish have the Detector ability, gain Ground Splash Damage.",
+                    abilities(splashIfOpposingLacksDetector(SplashRestriction.GROUND))),
+            techStandard("Spider Mines", 0, 1, 8, 7, 5, 6, icons(TERRAN_VULTURE), "If none of your opponent's units in this skirmish have the Detector ability, gain Ground Splash Damage.",
+                    abilities(splashIfOpposingLacksDetector(SplashRestriction.GROUND))),
             techStandard("Stim Packs", 1, 1, 7, 3, 6, 5, icons(TERRAN_MARINE, TERRAN_FIREBAT), ""),
             techStandard("Stim Packs", 1, 1, 7, 4, 6, 5, icons(TERRAN_MARINE, TERRAN_FIREBAT), ""),
             techStandard("Yamato Gun", 1, 1, 9, 9, 4, 7, TERRAN_BATTLECRUISER, ""),
@@ -947,10 +957,12 @@ public final class CatalogFixtures {
             techReinforcement("Ensnare", 0, 1, icons(ZERG_QUEEN), true,
                     "Detector Gain +1 health. Opposing units in this skirmish have their support values reduced to 0.",
                     abilities(gain(0, 1), grantsDetector(), nullifiesOpposingSupport())),
-            // Not combat/Mobilize content at all — a Build-order unlock (BLG-BG-070/080/090), whose
-            // "acquired the required technology" precondition needs M10's own Research/purchase flow
-            // to mean anything. Left fully unauthored, the same "no consumer exists yet" treatment
-            // M9.3 gave Nuke's own Step-8-reaching clause.
+            // Not combat/Mobilize content at all — a Build-order unlock (BLG-BG-070/080/090). M9.8's
+            // own authoring audit (engine.catalog.AbilityAuthoringAuditTest) confirms this is the
+            // project's two remaining, deliberate exceptions to "every card has typed abilities":
+            // engine.effect's HookPoint/Ability vocabulary dispatches battle/Mobilize-time behavior,
+            // not Command.BuildUnit legality (engine.query.ConstructionQuery, M10 scope) — authoring
+            // this now would guess at a shape M10's own Build-order-unlock design hasn't set yet.
             techPlayArea("Guardian Aspect", 0, 1,
                     "After purchasing, place in your play area. You may now build Guardian units by paying 1 gas and destroying one friendly Mutalisk on the active planet."),
             techReinforcement("Improved Carapace", 1, 1, UnitIconSet.any(), false, "Gain +1 health.", abilities(gain(0, 1))),

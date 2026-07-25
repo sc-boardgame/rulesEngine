@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 21,
+  "schemaVersion": 22,
   "cards": [
     {
       "kind": "Standard",
@@ -298,7 +298,8 @@
               ]
             },
             "triggersWithoutDestruction": false,
-            "conditions": []
+            "conditions": [],
+            "requiresOpposingLacksDetector": false
           }
         ]
       },
@@ -351,7 +352,8 @@
               ]
             },
             "triggersWithoutDestruction": false,
-            "conditions": []
+            "conditions": [],
+            "requiresOpposingLacksDetector": false
           }
         ]
       },
@@ -534,7 +536,8 @@
               "kind": "Any"
             },
             "triggersWithoutDestruction": false,
-            "conditions": []
+            "conditions": [],
+            "requiresOpposingLacksDetector": false
           }
         ]
       },
@@ -569,7 +572,8 @@
               "kind": "Any"
             },
             "triggersWithoutDestruction": false,
-            "conditions": []
+            "conditions": [],
+            "requiresOpposingLacksDetector": false
           }
         ]
       },
@@ -596,7 +600,18 @@
             "terran_vulture"
           ]
         },
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "Splash",
+            "restriction": "GROUND",
+            "eligibleTargets": {
+              "kind": "Any"
+            },
+            "triggersWithoutDestruction": false,
+            "conditions": [],
+            "requiresOpposingLacksDetector": true
+          }
+        ]
       },
       "cardText": "If none of your opponent's units in this skirmish have the Detector ability, gain Ground Splash Damage."
     },
@@ -621,7 +636,18 @@
             "terran_vulture"
           ]
         },
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "Splash",
+            "restriction": "GROUND",
+            "eligibleTargets": {
+              "kind": "Any"
+            },
+            "triggersWithoutDestruction": false,
+            "conditions": [],
+            "requiresOpposingLacksDetector": true
+          }
+        ]
       },
       "cardText": "If none of your opponent's units in this skirmish have the Detector ability, gain Ground Splash Damage."
     },
@@ -902,7 +928,8 @@
             ]
           },
           "triggersWithoutDestruction": false,
-          "conditions": []
+          "conditions": [],
+          "requiresOpposingLacksDetector": false
         }
       ]
     },
@@ -953,7 +980,8 @@
             ]
           },
           "triggersWithoutDestruction": false,
-          "conditions": []
+          "conditions": [],
+          "requiresOpposingLacksDetector": false
         }
       ]
     },
@@ -1575,7 +1603,8 @@
               ]
             },
             "triggersWithoutDestruction": false,
-            "conditions": []
+            "conditions": [],
+            "requiresOpposingLacksDetector": false
           }
         ]
       },
@@ -1628,7 +1657,8 @@
               ]
             },
             "triggersWithoutDestruction": false,
-            "conditions": []
+            "conditions": [],
+            "requiresOpposingLacksDetector": false
           }
         ]
       },
@@ -1799,7 +1829,8 @@
               "kind": "Any"
             },
             "triggersWithoutDestruction": false,
-            "conditions": []
+            "conditions": [],
+            "requiresOpposingLacksDetector": false
           }
         ]
       },
@@ -1834,7 +1865,8 @@
               "kind": "Any"
             },
             "triggersWithoutDestruction": false,
-            "conditions": []
+            "conditions": [],
+            "requiresOpposingLacksDetector": false
           }
         ]
       },
@@ -1861,7 +1893,18 @@
             "terran_vulture"
           ]
         },
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "Splash",
+            "restriction": "GROUND",
+            "eligibleTargets": {
+              "kind": "Any"
+            },
+            "triggersWithoutDestruction": false,
+            "conditions": [],
+            "requiresOpposingLacksDetector": true
+          }
+        ]
       },
       "cardText": "If none of your opponent's units in this skirmish have the Detector ability, gain Ground Splash Damage."
     },
@@ -1886,7 +1929,18 @@
             "terran_vulture"
           ]
         },
-        "abilities": []
+        "abilities": [
+          {
+            "kind": "Splash",
+            "restriction": "GROUND",
+            "eligibleTargets": {
+              "kind": "Any"
+            },
+            "triggersWithoutDestruction": false,
+            "conditions": [],
+            "requiresOpposingLacksDetector": true
+          }
+        ]
       },
       "cardText": "If none of your opponent's units in this skirmish have the Detector ability, gain Ground Splash Damage."
     },
@@ -2047,7 +2101,8 @@
             ]
           },
           "triggersWithoutDestruction": false,
-          "conditions": []
+          "conditions": [],
+          "requiresOpposingLacksDetector": false
         }
       ]
     },
@@ -2295,7 +2350,8 @@
             ]
           },
           "triggersWithoutDestruction": false,
-          "conditions": []
+          "conditions": [],
+          "requiresOpposingLacksDetector": false
         }
       ]
     },
@@ -2359,7 +2415,8 @@
             "kind": "Any"
           },
           "triggersWithoutDestruction": false,
-          "conditions": []
+          "conditions": [],
+          "requiresOpposingLacksDetector": false
         }
       ]
     },
@@ -2386,7 +2443,8 @@
             "kind": "Any"
           },
           "triggersWithoutDestruction": false,
-          "conditions": []
+          "conditions": [],
+          "requiresOpposingLacksDetector": false
         }
       ]
     },
@@ -2419,7 +2477,8 @@
               "kind": "OwnFrontLineIs",
               "unit": "protoss_archon"
             }
-          ]
+          ],
+          "requiresOpposingLacksDetector": false
         }
       ]
     },
@@ -2452,7 +2511,8 @@
               "kind": "OwnFrontLineIs",
               "unit": "protoss_archon"
             }
-          ]
+          ],
+          "requiresOpposingLacksDetector": false
         }
       ]
     },
@@ -2479,7 +2539,8 @@
             "kind": "Any"
           },
           "triggersWithoutDestruction": false,
-          "conditions": []
+          "conditions": [],
+          "requiresOpposingLacksDetector": false
         }
       ]
     },
@@ -2579,7 +2640,8 @@
             ]
           },
           "triggersWithoutDestruction": false,
-          "conditions": []
+          "conditions": [],
+          "requiresOpposingLacksDetector": false
         }
       ]
     },
@@ -2753,7 +2815,8 @@
               "kind": "Any"
             },
             "triggersWithoutDestruction": false,
-            "conditions": []
+            "conditions": [],
+            "requiresOpposingLacksDetector": false
           },
           {
             "kind": "ReturnsToTechnologyDeck"
@@ -2791,7 +2854,8 @@
               "kind": "Any"
             },
             "triggersWithoutDestruction": false,
-            "conditions": []
+            "conditions": [],
+            "requiresOpposingLacksDetector": false
           },
           {
             "kind": "ReturnsToTechnologyDeck"
@@ -2829,7 +2893,8 @@
               "kind": "Any"
             },
             "triggersWithoutDestruction": false,
-            "conditions": []
+            "conditions": [],
+            "requiresOpposingLacksDetector": false
           },
           {
             "kind": "ReturnsToTechnologyDeck"
@@ -2896,7 +2961,8 @@
               "kind": "Any"
             },
             "triggersWithoutDestruction": false,
-            "conditions": []
+            "conditions": [],
+            "requiresOpposingLacksDetector": false
           }
         ]
       },
@@ -2959,7 +3025,8 @@
               "kind": "Any"
             },
             "triggersWithoutDestruction": false,
-            "conditions": []
+            "conditions": [],
+            "requiresOpposingLacksDetector": false
           }
         ]
       },
@@ -3510,7 +3577,8 @@
             "kind": "Any"
           },
           "triggersWithoutDestruction": false,
-          "conditions": []
+          "conditions": [],
+          "requiresOpposingLacksDetector": false
         }
       ]
     },
@@ -3537,7 +3605,8 @@
             "kind": "Any"
           },
           "triggersWithoutDestruction": false,
-          "conditions": []
+          "conditions": [],
+          "requiresOpposingLacksDetector": false
         }
       ]
     },
@@ -3570,7 +3639,8 @@
               "kind": "OwnFrontLineIs",
               "unit": "protoss_archon"
             }
-          ]
+          ],
+          "requiresOpposingLacksDetector": false
         }
       ]
     },
@@ -3603,7 +3673,8 @@
               "kind": "OwnFrontLineIs",
               "unit": "protoss_archon"
             }
-          ]
+          ],
+          "requiresOpposingLacksDetector": false
         }
       ]
     },
@@ -3630,7 +3701,8 @@
             "kind": "Any"
           },
           "triggersWithoutDestruction": false,
-          "conditions": []
+          "conditions": [],
+          "requiresOpposingLacksDetector": false
         }
       ]
     },
@@ -3911,7 +3983,8 @@
               "kind": "Any"
             },
             "triggersWithoutDestruction": false,
-            "conditions": []
+            "conditions": [],
+            "requiresOpposingLacksDetector": false
           },
           {
             "kind": "ReturnsToTechnologyDeck"
@@ -3949,7 +4022,8 @@
               "kind": "Any"
             },
             "triggersWithoutDestruction": false,
-            "conditions": []
+            "conditions": [],
+            "requiresOpposingLacksDetector": false
           },
           {
             "kind": "ReturnsToTechnologyDeck"
@@ -3987,7 +4061,8 @@
               "kind": "Any"
             },
             "triggersWithoutDestruction": false,
-            "conditions": []
+            "conditions": [],
+            "requiresOpposingLacksDetector": false
           },
           {
             "kind": "ReturnsToTechnologyDeck"
@@ -4054,7 +4129,8 @@
               "kind": "Any"
             },
             "triggersWithoutDestruction": false,
-            "conditions": []
+            "conditions": [],
+            "requiresOpposingLacksDetector": false
           }
         ]
       },
@@ -4095,7 +4171,8 @@
               "kind": "Any"
             },
             "triggersWithoutDestruction": false,
-            "conditions": []
+            "conditions": [],
+            "requiresOpposingLacksDetector": false
           }
         ]
       },
@@ -4744,7 +4821,8 @@
               "kind": "Any"
             },
             "triggersWithoutDestruction": true,
-            "conditions": []
+            "conditions": [],
+            "requiresOpposingLacksDetector": false
           }
         ]
       },
@@ -4779,7 +4857,8 @@
               "kind": "Any"
             },
             "triggersWithoutDestruction": true,
-            "conditions": []
+            "conditions": [],
+            "requiresOpposingLacksDetector": false
           }
         ]
       },
@@ -5294,7 +5373,8 @@
             ]
           },
           "triggersWithoutDestruction": false,
-          "conditions": []
+          "conditions": [],
+          "requiresOpposingLacksDetector": false
         }
       ]
     },
@@ -5326,7 +5406,8 @@
             ]
           },
           "triggersWithoutDestruction": false,
-          "conditions": []
+          "conditions": [],
+          "requiresOpposingLacksDetector": false
         }
       ]
     },
@@ -5358,7 +5439,8 @@
             ]
           },
           "triggersWithoutDestruction": false,
-          "conditions": []
+          "conditions": [],
+          "requiresOpposingLacksDetector": false
         }
       ]
     },
@@ -5957,7 +6039,8 @@
               "kind": "Any"
             },
             "triggersWithoutDestruction": true,
-            "conditions": []
+            "conditions": [],
+            "requiresOpposingLacksDetector": false
           }
         ]
       },
@@ -5992,7 +6075,8 @@
               "kind": "Any"
             },
             "triggersWithoutDestruction": true,
-            "conditions": []
+            "conditions": [],
+            "requiresOpposingLacksDetector": false
           }
         ]
       },
@@ -6291,7 +6375,8 @@
             ]
           },
           "triggersWithoutDestruction": false,
-          "conditions": []
+          "conditions": [],
+          "requiresOpposingLacksDetector": false
         }
       ]
     },
@@ -6342,7 +6427,8 @@
             ]
           },
           "triggersWithoutDestruction": false,
-          "conditions": []
+          "conditions": [],
+          "requiresOpposingLacksDetector": false
         }
       ]
     },

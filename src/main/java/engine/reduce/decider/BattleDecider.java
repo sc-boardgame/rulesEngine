@@ -1225,24 +1225,36 @@ final class BattleDecider {
             return false;
         }
         BattleSide opposingSide = victimSide == BattleSide.ATTACKER ? BattleSide.DEFENDER : BattleSide.ATTACKER;
-        if (frame.battleWideDetector().contains(opposingSide)) {
-            return false;
+        return !hasActiveDetector(state, catalog, frame, skirmish, opposingSide);
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_040}: whether {@code side} currently has Detector active in {@code
+     * skirmish} — a whole-battle grant ({@code Frame.BattleFrame.battleWideDetector}, {@code
+     * BTL-BG-030}'s Observers/Scanner Sweep) or one of {@code side}'s own currently-active {@code
+     * Ability.GrantsDetector}/{@code GrantsDetectorIfUnitPresent} (Parasite, gated on its own
+     * required unit's presence). Shared by {@link #isCloakedAndUndetected}'s own opposing-side check
+     * (M9.4) and Spider Mines' own {@code Ability.Splash.requiresOpposingLacksDetector} gate (M9.8).
+     */
+    private static boolean hasActiveDetector(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish, BattleSide side) {
+        if (frame.battleWideDetector().contains(side)) {
+            return true;
         }
-        PlayerId opposingController = opposingSide == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
-        UnitId opposingFrontLine = opposingSide == BattleSide.ATTACKER ? skirmish.attackerUnit() : skirmish.defenderUnit();
-        Set<UnitId> opposingSupport = ownSupportingUnits(state, skirmish, opposingController);
-        PVector<Ability> opposing = activeAbilitiesFor(state, catalog, frame, skirmish, opposingSide);
-        for (Ability ability : HookRegistry.at(HookPoint.GRANT_KEYWORD, opposing)) {
+        PlayerId controller = side == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        UnitId frontLine = side == BattleSide.ATTACKER ? skirmish.attackerUnit() : skirmish.defenderUnit();
+        Set<UnitId> support = ownSupportingUnits(state, skirmish, controller);
+        PVector<Ability> active = activeAbilitiesFor(state, catalog, frame, skirmish, side);
+        for (Ability ability : HookRegistry.at(HookPoint.GRANT_KEYWORD, active)) {
             if (ability instanceof Ability.GrantsDetector) {
-                return false;
+                return true;
             }
             if (ability instanceof Ability.GrantsDetectorIfUnitPresent grants
-                    && (grants.requiredUnit().matches(opposingFrontLine.type())
-                            || anyUnitMatches(opposingSupport, grants.requiredUnit()))) {
-                return false;
+                    && (grants.requiredUnit().matches(frontLine.type()) || anyUnitMatches(support, grants.requiredUnit()))) {
+                return true;
             }
         }
-        return true;
+        return false;
     }
 
     /** Whether any unit in {@code units} is exactly {@code type} — Cloaking Field's own presence gate. */
@@ -1364,9 +1376,11 @@ final class BattleDecider {
      * #splashCandidatesFor} that actually trigger — {@code splash.triggersWithoutDestruction()}
      * (Plague's own override) or {@code splashTriggeredBy.contains(side)} ({@code KEY-BG-150},
      * crediting a cloak withdrawal per {@code KEY-BG-220} — see {@code
-     * engine.state.Skirmish.splashTriggeredBy}'s own Javadoc), and every one of {@code splash}'s own
+     * engine.state.Skirmish.splashTriggeredBy}'s own Javadoc), every one of {@code splash}'s own
      * {@code engine.catalog.GainCondition}s holds ({@code engine.effect.ValuePipeline#conditionsHold},
-     * the identical evaluator {@link Ability.Gain} uses).
+     * the identical evaluator {@link Ability.Gain} uses), and — if {@code splash.
+     * requiresOpposingLacksDetector()} (M9.8, Spider Mines) — the opposing side currently has no
+     * active Detector ({@link #hasActiveDetector}).
      */
     private static List<TriggeredSplash> splashTriggersFor(
             GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish, BattleSide side,
@@ -1380,6 +1394,7 @@ final class BattleDecider {
         boolean ownBaseInBattleArea =
                 ConstructionQuery.hasFriendlyBaseInArea(state, controller, frame.planet(), frame.areaIndex());
         boolean isAttacker = side == BattleSide.ATTACKER;
+        BattleSide opposingSide = side == BattleSide.ATTACKER ? BattleSide.DEFENDER : BattleSide.ATTACKER;
 
         List<TriggeredSplash> triggered = new ArrayList<>();
         for (SplashCandidate candidate : splashCandidatesFor(state, catalog, frame, skirmish, side)) {
@@ -1389,6 +1404,9 @@ final class BattleDecider {
             }
             if (!ValuePipeline.conditionsHold(splash.conditions(), frontLine, ownSupport, opposingFrontLineType,
                     ownBaseInBattleArea, isAttacker)) {
+                continue;
+            }
+            if (splash.requiresOpposingLacksDetector() && hasActiveDetector(state, catalog, frame, skirmish, opposingSide)) {
                 continue;
             }
             triggered.add(new TriggeredSplash.CardTriggered(side, candidate.card()));

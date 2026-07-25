@@ -221,21 +221,29 @@ public sealed interface Ability extends Serializable {
      * {@link GainCondition}'s own AND-list vocabulary (e.g. {@code OwnFrontLineIs} for "if your
      * front-line unit is an Archon, gain..."), evaluated by {@code engine.effect.ValuePipeline.
      * conditionsHold} the same way a {@link Gain}'s own conditions are — gating whether the ability
-     * is even active in a given skirmish, independent of whether it goes on to trigger.
+     * is even active in a given skirmish, independent of whether it goes on to trigger. {@code
+     * requiresOpposingLacksDetector} (M9.8, Spider Mines) is a distinct, narrower gate from {@code
+     * conditions}: "if none of your opponent's units in this skirmish have the Detector ability"
+     * reads the <em>opposing</em> side's own active Detector grants (including a whole-battle one,
+     * {@code BTL-BG-030}'s Observers/Scanner Sweep) rather than anything {@link GainCondition}'s
+     * own vocabulary already expresses (which reads only the card-playing side's own facts) — kept
+     * as its own boolean rather than a new {@code GainCondition} variant so {@code
+     * engine.effect.ValuePipeline#conditionsHold} never needs a skirmish's full battle context
+     * (whole-battle Detector state) just for this one card's own gate.
      */
     record Splash(
             SplashRestriction restriction, UnitIconSet eligibleTargets, boolean triggersWithoutDestruction,
-            PVector<GainCondition> conditions)
+            PVector<GainCondition> conditions, boolean requiresOpposingLacksDetector)
             implements Ability {
 
         /** Unconditional, ordinary trigger, no further icon restriction — the shape most splash-bearing cards use. */
         public Splash(SplashRestriction restriction) {
-            this(restriction, UnitIconSet.any(), false, TreePVector.empty());
+            this(restriction, UnitIconSet.any(), false, TreePVector.empty(), false);
         }
 
         /** Unconditional, ordinary trigger, restricted to {@code eligibleTargets} — Terran/Zerg's "can only destroy a..." cards. */
         public Splash(SplashRestriction restriction, UnitIconSet eligibleTargets) {
-            this(restriction, eligibleTargets, false, TreePVector.empty());
+            this(restriction, eligibleTargets, false, TreePVector.empty(), false);
         }
     }
 
