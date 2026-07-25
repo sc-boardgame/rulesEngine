@@ -268,7 +268,10 @@ final class BuildDecider {
      * track has no entry yet, covering {@code BLG-BG-030}'s "first must be first-level" as that
      * same formula's {@code currentLevel == 0} case) — else {@code Rejection.BuildingLevelSkipped}.
      * Looks up {@code upgrade}'s track/level from the catalog so the resulting event carries it —
-     * {@code Applier} never re-derives it (docs/architecture.md §3.1).
+     * {@code Applier} never re-derives it (docs/architecture.md §3.1). A module purchase
+     * additionally needs {@code RuleId.MOD_BG_010} (M10.3): {@code player}'s combined module count
+     * (every type summed, plus this one) must not exceed his race's own {@code Catalog.
+     * moduleSpaceLimit} — else {@code Rejection.ModuleSpaceExhausted}.
      */
     static Decider.DecideOutcome decidePurchaseBuildingOrModule(
             GameState state, Catalog catalog, Command.PurchaseBuildingOrModule purchase) {
@@ -301,6 +304,13 @@ final class BuildDecider {
                 if (frame.modulePurchased()) {
                     yield new Decider.DecideOutcome.Refused(
                             new Rejection.ModuleAlreadyPurchasedThisOrder(RuleId.BLD_BG_150));
+                }
+                Player modulePlayer = state.players().get(purchase.player());
+                int limit = catalog.moduleSpaceLimit().get(modulePlayer.faction().race());
+                int builtModules = modulePlayer.moduleCounts().values().stream().mapToInt(Integer::intValue).sum();
+                if (builtModules + 1 > limit) {
+                    yield new Decider.DecideOutcome.Refused(
+                            new Rejection.ModuleSpaceExhausted(limit, RuleId.MOD_BG_010));
                 }
                 ModuleDef def = catalog.modules().get(module.id());
                 yield switch (classifyPayment(state, catalog, purchase.player(), purchase.payment(), def.cost())) {

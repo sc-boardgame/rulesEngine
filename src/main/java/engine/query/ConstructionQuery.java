@@ -282,6 +282,29 @@ public final class ConstructionQuery {
         return false;
     }
 
+    /**
+     * {@code RuleId.MOD_BG_060}/{@code RuleId.MOD_BG_070} (M10.3, Air Support — Limited Orbital
+     * Defense): whether {@code areaIndex} of {@code planet} contains a base owned by some player
+     * other than {@code mover} who has built an Air Support module — the one, narrow case {@code
+     * Command.TransportUnit} blocks outright. Consulted only from {@code MobilizeDecider.
+     * decideTransportUnit}'s own cross-planet route, so {@code MOD-BG-070}'s two carve-outs hold by
+     * construction: an ordinary same-planet {@code Command.MoveUnit} never calls this at all, and a
+     * different area of the same planet simply never matches the base's own {@code areaIndex}.
+     */
+    public static boolean blockedByLimitedOrbitalDefense(GameState state, PlayerId mover, PlanetId planet, int areaIndex) {
+        for (Base base : state.bases().values()) {
+            if (!base.planet().equals(planet) || base.areaIndex() != areaIndex || base.id().owner().equals(mover)) {
+                continue;
+            }
+            Player owner = state.players().get(base.id().owner());
+            Integer airSupportModules = owner.moduleCounts().get(ModuleType.AIR_SUPPORT);
+            if (airSupportModules != null && airSupportModules > 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** {@code RuleId.BLD_BG_090}: whether {@code route} has an endpoint on {@code planet}. */
     public static boolean routeConnectsToPlanet(GameState state, RouteId route, PlanetId planet) {
         NavigationRoute navigationRoute = state.routes().get(route);

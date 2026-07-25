@@ -1440,6 +1440,54 @@ class DeciderTest {
         assertEquals(new Rejection.ModuleAlreadyPurchasedThisOrder(RuleId.BLD_BG_150), refused.rejection());
     }
 
+    // -- M10.3: MOD-BG-010 --
+
+    /**
+     * {@code RuleId.MOD_BG_010}: Kerrigan (Zerg, {@code Catalog.moduleSpaceLimit} 3) already has 3
+     * modules built (combined across every type); purchasing a 4th is refused even though this
+     * order hasn't purchased one yet ({@code BLD-BG-150} is a per-order cap, {@code MOD-BG-010} a
+     * standing one).
+     */
+    @Test
+    void purchaseModuleAtTheRacesSpaceCapIsRefused() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        PMap<ModuleType, Integer> moduleCounts = HashTreePMap.<ModuleType, Integer>empty()
+                .plus(ModuleType.RESEARCH_AND_DEVELOPMENT, 2)
+                .plus(ModuleType.AIR_SUPPORT, 1);
+        GameState state = buildFrameState(BuildStep.UPGRADES, order, kerriganWithModuleCounts(3, moduleCounts));
+        ModuleDefId module = new ModuleDefId(Race.ZERG, ModuleType.RESEARCH_AND_DEVELOPMENT);
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.PurchaseBuildingOrModule(
+                GameStateFixtures.KERRIGAN, order,
+                new Command.PurchaseBuildingOrModule.Upgrade.Module(module),
+                Map.of(KERRIGAN_MINERAL, 2)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.ModuleSpaceExhausted(3, RuleId.MOD_BG_010), refused.rejection());
+    }
+
+    /** {@code RuleId.MOD_BG_010}: one space still free (2 of 3 built) — the purchase succeeds. */
+    @Test
+    void purchaseModuleBelowTheRacesSpaceCapSucceeds() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        PMap<ModuleType, Integer> moduleCounts = HashTreePMap.<ModuleType, Integer>empty()
+                .plus(ModuleType.RESEARCH_AND_DEVELOPMENT, 1)
+                .plus(ModuleType.AIR_SUPPORT, 1);
+        GameState state = buildFrameState(BuildStep.UPGRADES, order, kerriganWithModuleCounts(3, moduleCounts));
+        ModuleDefId module = new ModuleDefId(Race.ZERG, ModuleType.RESEARCH_AND_DEVELOPMENT);
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.PurchaseBuildingOrModule(
+                GameStateFixtures.KERRIGAN, order,
+                new Command.PurchaseBuildingOrModule.Upgrade.Module(module),
+                Map.of(KERRIGAN_MINERAL, 2)));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.ModulePurchased(order, module,
+                        Map.of(KERRIGAN_MINERAL, new CardPayment(2, LegalPaymentOutcome.NORMAL)))),
+                decided.events());
+    }
+
     // -- M10.1: BLG-BG-010..090 --
 
     /**
@@ -1988,6 +2036,27 @@ class DeciderTest {
                 new WorkerPool(available, 0, HashTreePMap.empty()),
                 HashTreePMap.singleton(BuildingType.FIRST, 1),
                 HashTreePMap.singleton(ModuleType.SUPPLY, supplyModules),
+                TreePVector.empty(),
+                HashTreePSet.empty(),
+                HashTreePSet.empty(),
+                HashTreePSet.empty(),
+                HashTreePSet.empty(),
+                false);
+    }
+
+    /**
+     * Like {@link #kerrigan} but with a caller-chosen {@code moduleCounts} — {@code
+     * RuleId.MOD_BG_010}'s combined-across-every-type space cap tests need Kerrigan (Zerg,
+     * {@code Catalog.moduleSpaceLimit} 3) already owning a specific mix of built module types.
+     */
+    private static Player kerriganWithModuleCounts(int available, PMap<ModuleType, Integer> moduleCounts) {
+        return new Player(
+                GameStateFixtures.KERRIGAN,
+                GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN),
+                0,
+                new WorkerPool(available, 0, HashTreePMap.empty()),
+                HashTreePMap.singleton(BuildingType.FIRST, 1),
+                moduleCounts,
                 TreePVector.empty(),
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),

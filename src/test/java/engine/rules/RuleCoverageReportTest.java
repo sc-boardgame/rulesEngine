@@ -321,8 +321,8 @@ class RuleCoverageReportTest {
      * + M5.5 + M5.6 + M5.7 + M6.3 + M6.4 + M6.5 + M6.6 + M6.7 + M6.8 + M6.9 + M7.1 + M7.2 + M7.3 +
      * the post-M7 Liftoff standalone fix + M8.1's catalog-only rules + M8.2 + M8.3 + M8.4 + M8.5 +
      * M8.6 + M8.7 + M9.1 + M9.2 + M9.3 + M9.4 + M9.5 + M9.6 + M9.7 + M9.8 + M10.1 (buildings:
-     * level progression + tech-required units) + M10.2 (Research: the order, start to finish)
-     * implement and test.
+     * level progression + tech-required units) + M10.2 (Research: the order, start to finish) +
+     * M10.3 (Modules: space cap & Air Support) implement and test.
      */
     private static final Set<String> IMPLEMENTED_RULES = Set.of(
             "CORE-BG-030", "CORE-BG-050", "CORE-BG-070", "CORE-BG-080",
@@ -337,7 +337,8 @@ class RuleCoverageReportTest {
             "BLD-BG-010", "BLD-BG-020", "BLD-BG-030", "BLD-BG-040", "BLD-BG-050",
             "BLD-BG-060", "BLD-BG-070", "BLD-BG-080", "BLD-BG-090", "BLD-BG-100",
             "BLD-BG-110", "BLD-BG-120", "BLD-BG-130", "BLD-BG-140", "BLD-BG-150", "BLD-BG-160",
-            "UNIT-BG-030", "MOD-BG-020", "UNIT-BG-070",
+            "UNIT-BG-030", "MOD-BG-010", "MOD-BG-020", "MOD-BG-040", "MOD-BG-050", "MOD-BG-060",
+            "MOD-BG-070", "UNIT-BG-070",
             "REGR-BG-010", "WIN-BG-010", "WIN-BG-020", "WIN-BG-030", "WIN-BG-040", "WIN-BG-060",
             "WIN-BG-070", "WIN-BG-080", "WIN-BG-090", "WIN-BG-100", "WIN-BG-110", "WIN-BG-120",
             "REGR-BG-020", "REGR-BG-030", "REGR-BG-040", "REGR-BG-050", "REGR-BG-060",
@@ -376,7 +377,7 @@ class RuleCoverageReportTest {
             "RCH-BG-010", "RCH-BG-020", "RCH-BG-030", "RCH-BG-040", "RCH-BG-050", "RCH-BG-060", "RCH-BG-070");
 
     @Test
-    void m3ThroughM102AreImplementedAndTestedAndNothingElseIsYet() {
+    void m3ThroughM103AreImplementedAndTestedAndNothingElseIsYet() {
         RuleCoverageReport.Coverage coverage = RuleCoverageReport.compute();
 
         assertEquals(349, coverage.total());

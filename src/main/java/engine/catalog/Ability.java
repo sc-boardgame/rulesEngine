@@ -262,6 +262,20 @@ public sealed interface Ability extends Serializable {
     }
 
     /**
+     * {@code RuleId.MOD_BG_040} (M10.3, Air Support module — Cloaking Detector): unlike {@link
+     * GrantsDetector}'s unconditional per-card grant, this module's own printed condition ("all of
+     * the player's units in the same area as one of his bases gain the detector ability") applies
+     * only in a skirmish fought in an area where the module's owner controls a base — the same
+     * {@code ConstructionQuery.hasFriendlyBaseInArea} gate {@code GainCondition.
+     * OwnBaseInBattleArea} already reads for Bunker/Shield Battery/Sunken Colony's own {@link Gain},
+     * consulted directly by {@code engine.reduce.decider.BattleDecider#hasActiveDetector} since
+     * this ability carries no {@link GainCondition} list of its own (it isn't a {@link Gain}). No
+     * fields: every faction's Air Support module grants the same thing.
+     */
+    record GrantsDetectorIfOwnBaseInArea() implements Ability {
+    }
+
+    /**
      * {@code KEY-BG-130} (M9.5, Recall): fires at {@code engine.effect.HookPoint#AFTER_MOBILIZE_MOVE}
      * — after a Mobilize order's Move Units step closes, the player may move one of his own units
      * from any planet to any area of the active planet containing one of his own units matching

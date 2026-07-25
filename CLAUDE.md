@@ -51,7 +51,7 @@ milestone's own bullet (or the next one's) in one sentence — its full account 
 doc's own "Standalone fixes" section, not inline here.
 
 **M0–M5 done. M6.1–M6.10 done. M7.1–M7.3 done. M8.1–M8.7 done (M8 complete). M9.1–M9.8 done (M9
-complete). M10.1–M10.2 done.**
+complete). M10.1–M10.3 done.**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
@@ -455,6 +455,21 @@ complete). M10.1–M10.2 done.**
   forfeiture. `./gradlew verify` is clean (840 tests, up from 817); rule coverage is 223
   implemented/tested (up from 216). Full detail:
   `docs/plans/m10-research-modules-buildings-plan.md`'s M10.2 "As implemented" note.
+- **M10.3** — Modules: the space cap and Air Support's two abilities (`MOD-BG-010`/`040`/`050`/
+  `060`/`070`; `020`/`030` already covered elsewhere). New `Catalog.moduleSpaceLimit: Map<Race,
+  Integer>` (Protoss 5, Terran 5, Zerg 3); `BuildDecider`'s module-purchase branch refuses past it
+  with a new `Rejection.ModuleSpaceExhausted`. New `ModuleDef.abilities` field — empty for every
+  module except Air Support, which carries `Ability.Gain(1, 0, [OwnBaseInBattleArea,
+  OpposingFrontLineType(FLYING)])` (Anti-aircraft Defenses) and a new no-field `Ability.
+  GrantsDetectorIfOwnBaseInArea()` (Cloaking Detector); both merge into combat value/keyword
+  resolution through `BattleQuery.playAreaAbilitiesFor` itself (extended, not duplicated) with no
+  `ValuePipeline` signature change. Limited Orbital Defense is a direct query, not a hook-dispatched
+  `Ability` (it fires during Mobilize, before any battle exists): new `ConstructionQuery.
+  blockedByLimitedOrbitalDefense`, consulted only from `MobilizeDecider.decideTransportUnit`'s
+  cross-planet path, so its two carve-outs (other areas of the planet; ordinary same-planet
+  `MoveUnit`) hold by construction. `./gradlew verify` is clean (849 tests, up from 840); rule
+  coverage is 228 implemented/tested (up from 223). Full detail:
+  `docs/plans/m10-research-modules-buildings-plan.md`'s M10.3 "As implemented" note.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

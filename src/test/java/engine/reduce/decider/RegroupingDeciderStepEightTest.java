@@ -70,7 +70,8 @@ class RegroupingDeciderStepEightTest {
                 base.specialOrderTokenCounts(), base.buildings(), base.workers(), base.transports(), base.bases(),
                 base.modules(), base.resourceCards(), base.permanentResources(), defs,
                 base.combatCardHandLimit(), base.ordersPerRound(), base.factionCardPool(),
-                base.startingUnits(), base.startingWorkers(), base.startingTransports(), base.eventDeckRemovalCounts());
+                base.startingUnits(), base.startingWorkers(), base.startingTransports(), base.eventDeckRemovalCounts(),
+                base.moduleSpaceLimit());
     }
 
     /**

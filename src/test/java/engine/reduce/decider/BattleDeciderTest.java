@@ -32,6 +32,7 @@ import engine.state.CombatCardSlot;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
+import engine.state.ModuleType;
 import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.PendingBattleDecision;
@@ -56,6 +57,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.pcollections.HashTreePMap;
 import org.pcollections.HashTreePSet;
+import org.pcollections.PMap;
 import org.pcollections.PSet;
 import org.pcollections.PVector;
 import org.pcollections.TreePVector;
@@ -298,7 +300,7 @@ class BattleDeciderTest {
                 CATALOG.bases(), CATALOG.modules(), CATALOG.resourceCards(), CATALOG.permanentResources(),
                 CATALOG.eventCards(), CATALOG.combatCardHandLimit(), CATALOG.ordersPerRound(),
                 CATALOG.factionCardPool(), CATALOG.startingUnits(), CATALOG.startingWorkers(),
-                CATALOG.startingTransports(), CATALOG.eventDeckRemovalCounts());
+                CATALOG.startingTransports(), CATALOG.eventDeckRemovalCounts(), CATALOG.moduleSpaceLimit());
     }
 
     private static Player player(PlayerId id, Faction faction, List<CardId> combatCardDrawPile, List<CardId> discardPile) {
@@ -306,6 +308,19 @@ class BattleDeciderTest {
                 id, faction, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.<BuildingType, Integer>empty().plus(BuildingType.FIRST, 1), HashTreePMap.empty(),
                 TreePVector.from(combatCardDrawPile), HashTreePSet.empty(), HashTreePSet.from(discardPile),
+                HashTreePSet.empty(), HashTreePSet.empty(), false);
+    }
+
+    /**
+     * Same shape as {@link #player(PlayerId, Faction, List, List)}, but owning {@code
+     * moduleCounts} — {@code RuleId.MOD_BG_040}/{@code RuleId.MOD_BG_050}'s Air Support tests need
+     * a player who has built one.
+     */
+    private static Player playerWithModuleCounts(PlayerId id, Faction faction, PMap<ModuleType, Integer> moduleCounts) {
+        return new Player(
+                id, faction, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                HashTreePMap.<BuildingType, Integer>empty().plus(BuildingType.FIRST, 1), moduleCounts,
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), false);
     }
 
@@ -463,6 +478,109 @@ class BattleDeciderTest {
                                 .withSkirmishes(skirmishes)
                                 .withPending(pending.map(PendingBattleDecision.class::cast)),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)));
+    }
+
+    /**
+     * Same shape as {@link #resolveSkirmishesState}, but with a caller-chosen {@code attacker}
+     * {@link Player} — {@code RuleId.MOD_BG_040}/{@code RuleId.MOD_BG_050}'s Air Support tests need
+     * the attacker to own a built module, unlike every fixture above.
+     */
+    private static GameStateBuilder resolveSkirmishesStateWithAttacker(
+            Player attacker, PVector<Skirmish> skirmishes, Optional<PendingBattleDecision.SkirmishResolution> pending) {
+        return new GameStateBuilder()
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(attacker)
+                .player(player(DEFENDER, Faction.RAYNOR, List.of(), List.of()))
+                .planet(PLANET, 2)
+                .stack(
+                        new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
+                                .withSkirmishes(skirmishes)
+                                .withPending(pending.map(PendingBattleDecision.class::cast)),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)));
+    }
+
+    /**
+     * {@code RuleId.MOD_BG_050} (M10.3, Air Support — Anti-aircraft Defenses): the attacker owns a
+     * base in the battle's own area (index 0) and has built Air Support, so his {@code
+     * Ability.Gain(1, 0, [OwnBaseInBattleArea, OpposingFrontLineType(FLYING)])} applies against the
+     * defender's flying Wraith front line — {@code ZERG_STANDARD_1}'s own baseline major attack (4)
+     * becomes 5. Only the reveal event is asserted, same reasoning as the Gain tests above.
+     */
+    @Test
+    void resolveSkirmishAppliesAirSupportsAntiAircraftDefensesGain() {
+        Skirmish skirmish = new Skirmish(
+                ATTACKER_UNIT, WRAITH_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Player attacker = playerWithModuleCounts(ATTACKER, Faction.OVERMIND,
+                HashTreePMap.<ModuleType, Integer>empty().plus(ModuleType.AIR_SUPPORT, 1));
+        OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
+        GameState state = resolveSkirmishesStateWithAttacker(attacker, TreePVector.singleton(skirmish), Optional.empty())
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(WRAITH_UNIT, DEFENDER, PLANET, 0)
+                .base(new BaseId(ATTACKER, 0), PLANET, 0)
+                .order(defenderOrder, PLANET)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.SkirmishCardsRevealed.SideResult attackerRevealed = new Event.SkirmishCardsRevealed.SideResult(
+                ZERG_STANDARD_1, Optional.empty(), false, true, 5, 5);
+        Event.SkirmishCardsRevealed.SideResult defenderRevealed = new Event.SkirmishCardsRevealed.SideResult(
+                TERRAN_STANDARD_1, Optional.empty(), false, false, 2, 5);
+        assertEquals(
+                new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
+                decided.events().get(0));
+    }
+
+    /**
+     * {@code RuleId.MOD_BG_040} (M10.3, Air Support — Cloaking Detector): the attacker's built Air
+     * Support module grants Detector to his own side outright (no card of his own carries it), which
+     * cancels the defender's cloaked Wraith exactly like a card-granted Detector would — mirroring
+     * {@link #detectorCancelsTheOpposingSidesCloakingSoDestructionProceedsNormally} but with the
+     * attacker holding no reinforcement of his own at all. The attacker's final attack is also 6, not
+     * 5, since Air Support's Anti-aircraft Defenses (M10.3's other ability) applies simultaneously
+     * against the same flying front line.
+     */
+    @Test
+    void airSupportsCloakingDetectorCancelsTheOpposingSidesCloaking() {
+        Skirmish resolvingThis = new Skirmish(
+                HYDRALISK_UNIT, WRAITH_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_HYDRALISK), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.of(GRANTS_CLOAKING_CARD), false));
+        Skirmish stillOpen = new Skirmish(
+                ATTACKER_UNIT_2, DEFENDER_UNIT_2, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Catalog testCatalog = withExtraCards(GRANTS_CLOAKING_REINFORCEMENT);
+        Player attacker = playerWithModuleCounts(ATTACKER, Faction.OVERMIND,
+                HashTreePMap.<ModuleType, Integer>empty().plus(ModuleType.AIR_SUPPORT, 1));
+        GameState state = resolveSkirmishesStateWithAttacker(
+                        attacker, TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty())
+                .unit(HYDRALISK_UNIT, ATTACKER, PLANET, 0)
+                .unit(WRAITH_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 0)
+                .base(new BaseId(ATTACKER, 0), PLANET, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.SkirmishCardsRevealed.SideResult attackerRevealed = new Event.SkirmishCardsRevealed.SideResult(
+                ZERG_STANDARD_HYDRALISK, Optional.empty(), false, true, 6, 5);
+        Event.SkirmishCardsRevealed.SideResult defenderRevealed = new Event.SkirmishCardsRevealed.SideResult(
+                TERRAN_STANDARD_1, Optional.of(GRANTS_CLOAKING_CARD), true, false, 2, 5);
+        assertEquals(
+                List.of(
+                        new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
+                        new Event.UnitDestroyed(DEFENDER, WRAITH_UNIT),
+                        new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER),
+                        new Event.SkirmishResolved(ORDER, 0)),
+                decided.events());
     }
 
     /** {@code RuleId.MOB_BG_010}/{@code MOB_BG_060}: no coexisting enemy units means no battle at all. */

@@ -504,6 +504,45 @@ abilities resolve correctly in a battle fixture; Limited Orbital Defense blocks 
 `TransportUnit` case `MOD-BG-060` names and nothing else, proven by a `MOD-BG-070` counter-example
 test (transporting into a different area of the same planet still succeeds).
 
+**As implemented.** Landed exactly per plan, with the "or a sibling" alternatives each resolving to
+the simpler of the two options the plan bullets left open:
+
+- `Catalog.moduleSpaceLimit: Map<Race, Integer>` (Protoss 5, Terran 5, Zerg 3) is `Catalog`'s new
+  21st component; `BuildDecider.decidePurchaseBuildingOrModule`'s `Module` branch sums `player.
+  moduleCounts().values()` and refuses a purchase that would push the total past the player's
+  race's own limit with a new `Rejection.ModuleSpaceExhausted(int limit, RuleId.MOD_BG_010)`.
+- `ModuleDef` gained an `abilities: PVector<Ability>` field (mirroring `TechnologyOutcome.
+  PermanentPlayAreaEffect`'s own); every base-game module keeps it empty except Air Support, which
+  carries two: `Ability.Gain(1, 0, [OwnBaseInBattleArea, OpposingFrontLineType(FLYING)])`
+  (`MOD-BG-050`, reusing `CatalogFixtures`' own `ownBaseInArea()`/`vsOpposingType()` `GainCondition`
+  helpers verbatim) and a new `Ability.GrantsDetectorIfOwnBaseInArea()` (`MOD-BG-040`) — a
+  no-field `GRANT_KEYWORD` variant distinct from `GrantsDetectorIfUnitPresent` (Parasite's own
+  unit-presence gate is the wrong shape for a base-in-area one).
+- **`BattleQuery.playAreaAbilitiesFor` itself was extended, not given a new sibling** (Finding 4's
+  first alternative): it now also folds in, for every `ModuleType` with a nonzero count in `Player.
+  moduleCounts()`, that `(race, type)` pair's own `ModuleDef.abilities` — one merge point feeding
+  `ValuePipeline.compute`'s existing `playAreaAbilities` argument with no signature change anywhere,
+  exactly as predicted. `BattleDecider.hasActiveDetector` gained one more `instanceof` branch (after
+  `GrantsDetector`/`GrantsDetectorIfUnitPresent`) consulting `ConstructionQuery.
+  hasFriendlyBaseInArea` directly, the same query `sideResult`'s own `ownBaseInBattleArea` already
+  computes for `Gain`'s `OwnBaseInBattleArea` condition.
+- `ConstructionQuery.blockedByLimitedOrbitalDefense(GameState, PlayerId mover, PlanetId, int
+  areaIndex)` scans `state.bases()` for one owned by a player other than `mover` in that exact area
+  whose owner has `moduleCounts().get(AIR_SUPPORT) > 0` — no separate "is this a normal transport
+  route" check was needed (Decision 3's own caveat about the future Offensive-module override): the
+  predicate is consulted from exactly one call site, `MobilizeDecider.decideTransportUnit`'s
+  cross-planet path, so `MOD-BG-070`'s two carve-outs (other areas; ordinary same-planet `MoveUnit`)
+  hold by construction with no code of their own, as planned. `Rejection.
+  BlockedByLimitedOrbitalDefense(PlanetId planet, int areaIndex, RuleId.MOD_BG_060)` is the new
+  refusal.
+- `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 23→24 for `ModuleDef.abilities` and `Catalog.
+  moduleSpaceLimit`; `docs/data/wire-manifest.json` (the two new `Rejection` variants) and `src/test/
+  java/engine/catalog/catalog.golden.json` were regenerated and committed alongside.
+- `./gradlew verify` is clean (849 tests, up from 840); rule coverage is 228 implemented/tested (up
+  from 223) — `MOD-BG-010`/`040`/`050`/`060`/`070` each now have both an implementation and a test
+  citation (`MOD-BG-020` already did, since M6.9; `MOD-BG-030`'s R&D placement-count gate stays
+  deliberately unimplemented, M10.4's own scope).
+
 ### M10.4 — Special orders
 
 **Goal:** `SPO-BG-010`…`110` — special-order placement and all four capability bundles.

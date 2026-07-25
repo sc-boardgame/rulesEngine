@@ -60,6 +60,12 @@ class HookRegistryTest {
                 HookRegistry.pointOf(new Ability.GrantsDetectorIfUnitPresent(UnitIconSet.any())));
     }
 
+    /** {@code RuleId.MOD_BG_040} (M10.3, Air Support — Cloaking Detector): classified alongside the other keyword grants. */
+    @Test
+    void grantsDetectorIfOwnBaseInAreaFiresAtGrantKeyword() {
+        assertEquals(HookPoint.GRANT_KEYWORD, HookRegistry.pointOf(new Ability.GrantsDetectorIfOwnBaseInArea()));
+    }
+
     /** {@code KEY-BG-130} (M9.5, Recall): the one hook point this milestone proves is not battle-only. */
     @Test
     void recallsOneUnitFiresAtAfterMobilizeMove() {

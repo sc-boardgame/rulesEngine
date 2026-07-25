@@ -817,4 +817,21 @@ public sealed interface Rejection {
     /** {@code RuleId.RCH_BG_050} (M10.2): {@code player}'s own {@code Player.technologyDeck} holds no card named {@code techName}. */
     record TechnologyNotInDeck(String techName, RuleId rule) implements Rejection {
     }
+
+    /**
+     * {@code Command.PurchaseBuildingOrModule} named a module, but {@code player} already has
+     * {@code limit} built (combined across every module type — {@code RuleId.MOD_BG_010}'s
+     * Faction-Sheet space cap, {@code player.faction().race()}'s own printed number).
+     */
+    record ModuleSpaceExhausted(int limit, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.TransportUnit} (M10.3) named a {@code planet}/{@code areaIndex} containing a
+     * base owned by another player who has built an Air Support module ({@code RuleId.MOD_BG_060}
+     * Limited Orbital Defense) — the specific cross-planet-route case it blocks, and nothing else
+     * ({@code RuleId.MOD_BG_070}'s own carve-outs).
+     */
+    record BlockedByLimitedOrbitalDefense(PlanetId planet, int areaIndex, RuleId rule) implements Rejection {
+    }
 }

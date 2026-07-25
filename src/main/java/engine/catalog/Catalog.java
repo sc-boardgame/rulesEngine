@@ -61,6 +61,11 @@ import org.pcollections.PVector;
  * {@link Faction} — is retired now that {@code engine.state.Player} carries its own {@code
  * faction} field (M6.1); every former caller reads {@code player.faction()} directly off the
  * acting player instead.
+ *
+ * <p>{@code moduleSpaceLimit} (M10.3, {@code RuleId.MOD_BG_010}): each race's own combined
+ * Faction-Sheet module-space cap — Protoss 5, Terran 5, Zerg 3 — checked against the sum of
+ * {@code Player.moduleCounts().values()} across every module type before a purchase, independent
+ * of {@link ModuleDef#componentCount}'s own, unrelated physical-piece-count meaning.
  */
 public record Catalog(
         Map<CardId, CardDef> cards,
@@ -82,6 +87,7 @@ public record Catalog(
         Map<Faction, PVector<UnitDefId>> startingUnits,
         Map<Faction, Integer> startingWorkers,
         Map<Faction, Integer> startingTransports,
-        Map<Integer, Integer> eventDeckRemovalCounts
+        Map<Integer, Integer> eventDeckRemovalCounts,
+        Map<Race, Integer> moduleSpaceLimit
 ) {
 }

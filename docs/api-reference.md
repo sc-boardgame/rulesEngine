@@ -12,13 +12,14 @@
 > [`rules.md`](rules.md).
 >
 > **Scope / status:** the engine implements StarCraft: The Board Game (base game) through
-> milestone **M10.2** (Setup, Planning, Execution incl. Build/Mobilize/Research, full Combat —
+> milestone **M10.3** (Setup, Planning, Execution incl. Build/Mobilize/Research, full Combat —
 > including the M9 combat-card/technology ability & keyword layer: Gain/vs., Cancel,
 > Cloaking/Detector, capability/support modifiers, start-of-battle & play-area technologies,
 > Assist, Splash damage — Regrouping, win conditions, M10.1's building level progression /
-> tech-required units, and M10.2's Research order). Modules/special orders (the rest of M10) and
-> the Brood War expansion (M12) are not yet implemented — commands/fields for them are noted where
-> relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
+> tech-required units, M10.2's Research order, and M10.3's module space cap & Air Support
+> abilities). Special orders (the rest of M10) and the Brood War expansion (M12) are not yet
+> implemented — commands/fields for them are noted where relevant. Rule IDs like `PLAN-BG-040`
+> reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing
 > fails if it drifts from the actual `Command`/`Event`/`Rejection`/`PlayerView`/`GameState`/
@@ -170,16 +171,16 @@ order out).
 | `BuildTransport` | `(PlayerId player, OrderId order, RouteId route, Map<ResourceCardId,Integer> payment)` | `UNITS` | Build one transport on `route`. | `WrongBuildStep`, `RouteNotConnected`, `TransportAlreadyOnRoute`, payment rejections |
 | `BuildUnit` | `(PlayerId player, OrderId order, UnitDefId unit, int areaIndex, Map<ResourceCardId,Integer> payment, Set<UnitId> destroys)` | `UNITS` | Build one `unit` in `areaIndex`. One per command; bounded by the unit build limit. `destroys` is empty for an ordinary unit; for a tech-required unit (Zerg Guardian / Protoss Archon, `BLG-BG-070`/`090`) it names exactly the friendly units of the required type in `areaIndex` destroyed as the build's additional cost, atomic with construction. `legalCommands` pre-fills a canonical `destroys` set, so a client can submit the offered command verbatim. | `WrongBuildStep`, `UnitBuildLimitExceeded`, `UnitTypeNotUnlocked`, `AreaOccupiedByEnemy`, `InvalidTechRequiredUnitDestroyCost`, payment rejections |
 | `BuildBase` | `(PlayerId player, OrderId order, int areaIndex, Map<ResourceCardId,Integer> payment)` | `BASE` | Build one base (area must hold a friendly unit; ≤1 base per planet; once per order). | `WrongBuildStep`, `NoFriendlyUnitInArea`, `BaseAlreadyOnPlanet`, `BaseAlreadyBuiltThisOrder`, `AreaOccupiedByEnemy`, payment rejections |
-| `PurchaseBuildingOrModule` | `(PlayerId player, OrderId order, Upgrade upgrade, Map<ResourceCardId,Integer> payment)` | `UPGRADES` | Purchase one building level **or** one module (≤1 of each per order). Applies to all of `player`'s bases. | `WrongBuildStep`, `BuildingAlreadyPurchasedThisOrder`, `ModuleAlreadyPurchasedThisOrder`, `BuildingLevelSkipped`, payment rejections |
+| `PurchaseBuildingOrModule` | `(PlayerId player, OrderId order, Upgrade upgrade, Map<ResourceCardId,Integer> payment)` | `UPGRADES` | Purchase one building level **or** one module (≤1 of each per order). Applies to all of `player`'s bases. | `WrongBuildStep`, `BuildingAlreadyPurchasedThisOrder`, `ModuleAlreadyPurchasedThisOrder`, `BuildingLevelSkipped`, `ModuleSpaceExhausted`, payment rejections |
 | ↳ `Upgrade.Building` | `(BuildingDefId id)` | | Names a building level. Must be exactly one level above the player's current level on that track (`BLG-BG-030`/`040`) — skipping a level is refused with `BuildingLevelSkipped`. | — |
-| ↳ `Upgrade.Module` | `(ModuleDefId id)` | | Names a module. | — |
+| ↳ `Upgrade.Module` | `(ModuleDefId id)` | | Names a module. Combined module count (every type) must stay under the player's race's `Catalog.moduleSpaceLimit` (`MOD-BG-010`, M10.3) — else `ModuleSpaceExhausted`. | — |
 
 ### 3.5 Mobilize order — Move Units (`MOB-BG-*`) — while a `MobilizeFrame` is open
 
 | Command | Components | What it does | Key rejections |
 |---|---|---|---|
 | `MoveUnit` | `(PlayerId player, OrderId order, UnitId unit, int destAreaIndex)` | Move one of `player`'s units within the active planet to `destAreaIndex` (friendly-or-empty within the area limit, or the order's one enemy area up to limit+2). | `NoMobilizeInProgress`, `UnitNotOnActivePlanet`, `AreaUnitLimitExceeded`, `SecondEnemyAreaThisOrder`, `AreaOccupiedByEnemy` |
-| `TransportUnit` | `(PlayerId player, OrderId order, UnitId unit, RouteId route, int destAreaIndex)` | Bring a unit in from an adjacent planet across a friendly transport on `route` to `destAreaIndex`. Same destination legality as `MoveUnit`. | `NoMobilizeInProgress`, `UnitAlreadyOnActivePlanet`, `NoFriendlyTransportOnRoute`, `RouteNotConnected`, `SecondEnemyAreaThisOrder` |
+| `TransportUnit` | `(PlayerId player, OrderId order, UnitId unit, RouteId route, int destAreaIndex)` | Bring a unit in from an adjacent planet across a friendly transport on `route` to `destAreaIndex`. Same destination legality as `MoveUnit`, plus `MOD-BG-060`'s Limited Orbital Defense block (M10.3). | `NoMobilizeInProgress`, `UnitAlreadyOnActivePlanet`, `NoFriendlyTransportOnRoute`, `RouteNotConnected`, `SecondEnemyAreaThisOrder`, `BlockedByLimitedOrbitalDefense` |
 | `LiftBase` | `(PlayerId player, OrderId order, BaseId base, int destAreaIndex)` | **Terran only** (Liftoff): relocate a base to a genuinely *friendly* area of the active planet. | `RaceLacksAbility`, `BaseNotOnActivePlanet`, `AreaNotFriendly` |
 | `UseRecall` | `(PlayerId player, OrderId order, UnitId unit, int destAreaIndex)` | **Play-area technology Recall** (`KEY-BG-130`, M9.5): after Move Units closes, relocate any of `player`'s own units (any planet, not just the active one) to `destAreaIndex` of the active planet — an area that must hold one of `player`'s own Arbiters. At most once per Mobilize order; requires owning Recall in `Player.playAreaTechnologies`. Proves the hook system isn't battle-only (`HookPoint.AFTER_MOBILIZE_MOVE`). | `RecallAlreadyUsed`, `RecallNotOwned`, `NoFriendlyArbiterInArea` |
 | `PassMobilizeStep` | `(PlayerId player, OrderId order)` | Close Move Units. If units now share an area with an enemy, opens a `BattleFrame` (combat); otherwise returns the order and advances the turn. | `NoMobilizeInProgress` |
@@ -315,6 +316,7 @@ for brevity). Group by theme:
 | `ModuleAlreadyPurchasedThisOrder` | `()` | ≤1 module per order. |
 | `BuildingLevelSkipped` | `(BuildingType track, int currentLevel, int attemptedLevel, rule)` | Building purchase skipped a level — must be exactly one above the current level on that track (`BLG-BG-030`/`040`, M10.1). |
 | `InvalidTechRequiredUnitDestroyCost` | `(UnitDefId requiredType, int requiredCount, rule)` | A tech-required unit build's `destroys` set didn't name exactly `requiredCount` friendly units of `requiredType` in the area (`BLG-BG-090`, M10.1). |
+| `ModuleSpaceExhausted` | `(int limit, rule)` | Module purchase would exceed your race's combined Faction-Sheet module-space cap (`MOD-BG-010`, M10.3). |
 
 **Research (M10.2)**
 
@@ -373,6 +375,7 @@ for brevity). Group by theme:
 | `RaceLacksAbility` | `(Race race)` | Liftoff is Terran-only. |
 | `BaseNotOnActivePlanet` | `(BaseId base, PlanetId activePlanet)` | `LiftBase` base isn't on the active planet. |
 | `AreaNotFriendly` | `(PlanetId planet, int areaIndex)` | Liftoff destination must be genuinely friendly. |
+| `BlockedByLimitedOrbitalDefense` | `(PlanetId planet, int areaIndex, rule)` | `TransportUnit` destination holds an enemy base whose owner has built Air Support (`MOD-BG-060`, M10.3) — cross-planet transport into that exact area only; same-planet `MoveUnit` and other areas are unaffected (`MOD-BG-070`). |
 
 **Combat**
 
@@ -893,7 +896,7 @@ never drift from what the rules resolve against. State references it by id; no g
 A client typically fetches it **once** as JSON ([server `GET /api/catalog`](../../server/docs/api-reference.md#1-endpoint-table))
 and uses it to render names, costs, icons, and limits.
 
-### 9.1 `Catalog` root (20 components, declaration order)
+### 9.1 `Catalog` root (21 components, declaration order)
 
 | # | Component | Type | Holds |
 |---|---|---|---|
@@ -917,6 +920,7 @@ and uses it to render names, costs, icons, and limits.
 | 18 | `startingWorkers` | `Map<Faction, Integer>` | Each faction's starting worker count. |
 | 19 | `startingTransports` | `Map<Faction, Integer>` | Each faction's starting transport count (all 1). |
 | 20 | `eventDeckRemovalCounts` | `Map<Integer, Integer>` | Player-count → cards removed per stage. |
+| 21 | `moduleSpaceLimit` | `Map<Race, Integer>` | Each race's combined Faction-Sheet module-space cap (Protoss 5, Terran 5, Zerg 3 — `MOD-BG-010`, M10.3). |
 
 ### 9.2 Definition types
 
@@ -948,7 +952,9 @@ combat-relevant effect. See "Combat abilities (M9)" below.
 typed vocabulary every `abilities` list above draws from, dispatched by `engine.effect.HookRegistry`
 to the hook point (`engine.effect.HookPoint`) it fires at: `Gain` (attack/health bonus, gated by
 `GainCondition`), `Cancel`, `Scourge`, `SpawnBroodling`, `GrantsCloaking`/`GrantsDetector` (and their
-conditional variants `GrantsCloakingIfSupportingUnitPresent`/`GrantsDetectorIfUnitPresent`),
+conditional variants `GrantsCloakingIfSupportingUnitPresent`/`GrantsDetectorIfUnitPresent`/
+`GrantsDetectorIfOwnBaseInArea` — the last is Air Support's Cloaking Detector, `MOD-BG-040`, M10.3,
+the only variant a `ModuleDef` rather than a `CardDef`/`TechnologyOutcome` carries),
 `StripsOpposingCapability`/`StripsGroundCapabilityExcept`, `NullifiesOpposingSupport`,
 `SetsBothAttackToZero`, `ReturnsToTechnologyDeck`, `GrantsBattleWideDetectorForCost`/
 `GrantsBattleWideDetectorForCardReturn`, `DestroyForCombatCards`, `GrantsAssist`, `Splash`,
@@ -972,7 +978,7 @@ public record PlanetDef(PlanetDefId id, String printedName, int areaCount,
 public record EventCardDef(String printedName, EventCardKind kind, Stage stage,
         boolean keepInPlayArea, String cardText)
 
-public record ModuleDef(ModuleDefId id, Cost cost, int componentCount)
+public record ModuleDef(ModuleDefId id, Cost cost, int componentCount, PVector<Ability> abilities)
 public record BuildingDef(BuildingDefId id, Race race, String printedName, int level, Cost cost,
         UnitDefId unlocksUnit, BuildingType track)
 public record BaseDef(Race race, Cost cost, int componentCount)
@@ -1003,9 +1009,10 @@ TASSADAR (P) 8 · ALDARIS (P) 7 — every faction 1 transport; hand limit 6 (8 f
 ### 9.4 JSON export — `CatalogExporter`
 
 `public static String toJson(Catalog)` renders the catalog as pretty JSON; `CATALOG_SCHEMA_VERSION`
-is currently **21** (bumped whenever the shape changes — M9's new `Ability`/`GainCondition`/
+is currently **24** (bumped whenever the shape changes — M9's new `Ability`/`GainCondition`/
 `SplashRestriction` variants and the `abilities` fields they back account for the jump from 16;
-enforced by a golden-file test). The exporter
+M10.1's `TechRequiredUnitUnlock`, M10.3's `ModuleDef.abilities` and `Catalog.moduleSpaceLimit`
+account for the rest; enforced by a golden-file test). The exporter
 is fully reflection-driven (walks `getRecordComponents()`), so the catalog can grow without a
 hand-written serializer. Serialization rules:
 

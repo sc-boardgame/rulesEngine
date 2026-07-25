@@ -159,7 +159,8 @@ public final class CatalogFixtures {
                 startingUnits(),
                 startingWorkers(),
                 startingTransports(),
-                eventDeckRemovalCounts()
+                eventDeckRemovalCounts(),
+                moduleSpaceLimit()
         );
     }
 
@@ -1356,6 +1357,20 @@ public final class CatalogFixtures {
         );
     }
 
+    /**
+     * {@code RuleId.MOD_BG_050} Anti-aircraft Defenses: +1 attack in each skirmish where the
+     * opposing front-line unit is flying, if the module's owner has a base in the battle's area —
+     * {@link #ownBaseInArea()}'s own gate (Bunker/Shield Battery/Sunken Colony), paired with
+     * {@code KEY-BG-070}'s **vs.** condition ({@link #vsOpposingType}) instead of those cards'
+     * unconditional health bonus. {@code RuleId.MOD_BG_040} Cloaking Detector: the same base-in-area
+     * gate, granting Detector outright instead of a value bonus.
+     */
+    private static final PVector<Ability> AIR_SUPPORT_ABILITIES = TreePVector.<Ability>empty()
+            .plus(new Ability.Gain(1, 0, TreePVector.<GainCondition>empty()
+                    .plus(ownBaseInArea())
+                    .plus(vsOpposingType(UnitType.FLYING))))
+            .plus(new Ability.GrantsDetectorIfOwnBaseInArea());
+
     private static Map<ModuleDefId, ModuleDef> modules() {
         ModuleDefId zergResearch = new ModuleDefId(Race.ZERG, ModuleType.RESEARCH_AND_DEVELOPMENT);
         ModuleDefId terranResearch = new ModuleDefId(Race.TERRAN, ModuleType.RESEARCH_AND_DEVELOPMENT);
@@ -1366,17 +1381,27 @@ public final class CatalogFixtures {
         // No ModuleDefId(ZERG, SUPPLY): Zerg factions have no Supply module (UNIT-BG-080).
         ModuleDefId terranSupply = new ModuleDefId(Race.TERRAN, ModuleType.SUPPLY);
         ModuleDefId protossSupply = new ModuleDefId(Race.PROTOSS, ModuleType.SUPPLY);
+        PVector<Ability> noAbilities = TreePVector.empty();
 
         return Map.ofEntries(
-                Map.entry(zergResearch, new ModuleDef(zergResearch, new Cost(2, 0), 3)),
-                Map.entry(terranResearch, new ModuleDef(terranResearch, new Cost(2, 0), 3)),
-                Map.entry(protossResearch, new ModuleDef(protossResearch, new Cost(2, 0), 3)),
-                Map.entry(zergAirSupport, new ModuleDef(zergAirSupport, new Cost(3, 0), 1)),
-                Map.entry(terranAirSupport, new ModuleDef(terranAirSupport, new Cost(3, 0), 1)),
-                Map.entry(protossAirSupport, new ModuleDef(protossAirSupport, new Cost(3, 0), 1)),
-                Map.entry(terranSupply, new ModuleDef(terranSupply, new Cost(1, 0), 4)),
-                Map.entry(protossSupply, new ModuleDef(protossSupply, new Cost(1, 0), 3))
+                Map.entry(zergResearch, new ModuleDef(zergResearch, new Cost(2, 0), 3, noAbilities)),
+                Map.entry(terranResearch, new ModuleDef(terranResearch, new Cost(2, 0), 3, noAbilities)),
+                Map.entry(protossResearch, new ModuleDef(protossResearch, new Cost(2, 0), 3, noAbilities)),
+                Map.entry(zergAirSupport, new ModuleDef(zergAirSupport, new Cost(3, 0), 1, AIR_SUPPORT_ABILITIES)),
+                Map.entry(terranAirSupport, new ModuleDef(terranAirSupport, new Cost(3, 0), 1, AIR_SUPPORT_ABILITIES)),
+                Map.entry(protossAirSupport, new ModuleDef(protossAirSupport, new Cost(3, 0), 1, AIR_SUPPORT_ABILITIES)),
+                Map.entry(terranSupply, new ModuleDef(terranSupply, new Cost(1, 0), 4, noAbilities)),
+                Map.entry(protossSupply, new ModuleDef(protossSupply, new Cost(1, 0), 3, noAbilities))
         );
+    }
+
+    /**
+     * {@code RuleId.MOD_BG_010}: each race's own combined Faction-Sheet module-space cap, supplied
+     * by the user (docs/plans/m10-research-modules-buildings-plan.md's Finding 6/Decision 2) —
+     * independent of {@link ModuleDef#componentCount}'s own, unrelated physical-piece-count meaning.
+     */
+    private static Map<Race, Integer> moduleSpaceLimit() {
+        return Map.of(Race.PROTOSS, 5, Race.TERRAN, 5, Race.ZERG, 3);
     }
 
     /**

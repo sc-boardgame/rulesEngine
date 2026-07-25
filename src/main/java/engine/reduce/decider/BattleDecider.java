@@ -1233,8 +1233,11 @@ final class BattleDecider {
      * skirmish} — a whole-battle grant ({@code Frame.BattleFrame.battleWideDetector}, {@code
      * BTL-BG-030}'s Observers/Scanner Sweep) or one of {@code side}'s own currently-active {@code
      * Ability.GrantsDetector}/{@code GrantsDetectorIfUnitPresent} (Parasite, gated on its own
-     * required unit's presence). Shared by {@link #isCloakedAndUndetected}'s own opposing-side check
-     * (M9.4) and Spider Mines' own {@code Ability.Splash.requiresOpposingLacksDetector} gate (M9.8).
+     * required unit's presence)/{@code GrantsDetectorIfOwnBaseInArea} ({@code RuleId.MOD_BG_040},
+     * M10.3, Air Support's Cloaking Detector — gated on a base in the battle's own area, the only
+     * one of the three whose condition isn't itself part of {@code active}'s already-gated list).
+     * Shared by {@link #isCloakedAndUndetected}'s own opposing-side check (M9.4) and Spider Mines'
+     * own {@code Ability.Splash.requiresOpposingLacksDetector} gate (M9.8).
      */
     private static boolean hasActiveDetector(
             GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish, BattleSide side) {
@@ -1251,6 +1254,10 @@ final class BattleDecider {
             }
             if (ability instanceof Ability.GrantsDetectorIfUnitPresent grants
                     && (grants.requiredUnit().matches(frontLine.type()) || anyUnitMatches(support, grants.requiredUnit()))) {
+                return true;
+            }
+            if (ability instanceof Ability.GrantsDetectorIfOwnBaseInArea
+                    && ConstructionQuery.hasFriendlyBaseInArea(state, controller, frame.planet(), frame.areaIndex())) {
                 return true;
             }
         }

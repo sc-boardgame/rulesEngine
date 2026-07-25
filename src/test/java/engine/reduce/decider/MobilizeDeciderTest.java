@@ -26,6 +26,7 @@ import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
 import engine.state.GameStateFixtures;
+import engine.state.ModuleType;
 import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.PlanetId;
@@ -42,6 +43,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.pcollections.HashTreePMap;
 import org.pcollections.HashTreePSet;
+import org.pcollections.PMap;
 import org.pcollections.PSet;
 import org.pcollections.TreePVector;
 
@@ -208,6 +210,39 @@ class MobilizeDeciderTest {
                 .stack(
                         new Frame.MobilizeFrame(order, ABADDON),
                         new Frame.ExecutionFrame(TASSADAR, Optional.of(order)))
+                .order(order, ABADDON);
+    }
+
+    /**
+     * Same shape as {@link #player}, but owning {@code moduleCounts} — {@code RuleId.MOD_BG_060}'s
+     * Limited Orbital Defense tests need an opponent who has built an Air Support module.
+     */
+    private static Player playerWithModuleCounts(PlayerId id, Faction faction, PMap<ModuleType, Integer> moduleCounts) {
+        return new Player(
+                id, faction, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                HashTreePMap.<BuildingType, Integer>empty().plus(BuildingType.FIRST, 1), moduleCounts,
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+    }
+
+    /**
+     * Same shape as {@link #mobilizeFrameState}, but Raynor (Terran) owns a base on ABADDON's
+     * {@code raynorBaseArea} and has built an Air Support module — {@code RuleId.MOD_BG_060}'s own
+     * fixture.
+     */
+    private static GameStateBuilder mobilizeFrameStateWithRaynorAirSupportBase(OrderId order, int raynorBaseArea) {
+        return new GameStateBuilder()
+                .firstPlayer(KERRIGAN)
+                .turnOrder(KERRIGAN, RAYNOR)
+                .player(player(KERRIGAN, Faction.OVERMIND))
+                .player(playerWithModuleCounts(RAYNOR, Faction.RAYNOR,
+                        HashTreePMap.<ModuleType, Integer>empty().plus(ModuleType.AIR_SUPPORT, 1)))
+                .planet(ABADDON, 2)
+                .planet(TARSONIS, 3)
+                .base(new BaseId(RAYNOR, 0), ABADDON, raynorBaseArea)
+                .stack(
+                        new Frame.MobilizeFrame(order, ABADDON),
+                        new Frame.ExecutionFrame(KERRIGAN, Optional.of(order)))
                 .order(order, ABADDON);
     }
 
@@ -811,6 +846,67 @@ class MobilizeDeciderTest {
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.AreaUnitLimitExceeded(ABADDON, 0, 3, RuleId.UNIT_BG_010), refused.rejection());
+    }
+
+    // -- MOD-BG-060/070 (Air Support — Limited Orbital Defense): Command.TransportUnit's own predicate --
+
+    /**
+     * {@code RuleId.MOD_BG_060}: Raynor owns a base on ABADDON area 1 and has built an Air Support
+     * module — Kerrigan may not transport a unit across the connecting route directly into that
+     * area.
+     */
+    @Test
+    void transportUnitBlockedByLimitedOrbitalDefenseIsRefused() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        GameState state = mobilizeFrameStateWithRaynorAirSupportBase(order, 1)
+                .route(ROUTE, new RouteEndpoint(ABADDON, Side.EAST), new RouteEndpoint(TARSONIS, Side.WEST))
+                .transport(KERRIGAN_TRANSPORT, ROUTE)
+                .unit(ZERGLING_0, KERRIGAN, TARSONIS, 0)
+                .build();
+
+        DecideOutcome outcome =
+                Decider.decide(state, CATALOG, new Command.TransportUnit(KERRIGAN, order, ZERGLING_0, ROUTE, 1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.BlockedByLimitedOrbitalDefense(ABADDON, 1, RuleId.MOD_BG_060), refused.rejection());
+    }
+
+    /**
+     * {@code RuleId.MOD_BG_070}'s first carve-out: Raynor's Air-Support-defended base sits in area
+     * 1, but transporting into area 0 — a different area of the same planet — is unaffected.
+     */
+    @Test
+    void transportUnitIntoADifferentAreaOfTheSamePlanetIsNotBlocked() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        GameState state = mobilizeFrameStateWithRaynorAirSupportBase(order, 1)
+                .route(ROUTE, new RouteEndpoint(ABADDON, Side.EAST), new RouteEndpoint(TARSONIS, Side.WEST))
+                .transport(KERRIGAN_TRANSPORT, ROUTE)
+                .unit(ZERGLING_0, KERRIGAN, TARSONIS, 0)
+                .build();
+
+        DecideOutcome outcome =
+                Decider.decide(state, CATALOG, new Command.TransportUnit(KERRIGAN, order, ZERGLING_0, ROUTE, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(List.of(new Event.UnitMoved(ZERGLING_0, ABADDON, 0)), decided.events());
+    }
+
+    /**
+     * {@code RuleId.MOD_BG_070}'s second carve-out: a unit already on ABADDON moving into Raynor's
+     * Air-Support-defended area via the ordinary same-planet {@code Command.MoveUnit} is unaffected
+     * — the predicate is consulted only from {@code Command.TransportUnit}'s own cross-planet path.
+     */
+    @Test
+    void moveUnitIntoTheAirSupportDefendedAreaIsNotBlocked() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        GameState state = mobilizeFrameStateWithRaynorAirSupportBase(order, 1)
+                .unit(ZERGLING_0, KERRIGAN, ABADDON, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, order, ZERGLING_0, 1));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(List.of(new Event.UnitMoved(ZERGLING_0, ABADDON, 1)), decided.events());
     }
 
     // -- MOB-BG-130 (Terran Liftoff): Command.LiftBase legality --

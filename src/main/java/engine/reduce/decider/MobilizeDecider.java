@@ -76,7 +76,10 @@ final class MobilizeDecider {
      * checked against both ends — {@code Rejection.RouteNotConnected}, mirroring {@code
      * BuildDecider}'s own use of the same query); and {@code transport.player()} must have a
      * friendly transport already on {@code route} ({@code ConstructionQuery.hasOwnTransportOnRoute}
-     * — {@code Rejection.NoFriendlyTransportOnRoute}). The destination is then checked by {@link
+     * — {@code Rejection.NoFriendlyTransportOnRoute}); and {@code transport.destAreaIndex()} must
+     * not be blocked by an opponent's Air Support Limited Orbital Defense ({@code RuleId.MOD_BG_060},
+     * M10.3, {@code ConstructionQuery.blockedByLimitedOrbitalDefense} — {@code
+     * Rejection.BlockedByLimitedOrbitalDefense}). The destination is then checked by {@link
      * #decideDestination}, identically to {@code Command.MoveUnit}'s own.
      */
     static Decider.DecideOutcome decideTransportUnit(GameState state, Catalog catalog, Command.TransportUnit transport) {
@@ -103,6 +106,11 @@ final class MobilizeDecider {
         if (!ConstructionQuery.hasOwnTransportOnRoute(state, transport.player(), transport.route())) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.NoFriendlyTransportOnRoute(transport.route(), RuleId.MOB_BG_070));
+        }
+        if (ConstructionQuery.blockedByLimitedOrbitalDefense(
+                state, transport.player(), frame.planet(), transport.destAreaIndex())) {
+            return new Decider.DecideOutcome.Refused(new Rejection.BlockedByLimitedOrbitalDefense(
+                    frame.planet(), transport.destAreaIndex(), RuleId.MOD_BG_060));
         }
 
         return decideDestination(

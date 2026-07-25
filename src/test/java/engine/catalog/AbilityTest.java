@@ -308,6 +308,17 @@ class AbilityTest {
         assertEquals(original, restored);
     }
 
+    /** {@code RuleId.MOD_BG_040} (M10.3, Air Support — Cloaking Detector): no fields, every faction's grant is identical. */
+    @Test
+    void grantsDetectorIfOwnBaseInAreaRoundTripsThroughSerialization() throws IOException, ClassNotFoundException {
+        Ability original = new Ability.GrantsDetectorIfOwnBaseInArea();
+
+        Ability restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+    }
+
     @Test
     void recallsOneUnitCarriesItsDestinationRequirement() {
         Ability.RecallsOneUnit ability = new Ability.RecallsOneUnit(CatalogFixtures.PROTOSS_ARBITER);

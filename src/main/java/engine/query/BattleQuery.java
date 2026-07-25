@@ -3,6 +3,8 @@ package engine.query;
 import engine.catalog.Ability;
 import engine.catalog.CardDef;
 import engine.catalog.Catalog;
+import engine.catalog.ModuleDef;
+import engine.catalog.ModuleDefId;
 import engine.catalog.SplashRestriction;
 import engine.catalog.TechnologyOutcome;
 import engine.catalog.UnitDef;
@@ -11,6 +13,7 @@ import engine.state.BattleSide;
 import engine.state.CardId;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.ModuleType;
 import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
@@ -22,6 +25,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.pcollections.HashTreePSet;
@@ -146,6 +150,12 @@ public final class BattleQuery {
      * BattleDecider} copy of the same name so {@link #hasAssist} — a formation-time (Step 4) read,
      * ahead of any per-skirmish {@code Frame.BattleFrame.skirmishes} entry — can share it too; {@code
      * BattleDecider} now calls this one instead of keeping its own.
+     *
+     * <p>{@code RuleId.MOD_BG_040}/{@code RuleId.MOD_BG_050} (M10.3): {@code player}'s own built
+     * modules' abilities (Air Support's own two, the only base-game module type carrying any — see
+     * {@code ModuleDef}'s own Javadoc) merge in the same ungated way, one {@code ModuleDefId} per
+     * distinct {@code Player.moduleCounts()} entry with a nonzero count (a built module's ability
+     * applies once its type is built at all — no shipped module ability stacks with repeat copies).
      */
     public static PVector<Ability> playAreaAbilitiesFor(GameState state, Catalog catalog, PlayerId player) {
         Player controller = state.players().get(player);
@@ -154,6 +164,15 @@ public final class BattleQuery {
             if (catalog.cards().get(card) instanceof CardDef.TechnologyCard tech
                     && tech.outcome() instanceof TechnologyOutcome.PermanentPlayAreaEffect effect) {
                 abilities.addAll(effect.abilities());
+            }
+        }
+        for (Map.Entry<ModuleType, Integer> entry : controller.moduleCounts().entrySet()) {
+            if (entry.getValue() == null || entry.getValue() <= 0) {
+                continue;
+            }
+            ModuleDef def = catalog.modules().get(new ModuleDefId(controller.faction().race(), entry.getKey()));
+            if (def != null) {
+                abilities.addAll(def.abilities());
             }
         }
         return TreePVector.from(abilities);

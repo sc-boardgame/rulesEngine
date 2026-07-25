@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 23,
+  "schemaVersion": 24,
   "cards": [
     {
       "kind": "Standard",
@@ -7823,7 +7823,26 @@
         "mineral": 3,
         "gas": 0
       },
-      "componentCount": 1
+      "componentCount": 1,
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OwnBaseInBattleArea"
+            },
+            {
+              "kind": "OpposingFrontLineType",
+              "type": "FLYING"
+            }
+          ]
+        },
+        {
+          "kind": "GrantsDetectorIfOwnBaseInArea"
+        }
+      ]
     },
     {
       "id": {
@@ -7834,7 +7853,8 @@
         "mineral": 2,
         "gas": 0
       },
-      "componentCount": 3
+      "componentCount": 3,
+      "abilities": []
     },
     {
       "id": {
@@ -7845,7 +7865,8 @@
         "mineral": 1,
         "gas": 0
       },
-      "componentCount": 3
+      "componentCount": 3,
+      "abilities": []
     },
     {
       "id": {
@@ -7856,7 +7877,26 @@
         "mineral": 3,
         "gas": 0
       },
-      "componentCount": 1
+      "componentCount": 1,
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OwnBaseInBattleArea"
+            },
+            {
+              "kind": "OpposingFrontLineType",
+              "type": "FLYING"
+            }
+          ]
+        },
+        {
+          "kind": "GrantsDetectorIfOwnBaseInArea"
+        }
+      ]
     },
     {
       "id": {
@@ -7867,7 +7907,8 @@
         "mineral": 2,
         "gas": 0
       },
-      "componentCount": 3
+      "componentCount": 3,
+      "abilities": []
     },
     {
       "id": {
@@ -7878,7 +7919,8 @@
         "mineral": 1,
         "gas": 0
       },
-      "componentCount": 4
+      "componentCount": 4,
+      "abilities": []
     },
     {
       "id": {
@@ -7889,7 +7931,26 @@
         "mineral": 3,
         "gas": 0
       },
-      "componentCount": 1
+      "componentCount": 1,
+      "abilities": [
+        {
+          "kind": "Gain",
+          "attackBonus": 1,
+          "healthBonus": 0,
+          "conditions": [
+            {
+              "kind": "OwnBaseInBattleArea"
+            },
+            {
+              "kind": "OpposingFrontLineType",
+              "type": "FLYING"
+            }
+          ]
+        },
+        {
+          "kind": "GrantsDetectorIfOwnBaseInArea"
+        }
+      ]
     },
     {
       "id": {
@@ -7900,7 +7961,8 @@
         "mineral": 2,
         "gas": 0
       },
-      "componentCount": 3
+      "componentCount": 3,
+      "abilities": []
     }
   ],
   "resourceCards": [
@@ -9120,6 +9182,20 @@
     {
       "id": 6,
       "value": 0
+    }
+  ],
+  "moduleSpaceLimit": [
+    {
+      "id": "PROTOSS",
+      "value": 5
+    },
+    {
+      "id": "TERRAN",
+      "value": 5
+    },
+    {
+      "id": "ZERG",
+      "value": 3
     }
   ]
 }

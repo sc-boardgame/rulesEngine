@@ -46,6 +46,7 @@ public final class HookRegistry {
             case Ability.DestroyForCombatCards d -> HookPoint.START_OF_BATTLE;
             case Ability.GrantsCloakingIfSupportingUnitPresent g -> HookPoint.GRANT_KEYWORD;
             case Ability.GrantsDetectorIfUnitPresent g -> HookPoint.GRANT_KEYWORD;
+            case Ability.GrantsDetectorIfOwnBaseInArea g -> HookPoint.GRANT_KEYWORD;
             case Ability.RecallsOneUnit r -> HookPoint.AFTER_MOBILIZE_MOVE;
             case Ability.Splash s -> HookPoint.ON_UNIT_DESTROYED;
             case Ability.NukeExtraCasualties n -> HookPoint.END_OF_DESTROY_UNITS;
