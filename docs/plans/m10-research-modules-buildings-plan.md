@@ -322,6 +322,61 @@ progression, and the two tech-required units become buildable.
 buildable exactly once their technology is owned, on any planet, at the printed destroy-cost;
 existing Build-order tests (which never purchased out-of-order before) are unaffected.
 
+**As implemented.** Landed exactly as scoped, plus one genuine design fork the plan had flagged
+as "Decision TBD during implementation": `Command.BuildUnit` gained a `Set<UnitId> destroys` field
+(empty for an ordinary unit) rather than a paired `Command.DestroyUnit`, so the whole construction
+— payment, destruction, and the new unit — commits atomically in one `decide` call, matching
+`BuildWorkers`/`BuildTransport`'s own no-partially-paid-intermediate-state shape (M4.5's Decision
+5). `decideBuildUnit` reuses `Event.UnitDestroyed` verbatim for the destroy side (the same
+already-tested, context-free event `BLD-BG-090`'s own M8.6 note reused for a battle wipeout) —
+`Applier` needed no new code at all, just the existing `applyUnitDestroyed`/`applyUnitBuilt` folds
+in sequence.
+
+- **`TechnologyOutcome.PermanentPlayAreaEffect` gained a second field, `unlock: Optional<
+  TechRequiredUnitUnlock>`,** alongside its existing `abilities` — a new top-level `catalog.
+  TechRequiredUnitUnlock(UnitDefId unit, Cost cost, UnitDefId destroys, int destroyCount)` record,
+  serialized via the same `Optional`-needs-a-proxy pattern `UnitDef`/`ResourceCard` already use.
+  Summon Archon/Guardian Aspect's `abilities` list stays deliberately empty (M9.8's
+  `AbilityAuthoringAuditTest.DELIBERATELY_DEFERRED` still holds, unchanged) — `unlock` is a
+  distinct, non-`Ability` mechanism entirely, since it gates `Command.BuildUnit` legality
+  (`engine.query.ConstructionQuery`), not anything `engine.effect` dispatches.
+- **A genuine, plan-worthy finding: `BLG-BG-080`'s "even one where the player has no base" needed
+  more than an area-legality relaxation** — `engine.query.BuildOrderQuery.isReachable` gated
+  `BuildStep.UNITS` on a friendly base outright (`BLD-BG-040`) since M4.4, so a tech-required
+  unit's own Build order would never even reach the `UNITS` sub-step on a base-less planet without
+  a matching fix there too. `isReachable`/`firstReachableStep`/`nextReachableStep` all gained a
+  `Catalog` parameter; `UNITS` is now reachable given a friendly base **or** a friendly unit plus
+  any owned `TechRequiredUnitUnlock` at all (a new `ConstructionQuery.hasAnyTechRequiredUnitUnlock`
+  — deliberately coarser than a specific unit/count match, which stays `decideBuildUnit`'s own job
+  once a candidate command is actually offered). `ExecutionDecider.decideExecuteOrder`/
+  `BuildDecider.decidePassBuildStep` both thread the now-required `Catalog` through from `Decider.
+  dispatch` — a small, internal-only signature ripple, no command/event shape changed.
+- **`ConstructionQuery.unitTypeUnlocked` gained a second, independent branch** — `technologyUnlockFor`
+  scans `Player.playAreaTechnologies` for a matching `TechRequiredUnitUnlock`, mirroring
+  `MobilizeDecider`'s own "scan playAreaTechnologies for a matching `Ability`" shape (M9.5's Recall)
+  even though this unlock isn't an `Ability` at all.
+- **`LegalCommandGenerator.legalBuildUnit`** gained a sibling, `legalTechRequiredBuildUnit`: for
+  each owned unlock, one canonical destroy-set per area (the lowest-index `destroyCount` matching
+  friendly units present there) is tried — the same "one representative combination" treatment this
+  class already gives `BLD-BG-080`'s "any number of workers" build commands, rather than enumerating
+  every destroy-set combination.
+- **A real pre-existing test-fixture bug surfaced, not introduced:** `DeciderTest`'s
+  `executingABuildOrderWithOnlyAUnitOpensTheFrameAtUpgradesNotUnits` built a `GameState` with no
+  `Player` record at all for Kerrigan — harmless while `BuildOrderQuery.isReachable` never touched
+  `state.players()`, a real `NullPointerException` the instant this milestone's own reachability
+  check does. Fixed by registering a minimal Kerrigan `Player` in that one fixture, matching every
+  other test that exercises player-specific Build-order logic — not by defensively null-guarding
+  the new query methods, since `state.players()` always has every seated player registered from
+  `GameState.newGame` onward in a real game (`ConstructionQuery.unitTypeUnlocked` already carried
+  this identical assumption, unnoticed, since M6.9).
+- Rule-ID citations for `BLG-BG-010`/`020` (three building types per race, levels one-to-three —
+  already true by construction since M6.10) landed in `BuildingDef`'s own class Javadoc;
+  `BLG-BG-050`/`060` already had both an implementation and a test citation from earlier
+  milestones and needed nothing further.
+- `./gradlew verify` is clean (817 tests, up from 807); rule coverage is 216 implemented/tested (up
+  from 209) — every M10.1-scoped rule ID (`BLG-BG-010`/`020`/`030`/`040`/`070`/`080`/`090`) now has
+  both an implementation and a test citation.
+
 ### M10.2 — Research: the order, start to finish
 
 **Goal:** `RCH-BG-010`…`080` — the fourth order-execution flow.

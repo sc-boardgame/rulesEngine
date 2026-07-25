@@ -45,7 +45,7 @@ milestone's own bullet (or the next one's) in one sentence — its full account 
 doc's own "Standalone fixes" section, not inline here.
 
 **M0–M5 done. M6.1–M6.10 done. M7.1–M7.3 done. M8.1–M8.7 done (M8 complete). M9.1–M9.8 done (M9
-complete).**
+complete). M10.1 done.**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
@@ -410,6 +410,25 @@ complete).**
   turned out to already be current. `./gradlew verify` is clean (807 tests, up from 793); rule
   coverage holds at 209 implemented/tested — `KEY-BG-*`/M9-scoped `BTL-BG-*` needed no new rule IDs.
   Full detail: `docs/plans/m9-combat-cards-keywords-plan.md`'s M9.8 "As implemented" note.
+- **M10.1** — buildings: level progression and the two tech-required units, closing the gaps M4.1/
+  M6.9's own `BuildingDef`/`ConstructionQuery` Javadocs had long flagged as deferred here.
+  `BuildDecider.decidePurchaseBuildingOrModule`'s `Building` branch now enforces `BLG-BG-030`/
+  `040` (`def.level()` must be exactly one above the player's current level on `def.track()`) via a
+  new `Rejection.BuildingLevelSkipped`. `Command.BuildUnit` gained a `Set<UnitId> destroys` field
+  (empty for an ordinary unit) so a tech-required unit's `BLG-BG-090` destroy-cost commits
+  atomically with its construction, reusing `Event.UnitDestroyed` verbatim; a new
+  `TechnologyOutcome.PermanentPlayAreaEffect.unlock: Optional<TechRequiredUnitUnlock>` field (a new
+  `TechRequiredUnitUnlock(UnitDefId unit, Cost cost, UnitDefId destroys, int destroyCount)` record)
+  finally authors Summon Archon/Guardian Aspect's whole printed text — the two cards M9.8's own
+  `AbilityAuthoringAuditTest` deliberately left unauthored — via a new `ConstructionQuery.
+  technologyUnlockFor`/`unitTypeUnlocked`'s second branch, not an `Ability` at all. A real, plan-
+  flagged finding: `BLG-BG-080`'s "even one where the player has no base" needed `engine.query.
+  BuildOrderQuery.isReachable` itself widened (a new `Catalog` parameter, threaded through
+  `ExecutionDecider`/`BuildDecider`'s dispatch), since `BuildStep.UNITS` had been gated on a
+  friendly base outright since M4.4 — a base-less planet could never even reach the Build order's
+  Units step otherwise. `./gradlew verify` is clean (817 tests, up from 807); rule coverage is 216
+  implemented/tested (up from 209). Full detail:
+  `docs/plans/m10-research-modules-buildings-plan.md`'s M10.1 "As implemented" note.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of
