@@ -1,6 +1,7 @@
 package engine.catalog;
 
 import java.io.Serializable;
+import java.util.Optional;
 import org.pcollections.PVector;
 import org.pcollections.TreePVector;
 
@@ -62,13 +63,38 @@ public sealed interface TechnologyOutcome extends Serializable {
      * ({@code RuleId.KEY_BG_130}), owned via {@code Player.playAreaTechnologies}. {@code abilities}
      * (M9.5) mirrors {@link CardDef.CombatCard.Standard#abilities()} — unlike a Combat card's own,
      * these apply for as long as the card stays in the play area (every relevant battle/Mobilize
-     * order), not just one skirmish.
+     * order), not just one skirmish. {@code unlock} (M10.1) is Summon Archon/Guardian Aspect's own
+     * distinct Build-order-unlock text ({@code RuleId.BLG_BG_070}…{@code 090}) — not an {@code
+     * Ability} at all (M9.8's {@code AbilityAuthoringAuditTest} deliberately keeps these two cards'
+     * {@code abilities} list empty), since it gates {@code Command.BuildUnit} legality
+     * ({@code engine.query.ConstructionQuery}), not battle/Mobilize-time behavior.
+     *
+     * <p>{@code java.util.Optional} does not itself implement {@code Serializable}, so this record
+     * substitutes a serializable proxy on the wire, the same pattern {@code UnitDef}/{@code
+     * engine.state.ResourceCard} already use.
      */
-    record PermanentPlayAreaEffect(PVector<Ability> abilities) implements TechnologyOutcome {
+    record PermanentPlayAreaEffect(PVector<Ability> abilities, Optional<TechRequiredUnitUnlock> unlock)
+            implements TechnologyOutcome {
 
-        /** No printed ability wired yet — Guardian Aspect/Summon Archon's build-unlock text is M10 scope. */
+        /** No printed ability, no Build-order unlock. */
         public PermanentPlayAreaEffect() {
-            this(TreePVector.empty());
+            this(TreePVector.empty(), Optional.empty());
+        }
+
+        /** M9-vintage shape: printed abilities only, no Build-order unlock (M10.1 adds {@code unlock}). */
+        public PermanentPlayAreaEffect(PVector<Ability> abilities) {
+            this(abilities, Optional.empty());
+        }
+
+        private Object writeReplace() {
+            return new SerialProxy(abilities, unlock.orElse(null));
+        }
+
+        private record SerialProxy(PVector<Ability> abilities, TechRequiredUnitUnlock unlock)
+                implements Serializable {
+            private Object readResolve() {
+                return new PermanentPlayAreaEffect(abilities, Optional.ofNullable(unlock));
+            }
         }
     }
 }

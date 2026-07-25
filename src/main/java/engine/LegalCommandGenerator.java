@@ -10,6 +10,7 @@ import engine.catalog.ModuleDefId;
 import engine.catalog.PlanetDef;
 import engine.catalog.PlanetDefId;
 import engine.catalog.ResourceType;
+import engine.catalog.TechRequiredUnitUnlock;
 import engine.catalog.TechnologyOutcome;
 import engine.catalog.UnitDefId;
 import engine.command.Command;
@@ -491,7 +492,56 @@ final class LegalCommandGenerator {
                 continue;
             }
             for (int area = 0; area < planetDef.areaCount(); area++) {
-                Command candidate = new Command.BuildUnit(player, frame.order(), unitType, area, payment.get());
+                Command candidate =
+                        new Command.BuildUnit(player, frame.order(), unitType, area, payment.get(), Set.of());
+                if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                    legal.add(candidate);
+                }
+            }
+        }
+        legal.addAll(legalTechRequiredBuildUnit(state, player, frame, planetDef));
+        return legal;
+    }
+
+    /**
+     * {@code RuleId.BLG_BG_090} (M10.1): for each {@code TechRequiredUnitUnlock} {@code player}
+     * owns (deterministic {@code Player.playAreaTechnologies} index order, mirroring {@link
+     * #legalUseStartOfBattleAbilities}'s own scan), tries one canonical destroy-set per area — the
+     * lowest-index {@code destroyCount} friendly units of the required type present there — the
+     * same "one representative combination" treatment this class's own {@code generate} Javadoc
+     * gives {@code BLD-BG-080}'s "any number" build commands.
+     */
+    private List<Command> legalTechRequiredBuildUnit(
+            GameState state, PlayerId player, Frame.BuildFrame frame, PlanetDef planetDef) {
+        List<Command> legal = new ArrayList<>();
+        Player owner = state.players().get(player);
+        List<CardId> owned =
+                owner.playAreaTechnologies().stream().sorted(Comparator.comparingInt(CardId::index)).toList();
+        for (CardId card : owned) {
+            if (!(catalog.cards().get(card) instanceof CardDef.TechnologyCard tech
+                    && tech.outcome() instanceof TechnologyOutcome.PermanentPlayAreaEffect effect
+                    && effect.unlock().isPresent())) {
+                continue;
+            }
+            TechRequiredUnitUnlock unlock = effect.unlock().get();
+            Optional<Map<ResourceCardId, Integer>> payment = canonicalPayment(state, player, unlock.cost());
+            if (payment.isEmpty()) {
+                continue;
+            }
+            for (int area = 0; area < planetDef.areaCount(); area++) {
+                int areaIndex = area;
+                List<UnitId> candidates = state.units().values().stream()
+                        .filter(u -> u.controller().equals(player) && u.planet().equals(frame.planet())
+                                && u.areaIndex() == areaIndex && u.id().type().equals(unlock.destroys()))
+                        .map(Unit::id)
+                        .sorted(Comparator.comparingInt(UnitId::index))
+                        .toList();
+                if (candidates.size() < unlock.destroyCount()) {
+                    continue;
+                }
+                Set<UnitId> destroys = new LinkedHashSet<>(candidates.subList(0, unlock.destroyCount()));
+                Command candidate = new Command.BuildUnit(
+                        player, frame.order(), unlock.unit(), area, payment.get(), destroys);
                 if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                     legal.add(candidate);
                 }

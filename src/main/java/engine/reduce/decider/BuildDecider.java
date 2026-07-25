@@ -5,7 +5,7 @@ import engine.catalog.Catalog;
 import engine.catalog.Cost;
 import engine.catalog.Faction;
 import engine.catalog.ModuleDef;
-import engine.catalog.UnitDef;
+import engine.catalog.TechRequiredUnitUnlock;
 import engine.catalog.UnitDefId;
 import engine.command.Command;
 import engine.command.Rejection;
@@ -27,7 +27,9 @@ import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.ResourceCardId;
 import engine.state.TransportId;
+import engine.state.Unit;
 import engine.state.UnitId;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -59,14 +61,14 @@ final class BuildDecider {
      * {@code Decider.closeOrderTail} supplying the turn-advance-or-phase-end tail once this
      * returns.
      */
-    static Decider.DecideOutcome decidePassBuildStep(GameState state, Command.PassBuildStep pass) {
+    static Decider.DecideOutcome decidePassBuildStep(GameState state, Catalog catalog, Command.PassBuildStep pass) {
         BuildFrameCheck check = currentBuildFrame(state, pass.player(), pass.order());
         if (check instanceof BuildFrameCheck.Refused refused) {
             return new Decider.DecideOutcome.Refused(refused.rejection());
         }
         Frame.BuildFrame buildFrame = ((BuildFrameCheck.Ok) check).frame();
         Optional<BuildStep> next = BuildOrderQuery.nextReachableStep(
-                state, pass.player(), buildFrame.planet(), buildFrame.step());
+                state, catalog, pass.player(), buildFrame.planet(), buildFrame.step());
         if (next.isPresent()) {
             return new Decider.DecideOutcome.Decided(List.of(new Event.BuildStepAdvanced(pass.order(), next.get())));
         }
@@ -127,10 +129,17 @@ final class BuildDecider {
 
     /**
      * {@code RuleId.UNIT_BG_040}: {@code build.unit()} must be unlocked by a building {@code
-     * build.player()} has constructed; {@code RuleId.BLD_BG_110}: the target area must be
+     * build.player()} has constructed, or (M10.1) by a {@code TechRequiredUnitUnlock} he owns
+     * ({@code RuleId.BLG_BG_070}); {@code RuleId.BLD_BG_110}: the target area must be
      * friendly-or-empty; {@code RuleId.UNIT_BG_030}/{@code RuleId.UNIT_BG_080}: this Build order's
      * running tally (plus this unit) must not exceed the player's unit build limit — all while
-     * {@code Frame.BuildFrame} sits at {@link BuildStep#UNITS}.
+     * {@code Frame.BuildFrame} sits at {@link BuildStep#UNITS}. For a tech-required unit, {@code
+     * RuleId.BLG_BG_090} additionally requires {@code build.destroys()} to name exactly the
+     * unlock's printed destroy-cost, present in {@code build.areaIndex()} — validated by {@link
+     * #validateDestroyCost} — and its cost comes from the unlock's own printed {@code Cost}
+     * rather than {@code UnitDef.cost()}. The destroy-cost folds into the same {@code Decided}
+     * list as {@code Event.UnitBuilt} (reusing {@code Event.UnitDestroyed} verbatim, {@code
+     * RuleId.UNIT_BG_070}), atomic with the construction (M4.5's Decision 5).
      */
     static Decider.DecideOutcome decideBuildUnit(GameState state, Catalog catalog, Command.BuildUnit build) {
         Optional<Rejection> precondition =
@@ -152,14 +161,65 @@ final class BuildDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.AreaOccupiedByEnemy(frame.planet(), build.areaIndex(), RuleId.BLD_BG_110));
         }
-        UnitDef unitDef = catalog.units().get(build.unit());
+
+        Optional<TechRequiredUnitUnlock> unlock =
+                ConstructionQuery.technologyUnlockFor(state, catalog, build.player(), build.unit());
+        Cost cost;
+        List<Event> destructionEvents;
+        if (unlock.isPresent()) {
+            Optional<Rejection> destroyRejection = validateDestroyCost(state, build, frame, unlock.get());
+            if (destroyRejection.isPresent()) {
+                return new Decider.DecideOutcome.Refused(destroyRejection.get());
+            }
+            cost = unlock.get().cost();
+            destructionEvents = build.destroys().stream()
+                    .<Event>map(destroyed -> new Event.UnitDestroyed(build.player(), destroyed))
+                    .toList();
+        } else if (!build.destroys().isEmpty()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.UnitTypeNotUnlocked(build.unit(), RuleId.UNIT_BG_040));
+        } else {
+            cost = catalog.units().get(build.unit()).cost();
+            destructionEvents = List.of();
+        }
+
         UnitId id = new UnitId(build.unit(), nextUnitIndex(state, build.unit()));
         int unitsBuiltThisOrder = frame.unitsBuilt() + 1;
-        return switch (classifyPayment(state, catalog, build.player(), build.payment(), unitDef.cost())) {
+        return switch (classifyPayment(state, catalog, build.player(), build.payment(), cost)) {
             case PaymentResult.Failed failed -> new Decider.DecideOutcome.Refused(failed.rejection());
-            case PaymentResult.Ok ok -> new Decider.DecideOutcome.Decided(List.of(new Event.UnitBuilt(
-                    build.order(), id, frame.planet(), build.areaIndex(), unitsBuiltThisOrder, ok.payments())));
+            case PaymentResult.Ok ok -> {
+                List<Event> events = new ArrayList<>(destructionEvents);
+                events.add(new Event.UnitBuilt(
+                        build.order(), id, frame.planet(), build.areaIndex(), unitsBuiltThisOrder, ok.payments()));
+                yield new Decider.DecideOutcome.Decided(events);
+            }
         };
+    }
+
+    /**
+     * {@code RuleId.BLG_BG_090}: {@code build.destroys()} must name exactly {@code
+     * unlock.destroyCount()} of {@code player}'s own existing units of type {@code
+     * unlock.destroys()}, present in {@code build.areaIndex()} of {@code frame.planet()} — the
+     * area the new tech-required unit occupies ("the new unit is placed in the area where a
+     * destroyed unit stood").
+     */
+    private static Optional<Rejection> validateDestroyCost(
+            GameState state, Command.BuildUnit build, Frame.BuildFrame frame, TechRequiredUnitUnlock unlock) {
+        if (build.destroys().size() != unlock.destroyCount()) {
+            return Optional.of(new Rejection.InvalidTechRequiredUnitDestroyCost(
+                    unlock.destroys(), unlock.destroyCount(), RuleId.BLG_BG_090));
+        }
+        for (UnitId destroyId : build.destroys()) {
+            Unit unit = state.units().get(destroyId);
+            if (unit == null
+                    || !unit.controller().equals(build.player())
+                    || !unit.planet().equals(frame.planet())
+                    || unit.areaIndex() != build.areaIndex()
+                    || !destroyId.type().equals(unlock.destroys())) {
+                return Optional.of(new Rejection.InvalidTechRequiredUnitDestroyCost(
+                        unlock.destroys(), unlock.destroyCount(), RuleId.BLG_BG_090));
+            }
+        }
+        return Optional.empty();
     }
 
     /**
@@ -202,9 +262,13 @@ final class BuildDecider {
     /**
      * {@code RuleId.BLD_BG_150}: at most one building purchase and one module purchase per order,
      * tracked independently via {@code Frame.BuildFrame.buildingPurchased}/{@code
-     * modulePurchased}, while the frame sits at {@link BuildStep#UPGRADES}. Looks up {@code
-     * upgrade}'s track/level from the catalog so the resulting event carries it — {@code Applier}
-     * never re-derives it (docs/architecture.md §3.1).
+     * modulePurchased}, while the frame sits at {@link BuildStep#UPGRADES}. A building purchase
+     * additionally needs {@code RuleId.BLG_BG_030}/{@code RuleId.BLG_BG_040}: {@code def.level()}
+     * must be exactly one above {@code player}'s current level on {@code def.track()} (0 when the
+     * track has no entry yet, covering {@code BLG-BG-030}'s "first must be first-level" as that
+     * same formula's {@code currentLevel == 0} case) — else {@code Rejection.BuildingLevelSkipped}.
+     * Looks up {@code upgrade}'s track/level from the catalog so the resulting event carries it —
+     * {@code Applier} never re-derives it (docs/architecture.md §3.1).
      */
     static Decider.DecideOutcome decidePurchaseBuildingOrModule(
             GameState state, Catalog catalog, Command.PurchaseBuildingOrModule purchase) {
@@ -221,6 +285,12 @@ final class BuildDecider {
                             new Rejection.BuildingAlreadyPurchasedThisOrder(RuleId.BLD_BG_150));
                 }
                 BuildingDef def = catalog.buildings().get(building.id());
+                Player player = state.players().get(purchase.player());
+                int currentLevel = player.buildingLevels().getOrDefault(def.track(), 0);
+                if (def.level() != currentLevel + 1) {
+                    yield new Decider.DecideOutcome.Refused(new Rejection.BuildingLevelSkipped(
+                            def.track(), currentLevel, def.level(), RuleId.BLG_BG_040));
+                }
                 yield switch (classifyPayment(state, catalog, purchase.player(), purchase.payment(), def.cost())) {
                     case PaymentResult.Failed failed -> new Decider.DecideOutcome.Refused(failed.rejection());
                     case PaymentResult.Ok ok -> new Decider.DecideOutcome.Decided(List.of(new Event.BuildingPurchased(

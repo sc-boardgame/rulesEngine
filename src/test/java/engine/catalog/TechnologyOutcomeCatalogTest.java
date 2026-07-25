@@ -14,6 +14,7 @@ import java.io.ObjectOutputStream;
 import engine.state.CardId;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.pcollections.PVector;
 import org.pcollections.TreePVector;
@@ -95,6 +96,68 @@ class TechnologyOutcomeCatalogTest {
 
         assertNotSame(original, restored);
         assertEquals(original, restored);
+    }
+
+    /**
+     * {@code RuleId.BLG_BG_070}/{@code RuleId.BLG_BG_090} (M10.1): Summon Archon/Guardian Aspect
+     * carry their whole printed Build-order-unlock text as a typed {@code TechRequiredUnitUnlock}
+     * rather than an {@code Ability} — see that field's own Javadoc.
+     */
+    @Test
+    void summonArchonAndGuardianAspectCarryTheirBuildOrderUnlock() {
+        CardDef.TechnologyCard summonArchon = techCardNamed(Faction.TASSADAR, "Summon Archon");
+        TechnologyOutcome.PermanentPlayAreaEffect summonArchonOutcome =
+                assertInstanceOf(TechnologyOutcome.PermanentPlayAreaEffect.class, summonArchon.outcome());
+        assertTrue(summonArchonOutcome.abilities().isEmpty());
+        assertEquals(
+                new TechRequiredUnitUnlock(CatalogFixtures.PROTOSS_ARCHON, new Cost(0, 1), CatalogFixtures.PROTOSS_HIGH_TEMPLAR, 2),
+                summonArchonOutcome.unlock().orElseThrow());
+
+        CardDef.TechnologyCard guardianAspect = techCardNamed(Faction.OVERMIND, "Guardian Aspect");
+        TechnologyOutcome.PermanentPlayAreaEffect guardianAspectOutcome =
+                assertInstanceOf(TechnologyOutcome.PermanentPlayAreaEffect.class, guardianAspect.outcome());
+        assertTrue(guardianAspectOutcome.abilities().isEmpty());
+        assertEquals(
+                new TechRequiredUnitUnlock(CatalogFixtures.ZERG_GUARDIAN, new Cost(0, 1), CatalogFixtures.ZERG_MUTALISK, 1),
+                guardianAspectOutcome.unlock().orElseThrow());
+    }
+
+    @Test
+    void permanentPlayAreaEffectWithNoUnlockRoundTripsThroughSerialization() {
+        TechnologyOutcome.PermanentPlayAreaEffect original = new TechnologyOutcome.PermanentPlayAreaEffect();
+
+        TechnologyOutcome.PermanentPlayAreaEffect restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        assertTrue(restored.unlock().isEmpty());
+    }
+
+    @Test
+    void permanentPlayAreaEffectWithAnUnlockRoundTripsThroughSerialization() {
+        TechnologyOutcome.PermanentPlayAreaEffect original = new TechnologyOutcome.PermanentPlayAreaEffect(
+                TreePVector.empty(),
+                Optional.of(new TechRequiredUnitUnlock(
+                        CatalogFixtures.ZERG_GUARDIAN, new Cost(0, 1), CatalogFixtures.ZERG_MUTALISK, 1)));
+
+        TechnologyOutcome.PermanentPlayAreaEffect restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        assertEquals(
+                new TechRequiredUnitUnlock(CatalogFixtures.ZERG_GUARDIAN, new Cost(0, 1), CatalogFixtures.ZERG_MUTALISK, 1),
+                restored.unlock().orElseThrow());
+    }
+
+    /** Mirrors {@code BattleDeciderTest#techCardNamed}: a real catalog technology card, addressed by printed name. */
+    private static CardDef.TechnologyCard techCardNamed(Faction faction, String techName) {
+        for (CardId id : CatalogFixtures.m1Stub().factionCardPool().get(faction)) {
+            if (CatalogFixtures.m1Stub().cards().get(id) instanceof CardDef.TechnologyCard tech
+                    && tech.techName().equals(techName)) {
+                return tech;
+            }
+        }
+        throw new IllegalStateException("no such tech card in " + faction + "'s pool: " + techName);
     }
 
     @SuppressWarnings("unchecked")

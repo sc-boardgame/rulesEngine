@@ -795,7 +795,21 @@ public final class CatalogFixtures {
     private static TechCardSpec techPlayArea(
             String name, int mineralCost, int gasCost, String cardText, PVector<Ability> abilities) {
         return new TechCardSpec(
-                name, mineralCost, gasCost, new TechnologyOutcome.PermanentPlayAreaEffect(abilities), cardText);
+                name, mineralCost, gasCost,
+                new TechnologyOutcome.PermanentPlayAreaEffect(abilities, Optional.empty()), cardText);
+    }
+
+    /**
+     * {@code RuleId.BLG_BG_070}…{@code 090}: a tech-required unit's Build-order unlock (Summon
+     * Archon/Guardian Aspect) — the whole printed text is the unlock itself, so there are no
+     * separate {@code Ability} instances to author here (M9.8's {@code
+     * AbilityAuthoringAuditTest.DELIBERATELY_DEFERRED}).
+     */
+    private static TechCardSpec techPlayAreaUnlock(
+            String name, int mineralCost, int gasCost, String cardText, TechRequiredUnitUnlock unlock) {
+        return new TechCardSpec(
+                name, mineralCost, gasCost,
+                new TechnologyOutcome.PermanentPlayAreaEffect(NO_ABILITIES, Optional.of(unlock)), cardText);
     }
 
     private static final List<TechCardSpec> PROTOSS_TECH_CARDS = List.of(
@@ -849,14 +863,14 @@ public final class CatalogFixtures {
             techReinforcement("Stasis Field", 1, 2, icons(PROTOSS_ARBITER), true,
                     "Both you and your opponent have a final attack value of 0 in this skirmish.",
                     abilities(setsBothAttackToZero())),
-            // Not combat/Mobilize content at all — a Build-order unlock (BLG-BG-070/080/090). M9.8's
-            // own authoring audit (engine.catalog.AbilityAuthoringAuditTest) confirms this is the
-            // project's two remaining, deliberate exceptions to "every card has typed abilities":
-            // engine.effect's HookPoint/Ability vocabulary dispatches battle/Mobilize-time behavior,
-            // not Command.BuildUnit legality (engine.query.ConstructionQuery, M10 scope) — authoring
-            // this now would guess at a shape M10's own Build-order-unlock design hasn't set yet.
-            techPlayArea("Summon Archon", 0, 1,
-                    "After purchasing, place in your play area. You may now build Archon units by paying 1 gas and destroying two friendly High Templar units on the active planet.")
+            // Not combat/Mobilize content at all — a Build-order unlock (BLG-BG-070/080/090),
+            // authored below via techPlayAreaUnlock (M10.1) rather than an Ability: M9.8's own
+            // authoring audit (engine.catalog.AbilityAuthoringAuditTest) confirms this card's whole
+            // printed text gates Command.BuildUnit legality (engine.query.ConstructionQuery), not
+            // battle/Mobilize-time behavior, so its abilities list stays deliberately empty.
+            techPlayAreaUnlock("Summon Archon", 0, 1,
+                    "After purchasing, place in your play area. You may now build Archon units by paying 1 gas and destroying two friendly High Templar units on the active planet.",
+                    new TechRequiredUnitUnlock(PROTOSS_ARCHON, new Cost(0, 1), PROTOSS_HIGH_TEMPLAR, 2))
     );
 
     private static final List<TechCardSpec> TERRAN_TECH_CARDS = List.of(
@@ -957,14 +971,14 @@ public final class CatalogFixtures {
             techReinforcement("Ensnare", 0, 1, icons(ZERG_QUEEN), true,
                     "Detector Gain +1 health. Opposing units in this skirmish have their support values reduced to 0.",
                     abilities(gain(0, 1), grantsDetector(), nullifiesOpposingSupport())),
-            // Not combat/Mobilize content at all — a Build-order unlock (BLG-BG-070/080/090). M9.8's
-            // own authoring audit (engine.catalog.AbilityAuthoringAuditTest) confirms this is the
-            // project's two remaining, deliberate exceptions to "every card has typed abilities":
-            // engine.effect's HookPoint/Ability vocabulary dispatches battle/Mobilize-time behavior,
-            // not Command.BuildUnit legality (engine.query.ConstructionQuery, M10 scope) — authoring
-            // this now would guess at a shape M10's own Build-order-unlock design hasn't set yet.
-            techPlayArea("Guardian Aspect", 0, 1,
-                    "After purchasing, place in your play area. You may now build Guardian units by paying 1 gas and destroying one friendly Mutalisk on the active planet."),
+            // Not combat/Mobilize content at all — a Build-order unlock (BLG-BG-070/080/090),
+            // authored below via techPlayAreaUnlock (M10.1) rather than an Ability: M9.8's own
+            // authoring audit (engine.catalog.AbilityAuthoringAuditTest) confirms this card's whole
+            // printed text gates Command.BuildUnit legality (engine.query.ConstructionQuery), not
+            // battle/Mobilize-time behavior, so its abilities list stays deliberately empty.
+            techPlayAreaUnlock("Guardian Aspect", 0, 1,
+                    "After purchasing, place in your play area. You may now build Guardian units by paying 1 gas and destroying one friendly Mutalisk on the active planet.",
+                    new TechRequiredUnitUnlock(ZERG_GUARDIAN, new Cost(0, 1), ZERG_MUTALISK, 1)),
             techReinforcement("Improved Carapace", 1, 1, UnitIconSet.any(), false, "Gain +1 health.", abilities(gain(0, 1))),
             techReinforcement("Improved Carapace", 1, 1, UnitIconSet.any(), false, "Gain +1 health.", abilities(gain(0, 1))),
             techStandard("Improved Flyer Attack", 1, 1, 9, 8, 5, 4, ZERG_GUARDIAN, ""),

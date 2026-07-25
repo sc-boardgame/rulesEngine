@@ -2,9 +2,13 @@ package engine.query;
 
 import engine.catalog.BuildingDef;
 import engine.catalog.Catalog;
+import engine.catalog.CardDef;
 import engine.catalog.Race;
+import engine.catalog.TechRequiredUnitUnlock;
+import engine.catalog.TechnologyOutcome;
 import engine.catalog.UnitDefId;
 import engine.state.Base;
+import engine.state.CardId;
 import engine.state.GameState;
 import engine.state.ModuleType;
 import engine.state.NavigationRoute;
@@ -216,7 +220,9 @@ public final class ConstructionQuery {
      * level's token in place underneath, {@code RuleId.BLG_BG_050}, so its unit stays buildable
      * too). Every race's pre-printed {@code BuildingType.FIRST} level-one building ({@code
      * RuleId.BLG_BG_060}) is itself an ordinary catalog {@code BuildingDef}, so no separate
-     * bootstrap fact is needed here.
+     * bootstrap fact is needed here. {@code RuleId.BLG_BG_070}/{@code 080} (M10.1): a tech-required
+     * unit (Zerg Guardian, Protoss Archon) has no unlocking building at all — it's unlocked purely
+     * by {@link #technologyUnlockFor}, tried as a second, independent branch.
      */
     public static boolean unitTypeUnlocked(GameState state, Catalog catalog, PlayerId player, UnitDefId unit) {
         Player p = state.players().get(player);
@@ -227,6 +233,49 @@ public final class ConstructionQuery {
             }
             Integer level = p.buildingLevels().get(def.track());
             if (level != null && level >= def.level()) {
+                return true;
+            }
+        }
+        return technologyUnlockFor(state, catalog, player, unit).isPresent();
+    }
+
+    /**
+     * {@code RuleId.BLG_BG_070}/{@code 090} (M10.1): {@code player}'s own owned {@code
+     * TechRequiredUnitUnlock} for {@code unit}, if any of his {@code Player.playAreaTechnologies}
+     * carries one — the technology-sourced counterpart to {@link #unitTypeUnlocked}'s
+     * building-sourced branch. Mirrors {@code MobilizeDecider}'s own "scan playAreaTechnologies for
+     * a matching {@code Ability}" shape (M9.5's Recall), except this unlock lives on {@code
+     * TechnologyOutcome.PermanentPlayAreaEffect} directly rather than in the {@code Ability} list —
+     * it is not dispatched through {@code engine.effect} at all, see that field's own Javadoc.
+     */
+    public static Optional<TechRequiredUnitUnlock> technologyUnlockFor(
+            GameState state, Catalog catalog, PlayerId player, UnitDefId unit) {
+        Player p = state.players().get(player);
+        for (CardId card : p.playAreaTechnologies()) {
+            if (catalog.cards().get(card) instanceof CardDef.TechnologyCard tech
+                    && tech.outcome() instanceof TechnologyOutcome.PermanentPlayAreaEffect effect
+                    && effect.unlock().isPresent()
+                    && effect.unlock().get().unit().equals(unit)) {
+                return effect.unlock();
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * {@code RuleId.BLG_BG_080} (M10.1): whether {@code player} owns any {@code
+     * TechRequiredUnitUnlock} at all, regardless of which unit it names — {@code
+     * engine.query.BuildOrderQuery}'s own {@code BLD-BG-040} reachability check for {@link
+     * engine.state.BuildStep#UNITS} uses this coarser test (a base is not the only way in), since
+     * the specific unit/destroy-cost match is {@code BuildDecider.decideBuildUnit}'s own job to
+     * verify once a candidate command is actually offered.
+     */
+    public static boolean hasAnyTechRequiredUnitUnlock(GameState state, Catalog catalog, PlayerId player) {
+        Player p = state.players().get(player);
+        for (CardId card : p.playAreaTechnologies()) {
+            if (catalog.cards().get(card) instanceof CardDef.TechnologyCard tech
+                    && tech.outcome() instanceof TechnologyOutcome.PermanentPlayAreaEffect effect
+                    && effect.unlock().isPresent()) {
                 return true;
             }
         }

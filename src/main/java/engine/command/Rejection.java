@@ -8,6 +8,7 @@ import engine.rules.RuleId;
 import engine.state.BaseId;
 import engine.state.BattleStep;
 import engine.state.BuildStep;
+import engine.state.BuildingType;
 import engine.state.CardId;
 import engine.state.CombatCardSlot;
 import engine.state.EventCardId;
@@ -187,6 +188,27 @@ public sealed interface Rejection {
      * purchased one ({@code RuleId.BLD_BG_150}: at most one module per order).
      */
     record ModuleAlreadyPurchasedThisOrder(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.PurchaseBuildingOrModule} named a building whose {@code level} isn't exactly
+     * one above {@code player}'s current level on that building's own {@code track} ({@code
+     * RuleId.BLG_BG_030}: the first building of a type must be its first-level version — the
+     * {@code currentLevel == 0} case of this same check; {@code RuleId.BLG_BG_040}: levels may not
+     * be skipped).
+     */
+    record BuildingLevelSkipped(BuildingType track, int currentLevel, int attemptedLevel, RuleId rule)
+            implements Rejection {
+    }
+
+    /**
+     * {@code Command.BuildUnit} named a tech-required unit ({@code RuleId.BLG_BG_070}) but {@code
+     * destroys} doesn't name exactly {@code requiredCount} of {@code player}'s own existing {@code
+     * requiredType} units in the target area ({@code RuleId.BLG_BG_090}: the printed
+     * destroy-cost — the new unit occupies a destroyed unit's own area).
+     */
+    record InvalidTechRequiredUnitDestroyCost(UnitDefId requiredType, int requiredCount, RuleId rule)
+            implements Rejection {
     }
 
     /**

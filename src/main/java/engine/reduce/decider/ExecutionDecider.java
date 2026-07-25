@@ -1,5 +1,6 @@
 package engine.reduce.decider;
 
+import engine.catalog.Catalog;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
@@ -101,7 +102,7 @@ final class ExecutionDecider {
      * ({@code RuleId.BLD_BG_070}) — emits a bare {@code Event.OrderReturned}; {@code
      * Decider.closeOrderTail} supplies the turn-advance-or-phase-end tail once this returns.
      */
-    static Decider.DecideOutcome decideExecuteOrder(GameState state, Command.ExecuteOrder execute) {
+    static Decider.DecideOutcome decideExecuteOrder(GameState state, Catalog catalog, Command.ExecuteOrder execute) {
         TurnCheck check = currentPlayerExecutionFrame(state, execute.player());
         if (check instanceof TurnCheck.Refused refused) {
             return new Decider.DecideOutcome.Refused(refused.rejection());
@@ -113,7 +114,7 @@ final class ExecutionDecider {
         }
         Order order = state.orders().get(id);
         if (id.type() == OrderType.BUILD) {
-            Optional<BuildStep> firstStep = BuildOrderQuery.firstReachableStep(state, id.owner(), order.planet());
+            Optional<BuildStep> firstStep = BuildOrderQuery.firstReachableStep(state, catalog, id.owner(), order.planet());
             if (firstStep.isPresent()) {
                 return new Decider.DecideOutcome.Decided(
                         List.of(new Event.BuildingStarted(id, order.planet(), firstStep.get())));

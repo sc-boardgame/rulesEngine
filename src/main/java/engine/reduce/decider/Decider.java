@@ -242,9 +242,9 @@ public final class Decider {
             case Command.PlaceStartingForces place -> SetupDecider.decidePlaceStartingForces(state, catalog, place);
             case Command.PlaceOrder place -> PlanningDecider.decidePlaceOrder(state, catalog, place);
             case Command.RevealOrder reveal -> ExecutionDecider.decideRevealOrder(state, reveal);
-            case Command.ExecuteOrder execute -> ExecutionDecider.decideExecuteOrder(state, execute);
+            case Command.ExecuteOrder execute -> ExecutionDecider.decideExecuteOrder(state, catalog, execute);
             case Command.TakeEventCardOption take -> ExecutionDecider.decideTakeEventCardOption(state, take);
-            case Command.PassBuildStep pass -> BuildDecider.decidePassBuildStep(state, pass);
+            case Command.PassBuildStep pass -> BuildDecider.decidePassBuildStep(state, catalog, pass);
             case Command.BuildWorkers build -> BuildDecider.decideBuildWorkers(state, catalog, build);
             case Command.BuildTransport build -> BuildDecider.decideBuildTransport(state, catalog, build);
             case Command.BuildUnit build -> BuildDecider.decideBuildUnit(state, catalog, build);

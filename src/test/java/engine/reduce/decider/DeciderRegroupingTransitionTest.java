@@ -27,6 +27,7 @@ import engine.state.VictoryKind;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.pcollections.HashTreePSet;
 
@@ -202,7 +203,7 @@ class DeciderRegroupingTransitionTest {
                 new Command.PassMobilizeStep(kerrigan, KERRIGAN_RESEARCH),
                 new Command.BuildWorkers(kerrigan, KERRIGAN_BUILD, 1, noPayment),
                 new Command.BuildTransport(kerrigan, KERRIGAN_BUILD, new RouteId(0), noPayment),
-                new Command.BuildUnit(kerrigan, KERRIGAN_BUILD, CatalogFixtures.ZERG_ZERGLING, 0, noPayment),
+                new Command.BuildUnit(kerrigan, KERRIGAN_BUILD, CatalogFixtures.ZERG_ZERGLING, 0, noPayment, Set.of()),
                 new Command.BuildBase(kerrigan, KERRIGAN_BUILD, 0, noPayment),
                 new Command.PurchaseBuildingOrModule(kerrigan, KERRIGAN_BUILD,
                         new Command.PurchaseBuildingOrModule.Upgrade.Module(

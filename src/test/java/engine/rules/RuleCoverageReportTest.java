@@ -320,7 +320,8 @@ class RuleCoverageReportTest {
      * Exactly what M3 + M4.1 + M4.2 + M4.3 + M4.4 + M4.5 + M4.6 + M4.7 + M5.1 + M5.2 + M5.3 + M5.4
      * + M5.5 + M5.6 + M5.7 + M6.3 + M6.4 + M6.5 + M6.6 + M6.7 + M6.8 + M6.9 + M7.1 + M7.2 + M7.3 +
      * the post-M7 Liftoff standalone fix + M8.1's catalog-only rules + M8.2 + M8.3 + M8.4 + M8.5 +
-     * M8.6 + M8.7 + M9.1 + M9.2 + M9.3 + M9.4 + M9.5 + M9.6 implement and test.
+     * M8.6 + M8.7 + M9.1 + M9.2 + M9.3 + M9.4 + M9.5 + M9.6 + M9.7 + M9.8 + M10.1 (buildings:
+     * level progression + tech-required units) implement and test.
      */
     private static final Set<String> IMPLEMENTED_RULES = Set.of(
             "CORE-BG-030", "CORE-BG-050", "CORE-BG-070", "CORE-BG-080",
@@ -343,7 +344,8 @@ class RuleCoverageReportTest {
             "REGR-BG-110", "REGR-BG-120", "REGR-BG-130",
             "REGR-BG-140", "REGR-BG-150", "REGR-BG-160", "REGR-BG-170",
             "REGR-BG-180", "REGR-BG-190",
-            "SET-BG-010", "SET-BG-020", "BLG-BG-060", "SET-BG-050", "SET-BG-060", "SET-BG-070",
+            "SET-BG-010", "SET-BG-020", "BLG-BG-010", "BLG-BG-020", "BLG-BG-030", "BLG-BG-040",
+            "BLG-BG-060", "BLG-BG-070", "BLG-BG-080", "BLG-BG-090", "SET-BG-050", "SET-BG-060", "SET-BG-070",
             "GAL-BG-010", "GAL-BG-020",
             "GAL-BG-030", "GAL-BG-040", "GAL-BG-050", "GAL-BG-060", "GAL-BG-070", "GAL-BG-080", "GAL-BG-130",
             "GAL-BG-090", "GAL-BG-100", "GAL-BG-110", "GAL-BG-120",
@@ -372,7 +374,7 @@ class RuleCoverageReportTest {
             "KEY-BG-190", "KEY-BG-200", "KEY-BG-210", "KEY-BG-220", "BTL-BG-240");
 
     @Test
-    void m3ThroughM97AreImplementedAndTestedAndNothingElseIsYet() {
+    void m3ThroughM101AreImplementedAndTestedAndNothingElseIsYet() {
         RuleCoverageReport.Coverage coverage = RuleCoverageReport.compute();
 
         assertEquals(349, coverage.total());

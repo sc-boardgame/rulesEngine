@@ -216,9 +216,17 @@ public sealed interface Command {
      * {@code payment}. One unit per command, mirroring {@code PlaceOrder}'s one-order-at-a-time
      * granularity — building several means issuing this command several times while {@code
      * Frame.BuildFrame} stays open at {@link engine.state.BuildStep#UNITS}.
+     *
+     * <p>{@code destroys} (M10.1) is empty for an ordinary unit; for a tech-required unit ({@code
+     * RuleId.BLG_BG_070}) it must name exactly the {@code TechRequiredUnitUnlock.destroyCount()}
+     * existing friendly units of {@code TechRequiredUnitUnlock.destroys()}'s type, present in
+     * {@code areaIndex}, that {@code RuleId.BLG_BG_090} destroys as this build's additional cost —
+     * atomic with the construction itself, mirroring {@code BuildWorkers}/{@code BuildTransport}'s
+     * own no-partially-paid-intermediate-state shape (M4.5's Decision 5).
      */
     record BuildUnit(
-            PlayerId player, OrderId order, UnitDefId unit, int areaIndex, Map<ResourceCardId, Integer> payment)
+            PlayerId player, OrderId order, UnitDefId unit, int areaIndex, Map<ResourceCardId, Integer> payment,
+            Set<UnitId> destroys)
             implements Command {
     }
 

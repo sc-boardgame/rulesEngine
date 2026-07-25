@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 22,
+  "schemaVersion": 23,
   "cards": [
     {
       "kind": "Standard",
@@ -797,7 +797,8 @@
               }
             ]
           }
-        ]
+        ],
+        "unlock": null
       },
       "cardText": "After purchasing, place in your play area. Gain +1 health in each skirmish where you have a Science Vessel supporting."
     },
@@ -816,7 +817,8 @@
           {
             "kind": "GrantsBattleWideDetectorForCardReturn"
           }
-        ]
+        ],
+        "unlock": null
       },
       "cardText": "After purchasing, place in your play area. At the start of a battle: You may return this card to your Technology deck to have all your units in the battle gain Detector."
     },
@@ -2069,7 +2071,8 @@
               }
             ]
           }
-        ]
+        ],
+        "unlock": null
       },
       "cardText": "After purchasing, place in your play area. Gain +1 health in each skirmish where you have a Science Vessel supporting."
     },
@@ -2121,7 +2124,8 @@
           {
             "kind": "GrantsBattleWideDetectorForCardReturn"
           }
-        ]
+        ],
+        "unlock": null
       },
       "cardText": "After purchasing, place in your play area. At the start of a battle: You may return this card to your Technology deck to have all your units in the battle gain Detector."
     },
@@ -2608,7 +2612,8 @@
               ]
             }
           }
-        ]
+        ],
+        "unlock": null
       },
       "cardText": "After purchasing, place in your play area. When you have an Arbiter supporting in a battle, all of your non-Arbiter units in the same skirmish gain cloaking."
     },
@@ -2922,7 +2927,8 @@
               "gas": 1
             }
           }
-        ]
+        ],
+        "unlock": null
       },
       "cardText": "After purchasing, place in your play area. At the start of the battle: You may pay 1 gas to have all your units in the battle gain Detector."
     },
@@ -3048,7 +3054,8 @@
             "kind": "RecallsOneUnit",
             "destinationRequiresUnit": "protoss_arbiter"
           }
-        ]
+        ],
+        "unlock": null
       },
       "cardText": "After purchasing, place in your play area. After moving units during a Mobilize order: You may move one of your units from any planet to any area on the active planet that contains one of your Arbiters."
     },
@@ -3233,7 +3240,16 @@
       },
       "outcome": {
         "kind": "PermanentPlayAreaEffect",
-        "abilities": []
+        "abilities": [],
+        "unlock": {
+          "unit": "protoss_archon",
+          "cost": {
+            "mineral": 0,
+            "gas": 1
+          },
+          "destroys": "protoss_high_templar",
+          "destroyCount": 2
+        }
       },
       "cardText": "After purchasing, place in your play area. You may now build Archon units by paying 1 gas and destroying two friendly High Templar units on the active planet."
     },
@@ -3770,7 +3786,8 @@
               ]
             }
           }
-        ]
+        ],
+        "unlock": null
       },
       "cardText": "After purchasing, place in your play area. When you have an Arbiter supporting in a battle, all of your non-Arbiter units in the same skirmish gain cloaking."
     },
@@ -4090,7 +4107,8 @@
               "gas": 1
             }
           }
-        ]
+        ],
+        "unlock": null
       },
       "cardText": "After purchasing, place in your play area. At the start of the battle: You may pay 1 gas to have all your units in the battle gain Detector."
     },
@@ -4194,7 +4212,8 @@
             "kind": "RecallsOneUnit",
             "destinationRequiresUnit": "protoss_arbiter"
           }
-        ]
+        ],
+        "unlock": null
       },
       "cardText": "After purchasing, place in your play area. After moving units during a Mobilize order: You may move one of your units from any planet to any area on the active planet that contains one of your Arbiters."
     },
@@ -4404,7 +4423,16 @@
       },
       "outcome": {
         "kind": "PermanentPlayAreaEffect",
-        "abilities": []
+        "abilities": [],
+        "unlock": {
+          "unit": "protoss_archon",
+          "cost": {
+            "mineral": 0,
+            "gas": 1
+          },
+          "destroys": "protoss_high_templar",
+          "destroyCount": 2
+        }
       },
       "cardText": "After purchasing, place in your play area. You may now build Archon units by paying 1 gas and destroying two friendly High Templar units on the active planet."
     },
@@ -4455,7 +4483,8 @@
             },
             "cardsDrawn": 3
           }
-        ]
+        ],
+        "unlock": null
       },
       "cardText": "After purchasing, place in your play area. At the start of a battle: If you have a Defiler in the battle, you may destroy one of your units in the battle or a worker from your Worker Pool to draw 3 Combat cards."
     },
@@ -4627,7 +4656,16 @@
       },
       "outcome": {
         "kind": "PermanentPlayAreaEffect",
-        "abilities": []
+        "abilities": [],
+        "unlock": {
+          "unit": "zerg_guardian",
+          "cost": {
+            "mineral": 0,
+            "gas": 1
+          },
+          "destroys": "zerg_mutalisk",
+          "destroyCount": 1
+        }
       },
       "cardText": "After purchasing, place in your play area. You may now build Guardian units by paying 1 gas and destroying one friendly Mutalisk on the active planet."
     },
@@ -4763,7 +4801,8 @@
               }
             ]
           }
-        ]
+        ],
+        "unlock": null
       },
       "cardText": "After purchasing, place in your play area. When you are the attacker, gain +2 health in each skirmish that your front-line Zergling has sufficient strength vs. an enemy ground unit."
     },
@@ -4788,7 +4827,8 @@
               ]
             }
           }
-        ]
+        ],
+        "unlock": null
       },
       "cardText": "After purchasing, place in your play area. Your Queen units gain Detector. In addition when you are the defender, your opponent must play his Combat cards faceup in skirmishes containing your Queen unit(s)."
     },
@@ -5656,7 +5696,8 @@
             },
             "cardsDrawn": 3
           }
-        ]
+        ],
+        "unlock": null
       },
       "cardText": "After purchasing, place in your play area. At the start of a battle: If you have a Defiler in the battle, you may destroy one of your units in the battle or a worker from your Worker Pool to draw 3 Combat cards."
     },
@@ -5845,7 +5886,16 @@
       },
       "outcome": {
         "kind": "PermanentPlayAreaEffect",
-        "abilities": []
+        "abilities": [],
+        "unlock": {
+          "unit": "zerg_guardian",
+          "cost": {
+            "mineral": 0,
+            "gas": 1
+          },
+          "destroys": "zerg_mutalisk",
+          "destroyCount": 1
+        }
       },
       "cardText": "After purchasing, place in your play area. You may now build Guardian units by paying 1 gas and destroying one friendly Mutalisk on the active planet."
     },
@@ -5981,7 +6031,8 @@
               }
             ]
           }
-        ]
+        ],
+        "unlock": null
       },
       "cardText": "After purchasing, place in your play area. When you are the attacker, gain +2 health in each skirmish that your front-line Zergling has sufficient strength vs. an enemy ground unit."
     },
@@ -6006,7 +6057,8 @@
               ]
             }
           }
-        ]
+        ],
+        "unlock": null
       },
       "cardText": "After purchasing, place in your play area. Your Queen units gain Detector. In addition when you are the defender, your opponent must play his Combat cards faceup in skirmishes containing your Queen unit(s)."
     },
