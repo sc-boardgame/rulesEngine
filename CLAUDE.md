@@ -51,7 +51,7 @@ milestone's own bullet (or the next one's) in one sentence — its full account 
 doc's own "Standalone fixes" section, not inline here.
 
 **M0–M5 done. M6.1–M6.10 done. M7.1–M7.3 done. M8.1–M8.7 done (M8 complete). M9.1–M9.8 done (M9
-complete). M10.1–M10.4 done.**
+complete). M10.1–M10.5 done (M10 complete).**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
@@ -506,6 +506,23 @@ complete). M10.1–M10.4 done.**
   free. `docs/api-reference.md`'s `PurchaseBuildingOrModule`/`Rejection` tables cover
   `WrongRaceUpgrade`. `./gradlew verify` is clean (878 tests, up from 874); rule coverage holds at
   240 implemented/tested (`BLG_BG_010`/`MOD_BG_010` already had citations elsewhere).
+- **M10.5** — closes M10 out: integration and audit only, no new rules. A new full-round
+  `EngineTest` golden replay exercises a Research order (both draws, a Combat-deck purchase), a
+  special Research order (a play-area purchase plus the `SPO-BG-100` capability choice), a special
+  Build order (`SPO-BG-060`'s discount), and a special Mobilize order (a real battle proving
+  `SPO-BG-070`'s five-card draw and `SPO-BG-080`'s +1 attack), back to back through the real
+  facade. New `ResearchEngineTest`/`legalCommands` coverage closes the gap the exhaustive
+  `EngineTest` property test's own candidate list never reached (`PurchaseTechnology`/
+  `PassResearchStep`/`DrawResearchCombatCards`/`ChooseSpecialResearchCapability`). A new
+  `engine.catalog.BuildingModuleAuthoringAuditTest` mechanically checks `BuildingDef`/`ModuleDef`/
+  `TechnologyOutcome.PermanentPlayAreaEffect` data integrity (level ladders, race matches, the
+  module-space cap, Air Support's abilities, the two named tech-unlock cards) — it caught a real
+  authoring slip in the test itself (one physical copy per faction, not a flat two-card list) on
+  its first run. Doc corrections closed out three more stale "M10 is still future work" references
+  found alongside the one the plan doc already named. `./gradlew verify` is clean (886 tests, up
+  from 878); rule coverage holds at 240 implemented/tested — **M10 is complete, and the base game
+  is feature-complete except Event-card effects.** Full detail:
+  `docs/plans/m10-research-modules-buildings-plan.md`'s M10.5 "As implemented" note.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

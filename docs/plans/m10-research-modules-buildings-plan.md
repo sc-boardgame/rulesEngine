@@ -676,6 +676,76 @@ own new "special becomes true" case exposed:
 game is feature-complete except Event-card effects**, per `docs/implementation-plan.md`'s own M10
 exit criterion — clearing the way for M11.
 
+**As implemented.** Landed exactly as scoped — integration/audit only, no `decide`/`apply` changes
+and no new rule IDs, confirming rule coverage held at 240 implemented/tested throughout:
+
+- **The golden replay** (`EngineTest.aFullRoundExercisesEveryM10ScopedOrderShapeBackToBack`) uses
+  the M8.7/M9.8 two-planet shape (each player's own four orders on his own planet, so `RuleId.
+  PLAN_BG_080`'s LIFO per-stack execution never has the two players' stacks interact) rather than
+  one shared planet, which the rules themselves rule out: `EXEC-BG-020` only ever makes the single
+  top-of-stack order of a shared stack executable, so packing both players' orders onto one planet
+  would have starved whichever player didn't place last, not merely complicated the bookkeeping.
+  Kerrigan (two built R&D modules) carries the ordinary Research order (both draws, a Combat-deck
+  purchase), the special Research order (a play-area purchase, then `SPO-BG-100`'s
+  `DRAW_EVENT_CARD` choice), and the special Build order (`SPO-BG-060`'s discount); Raynor (one
+  built R&D module, plus a placeholder Marine so his trivial Build orders' UPGRADES/BASE steps stay
+  reachable, the same trick the M8.7 replay used) carries the special Mobilize order, moving a
+  second Marine into Kerrigan's Zergling's area to trigger a real battle. `SPO-BG-070`'s five-card
+  attacker draw and `SPO-BG-080`'s +1 final attack are both asserted directly off `Event.
+  SkirmishCardsRevealed`'s own numeric fields — the same style `BattleDeciderTest`'s own Air
+  Support tests already use — rather than a destruction-flip narrative, since the M8.6-vintage
+  event already carries the exact number that needs proving. A real, easy-to-miss precondition
+  surfaced while wiring this up: `RES-BG-020` pays a resource cost by moving *workers* out of the
+  Worker Pool, so a `Player` making three separate payments in one round (as Kerrigan does here)
+  needs enough `WorkerPool.available` at the start to cover their running total — the trivial-order
+  fixtures elsewhere in the suite never trip this because they never pay anything.
+- **`legalCommands` coverage for the M10.2/M10.4 commands** the exhaustive `EngineTest.
+  legalCommandsOffersExactlyWhatDecideWouldAccept` property test's own candidate enumeration never
+  reached (it names `PlaceOrder`/`RevealOrder`/`ExecuteOrder`/`TakeEventCardOption`/
+  `PassBuildStep`/`DestroyUnit`/`DestroyBase`/`PlayEventCard`/`DeclineEventCards` explicitly, never
+  Research's own) landed as a new `ResearchEngineTest.
+  legalCommandsCoversEverySpecialResearchStepIncludingTheCapabilityChoice`, walking a special
+  Research order through all three `ResearchStep`s and checking, at each, that every offered
+  command is accepted and a curated set of plausible-but-wrong commands (a draw already resolved,
+  a purchase at the wrong step, `PassResearchStep`/`TECH_CARD_TO_HAND` at `SPECIAL_CAPABILITY`) is
+  refused — the same offer/accept round-trip property, scoped to the commands that actually needed
+  it. Special `PlaceOrder` itself needed no new coverage: `legalCommandsOffersExactlyWhatDecideWouldAccept`
+  already enumerates `special` in `{false, true}` for every `PlaceOrder` candidate, and M10.4's own
+  `legalCommandsNeverOffersASpecialOrderPlacementWithNoRAndDModulesBuilt`/
+  `legalCommandsOffersASpecialOrderPlacementOnceAnRAndDModuleIsBuilt` already cover the gate itself.
+- **The mechanical audit** (`engine.catalog.BuildingModuleAuthoringAuditTest`) took a different
+  shape than `AbilityAuthoringAuditTest`'s own "has printed text implies has typed data" check,
+  since building/module data doesn't carry a `cardText` flag to gate on — instead it asserts
+  structural invariants that only hold if the transcribed data is genuinely real: every
+  (race, track) building family forms a contiguous 1..N level ladder with no gaps (`BLG-BG-020`'s
+  "some building types are available in all three levels; others only in first and second" —
+  Protoss Robotics Bay is N=1, most others N=2 or N=3, confirmed against `docs/rules.md`'s own
+  building reference table); every building's `unlocksUnit` belongs to its own race;
+  `Catalog.moduleSpaceLimit` covers exactly the three races at their printed values; Zerg carries
+  no Supply `ModuleDef` at all; only Air Support carries `Ability` data, and it matches the printed
+  Anti-aircraft Defenses/Cloaking Detector pair exactly; and exactly two named technologies
+  (Summon Archon, Guardian Aspect) carry a `TechRequiredUnitUnlock`, one physical copy per faction
+  of their own race — the last assertion caught a real authoring mistake in this very test on its
+  first run (expected one copy of each; the catalog correctly has two, one per Protoss/Zerg
+  faction), fixed by counting per name rather than asserting a flat list.
+- **Rule-ID coverage** was already clean going in (`RCH-BG-*`/`BLG-BG-*`/`MOD-BG-*`/`SPO-BG-*` all
+  240/240 implemented-and-tested per M10.4's own closing count) and stayed clean — this
+  sub-milestone's own tests are integration-level and cite no rule ID a decider-level test hadn't
+  already covered, exactly as scoped ("no new rules").
+- **Doc corrections**: `docs/architecture.md §4`'s stale "`BuildingType` is a placeholder until
+  M10" note now explains the permanent split instead (the enum stays a track-position placeholder
+  by design; the real per-faction names live in `BuildingDef.printedName` since M6.10, and
+  `BLG-BG-030`/`040` progression enforcement landed at M10.1). Three more stale M10-as-future
+  references turned up nearby and got the same treatment: `OrderId.special`'s own doc comment no
+  longer calls `SPO-BG-*` "out of scope until M10/M12" (only `SPO-BW-*` still is); the paragraph
+  describing `Command.PlaceOrder`'s `special` field no longer calls it permanently inert; and the
+  Special Order Pool forward-compatibility note now says M12 alone, not M10/M12. `docs/
+  api-reference.md`'s own "Scope / status" line was bumped from milestone M10.4 to M10 (this
+  sub-milestone added no contract change, so no table/field updates were needed beyond that).
+- `./gradlew verify` is clean (886 tests, up from 878); rule coverage holds at 240
+  implemented/tested — **M10 is complete, and the base game is feature-complete except Event-card
+  effects**, clearing the way for M11.
+
 ---
 
 ## Deferred (confirmed out of scope, not overlooked)

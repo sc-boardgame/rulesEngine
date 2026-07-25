@@ -375,9 +375,14 @@ nothing an id would buy beyond bookkeeping the count already gives for free.
 
 `BuildingType` is named by ordinal track position (`BLG-BG-010`'s "three different building
 types", `BLG-BG-020`'s own "first, second, or third" level naming) rather than by real name —
-the per-faction building names ("Command Center" and friends) are Faction Sheet data not yet
-transcribed anywhere this engine reads from. This is a placeholder until M10 (`BLG-BG-*`) models
-real per-faction building data.
+`Player.buildingLevels` only ever needs to know *which track* a player has progressed and how
+far, never the building's own printed identity, so this stays a deliberate, permanent bookkeeping
+placeholder rather than something a later milestone replaces. The real per-faction building names
+("Barracks", "Spawning Pool", "Gateway", and so on) live in catalog data instead —
+`engine.catalog.BuildingDef.printedName`, keyed by real per-faction data since M6.10, with
+`BuildingDef.track: BuildingType` as the mapping between the two — and `BLG-BG-030`/`040`'s
+first-level-before-higher progression enforcement landed at M10.1
+(`BuildDecider.decidePurchaseBuildingOrModule`).
 
 ### Card
 
@@ -436,8 +441,9 @@ plus one more dimension: a player's Build/Mobilize/Research order tokens are dis
 pieces, just like distinct unit types, so `type` is part of the token's identity, not a separate
 mutable-looking field alongside it (M3, resolving the redaction open point below). `special` is
 part of that same identity for the same reason — a special Build token is a physically distinct
-piece from a normal Build token (`SPO-BG-*`/`SPO-BW-*`, out of scope until M10/M12) — and baking
-it into the id rather than a separate lookup means the view projector hides it for free: neither
+piece from a normal Build token (`SPO-BG-*`, real since M10.4; `SPO-BW-*` remains out of scope
+until M12) — and baking it into the id rather than a separate lookup means the view projector
+hides it for free: neither
 `RedactedOrder` nor `EventRedactor` ever destructures `OrderId` beyond `.owner()`, so a viewer who
 never sees `type` never sees `special` either, with no additional redaction code. There's also no
 printed connector layout on `Planet` (that's catalog data, `PlanetDef#connectorSides` — see
@@ -450,9 +456,9 @@ special token of each — so per principle 1 it lives in the catalog, not `GameS
 `Catalog.normalOrderTokenCounts`/`specialOrderTokenCounts` (`Map<OrderType, Integer>`, §9/§10)
 back `PLAN-BG-015`'s placement-time cap, which `Decider` checks against the same
 `state.orders()` count (`Decider.placedCount`, keyed on `(type, special)` too).
-`Command.PlaceOrder` has no way to request a special order yet, so `special` is always `false` in
-any state the engine can currently produce — inert until M10 wires that command surface up,
-exactly like `BuildingType`/`ModuleType` already sit inert on `Player`.
+`Command.PlaceOrder` carries a plain trailing `special` boolean (M10.4), gated on `SPO-BG-020`'s
+own built-R&D-module count, so `special` is genuinely `true` in real play now — no longer the
+inert always-`false` placeholder it was through M9.
 
 Notice what's *not* on `Order` either: no `stackIndex`. This is a different kind of design move
 than `type`/`special` above, worth not conflating: `type`/`special` are *identity* — a Build token
@@ -467,13 +473,13 @@ the `Order` itself in `orders` in the same step; `Decider` never computes a heig
 
 `Order` itself stays a live entity (not folded away into a bare `OrderId` living only in
 `orderStacks`) for a forward-compatibility reason: Brood War's Special Order Pool
-(`SPO-BW-035`/`REGR-BW-105`, M10/M12 scope) means an executed special order moves to a second
+(`SPO-BW-035`/`REGR-BW-105`, M12 scope) means an executed special order moves to a second
 named location — a holding pool on the Faction Sheet — before eventually returning to the unused
 pile. That's the same shape problem `EventCard`/`EventCardLocation` (below) already solves with an
 explicit `location` field on a kept entity. `Order.planet` is expected to generalize into
 `Order.location: OrderLocation` (an `InStack(PlanetId)`/`SpecialOrderPool()` sealed interface,
 mirroring `EventCardLocation`) once that milestone actually needs it — not built now, since a
-sealed interface with one variant today would be speculative, but flagged here so M10/M12 doesn't
+sealed interface with one variant today would be speculative, but flagged here so M12 doesn't
 have to resurrect `Order` from scratch to make room for it.
 
 

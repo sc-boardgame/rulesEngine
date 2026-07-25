@@ -12,7 +12,7 @@
 > [`rules.md`](rules.md).
 >
 > **Scope / status:** the engine implements StarCraft: The Board Game (base game) through
-> milestone **M10.4** (Setup, Planning, Execution incl. Build/Mobilize/Research, full Combat —
+> milestone **M10** (Setup, Planning, Execution incl. Build/Mobilize/Research, full Combat —
 > including the M9 combat-card/technology ability & keyword layer: Gain/vs., Cancel,
 > Cloaking/Detector, capability/support modifiers, start-of-battle & play-area technologies,
 > Assist, Splash damage — Regrouping, win conditions, M10.1's building level progression /
