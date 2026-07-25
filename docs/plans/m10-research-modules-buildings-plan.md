@@ -4,7 +4,7 @@ The remaining base-game order types and the systems they unlock: the Research or
 (`RCH-BG-*`), real building-level progression and tech-required units (`BLG-BG-*`), module
 effects (`MOD-BG-*`), and special orders (`SPO-BG-*`). Once this lands, **the base game is
 feature-complete except Event-card effects** (`docs/implementation-plan.md`'s own M10 exit
-criterion) — M10.5 closes that last hole.
+criterion) — M11 closes that last hole.
 
 Unlike M8/M9, this milestone adds no new spine concept as large as the battle driver or the
 hook system — both already exist and this milestone's job is largely to *feed* them (Technology
@@ -45,10 +45,10 @@ established.
 
 - **All `-BW-` rules** (`SPO-BW-025`/`035`/`037`, `MOD-BW-110`…`140`, `DEF-BW-*`, `BLG-BW-095`/
   `097`) — M12, per the standing BG/BW convention. `Ruleset.broodWar()` gates are put in place
-  now (mirroring `docs/architecture.md §8`'s own `SPO-BG-020`/`SPO-BW-025` example) but no BW
+  now (mirroring `docs/architecture.md §7`'s own `SPO-BG-020`/`SPO-BW-025` example) but no BW
   branch is authored; the gate always resolves to the base-game path this milestone, since
   `Ruleset.broodWar()` cannot yet be `true` for a real game (Setup has no BW path until M12).
-- **Event-card effects** (`docs/rules.md`'s 39 designs) — `M10.5`, already scoped and justified in
+- **Event-card effects** (`docs/rules.md`'s 39 designs) — `M11`, already scoped and justified in
   `docs/plans/m9-combat-cards-keywords-plan.md`'s "Event-card gap" section. Nothing here should
   guess at that milestone's shape.
 - **`VAR-BG-*`/`VAR-BW-*` variant flags** (Galactic Conquest, Team Play, etc.) — M13.
@@ -261,7 +261,7 @@ mirroring `BuildingDef.unlocksUnit`'s shape closely enough that `ConstructionQue
 unitTypeUnlocked`/`unitBuildLimit`'s existing call sites extend rather than fork.
 
 **6. `Ruleset.broodWar()` gates `SPO-BG-020`/`030` vs. the (unauthored) `SPO-BW-025`/`035` branch,
-per the standing convention** (`docs/architecture.md §8`'s own worked example is this exact rule
+per the standing convention** (`docs/architecture.md §7`'s own worked example is this exact rule
 pair). No BW branch is written; the gate exists so M12 is a data/branch addition, not a rewrite of
 this milestone's placement check.
 
@@ -674,14 +674,14 @@ own new "special becomes true" case exposed:
 
 **Exit:** `./gradlew verify` clean; every M10-scoped rule ID implemented and tested; **the base
 game is feature-complete except Event-card effects**, per `docs/implementation-plan.md`'s own M10
-exit criterion — clearing the way for M10.5.
+exit criterion — clearing the way for M11.
 
 ---
 
 ## Deferred (confirmed out of scope, not overlooked)
 
 - `SPO-BW-025`/`035`/`037`, `DEF-BW-*`, `MOD-BW-110`…`140`, `BLG-BW-095`/`097` — M12.
-- The 39 Event-card designs' actual effects — M10.5.
+- The 39 Event-card designs' actual effects — M11.
 - `UnitDef`/`BaseDef`/`TransportDef`'s own unenforced `componentCount` — a pre-existing gap this
   milestone does not adopt (see "Confirmed scope boundary" above).
 - `VAR-BG-*`/`VAR-BW-*` variant flags — M13.

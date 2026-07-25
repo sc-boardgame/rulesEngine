@@ -3,9 +3,9 @@
 A standalone, deterministic rules engine for a digital implementation of *StarCraft: The Board
 Game* (Fantasy Flight, 2007) and its *Brood War* expansion.
 
-This is the engine only — a pure, self-contained core with no networking, persistence, or UI. It
-knows the rules and nothing else: the [`server`](../server) wraps it to make a game playable over
-the network.
+This is the engine only — a pure, self-contained core with no networking or UI. It knows the
+rules and nothing else: the [`server`](../server) wraps it to make a game playable over the
+network.
 
 ## What it solves
 

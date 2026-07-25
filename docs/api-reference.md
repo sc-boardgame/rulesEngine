@@ -32,8 +32,8 @@
 
 ## 1. Core concepts (read this first)
 
-The engine is a **pure, deterministic, serializable reducer**. There is no networking, no
-persistence, no session concept — those belong to the [server](../../server). Everything is
+The engine is a **pure, deterministic, serializable reducer**. There is no networking and no
+session concept — those belong to the [server](../../server). Everything is
 immutable Java `record`s and `sealed interface`s; all cross-entity references are **IDs, never
 object pointers**.
 

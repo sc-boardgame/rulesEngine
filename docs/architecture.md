@@ -4,13 +4,13 @@ This document describes the architecture of the standalone rules engine for a di
 implementation of *StarCraft: The Board Game* (base game) plus its *Brood War* expansion.
 
 Scope for now is **the rules engine only**. It is a self-contained, deterministic core with
-no networking, no persistence backend, and no UI. It will later be wrapped by a server, so
+no networking and no UI. It will later be wrapped by a server, so
 every decision here is made with "this is the authoritative core of a multiplayer server" in
 mind — but none of that infrastructure is built yet.
 
 The complete, ID-tagged rules it must enforce live in [`docs/rules.md`](docs/rules.md).
 Rule IDs (e.g. `MOB-BG-090`, `BTL-BG-010`) are referenced throughout this document and should
-be referenced from the code and tests as well (see [§9](#9-rule-id-traceability)).
+be referenced from the code and tests as well (see [§8](#8-rule-id-traceability)).
 
 ---
 
@@ -48,7 +48,7 @@ Everything below serves those three realities on top of the normalized-state spi
 |----------|-----|-------------------|
 | **Deterministic** | Replay, debugging, testing, server authority | Pure reducer; randomness flows through a seeded RNG held in state |
 | **Serializable** | Save/load, network sync, snapshots | Normalized, ID-referenced records; no object references between entities |
-| **Replayable** | Reconnection, spectating, "how did we get here" | Command log is re-foldable through the reducer (see [§7](#7-persistence--the-command-log)) |
+| **Replayable** | Reconnection, spectating, "how did we get here" | `reduce` is pure, so folding the same command log through it always regenerates the same state |
 | **Per-player visibility** | Hidden info in a multiplayer server | View projector redacts state per player (see [§6](#6-hidden-information--the-view-projector)) |
 | **Extensible for cards** | ~200 rules, doubling with Brood War | Effect/hook system + ruleset config flags |
 | **Traceable to rules** | ~200 tagged rules, a live completeness checklist | Handlers/rules/tests reference rule IDs |
@@ -143,7 +143,7 @@ pure functions with sharply different jobs:
 // Rule evaluation. Reads state, never produces it. Every rule predicate, every RuleId-carrying
 // Rejection, all randomness (via the in-state Rng) lives here. `catalog` is the one fixed,
 // non-serialized dependency `decide` resolves catalog-bound facts against (e.g. PLAN-BG-015's
-// per-type order-token supply) — the same instance `Engine` was constructed with (§11).
+// per-type order-token supply) — the same instance `Engine` was constructed with (§10).
 DecideOutcome decide(GameState state, Catalog catalog, Command command);
 sealed interface DecideOutcome {
     record Decided(List<Event> events)  implements DecideOutcome {}
@@ -235,7 +235,7 @@ style):
    game* — RNG-derived, player-chosen, or otherwise contingent. A fact true regardless of which
    game you're looking at (a unit's printed stats, a card's printed values, a planet's fixed
    connector layout) belongs in a separate, non-serialized static **catalog**, referenced by id
-   (§10 adds a `catalog` package for this; §11 covers how that same catalog data reaches a
+   (§9 adds a `catalog` package for this; §10 covers how that same catalog data reaches a
    client).
 2. **Ids are pre-existing and catalog-bound, never minted.** Every id is fixed before the game
    starts — drawn from a finite physical supply, exactly like the real components — and resolves
@@ -282,7 +282,7 @@ style):
 public record GameState(
     Flow    flow,     // the control state machine — see §5
     Rng     rng,       // seeded PRNG, advanced in-state
-    Ruleset ruleset,    // BG/BW toggle + active variants — see below, and §8
+    Ruleset ruleset,    // BG/BW toggle + active variants — see below, and §7
 
     Map<PlayerId, Player>                 players,
     Map<PlanetId, Planet>                 planets,
@@ -338,7 +338,7 @@ so it has to be a stored, replayed fact, the same reasoning that puts `rng` in s
 treating it as an ambient service. `ruleset` sits as a top-level sibling of `flow`/`rng`, not
 nested inside `Flow`, because unlike `flow`'s fields it never changes once the game starts, so it
 shares no lifecycle with the fields `Flow` groups together. Handlers gate on `Ruleset` rather
-than branching into a separate code path — elaborated in §8. `VAR-BW-210`'s mutual-exclusivity
+than branching into a separate code path — elaborated in §7. `VAR-BW-210`'s mutual-exclusivity
 constraints (`SURVIVAL`/`SCENARIO` can't combine with each other or with the optional-rule flags,
 and no `VAR-BW-*` flag is legal unless `broodWar` is `true`) are deliberately **not** encoded in
 the type — they're exactly the kind of cross-field legality `decide`/setup validation checks, the
@@ -388,7 +388,7 @@ public record CardId(int index) {}
 Every Combat and Technology card is individually unique — no two cards share identical printed
 values, even when several carry the same printed name — so `CardId` is a direct, opaque catalog
 key into a `CardDef` (catalog data: cost, combat values, printed name, ability text; not modeled
-here — see §10's `catalog` package). It needs no `GameState` map of its own, per the ownership
+here — see §9's `catalog` package). It needs no `GameState` map of its own, per the ownership
 convention above: these cards live entirely inside `Player`'s `List`/`Set<CardId>` fields, so
 there's nothing left for a top-level `Map<CardId, Card>` to hold (contrast `EventCard` below,
 which does need one).
@@ -447,7 +447,7 @@ below); nor does `Planet` carry a chosen orientation — like position, it's ful
 *How many* tokens of each `(type, special)` pile a player owns, though, is a printed fact
 identical across every faction — two normal tokens each of Build/Mobilize/Research, plus one
 special token of each — so per principle 1 it lives in the catalog, not `GameState`:
-`Catalog.normalOrderTokenCounts`/`specialOrderTokenCounts` (`Map<OrderType, Integer>`, §10/§11)
+`Catalog.normalOrderTokenCounts`/`specialOrderTokenCounts` (`Map<OrderType, Integer>`, §9/§10)
 back `PLAN-BG-015`'s placement-time cap, which `Decider` checks against the same
 `state.orders()` count (`Decider.placedCount`, keyed on `(type, special)` too).
 `Command.PlaceOrder` has no way to request a special order yet, so `special` is always `false` in
@@ -809,76 +809,15 @@ Two consequences for the rest of the design:
   reproduces the game exactly, including which cards were drawn.
 
 > Note: storing full-state snapshots would bake shuffle outcomes into the snapshot and *seem* to
-> remove the need for a seeded RNG. We keep the seeded RNG anyway, because the command log (not
-> snapshots) is the durable source of truth (see [§7](#7-persistence--the-command-log)), and the
-> log must be re-foldable to correct states after a rule fix — which requires reproducible
-> randomness.
+> remove the need for a seeded RNG. We keep the seeded RNG anyway, because `reduce` must stay
+> re-foldable to correct states after a rule fix — which requires reproducible randomness, not
+> baked-in shuffle outcomes. Persistence itself (how history is stored, durable command logs,
+> undo/reconnection caches) is not this engine's concern; it is the responsibility of whatever
+> wraps `Engine` for a real deployment.
 
 ---
 
-## 7. Persistence — the command log
-
-`reduce` is pure and always emits events; **how** history is stored sits behind the facade and is
-a reversible decision. The chosen model is a **hybrid**:
-
-- **Durable source of truth: the command log.** An append-only sequence of the player commands
-  plus resolved RNG outcomes. It is tiny (bytes per command) and, crucially, **re-foldable**:
-  replaying the log through the reducer regenerates state. During heavy rules development — with
-  ~200 subtle rules being fixed continuously — a stored *snapshot* of a buggy state is
-  permanently wrong and cannot be recomputed, whereas the command log can be re-folded through
-  the *fixed* reducer to yield correct state. Recomputability is the deciding factor.
-- **In-memory cache: a stack of recent states.** Exactly the "sequential stack of game states"
-  idea — kept for O(1) undo, inspection, and reconnection, and rebuilt by folding the log on
-  load. Demoted from source-of-truth to cache, which removes its two weaknesses (can't recompute
-  after a fix; memory blow-up at combat micro-steps) while keeping its ergonomics.
-
-Because everything is behind `Engine`, the first implementation can be **snapshot-stack only**
-(simplest) and grow a command log later without touching a single reducer or rule. The one thing
-that must be true from day one is that `reduce` emits events and threads RNG through state — both
-already required for other reasons.
-
-```
-        commands ──▶ reduce ──▶ {state, events}
-                        │
-            ┌───────────┴────────────┐
-            ▼                        ▼
-   append to command log     push onto in-memory
-   (durable, re-foldable)     state stack (cache)
-            │
-            ▼
-   fold on load ──▶ rebuild state stack
-```
-
-`ReduceResult` carries no `requests` field (§3), so the diagram above is the whole of what
-persistence ever needs to see: `{state, events}`.
-
-### O(1) undo — checkpoint on push, revert as a forward event
-
-M11's "O(1) undo" (the in-memory cache above) has a concrete design, settled this session:
-
-- **A checkpoint is taken when a revertible frame is pushed**, not on every command. Most
-  mid-resolution states (partway through a battle's nine steps, partway through a Build order's
-  three sub-steps) are *not* independently revertible — a player can't take back only the combat
-  card they placed without also unwinding the reveal it triggered. What's revertible is coarser:
-  "undo my last order placement," "undo my last Build sub-step before I committed to the next
-  one." The frame types that represent those undoable units are exactly the ones that snapshot a
-  checkpoint on push; frames that represent one atomic, already-committed step (a `BattleFrame`
-  mid-reveal) do not.
-- **Reverting is an explicit, forward-only event, never a log rewrite.** Undo does not delete
-  entries from the append-only command log — this document's durability guarantee ("the log is
-  the truth") would break if it could be edited after the fact. Instead, reverting emits a new
-  event (e.g. `OrderPlacementUndone`) whose `apply` handler installs the pre-checkpoint snapshot
-  as the next state. The log grows by one entry; it never shrinks or mutates. Replaying the full
-  log from scratch reproduces the undo exactly as it happened — the same replayability guarantee
-  every other event enjoys.
-- This slots into the existing hybrid cleanly: the in-memory state-stack cache already holds
-  exactly the sequence of states a checkpoint needs to reference; "take a checkpoint" is just
-  "remember which cache entry to jump back to," and "revert" is "install that cache entry as
-  current state, then log the event that says so."
-
----
-
-## 8. The effect / hook system
+## 7. The effect / hook system
 
 Hard structural rules (adjacency, unit limits, control, the battle *sequence*) stay as pure
 functions. But the *variable* behavior of cards, keywords, and modules must not live inside a
@@ -937,7 +876,7 @@ merges as data + flags rather than a rewrite.
 
 ---
 
-## 9. Rule-ID traceability
+## 8. Rule-ID traceability
 
 `docs/rules.md` is meticulously ID-tagged, and every rule is one atomic, enforceable
 statement. The engine treats that as a **live completeness checklist**:
@@ -955,7 +894,7 @@ rather than a judgement call.
 
 ---
 
-## 10. Module / package layout (initial)
+## 9. Module / package layout (initial)
 
 ```
 src/main/java/
@@ -966,7 +905,7 @@ src/main/java/
     catalog/       static, non-serialized per-faction/unit/card/planet/technology definitions
                    (CardDef, UnitDef, PlanetDef, ...), aggregated in one `Catalog` root record,
                    referenced by id from state — §4 principle 1; CatalogExporter lives here too
-                   — §11
+                   — §10
     command/       sealed Command hierarchy + typed Rejection
     event/         sealed Event hierarchy (the deltas)
     reduce/
@@ -981,12 +920,11 @@ src/main/java/
     view/          the per-player view projector (redaction) — §6
     rng/           seeded PRNG
     Engine.java    the facade (reduce / viewFor / legalCommands)
-  persistence/     command log + in-memory state-stack cache (behind the facade) — §7
 ```
 
 Dependency direction: `reduce` depends on `rules`, `query`, `effect`, and `catalog`; `rules` and
 `query` depend only on `state` and `catalog`; `effect` handlers depend on `state` + `catalog` +
-`query` + `rules`. Nothing depends on `persistence` or `view` except the facade. `catalog`
+`query` + `rules`. Nothing depends on `view` except the facade. `catalog`
 depends on nothing (not even `state`) but is depended on by everything that needs a printed fact
 — including `state`/`command`/`event` themselves, one-directionally, wherever an entity needs a
 bare catalog-defined *vocabulary* value rather than a lookup: `Player.faction: Faction` and
@@ -1001,9 +939,9 @@ obstruction cascade folds locally through `Applier.apply` to check who becomes c
 
 ---
 
-## 11. Catalog export — the client-facing data contract
+## 10. Catalog export — the client-facing data contract
 
-The catalog (§4 principle 1, §10) is authored as Java records because the engine needs it
+The catalog (§4 principle 1, §9) is authored as Java records because the engine needs it
 strongly typed — exhaustive `switch` over `TechnologyOutcome`, compile-time-checked field access
 from `rules`/`effect` handlers. A client, though, only ever sees opaque catalog ids through
 `viewFor` and redacted events (§6) — `CardId(47)` — and has no JVM to resolve that id back into
@@ -1031,7 +969,7 @@ there is deliberately no second, parallel copy of catalog data that could drift 
 what `Decider`/`rules`/`view` actually resolve ids against.
 
 One consequence worth stating explicitly: **the export is ruleset-independent.** Brood War adds
-new printed cards/units/planets; it never removes base-game ones. `Ruleset` (§4/§8) only ever
+new printed cards/units/planets; it never removes base-game ones. `Ruleset` (§4/§7) only ever
 selects which *rule text* governs a game — it has no bearing on which catalog entries exist. So
 `Catalog` always holds the full physical component library (base game + Brood War), and a client
 fetches it once, independent of which `Ruleset` any particular match is playing under.
@@ -1039,7 +977,7 @@ fetches it once, independent of which `Ruleset` any particular match is playing 
 ### Mechanism — generic, reflection-based, not per-type
 
 `CatalogExporter` (`src/main/java/engine/catalog/CatalogExporter.java`, main sources — the same
-treatment as `RuleCoverageReport` in `engine.rules`, §9) walks a `Catalog` via
+treatment as `RuleCoverageReport` in `engine.rules`, §8) walks a `Catalog` via
 `Class#getRecordComponents()` and produces JSON:
 
 - a **record** becomes a JSON object, one key per component, in declaration order;
@@ -1079,11 +1017,11 @@ names), each entry an object carrying its unwrapped `"id"` plus its printed fiel
 `CATALOG_SCHEMA_VERSION` is a manually bumped constant. A golden-file test checks the exporter's
 output shape against a checked-in sample and fails the build the moment the *shape* changes —
 forcing a conscious "does this need a version bump" decision at review time, the same role
-`RuleIdRegistryTest` plays for `RuleId`/`docs/rules.md` parity (§9).
+`RuleIdRegistryTest` plays for `RuleId`/`docs/rules.md` parity (§8).
 
 ### Build wiring
 
-A `catalogExport` Gradle `JavaExec` task (same pattern as `ruleCoverage`, §9) writes
+A `catalogExport` Gradle `JavaExec` task (same pattern as `ruleCoverage`, §8) writes
 `build/generated/catalog/catalog.json` from the engine's own `Catalog` instance, and is wired
 into `verify` alongside it.
 

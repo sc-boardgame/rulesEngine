@@ -7,8 +7,8 @@ docs it points to.
 
 A standalone, deterministic **rules engine** for a digital implementation of *StarCraft: The
 Board Game* (Fantasy Flight, 2007) plus its *Brood War* expansion. Scope right now is the
-**engine only** — a self-contained, pure core with no networking, no persistence backend, and
-no UI. It is designed to later be wrapped by a multiplayer server, so every decision is made
+**engine only** — a self-contained, pure core with no networking and no UI. It is designed to
+later be wrapped by a multiplayer server, so every decision is made
 as if this were the authoritative core of such a server, but none of that infrastructure
 exists yet.
 
@@ -22,8 +22,8 @@ The design is already worked out in depth. Do not re-derive it — read the sour
   Brood War (`-BW-`) rules interleave into the same file with explicit supersede/replace
   semantics (a struck-through `-BG-` ID points to its `-BW-` replacement; both texts are kept).
 - **`docs/architecture.md`** — *what* the engine is: the state model, the `Engine` facade, the flow
-  machine, the view projector, the effect/hook system, persistence. Rule IDs are cited
-  throughout and should be cited from code and tests the same way.
+  machine, the view projector, the effect/hook system. Rule IDs are cited throughout and should
+  be cited from code and tests the same way.
 - **`docs/implementation-plan.md`** — *what to build first, in what order, and why*: milestones
   M0–M13, walking-skeleton-first. **This is the roadmap — consult it to know what milestone
   we're in and what's in/out of scope for the current work.**
@@ -55,7 +55,7 @@ complete). M10.1–M10.4 done.**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
-  `CatalogExporter`, and the `GameStateBuilder` test fixture. See `docs/architecture.md §4`/`§11`.
+  `CatalogExporter`, and the `GameStateBuilder` test fixture. See `docs/architecture.md §4`/`§10`.
 - **M2** — `Engine` facade, the `Decider.decide`/`Applier.apply` split, and the flow stack proven
   end-to-end on a trivial `Pass` order. See `docs/architecture.md §3.1`/`§5`.
 - **M3** — Planning Phase (`PLAN-BG-*`) and the view projector's first real redaction. Also added
@@ -581,7 +581,7 @@ These are the standing rules from `docs/implementation-plan.md §2`:
 - **Serialization is proven continuously.** Every new state shape gets a round-trip
   (serialize → deserialize → equals) test in the same milestone that introduces it.
 - **BG/BW as config from day one.** Even while only the base game is implemented, handlers gate
-  on `Ruleset` (see `docs/architecture.md §8`) rather than hard-coding base-game assumptions, so the
+  on `Ruleset` (see `docs/architecture.md §7`) rather than hard-coding base-game assumptions, so the
   Brood War milestone (M12) is a data/flag merge, not a rewrite.
 - **`legalCommands` is a testing instrument, not an afterthought.** Implement it alongside each
   phase; it powers the property tests above and makes bots/UI free later.
@@ -611,7 +611,7 @@ These are the standing rules from `docs/implementation-plan.md §2`:
 
 ## Package layout
 
-Java sources live under `src/main/java/` (per `docs/architecture.md §10`):
+Java sources live under `src/main/java/` (per `docs/architecture.md §9`):
 
 ```
 src/main/java/
@@ -621,7 +621,7 @@ src/main/java/
     catalog/       static, non-serialized per-faction/unit/card/planet/technology definitions
                    (CardDef, UnitDef, PlanetDef, ...) aggregated in one Catalog root record,
                    referenced by id from state; CatalogExporter (Catalog -> JSON for clients)
-                   lives here too — docs/architecture.md §11
+                   lives here too — docs/architecture.md §10
     command/       sealed Command hierarchy + typed Rejection
     event/         sealed Event hierarchy (the deltas)
     reduce/
@@ -636,12 +636,11 @@ src/main/java/
     view/          the per-player view projector (redaction)
     rng/           seeded PRNG
     Engine.java    the facade (reduce / viewFor / legalCommands)
-  persistence/     command log + in-memory state-stack cache (behind the facade)
 ```
 
 Dependency direction: `reduce` depends on `rules`, `query`, `effect`, `catalog`; `rules` and
 `query` depend only on `state` and `catalog`; `effect` handlers depend on `state` + `catalog` +
-`query` + `rules`. Nothing depends on `persistence` or `view` except the facade. Entities never
+`query` + `rules`. Nothing depends on `view` except the facade. Entities never
 depend on anything; `catalog` depends on nothing.
 
 ## Build & test commands
@@ -718,7 +717,7 @@ subagents.
    in scope, and the exit criterion before writing code. Don't re-derive the design — cite it.
 2. **Implement.** Write the code, citing rule IDs (`RuleId.<CONST>`) per the traceability
    convention, keeping purity discipline and the package dependency direction (`docs/architecture.md
-   §10`) intact as you go.
+   §9`) intact as you go.
 3. **Test.** Write the full layered test suite per rule ID (`Decider.decide` unit tests,
    `legalCommands` property tests, golden replay tests, `Applier.apply` fold tests) plus a
    serialization round-trip test for any new state shape, per the standing conventions above.
@@ -782,7 +781,7 @@ finite: do not pour bulk implementation into your own context.
 5. **Integrator (you)**
    Once a batch of Coding Workers reports back, merge their changes into one coherent tree:
    check for edits that collided or drifted from their brief, confirm the package dependency
-   direction (`reduce → rules/query/effect`, etc., per `docs/architecture.md §10`) still holds, and
+   direction (`reduce → rules/query/effect`, etc., per `docs/architecture.md §9`) still holds, and
    reconcile any two workers' output that touches a shared boundary (e.g. both extending the
    same sealed interface). This is where you catch integration bugs no single worker could see.
 

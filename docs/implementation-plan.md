@@ -34,8 +34,8 @@ rework. Bet 3 only matters once cards exist. So the plan is:
   the walking skeleton.
 - **Defer bet 3.** Do *not* build the hook system speculatively. Introduce it exactly when the
   first cards/keywords arrive (combat), so its shape is driven by real handlers, not guesses.
-- **Defer combat, Setup interactivity, Brood War, variants, and the persistence upgrade** until
-  the spine is proven — each is additive behind the `Engine` facade.
+- **Defer combat, Setup interactivity, Brood War, and variants** until the spine is proven — each
+  is additive behind the `Engine` facade.
 
 Two more decisions fall out of this principle and are worth stating up front because they save
 weeks:
@@ -69,8 +69,8 @@ These are not milestones; they are standing rules for *how* every milestone is b
   - *Property tests via `legalCommands`* — the accept/offer round-trip invariant above; also
     "state stays serializable-and-reloadable after every command."
   - *Golden replay tests* — a recorded command log folds to a known final state; re-folding the
-    same log through a later (bug-fixed) reducer is the regression net and validates the
-    command-log persistence model.
+    same log through a later (bug-fixed) reducer is the regression net and validates that
+    `reduce` stays re-foldable to a corrected state.
   - *Apply-fold tests* — given a state and an event (or event sequence), `Applier.apply` produces
     exactly the expected next state, independent of whether `Decider.decide` would ever legally
     produce those events (`docs/architecture.md` §3.1). This keeps the mechanical `Frame`-stack and
@@ -80,7 +80,7 @@ These are not milestones; they are standing rules for *how* every milestone is b
   gets a round-trip (serialize → deserialize → equals) test, because "serializable snapshot" is
   a non-negotiable property, and drift is cheap to catch early and expensive to catch late.
 - **BG/BW as config from day one.** Even while only base game is implemented, handlers gate on
-  `Ruleset` (see `docs/architecture.md` §8) rather than hard-coding base-game assumptions, so the
+  `Ruleset` (see `docs/architecture.md` §7) rather than hard-coding base-game assumptions, so the
   Brood War milestone (M12) is a data/flag merge, not a rewrite.
 
 ---
@@ -97,8 +97,8 @@ mechanism in place.
 - Build tooling (Gradle or Maven), **Java 21+** (records, sealed interfaces, pattern-matching
   `switch` are core to the design — see `docs/architecture.md` §2), JUnit 5, a persistent-collections
   library (Vavr or PCollections).
-- Package skeleton per `docs/architecture.md` §10 (`state`, `catalog`, `command`, `event`, `reduce`,
-  `rules`, `query`, `effect`, `view`, `rng`, `Engine`, `persistence`).
+- Package skeleton per `docs/architecture.md` §9 (`state`, `catalog`, `command`, `event`, `reduce`,
+  `rules`, `query`, `effect`, `view`, `rng`, `Engine`).
 - The `RuleId` registry + coverage-report tooling (cross-cut §2).
 - CI running tests + the coverage report.
 
@@ -114,13 +114,13 @@ logic** — plus a minimal catalog and a fixture builder that constructs legal s
   wrapper, no `Visibility` type — redaction is a view-layer concern from day one (§6), and
   `GameState` is flat at the top level with `Flow`/`Rng`/`Ruleset` as its only nested/sibling
   records. `CORE-BG-*` definitions live here as data shapes.
-- A minimal **`catalog` package** (`docs/architecture.md` §10): stub `CardDef`, `UnitDef`, `PlanetDef`
+- A minimal **`catalog` package** (`docs/architecture.md` §9): stub `CardDef`, `UnitDef`, `PlanetDef`
   — just enough printed-fact data (owner-neutral stats, `techName`, `TechnologyOutcome`) for the
   fixture builder below to hand out pre-existing, catalog-bound ids rather than invent new ones.
   This is the id convention from day one (`docs/architecture.md` §4 principle 2): no monotonic counter
   ever mints an id at runtime, in M1 or later. The stub defs are aggregated in one `Catalog` root
-  record (§11), not looked up statically/globally.
-- **`CatalogExporter`** (`docs/architecture.md` §11): the generic, reflection-based `Catalog` → JSON
+  record (§10), not looked up statically/globally.
+- **`CatalogExporter`** (`docs/architecture.md` §10): the generic, reflection-based `Catalog` → JSON
   exporter, wired to a `catalogExport` Gradle task and into `verify`, plus its golden-file
   drift-check test. Built now, generically, against the M1 stub so it costs nothing extra when
   M6/M9/M10/M12 add real catalog content later — this is the milestone where `catalog` is first
@@ -456,7 +456,7 @@ through named hook points. Bet 3 is retired here, shaped by ~60 real ability ins
 `docs/plans/m9-combat-cards-keywords-plan.md`.
 - `engine.effect`: the hook registry, plus a sealed `Ability` hierarchy in `catalog` — typed data,
   hand-authored per card, **no code escape hatch** (a Java handler could never be exported by
-  `CatalogExporter`, §11). Hook points are derived from the real card data, not guessed.
+  `CatalogExporter`, §10). Hook points are derived from the real card data, not guessed.
 - `BTL-BG-160` becomes an **ordered modifier pipeline**, not a sum: capability → support → additive
   → override. `Stasis Field` sets both finals to 0 and `Ensnare` zeroes opposing support, so a flat
   sum cannot express the real cards.
@@ -482,11 +482,10 @@ contains no keyword-specific `if`s.
 - `BLG-BG-*` buildings + the building→unit reference table.
 
 **Exit:** all base-game order types and module/tech/building effects are implemented and
-rule-ID-covered; **the base game is feature-complete** *except* Event-card effects (M10.5).
+rule-ID-covered; **the base game is feature-complete** *except* Event-card effects (M11).
 
-### M10.5 — Event-card effects
-**Goal:** the 39 Event-card designs' actual content. Added after the original plan was written —
-hence the fractional number, which keeps every downstream milestone's numbering stable.
+### M11 — Event-card effects
+**Goal:** the 39 Event-card designs' actual content.
 
 This milestone closes a genuine hole rather than extending the plan: `REGR-BG-140`'s *flow* has
 worked since M5.5, but every card's effect has been an inert no-op, and `RegroupingDecider`'s own
@@ -510,17 +509,8 @@ purchase, `Technological Advance`/`Technological Breakthrough` need `RCH-BG-050`
 **Exit:** every Event card with printed text has typed abilities and resolves correctly; **the base
 game is genuinely feature-complete.**
 
-### M11 — Persistence upgrade (command log → durable source of truth)
-**Goal:** graduate persistence from the M2 in-memory snapshot/log to the full hybrid
-(`docs/architecture.md` §7). Slottable earlier if a real client appears, but nothing depends on it.
-- Append-only command log (commands + resolved RNG) as the durable, re-foldable source of truth;
-  fold-on-load rebuilds the in-memory snapshot-stack cache; O(1) undo/inspection/reconnection.
-
-**Exit:** a game persists as a command log, reloads by folding through the reducer to an
-identical state, and survives a reducer bug-fix by re-folding to a corrected state.
-
 ### M12 — Brood War layer
-**Goal:** merge all `-BW-` rules as data + ruleset flags, not a fork (`docs/architecture.md` §8) —
+**Goal:** merge all `-BW-` rules as data + ruleset flags, not a fork (`docs/architecture.md` §7) —
 validating that the day-one BG/BW gating actually pays off.
 - New subsystems: `DEF-BW-*` (Defend order + guard tokens, incl. the Planning-phase immediate
   resolution `PLAN-BW-055`), `INST-BW-*` installations, `LEAD-BW-*` Leadership cards (+ the new
@@ -573,14 +563,14 @@ behavior on every superseded rule.
   is simultaneous only in its *reading* step, which carries no decision; its execution is
   sequential clockwise, and M5.5 already implemented it that way. `LEAD-BW-020` is the sole genuine
   consumer, so the primitive is built with the Brood War layer, when its only real need appears.
-- **Persistence upgrade (M11) and Brood War (M12) are intentionally late** because the facade and
-  the day-one ruleset gating make them additive, not structural.
+- **Brood War (M12) is intentionally late** because the facade and the day-one ruleset gating
+  make it additive, not structural.
 - **Every milestone ends feature-complete and tested for its scope,** with rule-ID coverage as
   the objective progress metric.
 
 ## 5. Immediate next step
 
 Start **M0**: stand up the Java 21 project (Gradle, JUnit 5, persistent collections), lay down
-the `docs/architecture.md` §10 package skeleton, and implement the `RuleId` registry + coverage report
+the `docs/architecture.md` §9 package skeleton, and implement the `RuleId` registry + coverage report
 against `docs/rules.md`. The first green build is an empty `Engine` plus the coverage report
 listing every rule ID as unimplemented — the scoreboard the rest of the plan fills in.

@@ -55,7 +55,7 @@ Technology ability is fully testable here from a fixture that seeds one into a C
 
 ---
 
-## The Event-card gap (a finding, and the new M10.5 milestone)
+## The Event-card gap (a finding, and the new M11 milestone)
 
 `RegroupingDecider.java:355` states that Event-card effects "are content-free no-ops until the hook
 system, **M8+**". Reading every milestone M0–M13, **no milestone actually claims them.** All 39
@@ -68,7 +68,7 @@ grants a conquest point; `Stellar Maelstrom` destroys transports on a route. M5.
 This is a milestone-sized hole, agreed to become **its own milestone** rather than being folded
 into M9 or M10.
 
-**Placement, settled: it becomes `M10.5`, after M10.** The natural reading of "after M9" would slot
+**Placement, settled: it becomes `M11`, after M10.** The natural reading of "after M9" would slot
 it immediately after this milestone, but a dependency audit places it after M10
 (Research/technologies/modules/special orders) instead:
 
@@ -82,12 +82,19 @@ it immediately after this milestone, but a dependency audit places it after M10
 Placing it after M10 means every Event card lands with its dependencies already present and none
 need stubbing.
 
-It is numbered **`M10.5`** rather than inserted as a new M11, so nothing downstream renumbers:
-persistence stays M11, Brood War M12, variants M13. A sequential insert would have rewritten 52
+At the time this milestone was scoped, it was numbered **`M10.5`** rather than inserted as a new
+`M11`, so nothing downstream would renumber: a since-removed "Persistence upgrade" milestone held
+`M11`, with Brood War at `M12` and variants at `M13`. A sequential insert would have rewritten 52
 references across 8 Java files and 4 *finished* plan docs (m4–m7), where changing "M12" to "M13"
 would edit a historical record rather than a forward plan. The project already uses fractional
-numbering throughout (M4.1…M6.10), and the `.5` is self-documenting: it marks a milestone added
+numbering throughout (M4.1…M6.10), and the `.5` was self-documenting: it marked a milestone added
 after the original plan was written.
+
+That constraint no longer applies: persistence — how history is stored, durable command logs,
+undo/reconnection caches — was found to never be this engine's responsibility (it belongs to
+whatever server wraps `Engine`), so the "Persistence upgrade" milestone was removed outright
+rather than renumbered. With `M11` free, this milestone was renumbered from `M10.5` to `M11`;
+Brood War and variants keep their existing `M12`/`M13` numbers unchanged.
 
 ---
 
@@ -244,7 +251,7 @@ M9.7 fills a slot rather than reshaping the frame.
 hierarchy in `engine.catalog`, authored per card alongside the existing `cardText`. Every genuine
 one-off gets its own record variant — `Nuke`, `Scourge`, `Stasis Field`, `Spawn Broodling` included
 — rather than routing to a `CustomAbility(cardId)` handler. The deciding argument is
-`docs/architecture.md` §11: the catalog is exported to clients by `CatalogExporter`, and a Java
+`docs/architecture.md` §10: the catalog is exported to clients by `CatalogExporter`, and a Java
 handler object can never be exported, whereas typed data can. It also keeps the hierarchy
 exhaustively `switch`-able (so a new variant fails the build until every dispatcher handles it) and
 serializable. Cost: perhaps 6–10 extra records for cards appearing once or twice each. Accepted.
@@ -255,7 +262,7 @@ they are fully testable from a seeded fixture without any purchase flow.
 
 **3. The effect/hook registry is not scoped to battles.** `Recall` (`afterMobilizeMove`) and the
 Event cards prove the hook points span phases. The registry lives in `engine.effect` and is
-dispatched from wherever the relevant fact is decided, per `docs/architecture.md` §10's dependency
+dispatched from wherever the relevant fact is decided, per `docs/architecture.md` §9's dependency
 direction (`reduce → effect`, `effect → state/catalog/query/rules`).
 
 **4. M9 is sequenced hook-system → skirmish-local keywords → Assist → Splash.** Build and prove the
@@ -297,7 +304,7 @@ keywords, so a mistake is cheap to correct.
 `Gain(int attackBonus, int healthBonus)` (`KEY-BG-110`'s unconditional case; the conditional "vs."
 form, `KEY-BG-070`, is left for M9.2 to design as its own variant) — the minimum Java requires a
 sealed type to have, and the first thing M9.2 needs. It carries no dependency on `engine.effect`
-(catalog depends on nothing, per `docs/architecture.md §10`); no `CardDef` yet carries a non-empty
+(catalog depends on nothing, per `docs/architecture.md §9`); no `CardDef` yet carries a non-empty
 ability list — that per-card wiring is M9.2's.
 
 `engine.effect` gained three files. `HookPoint` is a 12-value enum naming every hook point from
@@ -789,7 +796,7 @@ M9.3/M9.4 already established for keywords tested independent of one specific re
 
 `engine.query.BattleQuery` gained the read side: `hasAssist` (a unit's type against its
 controller's own `playAreaAbilitiesFor` — moved here from a private `BattleDecider` copy of the
-same name, since a formation-time read belongs in `query` per `docs/architecture.md §10`'s
+same name, since a formation-time read belongs in `query` per `docs/architecture.md §9`'s
 dependency direction, not `reduce`), a private `frontLineEligibleCount` (`KEY-BG-080`'s exclusion,
 or `KEY-BG-100`'s one-unit exception when a side's non-Assist count is zero), and `unpairedUnits`/
 `arrangementComplete` rewritten against both. `KEY-BG-100`'s own "that battle then has only one
@@ -861,7 +868,7 @@ collection at M8.2 after all — M9.7 adds one for real, `PVector<TriggeredSplas
 top-level `engine.state.TriggeredSplash` sealed type (`CardTriggered`/`ExtraCasualty`) rather than a
 raw `CardId` list, precisely so `TriggeredSplash.CardTriggered` can round-trip to `Ability.Splash`'s
 own catalog data without `engine.state` ever holding a catalog *value* type (only ids, per
-`docs/architecture.md §10`). One field serves both the battle-wide accumulator role (Steps 4–7,
+`docs/architecture.md §9`). One field serves both the battle-wide accumulator role (Steps 4–7,
 grows) and the Step-8 resolution queue role (shrinks) — the two phases never overlap.
 
 `KEY-BG-150`'s own trigger condition ("a side... destroys an opposing unit") turned out to need a

@@ -8,8 +8,8 @@ needs to know.
 
 ## The most important fact: there is no server yet
 
-**This repository is the rules engine only.** There is no networking layer, no persistence
-backend, no HTTP/WebSocket API, and no UI — none of that infrastructure has been built. The
+**This repository is the rules engine only.** There is no networking layer, no HTTP/WebSocket
+API, and no UI — none of that infrastructure has been built. The
 engine is designed *as if* it will later be wrapped by a multiplayer server (every architectural
 decision assumes that future), but the wrapping itself doesn't exist. Concretely:
 
@@ -17,7 +17,7 @@ decision assumes that future), but the wrapping itself doesn't exist. Concretely
   client↔server traffic.
 - Nothing here tells you how a UI process would actually talk to a running engine instance —
   in-process embedding, a future HTTP/WebSocket server, RPC — that's undecided on purpose
-  (`docs/architecture.md §11`, "Explicitly out of scope") because it has no good answer until a
+  (`docs/architecture.md §10`, "Explicitly out of scope") because it has no good answer until a
   client project exists to force the decision.
 - Treat everything below as **architectural/conceptual grounding** — the shapes and contracts a
   future integration will be built around — not as an integration guide with real endpoints to
@@ -140,8 +140,8 @@ phase is reachable.
 
 - `README.md` — the short pitch and the `Engine` interface itself.
 - `docs/architecture.md` — the full design: state model (§4), the flow/frame stack that models
-  multi-step resolutions (§5), hidden information & the view projector (§6), persistence (§7),
-  the catalog export contract (§11, most relevant to a client author).
+  multi-step resolutions (§5), hidden information & the view projector (§6), the effect/hook
+  system (§7), the catalog export contract (§10, most relevant to a client author).
 - `docs/rules.md` — every individual game rule, ID-tagged; useful when you need to know exactly
   what a given rule ID (seen in a `Rejection`) means.
 - `docs/implementation-plan.md` — the milestone roadmap; tells you what's actually built right
