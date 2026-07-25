@@ -616,7 +616,7 @@ class BattleDeciderTest {
         // Step 2 (M9.5) no longer auto-skips into Step 3's draw — drawCombatCardsForBattle is the
         // shared helper both battleInitEvents' pre-M9.5 auto-skip and Step 2's own interactive
         // close now call, exercised directly here per this test's own RCH-BG-080 focus.
-        List<Event> events = BattleDecider.drawCombatCardsForBattle(state, state.rng(), ATTACKER, DEFENDER);
+        List<Event> events = BattleDecider.drawCombatCardsForBattle(state, state.rng(), ATTACKER, DEFENDER, false);
 
         Event.CombatCardsDrawn attackerDraw = assertInstanceOf(Event.CombatCardsDrawn.class, events.get(0));
         Event.CombatCardsDrawn defenderDraw = assertInstanceOf(Event.CombatCardsDrawn.class, events.get(1));
@@ -628,6 +628,25 @@ class BattleDeciderTest {
         assertEquals(1, defenderDraw.combatCardDrawPile().size());
         assertEquals(state.rng(), attackerDraw.rng(), "no reshuffle needed, so rng is unchanged");
         assertEquals(state.rng(), defenderDraw.rng(), "no reshuffle needed, so rng is unchanged");
+    }
+
+    /**
+     * {@code RuleId.SPO_BG_070}: a special Mobilize order's own battle draws the attacker five
+     * Combat cards instead of three — the defender's own draw is unaffected.
+     */
+    @Test
+    void stepThreeDrawsFiveForTheAttackerOfASpecialMobilizeOrder() {
+        List<CardId> attackerPile = List.of(
+                new CardId(1), new CardId(2), new CardId(3), new CardId(4), new CardId(5), new CardId(6));
+        List<CardId> defenderPile = List.of(new CardId(11), new CardId(12));
+        GameState state = engagedState(Faction.RAYNOR, attackerPile, defenderPile, List.of()).build();
+
+        List<Event> events = BattleDecider.drawCombatCardsForBattle(state, state.rng(), ATTACKER, DEFENDER, true);
+
+        Event.CombatCardsDrawn attackerDraw = assertInstanceOf(Event.CombatCardsDrawn.class, events.get(0));
+        Event.CombatCardsDrawn defenderDraw = assertInstanceOf(Event.CombatCardsDrawn.class, events.get(1));
+        assertEquals(5, attackerDraw.hand().size());
+        assertEquals(1, defenderDraw.hand().size(), "the defender's own draw is unaffected by the attacker's special order");
     }
 
     /**
@@ -647,7 +666,7 @@ class BattleDeciderTest {
         List<CardId> defenderDiscard = List.of(discard1, discard2, discard3);
         GameState state = engagedState(Faction.TASSADAR, attackerPile, defenderPile, defenderDiscard).build();
 
-        List<Event> events = BattleDecider.drawCombatCardsForBattle(state, state.rng(), ATTACKER, DEFENDER);
+        List<Event> events = BattleDecider.drawCombatCardsForBattle(state, state.rng(), ATTACKER, DEFENDER, false);
 
         Event.CombatCardsDrawn defenderDraw = assertInstanceOf(Event.CombatCardsDrawn.class, events.get(1));
         assertEquals(DEFENDER, defenderDraw.player());
@@ -2009,6 +2028,52 @@ class BattleDeciderTest {
                         new Event.OrderReturned(ORDER, PLANET),
                         new Event.ExecutionTurnAdvanced(DEFENDER)),
                 decided.events());
+    }
+
+    /**
+     * {@code RuleId.SPO_BG_040}/{@code RuleId.SPO_BG_080}: the same pairing {@link
+     * #resolveSkirmishDestroysOnlyTheAttackersFrontLineAndClosesOutADefenderSurvivalWin} uses
+     * (ZERG_STANDARD_1's printed 4 attack, one short of TERRAN_STANDARD_3's 5 health) — but here
+     * the attacker's own triggering Mobilize order is special, so its +1 final-attack bonus
+     * applies to the attacker's own side only: his final attack becomes 5, now sufficient to
+     * destroy the Marine too, while the defender's own final attack (5) stays exactly as printed.
+     */
+    @Test
+    void resolveSkirmishAppliesTheSpecialMobilizeOrdersPlusOneAttackToTheAttackerOnly() {
+        OrderId specialOrder = new OrderId(ATTACKER, OrderType.MOBILIZE, true, 0);
+        Skirmish skirmish = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_3), Optional.empty(), false));
+        OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(player(ATTACKER, Faction.OVERMIND, List.of(ZERG_STANDARD_2), List.of()))
+                .player(player(DEFENDER, Faction.RAYNOR, List.of(), List.of()))
+                .planet(PLANET, 2)
+                .stack(
+                        new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, specialOrder, PLANET, 0, ATTACKER, DEFENDER)
+                                .withSkirmishes(TreePVector.singleton(skirmish)),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(specialOrder)))
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .base(new BaseId(ATTACKER, 0), PLANET, 1)
+                .base(new BaseId(DEFENDER, 0), PLANET, 1)
+                .order(defenderOrder, PLANET)
+                .order(specialOrder, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ResolveSkirmish(ATTACKER, specialOrder, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.SkirmishCardsRevealed.SideResult attackerRevealed =
+                new Event.SkirmishCardsRevealed.SideResult(ZERG_STANDARD_1, Optional.empty(), false, true, 5, 5);
+        Event.SkirmishCardsRevealed.SideResult defenderRevealed =
+                new Event.SkirmishCardsRevealed.SideResult(TERRAN_STANDARD_3, Optional.empty(), false, true, 5, 5);
+        assertEquals(
+                new Event.SkirmishCardsRevealed(specialOrder, 0, attackerRevealed, defenderRevealed),
+                decided.events().get(0));
     }
 
     /**

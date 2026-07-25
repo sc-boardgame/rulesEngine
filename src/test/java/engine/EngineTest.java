@@ -79,7 +79,7 @@ class EngineTest {
         GameState state = GameStateFixtures.twoPlayerMidGame(); // pending head: RAYNOR
 
         ReduceResult result = engine.reduce(state,
-                new Command.PlaceOrder(GameStateFixtures.RAYNOR, OrderType.RESEARCH, GameStateFixtures.TARSONIS));
+                new Command.PlaceOrder(GameStateFixtures.RAYNOR, OrderType.RESEARCH, GameStateFixtures.TARSONIS, false));
 
         ReduceResult.Reduced reduced = assertInstanceOf(ReduceResult.Reduced.class, result);
         assertEquals(
@@ -96,7 +96,7 @@ class EngineTest {
         GameState state = GameStateFixtures.twoPlayerMidGame(); // pending head: RAYNOR
 
         ReduceResult result = engine.reduce(state,
-                new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.PRIDEWATER));
+                new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.PRIDEWATER, false));
 
         ReduceResult.Refused refused = assertInstanceOf(ReduceResult.Refused.class, result);
         assertEquals(
@@ -124,10 +124,12 @@ class EngineTest {
 
                 for (OrderType type : OrderType.values()) {
                     for (PlanetId planet : state.planets().keySet()) {
-                        Command candidate = new Command.PlaceOrder(player, type, planet);
-                        if (!offeredSet.contains(candidate)) {
-                            assertInstanceOf(ReduceResult.Refused.class, engine.reduce(state, candidate),
-                                    "a command legalCommands did not offer must not be accepted by reduce");
+                        for (boolean special : List.of(false, true)) {
+                            Command candidate = new Command.PlaceOrder(player, type, planet, special);
+                            if (!offeredSet.contains(candidate)) {
+                                assertInstanceOf(ReduceResult.Refused.class, engine.reduce(state, candidate),
+                                        "a command legalCommands did not offer must not be accepted by reduce");
+                            }
                         }
                     }
                 }
@@ -1218,9 +1220,15 @@ class EngineTest {
      */
     @Test
     void legalCommandsStopsOfferingAnOrderTypeOnceItsTokensAreExhausted() {
+        Player kerriganPlayer = new Player(
+                GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .player(kerriganPlayer)
                 .planet(GameStateFixtures.PRIDEWATER, 3)
                 .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
                 .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.PRIDEWATER)
@@ -1237,7 +1245,59 @@ class EngineTest {
                         command instanceof Command.PlaceOrder place && place.type() == OrderType.BUILD),
                 "Build must not be offered once both of Kerrigan's Build tokens are placed: " + offered);
         assertInstanceOf(ReduceResult.Refused.class, engine.reduce(state,
-                new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.PRIDEWATER)));
+                new Command.PlaceOrder(GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.PRIDEWATER, false)));
+    }
+
+    /**
+     * {@code RuleId.SPO_BG_020}/{@code SPO_BG_030} (M10.4): with no R&D modules built at all
+     * (round 1's own forced case), {@code legalCommands} never offers a special {@code
+     * Command.PlaceOrder} — proven through the real {@code Engine} facade, not just {@code
+     * Decider.decide} directly.
+     */
+    @Test
+    void legalCommandsNeverOffersASpecialOrderPlacementWithNoRAndDModulesBuilt() {
+        GameState state = GameStateFixtures.twoPlayerRoundStart();
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+
+        assertTrue(offered.stream().noneMatch(command -> command instanceof Command.PlaceOrder place && place.special()),
+                "no special order should ever be offered with zero R&D modules built: " + offered);
+    }
+
+    /**
+     * {@code RuleId.SPO_BG_020}: once Kerrigan has one built R&D module, {@code legalCommands}
+     * offers exactly the special orders his own {@code specialOrderTokenCounts} pool still has —
+     * proven through the real {@code Engine} facade.
+     */
+    @Test
+    void legalCommandsOffersASpecialOrderPlacementOnceAnRAndDModuleIsBuilt() {
+        Player kerriganPlayer = new Player(
+                GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(),
+                HashTreePMap.singleton(ModuleType.RESEARCH_AND_DEVELOPMENT, 1),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .player(kerriganPlayer)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .stack(new Frame.PlanningFrame(
+                        TreePVector.from(List.of(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR))))
+                .build();
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+
+        assertTrue(offered.stream().anyMatch(command ->
+                        command instanceof Command.PlaceOrder place && place.special()
+                                && place.type() == OrderType.BUILD),
+                "a special Build order should be offered once one R&D module is built: " + offered);
+        long specialOffers = offered.stream()
+                .filter(command -> command instanceof Command.PlaceOrder place && place.special())
+                .count();
+        assertEquals(2, specialOffers, "Build and Mobilize special orders are both legal here (one R&D module "
+                + "allows one); Research needs a friendly base Kerrigan doesn't have, special or not: " + offered);
     }
 
     /**
@@ -1343,7 +1403,7 @@ class EngineTest {
 
         ReduceResult.Reduced reduced = assertInstanceOf(ReduceResult.Reduced.class,
                 engine.reduce(state, new Command.PlaceOrder(
-                        GameStateFixtures.RAYNOR, OrderType.RESEARCH, GameStateFixtures.TARSONIS)));
+                        GameStateFixtures.RAYNOR, OrderType.RESEARCH, GameStateFixtures.TARSONIS, false)));
 
         GameState restored = roundTrip(reduced.state());
         assertEquals(reduced.state(), restored);
@@ -1402,7 +1462,7 @@ class EngineTest {
         ReduceResult.Reduced lastReduced = null;
         for (Placement placement : placements) {
             lastReduced = assertInstanceOf(ReduceResult.Reduced.class,
-                    engine.reduce(state, new Command.PlaceOrder(placement.player(), placement.type(), placement.planet())));
+                    engine.reduce(state, new Command.PlaceOrder(placement.player(), placement.type(), placement.planet(), false)));
             state = lastReduced.state();
         }
 
@@ -1542,8 +1602,8 @@ class EngineTest {
 
         // Planning: 8 placements in schedule order (Kerrigan, Raynor, ...), 2 Mobilize + 2 Build each.
         for (OrderType type : List.of(OrderType.MOBILIZE, OrderType.BUILD, OrderType.MOBILIZE, OrderType.BUILD)) {
-            state = reduced(engine.reduce(state, new Command.PlaceOrder(kerrigan, type, char_)));
-            state = reduced(engine.reduce(state, new Command.PlaceOrder(raynor, type, tarsonis)));
+            state = reduced(engine.reduce(state, new Command.PlaceOrder(kerrigan, type, char_, false)));
+            state = reduced(engine.reduce(state, new Command.PlaceOrder(raynor, type, tarsonis, false)));
         }
         assertInstanceOf(Frame.ExecutionFrame.class, state.flow().stack().get(0));
 
@@ -1696,7 +1756,7 @@ class EngineTest {
         ReduceResult.Reduced purchased = assertInstanceOf(ReduceResult.Reduced.class,
                 engine.reduce(state, new Command.PurchaseBuildingOrModule(kerrigan, order,
                         new Command.PurchaseBuildingOrModule.Upgrade.Module(module),
-                        Map.of(permanentMineral, 2))));
+                        Map.of(permanentMineral, 2), false)));
         state = purchased.state();
         assertEquals(1, state.players().get(kerrigan).moduleCounts().get(ModuleType.RESEARCH_AND_DEVELOPMENT));
 
@@ -1707,7 +1767,7 @@ class EngineTest {
 
         BaseId newBase = new BaseId(kerrigan, 0);
         ReduceResult.Reduced built = assertInstanceOf(ReduceResult.Reduced.class,
-                engine.reduce(state, new Command.BuildBase(kerrigan, order, 0, Map.of(areaMineral, 1))));
+                engine.reduce(state, new Command.BuildBase(kerrigan, order, 0, Map.of(areaMineral, 1), false)));
         state = built.state();
         assertEquals(new engine.state.Base(newBase, char_, 0), state.bases().get(newBase));
 
@@ -2129,8 +2189,8 @@ class EngineTest {
         // no base, RuleId.BLD_BG_050/060) but purchase/found nothing, the same still-inert stand-in
         // shape Research used to be.
         for (OrderType type : List.of(OrderType.MOBILIZE, OrderType.BUILD, OrderType.MOBILIZE, OrderType.BUILD)) {
-            state = reduced(engine.reduce(state, new Command.PlaceOrder(kerrigan, type, pridewater)));
-            state = reduced(engine.reduce(state, new Command.PlaceOrder(raynor, type, tarsonis)));
+            state = reduced(engine.reduce(state, new Command.PlaceOrder(kerrigan, type, pridewater, false)));
+            state = reduced(engine.reduce(state, new Command.PlaceOrder(raynor, type, tarsonis, false)));
         }
         assertInstanceOf(Frame.ExecutionFrame.class, state.flow().stack().get(0));
 
@@ -2338,8 +2398,8 @@ class EngineTest {
         // Planning: 8 placements, 2 Mobilize + 2 Build each (mirrors the M8.7 golden replay above;
         // Build, not Research — see that replay's own updated comment for why).
         for (OrderType type : List.of(OrderType.MOBILIZE, OrderType.BUILD, OrderType.MOBILIZE, OrderType.BUILD)) {
-            state = reduced(engine.reduce(state, new Command.PlaceOrder(kerrigan, type, pridewater)));
-            state = reduced(engine.reduce(state, new Command.PlaceOrder(raynor, type, tarsonis)));
+            state = reduced(engine.reduce(state, new Command.PlaceOrder(kerrigan, type, pridewater, false)));
+            state = reduced(engine.reduce(state, new Command.PlaceOrder(raynor, type, tarsonis, false)));
         }
         assertInstanceOf(Frame.ExecutionFrame.class, state.flow().stack().get(0));
 

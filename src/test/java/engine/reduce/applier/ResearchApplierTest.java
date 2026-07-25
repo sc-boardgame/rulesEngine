@@ -99,7 +99,7 @@ class ResearchApplierTest {
         OrderId order = new OrderId(KERRIGAN, OrderType.RESEARCH, false, 0);
         GameState state = executionState(player(KERRIGAN, Faction.OVERMIND, 0), order)
                 .stack(
-                        new Frame.ResearchFrame(order, ABADDON, ResearchStep.COMBAT_CARDS),
+                        new Frame.ResearchFrame(order, ABADDON, ResearchStep.COMBAT_CARDS, HashTreePSet.empty()),
                         new Frame.ExecutionFrame(KERRIGAN, Optional.of(order)))
                 .build();
 
@@ -127,7 +127,7 @@ class ResearchApplierTest {
                 List.of(), HashTreePSet.empty(), HashTreePSet.empty());
         GameState state = executionState(kerrigan, order)
                 .stack(
-                        new Frame.ResearchFrame(order, ABADDON, ResearchStep.TECHNOLOGY),
+                        new Frame.ResearchFrame(order, ABADDON, ResearchStep.TECHNOLOGY, HashTreePSet.empty()),
                         new Frame.ExecutionFrame(KERRIGAN, Optional.of(order)))
                 .build();
         ResourceCardId gasCard = new ResourceCardId.PermanentResourceId(KERRIGAN, 1);
@@ -164,7 +164,7 @@ class ResearchApplierTest {
                 List.of(existingDrawPileCard), HashTreePSet.empty(), HashTreePSet.empty());
         GameState state = executionState(kerrigan, order)
                 .stack(
-                        new Frame.ResearchFrame(order, ABADDON, ResearchStep.TECHNOLOGY),
+                        new Frame.ResearchFrame(order, ABADDON, ResearchStep.TECHNOLOGY, HashTreePSet.empty()),
                         new Frame.ExecutionFrame(KERRIGAN, Optional.of(order)))
                 .build();
         Map<ResourceCardId, CardPayment> payments = Map.of();
@@ -183,6 +183,64 @@ class ResearchApplierTest {
     }
 
     /**
+     * {@code RuleId.SPO_BG_110} (M10.4): on a special order, a Combat-deck-bound purchase also
+     * stores {@code event.cardsGained()} onto the still-open {@code
+     * Frame.ResearchFrame.purchasedCombatDeckCards} — both facts the event already carries.
+     */
+    @Test
+    void technologyPurchasedOnASpecialOrderTracksTheGainedCardsForTheSpecialCapabilityChoice() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.RESEARCH, true, 0);
+        CardId gained = new CardId(500);
+        CardId keptInDeck = new CardId(501);
+        Player kerrigan = playerWithDecks(
+                KERRIGAN, Faction.OVERMIND, 2, HashTreePSet.from(List.of(gained, keptInDeck)),
+                List.of(), HashTreePSet.empty(), HashTreePSet.empty());
+        GameState state = executionState(kerrigan, order)
+                .stack(
+                        new Frame.ResearchFrame(order, ABADDON, ResearchStep.TECHNOLOGY, HashTreePSet.empty()),
+                        new Frame.ExecutionFrame(KERRIGAN, Optional.of(order)))
+                .build();
+        org.pcollections.PVector<CardId> reshuffled = TreePVector.from(List.of(new CardId(600), new CardId(601)));
+        Event.TechnologyPurchased event = new Event.TechnologyPurchased(
+                order, KERRIGAN, "Some Tech", HashTreePSet.singleton(gained), TechnologyDestination.COMBAT_DECK,
+                HashTreePSet.singleton(keptInDeck), reshuffled, HashTreePSet.empty(),
+                HashTreePSet.empty(), Map.of(), state.rng());
+
+        GameState next = Applier.apply(state, event);
+
+        Frame.ResearchFrame frame = assertInstanceOf(Frame.ResearchFrame.class, next.flow().stack().get(0));
+        assertEquals(HashTreePSet.singleton(gained), frame.purchasedCombatDeckCards());
+    }
+
+    /**
+     * {@code RuleId.SPO_BG_110}: installs {@code event.combatCardDrawPile()}/{@code event.hand()}
+     * verbatim — {@code decide} already picked which purchased card moved.
+     */
+    @Test
+    void technologyCardMovedToHandInstallsTheHandAndDrawPile() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.RESEARCH, true, 0);
+        CardId moved = new CardId(900);
+        CardId remaining = new CardId(901);
+        Player kerrigan = playerWithDecks(
+                KERRIGAN, Faction.OVERMIND, 0, HashTreePSet.empty(),
+                List.of(moved, remaining), HashTreePSet.empty(), HashTreePSet.empty());
+        GameState state = executionState(kerrigan, order)
+                .stack(
+                        new Frame.ResearchFrame(
+                                order, ABADDON, ResearchStep.SPECIAL_CAPABILITY, HashTreePSet.singleton(moved)),
+                        new Frame.ExecutionFrame(KERRIGAN, Optional.of(order)))
+                .build();
+        Event.TechnologyCardMovedToHand event = new Event.TechnologyCardMovedToHand(
+                order, KERRIGAN, moved, TreePVector.singleton(remaining), HashTreePSet.singleton(moved));
+
+        GameState next = Applier.apply(state, event);
+
+        Player updated = next.players().get(KERRIGAN);
+        assertEquals(HashTreePSet.singleton(moved), updated.hand());
+        assertEquals(TreePVector.singleton(remaining), updated.combatCardDrawPile());
+    }
+
+    /**
      * {@code RuleId.RCH_BG_020}: returning a Research order whose frame is open also pops that
      * frame — the {@code Frame.ResearchFrame} counterpart of {@code
      * MobilizeApplierTest#orderReturnedAlsoPopsAMatchingOpenMobilizeFrame}.
@@ -192,7 +250,7 @@ class ResearchApplierTest {
         OrderId order = new OrderId(KERRIGAN, OrderType.RESEARCH, false, 0);
         GameState state = executionState(player(KERRIGAN, Faction.OVERMIND, 0), order)
                 .stack(
-                        new Frame.ResearchFrame(order, ABADDON, ResearchStep.TECHNOLOGY),
+                        new Frame.ResearchFrame(order, ABADDON, ResearchStep.TECHNOLOGY, HashTreePSet.empty()),
                         new Frame.ExecutionFrame(KERRIGAN, Optional.of(order)))
                 .build();
 

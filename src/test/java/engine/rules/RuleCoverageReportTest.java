@@ -322,9 +322,12 @@ class RuleCoverageReportTest {
      * the post-M7 Liftoff standalone fix + M8.1's catalog-only rules + M8.2 + M8.3 + M8.4 + M8.5 +
      * M8.6 + M8.7 + M9.1 + M9.2 + M9.3 + M9.4 + M9.5 + M9.6 + M9.7 + M9.8 + M10.1 (buildings:
      * level progression + tech-required units) + M10.2 (Research: the order, start to finish) +
-     * M10.3 (Modules: space cap & Air Support) implement and test.
+     * M10.3 (Modules: space cap & Air Support) + M10.4 (Special orders: placement gated by R&D
+     * modules, and all four capability bundles) implement and test.
      */
     private static final Set<String> IMPLEMENTED_RULES = Set.of(
+            "SPO-BG-010", "SPO-BG-020", "SPO-BG-030", "SPO-BG-040", "SPO-BG-050", "SPO-BG-060",
+            "SPO-BG-070", "SPO-BG-080", "SPO-BG-090", "SPO-BG-100", "SPO-BG-110", "MOD-BG-030",
             "CORE-BG-030", "CORE-BG-050", "CORE-BG-070", "CORE-BG-080",
             "PLAN-BG-010", "PLAN-BG-015", "PLAN-BG-020", "PLAN-BG-030", "PLAN-BG-040",
             "PLAN-BG-050", "PLAN-BG-060", "PLAN-BG-080",
@@ -377,7 +380,7 @@ class RuleCoverageReportTest {
             "RCH-BG-010", "RCH-BG-020", "RCH-BG-030", "RCH-BG-040", "RCH-BG-050", "RCH-BG-060", "RCH-BG-070");
 
     @Test
-    void m3ThroughM103AreImplementedAndTestedAndNothingElseIsYet() {
+    void m3ThroughM104AreImplementedAndTestedAndNothingElseIsYet() {
         RuleCoverageReport.Coverage coverage = RuleCoverageReport.compute();
 
         assertEquals(349, coverage.total());

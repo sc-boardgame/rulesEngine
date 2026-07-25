@@ -78,7 +78,8 @@ class GameStateSerializationTest {
                 .turnOrder(player1, player2)
                 .planet(new PlanetId("abaddon"), 2)
                 .stack(
-                        new Frame.ResearchFrame(order, new PlanetId("abaddon"), ResearchStep.TECHNOLOGY),
+                        new Frame.ResearchFrame(
+                                order, new PlanetId("abaddon"), ResearchStep.TECHNOLOGY, HashTreePSet.empty()),
                         new Frame.ExecutionFrame(player1, java.util.Optional.of(order)))
                 .order(order, new PlanetId("abaddon"))
                 .build();
@@ -87,6 +88,58 @@ class GameStateSerializationTest {
 
         assertNotSame(original, restored);
         assertEquals(original, restored);
+    }
+
+    /**
+     * {@code Frame.ResearchFrame.purchasedCombatDeckCards} (M10.4, {@code SPO-BG-110}): unlike
+     * {@link #researchFrameRoundTripsThroughSerialization}'s empty set, this proves the field
+     * itself round-trips once it genuinely holds a pending card.
+     */
+    @Test
+    void researchFrameWithPurchasedCombatDeckCardsRoundTripsThroughSerialization() {
+        PlayerId player1 = new PlayerId("player1");
+        PlayerId player2 = new PlayerId("player2");
+        OrderId order = new OrderId(player1, OrderType.RESEARCH, true, 0);
+        GameState original = new GameStateBuilder()
+                .firstPlayer(player1)
+                .turnOrder(player1, player2)
+                .planet(new PlanetId("abaddon"), 2)
+                .stack(
+                        new Frame.ResearchFrame(
+                                order, new PlanetId("abaddon"), ResearchStep.SPECIAL_CAPABILITY,
+                                HashTreePSet.singleton(new CardId(500))),
+                        new Frame.ExecutionFrame(player1, java.util.Optional.of(order)))
+                .order(order, new PlanetId("abaddon"))
+                .build();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+    }
+
+    /**
+     * {@code Frame.BuildFrame.specialDiscountUsed} (M10.4, {@code SPO-BG-060}): every new state
+     * shape gets this treatment.
+     */
+    @Test
+    void buildFrameWithSpecialDiscountUsedRoundTripsThroughSerialization() {
+        GameState original = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.UNITS);
+        Frame.BuildFrame frame = (Frame.BuildFrame) original.flow().stack().get(0);
+        Frame.BuildFrame withDiscountUsed = new Frame.BuildFrame(
+                frame.step(), frame.order(), frame.planet(), frame.unitsBuilt(), frame.baseBuilt(),
+                frame.buildingPurchased(), frame.modulePurchased(), true);
+        Flow flow = original.flow();
+        GameState withStack = new GameState(
+                new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), flow.stack().with(0, withDiscountUsed)),
+                original.rng(), original.ruleset(), original.players(), original.planets(), original.routes(),
+                original.units(), original.orders(), original.orderStacks(), original.bases(), original.transports(),
+                original.resourceCards(), original.eventCards(), original.eventDeck());
+
+        GameState restored = roundTrip(withStack);
+
+        assertNotSame(withStack, restored);
+        assertEquals(withStack, restored);
     }
 
     /** {@code Frame.BattleFrame} (M7.3): every new state shape gets this treatment. */

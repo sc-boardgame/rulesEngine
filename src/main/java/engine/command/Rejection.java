@@ -834,4 +834,38 @@ public sealed interface Rejection {
      */
     record BlockedByLimitedOrbitalDefense(PlanetId planet, int areaIndex, RuleId rule) implements Rejection {
     }
+
+    /**
+     * {@code Command.PlaceOrder} named a special order, but {@code player} already has {@code
+     * owned} R&D modules built — {@code RuleId.SPO_BG_020}'s "no more than his R&D module count"
+     * cap on top of the ordinary per-type token supply (base game only; {@code SPO-BW-*}'s own
+     * Special Order Pool replaces this check under Brood War).
+     */
+    record InsufficientResearchModules(int owned, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code useSpecialDiscount} was {@code true} on a construction/purchase command whose open
+     * {@code Frame.BuildFrame} belongs to an ordinary (non-special) order ({@code
+     * RuleId.SPO_BG_060}: the discount is a special-Build capability).
+     */
+    record NotASpecialOrder(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code useSpecialDiscount} was {@code true}, but this special order's one-resource discount
+     * ({@code RuleId.SPO_BG_060}) was already claimed by an earlier construction/purchase command
+     * this same order ({@code Frame.BuildFrame.specialDiscountUsed}).
+     */
+    record SpecialDiscountAlreadyUsed(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.ChooseSpecialResearchCapability} named {@code
+     * SpecialResearchCapability.TECH_CARD_TO_HAND}, but this order's own {@code
+     * Frame.ResearchFrame.purchasedCombatDeckCards} is empty — no technology purchase this order
+     * gained a Combat-deck-bound card to move ({@code RuleId.SPO_BG_110}).
+     */
+    record NoTechnologyPurchasedThisOrder(RuleId rule) implements Rejection {
+    }
 }

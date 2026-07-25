@@ -150,6 +150,12 @@ public sealed interface Frame extends Serializable {
      * at their zero value when {@code Event.BuildingStarted} pushes this frame and only ever move
      * forward, mirroring {@code step} itself; {@code Event.BuildStepAdvanced} carries them over
      * unchanged.
+     *
+     * <p>{@code specialDiscountUsed} (M10.4, {@code SPO-BG-060}): whether this order's one-resource
+     * purchase discount has already been claimed — legal at most once per order, the same "genuine
+     * stored cursor, nothing else derives it" reasoning {@code Frame.BattleFrame.battleWideDetector}
+     * gives its own once-per-battle grant. Always {@code false} for an ordinary (non-special)
+     * order, which never offers the discount at all.
      */
     record BuildFrame(
             BuildStep step,
@@ -158,7 +164,8 @@ public sealed interface Frame extends Serializable {
             int unitsBuilt,
             boolean baseBuilt,
             boolean buildingPurchased,
-            boolean modulePurchased
+            boolean modulePurchased,
+            boolean specialDiscountUsed
     ) implements Frame {
     }
 
@@ -232,15 +239,29 @@ public sealed interface Frame extends Serializable {
      * exists. Unlike {@code BuildStep}, neither sub-step allows repeated action: each is a single,
      * all-or-nothing move ("may draw three Combat cards"/"may purchase one technology"), so
      * resolving either one — by acting or by {@code Command.PassResearchStep} declining — advances
-     * {@code step} (or, at {@code ResearchStep.TECHNOLOGY}, closes the order outright) in the same
-     * {@code decide} call; no further per-order tally field is needed the way {@code
+     * {@code step} (or, at {@code ResearchStep.TECHNOLOGY}, closes a non-special order outright) in
+     * the same {@code decide} call; no further per-order tally field is needed the way {@code
      * BuildFrame.unitsBuilt}/{@code buildingPurchased} track repeatable/once-only Build actions.
+     *
+     * <p>{@code purchasedCombatDeckCards} (M10.4, {@code SPO-BG-110}): the {@code CardId}s a
+     * technology purchase this order routed to the Combat deck ({@code TechnologyDestination.
+     * COMBAT_DECK}) — a fact with no other home, since nothing else records *which order* gained a
+     * given card (mirrors {@code BuildFrame.unitsBuilt}'s own reasoning). Only ever populated for a
+     * special order ({@code order.special()}); empty for an ordinary order, or for a special order
+     * whose purchase (if any) routed to the play area instead, or that purchased nothing at all —
+     * every case where {@link engine.command.Command.ChooseSpecialResearchCapability}'s own {@code
+     * TECH_CARD_TO_HAND} option has nothing to name.
      */
-    record ResearchFrame(OrderId order, PlanetId planet, ResearchStep step) implements Frame {
+    record ResearchFrame(
+            OrderId order, PlanetId planet, ResearchStep step, PSet<CardId> purchasedCombatDeckCards)
+            implements Frame {
 
-        /** {@code step} starts at {@link ResearchStep#COMBAT_CARDS} — the shape {@code Event.ResearchStarted} always pushes. */
+        /**
+         * {@code step} starts at {@link ResearchStep#COMBAT_CARDS}, {@code purchasedCombatDeckCards}
+         * empty — the shape {@code Event.ResearchStarted} always pushes.
+         */
         public ResearchFrame(OrderId order, PlanetId planet) {
-            this(order, planet, ResearchStep.COMBAT_CARDS);
+            this(order, planet, ResearchStep.COMBAT_CARDS, HashTreePSet.empty());
         }
     }
 

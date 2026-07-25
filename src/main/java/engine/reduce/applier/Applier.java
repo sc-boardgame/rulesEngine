@@ -87,6 +87,7 @@ public final class Applier {
             case Event.ResearchStarted started -> ResearchApplier.applyResearchStarted(state, started);
             case Event.ResearchStepAdvanced advanced -> ResearchApplier.applyResearchStepAdvanced(state, advanced);
             case Event.TechnologyPurchased purchased -> ResearchApplier.applyTechnologyPurchased(state, purchased);
+            case Event.TechnologyCardMovedToHand moved -> ResearchApplier.applyTechnologyCardMovedToHand(state, moved);
             case Event.MobilizationStarted started -> MobilizeApplier.applyMobilizationStarted(state, started);
             case Event.UnitMoved moved -> MobilizeApplier.applyUnitMoved(state, moved);
             case Event.BaseMoved moved -> MobilizeApplier.applyBaseMoved(state, moved);

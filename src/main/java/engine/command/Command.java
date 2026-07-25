@@ -16,6 +16,7 @@ import engine.state.ResourceCardId;
 import engine.state.RouteEndpoint;
 import engine.state.RouteId;
 import engine.catalog.Side;
+import engine.state.SpecialResearchCapability;
 import engine.state.TransportId;
 import engine.state.UnitId;
 import java.util.List;
@@ -46,7 +47,15 @@ public sealed interface Command {
     record ChooseFaction(PlayerId player, Faction faction) implements Command {
     }
 
-    record PlaceOrder(PlayerId player, OrderType type, PlanetId planet) implements Command {
+    /**
+     * {@code special} (M10.4, {@code SPO-BW-025}): a special (gold) order token of {@code type},
+     * physically distinct from an ordinary one ({@code OrderId#special}'s own reasoning) — gated
+     * at placement by {@code RuleId.SPO_BG_020}'s "no more than his R&D module count" cap (base
+     * game; {@code SPO-BW-*}'s own Special Order Pool replaces this check under Brood War, not yet
+     * branched — {@code docs/architecture.md §8}) on top of the ordinary {@code PLAN-BG-040}/
+     * {@code PLAN-BG-015} checks every order placement needs.
+     */
+    record PlaceOrder(PlayerId player, OrderType type, PlanetId planet, boolean special) implements Command {
     }
 
     /**
@@ -75,7 +84,11 @@ public sealed interface Command {
      * still a no-op beyond the immediate token return until content arrives (M10). There is
      * deliberately no Pass/skip variant during the Execution Phase: {@code RuleId.EXEC_BG_040}
      * ("passing is not allowed") holds by construction, since {@code legalCommands} can never
-     * offer a command shape this sealed interface doesn't have.
+     * offer a command shape this sealed interface doesn't have. {@code order.special()} (M10.4,
+     * {@code RuleId.SPO_BG_040}): a special order commits and executes through this exact same
+     * command — its own extra capability is layered on top by the phase-specific decider ({@code
+     * BuildDecider}/{@code BattleDecider}/{@code ResearchDecider}) reading {@code order.special()}
+     * itself, never a distinct command shape.
      */
     record ExecuteOrder(PlayerId player, OrderId order) implements Command {
     }
@@ -193,8 +206,16 @@ public sealed interface Command {
      * intermediate state can exist. Legal only while a {@code Frame.BuildFrame} for exactly this
      * {@code order} is open at {@link engine.state.BuildStep#UNITS}. New workers arrive in {@code
      * WorkerPool.unavailable}, not {@code available} — they're already spent this round.
+     *
+     * <p>{@code useSpecialDiscount} (M10.4, {@code SPO-BG-060}): claims the special Build order's
+     * one-resource (one gas or one mineral, the acting player's own choice of which — expressed
+     * implicitly by {@code payment}'s own totals, never a separate field) discount off this
+     * purchase — legal only once per order, only on a special order ({@code Frame.BuildFrame.
+     * order().special()}), and only when the discounted total is what {@code payment} actually
+     * pays (docs/plans/m10-research-modules-buildings-plan.md's Decision 4).
      */
-    record BuildWorkers(PlayerId player, OrderId order, int count, Map<ResourceCardId, Integer> payment)
+    record BuildWorkers(
+            PlayerId player, OrderId order, int count, Map<ResourceCardId, Integer> payment, boolean useSpecialDiscount)
             implements Command {
     }
 
@@ -204,8 +225,12 @@ public sealed interface Command {
      * own transports per route), paying via {@code payment}. Legal only while a {@code
      * Frame.BuildFrame} for exactly this {@code order} is open at {@link
      * engine.state.BuildStep#UNITS}.
+     *
+     * <p>{@code useSpecialDiscount} (M10.4, {@code SPO-BG-060}): see {@link BuildWorkers}.
      */
-    record BuildTransport(PlayerId player, OrderId order, RouteId route, Map<ResourceCardId, Integer> payment)
+    record BuildTransport(
+            PlayerId player, OrderId order, RouteId route, Map<ResourceCardId, Integer> payment,
+            boolean useSpecialDiscount)
             implements Command {
     }
 
@@ -223,10 +248,12 @@ public sealed interface Command {
      * {@code areaIndex}, that {@code RuleId.BLG_BG_090} destroys as this build's additional cost —
      * atomic with the construction itself, mirroring {@code BuildWorkers}/{@code BuildTransport}'s
      * own no-partially-paid-intermediate-state shape (M4.5's Decision 5).
+     *
+     * <p>{@code useSpecialDiscount} (M10.4, {@code SPO-BG-060}): see {@link BuildWorkers}.
      */
     record BuildUnit(
             PlayerId player, OrderId order, UnitDefId unit, int areaIndex, Map<ResourceCardId, Integer> payment,
-            Set<UnitId> destroys)
+            Set<UnitId> destroys, boolean useSpecialDiscount)
             implements Command {
     }
 
@@ -237,8 +264,12 @@ public sealed interface Command {
      * paying via {@code payment}. Legal only while a {@code Frame.BuildFrame} for exactly this
      * {@code order} is open at {@link engine.state.BuildStep#BASE}, and only once per order
      * ({@code BLD-BG-120}).
+     *
+     * <p>{@code useSpecialDiscount} (M10.4, {@code SPO-BG-060}): see {@link BuildWorkers}.
      */
-    record BuildBase(PlayerId player, OrderId order, int areaIndex, Map<ResourceCardId, Integer> payment)
+    record BuildBase(
+            PlayerId player, OrderId order, int areaIndex, Map<ResourceCardId, Integer> payment,
+            boolean useSpecialDiscount)
             implements Command {
     }
 
@@ -252,8 +283,12 @@ public sealed interface Command {
      * engine.state.BuildStep#UPGRADES}. {@code BLD-BG-160}: the upgrade applies to all of {@code
      * player}'s bases, present and future — {@code Applier} folds it onto {@code Player}
      * directly, not per-base.
+     *
+     * <p>{@code useSpecialDiscount} (M10.4, {@code SPO-BG-060}): see {@link BuildWorkers}.
      */
-    record PurchaseBuildingOrModule(PlayerId player, OrderId order, Upgrade upgrade, Map<ResourceCardId, Integer> payment)
+    record PurchaseBuildingOrModule(
+            PlayerId player, OrderId order, Upgrade upgrade, Map<ResourceCardId, Integer> payment,
+            boolean useSpecialDiscount)
             implements Command {
 
         /** Which of the two purchasable upgrade kinds {@code PurchaseBuildingOrModule} names. */
@@ -755,5 +790,23 @@ public sealed interface Command {
      * one automatically instead ({@code KEY-BG-200}'s own "as many as possible").
      */
     record ChooseSplashCasualty(PlayerId player, OrderId order, UnitId target) implements Command {
+    }
+
+    /**
+     * {@code RuleId.SPO_BG_090}/{@code SPO_BG_100}/{@code SPO_BG_110} (M10.4): {@code player}
+     * resolves a special Research order's own either/or micro-step, open only while {@code
+     * Frame.ResearchFrame} sits at {@link engine.state.ResearchStep#SPECIAL_CAPABILITY} — reached
+     * only once {@code order.special()}'s ordinary Step 3 has already resolved (by purchase or by
+     * {@code Command.PassResearchStep} decline), and before {@code RCH-BG-070}'s reshuffle-eligible
+     * cards are considered settled. {@code SpecialResearchCapability#DRAW_EVENT_CARD} (option A) is
+     * always legal; {@code TECH_CARD_TO_HAND} (option B) is legal only once a technology purchase
+     * this order actually gained a Combat-deck-bound card ({@code Frame.
+     * ResearchFrame.purchasedCombatDeckCards}) — no card is named, since every card {@code
+     * purchasedCombatDeckCards} could name is a fungible copy of the same purchased design
+     * (docs/plans/m10-research-modules-buildings-plan.md's Decision 9).
+     */
+    record ChooseSpecialResearchCapability(
+            PlayerId player, OrderId order, SpecialResearchCapability choice)
+            implements Command {
     }
 }

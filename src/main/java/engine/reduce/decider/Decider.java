@@ -254,6 +254,8 @@ public final class Decider {
             case Command.DrawResearchCombatCards draw -> ResearchDecider.decideDrawResearchCombatCards(state, draw);
             case Command.PassResearchStep pass -> ResearchDecider.decidePassResearchStep(state, pass);
             case Command.PurchaseTechnology purchase -> ResearchDecider.decidePurchaseTechnology(state, catalog, purchase);
+            case Command.ChooseSpecialResearchCapability choose ->
+                    ResearchDecider.decideChooseSpecialResearchCapability(state, choose);
             case Command.MoveUnit move -> MobilizeDecider.decideMoveUnit(state, catalog, move);
             case Command.TransportUnit transport -> MobilizeDecider.decideTransportUnit(state, catalog, transport);
             case Command.LiftBase lift -> MobilizeDecider.decideLiftBase(state, catalog, lift);

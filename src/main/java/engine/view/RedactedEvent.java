@@ -55,9 +55,12 @@ public sealed interface RedactedEvent {
      * {@code planet} all public for every viewer, unlike a face-down {@code OrderPlaced} — even
      * when the order goes on to be discarded via the voluntary Event-card option rather than
      * genuinely executed ({@code EXEC-BG-050}'s "instead of executing a <em>revealed</em> order's
-     * ability").
+     * ability"). {@code special} (M10.4, {@code SPO-BG-040}'s "a special order provides all the
+     * capabilities of its standard counterpart plus additional capabilities") becomes public here
+     * too — a special (gold) token is a physically distinct, visibly different piece the instant it
+     * flips face-up, the same "public once revealed" treatment {@code type} already gets.
      */
-    record OrderRevealed(PlayerId owner, OrderType type, PlanetId planet) implements RedactedEvent {
+    record OrderRevealed(PlayerId owner, OrderType type, PlanetId planet, boolean special) implements RedactedEvent {
     }
 
     /**
@@ -179,6 +182,18 @@ public sealed interface RedactedEvent {
             PSet<CardId> discardPile,
             PSet<CardId> playAreaTechnologies,
             Map<ResourceCardId, CardPayment> payments)
+            implements RedactedEvent {
+    }
+
+    /**
+     * {@code SPO-BG-110} (M10.4): a special order's own {@code TECH_CARD_TO_HAND} choice moved one
+     * already-publicly-{@code TechnologyPurchased}-announced card into {@code owner}'s hand — {@code
+     * hand} nonetheless follows the ordinary hand-draw treatment ({@code CombatCardsDrawn}'s own:
+     * the full post-move hand for {@code owner}, empty for every other viewer), the same "a card in
+     * hand is redacted the same way regardless of how it arrived there" reasoning. {@code
+     * combatCardDrawPileSize} stays an opaque count.
+     */
+    record TechnologyCardMovedToHand(PlayerId owner, PSet<CardId> hand, int combatCardDrawPileSize)
             implements RedactedEvent {
     }
 

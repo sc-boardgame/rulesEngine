@@ -10,6 +10,7 @@ import engine.event.Event;
 import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.rules.RuleId;
 import engine.state.CardId;
+import engine.state.EventCardId;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.OrderId;
@@ -17,6 +18,7 @@ import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.ResearchStep;
 import engine.state.ResourceCardId;
+import engine.state.SpecialResearchCapability;
 import engine.state.TechnologyDestination;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -84,8 +86,11 @@ final class ResearchDecider {
         return switch (frame.step()) {
             case COMBAT_CARDS -> new Decider.DecideOutcome.Decided(
                     List.of(new Event.ResearchStepAdvanced(pass.order(), ResearchStep.TECHNOLOGY)));
-            case TECHNOLOGY -> new Decider.DecideOutcome.Decided(
-                    List.of(new Event.OrderReturned(pass.order(), frame.planet())));
+            case TECHNOLOGY -> new Decider.DecideOutcome.Decided(List.of(frame.order().special()
+                    ? new Event.ResearchStepAdvanced(pass.order(), ResearchStep.SPECIAL_CAPABILITY)
+                    : new Event.OrderReturned(pass.order(), frame.planet())));
+            case SPECIAL_CAPABILITY -> new Decider.DecideOutcome.Refused(
+                    new Rejection.WrongResearchStep(frame.step(), RuleId.SPO_BG_090));
         };
     }
 
@@ -96,9 +101,10 @@ final class ResearchDecider {
      * {@code RCH-BG-050}'s "paying the cost only once") is classified via {@code
      * BuildDecider.classifyPayment} — reused verbatim, a technology purchase pays through the same
      * worker-to-Resource-card mechanism every other purchase in the engine does. On success, routes
-     * the gained cards per {@code RuleId.RCH_BG_060} ({@link #buildPurchaseEvent}) and, since {@code
-     * TECHNOLOGY} is the order's own last sub-step, immediately closes the order in the same {@code
-     * Decided} list.
+     * the gained cards per {@code RuleId.RCH_BG_060} ({@link #buildPurchaseEvent}). For an ordinary
+     * order, {@code TECHNOLOGY} is the order's own last sub-step, so this closes the order in the
+     * same {@code Decided} list; a special order (M10.4) instead advances to {@code
+     * ResearchStep.SPECIAL_CAPABILITY}, {@code SPO-BG-090}'s own mandatory either/or choice.
      */
     static Decider.DecideOutcome decidePurchaseTechnology(
             GameState state, Catalog catalog, Command.PurchaseTechnology purchase) {
@@ -131,8 +137,61 @@ final class ResearchDecider {
                         state, player, purchase, gained, newTechnologyDeck, sample.outcome(), ok.payments());
                 List<Event> events = new ArrayList<>();
                 events.add(purchased);
-                events.add(new Event.OrderReturned(purchase.order(), frame.planet()));
+                events.add(frame.order().special()
+                        ? new Event.ResearchStepAdvanced(purchase.order(), ResearchStep.SPECIAL_CAPABILITY)
+                        : new Event.OrderReturned(purchase.order(), frame.planet()));
                 yield new Decider.DecideOutcome.Decided(events);
+            }
+        };
+    }
+
+    /**
+     * {@code RuleId.SPO_BG_090} (M10.4): {@code choose.player()} resolves a special order's own
+     * mandatory either/or choice while {@code Frame.ResearchFrame} sits at {@link
+     * ResearchStep#SPECIAL_CAPABILITY}. {@code SpecialResearchCapability#DRAW_EVENT_CARD} (option
+     * A, {@code RuleId.SPO_BG_100}) draws one Event card the same deterministic-pop way {@code
+     * ExecutionDecider}'s own Step 1 draw does — always legal. {@code TECH_CARD_TO_HAND} (option B,
+     * {@code RuleId.SPO_BG_110}) is refused ({@code Rejection.NoTechnologyPurchasedThisOrder})
+     * unless {@code frame.purchasedCombatDeckCards()} names a card this order actually gained; one
+     * of those — fungible copies of the same purchased design, so no player choice among them
+     * (Decision 9), the lowest-index one picked deterministically — moves from {@code
+     * Player.combatCardDrawPile} to {@code Player.hand}. Either branch closes the order in the same
+     * {@code Decided} list: {@code SPECIAL_CAPABILITY} is always a special order's own true last
+     * sub-step.
+     */
+    static Decider.DecideOutcome decideChooseSpecialResearchCapability(
+            GameState state, Command.ChooseSpecialResearchCapability choose) {
+        ResearchFrameCheck check = currentResearchFrame(state, choose.player(), choose.order());
+        if (check instanceof ResearchFrameCheck.Refused refused) {
+            return new Decider.DecideOutcome.Refused(refused.rejection());
+        }
+        Frame.ResearchFrame frame = ((ResearchFrameCheck.Ok) check).frame();
+        if (frame.step() != ResearchStep.SPECIAL_CAPABILITY) {
+            return new Decider.DecideOutcome.Refused(new Rejection.WrongResearchStep(frame.step(), RuleId.SPO_BG_090));
+        }
+        return switch (choose.choice()) {
+            case DRAW_EVENT_CARD -> {
+                // RuleId.SPO_BG_100: draw one additional Event card.
+                EventCardId card = state.eventDeck().get(0);
+                yield new Decider.DecideOutcome.Decided(List.of(
+                        new Event.EventCardDrawn(choose.player(), card),
+                        new Event.OrderReturned(choose.order(), frame.planet())));
+            }
+            case TECH_CARD_TO_HAND -> {
+                if (frame.purchasedCombatDeckCards().isEmpty()) {
+                    yield new Decider.DecideOutcome.Refused(
+                            new Rejection.NoTechnologyPurchasedThisOrder(RuleId.SPO_BG_110));
+                }
+                CardId chosen = frame.purchasedCombatDeckCards().stream()
+                        .min(Comparator.comparingInt(CardId::index))
+                        .orElseThrow();
+                Player player = state.players().get(choose.player());
+                PVector<CardId> newDrawPile = player.combatCardDrawPile().minus(chosen);
+                PSet<CardId> newHand = player.hand().plus(chosen);
+                yield new Decider.DecideOutcome.Decided(List.of(
+                        new Event.TechnologyCardMovedToHand(
+                                choose.order(), choose.player(), chosen, newDrawPile, newHand),
+                        new Event.OrderReturned(choose.order(), frame.planet())));
             }
         };
     }

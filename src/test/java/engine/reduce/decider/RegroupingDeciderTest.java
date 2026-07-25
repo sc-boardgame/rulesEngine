@@ -74,7 +74,7 @@ class RegroupingDeciderTest {
                 .player(emptyPlayer(KERRIGAN))
                 .player(emptyPlayer(RAYNOR))
                 .stack(
-                        new Frame.BuildFrame(BuildStep.BASE, KERRIGAN_BUILD, PRIDEWATER, 0, false, false, false),
+                        new Frame.BuildFrame(BuildStep.BASE, KERRIGAN_BUILD, PRIDEWATER, 0, false, false, false, false),
                         new Frame.ExecutionFrame(KERRIGAN, Optional.of(KERRIGAN_BUILD)))
                 .order(KERRIGAN_BUILD, PRIDEWATER);
         board.accept(builder);

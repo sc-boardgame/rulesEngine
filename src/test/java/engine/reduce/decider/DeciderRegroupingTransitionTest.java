@@ -197,21 +197,21 @@ class DeciderRegroupingTransitionTest {
         var char_ = GameStateFixtures.PRIDEWATER;
         Map<ResourceCardId, Integer> noPayment = Map.of();
         return List.of(
-                new Command.PlaceOrder(kerrigan, OrderType.MOBILIZE, char_),
+                new Command.PlaceOrder(kerrigan, OrderType.MOBILIZE, char_, false),
                 new Command.RevealOrder(kerrigan, KERRIGAN_RESEARCH),
                 new Command.ExecuteOrder(kerrigan, KERRIGAN_RESEARCH),
                 new Command.TakeEventCardOption(kerrigan, KERRIGAN_RESEARCH),
                 new Command.PassBuildStep(kerrigan, KERRIGAN_BUILD),
                 new Command.MoveUnit(kerrigan, KERRIGAN_RESEARCH, new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), 0),
                 new Command.PassMobilizeStep(kerrigan, KERRIGAN_RESEARCH),
-                new Command.BuildWorkers(kerrigan, KERRIGAN_BUILD, 1, noPayment),
-                new Command.BuildTransport(kerrigan, KERRIGAN_BUILD, new RouteId(0), noPayment),
-                new Command.BuildUnit(kerrigan, KERRIGAN_BUILD, CatalogFixtures.ZERG_ZERGLING, 0, noPayment, Set.of()),
-                new Command.BuildBase(kerrigan, KERRIGAN_BUILD, 0, noPayment),
+                new Command.BuildWorkers(kerrigan, KERRIGAN_BUILD, 1, noPayment, false),
+                new Command.BuildTransport(kerrigan, KERRIGAN_BUILD, new RouteId(0), noPayment, false),
+                new Command.BuildUnit(kerrigan, KERRIGAN_BUILD, CatalogFixtures.ZERG_ZERGLING, 0, noPayment, Set.of(), false),
+                new Command.BuildBase(kerrigan, KERRIGAN_BUILD, 0, noPayment, false),
                 new Command.PurchaseBuildingOrModule(kerrigan, KERRIGAN_BUILD,
                         new Command.PurchaseBuildingOrModule.Upgrade.Module(
                                 new ModuleDefId(Race.ZERG, ModuleType.RESEARCH_AND_DEVELOPMENT)),
-                        noPayment),
+                        noPayment, false),
                 new Command.DestroyUnit(kerrigan, new UnitId(CatalogFixtures.ZERG_ZERGLING, 0)),
                 new Command.DestroyBase(kerrigan, new BaseId(kerrigan, 0)),
                 new Command.DestroyTransport(kerrigan, new TransportId(kerrigan, 0)),

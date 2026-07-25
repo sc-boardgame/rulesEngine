@@ -45,6 +45,7 @@ import engine.state.ResourceCardId;
 import engine.state.RouteEndpoint;
 import engine.state.RouteId;
 import engine.state.Skirmish;
+import engine.state.SpecialResearchCapability;
 import engine.state.TriggeredSplash;
 import engine.catalog.Side;
 import engine.state.TransportId;
@@ -121,6 +122,7 @@ final class LegalCommandGenerator {
         legal.addAll(legalPassResearchSteps(state, player));
         legal.addAll(legalDrawResearchCombatCards(state, player));
         legal.addAll(legalPurchaseTechnology(state, player));
+        legal.addAll(legalChooseSpecialResearchCapability(state, player));
         legal.addAll(legalMoveUnits(state, player));
         legal.addAll(legalTransportUnits(state, player));
         legal.addAll(legalLiftBases(state, player));
@@ -340,9 +342,11 @@ final class LegalCommandGenerator {
         List<Command> legal = new ArrayList<>();
         for (OrderType type : OrderType.values()) {
             for (PlanetId planet : planets) {
-                Command candidate = new Command.PlaceOrder(player, type, planet);
-                if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
-                    legal.add(candidate);
+                for (boolean special : List.of(false, true)) {
+                    Command candidate = new Command.PlaceOrder(player, type, planet, special);
+                    if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                        legal.add(candidate);
+                    }
                 }
             }
         }
@@ -446,7 +450,7 @@ final class LegalCommandGenerator {
         if (payment.isEmpty()) {
             return List.of();
         }
-        Command candidate = new Command.BuildWorkers(player, frame.get().order(), 1, payment.get());
+        Command candidate = new Command.BuildWorkers(player, frame.get().order(), 1, payment.get(), false);
         return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided
                 ? List.of(candidate) : List.of();
     }
@@ -468,7 +472,7 @@ final class LegalCommandGenerator {
                 .toList();
         List<Command> legal = new ArrayList<>();
         for (RouteId route : routes) {
-            Command candidate = new Command.BuildTransport(player, frame.get().order(), route, payment.get());
+            Command candidate = new Command.BuildTransport(player, frame.get().order(), route, payment.get(), false);
             if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                 legal.add(candidate);
             }
@@ -497,7 +501,7 @@ final class LegalCommandGenerator {
             }
             for (int area = 0; area < planetDef.areaCount(); area++) {
                 Command candidate =
-                        new Command.BuildUnit(player, frame.order(), unitType, area, payment.get(), Set.of());
+                        new Command.BuildUnit(player, frame.order(), unitType, area, payment.get(), Set.of(), false);
                 if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                     legal.add(candidate);
                 }
@@ -545,7 +549,7 @@ final class LegalCommandGenerator {
                 }
                 Set<UnitId> destroys = new LinkedHashSet<>(candidates.subList(0, unlock.destroyCount()));
                 Command candidate = new Command.BuildUnit(
-                        player, frame.order(), unlock.unit(), area, payment.get(), destroys);
+                        player, frame.order(), unlock.unit(), area, payment.get(), destroys, false);
                 if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                     legal.add(candidate);
                 }
@@ -571,7 +575,7 @@ final class LegalCommandGenerator {
 
         List<Command> legal = new ArrayList<>();
         for (int area = 0; area < planetDef.areaCount(); area++) {
-            Command candidate = new Command.BuildBase(player, frame.order(), area, payment.get());
+            Command candidate = new Command.BuildBase(player, frame.order(), area, payment.get(), false);
             if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                 legal.add(candidate);
             }
@@ -598,7 +602,7 @@ final class LegalCommandGenerator {
                 continue;
             }
             Command candidate = new Command.PurchaseBuildingOrModule(
-                    player, frame.order(), new Command.PurchaseBuildingOrModule.Upgrade.Building(id), payment.get());
+                    player, frame.order(), new Command.PurchaseBuildingOrModule.Upgrade.Building(id), payment.get(), false);
             if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                 legal.add(candidate);
             }
@@ -614,7 +618,7 @@ final class LegalCommandGenerator {
                 continue;
             }
             Command candidate = new Command.PurchaseBuildingOrModule(
-                    player, frame.order(), new Command.PurchaseBuildingOrModule.Upgrade.Module(id), payment.get());
+                    player, frame.order(), new Command.PurchaseBuildingOrModule.Upgrade.Module(id), payment.get(), false);
             if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                 legal.add(candidate);
             }
@@ -688,6 +692,27 @@ final class LegalCommandGenerator {
                 continue;
             }
             Command candidate = new Command.PurchaseTechnology(player, frame.order(), techName, payment.get());
+            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                legal.add(candidate);
+            }
+        }
+        return legal;
+    }
+
+    /**
+     * {@code RuleId.SPO_BG_090} (M10.4): both {@code SpecialResearchCapability} values are tried,
+     * while the open {@code Frame.ResearchFrame} sits at {@link ResearchStep#SPECIAL_CAPABILITY} —
+     * {@code decide} keeps only {@code TECH_CARD_TO_HAND} when a card is actually pending.
+     */
+    private List<Command> legalChooseSpecialResearchCapability(GameState state, PlayerId player) {
+        Optional<Frame.ResearchFrame> frameOpt = openResearchFrame(state, player, ResearchStep.SPECIAL_CAPABILITY);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        OrderId order = frameOpt.get().order();
+        List<Command> legal = new ArrayList<>();
+        for (SpecialResearchCapability choice : SpecialResearchCapability.values()) {
+            Command candidate = new Command.ChooseSpecialResearchCapability(player, order, choice);
             if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                 legal.add(candidate);
             }

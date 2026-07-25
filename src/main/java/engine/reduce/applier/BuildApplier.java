@@ -37,7 +37,7 @@ final class BuildApplier {
     static GameState applyBuildingStarted(GameState state, Event.BuildingStarted event) {
         PVector<Frame> stack = state.flow().stack();
         PVector<Frame> newStack = stack.plus(0,
-                new Frame.BuildFrame(event.step(), event.order(), event.planet(), 0, false, false, false));
+                new Frame.BuildFrame(event.step(), event.order(), event.planet(), 0, false, false, false, false));
         Flow flow = state.flow();
         return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
@@ -53,7 +53,8 @@ final class BuildApplier {
         Frame.BuildFrame frame = (Frame.BuildFrame) stack.get(0);
         PVector<Frame> newStack = stack.with(0, new Frame.BuildFrame(
                 event.step(), frame.order(), frame.planet(),
-                frame.unitsBuilt(), frame.baseBuilt(), frame.buildingPurchased(), frame.modulePurchased()));
+                frame.unitsBuilt(), frame.baseBuilt(), frame.buildingPurchased(), frame.modulePurchased(),
+                frame.specialDiscountUsed()));
         Flow flow = state.flow();
         return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
@@ -71,7 +72,9 @@ final class BuildApplier {
         Player player = afterPayment.players().get(owner);
         WorkerPool pool = player.workerPool();
         WorkerPool updatedPool = new WorkerPool(pool.available(), pool.unavailable() + event.count(), pool.working());
-        return Applier.withPlayers(afterPayment, afterPayment.players().plus(owner, Applier.withWorkerPool(player, updatedPool)));
+        GameState afterWorkers = Applier.withPlayers(
+                afterPayment, afterPayment.players().plus(owner, Applier.withWorkerPool(player, updatedPool)));
+        return markDiscountUsed(afterWorkers, event.discountUsed());
     }
 
     /**
@@ -84,7 +87,8 @@ final class BuildApplier {
                 ResourcePaymentApplier.applyResourcePayment(state, event.order().owner(), event.payments());
         PMap<TransportId, Transport> transports =
                 afterPayment.transports().plus(event.transport(), new Transport(event.transport(), event.route()));
-        return Applier.withTransports(afterPayment, transports);
+        GameState afterTransport = Applier.withTransports(afterPayment, transports);
+        return markDiscountUsed(afterTransport, event.discountUsed());
     }
 
     /**
@@ -103,7 +107,8 @@ final class BuildApplier {
         Frame.BuildFrame frame = (Frame.BuildFrame) stack.get(0);
         PVector<Frame> newStack = stack.with(0, new Frame.BuildFrame(
                 frame.step(), frame.order(), frame.planet(),
-                event.unitsBuiltThisOrder(), frame.baseBuilt(), frame.buildingPurchased(), frame.modulePurchased()));
+                event.unitsBuiltThisOrder(), frame.baseBuilt(), frame.buildingPurchased(), frame.modulePurchased(),
+                frame.specialDiscountUsed() || event.discountUsed()));
         Flow flow = afterUnit.flow();
         return Applier.withFlow(afterUnit, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
@@ -123,7 +128,8 @@ final class BuildApplier {
         Frame.BuildFrame frame = (Frame.BuildFrame) stack.get(0);
         PVector<Frame> newStack = stack.with(0, new Frame.BuildFrame(
                 frame.step(), frame.order(), frame.planet(),
-                frame.unitsBuilt(), true, frame.buildingPurchased(), frame.modulePurchased()));
+                frame.unitsBuilt(), true, frame.buildingPurchased(), frame.modulePurchased(),
+                frame.specialDiscountUsed() || event.discountUsed()));
         Flow flow = afterBase.flow();
         return Applier.withFlow(afterBase, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
@@ -148,7 +154,8 @@ final class BuildApplier {
         Frame.BuildFrame frame = (Frame.BuildFrame) stack.get(0);
         PVector<Frame> newStack = stack.with(0, new Frame.BuildFrame(
                 frame.step(), frame.order(), frame.planet(),
-                frame.unitsBuilt(), frame.baseBuilt(), true, frame.modulePurchased()));
+                frame.unitsBuilt(), frame.baseBuilt(), true, frame.modulePurchased(),
+                frame.specialDiscountUsed() || event.discountUsed()));
         Flow flow = afterPurchase.flow();
         return Applier.withFlow(afterPurchase, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
@@ -175,8 +182,31 @@ final class BuildApplier {
         Frame.BuildFrame frame = (Frame.BuildFrame) stack.get(0);
         PVector<Frame> newStack = stack.with(0, new Frame.BuildFrame(
                 frame.step(), frame.order(), frame.planet(),
-                frame.unitsBuilt(), frame.baseBuilt(), frame.buildingPurchased(), true));
+                frame.unitsBuilt(), frame.baseBuilt(), frame.buildingPurchased(), true,
+                frame.specialDiscountUsed() || event.discountUsed()));
         Flow flow = afterPurchase.flow();
         return Applier.withFlow(afterPurchase, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
+    }
+
+    /**
+     * {@code RuleId.SPO_BG_060} (M10.4): once any construction/purchase command claims the special
+     * discount, marks the open {@code Frame.BuildFrame.specialDiscountUsed = true} — a no-op when
+     * {@code discountUsed} is {@code false}, the common case. Shared by every one of this class's
+     * five construction/purchase folds; {@link #applyWorkersBuilt}/{@link #applyTransportBuilt}
+     * (which otherwise never touch {@code Frame.BuildFrame} at all) call this directly, while the
+     * other three already reconstruct the frame themselves for their own per-order tally.
+     */
+    private static GameState markDiscountUsed(GameState state, boolean discountUsed) {
+        if (!discountUsed) {
+            return state;
+        }
+        PVector<Frame> stack = state.flow().stack();
+        Frame.BuildFrame frame = (Frame.BuildFrame) stack.get(0);
+        Frame.BuildFrame updated = new Frame.BuildFrame(
+                frame.step(), frame.order(), frame.planet(), frame.unitsBuilt(), frame.baseBuilt(),
+                frame.buildingPurchased(), frame.modulePurchased(), true);
+        PVector<Frame> newStack = stack.with(0, updated);
+        Flow flow = state.flow();
+        return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
 }

@@ -12,6 +12,7 @@ import engine.catalog.Faction;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
+import engine.reduce.applier.Applier;
 import engine.reduce.decider.Decider.DecideOutcome;
 import engine.rules.RuleId;
 import engine.state.BuildingType;
@@ -28,6 +29,7 @@ import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.ResearchStep;
 import engine.state.ResourceCardId;
+import engine.state.SpecialResearchCapability;
 import engine.state.TechnologyDestination;
 import engine.state.UnitId;
 import engine.state.WorkerPool;
@@ -131,7 +133,7 @@ class ResearchDeciderTest {
                 .planet(ABADDON, 2)
                 .planet(TARSONIS, 2)
                 .stack(
-                        new Frame.ResearchFrame(order, ABADDON, step),
+                        new Frame.ResearchFrame(order, ABADDON, step, HashTreePSet.empty()),
                         new Frame.ExecutionFrame(player, Optional.of(order)))
                 .order(order, ABADDON)
                 .order(otherOrder, TARSONIS);
@@ -154,7 +156,7 @@ class ResearchDeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(
-                state, CATALOG, new Command.PlaceOrder(KERRIGAN, OrderType.RESEARCH, ABADDON));
+                state, CATALOG, new Command.PlaceOrder(KERRIGAN, OrderType.RESEARCH, ABADDON, false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.NoFriendlyBase(ABADDON, RuleId.RCH_BG_010), refused.rejection());
@@ -174,7 +176,7 @@ class ResearchDeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(
-                state, CATALOG, new Command.PlaceOrder(KERRIGAN, OrderType.RESEARCH, ABADDON));
+                state, CATALOG, new Command.PlaceOrder(KERRIGAN, OrderType.RESEARCH, ABADDON, false));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
@@ -451,5 +453,131 @@ class ResearchDeciderTest {
         expected.add(inDiscardPile);
         assertEquals(expected, accounted);
         assertEquals(new Event.OrderReturned(order, ABADDON), decided.events().get(1));
+    }
+
+    // -- M10.4: SPO-BG-090/100/110 --
+
+    /**
+     * {@code RuleId.SPO_BG_090}: unlike an ordinary order ({@link #passResearchStepAtTechnologyClosesTheOrder}),
+     * a special order's own {@code TECHNOLOGY} step advances into {@code SPECIAL_CAPABILITY}
+     * instead of closing — even when the player declined the purchase.
+     */
+    @Test
+    void passResearchStepAtTechnologyOnASpecialOrderAdvancesToSpecialCapability() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.RESEARCH, true, 0);
+        GameState state = researchFrameState(KERRIGAN, player(KERRIGAN, Faction.OVERMIND), order, ResearchStep.TECHNOLOGY)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PassResearchStep(KERRIGAN, order));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.ResearchStepAdvanced(order, ResearchStep.SPECIAL_CAPABILITY)), decided.events());
+    }
+
+    /** {@code RuleId.SPO_BG_090}: {@code Command.PassResearchStep} has nothing to decline there — it's a mandatory choice. */
+    @Test
+    void passResearchStepAtSpecialCapabilityIsRefused() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.RESEARCH, true, 0);
+        GameState state =
+                researchFrameState(KERRIGAN, player(KERRIGAN, Faction.OVERMIND), order, ResearchStep.SPECIAL_CAPABILITY)
+                        .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PassResearchStep(KERRIGAN, order));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.WrongResearchStep(ResearchStep.SPECIAL_CAPABILITY, RuleId.SPO_BG_090), refused.rejection());
+    }
+
+    /**
+     * {@code RuleId.SPO_BG_090}/{@code SPO_BG_110}: on a special order, purchasing a Combat-deck-bound
+     * technology ("Hallucination", two copies) advances to {@code SPECIAL_CAPABILITY} instead of
+     * closing, and the gained cards are tracked onto {@code Frame.ResearchFrame.
+     * purchasedCombatDeckCards} — proven end-to-end by then choosing {@code TECH_CARD_TO_HAND},
+     * which moves the lower-index copy into hand.
+     */
+    @Test
+    void purchasingACombatDeckTechnologyOnASpecialOrderTracksItForTheSpecialCapabilityChoice() {
+        OrderId order = new OrderId(TASSADAR, OrderType.RESEARCH, true, 0);
+        PSet<CardId> technologyDeck = HashTreePSet.from(HALLUCINATION_CARDS);
+        Player tassadar = playerReadyToPurchase(
+                TASSADAR, Faction.TASSADAR, 2, technologyDeck, List.of(), HashTreePSet.empty());
+        GameState state = researchFrameState(TASSADAR, tassadar, order, ResearchStep.TECHNOLOGY).build();
+        Map<ResourceCardId, Integer> payment = Map.of(new ResourceCardId.PermanentResourceId(TASSADAR, 1), 2);
+
+        DecideOutcome purchaseOutcome = Decider.decide(
+                state, CATALOG, new Command.PurchaseTechnology(TASSADAR, order, "Hallucination", payment));
+        DecideOutcome.Decided purchaseDecided = assertInstanceOf(DecideOutcome.Decided.class, purchaseOutcome);
+        assertEquals(
+                new Event.ResearchStepAdvanced(order, ResearchStep.SPECIAL_CAPABILITY),
+                purchaseDecided.events().get(1));
+        GameState afterPurchase = Applier.applyAll(state, purchaseDecided.events());
+
+        DecideOutcome choiceOutcome = Decider.decide(afterPurchase, CATALOG,
+                new Command.ChooseSpecialResearchCapability(
+                        TASSADAR, order, SpecialResearchCapability.TECH_CARD_TO_HAND));
+
+        DecideOutcome.Decided choiceDecided = assertInstanceOf(DecideOutcome.Decided.class, choiceOutcome);
+        CardId expectedCard = HALLUCINATION_CARDS.get(0);
+        Event.TechnologyCardMovedToHand moved =
+                assertInstanceOf(Event.TechnologyCardMovedToHand.class, choiceDecided.events().get(0));
+        assertEquals(TASSADAR, moved.player());
+        assertEquals(expectedCard, moved.card());
+        assertEquals(HashTreePSet.singleton(expectedCard), moved.hand());
+        assertEquals(List.of(HALLUCINATION_CARDS.get(1)), moved.combatCardDrawPile());
+        assertEquals(new Event.OrderReturned(order, ABADDON), choiceDecided.events().get(1));
+    }
+
+    /** {@code RuleId.SPO_BG_100}: option A always draws one Event card and closes the order. */
+    @Test
+    void chooseSpecialResearchCapabilityDrawEventCardDrawsAndClosesTheOrder() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.RESEARCH, true, 0);
+        GameState state =
+                researchFrameState(KERRIGAN, player(KERRIGAN, Faction.OVERMIND), order, ResearchStep.SPECIAL_CAPABILITY)
+                        .eventDeck(new EventCardId(7))
+                        .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ChooseSpecialResearchCapability(
+                KERRIGAN, order, SpecialResearchCapability.DRAW_EVENT_CARD));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.EventCardDrawn(KERRIGAN, new EventCardId(7)),
+                        new Event.OrderReturned(order, ABADDON),
+                        new Event.ExecutionTurnAdvanced(RAYNOR)),
+                decided.events());
+    }
+
+    /**
+     * {@code RuleId.SPO_BG_110}: no technology was purchased this order, so {@code
+     * Frame.ResearchFrame.purchasedCombatDeckCards} is empty — {@code TECH_CARD_TO_HAND} is refused.
+     */
+    @Test
+    void chooseSpecialResearchCapabilityTechCardToHandWithNoPurchaseIsRefused() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.RESEARCH, true, 0);
+        GameState state =
+                researchFrameState(KERRIGAN, player(KERRIGAN, Faction.OVERMIND), order, ResearchStep.SPECIAL_CAPABILITY)
+                        .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ChooseSpecialResearchCapability(
+                KERRIGAN, order, SpecialResearchCapability.TECH_CARD_TO_HAND));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NoTechnologyPurchasedThisOrder(RuleId.SPO_BG_110), refused.rejection());
+    }
+
+    /** {@code RuleId.SPO_BG_090}: only legal while the frame genuinely sits at {@code SPECIAL_CAPABILITY}. */
+    @Test
+    void chooseSpecialResearchCapabilityAtTheWrongStepIsRefused() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.RESEARCH, true, 0);
+        GameState state = researchFrameState(KERRIGAN, player(KERRIGAN, Faction.OVERMIND), order, ResearchStep.TECHNOLOGY)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ChooseSpecialResearchCapability(
+                KERRIGAN, order, SpecialResearchCapability.DRAW_EVENT_CARD));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.WrongResearchStep(ResearchStep.TECHNOLOGY, RuleId.SPO_BG_090), refused.rejection());
     }
 }

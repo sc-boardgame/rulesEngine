@@ -203,13 +203,18 @@ public final class ConstructionQuery {
      * player.buildingLevels().size()} already counts distinct {@code BuildingType} track keys, not
      * summed levels, since multiple levels of the same type share one track's map entry. Terran
      * and Protoss keep the base-{@value #BASE_UNIT_BUILD_LIMIT}-plus-Supply-modules formula.
+     * {@code special} (M10.4, {@code RuleId.SPO_BG_050}) adds one more on top of either formula, when the
+     * open Build order is a special one.
      */
-    public static int unitBuildLimit(Player player) {
+    public static int unitBuildLimit(Player player, boolean special) {
+        int base;
         if (player.faction().race() == Race.ZERG) {
-            return 2 * player.buildingLevels().size();
+            base = 2 * player.buildingLevels().size();
+        } else {
+            Integer supplyModules = player.moduleCounts().get(ModuleType.SUPPLY);
+            base = BASE_UNIT_BUILD_LIMIT + (supplyModules == null ? 0 : supplyModules);
         }
-        Integer supplyModules = player.moduleCounts().get(ModuleType.SUPPLY);
-        return BASE_UNIT_BUILD_LIMIT + (supplyModules == null ? 0 : supplyModules);
+        return base + (special ? 1 : 0);
     }
 
     /**

@@ -8,8 +8,10 @@ import engine.query.OrderPlacementQuery;
 import engine.rules.RuleId;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.ModuleType;
 import engine.state.OrderId;
 import engine.state.OrderType;
+import engine.state.Player;
 import engine.state.PlayerId;
 import java.util.List;
 import org.pcollections.PVector;
@@ -40,6 +42,19 @@ final class PlanningDecider {
      * schedule has exactly one slot left), also emits {@code Event.ExecutionPhaseBegan} alongside
      * {@code Event.OrderPlaced} — {@code decide}, not {@code Applier}, is the one that reads state
      * to make the "Execution begins" judgment call (docs/architecture.md §3.1).
+     *
+     * <p>{@code place.special()} (M10.4): a special (gold) order additionally needs {@code
+     * RuleId.SPO_BG_020}'s own gate ({@code RuleId.SPO_BG_010}'s own topic sentence — "building R&D
+     * modules allows special orders" — and {@code RuleId.MOD_BG_030}, the module's own printed
+     * text naming this exact formula, both cited here alongside it, having no independent
+     * behavior of their own beyond this check), checked ahead of the ordinary per-type token
+     * supply below — under the base game ({@code !state.ruleset().broodWar()}), the number of
+     * special orders {@code place.player()} already has placed this round (any type, {@code
+     * totalSpecialPlacedCount}) must be strictly less than his built R&D module count ({@code
+     * RuleId.SPO_BG_030}'s "none placeable round 1" falls out of this for free: zero R&D modules ⇒
+     * zero placeable). No Brood War branch is written yet ({@code SPO-BW-025}/{@code 035}'s own
+     * Special Order Pool design, out of scope until M12) — {@code docs/architecture.md §8}'s
+     * standing {@code Ruleset} gate.
      */
     static Decider.DecideOutcome decidePlaceOrder(GameState state, Catalog catalog, Command.PlaceOrder place) {
         PVector<Frame> stack = state.flow().stack();
@@ -60,11 +75,19 @@ final class PlanningDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.NoFriendlyBase(place.planet(), RuleId.RCH_BG_010));
         }
-        // Command has no way to request a special order yet — SPO-BG-*/SPO-BW-* placement and
-        // the R&D-module gate land at M10/M12.
-        boolean special = false;
+        boolean special = place.special();
+        if (special && !state.ruleset().broodWar()) {
+            Player player = state.players().get(place.player());
+            Integer builtModules = player.moduleCounts().get(ModuleType.RESEARCH_AND_DEVELOPMENT);
+            int rdModules = builtModules == null ? 0 : builtModules;
+            if (totalSpecialPlacedCount(state, place.player()) >= rdModules) {
+                return new Decider.DecideOutcome.Refused(
+                        new Rejection.InsufficientResearchModules(rdModules, RuleId.SPO_BG_020));
+            }
+        }
         int placed = placedCount(state, place.player(), place.type(), special);
-        int max = catalog.normalOrderTokenCounts().get(place.type());
+        int max = special ? catalog.specialOrderTokenCounts().get(place.type())
+                : catalog.normalOrderTokenCounts().get(place.type());
         if (placed >= max) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.OrderTypeExhausted(place.type(), RuleId.PLAN_BG_015));
@@ -76,6 +99,17 @@ final class PlanningDecider {
                     List.of(orderPlaced, new Event.ExecutionPhaseBegan(state.flow().firstPlayer())));
         }
         return new Decider.DecideOutcome.Decided(List.of(orderPlaced));
+    }
+
+    /**
+     * How many special-order tokens (any {@code OrderType}) {@code player} currently has placed
+     * this round — {@code RuleId.SPO_BG_020}'s own gate counts across every type together, unlike
+     * {@link #placedCount}'s per-{@code (type, special)} pool count.
+     */
+    private static int totalSpecialPlacedCount(GameState state, PlayerId player) {
+        return (int) state.orders().keySet().stream()
+                .filter(id -> id.owner().equals(player) && id.special())
+                .count();
     }
 
     /**

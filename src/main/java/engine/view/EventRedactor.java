@@ -126,7 +126,7 @@ public final class EventRedactor {
             case Event.ExecutionPhaseBegan began -> new RedactedEvent.ExecutionPhaseBegan(
                     began.firstPlayer());
             case Event.OrderRevealed revealed -> new RedactedEvent.OrderRevealed(
-                    revealed.order().owner(), revealed.order().type(), revealed.planet());
+                    revealed.order().owner(), revealed.order().type(), revealed.planet(), revealed.order().special());
             case Event.OrderReturned returned -> new RedactedEvent.OrderReturned(
                     returned.order().owner(), returned.planet());
             case Event.ExecutionTurnAdvanced advanced -> new RedactedEvent.ExecutionTurnAdvanced(
@@ -158,6 +158,10 @@ public final class EventRedactor {
                     purchased.player(), purchased.techName(), purchased.cardsGained(), purchased.destination(),
                     purchased.technologyDeck().size(), purchased.combatCardDrawPile().size(),
                     purchased.discardPile(), purchased.playAreaTechnologies(), purchased.payments());
+            case Event.TechnologyCardMovedToHand moved -> new RedactedEvent.TechnologyCardMovedToHand(
+                    moved.player(),
+                    moved.player().equals(viewer) ? moved.hand() : HashTreePSet.empty(),
+                    moved.combatCardDrawPile().size());
             case Event.UnitDestroyed destroyed -> new RedactedEvent.UnitDestroyed(
                     destroyed.player(), destroyed.unit());
             case Event.BaseDestroyed destroyed -> new RedactedEvent.BaseDestroyed(

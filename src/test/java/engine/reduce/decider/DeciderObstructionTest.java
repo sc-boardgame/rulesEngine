@@ -119,7 +119,7 @@ class DeciderObstructionTest {
         OrderId raynorLast = new OrderId(GameStateFixtures.RAYNOR, OrderType.MOBILIZE, false, 1);
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
-                new Command.PlaceOrder(GameStateFixtures.RAYNOR, OrderType.MOBILIZE, PRIDEWATER));
+                new Command.PlaceOrder(GameStateFixtures.RAYNOR, OrderType.MOBILIZE, PRIDEWATER, false));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(

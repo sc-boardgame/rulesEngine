@@ -77,7 +77,25 @@ class EventRedactorTest {
         RedactedEvent forOwner = EventRedactor.redact(revealed, GameStateFixtures.KERRIGAN);
 
         RedactedEvent.OrderRevealed expected = new RedactedEvent.OrderRevealed(
-                GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.PRIDEWATER);
+                GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.PRIDEWATER, false);
+        assertEquals(expected, forNonOwner);
+        assertEquals(expected, forOwner);
+    }
+
+    /**
+     * {@code RuleId.SPO_BG_040} (M10.4): a special (gold) order's own {@code special} flag becomes
+     * public on reveal too — every viewer, the same treatment {@code type} already gets.
+     */
+    @Test
+    void revealingASpecialOrderExposesItsSpecialFlagToEveryViewer() {
+        Event.OrderRevealed revealed = new Event.OrderRevealed(
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, true, 0), GameStateFixtures.PRIDEWATER);
+
+        RedactedEvent forNonOwner = EventRedactor.redact(revealed, GameStateFixtures.RAYNOR);
+        RedactedEvent forOwner = EventRedactor.redact(revealed, GameStateFixtures.KERRIGAN);
+
+        RedactedEvent.OrderRevealed expected = new RedactedEvent.OrderRevealed(
+                GameStateFixtures.KERRIGAN, OrderType.BUILD, GameStateFixtures.PRIDEWATER, true);
         assertEquals(expected, forNonOwner);
         assertEquals(expected, forOwner);
     }
@@ -266,6 +284,31 @@ class EventRedactorTest {
                 new RedactedEvent.CombatCardsDrawn(
                         GameStateFixtures.KERRIGAN, HashTreePSet.empty(), 1,
                         HashTreePSet.singleton(inDiscardPile)),
+                forNonOwner);
+    }
+
+    /**
+     * {@code RuleId.SPO_BG_110} (M10.4): {@code TechnologyCardMovedToHand}'s own {@code hand}
+     * follows {@code CombatCardsDrawn}'s own treatment — full identity for {@code owner}, empty for
+     * every other viewer — while {@code combatCardDrawPileSize} stays an opaque count for everyone.
+     */
+    @Test
+    void technologyCardMovedToHandHidesHandIdentityButExposesDrawPileSizeToEveryone() {
+        CardId moved = new CardId(900);
+        CardId remaining = new CardId(901);
+        Event.TechnologyCardMovedToHand event = new Event.TechnologyCardMovedToHand(
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.RESEARCH, true, 0), GameStateFixtures.KERRIGAN,
+                moved, TreePVector.singleton(remaining), HashTreePSet.singleton(moved));
+
+        RedactedEvent forOwner = EventRedactor.redact(event, GameStateFixtures.KERRIGAN);
+        RedactedEvent forNonOwner = EventRedactor.redact(event, GameStateFixtures.RAYNOR);
+
+        assertEquals(
+                new RedactedEvent.TechnologyCardMovedToHand(
+                        GameStateFixtures.KERRIGAN, HashTreePSet.singleton(moved), 1),
+                forOwner);
+        assertEquals(
+                new RedactedEvent.TechnologyCardMovedToHand(GameStateFixtures.KERRIGAN, HashTreePSet.empty(), 1),
                 forNonOwner);
     }
 

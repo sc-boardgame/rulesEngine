@@ -261,7 +261,7 @@ final class BattleDecider {
         }
         List<Event> events = new ArrayList<>();
         events.add(new Event.BattleStepAdvanced(BattleStep.DRAW_COMBAT_CARDS));
-        events.addAll(drawCombatCardsForBattle(state, rng, frame.attacker(), frame.defender()));
+        events.addAll(drawCombatCardsForBattle(state, rng, frame.attacker(), frame.defender(), frame.order().special()));
         return events;
     }
 
@@ -271,12 +271,17 @@ final class BattleDecider {
      * #battleInitEvents}'s own pre-M9.5 auto-skip call site and {@link #closeStartOfBattleTurn}'s
      * now-interactive one. {@code startingRng} is threaded rather than re-read from {@code
      * state.rng()}, so a caller that already consumed randomness earlier in the same {@code decide}
-     * call (Consume's own draw) never has it double-spent.
+     * call (Consume's own draw) never has it double-spent. {@code attackerOrderSpecial} ({@code
+     * RuleId.SPO_BG_070}, M10.4) draws the attacker five Combat cards instead of three — the
+     * triggering Mobilize order's own {@code OrderId.special()}, read directly off {@code Frame.
+     * BattleFrame.order()} at every call site rather than a new frame field, since the order id
+     * already carries the fact for as long as the battle stays open.
      */
-    static List<Event> drawCombatCardsForBattle(GameState state, Rng startingRng, PlayerId attacker, PlayerId defender) {
+    static List<Event> drawCombatCardsForBattle(
+            GameState state, Rng startingRng, PlayerId attacker, PlayerId defender, boolean attackerOrderSpecial) {
         List<Event> events = new ArrayList<>();
         Player attackerPlayer = state.players().get(attacker);
-        DrawResult attackerDraw = drawCombatCards(startingRng, attackerPlayer, 3);
+        DrawResult attackerDraw = drawCombatCards(startingRng, attackerPlayer, attackerOrderSpecial ? 5 : 3);
         events.add(new Event.CombatCardsDrawn(
                 attacker, attackerDraw.hand(), attackerDraw.drawPile(), attackerDraw.discardPile(), attackerDraw.rng()));
 
@@ -1056,10 +1061,14 @@ final class BattleDecider {
                 catalog, standard, frontLine, ownSupport, opposingType, standard.abilities(), reinforcementAbilities,
                 playAreaAbilitiesFor(state, catalog, controller), opposingActiveAbilities, overrides,
                 ownBaseInBattleArea, side == BattleSide.ATTACKER);
+        // RuleId.SPO_BG_080: a special Mobilize order adds one to the attacker's own final attack
+        // value in every skirmish of the battle it starts — a flat, order-level fact rather than a
+        // card/technology Ability, so it's applied here directly instead of through ValuePipeline.
+        int finalAttack = values.finalAttack() + (side == BattleSide.ATTACKER && frame.order().special() ? 1 : 0);
 
         return new Event.SkirmishCardsRevealed.SideResult(
                 placement.standard().orElseThrow(), placement.reinforcement(), reinforcementEligible,
-                values.majorUsed(), values.finalAttack(), values.finalHealth());
+                values.majorUsed(), finalAttack, values.finalHealth());
     }
 
     /**

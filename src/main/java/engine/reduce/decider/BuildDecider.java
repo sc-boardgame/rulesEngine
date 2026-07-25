@@ -89,13 +89,19 @@ final class BuildDecider {
         if (precondition.isPresent()) {
             return new Decider.DecideOutcome.Refused(precondition.get());
         }
+        Frame.BuildFrame frame = (Frame.BuildFrame) state.flow().stack().get(0);
+        Optional<Rejection> discountPrecondition = discountPrecondition(frame, build.useSpecialDiscount());
+        if (discountPrecondition.isPresent()) {
+            return new Decider.DecideOutcome.Refused(discountPrecondition.get());
+        }
         Faction faction = state.players().get(build.player()).faction();
         Cost perWorker = catalog.workers().get(faction.race()).cost();
         Cost totalCost = new Cost(perWorker.mineral() * build.count(), perWorker.gas() * build.count());
-        return switch (classifyPayment(state, catalog, build.player(), build.payment(), totalCost)) {
+        return switch (classifyPayment(
+                state, catalog, build.player(), build.payment(), totalCost, build.useSpecialDiscount())) {
             case PaymentResult.Failed failed -> new Decider.DecideOutcome.Refused(failed.rejection());
-            case PaymentResult.Ok ok -> new Decider.DecideOutcome.Decided(
-                    List.of(new Event.WorkersBuilt(build.order(), build.count(), ok.payments())));
+            case PaymentResult.Ok ok -> new Decider.DecideOutcome.Decided(List.of(new Event.WorkersBuilt(
+                    build.order(), build.count(), ok.payments(), build.useSpecialDiscount())));
         };
     }
 
@@ -111,6 +117,10 @@ final class BuildDecider {
             return new Decider.DecideOutcome.Refused(precondition.get());
         }
         Frame.BuildFrame frame = (Frame.BuildFrame) state.flow().stack().get(0);
+        Optional<Rejection> discountPrecondition = discountPrecondition(frame, build.useSpecialDiscount());
+        if (discountPrecondition.isPresent()) {
+            return new Decider.DecideOutcome.Refused(discountPrecondition.get());
+        }
         if (!ConstructionQuery.routeConnectsToPlanet(state, build.route(), frame.planet())) {
             return new Decider.DecideOutcome.Refused(new Rejection.RouteNotConnected(build.route(), RuleId.BLD_BG_090));
         }
@@ -120,10 +130,10 @@ final class BuildDecider {
         Faction faction = state.players().get(build.player()).faction();
         Cost cost = catalog.transports().get(faction.race()).cost();
         TransportId id = new TransportId(build.player(), nextTransportIndex(state, build.player()));
-        return switch (classifyPayment(state, catalog, build.player(), build.payment(), cost)) {
+        return switch (classifyPayment(state, catalog, build.player(), build.payment(), cost, build.useSpecialDiscount())) {
             case PaymentResult.Failed failed -> new Decider.DecideOutcome.Refused(failed.rejection());
-            case PaymentResult.Ok ok -> new Decider.DecideOutcome.Decided(
-                    List.of(new Event.TransportBuilt(build.order(), id, build.route(), ok.payments())));
+            case PaymentResult.Ok ok -> new Decider.DecideOutcome.Decided(List.of(new Event.TransportBuilt(
+                    build.order(), id, build.route(), ok.payments(), build.useSpecialDiscount())));
         };
     }
 
@@ -147,13 +157,17 @@ final class BuildDecider {
         if (precondition.isPresent()) {
             return new Decider.DecideOutcome.Refused(precondition.get());
         }
+        Frame.BuildFrame frame = (Frame.BuildFrame) state.flow().stack().get(0);
+        Optional<Rejection> discountPrecondition = discountPrecondition(frame, build.useSpecialDiscount());
+        if (discountPrecondition.isPresent()) {
+            return new Decider.DecideOutcome.Refused(discountPrecondition.get());
+        }
         if (!ConstructionQuery.unitTypeUnlocked(state, catalog, build.player(), build.unit())) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.UnitTypeNotUnlocked(build.unit(), RuleId.UNIT_BG_040));
         }
-        Frame.BuildFrame frame = (Frame.BuildFrame) state.flow().stack().get(0);
         Player player = state.players().get(build.player());
-        int limit = ConstructionQuery.unitBuildLimit(player);
+        int limit = ConstructionQuery.unitBuildLimit(player, frame.order().special());
         if (frame.unitsBuilt() + 1 > limit) {
             return new Decider.DecideOutcome.Refused(new Rejection.UnitBuildLimitExceeded(limit, RuleId.UNIT_BG_030));
         }
@@ -184,12 +198,14 @@ final class BuildDecider {
 
         UnitId id = new UnitId(build.unit(), nextUnitIndex(state, build.unit()));
         int unitsBuiltThisOrder = frame.unitsBuilt() + 1;
-        return switch (classifyPayment(state, catalog, build.player(), build.payment(), cost)) {
+        return switch (classifyPayment(
+                state, catalog, build.player(), build.payment(), cost, build.useSpecialDiscount())) {
             case PaymentResult.Failed failed -> new Decider.DecideOutcome.Refused(failed.rejection());
             case PaymentResult.Ok ok -> {
                 List<Event> events = new ArrayList<>(destructionEvents);
                 events.add(new Event.UnitBuilt(
-                        build.order(), id, frame.planet(), build.areaIndex(), unitsBuiltThisOrder, ok.payments()));
+                        build.order(), id, frame.planet(), build.areaIndex(), unitsBuiltThisOrder, ok.payments(),
+                        build.useSpecialDiscount()));
                 yield new Decider.DecideOutcome.Decided(events);
             }
         };
@@ -235,6 +251,10 @@ final class BuildDecider {
             return new Decider.DecideOutcome.Refused(precondition.get());
         }
         Frame.BuildFrame frame = (Frame.BuildFrame) state.flow().stack().get(0);
+        Optional<Rejection> discountPrecondition = discountPrecondition(frame, build.useSpecialDiscount());
+        if (discountPrecondition.isPresent()) {
+            return new Decider.DecideOutcome.Refused(discountPrecondition.get());
+        }
         if (frame.baseBuilt()) {
             return new Decider.DecideOutcome.Refused(new Rejection.BaseAlreadyBuiltThisOrder(RuleId.BLD_BG_120));
         }
@@ -252,10 +272,10 @@ final class BuildDecider {
         Faction faction = state.players().get(build.player()).faction();
         Cost cost = catalog.bases().get(faction.race()).cost();
         BaseId id = new BaseId(build.player(), nextBaseIndex(state, build.player()));
-        return switch (classifyPayment(state, catalog, build.player(), build.payment(), cost)) {
+        return switch (classifyPayment(state, catalog, build.player(), build.payment(), cost, build.useSpecialDiscount())) {
             case PaymentResult.Failed failed -> new Decider.DecideOutcome.Refused(failed.rejection());
-            case PaymentResult.Ok ok -> new Decider.DecideOutcome.Decided(List.of(
-                    new Event.BaseBuilt(build.order(), id, frame.planet(), build.areaIndex(), ok.payments())));
+            case PaymentResult.Ok ok -> new Decider.DecideOutcome.Decided(List.of(new Event.BaseBuilt(
+                    build.order(), id, frame.planet(), build.areaIndex(), ok.payments(), build.useSpecialDiscount())));
         };
     }
 
@@ -281,6 +301,10 @@ final class BuildDecider {
             return new Decider.DecideOutcome.Refused(precondition.get());
         }
         Frame.BuildFrame frame = (Frame.BuildFrame) state.flow().stack().get(0);
+        Optional<Rejection> discountPrecondition = discountPrecondition(frame, purchase.useSpecialDiscount());
+        if (discountPrecondition.isPresent()) {
+            return new Decider.DecideOutcome.Refused(discountPrecondition.get());
+        }
         return switch (purchase.upgrade()) {
             case Command.PurchaseBuildingOrModule.Upgrade.Building building -> {
                 if (frame.buildingPurchased()) {
@@ -294,10 +318,12 @@ final class BuildDecider {
                     yield new Decider.DecideOutcome.Refused(new Rejection.BuildingLevelSkipped(
                             def.track(), currentLevel, def.level(), RuleId.BLG_BG_040));
                 }
-                yield switch (classifyPayment(state, catalog, purchase.player(), purchase.payment(), def.cost())) {
+                yield switch (classifyPayment(
+                        state, catalog, purchase.player(), purchase.payment(), def.cost(), purchase.useSpecialDiscount())) {
                     case PaymentResult.Failed failed -> new Decider.DecideOutcome.Refused(failed.rejection());
                     case PaymentResult.Ok ok -> new Decider.DecideOutcome.Decided(List.of(new Event.BuildingPurchased(
-                            purchase.order(), building.id(), def.track(), def.level(), ok.payments())));
+                            purchase.order(), building.id(), def.track(), def.level(), ok.payments(),
+                            purchase.useSpecialDiscount())));
                 };
             }
             case Command.PurchaseBuildingOrModule.Upgrade.Module module -> {
@@ -313,10 +339,11 @@ final class BuildDecider {
                             new Rejection.ModuleSpaceExhausted(limit, RuleId.MOD_BG_010));
                 }
                 ModuleDef def = catalog.modules().get(module.id());
-                yield switch (classifyPayment(state, catalog, purchase.player(), purchase.payment(), def.cost())) {
+                yield switch (classifyPayment(
+                        state, catalog, purchase.player(), purchase.payment(), def.cost(), purchase.useSpecialDiscount())) {
                     case PaymentResult.Failed failed -> new Decider.DecideOutcome.Refused(failed.rejection());
-                    case PaymentResult.Ok ok -> new Decider.DecideOutcome.Decided(
-                            List.of(new Event.ModulePurchased(purchase.order(), module.id(), ok.payments())));
+                    case PaymentResult.Ok ok -> new Decider.DecideOutcome.Decided(List.of(new Event.ModulePurchased(
+                            purchase.order(), module.id(), ok.payments(), purchase.useSpecialDiscount())));
                 };
             }
         };
@@ -339,6 +366,26 @@ final class BuildDecider {
         Frame.BuildFrame buildFrame = ((BuildFrameCheck.Ok) check).frame();
         if (buildFrame.step() != expectedStep) {
             return Optional.of(new Rejection.WrongBuildStep(buildFrame.step(), RuleId.BLD_BG_030));
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * {@code RuleId.SPO_BG_060}: {@code useSpecialDiscount = true} is legal only on a special
+     * order ({@code frame.order().special()}, else {@code Rejection.NotASpecialOrder}) that hasn't
+     * already claimed its one discount this order ({@code frame.specialDiscountUsed()}, else
+     * {@code Rejection.SpecialDiscountAlreadyUsed}). A no-op check when {@code useSpecialDiscount}
+     * is {@code false} — the ordinary case every ordinary order's own construction commands use.
+     */
+    private static Optional<Rejection> discountPrecondition(Frame.BuildFrame frame, boolean useSpecialDiscount) {
+        if (!useSpecialDiscount) {
+            return Optional.empty();
+        }
+        if (!frame.order().special()) {
+            return Optional.of(new Rejection.NotASpecialOrder(RuleId.SPO_BG_060));
+        }
+        if (frame.specialDiscountUsed()) {
+            return Optional.of(new Rejection.SpecialDiscountAlreadyUsed(RuleId.SPO_BG_060));
         }
         return Optional.empty();
     }
@@ -400,9 +447,23 @@ final class BuildDecider {
      * (split by each card's {@code ResourceType}) don't exactly match {@code cost} ({@code
      * RuleId.RES_BG_020}: "each worker placed pays one resource, matching the card"). Only once
      * every check passes does it return the per-card outcome map a construction event carries.
+     * Delegates to the discount-aware overload below with {@code useSpecialDiscount = false}.
      */
     static PaymentResult classifyPayment(
             GameState state, Catalog catalog, PlayerId player, Map<ResourceCardId, Integer> assignment, Cost cost) {
+        return classifyPayment(state, catalog, player, assignment, cost, false);
+    }
+
+    /**
+     * {@code useSpecialDiscount} (M10.4, {@code SPO-BG-060}): the assignment must pay exactly
+     * {@code cost} unchanged, or — only when claimed — exactly one resource (mineral or gas, the
+     * player's own implicit choice, never a separate field) one less than printed, via {@link
+     * #paysCost}. Callers validate via {@link #discountPrecondition} first that claiming
+     * it is even legal on this order; this method only ever checks the arithmetic.
+     */
+    static PaymentResult classifyPayment(
+            GameState state, Catalog catalog, PlayerId player, Map<ResourceCardId, Integer> assignment, Cost cost,
+            boolean useSpecialDiscount) {
         Set<ResourceCardId> available = ResourcePaymentQuery.availableResourceCards(state, player);
         Map<ResourceCardId, CardPayment> payments = new HashMap<>();
         int totalWorkers = 0;
@@ -429,10 +490,28 @@ final class BuildDecider {
         if (totalWorkers > p.workerPool().available()) {
             return new PaymentResult.Failed(new Rejection.InsufficientWorkers(RuleId.RES_BG_020));
         }
-        if (mineralsPaid != cost.mineral() || gasPaid != cost.gas()) {
+        if (!paysCost(mineralsPaid, gasPaid, cost, useSpecialDiscount)) {
             return new PaymentResult.Failed(new Rejection.IncorrectResourcePayment(cost, RuleId.RES_BG_020));
         }
         return new PaymentResult.Ok(payments);
+    }
+
+    /**
+     * {@code RuleId.RES_BG_020}'s exact-match, or — only under {@code discount} — exactly one
+     * resource one short of its printed amount, the other paid in full ({@code SPO-BG-060}: "one
+     * gas or one mineral"). A resource whose printed cost is already zero has nothing to discount,
+     * so that branch is simply never satisfiable by any real payment (never a separate rejection).
+     */
+    private static boolean paysCost(int mineralsPaid, int gasPaid, Cost cost, boolean discount) {
+        if (mineralsPaid == cost.mineral() && gasPaid == cost.gas()) {
+            return true;
+        }
+        if (!discount) {
+            return false;
+        }
+        boolean mineralDiscounted = mineralsPaid == cost.mineral() - 1 && gasPaid == cost.gas();
+        boolean gasDiscounted = gasPaid == cost.gas() - 1 && mineralsPaid == cost.mineral();
+        return mineralDiscounted || gasDiscounted;
     }
 
     private static LegalPaymentOutcome toLegalOutcome(PaymentOutcome outcome) {

@@ -200,11 +200,16 @@ public sealed interface Event {
      * {@code payments} — {@code decide} already classified every card via {@code
      * engine.query.ResourcePaymentQuery#classify} (M4.1's Gap 3 corrected shape), so {@code
      * Applier} only ever installs the outcome, never re-classifying. New workers arrive directly
-     * in {@code WorkerPool.unavailable} (already spent this round), not {@code available}. The
-     * view projector redacts this to {@code RedactedEvent.WorkersBuilt(owner, count)} for every
+     * in {@code WorkerPool.unavailable} (already spent this round), not {@code available}. {@code
+     * discountUsed} (M10.4, {@code SPO-BG-060}) is whether this purchase claimed the special
+     * order's one-resource discount, already validated by {@code decide} — {@code Applier} marks
+     * {@code Frame.BuildFrame.specialDiscountUsed} from it, never re-validating. The view projector
+     * redacts this to {@code RedactedEvent.WorkersBuilt(owner, count)} for every
      * viewer — building is a public act.
      */
-    record WorkersBuilt(OrderId order, int count, Map<ResourceCardId, CardPayment> payments) implements Event {
+    record WorkersBuilt(
+            OrderId order, int count, Map<ResourceCardId, CardPayment> payments, boolean discountUsed)
+            implements Event {
     }
 
     /**
@@ -212,10 +217,13 @@ public sealed interface Event {
      * {@code BLD_BG_100}) while {@code Frame.BuildFrame} sits at {@link BuildStep#UNITS}, paying
      * via {@code payments}. {@code decide} mints {@code transport}'s id (the next unused index
      * for this owner, docs/architecture.md §4 principle 2) since that's a derived fact, never
-     * player-chosen. The view projector redacts this to {@code RedactedEvent.TransportBuilt(owner,
+     * player-chosen. {@code discountUsed} (M10.4, {@code SPO-BG-060}): see {@link WorkersBuilt}.
+     * The view projector redacts this to {@code RedactedEvent.TransportBuilt(owner,
      * transport, route)} for every viewer.
      */
-    record TransportBuilt(OrderId order, TransportId transport, RouteId route, Map<ResourceCardId, CardPayment> payments)
+    record TransportBuilt(
+            OrderId order, TransportId transport, RouteId route, Map<ResourceCardId, CardPayment> payments,
+            boolean discountUsed)
             implements Event {
     }
 
@@ -226,12 +234,13 @@ public sealed interface Event {
      * unitsBuiltThisOrder} — the Build order's running tally after this construction, bounding
      * {@code RuleId.UNIT_BG_030}'s build limit — since both are rule evaluation, never {@code
      * Applier}'s job (docs/architecture.md §3.1). {@code Applier} installs {@code unitsBuiltThisOrder}
-     * onto {@code Frame.BuildFrame.unitsBuilt} directly. The view projector redacts this to
+     * onto {@code Frame.BuildFrame.unitsBuilt} directly. {@code discountUsed} (M10.4, {@code
+     * SPO-BG-060}): see {@link WorkersBuilt}. The view projector redacts this to
      * {@code RedactedEvent.UnitBuilt(owner, unit, planet, areaIndex)} for every viewer.
      */
     record UnitBuilt(
             OrderId order, UnitId unit, PlanetId planet, int areaIndex, int unitsBuiltThisOrder,
-            Map<ResourceCardId, CardPayment> payments)
+            Map<ResourceCardId, CardPayment> payments, boolean discountUsed)
             implements Event {
     }
 
@@ -241,10 +250,13 @@ public sealed interface Event {
      * via {@code payments} — legal only once per order ({@code Frame.BuildFrame.baseBuilt}) and
      * once per planet, ever ({@code RuleId.BLD_BG_130}). {@code decide} mints {@code base}'s id.
      * {@code Applier} installs the new {@code Base} and sets {@code
-     * Frame.BuildFrame.baseBuilt = true}. The view projector redacts this to {@code
+     * Frame.BuildFrame.baseBuilt = true}. {@code discountUsed} (M10.4, {@code SPO-BG-060}): see
+     * {@link WorkersBuilt}. The view projector redacts this to {@code
      * RedactedEvent.BaseBuilt(owner, base, planet, areaIndex)} for every viewer.
      */
-    record BaseBuilt(OrderId order, BaseId base, PlanetId planet, int areaIndex, Map<ResourceCardId, CardPayment> payments)
+    record BaseBuilt(
+            OrderId order, BaseId base, PlanetId planet, int areaIndex, Map<ResourceCardId, CardPayment> payments,
+            boolean discountUsed)
             implements Event {
     }
 
@@ -256,13 +268,14 @@ public sealed interface Event {
      * both here so {@code Applier} can install {@code Player.buildingLevels.put(track, level)}
      * without a {@code Catalog} dependency of its own (docs/architecture.md §3.1) — {@code
      * RuleId.BLD_BG_160}: the upgrade applies to all of the owner's bases, present and future, so
-     * this is folded onto {@code Player} directly, never per-{@code Base}. The view projector
+     * this is folded onto {@code Player} directly, never per-{@code Base}. {@code discountUsed}
+     * (M10.4, {@code SPO-BG-060}): see {@link WorkersBuilt}. The view projector
      * redacts this to {@code RedactedEvent.BuildingPurchased(owner, building, track, level)} for
      * every viewer.
      */
     record BuildingPurchased(
             OrderId order, BuildingDefId building, BuildingType track, int level,
-            Map<ResourceCardId, CardPayment> payments)
+            Map<ResourceCardId, CardPayment> payments, boolean discountUsed)
             implements Event {
     }
 
@@ -273,10 +286,12 @@ public sealed interface Event {
      * Applier} increments {@code Player.moduleCounts.get(module.type())} by one — {@code
      * RuleId.MOD_BG_020}'s Supply-module build-limit bump is a derived read
      * ({@code engine.query.ConstructionQuery#unitBuildLimit}) over this count, not a separately
-     * stored fact. The view projector redacts this to {@code RedactedEvent.ModulePurchased(owner,
+     * stored fact. {@code discountUsed} (M10.4, {@code SPO-BG-060}): see {@link WorkersBuilt}. The
+     * view projector redacts this to {@code RedactedEvent.ModulePurchased(owner,
      * module)} for every viewer.
      */
-    record ModulePurchased(OrderId order, ModuleDefId module, Map<ResourceCardId, CardPayment> payments)
+    record ModulePurchased(
+            OrderId order, ModuleDefId module, Map<ResourceCardId, CardPayment> payments, boolean discountUsed)
             implements Event {
     }
 
@@ -324,8 +339,14 @@ public sealed interface Event {
      * {@code COMBAT_DECK} branch. {@code decide} already classified every card in {@code payment}
      * via {@code engine.query.ResourcePaymentQuery#classify} (mirroring every M4.5 construction
      * event), so {@code Applier} folds {@code payments} the same mechanical way {@code
-     * ResourcePaymentApplier} always does. This is the order's own last sub-step, so it is always
-     * immediately followed, in the same {@code Decided} list, by a bare {@link OrderReturned}.
+     * ResourcePaymentApplier} always does. For an ordinary order, {@code TECHNOLOGY} is its own
+     * last sub-step, so this is always immediately followed, in the same {@code Decided} list, by
+     * a bare {@link OrderReturned}; a special order (M10.4, {@code order.special()}) is instead
+     * followed by {@link ResearchStepAdvanced} into {@code ResearchStep.SPECIAL_CAPABILITY} —
+     * {@code SPO-BG-090}'s own mandatory choice, still ahead of the order's actual close. When that
+     * happens and {@code destination} is {@link TechnologyDestination#COMBAT_DECK}, {@code Applier}
+     * also stores {@code cardsGained} onto {@code Frame.ResearchFrame.purchasedCombatDeckCards} —
+     * derived from fields this event already carries, never a new one of its own.
      */
     record TechnologyPurchased(
             OrderId order,
@@ -344,6 +365,20 @@ public sealed interface Event {
         public Optional<Rng> rngAfter() {
             return Optional.of(rng);
         }
+    }
+
+    /**
+     * {@code RuleId.SPO_BG_110} (M10.4): {@code player} — resolving a special order's own {@code
+     * ResearchStep.SPECIAL_CAPABILITY} choice via {@code TECH_CARD_TO_HAND} — moves {@code card}
+     * (one of this order's own {@code Frame.ResearchFrame.purchasedCombatDeckCards}, {@code
+     * decide}'s own deterministic pick) from {@code combatCardDrawPile} directly into {@code hand}
+     * — both the full post-move remainder, so {@code Applier} only ever installs them. This is a
+     * special order's own last sub-step, so it is always immediately followed, in the same {@code
+     * Decided} list, by a bare {@link OrderReturned}.
+     */
+    record TechnologyCardMovedToHand(
+            OrderId order, PlayerId player, CardId card, PVector<CardId> combatCardDrawPile, PSet<CardId> hand)
+            implements Event {
     }
 
     /**

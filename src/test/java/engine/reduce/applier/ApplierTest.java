@@ -353,12 +353,30 @@ class ApplierTest {
         OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
 
         GameState next = Applier.apply(state, new Event.WorkersBuilt(order, 2,
-                Map.of(KERRIGAN_MINERAL, new CardPayment(2, LegalPaymentOutcome.NORMAL))));
+                Map.of(KERRIGAN_MINERAL, new CardPayment(2, LegalPaymentOutcome.NORMAL)), false));
 
         WorkerPool pool = next.players().get(GameStateFixtures.KERRIGAN).workerPool();
         assertEquals(1, pool.available());
         assertEquals(3, pool.unavailable());
         assertEquals(2, pool.working().get(KERRIGAN_MINERAL));
+    }
+
+    /**
+     * {@code RuleId.SPO_BG_060}: {@code event.discountUsed()} marks the open {@code
+     * Frame.BuildFrame.specialDiscountUsed} — {@code applyWorkersBuilt}/{@code applyTransportBuilt}
+     * are the two construction folds that otherwise never touch {@code Frame.BuildFrame} at all, so
+     * this proves the shared {@code markDiscountUsed} helper they both call.
+     */
+    @Test
+    void workersBuiltWithDiscountUsedMarksTheFrame() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.UNITS);
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
+
+        GameState next = Applier.apply(state, new Event.WorkersBuilt(order, 2,
+                Map.of(KERRIGAN_MINERAL, new CardPayment(2, LegalPaymentOutcome.NORMAL)), true));
+
+        Frame.BuildFrame frame = assertInstanceOf(Frame.BuildFrame.class, next.flow().stack().get(0));
+        assertTrue(frame.specialDiscountUsed());
     }
 
     /** {@code RuleId.BLD_BG_090}: folds the payment and installs the new {@code Transport} on {@code route}. */
@@ -370,7 +388,7 @@ class ApplierTest {
         RouteId route = new RouteId(0); // char <-> tarsonis, from baseTwoPlayerSetup
 
         GameState next = Applier.apply(state, new Event.TransportBuilt(order, transportId, route,
-                Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL))));
+                Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false));
 
         assertEquals(new Transport(transportId, route), next.transports().get(transportId));
         WorkerPool pool = next.players().get(GameStateFixtures.KERRIGAN).workerPool();
@@ -389,12 +407,30 @@ class ApplierTest {
         UnitId unitId = new UnitId(CatalogFixtures.ZERG_ZERGLING, 1);
 
         GameState next = Applier.apply(state, new Event.UnitBuilt(order, unitId, GameStateFixtures.PRIDEWATER, 0, 1,
-                Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL))));
+                Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false));
 
         assertEquals(new Unit(unitId, GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0), next.units().get(unitId));
         Frame.BuildFrame frame = assertInstanceOf(Frame.BuildFrame.class, next.flow().stack().get(0));
         assertEquals(1, frame.unitsBuilt());
         assertEquals(BuildStep.UNITS, frame.step());
+    }
+
+    /**
+     * {@code RuleId.SPO_BG_060}: {@code applyUnitBuilt} already reconstructs {@code
+     * Frame.BuildFrame} for its own {@code unitsBuilt} tally — proves {@code event.discountUsed()}
+     * folds into that same reconstruction rather than the shared {@code markDiscountUsed} helper.
+     */
+    @Test
+    void unitBuiltWithDiscountUsedMarksTheFrame() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.UNITS);
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
+        UnitId unitId = new UnitId(CatalogFixtures.ZERG_ZERGLING, 1);
+
+        GameState next = Applier.apply(state, new Event.UnitBuilt(order, unitId, GameStateFixtures.PRIDEWATER, 0, 1,
+                Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), true));
+
+        Frame.BuildFrame frame = assertInstanceOf(Frame.BuildFrame.class, next.flow().stack().get(0));
+        assertTrue(frame.specialDiscountUsed());
     }
 
     /**
@@ -408,7 +444,7 @@ class ApplierTest {
         BaseId baseId = new BaseId(GameStateFixtures.KERRIGAN, 1);
 
         GameState next = Applier.apply(state, new Event.BaseBuilt(order, baseId, GameStateFixtures.PRIDEWATER, 1,
-                Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL))));
+                Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false));
 
         assertEquals(new Base(baseId, GameStateFixtures.PRIDEWATER, 1), next.bases().get(baseId));
         Frame.BuildFrame frame = assertInstanceOf(Frame.BuildFrame.class, next.flow().stack().get(0));
@@ -427,7 +463,7 @@ class ApplierTest {
 
         GameState next = Applier.apply(state, new Event.BuildingPurchased(
                 order, CatalogFixtures.ZERG_SPAWNING_POOL_2, BuildingType.FIRST, 2,
-                Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL))));
+                Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false));
 
         Player player = next.players().get(GameStateFixtures.KERRIGAN);
         assertEquals(2, player.buildingLevels().get(BuildingType.FIRST));
@@ -447,7 +483,7 @@ class ApplierTest {
         ModuleDefId module = new ModuleDefId(Race.ZERG, ModuleType.RESEARCH_AND_DEVELOPMENT);
 
         GameState next = Applier.apply(state, new Event.ModulePurchased(order, module,
-                Map.of(KERRIGAN_MINERAL, new CardPayment(2, LegalPaymentOutcome.NORMAL))));
+                Map.of(KERRIGAN_MINERAL, new CardPayment(2, LegalPaymentOutcome.NORMAL)), false));
 
         Player player = next.players().get(GameStateFixtures.KERRIGAN);
         assertEquals(1, player.moduleCounts().get(ModuleType.RESEARCH_AND_DEVELOPMENT));
