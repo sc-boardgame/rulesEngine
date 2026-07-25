@@ -24,6 +24,7 @@ import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.ResearchStep;
 import engine.state.ResourceCardId;
+import engine.state.SpecialResearchCapability;
 import engine.state.WorkerPool;
 import java.util.List;
 import java.util.Map;
@@ -69,7 +70,11 @@ class ResearchEngineTest {
      * untouched throughout, so closing Tassadar's order never empties {@code state.orders()}.
      */
     private static GameState initialState() {
-        OrderId researchOrder = new OrderId(TASSADAR, OrderType.RESEARCH, false, 0);
+        return initialState(false, new EventCardId(42));
+    }
+
+    private static GameState initialState(boolean special, EventCardId... eventCards) {
+        OrderId researchOrder = new OrderId(TASSADAR, OrderType.RESEARCH, special, 0);
         Player tassadar = new Player(
                 TASSADAR, Faction.TASSADAR, 0, new WorkerPool(4, 0, HashTreePMap.empty()),
                 HashTreePMap.<BuildingType, Integer>empty(), HashTreePMap.empty(),
@@ -92,7 +97,7 @@ class ResearchEngineTest {
                 .stack(new Frame.ExecutionFrame(TASSADAR, Optional.of(researchOrder)))
                 .order(researchOrder, ABADDON)
                 .order(new OrderId(RAYNOR, OrderType.BUILD, false, 0), TARSONIS)
-                .eventDeck(new EventCardId(42))
+                .eventDeck(eventCards)
                 .build();
     }
 
@@ -174,5 +179,78 @@ class ResearchEngineTest {
         Player tassadarAfter = afterSecondPass.state().players().get(TASSADAR);
         assertEquals(HashTreePSet.singleton(RECALL_CARD), tassadarAfter.technologyDeck(), "no purchase happened");
         assertTrue(tassadarAfter.hand().isEmpty(), "no draw happened");
+    }
+
+    /**
+     * M10.5's own {@code legalCommands} coverage bullet (docs/plans/m10-research-modules-buildings-plan.md):
+     * every command {@code Command.DrawResearchCombatCards}/{@code PassResearchStep}/{@code
+     * PurchaseTechnology}/{@code ChooseSpecialResearchCapability} across a special Research
+     * order's three steps, proven through the real {@code Engine} facade's own offer/accept
+     * round-trip property ({@code legalCommands} offers exactly what {@code reduce} would accept)
+     * — the one property {@code EngineTest#legalCommandsOffersExactlyWhatDecideWouldAccept}'s own
+     * exhaustive candidate enumeration doesn't reach, since it never names these commands. {@code
+     * RuleId.SPO_BG_090}: {@code PassResearchStep} is never offered at {@code SPECIAL_CAPABILITY}
+     * (a mandatory choice); {@code RuleId.SPO_BG_110}: {@code TECH_CARD_TO_HAND} is never offered
+     * either, since "Recall" is a play-area purchase with no Combat-deck cards gained.
+     */
+    @Test
+    void legalCommandsCoversEverySpecialResearchStepIncludingTheCapabilityChoice() {
+        OrderId order = new OrderId(TASSADAR, OrderType.RESEARCH, true, 0);
+        GameState state = initialState(true, new EventCardId(42), new EventCardId(43));
+
+        GameState atCombatCards = reduced(engine.reduce(state, new Command.ExecuteOrder(TASSADAR, order)));
+        assertOfferedCommandsAreAllAccepted(atCombatCards);
+        List<Command> offeredAtCombatCards = engine.legalCommands(atCombatCards, TASSADAR);
+        assertTrue(offeredAtCombatCards.contains(new Command.DrawResearchCombatCards(TASSADAR, order)));
+        assertTrue(offeredAtCombatCards.contains(new Command.PassResearchStep(TASSADAR, order)));
+        assertFalse(offeredAtCombatCards.stream().anyMatch(c -> c instanceof Command.PurchaseTechnology));
+        assertFalse(offeredAtCombatCards.stream().anyMatch(c -> c instanceof Command.ChooseSpecialResearchCapability));
+        assertInstanceOf(ReduceResult.Refused.class, engine.reduce(
+                atCombatCards, new Command.PurchaseTechnology(TASSADAR, order, "Recall", Map.of())));
+
+        GameState atTechnology = reduced(engine.reduce(atCombatCards, new Command.PassResearchStep(TASSADAR, order)));
+        assertOfferedCommandsAreAllAccepted(atTechnology);
+        List<Command> offeredAtTechnology = engine.legalCommands(atTechnology, TASSADAR);
+        assertTrue(offeredAtTechnology.stream().anyMatch(c -> c instanceof Command.PurchaseTechnology purchase
+                && purchase.techName().equals("Recall")));
+        assertTrue(offeredAtTechnology.contains(new Command.PassResearchStep(TASSADAR, order)));
+        assertFalse(offeredAtTechnology.stream().anyMatch(c -> c instanceof Command.DrawResearchCombatCards));
+        assertInstanceOf(ReduceResult.Refused.class,
+                engine.reduce(atTechnology, new Command.DrawResearchCombatCards(TASSADAR, order)));
+
+        Map<ResourceCardId, Integer> payment = Map.of(new ResourceCardId.PermanentResourceId(TASSADAR, 1), 2);
+        GameState atSpecialCapability = reduced(engine.reduce(
+                atTechnology, new Command.PurchaseTechnology(TASSADAR, order, "Recall", payment)));
+        assertOfferedCommandsAreAllAccepted(atSpecialCapability);
+        List<Command> offeredAtSpecialCapability = engine.legalCommands(atSpecialCapability, TASSADAR);
+        assertTrue(offeredAtSpecialCapability.contains(new Command.ChooseSpecialResearchCapability(
+                TASSADAR, order, SpecialResearchCapability.DRAW_EVENT_CARD)));
+        assertFalse(offeredAtSpecialCapability.contains(new Command.ChooseSpecialResearchCapability(
+                        TASSADAR, order, SpecialResearchCapability.TECH_CARD_TO_HAND)),
+                "RuleId.SPO_BG_110: Recall gained no Combat-deck-bound cards this order");
+        assertFalse(offeredAtSpecialCapability.stream().anyMatch(c -> c instanceof Command.PassResearchStep),
+                "RuleId.SPO_BG_090: nothing to decline at SPECIAL_CAPABILITY");
+        assertInstanceOf(ReduceResult.Refused.class,
+                engine.reduce(atSpecialCapability, new Command.PassResearchStep(TASSADAR, order)));
+        assertInstanceOf(ReduceResult.Refused.class, engine.reduce(atSpecialCapability,
+                new Command.ChooseSpecialResearchCapability(TASSADAR, order, SpecialResearchCapability.TECH_CARD_TO_HAND)));
+
+        ReduceResult.Reduced afterChoice = assertInstanceOf(ReduceResult.Reduced.class, engine.reduce(
+                atSpecialCapability,
+                new Command.ChooseSpecialResearchCapability(TASSADAR, order, SpecialResearchCapability.DRAW_EVENT_CARD)));
+        assertInstanceOf(Event.EventCardDrawn.class, afterChoice.events().get(0));
+        assertInstanceOf(Event.OrderReturned.class, afterChoice.events().get(1));
+    }
+
+    private static GameState reduced(ReduceResult result) {
+        return assertInstanceOf(ReduceResult.Reduced.class, result).state();
+    }
+
+    /** The offer/accept half of the {@code legalCommands} round-trip property, scoped to Tassadar. */
+    private void assertOfferedCommandsAreAllAccepted(GameState state) {
+        for (Command command : engine.legalCommands(state, TASSADAR)) {
+            assertInstanceOf(ReduceResult.Reduced.class, engine.reduce(state, command),
+                    "every command legalCommands offers must be accepted by reduce: " + command);
+        }
     }
 }

@@ -15,6 +15,8 @@ import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.rules.RuleId;
+import engine.query.ResourcePaymentQuery.CardPayment;
+import engine.query.ResourcePaymentQuery.LegalPaymentOutcome;
 import engine.query.RoundQuery;
 import engine.state.BaseId;
 import engine.state.BattleSide;
@@ -44,6 +46,8 @@ import engine.state.RouteId;
 import engine.state.Ruleset;
 import engine.state.SetupStep;
 import engine.state.Skirmish;
+import engine.state.SpecialResearchCapability;
+import engine.state.TechnologyDestination;
 import engine.state.TransportId;
 import engine.state.TriggeredSplash;
 import engine.state.UnitId;
@@ -53,6 +57,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -1323,6 +1328,270 @@ class EngineTest {
                 .count();
         assertEquals(2, specialOffers, "Build and Mobilize special orders are both legal here (one R&D module "
                 + "allows one); Research needs a friendly base Kerrigan doesn't have, special or not: " + offered);
+    }
+
+    /**
+     * M10.5's own exit-criterion golden replay (docs/plans/m10-research-modules-buildings-plan.md):
+     * a full round exercising every M10-scoped order shape through the real {@link Engine} facade
+     * back to back, on top of M10.1-M10.4's own targeted {@code Decider}-level tests. Two separate
+     * planets keep each player's own order stack independent ({@code RuleId.PLAN_BG_080}'s LIFO
+     * per-stack execution), mirroring the M8.7/M9.8 golden replays' own two-planet shape.
+     *
+     * <p>Kerrigan (Pridewater, a base, two built R&D modules) places all four of her orders there:
+     * an ordinary Research order exercising {@code RCH-BG-040}'s optional Combat-card draw plus a
+     * {@code TechnologyDestination.COMBAT_DECK}-routed purchase ("Chitinous Plating", two copies);
+     * a special Research order exercising a {@code TechnologyDestination.PLAY_AREA}-routed purchase
+     * ("Consume") followed by {@code SPO-BG-100}'s {@code DRAW_EVENT_CARD} capability choice; a
+     * special Build order exercising {@code SPO-BG-060}'s one-mineral discount on two workers; and a
+     * trivial ordinary Mobilize order (nothing of hers sits on Pridewater to move).
+     *
+     * <p>Raynor (Tarsonis, no base, a placeholder Marine so his Build orders' UPGRADES/BASE steps
+     * stay reachable per the M8.7 pattern, one built R&D module) places two trivial ordinary Build
+     * orders, a trivial ordinary Mobilize order, and a special Mobilize order that moves his own
+     * second Marine into Kerrigan's Zergling's area, triggering a real battle: {@code SPO-BG-070}'s
+     * five-card attacker draw and {@code SPO-BG-080}'s +1 final attack are both asserted directly off
+     * {@code Event.SkirmishCardsRevealed}'s own numeric fields, the same style {@code
+     * BattleDeciderTest}'s own Air Support tests use. The Marine's own plain standard card (major 6
+     * attack) becomes a final attack of 7 under the bonus, which (being {@code >=} the Zergling's
+     * major 5 health) destroys it; the Zergling's own plain 4 attack in turn meets the Marine's own 4
+     * health, so the battle ends in {@code BattleOutcome.MUTUAL_DESTRUCTION} — no Step 9 retreat, the
+     * simplest possible close once every skirmish is resolved.
+     */
+    @Test
+    void aFullRoundExercisesEveryM10ScopedOrderShapeBackToBack() {
+        PlayerId kerrigan = GameStateFixtures.KERRIGAN;
+        PlayerId raynor = GameStateFixtures.RAYNOR;
+        PlanetId pridewater = GameStateFixtures.PRIDEWATER;
+        PlanetId tarsonis = GameStateFixtures.TARSONIS;
+
+        UnitId raynorMarine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId raynorPlaceholder = new UnitId(CatalogFixtures.TERRAN_MARINE, 1);
+        UnitId kerriganZergling = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
+
+        CardId terranStandard = CatalogFixtures.m1Stub().factionCardPool().get(Faction.RAYNOR).get(0);
+        CardId zergStandard = CatalogFixtures.m1Stub().factionCardPool().get(Faction.KERRIGAN).get(0);
+        List<CardId> chitinousPlating = techCardsNamed(Faction.KERRIGAN, "Chitinous Plating");
+        List<CardId> consume = techCardsNamed(Faction.KERRIGAN, "Consume");
+
+        ResourceCardId kerriganMineral = new ResourceCardId.PermanentResourceId(kerrigan, 0);
+        ResourceCardId kerriganGas = new ResourceCardId.PermanentResourceId(kerrigan, 1);
+
+        Player kerriganPlayer = new Player(
+                kerrigan, GameStateFixtures.factionOf(kerrigan), 0, new WorkerPool(4, 0, HashTreePMap.empty()),
+                HashTreePMap.empty(),
+                HashTreePMap.<ModuleType, Integer>empty().plus(ModuleType.RESEARCH_AND_DEVELOPMENT, 2),
+                TreePVector.from(List.of(
+                        new CardId(91001), new CardId(91002), new CardId(91003),
+                        new CardId(91004), new CardId(91005))),
+                HashTreePSet.singleton(zergStandard), HashTreePSet.empty(),
+                HashTreePSet.<CardId>empty().plusAll(chitinousPlating).plusAll(consume),
+                HashTreePSet.empty(), false);
+        Player raynorPlayer = new Player(
+                raynor, GameStateFixtures.factionOf(raynor), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                HashTreePMap.empty(),
+                HashTreePMap.<ModuleType, Integer>empty().plus(ModuleType.RESEARCH_AND_DEVELOPMENT, 1),
+                TreePVector.from(List.of(
+                        new CardId(92001), new CardId(92002), new CardId(92003),
+                        new CardId(92004), new CardId(92005))),
+                HashTreePSet.singleton(terranStandard), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+
+        var seatingOrder = TreePVector.from(List.of(kerrigan, raynor));
+        GameState state = new GameStateBuilder()
+                .firstPlayer(kerrigan)
+                .turnOrder(kerrigan, raynor)
+                .player(kerriganPlayer)
+                .player(raynorPlayer)
+                .planet(pridewater, 1)
+                .planet(tarsonis, 3)
+                .base(new BaseId(kerrigan, 0), pridewater, 0)
+                .unit(raynorMarine, raynor, tarsonis, 0)
+                .unit(raynorPlaceholder, raynor, tarsonis, 2)
+                .unit(kerriganZergling, kerrigan, tarsonis, 1)
+                .eventDeck(
+                        CatalogFixtures.EVENT_CARD_NORMAL, CatalogFixtures.EVENT_CARD_NORMAL,
+                        CatalogFixtures.EVENT_CARD_NORMAL)
+                .stack(new Frame.PlanningFrame(
+                        RoundQuery.fullPlacementSchedule(seatingOrder, CatalogFixtures.ORDERS_PER_ROUND)))
+                .build();
+
+        // Planning: 8 placements, each player's own 4 orders all on his own planet, so the two
+        // planets' order stacks never interact (RuleId.PLAN_BG_080's LIFO holds independently).
+        record Placement(PlayerId player, OrderType type, PlanetId planet, boolean special) {
+        }
+        List<Placement> placements = List.of(
+                new Placement(kerrigan, OrderType.RESEARCH, pridewater, false),
+                new Placement(raynor, OrderType.BUILD, tarsonis, false),
+                new Placement(kerrigan, OrderType.RESEARCH, pridewater, true),
+                new Placement(raynor, OrderType.BUILD, tarsonis, false),
+                new Placement(kerrigan, OrderType.BUILD, pridewater, true),
+                new Placement(raynor, OrderType.MOBILIZE, tarsonis, false),
+                new Placement(kerrigan, OrderType.MOBILIZE, pridewater, false),
+                new Placement(raynor, OrderType.MOBILIZE, tarsonis, true));
+        for (Placement placement : placements) {
+            state = reduced(engine.reduce(state, new Command.PlaceOrder(
+                    placement.player(), placement.type(), placement.planet(), placement.special())));
+        }
+        assertInstanceOf(Frame.ExecutionFrame.class, state.flow().stack().get(0));
+
+        OrderId kerriganResearchOrdinary = new OrderId(kerrigan, OrderType.RESEARCH, false, 0);
+        OrderId kerriganResearchSpecial = new OrderId(kerrigan, OrderType.RESEARCH, true, 0);
+        OrderId kerriganBuildSpecial = new OrderId(kerrigan, OrderType.BUILD, true, 0);
+        OrderId kerriganMobilizeOrdinary = new OrderId(kerrigan, OrderType.MOBILIZE, false, 0);
+        OrderId raynorBuild0 = new OrderId(raynor, OrderType.BUILD, false, 0);
+        OrderId raynorBuild1 = new OrderId(raynor, OrderType.BUILD, false, 1);
+        OrderId raynorMobilizeOrdinary = new OrderId(raynor, OrderType.MOBILIZE, false, 0);
+        OrderId raynorMobilizeSpecial = new OrderId(raynor, OrderType.MOBILIZE, true, 0);
+
+        // Turn 1 (Kerrigan, LIFO top of her stack): a trivial Mobilize order — nothing of hers
+        // sits on Pridewater to move (RuleId.MOB_BG_010's legal no-op).
+        state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, kerriganMobilizeOrdinary)));
+        state = reduced(engine.reduce(state, new Command.ExecuteOrder(kerrigan, kerriganMobilizeOrdinary)));
+        state = reduced(engine.reduce(state, new Command.PassMobilizeStep(kerrigan, kerriganMobilizeOrdinary)));
+
+        // Turn 2 (Raynor, LIFO top of his stack): the special Mobilize order — moves his Marine
+        // into Kerrigan's Zergling's area, triggering a real battle.
+        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, raynorMobilizeSpecial)));
+        state = reduced(engine.reduce(state, new Command.ExecuteOrder(raynor, raynorMobilizeSpecial)));
+        state = reduced(engine.reduce(state, new Command.MoveUnit(raynor, raynorMobilizeSpecial, raynorMarine, 1)));
+        state = reduced(engine.reduce(state, new Command.PassMobilizeStep(raynor, raynorMobilizeSpecial)));
+        assertInstanceOf(Frame.BattleFrame.class, state.flow().stack().get(0));
+        state = reduced(engine.reduce(state, new Command.PassStartOfBattleAbilities(raynor, raynorMobilizeSpecial)));
+        ReduceResult.Reduced afterStartOfBattle = assertInstanceOf(ReduceResult.Reduced.class,
+                engine.reduce(state, new Command.PassStartOfBattleAbilities(kerrigan, raynorMobilizeSpecial)));
+        Event.CombatCardsDrawn raynorDraw = null;
+        for (Event event : afterStartOfBattle.events()) {
+            if (event instanceof Event.CombatCardsDrawn drawn && drawn.player().equals(raynor)) {
+                raynorDraw = drawn;
+            }
+        }
+        state = afterStartOfBattle.state();
+        assertEquals(6, raynorDraw.hand().size(),
+                "RuleId.SPO_BG_070: five drawn, on top of the pre-seeded Marine standard card, not three");
+
+        state = reduced(engine.reduce(
+                state, new Command.PairSkirmish(raynor, raynorMobilizeSpecial, raynorMarine, kerriganZergling)));
+        state = reduced(engine.reduce(state, new Command.ConfirmArrangement(raynor, raynorMobilizeSpecial)));
+        state = reduced(engine.reduce(state, new Command.ConfirmSupport(raynor, raynorMobilizeSpecial)));
+        state = reduced(engine.reduce(state, new Command.ConfirmSupport(kerrigan, raynorMobilizeSpecial)));
+        state = reduced(engine.reduce(
+                state, new Command.PlaceStandardCard(raynor, raynorMobilizeSpecial, 0, terranStandard)));
+        state = reduced(engine.reduce(state, new Command.ConfirmCardPlacement(raynor, raynorMobilizeSpecial)));
+        state = reduced(engine.reduce(
+                state, new Command.PlaceStandardCard(kerrigan, raynorMobilizeSpecial, 0, zergStandard)));
+        state = reduced(engine.reduce(state, new Command.ConfirmCardPlacement(kerrigan, raynorMobilizeSpecial)));
+
+        ReduceResult.Reduced afterResolve = assertInstanceOf(ReduceResult.Reduced.class,
+                engine.reduce(state, new Command.ResolveSkirmish(raynor, raynorMobilizeSpecial, 0)));
+        Event.SkirmishCardsRevealed revealed = assertInstanceOf(
+                Event.SkirmishCardsRevealed.class, afterResolve.events().get(0));
+        assertEquals(7, revealed.attacker().finalAttack(),
+                "RuleId.SPO_BG_080: the Marine's plain major attack (6) plus the special order's +1");
+        assertEquals(4, revealed.defender().finalAttack(), "the Zergling's own plain major attack, no bonus");
+        state = afterResolve.state();
+        assertFalse(state.units().containsKey(raynorMarine), "7 >= the Zergling's 5 health: the Marine destroys it");
+        assertFalse(state.units().containsKey(kerriganZergling), "4 >= the Marine's 4 health: mutual destruction");
+        Frame.ExecutionFrame afterBattle = assertInstanceOf(Frame.ExecutionFrame.class, state.flow().stack().get(0),
+                "RuleId.CBT_BG_030: mutual destruction leaves no survivor to retreat, so the battle concludes outright");
+        assertEquals(kerrigan, afterBattle.current());
+
+        // Turn 3 (Kerrigan): the special Build order — SPO-BG-060's one-mineral discount on two
+        // workers, then two passes close the order (UPGRADES reachable, BASE unreachable: she
+        // already has one).
+        state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, kerriganBuildSpecial)));
+        state = reduced(engine.reduce(state, new Command.ExecuteOrder(kerrigan, kerriganBuildSpecial)));
+        ReduceResult.Reduced afterWorkers = assertInstanceOf(ReduceResult.Reduced.class, engine.reduce(state,
+                new Command.BuildWorkers(kerrigan, kerriganBuildSpecial, 2, Map.of(kerriganMineral, 1), true)));
+        assertEquals(
+                List.of(new Event.WorkersBuilt(kerriganBuildSpecial, 2,
+                        Map.of(kerriganMineral, new CardPayment(1, LegalPaymentOutcome.NORMAL)), true)),
+                afterWorkers.events());
+        state = afterWorkers.state();
+        state = reduced(engine.reduce(state, new Command.PassBuildStep(kerrigan, kerriganBuildSpecial)));
+        state = reduced(engine.reduce(state, new Command.PassBuildStep(kerrigan, kerriganBuildSpecial)));
+
+        // Turn 4 (Raynor): a trivial ordinary Mobilize order.
+        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, raynorMobilizeOrdinary)));
+        state = reduced(engine.reduce(state, new Command.ExecuteOrder(raynor, raynorMobilizeOrdinary)));
+        state = reduced(engine.reduce(state, new Command.PassMobilizeStep(raynor, raynorMobilizeOrdinary)));
+
+        // Turn 5 (Kerrigan): the special Research order — a mandatory Event draw, declining the
+        // Combat-card draw, a TechnologyDestination.PLAY_AREA purchase ("Consume"), and SPO-BG-100's
+        // DRAW_EVENT_CARD capability choice.
+        state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, kerriganResearchSpecial)));
+        state = reduced(engine.reduce(state, new Command.ExecuteOrder(kerrigan, kerriganResearchSpecial)));
+        state = reduced(engine.reduce(state, new Command.PassResearchStep(kerrigan, kerriganResearchSpecial)));
+        ReduceResult.Reduced afterConsume = assertInstanceOf(ReduceResult.Reduced.class, engine.reduce(state,
+                new Command.PurchaseTechnology(
+                        kerrigan, kerriganResearchSpecial, "Consume", Map.of(kerriganGas, 1))));
+        Event.TechnologyPurchased consumePurchased =
+                assertInstanceOf(Event.TechnologyPurchased.class, afterConsume.events().get(0));
+        assertEquals(TechnologyDestination.PLAY_AREA, consumePurchased.destination());
+        state = afterConsume.state();
+        state = reduced(engine.reduce(state, new Command.ChooseSpecialResearchCapability(
+                kerrigan, kerriganResearchSpecial, SpecialResearchCapability.DRAW_EVENT_CARD)));
+        assertTrue(state.players().get(kerrigan).playAreaTechnologies().containsAll(consume));
+
+        // Turn 6 (Raynor): a trivial ordinary Build order.
+        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, raynorBuild1)));
+        state = reduced(engine.reduce(state, new Command.ExecuteOrder(raynor, raynorBuild1)));
+        state = reduced(engine.reduce(state, new Command.PassBuildStep(raynor, raynorBuild1)));
+        state = reduced(engine.reduce(state, new Command.PassBuildStep(raynor, raynorBuild1)));
+
+        // Turn 7 (Kerrigan): the ordinary Research order — both draws (RCH-BG-030's mandatory Event
+        // draw, RCH-BG-040's optional Combat-card draw of three), then a
+        // TechnologyDestination.COMBAT_DECK purchase ("Chitinous Plating", both copies).
+        state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, kerriganResearchOrdinary)));
+        state = reduced(engine.reduce(state, new Command.ExecuteOrder(kerrigan, kerriganResearchOrdinary)));
+        ReduceResult.Reduced afterDraw = assertInstanceOf(ReduceResult.Reduced.class, engine.reduce(
+                state, new Command.DrawResearchCombatCards(kerrigan, kerriganResearchOrdinary)));
+        Event.CombatCardsDrawn kerriganDraw =
+                assertInstanceOf(Event.CombatCardsDrawn.class, afterDraw.events().get(0));
+        assertEquals(5, kerriganDraw.hand().size(),
+                "RuleId.RCH_BG_040: three newly drawn, on top of the two unused Combat cards already in "
+                        + "hand from the Turn 2 battle's own defender and Zerg-healing draws");
+        state = afterDraw.state();
+        ReduceResult.Reduced afterChitinous = assertInstanceOf(ReduceResult.Reduced.class, engine.reduce(state,
+                new Command.PurchaseTechnology(kerrigan, kerriganResearchOrdinary, "Chitinous Plating",
+                        Map.of(kerriganMineral, 1, kerriganGas, 1))));
+        Event.TechnologyPurchased chitinousPurchased =
+                assertInstanceOf(Event.TechnologyPurchased.class, afterChitinous.events().get(0));
+        assertEquals(TechnologyDestination.COMBAT_DECK, chitinousPurchased.destination());
+        assertEquals(HashTreePSet.from(chitinousPlating), chitinousPurchased.cardsGained());
+        state = afterChitinous.state();
+
+        // Turn 8 (Raynor): the last trivial ordinary Build order.
+        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, raynorBuild0)));
+        state = reduced(engine.reduce(state, new Command.ExecuteOrder(raynor, raynorBuild0)));
+        state = reduced(engine.reduce(state, new Command.PassBuildStep(raynor, raynorBuild0)));
+        ReduceResult.Reduced lastReduced = assertInstanceOf(ReduceResult.Reduced.class,
+                engine.reduce(state, new Command.PassBuildStep(raynor, raynorBuild0)));
+        state = lastReduced.state();
+
+        assertTrue(state.orders().isEmpty());
+        assertTrue(state.orderStacks().get(pridewater).isEmpty());
+        assertTrue(state.orderStacks().get(tarsonis).isEmpty());
+        assertInstanceOf(Frame.RegroupingFrame.class, state.flow().stack().get(0),
+                "the round's last order returning ends the Execution Phase (RND-BG-020), every M10-scoped "
+                        + "order shape now exercised through the real facade");
+
+        engine.viewFor(state, kerrigan);
+        engine.viewFor(state, raynor);
+        assertEquals(state, roundTrip(state));
+    }
+
+    private static List<CardId> techCardsNamed(Faction faction, String techName) {
+        List<CardId> matches = new ArrayList<>();
+        for (CardId id : CatalogFixtures.m1Stub().factionCardPool().get(faction)) {
+            if (CatalogFixtures.m1Stub().cards().get(id) instanceof CardDef.TechnologyCard tech
+                    && tech.techName().equals(techName)) {
+                matches.add(id);
+            }
+        }
+        if (matches.isEmpty()) {
+            throw new IllegalStateException("no such tech card in " + faction + "'s pool: " + techName);
+        }
+        return matches;
     }
 
     /**
