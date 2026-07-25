@@ -579,6 +579,77 @@ draws five cards and adds +1 attack; a special Research order's either/or choice
 each branch's effect is visible in the resulting event/state. `legalCommands` proves round-one
 special-order placement is always empty (`SPO-BG-030`) and non-empty once an R&D module is built.
 
+**As implemented.** Landed close to plan, with two real simplifications the plan's own "Decision
+TBD"/field-sketch framing didn't lock in yet, plus one standalone visibility fix the milestone's
+own new "special becomes true" case exposed:
+
+- **`Command.PlaceOrder` gained a plain trailing `boolean special` parameter**, not a new command
+  variant — the mechanical ripple this caused (every one of the ~30 existing call sites across
+  main and test code) was purely additive. `PlanningDecider.decidePlaceOrder` implements
+  `SPO-BG-020`'s gate exactly as planned: under `!state.ruleset().broodWar()`, a special
+  placement's own `totalSpecialPlacedCount` (every special token `place.player()` already has
+  placed this round, any type combined — a fresh helper, distinct from `placedCount`'s existing
+  per-`(type, special)` pool count) must be strictly less than his built R&D module count;
+  `SPO-BG-030`'s "none placeable round 1" falls out of that comparison for free. `RuleId.
+  MOD_BG_030`/`SPO_BG_010` — true by construction the instant this gate exists, with no
+  independent behavior of their own — got their first real citations here, cited alongside
+  `SPO_BG_020` per the plan's own note.
+- **`Command.ExecuteOrder`/`TakeEventCardOption` needed no code change at all** for `SPO-BG-040`'s
+  "still offers the ordinary Event-card option" framing — neither command has ever inspected
+  `OrderId.special`, so the plan bullet's own claim was already true by construction; `RuleId.
+  SPO_BG_040` got its own citation directly on `Command.ExecuteOrder`'s Javadoc instead ("a special
+  order commits and executes through this exact same command").
+- **Special Mobilize needed no new `Frame.BattleFrame` field at all** — a real simplification
+  versus the plan's own "a new field carrying the attacker's order's special flag" sketch.
+  `Frame.BattleFrame.order()` is already typed `OrderId`, and `OrderId.special()` is part of its
+  identity, so both `BattleDecider.drawCombatCardsForBattle` (a new trailing `boolean
+  attackerOrderSpecial` parameter, `SPO-BG-070`'s five-card draw) and `sideResult` (`SPO-BG-080`'s
+  flat +1 final attack, applied directly to the attacker's own `SideResult.finalAttack` outside
+  `ValuePipeline` entirely, since it's an order-level fact rather than a card/technology `Ability`)
+  just read `frame.order().special()` directly, for as long as the battle stays open. `Construction
+  Query.unitBuildLimit` (`SPO-BG-050`) took the same shape: a new `boolean special` parameter read
+  from `frame.order().special()` at its one call site, not a stored field.
+- **Special Research's either/or choice needed a genuine new stored field**, per the plan's own
+  Decision 9: `Frame.ResearchFrame` gained `PSet<CardId> purchasedCombatDeckCards` (M10.1-style
+  "a fact with no other home" reasoning) and a third `ResearchStep` value, `SPECIAL_CAPABILITY`,
+  reached only once `TECHNOLOGY` resolves (by purchase or `PassResearchStep` decline) on a special
+  order. **A genuine design fork the plan's own bullet didn't fully resolve**: rather than defer
+  `RCH-BG-070`'s reshuffle until after the capability choice (the plan's own "before placing any
+  Technology cards into the Combat deck" framing, taken literally, would require holding purchased
+  cards in limbo, outside every player-owned collection, until the choice resolves), the purchase
+  routes and reshuffles exactly as an ordinary order's does, and `TECH_CARD_TO_HAND` instead pulls
+  one already-shuffled-in card back out of `combatCardDrawPile` into hand — behaviorally
+  equivalent (the same final composition of deck/hand either way) and far simpler, since no new
+  transient-card-storage concept or hidden-info redaction path is needed. New `Command.
+  ChooseSpecialResearchCapability(PlayerId, OrderId, SpecialResearchCapability choice)` (a new
+  two-value enum, no card parameter at all — every candidate `purchasedCombatDeckCards` could name
+  is a fungible copy of the identical purchased design, so there is no real player choice among
+  them, confirming the plan's own framing) and one new event, `Event.TechnologyCardMovedToHand`,
+  redacted the same way `CombatCardsDrawn` already treats an ordinary hand draw (full identity for
+  the owner, opaque elsewhere) even though the specific card was already publicly named by the
+  preceding `TechnologyPurchased` — a card in hand is redacted the same way regardless of how it
+  got there. New `Rejection.NoTechnologyPurchasedThisOrder` covers `TECH_CARD_TO_HAND` with nothing
+  pending.
+- **A standalone visibility fix, not deferred**: `RedactedEvent.OrderRevealed` had exposed `owner`/
+  `type`/`planet` but never `OrderId.special` — harmless while `special` was always `false`, a real
+  gap the instant a special order can exist and be revealed (a gold token is visibly different from
+  a normal one the moment it flips face-up, the same "public once revealed" treatment `type`
+  already gets). `RedactedEvent.OrderRevealed` gained a fourth `boolean special` field.
+- Special Build's discount (`SPO-BG-060`) landed exactly per Decision 4: `useSpecialDiscount`
+  appended to all five construction/purchase commands (`BuildWorkers`/`BuildTransport`/`BuildUnit`/
+  `BuildBase`/`PurchaseBuildingOrModule`), a new `Frame.BuildFrame.specialDiscountUsed` cursor, and
+  a discount-aware `BuildDecider.classifyPayment` overload (the ordinary one delegates to it with
+  `false`) whose own `paysCost` accepts a payment exactly matching the printed cost or exactly one
+  resource short — `cost.mineral() == 0`/`cost.gas() == 0` naturally makes that side's own
+  discounted-payment comparison unsatisfiable by any real (non-negative) payment, so "the discount
+  can't go negative" needed no extra guard code at all, just the arithmetic. All six construction/
+  purchase events (`WorkersBuilt`/`TransportBuilt`/`UnitBuilt`/`BaseBuilt`/`BuildingPurchased`/
+  `ModulePurchased`) gained a trailing `boolean discountUsed` field so `Applier` only ever installs
+  the already-validated fact.
+- `./gradlew verify` is clean (874 tests, up from 849); rule coverage is 240 implemented/tested (up
+  from 228) — every M10.4-scoped rule ID (`SPO-BG-010`…`110`, plus `MOD-BG-030`) now has both an
+  implementation and a test citation.
+
 ### M10.5 — Close-out
 
 **Goal:** integration and audit only, no new rules — mirrors M8.7/M9.8's own closing shape.

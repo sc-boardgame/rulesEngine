@@ -12,14 +12,16 @@
 > [`rules.md`](rules.md).
 >
 > **Scope / status:** the engine implements StarCraft: The Board Game (base game) through
-> milestone **M10.3** (Setup, Planning, Execution incl. Build/Mobilize/Research, full Combat —
+> milestone **M10.4** (Setup, Planning, Execution incl. Build/Mobilize/Research, full Combat —
 > including the M9 combat-card/technology ability & keyword layer: Gain/vs., Cancel,
 > Cloaking/Detector, capability/support modifiers, start-of-battle & play-area technologies,
 > Assist, Splash damage — Regrouping, win conditions, M10.1's building level progression /
-> tech-required units, M10.2's Research order, and M10.3's module space cap & Air Support
-> abilities). Special orders (the rest of M10) and the Brood War expansion (M12) are not yet
-> implemented — commands/fields for them are noted where relevant. Rule IDs like `PLAN-BG-040`
-> reference [`rules.md`](rules.md).
+> tech-required units, M10.2's Research order, M10.3's module space cap & Air Support
+> abilities, and M10.4's special (gold) orders — R&D-module-gated placement, the special Build
+> limit bump / one-resource discount, the special Mobilize extra draw / +1 attack, and special
+> Research's either/or capability choice). The Brood War expansion (M12), including its own
+> Special Order Pool replacement for the R&D-module gate, is not yet implemented — commands/fields
+> for it are noted where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing
 > fails if it drifts from the actual `Command`/`Event`/`Rejection`/`PlayerView`/`GameState`/
@@ -144,7 +146,19 @@ flow stack) every command is refused with `Rejection.GameOver`.
 
 | Command | Components | What it does | Key rejections |
 |---|---|---|---|
-| `PlaceOrder` | `(PlayerId player, OrderType type, PlanetId planet)` | Places one face-down order token of `type` on `planet`. The engine assigns the resulting `OrderId` and stack position. | `NotYourTurn`, `NoFriendlyPresence`, `OrderTypeExhausted`, `WrongPhase` |
+| `PlaceOrder` | `(PlayerId player, OrderType type, PlanetId planet, boolean special)` | Places one face-down order token of `type` on `planet` — a special (gold) token when `special` is `true`. The engine assigns the resulting `OrderId` and stack position. | `NotYourTurn`, `NoFriendlyPresence`, `OrderTypeExhausted`, `InsufficientResearchModules`, `WrongPhase` |
+
+**Special orders (`SPO-BG-*`, M10.4):** `special = true` claims one of `player`'s special-token
+pool for `type` (`Catalog.specialOrderTokenCounts`, tracked independently of the normal pool —
+`OrderId.special` is part of the token's identity, the same "physically distinct piece" reasoning
+`type` already gets). Under the base game, placing a special order also needs `SPO-BG-020`'s own
+gate: the number of special orders `player` already has placed this round (any `type` combined)
+must be strictly less than his built R&D module count (`Player.moduleCounts.get(RESEARCH_AND_DEVELOPMENT)`)
+— refused with `InsufficientResearchModules(int owned)` otherwise. `SPO-BG-030`'s "none placeable
+round 1" falls out of this for free (zero R&D modules ⇒ zero placeable); no Brood War branch
+(`SPO-BW-025`'s own Special Order Pool) is implemented yet. A special order's own extra capability
+is layered onto the *same* `ExecuteOrder`/sub-step commands every ordinary order uses — there is no
+separate "special execute" command — see the per-order-type notes below (§3.4/§3.5/§3.6).
 
 ### 3.3 Execution phase — reveal & resolve (`EXEC-BG-*`)
 
@@ -164,14 +178,23 @@ commands pay via a `Map<ResourceCardId, Integer>` `payment` (worker→resource-c
 atomic with the build). `PassBuildStep` advances the cursor (and, at the last step, closes the
 order out).
 
+Every construction/purchase command also carries `boolean useSpecialDiscount` (M10.4,
+`SPO-BG-060`): legal only on a special order (`OrderId.special`, else `NotASpecialOrder`) that
+hasn't already claimed its own one-resource discount this order (`Frame.BuildFrame.
+specialDiscountUsed`, else `SpecialDiscountAlreadyUsed`) — when claimed, `payment` may total
+exactly one mineral **or** one gas less than the printed cost (the player's own implicit choice of
+which; a resource whose printed cost is already 0 has nothing to discount, so that side is simply
+never satisfiable). `BuildUnit`'s own unit build limit (`RuleId.UNIT_BG_030`/`080`) is raised by one
+on a special order (`SPO-BG-050`), independent of `useSpecialDiscount`.
+
 | Command | Components | Step | What it does | Key rejections |
 |---|---|---|---|---|
 | `PassBuildStep` | `(PlayerId player, OrderId order)` | any | Advance past the current sub-step (or close the order if last). | `NoBuildInProgress` |
-| `BuildWorkers` | `(PlayerId player, OrderId order, int count, Map<ResourceCardId,Integer> payment)` | `UNITS` | Build `count` workers (arrive already-spent, in `unavailable`). | `WrongBuildStep`, `IllegalResourcePayment`, `InsufficientWorkers`, `IncorrectResourcePayment` |
-| `BuildTransport` | `(PlayerId player, OrderId order, RouteId route, Map<ResourceCardId,Integer> payment)` | `UNITS` | Build one transport on `route`. | `WrongBuildStep`, `RouteNotConnected`, `TransportAlreadyOnRoute`, payment rejections |
-| `BuildUnit` | `(PlayerId player, OrderId order, UnitDefId unit, int areaIndex, Map<ResourceCardId,Integer> payment, Set<UnitId> destroys)` | `UNITS` | Build one `unit` in `areaIndex`. One per command; bounded by the unit build limit. `destroys` is empty for an ordinary unit; for a tech-required unit (Zerg Guardian / Protoss Archon, `BLG-BG-070`/`090`) it names exactly the friendly units of the required type in `areaIndex` destroyed as the build's additional cost, atomic with construction. `legalCommands` pre-fills a canonical `destroys` set, so a client can submit the offered command verbatim. | `WrongBuildStep`, `UnitBuildLimitExceeded`, `UnitTypeNotUnlocked`, `AreaOccupiedByEnemy`, `InvalidTechRequiredUnitDestroyCost`, payment rejections |
-| `BuildBase` | `(PlayerId player, OrderId order, int areaIndex, Map<ResourceCardId,Integer> payment)` | `BASE` | Build one base (area must hold a friendly unit; ≤1 base per planet; once per order). | `WrongBuildStep`, `NoFriendlyUnitInArea`, `BaseAlreadyOnPlanet`, `BaseAlreadyBuiltThisOrder`, `AreaOccupiedByEnemy`, payment rejections |
-| `PurchaseBuildingOrModule` | `(PlayerId player, OrderId order, Upgrade upgrade, Map<ResourceCardId,Integer> payment)` | `UPGRADES` | Purchase one building level **or** one module (≤1 of each per order). Applies to all of `player`'s bases. | `WrongBuildStep`, `BuildingAlreadyPurchasedThisOrder`, `ModuleAlreadyPurchasedThisOrder`, `BuildingLevelSkipped`, `ModuleSpaceExhausted`, payment rejections |
+| `BuildWorkers` | `(PlayerId player, OrderId order, int count, Map<ResourceCardId,Integer> payment, boolean useSpecialDiscount)` | `UNITS` | Build `count` workers (arrive already-spent, in `unavailable`). | `WrongBuildStep`, `IllegalResourcePayment`, `InsufficientWorkers`, `IncorrectResourcePayment`, `NotASpecialOrder`, `SpecialDiscountAlreadyUsed` |
+| `BuildTransport` | `(PlayerId player, OrderId order, RouteId route, Map<ResourceCardId,Integer> payment, boolean useSpecialDiscount)` | `UNITS` | Build one transport on `route`. | `WrongBuildStep`, `RouteNotConnected`, `TransportAlreadyOnRoute`, payment rejections |
+| `BuildUnit` | `(PlayerId player, OrderId order, UnitDefId unit, int areaIndex, Map<ResourceCardId,Integer> payment, Set<UnitId> destroys, boolean useSpecialDiscount)` | `UNITS` | Build one `unit` in `areaIndex`. One per command; bounded by the unit build limit (+1 on a special order, `SPO-BG-050`). `destroys` is empty for an ordinary unit; for a tech-required unit (Zerg Guardian / Protoss Archon, `BLG-BG-070`/`090`) it names exactly the friendly units of the required type in `areaIndex` destroyed as the build's additional cost, atomic with construction. `legalCommands` pre-fills a canonical `destroys` set, so a client can submit the offered command verbatim. | `WrongBuildStep`, `UnitBuildLimitExceeded`, `UnitTypeNotUnlocked`, `AreaOccupiedByEnemy`, `InvalidTechRequiredUnitDestroyCost`, payment rejections |
+| `BuildBase` | `(PlayerId player, OrderId order, int areaIndex, Map<ResourceCardId,Integer> payment, boolean useSpecialDiscount)` | `BASE` | Build one base (area must hold a friendly unit; ≤1 base per planet; once per order). | `WrongBuildStep`, `NoFriendlyUnitInArea`, `BaseAlreadyOnPlanet`, `BaseAlreadyBuiltThisOrder`, `AreaOccupiedByEnemy`, payment rejections |
+| `PurchaseBuildingOrModule` | `(PlayerId player, OrderId order, Upgrade upgrade, Map<ResourceCardId,Integer> payment, boolean useSpecialDiscount)` | `UPGRADES` | Purchase one building level **or** one module (≤1 of each per order). Applies to all of `player`'s bases. | `WrongBuildStep`, `BuildingAlreadyPurchasedThisOrder`, `ModuleAlreadyPurchasedThisOrder`, `BuildingLevelSkipped`, `ModuleSpaceExhausted`, payment rejections |
 | ↳ `Upgrade.Building` | `(BuildingDefId id)` | | Names a building level. Must be exactly one level above the player's current level on that track (`BLG-BG-030`/`040`) — skipping a level is refused with `BuildingLevelSkipped`. | — |
 | ↳ `Upgrade.Module` | `(ModuleDefId id)` | | Names a module. Combined module count (every type) must stay under the player's race's `Catalog.moduleSpaceLimit` (`MOD-BG-010`, M10.3) — else `ModuleSpaceExhausted`. | — |
 
@@ -185,6 +208,13 @@ order out).
 | `UseRecall` | `(PlayerId player, OrderId order, UnitId unit, int destAreaIndex)` | **Play-area technology Recall** (`KEY-BG-130`, M9.5): after Move Units closes, relocate any of `player`'s own units (any planet, not just the active one) to `destAreaIndex` of the active planet — an area that must hold one of `player`'s own Arbiters. At most once per Mobilize order; requires owning Recall in `Player.playAreaTechnologies`. Proves the hook system isn't battle-only (`HookPoint.AFTER_MOBILIZE_MOVE`). | `RecallAlreadyUsed`, `RecallNotOwned`, `NoFriendlyArbiterInArea` |
 | `PassMobilizeStep` | `(PlayerId player, OrderId order)` | Close Move Units. If units now share an area with an enemy, opens a `BattleFrame` (combat); otherwise returns the order and advances the turn. | `NoMobilizeInProgress` |
 
+**Special Mobilize (`SPO-BG-070`/`080`, M10.4):** if the Mobilize order that opened the battle was
+special (`OrderId.special`), Step 3 draws the attacker five Combat cards instead of three
+(`BattleSideAwaited`/`CombatCardsDrawn`, no separate command), and every skirmish's own
+`SkirmishCardsRevealed.SideResult.finalAttack` for the **attacker**'s side carries a flat +1 on top
+of its ordinary computed value. Both read `OrderId.special` directly off the triggering order —
+there is no separate `BattleFrame` field for it.
+
 ### 3.6 Research order (`RCH-BG-*`) — while a `ResearchFrame` is open
 
 `RCH-BG-010`'s own placement precondition is stricter than every other order type's: `PlaceOrder`
@@ -195,13 +225,18 @@ target planet, refused with `NoFriendlyBase` otherwise — checked at placement 
 list as `ResearchStarted`. `ResearchStep` names which of the two remaining sub-steps
 (`COMBAT_CARDS`, `TECHNOLOGY`) is open; unlike `BuildStep`, neither allows repeated action —
 each is a single, all-or-nothing move, so acting *or* declining via `PassResearchStep` both
-advance the cursor (or, at `TECHNOLOGY` — the order's last sub-step — close the order) in one call.
+advance the cursor — for an **ordinary** order, at `TECHNOLOGY` (the last sub-step) this closes the
+order; a **special** order (`OrderId.special`, M10.4) instead advances to a third step,
+`SPECIAL_CAPABILITY` (`SPO-BG-090`'s own mandatory either/or choice), which *is* that order's true
+last sub-step. `PassResearchStep` is refused at `SPECIAL_CAPABILITY` (`WrongResearchStep`) — it's
+mandatory, not declinable.
 
 | Command | Components | Step | What it does | Key rejections |
 |---|---|---|---|---|
 | `DrawResearchCombatCards` | `(PlayerId player, OrderId order)` | `COMBAT_CARDS` | Draw three Combat cards into hand (`RCH-BG-040`; `RCH-BG-080` reshuffle-on-exhaustion applies, same shared helper Battle's own Step 3 draw uses). Always followed by advancing to `TECHNOLOGY`. | `NoResearchInProgress`, `WrongResearchStep` |
-| `PassResearchStep` | `(PlayerId player, OrderId order)` | any | Decline the current sub-step: at `COMBAT_CARDS` advances to `TECHNOLOGY`; at `TECHNOLOGY` (the last sub-step) closes the order. | `NoResearchInProgress` |
-| `PurchaseTechnology` | `(PlayerId player, OrderId order, String techName, Map<ResourceCardId,Integer> payment)` | `TECHNOLOGY` | Purchase **every** Technology card named `techName` from `player`'s own `Player.technologyDeck`, paying `payment` once for all of them (`RCH-BG-050`). Routes the gained cards per `RCH-BG-060`: a `JoinsCombatDeckAsStandard`/`AsReinforcement` outcome joins the Combat deck and triggers `RCH-BG-070`'s whole-deck reshuffle; a `PermanentPlayAreaEffect` outcome joins `Player.playAreaTechnologies` untouched, no reshuffle. Being the order's last sub-step, a successful purchase closes the order in the same event list. | `NoResearchInProgress`, `WrongResearchStep`, `TechnologyNotInDeck`, payment rejections |
+| `PassResearchStep` | `(PlayerId player, OrderId order)` | any | Decline the current sub-step: at `COMBAT_CARDS` advances to `TECHNOLOGY`; at `TECHNOLOGY` closes an ordinary order, or advances a special order to `SPECIAL_CAPABILITY`. | `NoResearchInProgress`, `WrongResearchStep` |
+| `PurchaseTechnology` | `(PlayerId player, OrderId order, String techName, Map<ResourceCardId,Integer> payment)` | `TECHNOLOGY` | Purchase **every** Technology card named `techName` from `player`'s own `Player.technologyDeck`, paying `payment` once for all of them (`RCH-BG-050`). Routes the gained cards per `RCH-BG-060`: a `JoinsCombatDeckAsStandard`/`AsReinforcement` outcome joins the Combat deck and triggers `RCH-BG-070`'s whole-deck reshuffle; a `PermanentPlayAreaEffect` outcome joins `Player.playAreaTechnologies` untouched, no reshuffle. Being the order's last sub-step for an ordinary order, a successful purchase closes it in the same event list; on a special order it advances to `SPECIAL_CAPABILITY` instead, and (for a Combat-deck-bound purchase) tracks the gained cards onto `Frame.ResearchFrame.purchasedCombatDeckCards` for `ChooseSpecialResearchCapability` below. | `NoResearchInProgress`, `WrongResearchStep`, `TechnologyNotInDeck`, payment rejections |
+| `ChooseSpecialResearchCapability` | `(PlayerId player, OrderId order, SpecialResearchCapability choice)` | `SPECIAL_CAPABILITY` | Special order only (`SPO-BG-090`). `choice = DRAW_EVENT_CARD` (option A, `SPO-BG-100`): always legal, draws one Event card. `choice = TECH_CARD_TO_HAND` (option B, `SPO-BG-110`): legal only when `Frame.ResearchFrame.purchasedCombatDeckCards` is non-empty — moves one of those (a fungible copy of the purchased design; no further choice among them) from `Player.combatCardDrawPile` to `Player.hand`. Either branch closes the order in the same event list. | `NoResearchInProgress`, `WrongResearchStep`, `NoTechnologyPurchasedThisOrder` |
 
 ### 3.7 Combat — while a `BattleFrame` is open (`BTL-BG-*`, `CBT-BG-*`, `GVF-BG-*`, `KEY-BG-*`)
 
@@ -286,6 +321,7 @@ for brevity). Group by theme:
 | `NoFriendlyPresence` | `(PlanetId planet)` | No friendly presence on/adjacent to `planet` (`PLAN-BG-040`). |
 | `OrderTypeExhausted` | `(OrderType type)` | No unused `type` tokens left this round (`PLAN-BG-015`). |
 | `NoFriendlyBase` | `(PlanetId planet)` | Placing a Research order needs a friendly **base** (not just presence) on `planet` (`RCH-BG-010`, M10.2). |
+| `InsufficientResearchModules` | `(int owned)` | Placing a special order (M10.4): the number of special orders already placed this round (any type) isn't strictly less than `owned` R&D modules (`SPO-BG-020`). |
 
 **Execution reveal/resolve**
 
@@ -317,14 +353,17 @@ for brevity). Group by theme:
 | `BuildingLevelSkipped` | `(BuildingType track, int currentLevel, int attemptedLevel, rule)` | Building purchase skipped a level — must be exactly one above the current level on that track (`BLG-BG-030`/`040`, M10.1). |
 | `InvalidTechRequiredUnitDestroyCost` | `(UnitDefId requiredType, int requiredCount, rule)` | A tech-required unit build's `destroys` set didn't name exactly `requiredCount` friendly units of `requiredType` in the area (`BLG-BG-090`, M10.1). |
 | `ModuleSpaceExhausted` | `(int limit, rule)` | Module purchase would exceed your race's combined Faction-Sheet module-space cap (`MOD-BG-010`, M10.3). |
+| `NotASpecialOrder` | `()` | `useSpecialDiscount = true` on a construction/purchase command whose order isn't special (`SPO-BG-060`, M10.4). |
+| `SpecialDiscountAlreadyUsed` | `()` | This special order's own one-resource discount was already claimed by an earlier command this order (`SPO-BG-060`, M10.4). |
 
-**Research (M10.2)**
+**Research (M10.2; special orders M10.4)**
 
 | Variant | Components | Meaning |
 |---|---|---|
 | `NoResearchInProgress` | `(OrderId order)` | No `ResearchFrame` open for that order. |
 | `WrongResearchStep` | `(ResearchStep actual)` | Command belongs to a different sub-step. |
 | `TechnologyNotInDeck` | `(String techName)` | Your `Player.technologyDeck` holds no card named `techName`. |
+| `NoTechnologyPurchasedThisOrder` | `()` | `ChooseSpecialResearchCapability(TECH_CARD_TO_HAND)` with `Frame.ResearchFrame.purchasedCombatDeckCards` empty — no Combat-deck-bound purchase this order to move (`SPO-BG-110`, M10.4). |
 
 **Voluntary destruction**
 
@@ -453,7 +492,7 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 
 | Event | Components | Meaning |
 |---|---|---|
-| `OrderRevealed` | `(OrderId order, PlanetId planet)` | Order revealed (type now public). |
+| `OrderRevealed` | `(OrderId order, PlanetId planet)` | Order revealed (type — and `OrderId.special`, M10.4 — now public). |
 | `OrderReturned` | `(OrderId order, PlanetId planet)` | Token returns to the play area. |
 | `ExecutionTurnAdvanced` | `(PlayerId next)` | Execution cursor moves to `next`. |
 | `EventCardDrawn` | `(PlayerId player, EventCardId card)` | `player` drew `card` (opaque even to `player` — see redaction). |
@@ -464,23 +503,27 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 |---|---|---|
 | `BuildingStarted` | `(OrderId order, PlanetId planet, BuildStep step)` | `BuildFrame` opened at its first reachable step. |
 | `BuildStepAdvanced` | `(OrderId order, BuildStep step)` | Build sub-step cursor advanced. |
-| `WorkersBuilt` | `(OrderId order, int count, Map<ResourceCardId,CardPayment> payments)` | Built `count` workers. |
-| `TransportBuilt` | `(OrderId order, TransportId transport, RouteId route, Map<ResourceCardId,CardPayment> payments)` | Built a transport. |
-| `UnitBuilt` | `(OrderId order, UnitId unit, PlanetId planet, int areaIndex, int unitsBuiltThisOrder, Map<ResourceCardId,CardPayment> payments)` | Built a unit; `unitsBuiltThisOrder` is the running tally. |
-| `BaseBuilt` | `(OrderId order, BaseId base, PlanetId planet, int areaIndex, Map<ResourceCardId,CardPayment> payments)` | Built a base. |
-| `BuildingPurchased` | `(OrderId order, BuildingDefId building, BuildingType track, int level, Map<ResourceCardId,CardPayment> payments)` | Purchased a building level. |
-| `ModulePurchased` | `(OrderId order, ModuleDefId module, Map<ResourceCardId,CardPayment> payments)` | Purchased a module. |
+| `WorkersBuilt` | `(OrderId order, int count, Map<ResourceCardId,CardPayment> payments, boolean discountUsed)` | Built `count` workers. |
+| `TransportBuilt` | `(OrderId order, TransportId transport, RouteId route, Map<ResourceCardId,CardPayment> payments, boolean discountUsed)` | Built a transport. |
+| `UnitBuilt` | `(OrderId order, UnitId unit, PlanetId planet, int areaIndex, int unitsBuiltThisOrder, Map<ResourceCardId,CardPayment> payments, boolean discountUsed)` | Built a unit; `unitsBuiltThisOrder` is the running tally. |
+| `BaseBuilt` | `(OrderId order, BaseId base, PlanetId planet, int areaIndex, Map<ResourceCardId,CardPayment> payments, boolean discountUsed)` | Built a base. |
+| `BuildingPurchased` | `(OrderId order, BuildingDefId building, BuildingType track, int level, Map<ResourceCardId,CardPayment> payments, boolean discountUsed)` | Purchased a building level. |
+| `ModulePurchased` | `(OrderId order, ModuleDefId module, Map<ResourceCardId,CardPayment> payments, boolean discountUsed)` | Purchased a module. |
 
 > `CardPayment` is a value from `engine.query.ResourcePaymentQuery` describing one resource card's
 > role in a payment (see [§9](#9-catalog--static-game-data) / the `engine.query` package).
+> `discountUsed` (M10.4, `SPO-BG-060`): whether this construction/purchase claimed the special
+> order's own one-resource discount — already validated by `decide`; `Applier` only ever marks
+> `Frame.BuildFrame.specialDiscountUsed` from it.
 
-### 5.4 Research (M10.2)
+### 5.4 Research (M10.2; special orders M10.4)
 
 | Event | Components | Meaning |
 |---|---|---|
 | `ResearchStarted` | `(OrderId order, PlanetId planet)` | `ResearchFrame` opened (Step 1's mandatory draw is a separate, immediately-following `EventCardDrawn`). |
-| `ResearchStepAdvanced` | `(OrderId order, ResearchStep step)` | Research sub-step cursor advanced. |
-| `TechnologyPurchased` | `(OrderId order, PlayerId player, String techName, PSet<CardId> cardsGained, TechnologyDestination destination, PSet<CardId> technologyDeck, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, PSet<CardId> playAreaTechnologies, Map<ResourceCardId,CardPayment> payments, Rng rng)` **[rng]** | Purchased every card named `techName`; `technologyDeck`/`combatCardDrawPile`/`discardPile`/`playAreaTechnologies` are the full post-purchase piles (`RCH-BG-070`'s reshuffle only actually changes `combatCardDrawPile`/`discardPile` when `destination` is `COMBAT_DECK` — otherwise they pass through unchanged, same as a no-op `CombatCardsDrawn` reshuffle). `RCH-BG-060`'s "must be announced" makes this event's card identities public for every viewer, unlike an ordinary hand draw — see [§6](#6-redaction--the-wire-form-redactedevent). |
+| `ResearchStepAdvanced` | `(OrderId order, ResearchStep step)` | Research sub-step cursor advanced — including, for a special order, into `SPECIAL_CAPABILITY`. |
+| `TechnologyPurchased` | `(OrderId order, PlayerId player, String techName, PSet<CardId> cardsGained, TechnologyDestination destination, PSet<CardId> technologyDeck, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, PSet<CardId> playAreaTechnologies, Map<ResourceCardId,CardPayment> payments, Rng rng)` **[rng]** | Purchased every card named `techName`; `technologyDeck`/`combatCardDrawPile`/`discardPile`/`playAreaTechnologies` are the full post-purchase piles (`RCH-BG-070`'s reshuffle only actually changes `combatCardDrawPile`/`discardPile` when `destination` is `COMBAT_DECK` — otherwise they pass through unchanged, same as a no-op `CombatCardsDrawn` reshuffle). `RCH-BG-060`'s "must be announced" makes this event's card identities public for every viewer, unlike an ordinary hand draw — see [§6](#6-redaction--the-wire-form-redactedevent). On a special order with `destination = COMBAT_DECK`, `Applier` also stores `cardsGained` onto `Frame.ResearchFrame.purchasedCombatDeckCards` for `ChooseSpecialResearchCapability`'s own `TECH_CARD_TO_HAND` option. |
+| `TechnologyCardMovedToHand` | `(OrderId order, PlayerId player, CardId card, PVector<CardId> combatCardDrawPile, PSet<CardId> hand)` | `SPO-BG-110`: `player`'s special order moved `card` from `combatCardDrawPile` into `hand` (both the full post-move piles). |
 
 ### 5.5 Mobilize & voluntary destruction
 
@@ -603,6 +646,7 @@ events:
 | `StartingHandDrawn` | `(PlayerId player, PSet<CardId> hand, PVector<CardId> combatCardDrawPile)` — **only for `player`**; `rng` dropped. |
 | `CombatCardsDrawn` | `(PlayerId player, PSet<CardId> hand, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile)` — `hand`/`drawPile` **only for `player`**; `discardPile` public; `rng` dropped. |
 | `TechnologyPurchased` | `(PlayerId owner, String techName, PSet<CardId> cardsGained, TechnologyDestination destination, int technologyDeckSize, int combatCardDrawPileSize, PSet<CardId> discardPile, PSet<CardId> playAreaTechnologies, Map<ResourceCardId,CardPayment> payments)` — the one M10.2 exception to "hand-shaped fields are owner-only": `RCH-BG-060`'s own "must be announced to the other players" makes `techName`/`cardsGained`/`destination`/`payments` fully **public**, for every viewer; only the remaining `technologyDeck`/`combatCardDrawPile` still redact to opaque sizes (`rng` dropped), the same `CombatCardsDrawn` treatment. |
+| `TechnologyCardMovedToHand` | `(PlayerId owner, PSet<CardId> hand, int combatCardDrawPileSize)` — unlike `TechnologyPurchased`, follows the ordinary `CombatCardsDrawn` hand treatment: `hand` **only for `owner`**, empty otherwise; `combatCardDrawPileSize` an opaque count for everyone (a card in hand redacts the same way regardless of how it arrived there). |
 | `StandardCardPlaced` / `ReinforcementCardPlaced` / `CombatCardUnplaced` | `card` is `Optional<CardId>` — **present only for its owner** until `BTL-BG-150` reveal; empty for other viewers. |
 | `CombatCardPlacedFromDeck` | `(PlayerId player, BattleSide side, int skirmishIndex, Optional<CardId> standardCard, PSet<CardId> discardPile)` — `standardCard` owner-only; `discardPile` public. |
 | `SkirmishCardsRevealed` | public to everyone (this *is* the reveal) — `SideResult(CardId standard, Optional<CardId> reinforcement, boolean reinforcementEligible, boolean majorUsed, int finalAttack, int finalHealth)`. |
@@ -729,9 +773,9 @@ eliminated seats, so it is stored, not recomputed.
 | ↳ `PendingBaseDecision` | `(PlayerId player, PlanetId planet)` | `player` placed `planet`, owes a base decision. |
 | `PlanningFrame` | `(PVector<PlayerId> pending)` | Flat repeating cycle of whose turn to place an order. |
 | `ExecutionFrame` | `(PlayerId current, Optional<OrderId> revealed)` | `current`'s turn; `revealed` = the order awaiting resolution (empty ⇒ must `RevealOrder`). |
-| `BuildFrame` | `(BuildStep step, OrderId order, PlanetId planet, int unitsBuilt, boolean baseBuilt, boolean buildingPurchased, boolean modulePurchased)` | Build order sub-step cursor + per-order tallies. |
+| `BuildFrame` | `(BuildStep step, OrderId order, PlanetId planet, int unitsBuilt, boolean baseBuilt, boolean buildingPurchased, boolean modulePurchased, boolean specialDiscountUsed)` | Build order sub-step cursor + per-order tallies. `specialDiscountUsed` (M10.4, `SPO-BG-060`): whether this special order's one-resource discount has already been claimed — always `false` for an ordinary order. |
 | `MobilizeFrame` | `(OrderId order, PlanetId planet, boolean recallUsed)` | Mobilize order's Move Units step. `recallUsed` (M9.5, `KEY-BG-130`): whether `Command.UseRecall` has already fired this order — usable at most once. |
-| `ResearchFrame` | `(OrderId order, PlanetId planet, ResearchStep step)` | Research order's cursor (M10.2). `step` names which of the two remaining sub-steps (`COMBAT_CARDS`, `TECHNOLOGY`) is open — Step 1's mandatory Event draw has already happened by the time this frame exists. |
+| `ResearchFrame` | `(OrderId order, PlanetId planet, ResearchStep step, PSet<CardId> purchasedCombatDeckCards)` | Research order's cursor (M10.2; M10.4 for special orders). `step` names which remaining sub-step is open (`COMBAT_CARDS`, `TECHNOLOGY`, or — special orders only — `SPECIAL_CAPABILITY`); Step 1's mandatory Event draw has already happened by the time this frame exists. `purchasedCombatDeckCards` (M10.4, `SPO-BG-110`): the `CardId`s a Combat-deck-bound technology purchase this order gained — populated only for a special order, read by `ChooseSpecialResearchCapability`'s own `TECH_CARD_TO_HAND` option. |
 | `BattleFrame` | `(BattleStep step, Optional<BattleSide> awaiting, OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender, PVector<Skirmish> skirmishes, Optional<PendingBattleDecision> pending, PSet<BattleSide> battleWideDetector, PVector<TriggeredSplash> triggeredSplash)` | 9-step battle cursor. `awaiting` = whose input; `skirmishes` = the engagements; `pending` = the one player decision this battle is genuinely paused on, if any (M9's consolidated cursor — see below); `battleWideDetector` (M9.5) = sides that triggered Observers'/Scanner Sweep's whole-battle Detector grant; `triggeredSplash` (M9.7) = accumulated splash-damage casualty obligations, from trigger (Steps 4–7) through Step 8 resolution. |
 | `GameOverFrame` | `(VictoryKind kind, PSet<PlayerId> winners)` | Terminal; every command refused with `Rejection.GameOver`. |
 

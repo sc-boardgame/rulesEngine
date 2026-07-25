@@ -51,7 +51,7 @@ milestone's own bullet (or the next one's) in one sentence — its full account 
 doc's own "Standalone fixes" section, not inline here.
 
 **M0–M5 done. M6.1–M6.10 done. M7.1–M7.3 done. M8.1–M8.7 done (M8 complete). M9.1–M9.8 done (M9
-complete). M10.1–M10.3 done.**
+complete). M10.1–M10.4 done.**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
@@ -470,6 +470,26 @@ complete). M10.1–M10.3 done.**
   `MoveUnit`) hold by construction. `./gradlew verify` is clean (849 tests, up from 840); rule
   coverage is 228 implemented/tested (up from 223). Full detail:
   `docs/plans/m10-research-modules-buildings-plan.md`'s M10.3 "As implemented" note.
+- **M10.4** — Special orders: R&D-module-gated placement and all four capability bundles
+  (`SPO-BG-010`…`110`). `Command.PlaceOrder` gained a plain trailing `boolean special`;
+  `PlanningDecider` gates a special placement on `SPO-BG-020`'s own count (special orders placed
+  this round, any type, strictly less than built R&D modules — `SPO-BG-030`'s "none round 1" falls
+  out for free). Special Build (`SPO-BG-050`/`060`): `ConstructionQuery.unitBuildLimit`'s own +1,
+  plus a `useSpecialDiscount` flag on all five construction/purchase commands paying one resource
+  short of printed cost, backed by a new `Frame.BuildFrame.specialDiscountUsed` cursor. Special
+  Mobilize (`SPO-BG-070`/`080`) needed no new state at all — `Frame.BattleFrame.order().special()`
+  already carries the fact — so `BattleDecider`'s own attacker draw count and final-attack
+  computation just read it directly. Special Research (`SPO-BG-090`…`110`) gave `Frame.
+  ResearchFrame` a third `ResearchStep` (`SPECIAL_CAPABILITY`) and a new `purchasedCombatDeckCards`
+  field, plus a new `Command.ChooseSpecialResearchCapability`/`Event.TechnologyCardMovedToHand`
+  pair for the either/or draw-a-card-vs-move-a-card-to-hand choice — resolved via a simpler,
+  behaviorally-equivalent design than the plan's own literal reading (the purchase reshuffles
+  normally; the hand-move choice just pulls one already-shuffled-in card back out, rather than
+  holding gained cards in limbo pending the choice). A standalone fix closed a real visibility gap
+  the milestone's own feature exposed for the first time: `RedactedEvent.OrderRevealed` had never
+  carried `OrderId.special`, harmless while it was always `false`. `./gradlew verify` is clean (874
+  tests, up from 849); rule coverage is 240 implemented/tested (up from 228). Full detail:
+  `docs/plans/m10-research-modules-buildings-plan.md`'s M10.4 "As implemented" note.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of
