@@ -16,6 +16,7 @@ import engine.state.PlayerId;
 import engine.state.ResourceCardId;
 import engine.state.UnitId;
 import engine.state.WorkerPool;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.pcollections.HashTreePMap;
@@ -35,6 +36,9 @@ class WinQueryTest {
     private static final PlayerId KERRIGAN = new PlayerId("kerrigan");
     private static final PlayerId RAYNOR = new PlayerId("raynor");
     private static final PlayerId ALDARIS = new PlayerId("aldaris");
+    private static final PlayerId TASSADAR = new PlayerId("tassadar");
+    private static final PlayerId MENGSK = new PlayerId("mengsk");
+    private static final PlayerId OVERMIND = new PlayerId("overmind");
     private static final Catalog CATALOG = CatalogFixtures.m1Stub();
     private static final PlanetId PRIDEWATER = new PlanetId(CatalogFixtures.PRIDEWATER.name());
     private static final ResourceCardId.AreaResourceCardId CHAR_CARD =
@@ -352,5 +356,208 @@ class WinQueryTest {
                 .build();
 
         assertEquals(HashTreePSet.singleton(RAYNOR), WinQuery.resolveNormalVictoryWinners(state, CATALOG));
+    }
+
+    /**
+     * {@code RuleId.WIN_BG_040}, Tassadar's printed objective: strictly more areas controlled than
+     * every other opponent — a 2-vs-1 lead qualifies, a 1-vs-1 tie does not (his own tied opponent
+     * is "not fewer," failing "more than each other opponent").
+     */
+    @Test
+    void meetsSpecialVictoryObjectiveTassadarRequiresControllingMoreAreasThanEveryOpponent() {
+        GameState leading = new GameStateBuilder()
+                .firstPlayer(TASSADAR).turnOrder(TASSADAR, RAYNOR)
+                .player(player(TASSADAR, 0)).player(player(RAYNOR, 0))
+                .planet(PRIDEWATER, 3)
+                .base(new BaseId(TASSADAR, 0), PRIDEWATER, 0)
+                .base(new BaseId(TASSADAR, 1), PRIDEWATER, 1)
+                .base(new BaseId(RAYNOR, 0), PRIDEWATER, 2)
+                .build();
+        GameState tied = new GameStateBuilder()
+                .firstPlayer(TASSADAR).turnOrder(TASSADAR, RAYNOR)
+                .player(player(TASSADAR, 0)).player(player(RAYNOR, 0))
+                .planet(PRIDEWATER, 3)
+                .base(new BaseId(TASSADAR, 0), PRIDEWATER, 0)
+                .base(new BaseId(RAYNOR, 0), PRIDEWATER, 1)
+                .build();
+
+        assertTrue(WinQuery.meetsSpecialVictoryObjective(leading, CATALOG, TASSADAR));
+        assertFalse(WinQuery.meetsSpecialVictoryObjective(tied, CATALOG, TASSADAR));
+    }
+
+    /**
+     * {@code RuleId.WIN_BG_040}, Raynor's printed objective: at least 6 areas containing minerals
+     * and/or gas — Bhekar Ro's 3 real resource areas plus Pridewater's own 3 reach exactly 6;
+     * dropping one falls short.
+     */
+    @Test
+    void meetsSpecialVictoryObjectiveRaynorRequiresAtLeastSixResourceAreas() {
+        PlanetId bhekarRo = new PlanetId(CatalogFixtures.BHEKAR_RO.name());
+        GameState sixAreas = new GameStateBuilder()
+                .firstPlayer(RAYNOR).turnOrder(RAYNOR, KERRIGAN)
+                .player(player(RAYNOR, 0)).player(player(KERRIGAN, 0))
+                .planet(bhekarRo, 3)
+                .planet(PRIDEWATER, 3)
+                .base(new BaseId(RAYNOR, 0), bhekarRo, 0)
+                .base(new BaseId(RAYNOR, 1), bhekarRo, 1)
+                .base(new BaseId(RAYNOR, 2), bhekarRo, 2)
+                .base(new BaseId(RAYNOR, 3), PRIDEWATER, 0)
+                .base(new BaseId(RAYNOR, 4), PRIDEWATER, 1)
+                .base(new BaseId(RAYNOR, 5), PRIDEWATER, 2)
+                .build();
+        GameState fiveAreas = new GameStateBuilder()
+                .firstPlayer(RAYNOR).turnOrder(RAYNOR, KERRIGAN)
+                .player(player(RAYNOR, 0)).player(player(KERRIGAN, 0))
+                .planet(bhekarRo, 3)
+                .planet(PRIDEWATER, 3)
+                .base(new BaseId(RAYNOR, 0), bhekarRo, 0)
+                .base(new BaseId(RAYNOR, 1), bhekarRo, 1)
+                .base(new BaseId(RAYNOR, 2), bhekarRo, 2)
+                .base(new BaseId(RAYNOR, 3), PRIDEWATER, 0)
+                .base(new BaseId(RAYNOR, 4), PRIDEWATER, 1)
+                .build();
+
+        assertTrue(WinQuery.meetsSpecialVictoryObjective(sixAreas, CATALOG, RAYNOR));
+        assertFalse(WinQuery.meetsSpecialVictoryObjective(fiveAreas, CATALOG, RAYNOR));
+    }
+
+    /**
+     * {@code RuleId.WIN_BG_040}, Mengsk's printed objective: control every area on 2 different
+     * planets — fully controlling both Abaddon (2 areas) and Vyctor V (2 areas) qualifies; leaving
+     * Vyctor V's second area uncontrolled falls short of the second <em>full</em> planet.
+     */
+    @Test
+    void meetsSpecialVictoryObjectiveMengskRequiresFullyControllingTwoDistinctPlanets() {
+        PlanetId abaddon = new PlanetId(CatalogFixtures.ABADDON.name());
+        PlanetId vyctorV = new PlanetId(CatalogFixtures.VYCTOR_V.name());
+        GameState twoPlanets = new GameStateBuilder()
+                .firstPlayer(MENGSK).turnOrder(MENGSK, KERRIGAN)
+                .player(player(MENGSK, 0)).player(player(KERRIGAN, 0))
+                .planet(abaddon, 2)
+                .planet(vyctorV, 2)
+                .base(new BaseId(MENGSK, 0), abaddon, 0)
+                .base(new BaseId(MENGSK, 1), abaddon, 1)
+                .base(new BaseId(MENGSK, 2), vyctorV, 0)
+                .base(new BaseId(MENGSK, 3), vyctorV, 1)
+                .build();
+        GameState onePlanet = new GameStateBuilder()
+                .firstPlayer(MENGSK).turnOrder(MENGSK, KERRIGAN)
+                .player(player(MENGSK, 0)).player(player(KERRIGAN, 0))
+                .planet(abaddon, 2)
+                .planet(vyctorV, 2)
+                .base(new BaseId(MENGSK, 0), abaddon, 0)
+                .base(new BaseId(MENGSK, 1), abaddon, 1)
+                .base(new BaseId(MENGSK, 2), vyctorV, 0)
+                .build();
+
+        assertTrue(WinQuery.meetsSpecialVictoryObjective(twoPlanets, CATALOG, MENGSK));
+        assertFalse(WinQuery.meetsSpecialVictoryObjective(onePlanet, CATALOG, MENGSK));
+    }
+
+    /**
+     * {@code RuleId.WIN_BG_040}, Overmind's printed objective: a base on at least 3 different
+     * planets — two planets alone falls short regardless of how many bases sit on either one.
+     */
+    @Test
+    void meetsSpecialVictoryObjectiveOvermindRequiresBasesOnThreeDistinctPlanets() {
+        PlanetId vyctorV = new PlanetId(CatalogFixtures.VYCTOR_V.name());
+        GameState threePlanets = new GameStateBuilder()
+                .firstPlayer(OVERMIND).turnOrder(OVERMIND, KERRIGAN)
+                .player(player(OVERMIND, 0)).player(player(KERRIGAN, 0))
+                .planet(PRIDEWATER, 3).planet(GameStateFixtures.TARSONIS, 3).planet(vyctorV, 2)
+                .base(new BaseId(OVERMIND, 0), PRIDEWATER, 0)
+                .base(new BaseId(OVERMIND, 1), GameStateFixtures.TARSONIS, 0)
+                .base(new BaseId(OVERMIND, 2), vyctorV, 0)
+                .build();
+        GameState twoPlanets = new GameStateBuilder()
+                .firstPlayer(OVERMIND).turnOrder(OVERMIND, KERRIGAN)
+                .player(player(OVERMIND, 0)).player(player(KERRIGAN, 0))
+                .planet(PRIDEWATER, 3).planet(GameStateFixtures.TARSONIS, 3)
+                .base(new BaseId(OVERMIND, 0), PRIDEWATER, 0)
+                .base(new BaseId(OVERMIND, 1), GameStateFixtures.TARSONIS, 0)
+                .build();
+
+        assertTrue(WinQuery.meetsSpecialVictoryObjective(threePlanets, CATALOG, OVERMIND));
+        assertFalse(WinQuery.meetsSpecialVictoryObjective(twoPlanets, CATALOG, OVERMIND));
+    }
+
+    /**
+     * {@code RuleId.WIN_BG_040}, Kerrigan's printed objective: at least 3 areas that provide
+     * conquest points — Tarsonis/Braken/Chau Sara's own area 0 each print one.
+     */
+    @Test
+    void meetsSpecialVictoryObjectiveKerriganRequiresAtLeastThreeConquestPointAreas() {
+        PlanetId braken = new PlanetId(CatalogFixtures.BRAKEN.name());
+        PlanetId chauSara = new PlanetId(CatalogFixtures.CHAU_SARA.name());
+        GameState threeAreas = new GameStateBuilder()
+                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
+                .player(player(KERRIGAN, 0)).player(player(RAYNOR, 0))
+                .planet(GameStateFixtures.TARSONIS, 3).planet(braken, 3).planet(chauSara, 3)
+                .base(new BaseId(KERRIGAN, 0), GameStateFixtures.TARSONIS, 0)
+                .base(new BaseId(KERRIGAN, 1), braken, 0)
+                .base(new BaseId(KERRIGAN, 2), chauSara, 0)
+                .build();
+        GameState twoAreas = new GameStateBuilder()
+                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
+                .player(player(KERRIGAN, 0)).player(player(RAYNOR, 0))
+                .planet(GameStateFixtures.TARSONIS, 3).planet(braken, 3).planet(chauSara, 3)
+                .base(new BaseId(KERRIGAN, 0), GameStateFixtures.TARSONIS, 0)
+                .base(new BaseId(KERRIGAN, 1), braken, 0)
+                .build();
+
+        assertTrue(WinQuery.meetsSpecialVictoryObjective(threeAreas, CATALOG, KERRIGAN));
+        assertFalse(WinQuery.meetsSpecialVictoryObjective(twoAreas, CATALOG, KERRIGAN));
+    }
+
+    /**
+     * {@code RuleId.WIN_BG_130}: Aldaris carries no catalog {@code SpecialVictoryObjective} at all
+     * — false regardless of board state, since {@code SpecialVictoryObjective}'s own text is
+     * entirely {@code WIN-BG-110}/{@code WIN-BG-120}'s already-enforced exceptions, not a Step 7
+     * objective of his own. {@code RuleId.WIN_BG_100}: an eliminated player never qualifies either,
+     * even holding a board state that would otherwise satisfy his own objective.
+     */
+    @Test
+    void meetsSpecialVictoryObjectiveIsFalseForAldarisAndForAnEliminatedQualifyingPlayer() {
+        GameState aldarisState = new GameStateBuilder()
+                .firstPlayer(ALDARIS).turnOrder(ALDARIS, KERRIGAN)
+                .player(player(ALDARIS, 0)).player(player(KERRIGAN, 0))
+                .planet(PRIDEWATER, 3).planet(GameStateFixtures.TARSONIS, 3)
+                .planet(new PlanetId(CatalogFixtures.VYCTOR_V.name()), 2)
+                .base(new BaseId(ALDARIS, 0), PRIDEWATER, 0)
+                .base(new BaseId(ALDARIS, 1), GameStateFixtures.TARSONIS, 0)
+                .base(new BaseId(ALDARIS, 2), new PlanetId(CatalogFixtures.VYCTOR_V.name()), 0)
+                .build();
+        GameState eliminatedKerrigan = new GameStateBuilder()
+                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
+                .player(eliminatedPlayer(KERRIGAN, 0)).player(player(RAYNOR, 0))
+                .planet(new PlanetId(CatalogFixtures.BRAKEN.name()), 3)
+                .planet(new PlanetId(CatalogFixtures.CHAU_SARA.name()), 3)
+                .planet(GameStateFixtures.TARSONIS, 3)
+                .base(new BaseId(KERRIGAN, 0), GameStateFixtures.TARSONIS, 0)
+                .base(new BaseId(KERRIGAN, 1), new PlanetId(CatalogFixtures.BRAKEN.name()), 0)
+                .base(new BaseId(KERRIGAN, 2), new PlanetId(CatalogFixtures.CHAU_SARA.name()), 0)
+                .build();
+
+        assertFalse(WinQuery.meetsSpecialVictoryObjective(aldarisState, CATALOG, ALDARIS));
+        assertFalse(WinQuery.meetsSpecialVictoryObjective(eliminatedKerrigan, CATALOG, KERRIGAN));
+    }
+
+    /**
+     * {@code RuleId.WIN_BG_050}: among simultaneous qualifiers, the tiebreak is the same {@code
+     * RuleId.WIN_BG_030} chain — most conquest points first — starting only from the qualifying
+     * set, not every player in the game (Raynor, well ahead on points but never named a qualifier
+     * here, must never win).
+     */
+    @Test
+    void resolveSpecialVictoryWinnersBreaksATieByConquestPointsAmongQualifiersOnly() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(TASSADAR).turnOrder(TASSADAR, KERRIGAN, RAYNOR)
+                .player(player(TASSADAR, 5)).player(player(KERRIGAN, 10)).player(player(RAYNOR, 30))
+                .build();
+
+        PSet<PlayerId> winners = WinQuery.resolveSpecialVictoryWinners(
+                state, CATALOG, HashTreePSet.from(List.of(TASSADAR, KERRIGAN)));
+
+        assertEquals(HashTreePSet.singleton(KERRIGAN), winners);
     }
 }

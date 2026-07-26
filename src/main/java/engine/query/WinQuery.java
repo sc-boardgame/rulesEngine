@@ -2,14 +2,18 @@ package engine.query;
 
 import engine.catalog.Catalog;
 import engine.catalog.EventCardDef;
+import engine.catalog.PlanetDef;
 import engine.catalog.ResourceCardDef;
+import engine.catalog.SpecialVictoryObjective;
 import engine.catalog.Stage;
 import engine.state.Base;
 import engine.state.EventCardId;
 import engine.state.GameState;
+import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.ResourceCard;
+import engine.state.ResourceCardId;
 import engine.state.WorkerPool;
 import java.util.ArrayList;
 import java.util.List;
@@ -149,7 +153,24 @@ public final class WinQuery {
                 .filter(player -> !player.eliminated())
                 .map(Player::id)
                 .collect(Collectors.toCollection(ArrayList::new));
-        candidates = narrowToMax(candidates, player -> state.players().get(player).conquestPoints());
+        return applyTiebreakChain(state, catalog, candidates);
+    }
+
+    /**
+     * {@code RuleId.WIN_BG_050}: among {@code qualifiers} (every player who simultaneously
+     * achieved his own Special Victory objective this Step 7), the winner is whoever {@link
+     * #applyTiebreakChain}'s chain narrows to — "most conquest points" first (WIN-BG-050's own
+     * wording), then falling through to the identical {@code RuleId.WIN_BG_030} chain {@link
+     * #resolveNormalVictoryWinners} uses, just starting from the qualifying set rather than every
+     * non-eliminated player. Never reads either victory kind's own point threshold — the chain is
+     * pure tiebreaking, safe to reuse verbatim for a different {@code VictoryKind}.
+     */
+    public static PSet<PlayerId> resolveSpecialVictoryWinners(GameState state, Catalog catalog, PSet<PlayerId> qualifiers) {
+        return applyTiebreakChain(state, catalog, new ArrayList<>(qualifiers));
+    }
+
+    private static PSet<PlayerId> applyTiebreakChain(GameState state, Catalog catalog, List<PlayerId> initialCandidates) {
+        List<PlayerId> candidates = narrowToMax(initialCandidates, player -> state.players().get(player).conquestPoints());
         if (candidates.size() > 1) {
             candidates = narrowToMax(candidates, player -> totalResources(state, catalog, player));
         }
@@ -177,12 +198,9 @@ public final class WinQuery {
     }
 
     /**
-     * {@code RuleId.WIN_BG_060}: whether the Event deck's top card is a Stage III card — the real,
-     * tested gate for Special Victory's Stage III restriction, even though {@code
-     * RuleId.WIN_BG_040} itself has no catalog-modeled objective to gate yet
-     * (docs/plans/m5-regrouping-plan.md's confirmed scope boundary). Ready for whenever Special
-     * Victory lands; not called from {@code RegroupingDecider}'s Step 7 today, since there is
-     * nothing yet for it to gate.
+     * {@code RuleId.WIN_BG_060}: whether the Event deck's top card is a Stage III card — Special
+     * Victory's Stage III restriction, checked by {@code RegroupingDecider}'s Step 7 before ever
+     * evaluating any faction's own {@link SpecialVictoryObjective}.
      */
     public static boolean isTopEventCardStageIII(GameState state, Catalog catalog) {
         if (state.eventDeck().isEmpty()) {
@@ -191,6 +209,113 @@ public final class WinQuery {
         EventCardId top = state.eventDeck().get(0);
         EventCardDef def = catalog.eventCards().get(top);
         return def != null && def.stage() == Stage.III;
+    }
+
+    /**
+     * {@code RuleId.WIN_BG_040}: whether {@code player} has achieved his faction's own printed
+     * {@link SpecialVictoryObjective}, if {@code catalog.specialVictoryObjectives} carries one for
+     * {@code player.faction()} at all — false for a faction with no entry (Aldaris, see {@code
+     * SpecialVictoryObjective}'s own Javadoc for why) or for an eliminated player ({@code
+     * RuleId.WIN_BG_100}: may not qualify for any victory condition). Dispatches to one {@code
+     * meets*} method per variant kind, mirroring {@code engine.effect}'s own exhaustive-{@code
+     * switch} treatment of {@code Ability}.
+     */
+    public static boolean meetsSpecialVictoryObjective(GameState state, Catalog catalog, PlayerId player) {
+        Player p = state.players().get(player);
+        if (p.eliminated()) {
+            return false;
+        }
+        SpecialVictoryObjective objective = catalog.specialVictoryObjectives().get(p.faction());
+        if (objective == null) {
+            return false;
+        }
+        return switch (objective) {
+            case SpecialVictoryObjective.AreasControlledAtLeast areas ->
+                    meetsAreasControlledAtLeast(state, catalog, player, areas.count(), areas.areaKind());
+            case SpecialVictoryObjective.BasesOnDistinctPlanetsAtLeast bases ->
+                    meetsBasesOnDistinctPlanetsAtLeast(state, player, bases.count());
+            case SpecialVictoryObjective.FullyControlsDistinctPlanetsAtLeast planets ->
+                    meetsFullyControlsDistinctPlanetsAtLeast(state, catalog, player, planets.count());
+            case SpecialVictoryObjective.ControlsMoreAreasThanEveryOpponent ignored ->
+                    meetsControlsMoreAreasThanEveryOpponent(state, catalog, player);
+        };
+    }
+
+    /**
+     * Raynor/Kerrigan's shared shape: {@code player} controls ({@link
+     * RegroupingQuery#controlsArea}) at least {@code count} areas over the whole galaxy whose
+     * printed catalog facts match {@code kind} — {@code RESOURCE} (a catalog {@code
+     * ResourceCardDef} keyed to that area, mineral or gas either counting) or {@code
+     * CONQUEST_POINT} ({@code PlanetDef.conquestPointValues} for that area is greater than zero).
+     */
+    private static boolean meetsAreasControlledAtLeast(
+            GameState state, Catalog catalog, PlayerId player, int count, SpecialVictoryObjective.AreaKind kind) {
+        int matching = 0;
+        for (PlanetDef def : catalog.planets().values()) {
+            PlanetId planet = new PlanetId(def.id().name());
+            for (int areaIndex = 0; areaIndex < def.areaCount(); areaIndex++) {
+                boolean matches = switch (kind) {
+                    case RESOURCE -> catalog.resourceCards()
+                            .containsKey(new ResourceCardId.AreaResourceCardId(planet, areaIndex));
+                    case CONQUEST_POINT -> def.conquestPointValues().get(areaIndex) > 0;
+                };
+                if (matches && RegroupingQuery.controlsArea(state, player, planet, areaIndex)) {
+                    matching++;
+                }
+            }
+        }
+        return matching >= count;
+    }
+
+    /** Overmind: the count of distinct planets on which {@code player} owns at least one base is at least {@code count}. */
+    private static boolean meetsBasesOnDistinctPlanetsAtLeast(GameState state, PlayerId player, int count) {
+        long distinctPlanets = state.bases().values().stream()
+                .filter(base -> base.id().owner().equals(player))
+                .map(Base::planet)
+                .distinct()
+                .count();
+        return distinctPlanets >= count;
+    }
+
+    /**
+     * Mengsk: the count of distinct planets on which {@code player} controls ({@link
+     * RegroupingQuery#controlsArea}) every one of that planet's areas is at least {@code count}.
+     */
+    private static boolean meetsFullyControlsDistinctPlanetsAtLeast(
+            GameState state, Catalog catalog, PlayerId player, int count) {
+        int fullyControlled = 0;
+        for (PlanetDef def : catalog.planets().values()) {
+            PlanetId planet = new PlanetId(def.id().name());
+            boolean controlsEveryArea = true;
+            for (int areaIndex = 0; areaIndex < def.areaCount(); areaIndex++) {
+                if (!RegroupingQuery.controlsArea(state, player, planet, areaIndex)) {
+                    controlsEveryArea = false;
+                    break;
+                }
+            }
+            if (controlsEveryArea) {
+                fullyControlled++;
+            }
+        }
+        return fullyControlled >= count;
+    }
+
+    /**
+     * Tassadar: {@code player}'s own {@link RegroupingQuery#controlledAreaCount} is strictly
+     * greater than every other non-eliminated player's own count ({@code RuleId.WIN_BG_100}: an
+     * eliminated opponent never counts against him).
+     */
+    private static boolean meetsControlsMoreAreasThanEveryOpponent(GameState state, Catalog catalog, PlayerId player) {
+        int own = RegroupingQuery.controlledAreaCount(state, catalog, player);
+        for (Player other : state.players().values()) {
+            if (other.id().equals(player) || other.eliminated()) {
+                continue;
+            }
+            if (own <= RegroupingQuery.controlledAreaCount(state, catalog, other.id())) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**

@@ -165,7 +165,10 @@ class RegroupingDeciderStepsFiveThroughSevenTest {
                 stepsFiveOnward(state));
     }
 
-    /** {@code RuleId.REGR_BG_130}/{@code RuleId.WIN_BG_040}: Step 7 always advances — Special Victory can never fire. */
+    /**
+     * {@code RuleId.REGR_BG_130}/{@code RuleId.WIN_BG_040}: with neither player's own faction
+     * objective satisfied, Step 7 advances cleanly regardless of the Event deck's top card.
+     */
     @Test
     void belowThresholdContinuesCleanlyThroughStepsSixAndSevenWithoutEndingTheGame() {
         GameState state = withBoard(List.of(KERRIGAN, RAYNOR), List.of(player(KERRIGAN, 0), player(RAYNOR, 0)), b -> { });
@@ -176,6 +179,123 @@ class RegroupingDeciderStepsFiveThroughSevenTest {
                         new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
                         new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
                         new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS))),
+                stepsFiveOnward(state));
+    }
+
+    /**
+     * {@code RuleId.WIN_BG_060}: Raynor's own objective (6 resource areas — Bhekar Ro's 3 plus
+     * Pridewater's own 3) is fully satisfied, but the Event deck's top card is Stage I, so Step 7
+     * still cannot fire — play continues normally instead of ending the game.
+     */
+    @Test
+    void satisfiedObjectiveDoesNotEndTheGameOutsideStageIII() {
+        PlanetId bhekarRo = new PlanetId(CatalogFixtures.BHEKAR_RO.name());
+        GameState state = withBoard(List.of(KERRIGAN, RAYNOR), List.of(player(KERRIGAN, 0), player(RAYNOR, 0)), b -> b
+                .eventDeck(CatalogFixtures.EVENT_CARD_NORMAL)
+                .planet(bhekarRo, 3)
+                .base(new BaseId(RAYNOR, 0), bhekarRo, 0)
+                .base(new BaseId(RAYNOR, 1), bhekarRo, 1)
+                .base(new BaseId(RAYNOR, 2), bhekarRo, 2)
+                .base(new BaseId(RAYNOR, 3), PRIDEWATER, 0)
+                .base(new BaseId(RAYNOR, 4), PRIDEWATER, 1)
+                .base(new BaseId(RAYNOR, 5), PRIDEWATER, 2));
+
+        assertEquals(
+                withRoundClosing(List.of(
+                        new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS))),
+                stepsFiveOnward(state));
+    }
+
+    /**
+     * {@code RuleId.WIN_BG_040}/{@code RuleId.WIN_BG_060}: the same board as {@link
+     * #satisfiedObjectiveDoesNotEndTheGameOutsideStageIII}, but with a Stage III card on top —
+     * Raynor's own Special Victory fires for real, ending the game at Step 7 rather than reaching
+     * Step 8 at all.
+     */
+    @Test
+    void satisfiedObjectiveEndsTheGameAtStepSevenDuringStageIII() {
+        PlanetId bhekarRo = new PlanetId(CatalogFixtures.BHEKAR_RO.name());
+        GameState state = withBoard(List.of(KERRIGAN, RAYNOR), List.of(player(KERRIGAN, 0), player(RAYNOR, 0)), b -> b
+                .eventDeck(CatalogFixtures.EVENT_CARD_END_DRAWS_NEAR)
+                .planet(bhekarRo, 3)
+                .base(new BaseId(RAYNOR, 0), bhekarRo, 0)
+                .base(new BaseId(RAYNOR, 1), bhekarRo, 1)
+                .base(new BaseId(RAYNOR, 2), bhekarRo, 2)
+                .base(new BaseId(RAYNOR, 3), PRIDEWATER, 0)
+                .base(new BaseId(RAYNOR, 4), PRIDEWATER, 1)
+                .base(new BaseId(RAYNOR, 5), PRIDEWATER, 2));
+
+        assertEquals(
+                List.of(
+                        new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
+                        new Event.GameEnded(VictoryKind.SPECIAL, HashTreePSet.singleton(RAYNOR))),
+                stepsFiveOnward(state));
+    }
+
+    /**
+     * {@code RuleId.WIN_BG_050}: Kerrigan (3 conquest-point areas — Tarsonis/Braken/Chau Sara's own
+     * area 0) and Raynor (6 resource areas) both satisfy their own objective in the same Step 7.
+     * Kerrigan's own controlled areas are themselves conquest-point-bearing, so Step 5 credits her
+     * 3 points while Raynor's own resource areas credit him none — the tiebreak resolves to
+     * Kerrigan alone without falling through to the {@code RuleId.WIN_BG_030} chain.
+     */
+    @Test
+    void simultaneousQualifiersResolveViaTheConquestPointTiebreak() {
+        PlanetId braken = new PlanetId(CatalogFixtures.BRAKEN.name());
+        PlanetId chauSara = new PlanetId(CatalogFixtures.CHAU_SARA.name());
+        PlanetId bhekarRo = new PlanetId(CatalogFixtures.BHEKAR_RO.name());
+        GameState state = withBoard(List.of(KERRIGAN, RAYNOR), List.of(player(KERRIGAN, 0), player(RAYNOR, 0)), b -> b
+                .eventDeck(CatalogFixtures.EVENT_CARD_END_DRAWS_NEAR)
+                .planet(TARSONIS, 3).planet(braken, 3).planet(chauSara, 3).planet(bhekarRo, 3)
+                .base(new BaseId(KERRIGAN, 0), TARSONIS, 0)
+                .base(new BaseId(KERRIGAN, 1), braken, 0)
+                .base(new BaseId(KERRIGAN, 2), chauSara, 0)
+                .base(new BaseId(RAYNOR, 0), bhekarRo, 0)
+                .base(new BaseId(RAYNOR, 1), bhekarRo, 1)
+                .base(new BaseId(RAYNOR, 2), bhekarRo, 2)
+                .base(new BaseId(RAYNOR, 3), PRIDEWATER, 0)
+                .base(new BaseId(RAYNOR, 4), PRIDEWATER, 1)
+                .base(new BaseId(RAYNOR, 5), PRIDEWATER, 2));
+
+        assertEquals(
+                List.of(
+                        new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
+                        new Event.ConquestPointsGained(KERRIGAN, 3),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
+                        new Event.GameEnded(VictoryKind.SPECIAL, HashTreePSet.singleton(KERRIGAN))),
+                stepsFiveOnward(state));
+    }
+
+    /**
+     * {@code RuleId.WIN_BG_130}: Aldaris being in play (and his own raised Normal Victory
+     * threshold, {@code RuleId.WIN_BG_110}) does not gate or suppress Kerrigan's own Special
+     * Victory check — her 3 conquest-point areas still win Step 7 outright, with Aldaris (no
+     * catalog objective of his own) never a candidate at all.
+     */
+    @Test
+    void aldarisInPlayDoesNotSuppressAnotherFactionsSpecialVictory() {
+        PlanetId braken = new PlanetId(CatalogFixtures.BRAKEN.name());
+        PlanetId chauSara = new PlanetId(CatalogFixtures.CHAU_SARA.name());
+        GameState state = withBoard(List.of(KERRIGAN, ALDARIS), List.of(player(KERRIGAN, 0), player(ALDARIS, 0)), b -> b
+                .eventDeck(CatalogFixtures.EVENT_CARD_END_DRAWS_NEAR)
+                .planet(TARSONIS, 3).planet(braken, 3).planet(chauSara, 3)
+                .base(new BaseId(KERRIGAN, 0), TARSONIS, 0)
+                .base(new BaseId(KERRIGAN, 1), braken, 0)
+                .base(new BaseId(KERRIGAN, 2), chauSara, 0));
+
+        assertEquals(
+                List.of(
+                        new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
+                        new Event.ConquestPointsGained(KERRIGAN, 3),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
+                        new Event.GameEnded(VictoryKind.SPECIAL, HashTreePSet.singleton(KERRIGAN))),
                 stepsFiveOnward(state));
     }
 }

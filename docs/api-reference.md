@@ -21,7 +21,10 @@
 > limit bump / one-resource discount, the special Mobilize extra draw / +1 attack, and special
 > Research's either/or capability choice) plus M11.1's battle-modifier Event cards (Advanced
 > Reconnaissance, Flawless Defense/Attack Plan, Retreat — `EventCardDef.abilities`, `Command.
-> UseEventCardStartOfBattleAbility`/`UseRetreatEventCard`). The rest of M11 (Event-card effects)
+> UseEventCardStartOfBattleAbility`/`UseRetreatEventCard`), and the gap-fixes plan's Part A/B —
+> `BLD-BG-110`'s area-unit-limit clause on ordinary Build-order unit construction, and Special
+> Victory (`WIN-BG-040`/`050`/`060`/`130`, `VictoryKind.SPECIAL`, `Catalog.
+> specialVictoryObjectives`). The rest of M11 (Event-card effects)
 > is in progress. The Brood War expansion (M12), including its own
 > Special Order Pool replacement for the R&D-module gate, is not yet implemented — commands/fields
 > for it are noted where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
@@ -195,7 +198,7 @@ on a special order (`SPO-BG-050`), independent of `useSpecialDiscount`.
 | `PassBuildStep` | `(PlayerId player, OrderId order)` | any | Advance past the current sub-step (or close the order if last). | `NoBuildInProgress` |
 | `BuildWorkers` | `(PlayerId player, OrderId order, int count, Map<ResourceCardId,Integer> payment, boolean useSpecialDiscount)` | `UNITS` | Build `count` workers (arrive already-spent, in `unavailable`). | `WrongBuildStep`, `IllegalResourcePayment`, `InsufficientWorkers`, `IncorrectResourcePayment`, `NotASpecialOrder`, `SpecialDiscountAlreadyUsed` |
 | `BuildTransport` | `(PlayerId player, OrderId order, RouteId route, Map<ResourceCardId,Integer> payment, boolean useSpecialDiscount)` | `UNITS` | Build one transport on `route`. | `WrongBuildStep`, `RouteNotConnected`, `TransportAlreadyOnRoute`, payment rejections |
-| `BuildUnit` | `(PlayerId player, OrderId order, UnitDefId unit, int areaIndex, Map<ResourceCardId,Integer> payment, Set<UnitId> destroys, boolean useSpecialDiscount)` | `UNITS` | Build one `unit` in `areaIndex`. One per command; bounded by the unit build limit (+1 on a special order, `SPO-BG-050`). `destroys` is empty for an ordinary unit; for a tech-required unit (Zerg Guardian / Protoss Archon, `BLG-BG-070`/`090`) it names exactly the friendly units of the required type in `areaIndex` destroyed as the build's additional cost, atomic with construction. `legalCommands` pre-fills a canonical `destroys` set, so a client can submit the offered command verbatim. | `WrongBuildStep`, `UnitBuildLimitExceeded`, `UnitTypeNotUnlocked`, `AreaOccupiedByEnemy`, `InvalidTechRequiredUnitDestroyCost`, payment rejections |
+| `BuildUnit` | `(PlayerId player, OrderId order, UnitDefId unit, int areaIndex, Map<ResourceCardId,Integer> payment, Set<UnitId> destroys, boolean useSpecialDiscount)` | `UNITS` | Build one `unit` in `areaIndex`. One per command; bounded by the unit build limit (+1 on a special order, `SPO-BG-050`) and `areaIndex`'s own printed unit limit (`BLD-BG-110`, read net of this same command's own `destroys`, if any). `destroys` is empty for an ordinary unit; for a tech-required unit (Zerg Guardian / Protoss Archon, `BLG-BG-070`/`090`) it names exactly the friendly units of the required type in `areaIndex` destroyed as the build's additional cost, atomic with construction. `legalCommands` pre-fills a canonical `destroys` set, so a client can submit the offered command verbatim. | `WrongBuildStep`, `UnitBuildLimitExceeded`, `UnitTypeNotUnlocked`, `AreaOccupiedByEnemy`, `AreaUnitLimitExceeded`, `InvalidTechRequiredUnitDestroyCost`, payment rejections |
 | `BuildBase` | `(PlayerId player, OrderId order, int areaIndex, Map<ResourceCardId,Integer> payment, boolean useSpecialDiscount)` | `BASE` | Build one base (area must hold a friendly unit; ≤1 base per planet; once per order). | `WrongBuildStep`, `NoFriendlyUnitInArea`, `BaseAlreadyOnPlanet`, `BaseAlreadyBuiltThisOrder`, `AreaOccupiedByEnemy`, payment rejections |
 | `PurchaseBuildingOrModule` | `(PlayerId player, OrderId order, Upgrade upgrade, Map<ResourceCardId,Integer> payment, boolean useSpecialDiscount)` | `UPGRADES` | Purchase one building level **or** one module (≤1 of each per order). Applies to all of `player`'s bases. | `WrongBuildStep`, `BuildingAlreadyPurchasedThisOrder`, `ModuleAlreadyPurchasedThisOrder`, `BuildingLevelSkipped`, `ModuleSpaceExhausted`, `WrongRaceUpgrade`, payment rejections |
 | ↳ `Upgrade.Building` | `(BuildingDefId id)` | | Names a building level. Must belong to `player`'s own race (`BLG-BG-010`) — else `WrongRaceUpgrade` — and be exactly one level above the player's current level on that track (`BLG-BG-030`/`040`) — skipping a level is refused with `BuildingLevelSkipped`. | — |
@@ -908,7 +911,7 @@ at a time, regardless of variant.
 | `BattleOutcome` | `ATTACKER_WINS`, `DEFENDER_WINS_BY_SURVIVAL`, `MUTUAL_DESTRUCTION`, `BOTH_SURVIVE`, `ATTACKER_WINS_BY_DEFENDER_ASSIST` |
 | `RegroupingStep` | `DESTROY_BASES_AND_TRANSPORTS`, `LOSE_RESOURCE_CARDS`, `GAIN_RESOURCE_CARDS`, `RETRIEVE_WORKERS`, `GAIN_CONQUEST_POINTS`, `CHECK_NORMAL_VICTORY`, `CHECK_SPECIAL_VICTORY`, `PLAY_EVENT_CARDS`, `DISCARD_COMBAT_CARDS`, `PASS_FIRST_PLAYER_TOKEN` |
 | `SetupStep` | `DETERMINE_FIRST_PLAYER`, `CHOOSE_FACTIONS`, `ASSEMBLE_EVENT_DECK`, `DRAW_PLANETS`, `PLACE_PLANETS_ROUND_1`, `PLACE_PLANETS_ROUND_2`, `PLACE_Z_AXIS_ROUTES`, `PLACE_STARTING_FORCES`, `SPLIT_DECKS`, `DRAW_STARTING_HANDS` |
-| `VictoryKind` | `NORMAL`, `END_GAME`, `ELIMINATION` (no `SPECIAL` yet) |
+| `VictoryKind` | `NORMAL`, `SPECIAL`, `END_GAME`, `ELIMINATION` |
 | `BuildingType` | `FIRST`, `SECOND`, `THIRD` |
 | `ModuleType` | `SUPPLY`, `RESEARCH_AND_DEVELOPMENT`, `AIR_SUPPORT` |
 | `CombatCardSlot` | `STANDARD`, `REINFORCEMENT` |
@@ -951,7 +954,7 @@ never drift from what the rules resolve against. State references it by id; no g
 A client typically fetches it **once** as JSON ([server `GET /api/catalog`](../../server/docs/api-reference.md#1-endpoint-table))
 and uses it to render names, costs, icons, and limits.
 
-### 9.1 `Catalog` root (21 components, declaration order)
+### 9.1 `Catalog` root (22 components, declaration order)
 
 | # | Component | Type | Holds |
 |---|---|---|---|
@@ -976,6 +979,7 @@ and uses it to render names, costs, icons, and limits.
 | 19 | `startingTransports` | `Map<Faction, Integer>` | Each faction's starting transport count (all 1). |
 | 20 | `eventDeckRemovalCounts` | `Map<Integer, Integer>` | Player-count → cards removed per stage. |
 | 21 | `moduleSpaceLimit` | `Map<Race, Integer>` | Each race's combined Faction-Sheet module-space cap (Protoss 5, Terran 5, Zerg 3 — `MOD-BG-010`, M10.3). |
+| 22 | `specialVictoryObjectives` | `Map<Faction, SpecialVictoryObjective>` | Each of the 5 non-Aldaris factions' printed Special Victory objective (`WIN-BG-040`). No entry for `ALDARIS` — his own Faction Sheet text is entirely `WIN-BG-110`/`WIN-BG-120`'s already-enforced threshold/End-game-Victory exceptions, not a Step 7 objective of his own. |
 
 ### 9.2 Definition types
 
@@ -1050,6 +1054,20 @@ public record Cost(int mineral, int gas)
 Catalog id types: `UnitDefId(String key)`, `BuildingDefId(String key)`, `PlanetDefId(String name)`,
 `ModuleDefId(Race race, ModuleType type)`.
 
+**Special Victory objectives.** `sealed interface engine.catalog.SpecialVictoryObjective extends
+Serializable` — one variant per distinct mechanism, hand-transcribed from each faction's Faction
+Sheet (`WIN-BG-040`), evaluated by `engine.query.WinQuery#meetsSpecialVictoryObjective`:
+- `record AreasControlledAtLeast(int count, AreaKind areaKind)` — Raynor (6, `RESOURCE`: an area
+  with a catalog `ResourceCardDef`, mineral or gas either counting) and Kerrigan (3,
+  `CONQUEST_POINT`: `PlanetDef.conquestPointValues` > 0 for that area).
+- `record BasesOnDistinctPlanetsAtLeast(int count)` — Overmind (3).
+- `record FullyControlsDistinctPlanetsAtLeast(int count)` — Mengsk (2): every area of that many
+  distinct planets.
+- `record ControlsMoreAreasThanEveryOpponent()` — Tassadar: no fields, compares against whoever
+  else is still in the game.
+
+`enum SpecialVictoryObjective.AreaKind`: `RESOURCE`, `CONQUEST_POINT`.
+
 ### 9.3 Catalog enums
 
 | Enum | Constants |
@@ -1068,12 +1086,19 @@ TASSADAR (P) 8 · ALDARIS (P) 7 — every faction 1 transport; hand limit 6 (8 f
 ### 9.4 JSON export — `CatalogExporter`
 
 `public static String toJson(Catalog)` renders the catalog as pretty JSON; `CATALOG_SCHEMA_VERSION`
-is currently **25** (bumped whenever the shape changes — M9's new `Ability`/`GainCondition`/
+is currently **26** (bumped whenever the shape changes — M9's new `Ability`/`GainCondition`/
 `SplashRestriction` variants and the `abilities` fields they back account for the jump from 16;
 M10.1's `TechRequiredUnitUnlock`, M10.3's `ModuleDef.abilities` and `Catalog.moduleSpaceLimit`
 account for the rest; M11.1's new `EventCardDef.abilities` field — the 4 battle-modifier Event
-cards' own typed `Ability` data, empty for every other design — accounts for the jump from 24;
-enforced by a golden-file test). The exporter
+cards' own typed `Ability` data, empty for every other design — accounts for the jump from 24; the
+gap-fixes plan's new `Catalog.specialVictoryObjectives` field (22nd component) accounts for the
+jump from 25 — enforced by a golden-file test). The same pass also fixed a latent exporter gap the
+new catalog data exposed: a sealed-interface variant with exactly one primitive/`String` component
+(`BasesOnDistinctPlanetsAtLeast`/`FullyControlsDistinctPlanetsAtLeast`, both a bare `int`) used to
+lose its own `"kind"` tag to the id-unwrap rule, serializing as a bare scalar indistinguishable
+from any other single-field sibling variant — the id-unwrap rule now applies only to a non-sealed
+record (the genuine id-wrapper types it was designed for, `CardId`/`PlanetDefId`), never to a
+sealed variant. The exporter
 is fully reflection-driven (walks `getRecordComponents()`), so the catalog can grow without a
 hand-written serializer. Serialization rules:
 

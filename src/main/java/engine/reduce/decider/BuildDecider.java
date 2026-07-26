@@ -5,6 +5,8 @@ import engine.catalog.Catalog;
 import engine.catalog.Cost;
 import engine.catalog.Faction;
 import engine.catalog.ModuleDef;
+import engine.catalog.PlanetDef;
+import engine.catalog.PlanetDefId;
 import engine.catalog.TechRequiredUnitUnlock;
 import engine.catalog.UnitDefId;
 import engine.command.Command;
@@ -149,7 +151,12 @@ final class BuildDecider {
      * #validateDestroyCost} — and its cost comes from the unlock's own printed {@code Cost}
      * rather than {@code UnitDef.cost()}. The destroy-cost folds into the same {@code Decided}
      * list as {@code Event.UnitBuilt} (reusing {@code Event.UnitDestroyed} verbatim, {@code
-     * RuleId.UNIT_BG_070}), atomic with the construction (M4.5's Decision 5).
+     * RuleId.UNIT_BG_070}), atomic with the construction (M4.5's Decision 5). {@code
+     * RuleId.BLD_BG_110}'s other clause: the target area's occupancy (plus this unit) must not
+     * exceed {@code PlanetDef.unitLimitPerArea}, read <em>net of</em> any same-area destroy-cost
+     * folded into this same command — a tech-required unit's destroy-cost frees the area before
+     * the new unit occupies it, the same "post-cascade occupancy" reading {@code BattleDecider}'s
+     * own retreat/withdrawal checks already use.
      */
     static Decider.DecideOutcome decideBuildUnit(GameState state, Catalog catalog, Command.BuildUnit build) {
         Optional<Rejection> precondition =
@@ -180,6 +187,7 @@ final class BuildDecider {
                 ConstructionQuery.technologyUnlockFor(state, catalog, build.player(), build.unit());
         Cost cost;
         List<Event> destructionEvents;
+        int freedInArea;
         if (unlock.isPresent()) {
             Optional<Rejection> destroyRejection = validateDestroyCost(state, build, frame, unlock.get());
             if (destroyRejection.isPresent()) {
@@ -189,11 +197,22 @@ final class BuildDecider {
             destructionEvents = build.destroys().stream()
                     .<Event>map(destroyed -> new Event.UnitDestroyed(build.player(), destroyed))
                     .toList();
+            freedInArea = build.destroys().size();
         } else if (!build.destroys().isEmpty()) {
             return new Decider.DecideOutcome.Refused(new Rejection.UnitTypeNotUnlocked(build.unit(), RuleId.UNIT_BG_040));
         } else {
             cost = catalog.units().get(build.unit()).cost();
             destructionEvents = List.of();
+            freedInArea = 0;
+        }
+
+        PlanetDef planetDef = catalog.planets().get(new PlanetDefId(frame.planet().name()));
+        int areaLimit = planetDef.unitLimitPerArea().get(build.areaIndex());
+        int projected =
+                ConstructionQuery.unitCountInArea(state, frame.planet(), build.areaIndex()) - freedInArea + 1;
+        if (projected > areaLimit) {
+            return new Decider.DecideOutcome.Refused(new Rejection.AreaUnitLimitExceeded(
+                    frame.planet(), build.areaIndex(), areaLimit, RuleId.BLD_BG_110));
         }
 
         UnitId id = new UnitId(build.unit(), nextUnitIndex(state, build.unit()));

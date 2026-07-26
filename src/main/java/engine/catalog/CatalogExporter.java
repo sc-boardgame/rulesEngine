@@ -37,7 +37,7 @@ import java.util.Optional;
 public final class CatalogExporter {
 
     /** Manually bumped whenever the exported shape changes — see the golden-file drift test. */
-    public static final int CATALOG_SCHEMA_VERSION = 25;
+    public static final int CATALOG_SCHEMA_VERSION = 26;
 
     private static final Path DEFAULT_OUTPUT_PATH =
             Paths.get("build", "generated", "catalog", "catalog.json");
@@ -100,12 +100,12 @@ public final class CatalogExporter {
 
     private static JsonValue serializeRecord(Object value, Class<?> type) {
         RecordComponent[] components = type.getRecordComponents();
-        if (isIdLike(components)) {
+        String kind = sealedKindOf(type);
+        if (kind == null && isIdLike(components)) {
             return serialize(invoke(components[0], value));
         }
 
         JsonObject object = new JsonObject();
-        String kind = sealedKindOf(type);
         if (kind != null) {
             object.put("kind", new JsonString(kind));
         }
@@ -115,7 +115,16 @@ public final class CatalogExporter {
         return object;
     }
 
-    /** The "id unwrap rule": exactly one component, wrapping a primitive or {@code String}. */
+    /**
+     * The "id unwrap rule": exactly one component, wrapping a primitive or {@code String} — never
+     * applied to a sealed-interface variant ({@code kind != null}, checked by the caller first),
+     * since that rule exists for genuine id-wrapper types ({@code CardId}, {@code PlanetDefId}),
+     * not for a data variant that happens to carry only one field — a bare-scalar entry would
+     * silently drop its own {@code "kind"} tag, the fact a client needs to tell it apart from any
+     * other single-field sibling variant (first hit by {@code SpecialVictoryObjective.
+     * BasesOnDistinctPlanetsAtLeast}/{@code FullyControlsDistinctPlanetsAtLeast}, both a bare
+     * {@code int}).
+     */
     private static boolean isIdLike(RecordComponent[] components) {
         if (components.length != 1) {
             return false;

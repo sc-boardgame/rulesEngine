@@ -1,0 +1,8 @@
+{
+  "aldaris": "The number of conquest points required for all enemy players to gain a normal victory is raised from 15 to 20 conquest points. When two or more 'The End Draws Near' Event cards are played, the Aldaris faction immediately wins the game.",
+  "tassadar": "You immediately win the game if you control more areas than each other opponent during the Regrouping Phase during Stage III of the game.",
+  "raynor": "You immediately win the game if you control at least 6 areas containing minerals and/or gas during the Regrouping Phase during Stage III of the game.",
+  "mengsk": "You immediately win the game if you control every area on two different planets during the Regrouping Phase during Stage III of the game.",
+  "overmind": "You immediately win the game if you have a base on at least 3 different planets during the Regrouping Phase during Stage III of the game.",
+  "kerrigan": "You immediately win the game if you control at least 3 areas that provide conquest points during the Regrouping Phase during Stage III of the game."
+}

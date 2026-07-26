@@ -23,6 +23,7 @@ import engine.state.BaseId;
 import engine.state.BattleSide;
 import engine.state.BattleStep;
 import engine.state.BuildStep;
+import engine.state.BuildingType;
 import engine.state.CardId;
 import engine.state.CombatCardSlot;
 import engine.state.EventCardId;
@@ -260,6 +261,48 @@ class EngineTest {
                                             module.id().race() != Race.ZERG;
                                 }),
                 "legalCommands must never offer a building/module belonging to another race: " + offered);
+    }
+
+    /**
+     * {@code RuleId.BLD_BG_110}'s area-unit-limit clause: with Pridewater area 0 already at its
+     * printed 4-unit cap, {@code legalCommands} must not offer a {@code Command.BuildUnit}
+     * targeting that area — confirms {@code LegalCommandGenerator.legalBuildUnit}'s
+     * decide-filtered offered set excludes it for free now that {@code decide} itself refuses an
+     * over-limit area.
+     */
+    @Test
+    void legalCommandsExcludesBuildUnitIntoAFullArea() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        Player kerrigan = new Player(
+                GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
+                new WorkerPool(3, 0, HashTreePMap.empty()),
+                HashTreePMap.singleton(BuildingType.FIRST, 1),
+                HashTreePMap.empty(),
+                TreePVector.empty(),
+                HashTreePSet.empty(),
+                HashTreePSet.empty(),
+                HashTreePSet.empty(),
+                HashTreePSet.empty(),
+                false);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .player(kerrigan)
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 1), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 2), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 3), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.PRIDEWATER)
+                .build();
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+
+        assertTrue(offered.stream().noneMatch(command ->
+                        command instanceof Command.BuildUnit build && build.areaIndex() == 0),
+                "legalCommands must never offer BuildUnit into an area already at its printed unit limit: " + offered);
     }
 
     /**

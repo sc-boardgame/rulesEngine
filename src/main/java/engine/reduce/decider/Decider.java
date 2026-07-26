@@ -227,6 +227,7 @@ public final class Decider {
     private static RuleId victoryRuleId(VictoryKind kind) {
         return switch (kind) {
             case NORMAL -> RuleId.WIN_BG_020;
+            case SPECIAL -> RuleId.WIN_BG_040;
             case END_GAME -> RuleId.WIN_BG_070;
             case ELIMINATION -> RuleId.WIN_BG_080;
         };

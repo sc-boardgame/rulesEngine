@@ -142,12 +142,16 @@ final class RegroupingDecider {
             return events;
         }
 
-        // Step 7 (RuleId.REGR_BG_130/RuleId.WIN_BG_040): a documented no-op — no catalog data
-        // models any faction's special-victory objective yet (docs/plans/m5-regrouping-plan.md's
-        // confirmed scope boundary), so this step can never fire. RuleId.WIN_BG_060's Stage III
-        // gate is still implemented for real, see WinQuery#isTopEventCardStageIII — just not
-        // called from here, since there is nothing yet for it to gate.
-        events.add(new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY));
+        Event advanceToStep7 = new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY);
+        events.add(advanceToStep7);
+        state = Applier.apply(state, advanceToStep7);
+
+        Optional<Event.GameEnded> specialVictory = checkSpecialVictory(state, catalog);
+        if (specialVictory.isPresent()) {
+            events.add(specialVictory.get());
+            return events;
+        }
+
         events.add(new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS));
 
         List<Event> reveals = revealDrawnEventCardsToOwners(state);
@@ -500,6 +504,35 @@ final class RegroupingDecider {
         }
         PSet<PlayerId> winners = WinQuery.resolveNormalVictoryWinners(state, catalog);
         return Optional.of(new Event.GameEnded(VictoryKind.NORMAL, winners));
+    }
+
+    /**
+     * Step 7 ({@code RuleId.REGR_BG_130}, {@code RuleId.WIN_BG_040}): whether any non-eliminated
+     * player ({@code RuleId.WIN_BG_100}) has achieved his own faction's printed {@code
+     * SpecialVictoryObjective}, gated by {@code RuleId.WIN_BG_060}'s Stage III restriction —
+     * evaluated only if the Event deck's top card is a Stage III card ({@code
+     * WinQuery.isTopEventCardStageIII}), same as {@link #checkNormalVictory}'s own threshold gate
+     * shape. If two or more qualify simultaneously, {@code RuleId.WIN_BG_050}'s tiebreak ({@code
+     * WinQuery.resolveSpecialVictoryWinners}) decides the winner(s). {@code RuleId.WIN_BG_130}:
+     * Aldaris carries no catalog objective at all ({@code SpecialVictoryObjective}'s own Javadoc
+     * explains why), so his being in play never gates or suppresses another faction's own check
+     * here — nothing in this method reads {@code WinQuery.isAldarisInPlay}.
+     */
+    private static Optional<Event.GameEnded> checkSpecialVictory(GameState state, Catalog catalog) {
+        if (!WinQuery.isTopEventCardStageIII(state, catalog)) {
+            return Optional.empty();
+        }
+        PSet<PlayerId> qualifiers = HashTreePSet.empty();
+        for (Player player : state.players().values()) {
+            if (!player.eliminated() && WinQuery.meetsSpecialVictoryObjective(state, catalog, player.id())) {
+                qualifiers = qualifiers.plus(player.id());
+            }
+        }
+        if (qualifiers.isEmpty()) {
+            return Optional.empty();
+        }
+        PSet<PlayerId> winners = WinQuery.resolveSpecialVictoryWinners(state, catalog, qualifiers);
+        return Optional.of(new Event.GameEnded(VictoryKind.SPECIAL, winners));
     }
 
     /**

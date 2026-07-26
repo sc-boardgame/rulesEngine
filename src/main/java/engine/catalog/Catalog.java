@@ -66,6 +66,14 @@ import org.pcollections.PVector;
  * Faction-Sheet module-space cap — Protoss 5, Terran 5, Zerg 3 — checked against the sum of
  * {@code Player.moduleCounts().values()} across every module type before a purchase, independent
  * of {@link ModuleDef#componentCount}'s own, unrelated physical-piece-count meaning.
+ *
+ * <p>{@code specialVictoryObjectives} ({@code WIN-BG-040}, the gap-fixes plan's Part B): each of
+ * the five non-Aldaris {@link Faction}'s own printed Special Victory objective, hand-transcribed
+ * from {@code docs/data/special_victory_conditions.json} — see {@link SpecialVictoryObjective}'s
+ * own Javadoc for why Aldaris carries no entry here. Keyed by {@code Faction} rather than {@code
+ * PlayerId}, mirroring {@code startingWorkers}/{@code startingTransports}'s own "printed per
+ * faction, not per seat" shape, since a faction's objective is fixed catalog data independent of
+ * who is playing it this game.
  */
 public record Catalog(
         Map<CardId, CardDef> cards,
@@ -88,6 +96,7 @@ public record Catalog(
         Map<Faction, Integer> startingWorkers,
         Map<Faction, Integer> startingTransports,
         Map<Integer, Integer> eventDeckRemovalCounts,
-        Map<Race, Integer> moduleSpaceLimit
+        Map<Race, Integer> moduleSpaceLimit,
+        Map<Faction, SpecialVictoryObjective> specialVictoryObjectives
 ) {
 }

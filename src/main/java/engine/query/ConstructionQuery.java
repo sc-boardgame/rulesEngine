@@ -30,10 +30,9 @@ import java.util.Optional;
  * {@code GameState.units()}/{@code bases()} alone — no catalog data needed. {@link
  * #unitCountInArea} (M6.7) is the first real consumer of {@code PlanetDef.unitLimitPerArea} (real
  * per-area data since M6.1) anywhere in the engine — {@code SetupDecider}'s {@code
- * Command.PlaceStartingForces} compares it against the limit for {@code GAL-BG-160}. Ordinary
- * Build-order unit construction ({@code BLD-BG-110}) does not yet call it, though — that
- * area-unit-limit numeric check remains deferred there (a separate, still-open gap, unrelated to
- * {@link #unitTypeUnlocked}/{@link #unitBuildLimit} below).
+ * Command.PlaceStartingForces} compares it against the limit for {@code GAL-BG-160}; {@code
+ * BuildDecider.decideBuildUnit} is now the same check's ordinary Build-order consumer ({@code
+ * BLD-BG-110}), alongside {@code MobilizeDecider}/{@code BattleDecider}'s own unit-placement uses.
  */
 public final class ConstructionQuery {
 

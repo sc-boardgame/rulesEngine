@@ -313,6 +313,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * real). Guardian Aspect/Summon Archon (Build-order unlocks, M10 scope) and Parasite's own
  * face-up-play clause ({@code HookPoint#CARD_PLAY_CONSTRAINTS}, no consumer yet) stay deliberately
  * unauthored, the same "no consumer exists yet" treatment M9.3 gave Nuke's own Step-8 clause.
+ * The gap-fixes plan (docs/plans/gap-fixes-special-victory-build-limit-plan.md, picked up between
+ * M10 and M11) closes two rules that had drifted through several milestones' own deferrals: Part A
+ * gives {@code RuleId.BLD_BG_110}'s area-unit-limit clause a real {@code
+ * BuildDecider.decideBuildUnit} check (the unit-build-limit clause was already enforced; only the
+ * per-area numeric cap was missing), and Part B gives {@code RuleId.WIN_BG_040} real per-faction
+ * catalog data ({@code engine.catalog.SpecialVictoryObjective}, hand-transcribed from {@code
+ * docs/data/special_victory_conditions.json}) and wires {@code RegroupingDecider}'s Step 7 to
+ * actually evaluate it — {@code RuleId.WIN_BG_050}'s simultaneous-achievement tiebreak and {@code
+ * RuleId.WIN_BG_130}'s Aldaris non-interference (Aldaris carries no catalog objective at all, so
+ * his presence structurally cannot gate another faction's own check) get their first genuine
+ * citations here, not just a documented-no-op comment.
  */
 class RuleCoverageReportTest {
 
@@ -342,8 +353,9 @@ class RuleCoverageReportTest {
             "BLD-BG-110", "BLD-BG-120", "BLD-BG-130", "BLD-BG-140", "BLD-BG-150", "BLD-BG-160",
             "UNIT-BG-030", "MOD-BG-010", "MOD-BG-020", "MOD-BG-040", "MOD-BG-050", "MOD-BG-060",
             "MOD-BG-070", "UNIT-BG-070",
-            "REGR-BG-010", "WIN-BG-010", "WIN-BG-020", "WIN-BG-030", "WIN-BG-040", "WIN-BG-060",
-            "WIN-BG-070", "WIN-BG-080", "WIN-BG-090", "WIN-BG-100", "WIN-BG-110", "WIN-BG-120",
+            "REGR-BG-010", "WIN-BG-010", "WIN-BG-020", "WIN-BG-030", "WIN-BG-040", "WIN-BG-050",
+            "WIN-BG-060", "WIN-BG-070", "WIN-BG-080", "WIN-BG-090", "WIN-BG-100", "WIN-BG-110",
+            "WIN-BG-120", "WIN-BG-130",
             "REGR-BG-020", "REGR-BG-030", "REGR-BG-040", "REGR-BG-050", "REGR-BG-060",
             "REGR-BG-070", "REGR-BG-080", "REGR-BG-090", "REGR-BG-100",
             "REGR-BG-110", "REGR-BG-120", "REGR-BG-130",

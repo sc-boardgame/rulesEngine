@@ -100,6 +100,14 @@ section, not here.
   plus a standalone fix gating building/module purchases by the player's own race
   (`Rejection.WrongRaceUpgrade`). **M10 is complete; the base game is feature-complete except
   Event-card effects.** Full history: `docs/plans/m10-research-modules-buildings-plan.md`.
+- **Gap-fixes pass (pre-M11.7)** — closed two rules that had drifted through several milestones'
+  own deferrals, found in a post-M10 audit: `BLD-BG-110`'s area-unit-limit clause on ordinary
+  Build-order unit construction (`BuildDecider.decideBuildUnit`, net of a same-command
+  tech-required-unit destroy-cost), and Special Victory (`WIN-BG-040`/`050`/`060`/`130`) via new
+  catalog data (`engine.catalog.SpecialVictoryObjective`, `Catalog.specialVictoryObjectives`,
+  hand-transcribed from `docs/data/special_victory_conditions.json`) and a real
+  `RegroupingDecider` Step 7, adding `VictoryKind.SPECIAL`. Full history:
+  `docs/plans/gap-fixes-special-victory-build-limit-plan.md`.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

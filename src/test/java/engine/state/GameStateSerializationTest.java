@@ -177,6 +177,20 @@ class GameStateSerializationTest {
         assertEquals(original, restored);
     }
 
+    /**
+     * {@code VictoryKind.SPECIAL} (the gap-fixes plan's Part B, {@code RuleId.WIN_BG_040}): every
+     * new enum value {@code Frame.GameOverFrame.kind} can carry gets this same treatment.
+     */
+    @Test
+    void twoPlayerGameOverWithSpecialVictoryRoundTripsThroughSerialization() {
+        GameState original = GameStateFixtures.twoPlayerGameOver(VictoryKind.SPECIAL);
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+    }
+
     /** {@code Player.eliminated} (M5.7, {@code RuleId.WIN_BG_090}): every new state shape gets this treatment. */
     @Test
     void twoPlayerExecutionPhaseWithKerriganEliminatedRoundTripsThroughSerialization() {

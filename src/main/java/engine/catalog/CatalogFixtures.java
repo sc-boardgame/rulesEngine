@@ -160,7 +160,8 @@ public final class CatalogFixtures {
                 startingWorkers(),
                 startingTransports(),
                 eventDeckRemovalCounts(),
-                moduleSpaceLimit()
+                moduleSpaceLimit(),
+                specialVictoryObjectives()
         );
     }
 
@@ -1410,6 +1411,23 @@ public final class CatalogFixtures {
      */
     private static Map<Race, Integer> moduleSpaceLimit() {
         return Map.of(Race.PROTOSS, 5, Race.TERRAN, 5, Race.ZERG, 3);
+    }
+
+    /**
+     * The five non-Aldaris {@link Faction}s' printed Special Victory objectives ({@code
+     * WIN-BG-040}), hand-transcribed from {@code docs/data/special_victory_conditions.json} — see
+     * {@link SpecialVictoryObjective}'s own Javadoc for why Aldaris has no entry.
+     */
+    private static Map<Faction, SpecialVictoryObjective> specialVictoryObjectives() {
+        return Map.of(
+                Faction.TASSADAR, new SpecialVictoryObjective.ControlsMoreAreasThanEveryOpponent(),
+                Faction.RAYNOR, new SpecialVictoryObjective.AreasControlledAtLeast(
+                        6, SpecialVictoryObjective.AreaKind.RESOURCE),
+                Faction.MENGSK, new SpecialVictoryObjective.FullyControlsDistinctPlanetsAtLeast(2),
+                Faction.OVERMIND, new SpecialVictoryObjective.BasesOnDistinctPlanetsAtLeast(3),
+                Faction.KERRIGAN, new SpecialVictoryObjective.AreasControlledAtLeast(
+                        3, SpecialVictoryObjective.AreaKind.CONQUEST_POINT)
+        );
     }
 
     /**

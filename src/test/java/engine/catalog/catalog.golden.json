@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 25,
+  "schemaVersion": 26,
   "cards": [
     {
       "kind": "Standard",
@@ -9314,6 +9314,34 @@
     {
       "id": "ZERG",
       "value": 3
+    }
+  ],
+  "specialVictoryObjectives": [
+    {
+      "id": "KERRIGAN",
+      "kind": "AreasControlledAtLeast",
+      "count": 3,
+      "areaKind": "CONQUEST_POINT"
+    },
+    {
+      "id": "MENGSK",
+      "kind": "FullyControlsDistinctPlanetsAtLeast",
+      "count": 2
+    },
+    {
+      "id": "OVERMIND",
+      "kind": "BasesOnDistinctPlanetsAtLeast",
+      "count": 3
+    },
+    {
+      "id": "RAYNOR",
+      "kind": "AreasControlledAtLeast",
+      "count": 6,
+      "areaKind": "RESOURCE"
+    },
+    {
+      "id": "TASSADAR",
+      "kind": "ControlsMoreAreasThanEveryOpponent"
     }
   ]
 }

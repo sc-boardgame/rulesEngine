@@ -324,7 +324,8 @@ class BattleDeciderTest {
                 CATALOG.bases(), CATALOG.modules(), CATALOG.resourceCards(), CATALOG.permanentResources(),
                 CATALOG.eventCards(), CATALOG.combatCardHandLimit(), CATALOG.ordersPerRound(),
                 CATALOG.factionCardPool(), CATALOG.startingUnits(), CATALOG.startingWorkers(),
-                CATALOG.startingTransports(), CATALOG.eventDeckRemovalCounts(), CATALOG.moduleSpaceLimit());
+                CATALOG.startingTransports(), CATALOG.eventDeckRemovalCounts(), CATALOG.moduleSpaceLimit(),
+                CATALOG.specialVictoryObjectives());
     }
 
     private static Player player(PlayerId id, Faction faction, List<CardId> combatCardDrawPile, List<CardId> discardPile) {
