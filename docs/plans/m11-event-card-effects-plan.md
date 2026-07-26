@@ -616,6 +616,80 @@ phase triggers and Double Time's pre-order-execution trigger (M11.6) should foll
 rejected if the area is already full; a golden replay exercises at least one multi-unit gift
 (Reinforcements) and confirms both units land atomically.
 
+**As implemented.** Shipped close to plan, landing in the post-M11.2 `EventCardDecider` from the
+start (per that revision's own "going forward" note) rather than `RegroupingDecider`:
+
+- **`EventCardEffect.GainUnits(PVector<UnitGiftOption> options)`** shipped as planned —
+  `UnitGiftOption(PVector<UnitGift> units)`/`UnitGift(UnitDefId unit, int count)` (new top-level
+  `engine.catalog` records, sibling to `EventCardEffect`, mirroring `GainCondition`'s own precedent
+  rather than nesting inside `EventCardEffect`) bundle a branch's unit type/count line(s) together
+  so a two-unit-type branch (Reinforcements/Flagship) still lands atomically. Invasion
+  Preparation's own "OR gain a transport" branch resolved to the plan's second option, a distinct
+  `EventCardEffect.GainUnitsOrTransports(PVector<UnitGiftOption> unitOptions, int
+  transportRouteCount)` — the unit/transport shapes didn't unify cleanly enough to share one
+  record without an awkward `Optional` field.
+- **The player's choice travels on `Command.PlayEventCard` itself, not a separate `ResolveEventCard`
+  command** — the plan's own hedge ("a real implementation call, not pinned here") resolved toward
+  Decision 8's "resolve in one command" bar: since a unit-gift card's *execution* and its *gift* are
+  the same rule-evaluation instant (`EventCardExecuted`'s own resultLocation and the gift's
+  destination are decided together), splitting them into two commands would need a new stored
+  `Frame` pause for zero benefit. `Command.PlayEventCard` gained a `Map<EventCardId,
+  EventCardResolution> resolutions` field (keyed by card, so a Versatile-Strategy-boosted two-card
+  command can carry two different resolutions at once) plus a new `(PlayerId, EventCardId,
+  EventCardResolution)` convenience constructor; the two pre-M11.3 constructors now default
+  `resolutions` to `Map.of()`. New sealed `engine.command.EventCardResolution`:
+  `GainUnitsChoice(int optionIndex, PlanetId planet, int areaIndex)` (all 5 designs' own unit
+  branch) and `GainTransportsChoice(PSet<RouteId> routes)` (Invasion Preparation's transport
+  branch).
+- **Two new events, both trailing `EventCardExecuted` in the same command, both fully public:**
+  `Event.UnitsGrantedByEventCard(PlayerId player, EventCardId card, PSet<UnitId> units, PlanetId
+  planet, int areaIndex)` and `Event.TransportsGrantedByEventCard(PlayerId player, EventCardId
+  card, Map<TransportId,RouteId> transportRoutes)` — the latter pairs each minted `TransportId`
+  with its own route directly (mirroring `Event.StartingForcesPlaced#unitAreas`'s own "decide
+  mints, apply installs" pairing) rather than two parallel collections, closing off a
+  positional-mismatch risk a `PSet<TransportId>` + separate `PVector<RouteId>` shape would have
+  invited. Both fold through new `RegroupingApplier` methods (`applyUnitsGrantedByEventCard`/
+  `applyTransportsGrantedByEventCard`) — mechanical installs, no `EventCardApplier` needed, matching
+  the post-M11.2 revision's own reasoning for leaving `apply`-side Event-card code where it already
+  sits.
+- **Destination legality reuses `BuildDecider`'s own checks verbatim, not new ones:**
+  `ConstructionQuery.isFriendlyOrEmptyArea`/`unitCountInArea` plus the generic `Rejection
+  .AreaOccupiedByEnemy`/`AreaUnitLimitExceeded` (both already `(PlanetId, int, RuleId)`-shaped,
+  reusable outside Build) for the unit branch; `ConstructionQuery.hasOwnTransportOnRoute` plus the
+  generic `Rejection.TransportAlreadyOnRoute` (citing `RuleId.BLD_BG_100`, which — despite its
+  `BLD` prefix — is the standing "at most one transport per route" rule, not a Build-specific one)
+  for the transport branch. A new `Rejection.IllegalEventCardResolution(EventCardId card, RuleId
+  rule)` covers every other malformed-resolution case (missing entry, out-of-range option index,
+  wrong route count, wrong `EventCardResolution` variant for the effect), citing `RuleId.REGR_BG_140`
+  since no per-card rule ID exists to cite instead.
+- **`LegalCommandGenerator.legalPlayEventCards`** now crosses each tried card against its own
+  candidate `EventCardResolution`s (every printed option × every friendly-or-empty galaxy area for
+  a unit branch; every distinct-route combination of the printed size for a transport branch) via a
+  new `resolutionCombinations` helper — a card needing no resolution contributes nothing to the
+  cross, so the existing Strategy-card enumeration is unaffected. Over-limit/enemy-occupied
+  destinations are left for `Decider.decide` itself to reject, the same "enumerate broadly, let
+  decide filter" shape `legalPlaceOrders` already uses.
+- **Two pre-existing M11.2 tests used "Scouting Party"/"Air Support" as a stand-in for "an ordinary
+  card with no effect"** (`RegroupingDeciderStrategyTest`) — both broke once those two designs
+  gained real `effects`, since the commands they built carried no resolution. Repointed to "Base
+  Construction"/"Emergency Rerouting" (still-empty-`effects` Stage I designs), no other change —
+  the tests' own intent (an ordinary, non-Strategy card) was unaffected.
+- Golden-file fallout handled in the same pass: `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped
+  27→28 (`GainUnits`/`GainUnitsOrTransports` and the `UnitGiftOption`/`UnitGift` data they carry are
+  reflection-exported), `catalog.golden.json` regenerated via the `catalogExport` Gradle task, and
+  `docs/data/wire-manifest.json` regenerated (`PlayEventCard.resolutions`, the new `Rejection
+  .IllegalEventCardResolution`, and the two new `RedactedEvent` variants all changed the wire
+  contract). No new `RuleId` — this milestone's own effects are component data, the same "no rules.md
+  entry" treatment M11.2's own Strategy-modifier variants got (Finding 4's `REGR-BG-145` remains the
+  one exception). Rule coverage stayed at 243/243 tested, unchanged.
+- Tests: `EventCardDeciderUnitGiftTest` (new, `engine.reduce.decider`) covers all 5 designs at the
+  `Decider.decide` level — both success paths (including Reinforcements' atomic two-unit-type
+  grant) and every rejection (`IllegalEventCardResolution`'s three shapes, `AreaOccupiedByEnemy`,
+  `AreaUnitLimitExceeded`, `TransportAlreadyOnRoute`) — plus apply-fold tests for both new events
+  independent of `decide`. `EngineTest` gained the exit criterion's own golden-replay test
+  (Reinforcements' multi-unit gift through the real facade) and a `legalCommands` test proving a
+  `GainUnitsChoice` is offered for a legal area and withheld for one already at its printed limit.
+
 ### M11.4 — Resource/transport/galaxy cards
 
 **Goal:** Emergency Rerouting, Navigation Error, Refinery Bombardement, Refinery Sabotage, Rich

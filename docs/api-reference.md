@@ -26,11 +26,15 @@
 > Strategy — `EventCardDef.strategy`/`effects`, the new `EventCardEffect` hierarchy, `REGR-BG-145`'s
 > mutual-exclusion discard, `Command.PlayEventCard`'s multi-card `cards` field, `Command.
 > UseIndustrialStrategy`/`UseProgressiveStrategy`/`UseSpecializedStrategy`/`DeclineStrategyChoice`/
-> `UseAdaptiveStrategy`/`ChooseAdaptiveStrategyCard`), plus the gap-fixes plan's Part A/B —
+> `UseAdaptiveStrategy`/`ChooseAdaptiveStrategyCard`) and M11.3's unit-gift Event-card family
+> (Scouting Party, Air Support, Invasion Preparation, Reinforcements, Flagship — the new
+> `EventCardEffect.GainUnits`/`GainUnitsOrTransports`, `Command.PlayEventCard`'s new `resolutions`
+> field and the new `EventCardResolution` hierarchy, `Event.UnitsGrantedByEventCard`/
+> `TransportsGrantedByEventCard`), plus the gap-fixes plan's Part A/B —
 > `BLD-BG-110`'s area-unit-limit clause on ordinary Build-order unit construction, and Special
 > Victory (`WIN-BG-040`/`050`/`060`/`130`, `VictoryKind.SPECIAL`, `Catalog.
-> specialVictoryObjectives`). The rest of M11 (Event-card effects: unit-gift, resource/transport/
-> galaxy, purchase, and Planning-phase/meta/recursive cards — M11.3–M11.6) is in progress. The
+> specialVictoryObjectives`). The rest of M11 (Event-card effects: resource/transport/
+> galaxy, purchase, and Planning-phase/meta/recursive cards — M11.4–M11.6) is in progress. The
 > Brood War expansion (M12), including its own
 > Special Order Pool replacement for the R&D-module gate, is not yet implemented — commands/fields
 > for it are noted where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
@@ -306,9 +310,32 @@ discard) are interactive.
 | `UseProgressiveStrategy` | `(PlayerId player, EventCardId card)` | (M11.2) Pre-Step-1: draws the top card of the Event deck (`Event.EventCardDrawn`). | `NoStrategyChoiceOwed`, `WrongStrategyChoiceCommand` |
 | `UseSpecializedStrategy` | `(PlayerId player, EventCardId card, Set<CardId> cards)` | (M11.2) Pre-Step-1: recovers up to 2 Combat cards from your discard pile or draw pile into hand. | `NoStrategyChoiceOwed`, `WrongStrategyChoiceCommand`, `IllegalCombatCardRecoverySelection` |
 | `DeclineStrategyChoice` | `(PlayerId player, EventCardId card)` | (M11.2) Pre-Step-1: declines the above; only closes your own roster entry. | `NoStrategyChoiceOwed` |
-| `PlayEventCard` | `(PlayerId player, PVector<EventCardId> cards)` | Step 8: execute one or more of your revealed Event cards, in order (mandatory "The End Draws Near" cards must resolve together as exactly `cards`; otherwise `cards` is 1 card, or up to `EventCardTurnQuery.eventCardExecutionLimit` — 2 under an active Versatile Strategy, M11.2). Leftover cards are force-discarded, turn ends. Executing a Strategy card while a different one is already in your play area discards the older one (`REGR-BG-145`, `Event.StrategyCardSuperseded`). A single-card convenience constructor `(PlayerId, EventCardId)` still exists. | `NoEventCardTurnPending`, `EventCardNotHeld`, `EndDrawsNearCardMustBePlayedFirst`, `IllegalEventCardSelection` |
+| `PlayEventCard` | `(PlayerId player, PVector<EventCardId> cards, Map<EventCardId,EventCardResolution> resolutions)` | Step 8: execute one or more of your revealed Event cards, in order (mandatory "The End Draws Near" cards must resolve together as exactly `cards`; otherwise `cards` is 1 card, or up to `EventCardTurnQuery.eventCardExecutionLimit` — 2 under an active Versatile Strategy, M11.2). Leftover cards are force-discarded, turn ends. Executing a Strategy card while a different one is already in your play area discards the older one (`REGR-BG-145`, `Event.StrategyCardSuperseded`). `resolutions` (M11.3) carries the extra choice a card whose `EventCardEffect` needs one — keyed by the `EventCardId` it resolves, e.g. a unit-gift card's own `EventCardResolution.GainUnitsChoice`/`GainTransportsChoice` (§3.8.1) — empty/unread for every card that needs none. Convenience constructors `(PlayerId, EventCardId)`, `(PlayerId, PVector<EventCardId>)`, and `(PlayerId, EventCardId, EventCardResolution)` still exist, each defaulting `resolutions` as appropriate. | `NoEventCardTurnPending`, `EventCardNotHeld`, `EndDrawsNearCardMustBePlayedFirst`, `IllegalEventCardSelection`, `IllegalEventCardResolution` |
 | `DeclineEventCards` | `(PlayerId player)` | Step 8: execute none; all held cards force-discarded. Refused if you hold a mandatory card. | `NoEventCardTurnPending`, `EndDrawsNearCardMustBePlayedFirst` |
 | `DiscardCombatCards` | `(PlayerId player, Set<CardId> cards)` | Step 9: discard `cards` from your hand toward your limit (`EventCardTurnQuery.combatCardHandLimit` — +1 under an active Aggressive Strategy, M11.2). May take several commands; `cards` may be empty. | `NoDiscardOwed`, `CardNotInHand` |
+
+#### 3.8.1 `EventCardResolution` (M11.3)
+
+`sealed interface engine.command.EventCardResolution` — the extra player choice `PlayEventCard`
+needs to execute a card whose `EventCardEffect` requires more than "which card": which printed
+OR-branch, and where. Carried on `PlayEventCard.resolutions`, keyed by the `EventCardId` it
+resolves.
+
+| Variant | Components | Resolves |
+|---|---|---|
+| `GainUnitsChoice` | `(int optionIndex, PlanetId planet, int areaIndex)` | `EventCardEffect.GainUnits`/`GainUnitsOrTransports`'s own unit branch — the `optionIndex`'th printed OR-branch, all landing in `areaIndex` of `planet`. |
+| `GainTransportsChoice` | `(PSet<RouteId> routes)` | `EventCardEffect.GainUnitsOrTransports`'s own transport branch (Invasion Preparation) — one free transport on each of `routes`, which must number exactly `transportRouteCount` and each be a distinct, real route. |
+
+Emits `Event.UnitsGrantedByEventCard(PlayerId player, EventCardId card, PSet<UnitId> units,
+PlanetId planet, int areaIndex)` (unit branch) or `Event.TransportsGrantedByEventCard(PlayerId
+player, EventCardId card, Map<TransportId,RouteId> transportRoutes)` (transport branch) — both
+always immediately follow the triggering `Event.EventCardExecuted` and redact fully public (a
+gifted unit/transport taking the field is always an open, physical act). Both events install a
+gift already minted by `decide` (docs/architecture.md §4 principle 2), the same "decide mints,
+apply installs" split every other construction event follows; `AreaOccupiedByEnemy`/
+`AreaUnitLimitExceeded` (`RuleId.UNIT_BG_010`) reuse `BuildDecider`'s own destination-legality
+checks verbatim — a gifted unit is not exempt from the ordinary area cap — and
+`TransportAlreadyOnRoute` (`RuleId.BLD_BG_100`) does the same for the transport branch.
 
 ### 3.9 Voluntary destruction (`UNIT-BG-070`)
 
@@ -413,6 +440,7 @@ for brevity). Group by theme:
 | `WrongStrategyChoiceCommand` | `(EventCardId card)` | (M11.2) `card` isn't your active Strategy card, or its effect doesn't match the command (e.g. `UseIndustrialStrategy` while holding Progressive Strategy). |
 | `IllegalCombatCardRecoverySelection` | `()` | (M11.2, Specialized Strategy) More than the printed maximum named, or a card not in your discard/draw pile. |
 | `NoAdaptiveStrategyChoicePending` | `()` | (M11.2, Adaptive Strategy) No matching `pendingAdaptiveDraw` open, or `chosen` isn't one of its two candidates. |
+| `IllegalEventCardResolution` | `(EventCardId card)` | (M11.3) `card`'s own `EventCardEffect` is `GainUnits`/`GainUnitsOrTransports` but `PlayEventCard.resolutions` named no matching entry for it, or the entry given doesn't fit (out-of-range option index, wrong transport-route count, or the wrong `EventCardResolution` variant for the effect). |
 
 **Setup / galaxy**
 
@@ -580,6 +608,8 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 | `ConquestPointsGained` | `(PlayerId player, int amount)` | Gained `amount` conquest points (Step 5). |
 | `EventCardsRevealedToOwner` | `(PlayerId player, PSet<EventCardId> cards)` | Step 8: `player` privately reads his drawn cards. |
 | `EventCardExecuted` | `(PlayerId player, EventCardId card, EventCardLocation resultLocation)` | Step 8: executed a card; `resultLocation` is where it lands. |
+| `UnitsGrantedByEventCard` | `(PlayerId player, EventCardId card, PSet<UnitId> units, PlanetId planet, int areaIndex)` | (M11.3) Trails `EventCardExecuted` for a unit-gift card's own `GainUnitsChoice` — `units` (already-minted) land together in `areaIndex` of `planet`. |
+| `TransportsGrantedByEventCard` | `(PlayerId player, EventCardId card, Map<TransportId,RouteId> transportRoutes)` | (M11.3, Invasion Preparation) Trails `EventCardExecuted` for the transport branch's own `GainTransportsChoice` — each already-minted `TransportId` paired with the route it lands on. |
 | `StrategyCardSuperseded` | `(PlayerId player, EventCardId superseded)` | (M11.2, `REGR-BG-145`) Trails `EventCardExecuted` when a second Strategy card lands in `player`'s play area; `superseded` moves to `Discarded`. |
 | `IndustrialStrategyUsed` | `(PlayerId player, EventCardId card, Map<ResourceCardId,CardPayment> payment)` | (M11.2, pre-Step-1) Folds `payment` (same shape as any construction payment); always followed by `ConquestPointsGained` and `StrategyChoiceResolved`. |
 | `CombatCardsRecoveredByStrategy` | `(PlayerId player, EventCardId card, PSet<CardId> cards)` | (M11.2, Specialized Strategy, pre-Step-1) `cards` move from discard/draw pile into hand. |
@@ -1058,21 +1088,32 @@ both `Gain` and `Splash`): `OwnFrontLineIs`, `OpposingFrontLineType`, `OwnSuppor
 commands, but they are part of the exported `Catalog` JSON (`CardDef`/`TechnologyOutcome`'s own
 `abilities` fields) — see [§9.4](#94-json-export--catalogexporter).
 
-**Event-card effects (M11.2).** `sealed interface engine.catalog.EventCardEffect extends
-Serializable` — the typed vocabulary `EventCardDef.effects` draws from for the 8 Strategy designs
-(the other 29 non-battle-modifier designs are M11.3–M11.6, not yet added). Each is read directly at
-the exact existing rule/query call site it overrides — no hook dispatch — per
-`docs/plans/m11-event-card-effects-plan.md`'s Decision 1: `IncreasesCombatCardHandLimit(int amount)`
-(Aggressive Strategy, `REGR-BG-180`'s hand limit), `GrantsBonusCombatCardDrawWhenStartingBattle(int
-amount)` / `GrantsBonusCombatCardDrawWhenBattledAgainst(int amount)` (Aggressive/Defensive Strategy,
-Step 3's draw), `IncreasesEventCardsExecutedPerRegroupingPhase(int amount)` (Versatile Strategy,
-`REGR-BG-140`'s "may execute one" cap), `OffersDrawTwoChooseOneFromDeck()` (Adaptive Strategy,
-`Command.UseAdaptiveStrategy`), `OffersConquestPointForResourceCostAtRegroupingOpen(Cost cost, int
-conquestPoints)` / `OffersEventCardDrawAtRegroupingOpen()` / `OffersCombatCardRecoveryAtRegroupingOpen(int
+**Event-card effects (M11.2–M11.3).** `sealed interface engine.catalog.EventCardEffect extends
+Serializable` — the typed vocabulary `EventCardDef.effects` draws from (the remaining 24
+non-battle-modifier, non-unit-gift designs are M11.4–M11.6, not yet added). The 8 Strategy designs'
+own variants are each read directly at the exact existing rule/query call site they override — no
+hook dispatch — per `docs/plans/m11-event-card-effects-plan.md`'s Decision 1:
+`IncreasesCombatCardHandLimit(int amount)` (Aggressive Strategy, `REGR-BG-180`'s hand limit),
+`GrantsBonusCombatCardDrawWhenStartingBattle(int amount)` / `GrantsBonusCombatCardDrawWhenBattledAgainst(int
+amount)` (Aggressive/Defensive Strategy, Step 3's draw), `IncreasesEventCardsExecutedPerRegroupingPhase(int
+amount)` (Versatile Strategy, `REGR-BG-140`'s "may execute one" cap), `OffersDrawTwoChooseOneFromDeck()`
+(Adaptive Strategy, `Command.UseAdaptiveStrategy`), `OffersConquestPointForResourceCostAtRegroupingOpen(Cost
+cost, int conquestPoints)` / `OffersEventCardDrawAtRegroupingOpen()` / `OffersCombatCardRecoveryAtRegroupingOpen(int
 maxCards)` (Industrial/Progressive/Specialized Strategy, the new pre-Step-1 choice), and
 `IgnoresResearchModuleCapForSpecialOrders()` (Unconventional Strategy, `SPO-BG-020`'s gate).
 `engine.query.EventCardTurnQuery` exposes the read side: `activeStrategyCard`/`activeStrategyEffects`,
 `combatCardHandLimit`, `eventCardExecutionLimit`, `bonusCombatCardDraw`.
+
+The 5 M11.3 unit-gift designs' own variants are dispatched through `EventCardDecider
+.decidePlayEventCard`'s own resolution step instead (§3.8.1), against `Command.PlayEventCard
+.resolutions`: `GainUnits(PVector<UnitGiftOption> options)` (Scouting Party, Air Support,
+Reinforcements, Flagship — the printed OR-list of `options`) and `GainUnitsOrTransports
+(PVector<UnitGiftOption> unitOptions, int transportRouteCount)` (Invasion Preparation — the same
+unit-branch shape as `GainUnits`, plus a transport branch sized `transportRouteCount`).
+`UnitGiftOption(PVector<UnitGift> units)` (`engine.catalog`) bundles one printed OR-branch's own
+unit type/count line(s) — `UnitGift(UnitDefId unit, int count)` — together, so a branch granting
+more than one unit type (Reinforcements/Flagship's own two-unit branches) still lands atomically in
+one chosen area.
 
 `sealed interface UnitIconSet` (`boolean matches(UnitDefId)`):
 - `record Specific(Set<UnitDefId> units)` — matches iff in the set.
@@ -1088,7 +1129,7 @@ public record EventCardDef(String printedName, EventCardKind kind, Stage stage,
         boolean keepInPlayArea, String cardText,
         PVector<Ability> abilities,     // M11.1: the 4 battle-modifier designs only; empty elsewhere
         boolean strategy,               // M11.2: true for exactly the 8 Strategy designs
-        PVector<EventCardEffect> effects) // M11.2: the other 33 designs' typed effect data; empty for the 4 M11.1 ones
+        PVector<EventCardEffect> effects) // M11.2–: the other 33 designs' typed effect data; empty for the 4 M11.1 ones
 
 public record ModuleDef(ModuleDefId id, Cost cost, int componentCount, PVector<Ability> abilities)
 public record BuildingDef(BuildingDefId id, Race race, String printedName, int level, Cost cost,
@@ -1135,14 +1176,17 @@ TASSADAR (P) 8 · ALDARIS (P) 7 — every faction 1 transport; hand limit 6 (8 f
 ### 9.4 JSON export — `CatalogExporter`
 
 `public static String toJson(Catalog)` renders the catalog as pretty JSON; `CATALOG_SCHEMA_VERSION`
-is currently **27** (bumped whenever the shape changes — M9's new `Ability`/`GainCondition`/
+is currently **28** (bumped whenever the shape changes — M9's new `Ability`/`GainCondition`/
 `SplashRestriction` variants and the `abilities` fields they back account for the jump from 16;
 M10.1's `TechRequiredUnitUnlock`, M10.3's `ModuleDef.abilities` and `Catalog.moduleSpaceLimit`
 account for the rest; M11.1's new `EventCardDef.abilities` field — the 4 battle-modifier Event
 cards' own typed `Ability` data, empty for every other design — accounts for the jump from 24; the
 gap-fixes plan's new `Catalog.specialVictoryObjectives` field (22nd component) accounts for the
 jump from 25; M11.2's new `EventCardDef.strategy`/`effects` fields (the new `EventCardEffect`
-hierarchy) account for the jump from 26 — enforced by a golden-file test). The same pass also fixed a latent exporter gap the
+hierarchy) account for the jump from 26; M11.3's two new `EventCardEffect` variants (`GainUnits`/
+`GainUnitsOrTransports`, and the `UnitGiftOption`/`UnitGift` data they carry) — real content on the
+5 unit-gift designs' own `effects`, previously empty — account for the jump from 27 — enforced by a
+golden-file test). The same pass also fixed a latent exporter gap the
 new catalog data exposed: a sealed-interface variant with exactly one primitive/`String` component
 (`BasesOnDistinctPlanetsAtLeast`/`FullyControlsDistinctPlanetsAtLeast`, both a bare `int`) used to
 lose its own `"kind"` tag to the id-unwrap rule, serializing as a bare scalar indistinguishable
