@@ -1,0 +1,176 @@
+package engine.catalog;
+
+import engine.state.EventCardId;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.pcollections.PVector;
+import org.pcollections.TreePVector;
+
+/**
+ * The full 70-card real base-game Event deck (M6.10, {@code docs/data/event_cards.ods}),
+ * transcribed from the user's own source material rather than researched from memory (per
+ * {@code docs/plans/m6-setup-galaxy-plan.md}'s Decision 2) — 25 Stage I, 25 Stage II, 20 Stage III,
+ * matching {@code SET-BG-060}'s "up to 20 removed per stage" table exactly. Pulled out of
+ * {@link CatalogFixtures} so the Event deck's own {@link Stage} groups live together instead of
+ * interleaved with Combat/Technology card data and the galaxy.
+ */
+final class EventCardFixtures {
+
+    private EventCardFixtures() {
+    }
+
+    /**
+     * One printed Event card. {@code count} is the number of physical copies (a named card with
+     * multiple copies appears once here, expanded to {@code count} distinct {@link EventCardId}s
+     * in {@link #eventCards()}, mirroring {@code TechCardFixtures.TechCardSpec}'s per-copy shape).
+     * {@code keepInPlayArea} is derived from the printed text's own "Place in your play area"
+     * instruction ({@code RuleId.REGR_BG_150}) — cards whose text describes some other
+     * post-resolution fate not yet mechanically modeled (Stalling Tactic's "shuffle this card back
+     * into the Event card deck") default to {@code false} (discarded), the same "real text
+     * captured, mechanics deferred to M8/M9" treatment already given every {@code CardDef}'s inert
+     * {@code cardText}.
+     */
+    private record EventCardSpec(
+            String name, int count, boolean keepInPlayArea, EventCardKind kind, String cardText,
+            PVector<Ability> abilities) {
+    }
+
+    private static EventCardSpec event(String name, int count, boolean keepInPlayArea, String cardText, Ability... abilities) {
+        return new EventCardSpec(name, count, keepInPlayArea, EventCardKind.NORMAL, cardText, TreePVector.from(List.of(abilities)));
+    }
+
+    private static EventCardSpec endDrawsNear(String name, int count, String cardText) {
+        return new EventCardSpec(name, count, false, EventCardKind.END_DRAWS_NEAR, cardText, TreePVector.empty());
+    }
+
+    /** {@code SET-BG-050}'s Stage I group — real printed composition, 25 total physical cards. */
+    private static final List<EventCardSpec> STAGE_I_EVENT_CARDS = List.of(
+            event("Advanced Reconnaissance", 2, true,
+                    "Place in your play area. Discard at the start of a battle: Your opponent must play his Combat cards first in the battle, and he must place them all faceup.",
+                    new Ability.ForcesOpponentCardsFirstFaceUp()),
+            event("Aggressive Strategy", 2, true,
+                    "Strategy Place in your play area. Your Combat card hand limit is increased by 1. In addition, you may draw 1 additional Combat card each time you start a battle. You must discard this card if you execute another Strategy Event card."),
+            event("Base Construction", 2, false, "Immediately purchase one building or module at a discount of 1 resource."),
+            event("Defensive Strategy", 2, true,
+                    "Strategy Place in your play area. Whenever an opponent starts a battle against you, you may draw 2 additional Combat cards. You must discard this card if you execute another Strategy Event card."),
+            event("Emergency Rerouting", 2, false,
+                    "Move up to 2 of your transports to any other navigation routes OR Gain 1 free transport on any navigation route."),
+            event("Flawless Defense Plan", 2, true,
+                    "Place in your play area. Discard at the start of a battle: In this battle, you gain +2 health in each skirmish.",
+                    new Ability.GrantsBattleWideBonus(0, 2)),
+            event("Navigation Error", 2, false,
+                    "Choose either end of any z-axis navigation route. Switch its location with either end of any other z-axis navigation route. Transports on these routes move as well. Both ends of a z-axis navigation route may never connect to the same planet."),
+            event("Preemptive Action", 1, true,
+                    "Place in your play area. Discard at the start of the Planning Phase: Place one of your orders on any planet (according to normal placement rules). You will still place 4 more orders during this planning phase."),
+            event("Refinery Bombardement", 2, false,
+                    "Choose one resource-providing area. If the resource is partially depleted, deplete it. If the resource is undepleted, partially deplete it."),
+            event("Retreat", 2, true,
+                    "Place in your play area. Discard at the start of a battle: The battle is canceled and no cards are drawn. Move all of your units from the area into one friendly or empty area on the same planet. Units in excess of the unit limit are destroyed.",
+                    new Ability.CancelsBattleBeforeCombatCardsDrawn()),
+            event("Scouting Party", 2, false,
+                    "Immediately gain the following units in one friendly or empty area. 2 free Marines OR 2 free Zerglings OR 1 free Zealot."),
+            event("Technological Advance", 2, false,
+                    "Immediately purchase the technology of your choice at a discount of 1 resource. You may choose to add one of the purchased cards directly to your hand. Then shuffle your discard pile into your Combat deck."),
+            event("Versatile Strategy", 2, true,
+                    "Strategy Place in your play area. You may execute 2 Event cards during each future Regrouping Phase (instead of 1). You must discard this card if you execute another Strategy event card.")
+    );
+
+    /** {@code SET-BG-050}'s Stage II group — real printed composition, 25 total physical cards. */
+    private static final List<EventCardSpec> STAGE_II_EVENT_CARDS = List.of(
+            event("Adaptive Strategy", 1, true,
+                    "Strategy Place in your play area. When playing a Combat card directly from your deck, you may draw 2, look at them, and choose 1 to play and 1 to discard. You must discard this card if you execute another Strategy Event card."),
+            event("Air Support", 2, false, "Immediately gain the following units in one friendly or empty area. 1 free Wraith OR 1 free Mutalisk OR 1 free Scout"),
+            event("Brilliant Engineering", 1, false, "Immediately receive one free building or module."),
+            event("Flawless Attack Plan", 2, true,
+                    "Place in your play area. Discard at the start of a battle: In this battle, you gain +2 attack in each skirmish.",
+                    new Ability.GrantsBattleWideBonus(2, 0)),
+            event("Industrial Strategy", 1, true,
+                    "Strategy Place in your play area. At the start of each Regrouping Phase: You may spend 1 mineral and 1 gas to gain 1 conquest point. You must discard this card if you execute another Strategy Event card."),
+            event("Invasion Preparation", 2, false,
+                    "Immediately gain 1 free transport in each of two different navigation routes OR Gain 1 free Wraith, Scout, or Mutalisk in one friendly area."),
+            event("Progressive Strategy", 2, true,
+                    "Strategy Place in your play area. At the start of each Regrouping Phase: You may draw the top card of the Event deck. You must discard this card if you execute another Strategy Event card."),
+            event("Refinery Sabotage", 2, false,
+                    "Choose up to two resource-providing areas. In each of the areas, if the resource is partially depleted, deplete it. If the resource is undepleted, partially deplete it."),
+            event("Reinforcements", 2, false,
+                    "Immediately gain the following units in one friendly or empty area. 1 free Marine and 1 free Siege Tank OR 1 free Hydralisk and 1 free Ultralisk OR 1 free Zealot and 1 free Reaver"),
+            event("Retreat", 2, true,
+                    "Place in your play area. Discard at the start of a battle: The battle is canceled and no cards are drawn. Move all of your units from the area into one friendly or empty area on the same planet. Units in excess of the unit limit are destroyed.",
+                    new Ability.CancelsBattleBeforeCombatCardsDrawn()),
+            event("Rich Vein", 2, false,
+                    "Immediately gain 2 free workers and place them in your Worker Pool area. You may then remove a partially depleted token from one resource of your choice. (If you do, also flip the corresponding Resource card faceup.)"),
+            event("Saboteur", 2, false, "Choose one Event card in an opponent's play area and discard it from play."),
+            event("Specialized Strategy", 1, true,
+                    "Strategy Place in your play area. At the start of each Regrouping Phase: Choose up to 2 Combat cards from your discard pile or deck and add them to your hand. You must discard this card if you execute another Strategy event card."),
+            event("Stellar Maelstrom", 2, false, "Immediately choose one navigation route. Any transports in the navigation route are destroyed."),
+            event("Unexpected Action", 1, true,
+                    "Place in your play area. Discard at the end of the Planning Phase: Place one of your orders on any planet (according to normal placement rules). This will be the fifth order you place this phase.")
+    );
+
+    /** {@code SET-BG-050}'s Stage III group — real printed composition, 20 total physical cards. */
+    private static final List<EventCardSpec> STAGE_III_EVENT_CARDS = List.of(
+            event("Accelerated Progress", 2, false, "Draw the top card of the Event deck and immediately execute it."),
+            event("Double Time", 2, true,
+                    "Place in your play area. Immediately before executing one of your orders: You may discard this card to remove all of your workers from your Resource cards and place them in your Worker Pool area."),
+            event("Flagship", 2, false,
+                    "Immediately gain the following units in one friendly or empty area. 1 free Battlecruiser OR 1 free Guardian and 1 free Scourge OR 1 free Carrier"),
+            event("Informant", 2, false,
+                    "Immediately take one Event card that is in an opponent's play area and execute it (place it in your play area instead)."),
+            event("Materials Shortage", 1, false,
+                    "Choose up to three resource-providing areas. In each of the areas, if the resource is paprtially depleted, deplete it. If the resource is undepleted, partially deplete it."),
+            event("Stalling Tactic", 3, false, "Gain 1 conquest point and shuffle this card back into the Event card deck."),
+            event("Surprise Assault", 2, false,
+                    "Immediately choose one area. You may move up to two of your units from the chose area to one empty or friendy area on any planet. Units in excess of the unit limit are destroyed."),
+            event("Technological Breakthrough", 2, false,
+                    "Immediately receive the technology of your choice for free. You may choose to add any of the newly gained Technology cards directly into your hand. Then shuffle your discard pile into your Combat deck."),
+            endDrawsNear("The End Draws Near", 3,
+                    "You must immediately execute this card and place it into the common play area. You may either gain 1 conquest point OR execute another Event card. If two or more The End Draws Near cards are in the common play area at the end of the Play Event Cards step, the game ends."),
+            event("Unconventional Strategy", 1, true,
+                    "Strategy Place in your play area. You may use each of your special orders each Planning Phase (no matter how many R&D modules you have). You must discard this card if you execute another Strategy Event card.")
+    );
+
+    /**
+     * The full 70-card real Event deck pool, keyed by {@link EventCardId} — the state id type,
+     * following the same "no duplicate-shape key" reasoning {@code Catalog.resourceCards} follows,
+     * since an Event card's id already names one fixed, printed physical card.
+     * {@code EventCardKind.END_DRAWS_NEAR}'s merge (M6.10 standalone fix) reflects this real data:
+     * only one printed card needs both {@code REGR-BG-160}'s "must be played" and {@code
+     * REGR-BG-170}'s "goes to the common play area" behavior, so the illustrative {@code
+     * END_IS_NEAR} kind — never backed by any real component — is retired rather than ingested.
+     */
+    static Map<EventCardId, EventCardDef> eventCards() {
+        Map<EventCardId, EventCardDef> cards = new LinkedHashMap<>();
+        int nextId = 1;
+        for (Stage stage : List.of(Stage.I, Stage.II, Stage.III)) {
+            List<EventCardSpec> specs = switch (stage) {
+                case I -> STAGE_I_EVENT_CARDS;
+                case II -> STAGE_II_EVENT_CARDS;
+                case III -> STAGE_III_EVENT_CARDS;
+            };
+            for (EventCardSpec spec : specs) {
+                for (int i = 0; i < spec.count(); i++) {
+                    EventCardId id = new EventCardId(nextId++);
+                    cards.put(id, new EventCardDef(
+                            spec.name(), spec.kind(), stage, spec.keepInPlayArea(), spec.cardText(), spec.abilities()));
+                }
+            }
+        }
+        return cards;
+    }
+
+    /**
+     * A convenience handle onto one real, ordinary Stage I card and one real "The End Draws Near"
+     * card (M6.10) — computed off {@link #eventCards()}'s real content rather than a hardcoded id,
+     * so fixtures/tests needing "some normal card" or "the mandatory/end-game card" don't depend
+     * on exactly where in the real 70-card deck either one happens to land.
+     */
+    static EventCardId firstEventCardOfKind(EventCardKind kind) {
+        return eventCards().entrySet().stream()
+                .filter(entry -> entry.getValue().kind() == kind)
+                .map(Map.Entry::getKey)
+                .min(Comparator.comparingInt(EventCardId::index))
+                .orElseThrow();
+    }
+}

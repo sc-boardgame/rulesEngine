@@ -1,0 +1,269 @@
+package engine.catalog;
+
+import static engine.catalog.AbilityFixtures.NO_ABILITIES;
+import static engine.catalog.AbilityFixtures.abilities;
+import static engine.catalog.AbilityFixtures.gain;
+import static engine.catalog.AbilityFixtures.icons;
+import static engine.catalog.AbilityFixtures.ownFrontLineIs;
+import static engine.catalog.AbilityFixtures.ownSupportPresent;
+import static engine.catalog.AbilityFixtures.scourge;
+import static engine.catalog.AbilityFixtures.splash;
+import static engine.catalog.AbilityFixtures.vsOpposingType;
+import static engine.catalog.CatalogFixtures.PROTOSS_ARCHON;
+import static engine.catalog.CatalogFixtures.PROTOSS_CARRIER;
+import static engine.catalog.CatalogFixtures.PROTOSS_DRAGOON;
+import static engine.catalog.CatalogFixtures.PROTOSS_REAVER;
+import static engine.catalog.CatalogFixtures.PROTOSS_SCOUT;
+import static engine.catalog.CatalogFixtures.PROTOSS_ZEALOT;
+import static engine.catalog.CatalogFixtures.TERRAN_BATTLECRUISER;
+import static engine.catalog.CatalogFixtures.TERRAN_FIREBAT;
+import static engine.catalog.CatalogFixtures.TERRAN_GHOST;
+import static engine.catalog.CatalogFixtures.TERRAN_GOLIATH;
+import static engine.catalog.CatalogFixtures.TERRAN_MARINE;
+import static engine.catalog.CatalogFixtures.TERRAN_SCIENCE_VESSEL;
+import static engine.catalog.CatalogFixtures.TERRAN_SIEGE_TANK;
+import static engine.catalog.CatalogFixtures.TERRAN_VULTURE;
+import static engine.catalog.CatalogFixtures.TERRAN_WRAITH;
+import static engine.catalog.CatalogFixtures.ZERG_GUARDIAN;
+import static engine.catalog.CatalogFixtures.ZERG_HYDRALISK;
+import static engine.catalog.CatalogFixtures.ZERG_MUTALISK;
+import static engine.catalog.CatalogFixtures.ZERG_SCOURGE;
+import static engine.catalog.CatalogFixtures.ZERG_ULTRALISK;
+import static engine.catalog.CatalogFixtures.ZERG_ZERGLING;
+
+import engine.state.CardId;
+import java.util.List;
+import org.pcollections.PVector;
+
+/**
+ * Every base-game race's real 18-card printed Combat deck (M6.10/M8.1, {@code
+ * docs/data/*_combat_cards.ods}), {@code RuleId.CBT_BG_120}/{@code RuleId.CBT_BG_130}'s values and
+ * {@code RuleId.BTL_BG_100}'s specialty support icon, transcribed from the user's own source
+ * material.
+ *
+ * <p>Pulled out of {@link CatalogFixtures} (which used to hold combat-card printed text and
+ * combat-card values as two separately-declared, index-aligned lists per race, joined only by
+ * list position in a loop) — {@link CombatCardSpec} now carries a card's full printed content
+ * (values, text, abilities) as one record per card, the same shape {@link TechCardFixtures}'s
+ * {@code TechCardSpec} already used, so there is no second list a future edit can silently drift
+ * out of alignment with.
+ */
+final class CombatCardFixtures {
+
+    private CombatCardFixtures() {
+    }
+
+    /**
+     * One printed Combat card's major/minor values, matching-unit icons, printed text, and
+     * abilities (M8.1/M9.2), aligned index-for-index with printed card number — see
+     * {@link #toCombatCard}. Split {@link Standard}/{@link Reinforcement} the same way {@link
+     * CardDef.CombatCard} itself is (docs/plans/m8-combat-core-plan.md's Decision 4), so a
+     * reinforcement's blank printed value columns never need a placeholder number.
+     */
+    sealed interface CombatCardSpec {
+        record Standard(
+                int majorAttack, int majorHealth, int minorAttack, int minorHealth, UnitIconSet matchingUnits,
+                String cardText, PVector<Ability> abilities)
+                implements CombatCardSpec {
+        }
+
+        record Reinforcement(
+                UnitIconSet matchingUnits, boolean matchesSupportUnits, String cardText, PVector<Ability> abilities)
+                implements CombatCardSpec {
+        }
+    }
+
+    private static CombatCardSpec standard(
+            int majorAttack, int majorHealth, int minorAttack, int minorHealth, String cardText,
+            UnitDefId... matchingUnits) {
+        return standard(majorAttack, majorHealth, minorAttack, minorHealth, cardText, NO_ABILITIES, matchingUnits);
+    }
+
+    private static CombatCardSpec standard(
+            int majorAttack, int majorHealth, int minorAttack, int minorHealth, String cardText,
+            PVector<Ability> abilities, UnitDefId... matchingUnits) {
+        return new CombatCardSpec.Standard(
+                majorAttack, majorHealth, minorAttack, minorHealth, icons(matchingUnits), cardText, abilities);
+    }
+
+    private static CombatCardSpec reinforcement(UnitIconSet matchingUnits, boolean matchesSupportUnits, String cardText) {
+        return reinforcement(matchingUnits, matchesSupportUnits, cardText, NO_ABILITIES);
+    }
+
+    private static CombatCardSpec reinforcement(
+            UnitIconSet matchingUnits, boolean matchesSupportUnits, String cardText, PVector<Ability> abilities) {
+        return new CombatCardSpec.Reinforcement(matchingUnits, matchesSupportUnits, cardText, abilities);
+    }
+
+    private static CombatCardSpec reinforcement(
+            String cardText, boolean matchesSupportUnits, PVector<Ability> abilities, UnitDefId... matchingUnits) {
+        return reinforcement(icons(matchingUnits), matchesSupportUnits, cardText, abilities);
+    }
+
+    /** {@code RuleId.CBT_BG_120}/{@code RuleId.CBT_BG_130}, index 0 = printed card number 1. */
+    private static final List<CombatCardSpec> PROTOSS_COMBAT_CARDS = List.of(
+            standard(6, 7, 2, 5, "", PROTOSS_ZEALOT),
+            standard(7, 5, 2, 5, "", PROTOSS_ZEALOT),
+            standard(5, 6, 2, 5, "", PROTOSS_ZEALOT),
+            standard(5, 7, 1, 6, "", PROTOSS_ZEALOT, PROTOSS_DRAGOON),
+            standard(6, 6, 1, 6, "If your front-line unit is a Dragoon, gain +1 attack vs. a flying unit.",
+                    abilities(gain(1, 0, ownFrontLineIs(PROTOSS_DRAGOON), vsOpposingType(UnitType.FLYING))),
+                    PROTOSS_ZEALOT, PROTOSS_DRAGOON),
+            standard(8, 7, 3, 4, "", PROTOSS_SCOUT, PROTOSS_DRAGOON),
+            standard(7, 7, 3, 4, "Gain +1 attack vs. a flying unit.",
+                    abilities(gain(1, 0, vsOpposingType(UnitType.FLYING))), PROTOSS_SCOUT, PROTOSS_DRAGOON),
+            standard(7, 8, 4, 3, "", PROTOSS_SCOUT),
+            standard(7, 8, 4, 3, "Gain +1 attack vs. a flying unit.",
+                    abilities(gain(1, 0, vsOpposingType(UnitType.FLYING))), PROTOSS_SCOUT),
+            standard(7, 8, 3, 4, "", PROTOSS_CARRIER, PROTOSS_REAVER),
+            standard(8, 8, 3, 4, "", PROTOSS_CARRIER, PROTOSS_REAVER),
+            standard(8, 8, 2, 5, "Ground Splash Damage",
+                    abilities(splash(SplashRestriction.GROUND)), PROTOSS_ARCHON, PROTOSS_REAVER),
+            standard(9, 8, 5, 2, "Ground/Flying Splash Damage",
+                    abilities(splash(SplashRestriction.GROUND_OR_FLYING)), PROTOSS_ARCHON),
+            standard(9, 8, 5, 2, "If your front-line unit is an Archon, gain Ground/Flying Splash Damage.",
+                    abilities(splash(SplashRestriction.GROUND_OR_FLYING, ownFrontLineIs(PROTOSS_ARCHON))),
+                    PROTOSS_CARRIER, PROTOSS_ARCHON),
+            standard(8, 9, 2, 5, "If your front-line unit is an Archon, gain Ground/Flying Splash Damage.",
+                    abilities(splash(SplashRestriction.GROUND_OR_FLYING, ownFrontLineIs(PROTOSS_ARCHON))),
+                    PROTOSS_CARRIER, PROTOSS_ARCHON),
+            standard(7, 7, 3, 4, "Ground Splash Damage",
+                    abilities(splash(SplashRestriction.GROUND)), PROTOSS_REAVER),
+            reinforcement(UnitIconSet.any(), false, "Gain +1 health.", abilities(gain(0, 1))),
+            reinforcement(UnitIconSet.any(), false, "Gain +1 health.", abilities(gain(0, 1)))
+    );
+
+    /** {@code RuleId.CBT_BG_120}/{@code RuleId.CBT_BG_130}, index 0 = printed card number 1. */
+    private static final List<CombatCardSpec> TERRAN_COMBAT_CARDS = List.of(
+            standard(6, 4, 2, 5, "", TERRAN_MARINE, TERRAN_GHOST, TERRAN_FIREBAT),
+            standard(5, 4, 2, 5, "Gain +1 attack vs. a flying unit.",
+                    abilities(gain(1, 0, vsOpposingType(UnitType.FLYING))), TERRAN_MARINE, TERRAN_GHOST),
+            standard(5, 5, 2, 5, "Gain +1 attack vs. a flying unit.",
+                    abilities(gain(1, 0, vsOpposingType(UnitType.FLYING))), TERRAN_MARINE, TERRAN_GHOST),
+            standard(6, 6, 3, 4,
+                    "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit.",
+                    abilities(splash(SplashRestriction.GROUND, TERRAN_MARINE, PROTOSS_ZEALOT, ZERG_ZERGLING)),
+                    TERRAN_FIREBAT, TERRAN_MARINE),
+            standard(5, 5, 3, 4, "", TERRAN_FIREBAT, TERRAN_MARINE),
+            standard(6, 5, 4, 3,
+                    "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit.",
+                    abilities(splash(SplashRestriction.GROUND, TERRAN_MARINE, PROTOSS_ZEALOT, ZERG_ZERGLING)),
+                    TERRAN_VULTURE, TERRAN_FIREBAT),
+            standard(6, 6, 4, 3, "", TERRAN_VULTURE, TERRAN_FIREBAT),
+            standard(5, 6, 3, 4, "", TERRAN_VULTURE, TERRAN_GHOST),
+            standard(6, 7, 3, 4, "If your front-line unit is a Goliath, gain +2 attack vs. a flying unit.",
+                    abilities(gain(2, 0, ownFrontLineIs(TERRAN_GOLIATH), vsOpposingType(UnitType.FLYING))),
+                    TERRAN_GOLIATH, TERRAN_WRAITH),
+            standard(6, 7, 3, 4, "Gain +1 attack vs. a flying unit.",
+                    abilities(gain(1, 0, vsOpposingType(UnitType.FLYING))), TERRAN_GOLIATH, TERRAN_WRAITH),
+            standard(7, 7, 4, 3, "If your front-line unit is a Battlecruiser, gain +1 health.",
+                    abilities(gain(0, 1, ownFrontLineIs(TERRAN_BATTLECRUISER))), TERRAN_BATTLECRUISER, TERRAN_WRAITH),
+            standard(7, 8, 4, 3, "If your front-line unit is a Battlecruiser, gain +1 health and +1 attack.",
+                    abilities(gain(1, 1, ownFrontLineIs(TERRAN_BATTLECRUISER))), TERRAN_BATTLECRUISER, TERRAN_WRAITH),
+            standard(7, 8, 5, 2, "If your front-line unit is a Battlecruiser, gain +1 attack.",
+                    abilities(gain(1, 0, ownFrontLineIs(TERRAN_BATTLECRUISER))), TERRAN_BATTLECRUISER, TERRAN_SIEGE_TANK),
+            standard(8, 8, 5, 2, "If your front-line unit is a Battlecruiser, gain +1 attack.",
+                    abilities(gain(1, 0, ownFrontLineIs(TERRAN_BATTLECRUISER))), TERRAN_BATTLECRUISER, TERRAN_SIEGE_TANK),
+            standard(7, 7, 2, 5, "If your front-line unit is a Goliath, gain +1 attack vs. a flying unit.",
+                    abilities(gain(1, 0, ownFrontLineIs(TERRAN_GOLIATH), vsOpposingType(UnitType.FLYING))),
+                    TERRAN_VULTURE, TERRAN_GOLIATH, TERRAN_SIEGE_TANK),
+            standard(7, 8, 2, 5, "If your front-line unit is a Siege Tank, gain +1 attack.",
+                    abilities(gain(1, 0, ownFrontLineIs(TERRAN_SIEGE_TANK))), TERRAN_GOLIATH, TERRAN_SIEGE_TANK),
+            // "...and, if able, move one worker from your Worker Pool to your Unavailable Pool" has
+            // no home in state yet (no rule ID names an "Unavailable Pool" — a genuine gap, distinct
+            // from KEY-BG-120's Finding 3); only the Gain(0, 1) portion is authored here.
+            reinforcement("Gain +1 health and, if able, move one worker from your Worker Pool to your Unavailable Pool.",
+                    false, abilities(gain(0, 1)),
+                    TERRAN_BATTLECRUISER, TERRAN_WRAITH, TERRAN_SCIENCE_VESSEL, TERRAN_VULTURE, TERRAN_SIEGE_TANK, TERRAN_GOLIATH),
+            reinforcement("Gain +1 health and, if able, move one worker from your Worker Pool to your Unavailable Pool.",
+                    false, abilities(gain(0, 1)),
+                    TERRAN_BATTLECRUISER, TERRAN_WRAITH, TERRAN_SCIENCE_VESSEL, TERRAN_VULTURE, TERRAN_SIEGE_TANK, TERRAN_GOLIATH)
+    );
+
+    /** {@code RuleId.CBT_BG_120}/{@code RuleId.CBT_BG_130}, index 0 = printed card number 1. */
+    private static final List<CombatCardSpec> ZERG_COMBAT_CARDS = List.of(
+            standard(4, 5, 4, 3, "", ZERG_ZERGLING),
+            standard(5, 4, 4, 3, "", ZERG_ZERGLING),
+            standard(6, 3, 4, 3, "", ZERG_ZERGLING),
+            standard(5, 5, 1, 6, "", ZERG_ZERGLING, ZERG_HYDRALISK),
+            standard(5, 6, 1, 6, "If your front-line unit is a Hydralisk, gain +1 attack vs. a flying unit.",
+                    abilities(gain(1, 0, ownFrontLineIs(ZERG_HYDRALISK), vsOpposingType(UnitType.FLYING))),
+                    ZERG_ZERGLING, ZERG_HYDRALISK),
+            standard(6, 6, 2, 5, "Gain +1 attack vs. a flying unit.",
+                    abilities(gain(1, 0, vsOpposingType(UnitType.FLYING))), ZERG_HYDRALISK),
+            standard(8, 7, 3, 4, "If your front-line unit is an Ultralisk, gain +1 health.",
+                    abilities(gain(0, 1, ownFrontLineIs(ZERG_ULTRALISK))), ZERG_ULTRALISK, ZERG_GUARDIAN),
+            standard(7, 8, 3, 4, "", ZERG_ULTRALISK, ZERG_GUARDIAN),
+            standard(8, 8, 5, 2, "If your front-line unit is an Ultralisk, gain +1 health.",
+                    abilities(gain(0, 1, ownFrontLineIs(ZERG_ULTRALISK))), ZERG_ULTRALISK, ZERG_GUARDIAN),
+            standard(0, 8, 5, 2,
+                    "End of the Destroy Units Step: If your front-line unit was not destroyed, destroy it. If this "
+                            + "happens, and your opponent's front-line unit is flying, it is also destroyed. This does not "
+                            + "trigger any Splash Damage abilities.",
+                    abilities(scourge()), ZERG_SCOURGE),
+            standard(0, 8, 5, 2,
+                    "End of the Destroy Units Step: If your front-line unit was not destroyed, destroy it. If this "
+                            + "happens, and your opponent's front-line unit is flying, it is also destroyed. This does not "
+                            + "trigger any Splash Damage abilities.",
+                    abilities(scourge()), ZERG_SCOURGE),
+            standard(0, 9, 5, 2,
+                    "End of the Destroy Units Step: If your front-line unit was not destroyed, destroy it. If this "
+                            + "happens, and your opponent's front-line unit is flying, it is also destroyed. This does not "
+                            + "trigger any Splash Damage abilities.",
+                    abilities(scourge()), ZERG_SCOURGE),
+            standard(7, 6, 2, 5, "", ZERG_MUTALISK, ZERG_HYDRALISK),
+            standard(7, 8, 3, 4,
+                    "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit.",
+                    abilities(splash(SplashRestriction.GROUND, TERRAN_MARINE, PROTOSS_ZEALOT, ZERG_ZERGLING)),
+                    ZERG_MUTALISK),
+            standard(7, 7, 3, 4,
+                    "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit.",
+                    abilities(splash(SplashRestriction.GROUND, TERRAN_MARINE, PROTOSS_ZEALOT, ZERG_ZERGLING)),
+                    ZERG_MUTALISK),
+            standard(8, 7, 3, 4,
+                    "Ground Splash Damage This splash damage can only destroy a Marine, Zealot, or Zergling unit.",
+                    abilities(splash(SplashRestriction.GROUND, TERRAN_MARINE, PROTOSS_ZEALOT, ZERG_ZERGLING)),
+                    ZERG_MUTALISK),
+            reinforcement(UnitIconSet.any(), false,
+                    "Gain +1 attack if you have at least one supporting unit in this skirmish.",
+                    abilities(gain(1, 0, ownSupportPresent()))),
+            reinforcement(UnitIconSet.any(), false,
+                    "Gain +1 attack if you have at least one supporting unit in this skirmish.",
+                    abilities(gain(1, 0, ownSupportPresent())))
+    );
+
+    /** {@link #COMBAT_CARDS_PER_RACE}-long, index 0 = printed card number 1 — see {@link #toCombatCard}. */
+    static List<CombatCardSpec> combatCardSpecs(Race race) {
+        return switch (race) {
+            case ZERG -> ZERG_COMBAT_CARDS;
+            case TERRAN -> TERRAN_COMBAT_CARDS;
+            case PROTOSS -> PROTOSS_COMBAT_CARDS;
+        };
+    }
+
+    /**
+     * {@code SET-BW-006}'s "18 cards" note confirms the real base-game printed Combat card count,
+     * shared identically by both factions of a race — comfortably above Terran's eight-card
+     * starting hand ({@code REGR-BG-180}), so every race's {@code SetupStep.DRAW_STARTING_HANDS}
+     * draw leaves cards behind in the draw pile.
+     */
+    static final int COMBAT_CARDS_PER_RACE = 18;
+
+    static String raceDisplayName(Race race) {
+        return switch (race) {
+            case ZERG -> "Zerg";
+            case TERRAN -> "Terran";
+            case PROTOSS -> "Protoss";
+        };
+    }
+
+    static CardDef.CombatCard toCombatCard(CardId id, String printedName, CombatCardSpec spec) {
+        return switch (spec) {
+            case CombatCardSpec.Standard s -> new CardDef.CombatCard.Standard(
+                    id, printedName, s.majorAttack(), s.majorHealth(), s.minorAttack(), s.minorHealth(),
+                    s.matchingUnits(), s.cardText(), s.abilities());
+            case CombatCardSpec.Reinforcement r -> new CardDef.CombatCard.Reinforcement(
+                    id, printedName, r.matchingUnits(), r.matchesSupportUnits(), r.cardText(), r.abilities());
+        };
+    }
+}

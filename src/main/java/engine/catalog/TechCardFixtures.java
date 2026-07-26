@@ -1,0 +1,384 @@
+package engine.catalog;
+
+import static engine.catalog.AbilityFixtures.NO_ABILITIES;
+import static engine.catalog.AbilityFixtures.abilities;
+import static engine.catalog.AbilityFixtures.cancel;
+import static engine.catalog.AbilityFixtures.destroyForCombatCards;
+import static engine.catalog.AbilityFixtures.gain;
+import static engine.catalog.AbilityFixtures.grantsBattleWideDetectorForCardReturn;
+import static engine.catalog.AbilityFixtures.grantsBattleWideDetectorForCost;
+import static engine.catalog.AbilityFixtures.grantsCloaking;
+import static engine.catalog.AbilityFixtures.grantsCloakingIfSupporting;
+import static engine.catalog.AbilityFixtures.grantsDetector;
+import static engine.catalog.AbilityFixtures.grantsDetectorIfUnitPresent;
+import static engine.catalog.AbilityFixtures.icons;
+import static engine.catalog.AbilityFixtures.isAttacker;
+import static engine.catalog.AbilityFixtures.nukeExtraCasualties;
+import static engine.catalog.AbilityFixtures.nullifiesOpposingSupport;
+import static engine.catalog.AbilityFixtures.ownBaseInArea;
+import static engine.catalog.AbilityFixtures.ownFrontLineIs;
+import static engine.catalog.AbilityFixtures.ownSupportUnitIs;
+import static engine.catalog.AbilityFixtures.recallsOneUnit;
+import static engine.catalog.AbilityFixtures.returnsToTechnologyDeck;
+import static engine.catalog.AbilityFixtures.setsBothAttackToZero;
+import static engine.catalog.AbilityFixtures.spawnBroodling;
+import static engine.catalog.AbilityFixtures.splash;
+import static engine.catalog.AbilityFixtures.splashAlwaysTriggers;
+import static engine.catalog.AbilityFixtures.splashIfOpposingLacksDetector;
+import static engine.catalog.AbilityFixtures.stripsGroundCapabilityExcept;
+import static engine.catalog.AbilityFixtures.stripsOpposingCapability;
+import static engine.catalog.AbilityFixtures.vsOpposingType;
+import static engine.catalog.CatalogFixtures.PROTOSS_ARBITER;
+import static engine.catalog.CatalogFixtures.PROTOSS_ARCHON;
+import static engine.catalog.CatalogFixtures.PROTOSS_CARRIER;
+import static engine.catalog.CatalogFixtures.PROTOSS_DRAGOON;
+import static engine.catalog.CatalogFixtures.PROTOSS_HIGH_TEMPLAR;
+import static engine.catalog.CatalogFixtures.PROTOSS_REAVER;
+import static engine.catalog.CatalogFixtures.PROTOSS_SCOUT;
+import static engine.catalog.CatalogFixtures.PROTOSS_ZEALOT;
+import static engine.catalog.CatalogFixtures.TERRAN_BATTLECRUISER;
+import static engine.catalog.CatalogFixtures.TERRAN_FIREBAT;
+import static engine.catalog.CatalogFixtures.TERRAN_GHOST;
+import static engine.catalog.CatalogFixtures.TERRAN_GOLIATH;
+import static engine.catalog.CatalogFixtures.TERRAN_MARINE;
+import static engine.catalog.CatalogFixtures.TERRAN_SCIENCE_VESSEL;
+import static engine.catalog.CatalogFixtures.TERRAN_SIEGE_TANK;
+import static engine.catalog.CatalogFixtures.TERRAN_VULTURE;
+import static engine.catalog.CatalogFixtures.TERRAN_WRAITH;
+import static engine.catalog.CatalogFixtures.ZERG_DEFILER;
+import static engine.catalog.CatalogFixtures.ZERG_GUARDIAN;
+import static engine.catalog.CatalogFixtures.ZERG_HYDRALISK;
+import static engine.catalog.CatalogFixtures.ZERG_MUTALISK;
+import static engine.catalog.CatalogFixtures.ZERG_QUEEN;
+import static engine.catalog.CatalogFixtures.ZERG_SCOURGE;
+import static engine.catalog.CatalogFixtures.ZERG_ULTRALISK;
+import static engine.catalog.CatalogFixtures.ZERG_ZERGLING;
+
+import engine.state.CombatCardSlot;
+import java.util.List;
+import java.util.Optional;
+import org.pcollections.PVector;
+
+/**
+ * Every base-game race's real Technology deck (M6.10/M9.x, {@code docs/data/*_tech_cards.ods}):
+ * printed cost, {@code RCH-BG-060} outcome shape, printed text, and abilities, transcribed from the
+ * user's own source material — pulled out of {@link CatalogFixtures} (which used to hold every
+ * card family's data in one file) so a Technology card's full content lives with the rest of the
+ * Technology deck instead of interleaved with Combat cards, Event cards, and the galaxy.
+ */
+final class TechCardFixtures {
+
+    private TechCardFixtures() {
+    }
+
+    /**
+     * One printed Technology card: {@code name} is the printed {@code techName}/{@code
+     * printedName} (shared across every copy); {@code outcome} is derived from the source data's
+     * {@code type} column ({@code play_area} → {@link TechnologyOutcome.PermanentPlayAreaEffect};
+     * {@code standard}/{@code reinforcement} → {@link TechnologyOutcome.JoinsCombatDeckAsStandard}/
+     * {@link TechnologyOutcome.JoinsCombatDeckAsReinforcement}, per {@code RCH-BG-060} — a
+     * Technology card in a Combat deck is a Combat card, so M8.1 carries its printed combat values
+     * too). A named technology with multiple printed copies appears as multiple {@code
+     * TechCardSpec} entries, mirroring the physical deck; some copies print distinct values (e.g.
+     * Increased Carrier Capacity's three copies), so each is transcribed individually rather than
+     * looped. A {@code play_area} row's {@code matching_units} column is never transcribed: that
+     * card is never played into a skirmish, so the fact is structurally inert.
+     */
+    record TechCardSpec(String name, int mineralCost, int gasCost, TechnologyOutcome outcome, String cardText) {
+    }
+
+    private static TechCardSpec techStandard(
+            String name, int mineralCost, int gasCost,
+            int majorAttack, int majorHealth, int minorAttack, int minorHealth,
+            UnitIconSet matchingUnits, String cardText) {
+        return techStandard(name, mineralCost, gasCost, majorAttack, majorHealth, minorAttack, minorHealth,
+                matchingUnits, cardText, NO_ABILITIES);
+    }
+
+    private static TechCardSpec techStandard(
+            String name, int mineralCost, int gasCost,
+            int majorAttack, int majorHealth, int minorAttack, int minorHealth,
+            UnitIconSet matchingUnits, String cardText, PVector<Ability> abilities) {
+        return new TechCardSpec(name, mineralCost, gasCost,
+                new TechnologyOutcome.JoinsCombatDeckAsStandard(
+                        majorAttack, majorHealth, minorAttack, minorHealth, matchingUnits, abilities),
+                cardText);
+    }
+
+    private static TechCardSpec techStandard(
+            String name, int mineralCost, int gasCost,
+            int majorAttack, int majorHealth, int minorAttack, int minorHealth,
+            UnitDefId matchingUnit, String cardText) {
+        return techStandard(name, mineralCost, gasCost, majorAttack, majorHealth, minorAttack, minorHealth,
+                icons(matchingUnit), cardText);
+    }
+
+    private static TechCardSpec techReinforcement(
+            String name, int mineralCost, int gasCost, UnitIconSet matchingUnits, boolean matchesSupportUnits, String cardText) {
+        return techReinforcement(name, mineralCost, gasCost, matchingUnits, matchesSupportUnits, cardText, NO_ABILITIES);
+    }
+
+    private static TechCardSpec techReinforcement(
+            String name, int mineralCost, int gasCost, UnitIconSet matchingUnits, boolean matchesSupportUnits,
+            String cardText, PVector<Ability> abilities) {
+        return new TechCardSpec(name, mineralCost, gasCost,
+                new TechnologyOutcome.JoinsCombatDeckAsReinforcement(matchingUnits, matchesSupportUnits, abilities), cardText);
+    }
+
+    private static TechCardSpec techReinforcement(
+            String name, int mineralCost, int gasCost, boolean matchesSupportUnits, String cardText, UnitDefId... matchingUnits) {
+        return techReinforcement(name, mineralCost, gasCost, icons(matchingUnits), matchesSupportUnits, cardText, NO_ABILITIES);
+    }
+
+    private static TechCardSpec techReinforcement(
+            String name, int mineralCost, int gasCost, boolean matchesSupportUnits, String cardText,
+            PVector<Ability> abilities, UnitDefId... matchingUnits) {
+        return techReinforcement(name, mineralCost, gasCost, icons(matchingUnits), matchesSupportUnits, cardText, abilities);
+    }
+
+    private static TechCardSpec techPlayArea(String name, int mineralCost, int gasCost, String cardText) {
+        return techPlayArea(name, mineralCost, gasCost, cardText, NO_ABILITIES);
+    }
+
+    private static TechCardSpec techPlayArea(
+            String name, int mineralCost, int gasCost, String cardText, PVector<Ability> abilities) {
+        return new TechCardSpec(
+                name, mineralCost, gasCost,
+                new TechnologyOutcome.PermanentPlayAreaEffect(abilities, Optional.empty()), cardText);
+    }
+
+    /**
+     * {@code RuleId.BLG_BG_070}…{@code 090}: a tech-required unit's Build-order unlock (Summon
+     * Archon/Guardian Aspect) — the whole printed text is the unlock itself, so there are no
+     * separate {@code Ability} instances to author here (M9.8's {@code
+     * AbilityAuthoringAuditTest.DELIBERATELY_DEFERRED}).
+     */
+    private static TechCardSpec techPlayAreaUnlock(
+            String name, int mineralCost, int gasCost, String cardText, TechRequiredUnitUnlock unlock) {
+        return new TechCardSpec(
+                name, mineralCost, gasCost,
+                new TechnologyOutcome.PermanentPlayAreaEffect(NO_ABILITIES, Optional.of(unlock)), cardText);
+    }
+
+    private static final List<TechCardSpec> PROTOSS_TECH_CARDS = List.of(
+            techPlayArea("Cloaking Field", 0, 1,
+                    "After purchasing, place in your play area. When you have an Arbiter supporting in a battle, all of your non-Arbiter units in the same skirmish gain cloaking.",
+                    abilities(grantsCloakingIfSupporting(PROTOSS_ARBITER,
+                            PROTOSS_ZEALOT, PROTOSS_DRAGOON, PROTOSS_HIGH_TEMPLAR, PROTOSS_REAVER, PROTOSS_SCOUT,
+                            PROTOSS_CARRIER, PROTOSS_ARCHON))),
+            techReinforcement("Hallucination", 0, 2, icons(PROTOSS_HIGH_TEMPLAR), true,
+                    "Cancel your opponent's normal Combat card. He must play a new one (from his choice of his hand or the top of his deck).",
+                    abilities(cancel(CombatCardSlot.STANDARD))),
+            techReinforcement("Hallucination", 0, 2, icons(PROTOSS_HIGH_TEMPLAR), true,
+                    "Cancel your opponent's normal Combat card. He must play a new one (from his choice of his hand or the top of his deck).",
+                    abilities(cancel(CombatCardSlot.STANDARD))),
+            techStandard("Increased Carrier Capacity", 1, 0, 9, 8, 5, 6, icons(PROTOSS_CARRIER),
+                    "Return to your Technology deck after use.", abilities(returnsToTechnologyDeck())),
+            techStandard("Increased Carrier Capacity", 1, 0, 9, 9, 5, 6, icons(PROTOSS_CARRIER),
+                    "Return to your Technology deck after use.", abilities(returnsToTechnologyDeck())),
+            techStandard("Increased Carrier Capacity", 1, 0, 10, 9, 5, 6, icons(PROTOSS_CARRIER),
+                    "Return to your Technology deck after use.", abilities(returnsToTechnologyDeck())),
+            techStandard("Increased Reaver Capacity", 1, 0, 9, 7, 6, 5, icons(PROTOSS_REAVER),
+                    "Ground Splash Damage Return to your Technology deck after use.",
+                    abilities(splash(SplashRestriction.GROUND), returnsToTechnologyDeck())),
+            techStandard("Increased Reaver Capacity", 1, 0, 9, 8, 6, 5, icons(PROTOSS_REAVER),
+                    "Ground Splash Damage Return to your Technology deck after use.",
+                    abilities(splash(SplashRestriction.GROUND), returnsToTechnologyDeck())),
+            techStandard("Increased Reaver Capacity", 1, 0, 10, 8, 6, 5, icons(PROTOSS_REAVER),
+                    "Ground Splash Damage Return to your Technology deck after use.",
+                    abilities(splash(SplashRestriction.GROUND), returnsToTechnologyDeck())),
+            techPlayArea("Observers", 0, 1,
+                    "After purchasing, place in your play area. At the start of the battle: You may pay 1 gas to have all your units in the battle gain Detector.",
+                    abilities(grantsBattleWideDetectorForCost(0, 1))),
+            techReinforcement("Psionic Storm", 1, 2, icons(PROTOSS_HIGH_TEMPLAR), true,
+                    "Gain +2 attack, Detector, and Ground/Flying Splash Damage.",
+                    abilities(gain(2, 0), grantsDetector(), splash(SplashRestriction.GROUND_OR_FLYING))),
+            techReinforcement("Psionic Storm", 1, 2, icons(PROTOSS_HIGH_TEMPLAR), true,
+                    "Gain +2 attack, Detector, and Ground/Flying Splash Damage.",
+                    abilities(gain(2, 0), grantsDetector(), splash(SplashRestriction.GROUND_OR_FLYING))),
+            techPlayArea("Recall", 0, 2,
+                    "After purchasing, place in your play area. After moving units during a Mobilize order: You may move one of your units from any planet to any area on the active planet that contains one of your Arbiters.",
+                    abilities(recallsOneUnit(PROTOSS_ARBITER))),
+            techReinforcement("Shield Battery", 1, 0, UnitIconSet.any(), false,
+                    "If you have a base in the area of the battle, gain +2 health.", abilities(gain(0, 2, ownBaseInArea()))),
+            techReinforcement("Shield Battery", 1, 0, UnitIconSet.any(), false,
+                    "If you have a base in the area of the battle, gain +2 health.", abilities(gain(0, 2, ownBaseInArea()))),
+            techReinforcement("Singularity Charge", 0, 1, icons(PROTOSS_DRAGOON), true, "Gain +1 attack.", abilities(gain(1, 0))),
+            techReinforcement("Singularity Charge", 0, 1, icons(PROTOSS_DRAGOON), true, "Gain +1 attack.", abilities(gain(1, 0))),
+            techReinforcement("Stasis Field", 1, 2, icons(PROTOSS_ARBITER), true,
+                    "Both you and your opponent have a final attack value of 0 in this skirmish.",
+                    abilities(setsBothAttackToZero())),
+            techReinforcement("Stasis Field", 1, 2, icons(PROTOSS_ARBITER), true,
+                    "Both you and your opponent have a final attack value of 0 in this skirmish.",
+                    abilities(setsBothAttackToZero())),
+            // Not combat/Mobilize content at all — a Build-order unlock (BLG-BG-070/080/090),
+            // authored below via techPlayAreaUnlock (M10.1) rather than an Ability: M9.8's own
+            // authoring audit (engine.catalog.AbilityAuthoringAuditTest) confirms this card's whole
+            // printed text gates Command.BuildUnit legality (engine.query.ConstructionQuery), not
+            // battle/Mobilize-time behavior, so its abilities list stays deliberately empty.
+            techPlayAreaUnlock("Summon Archon", 0, 1,
+                    "After purchasing, place in your play area. You may now build Archon units by paying 1 gas and destroying two friendly High Templar units on the active planet.",
+                    new TechRequiredUnitUnlock(PROTOSS_ARCHON, new Cost(0, 1), PROTOSS_HIGH_TEMPLAR, 2))
+    );
+
+    private static final List<TechCardSpec> TERRAN_TECH_CARDS = List.of(
+            techReinforcement("Bunker", 1, 0, false, "If you have a base in the area of the battle, gain +3 health.",
+                    abilities(gain(0, 3, ownBaseInArea())), TERRAN_FIREBAT, TERRAN_MARINE, TERRAN_GHOST),
+            techReinforcement("Bunker", 1, 0, false, "If you have a base in the area of the battle, gain +3 health.",
+                    abilities(gain(0, 3, ownBaseInArea())), TERRAN_FIREBAT, TERRAN_MARINE, TERRAN_GHOST),
+            techReinforcement("Cloaking Field", 0, 2, true, "Your Wraith and Ghost units in this skirmish gain Cloaking.",
+                    abilities(grantsCloaking(TERRAN_WRAITH, TERRAN_GHOST)), TERRAN_WRAITH, TERRAN_GHOST),
+            techReinforcement("Cloaking Field", 0, 2, true, "Your Wraith and Ghost units in this skirmish gain Cloaking.",
+                    abilities(grantsCloaking(TERRAN_WRAITH, TERRAN_GHOST)), TERRAN_WRAITH, TERRAN_GHOST),
+            // "gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit" needs a
+            // GainCondition this milestone's own vocabulary doesn't have (a specific-opposing-unit
+            // or opposing-race gate, distinct from KEY-BG-070's ground/flying "vs."); only the
+            // Cancel(REINFORCEMENT) portion is authored here, mirroring M9.2's own "author what the
+            // vocabulary covers, leave the rest of cardText for later" treatment.
+            techReinforcement("EMP Shockwave", 0, 2, icons(TERRAN_SCIENCE_VESSEL), true,
+                    "Cancel your opponent's Reinforcement card. In addition, gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit.",
+                    abilities(cancel(CombatCardSlot.REINFORCEMENT))),
+            techReinforcement("EMP Shockwave", 0, 2, icons(TERRAN_SCIENCE_VESSEL), true,
+                    "Cancel your opponent's Reinforcement card. In addition, gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit.",
+                    abilities(cancel(CombatCardSlot.REINFORCEMENT))),
+            // "or Zerg unit" (no "ground" qualifier, unlike Spawn Broodling's own "or Zerg ground
+            // units") resolves to every Zerg unit regardless of type — all eight.
+            techReinforcement("Irradiate", 0, 1, icons(TERRAN_SCIENCE_VESSEL), true,
+                    "Gain +1 attack and Ground/Flying Splash Damage. This splash damage can only destroy a Marine, Firebat, Ghost, Zealot, High Templar or Zerg unit.",
+                    abilities(gain(1, 0), splash(SplashRestriction.GROUND_OR_FLYING,
+                            TERRAN_MARINE, TERRAN_FIREBAT, TERRAN_GHOST, PROTOSS_ZEALOT, PROTOSS_HIGH_TEMPLAR,
+                            ZERG_ZERGLING, ZERG_HYDRALISK, ZERG_ULTRALISK, ZERG_QUEEN, ZERG_DEFILER, ZERG_SCOURGE,
+                            ZERG_MUTALISK, ZERG_GUARDIAN))),
+            techReinforcement("Irradiate", 0, 1, icons(TERRAN_SCIENCE_VESSEL), true,
+                    "Gain +1 attack and Ground/Flying Splash Damage. This splash damage can only destroy a Marine, Firebat, Ghost, Zealot, High Templar or Zerg unit.",
+                    abilities(gain(1, 0), splash(SplashRestriction.GROUND_OR_FLYING,
+                            TERRAN_MARINE, TERRAN_FIREBAT, TERRAN_GHOST, PROTOSS_ZEALOT, PROTOSS_HIGH_TEMPLAR,
+                            ZERG_ZERGLING, ZERG_HYDRALISK, ZERG_ULTRALISK, ZERG_QUEEN, ZERG_DEFILER, ZERG_SCOURGE,
+                            ZERG_MUTALISK, ZERG_GUARDIAN))),
+            techReinforcement("Lockdown", 0, 1, icons(TERRAN_GHOST), true,
+                    "Opposing Vultures, Goliaths, Siege Tanks, Wraiths, Science Vessels, Battlecruisers, Carriers, Scouts, Reavers, and Dragoons in this skirmish lose ground and air attack capabilities.",
+                    abilities(stripsOpposingCapability(true, true,
+                            TERRAN_VULTURE, TERRAN_GOLIATH, TERRAN_SIEGE_TANK, TERRAN_WRAITH, TERRAN_SCIENCE_VESSEL,
+                            TERRAN_BATTLECRUISER, PROTOSS_CARRIER, PROTOSS_SCOUT, PROTOSS_REAVER, PROTOSS_DRAGOON))),
+            techReinforcement("Lockdown", 0, 1, icons(TERRAN_GHOST), true,
+                    "Opposing Vultures, Goliaths, Siege Tanks, Wraiths, Science Vessels, Battlecruisers, Carriers, Scouts, Reavers, and Dragoons in this skirmish lose ground and air attack capabilities.",
+                    abilities(stripsOpposingCapability(true, true,
+                            TERRAN_VULTURE, TERRAN_GOLIATH, TERRAN_SIEGE_TANK, TERRAN_WRAITH, TERRAN_SCIENCE_VESSEL,
+                            TERRAN_BATTLECRUISER, PROTOSS_CARRIER, PROTOSS_SCOUT, PROTOSS_REAVER, PROTOSS_DRAGOON))),
+            techStandard("Nuke", 1, 2, 0, 6, 7, 4, icons(TERRAN_GHOST),
+                    "End of the Destroy Units Step: If your front-line unit was not destroyed, then your opponent must destroy two additional units at the end of the Splash Damage step. Return to your Technology deck after use.",
+                    abilities(nukeExtraCasualties(), returnsToTechnologyDeck())),
+            techStandard("Siege Mode", 1, 1, 8, 8, 6, 5, icons(TERRAN_SIEGE_TANK), "Ground Splash Damage",
+                    abilities(splash(SplashRestriction.GROUND))),
+            techStandard("Siege Mode", 1, 1, 9, 8, 6, 5, icons(TERRAN_SIEGE_TANK), "Ground Splash Damage",
+                    abilities(splash(SplashRestriction.GROUND))),
+            // M9.8: closed via Ability.Splash.requiresOpposingLacksDetector, a dedicated gate rather
+            // than a GainCondition variant — see that field's own Javadoc for why.
+            techStandard("Spider Mines", 0, 1, 7, 7, 5, 6, icons(TERRAN_VULTURE), "If none of your opponent's units in this skirmish have the Detector ability, gain Ground Splash Damage.",
+                    abilities(splashIfOpposingLacksDetector(SplashRestriction.GROUND))),
+            techStandard("Spider Mines", 0, 1, 8, 7, 5, 6, icons(TERRAN_VULTURE), "If none of your opponent's units in this skirmish have the Detector ability, gain Ground Splash Damage.",
+                    abilities(splashIfOpposingLacksDetector(SplashRestriction.GROUND))),
+            techStandard("Stim Packs", 1, 1, 7, 3, 6, 5, icons(TERRAN_MARINE, TERRAN_FIREBAT), ""),
+            techStandard("Stim Packs", 1, 1, 7, 4, 6, 5, icons(TERRAN_MARINE, TERRAN_FIREBAT), ""),
+            techStandard("Yamato Gun", 1, 1, 9, 9, 4, 7, TERRAN_BATTLECRUISER, ""),
+            techStandard("Yamato Gun", 1, 1, 10, 9, 4, 7, TERRAN_BATTLECRUISER, ""),
+            techPlayArea("Defense Matrix", 0, 1,
+                    "After purchasing, place in your play area. Gain +1 health in each skirmish where you have a Science Vessel supporting.",
+                    abilities(gain(0, 1, ownSupportUnitIs(TERRAN_SCIENCE_VESSEL)))),
+            techPlayArea("Scanner Sweep", 0, 1,
+                    "After purchasing, place in your play area. At the start of a battle: You may return this card to your Technology deck to have all your units in the battle gain Detector.",
+                    abilities(grantsBattleWideDetectorForCardReturn()))
+    );
+
+    private static final List<TechCardSpec> ZERG_TECH_CARDS = List.of(
+            techStandard("Burrow", 0, 1, 0, 5, 4, 6, icons(ZERG_ZERGLING, ZERG_HYDRALISK, ZERG_DEFILER),
+                    "All of your Zergling, Hydralisk, and Defiler units in this skirmish gain Cloaking.",
+                    abilities(grantsCloaking(ZERG_ZERGLING, ZERG_HYDRALISK, ZERG_DEFILER))),
+            techStandard("Burrow", 0, 1, 0, 6, 4, 6, icons(ZERG_ZERGLING, ZERG_HYDRALISK, ZERG_DEFILER),
+                    "All of your Zergling, Hydralisk, and Defiler units in this skirmish gain Cloaking.",
+                    abilities(grantsCloaking(ZERG_ZERGLING, ZERG_HYDRALISK, ZERG_DEFILER))),
+            techStandard("Chitinous Plating", 1, 1, 8, 10, 4, 5, ZERG_ULTRALISK, ""),
+            techStandard("Chitinous Plating", 1, 1, 9, 9, 4, 5, ZERG_ULTRALISK, ""),
+            techPlayArea("Consume", 0, 1,
+                    "After purchasing, place in your play area. At the start of a battle: If you have a Defiler in the battle, you may destroy one of your units in the battle or a worker from your Worker Pool to draw 3 Combat cards.",
+                    abilities(destroyForCombatCards(3, ZERG_DEFILER))),
+            techReinforcement("Dark Swarm", 0, 2, icons(ZERG_DEFILER), true,
+                    "All units in this skirmish except Firebats, Zerglings, Ultralisks and Zealots lose ground attack capability.",
+                    abilities(stripsGroundCapabilityExcept(TERRAN_FIREBAT, ZERG_ZERGLING, ZERG_ULTRALISK, PROTOSS_ZEALOT))),
+            techReinforcement("Dark Swarm", 0, 2, icons(ZERG_DEFILER), true,
+                    "All units in this skirmish except Firebats, Zerglings, Ultralisks and Zealots lose ground attack capability.",
+                    abilities(stripsGroundCapabilityExcept(TERRAN_FIREBAT, ZERG_ZERGLING, ZERG_ULTRALISK, PROTOSS_ZEALOT))),
+            techReinforcement("Ensnare", 0, 1, icons(ZERG_QUEEN), true,
+                    "Detector Gain +1 health. Opposing units in this skirmish have their support values reduced to 0.",
+                    abilities(gain(0, 1), grantsDetector(), nullifiesOpposingSupport())),
+            techReinforcement("Ensnare", 0, 1, icons(ZERG_QUEEN), true,
+                    "Detector Gain +1 health. Opposing units in this skirmish have their support values reduced to 0.",
+                    abilities(gain(0, 1), grantsDetector(), nullifiesOpposingSupport())),
+            // Not combat/Mobilize content at all — a Build-order unlock (BLG-BG-070/080/090),
+            // authored below via techPlayAreaUnlock (M10.1) rather than an Ability: M9.8's own
+            // authoring audit (engine.catalog.AbilityAuthoringAuditTest) confirms this card's whole
+            // printed text gates Command.BuildUnit legality (engine.query.ConstructionQuery), not
+            // battle/Mobilize-time behavior, so its abilities list stays deliberately empty.
+            techPlayAreaUnlock("Guardian Aspect", 0, 1,
+                    "After purchasing, place in your play area. You may now build Guardian units by paying 1 gas and destroying one friendly Mutalisk on the active planet.",
+                    new TechRequiredUnitUnlock(ZERG_GUARDIAN, new Cost(0, 1), ZERG_MUTALISK, 1)),
+            techReinforcement("Improved Carapace", 1, 1, UnitIconSet.any(), false, "Gain +1 health.", abilities(gain(0, 1))),
+            techReinforcement("Improved Carapace", 1, 1, UnitIconSet.any(), false, "Gain +1 health.", abilities(gain(0, 1))),
+            techStandard("Improved Flyer Attack", 1, 1, 9, 8, 5, 4, ZERG_GUARDIAN, ""),
+            techStandard("Improved Flyer Attack", 1, 1, 10, 8, 5, 4, ZERG_GUARDIAN, ""),
+            // "has sufficient strength vs. an enemy ground unit" reads as KEY-BG-070's own "vs."
+            // gate (GainCondition.OpposingFrontLineType(GROUND)) — the same condition Sunken Colony
+            // already uses for its own "vs. a ground unit" text — combined with "when you are the
+            // attacker" (GainCondition.IsAttacker, new this milestone) and "your front-line Zergling"
+            // (OwnFrontLineIs).
+            techPlayArea("Metabolic Boost", 0, 2,
+                    "After purchasing, place in your play area. When you are the attacker, gain +2 health in each skirmish that your front-line Zergling has sufficient strength vs. an enemy ground unit.",
+                    abilities(gain(0, 2, isAttacker(), ownFrontLineIs(ZERG_ZERGLING), vsOpposingType(UnitType.GROUND)))),
+            // The "opponent must play his Combat cards faceup" clause needs
+            // HookPoint.CARD_PLAY_CONSTRAINTS, whose only other named consumer (Advanced
+            // Reconnaissance) isn't in the shipped card data either — no real Step-6 command exists
+            // yet to enforce "played face-up" at all. Only the Detector-grant portion is authored,
+            // mirroring M9.2/M9.3's own "author what the vocabulary covers" treatment.
+            techPlayArea("Parasite", 0, 2,
+                    "After purchasing, place in your play area. Your Queen units gain Detector. In addition when you are the defender, your opponent must play his Combat cards faceup in skirmishes containing your Queen unit(s).",
+                    abilities(grantsDetectorIfUnitPresent(ZERG_QUEEN))),
+            techReinforcement("Plague", 1, 2, icons(ZERG_DEFILER), true,
+                    "Detector Ground/Flying Splash Damage This card's splash damage is triggered regardless of whether or not you destroy a unit in this skirmish.",
+                    abilities(grantsDetector(), splashAlwaysTriggers(SplashRestriction.GROUND_OR_FLYING))),
+            techReinforcement("Plague", 1, 2, icons(ZERG_DEFILER), true,
+                    "Detector Ground/Flying Splash Damage This card's splash damage is triggered regardless of whether or not you destroy a unit in this skirmish.",
+                    abilities(grantsDetector(), splashAlwaysTriggers(SplashRestriction.GROUND_OR_FLYING))),
+            // "or Zerg ground units" resolves (per this catalog's own UnitDef.type data) to every
+            // Zerg unit actually typed UnitType.GROUND: Zergling, Hydralisk, Ultralisk, Defiler —
+            // Queen and Scourge are both UnitType.FLYING here, so neither belongs in this list.
+            techReinforcement("Spawn Broodling", 0, 2, icons(ZERG_QUEEN), true,
+                    "End of the Destroy Units step: Your opponent must choose and destroy one of his Marine, Firebat, Ghost, Vulture, Goliath, Siege Tank, Zealot, Dragoon, High Templar, or Zerg ground units in this skirmish.",
+                    abilities(spawnBroodling(
+                            TERRAN_MARINE, TERRAN_FIREBAT, TERRAN_GHOST, TERRAN_VULTURE, TERRAN_GOLIATH, TERRAN_SIEGE_TANK,
+                            PROTOSS_ZEALOT, PROTOSS_DRAGOON, PROTOSS_HIGH_TEMPLAR,
+                            ZERG_ZERGLING, ZERG_HYDRALISK, ZERG_ULTRALISK, ZERG_DEFILER))),
+            // "or Zerg ground units" resolves (per this catalog's own UnitDef.type data) to every
+            // Zerg unit actually typed UnitType.GROUND: Zergling, Hydralisk, Ultralisk, Defiler —
+            // Queen and Scourge are both UnitType.FLYING here, so neither belongs in this list.
+            techReinforcement("Spawn Broodling", 0, 2, icons(ZERG_QUEEN), true,
+                    "End of the Destroy Units step: Your opponent must choose and destroy one of his Marine, Firebat, Ghost, Vulture, Goliath, Siege Tank, Zealot, Dragoon, High Templar, or Zerg ground units in this skirmish.",
+                    abilities(spawnBroodling(
+                            TERRAN_MARINE, TERRAN_FIREBAT, TERRAN_GHOST, TERRAN_VULTURE, TERRAN_GOLIATH, TERRAN_SIEGE_TANK,
+                            PROTOSS_ZEALOT, PROTOSS_DRAGOON, PROTOSS_HIGH_TEMPLAR,
+                            ZERG_ZERGLING, ZERG_HYDRALISK, ZERG_ULTRALISK, ZERG_DEFILER))),
+            techReinforcement("Sunken Colony", 1, 0, UnitIconSet.any(), false,
+                    "If you have a base in the area of the battle, gain +2 attack vs. a ground unit.",
+                    abilities(gain(2, 0, ownBaseInArea(), vsOpposingType(UnitType.GROUND)))),
+            techReinforcement("Sunken Colony", 1, 0, UnitIconSet.any(), false,
+                    "If you have a base in the area of the battle, gain +2 attack vs. a ground unit.",
+                    abilities(gain(2, 0, ownBaseInArea(), vsOpposingType(UnitType.GROUND))))
+    );
+
+    static List<TechCardSpec> techCards(Race race) {
+        return switch (race) {
+            case ZERG -> ZERG_TECH_CARDS;
+            case TERRAN -> TERRAN_TECH_CARDS;
+            case PROTOSS -> PROTOSS_TECH_CARDS;
+        };
+    }
+}
