@@ -122,9 +122,11 @@ final class MobilizeDecider {
      * share verbatim once each has confirmed {@code unit}'s eligibility to move at all: {@code
      * destAreaIndex} must be a valid area of {@code frame.planet()} ({@code
      * Rejection.AreaIndexOutOfRange}, cited with whichever {@code rule} names the calling command's
-     * own move-legality rule). A friendly-or-empty destination is checked against the ordinary
-     * {@code RuleId.UNIT_BG_010} per-area limit. An enemy destination (M7.3) is legal instead of
-     * refused, subject to two further checks: {@code RuleId.MOB_BG_060} — {@code player} may not
+     * own move-legality rule). A destination with no enemy unit present — friendly, empty, or
+     * occupied only by an enemy base ({@code RuleId.MOB_BG_010}: a base alone never triggers a
+     * battle, {@code ConstructionQuery.hasEnemyUnitInArea}) — is checked against the ordinary
+     * {@code RuleId.UNIT_BG_010} per-area limit. A destination with an enemy unit present (M7.3)
+     * is legal instead of refused, subject to two further checks: {@code RuleId.MOB_BG_060} — {@code player} may not
      * already be engaged in a <em>different</em> area of this planet this order ({@code
      * ConstructionQuery.enemyEngagementArea}, docs/plans/m7-mobilize-plan.md's Decision 4 — derived, not
      * stored; {@code Rejection.SecondEnemyAreaThisOrder}) — and {@code RuleId.MOB_BG_090} — {@code
@@ -144,7 +146,7 @@ final class MobilizeDecider {
         }
         int limit = planetDef.unitLimitPerArea().get(destAreaIndex);
         RuleId limitRule = RuleId.UNIT_BG_010;
-        if (ConstructionQuery.isEnemyArea(state, player, frame.planet(), destAreaIndex)) {
+        if (ConstructionQuery.hasEnemyUnitInArea(state, player, frame.planet(), destAreaIndex)) {
             Optional<Integer> engaged = ConstructionQuery.enemyEngagementArea(state, player, frame.planet());
             if (engaged.isPresent() && engaged.get().intValue() != destAreaIndex) {
                 return new Decider.DecideOutcome.Refused(

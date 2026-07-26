@@ -164,6 +164,15 @@ section, not here.
   in `BattleDecider` alongside Scourge/Nuke — fires once per skirmish, independent of destruction),
   and a new trailing `Event.WorkerMovedToUnavailablePool`, applied via a `BattleApplier` method
   mirroring `applyWorkerDestroyed`'s own `WorkerPool` rewrite.
+- **Gap-fix (post-M11.6, pre-M12)** — moving into an area holding only an enemy base (no enemy
+  unit) no longer wrongly starts a battle or consumes `MOB-BG-060`'s one-enemy-area cap, found via
+  manual testing: `MOB-BG-010`/`CBT-BG-010` tie the battle trigger to enemy *units*, never a base
+  alone (`REGR-BG-020` destroys an unguarded base later, in Regrouping). Added
+  `ConstructionQuery.hasEnemyUnitInArea`, a narrower units-only sibling of the existing
+  unit-or-base `isEnemyArea` (still correct and unchanged for its other consumers — `BuildDecider`,
+  Liftoff's `isFriendlyArea`, `RegroupingDecider`/`RegroupingQuery`); `enemyEngagementArea` and
+  `MobilizeDecider.decideDestination`'s `MOB-BG-060`/`090` branch now call it instead, so a
+  base-only area behaves like any friendly-or-empty area for movement.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

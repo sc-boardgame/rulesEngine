@@ -101,18 +101,34 @@ public final class ConstructionQuery {
     }
 
     /**
+     * {@code RuleId.MOB_BG_010}: whether {@code planet}'s area {@code areaIndex} contains a unit
+     * belonging to a player other than {@code player} — deliberately narrower than {@link
+     * #isEnemyArea}, since a battle (and {@code MOB-BG-060}'s "one enemy area" cap, which exists
+     * only so a Mobilize order can start at most one battle) is triggered by enemy <em>units</em>
+     * sharing the area, never by an enemy base alone (an unguarded enemy base is destroyed later,
+     * in Regrouping's {@code RuleId.REGR_BG_020}, not fought over here). Mirrors {@code
+     * RegroupingQuery.hasEnemyUnitInArea}'s identical logic for that same distinction.
+     */
+    public static boolean hasEnemyUnitInArea(GameState state, PlayerId player, PlanetId planet, int areaIndex) {
+        return state.units().values().stream().anyMatch(unit ->
+                unit.planet().equals(planet) && unit.areaIndex() == areaIndex && !unit.controller().equals(player));
+    }
+
+    /**
      * {@code RuleId.MOB_BG_060}, Decision 4 (docs/plans/m7-mobilize-plan.md): the area index on {@code
-     * planet} where {@code player}'s own units currently coexist with some other player's units or
-     * base, if any — derived, not stored. Outside an in-progress Mobilize order an area never holds
-     * two different controllers at once ({@code RuleId.CORE_BG_030}; a battle always resolves
-     * before play continues), so this is exactly "has {@code player} already entered an enemy area
-     * this order." At most one such area can ever exist, since {@code MOB-BG-060} refuses a second
-     * one on the way in — {@code MobilizeDecider} relies on that invariant rather than re-deriving it.
+     * planet} where {@code player}'s own units currently coexist with some other player's units, if
+     * any — derived, not stored. An enemy <em>base</em> alone does not count, {@code MOB-BG-010};
+     * see {@link #hasEnemyUnitInArea}. Outside an in-progress Mobilize order an area never holds
+     * two different controllers' units at once ({@code RuleId.CORE_BG_030}; a battle always resolves
+     * before play continues), so this is exactly "has {@code player} already entered an
+     * enemy-unit-occupied area this order." At most one such area can ever exist, since {@code
+     * MOB-BG-060} refuses a second one on the way in — {@code MobilizeDecider} relies on that
+     * invariant rather than re-deriving it.
      */
     public static Optional<Integer> enemyEngagementArea(GameState state, PlayerId player, PlanetId planet) {
         for (Unit unit : state.units().values()) {
             if (unit.controller().equals(player) && unit.planet().equals(planet)
-                    && isEnemyArea(state, player, planet, unit.areaIndex())) {
+                    && hasEnemyUnitInArea(state, player, planet, unit.areaIndex())) {
                 return Optional.of(unit.areaIndex());
             }
         }

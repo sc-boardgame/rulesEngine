@@ -437,6 +437,78 @@ class MobilizeDeciderTest {
     }
 
     /**
+     * {@code RuleId.MOB_BG_010}: an area holding only an enemy base, no enemy unit, is not an
+     * "enemy area" for battle-triggering purposes — moving into it is an ordinary move, checked
+     * against the plain {@code RuleId.UNIT_BG_010} limit rather than {@code MOB-BG-060}/{@code
+     * 090}'s enemy-area cap and limit-plus-two.
+     */
+    @Test
+    void moveUnitIntoAnAreaWithOnlyAnEnemyBaseIsAnOrdinaryMove() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        GameState state = mobilizeFrameState(order)
+                .unit(ZERGLING_0, KERRIGAN, ABADDON, 1)
+                .base(new BaseId(RAYNOR, 0), ABADDON, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, order, ZERGLING_0, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(List.of(new Event.UnitMoved(ZERGLING_0, ABADDON, 0)), decided.events());
+    }
+
+    /**
+     * {@code RuleId.UNIT_BG_010}: area 0's printed limit is 3 — three zerglings already sit there
+     * alongside Raynor's undefended base; a fourth is refused at the ordinary limit, not {@code
+     * MOB-BG-090}'s limit-plus-two, proving a base-only area confers no attacker bonus.
+     */
+    @Test
+    void moveUnitPastTheOrdinaryLimitIntoAnAreaWithOnlyAnEnemyBaseIsRefused() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        GameState state = mobilizeFrameState(order)
+                .unit(ZERGLING_0, KERRIGAN, ABADDON, 0)
+                .unit(ZERGLING_1, KERRIGAN, ABADDON, 0)
+                .unit(ZERGLING_2, KERRIGAN, ABADDON, 0)
+                .unit(ZERGLING_3, KERRIGAN, ABADDON, 1)
+                .base(new BaseId(RAYNOR, 0), ABADDON, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, order, ZERGLING_3, 0));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.AreaUnitLimitExceeded(ABADDON, 0, 3, RuleId.UNIT_BG_010), refused.rejection());
+    }
+
+    /**
+     * {@code RuleId.MOB_BG_060}: an area holding only an enemy base never counts as "the order's
+     * one enemy area" — moving one unit into it, then a second unit into a genuinely
+     * enemy-unit-occupied area, is legal for both, unlike {@link
+     * #moveUnitIntoASecondDifferentEnemyAreaIsRefused}, where the first area really did hold an
+     * enemy unit.
+     */
+    @Test
+    void moveUnitIntoABaseOnlyAreaThenIntoARealEnemyAreaIsLegalForBoth() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        GameState state = mobilizeFrameStateOn(TORUS, 4, order)
+                .unit(ZERGLING_0, KERRIGAN, TORUS, 0)
+                .unit(ZERGLING_1, KERRIGAN, TORUS, 0)
+                .unit(MARINE_0, RAYNOR, TORUS, 3)
+                .base(new BaseId(RAYNOR, 0), TORUS, 2)
+                .build();
+
+        DecideOutcome firstOutcome =
+                Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, order, ZERGLING_0, 2));
+        DecideOutcome.Decided firstDecided = assertInstanceOf(DecideOutcome.Decided.class, firstOutcome);
+        assertEquals(List.of(new Event.UnitMoved(ZERGLING_0, TORUS, 2)), firstDecided.events());
+        GameState afterFirst = Applier.applyAll(state, firstDecided.events());
+
+        DecideOutcome secondOutcome =
+                Decider.decide(afterFirst, CATALOG, new Command.MoveUnit(KERRIGAN, order, ZERGLING_1, 3));
+
+        DecideOutcome.Decided secondDecided = assertInstanceOf(DecideOutcome.Decided.class, secondOutcome);
+        assertEquals(List.of(new Event.UnitMoved(ZERGLING_1, TORUS, 3)), secondDecided.events());
+    }
+
+    /**
      * {@code RuleId.MOB_BG_090}: Torus area 0's printed limit is 2, so the attacker's own bonus
      * limit is 4; four Kerrigan zerglings already sit there alongside Raynor's defending {@code
      * MARINE_0}, so a fifth is refused.
@@ -1208,6 +1280,31 @@ class MobilizeDeciderTest {
                                 RAYNOR, HashTreePSet.singleton(RAYNOR_CARD_1), TreePVector.singleton(RAYNOR_CARD_2),
                                 HashTreePSet.empty(), state.rng()),
                         new Event.BattleStepAdvanced(BattleStep.ESTABLISH_SKIRMISHES)),
+                decided.events());
+    }
+
+    /**
+     * {@code RuleId.MOB_BG_010}: unlike {@link
+     * #passMobilizeStepWithAnEnemyEngagementEmitsTheBattleInitSequenceAndLeavesTheFrameOpen},
+     * ending Move Units with Kerrigan's unit sharing an area with only Raynor's undefended base —
+     * no enemy unit there — never starts a battle; {@code Command.PassMobilizeStep} just returns
+     * the order and advances the turn, exactly as an uneventful Mobilize order would.
+     */
+    @Test
+    void passMobilizeStepWithOnlyAnEnemyBaseInTheAreaDoesNotStartABattle() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        OrderId raynorOrder = new OrderId(RAYNOR, OrderType.MOBILIZE, false, 0);
+        GameState state = mobilizeFrameState(order)
+                .unit(ZERGLING_0, KERRIGAN, ABADDON, 0)
+                .base(new BaseId(RAYNOR, 0), ABADDON, 0)
+                .order(raynorOrder, TARSONIS)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PassMobilizeStep(KERRIGAN, order));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.OrderReturned(order, ABADDON), new Event.ExecutionTurnAdvanced(RAYNOR)),
                 decided.events());
     }
 
