@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import engine.catalog.Ability;
 import engine.catalog.CatalogFixtures;
 import engine.event.Event;
 import engine.query.ResourcePaymentQuery.CardPayment;
@@ -13,6 +14,9 @@ import engine.state.BattleSide;
 import engine.state.BattleStep;
 import engine.state.CardId;
 import engine.state.CombatCardSlot;
+import engine.state.EventCard;
+import engine.state.EventCardId;
+import engine.state.EventCardLocation;
 import engine.state.Flow;
 import engine.state.Frame;
 import engine.state.GameState;
@@ -299,7 +303,7 @@ class BattleApplierTest {
         GameState next = Applier.apply(
                 paired,
                 new Event.StandardCardPlaced(
-                        order, GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, CatalogFixtures.COMBAT_CARD_1));
+                        order, GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, CatalogFixtures.COMBAT_CARD_1, false));
 
         Frame.BattleFrame battleFrame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
         Skirmish skirmish = battleFrame.skirmishes().get(0);
@@ -322,13 +326,13 @@ class BattleApplierTest {
         GameState standardPlaced = Applier.apply(
                 paired,
                 new Event.StandardCardPlaced(
-                        order, GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, CatalogFixtures.COMBAT_CARD_1));
+                        order, GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, CatalogFixtures.COMBAT_CARD_1, false));
         CardId reinforcement = new CardId(9001);
         GameState withReinforcementInHand = withHand(standardPlaced, GameStateFixtures.KERRIGAN, HashTreePSet.singleton(reinforcement));
 
         GameState next = Applier.apply(
                 withReinforcementInHand,
-                new Event.ReinforcementCardPlaced(order, GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, reinforcement));
+                new Event.ReinforcementCardPlaced(order, GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, reinforcement, false));
 
         Frame.BattleFrame battleFrame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
         Skirmish.CardPlacement placement = battleFrame.skirmishes().get(0).attackerCards();
@@ -349,7 +353,7 @@ class BattleApplierTest {
         GameState standardPlaced = Applier.apply(
                 paired,
                 new Event.StandardCardPlaced(
-                        order, GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, CatalogFixtures.COMBAT_CARD_1));
+                        order, GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, CatalogFixtures.COMBAT_CARD_1, false));
 
         GameState next = Applier.apply(
                 standardPlaced,
@@ -382,7 +386,7 @@ class BattleApplierTest {
                 new Event.CombatCardPlacedFromDeck(
                         order, GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, standardCard,
                         TreePVector.singleton(remainingInPile), HashTreePSet.singleton(discardedReinforcement),
-                        state.rng()));
+                        state.rng(), false));
 
         Frame.BattleFrame battleFrame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
         Skirmish.CardPlacement placement = battleFrame.skirmishes().get(0).attackerCards();
@@ -408,7 +412,7 @@ class BattleApplierTest {
         GameState standardPlaced = Applier.apply(
                 paired,
                 new Event.StandardCardPlaced(
-                        order, GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, CatalogFixtures.COMBAT_CARD_1));
+                        order, GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, CatalogFixtures.COMBAT_CARD_1, false));
 
         GameState next = Applier.apply(
                 standardPlaced,
@@ -619,6 +623,55 @@ class BattleApplierTest {
         Player kerrigan = next.players().get(GameStateFixtures.KERRIGAN);
         assertEquals(2, kerrigan.workerPool().available());
         assertEquals(1, kerrigan.workerPool().unavailable());
+    }
+
+    // -- M11.1 (Step 2): Event.EventCardDiscardedFromPlayArea/BattleWideBonusGranted/CardPlayConstraintImposed --
+
+    /** (M11.1): moves the named Event card from {@code InPlayArea} to {@code Discarded}. */
+    @Test
+    void eventCardDiscardedFromPlayAreaMovesTheCardToDiscarded() {
+        EventCardId card = new EventCardId(9600);
+        GameState state = withEventCardInPlayArea(
+                GameStateFixtures.twoPlayerExecutionPhase(), GameStateFixtures.KERRIGAN, card);
+
+        GameState next = Applier.apply(state, new Event.EventCardDiscardedFromPlayArea(GameStateFixtures.KERRIGAN, card));
+
+        assertInstanceOf(EventCardLocation.Discarded.class, next.eventCards().get(card).location());
+    }
+
+    /** (M11.1, Flawless Defense/Attack Plan): installs the granted bonus onto the named side. */
+    @Test
+    void battleWideBonusGrantedInstallsTheBonusForTheNamedSide() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+        EventCardId card = new EventCardId(9601);
+        Ability.GrantsBattleWideBonus bonus = new Ability.GrantsBattleWideBonus(0, 2);
+
+        GameState next = Applier.apply(state, new Event.BattleWideBonusGranted(order, BattleSide.ATTACKER, card, bonus));
+
+        Frame.BattleFrame battleFrame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
+        assertEquals(bonus, battleFrame.battleWideBonus().get(BattleSide.ATTACKER));
+    }
+
+    /** (M11.1, Advanced Reconnaissance): installs the constrained side onto the open {@code BattleFrame}. */
+    @Test
+    void cardPlayConstraintImposedInstallsTheConstrainedSide() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+        EventCardId card = new EventCardId(9602);
+
+        GameState next = Applier.apply(state, new Event.CardPlayConstraintImposed(order, BattleSide.DEFENDER, card));
+
+        Frame.BattleFrame battleFrame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
+        assertEquals(Optional.of(BattleSide.DEFENDER), battleFrame.mustPlayCardsFirstFaceUp());
+    }
+
+    private static GameState withEventCardInPlayArea(GameState state, PlayerId playerId, EventCardId card) {
+        return new GameState(
+                state.flow(), state.rng(), state.ruleset(), state.players(), state.planets(),
+                state.routes(), state.units(), state.orders(), state.orderStacks(), state.bases(), state.transports(),
+                state.resourceCards(), state.eventCards().plus(card, new EventCard(card, new EventCardLocation.InPlayArea(playerId))),
+                state.eventDeck());
     }
 
     /**

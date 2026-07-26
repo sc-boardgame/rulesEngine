@@ -1,8 +1,11 @@
 package engine.state;
 
+import engine.catalog.Ability;
 import java.io.Serializable;
 import java.util.Optional;
+import org.pcollections.HashTreePMap;
 import org.pcollections.HashTreePSet;
+import org.pcollections.PMap;
 import org.pcollections.PSet;
 import org.pcollections.PVector;
 import org.pcollections.TreePVector;
@@ -337,7 +340,9 @@ public sealed interface Frame extends Serializable {
             PVector<Skirmish> skirmishes,
             Optional<PendingBattleDecision> pending,
             PSet<BattleSide> battleWideDetector,
-            PVector<TriggeredSplash> triggeredSplash
+            PVector<TriggeredSplash> triggeredSplash,
+            PMap<BattleSide, Ability.GrantsBattleWideBonus> battleWideBonus,
+            Optional<BattleSide> mustPlayCardsFirstFaceUp
     ) implements Frame {
 
         /**
@@ -350,54 +355,76 @@ public sealed interface Frame extends Serializable {
          * re-listing all fourteen positionally — the exact shape that let a short-cut constructor
          * "silently drop" a newly-added field, the failure {@link PendingBattleDecision}'s own
          * consolidation closes off structurally. A {@code withX} always copies every other field
-         * from {@code this}, so that failure mode can't recur.
+         * from {@code this}, so that failure mode can't recur. {@code battleWideBonus}/{@code
+         * mustPlayCardsFirstFaceUp} (M11.1) start empty the same way — nothing sets either until a
+         * player uses Flawless Defense/Attack Plan or Advanced Reconnaissance during Step 2.
          */
         public BattleFrame(
                 BattleStep step, OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender) {
             this(step, Optional.empty(), order, planet, areaIndex, attacker, defender, TreePVector.empty(),
-                    Optional.empty(), HashTreePSet.empty(), TreePVector.empty());
+                    Optional.empty(), HashTreePSet.empty(), TreePVector.empty(), HashTreePMap.empty(), Optional.empty());
         }
 
         /** {@code this} with {@code step} replaced — every other field carried over verbatim. */
         public BattleFrame withStep(BattleStep step) {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
-                    battleWideDetector, triggeredSplash);
+                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp);
         }
 
         /** {@code this} with {@code awaiting} replaced — every other field carried over verbatim. */
         public BattleFrame withAwaiting(Optional<BattleSide> awaiting) {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
-                    battleWideDetector, triggeredSplash);
+                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp);
         }
 
         /** {@code this} with {@code skirmishes} replaced — every other field carried over verbatim. */
         public BattleFrame withSkirmishes(PVector<Skirmish> skirmishes) {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
-                    battleWideDetector, triggeredSplash);
+                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp);
         }
 
         /** {@code this} with {@code pending} replaced — every other field carried over verbatim. */
         public BattleFrame withPending(Optional<PendingBattleDecision> pending) {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
-                    battleWideDetector, triggeredSplash);
+                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp);
         }
 
         /** {@code this} with {@code battleWideDetector} replaced — every other field carried over verbatim. */
         public BattleFrame withBattleWideDetector(PSet<BattleSide> battleWideDetector) {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
-                    battleWideDetector, triggeredSplash);
+                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp);
         }
 
         /** {@code this} with {@code triggeredSplash} replaced — every other field carried over verbatim. */
         public BattleFrame withTriggeredSplash(PVector<TriggeredSplash> triggeredSplash) {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
-                    battleWideDetector, triggeredSplash);
+                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp);
+        }
+
+        /**
+         * {@code this} with {@code battleWideBonus} replaced — every other field carried over
+         * verbatim (M11.1, Flawless Defense/Attack Plan).
+         */
+        public BattleFrame withBattleWideBonus(PMap<BattleSide, Ability.GrantsBattleWideBonus> battleWideBonus) {
+            return new BattleFrame(
+                    step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
+                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp);
+        }
+
+        /**
+         * {@code this} with {@code mustPlayCardsFirstFaceUp} replaced — every other field carried
+         * over verbatim (M11.1, Advanced Reconnaissance).
+         */
+        public BattleFrame withMustPlayCardsFirstFaceUp(Optional<BattleSide> mustPlayCardsFirstFaceUp) {
+            return new BattleFrame(
+                    step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
+                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp);
         }
 
         /**
@@ -422,18 +449,22 @@ public sealed interface Frame extends Serializable {
         private Object writeReplace() {
             return new SerialProxy(
                     step, awaiting.orElse(null), order, planet, areaIndex, attacker, defender, skirmishes,
-                    pending.orElse(null), battleWideDetector, triggeredSplash);
+                    pending.orElse(null), battleWideDetector, triggeredSplash, battleWideBonus,
+                    mustPlayCardsFirstFaceUp.orElse(null));
         }
 
         private record SerialProxy(
                 BattleStep step, BattleSide awaiting, OrderId order, PlanetId planet, int areaIndex,
                 PlayerId attacker, PlayerId defender, PVector<Skirmish> skirmishes,
                 PendingBattleDecision pending,
-                PSet<BattleSide> battleWideDetector, PVector<TriggeredSplash> triggeredSplash) implements Serializable {
+                PSet<BattleSide> battleWideDetector, PVector<TriggeredSplash> triggeredSplash,
+                PMap<BattleSide, Ability.GrantsBattleWideBonus> battleWideBonus,
+                BattleSide mustPlayCardsFirstFaceUp) implements Serializable {
             private Object readResolve() {
                 return new BattleFrame(
                         step, Optional.ofNullable(awaiting), order, planet, areaIndex, attacker, defender,
-                        skirmishes, Optional.ofNullable(pending), battleWideDetector, triggeredSplash);
+                        skirmishes, Optional.ofNullable(pending), battleWideDetector, triggeredSplash,
+                        battleWideBonus, Optional.ofNullable(mustPlayCardsFirstFaceUp));
             }
         }
     }

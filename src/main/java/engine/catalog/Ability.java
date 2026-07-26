@@ -276,6 +276,41 @@ public sealed interface Ability extends Serializable {
     }
 
     /**
+     * (M11.1, Flawless Defense/Attack Plan): a start-of-battle Event card ability, discarded to
+     * grant {@code attackBonus}/{@code healthBonus} flat, unconditional, to every one of the
+     * player's own skirmishes for the rest of the battle — the same {@code BTL-BG-160} term (2)/(3)
+     * additive-bonus shape {@link Gain} already gives a per-skirmish card, but sourced from a
+     * battle-scoped grant ({@code Frame.BattleFrame.battleWideBonus}) rather than a card placed in
+     * any one skirmish, mirroring {@link GrantsBattleWideDetectorForCost}'s own whole-battle-grant
+     * shape exactly. Flawless Defense Plan: {@code (0, 2)}; Flawless Attack Plan: {@code (2, 0)}.
+     */
+    record GrantsBattleWideBonus(int attackBonus, int healthBonus) implements Ability {
+    }
+
+    /**
+     * (M11.1, Advanced Reconnaissance): a start-of-battle Event card ability — once discarded, the
+     * card user's opponent must place every one of his own Combat cards in Step 6
+     * ({@code BattleStep.PLACE_COMBAT_CARDS}) first, and face-up (publicly visible immediately
+     * rather than hidden until {@code BTL-BG-150}'s reveal), for the rest of the battle. Tracked via
+     * {@code Frame.BattleFrame.mustPlayCardsFirstFaceUp} once used, the same "a stored per-battle
+     * flag, not re-scanned abilities" treatment {@code battleWideDetector} already gives a
+     * whole-battle grant.
+     */
+    record ForcesOpponentCardsFirstFaceUp() implements Ability {
+    }
+
+    /**
+     * (M11.1, Retreat): a start-of-battle Event card ability — discarded to cancel the battle
+     * outright before Step 3's Combat-card draw ever happens. The player's own units in the
+     * contested area then move to one friendly-or-empty area of his choice on the same planet
+     * ({@code Command.UseRetreatEventCard}), any beyond the destination's own unit limit destroyed
+     * instead — the same capacity-vs-destroy shape {@code Command.Retreat}'s own Step 9 forced
+     * retreat already uses, reused verbatim rather than re-derived.
+     */
+    record CancelsBattleBeforeCombatCardsDrawn() implements Ability {
+    }
+
+    /**
      * {@code KEY-BG-130} (M9.5, Recall): fires at {@code engine.effect.HookPoint#AFTER_MOBILIZE_MOVE}
      * — after a Mobilize order's Move Units step closes, the player may move one of his own units
      * from any planet to any area of the active planet containing one of his own units matching

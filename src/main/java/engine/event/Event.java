@@ -1,5 +1,6 @@
 package engine.event;
 
+import engine.catalog.Ability;
 import engine.catalog.BuildingDefId;
 import engine.catalog.Faction;
 import engine.catalog.ModuleDefId;
@@ -1175,6 +1176,41 @@ public sealed interface Event {
     }
 
     /**
+     * (M11.1, Step 2): {@code player}'s own {@code card} — currently {@code
+     * EventCardLocation.InPlayArea} — moves to {@code EventCardLocation.Discarded} as the printed
+     * cost of using its start-of-battle ability ({@code Command.UseEventCardStartOfBattleAbility}/
+     * {@code UseRetreatEventCard}) — kept separate from the effect it pays for ({@link
+     * BattleWideBonusGranted}/{@link CardPlayConstraintImposed}, or Retreat's own battle-cancellation
+     * events), the same "cost event, then effect event" split {@link
+     * PlayAreaTechnologyReturnedToDeck} already gives Scanner Sweep.
+     */
+    record EventCardDiscardedFromPlayArea(PlayerId player, EventCardId card) implements Event {
+    }
+
+    /**
+     * (M11.1, Step 2, Flawless Defense/Attack Plan): {@code side}'s controller gains {@code
+     * card}'s own printed flat attack/health bonus in every skirmish for the rest of the battle —
+     * {@code Applier} folds this onto {@code Frame.BattleFrame.battleWideBonus}, the same
+     * whole-battle-grant shape {@link BattleWideDetectorGranted} already gives Observers, but keyed
+     * by the actual bonus granted rather than a bare marker (two different Event cards grant two
+     * different bonuses, unlike Detector's single always-the-same grant).
+     */
+    record BattleWideBonusGranted(OrderId order, BattleSide side, EventCardId card, Ability.GrantsBattleWideBonus bonus)
+            implements Event {
+    }
+
+    /**
+     * (M11.1, Step 2, Advanced Reconnaissance): {@code constrainedSide}'s controller — the card
+     * user's own opponent — must place every one of his own Combat cards in Step 6 first, and
+     * face-up, for the rest of the battle. {@code Applier} installs {@code constrainedSide} onto
+     * {@code Frame.BattleFrame.mustPlayCardsFirstFaceUp}, read back when Step 6 opens ({@code
+     * BattleDecider}'s own Step 5→6 transition) and by every Step 6 card-placement event's own
+     * {@code faceUp} field.
+     */
+    record CardPlayConstraintImposed(OrderId order, BattleSide constrainedSide, EventCardId card) implements Event {
+    }
+
+    /**
      * {@code RuleId.CBT_BG_080}/{@code RuleId.CBT_BG_090} (M8.3, Step 5): {@code order}'s open
      * {@code Frame.BattleFrame} gains a new supporting-unit assignment — {@code supportingUnit}
      * joins the skirmish at {@code skirmishIndex}'s {@code Skirmish.supportingUnits}.
@@ -1203,9 +1239,13 @@ public sealed interface Event {
      * EventRedactor} needs {@code player} to judge visibility, and neither can be derived from the
      * other without re-deriving a fact {@code decide} already computed (docs/architecture.md §3.1).
      * Not public: opaque to every viewer but {@code player} himself until {@code BTL-BG-150}
-     * reveals it (M8.5) — Step 6's first genuinely hidden battle fact.
+     * reveals it (M8.5) — Step 6's first genuinely hidden battle fact. {@code faceUp} (M11.1,
+     * Advanced Reconnaissance) is {@code decide}'s own computed fact — {@code true} whenever {@code
+     * side} is the open {@code Frame.BattleFrame.mustPlayCardsFirstFaceUp} — overriding the ordinary
+     * hidden treatment below for every viewer, not just {@code player}.
      */
-    record StandardCardPlaced(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId card)
+    record StandardCardPlaced(
+            OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId card, boolean faceUp)
             implements Event {
     }
 
@@ -1213,9 +1253,11 @@ public sealed interface Event {
      * {@code RuleId.CBT_BG_130} (M8.4, Step 6): {@code player} places {@code card}, a {@code
      * CardDef.CombatCard.Reinforcement}, alongside {@code side}'s own standard card in the skirmish
      * at {@code skirmishIndex} — always from hand ({@code BTL-BG-080} never lets a reinforcement
-     * come from the deck). Same hidden treatment as {@link StandardCardPlaced}.
+     * come from the deck). Same hidden treatment as {@link StandardCardPlaced}, including {@code
+     * faceUp}.
      */
-    record ReinforcementCardPlaced(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId card)
+    record ReinforcementCardPlaced(
+            OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId card, boolean faceUp)
             implements Event {
     }
 
@@ -1246,11 +1288,12 @@ public sealed interface Event {
      * if none was needed. {@code standardCard} gets {@link StandardCardPlaced}'s own hidden
      * treatment; {@code discardPile} stays verbatim for every viewer, being face-up and physically
      * public ({@code BTL-BG-230}) — any cascaded reinforcement lands there openly, exactly as
-     * {@code CombatCardsDrawn.discardPile} already does.
+     * {@code CombatCardsDrawn.discardPile} already does. {@code faceUp} is {@link
+     * StandardCardPlaced}'s own computed fact, carried here identically.
      */
     record CombatCardPlacedFromDeck(
             OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId standardCard,
-            PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, Rng rng)
+            PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, Rng rng, boolean faceUp)
             implements Event {
         @Override
         public Optional<Rng> rngAfter() {

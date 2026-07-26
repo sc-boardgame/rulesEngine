@@ -1,5 +1,6 @@
 package engine.view;
 
+import engine.catalog.Ability;
 import engine.catalog.BuildingDefId;
 import engine.catalog.Faction;
 import engine.catalog.ModuleDefId;
@@ -491,6 +492,30 @@ public sealed interface RedactedEvent {
      * face-up per {@code engine.view.PlayerView}'s own Javadoc, so nothing here is hidden.
      */
     record PlayAreaTechnologyReturnedToDeck(PlayerId player, CardId card) implements RedactedEvent {
+    }
+
+    /**
+     * (M11.1, Step 2): an Event card leaving a player's play area for the discard pile is always
+     * public — {@code EventCardLocation.InPlayArea} cards already sit face-up on the table (same
+     * reasoning {@code EventCardLocation}'s own Javadoc gives {@code EventCardsDiscardedUnexecuted}).
+     */
+    record EventCardDiscardedFromPlayArea(PlayerId player, EventCardId card) implements RedactedEvent {
+    }
+
+    /**
+     * (M11.1, Step 2, Flawless Defense/Attack Plan): a whole-battle attack/health bonus grant is
+     * always public, the same treatment {@link BattleWideDetectorGranted} already gets.
+     */
+    record BattleWideBonusGranted(BattleSide side, EventCardId card, Ability.GrantsBattleWideBonus bonus)
+            implements RedactedEvent {
+    }
+
+    /**
+     * (M11.1, Step 2, Advanced Reconnaissance): which side must place its own Combat cards first
+     * and face-up for the rest of the battle is always public, the same treatment {@link
+     * BattleSideAwaited} already gets.
+     */
+    record CardPlayConstraintImposed(BattleSide constrainedSide, EventCardId card) implements RedactedEvent {
     }
 
     /**

@@ -19,7 +19,10 @@
 > tech-required units, M10.2's Research order, M10.3's module space cap & Air Support
 > abilities, and M10.4's special (gold) orders — R&D-module-gated placement, the special Build
 > limit bump / one-resource discount, the special Mobilize extra draw / +1 attack, and special
-> Research's either/or capability choice). The Brood War expansion (M12), including its own
+> Research's either/or capability choice) plus M11.1's battle-modifier Event cards (Advanced
+> Reconnaissance, Flawless Defense/Attack Plan, Retreat — `EventCardDef.abilities`, `Command.
+> UseEventCardStartOfBattleAbility`/`UseRetreatEventCard`). The rest of M11 (Event-card effects)
+> is in progress. The Brood War expansion (M12), including its own
 > Special Order Pool replacement for the R&D-module gate, is not yet implemented — commands/fields
 > for it are noted where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
@@ -255,6 +258,8 @@ voluntary destroy commands ([§3.9](#39-voluntary-destruction-unit-bg-070)) are 
 |---|---|---|---|---|
 | `UseStartOfBattleAbility` | `(PlayerId player, OrderId order, CardId ability, Map<ResourceCardId,Integer> payment)` | 2 Start-of-battle abilities | The awaited side uses an owned play-area technology's start-of-battle ability (e.g. Observers' whole-battle Detector grant), paying `payment` if it has a resource cost. Hands `awaiting` to the other side, or opens Step 3 if the defender just acted. | `WrongBattleStep`, `PlayAreaTechnologyNotOwned`, `NotAStartOfBattleAbility`, payment rejections |
 | `UseConsume` | `(PlayerId player, OrderId order, CardId ability, Optional<UnitId> unitToDestroy)` | 2 | Zerg-only Consume (requires a Defiler present): destroys `unitToDestroy` — one of `player`'s own units there — or, if empty, a worker from his pool, to draw three Combat cards. | `WrongBattleStep`, `PlayAreaTechnologyNotOwned`, `NotAStartOfBattleAbility`, `ConsumeRequiresUnitPresent`, `NoWorkersAvailable` |
+| `UseEventCardStartOfBattleAbility` | `(PlayerId player, OrderId order, EventCardId card)` | 2 | (M11.1) The awaited side discards an own play-area Event card (Advanced Reconnaissance/Flawless Defense Plan/Flawless Attack Plan) to use its printed start-of-battle ability — a whole-battle attack/health bonus, or forcing the opponent to place Combat cards first and face-up in Step 6. Same turn-handoff as `UseStartOfBattleAbility`; counts toward the same one-ability-per-player cap. | `WrongBattleStep`, `EventCardNotInPlayArea`, `NotAStartOfBattleEventCardAbility` |
+| `UseRetreatEventCard` | `(PlayerId player, OrderId order, EventCardId card, int destAreaIndex)` | 2 | (M11.1) The awaited side discards an own play-area Retreat card to cancel the battle before Step 3's Combat-card draw; all of his own units in the contested area move to `destAreaIndex` of the same planet (friendly-or-empty; excess destroyed). Closes the battle directly rather than handing off Step 2's turn. | `WrongBattleStep`, `EventCardNotInPlayArea`, `NotAStartOfBattleEventCardAbility`, `RetreatDestinationSameArea`, `AreaOccupiedByEnemy` |
 | `PassStartOfBattleAbilities` | `(PlayerId player, OrderId order)` | 2 | The awaited side declines every start-of-battle ability this battle (Step 2 is entirely optional). Hands `awaiting` to the other side, or opens Step 3 if the defender just passed. | `WrongBattleStep` |
 | `PairSkirmish` | `(PlayerId player, OrderId order, UnitId attackerUnit, UnitId defenderUnit)` | 4 Establish skirmishes | Attacker pairs one of his units against a defender unit. | `NoBattleInProgress`, `WrongBattleStep`, `UnitNotInContestedArea`, `UnitAlreadyFrontLine`, `UnitHasAssist` |
 | `UnpairSkirmish` | `(PlayerId player, OrderId order, int skirmishIndex)` | 4 | Undo a pairing (later indices shift down). | `SkirmishIndexOutOfRange` |
@@ -467,6 +472,8 @@ for brevity). Group by theme:
 | `RecallNotOwned` | `()` | The acting player owns no play-area technology carrying Recall. |
 | `NoFriendlyArbiterInArea` | `(PlanetId planet, int areaIndex)` | Recall's named destination area holds none of the acting player's own Arbiters. |
 | `NoSplashCasualtyPending` | `()` | `Frame.BattleFrame.triggeredSplash` is currently empty — nothing left to resolve. |
+| `EventCardNotInPlayArea` | `(EventCardId card)` | (M11.1) `card` isn't currently `EventCardLocation.InPlayArea` for the acting player. |
+| `NotAStartOfBattleEventCardAbility` | `(EventCardId card)` | (M11.1) `card`'s own printed `EventCardDef.abilities` doesn't match the command variant submitted (e.g. `UseRetreatEventCard` naming Flawless Defense Plan). |
 
 ---
 
@@ -595,16 +602,19 @@ Units) — is documented in [§5.5](#55-mobilize--voluntary-destruction) instead
 | `BattleWideDetectorGranted` | `(OrderId order, BattleSide side, Map<ResourceCardId,CardPayment> payment)` | Step 2 (M9.5): `side`'s controller grants whole-battle Detector to all his own units (Observers/Scanner Sweep), paying `payment` (empty if the ability is free). |
 | `PlayAreaTechnologyReturnedToDeck` | `(PlayerId player, CardId card)` | Step 2 (M9.5): `player`'s owned play-area technology `card` returns to his Technology deck — Scanner Sweep's own printed cost, distinct from `KEY-BG-120`'s Combat-card return via `SkirmishResolved`. |
 | `WorkerDestroyed` | `(PlayerId player)` | Step 2 (M9.5): `player` destroys a worker from his Worker Pool — Consume's worker-cost option. |
+| `EventCardDiscardedFromPlayArea` | `(PlayerId player, EventCardId card)` | Step 2 (M11.1): `player`'s own play-area Event card `card` moves to the discard pile — the printed cost of using a battle-modifier Event card's start-of-battle ability. |
+| `BattleWideBonusGranted` | `(OrderId order, BattleSide side, EventCardId card, Ability.GrantsBattleWideBonus bonus)` | Step 2 (M11.1, Flawless Defense/Attack Plan): `side`'s controller gains `bonus`'s flat attack/health in every skirmish for the rest of the battle. |
+| `CardPlayConstraintImposed` | `(OrderId order, BattleSide constrainedSide, EventCardId card)` | Step 2 (M11.1, Advanced Reconnaissance): `constrainedSide`'s controller — the card user's own opponent — must place Combat cards first and face-up in Step 6 for the rest of the battle. |
 | `CombatCardsDrawn` **[rng]** | `(PlayerId player, PSet<CardId> hand, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, Rng rng)` | Step 3: drew combat cards (hand private to owner). |
 | `SkirmishPaired` | `(OrderId order, UnitId attackerUnit, UnitId defenderUnit)` | Step 4: new pairing appended. |
 | `SkirmishUnpaired` | `(OrderId order, int skirmishIndex)` | Step 4: pairing removed. |
 | `BattleSideAwaited` | `(OrderId order, BattleSide side)` | Steps 2/5: which side is awaited (start-of-battle abilities, or support assignment). |
 | `SupportAssigned` | `(OrderId order, UnitId supportingUnit, int skirmishIndex)` | Step 5: support assigned. |
 | `SupportUnassigned` | `(OrderId order, UnitId supportingUnit, int skirmishIndex)` | Step 5: support removed. |
-| `StandardCardPlaced` | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId card)` | Step 6 (or a Cancel replacement, M9.3): standard card placed (hidden until reveal). |
-| `ReinforcementCardPlaced` | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId card)` | Step 6: reinforcement placed (hidden). |
+| `StandardCardPlaced` | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId card, boolean faceUp)` | Step 6 (or a Cancel replacement, M9.3): standard card placed (hidden until reveal, unless `faceUp` — M11.1, Advanced Reconnaissance forces `side` to place face-up). |
+| `ReinforcementCardPlaced` | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId card, boolean faceUp)` | Step 6: reinforcement placed (hidden unless `faceUp`, same as `StandardCardPlaced`). |
 | `CombatCardUnplaced` | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CombatCardSlot slot, CardId card)` | Step 6: card pulled back to hand. |
-| `CombatCardPlacedFromDeck` **[rng]** | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId standardCard, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, Rng rng)` | Step 6 (or a Cancel replacement): standard played off the deck. |
+| `CombatCardPlacedFromDeck` **[rng]** | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId standardCard, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, Rng rng, boolean faceUp)` | Step 6 (or a Cancel replacement): standard played off the deck (hidden unless `faceUp`, same as `StandardCardPlaced`). |
 | `SkirmishCardsRevealed` | `(OrderId order, int skirmishIndex, SideResult attacker, SideResult defender)` | Step 7: cards flipped, final values frozen (public). |
 | ↳ `SideResult` | `(CardId standard, Optional<CardId> reinforcement, boolean reinforcementEligible, boolean majorUsed, int finalAttack, int finalHealth)` | One side's revealed cards + final values (now reflecting M9's `ValuePipeline`, not just terms (1)/(4)). |
 | `CombatCardCanceled` | `(OrderId order, int skirmishIndex, BattleSide side, CombatCardSlot slot, CardId card)` | Step 7 (M9.3, `KEY-BG-050`/`060`): `side`'s own `card` in `slot` is canceled by the opposing side's Cancel ability; discarded, effect ignored. Not redacted (fires after the reveal). |
@@ -648,8 +658,8 @@ events:
 | `CombatCardsDrawn` | `(PlayerId player, PSet<CardId> hand, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile)` — `hand`/`drawPile` **only for `player`**; `discardPile` public; `rng` dropped. |
 | `TechnologyPurchased` | `(PlayerId owner, String techName, PSet<CardId> cardsGained, TechnologyDestination destination, int technologyDeckSize, int combatCardDrawPileSize, PSet<CardId> discardPile, PSet<CardId> playAreaTechnologies, Map<ResourceCardId,CardPayment> payments)` — the one M10.2 exception to "hand-shaped fields are owner-only": `RCH-BG-060`'s own "must be announced to the other players" makes `techName`/`cardsGained`/`destination`/`payments` fully **public**, for every viewer; only the remaining `technologyDeck`/`combatCardDrawPile` still redact to opaque sizes (`rng` dropped), the same `CombatCardsDrawn` treatment. |
 | `TechnologyCardMovedToHand` | `(PlayerId owner, PSet<CardId> hand, int combatCardDrawPileSize)` — unlike `TechnologyPurchased`, follows the ordinary `CombatCardsDrawn` hand treatment: `hand` **only for `owner`**, empty otherwise; `combatCardDrawPileSize` an opaque count for everyone (a card in hand redacts the same way regardless of how it arrived there). |
-| `StandardCardPlaced` / `ReinforcementCardPlaced` / `CombatCardUnplaced` | `card` is `Optional<CardId>` — **present only for its owner** until `BTL-BG-150` reveal; empty for other viewers. |
-| `CombatCardPlacedFromDeck` | `(PlayerId player, BattleSide side, int skirmishIndex, Optional<CardId> standardCard, PSet<CardId> discardPile)` — `standardCard` owner-only; `discardPile` public. |
+| `StandardCardPlaced` / `ReinforcementCardPlaced` / `CombatCardUnplaced` | `card` is `Optional<CardId>` — **present only for its owner** until `BTL-BG-150` reveal, **or for every viewer once the raw event's own `faceUp` is `true`** (M11.1, Advanced Reconnaissance); empty for other viewers otherwise. |
+| `CombatCardPlacedFromDeck` | `(PlayerId player, BattleSide side, int skirmishIndex, Optional<CardId> standardCard, PSet<CardId> discardPile)` — `standardCard` owner-only, same `faceUp` exception as above; `discardPile` public. |
 | `SkirmishCardsRevealed` | public to everyone (this *is* the reveal) — `SideResult(CardId standard, Optional<CardId> reinforcement, boolean reinforcementEligible, boolean majorUsed, int finalAttack, int finalHealth)`. |
 
 `RedactedOrder` (used in `PlayerView.orderStacks`): `record RedactedOrder(PlayerId owner)` — all a
@@ -777,7 +787,7 @@ eliminated seats, so it is stored, not recomputed.
 | `BuildFrame` | `(BuildStep step, OrderId order, PlanetId planet, int unitsBuilt, boolean baseBuilt, boolean buildingPurchased, boolean modulePurchased, boolean specialDiscountUsed)` | Build order sub-step cursor + per-order tallies. `specialDiscountUsed` (M10.4, `SPO-BG-060`): whether this special order's one-resource discount has already been claimed — always `false` for an ordinary order. |
 | `MobilizeFrame` | `(OrderId order, PlanetId planet, boolean recallUsed)` | Mobilize order's Move Units step. `recallUsed` (M9.5, `KEY-BG-130`): whether `Command.UseRecall` has already fired this order — usable at most once. |
 | `ResearchFrame` | `(OrderId order, PlanetId planet, ResearchStep step, PSet<CardId> purchasedCombatDeckCards)` | Research order's cursor (M10.2; M10.4 for special orders). `step` names which remaining sub-step is open (`COMBAT_CARDS`, `TECHNOLOGY`, or — special orders only — `SPECIAL_CAPABILITY`); Step 1's mandatory Event draw has already happened by the time this frame exists. `purchasedCombatDeckCards` (M10.4, `SPO-BG-110`): the `CardId`s a Combat-deck-bound technology purchase this order gained — populated only for a special order, read by `ChooseSpecialResearchCapability`'s own `TECH_CARD_TO_HAND` option. |
-| `BattleFrame` | `(BattleStep step, Optional<BattleSide> awaiting, OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender, PVector<Skirmish> skirmishes, Optional<PendingBattleDecision> pending, PSet<BattleSide> battleWideDetector, PVector<TriggeredSplash> triggeredSplash)` | 9-step battle cursor. `awaiting` = whose input; `skirmishes` = the engagements; `pending` = the one player decision this battle is genuinely paused on, if any (M9's consolidated cursor — see below); `battleWideDetector` (M9.5) = sides that triggered Observers'/Scanner Sweep's whole-battle Detector grant; `triggeredSplash` (M9.7) = accumulated splash-damage casualty obligations, from trigger (Steps 4–7) through Step 8 resolution. |
+| `BattleFrame` | `(BattleStep step, Optional<BattleSide> awaiting, OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender, PVector<Skirmish> skirmishes, Optional<PendingBattleDecision> pending, PSet<BattleSide> battleWideDetector, PVector<TriggeredSplash> triggeredSplash, PMap<BattleSide,Ability.GrantsBattleWideBonus> battleWideBonus, Optional<BattleSide> mustPlayCardsFirstFaceUp)` | 9-step battle cursor. `awaiting` = whose input; `skirmishes` = the engagements; `pending` = the one player decision this battle is genuinely paused on, if any (M9's consolidated cursor — see below); `battleWideDetector` (M9.5) = sides that triggered Observers'/Scanner Sweep's whole-battle Detector grant; `triggeredSplash` (M9.7) = accumulated splash-damage casualty obligations, from trigger (Steps 4–7) through Step 8 resolution; `battleWideBonus` (M11.1, Flawless Defense/Attack Plan) = per-side whole-battle attack/health grants; `mustPlayCardsFirstFaceUp` (M11.1, Advanced Reconnaissance) = which side, if any, must place Combat cards first and face-up in Step 6. |
 | `GameOverFrame` | `(VictoryKind kind, PSet<PlayerId> winners)` | Terminal; every command refused with `Rejection.GameOver`. |
 
 `BattleFrame.pending` (`Optional<engine.state.PendingBattleDecision>`) consolidates what M8.5
@@ -1003,7 +1013,10 @@ the only variant a `ModuleDef` rather than a `CardDef`/`TechnologyOutcome` carri
 `StripsOpposingCapability`/`StripsGroundCapabilityExcept`, `NullifiesOpposingSupport`,
 `SetsBothAttackToZero`, `ReturnsToTechnologyDeck`, `GrantsBattleWideDetectorForCost`/
 `GrantsBattleWideDetectorForCardReturn`, `DestroyForCombatCards`, `GrantsAssist`, `Splash`,
-`NukeExtraCasualties`, `RecallsOneUnit`. `sealed interface GainCondition` (AND-combined, used by
+`NukeExtraCasualties`, `RecallsOneUnit`, `GrantsBattleWideBonus`/`ForcesOpponentCardsFirstFaceUp`/
+`CancelsBattleBeforeCombatCardsDrawn` (M11.1 — the 4 battle-modifier Event cards' own printed
+start-of-battle abilities, carried on `EventCardDef.abilities` rather than a `CardDef`/
+`TechnologyOutcome`). `sealed interface GainCondition` (AND-combined, used by
 both `Gain` and `Splash`): `OwnFrontLineIs`, `OpposingFrontLineType`, `OwnSupportingUnitPresent`,
 `OwnBaseInBattleArea`, `OwnSupportingUnitIs`, `IsAttacker`. `enum SplashRestriction`:
 `GROUND`/`FLYING`/`GROUND_OR_FLYING`. These are catalog-internal combat logic, not client-facing
@@ -1021,7 +1034,8 @@ public record PlanetDef(PlanetDefId id, String printedName, int areaCount,
         List<Integer> unitLimitPerArea)       // per-area unit limit
 
 public record EventCardDef(String printedName, EventCardKind kind, Stage stage,
-        boolean keepInPlayArea, String cardText)
+        boolean keepInPlayArea, String cardText,
+        PVector<Ability> abilities)  // M11.1: the 4 battle-modifier designs only; empty elsewhere
 
 public record ModuleDef(ModuleDefId id, Cost cost, int componentCount, PVector<Ability> abilities)
 public record BuildingDef(BuildingDefId id, Race race, String printedName, int level, Cost cost,
@@ -1054,10 +1068,12 @@ TASSADAR (P) 8 · ALDARIS (P) 7 — every faction 1 transport; hand limit 6 (8 f
 ### 9.4 JSON export — `CatalogExporter`
 
 `public static String toJson(Catalog)` renders the catalog as pretty JSON; `CATALOG_SCHEMA_VERSION`
-is currently **24** (bumped whenever the shape changes — M9's new `Ability`/`GainCondition`/
+is currently **25** (bumped whenever the shape changes — M9's new `Ability`/`GainCondition`/
 `SplashRestriction` variants and the `abilities` fields they back account for the jump from 16;
 M10.1's `TechRequiredUnitUnlock`, M10.3's `ModuleDef.abilities` and `Catalog.moduleSpaceLimit`
-account for the rest; enforced by a golden-file test). The exporter
+account for the rest; M11.1's new `EventCardDef.abilities` field — the 4 battle-modifier Event
+cards' own typed `Ability` data, empty for every other design — accounts for the jump from 24;
+enforced by a golden-file test). The exporter
 is fully reflection-driven (walks `getRecordComponents()`), so the catalog can grow without a
 hand-written serializer. Serialization rules:
 

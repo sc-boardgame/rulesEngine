@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import engine.catalog.Ability;
 import engine.catalog.CardDef;
 import engine.catalog.CatalogFixtures;
 import engine.catalog.Faction;
@@ -78,6 +79,16 @@ import org.pcollections.TreePVector;
 class EngineTest {
 
     private final Engine engine = new EngineImpl(CatalogFixtures.m1Stub());
+
+    /** (M11.1): the first real Event card whose printed name matches, mirroring the file's own tech-card lookups. */
+    private static EventCardId eventCardNamed(String printedName) {
+        for (var entry : CatalogFixtures.m1Stub().eventCards().entrySet()) {
+            if (entry.getValue().printedName().equals(printedName)) {
+                return entry.getKey();
+            }
+        }
+        throw new IllegalStateException("no such Event card in the catalog: " + printedName);
+    }
 
     @Test
     void placeOrderFlowsThroughReduceAdvancesTheStackAndEmitsAnEvent() {
@@ -572,6 +583,176 @@ class EngineTest {
         List<Command> kerriganOffered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
         assertTrue(kerriganOffered.stream().noneMatch(command -> command instanceof Command.UseStartOfBattleAbility),
                 "Kerrigan isn't awaited yet: " + kerriganOffered);
+    }
+
+    /**
+     * (M11.1, Step 2): with the attacker (Raynor) awaited and owning Flawless Defense Plan and
+     * Retreat in his own play area, {@code legalCommands} offers {@code Command.
+     * UseEventCardStartOfBattleAbility} for the former and {@code Command.UseRetreatEventCard} for
+     * the latter (area 1, the only other area on the fixture's own two-area planet); the defender,
+     * not yet awaited, is offered neither.
+     */
+    @Test
+    void legalCommandsOffersUseEventCardStartOfBattleAbilityAndUseRetreatEventCardDuringStepTwo() {
+        OrderId order = new OrderId(GameStateFixtures.RAYNOR, OrderType.MOBILIZE, false, 0);
+        UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId zergling = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
+        EventCardId flawlessDefensePlan = eventCardNamed("Flawless Defense Plan");
+        EventCardId retreatCard = eventCardNamed("Retreat");
+        Player raynorPlayer = new Player(
+                GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+        Player kerriganPlayer = new Player(
+                GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.singleton(new CardId(9701)), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), HashTreePSet.empty(), false);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.RAYNOR)
+                .turnOrder(GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN)
+                .player(raynorPlayer)
+                .player(kerriganPlayer)
+                .planet(GameStateFixtures.PRIDEWATER, 2)
+                .unit(marine, GameStateFixtures.RAYNOR, GameStateFixtures.PRIDEWATER, 0)
+                .unit(zergling, GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .eventCard(flawlessDefensePlan, new EventCardLocation.InPlayArea(GameStateFixtures.RAYNOR))
+                .eventCard(retreatCard, new EventCardLocation.InPlayArea(GameStateFixtures.RAYNOR))
+                .stack(
+                        new Frame.BattleFrame(
+                                BattleStep.START_OF_BATTLE_ABILITIES, order, GameStateFixtures.PRIDEWATER, 0,
+                                GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN)
+                                .withAwaiting(Optional.of(BattleSide.ATTACKER)),
+                        new Frame.ExecutionFrame(GameStateFixtures.RAYNOR, Optional.of(order)))
+                .order(order, GameStateFixtures.PRIDEWATER)
+                .build();
+
+        List<Command> raynorOffered = engine.legalCommands(state, GameStateFixtures.RAYNOR);
+        assertTrue(raynorOffered.contains(new Command.UseEventCardStartOfBattleAbility(
+                GameStateFixtures.RAYNOR, order, flawlessDefensePlan)));
+        assertTrue(raynorOffered.contains(
+                new Command.UseRetreatEventCard(GameStateFixtures.RAYNOR, order, retreatCard, 1)));
+
+        List<Command> kerriganOffered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+        assertTrue(kerriganOffered.stream().noneMatch(command ->
+                        command instanceof Command.UseEventCardStartOfBattleAbility
+                                || command instanceof Command.UseRetreatEventCard),
+                "Kerrigan isn't awaited yet: " + kerriganOffered);
+    }
+
+    /**
+     * M11.1's own exit criterion, through the real {@link Engine} facade: the attacker (Kerrigan)
+     * plays Advanced Reconnaissance during Step 2, forcing the defender to place his own Combat
+     * cards first and face-up in Step 6 ({@code Frame.BattleFrame.mustPlayCardsFirstFaceUp}); the
+     * defender (Raynor) then plays Flawless Defense Plan, gaining a whole-battle +2 health bonus
+     * ({@code Frame.BattleFrame.battleWideBonus}) — closing Step 2 and auto-advancing straight
+     * through Step 3's draw into Step 4, since both sides' own draw piles hold exactly enough cards.
+     */
+    @Test
+    void advancedReconnaissanceAndFlawlessDefensePlanResolveThroughTheEngineFacade() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0);
+        UnitId zergling = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+        EventCardId advancedReconnaissance = eventCardNamed("Advanced Reconnaissance");
+        EventCardId flawlessDefensePlan = eventCardNamed("Flawless Defense Plan");
+
+        Player kerriganPlayer = new Player(
+                GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.from(List.of(new CardId(9710), new CardId(9711), new CardId(9712))),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false);
+        Player raynorPlayer = new Player(
+                GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.singleton(new CardId(9713)),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .player(kerriganPlayer)
+                .player(raynorPlayer)
+                .planet(GameStateFixtures.PRIDEWATER, 2)
+                .unit(zergling, GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .unit(marine, GameStateFixtures.RAYNOR, GameStateFixtures.PRIDEWATER, 0)
+                .eventCard(advancedReconnaissance, new EventCardLocation.InPlayArea(GameStateFixtures.KERRIGAN))
+                .eventCard(flawlessDefensePlan, new EventCardLocation.InPlayArea(GameStateFixtures.RAYNOR))
+                .stack(
+                        new Frame.BattleFrame(
+                                BattleStep.START_OF_BATTLE_ABILITIES, order, GameStateFixtures.PRIDEWATER, 0,
+                                GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                                .withAwaiting(Optional.of(BattleSide.ATTACKER)),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.PRIDEWATER)
+                .build();
+
+        GameState afterAttacker = reduced(engine.reduce(state, new Command.UseEventCardStartOfBattleAbility(
+                GameStateFixtures.KERRIGAN, order, advancedReconnaissance)));
+        Frame.BattleFrame frameAfterAttacker = (Frame.BattleFrame) afterAttacker.flow().stack().get(0);
+        assertEquals(Optional.of(BattleSide.DEFENDER), frameAfterAttacker.mustPlayCardsFirstFaceUp());
+        assertEquals(Optional.of(BattleSide.DEFENDER), frameAfterAttacker.awaiting());
+        assertInstanceOf(
+                EventCardLocation.Discarded.class, afterAttacker.eventCards().get(advancedReconnaissance).location());
+
+        GameState afterDefender = reduced(engine.reduce(afterAttacker, new Command.UseEventCardStartOfBattleAbility(
+                GameStateFixtures.RAYNOR, order, flawlessDefensePlan)));
+        Frame.BattleFrame frameAfterDefender = (Frame.BattleFrame) afterDefender.flow().stack().get(0);
+        assertEquals(
+                new Ability.GrantsBattleWideBonus(0, 2), frameAfterDefender.battleWideBonus().get(BattleSide.DEFENDER));
+        assertEquals(BattleStep.ESTABLISH_SKIRMISHES, frameAfterDefender.step());
+    }
+
+    /**
+     * M11.1's own Retreat exit criterion, through the real {@link Engine} facade: the attacker
+     * discards his own Retreat card before Step 3's draw ever happens, moving his own unit to a
+     * friendly area and popping the {@code Frame.BattleFrame} entirely (the order returns to the
+     * planet).
+     */
+    @Test
+    void retreatEventCardCancelsTheBattleThroughTheEngineFacade() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0);
+        OrderId otherOrder = new OrderId(GameStateFixtures.RAYNOR, OrderType.MOBILIZE, false, 0);
+        UnitId zergling = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+        EventCardId retreatCard = eventCardNamed("Retreat");
+
+        Player kerriganPlayer = new Player(
+                GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.singleton(new CardId(9720)),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false);
+        Player raynorPlayer = new Player(
+                GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .player(kerriganPlayer)
+                .player(raynorPlayer)
+                .planet(GameStateFixtures.PRIDEWATER, 2)
+                .unit(zergling, GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .unit(marine, GameStateFixtures.RAYNOR, GameStateFixtures.PRIDEWATER, 0)
+                .eventCard(retreatCard, new EventCardLocation.InPlayArea(GameStateFixtures.KERRIGAN))
+                .order(otherOrder, GameStateFixtures.PRIDEWATER)
+                .order(order, GameStateFixtures.PRIDEWATER)
+                .stack(
+                        new Frame.BattleFrame(
+                                BattleStep.START_OF_BATTLE_ABILITIES, order, GameStateFixtures.PRIDEWATER, 0,
+                                GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                                .withAwaiting(Optional.of(BattleSide.ATTACKER)),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .build();
+
+        GameState next = reduced(engine.reduce(
+                state, new Command.UseRetreatEventCard(GameStateFixtures.KERRIGAN, order, retreatCard, 1)));
+
+        assertTrue(next.flow().stack().stream().noneMatch(frame -> frame instanceof Frame.BattleFrame),
+                "the battle frame is popped once Retreat concludes it: " + next.flow().stack());
+        assertEquals(GameStateFixtures.PRIDEWATER, next.units().get(zergling).planet());
+        assertEquals(1, next.units().get(zergling).areaIndex());
+        assertInstanceOf(EventCardLocation.Discarded.class, next.eventCards().get(retreatCard).location());
     }
 
     /**

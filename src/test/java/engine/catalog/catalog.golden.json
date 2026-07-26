@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 24,
+  "schemaVersion": 25,
   "cards": [
     {
       "kind": "Standard",
@@ -8218,7 +8218,12 @@
       "kind": "NORMAL",
       "stage": "I",
       "keepInPlayArea": true,
-      "cardText": "Place in your play area. Discard at the start of a battle: Your opponent must play his Combat cards first in the battle, and he must place them all faceup."
+      "cardText": "Place in your play area. Discard at the start of a battle: Your opponent must play his Combat cards first in the battle, and he must place them all faceup.",
+      "abilities": [
+        {
+          "kind": "ForcesOpponentCardsFirstFaceUp"
+        }
+      ]
     },
     {
       "id": 10,
@@ -8226,7 +8231,8 @@
       "kind": "NORMAL",
       "stage": "I",
       "keepInPlayArea": false,
-      "cardText": "Move up to 2 of your transports to any other navigation routes OR Gain 1 free transport on any navigation route."
+      "cardText": "Move up to 2 of your transports to any other navigation routes OR Gain 1 free transport on any navigation route.",
+      "abilities": []
     },
     {
       "id": 11,
@@ -8234,7 +8240,14 @@
       "kind": "NORMAL",
       "stage": "I",
       "keepInPlayArea": true,
-      "cardText": "Place in your play area. Discard at the start of a battle: In this battle, you gain +2 health in each skirmish."
+      "cardText": "Place in your play area. Discard at the start of a battle: In this battle, you gain +2 health in each skirmish.",
+      "abilities": [
+        {
+          "kind": "GrantsBattleWideBonus",
+          "attackBonus": 0,
+          "healthBonus": 2
+        }
+      ]
     },
     {
       "id": 12,
@@ -8242,7 +8255,14 @@
       "kind": "NORMAL",
       "stage": "I",
       "keepInPlayArea": true,
-      "cardText": "Place in your play area. Discard at the start of a battle: In this battle, you gain +2 health in each skirmish."
+      "cardText": "Place in your play area. Discard at the start of a battle: In this battle, you gain +2 health in each skirmish.",
+      "abilities": [
+        {
+          "kind": "GrantsBattleWideBonus",
+          "attackBonus": 0,
+          "healthBonus": 2
+        }
+      ]
     },
     {
       "id": 13,
@@ -8250,7 +8270,8 @@
       "kind": "NORMAL",
       "stage": "I",
       "keepInPlayArea": false,
-      "cardText": "Choose either end of any z-axis navigation route. Switch its location with either end of any other z-axis navigation route. Transports on these routes move as well. Both ends of a z-axis navigation route may never connect to the same planet."
+      "cardText": "Choose either end of any z-axis navigation route. Switch its location with either end of any other z-axis navigation route. Transports on these routes move as well. Both ends of a z-axis navigation route may never connect to the same planet.",
+      "abilities": []
     },
     {
       "id": 14,
@@ -8258,7 +8279,8 @@
       "kind": "NORMAL",
       "stage": "I",
       "keepInPlayArea": false,
-      "cardText": "Choose either end of any z-axis navigation route. Switch its location with either end of any other z-axis navigation route. Transports on these routes move as well. Both ends of a z-axis navigation route may never connect to the same planet."
+      "cardText": "Choose either end of any z-axis navigation route. Switch its location with either end of any other z-axis navigation route. Transports on these routes move as well. Both ends of a z-axis navigation route may never connect to the same planet.",
+      "abilities": []
     },
     {
       "id": 15,
@@ -8266,7 +8288,8 @@
       "kind": "NORMAL",
       "stage": "I",
       "keepInPlayArea": true,
-      "cardText": "Place in your play area. Discard at the start of the Planning Phase: Place one of your orders on any planet (according to normal placement rules). You will still place 4 more orders during this planning phase."
+      "cardText": "Place in your play area. Discard at the start of the Planning Phase: Place one of your orders on any planet (according to normal placement rules). You will still place 4 more orders during this planning phase.",
+      "abilities": []
     },
     {
       "id": 16,
@@ -8274,7 +8297,8 @@
       "kind": "NORMAL",
       "stage": "I",
       "keepInPlayArea": false,
-      "cardText": "Choose one resource-providing area. If the resource is partially depleted, deplete it. If the resource is undepleted, partially deplete it."
+      "cardText": "Choose one resource-providing area. If the resource is partially depleted, deplete it. If the resource is undepleted, partially deplete it.",
+      "abilities": []
     },
     {
       "id": 17,
@@ -8282,7 +8306,8 @@
       "kind": "NORMAL",
       "stage": "I",
       "keepInPlayArea": false,
-      "cardText": "Choose one resource-providing area. If the resource is partially depleted, deplete it. If the resource is undepleted, partially deplete it."
+      "cardText": "Choose one resource-providing area. If the resource is partially depleted, deplete it. If the resource is undepleted, partially deplete it.",
+      "abilities": []
     },
     {
       "id": 18,
@@ -8290,7 +8315,12 @@
       "kind": "NORMAL",
       "stage": "I",
       "keepInPlayArea": true,
-      "cardText": "Place in your play area. Discard at the start of a battle: The battle is canceled and no cards are drawn. Move all of your units from the area into one friendly or empty area on the same planet. Units in excess of the unit limit are destroyed."
+      "cardText": "Place in your play area. Discard at the start of a battle: The battle is canceled and no cards are drawn. Move all of your units from the area into one friendly or empty area on the same planet. Units in excess of the unit limit are destroyed.",
+      "abilities": [
+        {
+          "kind": "CancelsBattleBeforeCombatCardsDrawn"
+        }
+      ]
     },
     {
       "id": 19,
@@ -8298,7 +8328,12 @@
       "kind": "NORMAL",
       "stage": "I",
       "keepInPlayArea": true,
-      "cardText": "Place in your play area. Discard at the start of a battle: The battle is canceled and no cards are drawn. Move all of your units from the area into one friendly or empty area on the same planet. Units in excess of the unit limit are destroyed."
+      "cardText": "Place in your play area. Discard at the start of a battle: The battle is canceled and no cards are drawn. Move all of your units from the area into one friendly or empty area on the same planet. Units in excess of the unit limit are destroyed.",
+      "abilities": [
+        {
+          "kind": "CancelsBattleBeforeCombatCardsDrawn"
+        }
+      ]
     },
     {
       "id": 2,
@@ -8306,7 +8341,12 @@
       "kind": "NORMAL",
       "stage": "I",
       "keepInPlayArea": true,
-      "cardText": "Place in your play area. Discard at the start of a battle: Your opponent must play his Combat cards first in the battle, and he must place them all faceup."
+      "cardText": "Place in your play area. Discard at the start of a battle: Your opponent must play his Combat cards first in the battle, and he must place them all faceup.",
+      "abilities": [
+        {
+          "kind": "ForcesOpponentCardsFirstFaceUp"
+        }
+      ]
     },
     {
       "id": 20,
@@ -8314,7 +8354,8 @@
       "kind": "NORMAL",
       "stage": "I",
       "keepInPlayArea": false,
-      "cardText": "Immediately gain the following units in one friendly or empty area. 2 free Marines OR 2 free Zerglings OR 1 free Zealot."
+      "cardText": "Immediately gain the following units in one friendly or empty area. 2 free Marines OR 2 free Zerglings OR 1 free Zealot.",
+      "abilities": []
     },
     {
       "id": 21,
@@ -8322,7 +8363,8 @@
       "kind": "NORMAL",
       "stage": "I",
       "keepInPlayArea": false,
-      "cardText": "Immediately gain the following units in one friendly or empty area. 2 free Marines OR 2 free Zerglings OR 1 free Zealot."
+      "cardText": "Immediately gain the following units in one friendly or empty area. 2 free Marines OR 2 free Zerglings OR 1 free Zealot.",
+      "abilities": []
     },
     {
       "id": 22,
@@ -8330,7 +8372,8 @@
       "kind": "NORMAL",
       "stage": "I",
       "keepInPlayArea": false,
-      "cardText": "Immediately purchase the technology of your choice at a discount of 1 resource. You may choose to add one of the purchased cards directly to your hand. Then shuffle your discard pile into your Combat deck."
+      "cardText": "Immediately purchase the technology of your choice at a discount of 1 resource. You may choose to add one of the purchased cards directly to your hand. Then shuffle your discard pile into your Combat deck.",
+      "abilities": []
     },
     {
       "id": 23,
@@ -8338,7 +8381,8 @@
       "kind": "NORMAL",
       "stage": "I",
       "keepInPlayArea": false,
-      "cardText": "Immediately purchase the technology of your choice at a discount of 1 resource. You may choose to add one of the purchased cards directly to your hand. Then shuffle your discard pile into your Combat deck."
+      "cardText": "Immediately purchase the technology of your choice at a discount of 1 resource. You may choose to add one of the purchased cards directly to your hand. Then shuffle your discard pile into your Combat deck.",
+      "abilities": []
     },
     {
       "id": 24,
@@ -8346,7 +8390,8 @@
       "kind": "NORMAL",
       "stage": "I",
       "keepInPlayArea": true,
-      "cardText": "Strategy Place in your play area. You may execute 2 Event cards during each future Regrouping Phase (instead of 1). You must discard this card if you execute another Strategy event card."
+      "cardText": "Strategy Place in your play area. You may execute 2 Event cards during each future Regrouping Phase (instead of 1). You must discard this card if you execute another Strategy event card.",
+      "abilities": []
     },
     {
       "id": 25,
@@ -8354,7 +8399,8 @@
       "kind": "NORMAL",
       "stage": "I",
       "keepInPlayArea": true,
-      "cardText": "Strategy Place in your play area. You may execute 2 Event cards during each future Regrouping Phase (instead of 1). You must discard this card if you execute another Strategy event card."
+      "cardText": "Strategy Place in your play area. You may execute 2 Event cards during each future Regrouping Phase (instead of 1). You must discard this card if you execute another Strategy event card.",
+      "abilities": []
     },
     {
       "id": 26,
@@ -8362,7 +8408,8 @@
       "kind": "NORMAL",
       "stage": "II",
       "keepInPlayArea": true,
-      "cardText": "Strategy Place in your play area. When playing a Combat card directly from your deck, you may draw 2, look at them, and choose 1 to play and 1 to discard. You must discard this card if you execute another Strategy Event card."
+      "cardText": "Strategy Place in your play area. When playing a Combat card directly from your deck, you may draw 2, look at them, and choose 1 to play and 1 to discard. You must discard this card if you execute another Strategy Event card.",
+      "abilities": []
     },
     {
       "id": 27,
@@ -8370,7 +8417,8 @@
       "kind": "NORMAL",
       "stage": "II",
       "keepInPlayArea": false,
-      "cardText": "Immediately gain the following units in one friendly or empty area. 1 free Wraith OR 1 free Mutalisk OR 1 free Scout"
+      "cardText": "Immediately gain the following units in one friendly or empty area. 1 free Wraith OR 1 free Mutalisk OR 1 free Scout",
+      "abilities": []
     },
     {
       "id": 28,
@@ -8378,7 +8426,8 @@
       "kind": "NORMAL",
       "stage": "II",
       "keepInPlayArea": false,
-      "cardText": "Immediately gain the following units in one friendly or empty area. 1 free Wraith OR 1 free Mutalisk OR 1 free Scout"
+      "cardText": "Immediately gain the following units in one friendly or empty area. 1 free Wraith OR 1 free Mutalisk OR 1 free Scout",
+      "abilities": []
     },
     {
       "id": 29,
@@ -8386,7 +8435,8 @@
       "kind": "NORMAL",
       "stage": "II",
       "keepInPlayArea": false,
-      "cardText": "Immediately receive one free building or module."
+      "cardText": "Immediately receive one free building or module.",
+      "abilities": []
     },
     {
       "id": 3,
@@ -8394,7 +8444,8 @@
       "kind": "NORMAL",
       "stage": "I",
       "keepInPlayArea": true,
-      "cardText": "Strategy Place in your play area. Your Combat card hand limit is increased by 1. In addition, you may draw 1 additional Combat card each time you start a battle. You must discard this card if you execute another Strategy Event card."
+      "cardText": "Strategy Place in your play area. Your Combat card hand limit is increased by 1. In addition, you may draw 1 additional Combat card each time you start a battle. You must discard this card if you execute another Strategy Event card.",
+      "abilities": []
     },
     {
       "id": 30,
@@ -8402,7 +8453,14 @@
       "kind": "NORMAL",
       "stage": "II",
       "keepInPlayArea": true,
-      "cardText": "Place in your play area. Discard at the start of a battle: In this battle, you gain +2 attack in each skirmish."
+      "cardText": "Place in your play area. Discard at the start of a battle: In this battle, you gain +2 attack in each skirmish.",
+      "abilities": [
+        {
+          "kind": "GrantsBattleWideBonus",
+          "attackBonus": 2,
+          "healthBonus": 0
+        }
+      ]
     },
     {
       "id": 31,
@@ -8410,7 +8468,14 @@
       "kind": "NORMAL",
       "stage": "II",
       "keepInPlayArea": true,
-      "cardText": "Place in your play area. Discard at the start of a battle: In this battle, you gain +2 attack in each skirmish."
+      "cardText": "Place in your play area. Discard at the start of a battle: In this battle, you gain +2 attack in each skirmish.",
+      "abilities": [
+        {
+          "kind": "GrantsBattleWideBonus",
+          "attackBonus": 2,
+          "healthBonus": 0
+        }
+      ]
     },
     {
       "id": 32,
@@ -8418,7 +8483,8 @@
       "kind": "NORMAL",
       "stage": "II",
       "keepInPlayArea": true,
-      "cardText": "Strategy Place in your play area. At the start of each Regrouping Phase: You may spend 1 mineral and 1 gas to gain 1 conquest point. You must discard this card if you execute another Strategy Event card."
+      "cardText": "Strategy Place in your play area. At the start of each Regrouping Phase: You may spend 1 mineral and 1 gas to gain 1 conquest point. You must discard this card if you execute another Strategy Event card.",
+      "abilities": []
     },
     {
       "id": 33,
@@ -8426,7 +8492,8 @@
       "kind": "NORMAL",
       "stage": "II",
       "keepInPlayArea": false,
-      "cardText": "Immediately gain 1 free transport in each of two different navigation routes OR Gain 1 free Wraith, Scout, or Mutalisk in one friendly area."
+      "cardText": "Immediately gain 1 free transport in each of two different navigation routes OR Gain 1 free Wraith, Scout, or Mutalisk in one friendly area.",
+      "abilities": []
     },
     {
       "id": 34,
@@ -8434,7 +8501,8 @@
       "kind": "NORMAL",
       "stage": "II",
       "keepInPlayArea": false,
-      "cardText": "Immediately gain 1 free transport in each of two different navigation routes OR Gain 1 free Wraith, Scout, or Mutalisk in one friendly area."
+      "cardText": "Immediately gain 1 free transport in each of two different navigation routes OR Gain 1 free Wraith, Scout, or Mutalisk in one friendly area.",
+      "abilities": []
     },
     {
       "id": 35,
@@ -8442,7 +8510,8 @@
       "kind": "NORMAL",
       "stage": "II",
       "keepInPlayArea": true,
-      "cardText": "Strategy Place in your play area. At the start of each Regrouping Phase: You may draw the top card of the Event deck. You must discard this card if you execute another Strategy Event card."
+      "cardText": "Strategy Place in your play area. At the start of each Regrouping Phase: You may draw the top card of the Event deck. You must discard this card if you execute another Strategy Event card.",
+      "abilities": []
     },
     {
       "id": 36,
@@ -8450,7 +8519,8 @@
       "kind": "NORMAL",
       "stage": "II",
       "keepInPlayArea": true,
-      "cardText": "Strategy Place in your play area. At the start of each Regrouping Phase: You may draw the top card of the Event deck. You must discard this card if you execute another Strategy Event card."
+      "cardText": "Strategy Place in your play area. At the start of each Regrouping Phase: You may draw the top card of the Event deck. You must discard this card if you execute another Strategy Event card.",
+      "abilities": []
     },
     {
       "id": 37,
@@ -8458,7 +8528,8 @@
       "kind": "NORMAL",
       "stage": "II",
       "keepInPlayArea": false,
-      "cardText": "Choose up to two resource-providing areas. In each of the areas, if the resource is partially depleted, deplete it. If the resource is undepleted, partially deplete it."
+      "cardText": "Choose up to two resource-providing areas. In each of the areas, if the resource is partially depleted, deplete it. If the resource is undepleted, partially deplete it.",
+      "abilities": []
     },
     {
       "id": 38,
@@ -8466,7 +8537,8 @@
       "kind": "NORMAL",
       "stage": "II",
       "keepInPlayArea": false,
-      "cardText": "Choose up to two resource-providing areas. In each of the areas, if the resource is partially depleted, deplete it. If the resource is undepleted, partially deplete it."
+      "cardText": "Choose up to two resource-providing areas. In each of the areas, if the resource is partially depleted, deplete it. If the resource is undepleted, partially deplete it.",
+      "abilities": []
     },
     {
       "id": 39,
@@ -8474,7 +8546,8 @@
       "kind": "NORMAL",
       "stage": "II",
       "keepInPlayArea": false,
-      "cardText": "Immediately gain the following units in one friendly or empty area. 1 free Marine and 1 free Siege Tank OR 1 free Hydralisk and 1 free Ultralisk OR 1 free Zealot and 1 free Reaver"
+      "cardText": "Immediately gain the following units in one friendly or empty area. 1 free Marine and 1 free Siege Tank OR 1 free Hydralisk and 1 free Ultralisk OR 1 free Zealot and 1 free Reaver",
+      "abilities": []
     },
     {
       "id": 4,
@@ -8482,7 +8555,8 @@
       "kind": "NORMAL",
       "stage": "I",
       "keepInPlayArea": true,
-      "cardText": "Strategy Place in your play area. Your Combat card hand limit is increased by 1. In addition, you may draw 1 additional Combat card each time you start a battle. You must discard this card if you execute another Strategy Event card."
+      "cardText": "Strategy Place in your play area. Your Combat card hand limit is increased by 1. In addition, you may draw 1 additional Combat card each time you start a battle. You must discard this card if you execute another Strategy Event card.",
+      "abilities": []
     },
     {
       "id": 40,
@@ -8490,7 +8564,8 @@
       "kind": "NORMAL",
       "stage": "II",
       "keepInPlayArea": false,
-      "cardText": "Immediately gain the following units in one friendly or empty area. 1 free Marine and 1 free Siege Tank OR 1 free Hydralisk and 1 free Ultralisk OR 1 free Zealot and 1 free Reaver"
+      "cardText": "Immediately gain the following units in one friendly or empty area. 1 free Marine and 1 free Siege Tank OR 1 free Hydralisk and 1 free Ultralisk OR 1 free Zealot and 1 free Reaver",
+      "abilities": []
     },
     {
       "id": 41,
@@ -8498,7 +8573,12 @@
       "kind": "NORMAL",
       "stage": "II",
       "keepInPlayArea": true,
-      "cardText": "Place in your play area. Discard at the start of a battle: The battle is canceled and no cards are drawn. Move all of your units from the area into one friendly or empty area on the same planet. Units in excess of the unit limit are destroyed."
+      "cardText": "Place in your play area. Discard at the start of a battle: The battle is canceled and no cards are drawn. Move all of your units from the area into one friendly or empty area on the same planet. Units in excess of the unit limit are destroyed.",
+      "abilities": [
+        {
+          "kind": "CancelsBattleBeforeCombatCardsDrawn"
+        }
+      ]
     },
     {
       "id": 42,
@@ -8506,7 +8586,12 @@
       "kind": "NORMAL",
       "stage": "II",
       "keepInPlayArea": true,
-      "cardText": "Place in your play area. Discard at the start of a battle: The battle is canceled and no cards are drawn. Move all of your units from the area into one friendly or empty area on the same planet. Units in excess of the unit limit are destroyed."
+      "cardText": "Place in your play area. Discard at the start of a battle: The battle is canceled and no cards are drawn. Move all of your units from the area into one friendly or empty area on the same planet. Units in excess of the unit limit are destroyed.",
+      "abilities": [
+        {
+          "kind": "CancelsBattleBeforeCombatCardsDrawn"
+        }
+      ]
     },
     {
       "id": 43,
@@ -8514,7 +8599,8 @@
       "kind": "NORMAL",
       "stage": "II",
       "keepInPlayArea": false,
-      "cardText": "Immediately gain 2 free workers and place them in your Worker Pool area. You may then remove a partially depleted token from one resource of your choice. (If you do, also flip the corresponding Resource card faceup.)"
+      "cardText": "Immediately gain 2 free workers and place them in your Worker Pool area. You may then remove a partially depleted token from one resource of your choice. (If you do, also flip the corresponding Resource card faceup.)",
+      "abilities": []
     },
     {
       "id": 44,
@@ -8522,7 +8608,8 @@
       "kind": "NORMAL",
       "stage": "II",
       "keepInPlayArea": false,
-      "cardText": "Immediately gain 2 free workers and place them in your Worker Pool area. You may then remove a partially depleted token from one resource of your choice. (If you do, also flip the corresponding Resource card faceup.)"
+      "cardText": "Immediately gain 2 free workers and place them in your Worker Pool area. You may then remove a partially depleted token from one resource of your choice. (If you do, also flip the corresponding Resource card faceup.)",
+      "abilities": []
     },
     {
       "id": 45,
@@ -8530,7 +8617,8 @@
       "kind": "NORMAL",
       "stage": "II",
       "keepInPlayArea": false,
-      "cardText": "Choose one Event card in an opponent's play area and discard it from play."
+      "cardText": "Choose one Event card in an opponent's play area and discard it from play.",
+      "abilities": []
     },
     {
       "id": 46,
@@ -8538,7 +8626,8 @@
       "kind": "NORMAL",
       "stage": "II",
       "keepInPlayArea": false,
-      "cardText": "Choose one Event card in an opponent's play area and discard it from play."
+      "cardText": "Choose one Event card in an opponent's play area and discard it from play.",
+      "abilities": []
     },
     {
       "id": 47,
@@ -8546,7 +8635,8 @@
       "kind": "NORMAL",
       "stage": "II",
       "keepInPlayArea": true,
-      "cardText": "Strategy Place in your play area. At the start of each Regrouping Phase: Choose up to 2 Combat cards from your discard pile or deck and add them to your hand. You must discard this card if you execute another Strategy event card."
+      "cardText": "Strategy Place in your play area. At the start of each Regrouping Phase: Choose up to 2 Combat cards from your discard pile or deck and add them to your hand. You must discard this card if you execute another Strategy event card.",
+      "abilities": []
     },
     {
       "id": 48,
@@ -8554,7 +8644,8 @@
       "kind": "NORMAL",
       "stage": "II",
       "keepInPlayArea": false,
-      "cardText": "Immediately choose one navigation route. Any transports in the navigation route are destroyed."
+      "cardText": "Immediately choose one navigation route. Any transports in the navigation route are destroyed.",
+      "abilities": []
     },
     {
       "id": 49,
@@ -8562,7 +8653,8 @@
       "kind": "NORMAL",
       "stage": "II",
       "keepInPlayArea": false,
-      "cardText": "Immediately choose one navigation route. Any transports in the navigation route are destroyed."
+      "cardText": "Immediately choose one navigation route. Any transports in the navigation route are destroyed.",
+      "abilities": []
     },
     {
       "id": 5,
@@ -8570,7 +8662,8 @@
       "kind": "NORMAL",
       "stage": "I",
       "keepInPlayArea": false,
-      "cardText": "Immediately purchase one building or module at a discount of 1 resource."
+      "cardText": "Immediately purchase one building or module at a discount of 1 resource.",
+      "abilities": []
     },
     {
       "id": 50,
@@ -8578,7 +8671,8 @@
       "kind": "NORMAL",
       "stage": "II",
       "keepInPlayArea": true,
-      "cardText": "Place in your play area. Discard at the end of the Planning Phase: Place one of your orders on any planet (according to normal placement rules). This will be the fifth order you place this phase."
+      "cardText": "Place in your play area. Discard at the end of the Planning Phase: Place one of your orders on any planet (according to normal placement rules). This will be the fifth order you place this phase.",
+      "abilities": []
     },
     {
       "id": 51,
@@ -8586,7 +8680,8 @@
       "kind": "NORMAL",
       "stage": "III",
       "keepInPlayArea": false,
-      "cardText": "Draw the top card of the Event deck and immediately execute it."
+      "cardText": "Draw the top card of the Event deck and immediately execute it.",
+      "abilities": []
     },
     {
       "id": 52,
@@ -8594,7 +8689,8 @@
       "kind": "NORMAL",
       "stage": "III",
       "keepInPlayArea": false,
-      "cardText": "Draw the top card of the Event deck and immediately execute it."
+      "cardText": "Draw the top card of the Event deck and immediately execute it.",
+      "abilities": []
     },
     {
       "id": 53,
@@ -8602,7 +8698,8 @@
       "kind": "NORMAL",
       "stage": "III",
       "keepInPlayArea": true,
-      "cardText": "Place in your play area. Immediately before executing one of your orders: You may discard this card to remove all of your workers from your Resource cards and place them in your Worker Pool area."
+      "cardText": "Place in your play area. Immediately before executing one of your orders: You may discard this card to remove all of your workers from your Resource cards and place them in your Worker Pool area.",
+      "abilities": []
     },
     {
       "id": 54,
@@ -8610,7 +8707,8 @@
       "kind": "NORMAL",
       "stage": "III",
       "keepInPlayArea": true,
-      "cardText": "Place in your play area. Immediately before executing one of your orders: You may discard this card to remove all of your workers from your Resource cards and place them in your Worker Pool area."
+      "cardText": "Place in your play area. Immediately before executing one of your orders: You may discard this card to remove all of your workers from your Resource cards and place them in your Worker Pool area.",
+      "abilities": []
     },
     {
       "id": 55,
@@ -8618,7 +8716,8 @@
       "kind": "NORMAL",
       "stage": "III",
       "keepInPlayArea": false,
-      "cardText": "Immediately gain the following units in one friendly or empty area. 1 free Battlecruiser OR 1 free Guardian and 1 free Scourge OR 1 free Carrier"
+      "cardText": "Immediately gain the following units in one friendly or empty area. 1 free Battlecruiser OR 1 free Guardian and 1 free Scourge OR 1 free Carrier",
+      "abilities": []
     },
     {
       "id": 56,
@@ -8626,7 +8725,8 @@
       "kind": "NORMAL",
       "stage": "III",
       "keepInPlayArea": false,
-      "cardText": "Immediately gain the following units in one friendly or empty area. 1 free Battlecruiser OR 1 free Guardian and 1 free Scourge OR 1 free Carrier"
+      "cardText": "Immediately gain the following units in one friendly or empty area. 1 free Battlecruiser OR 1 free Guardian and 1 free Scourge OR 1 free Carrier",
+      "abilities": []
     },
     {
       "id": 57,
@@ -8634,7 +8734,8 @@
       "kind": "NORMAL",
       "stage": "III",
       "keepInPlayArea": false,
-      "cardText": "Immediately take one Event card that is in an opponent's play area and execute it (place it in your play area instead)."
+      "cardText": "Immediately take one Event card that is in an opponent's play area and execute it (place it in your play area instead).",
+      "abilities": []
     },
     {
       "id": 58,
@@ -8642,7 +8743,8 @@
       "kind": "NORMAL",
       "stage": "III",
       "keepInPlayArea": false,
-      "cardText": "Immediately take one Event card that is in an opponent's play area and execute it (place it in your play area instead)."
+      "cardText": "Immediately take one Event card that is in an opponent's play area and execute it (place it in your play area instead).",
+      "abilities": []
     },
     {
       "id": 59,
@@ -8650,7 +8752,8 @@
       "kind": "NORMAL",
       "stage": "III",
       "keepInPlayArea": false,
-      "cardText": "Choose up to three resource-providing areas. In each of the areas, if the resource is paprtially depleted, deplete it. If the resource is undepleted, partially deplete it."
+      "cardText": "Choose up to three resource-providing areas. In each of the areas, if the resource is paprtially depleted, deplete it. If the resource is undepleted, partially deplete it.",
+      "abilities": []
     },
     {
       "id": 6,
@@ -8658,7 +8761,8 @@
       "kind": "NORMAL",
       "stage": "I",
       "keepInPlayArea": false,
-      "cardText": "Immediately purchase one building or module at a discount of 1 resource."
+      "cardText": "Immediately purchase one building or module at a discount of 1 resource.",
+      "abilities": []
     },
     {
       "id": 60,
@@ -8666,7 +8770,8 @@
       "kind": "NORMAL",
       "stage": "III",
       "keepInPlayArea": false,
-      "cardText": "Gain 1 conquest point and shuffle this card back into the Event card deck."
+      "cardText": "Gain 1 conquest point and shuffle this card back into the Event card deck.",
+      "abilities": []
     },
     {
       "id": 61,
@@ -8674,7 +8779,8 @@
       "kind": "NORMAL",
       "stage": "III",
       "keepInPlayArea": false,
-      "cardText": "Gain 1 conquest point and shuffle this card back into the Event card deck."
+      "cardText": "Gain 1 conquest point and shuffle this card back into the Event card deck.",
+      "abilities": []
     },
     {
       "id": 62,
@@ -8682,7 +8788,8 @@
       "kind": "NORMAL",
       "stage": "III",
       "keepInPlayArea": false,
-      "cardText": "Gain 1 conquest point and shuffle this card back into the Event card deck."
+      "cardText": "Gain 1 conquest point and shuffle this card back into the Event card deck.",
+      "abilities": []
     },
     {
       "id": 63,
@@ -8690,7 +8797,8 @@
       "kind": "NORMAL",
       "stage": "III",
       "keepInPlayArea": false,
-      "cardText": "Immediately choose one area. You may move up to two of your units from the chose area to one empty or friendy area on any planet. Units in excess of the unit limit are destroyed."
+      "cardText": "Immediately choose one area. You may move up to two of your units from the chose area to one empty or friendy area on any planet. Units in excess of the unit limit are destroyed.",
+      "abilities": []
     },
     {
       "id": 64,
@@ -8698,7 +8806,8 @@
       "kind": "NORMAL",
       "stage": "III",
       "keepInPlayArea": false,
-      "cardText": "Immediately choose one area. You may move up to two of your units from the chose area to one empty or friendy area on any planet. Units in excess of the unit limit are destroyed."
+      "cardText": "Immediately choose one area. You may move up to two of your units from the chose area to one empty or friendy area on any planet. Units in excess of the unit limit are destroyed.",
+      "abilities": []
     },
     {
       "id": 65,
@@ -8706,7 +8815,8 @@
       "kind": "NORMAL",
       "stage": "III",
       "keepInPlayArea": false,
-      "cardText": "Immediately receive the technology of your choice for free. You may choose to add any of the newly gained Technology cards directly into your hand. Then shuffle your discard pile into your Combat deck."
+      "cardText": "Immediately receive the technology of your choice for free. You may choose to add any of the newly gained Technology cards directly into your hand. Then shuffle your discard pile into your Combat deck.",
+      "abilities": []
     },
     {
       "id": 66,
@@ -8714,7 +8824,8 @@
       "kind": "NORMAL",
       "stage": "III",
       "keepInPlayArea": false,
-      "cardText": "Immediately receive the technology of your choice for free. You may choose to add any of the newly gained Technology cards directly into your hand. Then shuffle your discard pile into your Combat deck."
+      "cardText": "Immediately receive the technology of your choice for free. You may choose to add any of the newly gained Technology cards directly into your hand. Then shuffle your discard pile into your Combat deck.",
+      "abilities": []
     },
     {
       "id": 67,
@@ -8722,7 +8833,8 @@
       "kind": "END_DRAWS_NEAR",
       "stage": "III",
       "keepInPlayArea": false,
-      "cardText": "You must immediately execute this card and place it into the common play area. You may either gain 1 conquest point OR execute another Event card. If two or more The End Draws Near cards are in the common play area at the end of the Play Event Cards step, the game ends."
+      "cardText": "You must immediately execute this card and place it into the common play area. You may either gain 1 conquest point OR execute another Event card. If two or more The End Draws Near cards are in the common play area at the end of the Play Event Cards step, the game ends.",
+      "abilities": []
     },
     {
       "id": 68,
@@ -8730,7 +8842,8 @@
       "kind": "END_DRAWS_NEAR",
       "stage": "III",
       "keepInPlayArea": false,
-      "cardText": "You must immediately execute this card and place it into the common play area. You may either gain 1 conquest point OR execute another Event card. If two or more The End Draws Near cards are in the common play area at the end of the Play Event Cards step, the game ends."
+      "cardText": "You must immediately execute this card and place it into the common play area. You may either gain 1 conquest point OR execute another Event card. If two or more The End Draws Near cards are in the common play area at the end of the Play Event Cards step, the game ends.",
+      "abilities": []
     },
     {
       "id": 69,
@@ -8738,7 +8851,8 @@
       "kind": "END_DRAWS_NEAR",
       "stage": "III",
       "keepInPlayArea": false,
-      "cardText": "You must immediately execute this card and place it into the common play area. You may either gain 1 conquest point OR execute another Event card. If two or more The End Draws Near cards are in the common play area at the end of the Play Event Cards step, the game ends."
+      "cardText": "You must immediately execute this card and place it into the common play area. You may either gain 1 conquest point OR execute another Event card. If two or more The End Draws Near cards are in the common play area at the end of the Play Event Cards step, the game ends.",
+      "abilities": []
     },
     {
       "id": 7,
@@ -8746,7 +8860,8 @@
       "kind": "NORMAL",
       "stage": "I",
       "keepInPlayArea": true,
-      "cardText": "Strategy Place in your play area. Whenever an opponent starts a battle against you, you may draw 2 additional Combat cards. You must discard this card if you execute another Strategy Event card."
+      "cardText": "Strategy Place in your play area. Whenever an opponent starts a battle against you, you may draw 2 additional Combat cards. You must discard this card if you execute another Strategy Event card.",
+      "abilities": []
     },
     {
       "id": 70,
@@ -8754,7 +8869,8 @@
       "kind": "NORMAL",
       "stage": "III",
       "keepInPlayArea": true,
-      "cardText": "Strategy Place in your play area. You may use each of your special orders each Planning Phase (no matter how many R&D modules you have). You must discard this card if you execute another Strategy Event card."
+      "cardText": "Strategy Place in your play area. You may use each of your special orders each Planning Phase (no matter how many R&D modules you have). You must discard this card if you execute another Strategy Event card.",
+      "abilities": []
     },
     {
       "id": 8,
@@ -8762,7 +8878,8 @@
       "kind": "NORMAL",
       "stage": "I",
       "keepInPlayArea": true,
-      "cardText": "Strategy Place in your play area. Whenever an opponent starts a battle against you, you may draw 2 additional Combat cards. You must discard this card if you execute another Strategy Event card."
+      "cardText": "Strategy Place in your play area. Whenever an opponent starts a battle against you, you may draw 2 additional Combat cards. You must discard this card if you execute another Strategy Event card.",
+      "abilities": []
     },
     {
       "id": 9,
@@ -8770,7 +8887,8 @@
       "kind": "NORMAL",
       "stage": "I",
       "keepInPlayArea": false,
-      "cardText": "Move up to 2 of your transports to any other navigation routes OR Gain 1 free transport on any navigation route."
+      "cardText": "Move up to 2 of your transports to any other navigation routes OR Gain 1 free transport on any navigation route.",
+      "abilities": []
     }
   ],
   "combatCardHandLimit": [

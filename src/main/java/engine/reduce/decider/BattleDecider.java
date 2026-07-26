@@ -4,6 +4,7 @@ import engine.catalog.Ability;
 import engine.catalog.Catalog;
 import engine.catalog.CardDef;
 import engine.catalog.Cost;
+import engine.catalog.EventCardDef;
 import engine.catalog.PlanetDef;
 import engine.catalog.PlanetDefId;
 import engine.catalog.Race;
@@ -30,6 +31,9 @@ import engine.state.BattleSide;
 import engine.state.BattleStep;
 import engine.state.CardId;
 import engine.state.CombatCardSlot;
+import engine.state.EventCard;
+import engine.state.EventCardId;
+import engine.state.EventCardLocation;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.OrderId;
@@ -245,6 +249,143 @@ final class BattleDecider {
     }
 
     /**
+     * (M11.1, Step 2, Advanced Reconnaissance/Flawless Defense Plan/Flawless Attack Plan): {@code
+     * use.player()} — named by the open {@code Frame.BattleFrame.awaiting} — discards {@code
+     * use.card()}, one of his own currently {@code EventCardLocation.InPlayArea} Event cards, to
+     * use its printed start-of-battle ability. A {@code Ability.GrantsBattleWideBonus} grants a
+     * whole-battle attack/health bonus ({@link Event.BattleWideBonusGranted}); a {@code
+     * Ability.ForcesOpponentCardsFirstFaceUp} imposes Step 6's own card-play constraint on the
+     * user's opponent ({@link Event.CardPlayConstraintImposed}). Either way, discarding the card
+     * ({@link Event.EventCardDiscardedFromPlayArea}) counts as this player's own one start-of-battle
+     * action for the battle ({@code BTL-BG-030}'s cap), so this closes Step 2's turn cycle exactly
+     * like {@code Command.UseStartOfBattleAbility}'s own tail.
+     */
+    static Decider.DecideOutcome decideUseEventCardStartOfBattleAbility(
+            GameState state, Catalog catalog, Command.UseEventCardStartOfBattleAbility use) {
+        AwaitedStepCheck check = currentAwaitedStep(
+                state, use.order(), use.player(), BattleStep.START_OF_BATTLE_ABILITIES, RuleId.BTL_BG_030);
+        if (check instanceof AwaitedStepCheck.Refused refused) {
+            return new Decider.DecideOutcome.Refused(refused.rejection());
+        }
+        Frame.BattleFrame frame = ((AwaitedStepCheck.Ok) check).frame();
+        BattleSide side = ((AwaitedStepCheck.Ok) check).side();
+
+        EventCardAbilityCheck abilityCheck = ownedInPlayAreaAbility(state, catalog, use.player(), use.card());
+        if (abilityCheck instanceof EventCardAbilityCheck.Refused refused) {
+            return new Decider.DecideOutcome.Refused(refused.rejection());
+        }
+        Ability ability = ((EventCardAbilityCheck.Ok) abilityCheck).ability();
+        if (!(ability instanceof Ability.GrantsBattleWideBonus) && !(ability instanceof Ability.ForcesOpponentCardsFirstFaceUp)) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NotAStartOfBattleEventCardAbility(use.card(), RuleId.BTL_BG_030));
+        }
+
+        List<Event> events = new ArrayList<>();
+        events.add(new Event.EventCardDiscardedFromPlayArea(use.player(), use.card()));
+        if (ability instanceof Ability.GrantsBattleWideBonus bonus) {
+            events.add(new Event.BattleWideBonusGranted(use.order(), side, use.card(), bonus));
+        } else {
+            BattleSide constrained = side == BattleSide.ATTACKER ? BattleSide.DEFENDER : BattleSide.ATTACKER;
+            events.add(new Event.CardPlayConstraintImposed(use.order(), constrained, use.card()));
+        }
+        events.addAll(closeStartOfBattleTurn(state, state.rng(), frame, side));
+        return new Decider.DecideOutcome.Decided(events);
+    }
+
+    /**
+     * (M11.1, Step 2, Retreat): {@code use.player()} — named by the open {@code
+     * Frame.BattleFrame.awaiting} — discards {@code use.card()}, one of his own currently {@code
+     * EventCardLocation.InPlayArea} Retreat cards, canceling the battle before Step 3's Combat-card
+     * draw. Every one of his own units in the contested area ({@code
+     * BattleQuery.unitsInContestedArea}) moves to {@code use.destAreaIndex()} of the same planet —
+     * rejected if that's the contested area itself (not a retreat), out of range, or occupied by an
+     * enemy — with any beyond the destination's own unit limit destroyed instead, the same
+     * capacity-vs-destroy shape {@code Command.Retreat}'s own Step 9 forced retreat already uses.
+     * Unlike every other Step 2 action, this doesn't call {@link #closeStartOfBattleTurn} at all: the
+     * battle is over, so it closes via {@link #concludeBattle} directly instead, mirroring {@code
+     * decideRetreat}'s own tail.
+     */
+    static Decider.DecideOutcome decideUseRetreatEventCard(
+            GameState state, Catalog catalog, Command.UseRetreatEventCard use) {
+        AwaitedStepCheck check = currentAwaitedStep(
+                state, use.order(), use.player(), BattleStep.START_OF_BATTLE_ABILITIES, RuleId.BTL_BG_030);
+        if (check instanceof AwaitedStepCheck.Refused refused) {
+            return new Decider.DecideOutcome.Refused(refused.rejection());
+        }
+        Frame.BattleFrame frame = ((AwaitedStepCheck.Ok) check).frame();
+
+        EventCardAbilityCheck abilityCheck = ownedInPlayAreaAbility(state, catalog, use.player(), use.card());
+        if (abilityCheck instanceof EventCardAbilityCheck.Refused refused) {
+            return new Decider.DecideOutcome.Refused(refused.rejection());
+        }
+        Ability ability = ((EventCardAbilityCheck.Ok) abilityCheck).ability();
+        if (!(ability instanceof Ability.CancelsBattleBeforeCombatCardsDrawn)) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NotAStartOfBattleEventCardAbility(use.card(), RuleId.BTL_BG_030));
+        }
+
+        if (use.destAreaIndex() == frame.areaIndex()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.RetreatDestinationSameArea(RuleId.BTL_BG_030));
+        }
+        PlanetDef planetDef = catalog.planets().get(new PlanetDefId(frame.planet().name()));
+        if (use.destAreaIndex() < 0 || use.destAreaIndex() >= planetDef.areaCount()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.AreaIndexOutOfRange(frame.planet(), use.destAreaIndex(), RuleId.BTL_BG_030));
+        }
+        if (!ConstructionQuery.isFriendlyOrEmptyArea(state, use.player(), frame.planet(), use.destAreaIndex())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.AreaOccupiedByEnemy(frame.planet(), use.destAreaIndex(), RuleId.BTL_BG_030));
+        }
+
+        List<UnitId> units = BattleQuery.unitsInContestedArea(state, frame, use.player());
+        int limit = planetDef.unitLimitPerArea().get(use.destAreaIndex());
+        int occupied = ConstructionQuery.unitCountInArea(state, frame.planet(), use.destAreaIndex());
+        int capacity = Math.max(0, limit - occupied);
+
+        List<Event> events = new ArrayList<>();
+        events.add(new Event.EventCardDiscardedFromPlayArea(use.player(), use.card()));
+        for (int i = 0; i < units.size(); i++) {
+            UnitId unit = units.get(i);
+            if (i < capacity) {
+                events.add(new Event.UnitMoved(unit, frame.planet(), use.destAreaIndex()));
+            } else {
+                events.add(new Event.UnitDestroyed(use.player(), unit));
+            }
+        }
+        return new Decider.DecideOutcome.Decided(concludeBattle(state, frame, events));
+    }
+
+    /** Rule evaluation's result for locating {@code Command.UseEventCardStartOfBattleAbility}/{@code UseRetreatEventCard}'s own named card: its printed {@link Ability}, or why it's refused. */
+    private sealed interface EventCardAbilityCheck {
+        record Ok(Ability ability) implements EventCardAbilityCheck {
+        }
+
+        record Refused(Rejection rejection) implements EventCardAbilityCheck {
+        }
+    }
+
+    /**
+     * (M11.1): {@code card} must currently be {@code EventCardLocation.InPlayArea} for {@code
+     * player} ({@code Rejection.EventCardNotInPlayArea}), and its own {@code EventCardDef.abilities}
+     * must carry at least one entry ({@code Rejection.NotAStartOfBattleEventCardAbility} otherwise —
+     * every M11.1 design carries exactly one).
+     */
+    private static EventCardAbilityCheck ownedInPlayAreaAbility(
+            GameState state, Catalog catalog, PlayerId player, EventCardId card) {
+        EventCard held = state.eventCards().get(card);
+        if (held == null || !(held.location() instanceof EventCardLocation.InPlayArea inPlayArea)
+                || !inPlayArea.player().equals(player)) {
+            return new EventCardAbilityCheck.Refused(new Rejection.EventCardNotInPlayArea(card, RuleId.BTL_BG_030));
+        }
+        EventCardDef def = catalog.eventCards().get(card);
+        if (def.abilities().isEmpty()) {
+            return new EventCardAbilityCheck.Refused(
+                    new Rejection.NotAStartOfBattleEventCardAbility(card, RuleId.BTL_BG_030));
+        }
+        return new EventCardAbilityCheck.Ok(def.abilities().get(0));
+    }
+
+    /**
      * {@code RuleId.BTL_BG_030} (M9.5): once {@code side} has used or declined its own one Step-2
      * opportunity, hands {@code Frame.BattleFrame.awaiting} to the other side (the attacker just
      * acted) or closes Step 2 into Step 3's Combat-card draw (the defender just acted) — mirrors
@@ -263,6 +404,17 @@ final class BattleDecider {
         events.add(new Event.BattleStepAdvanced(BattleStep.DRAW_COMBAT_CARDS));
         events.addAll(drawCombatCardsForBattle(state, rng, frame.attacker(), frame.defender(), frame.order().special()));
         return events;
+    }
+
+    /**
+     * (M11.1, Advanced Reconnaissance): {@code true} once {@code side} is the open {@code
+     * Frame.BattleFrame.mustPlayCardsFirstFaceUp} — the fact {@link Event.StandardCardPlaced}/
+     * {@link Event.ReinforcementCardPlaced}/{@link Event.CombatCardPlacedFromDeck}'s own {@code
+     * faceUp} field carries so {@code EventRedactor} never has to look at {@code Frame} state
+     * itself (docs/architecture.md §3.1).
+     */
+    private static boolean mustPlayFaceUp(Frame.BattleFrame frame, BattleSide side) {
+        return frame.mustPlayCardsFirstFaceUp().filter(s -> s == side).isPresent();
     }
 
     /**
@@ -628,9 +780,13 @@ final class BattleDecider {
                     List.of(new Event.BattleSideAwaited(confirm.order(), BattleSide.DEFENDER)));
         }
 
+        // RuleId.BTL_BG_070, overridden by Ability.ForcesOpponentCardsFirstFaceUp (M11.1, Advanced
+        // Reconnaissance): Step 6 ordinarily opens awaiting the attacker, but a player who used
+        // Advanced Reconnaissance during Step 2 forces his own opponent to place first instead.
+        BattleSide opensStep6Awaiting = frame.mustPlayCardsFirstFaceUp().orElse(BattleSide.ATTACKER);
         return new Decider.DecideOutcome.Decided(List.of(
                 new Event.BattleStepAdvanced(BattleStep.PLACE_COMBAT_CARDS),
-                new Event.BattleSideAwaited(confirm.order(), BattleSide.ATTACKER)));
+                new Event.BattleSideAwaited(confirm.order(), opensStep6Awaiting)));
     }
 
     /**
@@ -669,8 +825,8 @@ final class BattleDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.SkirmishAlreadyHasStandardCard(place.skirmishIndex(), RuleId.CBT_BG_120));
         }
-        Event.StandardCardPlaced placed =
-                new Event.StandardCardPlaced(place.order(), place.player(), side, place.skirmishIndex(), place.card());
+        Event.StandardCardPlaced placed = new Event.StandardCardPlaced(
+                place.order(), place.player(), side, place.skirmishIndex(), place.card(), mustPlayFaceUp(frame, side));
         if (!ok.replacement()) {
             return new Decider.DecideOutcome.Decided(List.of(placed));
         }
@@ -722,7 +878,7 @@ final class BattleDecider {
                     new Rejection.SkirmishAlreadyHasReinforcementCard(place.skirmishIndex(), RuleId.CBT_BG_130));
         }
         return new Decider.DecideOutcome.Decided(List.of(new Event.ReinforcementCardPlaced(
-                place.order(), place.player(), side, place.skirmishIndex(), place.card())));
+                place.order(), place.player(), side, place.skirmishIndex(), place.card(), mustPlayFaceUp(frame, side))));
     }
 
     /**
@@ -775,7 +931,7 @@ final class BattleDecider {
         }
         Event.CombatCardPlacedFromDeck placed = new Event.CombatCardPlacedFromDeck(
                 place.order(), place.player(), side, place.skirmishIndex(), standard,
-                TreePVector.from(drawPile), HashTreePSet.from(discardPile), rng);
+                TreePVector.from(drawPile), HashTreePSet.from(discardPile), rng, mustPlayFaceUp(frame, side));
         if (!ok.replacement()) {
             return new Decider.DecideOutcome.Decided(List.of(placed));
         }
@@ -847,9 +1003,15 @@ final class BattleDecider {
             return new Decider.DecideOutcome.Refused(new Rejection.CardPlacementIncomplete(RuleId.CBT_BG_120));
         }
 
-        if (side == BattleSide.ATTACKER) {
+        // RuleId.BTL_BG_070, overridden by Ability.ForcesOpponentCardsFirstFaceUp (M11.1): whichever
+        // side placed first this Step 6 (ordinarily the attacker; the reconnaissance-user's own
+        // opponent if Advanced Reconnaissance is active) confirming hands off to the other side;
+        // the other side confirming closes Step 6.
+        BattleSide firstSide = frame.mustPlayCardsFirstFaceUp().orElse(BattleSide.ATTACKER);
+        if (side == firstSide) {
+            BattleSide otherSide = firstSide == BattleSide.ATTACKER ? BattleSide.DEFENDER : BattleSide.ATTACKER;
             return new Decider.DecideOutcome.Decided(
-                    List.of(new Event.BattleSideAwaited(confirm.order(), BattleSide.DEFENDER)));
+                    List.of(new Event.BattleSideAwaited(confirm.order(), otherSide)));
         }
 
         return new Decider.DecideOutcome.Decided(
@@ -1059,7 +1221,7 @@ final class BattleDecider {
                 ConstructionQuery.hasFriendlyBaseInArea(state, controller, frame.planet(), frame.areaIndex());
         CombatValueRules.SideValues values = ValuePipeline.compute(
                 catalog, standard, frontLine, ownSupport, opposingType, standard.abilities(), reinforcementAbilities,
-                playAreaAbilitiesFor(state, catalog, controller), opposingActiveAbilities, overrides,
+                playAreaAbilitiesFor(state, catalog, frame, side), opposingActiveAbilities, overrides,
                 ownBaseInBattleArea, side == BattleSide.ATTACKER);
         // RuleId.SPO_BG_080: a special Mobilize order adds one to the attacker's own final attack
         // value in every skirmish of the battle it starts — a flat, order-level fact rather than a
@@ -1099,21 +1261,25 @@ final class BattleDecider {
         }
         return ValuePipeline.activeAbilities(
                 standard, frontLine, standard.abilities(), reinforcementAbilities,
-                playAreaAbilitiesFor(state, catalog, controller));
+                playAreaAbilitiesFor(state, catalog, frame, side));
     }
 
     /**
-     * {@code KEY-BG-130} (M9.5): {@code player}'s own currently-owned {@code
+     * {@code KEY-BG-130} (M9.5): {@code side}'s own controller's currently-owned {@code
      * TechnologyOutcome.PermanentPlayAreaEffect} abilities (Defense Matrix, Cloaking Field,
      * Metabolic Boost, Parasite) — unlike a Combat card's, these apply for as long as the
      * technology stays in {@code Player.playAreaTechnologies}, not just one skirmish, so they carry
      * no {@code BTL-BG-180} icon gate of their own ({@link ValuePipeline#activeAbilities} appends
-     * them ungated). Moved to {@code BattleQuery.playAreaAbilitiesFor} at M9.6 so {@code
-     * BattleQuery.hasAssist}'s own formation-time (Step 4) read can share it too; kept as a
-     * package-private delegate here rather than rewriting every existing call site below.
+     * them ungated). {@code frame.battleWideBonus()} (M11.1, Flawless Defense/Attack Plan) is folded
+     * in the same ungated way — a whole-battle Event-card grant is no less permanent, for the
+     * purposes of this one battle, than an owned Technology card.
      */
-    private static PVector<Ability> playAreaAbilitiesFor(GameState state, Catalog catalog, PlayerId player) {
-        return BattleQuery.playAreaAbilitiesFor(state, catalog, player);
+    private static PVector<Ability> playAreaAbilitiesFor(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, BattleSide side) {
+        PlayerId player = side == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
+        PVector<Ability> abilities = BattleQuery.playAreaAbilitiesFor(state, catalog, player);
+        Ability.GrantsBattleWideBonus bonus = frame.battleWideBonus().get(side);
+        return bonus == null ? abilities : abilities.plus(bonus);
     }
 
     /**

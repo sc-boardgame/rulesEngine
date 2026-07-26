@@ -195,7 +195,9 @@ public final class ValuePipeline {
     /**
      * Stage 3, {@code BTL-BG-160} terms (2)/(3): {@code RuleId.KEY_BG_110} Gain abilities add
      * their flat bonus on top of the base values, gated by every one of their own {@link
-     * GainCondition}s ({@code RuleId.KEY_BG_070} **vs.** among them).
+     * GainCondition}s ({@code RuleId.KEY_BG_070} **vs.** among them). {@code Ability.
+     * GrantsBattleWideBonus} (M11.1, Flawless Defense/Attack Plan) is unconditional — a whole-battle
+     * grant carries no {@link GainCondition} list of its own, unlike a per-card {@link Gain}.
      */
     private static CombatValueRules.SideValues applyAdditiveBonuses(
             CombatValueRules.SideValues base, PVector<Ability> activeAbilities, UnitId frontLine,
@@ -209,6 +211,9 @@ public final class ValuePipeline {
                             ownBaseInBattleArea, isAttacker)) {
                 attack += gain.attackBonus();
                 health += gain.healthBonus();
+            } else if (ability instanceof Ability.GrantsBattleWideBonus bonus) {
+                attack += bonus.attackBonus();
+                health += bonus.healthBonus();
             }
         }
         return new CombatValueRules.SideValues(base.majorUsed(), attack, health);

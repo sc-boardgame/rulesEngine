@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import engine.catalog.Ability;
 import engine.catalog.UnitDefId;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -13,6 +14,7 @@ import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.pcollections.HashTreePMap;
 import org.pcollections.HashTreePSet;
 import org.pcollections.PVector;
 import org.pcollections.TreePVector;
@@ -470,6 +472,35 @@ class GameStateSerializationTest {
         Frame.BattleFrame frame = (Frame.BattleFrame) restored.flow().stack().get(0);
         assertEquals(triggeredSplash, frame.triggeredSplash());
         assertEquals(HashTreePSet.singleton(BattleSide.ATTACKER), frame.skirmishes().get(0).splashTriggeredBy());
+    }
+
+    /**
+     * {@code Frame.BattleFrame.battleWideBonus}/{@code mustPlayCardsFirstFaceUp} (M11.1, Flawless
+     * Defense/Attack Plan / Advanced Reconnaissance): both new fields round-trip too.
+     */
+    @Test
+    void battleFrameWithBattleWideBonusAndMustPlayCardsFirstFaceUpRoundTripsThroughSerialization() {
+        PlayerId attacker = new PlayerId("attacker");
+        PlayerId defender = new PlayerId("defender");
+        OrderId order = new OrderId(attacker, OrderType.MOBILIZE, false, 0);
+        GameState original = new GameStateBuilder()
+                .firstPlayer(attacker)
+                .turnOrder(attacker, defender)
+                .planet(new PlanetId("abaddon"), 2)
+                .stack(new Frame.BattleFrame(BattleStep.START_OF_BATTLE_ABILITIES, order, new PlanetId("abaddon"), 0, attacker, defender)
+                        .withBattleWideBonus(HashTreePMap.singleton(
+                                BattleSide.ATTACKER, new Ability.GrantsBattleWideBonus(0, 2)))
+                        .withMustPlayCardsFirstFaceUp(java.util.Optional.of(BattleSide.DEFENDER)))
+                .build();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        Frame.BattleFrame frame = (Frame.BattleFrame) restored.flow().stack().get(0);
+        assertEquals(
+                new Ability.GrantsBattleWideBonus(0, 2), frame.battleWideBonus().get(BattleSide.ATTACKER));
+        assertEquals(java.util.Optional.of(BattleSide.DEFENDER), frame.mustPlayCardsFirstFaceUp());
     }
 
     /** {@code Frame.SetupFrame.pendingBaseDecision} (M6.5): a present {@code Optional} round-trips too. */

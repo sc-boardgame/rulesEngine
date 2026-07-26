@@ -2,6 +2,7 @@ package engine.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import engine.catalog.Ability;
 import engine.catalog.CatalogFixtures;
 import engine.catalog.Faction;
 import engine.catalog.PlanetDefId;
@@ -401,6 +402,55 @@ class EventRedactorTest {
         assertEquals(expected, forOwner);
     }
 
+    /** (M11.1): an Event card leaving a player's play area is always public. */
+    @Test
+    void eventCardDiscardedFromPlayAreaIsFullyVisibleToEveryViewer() {
+        EventCardId card = new EventCardId(9610);
+        Event.EventCardDiscardedFromPlayArea discarded =
+                new Event.EventCardDiscardedFromPlayArea(GameStateFixtures.KERRIGAN, card);
+
+        RedactedEvent forNonOwner = EventRedactor.redact(discarded, GameStateFixtures.RAYNOR);
+        RedactedEvent forOwner = EventRedactor.redact(discarded, GameStateFixtures.KERRIGAN);
+
+        RedactedEvent.EventCardDiscardedFromPlayArea expected =
+                new RedactedEvent.EventCardDiscardedFromPlayArea(GameStateFixtures.KERRIGAN, card);
+        assertEquals(expected, forNonOwner);
+        assertEquals(expected, forOwner);
+    }
+
+    /** (M11.1, Flawless Defense/Attack Plan): a whole-battle bonus grant is always public. */
+    @Test
+    void battleWideBonusGrantedIsFullyVisibleToEveryViewer() {
+        EventCardId card = new EventCardId(9611);
+        Event.BattleWideBonusGranted granted = new Event.BattleWideBonusGranted(
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0), BattleSide.ATTACKER, card,
+                new Ability.GrantsBattleWideBonus(0, 2));
+
+        RedactedEvent forNonOwner = EventRedactor.redact(granted, GameStateFixtures.RAYNOR);
+        RedactedEvent forOwner = EventRedactor.redact(granted, GameStateFixtures.KERRIGAN);
+
+        RedactedEvent.BattleWideBonusGranted expected = new RedactedEvent.BattleWideBonusGranted(
+                BattleSide.ATTACKER, card, new Ability.GrantsBattleWideBonus(0, 2));
+        assertEquals(expected, forNonOwner);
+        assertEquals(expected, forOwner);
+    }
+
+    /** (M11.1, Advanced Reconnaissance): which side is now constrained is always public. */
+    @Test
+    void cardPlayConstraintImposedIsFullyVisibleToEveryViewer() {
+        EventCardId card = new EventCardId(9612);
+        Event.CardPlayConstraintImposed imposed = new Event.CardPlayConstraintImposed(
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0), BattleSide.DEFENDER, card);
+
+        RedactedEvent forNonOwner = EventRedactor.redact(imposed, GameStateFixtures.RAYNOR);
+        RedactedEvent forOwner = EventRedactor.redact(imposed, GameStateFixtures.KERRIGAN);
+
+        RedactedEvent.CardPlayConstraintImposed expected =
+                new RedactedEvent.CardPlayConstraintImposed(BattleSide.DEFENDER, card);
+        assertEquals(expected, forNonOwner);
+        assertEquals(expected, forOwner);
+    }
+
     /** {@code RuleId.CBT_BG_080}/{@code RuleId.CBT_BG_090} (M8.3): a support assignment is always public. */
     @Test
     void supportAssignedIsFullyVisibleToEveryViewer() {
@@ -441,7 +491,7 @@ class EventRedactorTest {
         CardId card = new CardId(201);
         Event.StandardCardPlaced placed = new Event.StandardCardPlaced(
                 new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0), GameStateFixtures.KERRIGAN,
-                BattleSide.ATTACKER, 0, card);
+                BattleSide.ATTACKER, 0, card, false);
 
         RedactedEvent forOwner = EventRedactor.redact(placed, GameStateFixtures.KERRIGAN);
         RedactedEvent forNonOwner = EventRedactor.redact(placed, GameStateFixtures.RAYNOR);
@@ -456,13 +506,34 @@ class EventRedactorTest {
                 forNonOwner);
     }
 
+    /**
+     * (M11.1, Advanced Reconnaissance): {@code faceUp = true} reveals the card to every viewer, not
+     * just its own owner — the one exception to {@link
+     * #standardCardPlacedHidesTheCardFromEveryoneButItsOwner}'s ordinary hidden treatment.
+     */
+    @Test
+    void standardCardPlacedRevealsTheCardToEveryoneWhenFaceUp() {
+        CardId card = new CardId(206);
+        Event.StandardCardPlaced placed = new Event.StandardCardPlaced(
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0), GameStateFixtures.KERRIGAN,
+                BattleSide.ATTACKER, 0, card, true);
+
+        RedactedEvent forOwner = EventRedactor.redact(placed, GameStateFixtures.KERRIGAN);
+        RedactedEvent forNonOwner = EventRedactor.redact(placed, GameStateFixtures.RAYNOR);
+
+        RedactedEvent expected = new RedactedEvent.StandardCardPlaced(
+                GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, java.util.Optional.of(card));
+        assertEquals(expected, forOwner);
+        assertEquals(expected, forNonOwner);
+    }
+
     /** {@code RuleId.CBT_BG_130} (M8.4): same hidden treatment as {@code StandardCardPlaced}. */
     @Test
     void reinforcementCardPlacedHidesTheCardFromEveryoneButItsOwner() {
         CardId card = new CardId(202);
         Event.ReinforcementCardPlaced placed = new Event.ReinforcementCardPlaced(
                 new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0), GameStateFixtures.KERRIGAN,
-                BattleSide.ATTACKER, 0, card);
+                BattleSide.ATTACKER, 0, card, false);
 
         RedactedEvent forOwner = EventRedactor.redact(placed, GameStateFixtures.KERRIGAN);
         RedactedEvent forNonOwner = EventRedactor.redact(placed, GameStateFixtures.RAYNOR);
@@ -513,7 +584,7 @@ class EventRedactorTest {
         Event.CombatCardPlacedFromDeck placed = new Event.CombatCardPlacedFromDeck(
                 new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0), GameStateFixtures.KERRIGAN,
                 BattleSide.ATTACKER, 0, standardCard, TreePVector.empty(), HashTreePSet.singleton(discarded),
-                Rng.seeded(0));
+                Rng.seeded(0), false);
 
         RedactedEvent forOwner = EventRedactor.redact(placed, GameStateFixtures.KERRIGAN);
         RedactedEvent forNonOwner = EventRedactor.redact(placed, GameStateFixtures.RAYNOR);

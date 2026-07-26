@@ -120,10 +120,12 @@ class EventCardTurnQueryTest {
     @Test
     void resultLocationForExecutionRoutesEndDrawsNearToTheCommonPlayAreaRegardlessOfKeepInPlayArea() {
         EventCardDef endDrawsNearKept = new EventCardDef(
-                "The End Draws Near", engine.catalog.EventCardKind.END_DRAWS_NEAR, engine.catalog.Stage.III, true, "");
-        EventCardDef normalKept = new EventCardDef("Normal Event", engine.catalog.EventCardKind.NORMAL, engine.catalog.Stage.I, true, "");
-        EventCardDef normalNotKept =
-                new EventCardDef("Normal Event", engine.catalog.EventCardKind.NORMAL, engine.catalog.Stage.I, false, "");
+                "The End Draws Near", engine.catalog.EventCardKind.END_DRAWS_NEAR, engine.catalog.Stage.III, true, "",
+                TreePVector.empty());
+        EventCardDef normalKept = new EventCardDef(
+                "Normal Event", engine.catalog.EventCardKind.NORMAL, engine.catalog.Stage.I, true, "", TreePVector.empty());
+        EventCardDef normalNotKept = new EventCardDef(
+                "Normal Event", engine.catalog.EventCardKind.NORMAL, engine.catalog.Stage.I, false, "", TreePVector.empty());
 
         assertTrue(EventCardTurnQuery.resultLocationForExecution(endDrawsNearKept, KERRIGAN)
                 instanceof EventCardLocation.InCommonPlayArea);

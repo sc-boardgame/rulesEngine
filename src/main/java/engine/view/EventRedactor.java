@@ -112,7 +112,12 @@ import org.pcollections.HashTreePSet;
  * {@code RCH-BG-060}'s own "must be announced to the other players" makes the purchased cards'
  * identities public for every viewer, unlike an ordinary hand draw — only the remaining Technology
  * deck and reshuffled Combat draw pile still redact to opaque counts, the same {@code
- * CombatCardsDrawn} treatment.
+ * CombatCardsDrawn} treatment. M11.1's own {@code StandardCardPlaced}/{@code
+ * ReinforcementCardPlaced}/{@code CombatCardPlacedFromDeck} still hide {@code card} by default, but
+ * {@code decide} can now compute {@code faceUp = true} for a side under Advanced Reconnaissance's
+ * own printed constraint (a card played by a start-of-battle Event card), revealing it to every
+ * viewer immediately rather than only {@code player} — the same "decide computes the fact, the
+ * event carries it" seam every other redaction decision in this class already relies on.
  */
 public final class EventRedactor {
 
@@ -246,6 +251,12 @@ public final class EventRedactor {
             case Event.BattleSideAwaited awaited -> new RedactedEvent.BattleSideAwaited(awaited.side());
             case Event.BattleWideDetectorGranted granted -> new RedactedEvent.BattleWideDetectorGranted(
                     granted.side(), granted.payment());
+            case Event.EventCardDiscardedFromPlayArea discarded -> new RedactedEvent.EventCardDiscardedFromPlayArea(
+                    discarded.player(), discarded.card());
+            case Event.BattleWideBonusGranted granted -> new RedactedEvent.BattleWideBonusGranted(
+                    granted.side(), granted.card(), granted.bonus());
+            case Event.CardPlayConstraintImposed imposed -> new RedactedEvent.CardPlayConstraintImposed(
+                    imposed.constrainedSide(), imposed.card());
             case Event.PlayAreaTechnologyReturnedToDeck returned -> new RedactedEvent.PlayAreaTechnologyReturnedToDeck(
                     returned.player(), returned.card());
             case Event.WorkerDestroyed destroyed -> new RedactedEvent.WorkerDestroyed(destroyed.player());
@@ -256,16 +267,16 @@ public final class EventRedactor {
                     unassigned.supportingUnit(), unassigned.skirmishIndex());
             case Event.StandardCardPlaced placed -> new RedactedEvent.StandardCardPlaced(
                     placed.player(), placed.side(), placed.skirmishIndex(),
-                    placed.player().equals(viewer) ? Optional.of(placed.card()) : Optional.empty());
+                    placed.player().equals(viewer) || placed.faceUp() ? Optional.of(placed.card()) : Optional.empty());
             case Event.ReinforcementCardPlaced placed -> new RedactedEvent.ReinforcementCardPlaced(
                     placed.player(), placed.side(), placed.skirmishIndex(),
-                    placed.player().equals(viewer) ? Optional.of(placed.card()) : Optional.empty());
+                    placed.player().equals(viewer) || placed.faceUp() ? Optional.of(placed.card()) : Optional.empty());
             case Event.CombatCardUnplaced unplaced -> new RedactedEvent.CombatCardUnplaced(
                     unplaced.player(), unplaced.side(), unplaced.skirmishIndex(), unplaced.slot(),
                     unplaced.player().equals(viewer) ? Optional.of(unplaced.card()) : Optional.empty());
             case Event.CombatCardPlacedFromDeck placed -> new RedactedEvent.CombatCardPlacedFromDeck(
                     placed.player(), placed.side(), placed.skirmishIndex(),
-                    placed.player().equals(viewer) ? Optional.of(placed.standardCard()) : Optional.empty(),
+                    placed.player().equals(viewer) || placed.faceUp() ? Optional.of(placed.standardCard()) : Optional.empty(),
                     placed.combatCardDrawPile().size(), placed.discardPile());
             case Event.SkirmishCardsRevealed revealed -> new RedactedEvent.SkirmishCardsRevealed(
                     revealed.skirmishIndex(), toRedactedSideResult(revealed.attacker()),

@@ -50,6 +50,9 @@ public final class HookRegistry {
             case Ability.RecallsOneUnit r -> HookPoint.AFTER_MOBILIZE_MOVE;
             case Ability.Splash s -> HookPoint.ON_UNIT_DESTROYED;
             case Ability.NukeExtraCasualties n -> HookPoint.END_OF_DESTROY_UNITS;
+            case Ability.GrantsBattleWideBonus g -> HookPoint.COMPUTE_VALUES;
+            case Ability.ForcesOpponentCardsFirstFaceUp f -> HookPoint.CARD_PLAY_CONSTRAINTS;
+            case Ability.CancelsBattleBeforeCombatCardsDrawn c -> HookPoint.START_OF_BATTLE;
         };
     }
 

@@ -5,6 +5,7 @@ import engine.catalog.BuildingDefId;
 import engine.catalog.CardDef;
 import engine.catalog.Catalog;
 import engine.catalog.Cost;
+import engine.catalog.EventCardDef;
 import engine.catalog.Faction;
 import engine.catalog.ModuleDefId;
 import engine.catalog.PlanetDef;
@@ -130,6 +131,8 @@ final class LegalCommandGenerator {
         legal.addAll(legalPassMobilizeSteps(state, player));
         legal.addAll(legalUseStartOfBattleAbilities(state, player));
         legal.addAll(legalUseConsume(state, player));
+        legal.addAll(legalUseEventCardStartOfBattleAbility(state, player));
+        legal.addAll(legalUseRetreatEventCard(state, player));
         legal.addAll(legalPassStartOfBattleAbilities(state, player));
         legal.addAll(legalPairSkirmishes(state, player));
         legal.addAll(legalUnpairSkirmishes(state, player));
@@ -929,6 +932,70 @@ final class LegalCommandGenerator {
                     if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                         legal.add(candidate);
                     }
+                }
+            }
+        }
+        return legal;
+    }
+
+    /**
+     * (M11.1, Step 2, Advanced Reconnaissance/Flawless Defense Plan/Flawless Attack Plan): every
+     * {@code EventCardId} in {@code player}'s own {@code EventCardLocation.InPlayArea} pool ({@code
+     * EventCardTurnQuery.heldInPlayAreaCards}) whose own printed ability matches either design is
+     * tried — a small, fully enumerable space, the same "let decide filter" shape {@link
+     * #legalUseStartOfBattleAbilities} already uses for Technology cards.
+     */
+    private List<Command> legalUseEventCardStartOfBattleAbility(GameState state, PlayerId player) {
+        Optional<Frame.BattleFrame> frameOpt = openAwaitedBattleFrame(state, player, BattleStep.START_OF_BATTLE_ABILITIES);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Frame.BattleFrame frame = frameOpt.get();
+
+        List<Command> legal = new ArrayList<>();
+        for (EventCardId card : EventCardTurnQuery.heldInPlayAreaCards(state, player)) {
+            EventCardDef def = catalog.eventCards().get(card);
+            boolean matches = def.abilities().stream().anyMatch(ability ->
+                    ability instanceof Ability.GrantsBattleWideBonus || ability instanceof Ability.ForcesOpponentCardsFirstFaceUp);
+            if (!matches) {
+                continue;
+            }
+            Command candidate = new Command.UseEventCardStartOfBattleAbility(player, frame.order(), card);
+            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                legal.add(candidate);
+            }
+        }
+        return legal;
+    }
+
+    /**
+     * (M11.1, Step 2, Retreat): every Retreat card in {@code player}'s own {@code
+     * EventCardLocation.InPlayArea} pool, crossed with every same-planet area index other than the
+     * contested one — a small, fully enumerable space, the same shape {@link #legalRetreats} uses
+     * for the unrelated Step 9 mechanic (no route option here: the card's own text is "on the same
+     * planet" only).
+     */
+    private List<Command> legalUseRetreatEventCard(GameState state, PlayerId player) {
+        Optional<Frame.BattleFrame> frameOpt = openAwaitedBattleFrame(state, player, BattleStep.START_OF_BATTLE_ABILITIES);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Frame.BattleFrame frame = frameOpt.get();
+        PlanetDef planetDef = catalog.planets().get(new PlanetDefId(frame.planet().name()));
+
+        List<Command> legal = new ArrayList<>();
+        for (EventCardId card : EventCardTurnQuery.heldInPlayAreaCards(state, player)) {
+            EventCardDef def = catalog.eventCards().get(card);
+            if (def.abilities().stream().noneMatch(ability -> ability instanceof Ability.CancelsBattleBeforeCombatCardsDrawn)) {
+                continue;
+            }
+            for (int area = 0; area < planetDef.areaCount(); area++) {
+                if (area == frame.areaIndex()) {
+                    continue;
+                }
+                Command candidate = new Command.UseRetreatEventCard(player, frame.order(), card, area);
+                if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                    legal.add(candidate);
                 }
             }
         }

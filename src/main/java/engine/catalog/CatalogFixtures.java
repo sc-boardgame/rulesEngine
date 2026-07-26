@@ -1184,21 +1184,24 @@ public final class CatalogFixtures {
      * (discarded), the same "real text captured, mechanics deferred to M8/M9" treatment already
      * given every {@code CardDef}'s inert {@code cardText}.
      */
-    private record EventCardSpec(String name, int count, boolean keepInPlayArea, EventCardKind kind, String cardText) {
+    private record EventCardSpec(
+            String name, int count, boolean keepInPlayArea, EventCardKind kind, String cardText,
+            PVector<Ability> abilities) {
     }
 
-    private static EventCardSpec event(String name, int count, boolean keepInPlayArea, String cardText) {
-        return new EventCardSpec(name, count, keepInPlayArea, EventCardKind.NORMAL, cardText);
+    private static EventCardSpec event(String name, int count, boolean keepInPlayArea, String cardText, Ability... abilities) {
+        return new EventCardSpec(name, count, keepInPlayArea, EventCardKind.NORMAL, cardText, TreePVector.from(List.of(abilities)));
     }
 
     private static EventCardSpec endDrawsNear(String name, int count, String cardText) {
-        return new EventCardSpec(name, count, false, EventCardKind.END_DRAWS_NEAR, cardText);
+        return new EventCardSpec(name, count, false, EventCardKind.END_DRAWS_NEAR, cardText, TreePVector.empty());
     }
 
     /** {@code SET-BG-050}'s Stage I group — real printed composition, 25 total physical cards. */
     private static final List<EventCardSpec> STAGE_I_EVENT_CARDS = List.of(
             event("Advanced Reconnaissance", 2, true,
-                    "Place in your play area. Discard at the start of a battle: Your opponent must play his Combat cards first in the battle, and he must place them all faceup."),
+                    "Place in your play area. Discard at the start of a battle: Your opponent must play his Combat cards first in the battle, and he must place them all faceup.",
+                    new Ability.ForcesOpponentCardsFirstFaceUp()),
             event("Aggressive Strategy", 2, true,
                     "Strategy Place in your play area. Your Combat card hand limit is increased by 1. In addition, you may draw 1 additional Combat card each time you start a battle. You must discard this card if you execute another Strategy Event card."),
             event("Base Construction", 2, false, "Immediately purchase one building or module at a discount of 1 resource."),
@@ -1207,7 +1210,8 @@ public final class CatalogFixtures {
             event("Emergency Rerouting", 2, false,
                     "Move up to 2 of your transports to any other navigation routes OR Gain 1 free transport on any navigation route."),
             event("Flawless Defense Plan", 2, true,
-                    "Place in your play area. Discard at the start of a battle: In this battle, you gain +2 health in each skirmish."),
+                    "Place in your play area. Discard at the start of a battle: In this battle, you gain +2 health in each skirmish.",
+                    new Ability.GrantsBattleWideBonus(0, 2)),
             event("Navigation Error", 2, false,
                     "Choose either end of any z-axis navigation route. Switch its location with either end of any other z-axis navigation route. Transports on these routes move as well. Both ends of a z-axis navigation route may never connect to the same planet."),
             event("Preemptive Action", 1, true,
@@ -1215,7 +1219,8 @@ public final class CatalogFixtures {
             event("Refinery Bombardement", 2, false,
                     "Choose one resource-providing area. If the resource is partially depleted, deplete it. If the resource is undepleted, partially deplete it."),
             event("Retreat", 2, true,
-                    "Place in your play area. Discard at the start of a battle: The battle is canceled and no cards are drawn. Move all of your units from the area into one friendly or empty area on the same planet. Units in excess of the unit limit are destroyed."),
+                    "Place in your play area. Discard at the start of a battle: The battle is canceled and no cards are drawn. Move all of your units from the area into one friendly or empty area on the same planet. Units in excess of the unit limit are destroyed.",
+                    new Ability.CancelsBattleBeforeCombatCardsDrawn()),
             event("Scouting Party", 2, false,
                     "Immediately gain the following units in one friendly or empty area. 2 free Marines OR 2 free Zerglings OR 1 free Zealot."),
             event("Technological Advance", 2, false,
@@ -1231,7 +1236,8 @@ public final class CatalogFixtures {
             event("Air Support", 2, false, "Immediately gain the following units in one friendly or empty area. 1 free Wraith OR 1 free Mutalisk OR 1 free Scout"),
             event("Brilliant Engineering", 1, false, "Immediately receive one free building or module."),
             event("Flawless Attack Plan", 2, true,
-                    "Place in your play area. Discard at the start of a battle: In this battle, you gain +2 attack in each skirmish."),
+                    "Place in your play area. Discard at the start of a battle: In this battle, you gain +2 attack in each skirmish.",
+                    new Ability.GrantsBattleWideBonus(2, 0)),
             event("Industrial Strategy", 1, true,
                     "Strategy Place in your play area. At the start of each Regrouping Phase: You may spend 1 mineral and 1 gas to gain 1 conquest point. You must discard this card if you execute another Strategy Event card."),
             event("Invasion Preparation", 2, false,
@@ -1243,7 +1249,8 @@ public final class CatalogFixtures {
             event("Reinforcements", 2, false,
                     "Immediately gain the following units in one friendly or empty area. 1 free Marine and 1 free Siege Tank OR 1 free Hydralisk and 1 free Ultralisk OR 1 free Zealot and 1 free Reaver"),
             event("Retreat", 2, true,
-                    "Place in your play area. Discard at the start of a battle: The battle is canceled and no cards are drawn. Move all of your units from the area into one friendly or empty area on the same planet. Units in excess of the unit limit are destroyed."),
+                    "Place in your play area. Discard at the start of a battle: The battle is canceled and no cards are drawn. Move all of your units from the area into one friendly or empty area on the same planet. Units in excess of the unit limit are destroyed.",
+                    new Ability.CancelsBattleBeforeCombatCardsDrawn()),
             event("Rich Vein", 2, false,
                     "Immediately gain 2 free workers and place them in your Worker Pool area. You may then remove a partially depleted token from one resource of your choice. (If you do, also flip the corresponding Resource card faceup.)"),
             event("Saboteur", 2, false, "Choose one Event card in an opponent's play area and discard it from play."),
@@ -1309,7 +1316,8 @@ public final class CatalogFixtures {
             for (EventCardSpec spec : specs) {
                 for (int i = 0; i < spec.count(); i++) {
                     EventCardId id = new EventCardId(nextId++);
-                    cards.put(id, new EventCardDef(spec.name(), spec.kind(), stage, spec.keepInPlayArea(), spec.cardText()));
+                    cards.put(id, new EventCardDef(
+                            spec.name(), spec.kind(), stage, spec.keepInPlayArea(), spec.cardText(), spec.abilities()));
                 }
             }
         }

@@ -52,6 +52,20 @@ public final class EventCardTurnQuery {
     }
 
     /**
+     * (M11.1): every {@code EventCardId} currently {@code InPlayArea(player)}, in deterministic id
+     * order — the pool {@code Command.UseEventCardStartOfBattleAbility}/{@code
+     * UseRetreatEventCard} draw from.
+     */
+    public static List<EventCardId> heldInPlayAreaCards(GameState state, PlayerId player) {
+        return state.eventCards().values().stream()
+                .filter(card -> card.location() instanceof EventCardLocation.InPlayArea inPlayArea
+                        && inPlayArea.player().equals(player))
+                .map(EventCard::id)
+                .sorted(Comparator.comparingInt(EventCardId::index))
+                .toList();
+    }
+
+    /**
      * {@code RuleId.REGR_BG_160}: the subset of {@link #heldRevealedCards} that are "The End
      * Draws Near" cards — {@code player} must resolve every one of these this Step 8 turn, in the
      * same command, before any other card of his may be discarded.

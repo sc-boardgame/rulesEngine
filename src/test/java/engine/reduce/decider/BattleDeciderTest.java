@@ -11,6 +11,7 @@ import engine.catalog.CardDef;
 import engine.catalog.Catalog;
 import engine.catalog.CatalogFixtures;
 import engine.catalog.Cost;
+import engine.catalog.EventCardDef;
 import engine.catalog.Faction;
 import engine.catalog.SplashRestriction;
 import engine.catalog.TechnologyOutcome;
@@ -29,6 +30,8 @@ import engine.state.BattleStep;
 import engine.state.BuildingType;
 import engine.state.CardId;
 import engine.state.CombatCardSlot;
+import engine.state.EventCardId;
+import engine.state.EventCardLocation;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
@@ -233,6 +236,27 @@ class BattleDeciderTest {
         }
         throw new IllegalStateException("no such tech card in " + faction + "'s pool: " + techName);
     }
+
+    /**
+     * (M11.1): the first real Event card in the catalog's own 70-card deck ({@code
+     * CatalogFixtures.m1Stub()}) whose printed name matches {@code printedName} — mirrors {@link
+     * #techCardNamed}'s own "look it up by printed name" reasoning, since these battle-modifier
+     * designs are real catalog data (M11.1's own {@code EventCardDef.abilities}), not a synthetic
+     * fixture.
+     */
+    private static EventCardId eventCardNamed(String printedName) {
+        for (var entry : CATALOG.eventCards().entrySet()) {
+            if (entry.getValue().printedName().equals(printedName)) {
+                return entry.getKey();
+            }
+        }
+        throw new IllegalStateException("no such Event card in the catalog: " + printedName);
+    }
+
+    private static final EventCardId ADVANCED_RECONNAISSANCE_CARD = eventCardNamed("Advanced Reconnaissance");
+    private static final EventCardId FLAWLESS_DEFENSE_PLAN_CARD = eventCardNamed("Flawless Defense Plan");
+    private static final EventCardId FLAWLESS_ATTACK_PLAN_CARD = eventCardNamed("Flawless Attack Plan");
+    private static final EventCardId RETREAT_EVENT_CARD = eventCardNamed("Retreat");
 
     private static final CardId OBSERVERS_CARD = techCardNamed(Faction.TASSADAR, "Observers");
     private static final CardId SCANNER_SWEEP_CARD = techCardNamed(Faction.RAYNOR, "Scanner Sweep");
@@ -1321,7 +1345,7 @@ class BattleDeciderTest {
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
-                List.of(new Event.StandardCardPlaced(ORDER, ATTACKER, BattleSide.ATTACKER, 0, ZERG_STANDARD_1)),
+                List.of(new Event.StandardCardPlaced(ORDER, ATTACKER, BattleSide.ATTACKER, 0, ZERG_STANDARD_1, false)),
                 decided.events());
     }
 
@@ -1433,7 +1457,7 @@ class BattleDeciderTest {
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
-                List.of(new Event.ReinforcementCardPlaced(ORDER, ATTACKER, BattleSide.ATTACKER, 0, ZERG_REINFORCEMENT_1)),
+                List.of(new Event.ReinforcementCardPlaced(ORDER, ATTACKER, BattleSide.ATTACKER, 0, ZERG_REINFORCEMENT_1, false)),
                 decided.events());
     }
 
@@ -1978,6 +2002,70 @@ class BattleDeciderTest {
     }
 
     /**
+     * (M11.1, Flawless Defense Plan): same pairing as {@link
+     * #resolveSkirmishRevealsCardsDestroysBothMatchedFrontLinesAndClosesTheOnlyRemainingSkirmish}
+     * (ZERG_STANDARD_1's printed 4/5 vs. TERRAN_STANDARD_1's printed 6/4, an unmodified mutual
+     * destruction) — but here the attacker's own {@code Frame.BattleFrame.battleWideBonus} carries
+     * {@code Ability.GrantsBattleWideBonus(0, 2)}, so his final health becomes 7: the defender's
+     * attack (6) no longer meets it, and the attacker's front line survives while the defender's
+     * own (4 health, met by the attacker's unmodified 4 attack) is still destroyed —
+     * {@code BattleOutcome.ATTACKER_WINS} instead of {@code MUTUAL_DESTRUCTION}, proving the
+     * whole-battle grant actually reaches {@code ValuePipeline.compute} via {@code
+     * BattleDecider.playAreaAbilitiesFor}.
+     */
+    @Test
+    void resolveSkirmishAppliesFlawlessDefensePlansWholeBattleHealthBonusToTheGrantedSideOnly() {
+        Skirmish skirmish = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(player(ATTACKER, Faction.OVERMIND, List.of(ZERG_STANDARD_2), List.of()))
+                .player(player(DEFENDER, Faction.RAYNOR, List.of(), List.of()))
+                .planet(PLANET, 2)
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .base(new BaseId(ATTACKER, 0), PLANET, 1)
+                .base(new BaseId(DEFENDER, 0), PLANET, 1)
+                .order(defenderOrder, PLANET)
+                .order(ORDER, PLANET)
+                .stack(
+                        new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
+                                .withSkirmishes(TreePVector.singleton(skirmish))
+                                .withBattleWideBonus(HashTreePMap.singleton(
+                                        BattleSide.ATTACKER, new Ability.GrantsBattleWideBonus(0, 2))),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.SkirmishCardsRevealed.SideResult attackerRevealed =
+                new Event.SkirmishCardsRevealed.SideResult(ZERG_STANDARD_1, Optional.empty(), false, true, 4, 7);
+        Event.SkirmishCardsRevealed.SideResult defenderRevealed =
+                new Event.SkirmishCardsRevealed.SideResult(TERRAN_STANDARD_1, Optional.empty(), false, true, 6, 4);
+        assertEquals(
+                List.of(
+                        new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
+                        new Event.UnitDestroyed(DEFENDER, DEFENDER_UNIT),
+                        new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER),
+                        new Event.SkirmishResolved(ORDER, 0),
+                        new Event.BattleStepAdvanced(BattleStep.RESOLVE_SPLASH_DAMAGE),
+                        new Event.BattleStepAdvanced(BattleStep.RESOLVE_RETREATS),
+                        new Event.BattleOutcomeDetermined(ORDER, BattleOutcome.ATTACKER_WINS),
+                        new Event.CombatCardsDrawn(
+                                ATTACKER, HashTreePSet.singleton(ZERG_STANDARD_2), TreePVector.empty(),
+                                HashTreePSet.singleton(ZERG_STANDARD_1), state.rng()),
+                        new Event.BattleConcluded(ORDER, PLANET, 0, ATTACKER, DEFENDER),
+                        new Event.OrderReturned(ORDER, PLANET),
+                        new Event.ExecutionTurnAdvanced(DEFENDER)),
+                decided.events());
+    }
+
+    /**
      * {@code RuleId.BTL_BG_270}: the defender's Marine (major 5/5, {@code TERRAN_STANDARD_3})
      * out-toughs the attacker's Zergling (major 4/5, {@code ZERG_STANDARD_1}) — the defender's
      * attack (5) still meets the attacker's health (5) and destroys the Zergling, but the
@@ -2410,7 +2498,7 @@ class BattleDeciderTest {
                 new Event.SkirmishCardsRevealed.SideResult(TERRAN_STANDARD_3, Optional.empty(), false, true, 5, 5);
         assertEquals(
                 List.of(
-                        new Event.StandardCardPlaced(ORDER, DEFENDER, BattleSide.DEFENDER, 0, TERRAN_STANDARD_3),
+                        new Event.StandardCardPlaced(ORDER, DEFENDER, BattleSide.DEFENDER, 0, TERRAN_STANDARD_3, false),
                         new Event.CancelReplacementFulfilled(ORDER, 0, BattleSide.DEFENDER),
                         new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
                         new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT),
@@ -2459,7 +2547,7 @@ class BattleDeciderTest {
         assertEquals(
                 new Event.CombatCardPlacedFromDeck(
                         ORDER, DEFENDER, BattleSide.DEFENDER, 0, TERRAN_STANDARD_3, TreePVector.empty(),
-                        HashTreePSet.empty(), state.rng()),
+                        HashTreePSet.empty(), state.rng(), false),
                 decided.events().get(0));
         assertEquals(new Event.CancelReplacementFulfilled(ORDER, 0, BattleSide.DEFENDER), decided.events().get(1));
         assertInstanceOf(Event.SkirmishCardsRevealed.class, decided.events().get(2));
@@ -3686,6 +3774,368 @@ class BattleDeciderTest {
         assertInstanceOf(Event.CombatCardsDrawn.class, decided.events().get(1));
         assertInstanceOf(Event.CombatCardsDrawn.class, decided.events().get(2));
         assertEquals(BattleStep.ESTABLISH_SKIRMISHES, ((Event.BattleStepAdvanced) decided.events().get(3)).step());
+    }
+
+    // -- M11.1 (Step 2): Command.UseEventCardStartOfBattleAbility/UseRetreatEventCard --
+
+    @Test
+    void useEventCardStartOfBattleAbilityGrantsWholeBattleBonusAndDiscardsTheCard() {
+        GameState state = startOfBattleState(BattleSide.ATTACKER, HashTreePSet.empty(), HashTreePSet.empty())
+                .eventCard(FLAWLESS_DEFENSE_PLAN_CARD, new EventCardLocation.InPlayArea(ATTACKER))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG,
+                new Command.UseEventCardStartOfBattleAbility(ATTACKER, ORDER, FLAWLESS_DEFENSE_PLAN_CARD));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.EventCardDiscardedFromPlayArea(ATTACKER, FLAWLESS_DEFENSE_PLAN_CARD),
+                        new Event.BattleWideBonusGranted(
+                                ORDER, BattleSide.ATTACKER, FLAWLESS_DEFENSE_PLAN_CARD,
+                                new Ability.GrantsBattleWideBonus(0, 2)),
+                        new Event.BattleSideAwaited(ORDER, BattleSide.DEFENDER)),
+                decided.events());
+
+        GameState folded = Applier.applyAll(state, decided.events());
+        EventCardLocation location = folded.eventCards().get(FLAWLESS_DEFENSE_PLAN_CARD).location();
+        assertInstanceOf(EventCardLocation.Discarded.class, location);
+        Frame.BattleFrame frame = assertInstanceOf(Frame.BattleFrame.class, folded.flow().stack().get(0));
+        assertEquals(
+                new Ability.GrantsBattleWideBonus(0, 2), frame.battleWideBonus().get(BattleSide.ATTACKER));
+    }
+
+    @Test
+    void useEventCardStartOfBattleAbilityImposesTheCardPlayConstraintOnTheOpponent() {
+        GameState state = startOfBattleState(BattleSide.ATTACKER, HashTreePSet.empty(), HashTreePSet.empty())
+                .eventCard(ADVANCED_RECONNAISSANCE_CARD, new EventCardLocation.InPlayArea(ATTACKER))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG,
+                new Command.UseEventCardStartOfBattleAbility(ATTACKER, ORDER, ADVANCED_RECONNAISSANCE_CARD));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.EventCardDiscardedFromPlayArea(ATTACKER, ADVANCED_RECONNAISSANCE_CARD),
+                        new Event.CardPlayConstraintImposed(ORDER, BattleSide.DEFENDER, ADVANCED_RECONNAISSANCE_CARD),
+                        new Event.BattleSideAwaited(ORDER, BattleSide.DEFENDER)),
+                decided.events());
+
+        GameState folded = Applier.applyAll(state, decided.events());
+        Frame.BattleFrame frame = assertInstanceOf(Frame.BattleFrame.class, folded.flow().stack().get(0));
+        assertEquals(Optional.of(BattleSide.DEFENDER), frame.mustPlayCardsFirstFaceUp());
+    }
+
+    @Test
+    void useEventCardStartOfBattleAbilityRefusesACardNotInPlayArea() {
+        GameState state = startOfBattleState(BattleSide.ATTACKER, HashTreePSet.empty(), HashTreePSet.empty()).build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG,
+                new Command.UseEventCardStartOfBattleAbility(ATTACKER, ORDER, FLAWLESS_DEFENSE_PLAN_CARD));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.EventCardNotInPlayArea(FLAWLESS_DEFENSE_PLAN_CARD, RuleId.BTL_BG_030),
+                refused.rejection());
+    }
+
+    @Test
+    void useEventCardStartOfBattleAbilityRefusesACardOwnedBySomeoneElse() {
+        GameState state = startOfBattleState(BattleSide.ATTACKER, HashTreePSet.empty(), HashTreePSet.empty())
+                .eventCard(FLAWLESS_DEFENSE_PLAN_CARD, new EventCardLocation.InPlayArea(DEFENDER))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG,
+                new Command.UseEventCardStartOfBattleAbility(ATTACKER, ORDER, FLAWLESS_DEFENSE_PLAN_CARD));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.EventCardNotInPlayArea(FLAWLESS_DEFENSE_PLAN_CARD, RuleId.BTL_BG_030),
+                refused.rejection());
+    }
+
+    @Test
+    void useEventCardStartOfBattleAbilityRefusesACardWhoseAbilityIsNotThisCommandsShape() {
+        GameState state = startOfBattleState(BattleSide.ATTACKER, HashTreePSet.empty(), HashTreePSet.empty())
+                .eventCard(RETREAT_EVENT_CARD, new EventCardLocation.InPlayArea(ATTACKER))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.UseEventCardStartOfBattleAbility(ATTACKER, ORDER, RETREAT_EVENT_CARD));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.NotAStartOfBattleEventCardAbility(RETREAT_EVENT_CARD, RuleId.BTL_BG_030),
+                refused.rejection());
+    }
+
+    @Test
+    void useEventCardStartOfBattleAbilityRefusesOutOfTurn() {
+        GameState state = startOfBattleState(BattleSide.ATTACKER, HashTreePSet.empty(), HashTreePSet.empty())
+                .eventCard(FLAWLESS_DEFENSE_PLAN_CARD, new EventCardLocation.InPlayArea(DEFENDER))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG,
+                new Command.UseEventCardStartOfBattleAbility(DEFENDER, ORDER, FLAWLESS_DEFENSE_PLAN_CARD));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NotYourTurn(ATTACKER, DEFENDER, RuleId.BTL_BG_030), refused.rejection());
+    }
+
+    /**
+     * (M11.1, Retreat): {@code ATTACKER} discards his own Retreat card, canceling the battle before
+     * Step 3's draw ever happens; both of his own units in the contested area move to area 1 of the
+     * same planet (well within its own unit limit — no destruction here, see {@link
+     * #useRetreatEventCardDestroysUnitsInExcessOfTheDestinationsUnitLimit} for that case). {@code
+     * ATTACKER} is Terran (Raynor) specifically so {@code BTL-BG-340}'s Zerg healing draw doesn't
+     * complicate this event list.
+     */
+    @Test
+    void useRetreatEventCardCancelsTheBattleAndMovesAllUnitsToTheChosenArea() {
+        OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(player(ATTACKER, Faction.RAYNOR, List.of(), List.of()))
+                .player(player(DEFENDER, Faction.TASSADAR, List.of(), List.of()))
+                .planet(PLANET, 2)
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .eventCard(RETREAT_EVENT_CARD, new EventCardLocation.InPlayArea(ATTACKER))
+                .order(defenderOrder, PLANET)
+                .order(ORDER, PLANET)
+                .stack(
+                        new Frame.BattleFrame(BattleStep.START_OF_BATTLE_ABILITIES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
+                                .withAwaiting(Optional.of(BattleSide.ATTACKER)),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.UseRetreatEventCard(ATTACKER, ORDER, RETREAT_EVENT_CARD, 1));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.EventCardDiscardedFromPlayArea(ATTACKER, RETREAT_EVENT_CARD),
+                        new Event.UnitMoved(ATTACKER_UNIT, PLANET, 1),
+                        new Event.UnitMoved(ATTACKER_UNIT_2, PLANET, 1),
+                        new Event.BattleConcluded(ORDER, PLANET, 0, ATTACKER, DEFENDER),
+                        new Event.OrderReturned(ORDER, PLANET),
+                        new Event.ExecutionTurnAdvanced(DEFENDER)),
+                decided.events());
+    }
+
+    /**
+     * (M11.1, Retreat): Pridewater's area 1 (printed unit limit 4) already holds 3 of {@code
+     * ATTACKER}'s own units, leaving room for only 1 more — of the 2 retreating from the contested
+     * area, the first (in {@code BattleQuery.unitsInContestedArea}'s deterministic order) fits and
+     * the second is destroyed instead, the same capacity-vs-destroy shape {@code Command.Retreat}'s
+     * own Step 9 mechanic already uses.
+     */
+    @Test
+    void useRetreatEventCardDestroysUnitsInExcessOfTheDestinationsUnitLimit() {
+        UnitId preexisting1 = new UnitId(CatalogFixtures.ZERG_ZERGLING, 2);
+        UnitId preexisting2 = new UnitId(CatalogFixtures.ZERG_ZERGLING, 3);
+        UnitId preexisting3 = new UnitId(CatalogFixtures.ZERG_ZERGLING, 4);
+        OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(player(ATTACKER, Faction.RAYNOR, List.of(), List.of()))
+                .player(player(DEFENDER, Faction.TASSADAR, List.of(), List.of()))
+                .planet(PLANET, 2)
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(preexisting1, ATTACKER, PLANET, 1)
+                .unit(preexisting2, ATTACKER, PLANET, 1)
+                .unit(preexisting3, ATTACKER, PLANET, 1)
+                .eventCard(RETREAT_EVENT_CARD, new EventCardLocation.InPlayArea(ATTACKER))
+                .order(defenderOrder, PLANET)
+                .order(ORDER, PLANET)
+                .stack(
+                        new Frame.BattleFrame(BattleStep.START_OF_BATTLE_ABILITIES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
+                                .withAwaiting(Optional.of(BattleSide.ATTACKER)),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.UseRetreatEventCard(ATTACKER, ORDER, RETREAT_EVENT_CARD, 1));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.EventCardDiscardedFromPlayArea(ATTACKER, RETREAT_EVENT_CARD),
+                        new Event.UnitMoved(ATTACKER_UNIT, PLANET, 1),
+                        new Event.UnitDestroyed(ATTACKER, ATTACKER_UNIT_2),
+                        new Event.BattleConcluded(ORDER, PLANET, 0, ATTACKER, DEFENDER),
+                        new Event.OrderReturned(ORDER, PLANET),
+                        new Event.ExecutionTurnAdvanced(DEFENDER)),
+                decided.events());
+    }
+
+    @Test
+    void useRetreatEventCardRefusesTheContestedAreaItself() {
+        GameState state = startOfBattleState(BattleSide.ATTACKER, HashTreePSet.empty(), HashTreePSet.empty())
+                .eventCard(RETREAT_EVENT_CARD, new EventCardLocation.InPlayArea(ATTACKER))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.UseRetreatEventCard(ATTACKER, ORDER, RETREAT_EVENT_CARD, 0));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.RetreatDestinationSameArea(RuleId.BTL_BG_030), refused.rejection());
+    }
+
+    @Test
+    void useRetreatEventCardRefusesAnOutOfRangeArea() {
+        GameState state = startOfBattleState(BattleSide.ATTACKER, HashTreePSet.empty(), HashTreePSet.empty())
+                .eventCard(RETREAT_EVENT_CARD, new EventCardLocation.InPlayArea(ATTACKER))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.UseRetreatEventCard(ATTACKER, ORDER, RETREAT_EVENT_CARD, 5));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.AreaIndexOutOfRange(PLANET, 5, RuleId.BTL_BG_030), refused.rejection());
+    }
+
+    @Test
+    void useRetreatEventCardRefusesAnEnemyOccupiedArea() {
+        GameState state = startOfBattleState(BattleSide.ATTACKER, HashTreePSet.empty(), HashTreePSet.empty())
+                .eventCard(RETREAT_EVENT_CARD, new EventCardLocation.InPlayArea(ATTACKER))
+                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 1)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.UseRetreatEventCard(ATTACKER, ORDER, RETREAT_EVENT_CARD, 1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.AreaOccupiedByEnemy(PLANET, 1, RuleId.BTL_BG_030), refused.rejection());
+    }
+
+    @Test
+    void useRetreatEventCardRefusesACardWhoseAbilityIsNotThisCommandsShape() {
+        GameState state = startOfBattleState(BattleSide.ATTACKER, HashTreePSet.empty(), HashTreePSet.empty())
+                .eventCard(FLAWLESS_DEFENSE_PLAN_CARD, new EventCardLocation.InPlayArea(ATTACKER))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.UseRetreatEventCard(ATTACKER, ORDER, FLAWLESS_DEFENSE_PLAN_CARD, 1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.NotAStartOfBattleEventCardAbility(FLAWLESS_DEFENSE_PLAN_CARD, RuleId.BTL_BG_030),
+                refused.rejection());
+    }
+
+    @Test
+    void useRetreatEventCardRefusesACardNotInPlayArea() {
+        GameState state = startOfBattleState(BattleSide.ATTACKER, HashTreePSet.empty(), HashTreePSet.empty()).build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.UseRetreatEventCard(ATTACKER, ORDER, RETREAT_EVENT_CARD, 1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.EventCardNotInPlayArea(RETREAT_EVENT_CARD, RuleId.BTL_BG_030), refused.rejection());
+    }
+
+    // -- M11.1 (Step 2 → 6, Advanced Reconnaissance): reversed turn order and face-up placement --
+
+    /**
+     * Once Advanced Reconnaissance names the defender as the constrained side, Step 5's own
+     * defender-confirms tail opens Step 6 awaiting the defender first, instead of the ordinary
+     * attacker-first default.
+     */
+    @Test
+    void confirmSupportOpensStepSixAwaitingTheConstrainedSideWhenAdvancedReconnaissanceIsActive() {
+        GameState state = battleStateWithPlayAreaTech(
+                        BattleStep.ASSIGN_SUPPORT, Optional.of(BattleSide.DEFENDER), TreePVector.empty(),
+                        HashTreePSet.empty(), HashTreePSet.empty())
+                .build();
+        GameState constrained = Applier.apply(
+                state, new Event.CardPlayConstraintImposed(ORDER, BattleSide.DEFENDER, ADVANCED_RECONNAISSANCE_CARD));
+
+        DecideOutcome outcome = Decider.decide(constrained, CATALOG, new Command.ConfirmSupport(DEFENDER, ORDER));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.BattleStepAdvanced(BattleStep.PLACE_COMBAT_CARDS),
+                        new Event.BattleSideAwaited(ORDER, BattleSide.DEFENDER)),
+                decided.events());
+    }
+
+    /**
+     * With the defender forced to place first (Advanced Reconnaissance active), his own placement
+     * is marked {@code faceUp}; the attacker's own later placement is not.
+     */
+    @Test
+    void placeStandardCardMarksFaceUpOnlyForTheConstrainedSide() {
+        GameState state = cardPlacementState(
+                        Optional.of(BattleSide.DEFENDER), TreePVector.singleton(new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT)),
+                        HashTreePSet.singleton(ZERG_STANDARD_1), HashTreePSet.singleton(TERRAN_STANDARD_1))
+                .build();
+        GameState constrained = Applier.apply(
+                state, new Event.CardPlayConstraintImposed(ORDER, BattleSide.DEFENDER, ADVANCED_RECONNAISSANCE_CARD));
+
+        DecideOutcome defenderOutcome = Decider.decide(
+                constrained, CATALOG, new Command.PlaceStandardCard(DEFENDER, ORDER, 0, TERRAN_STANDARD_1));
+        DecideOutcome.Decided defenderDecided = assertInstanceOf(DecideOutcome.Decided.class, defenderOutcome);
+        assertEquals(
+                List.of(new Event.StandardCardPlaced(ORDER, DEFENDER, BattleSide.DEFENDER, 0, TERRAN_STANDARD_1, true)),
+                defenderDecided.events());
+
+        GameState afterDefenderPlaced = Applier.applyAll(constrained, defenderDecided.events());
+        DecideOutcome.Decided defenderConfirmed = assertInstanceOf(DecideOutcome.Decided.class,
+                Decider.decide(afterDefenderPlaced, CATALOG, new Command.ConfirmCardPlacement(DEFENDER, ORDER)));
+        GameState afterDefender = Applier.applyAll(afterDefenderPlaced, defenderConfirmed.events());
+
+        DecideOutcome attackerOutcome = Decider.decide(
+                afterDefender, CATALOG,
+                new Command.PlaceStandardCard(ATTACKER, ORDER, 0, ZERG_STANDARD_1));
+        DecideOutcome.Decided attackerDecided = assertInstanceOf(DecideOutcome.Decided.class, attackerOutcome);
+        assertEquals(
+                List.of(new Event.StandardCardPlaced(ORDER, ATTACKER, BattleSide.ATTACKER, 0, ZERG_STANDARD_1, false)),
+                attackerDecided.events());
+    }
+
+    /**
+     * With the defender forced to place first, his own confirmation hands {@code awaiting} to the
+     * attacker instead of closing Step 6 — the mirror image of the ordinary attacker-first cycle.
+     */
+    @Test
+    void confirmCardPlacementHandsOffFromTheConstrainedFirstSideThenClosesTheStep() {
+        Skirmish skirmish = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        GameState state = cardPlacementState(
+                        Optional.of(BattleSide.DEFENDER), TreePVector.singleton(skirmish),
+                        HashTreePSet.empty(), HashTreePSet.empty())
+                .build();
+        GameState constrained = Applier.apply(
+                state, new Event.CardPlayConstraintImposed(ORDER, BattleSide.DEFENDER, ADVANCED_RECONNAISSANCE_CARD));
+
+        DecideOutcome defenderConfirm =
+                Decider.decide(constrained, CATALOG, new Command.ConfirmCardPlacement(DEFENDER, ORDER));
+        DecideOutcome.Decided defenderDecided = assertInstanceOf(DecideOutcome.Decided.class, defenderConfirm);
+        assertEquals(
+                List.of(new Event.BattleSideAwaited(ORDER, BattleSide.ATTACKER)), defenderDecided.events());
+
+        GameState afterDefenderConfirm = Applier.applyAll(constrained, defenderDecided.events());
+        DecideOutcome attackerConfirm =
+                Decider.decide(afterDefenderConfirm, CATALOG, new Command.ConfirmCardPlacement(ATTACKER, ORDER));
+        DecideOutcome.Decided attackerDecided = assertInstanceOf(DecideOutcome.Decided.class, attackerConfirm);
+        assertEquals(
+                List.of(new Event.BattleStepAdvanced(BattleStep.RESOLVE_SKIRMISHES)), attackerDecided.events());
     }
 
     // -- RuleId.KEY_BG_120 (M9.5): a card returns to its owner's Technology deck instead of the discard pile --

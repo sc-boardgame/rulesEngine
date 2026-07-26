@@ -766,6 +766,33 @@ public sealed interface Command {
     }
 
     /**
+     * (M11.1, Step 2, Advanced Reconnaissance/Flawless Defense Plan/Flawless Attack Plan): {@code
+     * player} — whichever side {@code Frame.BattleFrame.awaiting} currently names — discards
+     * {@code card}, one of his own currently {@code EventCardLocation.InPlayArea} Event cards, to
+     * use its printed start-of-battle ability. Mirrors {@code Command.UseStartOfBattleAbility}'s
+     * own turn-handoff and {@code BTL-BG-030}'s "one such ability per player per battle" cap — using
+     * this or {@code Command.UseRetreatEventCard} counts the same as using a Technology-card
+     * ability. A single command shape covers all three designs (unlike {@code UseConsume}'s own
+     * split from {@code UseStartOfBattleAbility}) since none of the three needs any further
+     * player-chosen data beyond which card to discard.
+     */
+    record UseEventCardStartOfBattleAbility(PlayerId player, OrderId order, EventCardId card) implements Command {
+    }
+
+    /**
+     * (M11.1, Step 2, Retreat): {@code player} — whichever side {@code Frame.BattleFrame.awaiting}
+     * currently names — discards {@code card}, one of his own currently {@code
+     * EventCardLocation.InPlayArea} Retreat cards, canceling the battle before Step 3's Combat-card
+     * draw ever happens. Every one of his own units in the contested area moves to {@code
+     * destAreaIndex} of the same planet (the card's own "on the same planet" text, unlike {@code
+     * Command.Retreat}'s own Step 9 route option) — friendly-or-empty, with any beyond its own unit
+     * limit destroyed instead.
+     */
+    record UseRetreatEventCard(PlayerId player, OrderId order, EventCardId card, int destAreaIndex)
+            implements Command {
+    }
+
+    /**
      * {@code KEY-BG-130} (M9.5, Recall): after Move Units closes on the open {@code
      * Frame.MobilizeFrame}, {@code player} moves {@code unit} — one of his own units on any planet,
      * not just the active one — to {@code destAreaIndex} of the active planet, an area that must

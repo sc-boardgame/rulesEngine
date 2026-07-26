@@ -876,4 +876,23 @@ public sealed interface Rejection {
      */
     record NoTechnologyPurchasedThisOrder(RuleId rule) implements Rejection {
     }
+
+    /**
+     * {@code Command.UseEventCardStartOfBattleAbility}/{@code UseRetreatEventCard} (M11.1, {@code
+     * BTL-BG-030}) named {@code card}, but it isn't currently {@code
+     * EventCardLocation.InPlayArea} for the acting player — either never placed there, already
+     * discarded, or owned by someone else.
+     */
+    record EventCardNotInPlayArea(EventCardId card, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.UseEventCardStartOfBattleAbility}/{@code UseRetreatEventCard} (M11.1, {@code
+     * BTL-BG-030}) named {@code card}, but its own printed {@code EventCardDef.abilities} doesn't
+     * match the command variant submitted (e.g. {@code UseRetreatEventCard} naming Flawless Defense
+     * Plan instead of Retreat) — mirrors {@code Rejection.NotAStartOfBattleAbility}'s own shape for
+     * Technology cards.
+     */
+    record NotAStartOfBattleEventCardAbility(EventCardId card, RuleId rule) implements Rejection {
+    }
 }

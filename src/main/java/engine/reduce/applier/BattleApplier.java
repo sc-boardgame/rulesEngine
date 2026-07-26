@@ -4,6 +4,9 @@ import engine.event.Event;
 import engine.state.BattleSide;
 import engine.state.BattleStep;
 import engine.state.CardId;
+import engine.state.EventCard;
+import engine.state.EventCardId;
+import engine.state.EventCardLocation;
 import engine.state.Flow;
 import engine.state.Frame;
 import engine.state.GameState;
@@ -497,6 +500,37 @@ final class BattleApplier {
         Player updated = Applier.withPlayAreaTechnologiesAndTechnologyDeck(
                 player, player.playAreaTechnologies().minus(event.card()), player.technologyDeck().plus(event.card()));
         return Applier.withPlayers(state, state.players().plus(event.player(), updated));
+    }
+
+    /**
+     * (M11.1, Step 2): moves {@code event.card()} out of {@code GameState.eventCards()}'s {@code
+     * EventCardLocation.InPlayArea} and into {@code EventCardLocation.Discarded} — the printed cost
+     * of using a battle-modifier Event card's own start-of-battle ability.
+     */
+    static GameState applyEventCardDiscardedFromPlayArea(GameState state, Event.EventCardDiscardedFromPlayArea event) {
+        PMap<EventCardId, EventCard> eventCards =
+                state.eventCards().plus(event.card(), new EventCard(event.card(), new EventCardLocation.Discarded()));
+        return Applier.withEventCards(state, eventCards);
+    }
+
+    /**
+     * (M11.1, Step 2, Flawless Defense/Attack Plan): installs {@code event.bonus()} onto the open
+     * {@code Frame.BattleFrame.battleWideBonus} for {@code event.side()} — read back for the rest
+     * of the battle by {@code BattleDecider}'s own {@code playAreaAbilitiesFor}.
+     */
+    static GameState applyBattleWideBonusGranted(GameState state, Event.BattleWideBonusGranted event) {
+        return replaceBattleFrame(state, frame -> frame.withBattleWideBonus(
+                frame.battleWideBonus().plus(event.side(), event.bonus())));
+    }
+
+    /**
+     * (M11.1, Step 2, Advanced Reconnaissance): installs {@code event.constrainedSide()} onto the
+     * open {@code Frame.BattleFrame.mustPlayCardsFirstFaceUp} — read back when Step 6 opens and by
+     * every Step 6 card-placement event's own {@code faceUp} field.
+     */
+    static GameState applyCardPlayConstraintImposed(GameState state, Event.CardPlayConstraintImposed event) {
+        return replaceBattleFrame(state, frame -> frame.withMustPlayCardsFirstFaceUp(
+                Optional.of(event.constrainedSide())));
     }
 
     /**

@@ -408,6 +408,52 @@ none of the 33 confirmed yet; if M11.3–M11.6's own implementation passes find 
 Defense Plan resolves correctly end to end; a Retreat cancels a battle before any card is drawn,
 with excess-unit destruction on the retreat destination proven by a dedicated test.
 
+**As implemented.** Shipped close to plan, with two corrections the implementation pass surfaced:
+
+- **`Command.UseStartOfBattleAbility`'s `CardId ability` field does *not* generalize over Event
+  cards** (Finding above hedged this as "confirm... or widen it minimally if not" — it needed
+  widening). `CardId`/`EventCardId` are distinct record types, not a shared marker interface, so
+  two new commands were added instead: `Command.UseEventCardStartOfBattleAbility(player, order,
+  EventCardId card)` (Advanced Reconnaissance/Flawless Defense Plan/Flawless Attack Plan — one
+  shape covers all three, none needing further player-chosen data) and
+  `Command.UseRetreatEventCard(player, order, EventCardId card, int destAreaIndex)` (Retreat's own
+  destination choice). Both close Step 2 through the existing `closeStartOfBattleTurn`/
+  `concludeBattle` tails unchanged, so `BTL-BG-030`'s "one ability per player per battle" cap is
+  inherited for free rather than re-implemented.
+- **Flawless Defense/Attack Plan are not `Ability.Gain`** — a new `Ability.GrantsBattleWideBonus(int
+  attackBonus, int healthBonus)` was authored instead, classified `HookPoint.COMPUTE_VALUES` the
+  same as `Gain`, but sourced from a new `Frame.BattleFrame.battleWideBonus` (a
+  `PMap<BattleSide, Ability.GrantsBattleWideBonus>`) rather than a card placed in any one skirmish —
+  `Gain`'s own per-skirmish-card shape doesn't carry a "which side, for the whole battle" scope.
+  `ValuePipeline.applyAdditiveBonuses` needed a second branch to actually consume it — the first
+  implementation of the whole-battle grant silently no-opped until a dedicated `ResolveSkirmish`
+  test caught it (`resolveSkirmishAppliesFlawlessDefensePlansWholeBattleHealthBonusToTheGrantedSideOnly`),
+  the kind of bug the layered-test convention exists to catch. Advanced Reconnaissance similarly
+  got its own `Ability.ForcesOpponentCardsFirstFaceUp()` and Retreat its own
+  `Ability.CancelsBattleBeforeCombatCardsDrawn()` — all three new `Ability` variants live on
+  `EventCardDef`'s own new `PVector<Ability> abilities` field (Decision 6's open question,
+  resolved: a direct field, not a synthetic `CardDef` wrapper).
+- **Advanced Reconnaissance's own lasting effect** — forcing the opponent to place Combat cards
+  first and face-up for the rest of the battle — is tracked via a second new `Frame.BattleFrame`
+  field, `Optional<BattleSide> mustPlayCardsFirstFaceUp`, read back at the Step 5→6 transition
+  (`BattleDecider.decideConfirmSupport`'s own tail, previously hardcoded to open Step 6 awaiting
+  the attacker) and at the Step 6 confirm handoff (`decideConfirmCardPlacement`, previously
+  hardcoded "attacker confirms first"). Both were generalized to "whichever side
+  `mustPlayCardsFirstFaceUp` names, defaulting to the attacker" rather than special-cased. The
+  face-up fact itself is a new `boolean faceUp` field on `Event.StandardCardPlaced`/
+  `ReinforcementCardPlaced`/`CombatCardPlacedFromDeck` — `decide` computes it
+  (`BattleDecider.mustPlayFaceUp`), and `EventRedactor` reveals the card to every viewer once it's
+  `true`, the same "decide computes the fact, the event carries it" seam every other redaction
+  decision already follows (no new state read inside `EventRedactor`, which takes no `GameState`
+  parameter by design).
+- **`REGR-BG-145`** (Decision 5) was added to `docs/rules.md`/`RuleId.java` as planned, ahead of any
+  citation — it stays in the coverage dashboard's "unimplemented" bucket until M11.2 actually
+  gates a Strategy card's discard-on-conflict with it.
+- Golden-file fallout handled in the same pass: `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped
+  24→25 (`EventCardDef.abilities` is reflection-exported), `catalog.golden.json` and
+  `docs/data/wire-manifest.json` regenerated, and the two hardcoded rule-count tests
+  (`RulesReferenceTest`, `RuleCoverageReportTest`) bumped 349→350.
+
 ### M11.2 — The Strategy family
 
 **Goal:** all 8 Strategy designs and the mutual-exclusion rule (`RuleId.REGR_BG_145`).
