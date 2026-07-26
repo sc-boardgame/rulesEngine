@@ -377,12 +377,29 @@ public sealed interface Command {
      * "may execute" case. Every other card {@code player} still holds once this command's
      * execution(s) conclude is force-discarded unexecuted ({@code
      * Event.EventCardsDiscardedUnexecuted}), and his Step 8 turn ends.
+     *
+     * <p>{@code resolutions} (M11.3): the extra choice a card whose {@code
+     * engine.catalog.EventCardEffect} needs beyond "which card" — keyed by the {@code EventCardId}
+     * it resolves, present only for a card whose effect actually needs one (a unit/transport gift's
+     * own destination). Empty for every card whose effect is read-only (the Strategy family) or
+     * needs no data at all.
      */
-    record PlayEventCard(PlayerId player, PVector<EventCardId> cards) implements Command {
+    record PlayEventCard(PlayerId player, PVector<EventCardId> cards, Map<EventCardId, EventCardResolution> resolutions)
+            implements Command {
 
-        /** {@code cards} a single card — the shape every pre-M11.2 call site used. */
+        /** {@code cards} a single card with no resolution — the shape every pre-M11.2 call site used. */
         public PlayEventCard(PlayerId player, EventCardId card) {
-            this(player, TreePVector.singleton(card));
+            this(player, TreePVector.singleton(card), Map.of());
+        }
+
+        /** {@code cards} several cards with no resolution — the shape M11.2's Versatile Strategy call sites use. */
+        public PlayEventCard(PlayerId player, PVector<EventCardId> cards) {
+            this(player, cards, Map.of());
+        }
+
+        /** (M11.3) a single card whose effect needs {@code resolution} — the shape unit-gift call sites use. */
+        public PlayEventCard(PlayerId player, EventCardId card, EventCardResolution resolution) {
+            this(player, TreePVector.singleton(card), Map.of(card, resolution));
         }
     }
 

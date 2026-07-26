@@ -254,6 +254,16 @@ public sealed interface RedactedEvent {
             implements RedactedEvent {
     }
 
+    /** (M11.3) A unit-gift Event card's own gain is fully public — a unit taking the field is always open. */
+    record UnitsGrantedByEventCard(PlayerId player, EventCardId card, PSet<UnitId> units, PlanetId planet, int areaIndex)
+            implements RedactedEvent {
+    }
+
+    /** (M11.3, Invasion Preparation) A transport-gift Event card's own gain is fully public. */
+    record TransportsGrantedByEventCard(PlayerId player, EventCardId card, Map<TransportId, RouteId> transportRoutes)
+            implements RedactedEvent {
+    }
+
     /** {@code REGR-BG-145} (M11.2): a superseded Strategy card discarding is fully public. */
     record StrategyCardSuperseded(PlayerId player, EventCardId superseded) implements RedactedEvent {
     }

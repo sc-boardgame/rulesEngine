@@ -43,6 +43,31 @@ final class EventCardFixtures {
                 TreePVector.from(List.of(abilities)), false, TreePVector.empty());
     }
 
+    /**
+     * (M11.3) An ordinary (non-Strategy) design whose printed effect is a one-shot command-shaped
+     * action carrying real {@link EventCardEffect} data — the unit/transport-gift designs. A
+     * distinct name from {@link #event(String, int, boolean, String, Ability...)} rather than an
+     * overload: a zero-length {@code Ability...}/{@code EventCardEffect...} call is ambiguous
+     * between the two, and most of this file's own {@code event(...)} call sites pass no varargs
+     * at all.
+     */
+    private static EventCardSpec eventWithEffects(
+            String name, int count, boolean keepInPlayArea, String cardText, EventCardEffect... effects) {
+        return new EventCardSpec(name, count, keepInPlayArea, EventCardKind.NORMAL, cardText,
+                TreePVector.empty(), false, TreePVector.from(List.of(effects)));
+    }
+
+    /** (M11.3) One printed unit-gift OR-branch bundling a single unit type/count. */
+    private static UnitGiftOption unitOption(UnitDefId unit, int count) {
+        return new UnitGiftOption(unit, count);
+    }
+
+    /** (M11.3) One printed unit-gift OR-branch bundling two unit types/counts (Reinforcements/Flagship). */
+    private static UnitGiftOption unitOption(UnitDefId firstUnit, int firstCount, UnitDefId secondUnit, int secondCount) {
+        return new UnitGiftOption(TreePVector.from(List.of(
+                new UnitGift(firstUnit, firstCount), new UnitGift(secondUnit, secondCount))));
+    }
+
     private static EventCardSpec endDrawsNear(String name, int count, String cardText) {
         return new EventCardSpec(name, count, false, EventCardKind.END_DRAWS_NEAR, cardText,
                 TreePVector.empty(), false, TreePVector.empty());
@@ -85,8 +110,12 @@ final class EventCardFixtures {
             event("Retreat", 2, true,
                     "Place in your play area. Discard at the start of a battle: The battle is canceled and no cards are drawn. Move all of your units from the area into one friendly or empty area on the same planet. Units in excess of the unit limit are destroyed.",
                     new Ability.CancelsBattleBeforeCombatCardsDrawn()),
-            event("Scouting Party", 2, false,
-                    "Immediately gain the following units in one friendly or empty area. 2 free Marines OR 2 free Zerglings OR 1 free Zealot."),
+            eventWithEffects("Scouting Party", 2, false,
+                    "Immediately gain the following units in one friendly or empty area. 2 free Marines OR 2 free Zerglings OR 1 free Zealot.",
+                    new EventCardEffect.GainUnits(TreePVector.from(List.of(
+                            unitOption(CatalogFixtures.TERRAN_MARINE, 2),
+                            unitOption(CatalogFixtures.ZERG_ZERGLING, 2),
+                            unitOption(CatalogFixtures.PROTOSS_ZEALOT, 1))))),
             event("Technological Advance", 2, false,
                     "Immediately purchase the technology of your choice at a discount of 1 resource. You may choose to add one of the purchased cards directly to your hand. Then shuffle your discard pile into your Combat deck."),
             strategy("Versatile Strategy", 2,
@@ -99,7 +128,12 @@ final class EventCardFixtures {
             strategy("Adaptive Strategy", 1,
                     "Strategy Place in your play area. When playing a Combat card directly from your deck, you may draw 2, look at them, and choose 1 to play and 1 to discard. You must discard this card if you execute another Strategy Event card.",
                     new EventCardEffect.OffersDrawTwoChooseOneFromDeck()),
-            event("Air Support", 2, false, "Immediately gain the following units in one friendly or empty area. 1 free Wraith OR 1 free Mutalisk OR 1 free Scout"),
+            eventWithEffects("Air Support", 2, false,
+                    "Immediately gain the following units in one friendly or empty area. 1 free Wraith OR 1 free Mutalisk OR 1 free Scout",
+                    new EventCardEffect.GainUnits(TreePVector.from(List.of(
+                            unitOption(CatalogFixtures.TERRAN_WRAITH, 1),
+                            unitOption(CatalogFixtures.ZERG_MUTALISK, 1),
+                            unitOption(CatalogFixtures.PROTOSS_SCOUT, 1))))),
             event("Brilliant Engineering", 1, false, "Immediately receive one free building or module."),
             event("Flawless Attack Plan", 2, true,
                     "Place in your play area. Discard at the start of a battle: In this battle, you gain +2 attack in each skirmish.",
@@ -107,15 +141,23 @@ final class EventCardFixtures {
             strategy("Industrial Strategy", 1,
                     "Strategy Place in your play area. At the start of each Regrouping Phase: You may spend 1 mineral and 1 gas to gain 1 conquest point. You must discard this card if you execute another Strategy Event card.",
                     new EventCardEffect.OffersConquestPointForResourceCostAtRegroupingOpen(new Cost(1, 1), 1)),
-            event("Invasion Preparation", 2, false,
-                    "Immediately gain 1 free transport in each of two different navigation routes OR Gain 1 free Wraith, Scout, or Mutalisk in one friendly area."),
+            eventWithEffects("Invasion Preparation", 2, false,
+                    "Immediately gain 1 free transport in each of two different navigation routes OR Gain 1 free Wraith, Scout, or Mutalisk in one friendly area.",
+                    new EventCardEffect.GainUnitsOrTransports(TreePVector.from(List.of(
+                            unitOption(CatalogFixtures.TERRAN_WRAITH, 1),
+                            unitOption(CatalogFixtures.PROTOSS_SCOUT, 1),
+                            unitOption(CatalogFixtures.ZERG_MUTALISK, 1))), 2)),
             strategy("Progressive Strategy", 2,
                     "Strategy Place in your play area. At the start of each Regrouping Phase: You may draw the top card of the Event deck. You must discard this card if you execute another Strategy Event card.",
                     new EventCardEffect.OffersEventCardDrawAtRegroupingOpen()),
             event("Refinery Sabotage", 2, false,
                     "Choose up to two resource-providing areas. In each of the areas, if the resource is partially depleted, deplete it. If the resource is undepleted, partially deplete it."),
-            event("Reinforcements", 2, false,
-                    "Immediately gain the following units in one friendly or empty area. 1 free Marine and 1 free Siege Tank OR 1 free Hydralisk and 1 free Ultralisk OR 1 free Zealot and 1 free Reaver"),
+            eventWithEffects("Reinforcements", 2, false,
+                    "Immediately gain the following units in one friendly or empty area. 1 free Marine and 1 free Siege Tank OR 1 free Hydralisk and 1 free Ultralisk OR 1 free Zealot and 1 free Reaver",
+                    new EventCardEffect.GainUnits(TreePVector.from(List.of(
+                            unitOption(CatalogFixtures.TERRAN_MARINE, 1, CatalogFixtures.TERRAN_SIEGE_TANK, 1),
+                            unitOption(CatalogFixtures.ZERG_HYDRALISK, 1, CatalogFixtures.ZERG_ULTRALISK, 1),
+                            unitOption(CatalogFixtures.PROTOSS_ZEALOT, 1, CatalogFixtures.PROTOSS_REAVER, 1))))),
             event("Retreat", 2, true,
                     "Place in your play area. Discard at the start of a battle: The battle is canceled and no cards are drawn. Move all of your units from the area into one friendly or empty area on the same planet. Units in excess of the unit limit are destroyed.",
                     new Ability.CancelsBattleBeforeCombatCardsDrawn()),
@@ -135,8 +177,12 @@ final class EventCardFixtures {
             event("Accelerated Progress", 2, false, "Draw the top card of the Event deck and immediately execute it."),
             event("Double Time", 2, true,
                     "Place in your play area. Immediately before executing one of your orders: You may discard this card to remove all of your workers from your Resource cards and place them in your Worker Pool area."),
-            event("Flagship", 2, false,
-                    "Immediately gain the following units in one friendly or empty area. 1 free Battlecruiser OR 1 free Guardian and 1 free Scourge OR 1 free Carrier"),
+            eventWithEffects("Flagship", 2, false,
+                    "Immediately gain the following units in one friendly or empty area. 1 free Battlecruiser OR 1 free Guardian and 1 free Scourge OR 1 free Carrier",
+                    new EventCardEffect.GainUnits(TreePVector.from(List.of(
+                            unitOption(CatalogFixtures.TERRAN_BATTLECRUISER, 1),
+                            unitOption(CatalogFixtures.ZERG_GUARDIAN, 1, CatalogFixtures.ZERG_SCOURGE, 1),
+                            unitOption(CatalogFixtures.PROTOSS_CARRIER, 1))))),
             event("Informant", 2, false,
                     "Immediately take one Event card that is in an opponent's play area and execute it (place it in your play area instead)."),
             event("Materials Shortage", 1, false,

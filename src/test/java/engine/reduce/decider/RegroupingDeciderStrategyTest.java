@@ -123,7 +123,7 @@ class RegroupingDeciderStrategyTest {
     /** A non-Strategy card executed alongside an existing Strategy card never supersedes it. */
     @Test
     void executingAnOrdinaryCardNeverSupersedesAnActiveStrategyCard() {
-        EventCardId ordinary = eventCardNamed("Scouting Party");
+        EventCardId ordinary = eventCardNamed("Base Construction");
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN)
                 .turnOrder(KERRIGAN, RAYNOR)
@@ -208,8 +208,8 @@ class RegroupingDeciderStrategyTest {
      */
     @Test
     void versatileStrategyAllowsExecutingTwoOrdinaryCardsInOneCommand() {
-        EventCardId first = eventCardNamed("Scouting Party");
-        EventCardId second = eventCardNamed("Air Support");
+        EventCardId first = eventCardNamed("Base Construction");
+        EventCardId second = eventCardNamed("Emergency Rerouting");
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN)
                 .turnOrder(KERRIGAN, RAYNOR)
@@ -234,8 +234,8 @@ class RegroupingDeciderStrategyTest {
     /** Control: without Versatile Strategy, naming two cards at once is refused outright. */
     @Test
     void withoutVersatileStrategyNamingTwoCardsAtOnceIsRefused() {
-        EventCardId first = eventCardNamed("Scouting Party");
-        EventCardId second = eventCardNamed("Air Support");
+        EventCardId first = eventCardNamed("Base Construction");
+        EventCardId second = eventCardNamed("Emergency Rerouting");
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN)
                 .turnOrder(KERRIGAN, RAYNOR)

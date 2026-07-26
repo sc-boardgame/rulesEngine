@@ -334,6 +334,16 @@ public sealed interface Rejection {
     }
 
     /**
+     * (M11.3) {@code Command.PlayEventCard} executed a card whose {@code
+     * engine.catalog.EventCardEffect} is {@code GainUnits}/{@code GainUnitsOrTransports} but named
+     * no matching entry in {@code resolutions}, or the entry given doesn't fit — an out-of-range
+     * option index, a transport-route count other than the card's own printed number, or a
+     * {@code EventCardResolution} variant that doesn't match the effect at all.
+     */
+    record IllegalEventCardResolution(EventCardId card, RuleId rule) implements Rejection {
+    }
+
+    /**
      * {@code Command.ChooseFaction} was submitted while {@code Frame.SetupFrame} is open at a step
      * ({@code actual}) other than {@code SetupStep.CHOOSE_FACTIONS} ({@code RuleId.SET_BG_020}) —
      * mirrors {@link WrongBuildStep}'s shape: the phase is right (Setup), but not this step.

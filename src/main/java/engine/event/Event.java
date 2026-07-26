@@ -558,6 +558,31 @@ public sealed interface Event {
     }
 
     /**
+     * (Scouting Party/Air Support/Reinforcements/Flagship, Invasion Preparation's own unit branch,
+     * M11.3) {@code player} — executing {@code card} — gains {@code units} (already-minted, the next
+     * unused index per type, docs/architecture.md §4 principle 2, since {@code Applier} has no
+     * {@code Catalog} of its own to look their cost/type up) in {@code areaIndex} of {@code planet}.
+     * Always immediately follows the {@link EventCardExecuted} that triggered it. Fully public — a
+     * unit taking the field is always an open, physical act, the same treatment {@link UnitBuilt}
+     * already gives an ordinary construction.
+     */
+    record UnitsGrantedByEventCard(PlayerId player, EventCardId card, PSet<UnitId> units, PlanetId planet, int areaIndex)
+            implements Event {
+    }
+
+    /**
+     * (Invasion Preparation's own transport branch, M11.3) {@code player} — executing {@code card} —
+     * gains one free transport on each route in {@code transportRoutes} (each freshly-minted {@code
+     * TransportId} paired with the route it lands on, mirroring {@link StartingForcesPlaced
+     * #unitAreas}'s own "decide mints, apply installs" pairing). Always
+     * immediately follows the {@link EventCardExecuted} that triggered it. Fully public — a
+     * transport taking the field is always an open, physical act.
+     */
+    record TransportsGrantedByEventCard(PlayerId player, EventCardId card, Map<TransportId, RouteId> transportRoutes)
+            implements Event {
+    }
+
+    /**
      * {@code RuleId.REGR_BG_145} (M11.2): {@code superseded} — a Strategy card already sitting in
      * {@code player}'s play area — is discarded the instant {@link EventCardExecuted} (in the same
      * command) places a <em>different</em> Strategy card there. Always immediately follows the

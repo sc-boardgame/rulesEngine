@@ -13,6 +13,7 @@ import engine.catalog.Faction;
 import engine.catalog.Race;
 import engine.catalog.ModuleDefId;
 import engine.command.Command;
+import engine.command.EventCardResolution;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.rules.RuleId;
@@ -796,6 +797,95 @@ class EngineTest {
         assertEquals(GameStateFixtures.PRIDEWATER, next.units().get(zergling).planet());
         assertEquals(1, next.units().get(zergling).areaIndex());
         assertInstanceOf(EventCardLocation.Discarded.class, next.eventCards().get(retreatCard).location());
+    }
+
+    /**
+     * M11.3 exit criterion: Reinforcements' first printed OR-branch ("1 free Marine and 1 free
+     * Siege Tank") lands both units in the same chosen area, in one command, through the real
+     * facade — a golden replay exercising the milestone's own multi-unit gift shape.
+     */
+    @Test
+    void reinforcementsGrantsBothUnitsOfItsChosenOptionAtomicallyThroughTheEngineFacade() {
+        EventCardId reinforcements = eventCardNamed("Reinforcements");
+        Player kerriganPlayer = new Player(
+                GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+        Player raynorPlayer = new Player(
+                GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .player(kerriganPlayer)
+                .player(raynorPlayer)
+                .planet(GameStateFixtures.PRIDEWATER, 2)
+                .eventCard(reinforcements, new EventCardLocation.Revealed(GameStateFixtures.KERRIGAN))
+                .stack(new Frame.RegroupingFrame(RegroupingStep.PLAY_EVENT_CARDS))
+                .build();
+
+        GameState next = reduced(engine.reduce(state, new Command.PlayEventCard(
+                GameStateFixtures.KERRIGAN, reinforcements,
+                new EventCardResolution.GainUnitsChoice(0, GameStateFixtures.PRIDEWATER, 0))));
+
+        UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId siegeTank = new UnitId(CatalogFixtures.TERRAN_SIEGE_TANK, 0);
+        assertEquals(GameStateFixtures.KERRIGAN, next.units().get(marine).controller());
+        assertEquals(GameStateFixtures.PRIDEWATER, next.units().get(marine).planet());
+        assertEquals(0, next.units().get(marine).areaIndex());
+        assertEquals(GameStateFixtures.KERRIGAN, next.units().get(siegeTank).controller());
+        assertEquals(GameStateFixtures.PRIDEWATER, next.units().get(siegeTank).planet());
+        assertEquals(0, next.units().get(siegeTank).areaIndex());
+        assertInstanceOf(EventCardLocation.Discarded.class, next.eventCards().get(reinforcements).location());
+    }
+
+    /**
+     * M11.3: {@code legalCommands} offers a {@code Command.PlayEventCard} naming a legal {@code
+     * GainUnitsChoice} destination for Scouting Party's own gift, and never one whose area is
+     * already at {@code RuleId.UNIT_BG_010}'s printed limit (Pridewater area 0's printed limit is
+     * 4, already met here).
+     */
+    @Test
+    void legalCommandsOffersAGainUnitsChoiceForAFriendlyOrEmptyAreaAndNeverAnOverLimitOne() {
+        EventCardId scoutingParty = eventCardNamed("Scouting Party");
+        Player kerriganPlayer = new Player(
+                GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+        Player raynorPlayer = new Player(
+                GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .player(kerriganPlayer)
+                .player(raynorPlayer)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 1), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 2), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 3), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .eventCard(scoutingParty, new EventCardLocation.Revealed(GameStateFixtures.KERRIGAN))
+                .stack(new Frame.RegroupingFrame(RegroupingStep.PLAY_EVENT_CARDS))
+                .build();
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+
+        assertTrue(offered.contains(new Command.PlayEventCard(GameStateFixtures.KERRIGAN, scoutingParty,
+                new EventCardResolution.GainUnitsChoice(0, GameStateFixtures.PRIDEWATER, 1))));
+        assertTrue(offered.stream().noneMatch(command ->
+                        command instanceof Command.PlayEventCard played
+                                && played.resolutions().values().stream().anyMatch(resolution ->
+                                        resolution instanceof EventCardResolution.GainUnitsChoice choice
+                                                && choice.planet().equals(GameStateFixtures.PRIDEWATER)
+                                                && choice.areaIndex() == 0)),
+                "area 0 is already at its printed unit limit: " + offered);
     }
 
     /**

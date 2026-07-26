@@ -4,9 +4,16 @@ import engine.catalog.Catalog;
 import engine.catalog.EventCardDef;
 import engine.catalog.EventCardEffect;
 import engine.catalog.EventCardKind;
+import engine.catalog.PlanetDef;
+import engine.catalog.PlanetDefId;
+import engine.catalog.UnitDefId;
+import engine.catalog.UnitGift;
+import engine.catalog.UnitGiftOption;
 import engine.command.Command;
+import engine.command.EventCardResolution;
 import engine.command.Rejection;
 import engine.event.Event;
+import engine.query.ConstructionQuery;
 import engine.query.EventCardTurnQuery;
 import engine.query.RoundQuery;
 import engine.query.WinQuery;
@@ -17,15 +24,24 @@ import engine.state.EventCardId;
 import engine.state.EventCardLocation;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.RegroupingStep;
+import engine.state.RouteId;
+import engine.state.TransportId;
+import engine.state.UnitId;
 import engine.state.VictoryKind;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.pcollections.HashTreePSet;
 import org.pcollections.PSet;
+import org.pcollections.PVector;
 
 /**
  * Every Event-card command's actual effect-resolution rule evaluation ({@code RuleId.REGR_BG_140}
@@ -281,6 +297,17 @@ final class EventCardDecider {
             Event.EventCardExecuted executed = new Event.EventCardExecuted(player, card, resultLocation);
             events.add(executed);
             current = Applier.apply(current, executed);
+
+            Decider.DecideOutcome effectOutcome =
+                    resolveEffect(current, catalog, player, card, def, command.resolutions().get(card));
+            if (effectOutcome instanceof Decider.DecideOutcome.Refused) {
+                return effectOutcome;
+            }
+            for (Event effectEvent : ((Decider.DecideOutcome.Decided) effectOutcome).events()) {
+                events.add(effectEvent);
+                current = Applier.apply(current, effectEvent);
+            }
+
             if (def.strategy() && resultLocation instanceof EventCardLocation.InPlayArea) {
                 List<EventCardId> otherStrategyCards = EventCardTurnQuery.heldInPlayAreaCards(current, player)
                         .stream()
@@ -359,5 +386,140 @@ final class EventCardDecider {
             return Optional.of(new Rejection.NotYourTurn(current.get(), player, RuleId.REGR_BG_140));
         }
         return Optional.empty();
+    }
+
+    /**
+     * (M11.3) {@code card}'s own effect, if it needs one beyond "which card": {@code GainUnits}/
+     * {@code GainUnitsOrTransports} against {@code resolution} (the entry {@code
+     * command.resolutions()} carried for it, if any). Every other design (the Strategy family's own
+     * read-only modifiers, the 4 M11.1 battle-modifier designs' {@code Ability} data) resolves with
+     * no immediate event here — a no-op {@code Decided(List.of())}.
+     */
+    private static Decider.DecideOutcome resolveEffect(
+            GameState state, Catalog catalog, PlayerId player, EventCardId card, EventCardDef def,
+            EventCardResolution resolution) {
+        for (EventCardEffect effect : def.effects()) {
+            if (effect instanceof EventCardEffect.GainUnits gainUnits) {
+                return resolveGainUnits(state, catalog, player, card, gainUnits.options(), resolution);
+            }
+            if (effect instanceof EventCardEffect.GainUnitsOrTransports gainUnitsOrTransports) {
+                return resolveGainUnitsOrTransports(state, catalog, player, card, gainUnitsOrTransports, resolution);
+            }
+        }
+        return new Decider.DecideOutcome.Decided(List.of());
+    }
+
+    /** (Scouting Party/Air Support/Reinforcements/Flagship) {@code resolution} must be a {@code GainUnitsChoice} naming one of {@code options}. */
+    private static Decider.DecideOutcome resolveGainUnits(
+            GameState state, Catalog catalog, PlayerId player, EventCardId card,
+            PVector<UnitGiftOption> options, EventCardResolution resolution) {
+        if (!(resolution instanceof EventCardResolution.GainUnitsChoice choice)
+                || choice.optionIndex() < 0 || choice.optionIndex() >= options.size()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
+        }
+        return grantUnits(state, catalog, player, card, options.get(choice.optionIndex()), choice.planet(), choice.areaIndex());
+    }
+
+    /**
+     * (Invasion Preparation) {@code resolution} is either a {@code GainUnitsChoice} against {@code
+     * effect.unitOptions()} (exactly {@link #resolveGainUnits}'s own shape) or a {@code
+     * GainTransportsChoice} against {@code effect.transportRouteCount()}.
+     */
+    private static Decider.DecideOutcome resolveGainUnitsOrTransports(
+            GameState state, Catalog catalog, PlayerId player, EventCardId card,
+            EventCardEffect.GainUnitsOrTransports effect, EventCardResolution resolution) {
+        if (resolution instanceof EventCardResolution.GainUnitsChoice choice) {
+            if (choice.optionIndex() < 0 || choice.optionIndex() >= effect.unitOptions().size()) {
+                return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
+            }
+            return grantUnits(state, catalog, player, card,
+                    effect.unitOptions().get(choice.optionIndex()), choice.planet(), choice.areaIndex());
+        }
+        if (resolution instanceof EventCardResolution.GainTransportsChoice transportsChoice) {
+            return grantTransports(state, player, card, effect.transportRouteCount(), transportsChoice.routes());
+        }
+        return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
+    }
+
+    /**
+     * {@code RuleId.UNIT_BG_010}: {@code planet}/{@code areaIndex} must be friendly-or-empty and
+     * have room for every unit {@code option} grants — the same area-limit check {@code
+     * BuildDecider.decideBuildUnit} runs for an ordinary construction, since a gifted unit is not
+     * exempt from it.
+     */
+    private static Decider.DecideOutcome grantUnits(
+            GameState state, Catalog catalog, PlayerId player, EventCardId card, UnitGiftOption option,
+            PlanetId planet, int areaIndex) {
+        if (!ConstructionQuery.isFriendlyOrEmptyArea(state, player, planet, areaIndex)) {
+            return new Decider.DecideOutcome.Refused(new Rejection.AreaOccupiedByEnemy(planet, areaIndex, RuleId.UNIT_BG_010));
+        }
+        int granted = option.units().stream().mapToInt(UnitGift::count).sum();
+        PlanetDef planetDef = catalog.planets().get(new PlanetDefId(planet.name()));
+        int areaLimit = planetDef.unitLimitPerArea().get(areaIndex);
+        int projected = ConstructionQuery.unitCountInArea(state, planet, areaIndex) + granted;
+        if (projected > areaLimit) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.AreaUnitLimitExceeded(planet, areaIndex, areaLimit, RuleId.UNIT_BG_010));
+        }
+        PSet<UnitId> minted = HashTreePSet.from(mintUnitIds(state, option));
+        return new Decider.DecideOutcome.Decided(
+                List.of(new Event.UnitsGrantedByEventCard(player, card, minted, planet, areaIndex)));
+    }
+
+    /** The next unused per-type index for each freshly-minted unit {@code option} grants — see {@code BuildDecider#nextUnitIndex} for why this is max-live + 1, not a live count. */
+    private static List<UnitId> mintUnitIds(GameState state, UnitGiftOption option) {
+        List<UnitId> minted = new ArrayList<>();
+        Map<UnitDefId, Integer> mintedSoFar = new HashMap<>();
+        for (UnitGift gift : option.units()) {
+            int base = nextUnitIndex(state, gift.unit()) + mintedSoFar.getOrDefault(gift.unit(), 0);
+            for (int i = 0; i < gift.count(); i++) {
+                minted.add(new UnitId(gift.unit(), base + i));
+            }
+            mintedSoFar.merge(gift.unit(), gift.count(), Integer::sum);
+        }
+        return minted;
+    }
+
+    private static int nextUnitIndex(GameState state, UnitDefId type) {
+        return state.units().keySet().stream()
+                .filter(id -> id.type().equals(type))
+                .mapToInt(UnitId::index)
+                .max().orElse(-1) + 1;
+    }
+
+    /**
+     * {@code RuleId.BLD_BG_100}: {@code routes} must number exactly {@code requiredCount}, each
+     * naming a real route on which {@code player} doesn't already have a transport of his own — the
+     * same "at most one transport per route" limit an ordinary Build order's own transport
+     * construction enforces, reused verbatim since this gift isn't exempt from it either.
+     */
+    private static Decider.DecideOutcome grantTransports(
+            GameState state, PlayerId player, EventCardId card, int requiredCount, PSet<RouteId> routes) {
+        if (routes.size() != requiredCount) {
+            return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
+        }
+        for (RouteId route : routes) {
+            if (!state.routes().containsKey(route)) {
+                return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
+            }
+            if (ConstructionQuery.hasOwnTransportOnRoute(state, player, route)) {
+                return new Decider.DecideOutcome.Refused(new Rejection.TransportAlreadyOnRoute(route, RuleId.BLD_BG_100));
+            }
+        }
+        List<RouteId> sortedRoutes = routes.stream().sorted(Comparator.comparingInt(RouteId::index)).toList();
+        Map<TransportId, RouteId> transportRoutes = new LinkedHashMap<>();
+        int nextIndex = nextTransportIndex(state, player);
+        for (int i = 0; i < sortedRoutes.size(); i++) {
+            transportRoutes.put(new TransportId(player, nextIndex + i), sortedRoutes.get(i));
+        }
+        return new Decider.DecideOutcome.Decided(
+                List.of(new Event.TransportsGrantedByEventCard(player, card, transportRoutes)));
+    }
+
+    private static int nextTransportIndex(GameState state, PlayerId owner) {
+        return state.transports().keySet().stream()
+                .filter(id -> id.owner().equals(owner))
+                .mapToInt(TransportId::index)
+                .max().orElse(-1) + 1;
     }
 }

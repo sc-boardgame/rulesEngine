@@ -187,6 +187,10 @@ public final class EventRedactor {
                     revealed.player(), revealed.player().equals(viewer) ? revealed.cards() : HashTreePSet.empty());
             case Event.EventCardExecuted executed -> new RedactedEvent.EventCardExecuted(
                     executed.player(), executed.card(), executed.resultLocation());
+            case Event.UnitsGrantedByEventCard granted -> new RedactedEvent.UnitsGrantedByEventCard(
+                    granted.player(), granted.card(), granted.units(), granted.planet(), granted.areaIndex());
+            case Event.TransportsGrantedByEventCard granted -> new RedactedEvent.TransportsGrantedByEventCard(
+                    granted.player(), granted.card(), granted.transportRoutes());
             case Event.StrategyCardSuperseded superseded -> new RedactedEvent.StrategyCardSuperseded(
                     superseded.player(), superseded.superseded());
             case Event.IndustrialStrategyUsed used -> new RedactedEvent.IndustrialStrategyUsed(

@@ -13,6 +13,10 @@ import engine.state.PlayerId;
 import engine.state.RegroupingStep;
 import engine.state.ResourceCard;
 import engine.state.ResourceCardId;
+import engine.state.Transport;
+import engine.state.TransportId;
+import engine.state.Unit;
+import engine.state.UnitId;
 import engine.state.WorkerPool;
 import java.util.ArrayList;
 import java.util.List;
@@ -164,6 +168,33 @@ final class RegroupingApplier {
         PMap<EventCardId, EventCard> eventCards =
                 state.eventCards().plus(event.card(), new EventCard(event.card(), event.resultLocation()));
         return Applier.withEventCards(state, eventCards);
+    }
+
+    /**
+     * (M11.3) Installs each of {@code event.units()} in {@code event.areaIndex()} of {@code
+     * event.planet()} — {@code decide} already minted their ids and validated the destination
+     * (friendly-or-empty, within {@code RuleId.UNIT_BG_010}'s area limit).
+     */
+    static GameState applyUnitsGrantedByEventCard(GameState state, Event.UnitsGrantedByEventCard event) {
+        PMap<UnitId, Unit> units = state.units();
+        for (UnitId id : event.units()) {
+            units = units.plus(id, new Unit(id, event.player(), event.planet(), event.areaIndex()));
+        }
+        return Applier.withUnits(state, units);
+    }
+
+    /**
+     * (M11.3, Invasion Preparation) Installs one new {@link Transport} per {@code
+     * event.transportRoutes()} entry, on the route it's paired with — {@code decide} already minted
+     * their ids and validated every route (exists, not already occupied by one of {@code
+     * event.player()}'s own transports).
+     */
+    static GameState applyTransportsGrantedByEventCard(GameState state, Event.TransportsGrantedByEventCard event) {
+        PMap<TransportId, Transport> transports = state.transports();
+        for (var entry : event.transportRoutes().entrySet()) {
+            transports = transports.plus(entry.getKey(), new Transport(entry.getKey(), entry.getValue()));
+        }
+        return Applier.withTransports(state, transports);
     }
 
     /**

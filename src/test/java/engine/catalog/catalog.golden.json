@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 27,
+  "schemaVersion": 28,
   "cards": [
     {
       "kind": "Standard",
@@ -8381,7 +8381,37 @@
       "cardText": "Immediately gain the following units in one friendly or empty area. 2 free Marines OR 2 free Zerglings OR 1 free Zealot.",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "GainUnits",
+          "options": [
+            {
+              "units": [
+                {
+                  "unit": "terran_marine",
+                  "count": 2
+                }
+              ]
+            },
+            {
+              "units": [
+                {
+                  "unit": "zerg_zergling",
+                  "count": 2
+                }
+              ]
+            },
+            {
+              "units": [
+                {
+                  "unit": "protoss_zealot",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
     },
     {
       "id": 21,
@@ -8392,7 +8422,37 @@
       "cardText": "Immediately gain the following units in one friendly or empty area. 2 free Marines OR 2 free Zerglings OR 1 free Zealot.",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "GainUnits",
+          "options": [
+            {
+              "units": [
+                {
+                  "unit": "terran_marine",
+                  "count": 2
+                }
+              ]
+            },
+            {
+              "units": [
+                {
+                  "unit": "zerg_zergling",
+                  "count": 2
+                }
+              ]
+            },
+            {
+              "units": [
+                {
+                  "unit": "protoss_zealot",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
     },
     {
       "id": 22,
@@ -8472,7 +8532,37 @@
       "cardText": "Immediately gain the following units in one friendly or empty area. 1 free Wraith OR 1 free Mutalisk OR 1 free Scout",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "GainUnits",
+          "options": [
+            {
+              "units": [
+                {
+                  "unit": "terran_wraith",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "units": [
+                {
+                  "unit": "zerg_mutalisk",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "units": [
+                {
+                  "unit": "protoss_scout",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
     },
     {
       "id": 28,
@@ -8483,7 +8573,37 @@
       "cardText": "Immediately gain the following units in one friendly or empty area. 1 free Wraith OR 1 free Mutalisk OR 1 free Scout",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "GainUnits",
+          "options": [
+            {
+              "units": [
+                {
+                  "unit": "terran_wraith",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "units": [
+                {
+                  "unit": "zerg_mutalisk",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "units": [
+                {
+                  "unit": "protoss_scout",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
     },
     {
       "id": 29,
@@ -8579,7 +8699,38 @@
       "cardText": "Immediately gain 1 free transport in each of two different navigation routes OR Gain 1 free Wraith, Scout, or Mutalisk in one friendly area.",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "GainUnitsOrTransports",
+          "unitOptions": [
+            {
+              "units": [
+                {
+                  "unit": "terran_wraith",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "units": [
+                {
+                  "unit": "protoss_scout",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "units": [
+                {
+                  "unit": "zerg_mutalisk",
+                  "count": 1
+                }
+              ]
+            }
+          ],
+          "transportRouteCount": 2
+        }
+      ]
     },
     {
       "id": 34,
@@ -8590,7 +8741,38 @@
       "cardText": "Immediately gain 1 free transport in each of two different navigation routes OR Gain 1 free Wraith, Scout, or Mutalisk in one friendly area.",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "GainUnitsOrTransports",
+          "unitOptions": [
+            {
+              "units": [
+                {
+                  "unit": "terran_wraith",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "units": [
+                {
+                  "unit": "protoss_scout",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "units": [
+                {
+                  "unit": "zerg_mutalisk",
+                  "count": 1
+                }
+              ]
+            }
+          ],
+          "transportRouteCount": 2
+        }
+      ]
     },
     {
       "id": 35,
@@ -8653,7 +8835,49 @@
       "cardText": "Immediately gain the following units in one friendly or empty area. 1 free Marine and 1 free Siege Tank OR 1 free Hydralisk and 1 free Ultralisk OR 1 free Zealot and 1 free Reaver",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "GainUnits",
+          "options": [
+            {
+              "units": [
+                {
+                  "unit": "terran_marine",
+                  "count": 1
+                },
+                {
+                  "unit": "terran_siege_tank",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "units": [
+                {
+                  "unit": "zerg_hydralisk",
+                  "count": 1
+                },
+                {
+                  "unit": "zerg_ultralisk",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "units": [
+                {
+                  "unit": "protoss_zealot",
+                  "count": 1
+                },
+                {
+                  "unit": "protoss_reaver",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
     },
     {
       "id": 4,
@@ -8684,7 +8908,49 @@
       "cardText": "Immediately gain the following units in one friendly or empty area. 1 free Marine and 1 free Siege Tank OR 1 free Hydralisk and 1 free Ultralisk OR 1 free Zealot and 1 free Reaver",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "GainUnits",
+          "options": [
+            {
+              "units": [
+                {
+                  "unit": "terran_marine",
+                  "count": 1
+                },
+                {
+                  "unit": "terran_siege_tank",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "units": [
+                {
+                  "unit": "zerg_hydralisk",
+                  "count": 1
+                },
+                {
+                  "unit": "zerg_ultralisk",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "units": [
+                {
+                  "unit": "protoss_zealot",
+                  "count": 1
+                },
+                {
+                  "unit": "protoss_reaver",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
     },
     {
       "id": 41,
@@ -8873,7 +9139,41 @@
       "cardText": "Immediately gain the following units in one friendly or empty area. 1 free Battlecruiser OR 1 free Guardian and 1 free Scourge OR 1 free Carrier",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "GainUnits",
+          "options": [
+            {
+              "units": [
+                {
+                  "unit": "terran_battlecruiser",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "units": [
+                {
+                  "unit": "zerg_guardian",
+                  "count": 1
+                },
+                {
+                  "unit": "zerg_scourge",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "units": [
+                {
+                  "unit": "protoss_carrier",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
     },
     {
       "id": 56,
@@ -8884,7 +9184,41 @@
       "cardText": "Immediately gain the following units in one friendly or empty area. 1 free Battlecruiser OR 1 free Guardian and 1 free Scourge OR 1 free Carrier",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "GainUnits",
+          "options": [
+            {
+              "units": [
+                {
+                  "unit": "terran_battlecruiser",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "units": [
+                {
+                  "unit": "zerg_guardian",
+                  "count": 1
+                },
+                {
+                  "unit": "zerg_scourge",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "units": [
+                {
+                  "unit": "protoss_carrier",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
     },
     {
       "id": 57,

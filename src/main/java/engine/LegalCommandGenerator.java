@@ -15,7 +15,9 @@ import engine.catalog.ResourceType;
 import engine.catalog.TechRequiredUnitUnlock;
 import engine.catalog.TechnologyOutcome;
 import engine.catalog.UnitDefId;
+import engine.catalog.UnitGiftOption;
 import engine.command.Command;
+import engine.command.EventCardResolution;
 import engine.query.BattleQuery;
 import engine.query.ConstructionQuery;
 import engine.query.EventCardTurnQuery;
@@ -1756,26 +1758,137 @@ final class LegalCommandGenerator {
      * or exactly one of those if he does — see {@code EventCardDecider.decidePlayEventCard}). Every
      * 2-card combination is also tried (M11.2, Versatile Strategy): a no-op search when his
      * execution limit is 1, but exhaustive when it's 2, since {@code Command.PlayEventCard} lets
-     * him name up to that many cards in one command.
+     * him name up to that many cards in one command. {@code resolutionCombinations} (M11.3) crosses
+     * in every candidate {@code EventCardResolution} for whichever of the tried cards actually needs
+     * one (a unit/transport gift's own destination) — a no-op cross for every other card, the same
+     * "empty candidate list contributes nothing" shape {@link #resolutionCombinations} documents.
      */
     private List<Command> legalPlayEventCards(GameState state, PlayerId player) {
         List<Command> legal = new ArrayList<>();
         List<EventCardId> held = EventCardTurnQuery.heldRevealedCards(state, player);
+        Map<EventCardId, List<EventCardResolution>> candidatesByCard = new LinkedHashMap<>();
         for (EventCardId id : held) {
-            Command candidate = new Command.PlayEventCard(player, id);
-            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
-                legal.add(candidate);
-            }
+            candidatesByCard.put(id, candidateEventCardResolutions(state, player, catalog.eventCards().get(id)));
         }
-        for (int i = 0; i < held.size(); i++) {
-            for (int j = i + 1; j < held.size(); j++) {
-                Command candidate = new Command.PlayEventCard(player, TreePVector.from(List.of(held.get(i), held.get(j))));
+        for (EventCardId id : held) {
+            for (Map<EventCardId, EventCardResolution> resolutions :
+                    resolutionCombinations(List.of(id), candidatesByCard)) {
+                Command candidate = new Command.PlayEventCard(player, TreePVector.singleton(id), resolutions);
                 if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                     legal.add(candidate);
                 }
             }
         }
+        for (int i = 0; i < held.size(); i++) {
+            for (int j = i + 1; j < held.size(); j++) {
+                List<EventCardId> pair = List.of(held.get(i), held.get(j));
+                for (Map<EventCardId, EventCardResolution> resolutions :
+                        resolutionCombinations(pair, candidatesByCard)) {
+                    Command candidate = new Command.PlayEventCard(player, TreePVector.from(pair), resolutions);
+                    if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                        legal.add(candidate);
+                    }
+                }
+            }
+        }
         return legal;
+    }
+
+    /**
+     * (M11.3) Every {@code EventCardResolution} {@code def} could possibly need, or {@code List.of()}
+     * for a card whose effect needs none (the Strategy family's own read-only modifiers, the 4
+     * M11.1 battle-modifier designs). {@code GainUnits}/{@code GainUnitsOrTransports}: every printed
+     * option crossed with every friendly-or-empty area in the galaxy ({@code
+     * EventCardDecider.grantUnits}'s own destination legality; over-limit destinations are left for
+     * {@code decide} itself to reject, the same "try, then let decide filter" shape {@code
+     * legalPlaceOrders} already uses), plus (Invasion Preparation) every distinct-route combination
+     * of the printed size for its own transport branch.
+     */
+    private List<EventCardResolution> candidateEventCardResolutions(GameState state, PlayerId player, EventCardDef def) {
+        for (EventCardEffect effect : def.effects()) {
+            if (effect instanceof EventCardEffect.GainUnits gainUnits) {
+                return gainUnitsChoices(state, player, gainUnits.options());
+            }
+            if (effect instanceof EventCardEffect.GainUnitsOrTransports gainUnitsOrTransports) {
+                List<EventCardResolution> candidates =
+                        new ArrayList<>(gainUnitsChoices(state, player, gainUnitsOrTransports.unitOptions()));
+                List<RouteId> routes = state.routes().keySet().stream()
+                        .sorted(Comparator.comparingInt(RouteId::index))
+                        .toList();
+                for (Set<RouteId> routeSet : routeCombinations(routes, gainUnitsOrTransports.transportRouteCount())) {
+                    candidates.add(new EventCardResolution.GainTransportsChoice(HashTreePSet.from(routeSet)));
+                }
+                return candidates;
+            }
+        }
+        return List.of();
+    }
+
+    /** Every printed option of {@code options}, crossed with every friendly-or-empty area of the galaxy. */
+    private List<EventCardResolution> gainUnitsChoices(GameState state, PlayerId player, PVector<UnitGiftOption> options) {
+        List<EventCardResolution> candidates = new ArrayList<>();
+        List<PlanetId> planets = state.planets().keySet().stream()
+                .sorted(Comparator.comparing(PlanetId::name))
+                .toList();
+        for (int optionIndex = 0; optionIndex < options.size(); optionIndex++) {
+            for (PlanetId planet : planets) {
+                PlanetDef planetDef = catalog.planets().get(new PlanetDefId(planet.name()));
+                for (int area = 0; area < planetDef.unitLimitPerArea().size(); area++) {
+                    if (ConstructionQuery.isFriendlyOrEmptyArea(state, player, planet, area)) {
+                        candidates.add(new EventCardResolution.GainUnitsChoice(optionIndex, planet, area));
+                    }
+                }
+            }
+        }
+        return candidates;
+    }
+
+    /** Every {@code size}-element subset of {@code items}, no repeats — the space Invasion Preparation's own "two different routes" ranges over. */
+    private static <T> List<Set<T>> routeCombinations(List<T> items, int size) {
+        List<Set<T>> combos = new ArrayList<>();
+        routeCombinationsInto(items, size, 0, new LinkedHashSet<>(), combos);
+        return combos;
+    }
+
+    private static <T> void routeCombinationsInto(
+            List<T> items, int size, int start, Set<T> partial, List<Set<T>> out) {
+        if (partial.size() == size) {
+            out.add(new LinkedHashSet<>(partial));
+            return;
+        }
+        for (int i = start; i < items.size(); i++) {
+            partial.add(items.get(i));
+            routeCombinationsInto(items, size, i + 1, partial, out);
+            partial.remove(items.get(i));
+        }
+    }
+
+    /**
+     * The cross product of every {@code cards} member's own candidate resolutions from {@code
+     * candidatesByCard} — a card contributing {@code List.of()} (needs no resolution) leaves every
+     * existing partial map untouched rather than collapsing the whole product to empty, so a
+     * gift card paired with an ordinary card (or tried alone) still yields its own real candidates.
+     */
+    private static List<Map<EventCardId, EventCardResolution>> resolutionCombinations(
+            List<EventCardId> cards, Map<EventCardId, List<EventCardResolution>> candidatesByCard) {
+        List<Map<EventCardId, EventCardResolution>> combos = new ArrayList<>();
+        combos.add(Map.of());
+        for (EventCardId card : cards) {
+            List<EventCardResolution> candidates = candidatesByCard.get(card);
+            if (candidates.isEmpty()) {
+                continue;
+            }
+            List<Map<EventCardId, EventCardResolution>> next = new ArrayList<>();
+            for (Map<EventCardId, EventCardResolution> partial : combos) {
+                for (EventCardResolution resolution : candidates) {
+                    Map<EventCardId, EventCardResolution> extended = new LinkedHashMap<>(partial);
+                    extended.put(card, resolution);
+                    next.add(extended);
+                }
+            }
+            combos = next;
+        }
+        return combos;
     }
 
     /** {@code RuleId.REGR_BG_140}: tried unconditionally; {@code decide} refuses it if {@code player} holds a mandatory card. */

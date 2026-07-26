@@ -1,6 +1,7 @@
 package engine.catalog;
 
 import java.io.Serializable;
+import org.pcollections.PVector;
 
 /**
  * A non-battle-modifier Event card's printed effect, expressed as typed data
@@ -86,5 +87,27 @@ public sealed interface EventCardEffect extends Serializable {
      * PlanningDecider.decidePlaceOrder}'s own special-order gate.
      */
     record IgnoresResearchModuleCapForSpecialOrders() implements EventCardEffect {
+    }
+
+    /**
+     * (Scouting Party/Air Support/Reinforcements/Flagship, M11.3) "Immediately gain the following
+     * units in one friendly or empty area" — the printed OR-list of {@code options}. {@code
+     * engine.command.EventCardResolution.GainUnitsChoice} (carried on {@code
+     * Command.PlayEventCard#resolutions}) names which option and which area; every unit in the
+     * chosen option lands there atomically, subject to {@code RuleId.UNIT_BG_010}'s ordinary
+     * area-unit-limit like any other unit — a gift is not exempt from it.
+     */
+    record GainUnits(PVector<UnitGiftOption> options) implements EventCardEffect {
+    }
+
+    /**
+     * (Invasion Preparation, M11.3) the same "choose one OR-branch" shape as {@link GainUnits}, but
+     * one branch is a transport gift instead of a unit gift: "gain 1 free transport in each of
+     * {@code transportRouteCount} different navigation routes" (resolved via {@code
+     * engine.command.EventCardResolution.GainTransportsChoice}) OR one of {@code unitOptions}' own
+     * unit choices (resolved via {@code GainUnitsChoice}, exactly {@link GainUnits}'s own shape).
+     */
+    record GainUnitsOrTransports(PVector<UnitGiftOption> unitOptions, int transportRouteCount)
+            implements EventCardEffect {
     }
 }
