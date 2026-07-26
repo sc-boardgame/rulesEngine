@@ -30,11 +30,18 @@
 > (Scouting Party, Air Support, Invasion Preparation, Reinforcements, Flagship — the new
 > `EventCardEffect.GainUnits`/`GainUnitsOrTransports`, `Command.PlayEventCard`'s new `resolutions`
 > field and the new `EventCardResolution` hierarchy, `Event.UnitsGrantedByEventCard`/
-> `TransportsGrantedByEventCard`), plus the gap-fixes plan's Part A/B —
-> `BLD-BG-110`'s area-unit-limit clause on ordinary Build-order unit construction, and Special
-> Victory (`WIN-BG-040`/`050`/`060`/`130`, `VictoryKind.SPECIAL`, `Catalog.
-> specialVictoryObjectives`). The rest of M11 (Event-card effects: resource/transport/
-> galaxy, purchase, and Planning-phase/meta/recursive cards — M11.4–M11.6) is in progress. The
+> `TransportsGrantedByEventCard`) and M11.4's resource/transport/galaxy Event-card family
+> (Refinery Bombardement/Sabotage, Materials Shortage, Rich Vein, Emergency Rerouting, Stellar
+> Maelstrom, Navigation Error, Surprise Assault — the new `EventCardEffect.DepleteAreas`/
+> `GrantsWorkersAndOptionallyUndepletesArea`/`RelocatesOrGrantsTransports`/
+> `DestroysTransportsOnChosenRoute`/`SwapsZAxisRouteEndpoints`/`RelocatesUpToNUnitsToAnyPlanet`,
+> six new `EventCardResolution` variants, and five new trailing events — `Event
+> .AreasDepletedByEventCard`/`WorkersGrantedByEventCard`/`AreaUndepletedByEventCard`/
+> `TransportsRelocatedByEventCard`/`NavigationRouteEndpointsSwapped`), plus the gap-fixes plan's
+> Part A/B — `BLD-BG-110`'s area-unit-limit clause on ordinary Build-order unit construction, and
+> Special Victory (`WIN-BG-040`/`050`/`060`/`130`, `VictoryKind.SPECIAL`, `Catalog.
+> specialVictoryObjectives`). The rest of M11 (Event-card effects: purchase, and Planning-phase/
+> meta/recursive cards — M11.5–M11.6) is in progress. The
 > Brood War expansion (M12), including its own
 > Special Order Pool replacement for the R&D-module gate, is not yet implemented — commands/fields
 > for it are noted where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
@@ -314,7 +321,7 @@ discard) are interactive.
 | `DeclineEventCards` | `(PlayerId player)` | Step 8: execute none; all held cards force-discarded. Refused if you hold a mandatory card. | `NoEventCardTurnPending`, `EndDrawsNearCardMustBePlayedFirst` |
 | `DiscardCombatCards` | `(PlayerId player, Set<CardId> cards)` | Step 9: discard `cards` from your hand toward your limit (`EventCardTurnQuery.combatCardHandLimit` — +1 under an active Aggressive Strategy, M11.2). May take several commands; `cards` may be empty. | `NoDiscardOwed`, `CardNotInHand` |
 
-#### 3.8.1 `EventCardResolution` (M11.3)
+#### 3.8.1 `EventCardResolution` (M11.3–M11.4)
 
 `sealed interface engine.command.EventCardResolution` — the extra player choice `PlayEventCard`
 needs to execute a card whose `EventCardEffect` requires more than "which card": which printed
@@ -324,18 +331,42 @@ resolves.
 | Variant | Components | Resolves |
 |---|---|---|
 | `GainUnitsChoice` | `(int optionIndex, PlanetId planet, int areaIndex)` | `EventCardEffect.GainUnits`/`GainUnitsOrTransports`'s own unit branch — the `optionIndex`'th printed OR-branch, all landing in `areaIndex` of `planet`. |
-| `GainTransportsChoice` | `(PSet<RouteId> routes)` | `EventCardEffect.GainUnitsOrTransports`'s own transport branch (Invasion Preparation) — one free transport on each of `routes`, which must number exactly `transportRouteCount` and each be a distinct, real route. |
+| `GainTransportsChoice` | `(PSet<RouteId> routes)` | `EventCardEffect.GainUnitsOrTransports`'s own transport branch (Invasion Preparation), or `RelocatesOrGrantsTransports`'s own "gain" branch (Emergency Rerouting) — one free transport on each of `routes`, which must number exactly the effect's own printed route count and each be a distinct, real route. |
+| `DepleteAreasChoice` | `(PSet<ResourceCardId.AreaResourceCardId> areas)` | (M11.4) `EventCardEffect.DepleteAreas` (Refinery Bombardement/Sabotage, Materials Shortage) — every named area, still resource-providing and not yet `FULLY_DEPLETED`, steps up one `Depletion` level. |
+| `UndepleteAreaChoice` | `(Optional<ResourceCardId.AreaResourceCardId> area)` | (M11.4, Rich Vein) `EventCardEffect.GrantsWorkersAndOptionallyUndepletesArea`'s own optional half — `area`, if named, must be `PARTIALLY_DEPLETED` and steps back down to `NONE`. |
+| `RelocateTransportsChoice` | `(Map<TransportId,RouteId> moves)` | (M11.4, Emergency Rerouting) `EventCardEffect.RelocatesOrGrantsTransports`'s own "relocate" branch — reassigns up to `maxTransportsToRelocate` of your own transports to another route each; the *final* per-player route configuration (moved and unmoved transports alike) must stay distinct, so two transports may legally swap into each other's vacated routes in the same command. |
+| `ChooseRouteChoice` | `(RouteId route)` | (M11.4, Stellar Maelstrom) `EventCardEffect.DestroysTransportsOnChosenRoute` — every transport on `route`, any owner, is destroyed. |
+| `SwapZAxisRouteEndpointsChoice` | `(RouteId routeA, boolean routeAMajorEnd, RouteId routeB, boolean routeBMajorEnd)` | (M11.4, Navigation Error) `EventCardEffect.SwapsZAxisRouteEndpoints` — swaps `routeA`'s named end with `routeB`'s named end; `routeA`/`routeB` must be distinct `NavigationRoute.ZAxisRoute`s and neither may connect the same planet on both ends post-swap (`GAL-BG-110`). |
+| `RelocateUnitsChoice` | `(PVector<UnitId> units, PlanetId planet, int areaIndex)` | (M11.4, Surprise Assault) `EventCardEffect.RelocatesUpToNUnitsToAnyPlanet` — moves up to `maxUnits` of your own units (all sharing one source area, derived from `units` itself) to `areaIndex` of `planet`, any planet in the galaxy; units beyond its capacity are destroyed instead, in list order. An empty `units` list is the legal "move none" case. |
 
-Emits `Event.UnitsGrantedByEventCard(PlayerId player, EventCardId card, PSet<UnitId> units,
-PlanetId planet, int areaIndex)` (unit branch) or `Event.TransportsGrantedByEventCard(PlayerId
-player, EventCardId card, Map<TransportId,RouteId> transportRoutes)` (transport branch) — both
-always immediately follow the triggering `Event.EventCardExecuted` and redact fully public (a
-gifted unit/transport taking the field is always an open, physical act). Both events install a
-gift already minted by `decide` (docs/architecture.md §4 principle 2), the same "decide mints,
-apply installs" split every other construction event follows; `AreaOccupiedByEnemy`/
-`AreaUnitLimitExceeded` (`RuleId.UNIT_BG_010`) reuse `BuildDecider`'s own destination-legality
-checks verbatim — a gifted unit is not exempt from the ordinary area cap — and
-`TransportAlreadyOnRoute` (`RuleId.BLD_BG_100`) does the same for the transport branch.
+Unit/transport gifts emit `Event.UnitsGrantedByEventCard(PlayerId player, EventCardId card,
+PSet<UnitId> units, PlanetId planet, int areaIndex)` (unit branch) or
+`Event.TransportsGrantedByEventCard(PlayerId player, EventCardId card,
+Map<TransportId,RouteId> transportRoutes)` (transport branch) — both always immediately follow the
+triggering `Event.EventCardExecuted` and redact fully public (a gifted unit/transport taking the
+field is always an open, physical act). Both events install a gift already minted by `decide`
+(docs/architecture.md §4 principle 2), the same "decide mints, apply installs" split every other
+construction event follows; `AreaOccupiedByEnemy`/`AreaUnitLimitExceeded` (`RuleId.UNIT_BG_010`)
+reuse `BuildDecider`'s own destination-legality checks verbatim — a gifted unit is not exempt from
+the ordinary area cap — and `TransportAlreadyOnRoute` (`RuleId.BLD_BG_100`) does the same for the
+transport branch.
+
+M11.4's own five new events — `Event.AreasDepletedByEventCard(PlayerId player, EventCardId card,
+Map<ResourceCardId.AreaResourceCardId,Depletion> depletions)`, `Event
+.WorkersGrantedByEventCard(PlayerId player, EventCardId card, int workers)`, `Event
+.AreaUndepletedByEventCard(PlayerId player, EventCardId card,
+ResourceCardId.AreaResourceCardId area)`, `Event.TransportsRelocatedByEventCard(PlayerId player,
+EventCardId card, Map<TransportId,RouteId> newRoutes)`, and `Event
+.NavigationRouteEndpointsSwapped(PlayerId player, EventCardId card, RouteId routeA, boolean
+routeAMajorEnd, RouteEndpoint newRouteAEndpoint, RouteId routeB, boolean routeBMajorEnd,
+RouteEndpoint newRouteBEndpoint)` — all likewise trail `EventCardExecuted` and redact fully public.
+`WorkersGrantedByEventCard` lands its workers directly in `WorkerPool.available` (unlike an
+ordinary Build order's own `unavailable` destination, `BLD-BG-080`) since Rich Vein's own printed
+text places them "in your Worker Pool area" rather than the unavailable-workers area. Stellar
+Maelstrom's own destruction instead reuses `Event.TransportDestroyed` verbatim (one per transport
+found on the chosen route), and Surprise Assault's own relocation reuses `Event.UnitMoved`/
+`UnitDestroyed` verbatim (`BattleDecider.decideUseRetreatEventCard`'s own capacity-vs-destroy
+shape) — neither needed a new event of its own.
 
 ### 3.9 Voluntary destruction (`UNIT-BG-070`)
 
@@ -440,7 +471,7 @@ for brevity). Group by theme:
 | `WrongStrategyChoiceCommand` | `(EventCardId card)` | (M11.2) `card` isn't your active Strategy card, or its effect doesn't match the command (e.g. `UseIndustrialStrategy` while holding Progressive Strategy). |
 | `IllegalCombatCardRecoverySelection` | `()` | (M11.2, Specialized Strategy) More than the printed maximum named, or a card not in your discard/draw pile. |
 | `NoAdaptiveStrategyChoicePending` | `()` | (M11.2, Adaptive Strategy) No matching `pendingAdaptiveDraw` open, or `chosen` isn't one of its two candidates. |
-| `IllegalEventCardResolution` | `(EventCardId card)` | (M11.3) `card`'s own `EventCardEffect` is `GainUnits`/`GainUnitsOrTransports` but `PlayEventCard.resolutions` named no matching entry for it, or the entry given doesn't fit (out-of-range option index, wrong transport-route count, or the wrong `EventCardResolution` variant for the effect). |
+| `IllegalEventCardResolution` | `(EventCardId card)` | (M11.3–M11.4) `card`'s own `EventCardEffect` needs a resolution but `PlayEventCard.resolutions` named no matching entry for it, or the entry given doesn't fit — the generic catch-all for every malformed resolution (out-of-range option index, wrong transport-route/area count, a route/area/unit that doesn't exist or no longer qualifies, or the wrong `EventCardResolution` variant for the effect) with no dedicated `RuleId` of its own to cite, citing `REGR-BG-140` instead. |
 
 **Setup / galaxy**
 
@@ -610,6 +641,11 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 | `EventCardExecuted` | `(PlayerId player, EventCardId card, EventCardLocation resultLocation)` | Step 8: executed a card; `resultLocation` is where it lands. |
 | `UnitsGrantedByEventCard` | `(PlayerId player, EventCardId card, PSet<UnitId> units, PlanetId planet, int areaIndex)` | (M11.3) Trails `EventCardExecuted` for a unit-gift card's own `GainUnitsChoice` — `units` (already-minted) land together in `areaIndex` of `planet`. |
 | `TransportsGrantedByEventCard` | `(PlayerId player, EventCardId card, Map<TransportId,RouteId> transportRoutes)` | (M11.3, Invasion Preparation) Trails `EventCardExecuted` for the transport branch's own `GainTransportsChoice` — each already-minted `TransportId` paired with the route it lands on. |
+| `AreasDepletedByEventCard` | `(PlayerId player, EventCardId card, Map<ResourceCardId.AreaResourceCardId,Depletion> depletions)` | (M11.4, Refinery Bombardement/Sabotage, Materials Shortage) Trails `EventCardExecuted` — each named area's already-decided new `Depletion` level (`CORE-BG-120`/`140`); a `FULLY_DEPLETED` entry also drops any live `GameState.resourceCards` entry (`CORE-BG-130`). |
+| `WorkersGrantedByEventCard` | `(PlayerId player, EventCardId card, int workers)` | (M11.4, Rich Vein) Trails `EventCardExecuted` — `workers` land directly in `WorkerPool.available` (unlike `BLD-BG-080`'s ordinary `unavailable` destination). |
+| `AreaUndepletedByEventCard` | `(PlayerId player, EventCardId card, ResourceCardId.AreaResourceCardId area)` | (M11.4, Rich Vein's own optional half) Trails `WorkersGrantedByEventCard` when named — steps `area` from `PARTIALLY_DEPLETED` back down to `NONE`. |
+| `TransportsRelocatedByEventCard` | `(PlayerId player, EventCardId card, Map<TransportId,RouteId> newRoutes)` | (M11.4, Emergency Rerouting's own relocate branch) Trails `EventCardExecuted` — reassigns each of `player`'s own named transports to its paired route. |
+| `NavigationRouteEndpointsSwapped` | `(PlayerId player, EventCardId card, RouteId routeA, boolean routeAMajorEnd, RouteEndpoint newRouteAEndpoint, RouteId routeB, boolean routeBMajorEnd, RouteEndpoint newRouteBEndpoint)` | (M11.4, Navigation Error) Trails `EventCardExecuted` — swaps `routeA`'s/`routeB`'s named end for the other's old value; any transport on either route is unaffected (it names only the unchanged `RouteId`). |
 | `StrategyCardSuperseded` | `(PlayerId player, EventCardId superseded)` | (M11.2, `REGR-BG-145`) Trails `EventCardExecuted` when a second Strategy card lands in `player`'s play area; `superseded` moves to `Discarded`. |
 | `IndustrialStrategyUsed` | `(PlayerId player, EventCardId card, Map<ResourceCardId,CardPayment> payment)` | (M11.2, pre-Step-1) Folds `payment` (same shape as any construction payment); always followed by `ConquestPointsGained` and `StrategyChoiceResolved`. |
 | `CombatCardsRecoveredByStrategy` | `(PlayerId player, EventCardId card, PSet<CardId> cards)` | (M11.2, Specialized Strategy, pre-Step-1) `cards` move from discard/draw pile into hand. |
@@ -1088,9 +1124,9 @@ both `Gain` and `Splash`): `OwnFrontLineIs`, `OpposingFrontLineType`, `OwnSuppor
 commands, but they are part of the exported `Catalog` JSON (`CardDef`/`TechnologyOutcome`'s own
 `abilities` fields) — see [§9.4](#94-json-export--catalogexporter).
 
-**Event-card effects (M11.2–M11.3).** `sealed interface engine.catalog.EventCardEffect extends
-Serializable` — the typed vocabulary `EventCardDef.effects` draws from (the remaining 24
-non-battle-modifier, non-unit-gift designs are M11.4–M11.6, not yet added). The 8 Strategy designs'
+**Event-card effects (M11.2–M11.4).** `sealed interface engine.catalog.EventCardEffect extends
+Serializable` — the typed vocabulary `EventCardDef.effects` draws from (the remaining 16
+Planning-phase/purchase/meta/recursive designs are M11.5–M11.6, not yet added). The 8 Strategy designs'
 own variants are each read directly at the exact existing rule/query call site they override — no
 hook dispatch — per `docs/plans/m11-event-card-effects-plan.md`'s Decision 1:
 `IncreasesCombatCardHandLimit(int amount)` (Aggressive Strategy, `REGR-BG-180`'s hand limit),
@@ -1114,6 +1150,17 @@ unit-branch shape as `GainUnits`, plus a transport branch sized `transportRouteC
 unit type/count line(s) — `UnitGift(UnitDefId unit, int count)` — together, so a branch granting
 more than one unit type (Reinforcements/Flagship's own two-unit branches) still lands atomically in
 one chosen area.
+
+The 7 M11.4 resource/transport/galaxy designs' own variants are dispatched the same way, against
+`Command.PlayEventCard.resolutions` (§3.8.1): `DepleteAreas(int maxAreas, boolean optional)`
+(Refinery Bombardement `(1, false)`, Refinery Sabotage `(2, true)`, Materials Shortage `(3, true)`),
+`GrantsWorkersAndOptionallyUndepletesArea(int workers)` (Rich Vein), `RelocatesOrGrantsTransports(int
+maxTransportsToRelocate, int grantedTransportCount)` (Emergency Rerouting), `DestroysTransportsOnChosenRoute()`
+(Stellar Maelstrom), `SwapsZAxisRouteEndpoints()` (Navigation Error), and
+`RelocatesUpToNUnitsToAnyPlanet(int maxUnits)` (Surprise Assault). Unlike the M9 `Ability` family,
+none of these six reuse `engine.effect.HookRegistry` — each is a one-shot action resolved directly
+in `EventCardDecider`, the same "command-shaped interactivity doesn't fit a value-pipeline modifier"
+reasoning the unit-gift family already established.
 
 `sealed interface UnitIconSet` (`boolean matches(UnitDefId)`):
 - `record Specific(Set<UnitDefId> units)` — matches iff in the set.
@@ -1176,7 +1223,7 @@ TASSADAR (P) 8 · ALDARIS (P) 7 — every faction 1 transport; hand limit 6 (8 f
 ### 9.4 JSON export — `CatalogExporter`
 
 `public static String toJson(Catalog)` renders the catalog as pretty JSON; `CATALOG_SCHEMA_VERSION`
-is currently **28** (bumped whenever the shape changes — M9's new `Ability`/`GainCondition`/
+is currently **29** (bumped whenever the shape changes — M9's new `Ability`/`GainCondition`/
 `SplashRestriction` variants and the `abilities` fields they back account for the jump from 16;
 M10.1's `TechRequiredUnitUnlock`, M10.3's `ModuleDef.abilities` and `Catalog.moduleSpaceLimit`
 account for the rest; M11.1's new `EventCardDef.abilities` field — the 4 battle-modifier Event
@@ -1185,7 +1232,11 @@ gap-fixes plan's new `Catalog.specialVictoryObjectives` field (22nd component) a
 jump from 25; M11.2's new `EventCardDef.strategy`/`effects` fields (the new `EventCardEffect`
 hierarchy) account for the jump from 26; M11.3's two new `EventCardEffect` variants (`GainUnits`/
 `GainUnitsOrTransports`, and the `UnitGiftOption`/`UnitGift` data they carry) — real content on the
-5 unit-gift designs' own `effects`, previously empty — account for the jump from 27 — enforced by a
+5 unit-gift designs' own `effects`, previously empty — account for the jump from 27; M11.4's six new
+`EventCardEffect` variants (`DepleteAreas`/`GrantsWorkersAndOptionallyUndepletesArea`/
+`RelocatesOrGrantsTransports`/`DestroysTransportsOnChosenRoute`/`SwapsZAxisRouteEndpoints`/
+`RelocatesUpToNUnitsToAnyPlanet`) — real content on the 7 resource/transport/galaxy designs' own
+`effects`, previously empty — account for the jump from 28 — enforced by a
 golden-file test). The same pass also fixed a latent exporter gap the
 new catalog data exposed: a sealed-interface variant with exactly one primitive/`String` component
 (`BasesOnDistinctPlanetsAtLeast`/`FullyControlsDistinctPlanetsAtLeast`, both a bare `int`) used to

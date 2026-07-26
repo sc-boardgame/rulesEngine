@@ -716,6 +716,107 @@ Vein, Stellar Maelstrom, Materials Shortage, Surprise Assault.
 (`GalaxyPlacementQuery`) recomputes correctly with no stale cache; each depletion-family card is
 proven against `CORE-BG-120`/`130`/`140`'s existing rule IDs.
 
+**As implemented.** Shipped close to plan, in `EventCardDecider`/`RegroupingApplier` (the post-M11.2
+architecture's own home for every Event-card effect), with a few real corrections the plan's own
+hedges anticipated:
+
+- **`EventCardEffect.DepleteAreas` gained a second field, `boolean optional`,** not in the plan's own
+  sketch: Refinery Bombardement's printed "Choose one" is genuinely mandatory (exactly `maxAreas`
+  named), while Refinery Sabotage/Materials Shortage's own "Choose up to two/three" is optional
+  (`0..maxAreas`) — one shared record still, `optional` distinguishing the two rather than two
+  separate records, since every other field (the depletion step-up itself) is identical. Resolved via
+  `EventCardResolution.DepleteAreasChoice(PSet<ResourceCardId.AreaResourceCardId> areas)`; each named
+  area must still be resource-providing (`Catalog.resourceCards` membership) and not already {@code
+  FULLY_DEPLETED}, folding to `Event.AreasDepletedByEventCard(PlayerId player, EventCardId card,
+  Map<AreaResourceCardId,Depletion> depletions)` — one batched event, mirroring the existing
+  `Map<ResourceCardId,CardPayment> payments` shape every construction event already uses, not a
+  per-area event. `RegroupingApplier.applyAreasDepletedByEventCard` installs each area's new
+  `Depletion` and drops any live `resourceCards` entry stepping to `FULLY_DEPLETED` — a no-op removal
+  if the area was never claimed by a base, confirmed safe by re-reading `CORE-BG-130`/`RES-BG-090`'s
+  own "removed from the game" wording against `ResourcePaymentApplier`'s identical existing fold.
+- **Rich Vein's worker gift lands in `WorkerPool.available`, not `unavailable`** — a real correction
+  to the plan's own "reuses `BuildWorkers`'s own worker-creation shape" reading. `BLD-BG-080`'s
+  ordinary Build Workers order places new workers unavailable until Regrouping's own retrieve step,
+  but Rich Vein's printed text says "place them in your Worker Pool area" — the same destination
+  `SetupApplier.applyStartingForcesPlaced` already gives a game's starting workers, a stronger and
+  more directly on-point precedent than `BuildWorkers`. New `Event.WorkersGrantedByEventCard(PlayerId
+  player, EventCardId card, int workers)` (mandatory, always fires) plus the optional
+  `Event.AreaUndepletedByEventCard(PlayerId player, EventCardId card, AreaResourceCardId area)`
+  (`EventCardResolution.UndepleteAreaChoice(Optional<AreaResourceCardId> area)`, only when named) —
+  the one card in the milestone reversing `Depletion`, confirmed safe since nothing else in the
+  codebase treats `Depletion` as monotonic (`ResourcePaymentQuery`/`ResourcePaymentApplier` only ever
+  step it up; nothing asserts it can't step down).
+- **Emergency Rerouting/Stellar Maelstrom needed no `MOB-BG-*` route-adjacency reuse at all** — the
+  plan's own hedge. Neither card's printed text carries an adjacency restriction ("any other
+  navigation route[s]", "one navigation route"), so both resolve against the same bare
+  existence/ownership checks M11.3's own `grantTransports` already established
+  (`state.routes().containsKey`, `ConstructionQuery.hasOwnTransportOnRoute`/`Rejection
+  .TransportAlreadyOnRoute`, `RuleId.BLD_BG_100`). New `EventCardEffect
+  .RelocatesOrGrantsTransports(int maxTransportsToRelocate, int grantedTransportCount)` dispatches
+  between `EventCardResolution.RelocateTransportsChoice(Map<TransportId,RouteId> moves)` (new) and
+  the existing `GainTransportsChoice` (reused verbatim, `grantTransports` unchanged) — exactly
+  `resolveGainUnitsOrTransports`'s own dispatch shape. The relocate branch's own legality check is
+  against the *final* per-player route configuration (every transport, moved or not), not folded
+  move-by-move, so two transports swapping into each other's own vacated routes in the same command
+  are correctly accepted — a real edge case, proven by a dedicated test, not assumed safe. Stellar
+  Maelstrom's own `EventCardEffect.DestroysTransportsOnChosenRoute()` needed no new event at all:
+  every transport on the chosen route (any owner) destroys via the existing, fully generic `Event
+  .TransportDestroyed(PlayerId, TransportId)` already used for voluntary destruction, one per
+  transport found.
+- **Navigation Error needed no field at all for "transports on these routes move as well"** — the
+  plan's own sketch named a relocation as part of the event; in fact nothing about a `Transport`
+  needs updating, since `Transport(TransportId, RouteId)` names only the route's id, never a
+  snapshot of its endpoints — once `NavigationRouteEndpointsSwapped` mutates the route's own
+  `RouteEndpoint`s, every transport "on" that route id is automatically on the new endpoints for
+  free. `Event.NavigationRouteEndpointsSwapped(PlayerId player, EventCardId card, RouteId routeA,
+  boolean routeAMajorEnd, RouteEndpoint newRouteAEndpoint, RouteId routeB, boolean routeBMajorEnd,
+  RouteEndpoint newRouteBEndpoint)` (`EventCardResolution.SwapZAxisRouteEndpointsChoice`) swaps
+  exactly the two named ends; `RuleId.GAL_BG_110` (Setup's own `PlaceZAxisRoute` rejection,
+  `Rejection.ZAxisEndpointsShareSamePlanet`, reused verbatim rather than a new ID) is re-checked
+  against each route's *post*-swap configuration. A dedicated `EngineTest` golden replay confirms
+  `GalaxyPlacementQuery.derivePlacements` — which walks `NormalRoute` edges only — returns byte-for-
+  byte identical placements before and after the swap, proving Finding 5's "no cache invalidation
+  anywhere else" claim rather than assuming it.
+- **Surprise Assault reuses `Event.UnitMoved`/`UnitDestroyed` directly, not a new `MoveUnit`-shaped
+  command/event** — a simpler resolution than the plan's own "reuses `Command.MoveUnit`'s own
+  destination-legality shape" phrasing suggested. `EventCardEffect
+  .RelocatesUpToNUnitsToAnyPlanet(int maxUnits)` resolves via `EventCardResolution
+  .RelocateUnitsChoice(PVector<UnitId> units, PlanetId planet, int areaIndex)` — the card's own
+  "chosen area" is derived from the named units' own shared location rather than tracked as a
+  separate field (Decision 8: no state for a choice with no consequence beyond the units that
+  actually move), and the capacity-vs-destroy split against the destination's printed unit limit is
+  exactly `BattleDecider.decideUseRetreatEventCard`'s own shape, reused by inspection rather than by
+  a shared helper (the two call sites differ enough — same-planet-only vs. any-planet, mandatory-all
+  vs. up-to-two — that extracting one would cost more than it saved).
+- **A real `LegalCommandGenerator` bug caught by testing, not inspection:** `depleteAreasChoices`/
+  `undepleteAreaChoices` originally iterated `Catalog.resourceCards()` — the *whole* real galaxy's
+  resource areas — and called `state.planets().get(area.planet())` unguarded, NPE-ing the instant a
+  test (or any legitimate partial-galaxy state, e.g. mid-Setup) didn't have every catalog planet
+  placed. Fixed by filtering to `state.planets().containsKey(area.planet())` first — a genuine
+  robustness gap the M11.3 unit-gift candidate generators never hit, since `gainUnitsChoices` already
+  iterated `state.planets().keySet()` (state-scoped) rather than the catalog's full galaxy.
+- **No new `RuleId`** — this milestone's own effects are component data, the same "no rules.md entry"
+  treatment M11.2/M11.3 got. Every rejection reuses an existing ID: `RuleId.REGR_BG_140` (the generic
+  `IllegalEventCardResolution` catch-all, exactly M11.3's own precedent), `RuleId.UNIT_BG_010`
+  (destination area legality), `RuleId.BLD_BG_100` (transport-per-route), `RuleId.GAL_BG_110`
+  (z-axis same-planet). Rule coverage stayed at 243/243 tested, unchanged.
+- Golden-file fallout handled in the same pass: `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped
+  28→29 (the six new `EventCardEffect` variants are reflection-exported), `catalog.golden.json`
+  regenerated, and `docs/data/wire-manifest.json` regenerated (the five new `RedactedEvent` variants
+  changed the wire contract; `PlayEventCard`'s own shape is unchanged, only what its `resolutions`
+  map can now carry). Two pre-existing `RegroupingDeciderStrategyTest` cases used "Emergency
+  Rerouting" as a stand-in for "an ordinary card with no effect" (M11.3's own repointing, itself a
+  repoint from Scouting Party/Air Support) — repointed again to "Technological Advance" (still an
+  empty-`effects` Stage I design, M11.5 territory), no other change.
+- Tests: `EventCardDeciderResourceTransportGalaxyTest` (new, `engine.reduce.decider`) covers all 8
+  designs at the `Decider.decide` level — success paths (including the swap-vs-conflict transport
+  relocation distinction, the mandatory-vs-optional `DepleteAreas` size check, and the
+  capacity-vs-destroy split) and their rejections — plus apply-fold tests for all five new events
+  independent of `decide`. `EngineTest` gained the exit criterion's own golden-replay test (Navigation
+  Error's endpoint swap through the real facade, `GalaxyPlacementQuery` before/after equality) and a
+  `legalCommands` test proving a `DepleteAreasChoice` is offered for an eligible area and withheld for
+  an already-`FULLY_DEPLETED` one.
+
 ### M11.5 — Purchase cards
 
 **Goal:** Base Construction, Technological Advance, Brilliant Engineering, Technological
