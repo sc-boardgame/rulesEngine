@@ -79,11 +79,13 @@ import org.pcollections.TreePVector;
  * stays a thin composition of {@code decide}/{@code apply}/{@code viewFor} (docs/architecture.md §3).
  * Tries every candidate command shape and offers only those {@code decide} itself would accept —
  * the same predicates, so the two can never drift apart. Every {@code (OrderType, PlanetId)}
- * combination is tried for {@code PlaceOrder} (M3; planets in deterministic name order); every one
- * of {@code player}'s own currently-placed orders is tried for {@code RevealOrder}, {@code
- * ExecuteOrder}, {@code TakeEventCardOption}, and {@code PassBuildStep} (deterministic {@code
- * (type, special, index)} order) — {@code decide} itself rejects whichever command shape doesn't
- * match the phase currently on top of the flow stack, the current player, an order's
+ * combination is tried for {@code PlaceOrder} (M3; planets in deterministic name order); every
+ * planet in deterministic name order is tried for {@code RevealOrder} (the command names only the
+ * planet — which {@code OrderId} sits on top is an engine-resolved fact, never a candidate the
+ * caller enumerates); every one of {@code player}'s own currently-placed orders is tried for
+ * {@code ExecuteOrder}, {@code TakeEventCardOption}, and {@code PassBuildStep} (deterministic
+ * {@code (type, special, index)} order) — {@code decide} itself rejects whichever command shape
+ * doesn't match the phase currently on top of the flow stack, the current player, an order's
  * ownership/reachability, whether that order is the one currently revealed, or (for {@code
  * PassBuildStep}) whether its {@code Frame.BuildFrame} is open, so offering all of these
  * unconditionally still yields exactly the legal set. M4.6's three destroy commands ({@code
@@ -380,16 +382,13 @@ final class LegalCommandGenerator {
     }
 
     private List<Command> legalRevealOrders(GameState state, PlayerId player) {
-        List<OrderId> candidateIds = state.orders().keySet().stream()
-                .filter(id -> id.owner().equals(player))
-                .sorted(Comparator.comparing(OrderId::type)
-                        .thenComparing(OrderId::special)
-                        .thenComparingInt(OrderId::index))
+        List<PlanetId> planets = state.planets().keySet().stream()
+                .sorted(Comparator.comparing(PlanetId::name))
                 .toList();
 
         List<Command> legal = new ArrayList<>();
-        for (OrderId id : candidateIds) {
-            Command candidate = new Command.RevealOrder(player, id);
+        for (PlanetId planet : planets) {
+            Command candidate = new Command.RevealOrder(player, planet);
             if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                 legal.add(candidate);
             }

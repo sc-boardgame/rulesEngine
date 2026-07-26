@@ -214,7 +214,7 @@ or `TakeEventCardOption`). There is deliberately no "pass" command (`EXEC-BG-040
 
 | Command | Components | What it does | Key rejections |
 |---|---|---|---|
-| `RevealOrder` | `(PlayerId player, OrderId order)` | Mandatory first act: reveals the top-of-stack `order`, making its type public. | `OrderNotRevealable`, `OrderAlreadyRevealed`, `NotYourTurn`, `WrongPhase` |
+| `RevealOrder` | `(PlayerId player, PlanetId planet)` | Mandatory first act: reveals the top-of-stack order at `planet`, making its type public. The engine, not the caller, resolves `planet` to the exact `OrderId` on top — its index is an engine-assigned fact, never something a client names directly. | `OrderNotRevealable`, `OrderAlreadyRevealed`, `NotYourTurn`, `WrongPhase` |
 | `ExecuteOrder` | `(PlayerId player, OrderId order)` | Commits to executing the revealed `order`. For a Build order pushes `BuildFrame`; for a Mobilize order pushes `MobilizeFrame`; for a Research order pushes `ResearchFrame` and draws Step 1's mandatory Event card in the same event list (`ResearchStarted` + `EventCardDrawn`, §3.6 below); otherwise the token returns and the turn advances. | `OrderNotRevealed` |
 | `TakeEventCardOption` | `(PlayerId player, OrderId order)` | Declines to execute; draws an Event card instead (`EXEC-BG-050`). The token returns, ability unused. Only before `ExecuteOrder` has committed. | `OrderNotRevealed` |
 | `UseDoubleTime` | `(PlayerId player, OrderId order, EventCardId card)` | (M11.6) Immediately before executing `order` (any time between `RevealOrder` and whichever of `ExecuteOrder`/`TakeEventCardOption` follows): discards your own play-area Double Time `card` — every worker on your Resource cards returns to your Worker Pool's available count. Doesn't otherwise affect `ExecuteOrder`/`TakeEventCardOption`. | `OrderNotRevealed`, `NotYourTurn`, `WrongEventCardEffectCommand`, `WrongPhase` |
@@ -499,7 +499,7 @@ for brevity). Group by theme:
 
 | Variant | Components | Meaning |
 |---|---|---|
-| `OrderNotRevealable` | `(OrderId order)` | Not the visible top-of-stack token, or not yours. |
+| `OrderNotRevealable` | `(PlanetId planet)` | No revealable order at `planet` for you — either its stack is empty, or its top-of-stack token belongs to someone else. |
 | `OrderNotRevealed` | `(OrderId order)` | Named order isn't the one currently revealed for you. |
 | `OrderAlreadyRevealed` | `(OrderId revealed)` | You already have an order revealed and pending. |
 

@@ -5,7 +5,6 @@ import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.BuildOrderQuery;
-import engine.query.ExecutionTurnQuery;
 import engine.rules.RuleId;
 import engine.state.BuildStep;
 import engine.state.EventCardId;
@@ -65,11 +64,13 @@ final class ExecutionDecider {
     /**
      * {@code RuleId.EXEC_BG_010} (must be the Execution Phase, and {@code reveal.player()}'s
      * turn), then {@code Rejection.OrderAlreadyRevealed} if a reveal is already pending for that
-     * player, then {@code RuleId.EXEC_BG_020} ({@code reveal.order()} must belong to {@code
-     * reveal.player()} and currently be the visible, top-of-stack token on its planet). Emits
-     * only {@code Event.OrderRevealed} — no return, no turn advance; those are
-     * {@code decideExecuteOrder}/{@code decideTakeEventCardOption}'s job once the player picks
-     * one of the two follow-ups.
+     * player, then {@code RuleId.EXEC_BG_020}: resolves {@code reveal.planet()}'s own top-of-stack
+     * {@code OrderId} and refuses via {@code Rejection.OrderNotRevealable} unless that token
+     * belongs to {@code reveal.player()} — the caller names only the planet, never an {@code
+     * OrderId} directly, since which token is on top is an engine-assigned fact
+     * ({@code Command.PlaceOrder}'s own Javadoc). Emits only {@code Event.OrderRevealed} — no
+     * return, no turn advance; those are {@code decideExecuteOrder}/{@code
+     * decideTakeEventCardOption}'s job once the player picks one of the two follow-ups.
      */
     static Decider.DecideOutcome decideRevealOrder(GameState state, Command.RevealOrder reveal) {
         TurnCheck check = currentPlayerExecutionFrame(state, reveal.player());
@@ -81,9 +82,15 @@ final class ExecutionDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.OrderAlreadyRevealed(executionFrame.revealed().get(), RuleId.EXEC_BG_030));
         }
-        OrderId id = reveal.order();
-        if (!id.owner().equals(reveal.player()) || !ExecutionTurnQuery.isTopOfStack(state, id)) {
-            return new Decider.DecideOutcome.Refused(new Rejection.OrderNotRevealable(id, RuleId.EXEC_BG_020));
+        PVector<OrderId> stack = state.orderStacks().get(reveal.planet());
+        if (stack == null || stack.isEmpty()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.OrderNotRevealable(reveal.planet(), RuleId.EXEC_BG_020));
+        }
+        OrderId id = stack.get(stack.size() - 1);
+        if (!id.owner().equals(reveal.player())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.OrderNotRevealable(reveal.planet(), RuleId.EXEC_BG_020));
         }
         Order order = state.orders().get(id);
         return new Decider.DecideOutcome.Decided(List.of(new Event.OrderRevealed(id, order.planet())));

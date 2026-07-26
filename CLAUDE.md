@@ -151,6 +151,12 @@ section, not here.
   hand-transcribed from `docs/data/special_victory_conditions.json`) and a real
   `RegroupingDecider` Step 7, adding `VictoryKind.SPECIAL`. Full history:
   `docs/plans/gap-fixes-special-victory-build-limit-plan.md`.
+- **Gap-fix (post-M11.6, pre-M12)** — `Command.RevealOrder` corrected from `(player, order)` to
+  `(player, planet)`: naming a specific `OrderId` demanded the caller know an engine-assigned
+  index it has no principled way to track, found via manual testing. `ExecutionDecider
+  .decideRevealOrder` now resolves the top-of-stack id from `planet` itself;
+  `Rejection.OrderNotRevealable` is now `(planet, rule)`. One rejection path (naming a buried
+  order) collapsed by construction — there's no longer a way to name one at all.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

@@ -422,8 +422,7 @@ class DeciderTest {
         GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // current: KERRIGAN, top of PRIDEWATER: index 3
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
-                new Command.RevealOrder(GameStateFixtures.KERRIGAN,
-                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3)));
+                new Command.RevealOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
@@ -731,8 +730,7 @@ class DeciderTest {
         GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // current: KERRIGAN
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
-                new Command.RevealOrder(GameStateFixtures.RAYNOR,
-                        new OrderId(GameStateFixtures.RAYNOR, OrderType.BUILD, false, 3)));
+                new Command.RevealOrder(GameStateFixtures.RAYNOR, GameStateFixtures.TARSONIS));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(
@@ -746,8 +744,7 @@ class DeciderTest {
         GameState state = GameStateFixtures.twoPlayerMidGame(); // still Planning
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
-                new Command.RevealOrder(GameStateFixtures.KERRIGAN,
-                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0)));
+                new Command.RevealOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.WrongPhase(RuleId.RND_BG_040), refused.rejection());
@@ -760,41 +757,28 @@ class DeciderTest {
         OrderId revealed = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
-                new Command.RevealOrder(GameStateFixtures.KERRIGAN, revealed));
+                new Command.RevealOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.OrderAlreadyRevealed(revealed, RuleId.EXEC_BG_030), refused.rejection());
     }
 
-    /** {@code RuleId.EXEC_BG_020}: a buried order cannot be revealed until the ones above it are gone. */
-    @Test
-    void aBuriedOrderCannotBeRevealedUntilTheOnesAboveItAreGone() {
-        GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // top of PRIDEWATER: index 3; index 2 buried beneath it
-
-        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
-                new Command.RevealOrder(GameStateFixtures.KERRIGAN,
-                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 2)));
-
-        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
-        assertEquals(
-                new Rejection.OrderNotRevealable(
-                        new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 2), RuleId.EXEC_BG_020),
-                refused.rejection());
-    }
-
-    /** {@code RuleId.EXEC_BG_020}: a player may only reveal his own orders, even on his own turn. */
+    /**
+     * {@code RuleId.EXEC_BG_020}: a player may only reveal his own orders, even on his own turn —
+     * {@code Command.RevealOrder} names only the planet, so this also proves there is no way to
+     * name a buried order at all: the decider always resolves to whichever token currently sits on
+     * top of {@code planet}'s stack.
+     */
     @Test
     void aPlayerMayNotRevealAnotherPlayersOrderEvenWhileCurrent() {
         GameState state = GameStateFixtures.twoPlayerExecutionPhase(); // current: KERRIGAN; top of TARSONIS: Raynor's index 3
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
-                new Command.RevealOrder(GameStateFixtures.KERRIGAN,
-                        new OrderId(GameStateFixtures.RAYNOR, OrderType.BUILD, false, 3)));
+                new Command.RevealOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.TARSONIS));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(
-                new Rejection.OrderNotRevealable(
-                        new OrderId(GameStateFixtures.RAYNOR, OrderType.BUILD, false, 3), RuleId.EXEC_BG_020),
+                new Rejection.OrderNotRevealable(GameStateFixtures.TARSONIS, RuleId.EXEC_BG_020),
                 refused.rejection());
     }
 

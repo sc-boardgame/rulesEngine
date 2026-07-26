@@ -154,13 +154,15 @@ class EngineTest {
                     }
                 }
 
-                for (OrderId id : state.orders().keySet()) {
-                    Command revealCandidate = new Command.RevealOrder(player, id);
+                for (PlanetId planet : state.planets().keySet()) {
+                    Command revealCandidate = new Command.RevealOrder(player, planet);
                     if (!offeredSet.contains(revealCandidate)) {
                         assertInstanceOf(ReduceResult.Refused.class, engine.reduce(state, revealCandidate),
                                 "a command legalCommands did not offer must not be accepted by reduce");
                     }
+                }
 
+                for (OrderId id : state.orders().keySet()) {
                     Command executeCandidate = new Command.ExecuteOrder(player, id);
                     if (!offeredSet.contains(executeCandidate)) {
                         assertInstanceOf(ReduceResult.Refused.class, engine.reduce(state, executeCandidate),
@@ -1789,8 +1791,7 @@ class EngineTest {
         List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
 
         assertEquals(
-                List.of(new Command.RevealOrder(
-                                GameStateFixtures.KERRIGAN, new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3)),
+                List.of(new Command.RevealOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER),
                         new Command.DestroyUnit(GameStateFixtures.KERRIGAN, new UnitId(CatalogFixtures.ZERG_ZERGLING, 0)),
                         new Command.DestroyBase(GameStateFixtures.KERRIGAN, new BaseId(GameStateFixtures.KERRIGAN, 0))),
                 offered);
@@ -2022,13 +2023,13 @@ class EngineTest {
 
         // Turn 1 (Kerrigan, LIFO top of her stack): a trivial Mobilize order — nothing of hers
         // sits on Pridewater to move (RuleId.MOB_BG_010's legal no-op).
-        state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, kerriganMobilizeOrdinary)));
+        state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, pridewater)));
         state = reduced(engine.reduce(state, new Command.ExecuteOrder(kerrigan, kerriganMobilizeOrdinary)));
         state = reduced(engine.reduce(state, new Command.PassMobilizeStep(kerrigan, kerriganMobilizeOrdinary)));
 
         // Turn 2 (Raynor, LIFO top of his stack): the special Mobilize order — moves his Marine
         // into Kerrigan's Zergling's area, triggering a real battle.
-        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, raynorMobilizeSpecial)));
+        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, tarsonis)));
         state = reduced(engine.reduce(state, new Command.ExecuteOrder(raynor, raynorMobilizeSpecial)));
         state = reduced(engine.reduce(state, new Command.MoveUnit(raynor, raynorMobilizeSpecial, raynorMarine, 1)));
         state = reduced(engine.reduce(state, new Command.PassMobilizeStep(raynor, raynorMobilizeSpecial)));
@@ -2075,7 +2076,7 @@ class EngineTest {
         // Turn 3 (Kerrigan): the special Build order — SPO-BG-060's one-mineral discount on two
         // workers, then two passes close the order (UPGRADES reachable, BASE unreachable: she
         // already has one).
-        state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, kerriganBuildSpecial)));
+        state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, pridewater)));
         state = reduced(engine.reduce(state, new Command.ExecuteOrder(kerrigan, kerriganBuildSpecial)));
         ReduceResult.Reduced afterWorkers = assertInstanceOf(ReduceResult.Reduced.class, engine.reduce(state,
                 new Command.BuildWorkers(kerrigan, kerriganBuildSpecial, 2, Map.of(kerriganMineral, 1), true)));
@@ -2088,14 +2089,14 @@ class EngineTest {
         state = reduced(engine.reduce(state, new Command.PassBuildStep(kerrigan, kerriganBuildSpecial)));
 
         // Turn 4 (Raynor): a trivial ordinary Mobilize order.
-        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, raynorMobilizeOrdinary)));
+        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, tarsonis)));
         state = reduced(engine.reduce(state, new Command.ExecuteOrder(raynor, raynorMobilizeOrdinary)));
         state = reduced(engine.reduce(state, new Command.PassMobilizeStep(raynor, raynorMobilizeOrdinary)));
 
         // Turn 5 (Kerrigan): the special Research order — a mandatory Event draw, declining the
         // Combat-card draw, a TechnologyDestination.PLAY_AREA purchase ("Consume"), and SPO-BG-100's
         // DRAW_EVENT_CARD capability choice.
-        state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, kerriganResearchSpecial)));
+        state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, pridewater)));
         state = reduced(engine.reduce(state, new Command.ExecuteOrder(kerrigan, kerriganResearchSpecial)));
         state = reduced(engine.reduce(state, new Command.PassResearchStep(kerrigan, kerriganResearchSpecial)));
         ReduceResult.Reduced afterConsume = assertInstanceOf(ReduceResult.Reduced.class, engine.reduce(state,
@@ -2110,7 +2111,7 @@ class EngineTest {
         assertTrue(state.players().get(kerrigan).playAreaTechnologies().containsAll(consume));
 
         // Turn 6 (Raynor): a trivial ordinary Build order.
-        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, raynorBuild1)));
+        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, tarsonis)));
         state = reduced(engine.reduce(state, new Command.ExecuteOrder(raynor, raynorBuild1)));
         state = reduced(engine.reduce(state, new Command.PassBuildStep(raynor, raynorBuild1)));
         state = reduced(engine.reduce(state, new Command.PassBuildStep(raynor, raynorBuild1)));
@@ -2118,7 +2119,7 @@ class EngineTest {
         // Turn 7 (Kerrigan): the ordinary Research order — both draws (RCH-BG-030's mandatory Event
         // draw, RCH-BG-040's optional Combat-card draw of three), then a
         // TechnologyDestination.COMBAT_DECK purchase ("Chitinous Plating", both copies).
-        state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, kerriganResearchOrdinary)));
+        state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, pridewater)));
         state = reduced(engine.reduce(state, new Command.ExecuteOrder(kerrigan, kerriganResearchOrdinary)));
         ReduceResult.Reduced afterDraw = assertInstanceOf(ReduceResult.Reduced.class, engine.reduce(
                 state, new Command.DrawResearchCombatCards(kerrigan, kerriganResearchOrdinary)));
@@ -2138,7 +2139,7 @@ class EngineTest {
         state = afterChitinous.state();
 
         // Turn 8 (Raynor): the last trivial ordinary Build order.
-        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, raynorBuild0)));
+        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, tarsonis)));
         state = reduced(engine.reduce(state, new Command.ExecuteOrder(raynor, raynorBuild0)));
         state = reduced(engine.reduce(state, new Command.PassBuildStep(raynor, raynorBuild0)));
         ReduceResult.Reduced lastReduced = assertInstanceOf(ReduceResult.Reduced.class,
@@ -2264,7 +2265,7 @@ class EngineTest {
         List<Command> kerriganOffered = engine.legalCommands(reduced.state(), kerrigan);
         assertTrue(kerriganOffered.isEmpty(), "an eliminated player must be offered nothing: " + kerriganOffered);
         assertInstanceOf(ReduceResult.Refused.class,
-                engine.reduce(reduced.state(), new Command.RevealOrder(kerrigan, kerriganOrder)),
+                engine.reduce(reduced.state(), new Command.RevealOrder(kerrigan, GameStateFixtures.PRIDEWATER)),
                 "an eliminated player's stray command must still be refused, even with no dedicated Rejection for it");
     }
 
@@ -2375,21 +2376,21 @@ class EngineTest {
         PlanetId char_ = GameStateFixtures.PRIDEWATER;
         PlanetId tarsonis = GameStateFixtures.TARSONIS;
 
-        record Execution(PlayerId player, OrderId order) {
+        record Execution(PlayerId player, PlanetId planet, OrderId order) {
         }
         List<Execution> executions = List.of(
-                new Execution(kerrigan, new OrderId(kerrigan, OrderType.BUILD, false, 3)),
-                new Execution(raynor, new OrderId(raynor, OrderType.BUILD, false, 3)),
-                new Execution(kerrigan, new OrderId(kerrigan, OrderType.BUILD, false, 2)),
-                new Execution(raynor, new OrderId(raynor, OrderType.BUILD, false, 2)),
-                new Execution(kerrigan, new OrderId(kerrigan, OrderType.BUILD, false, 1)),
-                new Execution(raynor, new OrderId(raynor, OrderType.BUILD, false, 1)),
-                new Execution(kerrigan, new OrderId(kerrigan, OrderType.BUILD, false, 0)),
-                new Execution(raynor, new OrderId(raynor, OrderType.BUILD, false, 0)));
+                new Execution(kerrigan, char_, new OrderId(kerrigan, OrderType.BUILD, false, 3)),
+                new Execution(raynor, tarsonis, new OrderId(raynor, OrderType.BUILD, false, 3)),
+                new Execution(kerrigan, char_, new OrderId(kerrigan, OrderType.BUILD, false, 2)),
+                new Execution(raynor, tarsonis, new OrderId(raynor, OrderType.BUILD, false, 2)),
+                new Execution(kerrigan, char_, new OrderId(kerrigan, OrderType.BUILD, false, 1)),
+                new Execution(raynor, tarsonis, new OrderId(raynor, OrderType.BUILD, false, 1)),
+                new Execution(kerrigan, char_, new OrderId(kerrigan, OrderType.BUILD, false, 0)),
+                new Execution(raynor, tarsonis, new OrderId(raynor, OrderType.BUILD, false, 0)));
 
         for (Execution execution : executions) {
             ReduceResult.Reduced revealed = assertInstanceOf(ReduceResult.Reduced.class,
-                    engine.reduce(state, new Command.RevealOrder(execution.player(), execution.order())));
+                    engine.reduce(state, new Command.RevealOrder(execution.player(), execution.planet())));
             state = revealed.state();
 
             ReduceResult.Reduced executed = assertInstanceOf(ReduceResult.Reduced.class,
@@ -2492,7 +2493,7 @@ class EngineTest {
                 new OrderId(raynor, OrderType.MOBILIZE, false, 0));
         for (int turn = 0; turn < 4; turn++) {
             OrderId ko = kerriganExecOrder.get(turn);
-            state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, ko)));
+            state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, char_)));
             state = reduced(engine.reduce(state, turn == 0
                     ? new Command.TakeEventCardOption(kerrigan, ko)
                     : new Command.ExecuteOrder(kerrigan, ko)));
@@ -2506,7 +2507,7 @@ class EngineTest {
             }
 
             OrderId ro = raynorExecOrder.get(turn);
-            state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, ro)));
+            state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, tarsonis)));
             state = reduced(engine.reduce(state, new Command.ExecuteOrder(raynor, ro)));
             if (ro.type() == OrderType.MOBILIZE) {
                 state = reduced(engine.reduce(state, new Command.PassMobilizeStep(raynor, ro)));
@@ -3075,18 +3076,18 @@ class EngineTest {
         OrderId raynorMobilize0 = new OrderId(raynor, OrderType.MOBILIZE, false, 0);
 
         // Turn 0: both Build orders — UPGRADES then BASE, purchasing/founding nothing (still inert).
-        state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, kerriganBuild1)));
+        state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, pridewater)));
         state = reduced(engine.reduce(state, new Command.ExecuteOrder(kerrigan, kerriganBuild1)));
         state = reduced(engine.reduce(state, new Command.PassBuildStep(kerrigan, kerriganBuild1)));
         state = reduced(engine.reduce(state, new Command.PassBuildStep(kerrigan, kerriganBuild1)));
-        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, raynorBuild1)));
+        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, tarsonis)));
         state = reduced(engine.reduce(state, new Command.ExecuteOrder(raynor, raynorBuild1)));
         state = reduced(engine.reduce(state, new Command.PassBuildStep(raynor, raynorBuild1)));
         state = reduced(engine.reduce(state, new Command.PassBuildStep(raynor, raynorBuild1)));
 
         // Turn 1: Kerrigan's real battle — Move Units, then all nine BTL-BG-010 steps through a
         // mandatory retreat.
-        state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, kerriganMobilize1)));
+        state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, pridewater)));
         state = reduced(engine.reduce(state, new Command.ExecuteOrder(kerrigan, kerriganMobilize1)));
         state = reduced(engine.reduce(state, new Command.MoveUnit(kerrigan, kerriganMobilize1, ultralisk, 1)));
         state = reduced(engine.reduce(state, new Command.PassMobilizeStep(kerrigan, kerriganMobilize1)));
@@ -3128,25 +3129,25 @@ class EngineTest {
 
         // Raynor's own Mobilize order: nothing of his sits on Tarsonis, so Move Units closes as a
         // legal no-op (RuleId.MOB_BG_010).
-        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, raynorMobilize1)));
+        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, tarsonis)));
         state = reduced(engine.reduce(state, new Command.ExecuteOrder(raynor, raynorMobilize1)));
         state = reduced(engine.reduce(state, new Command.PassMobilizeStep(raynor, raynorMobilize1)));
 
         // Turn 2: both Build orders again.
-        state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, kerriganBuild0)));
+        state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, pridewater)));
         state = reduced(engine.reduce(state, new Command.ExecuteOrder(kerrigan, kerriganBuild0)));
         state = reduced(engine.reduce(state, new Command.PassBuildStep(kerrigan, kerriganBuild0)));
         state = reduced(engine.reduce(state, new Command.PassBuildStep(kerrigan, kerriganBuild0)));
-        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, raynorBuild0)));
+        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, tarsonis)));
         state = reduced(engine.reduce(state, new Command.ExecuteOrder(raynor, raynorBuild0)));
         state = reduced(engine.reduce(state, new Command.PassBuildStep(raynor, raynorBuild0)));
         state = reduced(engine.reduce(state, new Command.PassBuildStep(raynor, raynorBuild0)));
 
         // Turn 3: both remaining Mobilize orders, trivial no-op passes.
-        state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, kerriganMobilize0)));
+        state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, pridewater)));
         state = reduced(engine.reduce(state, new Command.ExecuteOrder(kerrigan, kerriganMobilize0)));
         state = reduced(engine.reduce(state, new Command.PassMobilizeStep(kerrigan, kerriganMobilize0)));
-        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, raynorMobilize0)));
+        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, tarsonis)));
         state = reduced(engine.reduce(state, new Command.ExecuteOrder(raynor, raynorMobilize0)));
         ReduceResult.Reduced lastReduced = assertInstanceOf(ReduceResult.Reduced.class,
                 engine.reduce(state, new Command.PassMobilizeStep(raynor, raynorMobilize0)));
@@ -3283,17 +3284,17 @@ class EngineTest {
         OrderId raynorBuild0 = new OrderId(raynor, OrderType.BUILD, false, 0);
         OrderId raynorMobilize0 = new OrderId(raynor, OrderType.MOBILIZE, false, 0);
 
-        state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, kerriganBuild1)));
+        state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, pridewater)));
         state = reduced(engine.reduce(state, new Command.ExecuteOrder(kerrigan, kerriganBuild1)));
         state = reduced(engine.reduce(state, new Command.PassBuildStep(kerrigan, kerriganBuild1)));
         state = reduced(engine.reduce(state, new Command.PassBuildStep(kerrigan, kerriganBuild1)));
-        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, raynorBuild1)));
+        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, tarsonis)));
         state = reduced(engine.reduce(state, new Command.ExecuteOrder(raynor, raynorBuild1)));
         state = reduced(engine.reduce(state, new Command.PassBuildStep(raynor, raynorBuild1)));
         state = reduced(engine.reduce(state, new Command.PassBuildStep(raynor, raynorBuild1)));
 
         // Kerrigan's battle: Move Units brings all three attackers into Raynor's own area 1.
-        state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, kerriganMobilize1)));
+        state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, pridewater)));
         state = reduced(engine.reduce(state, new Command.ExecuteOrder(kerrigan, kerriganMobilize1)));
         state = reduced(engine.reduce(state, new Command.MoveUnit(kerrigan, kerriganMobilize1, ultralisk, 1)));
         state = reduced(engine.reduce(state, new Command.MoveUnit(kerrigan, kerriganMobilize1, mutalisk, 1)));
@@ -3371,23 +3372,23 @@ class EngineTest {
 
         // Raynor's own Mobilize order: nothing of his sits anywhere else, so Move Units closes as a
         // legal no-op (RuleId.MOB_BG_010).
-        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, raynorMobilize1)));
+        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, tarsonis)));
         state = reduced(engine.reduce(state, new Command.ExecuteOrder(raynor, raynorMobilize1)));
         state = reduced(engine.reduce(state, new Command.PassMobilizeStep(raynor, raynorMobilize1)));
 
         // Both remaining Build orders, then both remaining Mobilize orders (trivial no-op passes).
-        state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, kerriganBuild0)));
+        state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, pridewater)));
         state = reduced(engine.reduce(state, new Command.ExecuteOrder(kerrigan, kerriganBuild0)));
         state = reduced(engine.reduce(state, new Command.PassBuildStep(kerrigan, kerriganBuild0)));
         state = reduced(engine.reduce(state, new Command.PassBuildStep(kerrigan, kerriganBuild0)));
-        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, raynorBuild0)));
+        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, tarsonis)));
         state = reduced(engine.reduce(state, new Command.ExecuteOrder(raynor, raynorBuild0)));
         state = reduced(engine.reduce(state, new Command.PassBuildStep(raynor, raynorBuild0)));
         state = reduced(engine.reduce(state, new Command.PassBuildStep(raynor, raynorBuild0)));
-        state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, kerriganMobilize0)));
+        state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, pridewater)));
         state = reduced(engine.reduce(state, new Command.ExecuteOrder(kerrigan, kerriganMobilize0)));
         state = reduced(engine.reduce(state, new Command.PassMobilizeStep(kerrigan, kerriganMobilize0)));
-        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, raynorMobilize0)));
+        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, tarsonis)));
         state = reduced(engine.reduce(state, new Command.ExecuteOrder(raynor, raynorMobilize0)));
         ReduceResult.Reduced lastReduced = assertInstanceOf(ReduceResult.Reduced.class,
                 engine.reduce(state, new Command.PassMobilizeStep(raynor, raynorMobilize0)));
@@ -3503,7 +3504,7 @@ class EngineTest {
         assertTrue(state.orders().containsKey(raynorOrder), "Raynor's order is still untouched");
 
         // Battle B: Raynor attacks Kerrigan on Tarsonis — the same combo, roles reversed.
-        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, raynorOrder)));
+        state = reduced(engine.reduce(state, new Command.RevealOrder(raynor, tarsonis)));
         state = reduced(engine.reduce(state, new Command.ExecuteOrder(raynor, raynorOrder)));
         state = reduced(engine.reduce(state, new Command.MoveUnit(raynor, raynorOrder, marine1, 1)));
         state = reduced(engine.reduce(state, new Command.PassMobilizeStep(raynor, raynorOrder)));

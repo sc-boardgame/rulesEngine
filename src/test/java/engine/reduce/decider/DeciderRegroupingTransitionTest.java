@@ -198,7 +198,7 @@ class DeciderRegroupingTransitionTest {
         Map<ResourceCardId, Integer> noPayment = Map.of();
         return List.of(
                 new Command.PlaceOrder(kerrigan, OrderType.MOBILIZE, char_, false),
-                new Command.RevealOrder(kerrigan, KERRIGAN_RESEARCH),
+                new Command.RevealOrder(kerrigan, char_),
                 new Command.ExecuteOrder(kerrigan, KERRIGAN_RESEARCH),
                 new Command.TakeEventCardOption(kerrigan, KERRIGAN_RESEARCH),
                 new Command.PassBuildStep(kerrigan, KERRIGAN_BUILD),

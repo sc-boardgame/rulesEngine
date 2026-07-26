@@ -58,10 +58,11 @@ public sealed interface Rejection {
     }
 
     /**
-     * {@code Command.RevealOrder}'s {@code order} is not currently the visible, top-of-stack
-     * token on its planet, or does not belong to the acting player ({@code RuleId.EXEC_BG_020}).
+     * {@code Command.RevealOrder} named a {@code planet} with no revealable order for the acting
+     * player — either its order stack is empty, or its top-of-stack token belongs to someone else
+     * ({@code RuleId.EXEC_BG_020}).
      */
-    record OrderNotRevealable(OrderId order, RuleId rule) implements Rejection {
+    record OrderNotRevealable(PlanetId planet, RuleId rule) implements Rejection {
     }
 
     /**

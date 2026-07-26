@@ -63,16 +63,21 @@ public sealed interface Command {
 
     /**
      * {@code player}'s mandatory first act on his Execution-Phase turn ({@code
-     * EXEC-BG-010/020/030}): reveals his top-of-stack {@code order}, making its type public to
-     * every viewer, without yet resolving it. Legal only when nothing is already revealed for
-     * {@code player} — {@code ExecuteOrder}/{@code TakeEventCardOption} are the two follow-ups
-     * once this succeeds, and neither performs the reveal itself. Kept a separate command (rather
-     * than bundled into the follow-up, as it was through M4.3) so the player retains a genuine
-     * choice, once the type is public, between actually executing it and taking the Event-card
-     * option instead ({@code EXEC-BG-050}) — bundling reveal with resolution would collapse that
-     * choice into the same command.
+     * EXEC-BG-010/020/030}): reveals the top-of-stack order at {@code planet}, making its type
+     * public to every viewer, without yet resolving it — the engine, not the caller, resolves
+     * {@code planet} to the exact {@code OrderId} on top (mirroring {@code PlaceOrder}'s own
+     * Javadoc: the id's index is a derived, engine-assigned fact, never player-chosen, so naming
+     * one directly isn't a command a real caller could construct). Refused via {@code
+     * Rejection.OrderNotRevealable} if {@code planet}'s stack is empty or its top order isn't
+     * {@code player}'s own — by construction there is no way to name a buried order at all.
+     * Legal only when nothing is already revealed for {@code player} — {@code ExecuteOrder}/
+     * {@code TakeEventCardOption} are the two follow-ups once this succeeds, and neither performs
+     * the reveal itself. Kept a separate command (rather than bundled into the follow-up, as it
+     * was through M4.3) so the player retains a genuine choice, once the type is public, between
+     * actually executing it and taking the Event-card option instead ({@code EXEC-BG-050}) —
+     * bundling reveal with resolution would collapse that choice into the same command.
      */
-    record RevealOrder(PlayerId player, OrderId order) implements Command {
+    record RevealOrder(PlayerId player, PlanetId planet) implements Command {
     }
 
     /**
