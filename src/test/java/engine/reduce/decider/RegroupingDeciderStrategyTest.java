@@ -106,7 +106,7 @@ class RegroupingDeciderStrategyTest {
                 .eventCard(DEFENSIVE_STRATEGY, new EventCardLocation.Revealed(KERRIGAN))
                 .build();
 
-        DecideOutcome outcome = RegroupingDecider.decidePlayEventCard(state, CATALOG, new Command.PlayEventCard(KERRIGAN, DEFENSIVE_STRATEGY));
+        DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CATALOG, new Command.PlayEventCard(KERRIGAN, DEFENSIVE_STRATEGY));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
@@ -133,7 +133,7 @@ class RegroupingDeciderStrategyTest {
                 .eventCard(ordinary, new EventCardLocation.Revealed(KERRIGAN))
                 .build();
 
-        DecideOutcome outcome = RegroupingDecider.decidePlayEventCard(state, CATALOG, new Command.PlayEventCard(KERRIGAN, ordinary));
+        DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CATALOG, new Command.PlayEventCard(KERRIGAN, ordinary));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
@@ -220,7 +220,7 @@ class RegroupingDeciderStrategyTest {
                 .eventCard(second, new EventCardLocation.Revealed(KERRIGAN))
                 .build();
 
-        DecideOutcome outcome = RegroupingDecider.decidePlayEventCard(
+        DecideOutcome outcome = EventCardDecider.decidePlayEventCard(
                 state, CATALOG, new Command.PlayEventCard(KERRIGAN, TreePVector.from(List.of(first, second))));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
@@ -245,7 +245,7 @@ class RegroupingDeciderStrategyTest {
                 .eventCard(second, new EventCardLocation.Revealed(KERRIGAN))
                 .build();
 
-        DecideOutcome outcome = RegroupingDecider.decidePlayEventCard(
+        DecideOutcome outcome = EventCardDecider.decidePlayEventCard(
                 state, CATALOG, new Command.PlayEventCard(KERRIGAN, TreePVector.from(List.of(first, second))));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
@@ -274,7 +274,7 @@ class RegroupingDeciderStrategyTest {
                 new ResourceCardId.PermanentResourceId(KERRIGAN, 0), 1,
                 new ResourceCardId.PermanentResourceId(KERRIGAN, 1), 1);
 
-        DecideOutcome outcome = RegroupingDecider.decideUseIndustrialStrategy(
+        DecideOutcome outcome = EventCardDecider.decideUseIndustrialStrategy(
                 state, CATALOG, new Command.UseIndustrialStrategy(KERRIGAN, INDUSTRIAL_STRATEGY, payment));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
@@ -311,7 +311,7 @@ class RegroupingDeciderStrategyTest {
                 .eventDeck(topOfDeck)
                 .build();
 
-        DecideOutcome outcome = RegroupingDecider.decideUseProgressiveStrategy(
+        DecideOutcome outcome = EventCardDecider.decideUseProgressiveStrategy(
                 state, CATALOG, new Command.UseProgressiveStrategy(KERRIGAN, PROGRESSIVE_STRATEGY));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
@@ -343,7 +343,7 @@ class RegroupingDeciderStrategyTest {
                 .eventCard(SPECIALIZED_STRATEGY, new EventCardLocation.InPlayArea(KERRIGAN))
                 .build();
 
-        DecideOutcome outcome = RegroupingDecider.decideUseSpecializedStrategy(
+        DecideOutcome outcome = EventCardDecider.decideUseSpecializedStrategy(
                 state, CATALOG, new Command.UseSpecializedStrategy(
                         KERRIGAN, SPECIALIZED_STRATEGY, HashTreePSet.from(List.of(fromDiscard, fromDeck))));
 
@@ -383,7 +383,7 @@ class RegroupingDeciderStrategyTest {
                 .eventCard(SPECIALIZED_STRATEGY, new EventCardLocation.InPlayArea(KERRIGAN))
                 .build();
 
-        DecideOutcome outcome = RegroupingDecider.decideUseSpecializedStrategy(
+        DecideOutcome outcome = EventCardDecider.decideUseSpecializedStrategy(
                 state, CATALOG, new Command.UseSpecializedStrategy(
                         KERRIGAN, SPECIALIZED_STRATEGY, HashTreePSet.from(List.of(a, b, c))));
 
@@ -406,7 +406,7 @@ class RegroupingDeciderStrategyTest {
                 .eventDeck(eventCardNamed("Rich Vein"))
                 .build();
 
-        DecideOutcome outcome = RegroupingDecider.decideDeclineStrategyChoice(state, CATALOG, new Command.DeclineStrategyChoice(KERRIGAN, PROGRESSIVE_STRATEGY));
+        DecideOutcome outcome = EventCardDecider.decideDeclineStrategyChoice(state, CATALOG, new Command.DeclineStrategyChoice(KERRIGAN, PROGRESSIVE_STRATEGY));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(List.of(new Event.StrategyChoiceResolved(KERRIGAN)), decided.events());

@@ -318,7 +318,9 @@ for the 4 M11.1 battle-modifier designs, wired into M9.5's existing start-of-bat
 the still-unconsumed `CARD_PLAY_CONSTRAINTS` hook point — no new `HookPoint` values. The other 33
 designs get a new sealed `engine.catalog.EventCardEffect` hierarchy (the same "typed data, hand-
 authored, no code escape hatch" reasoning `Ability` was built on — `CatalogExporter` still can't
-export a Java handler) dispatched by a new `EventCardDecider`/`EventCardApplier` pair, reusing
+export a Java handler) dispatched by a new `EventCardDecider`/`EventCardApplier` pair (this pair
+didn't actually land until a post-M11.2 revision — see "Post-M11.2 architecture revision," below,
+`EventCardApplier` in the end rejected as unnecessary), reusing
 existing commands/queries wherever a card's effect is genuinely the same action a player could
 already take (`Command.PurchaseBuildingOrModule`/`PurchaseTechnology` with a discount/free flag —
 the exact M10.4 `useSpecialDiscount` pattern — for the M11.5 purchase cards; `Command.MoveUnit`/
@@ -536,6 +538,65 @@ scope call the implementation pass surfaced:
   26→27 (`EventCardDef.strategy`/`effects` are reflection-exported), `catalog.golden.json` and
   `docs/data/wire-manifest.json` regenerated, and `RuleCoverageReportTest`'s hardcoded rule set
   gained `"REGR-BG-145"` (243 of 350 rules now implemented and tested).
+
+### Post-M11.2 architecture revision — Decision 1, extracting `EventCardDecider`
+
+After M11.2 shipped, a user review of the resulting code (not a test failure, not a coverage gap)
+flagged that Decision 1's "other 33 designs get a new `EventCardDecider`/`EventCardApplier` pair"
+never actually happened: M11.1/M11.2's own `decide` logic landed directly inside `RegroupingDecider`
+(≈10 methods: the four `UseXStrategy`/`DeclineStrategyChoice` deciders, `decidePlayEventCard`/
+`decideDeclineEventCards`, their shared preconditions, `strategyChoiceRoster`) and `BattleDecider`
+(the four M11.1/M11.2 battle-triggered commands). With 25 more designs still ahead in M11.3–M11.6,
+nearly all of them resolving through Step 8's turn cycle the same way, the concern was that this
+would keep compounding — `RegroupingDecider` accumulating Event-card content until "what does this
+file do" gets genuinely muddy, the same failure mode `Ability`/`HookRegistry` was built at M9 to
+avoid for Combat/Technology cards.
+
+Re-evaluating found two genuinely different kinds of code had been conflated under "lives in the
+triggering phase's decider":
+
+- **Turn-cycle wiring** — recognizing a pending choice is owed, folding the result back into that
+  phase's own cascade (`RegroupingDecider.resolveRegroupingCascade`'s `pendingStrategyChoices` gate,
+  `BattleDecider.closeStartOfBattleTurn`). This is genuinely phase-shaped (Finding 3's reasoning
+  still holds) and correctly stays where it is.
+- **Effect resolution** — "what Industrial Strategy actually does," "what Retreat actually does."
+  This is Event-card domain logic that only *happens* to trigger from a phase's cascade; it doesn't
+  touch that phase's own rules at all.
+
+The fix: a new `EventCardDecider` (`engine.reduce.decider`, package-private, mirroring every other
+phase `*Decider`'s own shape) now owns every Event-card command's effect-resolution `decide` logic
+that RegroupingDecider used to carry — moved verbatim, no behavior change (rule-coverage stayed at
+243/243 tested before and after): `strategyChoiceRoster`, `decideUseIndustrialStrategy`/
+`decideUseProgressiveStrategy`/`decideUseSpecializedStrategy`/`decideDeclineStrategyChoice` and
+their shared `strategyChoicePrecondition`/`activeEffectOfType`, `decidePlayEventCard`/
+`decideDeclineEventCards` and their shared `step8Precondition`. `RegroupingDecider` keeps only the
+cascade/turn-cycle machinery those methods used to sit beside. `Decider.dispatch`'s switch and its
+two `Event.RegroupingPhaseBegan` construction sites were repointed accordingly; no `Command`/
+`Event`/`Rejection` shape changed, so no `docs/api-reference.md`/golden-file update was needed.
+
+**`BattleDecider`'s four M11.1/M11.2 battle-triggered commands were deliberately left in place** —
+this is a real, evaluated boundary, not an oversight matching the Regrouping side. Every one of
+them (`decideUseEventCardStartOfBattleAbility`/`decideUseRetreatEventCard`/`decideUseAdaptiveStrategy`/
+`decideChooseAdaptiveStrategyCard`) closes out through `closeStartOfBattleTurn`/`concludeBattle`/
+`currentAwaitedStep`/`currentCardPlacementContext` — private helpers `BattleDecider` uses pervasively
+for its own non-Event-card commands too (support assignment, card placement, retreats), not helpers
+incidentally shared with Event cards. Extracting these four would mean loosening several private
+members (including a private sealed `AwaitedStepCheck` interface) purely so a sibling file could
+reach them, spreading one turn-cycle's own protocol across two files for zero real coupling
+reduction — worse for readability, not better. It's also a closed, one-time cost: nothing in
+M11.3–M11.6 adds another battle-triggered design, so `BattleDecider`'s Event-card surface area stops
+growing here, unlike `RegroupingDecider`'s. `EventCardApplier` was considered and rejected: the
+`apply`-side Event-card code already scattered across `RegroupingApplier`/`BattleApplier` is
+mechanical field-installs with no judgment calls (`CLAUDE.md`'s own "apply is a mechanical fold"
+property), so there's no analogous "domain logic living somewhere it doesn't belong" problem to fix
+there — moving it would be reorganization for its own sake, the over-engineering `CLAUDE.md`'s
+top-level guidance already warns against.
+
+**Going forward:** M11.3–M11.6's own new Event-card commands land in `EventCardDecider` from the
+start, not in `RegroupingDecider`/`PlanningDecider`/`ExecutionDecider` — those phase deciders should
+only ever gain a thin trigger point (a precondition check, a call out to `EventCardDecider`, folding
+the returned events into their own cascade), the same shape Preemptive/Unexpected Action's Planning-
+phase triggers and Double Time's pre-order-execution trigger (M11.6) should follow when they land.
 
 ### M11.3 — Unit-gift cards
 

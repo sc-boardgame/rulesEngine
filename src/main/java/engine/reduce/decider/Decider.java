@@ -219,7 +219,7 @@ public final class Decider {
     private static List<Event> closeOrderTail(GameState state, Catalog catalog, PlayerId currentPlayer) {
         if (state.orders().isEmpty()) {
             return List.of(new Event.RegroupingPhaseBegan(
-                    TreePVector.from(RegroupingDecider.strategyChoiceRoster(state, catalog))));
+                    TreePVector.from(EventCardDecider.strategyChoiceRoster(state, catalog))));
         }
         return List.of(new Event.ExecutionTurnAdvanced(
                 ExecutionTurnQuery.nextTurn(state, currentPlayer, Optional.empty())));
@@ -299,14 +299,14 @@ public final class Decider {
             case Command.DestroyUnit destroy -> decideDestroyUnit(state, destroy);
             case Command.DestroyBase destroy -> decideDestroyBase(state, destroy);
             case Command.DestroyTransport destroy -> decideDestroyTransport(state, destroy);
-            case Command.PlayEventCard play -> RegroupingDecider.decidePlayEventCard(state, catalog, play);
-            case Command.DeclineEventCards decline -> RegroupingDecider.decideDeclineEventCards(state, catalog, decline);
+            case Command.PlayEventCard play -> EventCardDecider.decidePlayEventCard(state, catalog, play);
+            case Command.DeclineEventCards decline -> EventCardDecider.decideDeclineEventCards(state, catalog, decline);
             case Command.DiscardCombatCards discard -> RegroupingDecider.decideDiscardCombatCards(state, catalog, discard);
-            case Command.UseIndustrialStrategy use -> RegroupingDecider.decideUseIndustrialStrategy(state, catalog, use);
-            case Command.UseProgressiveStrategy use -> RegroupingDecider.decideUseProgressiveStrategy(state, catalog, use);
-            case Command.UseSpecializedStrategy use -> RegroupingDecider.decideUseSpecializedStrategy(state, catalog, use);
+            case Command.UseIndustrialStrategy use -> EventCardDecider.decideUseIndustrialStrategy(state, catalog, use);
+            case Command.UseProgressiveStrategy use -> EventCardDecider.decideUseProgressiveStrategy(state, catalog, use);
+            case Command.UseSpecializedStrategy use -> EventCardDecider.decideUseSpecializedStrategy(state, catalog, use);
             case Command.DeclineStrategyChoice decline ->
-                    RegroupingDecider.decideDeclineStrategyChoice(state, catalog, decline);
+                    EventCardDecider.decideDeclineStrategyChoice(state, catalog, decline);
             case Command.UseAdaptiveStrategy use -> BattleDecider.decideUseAdaptiveStrategy(state, catalog, use);
             case Command.ChooseAdaptiveStrategyCard choose ->
                     BattleDecider.decideChooseAdaptiveStrategyCard(state, catalog, choose);
@@ -376,7 +376,7 @@ public final class Decider {
                 state = Applier.apply(state, returned);
                 if (lastOrder) {
                     Event.RegroupingPhaseBegan began = new Event.RegroupingPhaseBegan(
-                            TreePVector.from(RegroupingDecider.strategyChoiceRoster(state, catalog)));
+                            TreePVector.from(EventCardDecider.strategyChoiceRoster(state, catalog)));
                     result.add(began);
                     state = Applier.apply(state, began);
                 } else {

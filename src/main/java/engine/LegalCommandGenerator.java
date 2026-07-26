@@ -1753,7 +1753,7 @@ final class LegalCommandGenerator {
      * {@code RuleId.REGR_BG_140}: every one of {@code player}'s own currently-{@code Revealed}
      * cards is tried alone, in deterministic id order; {@code decide} accepts only the one(s) legal
      * for his current Step 8 turn (any one card if he holds no mandatory "The End Draws Near" cards,
-     * or exactly one of those if he does — see {@code RegroupingDecider.decidePlayEventCard}). Every
+     * or exactly one of those if he does — see {@code EventCardDecider.decidePlayEventCard}). Every
      * 2-card combination is also tried (M11.2, Versatile Strategy): a no-op search when his
      * execution limit is 1, but exhaustive when it's 2, since {@code Command.PlayEventCard} lets
      * him name up to that many cards in one command.

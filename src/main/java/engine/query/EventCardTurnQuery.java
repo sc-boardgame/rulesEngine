@@ -110,7 +110,7 @@ public final class EventCardTurnQuery {
      * (M11.2) {@code player}'s currently active Strategy card, if any — the one {@code
      * EventCardDef.strategy()} card sitting {@code InPlayArea(player)}. {@code RuleId.REGR_BG_145}
      * guarantees at most one such card is ever active at once (a second execution discards the
-     * first the instant it's executed, see {@code RegroupingDecider.decidePlayEventCard}), so this
+     * first the instant it's executed, see {@code EventCardDecider.decidePlayEventCard}), so this
      * never needs to choose among several.
      */
     public static Optional<EventCardId> activeStrategyCard(GameState state, Catalog catalog, PlayerId player) {
