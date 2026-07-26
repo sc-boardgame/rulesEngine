@@ -209,7 +209,7 @@ class RegroupingDeciderStrategyTest {
     @Test
     void versatileStrategyAllowsExecutingTwoOrdinaryCardsInOneCommand() {
         EventCardId first = eventCardNamed("Base Construction");
-        EventCardId second = eventCardNamed("Emergency Rerouting");
+        EventCardId second = eventCardNamed("Technological Advance");
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN)
                 .turnOrder(KERRIGAN, RAYNOR)
@@ -235,7 +235,7 @@ class RegroupingDeciderStrategyTest {
     @Test
     void withoutVersatileStrategyNamingTwoCardsAtOnceIsRefused() {
         EventCardId first = eventCardNamed("Base Construction");
-        EventCardId second = eventCardNamed("Emergency Rerouting");
+        EventCardId second = eventCardNamed("Technological Advance");
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN)
                 .turnOrder(KERRIGAN, RAYNOR)

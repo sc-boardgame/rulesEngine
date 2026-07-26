@@ -14,6 +14,7 @@ import engine.state.BuildStep;
 import engine.state.BuildingType;
 import engine.state.CardId;
 import engine.state.CombatCardSlot;
+import engine.state.Depletion;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
 import engine.state.OrderId;
@@ -591,6 +592,75 @@ public sealed interface Event {
      * already gets.
      */
     record StrategyCardSuperseded(PlayerId player, EventCardId superseded) implements Event {
+    }
+
+    /**
+     * (Refinery Bombardement/Sabotage/Materials Shortage, M11.4) {@code player} — executing {@code
+     * card} — steps up {@code depletions}' own already-decided per-area {@link Depletion}
+     * ({@code RuleId.CORE_BG_120}/{@code 140}: {@code NONE -> PARTIALLY_DEPLETED}, {@code
+     * PARTIALLY_DEPLETED -> FULLY_DEPLETED}). {@code Applier} installs each area's new depletion
+     * level onto {@code Planet.depletion} and, for a {@code FULLY_DEPLETED} entry, also removes any
+     * live {@code GameState.resourceCards} entry ({@code RuleId.CORE_BG_130}) — {@code decide}
+     * already computed which of the two transitions applies per area, so this is a mechanical
+     * install, never a re-derivation. Always immediately follows the {@link EventCardExecuted} that
+     * triggered it. Fully public — a depletion token flipping is an open, physical act.
+     */
+    record AreasDepletedByEventCard(
+            PlayerId player, EventCardId card, Map<ResourceCardId.AreaResourceCardId, Depletion> depletions)
+            implements Event {
+    }
+
+    /**
+     * (Rich Vein, M11.4) {@code player} — executing {@code card} — gains {@code workers} free
+     * workers directly into {@code WorkerPool#available} ({@code EventCardEffect
+     * .GrantsWorkersAndOptionallyUndepletesArea}'s own javadoc: unlike an ordinary Build order's
+     * {@code BLD_BG_080}, this card's printed text lands them ready to assign immediately). Always
+     * immediately follows the {@link EventCardExecuted} that triggered it. Fully public — workers
+     * entering the pool are always an open, physical act, the same treatment {@link
+     * UnitsGrantedByEventCard} already gives a unit gift.
+     */
+    record WorkersGrantedByEventCard(PlayerId player, EventCardId card, int workers) implements Event {
+    }
+
+    /**
+     * (Rich Vein's own optional half, M11.4) {@code player} — executing {@code card} — steps {@code
+     * area} back down from {@code PARTIALLY_DEPLETED} to {@code NONE} ({@code RuleId.CORE_BG_120}).
+     * Only ever emitted alongside a {@link WorkersGrantedByEventCard} from the very same command,
+     * never alone. Fully public.
+     */
+    record AreaUndepletedByEventCard(PlayerId player, EventCardId card, ResourceCardId.AreaResourceCardId area)
+            implements Event {
+    }
+
+    /**
+     * (Emergency Rerouting's own relocate branch, M11.4) {@code player} — executing {@code card} —
+     * reassigns each of his own transports named in {@code newRoutes} to the paired {@code RouteId}
+     * ({@code decide} already validated every one against {@code RuleId.BLD_BG_100}'s "at most one
+     * transport per route," including conflicts between two transports moved in the very same
+     * command). Always immediately follows the {@link EventCardExecuted} that triggered it. Fully
+     * public — a transport relocating is always an open, physical act.
+     */
+    record TransportsRelocatedByEventCard(PlayerId player, EventCardId card, Map<TransportId, RouteId> newRoutes)
+            implements Event {
+    }
+
+    /**
+     * (Navigation Error, M11.4) {@code player} — executing {@code card} — swaps {@code routeA}'s
+     * {@code routeAMajorEnd ? majorEnd : minorEnd} for {@code newRouteAEndpoint} and {@code
+     * routeB}'s own corresponding end for {@code newRouteBEndpoint} — {@code decide} already
+     * verified both {@code NavigationRoute.ZAxisRoute}s exist, are distinct, and that neither
+     * route's two ends would connect the same planet post-swap ({@code RuleId.GAL_BG_110}).
+     * {@code engine.query.GalaxyPlacementQuery} derives 2D placement from {@code NormalRoute} edges
+     * only, so this mutation needs no cache invalidation elsewhere (Finding 5). Any transports on
+     * either route are unaffected by this event — a {@code Transport} names only its {@code
+     * RouteId}, so it "moves" for free the instant the route's own endpoints change. Fully public —
+     * a navigation route's layout is shared, physical galaxy state.
+     */
+    record NavigationRouteEndpointsSwapped(
+            PlayerId player, EventCardId card,
+            RouteId routeA, boolean routeAMajorEnd, RouteEndpoint newRouteAEndpoint,
+            RouteId routeB, boolean routeBMajorEnd, RouteEndpoint newRouteBEndpoint)
+            implements Event {
     }
 
     /**

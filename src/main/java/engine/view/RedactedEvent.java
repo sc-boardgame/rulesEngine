@@ -14,6 +14,7 @@ import engine.state.BuildStep;
 import engine.state.BuildingType;
 import engine.state.CardId;
 import engine.state.CombatCardSlot;
+import engine.state.Depletion;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
 import engine.state.OrderType;
@@ -266,6 +267,34 @@ public sealed interface RedactedEvent {
 
     /** {@code REGR-BG-145} (M11.2): a superseded Strategy card discarding is fully public. */
     record StrategyCardSuperseded(PlayerId player, EventCardId superseded) implements RedactedEvent {
+    }
+
+    /** (M11.4) A depletion token flipping is fully public — the same treatment every other resource fact gets. */
+    record AreasDepletedByEventCard(
+            PlayerId player, EventCardId card, Map<ResourceCardId.AreaResourceCardId, Depletion> depletions)
+            implements RedactedEvent {
+    }
+
+    /** (Rich Vein, M11.4) Workers entering the pool are fully public. */
+    record WorkersGrantedByEventCard(PlayerId player, EventCardId card, int workers) implements RedactedEvent {
+    }
+
+    /** (Rich Vein's own optional half, M11.4) A depletion token flipping back is fully public. */
+    record AreaUndepletedByEventCard(PlayerId player, EventCardId card, ResourceCardId.AreaResourceCardId area)
+            implements RedactedEvent {
+    }
+
+    /** (Emergency Rerouting's own relocate branch, M11.4) A transport relocating is fully public. */
+    record TransportsRelocatedByEventCard(PlayerId player, EventCardId card, Map<TransportId, RouteId> newRoutes)
+            implements RedactedEvent {
+    }
+
+    /** (Navigation Error, M11.4) A navigation route's layout is fully public, shared galaxy state. */
+    record NavigationRouteEndpointsSwapped(
+            PlayerId player, EventCardId card,
+            RouteId routeA, boolean routeAMajorEnd, RouteEndpoint newRouteAEndpoint,
+            RouteId routeB, boolean routeBMajorEnd, RouteEndpoint newRouteBEndpoint)
+            implements RedactedEvent {
     }
 
     /** (M11.2, Industrial Strategy) A resource payment for a conquest point is fully public. */

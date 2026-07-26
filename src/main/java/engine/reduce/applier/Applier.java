@@ -153,6 +153,16 @@ public final class Applier {
                     RegroupingApplier.applyTransportsGrantedByEventCard(state, granted);
             case Event.StrategyCardSuperseded superseded ->
                     RegroupingApplier.applyStrategyCardSuperseded(state, superseded);
+            case Event.AreasDepletedByEventCard depleted ->
+                    RegroupingApplier.applyAreasDepletedByEventCard(state, depleted);
+            case Event.WorkersGrantedByEventCard granted ->
+                    RegroupingApplier.applyWorkersGrantedByEventCard(state, granted);
+            case Event.AreaUndepletedByEventCard undepleted ->
+                    RegroupingApplier.applyAreaUndepletedByEventCard(state, undepleted);
+            case Event.TransportsRelocatedByEventCard relocated ->
+                    RegroupingApplier.applyTransportsRelocatedByEventCard(state, relocated);
+            case Event.NavigationRouteEndpointsSwapped swapped ->
+                    RegroupingApplier.applyNavigationRouteEndpointsSwapped(state, swapped);
             case Event.IndustrialStrategyUsed used -> RegroupingApplier.applyIndustrialStrategyUsed(state, used);
             case Event.CombatCardsRecoveredByStrategy recovered ->
                     RegroupingApplier.applyCombatCardsRecoveredByStrategy(state, recovered);

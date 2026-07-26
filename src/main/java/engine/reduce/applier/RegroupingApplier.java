@@ -2,17 +2,23 @@ package engine.reduce.applier;
 
 import engine.event.Event;
 import engine.state.CardId;
+import engine.state.Depletion;
 import engine.state.EventCard;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
 import engine.state.Flow;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.NavigationRoute;
+import engine.state.Planet;
+import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.RegroupingStep;
 import engine.state.ResourceCard;
 import engine.state.ResourceCardId;
+import engine.state.RouteEndpoint;
+import engine.state.RouteId;
 import engine.state.Transport;
 import engine.state.TransportId;
 import engine.state.Unit;
@@ -20,6 +26,7 @@ import engine.state.UnitId;
 import engine.state.WorkerPool;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
 import org.pcollections.HashTreePMap;
@@ -262,6 +269,86 @@ final class RegroupingApplier {
         PMap<EventCardId, EventCard> eventCards =
                 state.eventCards().plus(event.superseded(), new EventCard(event.superseded(), new EventCardLocation.Discarded()));
         return Applier.withEventCards(state, eventCards);
+    }
+
+    /**
+     * (M11.4, Refinery Bombardement/Sabotage/Materials Shortage) Installs each of {@code
+     * event.depletions()}' already-decided new {@link Depletion} level onto {@code Planet
+     * .depletion}, additionally dropping any live {@code GameState.resourceCards} entry for an
+     * area stepping to {@code FULLY_DEPLETED} ({@code RuleId.CORE_BG_130}) — a no-op removal if
+     * that area was never claimed by any base.
+     */
+    static GameState applyAreasDepletedByEventCard(GameState state, Event.AreasDepletedByEventCard event) {
+        PMap<PlanetId, Planet> planets = state.planets();
+        PMap<ResourceCardId.AreaResourceCardId, ResourceCard> resourceCards = state.resourceCards();
+        for (Map.Entry<ResourceCardId.AreaResourceCardId, Depletion> entry : event.depletions().entrySet()) {
+            planets = withDepletion(planets, entry.getKey(), entry.getValue());
+            if (entry.getValue() == Depletion.FULLY_DEPLETED) {
+                resourceCards = resourceCards.minus(entry.getKey());
+            }
+        }
+        return Applier.withResourceCards(Applier.withPlanets(state, planets), resourceCards);
+    }
+
+    private static PMap<PlanetId, Planet> withDepletion(
+            PMap<PlanetId, Planet> planets, ResourceCardId.AreaResourceCardId area, Depletion depletion) {
+        Planet planet = planets.get(area.planet());
+        PVector<Depletion> updated = planet.depletion().with(area.areaIndex(), depletion);
+        return planets.plus(area.planet(), new Planet(planet.id(), planet.inPlayerHand(), updated));
+    }
+
+    /**
+     * (Rich Vein, M11.4) Adds {@code event.workers()} directly to {@code event.player()}'s {@code
+     * WorkerPool#available} — {@code Event.WorkersGrantedByEventCard}'s own javadoc explains why
+     * this differs from {@code BuildApplier#applyWorkersBuilt}'s {@code unavailable} destination.
+     */
+    static GameState applyWorkersGrantedByEventCard(GameState state, Event.WorkersGrantedByEventCard event) {
+        Player player = state.players().get(event.player());
+        WorkerPool pool = player.workerPool();
+        WorkerPool updated = new WorkerPool(pool.available() + event.workers(), pool.unavailable(), pool.working());
+        return Applier.withPlayers(state, state.players().plus(event.player(), Applier.withWorkerPool(player, updated)));
+    }
+
+    /** (Rich Vein's own optional half, M11.4) Steps {@code event.area()} down to {@code Depletion.NONE}. */
+    static GameState applyAreaUndepletedByEventCard(GameState state, Event.AreaUndepletedByEventCard event) {
+        return Applier.withPlanets(state, withDepletion(state.planets(), event.area(), Depletion.NONE));
+    }
+
+    /**
+     * (Emergency Rerouting's own relocate branch, M11.4) Reassigns each transport named in {@code
+     * event.newRoutes()} to its paired {@code RouteId} — {@code decide} already validated every
+     * move, so this is a mechanical replace of each {@code Transport}'s own {@code route} field.
+     */
+    static GameState applyTransportsRelocatedByEventCard(GameState state, Event.TransportsRelocatedByEventCard event) {
+        PMap<TransportId, Transport> transports = state.transports();
+        for (Map.Entry<TransportId, RouteId> entry : event.newRoutes().entrySet()) {
+            transports = transports.plus(entry.getKey(), new Transport(entry.getKey(), entry.getValue()));
+        }
+        return Applier.withTransports(state, transports);
+    }
+
+    /**
+     * (Navigation Error, M11.4) Replaces {@code event.routeA()}'s named end with {@code
+     * event.newRouteAEndpoint()} and {@code event.routeB()}'s own with {@code
+     * event.newRouteBEndpoint()} — {@code decide} already verified both are distinct {@code
+     * NavigationRoute.ZAxisRoute}s and that neither would connect the same planet twice post-swap.
+     * Any transport on either route needs no update of its own — it names only the unchanged
+     * {@code RouteId}.
+     */
+    static GameState applyNavigationRouteEndpointsSwapped(GameState state, Event.NavigationRouteEndpointsSwapped event) {
+        PMap<RouteId, NavigationRoute> routes = state.routes();
+        routes = routes.plus(event.routeA(),
+                withZAxisEnd((NavigationRoute.ZAxisRoute) routes.get(event.routeA()), event.routeAMajorEnd(), event.newRouteAEndpoint()));
+        routes = routes.plus(event.routeB(),
+                withZAxisEnd((NavigationRoute.ZAxisRoute) routes.get(event.routeB()), event.routeBMajorEnd(), event.newRouteBEndpoint()));
+        return Applier.withRoutes(state, routes);
+    }
+
+    private static NavigationRoute.ZAxisRoute withZAxisEnd(
+            NavigationRoute.ZAxisRoute route, boolean majorEnd, RouteEndpoint newEndpoint) {
+        return majorEnd
+                ? new NavigationRoute.ZAxisRoute(route.id(), newEndpoint, route.minorEnd())
+                : new NavigationRoute.ZAxisRoute(route.id(), route.majorEnd(), newEndpoint);
     }
 
     /**

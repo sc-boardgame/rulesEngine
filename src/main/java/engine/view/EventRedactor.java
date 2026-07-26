@@ -193,6 +193,17 @@ public final class EventRedactor {
                     granted.player(), granted.card(), granted.transportRoutes());
             case Event.StrategyCardSuperseded superseded -> new RedactedEvent.StrategyCardSuperseded(
                     superseded.player(), superseded.superseded());
+            case Event.AreasDepletedByEventCard depleted -> new RedactedEvent.AreasDepletedByEventCard(
+                    depleted.player(), depleted.card(), depleted.depletions());
+            case Event.WorkersGrantedByEventCard granted -> new RedactedEvent.WorkersGrantedByEventCard(
+                    granted.player(), granted.card(), granted.workers());
+            case Event.AreaUndepletedByEventCard undepleted -> new RedactedEvent.AreaUndepletedByEventCard(
+                    undepleted.player(), undepleted.card(), undepleted.area());
+            case Event.TransportsRelocatedByEventCard relocated -> new RedactedEvent.TransportsRelocatedByEventCard(
+                    relocated.player(), relocated.card(), relocated.newRoutes());
+            case Event.NavigationRouteEndpointsSwapped swapped -> new RedactedEvent.NavigationRouteEndpointsSwapped(
+                    swapped.player(), swapped.card(), swapped.routeA(), swapped.routeAMajorEnd(),
+                    swapped.newRouteAEndpoint(), swapped.routeB(), swapped.routeBMajorEnd(), swapped.newRouteBEndpoint());
             case Event.IndustrialStrategyUsed used -> new RedactedEvent.IndustrialStrategyUsed(
                     used.player(), used.card(), used.payment());
             case Event.CombatCardsRecoveredByStrategy recovered -> new RedactedEvent.CombatCardsRecoveredByStrategy(

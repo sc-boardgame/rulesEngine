@@ -1,9 +1,15 @@
 package engine.command;
 
 import engine.state.PlanetId;
+import engine.state.ResourceCardId;
 import engine.state.RouteId;
+import engine.state.TransportId;
+import engine.state.UnitId;
 import java.io.Serializable;
+import java.util.Map;
+import java.util.Optional;
 import org.pcollections.PSet;
+import org.pcollections.PVector;
 
 /**
  * The extra player choice {@link Command.PlayEventCard} needs to execute a card whose {@code
@@ -29,5 +35,55 @@ public sealed interface EventCardResolution extends Serializable {
      * #transportRouteCount()}, and every route must be a distinct navigation route.
      */
     record GainTransportsChoice(PSet<RouteId> routes) implements EventCardResolution {
+    }
+
+    /**
+     * ({@code EventCardEffect.DepleteAreas}, M11.4) names every resource-providing area to step
+     * up one {@code Depletion} level (Refinery Bombardement's own "choose one" is exactly one
+     * element; Refinery Sabotage/Materials Shortage's own "choose up to two/three" allow fewer).
+     */
+    record DepleteAreasChoice(PSet<ResourceCardId.AreaResourceCardId> areas) implements EventCardResolution {
+    }
+
+    /**
+     * (Rich Vein's own optional half, M11.4) names the one currently-{@code PARTIALLY_DEPLETED}
+     * area to step back down to {@code NONE}, or {@link Optional#empty()} to decline it — the
+     * mandatory worker gift itself needs no resolution of its own.
+     */
+    record UndepleteAreaChoice(Optional<ResourceCardId.AreaResourceCardId> area) implements EventCardResolution {
+    }
+
+    /**
+     * (Emergency Rerouting's own relocate branch, M11.4) reassigns each named {@code TransportId} —
+     * one of the player's own — to the paired {@code RouteId}, up to {@code EventCardEffect
+     * .RelocatesOrGrantsTransports#maxTransportsToRelocate}; an empty map is the legal "move none"
+     * case ("up to").
+     */
+    record RelocateTransportsChoice(Map<TransportId, RouteId> moves) implements EventCardResolution {
+    }
+
+    /** (Stellar Maelstrom, M11.4) the one navigation route whose transports (any owner) are destroyed. */
+    record ChooseRouteChoice(RouteId route) implements EventCardResolution {
+    }
+
+    /**
+     * (Navigation Error, M11.4) swaps {@code routeA}'s {@code routeAMajorEnd ? majorEnd : minorEnd}
+     * with {@code routeB}'s {@code routeBMajorEnd ? majorEnd : minorEnd} — both must be distinct
+     * {@code NavigationRoute.ZAxisRoute}s.
+     */
+    record SwapZAxisRouteEndpointsChoice(RouteId routeA, boolean routeAMajorEnd, RouteId routeB, boolean routeBMajorEnd)
+            implements EventCardResolution {
+    }
+
+    /**
+     * (Surprise Assault, M11.4) moves {@code units} — up to {@code EventCardEffect
+     * .RelocatesUpToNUnitsToAnyPlanet#maxUnits} of the player's own, all currently sharing one area
+     * (the card's own "chosen area," derived rather than separately named — Decision 8: no state to
+     * track for a choice with no consequence beyond the units actually moved) — to {@code
+     * areaIndex} of {@code planet}; units beyond its capacity are destroyed instead, in list order,
+     * exactly {@code BattleDecider.decideUseRetreatEventCard}'s own capacity-vs-destroy shape. An
+     * empty {@code units} list is the legal "move none" case ("you may").
+     */
+    record RelocateUnitsChoice(PVector<UnitId> units, PlanetId planet, int areaIndex) implements EventCardResolution {
     }
 }

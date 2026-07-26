@@ -34,9 +34,11 @@ import engine.state.BattleStep;
 import engine.state.BuildStep;
 import engine.state.CardId;
 import engine.state.CombatCardSlot;
+import engine.state.Depletion;
 import engine.state.EventCardId;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.NavigationRoute;
 import engine.state.Planet;
 import engine.state.Player;
 import engine.state.PlayerId;
@@ -53,6 +55,7 @@ import engine.state.Skirmish;
 import engine.state.SpecialResearchCapability;
 import engine.state.TriggeredSplash;
 import engine.catalog.Side;
+import engine.state.Transport;
 import engine.state.TransportId;
 import engine.state.Unit;
 import engine.state.UnitId;
@@ -1820,8 +1823,190 @@ final class LegalCommandGenerator {
                 }
                 return candidates;
             }
+            if (effect instanceof EventCardEffect.DepleteAreas depleteAreas) {
+                return depleteAreasChoices(state, depleteAreas);
+            }
+            if (effect instanceof EventCardEffect.GrantsWorkersAndOptionallyUndepletesArea) {
+                return undepleteAreaChoices(state);
+            }
+            if (effect instanceof EventCardEffect.RelocatesOrGrantsTransports relocatesOrGrants) {
+                return relocatesOrGrantsTransportsChoices(state, player, relocatesOrGrants);
+            }
+            if (effect instanceof EventCardEffect.DestroysTransportsOnChosenRoute) {
+                return state.routes().keySet().stream()
+                        .sorted(Comparator.comparingInt(RouteId::index))
+                        .<EventCardResolution>map(EventCardResolution.ChooseRouteChoice::new)
+                        .toList();
+            }
+            if (effect instanceof EventCardEffect.SwapsZAxisRouteEndpoints) {
+                return swapZAxisRouteEndpointsChoices(state);
+            }
+            if (effect instanceof EventCardEffect.RelocatesUpToNUnitsToAnyPlanet relocatesUnits) {
+                return relocateUnitsChoices(state, player, relocatesUnits.maxUnits());
+            }
         }
         return List.of();
+    }
+
+    /**
+     * (M11.4) Every resource-providing, not-yet-{@code FULLY_DEPLETED} area alone, plus (only when
+     * {@code effect.optional()}) the empty selection and one full-size combination — a
+     * representative sample rather than every subset, the same "try, then let decide filter"
+     * non-exhaustive shape {@link #gainUnitsChoices} already accepts for a unit-gift's own bundles.
+     */
+    private List<EventCardResolution> depleteAreasChoices(GameState state, EventCardEffect.DepleteAreas effect) {
+        List<ResourceCardId.AreaResourceCardId> eligible = catalog.resourceCards().keySet().stream()
+                .filter(area -> state.planets().containsKey(area.planet()))
+                .filter(area -> depletionOf(state, area) != Depletion.FULLY_DEPLETED)
+                .sorted(Comparator.comparing((ResourceCardId.AreaResourceCardId a) -> a.planet().name())
+                        .thenComparingInt(ResourceCardId.AreaResourceCardId::areaIndex))
+                .toList();
+        List<EventCardResolution> candidates = new ArrayList<>();
+        if (effect.optional()) {
+            candidates.add(new EventCardResolution.DepleteAreasChoice(HashTreePSet.empty()));
+        }
+        for (ResourceCardId.AreaResourceCardId area : eligible) {
+            candidates.add(new EventCardResolution.DepleteAreasChoice(HashTreePSet.singleton(area)));
+        }
+        if (effect.maxAreas() > 1 && eligible.size() >= effect.maxAreas()) {
+            candidates.add(new EventCardResolution.DepleteAreasChoice(
+                    HashTreePSet.from(eligible.subList(0, effect.maxAreas()))));
+        }
+        return candidates;
+    }
+
+    private static Depletion depletionOf(GameState state, ResourceCardId.AreaResourceCardId area) {
+        return state.planets().get(area.planet()).depletion().get(area.areaIndex());
+    }
+
+    /** (Rich Vein, M11.4) Declining the optional undeplete, plus one choice per currently-{@code PARTIALLY_DEPLETED} area. */
+    private List<EventCardResolution> undepleteAreaChoices(GameState state) {
+        List<EventCardResolution> candidates = new ArrayList<>();
+        candidates.add(new EventCardResolution.UndepleteAreaChoice(Optional.empty()));
+        for (ResourceCardId.AreaResourceCardId area : catalog.resourceCards().keySet().stream()
+                .filter(a -> state.planets().containsKey(a.planet()))
+                .sorted(Comparator.comparing((ResourceCardId.AreaResourceCardId a) -> a.planet().name())
+                        .thenComparingInt(ResourceCardId.AreaResourceCardId::areaIndex))
+                .toList()) {
+            if (depletionOf(state, area) == Depletion.PARTIALLY_DEPLETED) {
+                candidates.add(new EventCardResolution.UndepleteAreaChoice(Optional.of(area)));
+            }
+        }
+        return candidates;
+    }
+
+    /**
+     * (Emergency Rerouting, M11.4) Every {@code effect.grantedTransportCount()}-route combination
+     * for the "gain" branch (exactly {@link #gainUnitsOrTransports}'s own transport-branch reuse),
+     * plus the "relocate" branch's own "move none" and every single-transport relocation of one of
+     * {@code player}'s own transports to one other route — a representative, non-exhaustive sample
+     * of the relocate branch's own multi-transport space, the same reasoning {@link
+     * #depleteAreasChoices} documents.
+     */
+    private List<EventCardResolution> relocatesOrGrantsTransportsChoices(
+            GameState state, PlayerId player, EventCardEffect.RelocatesOrGrantsTransports effect) {
+        List<RouteId> routes = state.routes().keySet().stream()
+                .sorted(Comparator.comparingInt(RouteId::index))
+                .toList();
+        List<EventCardResolution> candidates = new ArrayList<>();
+        for (Set<RouteId> routeSet : routeCombinations(routes, effect.grantedTransportCount())) {
+            candidates.add(new EventCardResolution.GainTransportsChoice(HashTreePSet.from(routeSet)));
+        }
+        candidates.add(new EventCardResolution.RelocateTransportsChoice(Map.of()));
+        List<TransportId> owned = state.transports().values().stream()
+                .filter(t -> t.id().owner().equals(player))
+                .map(Transport::id)
+                .sorted(Comparator.comparingInt(TransportId::index))
+                .toList();
+        for (TransportId transportId : owned) {
+            RouteId currentRoute = state.transports().get(transportId).route();
+            for (RouteId route : routes) {
+                if (!route.equals(currentRoute)) {
+                    candidates.add(new EventCardResolution.RelocateTransportsChoice(Map.of(transportId, route)));
+                }
+            }
+        }
+        return candidates;
+    }
+
+    /**
+     * (Navigation Error, M11.4) Every distinct pair of z-axis routes, crossed with all four
+     * major/minor end combinations.
+     */
+    private List<EventCardResolution> swapZAxisRouteEndpointsChoices(GameState state) {
+        List<RouteId> zAxisRoutes = state.routes().entrySet().stream()
+                .filter(entry -> entry.getValue() instanceof NavigationRoute.ZAxisRoute)
+                .map(Map.Entry::getKey)
+                .sorted(Comparator.comparingInt(RouteId::index))
+                .toList();
+        List<EventCardResolution> candidates = new ArrayList<>();
+        for (int i = 0; i < zAxisRoutes.size(); i++) {
+            for (int j = 0; j < zAxisRoutes.size(); j++) {
+                if (i == j) {
+                    continue;
+                }
+                RouteId routeA = zAxisRoutes.get(i);
+                RouteId routeB = zAxisRoutes.get(j);
+                for (boolean majorA : List.of(true, false)) {
+                    for (boolean majorB : List.of(true, false)) {
+                        candidates.add(new EventCardResolution.SwapZAxisRouteEndpointsChoice(routeA, majorA, routeB, majorB));
+                    }
+                }
+            }
+        }
+        return candidates;
+    }
+
+    /**
+     * (Surprise Assault, M11.4) The "move none" choice, plus every subset of size 1..{@code
+     * maxUnits} of a single source area's own units belonging to {@code player}, crossed with
+     * every friendly-or-empty destination area of the galaxy — {@link #gainUnitsChoices}'s own
+     * "cross every option with every destination" shape, generalized to unit subsets instead of
+     * printed OR-branches.
+     */
+    private List<EventCardResolution> relocateUnitsChoices(GameState state, PlayerId player, int maxUnits) {
+        List<PlanetId> destinationPlanets = state.planets().keySet().stream()
+                .sorted(Comparator.comparing(PlanetId::name))
+                .toList();
+        List<EventCardResolution> candidates = new ArrayList<>();
+        if (!destinationPlanets.isEmpty()) {
+            candidates.add(new EventCardResolution.RelocateUnitsChoice(TreePVector.empty(), destinationPlanets.get(0), 0));
+        }
+        Map<List<Object>, List<UnitId>> byArea = new LinkedHashMap<>();
+        for (Unit unit : state.units().values()) {
+            if (unit.controller().equals(player)) {
+                byArea.computeIfAbsent(List.of(unit.planet(), unit.areaIndex()), k -> new ArrayList<>()).add(unit.id());
+            }
+        }
+        for (List<UnitId> unitsInArea : byArea.values()) {
+            unitsInArea.sort(Comparator.comparing(UnitId::toString));
+            for (Set<UnitId> subset : subsetsUpToSize(unitsInArea, maxUnits)) {
+                if (subset.isEmpty()) {
+                    continue;
+                }
+                PVector<UnitId> unitVector = TreePVector.from(subset.stream()
+                        .sorted(Comparator.comparing(UnitId::toString)).toList());
+                for (PlanetId destPlanet : destinationPlanets) {
+                    PlanetDef planetDef = catalog.planets().get(new PlanetDefId(destPlanet.name()));
+                    for (int area = 0; area < planetDef.unitLimitPerArea().size(); area++) {
+                        if (ConstructionQuery.isFriendlyOrEmptyArea(state, player, destPlanet, area)) {
+                            candidates.add(new EventCardResolution.RelocateUnitsChoice(unitVector, destPlanet, area));
+                        }
+                    }
+                }
+            }
+        }
+        return candidates;
+    }
+
+    /** Every non-empty subset of {@code items} up to {@code maxSize} elements, plus the empty subset. */
+    private static <T> List<Set<T>> subsetsUpToSize(List<T> items, int maxSize) {
+        List<Set<T>> subsets = new ArrayList<>();
+        subsets.add(Set.of());
+        for (int size = 1; size <= Math.min(maxSize, items.size()); size++) {
+            subsets.addAll(routeCombinations(items, size));
+        }
+        return subsets;
     }
 
     /** Every printed option of {@code options}, crossed with every friendly-or-empty area of the galaxy. */

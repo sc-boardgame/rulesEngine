@@ -17,6 +17,7 @@ import engine.command.EventCardResolution;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.rules.RuleId;
+import engine.query.GalaxyPlacementQuery;
 import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.query.ResourcePaymentQuery.LegalPaymentOutcome;
 import engine.query.RoundQuery;
@@ -27,6 +28,7 @@ import engine.state.BuildStep;
 import engine.state.BuildingType;
 import engine.state.CardId;
 import engine.state.CombatCardSlot;
+import engine.state.Depletion;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
 import engine.state.Frame;
@@ -886,6 +888,110 @@ class EngineTest {
                                                 && choice.planet().equals(GameStateFixtures.PRIDEWATER)
                                                 && choice.areaIndex() == 0)),
                 "area 0 is already at its printed unit limit: " + offered);
+    }
+
+    /**
+     * M11.4 exit criterion: Navigation Error's endpoint swap through the real facade, confirming
+     * {@code GalaxyPlacementQuery.derivePlacements} — which derives 2D position/orientation from
+     * {@code NavigationRoute.NormalRoute} edges only — still succeeds and is unaffected by a
+     * z-axis route's own runtime endpoint mutation (no stale cache, since nothing caches it).
+     */
+    @Test
+    void navigationErrorSwapsZAxisRouteEndpointsThroughTheEngineFacadeLeavingNormalRouteAdjacencyIntact() {
+        EventCardId navigationError = eventCardNamed("Navigation Error");
+        PlanetId abaddon = new PlanetId(CatalogFixtures.ABADDON.name());
+        PlanetId bhekarRo = new PlanetId(CatalogFixtures.BHEKAR_RO.name());
+        RouteId normalRoute = new RouteId(0);
+        RouteId zAxisRouteA = new RouteId(1);
+        RouteId zAxisRouteB = new RouteId(2);
+        Player kerriganPlayer = new Player(
+                GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+        Player raynorPlayer = new Player(
+                GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .player(kerriganPlayer)
+                .player(raynorPlayer)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .planet(GameStateFixtures.TARSONIS, 3)
+                .route(normalRoute,
+                        new RouteEndpoint(GameStateFixtures.PRIDEWATER, Side.WEST),
+                        new RouteEndpoint(GameStateFixtures.TARSONIS, Side.NORTH))
+                .zAxisRoute(zAxisRouteA,
+                        new RouteEndpoint(GameStateFixtures.PRIDEWATER, Side.EAST),
+                        new RouteEndpoint(GameStateFixtures.TARSONIS, Side.SOUTH))
+                .zAxisRoute(zAxisRouteB,
+                        new RouteEndpoint(abaddon, Side.EAST),
+                        new RouteEndpoint(bhekarRo, Side.WEST))
+                .eventCard(navigationError, new EventCardLocation.Revealed(GameStateFixtures.KERRIGAN))
+                .stack(new Frame.RegroupingFrame(RegroupingStep.PLAY_EVENT_CARDS))
+                .build();
+        var placementsBefore = GalaxyPlacementQuery.derivePlacements(state);
+
+        GameState next = reduced(engine.reduce(state, new Command.PlayEventCard(
+                GameStateFixtures.KERRIGAN, navigationError,
+                new EventCardResolution.SwapZAxisRouteEndpointsChoice(zAxisRouteA, false, zAxisRouteB, true))));
+
+        NavigationRoute.ZAxisRoute newA = (NavigationRoute.ZAxisRoute) next.routes().get(zAxisRouteA);
+        NavigationRoute.ZAxisRoute newB = (NavigationRoute.ZAxisRoute) next.routes().get(zAxisRouteB);
+        assertEquals(new RouteEndpoint(GameStateFixtures.PRIDEWATER, Side.EAST), newA.majorEnd());
+        assertEquals(new RouteEndpoint(abaddon, Side.EAST), newA.minorEnd());
+        assertEquals(new RouteEndpoint(GameStateFixtures.TARSONIS, Side.SOUTH), newB.majorEnd());
+        assertEquals(new RouteEndpoint(bhekarRo, Side.WEST), newB.minorEnd());
+        assertInstanceOf(EventCardLocation.Discarded.class, next.eventCards().get(navigationError).location());
+        assertEquals(placementsBefore, GalaxyPlacementQuery.derivePlacements(next),
+                "a z-axis endpoint swap must not disturb 2D placement/orientation derived from NormalRoute edges alone");
+    }
+
+    /**
+     * M11.4: {@code legalCommands} offers a {@code Command.PlayEventCard} naming a legal {@code
+     * DepleteAreasChoice} for Refinery Bombardement, and never one naming an already-{@code
+     * FULLY_DEPLETED} area.
+     */
+    @Test
+    void legalCommandsOffersADepleteAreasChoiceForAnEligibleAreaAndNeverAFullyDepletedOne() {
+        EventCardId refineryBombardement = eventCardNamed("Refinery Bombardement");
+        Player kerriganPlayer = new Player(
+                GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+        Player raynorPlayer = new Player(
+                GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .player(kerriganPlayer)
+                .player(raynorPlayer)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .planet(GameStateFixtures.TARSONIS, 3)
+                .depleteArea(GameStateFixtures.TARSONIS, 1, Depletion.FULLY_DEPLETED)
+                .eventCard(refineryBombardement, new EventCardLocation.Revealed(GameStateFixtures.KERRIGAN))
+                .stack(new Frame.RegroupingFrame(RegroupingStep.PLAY_EVENT_CARDS))
+                .build();
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+
+        assertTrue(offered.contains(new Command.PlayEventCard(GameStateFixtures.KERRIGAN, refineryBombardement,
+                new EventCardResolution.DepleteAreasChoice(
+                        HashTreePSet.singleton(new ResourceCardId.AreaResourceCardId(GameStateFixtures.PRIDEWATER, 0))))));
+        assertTrue(offered.stream().noneMatch(command ->
+                        command instanceof Command.PlayEventCard played
+                                && played.resolutions().values().stream().anyMatch(resolution ->
+                                        resolution instanceof EventCardResolution.DepleteAreasChoice choice
+                                                && choice.areas().contains(new ResourceCardId.AreaResourceCardId(
+                                                        GameStateFixtures.TARSONIS, 1)))),
+                "an already fully-depleted area must never be offered: " + offered);
     }
 
     /**

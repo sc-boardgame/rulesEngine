@@ -20,25 +20,33 @@ import engine.query.WinQuery;
 import engine.reduce.applier.Applier;
 import engine.rules.RuleId;
 import engine.state.CardId;
+import engine.state.Depletion;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.NavigationRoute;
 import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.RegroupingStep;
+import engine.state.ResourceCardId;
+import engine.state.RouteEndpoint;
 import engine.state.RouteId;
+import engine.state.Transport;
 import engine.state.TransportId;
+import engine.state.Unit;
 import engine.state.UnitId;
 import engine.state.VictoryKind;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.pcollections.HashTreePSet;
 import org.pcollections.PSet;
 import org.pcollections.PVector;
@@ -405,8 +413,266 @@ final class EventCardDecider {
             if (effect instanceof EventCardEffect.GainUnitsOrTransports gainUnitsOrTransports) {
                 return resolveGainUnitsOrTransports(state, catalog, player, card, gainUnitsOrTransports, resolution);
             }
+            if (effect instanceof EventCardEffect.DepleteAreas depleteAreas) {
+                return resolveDepleteAreas(state, catalog, player, card, depleteAreas, resolution);
+            }
+            if (effect instanceof EventCardEffect.GrantsWorkersAndOptionallyUndepletesArea grant) {
+                return resolveGrantsWorkersAndOptionallyUndepletesArea(state, catalog, player, card, grant, resolution);
+            }
+            if (effect instanceof EventCardEffect.RelocatesOrGrantsTransports relocate) {
+                return resolveRelocatesOrGrantsTransports(state, player, card, relocate, resolution);
+            }
+            if (effect instanceof EventCardEffect.DestroysTransportsOnChosenRoute) {
+                return resolveDestroysTransportsOnChosenRoute(state, card, resolution);
+            }
+            if (effect instanceof EventCardEffect.SwapsZAxisRouteEndpoints) {
+                return resolveSwapsZAxisRouteEndpoints(state, player, card, resolution);
+            }
+            if (effect instanceof EventCardEffect.RelocatesUpToNUnitsToAnyPlanet relocateUnits) {
+                return resolveRelocatesUpToNUnitsToAnyPlanet(state, catalog, player, card, relocateUnits, resolution);
+            }
         }
         return new Decider.DecideOutcome.Decided(List.of());
+    }
+
+    /**
+     * (Refinery Bombardement/Sabotage/Materials Shortage, M11.4) {@code resolution} must be a
+     * {@code DepleteAreasChoice} naming exactly {@code effect.maxAreas()} resource-providing areas
+     * ({@code effect.optional()} false, Refinery Bombardement's own "choose one") or up to that many
+     * ({@code effect.optional()} true) — each still providing a resource ({@code
+     * Catalog.resourceCards} membership) and not already {@code FULLY_DEPLETED}. A no-op (no event)
+     * if the optional case names none.
+     */
+    private static Decider.DecideOutcome resolveDepleteAreas(
+            GameState state, Catalog catalog, PlayerId player, EventCardId card,
+            EventCardEffect.DepleteAreas effect, EventCardResolution resolution) {
+        if (!(resolution instanceof EventCardResolution.DepleteAreasChoice choice)) {
+            return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
+        }
+        int size = choice.areas().size();
+        boolean sizeOk = effect.optional() ? size <= effect.maxAreas() : size == effect.maxAreas();
+        if (!sizeOk) {
+            return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
+        }
+        if (choice.areas().isEmpty()) {
+            return new Decider.DecideOutcome.Decided(List.of());
+        }
+        Map<ResourceCardId.AreaResourceCardId, Depletion> depletions = new LinkedHashMap<>();
+        for (ResourceCardId.AreaResourceCardId area : choice.areas()) {
+            if (!catalog.resourceCards().containsKey(area)) {
+                return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
+            }
+            Depletion current = currentDepletion(state, area);
+            if (current == Depletion.FULLY_DEPLETED) {
+                return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
+            }
+            depletions.put(area, current == Depletion.NONE ? Depletion.PARTIALLY_DEPLETED : Depletion.FULLY_DEPLETED);
+        }
+        return new Decider.DecideOutcome.Decided(List.of(new Event.AreasDepletedByEventCard(player, card, depletions)));
+    }
+
+    private static Depletion currentDepletion(GameState state, ResourceCardId.AreaResourceCardId area) {
+        return state.planets().get(area.planet()).depletion().get(area.areaIndex());
+    }
+
+    /**
+     * (Rich Vein, M11.4) {@code resolution} must be an {@code UndepleteAreaChoice} — its own
+     * optional {@code area}, if named, must currently be {@code PARTIALLY_DEPLETED} and still
+     * provide a resource. The mandatory worker gift always fires; the undeplete only if named.
+     */
+    private static Decider.DecideOutcome resolveGrantsWorkersAndOptionallyUndepletesArea(
+            GameState state, Catalog catalog, PlayerId player, EventCardId card,
+            EventCardEffect.GrantsWorkersAndOptionallyUndepletesArea effect, EventCardResolution resolution) {
+        if (!(resolution instanceof EventCardResolution.UndepleteAreaChoice choice)) {
+            return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
+        }
+        List<Event> events = new ArrayList<>();
+        events.add(new Event.WorkersGrantedByEventCard(player, card, effect.workers()));
+        if (choice.area().isPresent()) {
+            ResourceCardId.AreaResourceCardId area = choice.area().get();
+            if (!catalog.resourceCards().containsKey(area) || currentDepletion(state, area) != Depletion.PARTIALLY_DEPLETED) {
+                return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
+            }
+            events.add(new Event.AreaUndepletedByEventCard(player, card, area));
+        }
+        return new Decider.DecideOutcome.Decided(events);
+    }
+
+    /**
+     * (Emergency Rerouting, M11.4) {@code resolution} is either a {@code RelocateTransportsChoice}
+     * (move up to {@code effect.maxTransportsToRelocate()} of the player's own transports) or a
+     * {@code GainTransportsChoice} against {@code effect.grantedTransportCount()}, reusing {@link
+     * #grantTransports} verbatim — exactly {@link #resolveGainUnitsOrTransports}'s own dispatch
+     * shape.
+     */
+    private static Decider.DecideOutcome resolveRelocatesOrGrantsTransports(
+            GameState state, PlayerId player, EventCardId card,
+            EventCardEffect.RelocatesOrGrantsTransports effect, EventCardResolution resolution) {
+        if (resolution instanceof EventCardResolution.GainTransportsChoice gainChoice) {
+            return grantTransports(state, player, card, effect.grantedTransportCount(), gainChoice.routes());
+        }
+        if (resolution instanceof EventCardResolution.RelocateTransportsChoice relocateChoice) {
+            return resolveRelocateTransports(state, player, card, effect.maxTransportsToRelocate(), relocateChoice.moves());
+        }
+        return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
+    }
+
+    /**
+     * {@code RuleId.BLD_BG_100}: every named transport must be {@code player}'s own and its named
+     * destination a genuine, different route from where it already sits; the <em>final</em>
+     * configuration (every one of {@code player}'s transports, moved or not) must land on
+     * distinct routes — checked against the final picture rather than move-by-move, so two
+     * transports swapping into each other's vacated routes within the very same command are
+     * correctly accepted.
+     */
+    private static Decider.DecideOutcome resolveRelocateTransports(
+            GameState state, PlayerId player, EventCardId card, int maxToRelocate, Map<TransportId, RouteId> moves) {
+        if (moves.size() > maxToRelocate) {
+            return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
+        }
+        if (moves.isEmpty()) {
+            return new Decider.DecideOutcome.Decided(List.of());
+        }
+        Map<TransportId, RouteId> finalRoutes = new LinkedHashMap<>();
+        for (Transport transport : state.transports().values()) {
+            if (transport.id().owner().equals(player)) {
+                finalRoutes.put(transport.id(), transport.route());
+            }
+        }
+        for (Map.Entry<TransportId, RouteId> move : moves.entrySet()) {
+            Transport transport = state.transports().get(move.getKey());
+            if (transport == null || !move.getKey().owner().equals(player)) {
+                return new Decider.DecideOutcome.Refused(
+                        new Rejection.TransportNotOwnedByPlayer(move.getKey(), RuleId.REGR_BG_140));
+            }
+            if (!state.routes().containsKey(move.getValue()) || move.getValue().equals(transport.route())) {
+                return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
+            }
+            finalRoutes.put(move.getKey(), move.getValue());
+        }
+        Set<RouteId> seen = new HashSet<>();
+        for (RouteId route : finalRoutes.values()) {
+            if (!seen.add(route)) {
+                return new Decider.DecideOutcome.Refused(new Rejection.TransportAlreadyOnRoute(route, RuleId.BLD_BG_100));
+            }
+        }
+        return new Decider.DecideOutcome.Decided(
+                List.of(new Event.TransportsRelocatedByEventCard(player, card, moves)));
+    }
+
+    /**
+     * (Stellar Maelstrom, M11.4) {@code resolution} must be a {@code ChooseRouteChoice} naming a
+     * real route; every transport currently there — any owner — is destroyed via {@code
+     * Event.TransportDestroyed}, reused verbatim from voluntary destruction.
+     */
+    private static Decider.DecideOutcome resolveDestroysTransportsOnChosenRoute(
+            GameState state, EventCardId card, EventCardResolution resolution) {
+        if (!(resolution instanceof EventCardResolution.ChooseRouteChoice choice)
+                || !state.routes().containsKey(choice.route())) {
+            return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
+        }
+        List<Event> events = new ArrayList<>();
+        for (Transport transport : state.transports().values()) {
+            if (transport.route().equals(choice.route())) {
+                events.add(new Event.TransportDestroyed(transport.id().owner(), transport.id()));
+            }
+        }
+        return new Decider.DecideOutcome.Decided(events);
+    }
+
+    /**
+     * (Navigation Error, M11.4) {@code resolution} must be a {@code SwapZAxisRouteEndpointsChoice}
+     * naming two distinct, existing {@code NavigationRoute.ZAxisRoute}s; {@code RuleId.GAL_BG_110}
+     * (reused verbatim from Setup's own {@code Command.PlaceZAxisRoute} check) is re-verified
+     * against the <em>post</em>-swap configuration of each route.
+     */
+    private static Decider.DecideOutcome resolveSwapsZAxisRouteEndpoints(
+            GameState state, PlayerId player, EventCardId card, EventCardResolution resolution) {
+        if (!(resolution instanceof EventCardResolution.SwapZAxisRouteEndpointsChoice choice)
+                || choice.routeA().equals(choice.routeB())) {
+            return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
+        }
+        if (!(state.routes().get(choice.routeA()) instanceof NavigationRoute.ZAxisRoute routeA)
+                || !(state.routes().get(choice.routeB()) instanceof NavigationRoute.ZAxisRoute routeB)) {
+            return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
+        }
+        RouteEndpoint oldAChosen = choice.routeAMajorEnd() ? routeA.majorEnd() : routeA.minorEnd();
+        RouteEndpoint oldAOther = choice.routeAMajorEnd() ? routeA.minorEnd() : routeA.majorEnd();
+        RouteEndpoint oldBChosen = choice.routeBMajorEnd() ? routeB.majorEnd() : routeB.minorEnd();
+        RouteEndpoint oldBOther = choice.routeBMajorEnd() ? routeB.minorEnd() : routeB.majorEnd();
+        if (oldAOther.planet().equals(oldBChosen.planet())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.ZAxisEndpointsShareSamePlanet(oldAOther.planet(), RuleId.GAL_BG_110));
+        }
+        if (oldBOther.planet().equals(oldAChosen.planet())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.ZAxisEndpointsShareSamePlanet(oldBOther.planet(), RuleId.GAL_BG_110));
+        }
+        return new Decider.DecideOutcome.Decided(List.of(new Event.NavigationRouteEndpointsSwapped(
+                player, card, choice.routeA(), choice.routeAMajorEnd(), oldBChosen,
+                choice.routeB(), choice.routeBMajorEnd(), oldAChosen)));
+    }
+
+    /**
+     * (Surprise Assault, M11.4) {@code resolution} must be a {@code RelocateUnitsChoice} naming up
+     * to {@code effect.maxUnits()} of {@code player}'s own units, all currently sharing one area
+     * (the card's own "chosen area," derived from the units themselves — Decision 8); a no-op if
+     * empty. The destination must be a real, friendly-or-empty area on any planet, different from
+     * the source; units beyond its capacity are destroyed instead, in list order, exactly {@code
+     * BattleDecider.decideUseRetreatEventCard}'s own capacity-vs-destroy shape.
+     */
+    private static Decider.DecideOutcome resolveRelocatesUpToNUnitsToAnyPlanet(
+            GameState state, Catalog catalog, PlayerId player, EventCardId card,
+            EventCardEffect.RelocatesUpToNUnitsToAnyPlanet effect, EventCardResolution resolution) {
+        if (!(resolution instanceof EventCardResolution.RelocateUnitsChoice choice)) {
+            return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
+        }
+        List<UnitId> units = List.copyOf(choice.units());
+        if (units.isEmpty()) {
+            return new Decider.DecideOutcome.Decided(List.of());
+        }
+        if (units.size() > effect.maxUnits() || HashTreePSet.from(units).size() != units.size()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
+        }
+        PlanetId sourcePlanet = null;
+        int sourceArea = -1;
+        for (UnitId unitId : units) {
+            Unit unit = state.units().get(unitId);
+            if (unit == null || !unit.controller().equals(player)) {
+                return new Decider.DecideOutcome.Refused(new Rejection.UnitNotOwnedByPlayer(unitId, RuleId.REGR_BG_140));
+            }
+            if (sourcePlanet == null) {
+                sourcePlanet = unit.planet();
+                sourceArea = unit.areaIndex();
+            } else if (!unit.planet().equals(sourcePlanet) || unit.areaIndex() != sourceArea) {
+                return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
+            }
+        }
+        if (sourcePlanet.equals(choice.planet()) && sourceArea == choice.areaIndex()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
+        }
+        PlanetDef destPlanetDef = catalog.planets().get(new PlanetDefId(choice.planet().name()));
+        if (destPlanetDef == null || choice.areaIndex() < 0 || choice.areaIndex() >= destPlanetDef.areaCount()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.AreaIndexOutOfRange(choice.planet(), choice.areaIndex(), RuleId.REGR_BG_140));
+        }
+        if (!ConstructionQuery.isFriendlyOrEmptyArea(state, player, choice.planet(), choice.areaIndex())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.AreaOccupiedByEnemy(choice.planet(), choice.areaIndex(), RuleId.UNIT_BG_010));
+        }
+        int limit = destPlanetDef.unitLimitPerArea().get(choice.areaIndex());
+        int occupied = ConstructionQuery.unitCountInArea(state, choice.planet(), choice.areaIndex());
+        int capacity = Math.max(0, limit - occupied);
+        List<Event> events = new ArrayList<>();
+        for (int i = 0; i < units.size(); i++) {
+            UnitId unit = units.get(i);
+            if (i < capacity) {
+                events.add(new Event.UnitMoved(unit, choice.planet(), choice.areaIndex()));
+            } else {
+                events.add(new Event.UnitDestroyed(player, unit));
+            }
+        }
+        return new Decider.DecideOutcome.Decided(events);
     }
 
     /** (Scouting Party/Air Support/Reinforcements/Flagship) {@code resolution} must be a {@code GainUnitsChoice} naming one of {@code options}. */

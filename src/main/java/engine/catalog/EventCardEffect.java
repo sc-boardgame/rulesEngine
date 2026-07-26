@@ -110,4 +110,72 @@ public sealed interface EventCardEffect extends Serializable {
     record GainUnitsOrTransports(PVector<UnitGiftOption> unitOptions, int transportRouteCount)
             implements EventCardEffect {
     }
+
+    /**
+     * (Refinery Bombardement/Sabotage/Materials Shortage, M11.4) "Choose [up to] {@code maxAreas}
+     * resource-providing area(s). In each, if partially depleted, deplete it; if undepleted,
+     * partially deplete it." {@code optional} is {@code false} only for Refinery Bombardement's own
+     * "Choose one" (exactly one, mandatory); Refinery Sabotage/Materials Shortage's own "Choose up
+     * to two/three" set it {@code true} (0..{@code maxAreas} allowed). Resolved via {@code
+     * engine.command.EventCardResolution.DepleteAreasChoice} against {@code RuleId.CORE_BG_120}…
+     * {@code 140}'s existing depletion step-up.
+     */
+    record DepleteAreas(int maxAreas, boolean optional) implements EventCardEffect {
+    }
+
+    /**
+     * (Rich Vein, M11.4) "Immediately gain {@code workers} free workers and place them in your
+     * Worker Pool area" — unlike an ordinary Build order's own {@code BLD_BG_080} (new workers land
+     * unavailable until Regrouping), this card's own printed text lands them directly in {@code
+     * WorkerPool#available}, the same destination {@code SetupApplier#applyStartingForcesPlaced}
+     * already gives a game's starting workers. "You may then remove a partially depleted token from
+     * one resource of your choice" is the one optional undeplete in the whole milestone — resolved
+     * via {@code engine.command.EventCardResolution.UndepleteAreaChoice}'s {@code Optional} field.
+     */
+    record GrantsWorkersAndOptionallyUndepletesArea(int workers) implements EventCardEffect {
+    }
+
+    /**
+     * (Emergency Rerouting, M11.4) "Move up to {@code maxTransportsToRelocate} of your transports
+     * to any other navigation routes" (resolved via {@code engine.command.EventCardResolution
+     * .RelocateTransportsChoice}) OR "Gain {@code grantedTransportCount} free transport(s) on any
+     * navigation route" — exactly {@link GainUnitsOrTransports}'s own transport-branch shape, reused
+     * verbatim via {@code engine.command.EventCardResolution.GainTransportsChoice}.
+     */
+    record RelocatesOrGrantsTransports(int maxTransportsToRelocate, int grantedTransportCount)
+            implements EventCardEffect {
+    }
+
+    /**
+     * (Stellar Maelstrom, M11.4) "Immediately choose one navigation route. Any transports in the
+     * navigation route are destroyed" — every transport there, regardless of owner. Resolved via
+     * {@code engine.command.EventCardResolution.ChooseRouteChoice}, reusing {@code
+     * Event.TransportDestroyed} verbatim (the same event {@code Command.DestroyTransport}'s own
+     * voluntary destruction already uses) once per transport found on the route.
+     */
+    record DestroysTransportsOnChosenRoute() implements EventCardEffect {
+    }
+
+    /**
+     * (Navigation Error, M11.4) "Choose either end of any z-axis navigation route. Switch its
+     * location with either end of any other z-axis navigation route. ... Both ends of a z-axis
+     * navigation route may never connect to the same planet" ({@code RuleId.GAL_BG_110}, reused
+     * verbatim from Setup's own {@code Command.PlaceZAxisRoute} check). Resolved via {@code
+     * engine.command.EventCardResolution.SwapZAxisRouteEndpointsChoice}; contained to a runtime
+     * endpoint mutation since {@code engine.query.GalaxyPlacementQuery} derives 2D position/
+     * orientation from {@code NormalRoute} edges only, never {@code ZAxisRoute} ones (Finding 5).
+     */
+    record SwapsZAxisRouteEndpoints() implements EventCardEffect {
+    }
+
+    /**
+     * (Surprise Assault, M11.4) "Immediately choose one area. You may move up to {@code maxUnits}
+     * of your units from the chosen area to one empty or friendly area on any planet. Units in
+     * excess of the unit limit are destroyed" — resolved via {@code engine.command
+     * .EventCardResolution.RelocateUnitsChoice}, reusing {@code Event.UnitMoved}/{@code
+     * UnitDestroyed} verbatim, exactly {@code BattleDecider.decideUseRetreatEventCard}'s own
+     * capacity-vs-destroy shape but unrestricted to the source planet.
+     */
+    record RelocatesUpToNUnitsToAnyPlanet(int maxUnits) implements EventCardEffect {
+    }
 }

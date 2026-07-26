@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 28,
+  "schemaVersion": 29,
   "cards": [
     {
       "kind": "Standard",
@@ -8236,7 +8236,13 @@
       "cardText": "Move up to 2 of your transports to any other navigation routes OR Gain 1 free transport on any navigation route.",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "RelocatesOrGrantsTransports",
+          "maxTransportsToRelocate": 2,
+          "grantedTransportCount": 1
+        }
+      ]
     },
     {
       "id": 11,
@@ -8281,7 +8287,11 @@
       "cardText": "Choose either end of any z-axis navigation route. Switch its location with either end of any other z-axis navigation route. Transports on these routes move as well. Both ends of a z-axis navigation route may never connect to the same planet.",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "SwapsZAxisRouteEndpoints"
+        }
+      ]
     },
     {
       "id": 14,
@@ -8292,7 +8302,11 @@
       "cardText": "Choose either end of any z-axis navigation route. Switch its location with either end of any other z-axis navigation route. Transports on these routes move as well. Both ends of a z-axis navigation route may never connect to the same planet.",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "SwapsZAxisRouteEndpoints"
+        }
+      ]
     },
     {
       "id": 15,
@@ -8314,7 +8328,13 @@
       "cardText": "Choose one resource-providing area. If the resource is partially depleted, deplete it. If the resource is undepleted, partially deplete it.",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "DepleteAreas",
+          "maxAreas": 1,
+          "optional": false
+        }
+      ]
     },
     {
       "id": 17,
@@ -8325,7 +8345,13 @@
       "cardText": "Choose one resource-providing area. If the resource is partially depleted, deplete it. If the resource is undepleted, partially deplete it.",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "DepleteAreas",
+          "maxAreas": 1,
+          "optional": false
+        }
+      ]
     },
     {
       "id": 18,
@@ -8813,7 +8839,13 @@
       "cardText": "Choose up to two resource-providing areas. In each of the areas, if the resource is partially depleted, deplete it. If the resource is undepleted, partially deplete it.",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "DepleteAreas",
+          "maxAreas": 2,
+          "optional": true
+        }
+      ]
     },
     {
       "id": 38,
@@ -8824,7 +8856,13 @@
       "cardText": "Choose up to two resource-providing areas. In each of the areas, if the resource is partially depleted, deplete it. If the resource is undepleted, partially deplete it.",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "DepleteAreas",
+          "maxAreas": 2,
+          "optional": true
+        }
+      ]
     },
     {
       "id": 39,
@@ -8991,7 +9029,12 @@
       "cardText": "Immediately gain 2 free workers and place them in your Worker Pool area. You may then remove a partially depleted token from one resource of your choice. (If you do, also flip the corresponding Resource card faceup.)",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "GrantsWorkersAndOptionallyUndepletesArea",
+          "workers": 2
+        }
+      ]
     },
     {
       "id": 44,
@@ -9002,7 +9045,12 @@
       "cardText": "Immediately gain 2 free workers and place them in your Worker Pool area. You may then remove a partially depleted token from one resource of your choice. (If you do, also flip the corresponding Resource card faceup.)",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "GrantsWorkersAndOptionallyUndepletesArea",
+          "workers": 2
+        }
+      ]
     },
     {
       "id": 45,
@@ -9051,7 +9099,11 @@
       "cardText": "Immediately choose one navigation route. Any transports in the navigation route are destroyed.",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "DestroysTransportsOnChosenRoute"
+        }
+      ]
     },
     {
       "id": 49,
@@ -9062,7 +9114,11 @@
       "cardText": "Immediately choose one navigation route. Any transports in the navigation route are destroyed.",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "DestroysTransportsOnChosenRoute"
+        }
+      ]
     },
     {
       "id": 5,
@@ -9251,7 +9307,13 @@
       "cardText": "Choose up to three resource-providing areas. In each of the areas, if the resource is paprtially depleted, deplete it. If the resource is undepleted, partially deplete it.",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "DepleteAreas",
+          "maxAreas": 3,
+          "optional": true
+        }
+      ]
     },
     {
       "id": 6,
@@ -9306,7 +9368,12 @@
       "cardText": "Immediately choose one area. You may move up to two of your units from the chose area to one empty or friendy area on any planet. Units in excess of the unit limit are destroyed.",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "RelocatesUpToNUnitsToAnyPlanet",
+          "maxUnits": 2
+        }
+      ]
     },
     {
       "id": 64,
@@ -9317,7 +9384,12 @@
       "cardText": "Immediately choose one area. You may move up to two of your units from the chose area to one empty or friendy area on any planet. Units in excess of the unit limit are destroyed.",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "RelocatesUpToNUnitsToAnyPlanet",
+          "maxUnits": 2
+        }
+      ]
     },
     {
       "id": 65,
@@ -9430,7 +9502,13 @@
       "cardText": "Move up to 2 of your transports to any other navigation routes OR Gain 1 free transport on any navigation route.",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "RelocatesOrGrantsTransports",
+          "maxTransportsToRelocate": 2,
+          "grantedTransportCount": 1
+        }
+      ]
     }
   ],
   "combatCardHandLimit": [
