@@ -560,6 +560,57 @@ class GameStateSerializationTest {
         assertEquals(pending, frame.pendingZAxisRoutePlacement());
     }
 
+    /**
+     * {@code Frame.RegroupingFrame.pendingStrategyChoices} (M11.2, Finding 3): a populated roster
+     * round-trips too — every new state shape gets this treatment.
+     */
+    @Test
+    void regroupingFrameWithPendingStrategyChoicesRoundTripsThroughSerialization() {
+        PlayerId player1 = new PlayerId("player1");
+        PlayerId player2 = new PlayerId("player2");
+        GameState original = new GameStateBuilder()
+                .firstPlayer(player1)
+                .turnOrder(player1, player2)
+                .stack(new Frame.RegroupingFrame(
+                        RegroupingStep.DESTROY_BASES_AND_TRANSPORTS, HashTreePSet.empty(),
+                        HashTreePSet.from(List.of(player1, player2))))
+                .build();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        Frame.RegroupingFrame frame = (Frame.RegroupingFrame) restored.flow().stack().get(0);
+        assertEquals(HashTreePSet.from(List.of(player1, player2)), frame.pendingStrategyChoices());
+    }
+
+    /**
+     * {@code Frame.BattleFrame.pendingAdaptiveDraw} (M11.2, Adaptive Strategy): a present {@code
+     * AdaptiveStrategyDraw} round-trips too — every new state shape gets this treatment.
+     */
+    @Test
+    void battleFrameWithAPendingAdaptiveDrawRoundTripsThroughSerialization() {
+        PlayerId attacker = new PlayerId("attacker");
+        PlayerId defender = new PlayerId("defender");
+        OrderId order = new OrderId(attacker, OrderType.MOBILIZE, false, 0);
+        AdaptiveStrategyDraw pending =
+                new AdaptiveStrategyDraw(BattleSide.ATTACKER, 0, new CardId(401), new CardId(402));
+        GameState original = new GameStateBuilder()
+                .firstPlayer(attacker)
+                .turnOrder(attacker, defender)
+                .planet(new PlanetId("abaddon"), 2)
+                .stack(new Frame.BattleFrame(BattleStep.PLACE_COMBAT_CARDS, order, new PlanetId("abaddon"), 0, attacker, defender)
+                        .withPendingAdaptiveDraw(java.util.Optional.of(pending)))
+                .build();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        Frame.BattleFrame frame = (Frame.BattleFrame) restored.flow().stack().get(0);
+        assertEquals(java.util.Optional.of(pending), frame.pendingAdaptiveDraw());
+    }
+
     @Test
     void restoredStateIsNotAliasedToTheOriginal() {
         // Resource card ownership uses java.util.Optional under a serialization proxy

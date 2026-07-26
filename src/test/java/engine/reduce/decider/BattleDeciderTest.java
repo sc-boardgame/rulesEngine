@@ -641,7 +641,7 @@ class BattleDeciderTest {
         // Step 2 (M9.5) no longer auto-skips into Step 3's draw — drawCombatCardsForBattle is the
         // shared helper both battleInitEvents' pre-M9.5 auto-skip and Step 2's own interactive
         // close now call, exercised directly here per this test's own RCH-BG-080 focus.
-        List<Event> events = BattleDecider.drawCombatCardsForBattle(state, state.rng(), ATTACKER, DEFENDER, false);
+        List<Event> events = BattleDecider.drawCombatCardsForBattle(state, CATALOG, state.rng(), ATTACKER, DEFENDER, false);
 
         Event.CombatCardsDrawn attackerDraw = assertInstanceOf(Event.CombatCardsDrawn.class, events.get(0));
         Event.CombatCardsDrawn defenderDraw = assertInstanceOf(Event.CombatCardsDrawn.class, events.get(1));
@@ -666,7 +666,7 @@ class BattleDeciderTest {
         List<CardId> defenderPile = List.of(new CardId(11), new CardId(12));
         GameState state = engagedState(Faction.RAYNOR, attackerPile, defenderPile, List.of()).build();
 
-        List<Event> events = BattleDecider.drawCombatCardsForBattle(state, state.rng(), ATTACKER, DEFENDER, true);
+        List<Event> events = BattleDecider.drawCombatCardsForBattle(state, CATALOG, state.rng(), ATTACKER, DEFENDER, true);
 
         Event.CombatCardsDrawn attackerDraw = assertInstanceOf(Event.CombatCardsDrawn.class, events.get(0));
         Event.CombatCardsDrawn defenderDraw = assertInstanceOf(Event.CombatCardsDrawn.class, events.get(1));
@@ -691,7 +691,7 @@ class BattleDeciderTest {
         List<CardId> defenderDiscard = List.of(discard1, discard2, discard3);
         GameState state = engagedState(Faction.TASSADAR, attackerPile, defenderPile, defenderDiscard).build();
 
-        List<Event> events = BattleDecider.drawCombatCardsForBattle(state, state.rng(), ATTACKER, DEFENDER, false);
+        List<Event> events = BattleDecider.drawCombatCardsForBattle(state, CATALOG, state.rng(), ATTACKER, DEFENDER, false);
 
         Event.CombatCardsDrawn defenderDraw = assertInstanceOf(Event.CombatCardsDrawn.class, events.get(1));
         assertEquals(DEFENDER, defenderDraw.player());

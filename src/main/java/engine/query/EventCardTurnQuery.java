@@ -2,15 +2,18 @@ package engine.query;
 
 import engine.catalog.Catalog;
 import engine.catalog.EventCardDef;
+import engine.catalog.EventCardEffect;
 import engine.catalog.EventCardKind;
 import engine.state.EventCard;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
 import engine.state.GameState;
+import engine.state.Player;
 import engine.state.PlayerId;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import org.pcollections.TreePVector;
 
 /**
  * Pure reads over {@link GameState} for Regrouping Step 8's turn cycle ({@code RuleId.REGR_BG_140}
@@ -101,5 +104,74 @@ public final class EventCardTurnQuery {
             return new EventCardLocation.InCommonPlayArea();
         }
         return def.keepInPlayArea() ? new EventCardLocation.InPlayArea(player) : new EventCardLocation.Discarded();
+    }
+
+    /**
+     * (M11.2) {@code player}'s currently active Strategy card, if any — the one {@code
+     * EventCardDef.strategy()} card sitting {@code InPlayArea(player)}. {@code RuleId.REGR_BG_145}
+     * guarantees at most one such card is ever active at once (a second execution discards the
+     * first the instant it's executed, see {@code RegroupingDecider.decidePlayEventCard}), so this
+     * never needs to choose among several.
+     */
+    public static Optional<EventCardId> activeStrategyCard(GameState state, Catalog catalog, PlayerId player) {
+        return heldInPlayAreaCards(state, player).stream()
+                .filter(id -> catalog.eventCards().get(id).strategy())
+                .findFirst();
+    }
+
+    /** (M11.2) {@link #activeStrategyCard}'s own {@link EventCardEffect} list, or empty if none is active. */
+    public static List<EventCardEffect> activeStrategyEffects(GameState state, Catalog catalog, PlayerId player) {
+        return activeStrategyCard(state, catalog, player)
+                .map(id -> catalog.eventCards().get(id).effects())
+                .orElse(TreePVector.empty());
+    }
+
+    /**
+     * (M11.2, Aggressive Strategy) {@code RuleId.REGR_BG_180}'s printed hand limit ({@code
+     * Catalog.combatCardHandLimit}, keyed by {@code Player.faction().race()}) plus every active
+     * {@code EventCardEffect.IncreasesCombatCardHandLimit} bonus {@code player} currently holds.
+     */
+    public static int combatCardHandLimit(GameState state, Catalog catalog, PlayerId player) {
+        Player p = state.players().get(player);
+        int base = catalog.combatCardHandLimit().get(p.faction().race());
+        int bonus = activeStrategyEffects(state, catalog, player).stream()
+                .filter(effect -> effect instanceof EventCardEffect.IncreasesCombatCardHandLimit)
+                .mapToInt(effect -> ((EventCardEffect.IncreasesCombatCardHandLimit) effect).amount())
+                .sum();
+        return base + bonus;
+    }
+
+    /**
+     * (M11.2, Versatile Strategy) {@code RuleId.REGR_BG_140}'s printed "may execute one" cap (1)
+     * plus every active {@code EventCardEffect.IncreasesEventCardsExecutedPerRegroupingPhase}
+     * bonus {@code player} currently holds.
+     */
+    public static int eventCardExecutionLimit(GameState state, Catalog catalog, PlayerId player) {
+        int bonus = activeStrategyEffects(state, catalog, player).stream()
+                .filter(effect -> effect instanceof EventCardEffect.IncreasesEventCardsExecutedPerRegroupingPhase)
+                .mapToInt(effect -> ((EventCardEffect.IncreasesEventCardsExecutedPerRegroupingPhase) effect).amount())
+                .sum();
+        return 1 + bonus;
+    }
+
+    /**
+     * (M11.2, Aggressive/Defensive Strategy) The bonus Combat cards {@code player} draws at Step 3
+     * ({@code RuleId.BTL_BG_040}) from his own active Strategy card when he is {@code
+     * startingBattle} (the attacker, Aggressive Strategy's own "each time you start a battle") or
+     * not (the defender, Defensive Strategy's own "whenever an opponent starts a battle against
+     * you").
+     */
+    public static int bonusCombatCardDraw(GameState state, Catalog catalog, PlayerId player, boolean startingBattle) {
+        return activeStrategyEffects(state, catalog, player).stream()
+                .mapToInt(effect -> {
+                    if (startingBattle && effect instanceof EventCardEffect.GrantsBonusCombatCardDrawWhenStartingBattle bonus) {
+                        return bonus.amount();
+                    }
+                    if (!startingBattle && effect instanceof EventCardEffect.GrantsBonusCombatCardDrawWhenBattledAgainst bonus) {
+                        return bonus.amount();
+                    }
+                    return 0;
+                })
+                .sum();
     }
 }

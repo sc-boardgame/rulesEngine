@@ -262,6 +262,15 @@ public sealed interface Rejection {
     }
 
     /**
+     * {@code Command.PlayEventCard}'s own {@code cards} named more cards than {@code
+     * engine.query.EventCardTurnQuery#eventCardExecutionLimit} currently allows (M11.2, Versatile
+     * Strategy), was empty, or (holding one or more mandatory "The End Draws Near" cards) named a
+     * set other than exactly the mandatory one.
+     */
+    record IllegalEventCardSelection(RuleId rule) implements Rejection {
+    }
+
+    /**
      * {@code Command.DeclineEventCards} was submitted while the acting player still holds one or
      * more "The End Draws Near" cards, or {@code Command.PlayEventCard} named a card other than
      * one of those while he holds any ({@code RuleId.REGR_BG_160}: those must be played, not
@@ -287,6 +296,41 @@ public sealed interface Rejection {
      * card.
      */
     record CardNotInHand(CardId card, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * (M11.2) {@code Command.UseIndustrialStrategy}/{@code UseProgressiveStrategy}/{@code
+     * UseSpecializedStrategy}/{@code DeclineStrategyChoice} submitted by a {@code player} not
+     * currently on the open {@code Frame.RegroupingFrame.pendingStrategyChoices} roster — either he
+     * holds no eligible Strategy card this Regrouping Phase, or an earlier command already
+     * resolved his own choice.
+     */
+    record NoStrategyChoiceOwed(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * (M11.2) The command's own {@code card} is not {@code player}'s currently active Strategy
+     * card, or that card's own {@link engine.catalog.EventCardEffect} doesn't match the command
+     * (e.g. {@code Command.UseIndustrialStrategy} submitted while holding Progressive Strategy).
+     */
+    record WrongStrategyChoiceCommand(EventCardId card, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * (M11.2, Specialized Strategy) {@code Command.UseSpecializedStrategy} named more cards than
+     * {@code EventCardEffect.OffersCombatCardRecoveryAtRegroupingOpen}'s own printed maximum, or
+     * named a card not currently in {@code player}'s discard pile or draw pile.
+     */
+    record IllegalCombatCardRecoverySelection(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * (M11.2, Adaptive Strategy) {@code Command.UseAdaptiveStrategy} was submitted while {@code
+     * player} doesn't hold an active Adaptive Strategy card, or {@code Command.
+     * ChooseAdaptiveStrategyCard} was submitted with no {@code Frame.BattleFrame.pendingAdaptiveDraw}
+     * open, or naming a card that isn't one of its two candidates.
+     */
+    record NoAdaptiveStrategyChoicePending(RuleId rule) implements Rejection {
     }
 
     /**

@@ -1,9 +1,11 @@
 package engine.reduce.decider;
 
 import engine.catalog.Catalog;
+import engine.catalog.EventCardEffect;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
+import engine.query.EventCardTurnQuery;
 import engine.query.OrderPlacementQuery;
 import engine.rules.RuleId;
 import engine.state.Frame;
@@ -76,7 +78,8 @@ final class PlanningDecider {
                     new Rejection.NoFriendlyBase(place.planet(), RuleId.RCH_BG_010));
         }
         boolean special = place.special();
-        if (special && !state.ruleset().broodWar()) {
+        if (special && !state.ruleset().broodWar()
+                && !hasUnconventionalStrategy(state, catalog, place.player())) {
             Player player = state.players().get(place.player());
             Integer builtModules = player.moduleCounts().get(ModuleType.RESEARCH_AND_DEVELOPMENT);
             int rdModules = builtModules == null ? 0 : builtModules;
@@ -125,5 +128,16 @@ final class PlanningDecider {
         return (int) state.orders().keySet().stream()
                 .filter(id -> id.owner().equals(player) && id.type() == type && id.special() == special)
                 .count();
+    }
+
+    /**
+     * (M11.2, Unconventional Strategy) Whether {@code player} currently holds an active
+     * Unconventional Strategy card — {@code EventCardEffect.IgnoresResearchModuleCapForSpecialOrders}'s
+     * own printed "no matter how many R&D modules you have," overriding {@code RuleId.SPO_BG_020}'s
+     * gate above entirely for as long as the card sits in his play area.
+     */
+    private static boolean hasUnconventionalStrategy(GameState state, Catalog catalog, PlayerId player) {
+        return EventCardTurnQuery.activeStrategyEffects(state, catalog, player).stream()
+                .anyMatch(effect -> effect instanceof EventCardEffect.IgnoresResearchModuleCapForSpecialOrders);
     }
 }

@@ -194,10 +194,33 @@ public sealed interface Frame extends Serializable {
      * Meaningless (always empty) at every other step; the single-argument constructor below is the
      * convenience every caller outside Step 9 itself uses.
      */
-    record RegroupingFrame(RegroupingStep step, PSet<PlayerId> owesDiscard) implements Frame {
+    record RegroupingFrame(RegroupingStep step, PSet<PlayerId> owesDiscard, PSet<PlayerId> pendingStrategyChoices)
+            implements Frame {
 
+        /** {@code owesDiscard}/{@code pendingStrategyChoices} both empty — the shape every pre-M11.2 call site used. */
         public RegroupingFrame(RegroupingStep step) {
-            this(step, HashTreePSet.empty());
+            this(step, HashTreePSet.empty(), HashTreePSet.empty());
+        }
+
+        /** {@code pendingStrategyChoices} empty — the shape every pre-M11.2 call site used. */
+        public RegroupingFrame(RegroupingStep step, PSet<PlayerId> owesDiscard) {
+            this(step, owesDiscard, HashTreePSet.empty());
+        }
+
+        /**
+         * {@code this} with {@code owesDiscard} replaced — every other field carried over
+         * verbatim.
+         */
+        public RegroupingFrame withOwesDiscard(PSet<PlayerId> owesDiscard) {
+            return new RegroupingFrame(step, owesDiscard, pendingStrategyChoices);
+        }
+
+        /**
+         * {@code this} with {@code pendingStrategyChoices} replaced — every other field carried
+         * over verbatim (M11.2, Finding 3's Regrouping-phase-open cascade step).
+         */
+        public RegroupingFrame withPendingStrategyChoices(PSet<PlayerId> pendingStrategyChoices) {
+            return new RegroupingFrame(step, owesDiscard, pendingStrategyChoices);
         }
     }
 
@@ -342,7 +365,8 @@ public sealed interface Frame extends Serializable {
             PSet<BattleSide> battleWideDetector,
             PVector<TriggeredSplash> triggeredSplash,
             PMap<BattleSide, Ability.GrantsBattleWideBonus> battleWideBonus,
-            Optional<BattleSide> mustPlayCardsFirstFaceUp
+            Optional<BattleSide> mustPlayCardsFirstFaceUp,
+            Optional<AdaptiveStrategyDraw> pendingAdaptiveDraw
     ) implements Frame {
 
         /**
@@ -357,54 +381,57 @@ public sealed interface Frame extends Serializable {
          * consolidation closes off structurally. A {@code withX} always copies every other field
          * from {@code this}, so that failure mode can't recur. {@code battleWideBonus}/{@code
          * mustPlayCardsFirstFaceUp} (M11.1) start empty the same way — nothing sets either until a
-         * player uses Flawless Defense/Attack Plan or Advanced Reconnaissance during Step 2.
+         * player uses Flawless Defense/Attack Plan or Advanced Reconnaissance during Step 2. {@code
+         * pendingAdaptiveDraw} (M11.2) starts empty the same way — nothing sets it until a player
+         * uses Adaptive Strategy during Step 6.
          */
         public BattleFrame(
                 BattleStep step, OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender) {
             this(step, Optional.empty(), order, planet, areaIndex, attacker, defender, TreePVector.empty(),
-                    Optional.empty(), HashTreePSet.empty(), TreePVector.empty(), HashTreePMap.empty(), Optional.empty());
+                    Optional.empty(), HashTreePSet.empty(), TreePVector.empty(), HashTreePMap.empty(),
+                    Optional.empty(), Optional.empty());
         }
 
         /** {@code this} with {@code step} replaced — every other field carried over verbatim. */
         public BattleFrame withStep(BattleStep step) {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
-                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp);
+                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw);
         }
 
         /** {@code this} with {@code awaiting} replaced — every other field carried over verbatim. */
         public BattleFrame withAwaiting(Optional<BattleSide> awaiting) {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
-                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp);
+                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw);
         }
 
         /** {@code this} with {@code skirmishes} replaced — every other field carried over verbatim. */
         public BattleFrame withSkirmishes(PVector<Skirmish> skirmishes) {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
-                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp);
+                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw);
         }
 
         /** {@code this} with {@code pending} replaced — every other field carried over verbatim. */
         public BattleFrame withPending(Optional<PendingBattleDecision> pending) {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
-                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp);
+                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw);
         }
 
         /** {@code this} with {@code battleWideDetector} replaced — every other field carried over verbatim. */
         public BattleFrame withBattleWideDetector(PSet<BattleSide> battleWideDetector) {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
-                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp);
+                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw);
         }
 
         /** {@code this} with {@code triggeredSplash} replaced — every other field carried over verbatim. */
         public BattleFrame withTriggeredSplash(PVector<TriggeredSplash> triggeredSplash) {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
-                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp);
+                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw);
         }
 
         /**
@@ -414,7 +441,7 @@ public sealed interface Frame extends Serializable {
         public BattleFrame withBattleWideBonus(PMap<BattleSide, Ability.GrantsBattleWideBonus> battleWideBonus) {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
-                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp);
+                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw);
         }
 
         /**
@@ -424,7 +451,17 @@ public sealed interface Frame extends Serializable {
         public BattleFrame withMustPlayCardsFirstFaceUp(Optional<BattleSide> mustPlayCardsFirstFaceUp) {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
-                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp);
+                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw);
+        }
+
+        /**
+         * {@code this} with {@code pendingAdaptiveDraw} replaced — every other field carried over
+         * verbatim (M11.2, Adaptive Strategy).
+         */
+        public BattleFrame withPendingAdaptiveDraw(Optional<AdaptiveStrategyDraw> pendingAdaptiveDraw) {
+            return new BattleFrame(
+                    step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
+                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw);
         }
 
         /**
@@ -450,7 +487,7 @@ public sealed interface Frame extends Serializable {
             return new SerialProxy(
                     step, awaiting.orElse(null), order, planet, areaIndex, attacker, defender, skirmishes,
                     pending.orElse(null), battleWideDetector, triggeredSplash, battleWideBonus,
-                    mustPlayCardsFirstFaceUp.orElse(null));
+                    mustPlayCardsFirstFaceUp.orElse(null), pendingAdaptiveDraw.orElse(null));
         }
 
         private record SerialProxy(
@@ -459,12 +496,13 @@ public sealed interface Frame extends Serializable {
                 PendingBattleDecision pending,
                 PSet<BattleSide> battleWideDetector, PVector<TriggeredSplash> triggeredSplash,
                 PMap<BattleSide, Ability.GrantsBattleWideBonus> battleWideBonus,
-                BattleSide mustPlayCardsFirstFaceUp) implements Serializable {
+                BattleSide mustPlayCardsFirstFaceUp, AdaptiveStrategyDraw pendingAdaptiveDraw) implements Serializable {
             private Object readResolve() {
                 return new BattleFrame(
                         step, Optional.ofNullable(awaiting), order, planet, areaIndex, attacker, defender,
                         skirmishes, Optional.ofNullable(pending), battleWideDetector, triggeredSplash,
-                        battleWideBonus, Optional.ofNullable(mustPlayCardsFirstFaceUp));
+                        battleWideBonus, Optional.ofNullable(mustPlayCardsFirstFaceUp),
+                        Optional.ofNullable(pendingAdaptiveDraw));
             }
         }
     }

@@ -126,10 +126,10 @@ class RegroupingDeciderStepEightTest {
         EventCardId raynorExtra = new EventCardId(113);
         EventCardId tassadarCard = new EventCardId(114);
         Catalog catalog = catalogWithEventCards(Map.of(
-                kerriganNormalKept, new EventCardDef("Normal Event", EventCardKind.NORMAL, Stage.I, true, "", TreePVector.empty()),
-                raynorMandatory, new EventCardDef("The End Draws Near", EventCardKind.END_DRAWS_NEAR, Stage.III, false, "", TreePVector.empty()),
-                raynorExtra, new EventCardDef("Normal Event", EventCardKind.NORMAL, Stage.I, false, "", TreePVector.empty()),
-                tassadarCard, new EventCardDef("Normal Event", EventCardKind.NORMAL, Stage.I, false, "", TreePVector.empty())));
+                kerriganNormalKept, new EventCardDef("Normal Event", EventCardKind.NORMAL, Stage.I, true, "", TreePVector.empty(), false, TreePVector.empty()),
+                raynorMandatory, new EventCardDef("The End Draws Near", EventCardKind.END_DRAWS_NEAR, Stage.III, false, "", TreePVector.empty(), false, TreePVector.empty()),
+                raynorExtra, new EventCardDef("Normal Event", EventCardKind.NORMAL, Stage.I, false, "", TreePVector.empty(), false, TreePVector.empty()),
+                tassadarCard, new EventCardDef("Normal Event", EventCardKind.NORMAL, Stage.I, false, "", TreePVector.empty(), false, TreePVector.empty())));
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN)
                 .turnOrder(KERRIGAN, RAYNOR, TASSADAR)
@@ -188,8 +188,8 @@ class RegroupingDeciderStepEightTest {
         EventCardId kerriganCard = new EventCardId(121);
         EventCardId raynorCard = new EventCardId(122);
         Catalog catalog = catalogWithEventCards(Map.of(
-                kerriganCard, new EventCardDef("The End Draws Near", EventCardKind.END_DRAWS_NEAR, Stage.III, false, "", TreePVector.empty()),
-                raynorCard, new EventCardDef("The End Draws Near", EventCardKind.END_DRAWS_NEAR, Stage.III, false, "", TreePVector.empty())));
+                kerriganCard, new EventCardDef("The End Draws Near", EventCardKind.END_DRAWS_NEAR, Stage.III, false, "", TreePVector.empty(), false, TreePVector.empty()),
+                raynorCard, new EventCardDef("The End Draws Near", EventCardKind.END_DRAWS_NEAR, Stage.III, false, "", TreePVector.empty(), false, TreePVector.empty())));
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN)
                 .turnOrder(KERRIGAN, RAYNOR)
@@ -225,8 +225,8 @@ class RegroupingDeciderStepEightTest {
         EventCardId kerriganCard = new EventCardId(123);
         EventCardId raynorCard = new EventCardId(124);
         Catalog catalog = catalogWithEventCards(Map.of(
-                kerriganCard, new EventCardDef("The End Draws Near", EventCardKind.END_DRAWS_NEAR, Stage.III, false, "", TreePVector.empty()),
-                raynorCard, new EventCardDef("The End Draws Near", EventCardKind.END_DRAWS_NEAR, Stage.III, false, "", TreePVector.empty())));
+                kerriganCard, new EventCardDef("The End Draws Near", EventCardKind.END_DRAWS_NEAR, Stage.III, false, "", TreePVector.empty(), false, TreePVector.empty()),
+                raynorCard, new EventCardDef("The End Draws Near", EventCardKind.END_DRAWS_NEAR, Stage.III, false, "", TreePVector.empty(), false, TreePVector.empty())));
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN)
                 .turnOrder(KERRIGAN, RAYNOR, ALDARIS)
@@ -318,7 +318,7 @@ class RegroupingDeciderStepEightTest {
     void declineIsRefusedWhilePlayerHoldsAnEndDrawsNearCard() {
         EventCardId mandatory = new EventCardId(131);
         Catalog catalog = catalogWithEventCards(
-                Map.of(mandatory, new EventCardDef("The End Draws Near", EventCardKind.END_DRAWS_NEAR, Stage.III, false, "", TreePVector.empty())));
+                Map.of(mandatory, new EventCardDef("The End Draws Near", EventCardKind.END_DRAWS_NEAR, Stage.III, false, "", TreePVector.empty(), false, TreePVector.empty())));
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
                 .player(player(KERRIGAN)).player(player(RAYNOR))
@@ -343,8 +343,8 @@ class RegroupingDeciderStepEightTest {
         EventCardId mandatory = new EventCardId(132);
         EventCardId normal = new EventCardId(133);
         Catalog catalog = catalogWithEventCards(Map.of(
-                mandatory, new EventCardDef("The End Draws Near", EventCardKind.END_DRAWS_NEAR, Stage.III, false, "", TreePVector.empty()),
-                normal, new EventCardDef("Normal Event", EventCardKind.NORMAL, Stage.I, false, "", TreePVector.empty())));
+                mandatory, new EventCardDef("The End Draws Near", EventCardKind.END_DRAWS_NEAR, Stage.III, false, "", TreePVector.empty(), false, TreePVector.empty()),
+                normal, new EventCardDef("Normal Event", EventCardKind.NORMAL, Stage.I, false, "", TreePVector.empty(), false, TreePVector.empty())));
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
                 .player(player(KERRIGAN)).player(player(RAYNOR))

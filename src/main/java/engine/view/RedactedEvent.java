@@ -210,8 +210,12 @@ public sealed interface RedactedEvent {
     record TransportDestroyed(PlayerId player, TransportId transport) implements RedactedEvent {
     }
 
-    /** {@code RND-BG-020}: the Execution Phase ending and the Regrouping Phase beginning is always public. */
-    record RegroupingPhaseBegan() implements RedactedEvent {
+    /**
+     * {@code RND-BG-020}: the Execution Phase ending and the Regrouping Phase beginning is always
+     * public. {@code pendingStrategyChoices} (M11.2) is likewise public — which players own a
+     * start-of-Regrouping-Phase Strategy choice is as open as a card sitting in a play area.
+     */
+    record RegroupingPhaseBegan(PVector<PlayerId> pendingStrategyChoices) implements RedactedEvent {
     }
 
     /** {@code REGR-BG-010}: the Regrouping Phase's step cursor advancing is always public. */
@@ -248,6 +252,24 @@ public sealed interface RedactedEvent {
     /** {@code REGR-BG-140}/{@code 150}/{@code 160}/{@code 170}: executing an Event card is fully public. */
     record EventCardExecuted(PlayerId player, EventCardId card, EventCardLocation resultLocation)
             implements RedactedEvent {
+    }
+
+    /** {@code REGR-BG-145} (M11.2): a superseded Strategy card discarding is fully public. */
+    record StrategyCardSuperseded(PlayerId player, EventCardId superseded) implements RedactedEvent {
+    }
+
+    /** (M11.2, Industrial Strategy) A resource payment for a conquest point is fully public. */
+    record IndustrialStrategyUsed(PlayerId player, EventCardId card, Map<ResourceCardId, CardPayment> payment)
+            implements RedactedEvent {
+    }
+
+    /** (M11.2, Specialized Strategy) Which Combat cards moved to hand is fully public — a discard/draw pile move. */
+    record CombatCardsRecoveredByStrategy(PlayerId player, EventCardId card, PSet<CardId> cards)
+            implements RedactedEvent {
+    }
+
+    /** (M11.2) A player's start-of-Regrouping-Phase Strategy choice resolving is fully public. */
+    record StrategyChoiceResolved(PlayerId player) implements RedactedEvent {
     }
 
     /** {@code REGR-BG-140}: a player's leftover, unexecuted Event cards are revealed to everyone when discarded. */
@@ -566,6 +588,29 @@ public sealed interface RedactedEvent {
     record CombatCardPlacedFromDeck(
             PlayerId player, BattleSide side, int skirmishIndex, Optional<CardId> standardCard,
             int combatCardDrawPileSize, PSet<CardId> discardPile)
+            implements RedactedEvent {
+    }
+
+    /**
+     * (M11.2, Adaptive Strategy) Both candidates get {@link CombatCardPlacedFromDeck}'s own hidden
+     * treatment (private to {@code player} until {@code BTL-BG-150}'s reveal); {@code
+     * combatCardDrawPileSize}/{@code discardPile} get the same public treatment as {@link
+     * CombatCardPlacedFromDeck}'s own fields.
+     */
+    record AdaptiveStrategyCardsDrawn(
+            PlayerId player, BattleSide side, int skirmishIndex, EventCardId card,
+            Optional<CardId> candidateA, Optional<CardId> candidateB, int combatCardDrawPileSize, PSet<CardId> discardPile)
+            implements RedactedEvent {
+    }
+
+    /**
+     * (M11.2, Adaptive Strategy) {@code chosen} gets {@link CombatCardPlacedFromDeck}'s own hidden
+     * treatment; {@code discarded} is always public — a discarded Combat card is face-up on the
+     * table ({@code BTL-BG-230}), the same treatment {@link CombatCardPlacedFromDeck}'s own {@code
+     * discardPile} already gets.
+     */
+    record AdaptiveStrategyCardChosen(
+            PlayerId player, BattleSide side, int skirmishIndex, Optional<CardId> chosen, Optional<CardId> discarded)
             implements RedactedEvent {
     }
 

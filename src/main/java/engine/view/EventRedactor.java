@@ -173,7 +173,8 @@ public final class EventRedactor {
                     destroyed.player(), destroyed.base());
             case Event.TransportDestroyed destroyed -> new RedactedEvent.TransportDestroyed(
                     destroyed.player(), destroyed.transport());
-            case Event.RegroupingPhaseBegan ignored -> new RedactedEvent.RegroupingPhaseBegan();
+            case Event.RegroupingPhaseBegan began -> new RedactedEvent.RegroupingPhaseBegan(
+                    began.pendingStrategyChoices());
             case Event.RegroupingStepAdvanced advanced -> new RedactedEvent.RegroupingStepAdvanced(
                     advanced.step());
             case Event.ResourceCardLost lost -> new RedactedEvent.ResourceCardLost(lost.player(), lost.card());
@@ -186,6 +187,13 @@ public final class EventRedactor {
                     revealed.player(), revealed.player().equals(viewer) ? revealed.cards() : HashTreePSet.empty());
             case Event.EventCardExecuted executed -> new RedactedEvent.EventCardExecuted(
                     executed.player(), executed.card(), executed.resultLocation());
+            case Event.StrategyCardSuperseded superseded -> new RedactedEvent.StrategyCardSuperseded(
+                    superseded.player(), superseded.superseded());
+            case Event.IndustrialStrategyUsed used -> new RedactedEvent.IndustrialStrategyUsed(
+                    used.player(), used.card(), used.payment());
+            case Event.CombatCardsRecoveredByStrategy recovered -> new RedactedEvent.CombatCardsRecoveredByStrategy(
+                    recovered.player(), recovered.card(), recovered.cards());
+            case Event.StrategyChoiceResolved resolved -> new RedactedEvent.StrategyChoiceResolved(resolved.player());
             case Event.EventCardsDiscardedUnexecuted discarded -> new RedactedEvent.EventCardsDiscardedUnexecuted(
                     discarded.player(), discarded.cards());
             case Event.HandLimitExceeded exceeded -> new RedactedEvent.HandLimitExceeded(exceeded.player());
@@ -278,6 +286,15 @@ public final class EventRedactor {
                     placed.player(), placed.side(), placed.skirmishIndex(),
                     placed.player().equals(viewer) || placed.faceUp() ? Optional.of(placed.standardCard()) : Optional.empty(),
                     placed.combatCardDrawPile().size(), placed.discardPile());
+            case Event.AdaptiveStrategyCardsDrawn drawn -> new RedactedEvent.AdaptiveStrategyCardsDrawn(
+                    drawn.player(), drawn.side(), drawn.skirmishIndex(), drawn.card(),
+                    drawn.player().equals(viewer) ? Optional.of(drawn.candidateA()) : Optional.empty(),
+                    drawn.player().equals(viewer) ? Optional.of(drawn.candidateB()) : Optional.empty(),
+                    drawn.combatCardDrawPile().size(), drawn.discardPile());
+            case Event.AdaptiveStrategyCardChosen chosen -> new RedactedEvent.AdaptiveStrategyCardChosen(
+                    chosen.player(), chosen.side(), chosen.skirmishIndex(),
+                    chosen.player().equals(viewer) || chosen.faceUp() ? Optional.of(chosen.chosen()) : Optional.empty(),
+                    Optional.of(chosen.discarded()));
             case Event.SkirmishCardsRevealed revealed -> new RedactedEvent.SkirmishCardsRevealed(
                     revealed.skirmishIndex(), toRedactedSideResult(revealed.attacker()),
                     toRedactedSideResult(revealed.defender()));

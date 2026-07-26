@@ -1,6 +1,7 @@
 package engine.reduce.applier;
 
 import engine.event.Event;
+import engine.state.AdaptiveStrategyDraw;
 import engine.state.BattleSide;
 import engine.state.BattleStep;
 import engine.state.CardId;
@@ -611,6 +612,38 @@ final class BattleApplier {
         Player player = state.players().get(owner);
         Player updated = Applier.withHand(player, player.hand().minus(card));
         return Applier.withPlayers(state, state.players().plus(owner, updated));
+    }
+
+    /**
+     * (M11.2, Adaptive Strategy) Installs {@code event}'s two candidates onto {@code
+     * Frame.BattleFrame.pendingAdaptiveDraw} and folds the post-draw pile state, the same shape
+     * {@link #applyCombatCardPlacedFromDeck} already uses — neither candidate is placed in any
+     * skirmish yet.
+     */
+    static GameState applyAdaptiveStrategyCardsDrawn(GameState state, Event.AdaptiveStrategyCardsDrawn event) {
+        Player player = state.players().get(event.player());
+        Player updated = Applier.withHandDiscardAndCombatCardDrawPile(
+                player, player.hand(), event.combatCardDrawPile(), event.discardPile());
+        GameState withPlayer = Applier.withPlayers(state, state.players().plus(event.player(), updated));
+        return replaceBattleFrame(withPlayer, frame -> frame.withPendingAdaptiveDraw(Optional.of(
+                new AdaptiveStrategyDraw(event.side(), event.skirmishIndex(), event.candidateA(), event.candidateB()))));
+    }
+
+    /**
+     * (M11.2, Adaptive Strategy) Installs {@code event.chosen()} as {@code event.side()}'s own
+     * standard card in the skirmish at {@code event.skirmishIndex()} (mirrors {@link
+     * #applyCombatCardPlacedFromDeck}'s own {@code Skirmish.CardPlacement} fold), moves {@code
+     * event.discarded()} to {@code event.player()}'s discard pile, and clears {@code
+     * Frame.BattleFrame.pendingAdaptiveDraw}.
+     */
+    static GameState applyAdaptiveStrategyCardChosen(GameState state, Event.AdaptiveStrategyCardChosen event) {
+        GameState withSkirmish = updateCardPlacement(
+                state, event.side(), event.skirmishIndex(),
+                placement -> new Skirmish.CardPlacement(Optional.of(event.chosen()), placement.reinforcement(), true));
+        Player player = withSkirmish.players().get(event.player());
+        Player updated = Applier.withHandAndDiscardPile(player, player.hand(), player.discardPile().plus(event.discarded()));
+        GameState withPlayer = Applier.withPlayers(withSkirmish, withSkirmish.players().plus(event.player(), updated));
+        return replaceBattleFrame(withPlayer, frame -> frame.withPendingAdaptiveDraw(Optional.empty()));
     }
 
     /**

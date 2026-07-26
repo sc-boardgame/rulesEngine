@@ -19,7 +19,13 @@ import org.pcollections.PVector;
  * the battle-modifier designs (Advanced Reconnaissance, Flawless Defense/Attack Plan, Retreat)
  * whose printed effect fits the existing {@link Ability}/hook system verbatim
  * (docs/plans/m11-event-card-effects-plan.md's Decision 1) — empty for every other design, whose
- * own effect is instead a one-shot command-shaped action (M11.2 onward).
+ * own effect is instead a one-shot command-shaped action (M11.2 onward). {@code strategy} (M11.2,
+ * Decision 6) mirrors {@code keepInPlayArea}'s own flat-boolean shape: {@code true} for exactly
+ * the eight Strategy designs, driving {@code RuleId.REGR_BG_145}'s mutual-exclusion discard
+ * independently of whichever specific modifier {@code effects} carries. {@code effects} (M11.2)
+ * mirrors {@link CardDef}'s own {@code abilities} field: hand-transcribed {@link EventCardEffect}
+ * data for every design whose printed effect is a one-shot command-shaped action rather than a
+ * battle modifier — empty for the four M11.1 designs, which carry {@code abilities} instead.
  */
 public record EventCardDef(
         String printedName,
@@ -27,6 +33,8 @@ public record EventCardDef(
         Stage stage,
         boolean keepInPlayArea,
         String cardText,
-        PVector<Ability> abilities
+        PVector<Ability> abilities,
+        boolean strategy,
+        PVector<EventCardEffect> effects
 ) implements Serializable {
 }

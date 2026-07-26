@@ -743,6 +743,83 @@ class ApplierTest {
         assertEquals(originalEventCards, state.eventCards());
     }
 
+    /** {@code RuleId.REGR_BG_145} (M11.2): moves {@code event.superseded()} to {@code Discarded}. */
+    @Test
+    void strategyCardSupersededMovesTheOlderCardToDiscarded() {
+        GameState state = GameStateFixtures.twoPlayerRegroupingPhase();
+        EventCardId superseded = new EventCardId(2);
+
+        GameState next = Applier.apply(state, new Event.StrategyCardSuperseded(GameStateFixtures.KERRIGAN, superseded));
+
+        assertEquals(new EventCardLocation.Discarded(), next.eventCards().get(superseded).location());
+    }
+
+    /**
+     * (M11.2, Industrial Strategy) Folds the payment through {@code ResourcePaymentApplier}
+     * verbatim: both permanent resources move from {@code available} into {@code working}.
+     */
+    @Test
+    void industrialStrategyUsedFoldsThePaymentThroughTheSharedResourcePaymentPrimitive() {
+        GameState state = GameStateFixtures.twoPlayerRegroupingPhase();
+        Map<ResourceCardId, CardPayment> payment = Map.of(
+                new ResourceCardId.PermanentResourceId(GameStateFixtures.KERRIGAN, 0),
+                new CardPayment(1, LegalPaymentOutcome.NORMAL),
+                new ResourceCardId.PermanentResourceId(GameStateFixtures.KERRIGAN, 1),
+                new CardPayment(1, LegalPaymentOutcome.NORMAL));
+        WorkerPool before = state.players().get(GameStateFixtures.KERRIGAN).workerPool();
+
+        GameState next = Applier.apply(
+                state, new Event.IndustrialStrategyUsed(GameStateFixtures.KERRIGAN, new EventCardId(2), payment));
+
+        WorkerPool after = next.players().get(GameStateFixtures.KERRIGAN).workerPool();
+        assertEquals(before.available() - 2, after.available());
+        assertEquals(1, (int) after.working().get(new ResourceCardId.PermanentResourceId(GameStateFixtures.KERRIGAN, 0)));
+        assertEquals(1, (int) after.working().get(new ResourceCardId.PermanentResourceId(GameStateFixtures.KERRIGAN, 1)));
+    }
+
+    /** (M11.2, Specialized Strategy) Moves each named card from wherever it sits (discard or draw pile) into hand. */
+    @Test
+    void combatCardsRecoveredByStrategyMovesCardsFromDiscardAndDeckIntoHand() {
+        CardId fromDiscard = new CardId(501);
+        CardId fromDeck = new CardId(502);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .player(new Player(
+                        GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
+                        new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                        TreePVector.singleton(fromDeck), HashTreePSet.empty(), HashTreePSet.singleton(fromDiscard),
+                        HashTreePSet.empty(), HashTreePSet.empty(), false))
+                .stack(new Frame.RegroupingFrame(RegroupingStep.DESTROY_BASES_AND_TRANSPORTS))
+                .build();
+
+        GameState next = Applier.apply(state, new Event.CombatCardsRecoveredByStrategy(
+                GameStateFixtures.KERRIGAN, new EventCardId(2), HashTreePSet.from(List.of(fromDiscard, fromDeck))));
+
+        Player updated = next.players().get(GameStateFixtures.KERRIGAN);
+        assertTrue(updated.hand().contains(fromDiscard));
+        assertTrue(updated.hand().contains(fromDeck));
+        assertTrue(updated.discardPile().isEmpty());
+        assertTrue(updated.combatCardDrawPile().isEmpty());
+    }
+
+    /** (M11.2) Removes the named player from the open {@code pendingStrategyChoices} roster only. */
+    @Test
+    void strategyChoiceResolvedRemovesThePlayerFromThePendingRoster() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .stack(new Frame.RegroupingFrame(
+                        RegroupingStep.DESTROY_BASES_AND_TRANSPORTS, HashTreePSet.empty(),
+                        HashTreePSet.from(List.of(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR))))
+                .build();
+
+        GameState next = Applier.apply(state, new Event.StrategyChoiceResolved(GameStateFixtures.KERRIGAN));
+
+        Frame.RegroupingFrame frame = (Frame.RegroupingFrame) next.flow().stack().get(0);
+        assertEquals(HashTreePSet.singleton(GameStateFixtures.RAYNOR), frame.pendingStrategyChoices());
+    }
+
     /** {@code RuleId.REGR_BG_140}'s second half: moves every named card to {@code Discarded}. */
     @Test
     void eventCardsDiscardedUnexecutedMovesEveryNamedCardToDiscarded() {

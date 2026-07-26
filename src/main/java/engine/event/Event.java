@@ -419,8 +419,21 @@ public sealed interface Event {
      * infer from the absence of a following {@link ExecutionTurnAdvanced}. {@code Applier} replaces
      * the top of the flow stack with a fresh {@code Frame.RegroupingFrame} at its first step
      * ({@code RuleId.REGR_BG_010}). Fully visible to every viewer — a phase change is always public.
+     *
+     * <p>{@code pendingStrategyChoices} (M11.2): {@code decide} computes, in the same instant, the
+     * seating-order roster of players holding an Industrial/Progressive/Specialized Strategy card
+     * (Finding 3's new Regrouping-phase-open cascade step) — installed onto the fresh {@code
+     * Frame.RegroupingFrame} directly, so {@code Decider}'s own cascade can tell "nobody to ask"
+     * (steps 1–7 run immediately, the pre-M11.2 shape) apart from "still awaiting a response"
+     * without a second event. Empty for every game with no such card in play, the overwhelmingly
+     * common case.
      */
-    record RegroupingPhaseBegan() implements Event {
+    record RegroupingPhaseBegan(PVector<PlayerId> pendingStrategyChoices) implements Event {
+
+        /** {@code pendingStrategyChoices} empty — the shape every pre-M11.2 call site used. */
+        public RegroupingPhaseBegan() {
+            this(TreePVector.empty());
+        }
     }
 
     /**
@@ -545,6 +558,17 @@ public sealed interface Event {
     }
 
     /**
+     * {@code RuleId.REGR_BG_145} (M11.2): {@code superseded} — a Strategy card already sitting in
+     * {@code player}'s play area — is discarded the instant {@link EventCardExecuted} (in the same
+     * command) places a <em>different</em> Strategy card there. Always immediately follows the
+     * {@link EventCardExecuted} that triggered it. Fully public — a play-area card's own contents
+     * and a discard are both open, physical facts, same treatment {@link EventCardsDiscardedUnexecuted}
+     * already gets.
+     */
+    record StrategyCardSuperseded(PlayerId player, EventCardId superseded) implements Event {
+    }
+
+    /**
      * Regrouping Step 8 ({@code RuleId.REGR_BG_140}'s second half): {@code player}'s Step 8 turn
      * concludes with {@code cards} — every {@code EventCardLocation.Revealed} card he still held
      * beyond whichever one(s) {@link EventCardExecuted} just resolved — revealed to everyone and
@@ -593,6 +617,43 @@ public sealed interface Event {
      * owing a further {@code Command.DiscardCombatCards}).
      */
     record HandLimitSatisfied(PlayerId player) implements Event {
+    }
+
+    /**
+     * (M11.2, Industrial Strategy) {@code player} — still on the open {@code
+     * Frame.RegroupingFrame.pendingStrategyChoices} roster — pays {@code payment} via {@code
+     * Command.UseIndustrialStrategy}, folded through {@code
+     * engine.reduce.applier.ResourcePaymentApplier#applyResourcePayment} verbatim, the same shared
+     * primitive every other worker-to-Resource-card payment already uses. Always immediately
+     * followed by {@link ConquestPointsGained} for the printed conquest point. Fully public — a
+     * resource payment is an open, physical act at the table.
+     */
+    record IndustrialStrategyUsed(PlayerId player, EventCardId card, Map<ResourceCardId, CardPayment> payment)
+            implements Event {
+    }
+
+    /**
+     * (M11.2, Specialized Strategy) {@code player} — still on the open {@code
+     * Frame.RegroupingFrame.pendingStrategyChoices} roster — recovers {@code cards} from his
+     * discard pile and/or draw pile into his hand via {@code Command.UseSpecializedStrategy}. Fully
+     * public which cards moved (a discard pile is face-up, {@code BTL-BG-230}), even though the
+     * resulting hand membership itself stays private the same way any other hand-gaining event
+     * does — mirrors {@code CombatCardsDiscarded}'s own "moving a known card" treatment, just in
+     * the opposite direction.
+     */
+    record CombatCardsRecoveredByStrategy(PlayerId player, EventCardId card, PSet<CardId> cards) implements Event {
+    }
+
+    /**
+     * (M11.2) {@code player} is removed from the open {@code
+     * Frame.RegroupingFrame.pendingStrategyChoices} roster — his own start-of-Regrouping-Phase
+     * Strategy choice is resolved for this Regrouping Phase. Emitted alone by {@code
+     * Command.DeclineStrategyChoice} (nothing else changes), or trailing whichever specific event
+     * {@code Command.UseIndustrialStrategy}/{@code UseProgressiveStrategy}/{@code
+     * UseSpecializedStrategy} already emitted — the same "one generic roster-closing fact, several
+     * specific producers" shape {@link HandLimitSatisfied} gives Step 9's own roster.
+     */
+    record StrategyChoiceResolved(PlayerId player) implements Event {
     }
 
     /**
@@ -1299,6 +1360,42 @@ public sealed interface Event {
         public Optional<Rng> rngAfter() {
             return Optional.of(rng);
         }
+    }
+
+    /**
+     * (M11.2, Adaptive Strategy) {@code Command.UseAdaptiveStrategy}'s own "draw 2, look at them"
+     * half: {@code player}, holding {@code card} as his active Adaptive Strategy card, draws
+     * {@code candidateA}/{@code candidateB} — two standard Combat cards, each surfaced via the same
+     * singleton reinforcement-skip cascade {@link CombatCardPlacedFromDeck} already uses, run twice
+     * in a row — into {@code Frame.BattleFrame.pendingAdaptiveDraw}, awaiting {@link
+     * AdaptiveStrategyCardChosen}. Neither candidate is placed in the skirmish yet. Same hidden
+     * treatment as {@link CombatCardPlacedFromDeck}'s own {@code standardCard}: both candidates
+     * survive redaction only for {@code player}; {@code discardPile} (every reinforcement skipped
+     * along the way) stays verbatim for every viewer, being face-up and physically public.
+     */
+    record AdaptiveStrategyCardsDrawn(
+            OrderId order, PlayerId player, BattleSide side, int skirmishIndex, EventCardId card,
+            CardId candidateA, CardId candidateB, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, Rng rng)
+            implements Event {
+        @Override
+        public Optional<Rng> rngAfter() {
+            return Optional.of(rng);
+        }
+    }
+
+    /**
+     * (M11.2, Adaptive Strategy) {@code Command.ChooseAdaptiveStrategyCard}'s own "choose 1 to play
+     * and 1 to discard" half: {@code player} places {@code chosen} — one of {@link
+     * AdaptiveStrategyCardsDrawn}'s own two candidates — into the skirmish at {@code
+     * skirmishIndex}, and the other candidate ({@code decide} computes which, so {@code Applier}
+     * needs no re-derivation) moves to his discard pile, clearing {@code
+     * Frame.BattleFrame.pendingAdaptiveDraw}. Same hidden/faceUp treatment as {@link
+     * CombatCardPlacedFromDeck}.
+     */
+    record AdaptiveStrategyCardChosen(
+            OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId chosen, CardId discarded,
+            boolean faceUp)
+            implements Event {
     }
 
     /**

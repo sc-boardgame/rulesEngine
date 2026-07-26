@@ -359,7 +359,7 @@ class RuleCoverageReportTest {
             "REGR-BG-020", "REGR-BG-030", "REGR-BG-040", "REGR-BG-050", "REGR-BG-060",
             "REGR-BG-070", "REGR-BG-080", "REGR-BG-090", "REGR-BG-100",
             "REGR-BG-110", "REGR-BG-120", "REGR-BG-130",
-            "REGR-BG-140", "REGR-BG-150", "REGR-BG-160", "REGR-BG-170",
+            "REGR-BG-140", "REGR-BG-145", "REGR-BG-150", "REGR-BG-160", "REGR-BG-170",
             "REGR-BG-180", "REGR-BG-190",
             "SET-BG-010", "SET-BG-020", "BLG-BG-010", "BLG-BG-020", "BLG-BG-030", "BLG-BG-040",
             "BLG-BG-060", "BLG-BG-070", "BLG-BG-080", "BLG-BG-090", "SET-BG-050", "SET-BG-060", "SET-BG-070",

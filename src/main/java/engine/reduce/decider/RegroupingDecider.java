@@ -2,8 +2,8 @@ package engine.reduce.decider;
 
 import engine.catalog.Catalog;
 import engine.catalog.EventCardDef;
+import engine.catalog.EventCardEffect;
 import engine.catalog.EventCardKind;
-import engine.catalog.Race;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
@@ -192,6 +192,176 @@ final class RegroupingDecider {
     }
 
     /**
+     * (M11.2, Finding 3) The seating-order roster of players holding an active Industrial/
+     * Progressive/Specialized Strategy card the instant the Regrouping Phase opens — {@code
+     * Event.RegroupingPhaseBegan.pendingStrategyChoices} installs this verbatim, ahead of Steps
+     * 1–7. An eliminated player ({@code RuleId.WIN_BG_100}) is skipped, the same treatment {@link
+     * #revealDrawnEventCardsToOwners} gives.
+     */
+    static List<PlayerId> strategyChoiceRoster(GameState state, Catalog catalog) {
+        List<PlayerId> roster = new ArrayList<>();
+        for (PlayerId playerId : RoundQuery.seatingOrder(state)) {
+            if (state.players().get(playerId).eliminated()) {
+                continue;
+            }
+            boolean eligible = EventCardTurnQuery.activeStrategyEffects(state, catalog, playerId).stream()
+                    .anyMatch(effect -> effect instanceof EventCardEffect.OffersConquestPointForResourceCostAtRegroupingOpen
+                            || effect instanceof EventCardEffect.OffersEventCardDrawAtRegroupingOpen
+                            || effect instanceof EventCardEffect.OffersCombatCardRecoveryAtRegroupingOpen);
+            if (eligible) {
+                roster.add(playerId);
+            }
+        }
+        return roster;
+    }
+
+    /**
+     * (M11.2, Industrial Strategy) {@code command.player()} — still on the open {@code
+     * Frame.RegroupingFrame.pendingStrategyChoices} roster, holding {@code command.card()} as his
+     * active Strategy card — pays {@code command.payment()} (classified via {@code
+     * BuildDecider.classifyPayment} verbatim, the same worker-to-Resource-card mechanism every
+     * other purchase uses) to gain {@code EventCardEffect.OffersConquestPointForResourceCostAtRegroupingOpen}'s
+     * own printed conquest point.
+     */
+    static Decider.DecideOutcome decideUseIndustrialStrategy(
+            GameState state, Catalog catalog, Command.UseIndustrialStrategy command) {
+        Optional<Rejection> precondition = strategyChoicePrecondition(state, command.player());
+        if (precondition.isPresent()) {
+            return new Decider.DecideOutcome.Refused(precondition.get());
+        }
+        Optional<EventCardEffect.OffersConquestPointForResourceCostAtRegroupingOpen> effect = activeEffectOfType(
+                state, catalog, command.player(), command.card(),
+                EventCardEffect.OffersConquestPointForResourceCostAtRegroupingOpen.class);
+        if (effect.isEmpty()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.WrongStrategyChoiceCommand(command.card(), RuleId.REGR_BG_010));
+        }
+        BuildDecider.PaymentResult paymentResult =
+                BuildDecider.classifyPayment(state, catalog, command.player(), command.payment(), effect.get().cost());
+        if (paymentResult instanceof BuildDecider.PaymentResult.Failed failed) {
+            return new Decider.DecideOutcome.Refused(failed.rejection());
+        }
+        var payments = ((BuildDecider.PaymentResult.Ok) paymentResult).payments();
+        return new Decider.DecideOutcome.Decided(List.of(
+                new Event.IndustrialStrategyUsed(command.player(), command.card(), payments),
+                new Event.ConquestPointsGained(command.player(), effect.get().conquestPoints()),
+                new Event.StrategyChoiceResolved(command.player())));
+    }
+
+    /**
+     * (M11.2, Progressive Strategy) {@code command.player()} — still on the open {@code
+     * Frame.RegroupingFrame.pendingStrategyChoices} roster, holding {@code command.card()} as his
+     * active Strategy card — draws the top card of the Event deck, reusing {@code
+     * Event.EventCardDrawn} verbatim (the same context-free shape every other Event-card draw
+     * already uses).
+     */
+    static Decider.DecideOutcome decideUseProgressiveStrategy(
+            GameState state, Catalog catalog, Command.UseProgressiveStrategy command) {
+        Optional<Rejection> precondition = strategyChoicePrecondition(state, command.player());
+        if (precondition.isPresent()) {
+            return new Decider.DecideOutcome.Refused(precondition.get());
+        }
+        if (activeEffectOfType(state, catalog, command.player(), command.card(),
+                EventCardEffect.OffersEventCardDrawAtRegroupingOpen.class).isEmpty()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.WrongStrategyChoiceCommand(command.card(), RuleId.REGR_BG_010));
+        }
+        EventCardId drawn = state.eventDeck().get(0);
+        return new Decider.DecideOutcome.Decided(List.of(
+                new Event.EventCardDrawn(command.player(), drawn),
+                new Event.StrategyChoiceResolved(command.player())));
+    }
+
+    /**
+     * (M11.2, Specialized Strategy) {@code command.player()} — still on the open {@code
+     * Frame.RegroupingFrame.pendingStrategyChoices} roster, holding {@code command.card()} as his
+     * active Strategy card — recovers up to {@code EventCardEffect
+     * .OffersCombatCardRecoveryAtRegroupingOpen}'s own printed maximum of {@code command.cards()}
+     * from his discard pile or draw pile into his hand.
+     */
+    static Decider.DecideOutcome decideUseSpecializedStrategy(
+            GameState state, Catalog catalog, Command.UseSpecializedStrategy command) {
+        Optional<Rejection> precondition = strategyChoicePrecondition(state, command.player());
+        if (precondition.isPresent()) {
+            return new Decider.DecideOutcome.Refused(precondition.get());
+        }
+        Optional<EventCardEffect.OffersCombatCardRecoveryAtRegroupingOpen> effect = activeEffectOfType(
+                state, catalog, command.player(), command.card(),
+                EventCardEffect.OffersCombatCardRecoveryAtRegroupingOpen.class);
+        if (effect.isEmpty()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.WrongStrategyChoiceCommand(command.card(), RuleId.REGR_BG_010));
+        }
+        if (command.cards().size() > effect.get().maxCards()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.IllegalCombatCardRecoverySelection(RuleId.REGR_BG_010));
+        }
+        Player player = state.players().get(command.player());
+        for (CardId card : command.cards()) {
+            if (!player.discardPile().contains(card) && !player.combatCardDrawPile().contains(card)) {
+                return new Decider.DecideOutcome.Refused(
+                        new Rejection.IllegalCombatCardRecoverySelection(RuleId.REGR_BG_010));
+            }
+        }
+        List<Event> events = new ArrayList<>();
+        if (!command.cards().isEmpty()) {
+            events.add(new Event.CombatCardsRecoveredByStrategy(command.player(), command.card(), command.cards()));
+        }
+        events.add(new Event.StrategyChoiceResolved(command.player()));
+        return new Decider.DecideOutcome.Decided(events);
+    }
+
+    /**
+     * (M11.2) {@code command.player()} — still on the open {@code
+     * Frame.RegroupingFrame.pendingStrategyChoices} roster — declines his own active Strategy
+     * card's start-of-Regrouping-Phase choice; state is otherwise unchanged beyond removing him
+     * from the roster.
+     */
+    static Decider.DecideOutcome decideDeclineStrategyChoice(
+            GameState state, Catalog catalog, Command.DeclineStrategyChoice command) {
+        Optional<Rejection> precondition = strategyChoicePrecondition(state, command.player());
+        if (precondition.isPresent()) {
+            return new Decider.DecideOutcome.Refused(precondition.get());
+        }
+        return new Decider.DecideOutcome.Decided(List.of(new Event.StrategyChoiceResolved(command.player())));
+    }
+
+    /**
+     * The shared precondition every {@code Command.UseIndustrialStrategy}/{@code
+     * UseProgressiveStrategy}/{@code UseSpecializedStrategy}/{@code DeclineStrategyChoice} needs: a
+     * {@code Frame.RegroupingFrame} at {@code RegroupingStep.DESTROY_BASES_AND_TRANSPORTS} (the
+     * only step this roster is ever open at) must be open, and {@code player} must still be on its
+     * {@code pendingStrategyChoices} roster.
+     */
+    private static Optional<Rejection> strategyChoicePrecondition(GameState state, PlayerId player) {
+        var stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.RegroupingFrame regroupingFrame)
+                || regroupingFrame.step() != RegroupingStep.DESTROY_BASES_AND_TRANSPORTS) {
+            return Optional.of(new Rejection.WrongPhase(RuleId.RND_BG_050));
+        }
+        if (!regroupingFrame.pendingStrategyChoices().contains(player)) {
+            return Optional.of(new Rejection.NoStrategyChoiceOwed(RuleId.REGR_BG_010));
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * {@code card} is {@code player}'s currently active Strategy card and carries an {@code
+     * EventCardEffect} of exactly {@code effectType} — the shared "does this command's own card
+     * argument actually grant this specific choice" check every {@code UseXStrategy} decider needs.
+     */
+    private static <T extends EventCardEffect> Optional<T> activeEffectOfType(
+            GameState state, Catalog catalog, PlayerId player, EventCardId card, Class<T> effectType) {
+        Optional<EventCardId> active = EventCardTurnQuery.activeStrategyCard(state, catalog, player);
+        if (active.isEmpty() || !active.get().equals(card)) {
+            return Optional.empty();
+        }
+        return catalog.eventCards().get(card).effects().stream()
+                .filter(effectType::isInstance)
+                .map(effectType::cast)
+                .findFirst();
+    }
+
+    /**
      * {@code Decider}'s cascade seam calls this after every command, once its own events (and any
      * {@code resolveObstruction}/Steps-1-through-7 cascade) have already folded — a cheap no-op
      * unless the resulting state is genuinely at rest at exactly one of two junctures. First: Step
@@ -255,8 +425,7 @@ final class RegroupingDecider {
             if (player.hand().isEmpty() || player.eliminated()) {
                 continue;
             }
-            Race race = player.faction().race();
-            int limit = catalog.combatCardHandLimit().get(race);
+            int limit = EventCardTurnQuery.combatCardHandLimit(state, catalog, playerId);
             if (player.hand().size() > limit) {
                 events.add(new Event.HandLimitExceeded(playerId));
             }
@@ -321,8 +490,7 @@ final class RegroupingDecider {
         }
 
         int newHandSize = player.hand().size() - command.cards().size();
-        Race race = player.faction().race();
-        int limit = catalog.combatCardHandLimit().get(race);
+        int limit = EventCardTurnQuery.combatCardHandLimit(state, catalog, command.player());
         if (newHandSize <= limit) {
             events.add(new Event.HandLimitSatisfied(command.player()));
         }
@@ -352,16 +520,21 @@ final class RegroupingDecider {
     /**
      * {@code Command.PlayEventCard} ({@code RuleId.REGR_BG_140}…{@code RuleId.REGR_BG_170}):
      * {@code player} (whoever {@code EventCardTurnQuery.currentPlayer} says currently owes a Step 8
-     * turn) executes {@code command.card()} — one of his own currently-{@code Revealed} cards. If
-     * he holds any "The End Draws Near" cards ({@code RuleId.REGR_BG_160}), {@code command.card()}
-     * must name one of those, and resolving it resolves every one of them in this same command
-     * (deterministic id order, since he has no real choice about any of them and their effects are
-     * content-free no-ops until the hook system, M8+ — the order they resolve in cannot affect the
-     * outcome). Otherwise this is {@code REGR-BG-140}'s ordinary "may execute one" case. Whichever
-     * of his held cards aren't executed here are force-discarded unexecuted, closing out his turn.
-     * Every resolved "The End Draws Near" card ({@code RuleId.REGR_BG_170}) — mandatory or the
-     * single ordinary-case card — moves to the common play area, so {@code RuleId.WIN_BG_070} is
-     * checked whenever one was executed either way.
+     * turn) executes {@code command.cards()} — one or more of his own currently-{@code Revealed}
+     * cards, resolved in the order listed. If he holds any "The End Draws Near" cards ({@code
+     * RuleId.REGR_BG_160}), {@code command.cards()} must name exactly that mandatory set (he has no
+     * real choice about any of them, so there is nothing to gain by spreading their resolution
+     * across several commands). Otherwise this is {@code REGR-BG-140}'s ordinary "may execute" case
+     * — {@code command.cards()} must be non-empty and no larger than {@code
+     * EventCardTurnQuery.eventCardExecutionLimit} (M11.2, Versatile Strategy: 2 instead of 1).
+     * Whichever of his held cards aren't executed here are force-discarded unexecuted, closing out
+     * his turn. Every resolved "The End Draws Near" card ({@code RuleId.REGR_BG_170}) — mandatory
+     * or an ordinary-case card — moves to the common play area, so {@code RuleId.WIN_BG_070} is
+     * checked whenever one was executed either way. Executing a Strategy card ({@code
+     * RuleId.REGR_BG_145}, M11.2) while a <em>different</em> Strategy card already sits in {@code
+     * player}'s play area discards the older one in the same instant — checked and folded card by
+     * card, in {@code toExecute} order, so two Strategy cards named in the very same {@code
+     * command.cards()} still supersede each other correctly.
      */
     static Decider.DecideOutcome decidePlayEventCard(GameState state, Catalog catalog, Command.PlayEventCard command) {
         Optional<Rejection> precondition = step8Precondition(state, command.player());
@@ -370,27 +543,46 @@ final class RegroupingDecider {
         }
         PlayerId player = command.player();
         List<EventCardId> held = EventCardTurnQuery.heldRevealedCards(state, player);
-        if (!held.contains(command.card())) {
-            return new Decider.DecideOutcome.Refused(
-                    new Rejection.EventCardNotHeld(command.card(), RuleId.REGR_BG_140));
+        for (EventCardId card : command.cards()) {
+            if (!held.contains(card)) {
+                return new Decider.DecideOutcome.Refused(new Rejection.EventCardNotHeld(card, RuleId.REGR_BG_140));
+            }
         }
         List<EventCardId> mandatory = EventCardTurnQuery.mandatoryCards(state, catalog, player);
-        List<EventCardId> toExecute;
+        List<EventCardId> toExecute = List.copyOf(command.cards());
         if (!mandatory.isEmpty()) {
-            if (!mandatory.contains(command.card())) {
+            if (!HashTreePSet.from(toExecute).equals(HashTreePSet.from(mandatory))) {
                 return new Decider.DecideOutcome.Refused(
                         new Rejection.EndDrawsNearCardMustBePlayedFirst(RuleId.REGR_BG_160));
             }
-            toExecute = mandatory;
         } else {
-            toExecute = List.of(command.card());
+            int limit = EventCardTurnQuery.eventCardExecutionLimit(state, catalog, player);
+            if (toExecute.isEmpty() || toExecute.size() > limit
+                    || HashTreePSet.from(toExecute).size() != toExecute.size()) {
+                return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardSelection(RuleId.REGR_BG_140));
+            }
         }
 
         List<Event> events = new ArrayList<>();
+        GameState current = state;
         for (EventCardId card : toExecute) {
             EventCardDef def = catalog.eventCards().get(card);
             EventCardLocation resultLocation = EventCardTurnQuery.resultLocationForExecution(def, player);
-            events.add(new Event.EventCardExecuted(player, card, resultLocation));
+            Event.EventCardExecuted executed = new Event.EventCardExecuted(player, card, resultLocation);
+            events.add(executed);
+            current = Applier.apply(current, executed);
+            if (def.strategy() && resultLocation instanceof EventCardLocation.InPlayArea) {
+                List<EventCardId> otherStrategyCards = EventCardTurnQuery.heldInPlayAreaCards(current, player)
+                        .stream()
+                        .filter(id -> !id.equals(card) && catalog.eventCards().get(id).strategy())
+                        .toList();
+                for (EventCardId supersededId : otherStrategyCards) {
+                    Event.StrategyCardSuperseded supersededEvent =
+                            new Event.StrategyCardSuperseded(player, supersededId);
+                    events.add(supersededEvent);
+                    current = Applier.apply(current, supersededEvent);
+                }
+            }
         }
 
         List<EventCardId> remaining = held.stream().filter(id -> !toExecute.contains(id)).toList();
@@ -398,8 +590,8 @@ final class RegroupingDecider {
             events.add(new Event.EventCardsDiscardedUnexecuted(player, HashTreePSet.from(remaining)));
         }
 
-        boolean anyEndDrawsNearExecuted = !mandatory.isEmpty()
-                || catalog.eventCards().get(command.card()).kind() == EventCardKind.END_DRAWS_NEAR;
+        boolean anyEndDrawsNearExecuted = toExecute.stream()
+                .anyMatch(card -> catalog.eventCards().get(card).kind() == EventCardKind.END_DRAWS_NEAR);
         if (anyEndDrawsNearExecuted) {
             GameState afterTurn = Applier.applyAll(state, events);
             if (EventCardTurnQuery.commonPlayAreaCount(afterTurn) >= 2) {

@@ -5,6 +5,7 @@ import engine.catalog.Catalog;
 import engine.catalog.CardDef;
 import engine.catalog.Cost;
 import engine.catalog.EventCardDef;
+import engine.catalog.EventCardEffect;
 import engine.catalog.PlanetDef;
 import engine.catalog.PlanetDefId;
 import engine.catalog.Race;
@@ -21,11 +22,13 @@ import engine.effect.ValuePipeline;
 import engine.event.Event;
 import engine.query.BattleQuery;
 import engine.query.ConstructionQuery;
+import engine.query.EventCardTurnQuery;
 import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.reduce.applier.Applier;
 import engine.rng.Prng;
 import engine.rules.CombatValueRules;
 import engine.rules.RuleId;
+import engine.state.AdaptiveStrategyDraw;
 import engine.state.BattleOutcome;
 import engine.state.BattleSide;
 import engine.state.BattleStep;
@@ -162,7 +165,7 @@ final class BattleDecider {
                     new Rejection.NotAStartOfBattleAbility(use.ability(), RuleId.BTL_BG_030));
         }
 
-        events.addAll(closeStartOfBattleTurn(state, state.rng(), frame, side));
+        events.addAll(closeStartOfBattleTurn(state, catalog, state.rng(), frame, side));
         return new Decider.DecideOutcome.Decided(events);
     }
 
@@ -227,7 +230,7 @@ final class BattleDecider {
         // folded locally first, the same cascade-and-recheck seam Decider.resolveObstruction/
         // RegroupingDecider's own Steps already use.
         GameState afterConsumeDraw = Applier.applyAll(state, events);
-        events.addAll(closeStartOfBattleTurn(afterConsumeDraw, draw.rng(), frame, side));
+        events.addAll(closeStartOfBattleTurn(afterConsumeDraw, catalog, draw.rng(), frame, side));
         return new Decider.DecideOutcome.Decided(events);
     }
 
@@ -237,7 +240,7 @@ final class BattleDecider {
      * battle. Mirrors {@code Command.UseStartOfBattleAbility}/{@code UseConsume}'s own tail.
      */
     static Decider.DecideOutcome decidePassStartOfBattleAbilities(
-            GameState state, Command.PassStartOfBattleAbilities pass) {
+            GameState state, Catalog catalog, Command.PassStartOfBattleAbilities pass) {
         AwaitedStepCheck check = currentAwaitedStep(
                 state, pass.order(), pass.player(), BattleStep.START_OF_BATTLE_ABILITIES, RuleId.BTL_BG_030);
         if (check instanceof AwaitedStepCheck.Refused refused) {
@@ -245,7 +248,7 @@ final class BattleDecider {
         }
         Frame.BattleFrame frame = ((AwaitedStepCheck.Ok) check).frame();
         BattleSide side = ((AwaitedStepCheck.Ok) check).side();
-        return new Decider.DecideOutcome.Decided(closeStartOfBattleTurn(state, state.rng(), frame, side));
+        return new Decider.DecideOutcome.Decided(closeStartOfBattleTurn(state, catalog, state.rng(), frame, side));
     }
 
     /**
@@ -288,7 +291,7 @@ final class BattleDecider {
             BattleSide constrained = side == BattleSide.ATTACKER ? BattleSide.DEFENDER : BattleSide.ATTACKER;
             events.add(new Event.CardPlayConstraintImposed(use.order(), constrained, use.card()));
         }
-        events.addAll(closeStartOfBattleTurn(state, state.rng(), frame, side));
+        events.addAll(closeStartOfBattleTurn(state, catalog, state.rng(), frame, side));
         return new Decider.DecideOutcome.Decided(events);
     }
 
@@ -394,7 +397,8 @@ final class BattleDecider {
      * state.rng()} otherwise — never re-read from {@code state} directly, so a Consume draw earlier
      * in the same call is never double-spent.
      */
-    private static List<Event> closeStartOfBattleTurn(GameState state, Rng rng, Frame.BattleFrame frame, BattleSide side) {
+    private static List<Event> closeStartOfBattleTurn(
+            GameState state, Catalog catalog, Rng rng, Frame.BattleFrame frame, BattleSide side) {
         if (side == BattleSide.ATTACKER) {
             List<Event> events = new ArrayList<>();
             events.add(new Event.BattleSideAwaited(frame.order(), BattleSide.DEFENDER));
@@ -402,7 +406,8 @@ final class BattleDecider {
         }
         List<Event> events = new ArrayList<>();
         events.add(new Event.BattleStepAdvanced(BattleStep.DRAW_COMBAT_CARDS));
-        events.addAll(drawCombatCardsForBattle(state, rng, frame.attacker(), frame.defender(), frame.order().special()));
+        events.addAll(drawCombatCardsForBattle(
+                state, catalog, rng, frame.attacker(), frame.defender(), frame.order().special()));
         return events;
     }
 
@@ -430,16 +435,20 @@ final class BattleDecider {
      * already carries the fact for as long as the battle stays open.
      */
     static List<Event> drawCombatCardsForBattle(
-            GameState state, Rng startingRng, PlayerId attacker, PlayerId defender, boolean attackerOrderSpecial) {
+            GameState state, Catalog catalog, Rng startingRng, PlayerId attacker, PlayerId defender,
+            boolean attackerOrderSpecial) {
         List<Event> events = new ArrayList<>();
         Player attackerPlayer = state.players().get(attacker);
-        DrawResult attackerDraw = drawCombatCards(startingRng, attackerPlayer, attackerOrderSpecial ? 5 : 3);
+        int attackerBonus = EventCardTurnQuery.bonusCombatCardDraw(state, catalog, attacker, true);
+        DrawResult attackerDraw =
+                drawCombatCards(startingRng, attackerPlayer, (attackerOrderSpecial ? 5 : 3) + attackerBonus);
         events.add(new Event.CombatCardsDrawn(
                 attacker, attackerDraw.hand(), attackerDraw.drawPile(), attackerDraw.discardPile(), attackerDraw.rng()));
 
         Player defenderPlayer = state.players().get(defender);
         int defenderDrawCount = defenderPlayer.faction().race() == Race.PROTOSS ? 3 : 1;
-        DrawResult defenderDraw = drawCombatCards(attackerDraw.rng(), defenderPlayer, defenderDrawCount);
+        int defenderBonus = EventCardTurnQuery.bonusCombatCardDraw(state, catalog, defender, false);
+        DrawResult defenderDraw = drawCombatCards(attackerDraw.rng(), defenderPlayer, defenderDrawCount + defenderBonus);
         events.add(new Event.CombatCardsDrawn(
                 defender, defenderDraw.hand(), defenderDraw.drawPile(), defenderDraw.discardPile(), defenderDraw.rng()));
 
@@ -938,6 +947,111 @@ final class BattleDecider {
         Skirmish effective = withStandardCard(frame.skirmishes().get(place.skirmishIndex()), side, standard, true);
         return new Decider.DecideOutcome.Decided(fulfillCancelReplacement(
                 state, catalog, frame, place.order(), place.skirmishIndex(), side, placed, effective));
+    }
+
+    /**
+     * (M11.2, Adaptive Strategy) {@code EventCardEffect.OffersDrawTwoChooseOneFromDeck}'s own
+     * "draw 2, look at them" half — legal only where an ordinary {@link
+     * #decidePlaceCombatCardFromDeck} would be (the Cancel-replacement path, {@code
+     * RuleId.KEY_BG_050}, is out of scope: Adaptive Strategy's own printed text is "when playing a
+     * Combat card directly from your deck," the ordinary Step 6 action, not a Hallucination
+     * replacement). Draws two standard cards via the same singleton reinforcement-skip cascade
+     * {@link #decidePlaceCombatCardFromDeck} uses, run twice in a row, into {@code
+     * Frame.BattleFrame.pendingAdaptiveDraw} — neither is placed yet.
+     */
+    static Decider.DecideOutcome decideUseAdaptiveStrategy(GameState state, Catalog catalog, Command.UseAdaptiveStrategy use) {
+        PlacementContext check = currentCardPlacementContext(
+                state, use.order(), use.player(), use.skirmishIndex(), RuleId.BTL_BG_080);
+        if (check instanceof PlacementContext.Refused refused) {
+            return new Decider.DecideOutcome.Refused(refused.rejection());
+        }
+        PlacementContext.Ok ok = (PlacementContext.Ok) check;
+        if (ok.replacement()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.EventCardNotHeld(use.card(), RuleId.BTL_BG_080));
+        }
+        Frame.BattleFrame frame = ok.frame();
+        BattleSide side = ok.side();
+
+        if (use.skirmishIndex() < 0 || use.skirmishIndex() >= frame.skirmishes().size()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.SkirmishIndexOutOfRange(use.skirmishIndex(), RuleId.BTL_BG_080));
+        }
+        if (BattleQuery.hasStandardCard(frame, side, use.skirmishIndex())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.SkirmishAlreadyHasStandardCard(use.skirmishIndex(), RuleId.BTL_BG_080));
+        }
+        if (frame.pendingAdaptiveDraw().isPresent()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.NoAdaptiveStrategyChoicePending(RuleId.BTL_BG_080));
+        }
+        Optional<EventCardId> active = EventCardTurnQuery.activeStrategyCard(state, catalog, use.player());
+        boolean grantsAdaptive = active.isPresent() && active.get().equals(use.card())
+                && catalog.eventCards().get(use.card()).effects().stream()
+                        .anyMatch(effect -> effect instanceof EventCardEffect.OffersDrawTwoChooseOneFromDeck);
+        if (!grantsAdaptive) {
+            return new Decider.DecideOutcome.Refused(new Rejection.EventCardNotHeld(use.card(), RuleId.BTL_BG_080));
+        }
+
+        Player player = state.players().get(use.player());
+        List<CardId> drawPile = new ArrayList<>(player.combatCardDrawPile());
+        List<CardId> discardPile = new ArrayList<>(player.discardPile());
+        Rng rng = state.rng();
+        CardId[] candidates = new CardId[2];
+        for (int i = 0; i < 2; i++) {
+            CardId standard = null;
+            while (standard == null) {
+                if (drawPile.isEmpty()) {
+                    Shuffled<CardId> reshuffled = shuffle(rng, discardPile);
+                    drawPile = new ArrayList<>(reshuffled.items());
+                    discardPile = new ArrayList<>();
+                    rng = reshuffled.next();
+                }
+                CardId drawnCard = drawPile.remove(0);
+                if (catalog.cards().get(drawnCard) instanceof CardDef.CombatCard.Standard) {
+                    standard = drawnCard;
+                } else {
+                    discardPile.add(drawnCard);
+                }
+            }
+            candidates[i] = standard;
+        }
+
+        Event.AdaptiveStrategyCardsDrawn drawn = new Event.AdaptiveStrategyCardsDrawn(
+                use.order(), use.player(), side, use.skirmishIndex(), use.card(), candidates[0], candidates[1],
+                TreePVector.from(drawPile), HashTreePSet.from(discardPile), rng);
+        return new Decider.DecideOutcome.Decided(List.of(drawn));
+    }
+
+    /**
+     * (M11.2, Adaptive Strategy) {@code EventCardEffect.OffersDrawTwoChooseOneFromDeck}'s own
+     * "choose 1 to play and 1 to discard" half: {@code choose.chosen()} must be one of {@code
+     * Frame.BattleFrame.pendingAdaptiveDraw}'s own two candidates, open for {@code choose.player()}
+     * 's own side at exactly {@code choose.skirmishIndex()}.
+     */
+    static Decider.DecideOutcome decideChooseAdaptiveStrategyCard(
+            GameState state, Catalog catalog, Command.ChooseAdaptiveStrategyCard choose) {
+        BattleFrameCheck battleCheck = currentBattleFrame(state, choose.order());
+        if (battleCheck instanceof BattleFrameCheck.Refused refused) {
+            return new Decider.DecideOutcome.Refused(refused.rejection());
+        }
+        Frame.BattleFrame frame = ((BattleFrameCheck.Ok) battleCheck).frame();
+        Optional<BattleSide> side = sideOf(frame, choose.player());
+        if (side.isEmpty()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NotABattleParticipant(choose.player(), RuleId.BTL_BG_080));
+        }
+        Optional<AdaptiveStrategyDraw> pending = frame.pendingAdaptiveDraw();
+        if (pending.isEmpty() || pending.get().side() != side.get()
+                || pending.get().skirmishIndex() != choose.skirmishIndex()
+                || !pending.get().isCandidate(choose.chosen())) {
+            return new Decider.DecideOutcome.Refused(new Rejection.NoAdaptiveStrategyChoicePending(RuleId.BTL_BG_080));
+        }
+
+        CardId discarded = pending.get().other(choose.chosen());
+        Event.AdaptiveStrategyCardChosen chosen = new Event.AdaptiveStrategyCardChosen(
+                choose.order(), choose.player(), side.get(), choose.skirmishIndex(), choose.chosen(), discarded,
+                mustPlayFaceUp(frame, side.get()));
+        return new Decider.DecideOutcome.Decided(List.of(chosen));
     }
 
     /**

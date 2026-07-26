@@ -14,12 +14,16 @@ import engine.state.RegroupingStep;
 import engine.state.ResourceCard;
 import engine.state.ResourceCardId;
 import engine.state.WorkerPool;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
 import org.pcollections.HashTreePMap;
+import org.pcollections.HashTreePSet;
 import org.pcollections.PMap;
 import org.pcollections.PSet;
 import org.pcollections.PVector;
+import org.pcollections.TreePVector;
 
 /**
  * The Regrouping Phase's own state transitions ({@code REGR-BG-*}): the phase-began/step-advance
@@ -45,7 +49,9 @@ final class RegroupingApplier {
     static GameState applyRegroupingPhaseBegan(GameState state, Event.RegroupingPhaseBegan event) {
         Flow flow = state.flow();
         PVector<Frame> stack = flow.stack();
-        Frame regroupingFrame = new Frame.RegroupingFrame(RegroupingStep.DESTROY_BASES_AND_TRANSPORTS);
+        Frame regroupingFrame = new Frame.RegroupingFrame(
+                RegroupingStep.DESTROY_BASES_AND_TRANSPORTS, HashTreePSet.empty(),
+                HashTreePSet.from(event.pendingStrategyChoices()));
         PVector<Frame> newStack = stack.isEmpty() ? stack.plus(0, regroupingFrame) : stack.with(0, regroupingFrame);
         return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
@@ -179,8 +185,7 @@ final class RegroupingApplier {
      * his limit, so this is a mechanical add, never a re-check of his hand size.
      */
     static GameState applyHandLimitExceeded(GameState state, Event.HandLimitExceeded event) {
-        return withOwesDiscard(state,
-                frame -> new Frame.RegroupingFrame(frame.step(), frame.owesDiscard().plus(event.player())));
+        return withOwesDiscard(state, frame -> frame.withOwesDiscard(frame.owesDiscard().plus(event.player())));
     }
 
     /**
@@ -205,8 +210,7 @@ final class RegroupingApplier {
      * or under his limit.
      */
     static GameState applyHandLimitSatisfied(GameState state, Event.HandLimitSatisfied event) {
-        return withOwesDiscard(state,
-                frame -> new Frame.RegroupingFrame(frame.step(), frame.owesDiscard().minus(event.player())));
+        return withOwesDiscard(state, frame -> frame.withOwesDiscard(frame.owesDiscard().minus(event.player())));
     }
 
     /** Rewrites the open {@code Frame.RegroupingFrame}'s {@code owesDiscard} field via {@code update}. */
@@ -215,6 +219,63 @@ final class RegroupingApplier {
         PVector<Frame> stack = flow.stack();
         Frame.RegroupingFrame frame = (Frame.RegroupingFrame) stack.get(0);
         PVector<Frame> newStack = stack.with(0, update.apply(frame));
+        return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
+    }
+
+    /**
+     * (M11.2) {@code RuleId.REGR_BG_145}: moves {@code event.superseded()} to {@code
+     * EventCardLocation.Discarded} — mirrors {@link #applyEventCardsDiscardedUnexecuted}'s own
+     * single-card fold.
+     */
+    static GameState applyStrategyCardSuperseded(GameState state, Event.StrategyCardSuperseded event) {
+        PMap<EventCardId, EventCard> eventCards =
+                state.eventCards().plus(event.superseded(), new EventCard(event.superseded(), new EventCardLocation.Discarded()));
+        return Applier.withEventCards(state, eventCards);
+    }
+
+    /**
+     * (M11.2, Industrial Strategy) Folds {@code event.payment()} through {@code
+     * ResourcePaymentApplier#applyResourcePayment} verbatim, the same shared primitive every other
+     * worker-to-Resource-card payment already uses.
+     */
+    static GameState applyIndustrialStrategyUsed(GameState state, Event.IndustrialStrategyUsed event) {
+        return ResourcePaymentApplier.applyResourcePayment(state, event.player(), event.payment());
+    }
+
+    /**
+     * (M11.2, Specialized Strategy) Moves each of {@code event.cards()} from wherever it currently
+     * sits — {@code event.player()}'s discard pile or draw pile — into his hand.
+     */
+    static GameState applyCombatCardsRecoveredByStrategy(GameState state, Event.CombatCardsRecoveredByStrategy event) {
+        Player player = state.players().get(event.player());
+        PSet<CardId> hand = player.hand();
+        PSet<CardId> discardPile = player.discardPile();
+        List<CardId> drawPile = new ArrayList<>(player.combatCardDrawPile());
+        for (CardId card : event.cards()) {
+            hand = hand.plus(card);
+            if (discardPile.contains(card)) {
+                discardPile = discardPile.minus(card);
+            } else {
+                drawPile.remove(card);
+            }
+        }
+        Player updated = Applier.withHandDiscardAndCombatCardDrawPile(
+                player, hand, TreePVector.from(drawPile), discardPile);
+        return Applier.withPlayers(state, state.players().plus(event.player(), updated));
+    }
+
+    /**
+     * (M11.2) Removes {@code event.player()} from the open {@code
+     * Frame.RegroupingFrame.pendingStrategyChoices} roster — his start-of-Regrouping-Phase
+     * Strategy choice is resolved.
+     */
+    static GameState applyStrategyChoiceResolved(GameState state, Event.StrategyChoiceResolved event) {
+        Flow flow = state.flow();
+        PVector<Frame> stack = flow.stack();
+        Frame.RegroupingFrame frame = (Frame.RegroupingFrame) stack.get(0);
+        Frame.RegroupingFrame updated =
+                frame.withPendingStrategyChoices(frame.pendingStrategyChoices().minus(event.player()));
+        PVector<Frame> newStack = stack.with(0, updated);
         return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
 

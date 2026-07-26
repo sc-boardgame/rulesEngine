@@ -6,6 +6,7 @@ import engine.catalog.CardDef;
 import engine.catalog.Catalog;
 import engine.catalog.Cost;
 import engine.catalog.EventCardDef;
+import engine.catalog.EventCardEffect;
 import engine.catalog.Faction;
 import engine.catalog.ModuleDefId;
 import engine.catalog.PlanetDef;
@@ -23,6 +24,7 @@ import engine.query.ResourcePaymentQuery;
 import engine.query.SetupQuery;
 import engine.reduce.decider.Decider;
 import engine.reduce.decider.Decider.DecideOutcome;
+import engine.state.AdaptiveStrategyDraw;
 import engine.state.Base;
 import engine.state.BaseId;
 import engine.state.BattleSide;
@@ -60,7 +62,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
+import org.pcollections.HashTreePSet;
 import org.pcollections.PVector;
+import org.pcollections.TreePVector;
 
 /**
  * {@code Engine.legalCommands}'s implementation, split out of {@link EngineImpl} so the facade
@@ -143,6 +148,8 @@ final class LegalCommandGenerator {
         legal.addAll(legalPlaceStandardCards(state, player));
         legal.addAll(legalPlaceReinforcementCards(state, player));
         legal.addAll(legalPlaceCombatCardFromDeck(state, player));
+        legal.addAll(legalUseAdaptiveStrategy(state, player));
+        legal.addAll(legalChooseAdaptiveStrategyCard(state, player));
         legal.addAll(legalUnplaceCombatCards(state, player));
         legal.addAll(legalConfirmCardPlacement(state, player));
         legal.addAll(legalResolveSkirmishes(state, player));
@@ -158,6 +165,10 @@ final class LegalCommandGenerator {
         legal.addAll(legalPlayEventCards(state, player));
         legal.addAll(legalDeclineEventCards(state, player));
         legal.addAll(legalDiscardCombatCards(state, player));
+        legal.addAll(legalUseIndustrialStrategy(state, player));
+        legal.addAll(legalUseProgressiveStrategy(state, player));
+        legal.addAll(legalUseSpecializedStrategy(state, player));
+        legal.addAll(legalDeclineStrategyChoice(state, player));
         return legal;
     }
 
@@ -1740,16 +1751,28 @@ final class LegalCommandGenerator {
 
     /**
      * {@code RuleId.REGR_BG_140}: every one of {@code player}'s own currently-{@code Revealed}
-     * cards is tried, in deterministic id order; {@code decide} accepts only the one(s) legal for
-     * his current Step 8 turn (any one card if he holds no mandatory "The End Draws Near" cards, or
-     * exactly one of those if he does — see {@code RegroupingDecider.decidePlayEventCard}).
+     * cards is tried alone, in deterministic id order; {@code decide} accepts only the one(s) legal
+     * for his current Step 8 turn (any one card if he holds no mandatory "The End Draws Near" cards,
+     * or exactly one of those if he does — see {@code RegroupingDecider.decidePlayEventCard}). Every
+     * 2-card combination is also tried (M11.2, Versatile Strategy): a no-op search when his
+     * execution limit is 1, but exhaustive when it's 2, since {@code Command.PlayEventCard} lets
+     * him name up to that many cards in one command.
      */
     private List<Command> legalPlayEventCards(GameState state, PlayerId player) {
         List<Command> legal = new ArrayList<>();
-        for (EventCardId id : EventCardTurnQuery.heldRevealedCards(state, player)) {
+        List<EventCardId> held = EventCardTurnQuery.heldRevealedCards(state, player);
+        for (EventCardId id : held) {
             Command candidate = new Command.PlayEventCard(player, id);
             if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                 legal.add(candidate);
+            }
+        }
+        for (int i = 0; i < held.size(); i++) {
+            for (int j = i + 1; j < held.size(); j++) {
+                Command candidate = new Command.PlayEventCard(player, TreePVector.from(List.of(held.get(i), held.get(j))));
+                if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                    legal.add(candidate);
+                }
             }
         }
         return legal;
@@ -1777,7 +1800,7 @@ final class LegalCommandGenerator {
             return List.of();
         }
         Player p = state.players().get(player);
-        int limit = catalog.combatCardHandLimit().get(p.faction().race());
+        int limit = EventCardTurnQuery.combatCardHandLimit(state, catalog, player);
         int toDiscard = p.hand().size() - limit;
         if (toDiscard <= 0) {
             return List.of();
@@ -1787,6 +1810,156 @@ final class LegalCommandGenerator {
         Command candidate = new Command.DiscardCombatCards(player, cards);
         return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided
                 ? List.of(candidate) : List.of();
+    }
+
+    /**
+     * (M11.2, Industrial Strategy) Offers the printed 1 mineral + 1 gas payment, tried against
+     * {@code player}'s own available Resource cards the same canonical way the five construction
+     * commands do (see {@code generate}'s own javadoc): the fewest-workers combination that pays
+     * exactly the cost, or nothing if {@code player} isn't currently on the {@code
+     * pendingStrategyChoices} roster for this reason.
+     */
+    private List<Command> legalUseIndustrialStrategy(GameState state, PlayerId player) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.RegroupingFrame frame)
+                || !frame.pendingStrategyChoices().contains(player)) {
+            return List.of();
+        }
+        Optional<EventCardId> active = EventCardTurnQuery.activeStrategyCard(state, catalog, player);
+        if (active.isEmpty()) {
+            return List.of();
+        }
+        Optional<EventCardEffect.OffersConquestPointForResourceCostAtRegroupingOpen> effect =
+                catalog.eventCards().get(active.get()).effects().stream()
+                        .filter(e -> e instanceof EventCardEffect.OffersConquestPointForResourceCostAtRegroupingOpen)
+                        .map(e -> (EventCardEffect.OffersConquestPointForResourceCostAtRegroupingOpen) e)
+                        .findFirst();
+        if (effect.isEmpty()) {
+            return List.of();
+        }
+        Optional<Map<ResourceCardId, Integer>> payment = canonicalPayment(state, player, effect.get().cost());
+        if (payment.isEmpty()) {
+            return List.of();
+        }
+        Command candidate = new Command.UseIndustrialStrategy(player, active.get(), payment.get());
+        return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided
+                ? List.of(candidate) : List.of();
+    }
+
+    /** (M11.2, Progressive Strategy) Offered whenever {@code player} is on the roster for this reason. */
+    private List<Command> legalUseProgressiveStrategy(GameState state, PlayerId player) {
+        return legalStrategyChoiceOfType(
+                state, player, EventCardEffect.OffersEventCardDrawAtRegroupingOpen.class,
+                card -> new Command.UseProgressiveStrategy(player, card));
+    }
+
+    /** (M11.2, Specialized Strategy) Offers recovering the printed maximum of his lowest-{@code CardId} eligible cards. */
+    private List<Command> legalUseSpecializedStrategy(GameState state, PlayerId player) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.RegroupingFrame frame)
+                || !frame.pendingStrategyChoices().contains(player)) {
+            return List.of();
+        }
+        Optional<EventCardId> active = EventCardTurnQuery.activeStrategyCard(state, catalog, player);
+        if (active.isEmpty()) {
+            return List.of();
+        }
+        Optional<EventCardEffect.OffersCombatCardRecoveryAtRegroupingOpen> effect =
+                catalog.eventCards().get(active.get()).effects().stream()
+                        .filter(e -> e instanceof EventCardEffect.OffersCombatCardRecoveryAtRegroupingOpen)
+                        .map(e -> (EventCardEffect.OffersCombatCardRecoveryAtRegroupingOpen) e)
+                        .findFirst();
+        if (effect.isEmpty()) {
+            return List.of();
+        }
+        Player p = state.players().get(player);
+        List<CardId> eligible = new ArrayList<>();
+        eligible.addAll(p.discardPile());
+        eligible.addAll(p.combatCardDrawPile());
+        eligible.sort(Comparator.comparingInt(CardId::index));
+        Set<CardId> chosen = new LinkedHashSet<>(
+                eligible.subList(0, Math.min(effect.get().maxCards(), eligible.size())));
+        Command candidate = new Command.UseSpecializedStrategy(player, active.get(), HashTreePSet.from(chosen));
+        return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided
+                ? List.of(candidate) : List.of();
+    }
+
+    /** (M11.2) Offered whenever {@code player} is currently on the {@code pendingStrategyChoices} roster at all. */
+    private List<Command> legalDeclineStrategyChoice(GameState state, PlayerId player) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.RegroupingFrame frame)
+                || !frame.pendingStrategyChoices().contains(player)) {
+            return List.of();
+        }
+        Optional<EventCardId> active = EventCardTurnQuery.activeStrategyCard(state, catalog, player);
+        if (active.isEmpty()) {
+            return List.of();
+        }
+        Command candidate = new Command.DeclineStrategyChoice(player, active.get());
+        return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided
+                ? List.of(candidate) : List.of();
+    }
+
+    /** Shared shape for {@link #legalUseProgressiveStrategy} — every other {@code UseXStrategy} needs its own extra data. */
+    private List<Command> legalStrategyChoiceOfType(
+            GameState state, PlayerId player, Class<? extends EventCardEffect> effectType,
+            Function<EventCardId, Command> factory) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.RegroupingFrame frame)
+                || !frame.pendingStrategyChoices().contains(player)) {
+            return List.of();
+        }
+        Optional<EventCardId> active = EventCardTurnQuery.activeStrategyCard(state, catalog, player);
+        if (active.isEmpty()
+                || catalog.eventCards().get(active.get()).effects().stream().noneMatch(effectType::isInstance)) {
+            return List.of();
+        }
+        Command candidate = factory.apply(active.get());
+        return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided
+                ? List.of(candidate) : List.of();
+    }
+
+    /**
+     * (M11.2, Adaptive Strategy) Offered for each open Step 6 skirmish index where {@code player}
+     * holds an active Adaptive Strategy card and hasn't already placed a standard card there.
+     */
+    private List<Command> legalUseAdaptiveStrategy(GameState state, PlayerId player) {
+        Optional<Frame.BattleFrame> frameOpt = openAwaitedBattleFrame(state, player, BattleStep.PLACE_COMBAT_CARDS);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Frame.BattleFrame frame = frameOpt.get();
+        Optional<EventCardId> active = EventCardTurnQuery.activeStrategyCard(state, catalog, player);
+        if (active.isEmpty() || catalog.eventCards().get(active.get()).effects().stream()
+                .noneMatch(e -> e instanceof EventCardEffect.OffersDrawTwoChooseOneFromDeck)) {
+            return List.of();
+        }
+        List<Command> legal = new ArrayList<>();
+        for (int index : allSkirmishIndices(frame)) {
+            Command candidate = new Command.UseAdaptiveStrategy(player, frame.order(), index, active.get());
+            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                legal.add(candidate);
+            }
+        }
+        return legal;
+    }
+
+    /** (M11.2, Adaptive Strategy) Offered for each of the two pending candidates once {@code Command.UseAdaptiveStrategy} has drawn them. */
+    private List<Command> legalChooseAdaptiveStrategyCard(GameState state, PlayerId player) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.BattleFrame frame)
+                || frame.pendingAdaptiveDraw().isEmpty()) {
+            return List.of();
+        }
+        AdaptiveStrategyDraw pending = frame.pendingAdaptiveDraw().get();
+        List<Command> legal = new ArrayList<>();
+        for (CardId candidate : List.of(pending.candidateA(), pending.candidateB())) {
+            Command command = new Command.ChooseAdaptiveStrategyCard(player, frame.order(), pending.skirmishIndex(), candidate);
+            if (Decider.decide(state, catalog, command) instanceof DecideOutcome.Decided) {
+                legal.add(command);
+            }
+        }
+        return legal;
     }
 
     /** The open {@code Frame.ResearchFrame} belonging to {@code player}, if any, currently at {@code step}. */

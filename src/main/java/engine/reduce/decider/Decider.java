@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Optional;
 import org.pcollections.HashTreePSet;
 import org.pcollections.PVector;
+import org.pcollections.TreePVector;
 
 /**
  * Rule evaluation: reads {@link GameState}, never produces it (docs/architecture.md §3.1). An
@@ -176,7 +177,7 @@ public final class Decider {
         }
         return switch (stack.get(0)) {
             case Frame.SetupFrame ignored -> SetupDecider.resolveAutoSteps(state, catalog);
-            case Frame.ExecutionFrame frame -> resolveExecutionFrameAutoStep(state, frame);
+            case Frame.ExecutionFrame frame -> resolveExecutionFrameAutoStep(state, catalog, frame);
             case Frame.RegroupingFrame ignored -> resolveRegroupingCascade(state, catalog, List.of());
             case Frame.BattleFrame frame -> BattleDecider.autoTransition(state, catalog, frame);
             default -> List.of();
@@ -197,11 +198,11 @@ public final class Decider {
      * turn ever advances to a new current player), the same relative timing this refactor
      * preserves rather than changes.
      */
-    private static List<Event> resolveExecutionFrameAutoStep(GameState state, Frame.ExecutionFrame frame) {
+    private static List<Event> resolveExecutionFrameAutoStep(GameState state, Catalog catalog, Frame.ExecutionFrame frame) {
         if (frame.revealed().isPresent() && !state.orders().containsKey(frame.revealed().get())) {
-            return closeOrderTail(state, frame.current());
+            return closeOrderTail(state, catalog, frame.current());
         }
-        return resolveObstruction(state, List.of());
+        return resolveObstruction(state, catalog, List.of());
     }
 
     /**
@@ -215,9 +216,10 @@ public final class Decider {
      * given {@code Optional.empty()} rather than a "pretend this one's already gone" hint — the same
      * post-fold calling convention {@link #resolveObstruction} already uses for this same query.
      */
-    private static List<Event> closeOrderTail(GameState state, PlayerId currentPlayer) {
+    private static List<Event> closeOrderTail(GameState state, Catalog catalog, PlayerId currentPlayer) {
         if (state.orders().isEmpty()) {
-            return List.of(new Event.RegroupingPhaseBegan());
+            return List.of(new Event.RegroupingPhaseBegan(
+                    TreePVector.from(RegroupingDecider.strategyChoiceRoster(state, catalog))));
         }
         return List.of(new Event.ExecutionTurnAdvanced(
                 ExecutionTurnQuery.nextTurn(state, currentPlayer, Optional.empty())));
@@ -287,7 +289,8 @@ public final class Decider {
                     BattleDecider.decideDeclineCloakWithdrawal(state, catalog, decline);
             case Command.UseStartOfBattleAbility use -> BattleDecider.decideUseStartOfBattleAbility(state, catalog, use);
             case Command.UseConsume use -> BattleDecider.decideUseConsume(state, catalog, use);
-            case Command.PassStartOfBattleAbilities pass -> BattleDecider.decidePassStartOfBattleAbilities(state, pass);
+            case Command.PassStartOfBattleAbilities pass ->
+                    BattleDecider.decidePassStartOfBattleAbilities(state, catalog, pass);
             case Command.UseEventCardStartOfBattleAbility use ->
                     BattleDecider.decideUseEventCardStartOfBattleAbility(state, catalog, use);
             case Command.UseRetreatEventCard use -> BattleDecider.decideUseRetreatEventCard(state, catalog, use);
@@ -299,6 +302,14 @@ public final class Decider {
             case Command.PlayEventCard play -> RegroupingDecider.decidePlayEventCard(state, catalog, play);
             case Command.DeclineEventCards decline -> RegroupingDecider.decideDeclineEventCards(state, catalog, decline);
             case Command.DiscardCombatCards discard -> RegroupingDecider.decideDiscardCombatCards(state, catalog, discard);
+            case Command.UseIndustrialStrategy use -> RegroupingDecider.decideUseIndustrialStrategy(state, catalog, use);
+            case Command.UseProgressiveStrategy use -> RegroupingDecider.decideUseProgressiveStrategy(state, catalog, use);
+            case Command.UseSpecializedStrategy use -> RegroupingDecider.decideUseSpecializedStrategy(state, catalog, use);
+            case Command.DeclineStrategyChoice decline ->
+                    RegroupingDecider.decideDeclineStrategyChoice(state, catalog, decline);
+            case Command.UseAdaptiveStrategy use -> BattleDecider.decideUseAdaptiveStrategy(state, catalog, use);
+            case Command.ChooseAdaptiveStrategyCard choose ->
+                    BattleDecider.decideChooseAdaptiveStrategyCard(state, catalog, choose);
         };
     }
 
@@ -341,7 +352,7 @@ public final class Decider {
      * #closeOrderTail} does for a genuine player-driven return, ending the phase ({@code
      * Event.RegroupingPhaseBegan}) instead of advancing the turn when it fires.
      */
-    private static List<Event> resolveObstruction(GameState preState, List<Event> events) {
+    private static List<Event> resolveObstruction(GameState preState, Catalog catalog, List<Event> events) {
         List<Event> result = new ArrayList<>(events);
         GameState state = Applier.applyAll(preState, events);
         while (!state.flow().stack().isEmpty()
@@ -364,7 +375,8 @@ public final class Decider {
                 result.add(returned);
                 state = Applier.apply(state, returned);
                 if (lastOrder) {
-                    Event.RegroupingPhaseBegan began = new Event.RegroupingPhaseBegan();
+                    Event.RegroupingPhaseBegan began = new Event.RegroupingPhaseBegan(
+                            TreePVector.from(RegroupingDecider.strategyChoiceRoster(state, catalog)));
                     result.add(began);
                     state = Applier.apply(state, began);
                 } else {
@@ -481,7 +493,8 @@ public final class Decider {
         GameState state = Applier.applyAll(preState, events);
         if (!state.flow().stack().isEmpty()
                 && state.flow().stack().get(0) instanceof Frame.RegroupingFrame regroupingFrame
-                && regroupingFrame.step() == RegroupingStep.DESTROY_BASES_AND_TRANSPORTS) {
+                && regroupingFrame.step() == RegroupingStep.DESTROY_BASES_AND_TRANSPORTS
+                && regroupingFrame.pendingStrategyChoices().isEmpty()) {
             List<Event> steps1Through7 = RegroupingDecider.resolveSteps1Through7(state, catalog);
             result.addAll(steps1Through7);
             state = Applier.applyAll(state, steps1Through7);

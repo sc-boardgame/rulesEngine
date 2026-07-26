@@ -23,6 +23,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import org.pcollections.PSet;
+import org.pcollections.PVector;
+import org.pcollections.TreePVector;
 
 /**
  * Player intent submitted to {@link engine.Engine#reduce} (docs/architecture.md §3). {@code
@@ -363,18 +366,24 @@ public sealed interface Command {
     /**
      * Regrouping Step 8 ({@code RuleId.REGR_BG_140}): {@code player}, whose turn it currently is
      * (clockwise from {@code Flow.firstPlayer}, {@code engine.query.EventCardTurnQuery.currentPlayer}),
-     * executes {@code card} — one of his own currently-{@code EventCardLocation.Revealed} cards.
-     * If {@code player} holds one or more "The End Draws Near" cards ({@code RuleId.REGR_BG_160}),
-     * {@code card} must name one of those; resolving it resolves <em>every</em> such card he holds
-     * in the same command (he has no real choice about any of them, so there is nothing to gain by
-     * spreading their resolution across several commands — see {@code RegroupingDecider}). Every
-     * other card {@code player} still holds once this command's execution(s) conclude is
-     * force-discarded unexecuted ({@code Event.EventCardsDiscardedUnexecuted}), and his Step 8 turn
-     * ends. Otherwise (no mandatory card held), this is {@code REGR-BG-140}'s ordinary "may execute
-     * one" case: {@code card} is the one card {@code player} chooses to resolve, and every other
-     * card he holds is force-discarded the same way.
+     * executes {@code cards} — one or more of his own currently-{@code EventCardLocation.Revealed}
+     * cards, resolved together in this same command (deterministic order: as listed). If {@code
+     * player} holds one or more "The End Draws Near" cards ({@code RuleId.REGR_BG_160}), {@code
+     * cards} must name exactly that mandatory set (he has no real choice about any of them, so
+     * there is nothing to gain by spreading their resolution across several commands — see {@code
+     * RegroupingDecider}). Otherwise (no mandatory card held), {@code cards} must be non-empty and
+     * no larger than {@code engine.query.EventCardTurnQuery#eventCardExecutionLimit} (M11.2,
+     * Versatile Strategy: 2 instead of {@code REGR-BG-140}'s printed 1) — {@code REGR-BG-140}'s
+     * "may execute" case. Every other card {@code player} still holds once this command's
+     * execution(s) conclude is force-discarded unexecuted ({@code
+     * Event.EventCardsDiscardedUnexecuted}), and his Step 8 turn ends.
      */
-    record PlayEventCard(PlayerId player, EventCardId card) implements Command {
+    record PlayEventCard(PlayerId player, PVector<EventCardId> cards) implements Command {
+
+        /** {@code cards} a single card — the shape every pre-M11.2 call site used. */
+        public PlayEventCard(PlayerId player, EventCardId card) {
+            this(player, TreePVector.singleton(card));
+        }
     }
 
     /**
@@ -385,6 +394,69 @@ public sealed interface Command {
      * those must be played, never declined.
      */
     record DeclineEventCards(PlayerId player) implements Command {
+    }
+
+    /**
+     * (M11.2, Industrial Strategy) The start-of-Regrouping-Phase choice {@code
+     * EventCardEffect.OffersConquestPointForResourceCostAtRegroupingOpen} offers: {@code player} —
+     * still on the open {@code Frame.RegroupingFrame.pendingStrategyChoices} roster and holding
+     * {@code card} as his active Strategy card — pays {@code payment} (the printed 1 mineral + 1
+     * gas, via the same worker-to-Resource-card mechanism every other purchase uses) to gain 1
+     * conquest point.
+     */
+    record UseIndustrialStrategy(PlayerId player, EventCardId card, Map<ResourceCardId, Integer> payment)
+            implements Command {
+    }
+
+    /**
+     * (M11.2, Progressive Strategy) The start-of-Regrouping-Phase choice {@code
+     * EventCardEffect.OffersEventCardDrawAtRegroupingOpen} offers: {@code player} draws the top
+     * card of the Event deck ({@code Event.EventCardDrawn}, the same shape every other Event-card
+     * draw already uses).
+     */
+    record UseProgressiveStrategy(PlayerId player, EventCardId card) implements Command {
+    }
+
+    /**
+     * (M11.2, Specialized Strategy) The start-of-Regrouping-Phase choice {@code
+     * EventCardEffect.OffersCombatCardRecoveryAtRegroupingOpen} offers: {@code player} chooses up
+     * to the printed maximum of his own Combat cards, from either his discard pile or his draw
+     * pile, and adds them to his hand.
+     */
+    record UseSpecializedStrategy(PlayerId player, EventCardId card, PSet<CardId> cards) implements Command {
+    }
+
+    /**
+     * (M11.2) {@code player} — still on the open {@code
+     * Frame.RegroupingFrame.pendingStrategyChoices} roster — declines his own active Strategy
+     * card's start-of-Regrouping-Phase choice (Industrial/Progressive/Specialized Strategy),
+     * leaving state unchanged beyond removing him from the roster.
+     */
+    record DeclineStrategyChoice(PlayerId player, EventCardId card) implements Command {
+    }
+
+    /**
+     * (M11.2, Adaptive Strategy) {@code EventCardEffect.OffersDrawTwoChooseOneFromDeck}'s own
+     * "draw 2, look at them" half: in place of an ordinary {@code Command.PlaceCombatCardFromDeck},
+     * {@code player} — whichever side {@code Frame.BattleFrame.awaiting} currently names, holding
+     * {@code card} as his active (persistent, not consumed by this use) Adaptive Strategy card —
+     * draws two standard Combat cards (via the same singleton reinforcement-skip cascade {@code
+     * PlaceCombatCardFromDeck} already uses, run twice) into {@code
+     * Frame.BattleFrame.pendingAdaptiveDraw}, awaiting {@code Command.ChooseAdaptiveStrategyCard}
+     * to name which of the two is actually played.
+     */
+    record UseAdaptiveStrategy(PlayerId player, OrderId order, int skirmishIndex, EventCardId card)
+            implements Command {
+    }
+
+    /**
+     * (M11.2, Adaptive Strategy) {@code EventCardEffect.OffersDrawTwoChooseOneFromDeck}'s own
+     * "choose 1 to play and 1 to discard" half: {@code player} names {@code chosen} — one of the
+     * two candidates {@code Command.UseAdaptiveStrategy} drew into {@code
+     * Frame.BattleFrame.pendingAdaptiveDraw} — to place in the skirmish; the other is discarded.
+     */
+    record ChooseAdaptiveStrategyCard(PlayerId player, OrderId order, int skirmishIndex, CardId chosen)
+            implements Command {
     }
 
     /**

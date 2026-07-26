@@ -107,6 +107,8 @@ public final class Applier {
             case Event.ReinforcementCardPlaced placed -> BattleApplier.applyReinforcementCardPlaced(state, placed);
             case Event.CombatCardUnplaced unplaced -> BattleApplier.applyCombatCardUnplaced(state, unplaced);
             case Event.CombatCardPlacedFromDeck placed -> BattleApplier.applyCombatCardPlacedFromDeck(state, placed);
+            case Event.AdaptiveStrategyCardsDrawn drawn -> BattleApplier.applyAdaptiveStrategyCardsDrawn(state, drawn);
+            case Event.AdaptiveStrategyCardChosen chosen -> BattleApplier.applyAdaptiveStrategyCardChosen(state, chosen);
             case Event.SkirmishCardsRevealed revealed -> BattleApplier.applySkirmishCardsRevealed(state, revealed);
             case Event.SkirmishTargetChoiceAwaited awaited ->
                     BattleApplier.applySkirmishTargetChoiceAwaited(state, awaited);
@@ -145,6 +147,12 @@ public final class Applier {
             case Event.EventCardsRevealedToOwner revealed ->
                     RegroupingApplier.applyEventCardsRevealedToOwner(state, revealed);
             case Event.EventCardExecuted executed -> RegroupingApplier.applyEventCardExecuted(state, executed);
+            case Event.StrategyCardSuperseded superseded ->
+                    RegroupingApplier.applyStrategyCardSuperseded(state, superseded);
+            case Event.IndustrialStrategyUsed used -> RegroupingApplier.applyIndustrialStrategyUsed(state, used);
+            case Event.CombatCardsRecoveredByStrategy recovered ->
+                    RegroupingApplier.applyCombatCardsRecoveredByStrategy(state, recovered);
+            case Event.StrategyChoiceResolved resolved -> RegroupingApplier.applyStrategyChoiceResolved(state, resolved);
             case Event.EventCardsDiscardedUnexecuted discarded ->
                     RegroupingApplier.applyEventCardsDiscardedUnexecuted(state, discarded);
             case Event.HandLimitExceeded exceeded -> RegroupingApplier.applyHandLimitExceeded(state, exceeded);
