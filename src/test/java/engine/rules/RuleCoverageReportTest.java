@@ -383,10 +383,10 @@ class RuleCoverageReportTest {
     void m3ThroughM104AreImplementedAndTestedAndNothingElseIsYet() {
         RuleCoverageReport.Coverage coverage = RuleCoverageReport.compute();
 
-        assertEquals(349, coverage.total());
+        assertEquals(350, coverage.total());
         assertEquals(IMPLEMENTED_RULES, coverage.implementedIds());
         assertEquals(IMPLEMENTED_RULES, coverage.testedIds());
-        assertEquals(349 - IMPLEMENTED_RULES.size(), coverage.unimplementedCount());
+        assertEquals(350 - IMPLEMENTED_RULES.size(), coverage.unimplementedCount());
     }
 
     @Test

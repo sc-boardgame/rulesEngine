@@ -110,6 +110,7 @@ public enum RuleId {
     REGR_BG_120,
     REGR_BG_130,
     REGR_BG_140,
+    REGR_BG_145,
     REGR_BG_150,
     REGR_BG_160,
     REGR_BG_170,

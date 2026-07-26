@@ -468,6 +468,10 @@ new subsystems.
 - **[REGR-BG-140]** Step 8: players simultaneously and secretly read the Event cards they drew
   this round. Then, clockwise from the first player, each player may execute **one** of his
   Event cards; his remaining Event cards are revealed and discarded without effect.
+- **[REGR-BG-145]** A Strategy Event card in a player's play area is discarded the moment that
+  player executes a second Strategy Event card — a Strategy card's own printed closing clause
+  ("You must discard this card if you execute another Strategy Event card"), printed identically
+  on all eight Strategy designs.
 - **[REGR-BG-150]** Step 8: an executed Event card is discarded after resolution unless it
   instructs the player to keep it in his play area.
 - **[REGR-BG-160]** Step 8: a player who drew one or more "The End Draws Near" Event cards **must**
