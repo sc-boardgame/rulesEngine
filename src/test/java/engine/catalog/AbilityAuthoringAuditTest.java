@@ -22,9 +22,10 @@ import org.pcollections.PVector;
  * {@code engine.query.ConstructionQuery} and is M10 scope (docs/implementation-plan.md's M10
  * bullet: "BLG-BG-* buildings + the building→unit reference table"). Forcing this into an {@code
  * Ability} variant now — before M10's own Build-order-unlock design exists — would guess at a
- * shape rather than build the one M10 actually needs; these two designs are loudly, not silently,
- * unimplemented (see their own call sites in {@link CatalogFixtures}), which is exactly what this
- * test is meant to distinguish.
+ * shape rather than build the one M10 actually needs. M10 has since landed that design: both
+ * cards carry a {@link TechRequiredUnitUnlock} (see {@link TechCardFixtures}) consumed by {@code
+ * ConstructionQuery.unitTypeUnlocked}, so their printed text is fully implemented — just never as
+ * an {@code Ability}, which is exactly the distinction this test exists to preserve.
  */
 class AbilityAuthoringAuditTest {
 
