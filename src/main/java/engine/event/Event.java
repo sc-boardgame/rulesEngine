@@ -865,8 +865,123 @@ public sealed interface Event {
      * SET-BG-010} already determined it once, for the whole game's first round). Fully public — a
      * phase transition is always public, the same treatment {@link ExecutionPhaseBegan}/
      * {@link RegroupingPhaseBegan} already get.
+     *
+     * <p>{@code pendingPreemptiveActionChoices} (M11.6): {@code decide} computes, in the same
+     * instant, the seating-order roster of players holding a Preemptive Action card — installed
+     * onto the fresh {@code Frame.PlanningFrame} directly, mirroring {@link RegroupingPhaseBegan
+     * #pendingStrategyChoices}'s own reasoning exactly. Empty for every game with no such card in
+     * play, the overwhelmingly common case.
      */
-    record PlanningPhaseBegan(PlayerId firstPlayer, PVector<PlayerId> pending) implements Event {
+    record PlanningPhaseBegan(
+            PlayerId firstPlayer, PVector<PlayerId> pending, PVector<PlayerId> pendingPreemptiveActionChoices)
+            implements Event {
+
+        /** {@code pendingPreemptiveActionChoices} empty — the shape every pre-M11.6 call site used. */
+        public PlanningPhaseBegan(PlayerId firstPlayer, PVector<PlayerId> pending) {
+            this(firstPlayer, pending, TreePVector.empty());
+        }
+    }
+
+    /**
+     * (M11.6, Unexpected Action) {@code Frame.PlanningFrame#pending} has just emptied (the round's
+     * last ordinary placement) and at least one player holds an active Unexpected Action card:
+     * {@code decide} pauses the Planning Phase on {@code pendingUnexpectedActionChoices} — the
+     * seating-order roster of those holders — rather than opening {@link ExecutionPhaseBegan}
+     * immediately. {@code Applier} installs the roster onto the still-open {@code
+     * Frame.PlanningFrame}, changing no other field. Never emitted when the freshly-computed roster
+     * is empty — {@code PlanningDecider.decidePlaceOrder} emits {@link ExecutionPhaseBegan} directly
+     * in that (overwhelmingly common) case instead, the same no-op-skip precedent {@code
+     * Event.RegroupingPhaseBegan#pendingStrategyChoices} already established. Fully public — whose
+     * choice the phase is waiting on is always visible, the same treatment {@code
+     * Frame.RegroupingFrame.pendingStrategyChoices} gets.
+     */
+    record PlanningPhaseCloseChoicesOpened(PSet<PlayerId> pendingUnexpectedActionChoices) implements Event {
+    }
+
+    /**
+     * (M11.6, Preemptive Action) {@code player} — still on the open {@code
+     * Frame.PlanningFrame.pendingPreemptiveActionChoices} roster, holding {@code card} as his active
+     * Preemptive Action card — discards it to place a bonus {@code order} on {@code planet}, outside
+     * {@code Frame.PlanningFrame#pending}'s own four-order schedule entirely. {@code Applier}
+     * installs {@code order} into {@code GameState.orders}/{@code orderStacks} exactly like an
+     * ordinary {@link OrderPlaced} (without touching {@code pending}), moves {@code card} to {@code
+     * EventCardLocation.Discarded}, and removes {@code player} from the roster — three facts always
+     * co-produced by this one printed effect, with no other producer (CLAUDE.md's event-granularity
+     * convention), so bundled into one event rather than split. Fully public — a placed order is
+     * always redacted to {@code RedactedOrder(owner)} for every viewer, the same treatment {@link
+     * OrderPlaced} gets, and a discarded play-area card is always visible too.
+     */
+    record PreemptiveActionUsed(PlayerId player, EventCardId card, OrderId order, PlanetId planet) implements Event {
+    }
+
+    /**
+     * (M11.6) {@code player} — still on the open {@code
+     * Frame.PlanningFrame.pendingPreemptiveActionChoices} roster — declines his own active
+     * Preemptive Action card's choice; {@code Applier} only ever removes him from the roster — the
+     * card itself is untouched, remaining available for a later Planning Phase.
+     */
+    record PreemptiveActionDeclined(PlayerId player) implements Event {
+    }
+
+    /**
+     * (M11.6, Unexpected Action) Mirrors {@link PreemptiveActionUsed} exactly, for the
+     * Planning-phase-<em>close</em> grant: {@code player} — still on the open {@code
+     * Frame.PlanningFrame.pendingUnexpectedActionChoices} roster — discards {@code card} to place a
+     * bonus {@code order} on {@code planet}. Whenever this empties the roster, {@code
+     * Command.UseUnexpectedAction}'s own {@code decide} call also emits {@link ExecutionPhaseBegan}
+     * in the same command.
+     */
+    record UnexpectedActionUsed(PlayerId player, EventCardId card, OrderId order, PlanetId planet) implements Event {
+    }
+
+    /**
+     * (M11.6) Mirrors {@link PreemptiveActionDeclined} for the Planning-phase-close roster; may
+     * likewise be followed by {@link ExecutionPhaseBegan} in the same command if this was the
+     * roster's last entry.
+     */
+    record UnexpectedActionDeclined(PlayerId player) implements Event {
+    }
+
+    /**
+     * (M11.6, Double Time) {@code player} — {@code Frame.ExecutionFrame.current}, with {@code
+     * order} currently revealed for him — discards {@code card} immediately before resolving {@code
+     * order}: every worker on one of his Resource cards ({@code WorkerPool.working}) returns to his
+     * pool's available count, and {@code card} moves to {@code EventCardLocation.Discarded}. {@code
+     * Applier} recomputes the worker total mechanically from the current {@code WorkerPool}, the
+     * same "no extra fact to carry" shape {@link WorkersRetrieved} already uses. Fully public — a
+     * worker leaving a Resource card and a play-area card discarding are both open, physical acts.
+     */
+    record DoubleTimeUsed(PlayerId player, EventCardId card, OrderId order) implements Event {
+    }
+
+    /**
+     * (Saboteur, M11.6) {@code actor} — executing {@code card} — discards {@code target}, an Event
+     * card currently sitting in {@code targetOwner}'s own {@code EventCardLocation.InPlayArea}.
+     * Always immediately follows the {@link EventCardExecuted} that triggered it. Fully public — a
+     * play-area card's own contents and its discard are both open, physical facts, the same
+     * treatment {@link StrategyCardSuperseded} already gets.
+     */
+    record EventCardDiscardedBySaboteur(PlayerId actor, PlayerId targetOwner, EventCardId target) implements Event {
+    }
+
+    /**
+     * (Stalling Tactic, M11.6, Decision 7) {@code player} — executing {@code card} — shuffles it
+     * back into {@code GameState.eventDeck} at a freshly {@code Rng}-drawn position: {@code
+     * Applier} removes {@code card}'s own {@code GameState.eventCards} entry entirely (a card back
+     * in the deck carries no such entry, docs/architecture.md §4 "Event Card") and installs {@code
+     * eventDeck} verbatim — {@code decide} already computed the shuffled order the same way {@code
+     * engine.reduce.decider.BattleDecider#shuffle} reshuffles a Combat deck. Always immediately
+     * follows the {@link EventCardExecuted} that triggered it, alongside a {@link
+     * ConquestPointsGained} for the printed conquest point. Fully public — a card physically
+     * returning to the deck is an open act, even though its post-shuffle position is secret like
+     * any other deck order.
+     */
+    record EventCardShuffledBackIntoDeck(PlayerId player, EventCardId card, PVector<EventCardId> eventDeck, Rng rng)
+            implements Event {
+        @Override
+        public Optional<Rng> rngAfter() {
+            return Optional.of(rng);
+        }
     }
 
     /**

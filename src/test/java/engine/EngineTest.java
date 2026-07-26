@@ -3537,6 +3537,157 @@ class EngineTest {
         assertEquals(state, roundTrip(state));
     }
 
+    // -- M11.6: Preemptive Action / Accelerated Progress through the real facade --
+
+    private static Player minimalPlayer(PlayerId id) {
+        return new Player(
+                id, GameStateFixtures.factionOf(id), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false);
+    }
+
+    /**
+     * M11.6 exit criterion: Preemptive Action places a bonus order at Planning-phase-open, through
+     * the real facade — {@code Engine.reduce}'s own {@code Decider.decide} dispatch, not a bare
+     * {@code EventCardDecider} call — and the ordinary four-order schedule is untouched by it.
+     */
+    @Test
+    void preemptiveActionPlacesABonusOrderThroughTheEngineFacade() {
+        EventCardId preemptiveAction = eventCardNamed("Preemptive Action");
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .player(minimalPlayer(GameStateFixtures.KERRIGAN))
+                .player(minimalPlayer(GameStateFixtures.RAYNOR))
+                .eventCard(preemptiveAction, new EventCardLocation.InPlayArea(GameStateFixtures.KERRIGAN))
+                .stack(new Frame.PlanningFrame(
+                        TreePVector.from(List.of(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)),
+                        HashTreePSet.singleton(GameStateFixtures.KERRIGAN)))
+                .build();
+
+        GameState next = reduced(engine.reduce(state, new Command.UsePreemptiveAction(
+                GameStateFixtures.KERRIGAN, preemptiveAction, OrderType.BUILD, false, GameStateFixtures.PRIDEWATER)));
+
+        assertTrue(next.orders().containsKey(
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0)),
+                "the bonus order landed outside the ordinary schedule");
+        Frame.PlanningFrame frame = assertInstanceOf(Frame.PlanningFrame.class, next.flow().stack().get(0));
+        assertEquals(2, frame.pending().size(), "the ordinary four-order schedule is untouched");
+        assertTrue(frame.pendingPreemptiveActionChoices().isEmpty());
+        assertInstanceOf(EventCardLocation.Discarded.class, next.eventCards().get(preemptiveAction).location());
+
+        engine.viewFor(next, GameStateFixtures.KERRIGAN);
+        engine.viewFor(next, GameStateFixtures.RAYNOR);
+        assertEquals(next, roundTrip(next));
+    }
+
+    /**
+     * M11.6 exit criterion (Finding 6): Accelerated Progress's own recursion resolves correctly
+     * through the real facade — {@code Engine.reduce}'s full {@code runAutoTransitions}/{@code
+     * Applier} round trip, not a bare {@code Decider.decide} call.
+     */
+    @Test
+    void acceleratedProgressChainResolvesThroughTheEngineFacade() {
+        EventCardId acceleratedProgress = eventCardNamed("Accelerated Progress");
+        EventCardId drawn = eventCardNamed("Advanced Reconnaissance");
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .player(minimalPlayer(GameStateFixtures.KERRIGAN))
+                .player(minimalPlayer(GameStateFixtures.RAYNOR))
+                .stack(new Frame.RegroupingFrame(RegroupingStep.PLAY_EVENT_CARDS))
+                .eventCard(acceleratedProgress, new EventCardLocation.Revealed(GameStateFixtures.KERRIGAN))
+                .eventDeck(drawn)
+                .build();
+
+        GameState next = reduced(engine.reduce(
+                state, new Command.PlayEventCard(GameStateFixtures.KERRIGAN, acceleratedProgress)));
+
+        assertInstanceOf(EventCardLocation.Discarded.class, next.eventCards().get(acceleratedProgress).location());
+        assertInstanceOf(EventCardLocation.InPlayArea.class, next.eventCards().get(drawn).location());
+        assertTrue(next.eventDeck().isEmpty());
+
+        engine.viewFor(next, GameStateFixtures.KERRIGAN);
+        engine.viewFor(next, GameStateFixtures.RAYNOR);
+        assertEquals(next, roundTrip(next));
+    }
+
+    /** M11.6: {@code legalCommands} offers {@code UsePreemptiveAction}/{@code DeclinePreemptiveAction} only while owed. */
+    @Test
+    void legalCommandsOffersPreemptiveActionOnlyWhileTheChoiceIsPending() {
+        EventCardId preemptiveAction = eventCardNamed("Preemptive Action");
+        GameState pending = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .player(minimalPlayer(GameStateFixtures.KERRIGAN))
+                .player(minimalPlayer(GameStateFixtures.RAYNOR))
+                .eventCard(preemptiveAction, new EventCardLocation.InPlayArea(GameStateFixtures.KERRIGAN))
+                .stack(new Frame.PlanningFrame(
+                        TreePVector.from(List.of(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)),
+                        HashTreePSet.singleton(GameStateFixtures.KERRIGAN)))
+                .build();
+
+        List<Command> legal = engine.legalCommands(pending, GameStateFixtures.KERRIGAN);
+        assertTrue(legal.contains(new Command.DeclinePreemptiveAction(GameStateFixtures.KERRIGAN)));
+        assertTrue(legal.stream().anyMatch(Command.UsePreemptiveAction.class::isInstance));
+        assertFalse(legal.stream().anyMatch(Command.PlaceOrder.class::isInstance),
+                "ordinary placement is paused while the Preemptive Action choice is pending");
+
+        GameState notPending = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .player(minimalPlayer(GameStateFixtures.KERRIGAN))
+                .player(minimalPlayer(GameStateFixtures.RAYNOR))
+                .eventCard(preemptiveAction, new EventCardLocation.InPlayArea(GameStateFixtures.KERRIGAN))
+                .stack(new Frame.PlanningFrame(TreePVector.from(List.of(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR))))
+                .build();
+
+        List<Command> legalWithoutPending = engine.legalCommands(notPending, GameStateFixtures.KERRIGAN);
+        assertFalse(legalWithoutPending.stream().anyMatch(Command.UsePreemptiveAction.class::isInstance));
+        assertFalse(legalWithoutPending.stream().anyMatch(Command.DeclinePreemptiveAction.class::isInstance));
+        assertTrue(legalWithoutPending.stream().anyMatch(Command.PlaceOrder.class::isInstance));
+    }
+
+    /** M11.6: {@code legalCommands} offers {@code UseDoubleTime} only while an order sits revealed for its holder. */
+    @Test
+    void legalCommandsOffersDoubleTimeOnlyWhileAnOrderIsRevealed() {
+        EventCardId doubleTime = eventCardNamed("Double Time");
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState revealed = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .player(minimalPlayer(GameStateFixtures.KERRIGAN))
+                .player(minimalPlayer(GameStateFixtures.RAYNOR))
+                .order(order, GameStateFixtures.PRIDEWATER)
+                .eventCard(doubleTime, new EventCardLocation.InPlayArea(GameStateFixtures.KERRIGAN))
+                .eventDeck(CatalogFixtures.EVENT_CARD_NORMAL)
+                .stack(new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .build();
+
+        assertTrue(engine.legalCommands(revealed, GameStateFixtures.KERRIGAN).stream()
+                .anyMatch(Command.UseDoubleTime.class::isInstance));
+
+        GameState unrevealed = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .player(minimalPlayer(GameStateFixtures.KERRIGAN))
+                .player(minimalPlayer(GameStateFixtures.RAYNOR))
+                .order(order, GameStateFixtures.PRIDEWATER)
+                .eventCard(doubleTime, new EventCardLocation.InPlayArea(GameStateFixtures.KERRIGAN))
+                .eventDeck(CatalogFixtures.EVENT_CARD_NORMAL)
+                .stack(new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.empty()))
+                .build();
+
+        assertFalse(engine.legalCommands(unrevealed, GameStateFixtures.KERRIGAN).stream()
+                .anyMatch(Command.UseDoubleTime.class::isInstance));
+    }
+
     private static List<PlayerId> ownersOf(GameState state, PlanetId planet) {
         return state.orderStacks().get(planet).stream().map(OrderId::owner).toList();
     }

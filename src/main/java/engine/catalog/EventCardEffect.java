@@ -206,4 +206,96 @@ public sealed interface EventCardEffect extends Serializable {
      */
     record GrantsTechnology(boolean free) implements EventCardEffect {
     }
+
+    /**
+     * (Preemptive Action, M11.6) "Discard at the start of the Planning Phase: Place one of your
+     * orders on any planet... You will still place 4 more orders during this planning phase" — a
+     * marker read by {@code engine.reduce.decider.EventCardDecider#preemptiveActionRoster} the
+     * instant {@code Event.PlanningPhaseBegan} fires, offering {@code
+     * Command.UsePreemptiveAction}/{@code DeclinePreemptiveAction} before {@code RuleId.PLAN_BG_020}'s
+     * ordinary placement cycle may proceed. Never dispatched through {@link
+     * engine.reduce.decider.EventCardDecider#resolveEffect} — executing this card at Step 8 only
+     * ever places it in the player's play area (Decision 1's M11.1 precedent), the actual bonus
+     * order is a separate command entirely.
+     */
+    record GrantsBonusOrderAtPlanningPhaseOpen() implements EventCardEffect {
+    }
+
+    /**
+     * (Unexpected Action, M11.6) "Discard at the end of the Planning Phase: Place one of your
+     * orders on any planet... This will be the fifth order you place this phase" — mirrors {@link
+     * GrantsBonusOrderAtPlanningPhaseOpen} exactly, except the roster ({@code
+     * EventCardDecider#unexpectedActionRoster}) is checked the instant {@code
+     * Frame.PlanningFrame#pending} empties rather than at phase-open, via {@code
+     * Command.UseUnexpectedAction}/{@code DeclineUnexpectedAction}.
+     */
+    record GrantsBonusOrderAtPlanningPhaseClose() implements EventCardEffect {
+    }
+
+    /**
+     * (Double Time, M11.6) "Immediately before executing one of your orders: You may discard this
+     * card to remove all of your workers from your Resource cards and place them in your Worker
+     * Pool area" — a marker read directly at {@code Command.UseDoubleTime}'s own legality check,
+     * legal any time an order sits revealed for the card's holder ({@code RuleId.EXEC_BG_030}).
+     * Never dispatched through {@code resolveEffect} — see {@link
+     * GrantsBonusOrderAtPlanningPhaseOpen}'s own reasoning.
+     */
+    record AllowsWorkersRecalledBeforeOrderExecution() implements EventCardEffect {
+    }
+
+    /**
+     * (Saboteur, M11.6) "Choose one Event card in an opponent's play area and discard it from
+     * play" — resolved via {@code engine.command.EventCardResolution.ChooseOpponentsEventCardChoice},
+     * shared verbatim with {@link StealsAndExecutesOpponentsEventCard} (Informant's own identically-
+     * shaped target choice).
+     */
+    record DiscardsOpponentsEventCard() implements EventCardEffect {
+    }
+
+    /**
+     * (Informant, M11.6) "Immediately take one Event card that is in an opponent's play area and
+     * execute it (place it in your play area instead)" — resolved via {@code
+     * engine.command.EventCardResolution.ChooseOpponentsEventCardChoice} (shared with {@link
+     * DiscardsOpponentsEventCard}), re-homing the target to the acting player before recursing into
+     * {@code EventCardDecider#resolveCard} (Finding 6's shared reentrant helper) — the target's own
+     * {@code EventCardExecuted} fold overwrites its location, so no separate "stolen" event is
+     * needed to record the ownership change.
+     */
+    record StealsAndExecutesOpponentsEventCard() implements EventCardEffect {
+    }
+
+    /**
+     * (Accelerated Progress, M11.6) "Draw the top card of the Event deck and immediately execute
+     * it" — the first genuine consumer of {@code EventCardDecider#resolveCard}'s recursion (Finding
+     * 6): draws {@code state.eventDeck()}'s top card via the ordinary {@code Event.EventCardDrawn}
+     * shape, then immediately resolves it as though it were the player's own held card, needing no
+     * resolution of its own beyond whatever the drawn card's own effect needs (looked up by its own
+     * id in {@code Command.PlayEventCard#resolutions}).
+     */
+    record DrawsAndExecutesTopEventCard() implements EventCardEffect {
+    }
+
+    /**
+     * (Stalling Tactic, M11.6) "Gain 1 conquest point and shuffle this card back into the Event
+     * card deck" — {@code conquestPoints} is always 1 (never a variable printed number, mirroring
+     * {@link GrantsBuildingOrModule}'s own single-field reasoning). Resolved via {@code
+     * Event.EventCardShuffledBackIntoDeck} (Decision 7): the card leaves {@code
+     * GameState.eventCards} entirely and reenters {@code GameState.eventDeck} at a freshly
+     * {@code Rng}-shuffled position, the same shape a Combat-deck reshuffle already has.
+     */
+    record GrantsConquestPointAndReshufflesIntoDeck(int conquestPoints) implements EventCardEffect {
+    }
+
+    /**
+     * (The End Draws Near, M11.6) "You may either gain 1 conquest point OR execute another Event
+     * card" — {@code REGR-BG-160}/{@code 170}'s own mandatory-play/common-play-area machinery is
+     * already real (M5.5); this is the one printed choice that was never wired. Resolved via
+     * {@code engine.command.EventCardResolution.GainConquestPointChoice} (the first branch) or
+     * {@code ExecuteAnotherEventCardChoice} (the second, naming one of the player's own other
+     * currently-{@code Revealed} cards — never one already resolved elsewhere in the same command,
+     * since resolving a card always moves it off {@code Revealed} first — recursing into {@code
+     * EventCardDecider#resolveCard}).
+     */
+    record OffersConquestPointOrExecutesAnotherEventCard(int conquestPoints) implements EventCardEffect {
+    }
 }

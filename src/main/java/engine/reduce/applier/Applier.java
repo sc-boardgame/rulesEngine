@@ -181,6 +181,19 @@ public final class Applier {
             case Event.HandLimitSatisfied satisfied -> RegroupingApplier.applyHandLimitSatisfied(state, satisfied);
             case Event.FirstPlayerPassed passed -> RegroupingApplier.applyFirstPlayerPassed(state, passed);
             case Event.PlanningPhaseBegan began -> RegroupingApplier.applyPlanningPhaseBegan(state, began);
+            case Event.EventCardDiscardedBySaboteur discarded ->
+                    RegroupingApplier.applyEventCardDiscardedBySaboteur(state, discarded);
+            case Event.EventCardShuffledBackIntoDeck shuffled ->
+                    RegroupingApplier.applyEventCardShuffledBackIntoDeck(state, shuffled);
+            case Event.DoubleTimeUsed used -> RegroupingApplier.applyDoubleTimeUsed(state, used);
+            case Event.PlanningPhaseCloseChoicesOpened opened ->
+                    PlanningApplier.applyPlanningPhaseCloseChoicesOpened(state, opened);
+            case Event.PreemptiveActionUsed used -> PlanningApplier.applyPreemptiveActionUsed(state, used);
+            case Event.PreemptiveActionDeclined declined ->
+                    PlanningApplier.applyPreemptiveActionDeclined(state, declined);
+            case Event.UnexpectedActionUsed used -> PlanningApplier.applyUnexpectedActionUsed(state, used);
+            case Event.UnexpectedActionDeclined declined ->
+                    PlanningApplier.applyUnexpectedActionDeclined(state, declined);
             case Event.PlayerEliminated eliminated -> applyPlayerEliminated(state, eliminated);
             case Event.SetupStepAdvanced advanced -> SetupApplier.applySetupStepAdvanced(state, advanced);
             case Event.FirstPlayerDetermined determined ->

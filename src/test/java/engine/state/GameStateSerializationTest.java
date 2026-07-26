@@ -585,6 +585,33 @@ class GameStateSerializationTest {
     }
 
     /**
+     * {@code Frame.PlanningFrame.pendingPreemptiveActionChoices}/{@code
+     * pendingUnexpectedActionChoices} (M11.6, Preemptive/Unexpected Action): both populated rosters
+     * round-trip too — every new state shape gets this treatment.
+     */
+    @Test
+    void planningFrameWithBothPendingActionRostersRoundTripsThroughSerialization() {
+        PlayerId player1 = new PlayerId("player1");
+        PlayerId player2 = new PlayerId("player2");
+        GameState original = new GameStateBuilder()
+                .firstPlayer(player1)
+                .turnOrder(player1, player2)
+                .stack(new Frame.PlanningFrame(
+                        TreePVector.from(List.of(player1, player2)),
+                        HashTreePSet.singleton(player1),
+                        HashTreePSet.from(List.of(player1, player2))))
+                .build();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        Frame.PlanningFrame frame = (Frame.PlanningFrame) restored.flow().stack().get(0);
+        assertEquals(HashTreePSet.singleton(player1), frame.pendingPreemptiveActionChoices());
+        assertEquals(HashTreePSet.from(List.of(player1, player2)), frame.pendingUnexpectedActionChoices());
+    }
+
+    /**
      * {@code Frame.BattleFrame.pendingAdaptiveDraw} (M11.2, Adaptive Strategy): a present {@code
      * AdaptiveStrategyDraw} round-trips too — every new state shape gets this treatment.
      */

@@ -925,4 +925,64 @@ public sealed interface Command {
             PlayerId player, OrderId order, SpecialResearchCapability choice)
             implements Command {
     }
+
+    /**
+     * (M11.6, Preemptive Action) The Planning-phase-open choice {@code
+     * engine.catalog.EventCardEffect.GrantsBonusOrderAtPlanningPhaseOpen} offers: {@code player} —
+     * still on the open {@code Frame.PlanningFrame.pendingPreemptiveActionChoices} roster and
+     * holding {@code card} as his active Preemptive Action card — discards it to place one bonus
+     * order of {@code type} on {@code planet} (a fifth order this round, per the card's own printed
+     * text), subject to every ordinary placement rule ({@code RuleId.PLAN_BG_040}/{@code
+     * PLAN_BG_015}/{@code RCH_BG_010}/{@code SPO_BG_020}) but outside {@code Frame
+     * .PlanningFrame#pending}'s own four-order schedule entirely.
+     */
+    record UsePreemptiveAction(PlayerId player, EventCardId card, OrderType type, boolean special, PlanetId planet)
+            implements Command {
+    }
+
+    /**
+     * (M11.6) {@code player} — still on the open {@code
+     * Frame.PlanningFrame.pendingPreemptiveActionChoices} roster — declines his own active
+     * Preemptive Action card's start-of-Planning-Phase choice, leaving state unchanged beyond
+     * removing him from the roster (the card itself is not discarded — it remains available to use
+     * in a later Planning Phase).
+     */
+    record DeclinePreemptiveAction(PlayerId player) implements Command {
+    }
+
+    /**
+     * (M11.6, Unexpected Action) The Planning-phase-close choice {@code
+     * engine.catalog.EventCardEffect.GrantsBonusOrderAtPlanningPhaseClose} offers: {@code player} —
+     * still on the open {@code Frame.PlanningFrame.pendingUnexpectedActionChoices} roster and
+     * holding {@code card} as his active Unexpected Action card — discards it to place one bonus
+     * order of {@code type} on {@code planet} (the fifth order this round, per the card's own
+     * printed text), subject to the same ordinary placement rules {@code
+     * Command.UsePreemptiveAction} checks. Opens {@code Event.ExecutionPhaseBegan} in the same
+     * command if this was the last player left on the roster.
+     */
+    record UseUnexpectedAction(PlayerId player, EventCardId card, OrderType type, boolean special, PlanetId planet)
+            implements Command {
+    }
+
+    /**
+     * (M11.6) {@code player} — still on the open {@code
+     * Frame.PlanningFrame.pendingUnexpectedActionChoices} roster — declines his own active
+     * Unexpected Action card's end-of-Planning-Phase choice; mirrors {@code
+     * Command.DeclinePreemptiveAction} (the card is not discarded), and likewise opens {@code
+     * Event.ExecutionPhaseBegan} in the same command if this was the roster's last entry.
+     */
+    record DeclineUnexpectedAction(PlayerId player) implements Command {
+    }
+
+    /**
+     * (M11.6, Double Time) {@code player} — {@code Frame.ExecutionFrame.current}, with {@code
+     * order} currently revealed for him ({@code RuleId.EXEC_BG_030}) — discards {@code card}, his
+     * own currently {@code EventCardLocation.InPlayArea} Double Time card, immediately before
+     * resolving {@code order}: every worker currently on one of his Resource cards moves back to
+     * his Worker Pool's available count. Legal any time between {@code Command.RevealOrder} and
+     * whichever of {@code Command.ExecuteOrder}/{@code TakeEventCardOption} the player picks next —
+     * neither of those two commands is otherwise affected by this one.
+     */
+    record UseDoubleTime(PlayerId player, OrderId order, EventCardId card) implements Command {
+    }
 }

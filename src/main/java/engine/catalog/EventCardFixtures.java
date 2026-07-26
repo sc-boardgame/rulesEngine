@@ -68,9 +68,9 @@ final class EventCardFixtures {
                 new UnitGift(firstUnit, firstCount), new UnitGift(secondUnit, secondCount))));
     }
 
-    private static EventCardSpec endDrawsNear(String name, int count, String cardText) {
+    private static EventCardSpec endDrawsNear(String name, int count, String cardText, EventCardEffect... effects) {
         return new EventCardSpec(name, count, false, EventCardKind.END_DRAWS_NEAR, cardText,
-                TreePVector.empty(), false, TreePVector.empty());
+                TreePVector.empty(), false, TreePVector.from(List.of(effects)));
     }
 
     /**
@@ -107,8 +107,9 @@ final class EventCardFixtures {
             eventWithEffects("Navigation Error", 2, false,
                     "Choose either end of any z-axis navigation route. Switch its location with either end of any other z-axis navigation route. Transports on these routes move as well. Both ends of a z-axis navigation route may never connect to the same planet.",
                     new EventCardEffect.SwapsZAxisRouteEndpoints()),
-            event("Preemptive Action", 1, true,
-                    "Place in your play area. Discard at the start of the Planning Phase: Place one of your orders on any planet (according to normal placement rules). You will still place 4 more orders during this planning phase."),
+            eventWithEffects("Preemptive Action", 1, true,
+                    "Place in your play area. Discard at the start of the Planning Phase: Place one of your orders on any planet (according to normal placement rules). You will still place 4 more orders during this planning phase.",
+                    new EventCardEffect.GrantsBonusOrderAtPlanningPhaseOpen()),
             eventWithEffects("Refinery Bombardement", 2, false,
                     "Choose one resource-providing area. If the resource is partially depleted, deplete it. If the resource is undepleted, partially deplete it.",
                     new EventCardEffect.DepleteAreas(1, false)),
@@ -172,34 +173,43 @@ final class EventCardFixtures {
             eventWithEffects("Rich Vein", 2, false,
                     "Immediately gain 2 free workers and place them in your Worker Pool area. You may then remove a partially depleted token from one resource of your choice. (If you do, also flip the corresponding Resource card faceup.)",
                     new EventCardEffect.GrantsWorkersAndOptionallyUndepletesArea(2)),
-            event("Saboteur", 2, false, "Choose one Event card in an opponent's play area and discard it from play."),
+            eventWithEffects("Saboteur", 2, false,
+                    "Choose one Event card in an opponent's play area and discard it from play.",
+                    new EventCardEffect.DiscardsOpponentsEventCard()),
             strategy("Specialized Strategy", 1,
                     "Strategy Place in your play area. At the start of each Regrouping Phase: Choose up to 2 Combat cards from your discard pile or deck and add them to your hand. You must discard this card if you execute another Strategy event card.",
                     new EventCardEffect.OffersCombatCardRecoveryAtRegroupingOpen(2)),
             eventWithEffects("Stellar Maelstrom", 2, false,
                     "Immediately choose one navigation route. Any transports in the navigation route are destroyed.",
                     new EventCardEffect.DestroysTransportsOnChosenRoute()),
-            event("Unexpected Action", 1, true,
-                    "Place in your play area. Discard at the end of the Planning Phase: Place one of your orders on any planet (according to normal placement rules). This will be the fifth order you place this phase.")
+            eventWithEffects("Unexpected Action", 1, true,
+                    "Place in your play area. Discard at the end of the Planning Phase: Place one of your orders on any planet (according to normal placement rules). This will be the fifth order you place this phase.",
+                    new EventCardEffect.GrantsBonusOrderAtPlanningPhaseClose())
     );
 
     /** {@code SET-BG-050}'s Stage III group — real printed composition, 20 total physical cards. */
     private static final List<EventCardSpec> STAGE_III_EVENT_CARDS = List.of(
-            event("Accelerated Progress", 2, false, "Draw the top card of the Event deck and immediately execute it."),
-            event("Double Time", 2, true,
-                    "Place in your play area. Immediately before executing one of your orders: You may discard this card to remove all of your workers from your Resource cards and place them in your Worker Pool area."),
+            eventWithEffects("Accelerated Progress", 2, false,
+                    "Draw the top card of the Event deck and immediately execute it.",
+                    new EventCardEffect.DrawsAndExecutesTopEventCard()),
+            eventWithEffects("Double Time", 2, true,
+                    "Place in your play area. Immediately before executing one of your orders: You may discard this card to remove all of your workers from your Resource cards and place them in your Worker Pool area.",
+                    new EventCardEffect.AllowsWorkersRecalledBeforeOrderExecution()),
             eventWithEffects("Flagship", 2, false,
                     "Immediately gain the following units in one friendly or empty area. 1 free Battlecruiser OR 1 free Guardian and 1 free Scourge OR 1 free Carrier",
                     new EventCardEffect.GainUnits(TreePVector.from(List.of(
                             unitOption(CatalogFixtures.TERRAN_BATTLECRUISER, 1),
                             unitOption(CatalogFixtures.ZERG_GUARDIAN, 1, CatalogFixtures.ZERG_SCOURGE, 1),
                             unitOption(CatalogFixtures.PROTOSS_CARRIER, 1))))),
-            event("Informant", 2, false,
-                    "Immediately take one Event card that is in an opponent's play area and execute it (place it in your play area instead)."),
+            eventWithEffects("Informant", 2, false,
+                    "Immediately take one Event card that is in an opponent's play area and execute it (place it in your play area instead).",
+                    new EventCardEffect.StealsAndExecutesOpponentsEventCard()),
             eventWithEffects("Materials Shortage", 1, false,
                     "Choose up to three resource-providing areas. In each of the areas, if the resource is paprtially depleted, deplete it. If the resource is undepleted, partially deplete it.",
                     new EventCardEffect.DepleteAreas(3, true)),
-            event("Stalling Tactic", 3, false, "Gain 1 conquest point and shuffle this card back into the Event card deck."),
+            eventWithEffects("Stalling Tactic", 3, false,
+                    "Gain 1 conquest point and shuffle this card back into the Event card deck.",
+                    new EventCardEffect.GrantsConquestPointAndReshufflesIntoDeck(1)),
             eventWithEffects("Surprise Assault", 2, false,
                     "Immediately choose one area. You may move up to two of your units from the chose area to one empty or friendy area on any planet. Units in excess of the unit limit are destroyed.",
                     new EventCardEffect.RelocatesUpToNUnitsToAnyPlanet(2)),
@@ -207,7 +217,8 @@ final class EventCardFixtures {
                     "Immediately receive the technology of your choice for free. You may choose to add any of the newly gained Technology cards directly into your hand. Then shuffle your discard pile into your Combat deck.",
                     new EventCardEffect.GrantsTechnology(true)),
             endDrawsNear("The End Draws Near", 3,
-                    "You must immediately execute this card and place it into the common play area. You may either gain 1 conquest point OR execute another Event card. If two or more The End Draws Near cards are in the common play area at the end of the Play Event Cards step, the game ends."),
+                    "You must immediately execute this card and place it into the common play area. You may either gain 1 conquest point OR execute another Event card. If two or more The End Draws Near cards are in the common play area at the end of the Play Event Cards step, the game ends.",
+                    new EventCardEffect.OffersConquestPointOrExecutesAnotherEventCard(1)),
             strategy("Unconventional Strategy", 1,
                     "Strategy Place in your play area. You may use each of your special orders each Planning Phase (no matter how many R&D modules you have). You must discard this card if you execute another Strategy Event card.",
                     new EventCardEffect.IgnoresResearchModuleCapForSpecialOrders())

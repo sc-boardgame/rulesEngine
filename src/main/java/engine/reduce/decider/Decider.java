@@ -310,6 +310,13 @@ public final class Decider {
             case Command.UseAdaptiveStrategy use -> BattleDecider.decideUseAdaptiveStrategy(state, catalog, use);
             case Command.ChooseAdaptiveStrategyCard choose ->
                     BattleDecider.decideChooseAdaptiveStrategyCard(state, catalog, choose);
+            case Command.UsePreemptiveAction use -> EventCardDecider.decideUsePreemptiveAction(state, catalog, use);
+            case Command.DeclinePreemptiveAction decline ->
+                    EventCardDecider.decideDeclinePreemptiveAction(state, decline);
+            case Command.UseUnexpectedAction use -> EventCardDecider.decideUseUnexpectedAction(state, catalog, use);
+            case Command.DeclineUnexpectedAction decline ->
+                    EventCardDecider.decideDeclineUnexpectedAction(state, decline);
+            case Command.UseDoubleTime use -> EventCardDecider.decideUseDoubleTime(state, catalog, use);
         };
     }
 

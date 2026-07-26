@@ -119,6 +119,23 @@ public final class EventCardTurnQuery {
                 .findFirst();
     }
 
+    /**
+     * (M11.6) The first of {@code player}'s own {@link #heldInPlayAreaCards}, in deterministic id
+     * order, whose {@link EventCardDef#effects} contains an instance of {@code effectType} — the
+     * broader, non-Strategy-scoped sibling of {@link #activeStrategyCard} that Preemptive Action/
+     * Unexpected Action/Double Time's own single-card grants read: unlike a Strategy card, more than
+     * one in-play-area card could in principle carry the same effect type (two Double Time copies
+     * both discarded across different rounds are each legal on their own), but every printed design
+     * this backs is a single physical copy, so "the first" is never actually a real choice among
+     * several live at once.
+     */
+    public static Optional<EventCardId> heldInPlayAreaCardWithEffect(
+            GameState state, Catalog catalog, PlayerId player, Class<? extends EventCardEffect> effectType) {
+        return heldInPlayAreaCards(state, player).stream()
+                .filter(id -> catalog.eventCards().get(id).effects().stream().anyMatch(effectType::isInstance))
+                .findFirst();
+    }
+
     /** (M11.2) {@link #activeStrategyCard}'s own {@link EventCardEffect} list, or empty if none is active. */
     public static List<EventCardEffect> activeStrategyEffects(GameState state, Catalog catalog, PlayerId player) {
         return activeStrategyCard(state, catalog, player)

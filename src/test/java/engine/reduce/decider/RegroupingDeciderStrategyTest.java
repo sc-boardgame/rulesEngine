@@ -123,7 +123,10 @@ class RegroupingDeciderStrategyTest {
     /** A non-Strategy card executed alongside an existing Strategy card never supersedes it. */
     @Test
     void executingAnOrdinaryCardNeverSupersedesAnActiveStrategyCard() {
-        EventCardId ordinary = eventCardNamed("Saboteur");
+        // (M11.6) Every non-Strategy design now carries real effects except the four M11.1
+        // battle-modifier designs, whose own Ability data isn't dispatched through resolveEffect
+        // at all — genuinely the last "ordinary card with no resolution" stand-in left.
+        EventCardId ordinary = eventCardNamed("Advanced Reconnaissance");
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN)
                 .turnOrder(KERRIGAN, RAYNOR)
@@ -137,7 +140,7 @@ class RegroupingDeciderStrategyTest {
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
-                List.of(new Event.EventCardExecuted(KERRIGAN, ordinary, new EventCardLocation.Discarded())),
+                List.of(new Event.EventCardExecuted(KERRIGAN, ordinary, new EventCardLocation.InPlayArea(KERRIGAN))),
                 decided.events());
     }
 
@@ -208,8 +211,10 @@ class RegroupingDeciderStrategyTest {
      */
     @Test
     void versatileStrategyAllowsExecutingTwoOrdinaryCardsInOneCommand() {
-        EventCardId first = eventCardNamed("Saboteur");
-        EventCardId second = eventCardNamed("Informant");
+        // (M11.6) Repointed to the last two "ordinary card with no resolution" designs left —
+        // see executingAnOrdinaryCardNeverSupersedesAnActiveStrategyCard's own note.
+        EventCardId first = eventCardNamed("Advanced Reconnaissance");
+        EventCardId second = eventCardNamed("Flawless Defense Plan");
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN)
                 .turnOrder(KERRIGAN, RAYNOR)
@@ -226,8 +231,8 @@ class RegroupingDeciderStrategyTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(
-                        new Event.EventCardExecuted(KERRIGAN, first, new EventCardLocation.Discarded()),
-                        new Event.EventCardExecuted(KERRIGAN, second, new EventCardLocation.Discarded())),
+                        new Event.EventCardExecuted(KERRIGAN, first, new EventCardLocation.InPlayArea(KERRIGAN)),
+                        new Event.EventCardExecuted(KERRIGAN, second, new EventCardLocation.InPlayArea(KERRIGAN))),
                 decided.events());
     }
 

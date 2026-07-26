@@ -1,6 +1,9 @@
 package engine.reduce.applier;
 
 import engine.event.Event;
+import engine.state.EventCard;
+import engine.state.EventCardId;
+import engine.state.EventCardLocation;
 import engine.state.Flow;
 import engine.state.Frame;
 import engine.state.GameState;
@@ -9,6 +12,7 @@ import engine.state.OrderId;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
 import java.util.Optional;
+import java.util.function.UnaryOperator;
 import org.pcollections.PMap;
 import org.pcollections.PVector;
 import org.pcollections.TreePVector;
@@ -51,7 +55,7 @@ final class PlanningApplier {
         Frame.PlanningFrame frame = (Frame.PlanningFrame) stack.get(0);
         PVector<PlayerId> pending = frame.pending().minus(0);
 
-        Frame.PlanningFrame newFrame = new Frame.PlanningFrame(pending);
+        Frame.PlanningFrame newFrame = frame.withPending(pending);
         PVector<Frame> newStack = stack.with(0, newFrame);
 
         OrderId id = event.id();
@@ -81,6 +85,81 @@ final class PlanningApplier {
         PVector<Frame> stack = flow.stack();
         Frame executionFrame = new Frame.ExecutionFrame(event.firstPlayer(), Optional.empty());
         PVector<Frame> newStack = stack.isEmpty() ? stack.plus(0, executionFrame) : stack.with(0, executionFrame);
+        return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
+    }
+
+    /**
+     * (M11.6, Unexpected Action) Installs {@code event.pendingUnexpectedActionChoices()} onto the
+     * still-open {@code Frame.PlanningFrame} — {@code decide} already computed the roster the
+     * instant {@code Frame.PlanningFrame#pending} emptied out; this changes no other field
+     * (crucially, not {@code pending} itself, already empty).
+     */
+    static GameState applyPlanningPhaseCloseChoicesOpened(GameState state, Event.PlanningPhaseCloseChoicesOpened event) {
+        return withPlanningFrame(state,
+                frame -> frame.withPendingUnexpectedActionChoices(event.pendingUnexpectedActionChoices()));
+    }
+
+    /**
+     * (M11.6, Preemptive Action) Installs {@code event.order()} into {@code GameState.orders}/
+     * {@code orderStacks} exactly like an ordinary {@link #applyOrderPlaced} (without touching
+     * {@code pending}, which this bonus order sits outside of entirely), moves {@code event.card()}
+     * to {@code EventCardLocation.Discarded}, and removes {@code event.player()} from {@code
+     * Frame.PlanningFrame.pendingPreemptiveActionChoices}.
+     */
+    static GameState applyPreemptiveActionUsed(GameState state, Event.PreemptiveActionUsed event) {
+        GameState afterOrder = installBonusOrder(state, event.order(), event.planet());
+        GameState afterDiscard = discardEventCard(afterOrder, event.card());
+        return withPlanningFrame(afterDiscard, frame -> frame.withPendingPreemptiveActionChoices(
+                frame.pendingPreemptiveActionChoices().minus(event.player())));
+    }
+
+    /** (M11.6) Removes {@code event.player()} from {@code Frame.PlanningFrame.pendingPreemptiveActionChoices}. */
+    static GameState applyPreemptiveActionDeclined(GameState state, Event.PreemptiveActionDeclined event) {
+        return withPlanningFrame(state, frame -> frame.withPendingPreemptiveActionChoices(
+                frame.pendingPreemptiveActionChoices().minus(event.player())));
+    }
+
+    /** (M11.6, Unexpected Action) Mirrors {@link #applyPreemptiveActionUsed} for the close-of-phase roster. */
+    static GameState applyUnexpectedActionUsed(GameState state, Event.UnexpectedActionUsed event) {
+        GameState afterOrder = installBonusOrder(state, event.order(), event.planet());
+        GameState afterDiscard = discardEventCard(afterOrder, event.card());
+        return withPlanningFrame(afterDiscard, frame -> frame.withPendingUnexpectedActionChoices(
+                frame.pendingUnexpectedActionChoices().minus(event.player())));
+    }
+
+    /** (M11.6) Mirrors {@link #applyPreemptiveActionDeclined} for the close-of-phase roster. */
+    static GameState applyUnexpectedActionDeclined(GameState state, Event.UnexpectedActionDeclined event) {
+        return withPlanningFrame(state, frame -> frame.withPendingUnexpectedActionChoices(
+                frame.pendingUnexpectedActionChoices().minus(event.player())));
+    }
+
+    /**
+     * (M11.6) Installs {@code id} on {@code planet}'s stack exactly like {@link #applyOrderPlaced}'s
+     * own {@code GameState.orders}/{@code orderStacks} fold, without touching {@code
+     * Frame.PlanningFrame#pending} — the bonus order Preemptive/Unexpected Action grant sits outside
+     * that schedule entirely.
+     */
+    private static GameState installBonusOrder(GameState state, OrderId id, PlanetId planet) {
+        PMap<OrderId, Order> newOrders = state.orders().plus(id, new Order(id, planet));
+        PVector<OrderId> existingStack = state.orderStacks().get(planet);
+        PVector<OrderId> updatedStack =
+                (existingStack == null ? TreePVector.<OrderId>empty() : existingStack).plus(id);
+        PMap<PlanetId, PVector<OrderId>> newOrderStacks = state.orderStacks().plus(planet, updatedStack);
+        return Applier.withOrderStacks(Applier.withOrders(state, newOrders), newOrderStacks);
+    }
+
+    /** (M11.6) Moves {@code card} to {@code EventCardLocation.Discarded}. */
+    private static GameState discardEventCard(GameState state, EventCardId card) {
+        return Applier.withEventCards(
+                state, state.eventCards().plus(card, new EventCard(card, new EventCardLocation.Discarded())));
+    }
+
+    /** Rewrites the open {@code Frame.PlanningFrame} via {@code update}. */
+    private static GameState withPlanningFrame(GameState state, UnaryOperator<Frame.PlanningFrame> update) {
+        Flow flow = state.flow();
+        PVector<Frame> stack = flow.stack();
+        Frame.PlanningFrame frame = (Frame.PlanningFrame) stack.get(0);
+        PVector<Frame> newStack = stack.with(0, update.apply(frame));
         return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
 }

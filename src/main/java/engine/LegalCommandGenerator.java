@@ -35,7 +35,9 @@ import engine.state.BuildStep;
 import engine.state.CardId;
 import engine.state.CombatCardSlot;
 import engine.state.Depletion;
+import engine.state.EventCard;
 import engine.state.EventCardId;
+import engine.state.EventCardLocation;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.NavigationRoute;
@@ -174,6 +176,11 @@ final class LegalCommandGenerator {
         legal.addAll(legalUseProgressiveStrategy(state, player));
         legal.addAll(legalUseSpecializedStrategy(state, player));
         legal.addAll(legalDeclineStrategyChoice(state, player));
+        legal.addAll(legalUsePreemptiveAction(state, player));
+        legal.addAll(legalDeclinePreemptiveAction(state, player));
+        legal.addAll(legalUseUnexpectedAction(state, player));
+        legal.addAll(legalDeclineUnexpectedAction(state, player));
+        legal.addAll(legalUseDoubleTime(state, player));
         return legal;
     }
 
@@ -1771,7 +1778,7 @@ final class LegalCommandGenerator {
         List<EventCardId> held = EventCardTurnQuery.heldRevealedCards(state, player);
         Map<EventCardId, List<EventCardResolution>> candidatesByCard = new LinkedHashMap<>();
         for (EventCardId id : held) {
-            candidatesByCard.put(id, candidateEventCardResolutions(state, player, catalog.eventCards().get(id)));
+            candidatesByCard.put(id, candidateEventCardResolutions(state, player, id, catalog.eventCards().get(id)));
         }
         for (EventCardId id : held) {
             for (Map<EventCardId, EventCardResolution> resolutions :
@@ -1807,7 +1814,8 @@ final class LegalCommandGenerator {
      * legalPlaceOrders} already uses), plus (Invasion Preparation) every distinct-route combination
      * of the printed size for its own transport branch.
      */
-    private List<EventCardResolution> candidateEventCardResolutions(GameState state, PlayerId player, EventCardDef def) {
+    private List<EventCardResolution> candidateEventCardResolutions(
+            GameState state, PlayerId player, EventCardId id, EventCardDef def) {
         for (EventCardEffect effect : def.effects()) {
             if (effect instanceof EventCardEffect.GainUnits gainUnits) {
                 return gainUnitsChoices(state, player, gainUnits.options());
@@ -1850,8 +1858,48 @@ final class LegalCommandGenerator {
             if (effect instanceof EventCardEffect.GrantsTechnology grant) {
                 return grantsTechnologyChoices(state, player, grant);
             }
+            if (effect instanceof EventCardEffect.DiscardsOpponentsEventCard
+                    || effect instanceof EventCardEffect.StealsAndExecutesOpponentsEventCard) {
+                return opponentsEventCardChoices(state, player);
+            }
+            if (effect instanceof EventCardEffect.OffersConquestPointOrExecutesAnotherEventCard) {
+                return endDrawsNearChoices(state, player, id);
+            }
         }
         return List.of();
+    }
+
+    /**
+     * (Saboteur/Informant, M11.6) Every Event card currently sitting in some other player's own
+     * {@code InPlayArea}, in deterministic id order — both designs' identically-shaped target
+     * choice.
+     */
+    private List<EventCardResolution> opponentsEventCardChoices(GameState state, PlayerId player) {
+        return state.eventCards().values().stream()
+                .filter(card -> card.location() instanceof EventCardLocation.InPlayArea inPlayArea
+                        && !inPlayArea.player().equals(player))
+                .map(EventCard::id)
+                .sorted(Comparator.comparingInt(EventCardId::index))
+                .<EventCardResolution>map(EventCardResolution.ChooseOpponentsEventCardChoice::new)
+                .toList();
+    }
+
+    /**
+     * (The End Draws Near, M11.6) The conquest-point branch, plus one execute-another choice per
+     * other card {@code player} currently holds {@code Revealed} this Step 8 turn (excluding {@code
+     * self}) — over-broad relative to {@code decide}'s own "must still be Revealed when resolved"
+     * check, the same "enumerate broadly, let decide filter" shape every other candidate generator
+     * here uses.
+     */
+    private List<EventCardResolution> endDrawsNearChoices(GameState state, PlayerId player, EventCardId self) {
+        List<EventCardResolution> candidates = new ArrayList<>();
+        candidates.add(new EventCardResolution.GainConquestPointChoice());
+        for (EventCardId other : EventCardTurnQuery.heldRevealedCards(state, player)) {
+            if (!other.equals(self)) {
+                candidates.add(new EventCardResolution.ExecuteAnotherEventCardChoice(other));
+            }
+        }
+        return candidates;
     }
 
     /**
@@ -2315,6 +2363,112 @@ final class LegalCommandGenerator {
         Command candidate = factory.apply(active.get());
         return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided
                 ? List.of(candidate) : List.of();
+    }
+
+    /** A {@code (OrderType, special, PlanetId)} triple's own {@code Command} — {@link #orderPlacementCandidates}'s factory shape. */
+    @FunctionalInterface
+    private interface OrderPlacementCommandFactory {
+        Command create(OrderType type, boolean special, PlanetId planet);
+    }
+
+    /**
+     * (M11.6) The same {@code (OrderType, planet, special)} enumeration {@link #legalPlaceOrders}
+     * uses, shared by {@link #legalUsePreemptiveAction}/{@link #legalUseUnexpectedAction} — both
+     * bonus-order grants try the identical placement space, differing only in which command shape
+     * (and which held card) wraps the winning triple.
+     */
+    private List<Command> orderPlacementCandidates(GameState state, OrderPlacementCommandFactory factory) {
+        List<PlanetId> planets = state.planets().keySet().stream()
+                .sorted(Comparator.comparing(PlanetId::name))
+                .toList();
+        List<Command> legal = new ArrayList<>();
+        for (OrderType type : OrderType.values()) {
+            for (PlanetId planet : planets) {
+                for (boolean special : List.of(false, true)) {
+                    Command candidate = factory.create(type, special, planet);
+                    if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                        legal.add(candidate);
+                    }
+                }
+            }
+        }
+        return legal;
+    }
+
+    /**
+     * (M11.6, Preemptive Action) Tried only while {@code player} is on the open {@code
+     * Frame.PlanningFrame.pendingPreemptiveActionChoices} roster and holds an active granting card.
+     */
+    private List<Command> legalUsePreemptiveAction(GameState state, PlayerId player) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.PlanningFrame frame)
+                || !frame.pendingPreemptiveActionChoices().contains(player)) {
+            return List.of();
+        }
+        Optional<EventCardId> active = EventCardTurnQuery.heldInPlayAreaCardWithEffect(
+                state, catalog, player, EventCardEffect.GrantsBonusOrderAtPlanningPhaseOpen.class);
+        if (active.isEmpty()) {
+            return List.of();
+        }
+        return orderPlacementCandidates(state,
+                (type, special, planet) -> new Command.UsePreemptiveAction(player, active.get(), type, special, planet));
+    }
+
+    /** (M11.6) Offered whenever {@code player} is on the {@code pendingPreemptiveActionChoices} roster at all. */
+    private List<Command> legalDeclinePreemptiveAction(GameState state, PlayerId player) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.PlanningFrame frame)
+                || !frame.pendingPreemptiveActionChoices().contains(player)) {
+            return List.of();
+        }
+        Command candidate = new Command.DeclinePreemptiveAction(player);
+        return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided ? List.of(candidate) : List.of();
+    }
+
+    /** (M11.6, Unexpected Action) Mirrors {@link #legalUsePreemptiveAction} for the close-of-phase roster. */
+    private List<Command> legalUseUnexpectedAction(GameState state, PlayerId player) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.PlanningFrame frame)
+                || !frame.pendingUnexpectedActionChoices().contains(player)) {
+            return List.of();
+        }
+        Optional<EventCardId> active = EventCardTurnQuery.heldInPlayAreaCardWithEffect(
+                state, catalog, player, EventCardEffect.GrantsBonusOrderAtPlanningPhaseClose.class);
+        if (active.isEmpty()) {
+            return List.of();
+        }
+        return orderPlacementCandidates(state,
+                (type, special, planet) -> new Command.UseUnexpectedAction(player, active.get(), type, special, planet));
+    }
+
+    /** (M11.6) Mirrors {@link #legalDeclinePreemptiveAction} for the close-of-phase roster. */
+    private List<Command> legalDeclineUnexpectedAction(GameState state, PlayerId player) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.PlanningFrame frame)
+                || !frame.pendingUnexpectedActionChoices().contains(player)) {
+            return List.of();
+        }
+        Command candidate = new Command.DeclineUnexpectedAction(player);
+        return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided ? List.of(candidate) : List.of();
+    }
+
+    /**
+     * (M11.6, Double Time) Tried only while {@code player} is {@code Frame.ExecutionFrame.current}
+     * with an order currently revealed for him and an active Double Time card.
+     */
+    private List<Command> legalUseDoubleTime(GameState state, PlayerId player) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.ExecutionFrame frame)
+                || !frame.current().equals(player) || frame.revealed().isEmpty()) {
+            return List.of();
+        }
+        Optional<EventCardId> active = EventCardTurnQuery.heldInPlayAreaCardWithEffect(
+                state, catalog, player, EventCardEffect.AllowsWorkersRecalledBeforeOrderExecution.class);
+        if (active.isEmpty()) {
+            return List.of();
+        }
+        Command candidate = new Command.UseDoubleTime(player, frame.revealed().get(), active.get());
+        return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided ? List.of(candidate) : List.of();
     }
 
     /**

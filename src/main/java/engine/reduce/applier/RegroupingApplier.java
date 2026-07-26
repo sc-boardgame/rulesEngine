@@ -473,15 +473,60 @@ final class RegroupingApplier {
 
     /**
      * {@code RuleId.PLAN_BG_010}/{@code RuleId.RND_BG_020}: replaces the closing {@code
-     * Frame.RegroupingFrame} with a fresh {@code Frame.PlanningFrame(event.pending())} — {@code
-     * decide} already computed the new round's full placement schedule, so this installs it
-     * verbatim, with no {@code Catalog} dependency of its own.
+     * Frame.RegroupingFrame} with a fresh {@code Frame.PlanningFrame(event.pending(),
+     * event.pendingPreemptiveActionChoices())} — {@code decide} already computed the new round's
+     * full placement schedule and Preemptive Action roster, so this installs both verbatim, with no
+     * {@code Catalog} dependency of its own.
      */
     static GameState applyPlanningPhaseBegan(GameState state, Event.PlanningPhaseBegan event) {
         Flow flow = state.flow();
         PVector<Frame> stack = flow.stack();
-        Frame planningFrame = new Frame.PlanningFrame(event.pending());
+        Frame planningFrame = new Frame.PlanningFrame(
+                event.pending(), HashTreePSet.from(event.pendingPreemptiveActionChoices()));
         PVector<Frame> newStack = stack.with(0, planningFrame);
         return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
+    }
+
+    /**
+     * (Saboteur, M11.6) {@code RuleId.REGR_BG_140}: moves {@code event.target()} to {@code
+     * EventCardLocation.Discarded} — mirrors {@link #applyStrategyCardSuperseded}'s own single-card
+     * fold exactly.
+     */
+    static GameState applyEventCardDiscardedBySaboteur(GameState state, Event.EventCardDiscardedBySaboteur event) {
+        PMap<EventCardId, EventCard> eventCards = state.eventCards().plus(
+                event.target(), new EventCard(event.target(), new EventCardLocation.Discarded()));
+        return Applier.withEventCards(state, eventCards);
+    }
+
+    /**
+     * (Stalling Tactic, M11.6, Decision 7) Removes {@code event.card()}'s own {@code
+     * GameState.eventCards} entry entirely (a card back in the deck carries no such entry) and
+     * installs {@code event.eventDeck()} verbatim — {@code decide} already computed the freshly
+     * shuffled order; {@code Applier.apply}'s own generic {@code rngAfter()} wrapper installs the
+     * consumed {@code Rng} state, so this fold never touches it directly.
+     */
+    static GameState applyEventCardShuffledBackIntoDeck(GameState state, Event.EventCardShuffledBackIntoDeck event) {
+        GameState afterRemoval = Applier.withEventCards(state, state.eventCards().minus(event.card()));
+        return Applier.withEventDeck(afterRemoval, event.eventDeck());
+    }
+
+    /**
+     * (Double Time, M11.6) Moves {@code event.card()} to {@code EventCardLocation.Discarded} and
+     * returns every worker on {@code event.player()}'s Resource cards ({@code
+     * WorkerPool.working()}) to his pool's available count, mirroring {@code
+     * #applyWorkersRetrieved}'s own "recompute mechanically, no extra fact to carry" shape.
+     */
+    static GameState applyDoubleTimeUsed(GameState state, Event.DoubleTimeUsed event) {
+        GameState afterDiscard = Applier.withEventCards(state, state.eventCards().plus(
+                event.card(), new EventCard(event.card(), new EventCardLocation.Discarded())));
+        Player player = afterDiscard.players().get(event.player());
+        WorkerPool pool = player.workerPool();
+        int recalled = 0;
+        for (int count : pool.working().values()) {
+            recalled += count;
+        }
+        WorkerPool updated = new WorkerPool(pool.available() + recalled, pool.unavailable(), HashTreePMap.empty());
+        return Applier.withPlayers(
+                afterDiscard, afterDiscard.players().plus(event.player(), Applier.withWorkerPool(player, updated)));
     }
 }

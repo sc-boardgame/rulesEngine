@@ -96,8 +96,56 @@ public sealed interface Frame extends Serializable {
     record PendingBaseDecision(PlayerId player, PlanetId planet) implements Serializable {
     }
 
-    /** {@code PLAN-BG-020}'s flat, repeating cycle of whose turn is next. */
-    record PlanningFrame(PVector<PlayerId> pending) implements Frame {
+    /**
+     * {@code PLAN-BG-020}'s flat, repeating cycle of whose turn is next.
+     *
+     * <p>{@code pendingPreemptiveActionChoices} (M11.6, Preemptive Action): the seating-order
+     * roster of players holding an active Preemptive Action card the instant this round's Planning
+     * Phase opened — mirrors {@code Frame.RegroupingFrame.pendingStrategyChoices}'s own "genuine
+     * stored cursor, populated once at phase-open" shape exactly. Ordinary {@code
+     * Command.PlaceOrder} placement is gated behind this roster being empty ({@code
+     * PlanningDecider.decidePlaceOrder}), so a holder's own {@code Command.UsePreemptiveAction}/
+     * {@code DeclinePreemptiveAction} must resolve first. Empty for every game with no such card in
+     * play, the overwhelmingly common case.
+     *
+     * <p>{@code pendingUnexpectedActionChoices} (M11.6, Unexpected Action): the mirror-image
+     * roster, populated instead the instant {@code pending} empties out (the round's last ordinary
+     * placement) rather than at phase-open — {@code PlanningDecider.decidePlaceOrder} computes it
+     * inline when it recognizes the schedule is about to close, opening {@code
+     * Event.ExecutionPhaseBegan} immediately if empty (the pre-M11.6 shape) or pausing on {@code
+     * Event.PlanningPhaseCloseChoicesOpened} otherwise. {@code Command.UseUnexpectedAction}/{@code
+     * DeclineUnexpectedAction} each check, once they remove their own player, whether the roster is
+     * now empty — opening {@code Event.ExecutionPhaseBegan} in the same command if so.
+     */
+    record PlanningFrame(
+            PVector<PlayerId> pending,
+            PSet<PlayerId> pendingPreemptiveActionChoices,
+            PSet<PlayerId> pendingUnexpectedActionChoices) implements Frame {
+
+        /** Both rosters empty — the shape every pre-M11.6 call site used. */
+        public PlanningFrame(PVector<PlayerId> pending) {
+            this(pending, HashTreePSet.empty(), HashTreePSet.empty());
+        }
+
+        /** {@code pendingUnexpectedActionChoices} empty — the shape {@code Event.PlanningPhaseBegan} installs fresh. */
+        public PlanningFrame(PVector<PlayerId> pending, PSet<PlayerId> pendingPreemptiveActionChoices) {
+            this(pending, pendingPreemptiveActionChoices, HashTreePSet.empty());
+        }
+
+        /** {@code this} with {@code pending} replaced — every other field carried over verbatim. */
+        public PlanningFrame withPending(PVector<PlayerId> pending) {
+            return new PlanningFrame(pending, pendingPreemptiveActionChoices, pendingUnexpectedActionChoices);
+        }
+
+        /** {@code this} with {@code pendingPreemptiveActionChoices} replaced — every other field carried over verbatim. */
+        public PlanningFrame withPendingPreemptiveActionChoices(PSet<PlayerId> pendingPreemptiveActionChoices) {
+            return new PlanningFrame(pending, pendingPreemptiveActionChoices, pendingUnexpectedActionChoices);
+        }
+
+        /** {@code this} with {@code pendingUnexpectedActionChoices} replaced — every other field carried over verbatim. */
+        public PlanningFrame withPendingUnexpectedActionChoices(PSet<PlayerId> pendingUnexpectedActionChoices) {
+            return new PlanningFrame(pending, pendingPreemptiveActionChoices, pendingUnexpectedActionChoices);
+        }
     }
 
     /**

@@ -17,6 +17,7 @@ import engine.state.CombatCardSlot;
 import engine.state.Depletion;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
+import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
@@ -373,8 +374,64 @@ public sealed interface RedactedEvent {
     record FirstPlayerPassed(PlayerId next) implements RedactedEvent {
     }
 
-    /** {@code PLAN-BG-010}/{@code RND-BG-020}: a fresh round's Planning Phase beginning is always public. */
-    record PlanningPhaseBegan(PlayerId firstPlayer, PVector<PlayerId> pending) implements RedactedEvent {
+    /**
+     * {@code PLAN-BG-010}/{@code RND-BG-020}: a fresh round's Planning Phase beginning is always
+     * public. {@code pendingPreemptiveActionChoices} (M11.6) is likewise public — which players own
+     * a start-of-Planning-Phase Preemptive Action choice is as open as a card sitting in a play
+     * area, the same treatment {@code RegroupingPhaseBegan#pendingStrategyChoices} gets.
+     */
+    record PlanningPhaseBegan(
+            PlayerId firstPlayer, PVector<PlayerId> pending, PVector<PlayerId> pendingPreemptiveActionChoices)
+            implements RedactedEvent {
+    }
+
+    /** (M11.6, Unexpected Action) Whose end-of-Planning-Phase choice the round is waiting on is always public. */
+    record PlanningPhaseCloseChoicesOpened(PSet<PlayerId> pendingUnexpectedActionChoices) implements RedactedEvent {
+    }
+
+    /**
+     * (M11.6, Preemptive Action) A bonus order placement is redacted exactly like an ordinary
+     * {@link OrderPlaced} — {@code planet} only, the order's own type staying face-down ({@code
+     * PLAN-BG-030}) even though it sits outside the round's ordinary four-order schedule. {@code
+     * card} is fully public — an {@code InPlayArea} card's contents already are (Finding 5).
+     */
+    record PreemptiveActionUsed(PlayerId player, EventCardId card, PlanetId planet) implements RedactedEvent {
+    }
+
+    /** (M11.6) Declining a Preemptive Action choice is fully public. */
+    record PreemptiveActionDeclined(PlayerId player) implements RedactedEvent {
+    }
+
+    /** (M11.6, Unexpected Action) Mirrors {@link PreemptiveActionUsed} for the end-of-phase grant. */
+    record UnexpectedActionUsed(PlayerId player, EventCardId card, PlanetId planet) implements RedactedEvent {
+    }
+
+    /** (M11.6) Mirrors {@link PreemptiveActionDeclined} for the end-of-phase grant. */
+    record UnexpectedActionDeclined(PlayerId player) implements RedactedEvent {
+    }
+
+    /**
+     * (M11.6, Double Time) Fully public — {@code order} is already public knowledge by the time
+     * this fires (it was revealed by an earlier {@code Command.RevealOrder}, {@code
+     * RuleId.EXEC_BG_030}), and discarding an {@code InPlayArea} card is always visible.
+     */
+    record DoubleTimeUsed(PlayerId player, EventCardId card, OrderId order) implements RedactedEvent {
+    }
+
+    /** (Saboteur, M11.6) Discarding another player's play-area card is fully public. */
+    record EventCardDiscardedBySaboteur(PlayerId actor, PlayerId targetOwner, EventCardId target)
+            implements RedactedEvent {
+    }
+
+    /**
+     * (Stalling Tactic, M11.6) A card physically returning to the Event deck is public, but its
+     * post-shuffle position is not — {@code eventDeckSize} replaces {@code
+     * Event.EventCardShuffledBackIntoDeck#eventDeck}'s full order, the same {@code
+     * EventDeckAssembled} treatment (exposing the order would let a viewer predict every future
+     * Event-card draw).
+     */
+    record EventCardShuffledBackIntoDeck(PlayerId player, EventCardId card, int eventDeckSize)
+            implements RedactedEvent {
     }
 
     /** {@code WIN-BG-090}: a player having no bases or units left on the board is always public. */

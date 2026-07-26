@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 30,
+  "schemaVersion": 31,
   "cards": [
     {
       "kind": "Standard",
@@ -8317,7 +8317,11 @@
       "cardText": "Place in your play area. Discard at the start of the Planning Phase: Place one of your orders on any planet (according to normal placement rules). You will still place 4 more orders during this planning phase.",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "GrantsBonusOrderAtPlanningPhaseOpen"
+        }
+      ]
     },
     {
       "id": 16,
@@ -9076,7 +9080,11 @@
       "cardText": "Choose one Event card in an opponent's play area and discard it from play.",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "DiscardsOpponentsEventCard"
+        }
+      ]
     },
     {
       "id": 46,
@@ -9087,7 +9095,11 @@
       "cardText": "Choose one Event card in an opponent's play area and discard it from play.",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "DiscardsOpponentsEventCard"
+        }
+      ]
     },
     {
       "id": 47,
@@ -9160,7 +9172,11 @@
       "cardText": "Place in your play area. Discard at the end of the Planning Phase: Place one of your orders on any planet (according to normal placement rules). This will be the fifth order you place this phase.",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "GrantsBonusOrderAtPlanningPhaseClose"
+        }
+      ]
     },
     {
       "id": 51,
@@ -9171,7 +9187,11 @@
       "cardText": "Draw the top card of the Event deck and immediately execute it.",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "DrawsAndExecutesTopEventCard"
+        }
+      ]
     },
     {
       "id": 52,
@@ -9182,7 +9202,11 @@
       "cardText": "Draw the top card of the Event deck and immediately execute it.",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "DrawsAndExecutesTopEventCard"
+        }
+      ]
     },
     {
       "id": 53,
@@ -9193,7 +9217,11 @@
       "cardText": "Place in your play area. Immediately before executing one of your orders: You may discard this card to remove all of your workers from your Resource cards and place them in your Worker Pool area.",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "AllowsWorkersRecalledBeforeOrderExecution"
+        }
+      ]
     },
     {
       "id": 54,
@@ -9204,7 +9232,11 @@
       "cardText": "Place in your play area. Immediately before executing one of your orders: You may discard this card to remove all of your workers from your Resource cards and place them in your Worker Pool area.",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "AllowsWorkersRecalledBeforeOrderExecution"
+        }
+      ]
     },
     {
       "id": 55,
@@ -9305,7 +9337,11 @@
       "cardText": "Immediately take one Event card that is in an opponent's play area and execute it (place it in your play area instead).",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "StealsAndExecutesOpponentsEventCard"
+        }
+      ]
     },
     {
       "id": 58,
@@ -9316,7 +9352,11 @@
       "cardText": "Immediately take one Event card that is in an opponent's play area and execute it (place it in your play area instead).",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "StealsAndExecutesOpponentsEventCard"
+        }
+      ]
     },
     {
       "id": 59,
@@ -9360,7 +9400,12 @@
       "cardText": "Gain 1 conquest point and shuffle this card back into the Event card deck.",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "GrantsConquestPointAndReshufflesIntoDeck",
+          "conquestPoints": 1
+        }
+      ]
     },
     {
       "id": 61,
@@ -9371,7 +9416,12 @@
       "cardText": "Gain 1 conquest point and shuffle this card back into the Event card deck.",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "GrantsConquestPointAndReshufflesIntoDeck",
+          "conquestPoints": 1
+        }
+      ]
     },
     {
       "id": 62,
@@ -9382,7 +9432,12 @@
       "cardText": "Gain 1 conquest point and shuffle this card back into the Event card deck.",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "GrantsConquestPointAndReshufflesIntoDeck",
+          "conquestPoints": 1
+        }
+      ]
     },
     {
       "id": 63,
@@ -9457,7 +9512,12 @@
       "cardText": "You must immediately execute this card and place it into the common play area. You may either gain 1 conquest point OR execute another Event card. If two or more The End Draws Near cards are in the common play area at the end of the Play Event Cards step, the game ends.",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "OffersConquestPointOrExecutesAnotherEventCard",
+          "conquestPoints": 1
+        }
+      ]
     },
     {
       "id": 68,
@@ -9468,7 +9528,12 @@
       "cardText": "You must immediately execute this card and place it into the common play area. You may either gain 1 conquest point OR execute another Event card. If two or more The End Draws Near cards are in the common play area at the end of the Play Event Cards step, the game ends.",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "OffersConquestPointOrExecutesAnotherEventCard",
+          "conquestPoints": 1
+        }
+      ]
     },
     {
       "id": 69,
@@ -9479,7 +9544,12 @@
       "cardText": "You must immediately execute this card and place it into the common play area. You may either gain 1 conquest point OR execute another Event card. If two or more The End Draws Near cards are in the common play area at the end of the Play Event Cards step, the game ends.",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "OffersConquestPointOrExecutesAnotherEventCard",
+          "conquestPoints": 1
+        }
+      ]
     },
     {
       "id": 7,

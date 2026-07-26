@@ -286,7 +286,8 @@ final class RegroupingDecider {
                 .toList());
         PVector<PlayerId> pending =
                 RoundQuery.fullPlacementSchedule(activeSeatingOrder, catalog.ordersPerRound());
-        Event.PlanningPhaseBegan began = new Event.PlanningPhaseBegan(next, pending);
+        Event.PlanningPhaseBegan began = new Event.PlanningPhaseBegan(
+                next, pending, TreePVector.from(EventCardDecider.preemptiveActionRoster(afterPass, catalog)));
 
         return List.of(passed, began);
     }

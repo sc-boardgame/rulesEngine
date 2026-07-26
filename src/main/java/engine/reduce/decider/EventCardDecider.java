@@ -26,11 +26,14 @@ import engine.reduce.applier.Applier;
 import engine.rules.RuleId;
 import engine.state.CardId;
 import engine.state.Depletion;
+import engine.state.EventCard;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.NavigationRoute;
+import engine.state.OrderId;
+import engine.state.OrderType;
 import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
@@ -307,37 +310,33 @@ final class EventCardDecider {
         List<Event> events = new ArrayList<>();
         GameState current = state;
         for (EventCardId card : toExecute) {
-            EventCardDef def = catalog.eventCards().get(card);
-            EventCardLocation resultLocation = EventCardTurnQuery.resultLocationForExecution(def, player);
-            Event.EventCardExecuted executed = new Event.EventCardExecuted(player, card, resultLocation);
-            events.add(executed);
-            current = Applier.apply(current, executed);
-
-            Decider.DecideOutcome effectOutcome =
-                    resolveEffect(current, catalog, player, card, def, command.resolutions().get(card));
-            if (effectOutcome instanceof Decider.DecideOutcome.Refused) {
-                return effectOutcome;
+            if (!(current.eventCards().get(card) != null
+                    && current.eventCards().get(card).location() instanceof EventCardLocation.Revealed revealed
+                    && revealed.player().equals(player))) {
+                // (M11.6) An earlier card in this same command's own toExecute already resolved
+                // this one via a recursive The-End-Draws-Near "execute another card" branch —
+                // never double-execute it (see resolveEndDrawsNearChoice's own javadoc).
+                return new Decider.DecideOutcome.Refused(new Rejection.EventCardNotHeld(card, RuleId.REGR_BG_140));
             }
-            for (Event effectEvent : ((Decider.DecideOutcome.Decided) effectOutcome).events()) {
-                events.add(effectEvent);
-                current = Applier.apply(current, effectEvent);
+            Decider.DecideOutcome cardOutcome = resolveCard(current, catalog, player, card, command.resolutions());
+            if (cardOutcome instanceof Decider.DecideOutcome.Refused) {
+                return cardOutcome;
             }
-
-            if (def.strategy() && resultLocation instanceof EventCardLocation.InPlayArea) {
-                List<EventCardId> otherStrategyCards = EventCardTurnQuery.heldInPlayAreaCards(current, player)
-                        .stream()
-                        .filter(id -> !id.equals(card) && catalog.eventCards().get(id).strategy())
-                        .toList();
-                for (EventCardId supersededId : otherStrategyCards) {
-                    Event.StrategyCardSuperseded supersededEvent =
-                            new Event.StrategyCardSuperseded(player, supersededId);
-                    events.add(supersededEvent);
-                    current = Applier.apply(current, supersededEvent);
-                }
-            }
+            List<Event> cardEvents = ((Decider.DecideOutcome.Decided) cardOutcome).events();
+            events.addAll(cardEvents);
+            current = Applier.applyAll(current, cardEvents);
         }
 
-        List<EventCardId> remaining = held.stream().filter(id -> !toExecute.contains(id)).toList();
+        // (M11.6) Filters against current, not just toExecute: The End Draws Near's own "execute
+        // another held card" branch can already have swept a held card out of Revealed via nested
+        // resolveCard recursion without it ever being named in toExecute directly — such a card
+        // must not also be force-discarded here as though it were untouched.
+        GameState finalState = current;
+        List<EventCardId> remaining = held.stream()
+                .filter(id -> !toExecute.contains(id))
+                .filter(id -> finalState.eventCards().get(id).location() instanceof EventCardLocation.Revealed revealed
+                        && revealed.player().equals(player))
+                .toList();
         if (!remaining.isEmpty()) {
             events.add(new Event.EventCardsDiscardedUnexecuted(player, HashTreePSet.from(remaining)));
         }
@@ -404,15 +403,62 @@ final class EventCardDecider {
     }
 
     /**
+     * (M11.6, Finding 6) Executes exactly one concrete {@code card} for {@code player}, right now:
+     * {@code Event.EventCardExecuted} plus whatever the card's own {@link EventCardEffect} resolves
+     * to (which may itself recurse into a further {@code resolveCard} call — Accelerated Progress's
+     * freshly-drawn card, Informant's stolen card, The End Draws Near's "execute another" branch),
+     * folding {@code RuleId.REGR_BG_145}'s Strategy-supersede check the same instant the card lands
+     * in a play area. {@code resolutions} is the whole {@code Command.PlayEventCard#resolutions}
+     * map, not just {@code card}'s own entry, so a recursive call can look up <em>its own</em> card's
+     * entry the same way. Called both from {@code decidePlayEventCard}'s own per-card turn-cycle
+     * loop and from every recursive trigger (Finding 6) — nesting is a property of the call graph,
+     * not a hand-rolled per-card special case.
+     */
+    static Decider.DecideOutcome resolveCard(
+            GameState state, Catalog catalog, PlayerId player, EventCardId card,
+            Map<EventCardId, EventCardResolution> resolutions) {
+        EventCardDef def = catalog.eventCards().get(card);
+        EventCardLocation resultLocation = EventCardTurnQuery.resultLocationForExecution(def, player);
+        Event.EventCardExecuted executed = new Event.EventCardExecuted(player, card, resultLocation);
+        List<Event> events = new ArrayList<>();
+        events.add(executed);
+        GameState current = Applier.apply(state, executed);
+
+        Decider.DecideOutcome effectOutcome = resolveEffect(current, catalog, player, card, def, resolutions);
+        if (effectOutcome instanceof Decider.DecideOutcome.Refused) {
+            return effectOutcome;
+        }
+        for (Event effectEvent : ((Decider.DecideOutcome.Decided) effectOutcome).events()) {
+            events.add(effectEvent);
+            current = Applier.apply(current, effectEvent);
+        }
+
+        if (def.strategy() && resultLocation instanceof EventCardLocation.InPlayArea) {
+            List<EventCardId> otherStrategyCards = EventCardTurnQuery.heldInPlayAreaCards(current, player).stream()
+                    .filter(id -> !id.equals(card) && catalog.eventCards().get(id).strategy())
+                    .toList();
+            for (EventCardId supersededId : otherStrategyCards) {
+                Event.StrategyCardSuperseded supersededEvent = new Event.StrategyCardSuperseded(player, supersededId);
+                events.add(supersededEvent);
+                current = Applier.apply(current, supersededEvent);
+            }
+        }
+        return new Decider.DecideOutcome.Decided(events);
+    }
+
+    /**
      * (M11.3) {@code card}'s own effect, if it needs one beyond "which card": {@code GainUnits}/
-     * {@code GainUnitsOrTransports} against {@code resolution} (the entry {@code
-     * command.resolutions()} carried for it, if any). Every other design (the Strategy family's own
-     * read-only modifiers, the 4 M11.1 battle-modifier designs' {@code Ability} data) resolves with
-     * no immediate event here — a no-op {@code Decided(List.of())}.
+     * {@code GainUnitsOrTransports} against {@code resolutions.get(card)} (the entry {@code
+     * command.resolutions()} carried for it, if any — every recursive-capable effect below reads
+     * its own nested card's entry from this same map, keyed by that card's own id). Every other
+     * design (the Strategy family's own read-only modifiers, the 4 M11.1 battle-modifier designs'
+     * {@code Ability} data) resolves with no immediate event here — a no-op {@code
+     * Decided(List.of())}.
      */
     private static Decider.DecideOutcome resolveEffect(
             GameState state, Catalog catalog, PlayerId player, EventCardId card, EventCardDef def,
-            EventCardResolution resolution) {
+            Map<EventCardId, EventCardResolution> resolutions) {
+        EventCardResolution resolution = resolutions.get(card);
         for (EventCardEffect effect : def.effects()) {
             if (effect instanceof EventCardEffect.GainUnits gainUnits) {
                 return resolveGainUnits(state, catalog, player, card, gainUnits.options(), resolution);
@@ -444,8 +490,138 @@ final class EventCardDecider {
             if (effect instanceof EventCardEffect.GrantsTechnology grant) {
                 return resolveGrantsTechnology(state, catalog, player, card, grant, resolution);
             }
+            if (effect instanceof EventCardEffect.DiscardsOpponentsEventCard) {
+                return resolveDiscardsOpponentsEventCard(state, player, card, resolution);
+            }
+            if (effect instanceof EventCardEffect.StealsAndExecutesOpponentsEventCard) {
+                return resolveStealsAndExecutesOpponentsEventCard(state, catalog, player, card, resolution, resolutions);
+            }
+            if (effect instanceof EventCardEffect.DrawsAndExecutesTopEventCard) {
+                return resolveDrawsAndExecutesTopEventCard(state, catalog, player, resolutions);
+            }
+            if (effect instanceof EventCardEffect.GrantsConquestPointAndReshufflesIntoDeck grant) {
+                return resolveStallingTactic(state, player, card, grant);
+            }
+            if (effect instanceof EventCardEffect.OffersConquestPointOrExecutesAnotherEventCard grant) {
+                return resolveEndDrawsNearChoice(state, catalog, player, card, grant, resolution, resolutions);
+            }
         }
         return new Decider.DecideOutcome.Decided(List.of());
+    }
+
+    /**
+     * (Saboteur, M11.6) {@code resolution} must be a {@code ChooseOpponentsEventCardChoice} naming
+     * a card currently sitting in some other player's own {@code EventCardLocation.InPlayArea}.
+     */
+    private static Decider.DecideOutcome resolveDiscardsOpponentsEventCard(
+            GameState state, PlayerId player, EventCardId card, EventCardResolution resolution) {
+        Optional<EventCardLocation.InPlayArea> target = opponentsInPlayAreaTarget(state, player, resolution);
+        if (target.isEmpty()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
+        }
+        EventCardId targetCard = ((EventCardResolution.ChooseOpponentsEventCardChoice) resolution).card();
+        return new Decider.DecideOutcome.Decided(
+                List.of(new Event.EventCardDiscardedBySaboteur(player, target.get().player(), targetCard)));
+    }
+
+    /**
+     * (Informant, M11.6) {@code resolution} must be a {@code ChooseOpponentsEventCardChoice} naming
+     * a card currently sitting in some other player's own {@code EventCardLocation.InPlayArea} —
+     * re-homed to {@code player} and immediately resolved via {@link #resolveCard} (Finding 6),
+     * which fully overwrites its location; no separate "stolen" event is needed to record the
+     * ownership change.
+     */
+    private static Decider.DecideOutcome resolveStealsAndExecutesOpponentsEventCard(
+            GameState state, Catalog catalog, PlayerId player, EventCardId card, EventCardResolution resolution,
+            Map<EventCardId, EventCardResolution> resolutions) {
+        Optional<EventCardLocation.InPlayArea> target = opponentsInPlayAreaTarget(state, player, resolution);
+        if (target.isEmpty()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
+        }
+        EventCardId targetCard = ((EventCardResolution.ChooseOpponentsEventCardChoice) resolution).card();
+        return resolveCard(state, catalog, player, targetCard, resolutions);
+    }
+
+    /**
+     * {@code resolution}'s named target, if it's a {@code ChooseOpponentsEventCardChoice} naming a
+     * real card currently {@code InPlayArea} of some player other than {@code player} — shared by
+     * Saboteur/Informant's identically-shaped target legality.
+     */
+    private static Optional<EventCardLocation.InPlayArea> opponentsInPlayAreaTarget(
+            GameState state, PlayerId player, EventCardResolution resolution) {
+        if (!(resolution instanceof EventCardResolution.ChooseOpponentsEventCardChoice choice)) {
+            return Optional.empty();
+        }
+        EventCard targetCard = state.eventCards().get(choice.card());
+        if (targetCard == null || !(targetCard.location() instanceof EventCardLocation.InPlayArea inPlayArea)
+                || inPlayArea.player().equals(player)) {
+            return Optional.empty();
+        }
+        return Optional.of(inPlayArea);
+    }
+
+    /**
+     * (Accelerated Progress, M11.6, Finding 6) Draws {@code state.eventDeck()}'s top card and
+     * immediately resolves it via {@link #resolveCard}, recursing exactly as though the freshly-
+     * drawn card were the player's own held card — the reentrant helper's first genuine consumer.
+     */
+    private static Decider.DecideOutcome resolveDrawsAndExecutesTopEventCard(
+            GameState state, Catalog catalog, PlayerId player, Map<EventCardId, EventCardResolution> resolutions) {
+        EventCardId drawn = state.eventDeck().get(0);
+        Event.EventCardDrawn drawnEvent = new Event.EventCardDrawn(player, drawn);
+        GameState afterDraw = Applier.apply(state, drawnEvent);
+        Decider.DecideOutcome cardOutcome = resolveCard(afterDraw, catalog, player, drawn, resolutions);
+        if (cardOutcome instanceof Decider.DecideOutcome.Refused) {
+            return cardOutcome;
+        }
+        List<Event> events = new ArrayList<>();
+        events.add(drawnEvent);
+        events.addAll(((Decider.DecideOutcome.Decided) cardOutcome).events());
+        return new Decider.DecideOutcome.Decided(events);
+    }
+
+    /**
+     * (Stalling Tactic, M11.6, Decision 7) Gains {@code effect.conquestPoints()} and shuffles
+     * {@code card} back into {@code state.eventDeck()} at a freshly {@code Rng}-drawn position,
+     * reusing {@code BattleDecider.shuffle} verbatim — the same reshuffle primitive a Combat-deck
+     * reshuffle already uses, applied to the Event deck instead. No resolution needed (mandatory,
+     * deterministic).
+     */
+    private static Decider.DecideOutcome resolveStallingTactic(
+            GameState state, PlayerId player, EventCardId card,
+            EventCardEffect.GrantsConquestPointAndReshufflesIntoDeck effect) {
+        List<EventCardId> combined = new ArrayList<>(state.eventDeck());
+        combined.add(card);
+        BattleDecider.Shuffled<EventCardId> shuffled = BattleDecider.shuffle(state.rng(), combined);
+        return new Decider.DecideOutcome.Decided(List.of(
+                new Event.ConquestPointsGained(player, effect.conquestPoints()),
+                new Event.EventCardShuffledBackIntoDeck(player, card, TreePVector.from(shuffled.items()), shuffled.next())));
+    }
+
+    /**
+     * (The End Draws Near, M11.6) {@code resolution} is either a {@code GainConquestPointChoice}
+     * (the printed conquest point) or an {@code ExecuteAnotherEventCardChoice} naming one of {@code
+     * player}'s own other currently-{@code Revealed} cards — recursed into via {@link
+     * #resolveCard} (Finding 6). The named card must not be {@code card} itself and must still be
+     * {@code Revealed(player)} right now — a card already resolved earlier in the very same {@code
+     * decidePlayEventCard} loop is no longer {@code Revealed}, so this can't retarget it.
+     */
+    private static Decider.DecideOutcome resolveEndDrawsNearChoice(
+            GameState state, Catalog catalog, PlayerId player, EventCardId card,
+            EventCardEffect.OffersConquestPointOrExecutesAnotherEventCard effect, EventCardResolution resolution,
+            Map<EventCardId, EventCardResolution> resolutions) {
+        if (resolution instanceof EventCardResolution.GainConquestPointChoice) {
+            return new Decider.DecideOutcome.Decided(
+                    List.of(new Event.ConquestPointsGained(player, effect.conquestPoints())));
+        }
+        if (resolution instanceof EventCardResolution.ExecuteAnotherEventCardChoice choice) {
+            EventCardId another = choice.card();
+            if (another.equals(card) || !EventCardTurnQuery.heldRevealedCards(state, player).contains(another)) {
+                return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
+            }
+            return resolveCard(state, catalog, player, another, resolutions);
+        }
+        return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
     }
 
     /**
@@ -918,5 +1094,208 @@ final class EventCardDecider {
                 .filter(id -> id.owner().equals(owner))
                 .mapToInt(TransportId::index)
                 .max().orElse(-1) + 1;
+    }
+
+    /**
+     * (M11.6, Preemptive Action) The seating-order roster of players holding an active Preemptive
+     * Action card the instant the Planning Phase opens — {@code Event.PlanningPhaseBegan}'s own
+     * construction sites install this verbatim, mirroring {@link #strategyChoiceRoster} exactly.
+     */
+    static List<PlayerId> preemptiveActionRoster(GameState state, Catalog catalog) {
+        return planningPhaseGrantRoster(state, catalog, EventCardEffect.GrantsBonusOrderAtPlanningPhaseOpen.class);
+    }
+
+    /**
+     * (M11.6, Unexpected Action) The seating-order roster of players holding an active Unexpected
+     * Action card — checked by {@code PlanningDecider.decidePlaceOrder} the instant {@code
+     * Frame.PlanningFrame#pending} empties out, mirroring {@link #preemptiveActionRoster} exactly
+     * for the Planning-phase-<em>close</em> grant instead.
+     */
+    static List<PlayerId> unexpectedActionRoster(GameState state, Catalog catalog) {
+        return planningPhaseGrantRoster(state, catalog, EventCardEffect.GrantsBonusOrderAtPlanningPhaseClose.class);
+    }
+
+    private static List<PlayerId> planningPhaseGrantRoster(
+            GameState state, Catalog catalog, Class<? extends EventCardEffect> effectType) {
+        List<PlayerId> roster = new ArrayList<>();
+        for (PlayerId playerId : RoundQuery.seatingOrder(state)) {
+            Player player = state.players().get(playerId);
+            if (player == null || player.eliminated()) {
+                continue;
+            }
+            if (EventCardTurnQuery.heldInPlayAreaCardWithEffect(state, catalog, playerId, effectType).isPresent()) {
+                roster.add(playerId);
+            }
+        }
+        return roster;
+    }
+
+    /**
+     * (M11.6, Preemptive Action) {@code command.player()} — still on the open {@code
+     * Frame.PlanningFrame.pendingPreemptiveActionChoices} roster, holding {@code command.card()} as
+     * his active Preemptive Action card — discards it to place a bonus order, subject to every
+     * ordinary placement rule ({@code PlanningDecider.placementLegality}) but outside {@code
+     * Frame.PlanningFrame#pending}'s own schedule.
+     */
+    static Decider.DecideOutcome decideUsePreemptiveAction(
+            GameState state, Catalog catalog, Command.UsePreemptiveAction command) {
+        Optional<Rejection> precondition = planningRosterPrecondition(
+                state, command.player(), Frame.PlanningFrame::pendingPreemptiveActionChoices);
+        if (precondition.isPresent()) {
+            return new Decider.DecideOutcome.Refused(precondition.get());
+        }
+        if (inPlayAreaEffectOfType(state, catalog, command.player(), command.card(),
+                EventCardEffect.GrantsBonusOrderAtPlanningPhaseOpen.class).isEmpty()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.WrongEventCardEffectCommand(command.card(), RuleId.PLAN_BG_010));
+        }
+        Optional<Rejection> legality = PlanningDecider.placementLegality(
+                state, catalog, command.player(), command.type(), command.special(), command.planet());
+        if (legality.isPresent()) {
+            return new Decider.DecideOutcome.Refused(legality.get());
+        }
+        OrderId order = PlanningDecider.nextOrderId(state, command.player(), command.type(), command.special());
+        return new Decider.DecideOutcome.Decided(List.of(
+                new Event.PreemptiveActionUsed(command.player(), command.card(), order, command.planet())));
+    }
+
+    /**
+     * (M11.6) {@code command.player()} — still on the open {@code
+     * Frame.PlanningFrame.pendingPreemptiveActionChoices} roster — declines his own active
+     * Preemptive Action card's choice; state is otherwise unchanged beyond removing him from the
+     * roster.
+     */
+    static Decider.DecideOutcome decideDeclinePreemptiveAction(
+            GameState state, Command.DeclinePreemptiveAction command) {
+        Optional<Rejection> precondition = planningRosterPrecondition(
+                state, command.player(), Frame.PlanningFrame::pendingPreemptiveActionChoices);
+        if (precondition.isPresent()) {
+            return new Decider.DecideOutcome.Refused(precondition.get());
+        }
+        return new Decider.DecideOutcome.Decided(List.of(new Event.PreemptiveActionDeclined(command.player())));
+    }
+
+    /**
+     * (M11.6, Unexpected Action) Mirrors {@link #decideUsePreemptiveAction} for the Planning-phase-
+     * close grant; additionally opens {@code Event.ExecutionPhaseBegan} in the same command
+     * whenever this was the roster's last entry ({@link #closePlanningPhaseIfReady}).
+     */
+    static Decider.DecideOutcome decideUseUnexpectedAction(
+            GameState state, Catalog catalog, Command.UseUnexpectedAction command) {
+        Optional<Rejection> precondition = planningRosterPrecondition(
+                state, command.player(), Frame.PlanningFrame::pendingUnexpectedActionChoices);
+        if (precondition.isPresent()) {
+            return new Decider.DecideOutcome.Refused(precondition.get());
+        }
+        if (inPlayAreaEffectOfType(state, catalog, command.player(), command.card(),
+                EventCardEffect.GrantsBonusOrderAtPlanningPhaseClose.class).isEmpty()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.WrongEventCardEffectCommand(command.card(), RuleId.PLAN_BG_010));
+        }
+        Optional<Rejection> legality = PlanningDecider.placementLegality(
+                state, catalog, command.player(), command.type(), command.special(), command.planet());
+        if (legality.isPresent()) {
+            return new Decider.DecideOutcome.Refused(legality.get());
+        }
+        OrderId order = PlanningDecider.nextOrderId(state, command.player(), command.type(), command.special());
+        List<Event> events = new ArrayList<>();
+        events.add(new Event.UnexpectedActionUsed(command.player(), command.card(), order, command.planet()));
+        events.addAll(closePlanningPhaseIfReady(state, command.player()));
+        return new Decider.DecideOutcome.Decided(events);
+    }
+
+    /**
+     * (M11.6) Mirrors {@link #decideDeclinePreemptiveAction} for the Planning-phase-close roster;
+     * likewise followed by {@code Event.ExecutionPhaseBegan} if this was the roster's last entry.
+     */
+    static Decider.DecideOutcome decideDeclineUnexpectedAction(
+            GameState state, Command.DeclineUnexpectedAction command) {
+        Optional<Rejection> precondition = planningRosterPrecondition(
+                state, command.player(), Frame.PlanningFrame::pendingUnexpectedActionChoices);
+        if (precondition.isPresent()) {
+            return new Decider.DecideOutcome.Refused(precondition.get());
+        }
+        List<Event> events = new ArrayList<>();
+        events.add(new Event.UnexpectedActionDeclined(command.player()));
+        events.addAll(closePlanningPhaseIfReady(state, command.player()));
+        return new Decider.DecideOutcome.Decided(events);
+    }
+
+    /**
+     * {@code RuleId.RND_BG_020}: whether resolving {@code player}'s own Unexpected Action choice
+     * just emptied {@code Frame.PlanningFrame.pendingUnexpectedActionChoices} — if so, the
+     * Execution Phase opens in this same command, mirroring {@code PlanningDecider.decidePlaceOrder}'s
+     * own no-holders-at-all case.
+     */
+    private static List<Event> closePlanningPhaseIfReady(GameState state, PlayerId player) {
+        Frame.PlanningFrame frame = (Frame.PlanningFrame) state.flow().stack().get(0);
+        if (frame.pendingUnexpectedActionChoices().minus(player).isEmpty()) {
+            return List.of(new Event.ExecutionPhaseBegan(state.flow().firstPlayer()));
+        }
+        return List.of();
+    }
+
+    /**
+     * (M11.6, Double Time) {@code command.player()} — {@code Frame.ExecutionFrame.current}, with
+     * {@code command.order()} currently revealed for him — discards {@code command.card()}, his own
+     * active Double Time card, moving every worker currently on one of his Resource cards back to
+     * his Worker Pool.
+     */
+    static Decider.DecideOutcome decideUseDoubleTime(GameState state, Catalog catalog, Command.UseDoubleTime command) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.ExecutionFrame executionFrame)) {
+            return new Decider.DecideOutcome.Refused(new Rejection.WrongPhase(RuleId.RND_BG_040));
+        }
+        if (!executionFrame.current().equals(command.player())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NotYourTurn(executionFrame.current(), command.player(), RuleId.EXEC_BG_010));
+        }
+        if (!executionFrame.revealed().equals(Optional.of(command.order()))) {
+            return new Decider.DecideOutcome.Refused(new Rejection.OrderNotRevealed(command.order(), RuleId.EXEC_BG_030));
+        }
+        if (inPlayAreaEffectOfType(state, catalog, command.player(), command.card(),
+                EventCardEffect.AllowsWorkersRecalledBeforeOrderExecution.class).isEmpty()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.WrongEventCardEffectCommand(command.card(), RuleId.EXEC_BG_030));
+        }
+        return new Decider.DecideOutcome.Decided(
+                List.of(new Event.DoubleTimeUsed(command.player(), command.card(), command.order())));
+    }
+
+    /**
+     * The shared precondition {@code Command.UsePreemptiveAction}/{@code DeclinePreemptiveAction}/
+     * {@code UseUnexpectedAction}/{@code DeclineUnexpectedAction} all need: a {@code
+     * Frame.PlanningFrame} must be open, and {@code player} must still be on whichever of its two
+     * rosters {@code rosterOf} names.
+     */
+    private static Optional<Rejection> planningRosterPrecondition(
+            GameState state, PlayerId player, java.util.function.Function<Frame.PlanningFrame, PSet<PlayerId>> rosterOf) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.PlanningFrame planningFrame)) {
+            return Optional.of(new Rejection.WrongPhase(RuleId.RND_BG_030));
+        }
+        if (!rosterOf.apply(planningFrame).contains(player)) {
+            return Optional.of(new Rejection.NoPlanningPhaseChoiceOwed(RuleId.PLAN_BG_010));
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * {@code card} is one of {@code player}'s own currently {@code EventCardLocation.InPlayArea}
+     * cards and carries an {@code EventCardEffect} of exactly {@code effectType} — the broader,
+     * non-Strategy-scoped sibling of {@link #activeEffectOfType} that Preemptive Action/Unexpected
+     * Action/Double Time's own single-card grants need.
+     */
+    private static <T extends EventCardEffect> Optional<T> inPlayAreaEffectOfType(
+            GameState state, Catalog catalog, PlayerId player, EventCardId card, Class<T> effectType) {
+        EventCard eventCard = state.eventCards().get(card);
+        if (eventCard == null || !(eventCard.location() instanceof EventCardLocation.InPlayArea inPlayArea)
+                || !inPlayArea.player().equals(player)) {
+            return Optional.empty();
+        }
+        return catalog.eventCards().get(card).effects().stream()
+                .filter(effectType::isInstance)
+                .map(effectType::cast)
+                .findFirst();
     }
 }

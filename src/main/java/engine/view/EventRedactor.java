@@ -230,7 +230,23 @@ public final class EventRedactor {
             case Event.HandLimitSatisfied satisfied -> new RedactedEvent.HandLimitSatisfied(satisfied.player());
             case Event.FirstPlayerPassed passed -> new RedactedEvent.FirstPlayerPassed(passed.next());
             case Event.PlanningPhaseBegan began -> new RedactedEvent.PlanningPhaseBegan(
-                    began.firstPlayer(), began.pending());
+                    began.firstPlayer(), began.pending(), began.pendingPreemptiveActionChoices());
+            case Event.PlanningPhaseCloseChoicesOpened opened -> new RedactedEvent.PlanningPhaseCloseChoicesOpened(
+                    opened.pendingUnexpectedActionChoices());
+            case Event.PreemptiveActionUsed used -> new RedactedEvent.PreemptiveActionUsed(
+                    used.player(), used.card(), used.planet());
+            case Event.PreemptiveActionDeclined declined ->
+                    new RedactedEvent.PreemptiveActionDeclined(declined.player());
+            case Event.UnexpectedActionUsed used -> new RedactedEvent.UnexpectedActionUsed(
+                    used.player(), used.card(), used.planet());
+            case Event.UnexpectedActionDeclined declined ->
+                    new RedactedEvent.UnexpectedActionDeclined(declined.player());
+            case Event.DoubleTimeUsed used -> new RedactedEvent.DoubleTimeUsed(
+                    used.player(), used.card(), used.order());
+            case Event.EventCardDiscardedBySaboteur discarded -> new RedactedEvent.EventCardDiscardedBySaboteur(
+                    discarded.actor(), discarded.targetOwner(), discarded.target());
+            case Event.EventCardShuffledBackIntoDeck shuffled -> new RedactedEvent.EventCardShuffledBackIntoDeck(
+                    shuffled.player(), shuffled.card(), shuffled.eventDeck().size());
             case Event.PlayerEliminated eliminated -> new RedactedEvent.PlayerEliminated(eliminated.player());
             case Event.SetupStepAdvanced advanced -> new RedactedEvent.SetupStepAdvanced(advanced.step());
             case Event.FirstPlayerDetermined determined -> new RedactedEvent.FirstPlayerDetermined(

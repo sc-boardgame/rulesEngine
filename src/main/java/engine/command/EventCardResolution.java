@@ -1,5 +1,6 @@
 package engine.command;
 
+import engine.state.EventCardId;
 import engine.state.PlanetId;
 import engine.state.ResourceCardId;
 import engine.state.RouteId;
@@ -108,5 +109,32 @@ public sealed interface EventCardResolution extends Serializable {
      */
     record PurchaseTechnologyChoice(String techName, Map<ResourceCardId, Integer> payment, boolean addOneToHand)
             implements EventCardResolution {
+    }
+
+    /**
+     * (Saboteur/Informant, M11.6) names {@code card} — currently sitting in some other player's own
+     * {@code engine.state.EventCardLocation.InPlayArea} — to discard ({@code
+     * engine.catalog.EventCardEffect.DiscardsOpponentsEventCard}) or steal-and-execute ({@code
+     * StealsAndExecutesOpponentsEventCard}); shared by both since the target choice itself is
+     * identically shaped.
+     */
+    record ChooseOpponentsEventCardChoice(EventCardId card) implements EventCardResolution {
+    }
+
+    /**
+     * (The End Draws Near, M11.6) the first branch of {@code engine.catalog.EventCardEffect
+     * .OffersConquestPointOrExecutesAnotherEventCard}: takes the printed conquest point instead of
+     * executing another card.
+     */
+    record GainConquestPointChoice() implements EventCardResolution {
+    }
+
+    /**
+     * (The End Draws Near, M11.6) the second branch of {@code engine.catalog.EventCardEffect
+     * .OffersConquestPointOrExecutesAnotherEventCard}: names {@code card} — one of the player's own
+     * other currently-{@code Revealed} cards — to execute right now instead of gaining the
+     * conquest point, recursing into {@code engine.reduce.decider.EventCardDecider#resolveCard}.
+     */
+    record ExecuteAnotherEventCardChoice(EventCardId card) implements EventCardResolution {
     }
 }

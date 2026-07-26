@@ -13,9 +13,12 @@ import engine.state.GameState;
 import engine.state.ModuleType;
 import engine.state.OrderId;
 import engine.state.OrderType;
+import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
 import java.util.List;
+import java.util.Optional;
+import org.pcollections.HashTreePSet;
 import org.pcollections.PVector;
 
 /**
@@ -63,45 +66,68 @@ final class PlanningDecider {
         if (stack.isEmpty() || !(stack.get(0) instanceof Frame.PlanningFrame planningFrame)) {
             return new Decider.DecideOutcome.Refused(new Rejection.WrongPhase(RuleId.RND_BG_030));
         }
+        if (!planningFrame.pendingPreemptiveActionChoices().isEmpty()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.PreemptiveActionChoicePending(RuleId.PLAN_BG_010));
+        }
         PlayerId expected = planningFrame.pending().get(0);
         if (!expected.equals(place.player())) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.NotYourTurn(expected, place.player(), RuleId.PLAN_BG_020));
         }
-        if (!OrderPlacementQuery.mayPlaceOrder(state, place.player(), place.planet())) {
-            return new Decider.DecideOutcome.Refused(
-                    new Rejection.NoFriendlyPresence(place.planet(), RuleId.PLAN_BG_040));
+        Optional<Rejection> legality =
+                placementLegality(state, catalog, place.player(), place.type(), place.special(), place.planet());
+        if (legality.isPresent()) {
+            return new Decider.DecideOutcome.Refused(legality.get());
         }
-        if (place.type() == OrderType.RESEARCH
-                && !OrderPlacementQuery.hasFriendlyBase(state, place.player(), place.planet())) {
-            return new Decider.DecideOutcome.Refused(
-                    new Rejection.NoFriendlyBase(place.planet(), RuleId.RCH_BG_010));
-        }
-        boolean special = place.special();
-        if (special && !state.ruleset().broodWar()
-                && !hasUnconventionalStrategy(state, catalog, place.player())) {
-            Player player = state.players().get(place.player());
-            Integer builtModules = player.moduleCounts().get(ModuleType.RESEARCH_AND_DEVELOPMENT);
-            int rdModules = builtModules == null ? 0 : builtModules;
-            if (totalSpecialPlacedCount(state, place.player()) >= rdModules) {
-                return new Decider.DecideOutcome.Refused(
-                        new Rejection.InsufficientResearchModules(rdModules, RuleId.SPO_BG_020));
-            }
-        }
-        int placed = placedCount(state, place.player(), place.type(), special);
-        int max = special ? catalog.specialOrderTokenCounts().get(place.type())
-                : catalog.normalOrderTokenCounts().get(place.type());
-        if (placed >= max) {
-            return new Decider.DecideOutcome.Refused(
-                    new Rejection.OrderTypeExhausted(place.type(), RuleId.PLAN_BG_015));
-        }
-        OrderId id = new OrderId(place.player(), place.type(), special, placed);
+        OrderId id = nextOrderId(state, place.player(), place.type(), place.special());
         Event.OrderPlaced orderPlaced = new Event.OrderPlaced(id, place.planet());
         if (planningFrame.pending().size() == 1) {
-            return new Decider.DecideOutcome.Decided(
-                    List.of(orderPlaced, new Event.ExecutionPhaseBegan(state.flow().firstPlayer())));
+            List<PlayerId> unexpectedActionRoster = EventCardDecider.unexpectedActionRoster(state, catalog);
+            if (unexpectedActionRoster.isEmpty()) {
+                return new Decider.DecideOutcome.Decided(
+                        List.of(orderPlaced, new Event.ExecutionPhaseBegan(state.flow().firstPlayer())));
+            }
+            return new Decider.DecideOutcome.Decided(List.of(
+                    orderPlaced, new Event.PlanningPhaseCloseChoicesOpened(HashTreePSet.from(unexpectedActionRoster))));
         }
         return new Decider.DecideOutcome.Decided(List.of(orderPlaced));
+    }
+
+    /**
+     * {@code RuleId.PLAN_BG_040}/{@code PLAN_BG_015}/{@code RCH_BG_010}/{@code SPO_BG_020}: every
+     * legality check an order placement needs regardless of *how* the player came to be placing it
+     * — {@code decidePlaceOrder}'s own scheduled-turn path, and (M11.6) {@code
+     * EventCardDecider.decideUsePreemptiveAction}/{@code decideUseUnexpectedAction}'s bonus-order
+     * grants, which are exempt only from {@code PLAN-BG-020}'s turn-order check and {@code
+     * Frame.PlanningFrame#pending}'s own schedule bookkeeping, never from these.
+     */
+    static Optional<Rejection> placementLegality(
+            GameState state, Catalog catalog, PlayerId player, OrderType type, boolean special, PlanetId planet) {
+        if (!OrderPlacementQuery.mayPlaceOrder(state, player, planet)) {
+            return Optional.of(new Rejection.NoFriendlyPresence(planet, RuleId.PLAN_BG_040));
+        }
+        if (type == OrderType.RESEARCH && !OrderPlacementQuery.hasFriendlyBase(state, player, planet)) {
+            return Optional.of(new Rejection.NoFriendlyBase(planet, RuleId.RCH_BG_010));
+        }
+        if (special && !state.ruleset().broodWar() && !hasUnconventionalStrategy(state, catalog, player)) {
+            Player p = state.players().get(player);
+            Integer builtModules = p.moduleCounts().get(ModuleType.RESEARCH_AND_DEVELOPMENT);
+            int rdModules = builtModules == null ? 0 : builtModules;
+            if (totalSpecialPlacedCount(state, player) >= rdModules) {
+                return Optional.of(new Rejection.InsufficientResearchModules(rdModules, RuleId.SPO_BG_020));
+            }
+        }
+        int placed = placedCount(state, player, type, special);
+        int max = special ? catalog.specialOrderTokenCounts().get(type) : catalog.normalOrderTokenCounts().get(type);
+        if (placed >= max) {
+            return Optional.of(new Rejection.OrderTypeExhausted(type, RuleId.PLAN_BG_015));
+        }
+        return Optional.empty();
+    }
+
+    /** The {@code OrderId} {@link #placementLegality} just cleared for placement — the next unused index of {@code (type, special)}. */
+    static OrderId nextOrderId(GameState state, PlayerId player, OrderType type, boolean special) {
+        return new OrderId(player, type, special, placedCount(state, player, type, special));
     }
 
     /**

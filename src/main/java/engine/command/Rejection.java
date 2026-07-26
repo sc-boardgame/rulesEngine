@@ -344,6 +344,34 @@ public sealed interface Rejection {
     }
 
     /**
+     * (M11.6) {@code Command.PlaceOrder} was submitted while {@code Frame.
+     * PlanningFrame.pendingPreemptiveActionChoices} is still nonempty — ordinary {@code
+     * RuleId.PLAN_BG_020} placement is paused until every Preemptive-Action-holder resolves his own
+     * start-of-Planning-Phase choice first.
+     */
+    record PreemptiveActionChoicePending(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * (M11.6) {@code Command.UsePreemptiveAction}/{@code DeclinePreemptiveAction}/{@code
+     * UseUnexpectedAction}/{@code DeclineUnexpectedAction} submitted by a {@code player} not
+     * currently on the relevant open {@code Frame.PlanningFrame} roster — either he holds no
+     * eligible card this Planning Phase, or an earlier command already resolved his own choice.
+     */
+    record NoPlanningPhaseChoiceOwed(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * (M11.6) The command's own {@code card} is not currently one of {@code player}'s own {@code
+     * EventCardLocation.InPlayArea} cards carrying the effect the command expects ({@code
+     * Command.UsePreemptiveAction}/{@code UseUnexpectedAction}/{@code UseDoubleTime}) — mirrors
+     * {@link WrongStrategyChoiceCommand}'s own reasoning for this broader family of single-card
+     * grants.
+     */
+    record WrongEventCardEffectCommand(EventCardId card, RuleId rule) implements Rejection {
+    }
+
+    /**
      * {@code Command.ChooseFaction} was submitted while {@code Frame.SetupFrame} is open at a step
      * ({@code actual}) other than {@code SetupStep.CHOOSE_FACTIONS} ({@code RuleId.SET_BG_020}) —
      * mirrors {@link WrongBuildStep}'s shape: the phase is right (Setup), but not this step.
