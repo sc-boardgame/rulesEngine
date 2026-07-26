@@ -49,7 +49,7 @@ points at the plan doc for everything else; fold any standalone fix between mile
 nearest bullet in one clause — its full account goes in the plan doc's own "Standalone fixes"
 section, not here.
 
-**M0–M10 done — the base game is feature-complete except Event-card effects (M11, in progress).**
+**M0–M11 done — the base game is genuinely feature-complete.**
 
 - **M0** — project scaffolding, package skeleton, `RuleId` registry + coverage tooling.
 - **M1** — full `GameState` data model (flat, ID-keyed records), the `engine.catalog` stub +
@@ -100,7 +100,7 @@ section, not here.
   plus a standalone fix gating building/module purchases by the player's own race
   (`Rejection.WrongRaceUpgrade`). **M10 is complete; the base game is feature-complete except
   Event-card effects.** Full history: `docs/plans/m10-research-modules-buildings-plan.md`.
-- **M11.1–M11.5** — Event-card effects, start to finish so far: the 4 battle-modifier designs
+- **M11.1–M11.6** — Event-card effects, start to finish: the 4 battle-modifier designs
   (Advanced Reconnaissance, Flawless Defense/Attack Plan, Retreat — new `Ability` variants on
   `EventCardDef.abilities`, `Command.UseEventCardStartOfBattleAbility`/`UseRetreatEventCard`, M11.1),
   the 8-design Strategy family plus its mutual-exclusion rule (`REGR-BG-145`, M11.2), the
@@ -129,8 +129,20 @@ section, not here.
   .pendingStrategyChoices` (a new pre-Step-1 pause for Industrial/Progressive/Specialized
   Strategy's own choice), and `Frame.BattleFrame.pendingAdaptiveDraw` (Adaptive Strategy's genuine
   two-command "draw 2, choose 1"). A post-M11.2 revision extracted `EventCardDecider` out of
-  `RegroupingDecider` for every Event-card command's own effect-resolution logic (M11.3–M11.5's new
-  commands landed there from the start). Full history: `docs/plans/m11-event-card-effects-plan.md`.
+  `RegroupingDecider` for every Event-card command's own effect-resolution logic (M11.3–M11.6's new
+  commands landed there from the start). **M11.6** closes out the milestone with the last 8 designs
+  — Preemptive Action/Unexpected Action (two new `Frame.PlanningFrame` rosters,
+  `pendingPreemptiveActionChoices`/`pendingUnexpectedActionChoices`, gating ordinary `PlaceOrder`/
+  `ExecutionPhaseBegan` respectively), Double Time (a new pre-order-execution trigger needing no
+  new `Frame` field at all), Saboteur/Informant (the first cross-player-legal commands), Accelerated
+  Progress/Stalling Tactic/The End Draws Near's own "execute another card" branch (a shared
+  reentrant `EventCardDecider.resolveCard` helper backing every recursive design, replacing
+  `decidePlayEventCard`'s own inline per-card loop) — five new commands
+  (`UsePreemptiveAction`/`DeclinePreemptiveAction`/`UseUnexpectedAction`/`DeclineUnexpectedAction`/
+  `UseDoubleTime`), eight new `EventCardEffect` variants, three new `EventCardResolution` variants,
+  and nine new events. **M11 is complete — the base game is genuinely feature-complete; no
+  milestone before Brood War (M12) touches base-game scope again.** Full history:
+  `docs/plans/m11-event-card-effects-plan.md`.
 - **Gap-fixes pass (pre-M11.7)** — closed two rules that had drifted through several milestones'
   own deferrals, found in a post-M10 audit: `BLD-BG-110`'s area-unit-limit clause on ordinary
   Build-order unit construction (`BuildDecider.decideBuildUnit`, net of a same-command

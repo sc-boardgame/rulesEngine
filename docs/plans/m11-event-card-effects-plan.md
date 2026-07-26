@@ -964,3 +964,125 @@ Tactic, The End Draws Near, Double Time — plus M11's own integration/audit pas
 **Exit (whole milestone):** every one of the 37 real Event-card designs resolves correctly when
 executed through the real facade, proven by at least one test per design; the base game is
 genuinely feature-complete (`docs/implementation-plan.md`'s own M11 exit criterion).
+
+**As implemented.** Shipped close to plan, landing entirely in `EventCardDecider`/`PlanningDecider`/
+`PlanningApplier`/`RegroupingApplier` (no new decider files needed), with several real corrections
+and scope calls the implementation pass surfaced:
+
+- **`Frame.PlanningFrame` gained two new rosters**, mirroring `Frame.RegroupingFrame
+  .pendingStrategyChoices`'s own "genuine stored cursor" shape exactly: `pendingPreemptiveActionChoices`
+  (populated the instant `Event.PlanningPhaseBegan` fires, computed by a new `EventCardDecider
+  .preemptiveActionRoster` at both of that event's construction sites — `RegroupingDecider
+  .resolveStep10`, and `SetupDecider`'s own first-ever-Planning-Phase site, which is provably always
+  empty since no Event card can be held before Execution has ever run) and
+  `pendingUnexpectedActionChoices` (populated inline, inside `PlanningDecider.decidePlaceOrder`
+  itself, the instant `pending` empties out — not via a generic auto-cascade check, since "not yet
+  computed" and "computed and already empty" would otherwise be indistinguishable without a third
+  state). Ordinary `Command.PlaceOrder` is refused (`Rejection.PreemptiveActionChoicePending`) while
+  the first roster is nonempty; the second pauses `Event.ExecutionPhaseBegan` behind a new `Event
+  .PlanningPhaseCloseChoicesOpened` until it clears. `PlanningDecider` gained two extracted, package-
+  private static helpers other call sites needed too — `placementLegality` (every ordinary
+  placement check `decidePlaceOrder` already ran, now shared with `Command.UsePreemptiveAction`/
+  `UseUnexpectedAction`) and `nextOrderId` — the same "extract, don't duplicate" precedent M11.5's
+  `classifyBuildingPurchase`/`classifyModulePurchase` set.
+- **Five new commands** (`Command.UsePreemptiveAction`/`DeclinePreemptiveAction`/
+  `UseUnexpectedAction`/`DeclineUnexpectedAction`/`UseDoubleTime`) land in `EventCardDecider` from
+  the start, per the post-M11.2 revision's own "going forward" note — `PlanningDecider`/
+  `ExecutionDecider` gained only the thin trigger wiring Finding 3 anticipated (`decidePlaceOrder`'s
+  own roster gate and inline close-of-phase check; `Command.UseDoubleTime`'s own legality reads
+  `Frame.ExecutionFrame` directly, needing no new trigger point in `ExecutionDecider` at all). Three
+  new rejections back all five: `Rejection.PreemptiveActionChoicePending`, `NoPlanningPhaseChoiceOwed`
+  (not-on-roster, shared by all four Preemptive/Unexpected commands), and
+  `WrongEventCardEffectCommand` (wrong card named, shared by all three "single active card" grants
+  including Double Time) — all citing `RuleId.PLAN_BG_010`/`EXEC_BG_030`, the closest existing IDs,
+  the same "no dedicated ID, cite the nearest umbrella one" precedent `NoStrategyChoiceOwed(RuleId
+  .REGR_BG_010)` already set. `Event.PreemptiveActionUsed`/`UnexpectedActionUsed` each bundle the
+  order placement, the card's own discard, and the roster-closing fact into one event (CLAUDE.md's
+  event-granularity convention: all three are co-produced by this one printed effect with no other
+  producer) — folded via new `PlanningApplier` helpers (`installBonusOrder`, mirroring `applyOrderPlaced`'s
+  own orders/orderStacks fold but never touching `pending`; `discardEventCard`) rather than reusing
+  `Event.OrderPlaced` verbatim, since that event's own `Applier` fold always decrements `pending`'s
+  head — wrong for a bonus order sitting outside that schedule entirely.
+- **Finding 6's reentrant helper shipped as `EventCardDecider.resolveCard(state, catalog, player,
+  card, resolutions)`**, replacing `decidePlayEventCard`'s own inline per-card loop body wholesale
+  (moved verbatim, then extended): executes exactly one card — its own `EventCardExecuted` plus
+  whatever `resolveEffect` returns (now itself taking the *whole* `resolutions` map, not just one
+  card's entry, so a recursive call can look up its own nested card's entry the same way) — folding
+  `RuleId.REGR_BG_145`'s Strategy-supersede check at every level of recursion, not just the top one.
+  `decidePlayEventCard`'s loop is now a thin `for (card : toExecute) resolveCard(...)` call.
+  Accelerated Progress (`resolveDrawsAndExecutesTopEventCard`), Informant
+  (`resolveStealsAndExecutesOpponentsEventCard`), and The End Draws Near's own `ExecuteAnotherEventCardChoice`
+  branch (`resolveEndDrawsNearChoice`) each call `resolveCard` once more — a dedicated test
+  (`acceleratedProgressChainTerminatesWhenTheDrawnCardIsAnotherAcceleratedProgress`) proves a
+  genuine two-level nesting chain folds correctly in order, per the plan's own requirement.
+- **A real double-execution bug caught by writing that nesting test, not by inspection.**
+  `decidePlayEventCard`'s own per-card loop originally had no way to notice that an earlier card's
+  own nested `resolveCard` call (via The End Draws Near's "execute another card" branch) had already
+  consumed a card also named directly in `toExecute` (legal when a player holds two mandatory The
+  End Draws Near copies at once, since the mandatory check forces *all* of them into `toExecute`
+  together) — it would silently try to re-execute an already-`InCommonPlayArea` card a second time,
+  failing confusingly deep inside `resolveEffect` instead of being refused outright. Fixed by
+  checking, at the top of each loop iteration, that the card is still genuinely `Revealed(player)`
+  before calling `resolveCard` at all — refused with `Rejection.EventCardNotHeld` otherwise, reusing
+  the exact rejection the top-of-method "do you hold this at all" check already used. A second,
+  related bug in the same area: the end-of-turn "force-discard leftover held cards" pass computed
+  `remaining` as `held.stream().filter(id -> !toExecute.contains(id))` — a card swept out of
+  `Revealed` via nested recursion without ever being named in `toExecute` directly (exactly the
+  "execute another *held* card" case) would still show up in `remaining` and get incorrectly
+  force-discarded a second time. Fixed by additionally filtering against the *post-loop* state,
+  not just static membership in `toExecute` — caught by
+  `theEndDrawsNearMayExecuteAnotherHeldCardInstead`'s own exact-events assertion, not a dedicated
+  regression test of its own.
+- **No separate "stolen" event for Informant** — the plan's own hedge about needing one for
+  expressiveness resolved toward "no": re-executing the target under the acting player via
+  `resolveCard` already fully overwrites its location, and `EventCardLocation.InPlayArea` cards are
+  already fully public either way (Finding 5), so a client diffing state already sees the ownership
+  change unambiguously from `EventCardExecuted`'s own `player` field alone.
+- **Stalling Tactic's reshuffle reuses `BattleDecider.shuffle` verbatim**, exactly as Decision 7
+  anticipated, applied to `EventCardId` instead of `CardId` — `Event
+  .EventCardShuffledBackIntoDeck(PlayerId player, EventCardId card, PVector<EventCardId> eventDeck,
+  Rng rng)` removes the card's own `GameState.eventCards` entry entirely and installs the freshly
+  shuffled deck; `Applier.apply`'s own generic `rngAfter()` wrapper installs the consumed `Rng`
+  automatically, so the fold itself never touches it directly. Redacted to `eventDeckSize` only,
+  the same `EventDeckAssembled` treatment (the full order would leak every future draw).
+- **The close-out integration bar was met at a narrower grain than the plan's own single-round
+  phrasing suggested.** Rather than one golden replay literally carrying a Strategy card, a
+  battle-modifier card, a unit-gift card, and a recursive Accelerated Progress chain all in the same
+  round (which would need a live battle *and* a Versatile-Strategy-boosted multi-card Step 8 turn in
+  one fixture, disproportionate to what it would additionally prove), each of the 37 designs'
+  correctness is proven by a direct `EventCardDecider.decide*`/`Decider.decide` test (the same bar
+  M11.2's own close-out set: "each design's own modifier is proven by a direct test against the
+  exact rule it overrides"), with two supplementary `EngineTest` golden replays through the real
+  facade — Preemptive Action's own bonus-order placement, and Accelerated Progress's own two-level
+  recursive chain (the one novel, highest-risk mechanism this milestone added) — plus `legalCommands`
+  coverage for all three of the new command families (Preemptive Action, Unexpected Action, Double
+  Time).
+- **`docs/implementation-plan.md`'s "39" correction (Finding 1) was already in place** — a prior
+  milestone's close-out had already applied it to the M11 section's own prose; verified, not
+  re-fixed.
+- Golden-file fallout handled in the same pass: `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped
+  30→31 (the eight new `EventCardEffect` variants are reflection-exported, the last of the 37
+  designs' own `effects`/`abilities` to go from empty to real), `catalog.golden.json` regenerated via
+  the `catalogExport` Gradle task, and `docs/data/wire-manifest.json` regenerated (five new commands,
+  nine new `RedactedEvent` variants, and three new `Rejection` variants all changed the wire
+  contract). No new `RuleId` — every M11.6 rejection reuses an existing ID, the same "component
+  data, no rules.md entry" treatment M11.2–M11.5 already established. Rule coverage stayed at
+  243/243 tested, unchanged.
+- **Two pre-existing `RegroupingDeciderStrategyTest` cases used "Saboteur"/"Informant" as the last
+  stand-in for "an ordinary card with no effect"** (M11.5's own repointing, itself repointed from
+  Emergency Rerouting, itself from Scouting Party/Air Support) — since M11.6 gives every remaining
+  design real content, there is genuinely no "ordinary, no-resolution" design left anywhere in the
+  37-card deck *except* the four M11.1 battle-modifier designs, whose printed effect lives on
+  `EventCardDef.abilities` rather than `effects` and is therefore never dispatched through
+  `resolveEffect` at all. Repointed to "Advanced Reconnaissance"/"Flawless Defense Plan" — the two
+  tests' own expected `EventCardExecuted.resultLocation` changed from `Discarded()` to
+  `InPlayArea(KERRIGAN)` accordingly (both M11.1 designs are `keepInPlayArea = true`), with no other
+  change to either test's own intent.
+- Tests: `EventCardDeciderPlanningAndMetaTest` (new, `engine.reduce.decider`) covers all 8 designs
+  at the `Decider.decide` level — every success path, the roster/wrong-card/not-revealed rejections,
+  the Accelerated Progress recursion proof, and the double-execution guard — plus apply-fold tests
+  for every new event. `GameStateSerializationTest` gained a round-trip test for `Frame.PlanningFrame`'s
+  two new rosters populated together. `EngineTest` gained two through-the-facade golden replays
+  (Preemptive Action, the Accelerated Progress chain) and two `legalCommands` tests (Preemptive
+  Action gated by its roster and withholding ordinary `PlaceOrder` while pending; Double Time gated
+  by whether an order is currently revealed).

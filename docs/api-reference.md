@@ -49,8 +49,19 @@
 > never tied to an open Build/Research order), plus the gap-fixes plan's
 > Part A/B — `BLD-BG-110`'s area-unit-limit clause on ordinary Build-order unit construction, and
 > Special Victory (`WIN-BG-040`/`050`/`060`/`130`, `VictoryKind.SPECIAL`, `Catalog.
-> specialVictoryObjectives`). The rest of M11 (Event-card effects: Planning-phase/meta/recursive
-> cards — M11.6) is in progress. The
+> specialVictoryObjectives`), and M11.6's Planning-phase/meta/cross-player/recursive Event-card
+> family (Preemptive Action, Unexpected Action, Double Time, Saboteur, Informant, Accelerated
+> Progress, Stalling Tactic, The End Draws Near — two new `Frame.PlanningFrame` rosters,
+> `pendingPreemptiveActionChoices`/`pendingUnexpectedActionChoices`, and five new commands,
+> `Command.UsePreemptiveAction`/`DeclinePreemptiveAction`/`UseUnexpectedAction`/
+> `DeclineUnexpectedAction`/`UseDoubleTime`; the reentrant `EventCardDecider.resolveCard` helper
+> that every recursive design — Accelerated Progress, Informant, The End Draws Near's "execute
+> another card" branch — shares; eight new `EventCardEffect` variants and three new
+> `EventCardResolution` variants; nine new events, `Event.PlanningPhaseCloseChoicesOpened`/
+> `PreemptiveActionUsed`/`PreemptiveActionDeclined`/`UnexpectedActionUsed`/
+> `UnexpectedActionDeclined`/`DoubleTimeUsed`/`EventCardDiscardedBySaboteur`/
+> `EventCardShuffledBackIntoDeck`, plus `PlanningPhaseBegan`'s own new roster field). **M11 (Event-
+> card effects) is complete — the base game is genuinely feature-complete.** The
 > Brood War expansion (M12), including its own
 > Special Order Pool replacement for the R&D-module gate, is not yet implemented — commands/fields
 > for it are noted where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
@@ -178,7 +189,11 @@ flow stack) every command is refused with `Rejection.GameOver`.
 
 | Command | Components | What it does | Key rejections |
 |---|---|---|---|
-| `PlaceOrder` | `(PlayerId player, OrderType type, PlanetId planet, boolean special)` | Places one face-down order token of `type` on `planet` — a special (gold) token when `special` is `true`. The engine assigns the resulting `OrderId` and stack position. | `NotYourTurn`, `NoFriendlyPresence`, `OrderTypeExhausted`, `InsufficientResearchModules`, `WrongPhase` |
+| `PlaceOrder` | `(PlayerId player, OrderType type, PlanetId planet, boolean special)` | Places one face-down order token of `type` on `planet` — a special (gold) token when `special` is `true`. The engine assigns the resulting `OrderId` and stack position. Refused with `PreemptiveActionChoicePending` while any player still owes a start-of-phase Preemptive Action choice (below). | `NotYourTurn`, `NoFriendlyPresence`, `OrderTypeExhausted`, `InsufficientResearchModules`, `WrongPhase`, `PreemptiveActionChoicePending` |
+| `UsePreemptiveAction` | `(PlayerId player, EventCardId card, OrderType type, boolean special, PlanetId planet)` | (M11.6) Start-of-Planning-Phase: discards your own play-area Preemptive Action `card` to place a bonus order of `type` on `planet`, outside `Frame.PlanningFrame.pending`'s own four-order schedule entirely — subject to the same placement legality `PlaceOrder` checks. Legal only while you're on `Frame.PlanningFrame.pendingPreemptiveActionChoices` (`Event.PlanningPhaseBegan`'s own new roster, populated at phase-open). | `NoPlanningPhaseChoiceOwed`, `WrongEventCardEffectCommand`, `NoFriendlyPresence`, `OrderTypeExhausted`, `InsufficientResearchModules` |
+| `DeclinePreemptiveAction` | `(PlayerId player)` | (M11.6) Declines the above — only closes your own roster entry; the card itself is untouched (available again next Planning Phase). | `NoPlanningPhaseChoiceOwed` |
+| `UseUnexpectedAction` | `(PlayerId player, EventCardId card, OrderType type, boolean special, PlanetId planet)` | (M11.6) End-of-Planning-Phase: mirrors `UsePreemptiveAction` for Unexpected Action, checked instead against `Frame.PlanningFrame.pendingUnexpectedActionChoices` (populated the instant `pending` empties, pausing `Event.ExecutionPhaseBegan` until the roster clears). Opens `Event.ExecutionPhaseBegan` in the same command if this closes the roster's last entry. | `NoPlanningPhaseChoiceOwed`, `WrongEventCardEffectCommand`, `NoFriendlyPresence`, `OrderTypeExhausted`, `InsufficientResearchModules` |
+| `DeclineUnexpectedAction` | `(PlayerId player)` | (M11.6) Declines the above; likewise may open `Event.ExecutionPhaseBegan` if this was the roster's last entry. | `NoPlanningPhaseChoiceOwed` |
 
 **Special orders (`SPO-BG-*`, M10.4):** `special = true` claims one of `player`'s special-token
 pool for `type` (`Catalog.specialOrderTokenCounts`, tracked independently of the normal pool —
@@ -202,6 +217,7 @@ or `TakeEventCardOption`). There is deliberately no "pass" command (`EXEC-BG-040
 | `RevealOrder` | `(PlayerId player, OrderId order)` | Mandatory first act: reveals the top-of-stack `order`, making its type public. | `OrderNotRevealable`, `OrderAlreadyRevealed`, `NotYourTurn`, `WrongPhase` |
 | `ExecuteOrder` | `(PlayerId player, OrderId order)` | Commits to executing the revealed `order`. For a Build order pushes `BuildFrame`; for a Mobilize order pushes `MobilizeFrame`; for a Research order pushes `ResearchFrame` and draws Step 1's mandatory Event card in the same event list (`ResearchStarted` + `EventCardDrawn`, §3.6 below); otherwise the token returns and the turn advances. | `OrderNotRevealed` |
 | `TakeEventCardOption` | `(PlayerId player, OrderId order)` | Declines to execute; draws an Event card instead (`EXEC-BG-050`). The token returns, ability unused. Only before `ExecuteOrder` has committed. | `OrderNotRevealed` |
+| `UseDoubleTime` | `(PlayerId player, OrderId order, EventCardId card)` | (M11.6) Immediately before executing `order` (any time between `RevealOrder` and whichever of `ExecuteOrder`/`TakeEventCardOption` follows): discards your own play-area Double Time `card` — every worker on your Resource cards returns to your Worker Pool's available count. Doesn't otherwise affect `ExecuteOrder`/`TakeEventCardOption`. | `OrderNotRevealed`, `NotYourTurn`, `WrongEventCardEffectCommand`, `WrongPhase` |
 
 ### 3.4 Build order sub-steps (`BLD-BG-*`) — while a `BuildFrame` is open
 
@@ -349,6 +365,9 @@ resolves.
 | `RelocateUnitsChoice` | `(PVector<UnitId> units, PlanetId planet, int areaIndex)` | (M11.4, Surprise Assault) `EventCardEffect.RelocatesUpToNUnitsToAnyPlanet` — moves up to `maxUnits` of your own units (all sharing one source area, derived from `units` itself) to `areaIndex` of `planet`, any planet in the galaxy; units beyond its capacity are destroyed instead, in list order. An empty `units` list is the legal "move none" case. |
 | `PurchaseBuildingOrModuleChoice` | `(Command.PurchaseBuildingOrModule.Upgrade upgrade, Map<ResourceCardId,Integer> payment)` | (M11.5, Base Construction/Brilliant Engineering) `EventCardEffect.GrantsBuildingOrModule` — names the building/module (reusing `Command.PurchaseBuildingOrModule.Upgrade`'s own `Building`/`Module` shape) and its funding payment. `payment` must be empty when the effect is free (`Cost(0,0)`); otherwise it must match the printed cost exactly or the standing one-resource discount (`SPO-BG-060`'s own arithmetic, reused verbatim). Every ordinary purchase legality check applies unchanged (`BLG-BG-010`/`040`, `MOD-BG-010`). |
 | `PurchaseTechnologyChoice` | `(String techName, Map<ResourceCardId,Integer> payment, boolean addOneToHand)` | (M11.5, Technological Advance/Technological Breakthrough) `EventCardEffect.GrantsTechnology` — names the technology design still in your `Player.technologyDeck` (`RCH-BG-050`) and its funding payment, exactly `PurchaseBuildingOrModuleChoice`'s own free/discount shape. `addOneToHand` exercises the printed "add one purchased card directly to your hand" option — legal only when the gained technology actually joins the Combat deck (never a `TechnologyOutcome.PermanentPlayAreaEffect` design); the lowest-index gained copy moves deterministically (`SPO-BG-110`'s "no player choice among fungible copies" precedent). |
+| `ChooseOpponentsEventCardChoice` | `(EventCardId card)` | (M11.6, Saboteur/Informant) Names `card` — currently sitting in some *other* player's own `EventCardLocation.InPlayArea` — to discard (`EventCardEffect.DiscardsOpponentsEventCard`) or steal-and-execute (`StealsAndExecutesOpponentsEventCard`); identically shaped for both. |
+| `GainConquestPointChoice` | `()` | (M11.6, The End Draws Near) The first branch of `EventCardEffect.OffersConquestPointOrExecutesAnotherEventCard` — the printed conquest point instead of executing another card. |
+| `ExecuteAnotherEventCardChoice` | `(EventCardId card)` | (M11.6, The End Draws Near) The second branch — names `card`, one of your own other currently-`Revealed` cards this turn, to execute right now instead (recurses into the same reentrant resolution helper Accelerated Progress/Informant use, below). Refused (`IllegalEventCardResolution`) if `card` names itself or isn't currently `Revealed` for you (already resolved earlier in the same command doesn't count twice). |
 
 Unit/transport gifts emit `Event.UnitsGrantedByEventCard(PlayerId player, EventCardId card,
 PSet<UnitId> units, PlanetId planet, int areaIndex)` (unit branch) or
@@ -401,6 +420,41 @@ found on the chosen route), and Surprise Assault's own relocation reuses `Event.
 `UnitDestroyed` verbatim (`BattleDecider.decideUseRetreatEventCard`'s own capacity-vs-destroy
 shape) — neither needed a new event of its own.
 
+**M11.6 — Planning-phase, meta/cross-player/recursive cards, and close-out.** Accelerated
+Progress ("draw the top card of the Event deck and immediately execute it"), Informant ("take an
+opponent's card and execute it"), and The End Draws Near's own `ExecuteAnotherEventCardChoice`
+branch all bottom out in one shared reentrant helper, `EventCardDecider.resolveCard(state, catalog,
+player, card, resolutions)` — resolves exactly one concrete card right now (its own
+`EventCardExecuted` plus whatever its `EventCardEffect` needs, including a further nested
+`resolveCard` call), called both by `PlayEventCard`'s own per-card turn-cycle loop and by every
+recursive trigger, so nesting is a property of the call graph, not a hand-rolled special case per
+card. Accelerated Progress reuses the ordinary `Event.EventCardDrawn` shape for its own draw
+(fully public once resolved, unlike an ordinary Step-8 reveal — the drawn card never sits at
+`Revealed` at all, going straight to its own `EventCardExecuted`); Informant needs no separate
+"stolen" event — re-executing the target under the acting player is itself the whole ownership
+transfer, since `InPlayArea` cards are already fully public either way (Finding 5). Saboteur emits
+`Event.EventCardDiscardedBySaboteur(PlayerId actor, PlayerId targetOwner, EventCardId target)`,
+trailing the triggering `EventCardExecuted`, fully public. Stalling Tactic emits `Event
+.ConquestPointsGained` plus `Event.EventCardShuffledBackIntoDeck(PlayerId player, EventCardId
+card, PVector<EventCardId> eventDeck, Rng rng)` — the card's own `GameState.eventCards` entry is
+removed entirely (a card back in the deck carries none, docs/architecture.md §4) and `eventDeck`
+installs the freshly `Rng`-shuffled order; redacted to `eventDeckSize` only (never the full order,
+the same `EventDeckAssembled` treatment — exposing it would let a viewer predict every future
+Event-card draw). `decidePlayEventCard`'s own end-of-turn "discard leftover held cards" pass now
+filters against the *post-loop* state, not just `toExecute`, so a held card The End Draws Near's
+own recursion already swept out of `Revealed` is never also force-discarded as though untouched —
+and a card named twice (once directly in `toExecute`, once via a nested `ExecuteAnotherEventCardChoice`)
+is refused with `EventCardNotHeld` on its second, already-resolved attempt, rather than silently
+double-executed.
+
+Preemptive Action/Unexpected Action/Double Time (§3.2/§3.3) are the three M11.6 designs that don't
+route through `PlayEventCard`/`resolveCard` at all — each is a genuinely different trigger point
+(Planning-phase-open, Planning-phase-close, immediately-before-order-execution), so "executing"
+one of these cards at Step 8 only ever places it in your play area (exactly M11.1's own battle-
+modifier precedent); their new events (`Event.PreemptiveActionUsed`/`PreemptiveActionDeclined`/
+`UnexpectedActionUsed`/`UnexpectedActionDeclined`/`PlanningPhaseCloseChoicesOpened`/
+`DoubleTimeUsed`, all fully public) are documented in full at their own command rows above.
+
 ### 3.9 Voluntary destruction (`UNIT-BG-070`)
 
 Legal any time it is `player`'s Execution turn (independent of an open `BuildFrame`), but **refused
@@ -437,6 +491,9 @@ for brevity). Group by theme:
 | `OrderTypeExhausted` | `(OrderType type)` | No unused `type` tokens left this round (`PLAN-BG-015`). |
 | `NoFriendlyBase` | `(PlanetId planet)` | Placing a Research order needs a friendly **base** (not just presence) on `planet` (`RCH-BG-010`, M10.2). |
 | `InsufficientResearchModules` | `(int owned)` | Placing a special order (M10.4): the number of special orders already placed this round (any type) isn't strictly less than `owned` R&D modules (`SPO-BG-020`). |
+| `PreemptiveActionChoicePending` | `()` | (M11.6) `PlaceOrder` while `Frame.PlanningFrame.pendingPreemptiveActionChoices` is still nonempty — ordinary placement is paused until every holder resolves his own choice first. |
+| `NoPlanningPhaseChoiceOwed` | `()` | (M11.6) `UsePreemptiveAction`/`DeclinePreemptiveAction`/`UseUnexpectedAction`/`DeclineUnexpectedAction` submitted by a player not currently on the relevant `Frame.PlanningFrame` roster. |
+| `WrongEventCardEffectCommand` | `(EventCardId card)` | (M11.6) The named `card` isn't currently one of your own `InPlayArea` cards carrying the effect the command expects (`UsePreemptiveAction`/`UseUnexpectedAction`/`UseDoubleTime`). |
 
 **Execution reveal/resolve**
 
@@ -609,7 +666,12 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 |---|---|---|
 | `OrderPlaced` | `(OrderId id, PlanetId planet)` | A face-down order placed; appended to `planet`'s stack. |
 | `ExecutionPhaseBegan` | `(PlayerId firstPlayer)` | Planning ended; Execution begins. |
-| `PlanningPhaseBegan` | `(PlayerId firstPlayer, PVector<PlayerId> pending)` | A fresh round's Planning phase; `pending` is the full placement schedule. |
+| `PlanningPhaseBegan` | `(PlayerId firstPlayer, PVector<PlayerId> pending, PVector<PlayerId> pendingPreemptiveActionChoices)` | A fresh round's Planning phase; `pending` is the full placement schedule. `pendingPreemptiveActionChoices` (M11.6) names every player who owes a start-of-phase Preemptive Action choice — empty in the common case. A 2-arg convenience constructor still exists (empty roster). |
+| `PlanningPhaseCloseChoicesOpened` | `(PSet<PlayerId> pendingUnexpectedActionChoices)` | (M11.6) `Frame.PlanningFrame.pending` just emptied and at least one player holds Unexpected Action — pauses before `ExecutionPhaseBegan` until the roster clears. Never emitted when the roster would be empty (`ExecutionPhaseBegan` fires directly instead). |
+| `PreemptiveActionUsed` | `(PlayerId player, EventCardId card, OrderId order, PlanetId planet)` | (M11.6) `player` discarded `card` to place bonus `order` on `planet`, outside `pending`. |
+| `PreemptiveActionDeclined` | `(PlayerId player)` | (M11.6) `player` declined; only his roster entry closes. |
+| `UnexpectedActionUsed` | `(PlayerId player, EventCardId card, OrderId order, PlanetId planet)` | (M11.6) Mirrors `PreemptiveActionUsed` for the close-of-phase grant. |
+| `UnexpectedActionDeclined` | `(PlayerId player)` | (M11.6) Mirrors `PreemptiveActionDeclined`. |
 | `RegroupingPhaseBegan` | `(PVector<PlayerId> pendingStrategyChoices)` | Execution ended; Regrouping begins. `pendingStrategyChoices` (M11.2) names every player who owes a pre-Step-1 Industrial/Progressive/Specialized Strategy choice — empty in the common case, in which Steps 1–7 run immediately. A no-arg convenience constructor still exists (empty roster). |
 
 ### 5.2 Execution — reveal / resolve / turn
@@ -620,6 +682,7 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 | `OrderReturned` | `(OrderId order, PlanetId planet)` | Token returns to the play area. |
 | `ExecutionTurnAdvanced` | `(PlayerId next)` | Execution cursor moves to `next`. |
 | `EventCardDrawn` | `(PlayerId player, EventCardId card)` | `player` drew `card` (opaque even to `player` — see redaction). |
+| `DoubleTimeUsed` | `(PlayerId player, EventCardId card, OrderId order)` | (M11.6) `player` discarded his play-area Double Time `card` immediately before resolving `order` — every worker on his Resource cards returns to his Worker Pool. |
 
 ### 5.3 Build construction
 
@@ -683,6 +746,8 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 | `ModuleGrantedByEventCard` | `(PlayerId player, EventCardId card, ModuleDefId module, Map<ResourceCardId,CardPayment> payments)` | (M11.5, Base Construction/Brilliant Engineering) Trails `EventCardExecuted` for `PurchaseBuildingOrModuleChoice`'s module branch — mirrors `ModulePurchased` exactly, minus its `OrderId`/`Frame.BuildFrame.modulePurchased` mark. |
 | `TechnologyGrantedByEventCard` | `(PlayerId player, EventCardId card, String techName, PSet<CardId> cardsGained, TechnologyDestination destination, PSet<CardId> technologyDeck, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, PSet<CardId> playAreaTechnologies, Map<ResourceCardId,CardPayment> payments, Rng rng)` | (M11.5, Technological Advance/Technological Breakthrough) Trails `EventCardExecuted` for `PurchaseTechnologyChoice` — mirrors `TechnologyPurchased` exactly, minus its `OrderId`/special-order `Frame.ResearchFrame.purchasedCombatDeckCards` store. |
 | `TechnologyCardMovedToHandByEventCard` | `(PlayerId player, EventCardId card, CardId movedCard, PVector<CardId> combatCardDrawPile, PSet<CardId> hand)` | (M11.5) Trails `TechnologyGrantedByEventCard` when `addOneToHand` was named and the grant joined the Combat deck — mirrors `TechnologyCardMovedToHand` exactly, minus its `OrderId`. |
+| `EventCardDiscardedBySaboteur` | `(PlayerId actor, PlayerId targetOwner, EventCardId target)` | (M11.6, Saboteur) Trails `EventCardExecuted` — `target`, sitting in `targetOwner`'s own play area, moves to `Discarded`. |
+| `EventCardShuffledBackIntoDeck` **[rng]** | `(PlayerId player, EventCardId card, PVector<EventCardId> eventDeck, Rng rng)` | (M11.6, Stalling Tactic) Trails `EventCardExecuted`/`ConquestPointsGained` — `card`'s own `eventCards` entry is removed entirely and `eventDeck` installs the freshly shuffled order (redacted to `eventDeckSize` only, never the full order). |
 | `StrategyCardSuperseded` | `(PlayerId player, EventCardId superseded)` | (M11.2, `REGR-BG-145`) Trails `EventCardExecuted` when a second Strategy card lands in `player`'s play area; `superseded` moves to `Discarded`. |
 | `IndustrialStrategyUsed` | `(PlayerId player, EventCardId card, Map<ResourceCardId,CardPayment> payment)` | (M11.2, pre-Step-1) Folds `payment` (same shape as any construction payment); always followed by `ConquestPointsGained` and `StrategyChoiceResolved`. |
 | `CombatCardsRecoveredByStrategy` | `(PlayerId player, EventCardId card, PSet<CardId> cards)` | (M11.2, Specialized Strategy, pre-Step-1) `cards` move from discard/draw pile into hand. |
@@ -796,6 +861,7 @@ events:
 | `AdaptiveStrategyCardsDrawn` (M11.2) | `(PlayerId player, BattleSide side, int skirmishIndex, EventCardId card, Optional<CardId> candidateA, Optional<CardId> candidateB, int combatCardDrawPileSize, PSet<CardId> discardPile)` — both candidates owner-only; `discardPile` public. |
 | `AdaptiveStrategyCardChosen` (M11.2) | `(PlayerId player, BattleSide side, int skirmishIndex, Optional<CardId> chosen, Optional<CardId> discarded)` — `chosen` gets `standardCard`'s own owner-only/`faceUp` treatment; `discarded` always public (a discarded card is face-up). |
 | `SkirmishCardsRevealed` | public to everyone (this *is* the reveal) — `SideResult(CardId standard, Optional<CardId> reinforcement, boolean reinforcementEligible, boolean majorUsed, int finalAttack, int finalHealth)`. |
+| `EventCardShuffledBackIntoDeck` (M11.6, Stalling Tactic) | `(PlayerId player, EventCardId card, int eventDeckSize)` — only the post-reshuffle deck **size**; the full `eventDeck` order (and `rng`) never sent, the same `EventDeckAssembled` reasoning (exposing it would let a viewer predict every future Event-card draw). |
 
 `RedactedOrder` (used in `PlayerView.orderStacks`): `record RedactedOrder(PlayerId owner)` — all a
 face-down order exposes is its owner. Its type and `OrderId` are never included, for any viewer.
@@ -917,7 +983,7 @@ eliminated seats, so it is stored, not recomputed.
 |---|---|---|
 | `SetupFrame` | `(SetupStep step, Optional<PendingBaseDecision> pendingBaseDecision, PVector<PlayerId> pendingZAxisRoutePlacement)` | Setup's 10-step cursor; first frame any game holds. Extra fields empty outside their step. |
 | ↳ `PendingBaseDecision` | `(PlayerId player, PlanetId planet)` | `player` placed `planet`, owes a base decision. |
-| `PlanningFrame` | `(PVector<PlayerId> pending)` | Flat repeating cycle of whose turn to place an order. |
+| `PlanningFrame` | `(PVector<PlayerId> pending, PSet<PlayerId> pendingPreemptiveActionChoices, PSet<PlayerId> pendingUnexpectedActionChoices)` | Flat repeating cycle of whose turn to place an order. `pendingPreemptiveActionChoices` (M11.6, populated at phase-open): players still owing a Preemptive Action choice — ordinary `PlaceOrder` is paused until empty. `pendingUnexpectedActionChoices` (M11.6, populated the instant `pending` empties): players still owing an Unexpected Action choice — `ExecutionPhaseBegan` is paused until empty. Both empty in the common case. |
 | `ExecutionFrame` | `(PlayerId current, Optional<OrderId> revealed)` | `current`'s turn; `revealed` = the order awaiting resolution (empty ⇒ must `RevealOrder`). |
 | `BuildFrame` | `(BuildStep step, OrderId order, PlanetId planet, int unitsBuilt, boolean baseBuilt, boolean buildingPurchased, boolean modulePurchased, boolean specialDiscountUsed)` | Build order sub-step cursor + per-order tallies. `specialDiscountUsed` (M10.4, `SPO-BG-060`): whether this special order's one-resource discount has already been claimed — always `false` for an ordinary order. |
 | `RegroupingFrame` | `(RegroupingStep step, PSet<PlayerId> owesDiscard, PSet<PlayerId> pendingStrategyChoices)` | Regrouping's 10-step cursor. `owesDiscard` (Step 9, `REGR-BG-180`): players still over their hand limit. `pendingStrategyChoices` (M11.2, pre-Step-1): players still owing an Industrial/Progressive/Specialized Strategy choice — empty in the common case, in which Steps 1–7 run immediately. Both empty outside their own step. |
@@ -1161,9 +1227,8 @@ both `Gain` and `Splash`): `OwnFrontLineIs`, `OpposingFrontLineType`, `OwnSuppor
 commands, but they are part of the exported `Catalog` JSON (`CardDef`/`TechnologyOutcome`'s own
 `abilities` fields) — see [§9.4](#94-json-export--catalogexporter).
 
-**Event-card effects (M11.2–M11.5).** `sealed interface engine.catalog.EventCardEffect extends
-Serializable` — the typed vocabulary `EventCardDef.effects` draws from (the remaining 8
-Planning-phase/meta/recursive designs are M11.6, not yet added). The 8 Strategy designs'
+**Event-card effects (M11.2–M11.6).** `sealed interface engine.catalog.EventCardEffect extends
+Serializable` — the typed vocabulary `EventCardDef.effects` draws from. The 8 Strategy designs'
 own variants are each read directly at the exact existing rule/query call site they override — no
 hook dispatch — per `docs/plans/m11-event-card-effects-plan.md`'s Decision 1:
 `IncreasesCombatCardHandLimit(int amount)` (Aggressive Strategy, `REGR-BG-180`'s hand limit),
@@ -1211,6 +1276,24 @@ new package-private `BuildDecider.classifyBuildingPurchase`/`classifyModulePurch
 `ResearchDecider.classifyTechnologyPurchase` helpers (factored out of `decidePurchaseBuildingOrModule`/
 `decidePurchaseTechnology` themselves) — a card-funded purchase is not exempt from race/level/module-space/
 technology-deck-membership legality any more than an ordinary Build-/Research-order purchase is.
+
+The 8 M11.6 designs split three ways. Three are markers only, never dispatched through
+`resolveEffect` at all (executing them at Step 8 only ever places the card in your play area,
+exactly the M11.1 `Ability`-family precedent — the actual effect is a separate command/trigger
+entirely, §3.2/§3.3): `GrantsBonusOrderAtPlanningPhaseOpen()` (Preemptive Action, read by
+`EventCardDecider.preemptiveActionRoster`), `GrantsBonusOrderAtPlanningPhaseClose()` (Unexpected
+Action, `unexpectedActionRoster`), and `AllowsWorkersRecalledBeforeOrderExecution()` (Double Time,
+`Command.UseDoubleTime`'s own legality check). The other five *are* dispatched through
+`resolveEffect`/`Command.PlayEventCard.resolutions` (§3.8.1), three of them recursing into the new
+shared `EventCardDecider.resolveCard` reentrant helper: `DiscardsOpponentsEventCard()` (Saboteur —
+`EventCardResolution.ChooseOpponentsEventCardChoice`), `StealsAndExecutesOpponentsEventCard()`
+(Informant — same resolution shape, then `resolveCard`s the target under the acting player),
+`DrawsAndExecutesTopEventCard()` (Accelerated Progress — draws `state.eventDeck()`'s top card via
+the ordinary `Event.EventCardDrawn` shape, then `resolveCard`s it), `GrantsConquestPointAndReshufflesIntoDeck(int
+conquestPoints)` (Stalling Tactic — always 1, never a resolution of its own), and
+`OffersConquestPointOrExecutesAnotherEventCard(int conquestPoints)` (The End Draws Near —
+`EventCardResolution.GainConquestPointChoice`/`ExecuteAnotherEventCardChoice`, the latter
+recursing into `resolveCard` for one of your own other currently-`Revealed` cards).
 
 `sealed interface UnitIconSet` (`boolean matches(UnitDefId)`):
 - `record Specific(Set<UnitDefId> units)` — matches iff in the set.
@@ -1273,7 +1356,7 @@ TASSADAR (P) 8 · ALDARIS (P) 7 — every faction 1 transport; hand limit 6 (8 f
 ### 9.4 JSON export — `CatalogExporter`
 
 `public static String toJson(Catalog)` renders the catalog as pretty JSON; `CATALOG_SCHEMA_VERSION`
-is currently **30** (bumped whenever the shape changes — M9's new `Ability`/`GainCondition`/
+is currently **31** (bumped whenever the shape changes — M9's new `Ability`/`GainCondition`/
 `SplashRestriction` variants and the `abilities` fields they back account for the jump from 16;
 M10.1's `TechRequiredUnitUnlock`, M10.3's `ModuleDef.abilities` and `Catalog.moduleSpaceLimit`
 account for the rest; M11.1's new `EventCardDef.abilities` field — the 4 battle-modifier Event
@@ -1288,7 +1371,13 @@ hierarchy) account for the jump from 26; M11.3's two new `EventCardEffect` varia
 `RelocatesUpToNUnitsToAnyPlanet`) — real content on the 7 resource/transport/galaxy designs' own
 `effects`, previously empty — account for the jump from 28; M11.5's two new `EventCardEffect`
 variants (`GrantsBuildingOrModule`/`GrantsTechnology`) — real content on the 4 purchase designs' own
-`effects`, previously empty — account for the jump from 29 — enforced by a
+`effects`, previously empty — account for the jump from 29; M11.6's eight new `EventCardEffect`
+variants (`GrantsBonusOrderAtPlanningPhaseOpen`/`GrantsBonusOrderAtPlanningPhaseClose`/
+`AllowsWorkersRecalledBeforeOrderExecution`/`DiscardsOpponentsEventCard`/
+`StealsAndExecutesOpponentsEventCard`/`DrawsAndExecutesTopEventCard`/
+`GrantsConquestPointAndReshufflesIntoDeck`/`OffersConquestPointOrExecutesAnotherEventCard`) — real
+content on the last 8 designs' own `effects`, closing out the full 37-design Event-card deck —
+account for the jump from 30 — enforced by a
 golden-file test). The same pass also fixed a latent exporter gap the
 new catalog data exposed: a sealed-interface variant with exactly one primitive/`String` component
 (`BasesOnDistinctPlanetsAtLeast`/`FullyControlsDistinctPlanetsAtLeast`, both a bare `int`) used to
