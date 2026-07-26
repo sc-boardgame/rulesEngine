@@ -431,9 +431,9 @@ public sealed interface Rejection {
     /**
      * {@code Command.PlacePlanet} named a {@code side} of {@code planet} that has no printed
      * navigation-route connector there at all ({@code RuleId.GAL_BG_050}) — either {@code
-     * existingSide} isn't in the existing planet's own rotated {@code
-     * engine.catalog.PlanetDef#connectorSides}, or {@code newPlanetPrintedSide} isn't a member of
-     * the new planet's raw (pre-rotation) {@code connectorSides} at all. Distinct from {@link
+     * existingPlanetPrintedSide} or {@code newPlanetPrintedSide} isn't a member of the named
+     * planet's own raw (pre-rotation) {@code engine.catalog.PlanetDef#connectorSides} at all; both
+     * checks are symmetric, direct printed-frame containment checks. Distinct from {@link
      * ConnectorSideOccupied}: this is "no connector was ever printed here," not "a connector is
      * printed here but another route already uses it." Replaces the pre-correction {@code
      * InsufficientConnectorSlots} — once every side is validated individually there's no leftover

@@ -10,6 +10,8 @@ import engine.catalog.Side;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
+import engine.query.GalaxyPlacementQuery;
+import engine.query.GridCoordinate;
 import engine.reduce.applier.Applier;
 import engine.reduce.decider.Decider.DecideOutcome;
 import engine.rules.RuleId;
@@ -50,7 +52,12 @@ import org.pcollections.TreePVector;
  * theNewPlanetsChosenPrintedAnchorSideDeterminesWhichForcedConnectionsOccur}'s second placement is
  * the deliberate exception, where the newly-placed planet's own derived orientation is non-identity
  * ({@code Side.EAST}) and every route endpoint installed on it must be converted back to its own
- * printed frame accordingly.
+ * printed frame accordingly. {@code
+ * anExistingPlanetsPrintedSideIsRotatedByItsOwnDerivedOrientation} is the mirror-image deliberate
+ * exception on the *existing* side of an attachment instead: the planet being attached *to* has a
+ * non-identity derived orientation ({@code Side.WEST}), proving {@code Attachment
+ * .existingPlanetPrintedSide} is read in that planet's own printed frame and rotated by {@code
+ * decide}, never treated as an already-compass value.
  */
 class GalaxyPlacementDeciderTest {
 
@@ -342,6 +349,60 @@ class GalaxyPlacementDeciderTest {
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.TargetPositionOccupied(RuleId.GAL_BG_050), refused.rejection());
+    }
+
+    /**
+     * The mirror image of {@code theNewPlanetsChosenPrintedAnchorSideDeterminesWhichForcedConnectionsOccur}:
+     * here it's the planet being attached *to* that has a non-identity derived orientation, proving
+     * {@code Attachment.existingPlanetPrintedSide} is read in {@code ANTIGA_PRIME}'s own printed
+     * frame and rotated by {@code decide} using its derived orientation — never treated as an
+     * already-compass value the caller must have pre-rotated themselves.
+     */
+    @Test
+    void anExistingPlanetsPrintedSideIsRotatedByItsOwnDerivedOrientation() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(PLAYER_1)
+                .turnOrder(PLAYER_1, PLAYER_2)
+                .stack(new Frame.SetupFrame(SetupStep.PLACE_PLANETS_ROUND_1))
+                .planet(ABADDON, 2) // (0,0) — BFS anchor (lowest name), identity orientation
+                // ANTIGA_PRIME's printed NORTH (not its "natural" WEST) is the connector used to
+                // reach ABADDON — a genuine rotation: derived orientation Side.WEST, leaving
+                // printed SOUTH/WEST open, mapping to compass EAST/SOUTH respectively.
+                .planet(ANTIGA_PRIME, 3) // (1,0) via ABADDON.EAST -- ANTIGA_PRIME.NORTH
+                .route(new RouteId(0), new RouteEndpoint(ABADDON, Side.EAST), new RouteEndpoint(ANTIGA_PRIME, Side.NORTH))
+                .base(new BaseId(PLAYER_1, 0), ABADDON, 0)
+                .planetInHand(BHEKAR_RO, 3, PLAYER_2) // printed {NORTH, SOUTH}
+                .planetInHand(CHAU_SARA, 3, PLAYER_2)
+                .build();
+
+        // existingPlanetPrintedSide = SOUTH names ANTIGA_PRIME's own open printed connector; given
+        // its derived Side.WEST orientation that connector faces compass EAST, not compass SOUTH.
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PlacePlanet(PLAYER_2, BHEKAR_RO,
+                Optional.of(new Command.PlacePlanet.Attachment(ANTIGA_PRIME, Side.SOUTH, Side.NORTH))));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.PlanetPlaced(PLAYER_2, BHEKAR_RO),
+                        // The stored ANTIGA_PRIME endpoint is Side.SOUTH verbatim — the printed
+                        // side actually named, with no conversion. A pre-fix implementation
+                        // reading the same SOUTH value as already-compass would instead have
+                        // stored Side.WEST here (the printed side that happens to produce compass
+                        // SOUTH under this planet's own orientation).
+                        new Event.NavigationRouteCreated(
+                                new RouteId(1),
+                                new RouteEndpoint(ANTIGA_PRIME, Side.SOUTH),
+                                new RouteEndpoint(BHEKAR_RO, Side.NORTH)),
+                        new Event.BaseDecisionPending(PLAYER_2, BHEKAR_RO)),
+                decided.events());
+
+        // And the derived position it actually lands at is (2,0) — east of ANTIGA_PRIME — not
+        // (1,-1), the position a pre-fix implementation (reading SOUTH as already-compass) would
+        // have used instead.
+        GameState next = Applier.applyAll(state, decided.events());
+        GalaxyPlacementQuery.Placement bhekarRoPlacement =
+                GalaxyPlacementQuery.derivePlacements(next).get(BHEKAR_RO);
+        assertEquals(new GridCoordinate(2, 0), bhekarRoPlacement.position());
     }
 
     // -- GAL-BG-060: forced navigation route placement --

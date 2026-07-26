@@ -195,6 +195,22 @@ section, not here.
   `Gain` doesn't also fire when the opponent is specifically the Archon the +3 `Gain` already
   covers) — threaded through `ValuePipeline.compute`/`conditionsHold`, which now take the opposing
   front line's own `UnitDefId` alongside its coarser ground/flying `UnitType`.
+- **Gap-fix (post-M11.6, pre-M12)** — `Command.PlacePlanet.Attachment`'s `existingSide` field was
+  the one connector-side reference in the whole galaxy-placement model given in the galaxy's
+  compass frame instead of the named planet's own printed/local frame (every other connector-side
+  reference — `RouteEndpoint.side`, `Attachment.newPlanetPrintedSide`, both
+  `PlaceZAxisRoute` endpoints — is always printed/local), found via manual testing: it forced a
+  caller to already know an already-placed planet's derived rotation and pre-translate their
+  intended local side into compass terms themselves. Renamed to `existingPlanetPrintedSide`, now
+  symmetric with `newPlanetPrintedSide`; `SetupDecider.decidePlacePlanet` now validates it directly
+  against the existing planet's raw `PlanetDef.connectorSides`/`GalaxyPlacementQuery.usedSides` (no
+  rotation needed for those checks) and derives the compass direction itself, once, via
+  `GalaxyPlacementQuery.compassSide(existingPlanetPrintedSide, existingPlacement.orientation())`,
+  only where compass math is actually needed (target position, the new planet's own orientation).
+  The stored anchor `RouteEndpoint` is now `existingPlanetPrintedSide` verbatim, dropping a
+  `printedSideFor` round-trip that's no longer needed. `GalaxyPlacementQuery`'s own rotation
+  arithmetic was already correct and unchanged — this was a command-shape defect, not a rotation-
+  math bug.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

@@ -378,11 +378,14 @@ final class SetupDecider {
      * Event.PlanetPlaced} carries no orientation — there is nothing to compute or store, since it
      * falls out automatically from {@code derivePlacements} the moment some later planet's route
      * references it. When an attachment is present, both named sides must actually be printed
-     * connectors — {@code existingSide} on the existing planet's own rotated (derived) layout,
-     * {@code newPlanetPrintedSide} on the new planet's raw printed layout — and {@code
-     * existingSide} must not already be occupied; the new planet's orientation is derived purely
-     * locally (never stored) from {@code newPlanetPrintedSide} landing on {@code existingSide}'s
-     * geometric opposite ({@code GalaxyPlacementQuery.orientationFor}), used only to fold one
+     * connectors — {@code existingPlanetPrintedSide} on the existing planet's own raw printed
+     * layout, {@code newPlanetPrintedSide} on the new planet's raw printed layout — and {@code
+     * existingPlanetPrintedSide} must not already be occupied (both checks stay in printed frame,
+     * no rotation needed); the existing planet's own already-derived orientation is then used to
+     * rotate {@code existingPlanetPrintedSide} into the compass frame for position/forced-
+     * connection math. The new planet's orientation is derived purely locally (never stored) from
+     * {@code newPlanetPrintedSide} landing on that compass direction's geometric opposite ({@code
+     * GalaxyPlacementQuery.orientationFor}), used only to fold one
      * {@code Event.NavigationRouteCreated} for the anchor itself plus one per {@code GAL-BG-060}
      * forced extra connection the new planet's own rotated layout turns out to support — every
      * route endpoint installed is a printed side ({@code GalaxyPlacementQuery.printedSideFor}
@@ -427,30 +430,29 @@ final class SetupDecider {
                         new Rejection.PlanetNotYetPlaced(attachment.existingPlanet(), RuleId.GAL_BG_050));
             }
             PlanetDef existingDef = catalog.planets().get(new PlanetDefId(attachment.existingPlanet().name()));
-            Set<Side> existingEffectiveSides =
-                    GalaxyPlacementQuery.effectiveConnectorSides(existingDef, existingPlacement.orientation());
-            if (!existingEffectiveSides.contains(attachment.existingSide())) {
+            if (!existingDef.connectorSides().contains(attachment.existingPlanetPrintedSide())) {
                 return new Decider.DecideOutcome.Refused(new Rejection.ConnectorSideNotPrinted(
-                        attachment.existingPlanet(), attachment.existingSide(), RuleId.GAL_BG_050));
+                        attachment.existingPlanet(), attachment.existingPlanetPrintedSide(), RuleId.GAL_BG_050));
             }
-            Side existingSidePrinted =
-                    GalaxyPlacementQuery.printedSideFor(attachment.existingSide(), existingPlacement.orientation());
-            if (GalaxyPlacementQuery.usedSides(state, attachment.existingPlanet()).contains(existingSidePrinted)) {
+            if (GalaxyPlacementQuery.usedSides(state, attachment.existingPlanet())
+                    .contains(attachment.existingPlanetPrintedSide())) {
                 return new Decider.DecideOutcome.Refused(new Rejection.ConnectorSideOccupied(
-                        attachment.existingPlanet(), attachment.existingSide(), RuleId.GAL_BG_050));
+                        attachment.existingPlanet(), attachment.existingPlanetPrintedSide(), RuleId.GAL_BG_050));
             }
             PlanetDef newPlanetDef = catalog.planets().get(new PlanetDefId(command.planet().name()));
             if (!newPlanetDef.connectorSides().contains(attachment.newPlanetPrintedSide())) {
                 return new Decider.DecideOutcome.Refused(new Rejection.ConnectorSideNotPrinted(
                         command.planet(), attachment.newPlanetPrintedSide(), RuleId.GAL_BG_050));
             }
+            Side existingSideCompass = GalaxyPlacementQuery.compassSide(
+                    attachment.existingPlanetPrintedSide(), existingPlacement.orientation());
             GridCoordinate targetPosition =
-                    GalaxyPlacementQuery.translate(existingPlacement.position(), attachment.existingSide());
+                    GalaxyPlacementQuery.translate(existingPlacement.position(), existingSideCompass);
             boolean occupied = placements.values().stream().anyMatch(p -> p.position().equals(targetPosition));
             if (occupied) {
                 return new Decider.DecideOutcome.Refused(new Rejection.TargetPositionOccupied(RuleId.GAL_BG_050));
             }
-            Side newPlanetAnchorCompassSide = GalaxyPlacementQuery.opposite(attachment.existingSide());
+            Side newPlanetAnchorCompassSide = GalaxyPlacementQuery.opposite(existingSideCompass);
             Side newPlanetOrientation =
                     GalaxyPlacementQuery.orientationFor(attachment.newPlanetPrintedSide(), newPlanetAnchorCompassSide);
             Set<Side> newPlanetEffectiveSides = GalaxyPlacementQuery.effectiveConnectorSides(newPlanetDef, newPlanetOrientation);
@@ -460,7 +462,7 @@ final class SetupDecider {
             int nextIndex = nextRouteIndex(state);
             events.add(new Event.NavigationRouteCreated(
                     new RouteId(nextIndex++),
-                    new RouteEndpoint(attachment.existingPlanet(), existingSidePrinted),
+                    new RouteEndpoint(attachment.existingPlanet(), attachment.existingPlanetPrintedSide()),
                     new RouteEndpoint(command.planet(), attachment.newPlanetPrintedSide())));
             for (GalaxyPlacementQuery.ForcedConnection connection : forced) {
                 Side neighborOrientation = placements.get(connection.neighbor()).orientation();

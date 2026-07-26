@@ -201,8 +201,9 @@ final class LegalCommandGenerator {
      * {@code RuleId.GAL_BG_030}/{@code 040}/{@code 050}/{@code 070}: only tried when {@code
      * player} is currently {@code SetupQuery.currentPlanetPlacer}. Every one of his own still-in-
      * hand planets is tried; for the game's very first placement, only the no-attachment shape is
-     * tried, otherwise every {@code (existingPlanet, existingSide, newPlanetPrintedSide)} triple
-     * over every already-placed planet's four sides and the new planet's own four printed-side
+     * tried, otherwise every {@code (existingPlanet, existingPlanetPrintedSide,
+     * newPlanetPrintedSide)} triple over every already-placed planet's four sides and the new
+     * planet's own four printed-side
      * candidates — a small, fully enumerable space (unlike M4.5's payment fields), so no
      * canonical-candidate exception is needed here.
      */
@@ -229,10 +230,10 @@ final class LegalCommandGenerator {
                 continue;
             }
             for (PlanetId existing : placed) {
-                for (Side existingSide : Side.values()) {
+                for (Side existingPlanetPrintedSide : Side.values()) {
                     for (Side newPlanetPrintedSide : Side.values()) {
                         Command command = new Command.PlacePlanet(player, candidate, Optional.of(
-                                new Command.PlacePlanet.Attachment(existing, existingSide, newPlanetPrintedSide)));
+                                new Command.PlacePlanet.Attachment(existing, existingPlanetPrintedSide, newPlanetPrintedSide)));
                         if (Decider.decide(state, catalog, command) instanceof DecideOutcome.Decided) {
                             legal.add(command);
                         }

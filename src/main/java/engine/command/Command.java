@@ -496,7 +496,8 @@ public sealed interface Command {
     /**
      * {@code GAL-BG-030}/{@code 040}/{@code 050}/{@code 060}/{@code 070} (M6.5, connector-side
      * modeling corrected post-M6.5, then corrected again to derive orientation rather than store
-     * it): {@code player}, whose turn it currently is ({@code
+     * it, then corrected once more so both {@code Attachment} sides are named in each planet's own
+     * printed frame): {@code player}, whose turn it currently is ({@code
      * engine.query.SetupQuery.currentPlanetPlacer} — seating order in round 1, reverse seating
      * order in round 2, {@code RoundQuery.reverseSeatingOrder}), places one of his two still-in-
      * hand planets, {@code planet}. {@code attachment} is {@code Optional.empty()} only for the
@@ -504,28 +505,35 @@ public sealed interface Command {
      * derived-position origin with a fixed gauge orientation, {@code Side.NORTH}, since nothing
      * yet constrains it and nothing needs to store the choice either way); every later placement
      * must name one ({@code GAL-BG-050}), anchoring the new planet immediately in the direction of
-     * {@code existingSide} from {@code existingPlanet}'s own derived position ({@code
-     * engine.query.GalaxyPlacementQuery#derivePlacements}). The new planet's own
-     * reciprocal compass side is always the geometric opposite of {@code existingSide} under the
-     * engine's fixed galaxy-wide direction-vector convention, so it is derived, never a second
-     * field — but *which of the new planet's own printed connectors* ends up facing that
-     * direction is a genuine player choice ({@code newPlanetPrintedSide}, {@code GAL-BG-050}'s
-     * "any position/**orientation**"), since a planet's printed layout is a fixed pattern, not a
-     * fungible slot count: the rest of that layout rotates rigidly along with this choice,
-     * determining which of {@code GAL-BG-060}'s forced extra routes actually result. {@code
-     * decide} auto-detects and folds those forced routes to any other already-placed planet the
-     * resulting position happens to be grid-adjacent to (and whose own printed layout has a
-     * matching open connector) — the player never names those.
+     * {@code existingPlanetPrintedSide} — one of {@code existingPlanet}'s own printed connectors,
+     * pre-rotation, exactly like {@code newPlanetPrintedSide} — after {@code decide} rotates it
+     * into the galaxy's compass frame using {@code existingPlanet}'s own already-derived
+     * orientation ({@code engine.query.GalaxyPlacementQuery#derivePlacements}/{@code #compassSide}).
+     * The new planet's own reciprocal compass side is always the geometric opposite of that
+     * derived compass direction under the engine's fixed galaxy-wide direction-vector convention,
+     * so it is derived, never a second field — but *which of the new planet's own printed
+     * connectors* ends up facing that direction is a genuine player choice ({@code
+     * newPlanetPrintedSide}, {@code GAL-BG-050}'s "any position/**orientation**"), since a
+     * planet's printed layout is a fixed pattern, not a fungible slot count: the rest of that
+     * layout rotates rigidly along with this choice, determining which of {@code GAL-BG-060}'s
+     * forced extra routes actually result. {@code decide} auto-detects and folds those forced
+     * routes to any other already-placed planet the resulting position happens to be grid-adjacent
+     * to (and whose own printed layout has a matching open connector) — the player never names
+     * those.
      */
     record PlacePlanet(PlayerId player, PlanetId planet, Optional<Attachment> attachment) implements Command {
 
         /**
-         * Anchors {@code PlacePlanet}'s new planet to {@code existingSide} (a compass side) of
-         * {@code existingPlanet}, using {@code newPlanetPrintedSide} — one of the new planet's own
-         * printed connectors (an {@code engine.catalog.PlanetDef#connectorSides} member, in the
-         * tile's own reference frame, before rotation) — as the connecting one.
+         * Anchors {@code PlacePlanet}'s new planet to {@code existingPlanetPrintedSide} of {@code
+         * existingPlanet}, using {@code newPlanetPrintedSide} for the new planet's side of the
+         * join — both are printed connectors (an {@code engine.catalog.PlanetDef#connectorSides}
+         * member) in their own tile's reference frame, before rotation; neither is ever a compass
+         * side. {@code decide} is the only place either gets rotated into the galaxy's shared
+         * compass frame — for {@code existingPlanetPrintedSide}, using {@code existingPlanet}'s own
+         * already-derived orientation; for {@code newPlanetPrintedSide}, deriving the new planet's
+         * orientation from this same choice.
          */
-        public record Attachment(PlanetId existingPlanet, Side existingSide, Side newPlanetPrintedSide) {
+        public record Attachment(PlanetId existingPlanet, Side existingPlanetPrintedSide, Side newPlanetPrintedSide) {
         }
     }
 
