@@ -309,6 +309,7 @@ public enum RuleId {
     KEY_BW_260,
     KEY_BW_270,
     KEY_BW_280,
+    KEY_BG_290,
     MOD_BG_010,
     MOD_BG_020,
     MOD_BG_030,

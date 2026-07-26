@@ -53,6 +53,7 @@ public final class HookRegistry {
             case Ability.GrantsBattleWideBonus g -> HookPoint.COMPUTE_VALUES;
             case Ability.ForcesOpponentCardsFirstFaceUp f -> HookPoint.CARD_PLAY_CONSTRAINTS;
             case Ability.CancelsBattleBeforeCombatCardsDrawn c -> HookPoint.START_OF_BATTLE;
+            case Ability.MovesWorkerToUnavailablePool m -> HookPoint.END_OF_DESTROY_UNITS;
         };
     }
 

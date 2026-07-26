@@ -2019,6 +2019,10 @@ final class BattleDecider {
                         events.add(new Event.EndOfDestroyUnitsCasualtyAwaited(order, skirmishIndex, side));
                         return events;
                     }
+                } else if (ability instanceof Ability.MovesWorkerToUnavailablePool) {
+                    if (state.players().get(ownController).workerPool().available() > 0) {
+                        events.add(new Event.WorkerMovedToUnavailablePool(ownController, order, skirmishIndex));
+                    }
                 }
             }
         }

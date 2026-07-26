@@ -1148,6 +1148,10 @@ _Base game (`BG`):_
   whether the opponent has sufficient strength to destroy it. This ability is ignored if the
   sacrifice unit is unable to attack the opposing front-line unit (due to its attack capability;
   see `GVF-BG-*`).
+- **[KEY-BG-290]** **Move a worker to the Unavailable Pool:** such a card instructs its owner, if
+  able (i.e., if he has at least one worker in his Worker Pool's available area), to move one
+  worker from his Worker Pool to his unavailable-workers area; if no worker is available, the
+  clause has no effect.
 
 ---
 

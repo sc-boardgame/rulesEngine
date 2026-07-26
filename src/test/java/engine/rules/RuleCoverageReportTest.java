@@ -389,16 +389,18 @@ class RuleCoverageReportTest {
             "KEY-BG-080", "KEY-BG-090", "KEY-BG-100",
             "KEY-BG-140", "KEY-BG-150", "KEY-BG-160", "KEY-BG-170", "KEY-BG-180",
             "KEY-BG-190", "KEY-BG-200", "KEY-BG-210", "KEY-BG-220", "BTL-BG-240",
-            "RCH-BG-010", "RCH-BG-020", "RCH-BG-030", "RCH-BG-040", "RCH-BG-050", "RCH-BG-060", "RCH-BG-070");
+            "RCH-BG-010", "RCH-BG-020", "RCH-BG-030", "RCH-BG-040", "RCH-BG-050", "RCH-BG-060", "RCH-BG-070",
+            // Post-M11.6 standalone fix: Terran Combat 17/18's worker-move clause.
+            "KEY-BG-290");
 
     @Test
     void m3ThroughM104AreImplementedAndTestedAndNothingElseIsYet() {
         RuleCoverageReport.Coverage coverage = RuleCoverageReport.compute();
 
-        assertEquals(350, coverage.total());
+        assertEquals(351, coverage.total());
         assertEquals(IMPLEMENTED_RULES, coverage.implementedIds());
         assertEquals(IMPLEMENTED_RULES, coverage.testedIds());
-        assertEquals(350 - IMPLEMENTED_RULES.size(), coverage.unimplementedCount());
+        assertEquals(351 - IMPLEMENTED_RULES.size(), coverage.unimplementedCount());
     }
 
     @Test

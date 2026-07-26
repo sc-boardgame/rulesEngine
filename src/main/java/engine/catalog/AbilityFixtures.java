@@ -177,4 +177,9 @@ final class AbilityFixtures {
     static Ability.RecallsOneUnit recallsOneUnit(UnitDefId destinationRequiresUnit) {
         return new Ability.RecallsOneUnit(destinationRequiresUnit);
     }
+
+    /** {@code RuleId.KEY_BG_290} (Terran Combat 17/18): move a worker to the Unavailable Pool, if able. */
+    static Ability.MovesWorkerToUnavailablePool movesWorkerToUnavailablePool() {
+        return new Ability.MovesWorkerToUnavailablePool();
+    }
 }

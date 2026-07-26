@@ -429,6 +429,12 @@ no `BTL-BG-160` value and inventing a state shape for a single card's flavor mec
 would be exactly the design-on-the-fly `CLAUDE.md` warns against — a real gap for a future
 milestone (or its own standalone fix) to size and place, not this one to guess at.
 
+**Resolved (post-M11.6, pre-M12 standalone fix).** `docs/rules.md` gained `KEY-BG-290` ("Move a
+worker to the Unavailable Pool"), and Terran Combat 17/18 now also carry `Ability
+.MovesWorkerToUnavailablePool` — classified at `HookPoint.END_OF_DESTROY_UNITS` and resolved by
+`BattleDecider` alongside Scourge/Nuke (once per skirmish, independent of destruction), applied via
+a new `Event.WorkerMovedToUnavailablePool`. See `CLAUDE.md`'s own "Current status" gap-fix bullet.
+
 **A standalone correction, in the same pass.** M8.6's `EngineTest` golden replay
 (`aFullRoundWithARealResolvedBattleAndAMandatoryRetreatFoldsThroughRegroupingIntoTheNextPlanningPhase`)
 scripted its Battlecruiser side onto Terran Combat 12 (`RAYNOR` pool index 11), which M9.2's own

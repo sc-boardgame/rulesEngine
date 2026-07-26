@@ -312,6 +312,8 @@ public final class EventRedactor {
             case Event.PlayAreaTechnologyReturnedToDeck returned -> new RedactedEvent.PlayAreaTechnologyReturnedToDeck(
                     returned.player(), returned.card());
             case Event.WorkerDestroyed destroyed -> new RedactedEvent.WorkerDestroyed(destroyed.player());
+            case Event.WorkerMovedToUnavailablePool moved -> new RedactedEvent.WorkerMovedToUnavailablePool(
+                    moved.player(), moved.skirmishIndex());
             case Event.RecallUsed used -> new RedactedEvent.RecallUsed();
             case Event.SupportAssigned assigned -> new RedactedEvent.SupportAssigned(
                     assigned.supportingUnit(), assigned.skirmishIndex());

@@ -109,6 +109,12 @@ class HookRegistryTest {
         assertEquals(HookPoint.COMPUTE_VALUES, HookRegistry.pointOf(new Ability.SetsBothAttackToZero()));
     }
 
+    /** {@code RuleId.KEY_BG_290} (Terran Combat 17/18): classified alongside Scourge/Nuke. */
+    @Test
+    void movesWorkerToUnavailablePoolFiresAtEndOfDestroyUnits() {
+        assertEquals(HookPoint.END_OF_DESTROY_UNITS, HookRegistry.pointOf(new Ability.MovesWorkerToUnavailablePool()));
+    }
+
     @Test
     void atPreservesOriginalOrder() {
         Ability first = new Ability.Gain(1, 0);

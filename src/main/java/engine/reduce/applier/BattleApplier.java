@@ -547,6 +547,19 @@ final class BattleApplier {
     }
 
     /**
+     * {@code RuleId.KEY_BG_290} (Terran Combat 17/18): moves one worker from {@code
+     * event.player()}'s {@code WorkerPool.available} to {@code WorkerPool.unavailable} —
+     * {@code decide} already confirmed a worker was available before emitting this event.
+     */
+    static GameState applyWorkerMovedToUnavailablePool(GameState state, Event.WorkerMovedToUnavailablePool event) {
+        Player player = state.players().get(event.player());
+        WorkerPool pool = player.workerPool();
+        WorkerPool updated = new WorkerPool(pool.available() - 1, pool.unavailable() + 1, pool.working());
+        Player withPool = Applier.withWorkerPool(player, updated);
+        return Applier.withPlayers(state, state.players().plus(event.player(), withPool));
+    }
+
+    /**
      * {@code RuleId.KEY_BG_150}/{@code RuleId.KEY_BG_220} (M9.7): adds {@code event.side()} to the
      * skirmish at {@code event.skirmishIndex()}'s own {@code Skirmish.splashTriggeredBy} — {@code
      * decide} already determined {@code side} destroyed (or attempted to, via cloaking) an opposing

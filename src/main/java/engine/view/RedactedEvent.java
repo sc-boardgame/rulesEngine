@@ -685,6 +685,13 @@ public sealed interface RedactedEvent {
     record WorkerDestroyed(PlayerId player) implements RedactedEvent {
     }
 
+    /**
+     * {@code RuleId.KEY_BG_290} (Terran Combat 17/18): moving a worker to the Unavailable Pool is
+     * always public — the same treatment {@link #WorkerDestroyed} already gets.
+     */
+    record WorkerMovedToUnavailablePool(PlayerId player, int skirmishIndex) implements RedactedEvent {
+    }
+
     /** {@code CBT-BG-080}/{@code CBT-BG-090} (M8.3, Step 5): a support assignment is a physical, public act. */
     record SupportAssigned(UnitId supportingUnit, int skirmishIndex) implements RedactedEvent {
     }

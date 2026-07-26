@@ -4,6 +4,7 @@ import static engine.catalog.AbilityFixtures.NO_ABILITIES;
 import static engine.catalog.AbilityFixtures.abilities;
 import static engine.catalog.AbilityFixtures.gain;
 import static engine.catalog.AbilityFixtures.icons;
+import static engine.catalog.AbilityFixtures.movesWorkerToUnavailablePool;
 import static engine.catalog.AbilityFixtures.ownFrontLineIs;
 import static engine.catalog.AbilityFixtures.ownSupportPresent;
 import static engine.catalog.AbilityFixtures.scourge;
@@ -169,14 +170,12 @@ final class CombatCardFixtures {
                     TERRAN_VULTURE, TERRAN_GOLIATH, TERRAN_SIEGE_TANK),
             standard(7, 8, 2, 5, "If your front-line unit is a Siege Tank, gain +1 attack.",
                     abilities(gain(1, 0, ownFrontLineIs(TERRAN_SIEGE_TANK))), TERRAN_GOLIATH, TERRAN_SIEGE_TANK),
-            // "...and, if able, move one worker from your Worker Pool to your Unavailable Pool" has
-            // no home in state yet (no rule ID names an "Unavailable Pool" — a genuine gap, distinct
-            // from KEY-BG-120's Finding 3); only the Gain(0, 1) portion is authored here.
+            // RuleId.KEY_BG_290: "if able, move one worker from your Worker Pool to your Unavailable Pool."
             reinforcement("Gain +1 health and, if able, move one worker from your Worker Pool to your Unavailable Pool.",
-                    false, abilities(gain(0, 1)),
+                    false, abilities(gain(0, 1), movesWorkerToUnavailablePool()),
                     TERRAN_BATTLECRUISER, TERRAN_WRAITH, TERRAN_SCIENCE_VESSEL, TERRAN_VULTURE, TERRAN_SIEGE_TANK, TERRAN_GOLIATH),
             reinforcement("Gain +1 health and, if able, move one worker from your Worker Pool to your Unavailable Pool.",
-                    false, abilities(gain(0, 1)),
+                    false, abilities(gain(0, 1), movesWorkerToUnavailablePool()),
                     TERRAN_BATTLECRUISER, TERRAN_WRAITH, TERRAN_SCIENCE_VESSEL, TERRAN_VULTURE, TERRAN_SIEGE_TANK, TERRAN_GOLIATH)
     );
 

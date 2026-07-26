@@ -157,6 +157,13 @@ section, not here.
   .decideRevealOrder` now resolves the top-of-stack id from `planet` itself;
   `Rejection.OrderNotRevealable` is now `(planet, rule)`. One rejection path (naming a buried
   order) collapsed by construction — there's no longer a way to name one at all.
+- **Gap-fix (post-M11.6, pre-M12)** — closed the M9 finding on Terran Combat 17/18's own
+  "if able, move one worker from your Worker Pool to your Unavailable Pool" clause, left
+  unauthored at M9 because no rule ID named an "Unavailable Pool" then. Added `RuleId.KEY_BG_290`,
+  `Ability.MovesWorkerToUnavailablePool` (classified at `HookPoint.END_OF_DESTROY_UNITS`, resolved
+  in `BattleDecider` alongside Scourge/Nuke — fires once per skirmish, independent of destruction),
+  and a new trailing `Event.WorkerMovedToUnavailablePool`, applied via a `BattleApplier` method
+  mirroring `applyWorkerDestroyed`'s own `WorkerPool` rewrite.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

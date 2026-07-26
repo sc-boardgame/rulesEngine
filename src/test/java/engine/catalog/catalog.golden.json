@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 31,
+  "schemaVersion": 32,
   "cards": [
     {
       "kind": "Standard",
@@ -56,6 +56,9 @@
           "attackBonus": 0,
           "healthBonus": 1,
           "conditions": []
+        },
+        {
+          "kind": "MovesWorkerToUnavailablePool"
         }
       ]
     },
@@ -1316,6 +1319,9 @@
           "attackBonus": 0,
           "healthBonus": 1,
           "conditions": []
+        },
+        {
+          "kind": "MovesWorkerToUnavailablePool"
         }
       ]
     },
@@ -1342,6 +1348,9 @@
           "attackBonus": 0,
           "healthBonus": 1,
           "conditions": []
+        },
+        {
+          "kind": "MovesWorkerToUnavailablePool"
         }
       ]
     },
@@ -6822,6 +6831,9 @@
           "attackBonus": 0,
           "healthBonus": 1,
           "conditions": []
+        },
+        {
+          "kind": "MovesWorkerToUnavailablePool"
         }
       ]
     }

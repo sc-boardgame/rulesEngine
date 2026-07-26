@@ -61,7 +61,10 @@
 > `PreemptiveActionUsed`/`PreemptiveActionDeclined`/`UnexpectedActionUsed`/
 > `UnexpectedActionDeclined`/`DoubleTimeUsed`/`EventCardDiscardedBySaboteur`/
 > `EventCardShuffledBackIntoDeck`, plus `PlanningPhaseBegan`'s own new roster field). **M11 (Event-
-> card effects) is complete — the base game is genuinely feature-complete.** The
+> card effects) is complete — the base game is genuinely feature-complete.** A standalone
+> post-M11 fix closed the M9 finding on Terran Combat 17/18's worker-move clause: `Ability
+> .MovesWorkerToUnavailablePool` (`KEY-BG-290`), classified at `HookPoint.END_OF_DESTROY_UNITS`
+> alongside Scourge/Nuke, and a new trailing event `Event.WorkerMovedToUnavailablePool`. The
 > Brood War expansion (M12), including its own
 > Special Order Pool replacement for the R&D-module gate, is not yet implemented — commands/fields
 > for it are noted where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
@@ -824,6 +827,7 @@ Units) — is documented in [§5.5](#55-mobilize--voluntary-destruction) instead
 | `EndOfDestroyUnitsCasualtyAwaited` | `(OrderId order, int skirmishIndex, BattleSide abilityOwner)` | Step 7 (M9.3, `BTL-BG-210`): `abilityOwner`'s placed card triggered a forced casualty (Spawn Broodling); the opposing side owes `ChooseEndOfDestroyUnitsCasualty`. |
 | `SplashTriggerCredited` | `(OrderId order, int skirmishIndex, BattleSide side)` | Step 7 (M9.7, `KEY-BG-150`/`220`): `side` destroyed — or cloak-withdrew — at least one opposing unit, crediting the splash trigger condition independent of `UnitDestroyed`/`CloakWithdrawalAwaited`. |
 | `ExtraCasualtiesScheduled` | `(OrderId order, BattleSide side, int count)` | Step 7 (M9.7, Nuke, `BTL-BG-210`): `side`'s front line survived, so his opponent owes `count` extra unrestricted casualties at Step 8. |
+| `WorkerMovedToUnavailablePool` | `(PlayerId player, OrderId order, int skirmishIndex)` | Step 7 (Terran Combat 17/18, `KEY-BG-290`): `player` moves one worker from his Worker Pool to his Unavailable Pool, resolved once at the end of Destroy Units alongside Scourge/Nuke — only emitted when `decide` already confirmed a worker was available ("if able"). |
 | `SkirmishResolved` | `(OrderId order, int skirmishIndex, PSet<CardId> returnedToTechnologyDeck, PVector<TriggeredSplash> triggeredSplash)` | Step 7: skirmish fully resolved; both sides' cards discarded except `returnedToTechnologyDeck` (M9.5, `KEY-BG-120` — files to the owner's Technology deck instead) and `triggeredSplash` (M9.7 — held aside near the battle for Step 8, `BTL-BG-230`'s exception to the ordinary discard). |
 | `SplashCasualtyResolved` | `(OrderId order, TriggeredSplash resolved, boolean returnedToTechnologyDeck)` | Step 8 (M9.7, `KEY-BG-190`/`200`/`210`, `BTL-BG-240`): the next queued `triggeredSplash` entry is resolved and removed. A preceding `UnitDestroyed` fires unless no eligible unit remained (`KEY-BG-200`'s "as many as possible" — the entry is still consumed either way). |
 | `BattleOutcomeDetermined` | `(OrderId order, BattleOutcome outcome)` | Step 9: classified outcome — now including `ATTACKER_WINS_BY_DEFENDER_ASSIST` (M9.6, `BTL-BG-290`'s exception). |

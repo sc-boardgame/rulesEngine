@@ -177,6 +177,7 @@
     { "name": "UnitMoved", "fields": ["unit", "planet", "areaIndex"] },
     { "name": "UnitsGrantedByEventCard", "fields": ["player", "card", "units", "planet", "areaIndex"] },
     { "name": "WorkerDestroyed", "fields": ["player"] },
+    { "name": "WorkerMovedToUnavailablePool", "fields": ["player", "skirmishIndex"] },
     { "name": "WorkersBuilt", "fields": ["owner", "count", "payments"] },
     { "name": "WorkersGrantedByEventCard", "fields": ["player", "card", "workers"] },
     { "name": "WorkersRetrieved", "fields": ["player"] },

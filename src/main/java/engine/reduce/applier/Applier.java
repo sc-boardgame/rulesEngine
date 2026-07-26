@@ -130,6 +130,8 @@ public final class Applier {
             case Event.BattleWideBonusGranted granted -> BattleApplier.applyBattleWideBonusGranted(state, granted);
             case Event.CardPlayConstraintImposed imposed -> BattleApplier.applyCardPlayConstraintImposed(state, imposed);
             case Event.WorkerDestroyed destroyed -> BattleApplier.applyWorkerDestroyed(state, destroyed);
+            case Event.WorkerMovedToUnavailablePool moved ->
+                    BattleApplier.applyWorkerMovedToUnavailablePool(state, moved);
             case Event.SplashTriggerCredited credited -> BattleApplier.applySplashTriggerCredited(state, credited);
             case Event.ExtraCasualtiesScheduled scheduled -> BattleApplier.applyExtraCasualtiesScheduled(state, scheduled);
             case Event.SplashCasualtyResolved resolved -> BattleApplier.applySplashCasualtyResolved(state, resolved);

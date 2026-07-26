@@ -1528,6 +1528,17 @@ public sealed interface Event {
     }
 
     /**
+     * {@code RuleId.KEY_BG_290} (Terran Combat 17/18, reinforcement): {@code player} moves one
+     * worker from his {@code WorkerPool.available} to {@code WorkerPool.unavailable}, resolved
+     * once at the end of {@code order}'s skirmish {@code skirmishIndex}'s Destroy Units step
+     * (alongside Scourge/Nuke Extra Casualties). Only ever emitted when {@code decide} already
+     * confirmed a worker was actually available — the card's own "if able" clause is judged there,
+     * not left implicit in {@code apply}.
+     */
+    record WorkerMovedToUnavailablePool(PlayerId player, OrderId order, int skirmishIndex) implements Event {
+    }
+
+    /**
      * (M11.1, Step 2): {@code player}'s own {@code card} — currently {@code
      * EventCardLocation.InPlayArea} — moves to {@code EventCardLocation.Discarded} as the printed
      * cost of using its start-of-battle ability ({@code Command.UseEventCardStartOfBattleAbility}/

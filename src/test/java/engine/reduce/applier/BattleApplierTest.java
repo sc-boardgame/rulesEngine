@@ -625,6 +625,22 @@ class BattleApplierTest {
         assertEquals(1, kerrigan.workerPool().unavailable());
     }
 
+    /** {@code RuleId.KEY_BG_290} (Terran Combat 17/18): moves one worker {@code available -> unavailable}. */
+    @Test
+    void workerMovedToUnavailablePoolMovesOneWorker() {
+        GameState state = withWorkerPool(
+                GameStateFixtures.twoPlayerExecutionPhase(), GameStateFixtures.KERRIGAN,
+                new WorkerPool(3, 1, HashTreePMap.empty()));
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+
+        GameState next = Applier.apply(
+                state, new Event.WorkerMovedToUnavailablePool(GameStateFixtures.KERRIGAN, order, 0));
+
+        Player kerrigan = next.players().get(GameStateFixtures.KERRIGAN);
+        assertEquals(2, kerrigan.workerPool().available());
+        assertEquals(2, kerrigan.workerPool().unavailable());
+    }
+
     // -- M11.1 (Step 2): Event.EventCardDiscardedFromPlayArea/BattleWideBonusGranted/CardPlayConstraintImposed --
 
     /** (M11.1): moves the named Event card from {@code InPlayArea} to {@code Discarded}. */

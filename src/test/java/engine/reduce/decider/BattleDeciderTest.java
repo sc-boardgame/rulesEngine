@@ -188,6 +188,13 @@ class BattleDeciderTest {
                     SETS_BOTH_ATTACK_ZERO_CARD, "Test Stasis Field", UnitIconSet.any(), true, "",
                     TreePVector.<Ability>empty().plus(new Ability.SetsBothAttackToZero()));
 
+    // RuleId.KEY_BG_290 (Terran Combat 17/18): move a worker to the Unavailable Pool, if able.
+    private static final CardId MOVES_WORKER_CARD = new CardId(9030);
+    private static final CardDef.CombatCard.Reinforcement MOVES_WORKER_REINFORCEMENT =
+            new CardDef.CombatCard.Reinforcement(
+                    MOVES_WORKER_CARD, "Test Reinforcement", UnitIconSet.any(), true, "",
+                    TreePVector.<Ability>empty().plus(new Ability.MovesWorkerToUnavailablePool()));
+
     // M9.7: Splash damage test doubles — a standard and a reinforcement both carrying the keyword
     // (KEY-BG-160's own "both trigger"), plus a type-restricted/unrestricted pair for Step 8's own
     // ordering (KEY-BG-200), and an always-triggers one (Plague's own KEY-BG-150 override).
@@ -374,6 +381,15 @@ class BattleDeciderTest {
                 id, faction, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.<BuildingType, Integer>empty().plus(BuildingType.FIRST, 1), HashTreePMap.empty(),
                 TreePVector.from(combatCardDrawPile), hand, HashTreePSet.empty(),
+                HashTreePSet.empty(), HashTreePSet.empty(), false);
+    }
+
+    /** Same shape as {@link #player(PlayerId, Faction, List, List)}, but with a caller-chosen {@code workerPool}. */
+    private static Player playerWithWorkerPool(PlayerId id, Faction faction, WorkerPool workerPool) {
+        return new Player(
+                id, faction, 0, workerPool,
+                HashTreePMap.<BuildingType, Integer>empty().plus(BuildingType.FIRST, 1), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), false);
     }
 
@@ -2697,6 +2713,55 @@ class BattleDeciderTest {
                         new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER),
                         new Event.SkirmishResolved(ORDER, 0)),
                 decided.events());
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_290} (Terran Combat 17/18): the attacker's reinforcement moves one
+     * worker from his Worker Pool to his Unavailable Pool, once at the end of the Destroy Units
+     * step, independent of whether either front-line unit was destroyed.
+     */
+    @Test
+    void movesWorkerToUnavailablePoolWhenAWorkerIsAvailable() {
+        Skirmish skirmish = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.of(MOVES_WORKER_CARD), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Catalog testCatalog = withExtraCards(MOVES_WORKER_REINFORCEMENT);
+        Player attacker = playerWithWorkerPool(ATTACKER, Faction.OVERMIND, new WorkerPool(1, 0, HashTreePMap.empty()));
+        GameState state = resolveSkirmishesStateWithAttacker(attacker, TreePVector.singleton(skirmish), Optional.empty())
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertTrue(decided.events().contains(new Event.WorkerMovedToUnavailablePool(ATTACKER, ORDER, 0)));
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_290}: the card's own "if able" clause — no worker currently available
+     * means the ability is a no-op, and no {@link Event.WorkerMovedToUnavailablePool} is emitted.
+     */
+    @Test
+    void movesWorkerToUnavailablePoolIsANoOpWhenNoWorkerIsAvailable() {
+        Skirmish skirmish = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.of(MOVES_WORKER_CARD), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Catalog testCatalog = withExtraCards(MOVES_WORKER_REINFORCEMENT);
+        Player attacker = playerWithWorkerPool(ATTACKER, Faction.OVERMIND, new WorkerPool(0, 1, HashTreePMap.empty()));
+        GameState state = resolveSkirmishesStateWithAttacker(attacker, TreePVector.singleton(skirmish), Optional.empty())
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertTrue(decided.events().stream().noneMatch(Event.WorkerMovedToUnavailablePool.class::isInstance));
     }
 
     /**

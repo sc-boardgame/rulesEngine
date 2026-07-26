@@ -321,4 +321,17 @@ public sealed interface Ability extends Serializable {
      */
     record RecallsOneUnit(UnitDefId destinationRequiresUnit) implements Ability {
     }
+
+    /**
+     * {@code RuleId.KEY_BG_290} (Terran Combat 17/18, reinforcement): "if able, move one worker
+     * from your Worker Pool to your Unavailable Pool." Classified at {@code
+     * engine.effect.HookPoint#END_OF_DESTROY_UNITS}, resolved alongside {@link Scourge}/{@link
+     * NukeExtraCasualties} — once per skirmish, independent of whether either front-line unit was
+     * destroyed. No fields: a no-op if the owning player has no worker currently {@code
+     * engine.state.WorkerPool#available}, "if able" judged by {@code
+     * engine.reduce.decider.BattleDecider} at {@code decide} time, not left implicit in {@code
+     * apply}.
+     */
+    record MovesWorkerToUnavailablePool() implements Ability {
+    }
 }
