@@ -100,28 +100,36 @@ section, not here.
   plus a standalone fix gating building/module purchases by the player's own race
   (`Rejection.WrongRaceUpgrade`). **M10 is complete; the base game is feature-complete except
   Event-card effects.** Full history: `docs/plans/m10-research-modules-buildings-plan.md`.
-- **M11.1–M11.4** — Event-card effects, start to finish so far: the 4 battle-modifier designs
+- **M11.1–M11.5** — Event-card effects, start to finish so far: the 4 battle-modifier designs
   (Advanced Reconnaissance, Flawless Defense/Attack Plan, Retreat — new `Ability` variants on
   `EventCardDef.abilities`, `Command.UseEventCardStartOfBattleAbility`/`UseRetreatEventCard`, M11.1),
   the 8-design Strategy family plus its mutual-exclusion rule (`REGR-BG-145`, M11.2), the
   5-design unit-gift family (Scouting Party, Air Support, Invasion Preparation, Reinforcements,
-  Flagship, M11.3), and the 8-design resource/transport/galaxy family (Emergency Rerouting,
+  Flagship, M11.3), the 8-design resource/transport/galaxy family (Emergency Rerouting,
   Navigation Error, Refinery Bombardement/Sabotage, Rich Vein, Stellar Maelstrom, Materials
-  Shortage, Surprise Assault, M11.4) — standing up the new `engine.catalog.EventCardEffect` sealed
-  hierarchy (`EventCardDef.strategy`/`effects`) a milestone early since the Strategy family needed it
-  immediately, read directly at each overridden rule's own call site (`EventCardTurnQuery`'s new
-  accessors) rather than through the hook system. Adds `Command.PlayEventCard`'s multi-card `cards`
-  field (Versatile Strategy) and new `resolutions` field (M11.3: the destination/option a unit- or
-  transport-gift card needs, via the new `engine.command.EventCardResolution` hierarchy and
-  `Event.UnitsGrantedByEventCard`/`TransportsGrantedByEventCard`; M11.4 adds six more
-  `EventCardEffect`/`EventCardResolution` pairs and five more trailing events — depletion,
-  worker-gift-to-`available`, transport relocation/destruction, and a runtime z-axis-route endpoint
-  swap, `Event.NavigationRouteEndpointsSwapped`, that needs no transport-side update at all since a
-  `Transport` names only its `RouteId`), `Frame.RegroupingFrame
+  Shortage, Surprise Assault, M11.4), and the 4-design purchase family (Base Construction, Brilliant
+  Engineering, Technological Advance, Technological Breakthrough, M11.5) — standing up the new
+  `engine.catalog.EventCardEffect` sealed hierarchy (`EventCardDef.strategy`/`effects`) a milestone
+  early since the Strategy family needed it immediately, read directly at each overridden rule's own
+  call site (`EventCardTurnQuery`'s new accessors) rather than through the hook system. Adds
+  `Command.PlayEventCard`'s multi-card `cards` field (Versatile Strategy) and new `resolutions` field
+  (M11.3: the destination/option a unit- or transport-gift card needs, via the new
+  `engine.command.EventCardResolution` hierarchy and `Event.UnitsGrantedByEventCard`/
+  `TransportsGrantedByEventCard`; M11.4 adds six more `EventCardEffect`/`EventCardResolution` pairs
+  and five more trailing events — depletion, worker-gift-to-`available`, transport
+  relocation/destruction, and a runtime z-axis-route endpoint swap, `Event
+  .NavigationRouteEndpointsSwapped`, that needs no transport-side update at all since a `Transport`
+  names only its `RouteId`; M11.5 adds two more `EventCardEffect`/`EventCardResolution` pairs —
+  `GrantsBuildingOrModule`/`GrantsTechnology`, each a single `free` boolean since the discount is
+  always the standing `SPO-BG-060` one-resource amount — and four more trailing events, reusing new
+  package-private `BuildDecider.classifyBuildingPurchase`/`classifyModulePurchase`/`ResearchDecider
+  .classifyTechnologyPurchase` helpers rather than the order-/frame-coupled
+  `Command.PurchaseBuildingOrModule`/`PurchaseTechnology` deciders themselves, which turned out not
+  reusable at all for a purchase with no open Build/Research order behind it), `Frame.RegroupingFrame
   .pendingStrategyChoices` (a new pre-Step-1 pause for Industrial/Progressive/Specialized
   Strategy's own choice), and `Frame.BattleFrame.pendingAdaptiveDraw` (Adaptive Strategy's genuine
   two-command "draw 2, choose 1"). A post-M11.2 revision extracted `EventCardDecider` out of
-  `RegroupingDecider` for every Event-card command's own effect-resolution logic (M11.3/M11.4's new
+  `RegroupingDecider` for every Event-card command's own effect-resolution logic (M11.3–M11.5's new
   commands landed there from the start). Full history: `docs/plans/m11-event-card-effects-plan.md`.
 - **Gap-fixes pass (pre-M11.7)** — closed two rules that had drifted through several milestones'
   own deferrals, found in a post-M10 audit: `BLD-BG-110`'s area-unit-limit clause on ordinary

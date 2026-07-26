@@ -37,11 +37,20 @@
 > `DestroysTransportsOnChosenRoute`/`SwapsZAxisRouteEndpoints`/`RelocatesUpToNUnitsToAnyPlanet`,
 > six new `EventCardResolution` variants, and five new trailing events — `Event
 > .AreasDepletedByEventCard`/`WorkersGrantedByEventCard`/`AreaUndepletedByEventCard`/
-> `TransportsRelocatedByEventCard`/`NavigationRouteEndpointsSwapped`), plus the gap-fixes plan's
+> `TransportsRelocatedByEventCard`/`NavigationRouteEndpointsSwapped`) and M11.5's purchase Event-card
+> family (Base Construction, Brilliant Engineering, Technological Advance, Technological
+> Breakthrough — the new `EventCardEffect.GrantsBuildingOrModule`/`GrantsTechnology`, reusing every
+> ordinary Build-/Research-order purchase legality check via new package-private `BuildDecider
+> .classifyBuildingPurchase`/`classifyModulePurchase`/`ResearchDecider.classifyTechnologyPurchase`
+> helpers rather than a second implementation, two new `EventCardResolution` variants
+> (`PurchaseBuildingOrModuleChoice`/`PurchaseTechnologyChoice`), and four new trailing events —
+> `Event.BuildingGrantedByEventCard`/`ModuleGrantedByEventCard`/`TechnologyGrantedByEventCard`/
+> `TechnologyCardMovedToHandByEventCard`, none carrying an `OrderId` since a card-funded purchase is
+> never tied to an open Build/Research order), plus the gap-fixes plan's
 > Part A/B — `BLD-BG-110`'s area-unit-limit clause on ordinary Build-order unit construction, and
 > Special Victory (`WIN-BG-040`/`050`/`060`/`130`, `VictoryKind.SPECIAL`, `Catalog.
-> specialVictoryObjectives`). The rest of M11 (Event-card effects: purchase, and Planning-phase/
-> meta/recursive cards — M11.5–M11.6) is in progress. The
+> specialVictoryObjectives`). The rest of M11 (Event-card effects: Planning-phase/meta/recursive
+> cards — M11.6) is in progress. The
 > Brood War expansion (M12), including its own
 > Special Order Pool replacement for the R&D-module gate, is not yet implemented — commands/fields
 > for it are noted where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
@@ -321,7 +330,7 @@ discard) are interactive.
 | `DeclineEventCards` | `(PlayerId player)` | Step 8: execute none; all held cards force-discarded. Refused if you hold a mandatory card. | `NoEventCardTurnPending`, `EndDrawsNearCardMustBePlayedFirst` |
 | `DiscardCombatCards` | `(PlayerId player, Set<CardId> cards)` | Step 9: discard `cards` from your hand toward your limit (`EventCardTurnQuery.combatCardHandLimit` — +1 under an active Aggressive Strategy, M11.2). May take several commands; `cards` may be empty. | `NoDiscardOwed`, `CardNotInHand` |
 
-#### 3.8.1 `EventCardResolution` (M11.3–M11.4)
+#### 3.8.1 `EventCardResolution` (M11.3–M11.5)
 
 `sealed interface engine.command.EventCardResolution` — the extra player choice `PlayEventCard`
 needs to execute a card whose `EventCardEffect` requires more than "which card": which printed
@@ -338,6 +347,8 @@ resolves.
 | `ChooseRouteChoice` | `(RouteId route)` | (M11.4, Stellar Maelstrom) `EventCardEffect.DestroysTransportsOnChosenRoute` — every transport on `route`, any owner, is destroyed. |
 | `SwapZAxisRouteEndpointsChoice` | `(RouteId routeA, boolean routeAMajorEnd, RouteId routeB, boolean routeBMajorEnd)` | (M11.4, Navigation Error) `EventCardEffect.SwapsZAxisRouteEndpoints` — swaps `routeA`'s named end with `routeB`'s named end; `routeA`/`routeB` must be distinct `NavigationRoute.ZAxisRoute`s and neither may connect the same planet on both ends post-swap (`GAL-BG-110`). |
 | `RelocateUnitsChoice` | `(PVector<UnitId> units, PlanetId planet, int areaIndex)` | (M11.4, Surprise Assault) `EventCardEffect.RelocatesUpToNUnitsToAnyPlanet` — moves up to `maxUnits` of your own units (all sharing one source area, derived from `units` itself) to `areaIndex` of `planet`, any planet in the galaxy; units beyond its capacity are destroyed instead, in list order. An empty `units` list is the legal "move none" case. |
+| `PurchaseBuildingOrModuleChoice` | `(Command.PurchaseBuildingOrModule.Upgrade upgrade, Map<ResourceCardId,Integer> payment)` | (M11.5, Base Construction/Brilliant Engineering) `EventCardEffect.GrantsBuildingOrModule` — names the building/module (reusing `Command.PurchaseBuildingOrModule.Upgrade`'s own `Building`/`Module` shape) and its funding payment. `payment` must be empty when the effect is free (`Cost(0,0)`); otherwise it must match the printed cost exactly or the standing one-resource discount (`SPO-BG-060`'s own arithmetic, reused verbatim). Every ordinary purchase legality check applies unchanged (`BLG-BG-010`/`040`, `MOD-BG-010`). |
+| `PurchaseTechnologyChoice` | `(String techName, Map<ResourceCardId,Integer> payment, boolean addOneToHand)` | (M11.5, Technological Advance/Technological Breakthrough) `EventCardEffect.GrantsTechnology` — names the technology design still in your `Player.technologyDeck` (`RCH-BG-050`) and its funding payment, exactly `PurchaseBuildingOrModuleChoice`'s own free/discount shape. `addOneToHand` exercises the printed "add one purchased card directly to your hand" option — legal only when the gained technology actually joins the Combat deck (never a `TechnologyOutcome.PermanentPlayAreaEffect` design); the lowest-index gained copy moves deterministically (`SPO-BG-110`'s "no player choice among fungible copies" precedent). |
 
 Unit/transport gifts emit `Event.UnitsGrantedByEventCard(PlayerId player, EventCardId card,
 PSet<UnitId> units, PlanetId planet, int areaIndex)` (unit branch) or
@@ -350,6 +361,28 @@ construction event follows; `AreaOccupiedByEnemy`/`AreaUnitLimitExceeded` (`Rule
 reuse `BuildDecider`'s own destination-legality checks verbatim — a gifted unit is not exempt from
 the ordinary area cap — and `TransportAlreadyOnRoute` (`RuleId.BLD_BG_100`) does the same for the
 transport branch.
+
+Purchase cards (M11.5) emit `Event.BuildingGrantedByEventCard(PlayerId player, EventCardId card,
+BuildingDefId building, BuildingType track, int level, Map<ResourceCardId,CardPayment> payments)` or
+`Event.ModuleGrantedByEventCard(PlayerId player, EventCardId card, ModuleDefId module,
+Map<ResourceCardId,CardPayment> payments)` (`PurchaseBuildingOrModuleChoice`'s two branches) and
+`Event.TechnologyGrantedByEventCard(PlayerId player, EventCardId card, String techName,
+PSet<CardId> cardsGained, TechnologyDestination destination, PSet<CardId> technologyDeck,
+PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, PSet<CardId> playAreaTechnologies,
+Map<ResourceCardId,CardPayment> payments, Rng rng)` (`PurchaseTechnologyChoice`) — all four fully
+public, mirroring `BuildingPurchased`/`ModulePurchased`/`TechnologyPurchased`'s own established
+treatment exactly, minus the `OrderId` those carry: a card-funded purchase is never tied to an open
+Build/Research order, so `Applier` never touches any `Frame.BuildFrame`/`Frame.ResearchFrame` field
+folding these (unlike the ordinary-purchase events, which also mark `buildingPurchased`/
+`modulePurchased`/`purchasedCombatDeckCards` on the open frame). `addOneToHand` trails
+`TechnologyGrantedByEventCard` with `Event.TechnologyCardMovedToHandByEventCard(PlayerId player,
+EventCardId card, CardId movedCard, PVector<CardId> combatCardDrawPile, PSet<CardId> hand)` when
+named, mirroring `TechnologyCardMovedToHand`'s own fold. The race/level/module-space legality
+(`WrongRaceUpgrade`/`BuildingLevelSkipped`/`ModuleSpaceExhausted`) and technology-deck-membership
+legality (`TechnologyNotInDeck`) reuse new package-private `BuildDecider.classifyBuildingPurchase`/
+`classifyModulePurchase`/`ResearchDecider.classifyTechnologyPurchase` helpers, factored out of the
+ordinary `PurchaseBuildingOrModule`/`PurchaseTechnology` deciders themselves so both call sites stay
+a single source of truth.
 
 M11.4's own five new events — `Event.AreasDepletedByEventCard(PlayerId player, EventCardId card,
 Map<ResourceCardId.AreaResourceCardId,Depletion> depletions)`, `Event
@@ -471,7 +504,7 @@ for brevity). Group by theme:
 | `WrongStrategyChoiceCommand` | `(EventCardId card)` | (M11.2) `card` isn't your active Strategy card, or its effect doesn't match the command (e.g. `UseIndustrialStrategy` while holding Progressive Strategy). |
 | `IllegalCombatCardRecoverySelection` | `()` | (M11.2, Specialized Strategy) More than the printed maximum named, or a card not in your discard/draw pile. |
 | `NoAdaptiveStrategyChoicePending` | `()` | (M11.2, Adaptive Strategy) No matching `pendingAdaptiveDraw` open, or `chosen` isn't one of its two candidates. |
-| `IllegalEventCardResolution` | `(EventCardId card)` | (M11.3–M11.4) `card`'s own `EventCardEffect` needs a resolution but `PlayEventCard.resolutions` named no matching entry for it, or the entry given doesn't fit — the generic catch-all for every malformed resolution (out-of-range option index, wrong transport-route/area count, a route/area/unit that doesn't exist or no longer qualifies, or the wrong `EventCardResolution` variant for the effect) with no dedicated `RuleId` of its own to cite, citing `REGR-BG-140` instead. |
+| `IllegalEventCardResolution` | `(EventCardId card)` | (M11.3–M11.5) `card`'s own `EventCardEffect` needs a resolution but `PlayEventCard.resolutions` named no matching entry for it, or the entry given doesn't fit — the generic catch-all for every malformed resolution (out-of-range option index, wrong transport-route/area count, a route/area/unit that doesn't exist or no longer qualifies, the wrong `EventCardResolution` variant for the effect, or M11.5's `addOneToHand` claimed against a `TechnologyOutcome.PermanentPlayAreaEffect` design) with no dedicated `RuleId` of its own to cite, citing `REGR-BG-140` instead. |
 
 **Setup / galaxy**
 
@@ -646,6 +679,10 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 | `AreaUndepletedByEventCard` | `(PlayerId player, EventCardId card, ResourceCardId.AreaResourceCardId area)` | (M11.4, Rich Vein's own optional half) Trails `WorkersGrantedByEventCard` when named — steps `area` from `PARTIALLY_DEPLETED` back down to `NONE`. |
 | `TransportsRelocatedByEventCard` | `(PlayerId player, EventCardId card, Map<TransportId,RouteId> newRoutes)` | (M11.4, Emergency Rerouting's own relocate branch) Trails `EventCardExecuted` — reassigns each of `player`'s own named transports to its paired route. |
 | `NavigationRouteEndpointsSwapped` | `(PlayerId player, EventCardId card, RouteId routeA, boolean routeAMajorEnd, RouteEndpoint newRouteAEndpoint, RouteId routeB, boolean routeBMajorEnd, RouteEndpoint newRouteBEndpoint)` | (M11.4, Navigation Error) Trails `EventCardExecuted` — swaps `routeA`'s/`routeB`'s named end for the other's old value; any transport on either route is unaffected (it names only the unchanged `RouteId`). |
+| `BuildingGrantedByEventCard` | `(PlayerId player, EventCardId card, BuildingDefId building, BuildingType track, int level, Map<ResourceCardId,CardPayment> payments)` | (M11.5, Base Construction/Brilliant Engineering) Trails `EventCardExecuted` for `PurchaseBuildingOrModuleChoice`'s building branch — mirrors `BuildingPurchased` exactly, minus its `OrderId`/`Frame.BuildFrame.buildingPurchased` mark. |
+| `ModuleGrantedByEventCard` | `(PlayerId player, EventCardId card, ModuleDefId module, Map<ResourceCardId,CardPayment> payments)` | (M11.5, Base Construction/Brilliant Engineering) Trails `EventCardExecuted` for `PurchaseBuildingOrModuleChoice`'s module branch — mirrors `ModulePurchased` exactly, minus its `OrderId`/`Frame.BuildFrame.modulePurchased` mark. |
+| `TechnologyGrantedByEventCard` | `(PlayerId player, EventCardId card, String techName, PSet<CardId> cardsGained, TechnologyDestination destination, PSet<CardId> technologyDeck, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, PSet<CardId> playAreaTechnologies, Map<ResourceCardId,CardPayment> payments, Rng rng)` | (M11.5, Technological Advance/Technological Breakthrough) Trails `EventCardExecuted` for `PurchaseTechnologyChoice` — mirrors `TechnologyPurchased` exactly, minus its `OrderId`/special-order `Frame.ResearchFrame.purchasedCombatDeckCards` store. |
+| `TechnologyCardMovedToHandByEventCard` | `(PlayerId player, EventCardId card, CardId movedCard, PVector<CardId> combatCardDrawPile, PSet<CardId> hand)` | (M11.5) Trails `TechnologyGrantedByEventCard` when `addOneToHand` was named and the grant joined the Combat deck — mirrors `TechnologyCardMovedToHand` exactly, minus its `OrderId`. |
 | `StrategyCardSuperseded` | `(PlayerId player, EventCardId superseded)` | (M11.2, `REGR-BG-145`) Trails `EventCardExecuted` when a second Strategy card lands in `player`'s play area; `superseded` moves to `Discarded`. |
 | `IndustrialStrategyUsed` | `(PlayerId player, EventCardId card, Map<ResourceCardId,CardPayment> payment)` | (M11.2, pre-Step-1) Folds `payment` (same shape as any construction payment); always followed by `ConquestPointsGained` and `StrategyChoiceResolved`. |
 | `CombatCardsRecoveredByStrategy` | `(PlayerId player, EventCardId card, PSet<CardId> cards)` | (M11.2, Specialized Strategy, pre-Step-1) `cards` move from discard/draw pile into hand. |
@@ -1124,9 +1161,9 @@ both `Gain` and `Splash`): `OwnFrontLineIs`, `OpposingFrontLineType`, `OwnSuppor
 commands, but they are part of the exported `Catalog` JSON (`CardDef`/`TechnologyOutcome`'s own
 `abilities` fields) — see [§9.4](#94-json-export--catalogexporter).
 
-**Event-card effects (M11.2–M11.4).** `sealed interface engine.catalog.EventCardEffect extends
-Serializable` — the typed vocabulary `EventCardDef.effects` draws from (the remaining 16
-Planning-phase/purchase/meta/recursive designs are M11.5–M11.6, not yet added). The 8 Strategy designs'
+**Event-card effects (M11.2–M11.5).** `sealed interface engine.catalog.EventCardEffect extends
+Serializable` — the typed vocabulary `EventCardDef.effects` draws from (the remaining 8
+Planning-phase/meta/recursive designs are M11.6, not yet added). The 8 Strategy designs'
 own variants are each read directly at the exact existing rule/query call site they override — no
 hook dispatch — per `docs/plans/m11-event-card-effects-plan.md`'s Decision 1:
 `IncreasesCombatCardHandLimit(int amount)` (Aggressive Strategy, `REGR-BG-180`'s hand limit),
@@ -1161,6 +1198,19 @@ maxTransportsToRelocate, int grantedTransportCount)` (Emergency Rerouting), `Des
 none of these six reuse `engine.effect.HookRegistry` — each is a one-shot action resolved directly
 in `EventCardDecider`, the same "command-shaped interactivity doesn't fit a value-pipeline modifier"
 reasoning the unit-gift family already established.
+
+The 4 M11.5 purchase designs' own variants are dispatched the same way, against `Command
+.PlayEventCard.resolutions` (§3.8.1): `GrantsBuildingOrModule(boolean free)` (Base Construction
+`false` — the standing `SPO-BG-060` one-resource discount; Brilliant Engineering `true` — entirely
+free) and `GrantsTechnology(boolean free)` (Technological Advance `false`; Technological
+Breakthrough `true`), exactly `GrantsBuildingOrModule`'s own free/discount shape, plus the printed
+"add one purchased card directly to your hand" option carried on `EventCardResolution
+.PurchaseTechnologyChoice.addOneToHand` rather than on the catalog data itself (both designs offer
+it unconditionally). Both effects reuse every ordinary purchase's own legality check verbatim via
+new package-private `BuildDecider.classifyBuildingPurchase`/`classifyModulePurchase`/
+`ResearchDecider.classifyTechnologyPurchase` helpers (factored out of `decidePurchaseBuildingOrModule`/
+`decidePurchaseTechnology` themselves) — a card-funded purchase is not exempt from race/level/module-space/
+technology-deck-membership legality any more than an ordinary Build-/Research-order purchase is.
 
 `sealed interface UnitIconSet` (`boolean matches(UnitDefId)`):
 - `record Specific(Set<UnitDefId> units)` — matches iff in the set.
@@ -1223,7 +1273,7 @@ TASSADAR (P) 8 · ALDARIS (P) 7 — every faction 1 transport; hand limit 6 (8 f
 ### 9.4 JSON export — `CatalogExporter`
 
 `public static String toJson(Catalog)` renders the catalog as pretty JSON; `CATALOG_SCHEMA_VERSION`
-is currently **29** (bumped whenever the shape changes — M9's new `Ability`/`GainCondition`/
+is currently **30** (bumped whenever the shape changes — M9's new `Ability`/`GainCondition`/
 `SplashRestriction` variants and the `abilities` fields they back account for the jump from 16;
 M10.1's `TechRequiredUnitUnlock`, M10.3's `ModuleDef.abilities` and `Catalog.moduleSpaceLimit`
 account for the rest; M11.1's new `EventCardDef.abilities` field — the 4 battle-modifier Event
@@ -1236,7 +1286,9 @@ hierarchy) account for the jump from 26; M11.3's two new `EventCardEffect` varia
 `EventCardEffect` variants (`DepleteAreas`/`GrantsWorkersAndOptionallyUndepletesArea`/
 `RelocatesOrGrantsTransports`/`DestroysTransportsOnChosenRoute`/`SwapsZAxisRouteEndpoints`/
 `RelocatesUpToNUnitsToAnyPlanet`) — real content on the 7 resource/transport/galaxy designs' own
-`effects`, previously empty — account for the jump from 28 — enforced by a
+`effects`, previously empty — account for the jump from 28; M11.5's two new `EventCardEffect`
+variants (`GrantsBuildingOrModule`/`GrantsTechnology`) — real content on the 4 purchase designs' own
+`effects`, previously empty — account for the jump from 29 — enforced by a
 golden-file test). The same pass also fixed a latent exporter gap the
 new catalog data exposed: a sealed-interface variant with exactly one primitive/`String` component
 (`BasesOnDistinctPlanetsAtLeast`/`FullyControlsDistinctPlanetsAtLeast`, both a bare `int`) used to

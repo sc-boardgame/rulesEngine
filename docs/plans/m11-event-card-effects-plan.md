@@ -836,6 +836,105 @@ Breakthrough.
 technology at Technological Breakthrough, confirming the discount/free-of-charge flag never leaks
 into an ordinary (non-Event-card-funded) purchase's own cost check.
 
+**As implemented.** Shipped in `EventCardDecider`/`RegroupingApplier` (the post-M11.2
+architecture's own home for every Event-card effect), with one real correction the plan's own
+hedge anticipated:
+
+- **`Command.PurchaseBuildingOrModule`/`PurchaseTechnology` turned out not reusable at all** — the
+  plan's own "reuse M10's existing purchase commands" phrasing. Both commands, and the events they
+  emit (`Event.BuildingPurchased`/`ModulePurchased`/`TechnologyPurchased`), are structurally
+  coupled to an open `Frame.BuildFrame`/`Frame.ResearchFrame`: `decidePurchaseBuildingOrModule`/
+  `decidePurchaseTechnology` both look up that frame as their first step, and `Applier` folds each
+  event by mutating the frame it assumes is open (`buildingPurchased`/`modulePurchased`/
+  `purchasedCombatDeckCards`). An Event-card-funded purchase during Regrouping's Play Event Cards
+  step has no such frame open at all, so reusing either shape verbatim would have crashed on the
+  frame cast. This mirrors M11.3's/M11.4's own precedent (the plan's hedges resolving differently
+  once real) rather than a new kind of gap. Two new `EventCardEffect` variants instead:
+  `GrantsBuildingOrModule(boolean free)` (Base Construction `false`, Brilliant Engineering `true`)
+  and `GrantsTechnology(boolean free)` (Technological Advance `false`, Technological Breakthrough
+  `true`) — one boolean each, since the discount amount is always exactly the standing
+  `SPO-BG-060` "one resource" and never a variable printed number. Two new
+  `EventCardResolution` variants carry the player's own choice: `PurchaseBuildingOrModuleChoice
+  (Command.PurchaseBuildingOrModule.Upgrade upgrade, Map<ResourceCardId,Integer> payment)` (reusing
+  `Upgrade`'s own `Building`/`Module` shape verbatim — no reason to duplicate it) and
+  `PurchaseTechnologyChoice(String techName, Map<ResourceCardId,Integer> payment, boolean
+  addOneToHand)`.
+- **The race/level/module-space/technology-deck-membership legality checks are still reused
+  verbatim** — just not through the two Command deciders themselves. `BuildDecider` gained two new
+  package-private helpers, `classifyBuildingPurchase`/`classifyModulePurchase` (each returning a
+  small `Ok(def)`/`Failed(rejection)` result), factored directly out of
+  `decidePurchaseBuildingOrModule`'s own two branches — that method now calls them too, so the
+  ordinary Build-order purchase path and the new Event-card path share one implementation of
+  `RuleId.BLG_BG_010`/`BLG_BG_040`/`MOD_BG_010`, never two. `ResearchDecider` gained the same
+  treatment: `classifyTechnologyPurchase` (returning matching design copies, shared cost, and
+  `TechnologyOutcome`), factored out of `decidePurchaseTechnology`, which now calls it too
+  (`RuleId.RCH_BG_050`). Every existing `BuildDeciderTest`/`ResearchDeciderTest` case kept passing
+  unchanged — the extraction is behavior-preserving by construction, not just by test result.
+- **The discount/free arithmetic reuses `BuildDecider.classifyPayment`'s existing
+  `useSpecialDiscount` overload verbatim, with the cost itself forced to `Cost(0, 0)` for the free
+  branch** — no new payment-classification logic at all. `useSpecialDiscount = !effect.free()`:
+  a discount effect gets the standing "full cost, or one resource less" arithmetic; a free effect
+  gets a zero cost with the discount flag off, which only ever accepts an empty payment (a
+  nonzero payment against a zero cost fails the ordinary exact-match branch) — `Brilliant
+  EngineeringRejectsAnAttemptToPayForTheFreeGrant` proves this isn't assumed safe.
+- **Technological Advance/Breakthrough's own "add one purchased card directly to hand" is a
+  boolean on `PurchaseTechnologyChoice`, never a second command** — `SPO-BG-110`'s own "no player
+  choice among fungible copies of the same design" precedent (Decision 9) means there's nothing
+  for a player to choose beyond "yes/no," so this resolves in the same command as the purchase
+  itself, exactly Decision 8's "resolve in one command" bar. Legal only when the granted
+  technology's own `TechnologyOutcome` routes to the Combat deck (never a
+  `TechnologyOutcome.PermanentPlayAreaEffect` design, which never enters a drawable deck at all) —
+  refused via the same `IllegalEventCardResolution` catch-all M11.3/M11.4 already established,
+  proven by `technologicalAdvanceRejectsAddingToHandForAPlayAreaTechnology`. "Then shuffle your
+  discard pile into your Combat deck" needed no handling of its own: it's already what an ordinary
+  `JoinsCombatDeckAsStandard`/`AsReinforcement` purchase's own `RCH-BG-070` reshuffle does, reused
+  verbatim by a new `EventCardDecider.buildTechnologyGrantedEvent` mirroring
+  `ResearchDecider.buildPurchaseEvent`'s own routing exactly, minus the `OrderId` an Event-card
+  purchase never has.
+- **Four new events, all fully public, mirroring their M10 counterparts minus the `OrderId`/open-frame
+  coupling:** `Event.BuildingGrantedByEventCard`/`ModuleGrantedByEventCard` (mirror `BuildingPurchased`/
+  `ModulePurchased`), `Event.TechnologyGrantedByEventCard` (mirrors `TechnologyPurchased`), and
+  `Event.TechnologyCardMovedToHandByEventCard` (mirrors `TechnologyCardMovedToHand`, trailing
+  `TechnologyGrantedByEventCard` only when `addOneToHand` was named and legal). All four fold in
+  `RegroupingApplier` — mechanical installs (`ResourcePaymentApplier.applyResourcePayment` plus the
+  same `Player`-field writes `BuildApplier`/`ResearchApplier` already use), never touching any
+  `Frame.BuildFrame`/`Frame.ResearchFrame`, since none is open. No `EventCardApplier` needed, the
+  same post-M11.2 reasoning M11.3/M11.4 already established.
+- **A real `LegalCommandGenerator` gap caught by review, not testing:** the first draft of
+  `grantsBuildingOrModuleChoices`/`grantsTechnologyChoices`'s own canonical-payment helper only ever
+  tried the *discounted* cost, never the plain printed cost — so a zero-cost item (any first-level
+  building/module/technology, printed `Cost(0, 0)`) was never offered under a non-free effect at
+  all, since neither "one mineral less" nor "one gas less" is satisfiable when both are already
+  zero. Fixed by trying the undiscounted cost first, falling back to the one-resource-discount only
+  if that fails — `legalCommandsOffersAZeroCostBuildingForBaseConstructionEvenWithNoWorkers` (in
+  `EngineTest`) is the regression test, added specifically because the existing
+  `ZERG_SPAWNING_POOL_2`-based test (cost `(1, 0)`) never exercised the zero-cost path.
+- **No new `RuleId`** — this milestone's own effects are component data, the same "no rules.md
+  entry" treatment M11.2–M11.4 got. Every rejection reuses an existing ID: `RuleId.BLG_BG_010`/
+  `BLG_BG_040` (building race/level), `RuleId.MOD_BG_010` (module race/space), `RuleId.RCH_BG_050`
+  (technology-deck membership), `RuleId.RES_BG_020` (payment arithmetic, via `classifyPayment`),
+  and `RuleId.REGR_BG_140` (the generic `IllegalEventCardResolution` catch-all, M11.3's own
+  precedent). Rule coverage stayed at 243/243 tested, unchanged.
+- Golden-file fallout handled in the same pass: `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped
+  29→30 (the two new `EventCardEffect` variants are reflection-exported), `catalog.golden.json`
+  regenerated via the `catalogExport` Gradle task, and `docs/data/wire-manifest.json` regenerated
+  (the four new `RedactedEvent` variants changed the wire contract; no `Command`/`Rejection`
+  changed shape at all this milestone, since every new choice travels on `PlayEventCard`'s
+  already-existing `resolutions` field). Two pre-existing `RegroupingDeciderStrategyTest` cases used
+  "Base Construction"/"Technological Advance" as a stand-in for "an ordinary card with no effect"
+  (M11.4's own repointing, itself a repoint from Emergency Rerouting, itself from Scouting
+  Party/Air Support) — repointed to "Saboteur"/"Informant" (M11.6-territory designs, still
+  empty-`effects`), no other change.
+- Tests: `EventCardDeciderPurchaseTest` (new, `engine.reduce.decider`) covers all 4 designs at the
+  `Decider.decide` level — discount/free success paths for both building and module branches, the
+  "add one to hand" success and its play-area-technology rejection, the missing-resolution
+  rejection for both effects, wrong-race and not-in-deck rejections, and paying against a free
+  grant — plus apply-fold tests for all four new events independent of `decide`. `EngineTest` gained
+  the exit criterion's own golden-replay tests (Base Construction's discounted building purchase
+  and Technological Breakthrough's free technology purchase, both through the real facade), a
+  `legalCommands` test proving a `PurchaseBuildingOrModuleChoice` is offered, and the zero-cost
+  regression test above.
+
 ### M11.6 — Planning-phase, meta/cross-player/recursive cards, and close-out
 
 **Goal:** Preemptive Action, Unexpected Action, Saboteur, Informant, Accelerated Progress, Stalling
