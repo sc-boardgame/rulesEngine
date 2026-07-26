@@ -21,11 +21,17 @@
 > limit bump / one-resource discount, the special Mobilize extra draw / +1 attack, and special
 > Research's either/or capability choice) plus M11.1's battle-modifier Event cards (Advanced
 > Reconnaissance, Flawless Defense/Attack Plan, Retreat — `EventCardDef.abilities`, `Command.
-> UseEventCardStartOfBattleAbility`/`UseRetreatEventCard`), and the gap-fixes plan's Part A/B —
+> UseEventCardStartOfBattleAbility`/`UseRetreatEventCard`) and M11.2's Strategy-card family
+> (Aggressive/Defensive/Versatile/Adaptive/Industrial/Progressive/Specialized/Unconventional
+> Strategy — `EventCardDef.strategy`/`effects`, the new `EventCardEffect` hierarchy, `REGR-BG-145`'s
+> mutual-exclusion discard, `Command.PlayEventCard`'s multi-card `cards` field, `Command.
+> UseIndustrialStrategy`/`UseProgressiveStrategy`/`UseSpecializedStrategy`/`DeclineStrategyChoice`/
+> `UseAdaptiveStrategy`/`ChooseAdaptiveStrategyCard`), plus the gap-fixes plan's Part A/B —
 > `BLD-BG-110`'s area-unit-limit clause on ordinary Build-order unit construction, and Special
 > Victory (`WIN-BG-040`/`050`/`060`/`130`, `VictoryKind.SPECIAL`, `Catalog.
-> specialVictoryObjectives`). The rest of M11 (Event-card effects)
-> is in progress. The Brood War expansion (M12), including its own
+> specialVictoryObjectives`). The rest of M11 (Event-card effects: unit-gift, resource/transport/
+> galaxy, purchase, and Planning-phase/meta/recursive cards — M11.3–M11.6) is in progress. The
+> Brood War expansion (M12), including its own
 > Special Order Pool replacement for the R&D-module gate, is not yet implemented — commands/fields
 > for it are noted where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
@@ -273,6 +279,8 @@ voluntary destroy commands ([§3.9](#39-voluntary-destruction-unit-bg-070)) are 
 | `PlaceStandardCard` | `(PlayerId player, OrderId order, int skirmishIndex, CardId card)` | 6 Place cards | Place a Standard combat card (from hand) as a skirmish's mandatory base card. Also reused outside Step 6 to fulfill a Cancel replacement (`KEY-BG-050`, see below). | `CardNotInHand`, `CardNotStandardCard`, `SkirmishAlreadyHasStandardCard`, `NoCancelReplacementPending`, `NotAwaitingCancelReplacement` |
 | `PlaceReinforcementCard` | `(PlayerId player, OrderId order, int skirmishIndex, CardId card)` | 6 | Add a Reinforcement card (from hand) alongside a standard card. | `CardNotInHand`, `CardNotReinforcementCard`, `SkirmishStandardCardMissing`, `SkirmishStandardCardFromDeck`, `SkirmishAlreadyHasReinforcementCard` |
 | `PlaceCombatCardFromDeck` | `(PlayerId player, OrderId order, int skirmishIndex)` | 6 | Play the top of your Combat deck face-down as a skirmish's standard card (auto-redraws through reinforcements). Also reused for a Cancel replacement, same as `PlaceStandardCard`. | `SkirmishAlreadyHasStandardCard`, `NoCancelReplacementPending`, `NotAwaitingCancelReplacement` |
+| `UseAdaptiveStrategy` | `(PlayerId player, OrderId order, int skirmishIndex, EventCardId card)` | 6 | (M11.2) In place of `PlaceCombatCardFromDeck`: `player`, holding an active Adaptive Strategy `card`, draws two standard cards (same reinforcement-skip cascade, run twice) into `Frame.BattleFrame.pendingAdaptiveDraw`, awaiting `ChooseAdaptiveStrategyCard`. Not usable for a Cancel replacement. | `SkirmishAlreadyHasStandardCard`, `EventCardNotHeld`, `NoAdaptiveStrategyChoicePending` |
+| `ChooseAdaptiveStrategyCard` | `(PlayerId player, OrderId order, int skirmishIndex, CardId chosen)` | 6 | (M11.2) Names one of `pendingAdaptiveDraw`'s two candidates to place; the other moves to `player`'s discard pile. | `NoAdaptiveStrategyChoicePending` |
 | `UnplaceCombatCard` | `(PlayerId player, OrderId order, int skirmishIndex, CombatCardSlot slot)` | 6 | Pull a hand-placed card back out. Cannot undo a deck-played standard. | `CombatCardSlotEmpty`, `CannotUnplaceCardPlayedFromDeck` |
 | `ConfirmCardPlacement` | `(PlayerId player, OrderId order)` | 6 | The awaited side confirms (every own skirmish has a standard card). Attacker→defender→resolve. | `CardPlacementIncomplete` |
 | `ResolveSkirmish` | `(PlayerId player, OrderId order, int skirmishIndex)` | 7 Resolve | Attacker chooses the next skirmish to resolve: reveal cards (resolving any Cancel first, attacker-then-defender), compute values, destroy/discard. Refused while another skirmish still owes a Cancel replacement, target choice, cloak withdrawal, or end-of-Destroy-Units choice. | `SkirmishResolutionPending`, `SkirmishAlreadyResolved`, `SkirmishIndexOutOfRange` |
@@ -285,14 +293,22 @@ voluntary destroy commands ([§3.9](#39-voluntary-destruction-unit-bg-070)) are 
 
 ### 3.8 Regrouping phase — Steps 8 & 9 (`REGR-BG-*`)
 
-Regrouping Steps 1–7 are automatic (no command). Steps 8 (play Event cards) and 9 (hand-limit
+Regrouping Steps 1–7 are automatic (no command) **except** M11.2's new pre-Step-1 pause: if any
+player holds an active Industrial/Progressive/Specialized Strategy card, `Event.
+RegroupingPhaseBegan.pendingStrategyChoices` names him and Steps 1–7 wait for his own choice
+command below before running (the common case — nobody holds one — leaves this list empty and
+Steps 1–7 run immediately, unchanged from pre-M11.2). Steps 8 (play Event cards) and 9 (hand-limit
 discard) are interactive.
 
 | Command | Components | What it does | Key rejections |
 |---|---|---|---|
-| `PlayEventCard` | `(PlayerId player, EventCardId card)` | Step 8: execute one of your revealed Event cards (mandatory "The End Draws Near" cards resolve together). Leftover cards are force-discarded, turn ends. | `NoEventCardTurnPending`, `EventCardNotHeld`, `EndDrawsNearCardMustBePlayedFirst` |
+| `UseIndustrialStrategy` | `(PlayerId player, EventCardId card, Map<ResourceCardId,Integer> payment)` | (M11.2) Pre-Step-1: pays the printed 1 mineral + 1 gas to gain 1 conquest point. | `NoStrategyChoiceOwed`, `WrongStrategyChoiceCommand`, payment rejections |
+| `UseProgressiveStrategy` | `(PlayerId player, EventCardId card)` | (M11.2) Pre-Step-1: draws the top card of the Event deck (`Event.EventCardDrawn`). | `NoStrategyChoiceOwed`, `WrongStrategyChoiceCommand` |
+| `UseSpecializedStrategy` | `(PlayerId player, EventCardId card, Set<CardId> cards)` | (M11.2) Pre-Step-1: recovers up to 2 Combat cards from your discard pile or draw pile into hand. | `NoStrategyChoiceOwed`, `WrongStrategyChoiceCommand`, `IllegalCombatCardRecoverySelection` |
+| `DeclineStrategyChoice` | `(PlayerId player, EventCardId card)` | (M11.2) Pre-Step-1: declines the above; only closes your own roster entry. | `NoStrategyChoiceOwed` |
+| `PlayEventCard` | `(PlayerId player, PVector<EventCardId> cards)` | Step 8: execute one or more of your revealed Event cards, in order (mandatory "The End Draws Near" cards must resolve together as exactly `cards`; otherwise `cards` is 1 card, or up to `EventCardTurnQuery.eventCardExecutionLimit` — 2 under an active Versatile Strategy, M11.2). Leftover cards are force-discarded, turn ends. Executing a Strategy card while a different one is already in your play area discards the older one (`REGR-BG-145`, `Event.StrategyCardSuperseded`). A single-card convenience constructor `(PlayerId, EventCardId)` still exists. | `NoEventCardTurnPending`, `EventCardNotHeld`, `EndDrawsNearCardMustBePlayedFirst`, `IllegalEventCardSelection` |
 | `DeclineEventCards` | `(PlayerId player)` | Step 8: execute none; all held cards force-discarded. Refused if you hold a mandatory card. | `NoEventCardTurnPending`, `EndDrawsNearCardMustBePlayedFirst` |
-| `DiscardCombatCards` | `(PlayerId player, Set<CardId> cards)` | Step 9: discard `cards` from your hand toward your limit. May take several commands; `cards` may be empty. | `NoDiscardOwed`, `CardNotInHand` |
+| `DiscardCombatCards` | `(PlayerId player, Set<CardId> cards)` | Step 9: discard `cards` from your hand toward your limit (`EventCardTurnQuery.combatCardHandLimit` — +1 under an active Aggressive Strategy, M11.2). May take several commands; `cards` may be empty. | `NoDiscardOwed`, `CardNotInHand` |
 
 ### 3.9 Voluntary destruction (`UNIT-BG-070`)
 
@@ -388,10 +404,15 @@ for brevity). Group by theme:
 | Variant | Components | Meaning |
 |---|---|---|
 | `NoEventCardTurnPending` | `()` | Nobody owes a Step 8 turn. |
-| `EventCardNotHeld` | `(EventCardId card)` | Card isn't currently revealed for you. |
+| `EventCardNotHeld` | `(EventCardId card)` | Card isn't currently revealed for you (also reused by `UseAdaptiveStrategy` for "not your active Adaptive Strategy card"). |
 | `EndDrawsNearCardMustBePlayedFirst` | `()` | A mandatory card must be played, not skipped/declined. |
+| `IllegalEventCardSelection` | `()` | (M11.2) `PlayEventCard.cards` was empty, named a duplicate, exceeded your execution limit, or (holding a mandatory card) wasn't exactly the mandatory set. |
 | `NoDiscardOwed` | `()` | You aren't on the discard roster. |
 | `CardNotInHand` | `(CardId card)` | Card not in your hand (reused by combat card placement). |
+| `NoStrategyChoiceOwed` | `()` | (M11.2) You aren't on the pre-Step-1 `pendingStrategyChoices` roster. |
+| `WrongStrategyChoiceCommand` | `(EventCardId card)` | (M11.2) `card` isn't your active Strategy card, or its effect doesn't match the command (e.g. `UseIndustrialStrategy` while holding Progressive Strategy). |
+| `IllegalCombatCardRecoverySelection` | `()` | (M11.2, Specialized Strategy) More than the printed maximum named, or a card not in your discard/draw pile. |
+| `NoAdaptiveStrategyChoicePending` | `()` | (M11.2, Adaptive Strategy) No matching `pendingAdaptiveDraw` open, or `chosen` isn't one of its two candidates. |
 
 **Setup / galaxy**
 
@@ -497,7 +518,7 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 | `OrderPlaced` | `(OrderId id, PlanetId planet)` | A face-down order placed; appended to `planet`'s stack. |
 | `ExecutionPhaseBegan` | `(PlayerId firstPlayer)` | Planning ended; Execution begins. |
 | `PlanningPhaseBegan` | `(PlayerId firstPlayer, PVector<PlayerId> pending)` | A fresh round's Planning phase; `pending` is the full placement schedule. |
-| `RegroupingPhaseBegan` | `()` | Execution ended; Regrouping begins. |
+| `RegroupingPhaseBegan` | `(PVector<PlayerId> pendingStrategyChoices)` | Execution ended; Regrouping begins. `pendingStrategyChoices` (M11.2) names every player who owes a pre-Step-1 Industrial/Progressive/Specialized Strategy choice — empty in the common case, in which Steps 1–7 run immediately. A no-arg convenience constructor still exists (empty roster). |
 
 ### 5.2 Execution — reveal / resolve / turn
 
@@ -559,6 +580,10 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 | `ConquestPointsGained` | `(PlayerId player, int amount)` | Gained `amount` conquest points (Step 5). |
 | `EventCardsRevealedToOwner` | `(PlayerId player, PSet<EventCardId> cards)` | Step 8: `player` privately reads his drawn cards. |
 | `EventCardExecuted` | `(PlayerId player, EventCardId card, EventCardLocation resultLocation)` | Step 8: executed a card; `resultLocation` is where it lands. |
+| `StrategyCardSuperseded` | `(PlayerId player, EventCardId superseded)` | (M11.2, `REGR-BG-145`) Trails `EventCardExecuted` when a second Strategy card lands in `player`'s play area; `superseded` moves to `Discarded`. |
+| `IndustrialStrategyUsed` | `(PlayerId player, EventCardId card, Map<ResourceCardId,CardPayment> payment)` | (M11.2, pre-Step-1) Folds `payment` (same shape as any construction payment); always followed by `ConquestPointsGained` and `StrategyChoiceResolved`. |
+| `CombatCardsRecoveredByStrategy` | `(PlayerId player, EventCardId card, PSet<CardId> cards)` | (M11.2, Specialized Strategy, pre-Step-1) `cards` move from discard/draw pile into hand. |
+| `StrategyChoiceResolved` | `(PlayerId player)` | (M11.2, pre-Step-1) Removes `player` from `pendingStrategyChoices` — emitted alone by `DeclineStrategyChoice`, or trailing whichever specific event above already fired. |
 | `EventCardsDiscardedUnexecuted` | `(PlayerId player, PSet<EventCardId> cards)` | Step 8: leftover cards revealed & discarded. |
 | `HandLimitExceeded` | `(PlayerId player)` | Step 9: `player` is over hand limit. |
 | `CombatCardsDiscarded` | `(PlayerId player, PSet<CardId> cards)` | Step 9: discarded to the pile. |
@@ -618,6 +643,8 @@ Units) — is documented in [§5.5](#55-mobilize--voluntary-destruction) instead
 | `ReinforcementCardPlaced` | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId card, boolean faceUp)` | Step 6: reinforcement placed (hidden unless `faceUp`, same as `StandardCardPlaced`). |
 | `CombatCardUnplaced` | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CombatCardSlot slot, CardId card)` | Step 6: card pulled back to hand. |
 | `CombatCardPlacedFromDeck` **[rng]** | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId standardCard, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, Rng rng, boolean faceUp)` | Step 6 (or a Cancel replacement): standard played off the deck (hidden unless `faceUp`, same as `StandardCardPlaced`). |
+| `AdaptiveStrategyCardsDrawn` **[rng]** | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, EventCardId card, CardId candidateA, CardId candidateB, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, Rng rng)` | (M11.2) `Command.UseAdaptiveStrategy`'s own draw; both candidates hidden until `AdaptiveStrategyCardChosen`/reveal, same treatment as `CombatCardPlacedFromDeck`. |
+| `AdaptiveStrategyCardChosen` | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId chosen, CardId discarded, boolean faceUp)` | (M11.2) `chosen` placed (hidden unless `faceUp`); `discarded` always public (face-up discard pile). |
 | `SkirmishCardsRevealed` | `(OrderId order, int skirmishIndex, SideResult attacker, SideResult defender)` | Step 7: cards flipped, final values frozen (public). |
 | ↳ `SideResult` | `(CardId standard, Optional<CardId> reinforcement, boolean reinforcementEligible, boolean majorUsed, int finalAttack, int finalHealth)` | One side's revealed cards + final values (now reflecting M9's `ValuePipeline`, not just terms (1)/(4)). |
 | `CombatCardCanceled` | `(OrderId order, int skirmishIndex, BattleSide side, CombatCardSlot slot, CardId card)` | Step 7 (M9.3, `KEY-BG-050`/`060`): `side`'s own `card` in `slot` is canceled by the opposing side's Cancel ability; discarded, effect ignored. Not redacted (fires after the reveal). |
@@ -663,6 +690,8 @@ events:
 | `TechnologyCardMovedToHand` | `(PlayerId owner, PSet<CardId> hand, int combatCardDrawPileSize)` — unlike `TechnologyPurchased`, follows the ordinary `CombatCardsDrawn` hand treatment: `hand` **only for `owner`**, empty otherwise; `combatCardDrawPileSize` an opaque count for everyone (a card in hand redacts the same way regardless of how it arrived there). |
 | `StandardCardPlaced` / `ReinforcementCardPlaced` / `CombatCardUnplaced` | `card` is `Optional<CardId>` — **present only for its owner** until `BTL-BG-150` reveal, **or for every viewer once the raw event's own `faceUp` is `true`** (M11.1, Advanced Reconnaissance); empty for other viewers otherwise. |
 | `CombatCardPlacedFromDeck` | `(PlayerId player, BattleSide side, int skirmishIndex, Optional<CardId> standardCard, PSet<CardId> discardPile)` — `standardCard` owner-only, same `faceUp` exception as above; `discardPile` public. |
+| `AdaptiveStrategyCardsDrawn` (M11.2) | `(PlayerId player, BattleSide side, int skirmishIndex, EventCardId card, Optional<CardId> candidateA, Optional<CardId> candidateB, int combatCardDrawPileSize, PSet<CardId> discardPile)` — both candidates owner-only; `discardPile` public. |
+| `AdaptiveStrategyCardChosen` (M11.2) | `(PlayerId player, BattleSide side, int skirmishIndex, Optional<CardId> chosen, Optional<CardId> discarded)` — `chosen` gets `standardCard`'s own owner-only/`faceUp` treatment; `discarded` always public (a discarded card is face-up). |
 | `SkirmishCardsRevealed` | public to everyone (this *is* the reveal) — `SideResult(CardId standard, Optional<CardId> reinforcement, boolean reinforcementEligible, boolean majorUsed, int finalAttack, int finalHealth)`. |
 
 `RedactedOrder` (used in `PlayerView.orderStacks`): `record RedactedOrder(PlayerId owner)` — all a
@@ -788,9 +817,11 @@ eliminated seats, so it is stored, not recomputed.
 | `PlanningFrame` | `(PVector<PlayerId> pending)` | Flat repeating cycle of whose turn to place an order. |
 | `ExecutionFrame` | `(PlayerId current, Optional<OrderId> revealed)` | `current`'s turn; `revealed` = the order awaiting resolution (empty ⇒ must `RevealOrder`). |
 | `BuildFrame` | `(BuildStep step, OrderId order, PlanetId planet, int unitsBuilt, boolean baseBuilt, boolean buildingPurchased, boolean modulePurchased, boolean specialDiscountUsed)` | Build order sub-step cursor + per-order tallies. `specialDiscountUsed` (M10.4, `SPO-BG-060`): whether this special order's one-resource discount has already been claimed — always `false` for an ordinary order. |
+| `RegroupingFrame` | `(RegroupingStep step, PSet<PlayerId> owesDiscard, PSet<PlayerId> pendingStrategyChoices)` | Regrouping's 10-step cursor. `owesDiscard` (Step 9, `REGR-BG-180`): players still over their hand limit. `pendingStrategyChoices` (M11.2, pre-Step-1): players still owing an Industrial/Progressive/Specialized Strategy choice — empty in the common case, in which Steps 1–7 run immediately. Both empty outside their own step. |
 | `MobilizeFrame` | `(OrderId order, PlanetId planet, boolean recallUsed)` | Mobilize order's Move Units step. `recallUsed` (M9.5, `KEY-BG-130`): whether `Command.UseRecall` has already fired this order — usable at most once. |
 | `ResearchFrame` | `(OrderId order, PlanetId planet, ResearchStep step, PSet<CardId> purchasedCombatDeckCards)` | Research order's cursor (M10.2; M10.4 for special orders). `step` names which remaining sub-step is open (`COMBAT_CARDS`, `TECHNOLOGY`, or — special orders only — `SPECIAL_CAPABILITY`); Step 1's mandatory Event draw has already happened by the time this frame exists. `purchasedCombatDeckCards` (M10.4, `SPO-BG-110`): the `CardId`s a Combat-deck-bound technology purchase this order gained — populated only for a special order, read by `ChooseSpecialResearchCapability`'s own `TECH_CARD_TO_HAND` option. |
-| `BattleFrame` | `(BattleStep step, Optional<BattleSide> awaiting, OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender, PVector<Skirmish> skirmishes, Optional<PendingBattleDecision> pending, PSet<BattleSide> battleWideDetector, PVector<TriggeredSplash> triggeredSplash, PMap<BattleSide,Ability.GrantsBattleWideBonus> battleWideBonus, Optional<BattleSide> mustPlayCardsFirstFaceUp)` | 9-step battle cursor. `awaiting` = whose input; `skirmishes` = the engagements; `pending` = the one player decision this battle is genuinely paused on, if any (M9's consolidated cursor — see below); `battleWideDetector` (M9.5) = sides that triggered Observers'/Scanner Sweep's whole-battle Detector grant; `triggeredSplash` (M9.7) = accumulated splash-damage casualty obligations, from trigger (Steps 4–7) through Step 8 resolution; `battleWideBonus` (M11.1, Flawless Defense/Attack Plan) = per-side whole-battle attack/health grants; `mustPlayCardsFirstFaceUp` (M11.1, Advanced Reconnaissance) = which side, if any, must place Combat cards first and face-up in Step 6. |
+| `BattleFrame` | `(BattleStep step, Optional<BattleSide> awaiting, OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender, PVector<Skirmish> skirmishes, Optional<PendingBattleDecision> pending, PSet<BattleSide> battleWideDetector, PVector<TriggeredSplash> triggeredSplash, PMap<BattleSide,Ability.GrantsBattleWideBonus> battleWideBonus, Optional<BattleSide> mustPlayCardsFirstFaceUp, Optional<AdaptiveStrategyDraw> pendingAdaptiveDraw)` | 9-step battle cursor. `awaiting` = whose input; `skirmishes` = the engagements; `pending` = the one player decision this battle is genuinely paused on, if any (M9's consolidated cursor — see below); `battleWideDetector` (M9.5) = sides that triggered Observers'/Scanner Sweep's whole-battle Detector grant; `triggeredSplash` (M9.7) = accumulated splash-damage casualty obligations, from trigger (Steps 4–7) through Step 8 resolution; `battleWideBonus` (M11.1, Flawless Defense/Attack Plan) = per-side whole-battle attack/health grants; `mustPlayCardsFirstFaceUp` (M11.1, Advanced Reconnaissance) = which side, if any, must place Combat cards first and face-up in Step 6; `pendingAdaptiveDraw` (M11.2, Adaptive Strategy) = the two drawn candidates awaiting `ChooseAdaptiveStrategyCard`, if any. |
+| ↳ `AdaptiveStrategyDraw` | `(BattleSide side, int skirmishIndex, CardId candidateA, CardId candidateB)` | (M11.2) `Command.UseAdaptiveStrategy`'s own two candidates, awaiting `ChooseAdaptiveStrategyCard`. |
 | `GameOverFrame` | `(VictoryKind kind, PSet<PlayerId> winners)` | Terminal; every command refused with `Rejection.GameOver`. |
 
 `BattleFrame.pending` (`Optional<engine.state.PendingBattleDecision>`) consolidates what M8.5
@@ -1027,6 +1058,22 @@ both `Gain` and `Splash`): `OwnFrontLineIs`, `OpposingFrontLineType`, `OwnSuppor
 commands, but they are part of the exported `Catalog` JSON (`CardDef`/`TechnologyOutcome`'s own
 `abilities` fields) — see [§9.4](#94-json-export--catalogexporter).
 
+**Event-card effects (M11.2).** `sealed interface engine.catalog.EventCardEffect extends
+Serializable` — the typed vocabulary `EventCardDef.effects` draws from for the 8 Strategy designs
+(the other 29 non-battle-modifier designs are M11.3–M11.6, not yet added). Each is read directly at
+the exact existing rule/query call site it overrides — no hook dispatch — per
+`docs/plans/m11-event-card-effects-plan.md`'s Decision 1: `IncreasesCombatCardHandLimit(int amount)`
+(Aggressive Strategy, `REGR-BG-180`'s hand limit), `GrantsBonusCombatCardDrawWhenStartingBattle(int
+amount)` / `GrantsBonusCombatCardDrawWhenBattledAgainst(int amount)` (Aggressive/Defensive Strategy,
+Step 3's draw), `IncreasesEventCardsExecutedPerRegroupingPhase(int amount)` (Versatile Strategy,
+`REGR-BG-140`'s "may execute one" cap), `OffersDrawTwoChooseOneFromDeck()` (Adaptive Strategy,
+`Command.UseAdaptiveStrategy`), `OffersConquestPointForResourceCostAtRegroupingOpen(Cost cost, int
+conquestPoints)` / `OffersEventCardDrawAtRegroupingOpen()` / `OffersCombatCardRecoveryAtRegroupingOpen(int
+maxCards)` (Industrial/Progressive/Specialized Strategy, the new pre-Step-1 choice), and
+`IgnoresResearchModuleCapForSpecialOrders()` (Unconventional Strategy, `SPO-BG-020`'s gate).
+`engine.query.EventCardTurnQuery` exposes the read side: `activeStrategyCard`/`activeStrategyEffects`,
+`combatCardHandLimit`, `eventCardExecutionLimit`, `bonusCombatCardDraw`.
+
 `sealed interface UnitIconSet` (`boolean matches(UnitDefId)`):
 - `record Specific(Set<UnitDefId> units)` — matches iff in the set.
 - `record Any()` — the printed "Any" wildcard; always matches.
@@ -1039,7 +1086,9 @@ public record PlanetDef(PlanetDefId id, String printedName, int areaCount,
 
 public record EventCardDef(String printedName, EventCardKind kind, Stage stage,
         boolean keepInPlayArea, String cardText,
-        PVector<Ability> abilities)  // M11.1: the 4 battle-modifier designs only; empty elsewhere
+        PVector<Ability> abilities,     // M11.1: the 4 battle-modifier designs only; empty elsewhere
+        boolean strategy,               // M11.2: true for exactly the 8 Strategy designs
+        PVector<EventCardEffect> effects) // M11.2: the other 33 designs' typed effect data; empty for the 4 M11.1 ones
 
 public record ModuleDef(ModuleDefId id, Cost cost, int componentCount, PVector<Ability> abilities)
 public record BuildingDef(BuildingDefId id, Race race, String printedName, int level, Cost cost,
@@ -1086,13 +1135,14 @@ TASSADAR (P) 8 · ALDARIS (P) 7 — every faction 1 transport; hand limit 6 (8 f
 ### 9.4 JSON export — `CatalogExporter`
 
 `public static String toJson(Catalog)` renders the catalog as pretty JSON; `CATALOG_SCHEMA_VERSION`
-is currently **26** (bumped whenever the shape changes — M9's new `Ability`/`GainCondition`/
+is currently **27** (bumped whenever the shape changes — M9's new `Ability`/`GainCondition`/
 `SplashRestriction` variants and the `abilities` fields they back account for the jump from 16;
 M10.1's `TechRequiredUnitUnlock`, M10.3's `ModuleDef.abilities` and `Catalog.moduleSpaceLimit`
 account for the rest; M11.1's new `EventCardDef.abilities` field — the 4 battle-modifier Event
 cards' own typed `Ability` data, empty for every other design — accounts for the jump from 24; the
 gap-fixes plan's new `Catalog.specialVictoryObjectives` field (22nd component) accounts for the
-jump from 25 — enforced by a golden-file test). The same pass also fixed a latent exporter gap the
+jump from 25; M11.2's new `EventCardDef.strategy`/`effects` fields (the new `EventCardEffect`
+hierarchy) account for the jump from 26 — enforced by a golden-file test). The same pass also fixed a latent exporter gap the
 new catalog data exposed: a sealed-interface variant with exactly one primitive/`String` component
 (`BasesOnDistinctPlanetsAtLeast`/`FullyControlsDistinctPlanetsAtLeast`, both a bare `int`) used to
 lose its own `"kind"` tag to the id-unwrap rule, serializing as a bare scalar indistinguishable

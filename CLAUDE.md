@@ -100,6 +100,18 @@ section, not here.
   plus a standalone fix gating building/module purchases by the player's own race
   (`Rejection.WrongRaceUpgrade`). **M10 is complete; the base game is feature-complete except
   Event-card effects.** Full history: `docs/plans/m10-research-modules-buildings-plan.md`.
+- **M11.1–M11.2** — Event-card effects, start to finish so far: the 4 battle-modifier designs
+  (Advanced Reconnaissance, Flawless Defense/Attack Plan, Retreat — new `Ability` variants on
+  `EventCardDef.abilities`, `Command.UseEventCardStartOfBattleAbility`/`UseRetreatEventCard`, M11.1)
+  and the 8-design Strategy family plus its mutual-exclusion rule (`REGR-BG-145`, M11.2) — standing
+  up the new `engine.catalog.EventCardEffect` sealed hierarchy (`EventCardDef.strategy`/`effects`)
+  a milestone early since the Strategy family needed it immediately, read directly at each
+  overridden rule's own call site (`EventCardTurnQuery`'s new accessors) rather than through the
+  hook system. Adds `Command.PlayEventCard`'s multi-card `cards` field (Versatile Strategy),
+  `Frame.RegroupingFrame.pendingStrategyChoices` (a new pre-Step-1 pause for Industrial/
+  Progressive/Specialized Strategy's own choice), and `Frame.BattleFrame.pendingAdaptiveDraw`
+  (Adaptive Strategy's genuine two-command "draw 2, choose 1"). Full history:
+  `docs/plans/m11-event-card-effects-plan.md`.
 - **Gap-fixes pass (pre-M11.7)** — closed two rules that had drifted through several milestones'
   own deferrals, found in a post-M10 audit: `BLD-BG-110`'s area-unit-limit clause on ordinary
   Build-order unit construction (`BuildDecider.decideBuildUnit`, net of a same-command

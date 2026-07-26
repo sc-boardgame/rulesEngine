@@ -475,6 +475,68 @@ with excess-unit destruction on the retreat destination proven by a dedicated te
 the older one is discarded the instant the second is executed; each of the 8 designs' own modifier
 is proven by a direct `Decider.decide` test against the exact rule it overrides.
 
+**As implemented.** Shipped close to plan, standing up the `EventCardEffect` sealed hierarchy
+(Decision 1's "other 33 designs" typed-data vocabulary) a milestone earlier than that decision's own
+prose implied, since the 8 Strategy designs needed it immediately — `IncreasesCombatCardHandLimit`,
+`GrantsBonusCombatCardDrawWhenStartingBattle`/`WhenBattledAgainst`,
+`IncreasesEventCardsExecutedPerRegroupingPhase`, `OffersDrawTwoChooseOneFromDeck`,
+`OffersConquestPointForResourceCostAtRegroupingOpen`, `OffersEventCardDrawAtRegroupingOpen`,
+`OffersCombatCardRecoveryAtRegroupingOpen`, `IgnoresResearchModuleCapForSpecialOrders` — read via
+new `EventCardTurnQuery` accessors (`activeStrategyCard`/`activeStrategyEffects`,
+`combatCardHandLimit`, `eventCardExecutionLimit`, `bonusCombatCardDraw`), never through
+`engine.effect.HookRegistry`, exactly as Decision 1 specified. A few corrections and one genuine
+scope call the implementation pass surfaced:
+
+- **`Command.PlayEventCard`'s shape changed** from a single `EventCardId card` to `PVector<EventCardId>
+  cards` (a secondary single-card constructor keeps every pre-M11.2 call site compiling unchanged).
+  Versatile Strategy's "execute 2 instead of 1" is resolved as *one command naming up to the limit's
+  many cards*, not a cross-command pause — avoids inventing a new stored turn-counter, and reuses the
+  exact precedent the mandatory "The End Draws Near" case already established (multiple cards
+  resolved together in one command). `EventCardTurnQuery.eventCardExecutionLimit` is read once,
+  against the *pre*-command state, so a player can't bootstrap his own Versatile Strategy card's
+  bonus into the very same command that first plays it.
+- **`REGR-BG-145`'s own discard-on-conflict** is folded card-by-card inside `decidePlayEventCard`'s
+  execution loop (via a local `Applier.apply` fold between cards), not as a single end-of-command
+  pass — needed so two Strategy cards named in the very same multi-card command still supersede each
+  other correctly, in order.
+- **Industrial/Progressive/Specialized Strategy's "at the start of each Regrouping Phase" choice**
+  needed a genuinely new pause the plan's own Finding 3 anticipated but didn't fully specify the
+  shape of: `Frame.RegroupingFrame` gained a second roster field, `pendingStrategyChoices`
+  (`PSet<PlayerId>`, mirroring `owesDiscard`'s own shape), populated by `decide` the instant `Event.
+  RegroupingPhaseBegan` fires (both of `Decider`'s own construction sites) and read back by
+  `Decider.resolveRegroupingCascade`'s own trigger condition — Steps 1–7's automatic cascade now also
+  requires `pendingStrategyChoices.isEmpty()`, so the common case (nobody holds one of the three
+  cards) is unaffected, and a holder's own pending choice genuinely blocks the round from advancing
+  until `Command.UseIndustrialStrategy`/`UseProgressiveStrategy`/`UseSpecializedStrategy`/
+  `DeclineStrategyChoice` resolves it (`Event.StrategyChoiceResolved` closes the roster entry, either
+  alone or trailing whichever specific event fired). `Event.RegroupingPhaseBegan` itself gained the
+  `pendingStrategyChoices` field to carry the roster atomically with the frame's own creation (a
+  no-arg convenience constructor keeps every pre-M11.2 call site compiling unchanged).
+- **Adaptive Strategy's "draw 2, look at them, choose 1" is a genuine two-command pause**, not a
+  single-command choice — the player can't declare a preference about two cards he hasn't seen yet in
+  the same command that reveals them via `Rng`. `Frame.BattleFrame` gained `pendingAdaptiveDraw`
+  (`Optional<AdaptiveStrategyDraw>`, a new small state record: `side`, `skirmishIndex`, and the two
+  candidates), set by the new `Command.UseAdaptiveStrategy`/`Event.AdaptiveStrategyCardsDrawn` (the
+  same singleton reinforcement-skip cascade `Command.PlaceCombatCardFromDeck` already uses, run
+  twice) and cleared by `Command.ChooseAdaptiveStrategyCard`/`Event.AdaptiveStrategyCardChosen`,
+  which places the chosen candidate and discards the other (always publicly visible once discarded,
+  `BTL-BG-230`). Scoped to the ordinary Step 6 placement path only — not offered for a Cancel
+  replacement (`KEY-BG-050`), since Adaptive Strategy's own printed text is "when playing a Combat
+  card directly from your deck," the ordinary action, not a Hallucination reissue.
+- **`BattleDecider.drawCombatCardsForBattle`/`closeStartOfBattleTurn`/`decidePassStartOfBattleAbilities`
+  all gained a `Catalog catalog` parameter** (none previously needed one) so Aggressive/Defensive
+  Strategy's own bonus draw counts could be read via `EventCardTurnQuery` at the Step 3 draw call
+  site — threaded through every call site, including the three pre-existing `BattleDeciderTest`
+  driver-level tests.
+- **`EventCardTurnQuery.combatCardHandLimit`** replaces every direct `Catalog.combatCardHandLimit()
+  .get(race)` call site Aggressive Strategy's own bonus needs to reach (`RegroupingDecider`'s Step 9
+  assessment and discard handling, `LegalCommandGenerator`'s own canonical discard offer) — Setup's
+  initial hand deal (`SetupDecider`) is untouched, since no Strategy card can be in play yet.
+- Golden-file fallout handled in the same pass: `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped
+  26→27 (`EventCardDef.strategy`/`effects` are reflection-exported), `catalog.golden.json` and
+  `docs/data/wire-manifest.json` regenerated, and `RuleCoverageReportTest`'s hardcoded rule set
+  gained `"REGR-BG-145"` (243 of 350 rules now implemented and tested).
+
 ### M11.3 — Unit-gift cards
 
 **Goal:** Scouting Party, Air Support, Invasion Preparation, Reinforcements, Flagship.
