@@ -10,6 +10,9 @@ import engine.catalog.CardDef;
 import engine.catalog.CatalogFixtures;
 import engine.catalog.Faction;
 import engine.catalog.GainCondition;
+import engine.catalog.Race;
+import engine.catalog.TechnologyOutcome;
+import engine.catalog.UnitDefId;
 import engine.catalog.UnitType;
 import engine.rules.CombatValueRules;
 import engine.state.UnitId;
@@ -55,9 +58,11 @@ class ValuePipelineTest {
 
     private static CombatValueRules.SideValues compute(
             CardDef.CombatCard.Standard standard, UnitId frontLine, UnitType opposingFrontLineType) {
+        UnitDefId opposingFrontLineUnit =
+                opposingFrontLineType == UnitType.GROUND ? ZERGLING.type() : GUARDIAN.type();
         return ValuePipeline.compute(
-                CATALOG, standard, frontLine, Set.of(), opposingFrontLineType, standard.abilities(), NO_ABILITIES,
-                NO_ABILITIES, NO_ABILITIES, NONE, false, false);
+                CATALOG, standard, frontLine, Set.of(), opposingFrontLineType, opposingFrontLineUnit,
+                standard.abilities(), NO_ABILITIES, NO_ABILITIES, NO_ABILITIES, NONE, false, false);
     }
 
     @Test
@@ -87,7 +92,7 @@ class ValuePipelineTest {
                 CombatValueRules.finalValues(CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND);
 
         CombatValueRules.SideValues withGain = ValuePipeline.compute(
-                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND,
+                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND, ZERGLING.type(),
                 TreePVector.<Ability>empty().plus(new Ability.Gain(2, 1)), NO_ABILITIES, NO_ABILITIES, NO_ABILITIES,
                 NONE, false, false);
 
@@ -103,7 +108,7 @@ class ValuePipelineTest {
     @Test
     void anAbilitySuppliedForOneCallHasNoEffectOnANextCallThatOmitsIt() {
         ValuePipeline.compute(
-                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND,
+                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND, ZERGLING.type(),
                 TreePVector.<Ability>empty().plus(new Ability.Gain(99, 99)), NO_ABILITIES, NO_ABILITIES, NO_ABILITIES,
                 NONE, false, false);
 
@@ -126,7 +131,7 @@ class ValuePipelineTest {
                 CombatValueRules.finalValues(CATALOG, ZERG_STANDARD_1, HYDRALISK, Set.of(), UnitType.GROUND);
 
         CombatValueRules.SideValues actual = ValuePipeline.compute(
-                CATALOG, ZERG_STANDARD_1, HYDRALISK, Set.of(), UnitType.GROUND,
+                CATALOG, ZERG_STANDARD_1, HYDRALISK, Set.of(), UnitType.GROUND, ZERGLING.type(),
                 TreePVector.<Ability>empty().plus(new Ability.Gain(5, 5)), NO_ABILITIES, NO_ABILITIES, NO_ABILITIES,
                 NONE, false, false);
 
@@ -145,7 +150,7 @@ class ValuePipelineTest {
                 CombatValueRules.finalValues(CATALOG, ZERG_STANDARD_1, HYDRALISK, Set.of(), UnitType.GROUND);
 
         CombatValueRules.SideValues actual = ValuePipeline.compute(
-                CATALOG, ZERG_STANDARD_1, HYDRALISK, Set.of(), UnitType.GROUND,
+                CATALOG, ZERG_STANDARD_1, HYDRALISK, Set.of(), UnitType.GROUND, ZERGLING.type(),
                 NO_ABILITIES, TreePVector.<Ability>empty().plus(new Ability.Gain(3, 0)), NO_ABILITIES, NO_ABILITIES,
                 NONE, false, false);
 
@@ -159,11 +164,11 @@ class ValuePipelineTest {
                 TreePVector.<GainCondition>empty().plus(new GainCondition.OpposingFrontLineType(UnitType.FLYING)));
 
         CombatValueRules.SideValues vsGround = ValuePipeline.compute(
-                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND,
+                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND, ZERGLING.type(),
                 TreePVector.<Ability>empty().plus(vsFlying), NO_ABILITIES, NO_ABILITIES, NO_ABILITIES, NONE, false,
                 false);
         CombatValueRules.SideValues vsFlyingOpponent = ValuePipeline.compute(
-                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.FLYING,
+                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.FLYING, GUARDIAN.type(),
                 TreePVector.<Ability>empty().plus(vsFlying), NO_ABILITIES, NO_ABILITIES, NO_ABILITIES, NONE, false,
                 false);
 
@@ -171,6 +176,93 @@ class ValuePipelineTest {
                 CombatValueRules.finalValues(CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND);
         assertEquals(base.finalAttack(), vsGround.finalAttack(), "no bonus vs. a ground opponent");
         assertEquals(base.finalAttack() + 1, vsFlyingOpponent.finalAttack(), "bonus applies vs. a flying opponent");
+    }
+
+    /** {@code RuleId.KEY_BG_070} **vs.**: the bonus applies only if the opposing front-line unit is exactly the named one. */
+    @Test
+    void gainVsConditionGatesOnASpecificOpposingUnit() {
+        Ability.Gain vsArchon = new Ability.Gain(3, 0,
+                TreePVector.<GainCondition>empty().plus(new GainCondition.OpposingFrontLineIs(CatalogFixtures.PROTOSS_ARCHON)));
+        UnitId archon = new UnitId(CatalogFixtures.PROTOSS_ARCHON, 0);
+
+        CombatValueRules.SideValues vsArchonOpponent = ValuePipeline.compute(
+                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND, archon.type(),
+                TreePVector.<Ability>empty().plus(vsArchon), NO_ABILITIES, NO_ABILITIES, NO_ABILITIES, NONE, false,
+                false);
+        CombatValueRules.SideValues vsOtherOpponent = ValuePipeline.compute(
+                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND, ZERGLING.type(),
+                TreePVector.<Ability>empty().plus(vsArchon), NO_ABILITIES, NO_ABILITIES, NO_ABILITIES, NONE, false,
+                false);
+
+        CombatValueRules.SideValues base =
+                CombatValueRules.finalValues(CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND);
+        assertEquals(base.finalAttack() + 3, vsArchonOpponent.finalAttack(), "bonus applies vs. the named unit");
+        assertEquals(base.finalAttack(), vsOtherOpponent.finalAttack(), "no bonus vs. any other unit");
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_070} **vs.**: the bonus applies only if the opposing front-line unit's race
+     * matches, and {@code OpposingFrontLineIsNot} excludes one specific unit from that race match
+     * (EMP Shockwave's own "any OTHER Protoss unit").
+     */
+    @Test
+    void gainVsConditionGatesOnOpposingRaceExcludingASpecificUnit() {
+        Ability.Gain vsOtherProtoss = new Ability.Gain(1, 0, TreePVector.<GainCondition>empty()
+                .plus(new GainCondition.OpposingFrontLineRace(Race.PROTOSS))
+                .plus(new GainCondition.OpposingFrontLineIsNot(CatalogFixtures.PROTOSS_ARCHON)));
+        UnitId archon = new UnitId(CatalogFixtures.PROTOSS_ARCHON, 0);
+        UnitId zealot = new UnitId(CatalogFixtures.PROTOSS_ZEALOT, 0);
+
+        CombatValueRules.SideValues vsArchonOpponent = ValuePipeline.compute(
+                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND, archon.type(),
+                TreePVector.<Ability>empty().plus(vsOtherProtoss), NO_ABILITIES, NO_ABILITIES, NO_ABILITIES, NONE,
+                false, false);
+        CombatValueRules.SideValues vsZealotOpponent = ValuePipeline.compute(
+                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND, zealot.type(),
+                TreePVector.<Ability>empty().plus(vsOtherProtoss), NO_ABILITIES, NO_ABILITIES, NO_ABILITIES, NONE,
+                false, false);
+        CombatValueRules.SideValues vsZerglingOpponent = ValuePipeline.compute(
+                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND, ZERGLING.type(),
+                TreePVector.<Ability>empty().plus(vsOtherProtoss), NO_ABILITIES, NO_ABILITIES, NO_ABILITIES, NONE,
+                false, false);
+
+        CombatValueRules.SideValues base =
+                CombatValueRules.finalValues(CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND);
+        assertEquals(base.finalAttack(), vsArchonOpponent.finalAttack(), "the Archon is excluded from this bonus");
+        assertEquals(base.finalAttack() + 1, vsZealotOpponent.finalAttack(), "bonus applies vs. any other Protoss unit");
+        assertEquals(base.finalAttack(), vsZerglingOpponent.finalAttack(), "no bonus vs. a non-Protoss unit");
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_070}/{@code KEY_BG_050}: EMP Shockwave's real catalog data — "+3 attack
+     * vs. an Archon unit or +1 attack vs. any other Protoss unit", authored as two {@code Gain}s.
+     */
+    @Test
+    void empShockwaveGrantsTieredBonusAgainstProtossOpponentsFromTheRealCatalogCard() {
+        CardDef.TechnologyCard empShockwave = (CardDef.TechnologyCard) CATALOG.cards().values().stream()
+                .filter(card -> card instanceof CardDef.TechnologyCard tech && "EMP Shockwave".equals(tech.techName()))
+                .findFirst().orElseThrow();
+        PVector<Ability> abilities =
+                ((TechnologyOutcome.JoinsCombatDeckAsReinforcement) empShockwave.outcome()).abilities();
+
+        UnitId archon = new UnitId(CatalogFixtures.PROTOSS_ARCHON, 0);
+        UnitId zealot = new UnitId(CatalogFixtures.PROTOSS_ZEALOT, 0);
+
+        CombatValueRules.SideValues vsArchon = ValuePipeline.compute(
+                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND, archon.type(),
+                NO_ABILITIES, abilities, NO_ABILITIES, NO_ABILITIES, NONE, false, false);
+        CombatValueRules.SideValues vsZealot = ValuePipeline.compute(
+                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND, zealot.type(),
+                NO_ABILITIES, abilities, NO_ABILITIES, NO_ABILITIES, NONE, false, false);
+        CombatValueRules.SideValues vsZergling = ValuePipeline.compute(
+                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND, ZERGLING.type(),
+                NO_ABILITIES, abilities, NO_ABILITIES, NO_ABILITIES, NONE, false, false);
+
+        CombatValueRules.SideValues base =
+                CombatValueRules.finalValues(CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND);
+        assertEquals(base.finalAttack() + 3, vsArchon.finalAttack(), "+3 vs. an Archon");
+        assertEquals(base.finalAttack() + 1, vsZealot.finalAttack(), "+1 vs. any other Protoss unit");
+        assertEquals(base.finalAttack(), vsZergling.finalAttack(), "no bonus vs. a non-Protoss unit");
     }
 
     /** {@code RuleId.KEY_BG_110}: "if your front-line unit is an Ultralisk" — real catalog data. */
@@ -196,11 +288,11 @@ class ValuePipelineTest {
                 TreePVector.<GainCondition>empty().plus(new GainCondition.OwnBaseInBattleArea()));
 
         CombatValueRules.SideValues withoutBase = ValuePipeline.compute(
-                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND,
+                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND, ZERGLING.type(),
                 NO_ABILITIES, TreePVector.<Ability>empty().plus(ifBase), NO_ABILITIES, NO_ABILITIES, NONE, false,
                 false);
         CombatValueRules.SideValues withBase = ValuePipeline.compute(
-                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND,
+                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND, ZERGLING.type(),
                 NO_ABILITIES, TreePVector.<Ability>empty().plus(ifBase), NO_ABILITIES, NO_ABILITIES, NONE, true,
                 false);
 
@@ -217,11 +309,11 @@ class ValuePipelineTest {
                 TreePVector.<GainCondition>empty().plus(new GainCondition.OwnSupportingUnitPresent()));
 
         CombatValueRules.SideValues withoutSupport = ValuePipeline.compute(
-                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND,
+                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND, ZERGLING.type(),
                 TreePVector.<Ability>empty().plus(ifSupport), NO_ABILITIES, NO_ABILITIES, NO_ABILITIES, NONE, false,
                 false);
         CombatValueRules.SideValues withSupport = ValuePipeline.compute(
-                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(HYDRALISK), UnitType.GROUND,
+                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(HYDRALISK), UnitType.GROUND, ZERGLING.type(),
                 TreePVector.<Ability>empty().plus(ifSupport), NO_ABILITIES, NO_ABILITIES, NO_ABILITIES, NONE, false,
                 false);
         CombatValueRules.SideValues baseWithSameSupportButNoAbility =
@@ -241,12 +333,12 @@ class ValuePipelineTest {
                 TreePVector.<GainCondition>empty().plus(new GainCondition.OwnSupportingUnitIs(CatalogFixtures.TERRAN_SCIENCE_VESSEL)));
 
         CombatValueRules.SideValues withWrongSupport = ValuePipeline.compute(
-                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(HYDRALISK), UnitType.GROUND,
+                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(HYDRALISK), UnitType.GROUND, ZERGLING.type(),
                 NO_ABILITIES, NO_ABILITIES, TreePVector.<Ability>empty().plus(ifScienceVesselSupporting), NO_ABILITIES,
                 NONE, false, false);
         UnitId scienceVessel = new UnitId(CatalogFixtures.TERRAN_SCIENCE_VESSEL, 0);
         CombatValueRules.SideValues withRightSupport = ValuePipeline.compute(
-                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(scienceVessel), UnitType.GROUND,
+                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(scienceVessel), UnitType.GROUND, ZERGLING.type(),
                 NO_ABILITIES, NO_ABILITIES, TreePVector.<Ability>empty().plus(ifScienceVesselSupporting), NO_ABILITIES,
                 NONE, false, false);
 
@@ -267,11 +359,11 @@ class ValuePipelineTest {
                 TreePVector.<GainCondition>empty().plus(new GainCondition.IsAttacker()));
 
         CombatValueRules.SideValues asDefender = ValuePipeline.compute(
-                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND,
+                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND, ZERGLING.type(),
                 TreePVector.<Ability>empty().plus(ifAttacker), NO_ABILITIES, NO_ABILITIES, NO_ABILITIES, NONE, false,
                 false);
         CombatValueRules.SideValues asAttacker = ValuePipeline.compute(
-                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND,
+                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND, ZERGLING.type(),
                 TreePVector.<Ability>empty().plus(ifAttacker), NO_ABILITIES, NO_ABILITIES, NO_ABILITIES, NONE, false,
                 true);
 
@@ -287,7 +379,7 @@ class ValuePipelineTest {
         Ability.Gain playArea = new Ability.Gain(0, 3);
 
         CombatValueRules.SideValues withPlayArea = ValuePipeline.compute(
-                CATALOG, ZERG_STANDARD_1, HYDRALISK, Set.of(), UnitType.GROUND,
+                CATALOG, ZERG_STANDARD_1, HYDRALISK, Set.of(), UnitType.GROUND, ZERGLING.type(),
                 NO_ABILITIES, NO_ABILITIES, TreePVector.<Ability>empty().plus(playArea), NO_ABILITIES, NONE, false,
                 false);
 
@@ -307,7 +399,7 @@ class ValuePipelineTest {
                 HashTreePSet.singleton(HYDRALISK), HashTreePSet.empty());
 
         CombatValueRules.SideValues actual = ValuePipeline.compute(
-                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(HYDRALISK), UnitType.GROUND,
+                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(HYDRALISK), UnitType.GROUND, ZERGLING.type(),
                 NO_ABILITIES, NO_ABILITIES, NO_ABILITIES, NO_ABILITIES, strippingHydralisk, false, false);
 
         assertTrue(actual.finalAttack() < baseWithSupport.finalAttack(),
@@ -322,7 +414,7 @@ class ValuePipelineTest {
         PVector<Ability> opposing = TreePVector.<Ability>empty().plus(new Ability.NullifiesOpposingSupport());
 
         CombatValueRules.SideValues actual = ValuePipeline.compute(
-                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(HYDRALISK), UnitType.GROUND,
+                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(HYDRALISK), UnitType.GROUND, ZERGLING.type(),
                 NO_ABILITIES, NO_ABILITIES, NO_ABILITIES, opposing, NONE, false, false);
 
         assertTrue(actual.finalAttack() < baseWithSupport.finalAttack());
@@ -332,11 +424,11 @@ class ValuePipelineTest {
     @Test
     void setsBothAttackToZeroZeroesFinalAttackFromEitherSide() {
         CombatValueRules.SideValues fromOwnCard = ValuePipeline.compute(
-                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND,
+                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND, ZERGLING.type(),
                 TreePVector.<Ability>empty().plus(new Ability.SetsBothAttackToZero()), NO_ABILITIES, NO_ABILITIES,
                 NO_ABILITIES, NONE, false, false);
         CombatValueRules.SideValues fromOpposingCard = ValuePipeline.compute(
-                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND,
+                CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND, ZERGLING.type(),
                 NO_ABILITIES, NO_ABILITIES, NO_ABILITIES,
                 TreePVector.<Ability>empty().plus(new Ability.SetsBothAttackToZero()), NONE, false, false);
 

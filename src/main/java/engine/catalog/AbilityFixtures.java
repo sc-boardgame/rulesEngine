@@ -108,6 +108,21 @@ final class AbilityFixtures {
         return new GainCondition.IsAttacker();
     }
 
+    /** {@code RuleId.KEY_BG_070} **vs.**: "vs. a/an [specific unit]" (EMP Shockwave). */
+    static GainCondition opposingFrontLineIs(UnitDefId unit) {
+        return new GainCondition.OpposingFrontLineIs(unit);
+    }
+
+    /** {@code RuleId.KEY_BG_070} **vs.**: "vs. any [race] unit" (EMP Shockwave). */
+    static GainCondition opposingFrontLineRace(Race race) {
+        return new GainCondition.OpposingFrontLineRace(race);
+    }
+
+    /** {@code RuleId.KEY_BG_070} **vs.**: the "any OTHER [race] unit" exclusion (EMP Shockwave). */
+    static GainCondition opposingFrontLineIsNot(UnitDefId unit) {
+        return new GainCondition.OpposingFrontLineIsNot(unit);
+    }
+
     /** {@code RuleId.KEY_BG_120} (M9.5): Increased Carrier/Reaver Capacity, Nuke. */
     static Ability.ReturnsToTechnologyDeck returnsToTechnologyDeck() {
         return new Ability.ReturnsToTechnologyDeck();

@@ -1228,7 +1228,11 @@ the only variant a `ModuleDef` rather than a `CardDef`/`TechnologyOutcome` carri
 start-of-battle abilities, carried on `EventCardDef.abilities` rather than a `CardDef`/
 `TechnologyOutcome`). `sealed interface GainCondition` (AND-combined, used by
 both `Gain` and `Splash`): `OwnFrontLineIs`, `OpposingFrontLineType`, `OwnSupportingUnitPresent`,
-`OwnBaseInBattleArea`, `OwnSupportingUnitIs`, `IsAttacker`. `enum SplashRestriction`:
+`OwnBaseInBattleArea`, `OwnSupportingUnitIs`, `IsAttacker`, `OpposingFrontLineIs`,
+`OpposingFrontLineRace`, `OpposingFrontLineIsNot` (the last three: EMP Shockwave's own "+3 attack
+vs. an Archon unit or +1 attack vs. any other Protoss unit" — two `Gain`s, the second's
+`OpposingFrontLineIsNot` excluding the unit the first already covers so the two don't both fire at
+once). `enum SplashRestriction`:
 `GROUND`/`FLYING`/`GROUND_OR_FLYING`. These are catalog-internal combat logic, not client-facing
 commands, but they are part of the exported `Catalog` JSON (`CardDef`/`TechnologyOutcome`'s own
 `abilities` fields) — see [§9.4](#94-json-export--catalogexporter).
@@ -1362,7 +1366,7 @@ TASSADAR (P) 8 · ALDARIS (P) 7 — every faction 1 transport; hand limit 6 (8 f
 ### 9.4 JSON export — `CatalogExporter`
 
 `public static String toJson(Catalog)` renders the catalog as pretty JSON; `CATALOG_SCHEMA_VERSION`
-is currently **31** (bumped whenever the shape changes — M9's new `Ability`/`GainCondition`/
+is currently **33** (bumped whenever the shape changes — M9's new `Ability`/`GainCondition`/
 `SplashRestriction` variants and the `abilities` fields they back account for the jump from 16;
 M10.1's `TechRequiredUnitUnlock`, M10.3's `ModuleDef.abilities` and `Catalog.moduleSpaceLimit`
 account for the rest; M11.1's new `EventCardDef.abilities` field — the 4 battle-modifier Event
@@ -1383,7 +1387,10 @@ variants (`GrantsBonusOrderAtPlanningPhaseOpen`/`GrantsBonusOrderAtPlanningPhase
 `StealsAndExecutesOpponentsEventCard`/`DrawsAndExecutesTopEventCard`/
 `GrantsConquestPointAndReshufflesIntoDeck`/`OffersConquestPointOrExecutesAnotherEventCard`) — real
 content on the last 8 designs' own `effects`, closing out the full 37-design Event-card deck —
-account for the jump from 30 — enforced by a
+account for the jump from 30; the Terran Combat 17/18 gap-fix's new `Ability.
+MovesWorkerToUnavailablePool` variant accounts for the jump from 31; three new `GainCondition`
+variants (`OpposingFrontLineIs`/`OpposingFrontLineRace`/`OpposingFrontLineIsNot`) backing EMP
+Shockwave's own real `Gain` content account for the jump from 32 — enforced by a
 golden-file test). The same pass also fixed a latent exporter gap the
 new catalog data exposed: a sealed-interface variant with exactly one primitive/`String` component
 (`BasesOnDistinctPlanetsAtLeast`/`FullyControlsDistinctPlanetsAtLeast`, both a bare `int`) used to

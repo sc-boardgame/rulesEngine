@@ -4,6 +4,7 @@ import engine.catalog.Ability;
 import engine.catalog.Catalog;
 import engine.catalog.CardDef;
 import engine.catalog.GainCondition;
+import engine.catalog.UnitDefId;
 import engine.catalog.UnitType;
 import engine.rules.CombatValueRules;
 import engine.state.UnitId;
@@ -49,11 +50,14 @@ public final class ValuePipeline {
      * opposingActiveAbilities} is the opposing side's own already-gated active list (M9.4, {@code
      * engine.reduce.decider.BattleDecider}'s own {@code activeAbilitiesFor} computes it the same
      * way this side's is computed); {@code overrides} is {@link #capabilityOverrides}'
-     * skirmish-wide result.
+     * skirmish-wide result. {@code opposingFrontLineUnit} is the opposing front line's own printed
+     * {@code UnitDefId} — {@code GainCondition.OpposingFrontLineIs}/{@code OpposingFrontLineRace}/
+     * {@code OpposingFrontLineIsNot}'s own context (EMP Shockwave), alongside the coarser
+     * ground/flying {@code opposingFrontLineType} every other stage already used.
      */
     public static CombatValueRules.SideValues compute(
             Catalog catalog, CardDef.CombatCard.Standard standard, UnitId frontLine,
-            Set<UnitId> ownSupportingUnits, UnitType opposingFrontLineType,
+            Set<UnitId> ownSupportingUnits, UnitType opposingFrontLineType, UnitDefId opposingFrontLineUnit,
             PVector<Ability> standardAbilities, PVector<Ability> reinforcementAbilities,
             PVector<Ability> playAreaAbilities,
             PVector<Ability> opposingActiveAbilities, CombatValueRules.CapabilityOverrides overrides,
@@ -67,8 +71,8 @@ public final class ValuePipeline {
         CombatValueRules.SideValues base =
                 CombatValueRules.finalValues(catalog, standard, frontLine, effectiveSupport, opposingFrontLineType);
         CombatValueRules.SideValues withBonuses = applyAdditiveBonuses(
-                base, activeAbilities, frontLine, ownSupportingUnits, opposingFrontLineType, ownBaseInBattleArea,
-                isAttacker);
+                catalog, base, activeAbilities, frontLine, ownSupportingUnits, opposingFrontLineType,
+                opposingFrontLineUnit, ownBaseInBattleArea, isAttacker);
         return applyOverrides(withBonuses, activeAbilities, opposingActiveAbilities);
     }
 
@@ -200,15 +204,15 @@ public final class ValuePipeline {
      * grant carries no {@link GainCondition} list of its own, unlike a per-card {@link Gain}.
      */
     private static CombatValueRules.SideValues applyAdditiveBonuses(
-            CombatValueRules.SideValues base, PVector<Ability> activeAbilities, UnitId frontLine,
-            Set<UnitId> ownSupportingUnits, UnitType opposingFrontLineType, boolean ownBaseInBattleArea,
-            boolean isAttacker) {
+            Catalog catalog, CombatValueRules.SideValues base, PVector<Ability> activeAbilities, UnitId frontLine,
+            Set<UnitId> ownSupportingUnits, UnitType opposingFrontLineType, UnitDefId opposingFrontLineUnit,
+            boolean ownBaseInBattleArea, boolean isAttacker) {
         int attack = base.finalAttack();
         int health = base.finalHealth();
         for (Ability ability : HookRegistry.at(HookPoint.COMPUTE_VALUES, activeAbilities)) {
             if (ability instanceof Ability.Gain gain
-                    && conditionsHold(gain.conditions(), frontLine, ownSupportingUnits, opposingFrontLineType,
-                            ownBaseInBattleArea, isAttacker)) {
+                    && conditionsHold(catalog, gain.conditions(), frontLine, ownSupportingUnits, opposingFrontLineType,
+                            opposingFrontLineUnit, ownBaseInBattleArea, isAttacker)) {
                 attack += gain.attackBonus();
                 health += gain.healthBonus();
             } else if (ability instanceof Ability.GrantsBattleWideBonus bonus) {
@@ -226,8 +230,9 @@ public final class ValuePipeline {
      * already uses, rather than duplicating the switch.
      */
     public static boolean conditionsHold(
-            PVector<GainCondition> conditions, UnitId frontLine, Set<UnitId> ownSupportingUnits,
-            UnitType opposingFrontLineType, boolean ownBaseInBattleArea, boolean isAttacker) {
+            Catalog catalog, PVector<GainCondition> conditions, UnitId frontLine, Set<UnitId> ownSupportingUnits,
+            UnitType opposingFrontLineType, UnitDefId opposingFrontLineUnit, boolean ownBaseInBattleArea,
+            boolean isAttacker) {
         for (GainCondition condition : conditions) {
             boolean holds = switch (condition) {
                 case GainCondition.OwnFrontLineIs c -> frontLine.type().equals(c.unit());
@@ -237,6 +242,10 @@ public final class ValuePipeline {
                 case GainCondition.OwnSupportingUnitIs c ->
                         ownSupportingUnits.stream().anyMatch(unit -> unit.type().equals(c.unit()));
                 case GainCondition.IsAttacker c -> isAttacker;
+                case GainCondition.OpposingFrontLineIs c -> opposingFrontLineUnit.equals(c.unit());
+                case GainCondition.OpposingFrontLineRace c ->
+                        catalog.units().get(opposingFrontLineUnit).race() == c.race();
+                case GainCondition.OpposingFrontLineIsNot c -> !opposingFrontLineUnit.equals(c.unit());
             };
             if (!holds) {
                 return false;

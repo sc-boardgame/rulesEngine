@@ -1334,9 +1334,9 @@ final class BattleDecider {
         boolean ownBaseInBattleArea =
                 ConstructionQuery.hasFriendlyBaseInArea(state, controller, frame.planet(), frame.areaIndex());
         CombatValueRules.SideValues values = ValuePipeline.compute(
-                catalog, standard, frontLine, ownSupport, opposingType, standard.abilities(), reinforcementAbilities,
-                playAreaAbilitiesFor(state, catalog, frame, side), opposingActiveAbilities, overrides,
-                ownBaseInBattleArea, side == BattleSide.ATTACKER);
+                catalog, standard, frontLine, ownSupport, opposingType, opposingFrontLine.type(), standard.abilities(),
+                reinforcementAbilities, playAreaAbilitiesFor(state, catalog, frame, side), opposingActiveAbilities,
+                overrides, ownBaseInBattleArea, side == BattleSide.ATTACKER);
         // RuleId.SPO_BG_080: a special Mobilize order adds one to the attacker's own final attack
         // value in every skirmish of the battle it starts — a flat, order-level fact rather than a
         // card/technology Ability, so it's applied here directly instead of through ValuePipeline.
@@ -1698,8 +1698,8 @@ final class BattleDecider {
             if (!splash.triggersWithoutDestruction() && !destroyedOpposingUnit) {
                 continue;
             }
-            if (!ValuePipeline.conditionsHold(splash.conditions(), frontLine, ownSupport, opposingFrontLineType,
-                    ownBaseInBattleArea, isAttacker)) {
+            if (!ValuePipeline.conditionsHold(catalog, splash.conditions(), frontLine, ownSupport,
+                    opposingFrontLineType, opposingFrontLine.type(), ownBaseInBattleArea, isAttacker)) {
                 continue;
             }
             if (splash.requiresOpposingLacksDetector() && hasActiveDetector(state, catalog, frame, skirmish, opposingSide)) {

@@ -61,4 +61,32 @@ public sealed interface GainCondition extends Serializable {
      */
     record IsAttacker() implements GainCondition {
     }
+
+    /**
+     * {@code RuleId.KEY_BG_070} **vs.**: the bonus applies only if the opposing front-line unit is
+     * exactly {@code unit} — the opposing-side counterpart of {@link OwnFrontLineIs}, e.g. "gain
+     * +3 attack vs. an Archon unit" (EMP Shockwave).
+     */
+    record OpposingFrontLineIs(UnitDefId unit) implements GainCondition {
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_070} **vs.**: the bonus applies only if the opposing front-line unit's
+     * printed race ({@link UnitDef#race()}) matches {@code race} — e.g. "gain +1 attack vs. any
+     * other Protoss unit" (EMP Shockwave), narrower than {@link OpposingFrontLineType}'s
+     * ground/flying match.
+     */
+    record OpposingFrontLineRace(Race race) implements GainCondition {
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_070} **vs.**: the bonus applies only if the opposing front-line unit is
+     * <em>not</em> exactly {@code unit} — the one exclusion gate in this otherwise purely additive
+     * AND-list vocabulary, needed only to express EMP Shockwave's own "+3 attack vs. an Archon unit
+     * or +1 attack vs. any <em>other</em> Protoss unit": paired with {@link OpposingFrontLineRace}
+     * so the +1 bonus doesn't also fire (wrongly stacking to +4) when the opponent is specifically
+     * the Archon the +3 {@code Gain} already covers. No other base-game card needs this.
+     */
+    record OpposingFrontLineIsNot(UnitDefId unit) implements GainCondition {
+    }
 }

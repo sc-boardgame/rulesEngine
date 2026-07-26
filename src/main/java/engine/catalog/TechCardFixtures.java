@@ -15,6 +15,9 @@ import static engine.catalog.AbilityFixtures.icons;
 import static engine.catalog.AbilityFixtures.isAttacker;
 import static engine.catalog.AbilityFixtures.nukeExtraCasualties;
 import static engine.catalog.AbilityFixtures.nullifiesOpposingSupport;
+import static engine.catalog.AbilityFixtures.opposingFrontLineIs;
+import static engine.catalog.AbilityFixtures.opposingFrontLineIsNot;
+import static engine.catalog.AbilityFixtures.opposingFrontLineRace;
 import static engine.catalog.AbilityFixtures.ownBaseInArea;
 import static engine.catalog.AbilityFixtures.ownFrontLineIs;
 import static engine.catalog.AbilityFixtures.ownSupportUnitIs;
@@ -230,17 +233,23 @@ final class TechCardFixtures {
                     abilities(grantsCloaking(TERRAN_WRAITH, TERRAN_GHOST)), TERRAN_WRAITH, TERRAN_GHOST),
             techReinforcement("Cloaking Field", 0, 2, true, "Your Wraith and Ghost units in this skirmish gain Cloaking.",
                     abilities(grantsCloaking(TERRAN_WRAITH, TERRAN_GHOST)), TERRAN_WRAITH, TERRAN_GHOST),
-            // "gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit" needs a
-            // GainCondition this milestone's own vocabulary doesn't have (a specific-opposing-unit
-            // or opposing-race gate, distinct from KEY-BG-070's ground/flying "vs."); only the
-            // Cancel(REINFORCEMENT) portion is authored here, mirroring M9.2's own "author what the
-            // vocabulary covers, leave the rest of cardText for later" treatment.
+            // The +3-vs-Archon / +1-vs-any-other-Protoss-unit clause: two Gains rather than one
+            // bespoke ability (GainCondition is a composable AND-list, never an OR — see its own
+            // class javadoc). OpposingFrontLineIsNot(PROTOSS_ARCHON) keeps the +1 Gain from also
+            // firing (wrongly stacking to +4) when the opponent is specifically the Archon the +3
+            // Gain already covers.
             techReinforcement("EMP Shockwave", 0, 2, icons(TERRAN_SCIENCE_VESSEL), true,
                     "Cancel your opponent's Reinforcement card. In addition, gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit.",
-                    abilities(cancel(CombatCardSlot.REINFORCEMENT))),
+                    abilities(
+                            cancel(CombatCardSlot.REINFORCEMENT),
+                            gain(3, 0, opposingFrontLineIs(PROTOSS_ARCHON)),
+                            gain(1, 0, opposingFrontLineRace(Race.PROTOSS), opposingFrontLineIsNot(PROTOSS_ARCHON)))),
             techReinforcement("EMP Shockwave", 0, 2, icons(TERRAN_SCIENCE_VESSEL), true,
                     "Cancel your opponent's Reinforcement card. In addition, gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit.",
-                    abilities(cancel(CombatCardSlot.REINFORCEMENT))),
+                    abilities(
+                            cancel(CombatCardSlot.REINFORCEMENT),
+                            gain(3, 0, opposingFrontLineIs(PROTOSS_ARCHON)),
+                            gain(1, 0, opposingFrontLineRace(Race.PROTOSS), opposingFrontLineIsNot(PROTOSS_ARCHON)))),
             // "or Zerg unit" (no "ground" qualifier, unlike Spawn Broodling's own "or Zerg ground
             // units") resolves to every Zerg unit regardless of type — all eight.
             techReinforcement("Irradiate", 0, 1, icons(TERRAN_SCIENCE_VESSEL), true,

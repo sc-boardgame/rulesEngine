@@ -183,6 +183,18 @@ section, not here.
   text is an explicit, card-specific exception to the blind-draw default, not the same rule.
   `Command.UnplaceCombatCard` already correctly refused to unplace a deck-drawn card; that part
   needed no fix.
+- **Gap-fix (post-M11.6, pre-M12)** — Terran's EMP Shockwave tech card ("gain +3 attack vs. an
+  Archon unit or +1 attack vs. any other Protoss unit") was only half-authored since M9.2: its
+  Cancel(Reinforcement) clause carried an `Ability`, but the attack bonus didn't, because
+  `GainCondition` had no way to gate on a specific opposing unit or an opposing race — only
+  `OpposingFrontLineType`'s ground/flying match existed. Found alongside an audit confirming
+  Summon Archon/Guardian Aspect's own Build-order unlocks (`BLG-BG-070`/`080`/`090`) were already
+  correctly implemented via `TechRequiredUnitUnlock`, just outside the `Ability` vocabulary by
+  design. Closed with three new `GainCondition` variants — `OpposingFrontLineIs`/
+  `OpposingFrontLineRace`/`OpposingFrontLineIsNot` (the last an exclusion gate, so the +1-vs-Protoss
+  `Gain` doesn't also fire when the opponent is specifically the Archon the +3 `Gain` already
+  covers) — threaded through `ValuePipeline.compute`/`conditionsHold`, which now take the opposing
+  front line's own `UnitDefId` alongside its coarser ground/flying `UnitType`.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of
