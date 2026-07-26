@@ -330,7 +330,7 @@ public final class EventRedactor {
                     unplaced.player().equals(viewer) ? Optional.of(unplaced.card()) : Optional.empty());
             case Event.CombatCardPlacedFromDeck placed -> new RedactedEvent.CombatCardPlacedFromDeck(
                     placed.player(), placed.side(), placed.skirmishIndex(),
-                    placed.player().equals(viewer) || placed.faceUp() ? Optional.of(placed.standardCard()) : Optional.empty(),
+                    placed.faceUp() ? Optional.of(placed.standardCard()) : Optional.empty(),
                     placed.combatCardDrawPile().size(), placed.discardPile());
             case Event.AdaptiveStrategyCardsDrawn drawn -> new RedactedEvent.AdaptiveStrategyCardsDrawn(
                     drawn.player(), drawn.side(), drawn.skirmishIndex(), drawn.card(),

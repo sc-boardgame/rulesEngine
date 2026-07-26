@@ -248,6 +248,10 @@ public record PlayerView(
      * a physically observable fact (the deck's own count drops), not a hidden one. A no-op outside
      * an open {@code Frame.BattleFrame}.
      *
+     * <p>The viewer's own side is not shown unconditionally: {@link #hideOwnDeckDrawnStandard}
+     * still blanks a {@code standardFromDeck} card even from its own drawer — {@code BTL-BG-080}'s
+     * deck-play is a blind draw the player never saw, unlike a hand-played card he chose himself.
+     *
      * <p>{@code RuleId.BTL_BG_150} (M8.5): a skirmish currently named by {@code
      * battleFrame.resolvingSkirmish()}'s own {@code awaitingTargetChoice} has already had its cards
      * revealed to every viewer — {@code Event.SkirmishCardsRevealed} is never redacted (see {@code
@@ -276,9 +280,9 @@ public record PlayerView(
                 continue;
             }
             Skirmish.CardPlacement attackerCards = viewer.equals(battleFrame.attacker())
-                    ? skirmish.attackerCards() : blanked(skirmish.attackerCards());
+                    ? hideOwnDeckDrawnStandard(skirmish.attackerCards()) : blanked(skirmish.attackerCards());
             Skirmish.CardPlacement defenderCards = viewer.equals(battleFrame.defender())
-                    ? skirmish.defenderCards() : blanked(skirmish.defenderCards());
+                    ? hideOwnDeckDrawnStandard(skirmish.defenderCards()) : blanked(skirmish.defenderCards());
             redacted = redacted.plus(new Skirmish(
                     skirmish.attackerUnit(), skirmish.defenderUnit(), skirmish.supportingUnits(), attackerCards,
                     defenderCards, skirmish.splashTriggeredBy()));
@@ -306,6 +310,21 @@ public record PlayerView(
     /** {@code skirmish.cardsOf(side)} with its card identities blanked, {@code standardFromDeck} kept (see {@link #withoutHiddenBattleCards}). */
     private static Skirmish.CardPlacement blanked(Skirmish.CardPlacement placement) {
         return new Skirmish.CardPlacement(Optional.empty(), Optional.empty(), placement.standardFromDeck());
+    }
+
+    /**
+     * Own-side view of a placement: full visibility, except a deck-drawn standard stays hidden
+     * from its own drawer too ({@code BTL-BG-080} is a blind draw) until {@code BTL-BG-150}'s
+     * reveal — the {@code revealedIndex} skip in {@link #withoutHiddenBattleCards} already exempts
+     * a fully-revealed skirmish from this entirely. {@code reinforcement} needs no equivalent
+     * carve-out: {@code BTL-BG-080} never lets a reinforcement accompany a deck-played standard, so
+     * it is always empty here regardless.
+     */
+    private static Skirmish.CardPlacement hideOwnDeckDrawnStandard(Skirmish.CardPlacement placement) {
+        if (!placement.standardFromDeck()) {
+            return placement;
+        }
+        return new Skirmish.CardPlacement(Optional.empty(), placement.reinforcement(), true);
     }
 
     /**

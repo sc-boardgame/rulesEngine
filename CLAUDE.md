@@ -173,6 +173,16 @@ section, not here.
   Liftoff's `isFriendlyArea`, `RegroupingDecider`/`RegroupingQuery`); `enemyEngagementArea` and
   `MobilizeDecider.decideDestination`'s `MOB-BG-060`/`090` branch now call it instead, so a
   base-only area behaves like any friendly-or-empty area for movement.
+- **Gap-fix (post-M11.6, pre-M12)** — a Combat card played from the deck (`BTL-BG-080`, "face-down,
+  unseen") no longer leaks its identity back to its own drawer before `BTL-BG-150`'s reveal, found
+  via manual testing: the view layer had been reusing hand-played-card redaction (owner sees his
+  own choice) for a blind draw the owner never actually saw. Fixed in both the steady-state stream
+  (`EventRedactor`'s `Event.CombatCardPlacedFromDeck` case, now gated on `faceUp` alone) and the
+  bootstrap/reconnect channel (`PlayerView`'s new `hideOwnDeckDrawnStandard`). Adaptive Strategy's
+  own draw-two-look-and-choose (`AdaptiveStrategyCardsDrawn`/`Chosen`) is unaffected — its printed
+  text is an explicit, card-specific exception to the blind-draw default, not the same rule.
+  `Command.UnplaceCombatCard` already correctly refused to unplace a deck-drawn card; that part
+  needed no fix.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

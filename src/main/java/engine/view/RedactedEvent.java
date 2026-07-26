@@ -723,12 +723,15 @@ public sealed interface RedactedEvent {
     }
 
     /**
-     * {@code BTL-BG-080}/{@code BTL-BG-120} (M8.4, Step 6): {@code standardCard} gets {@link
-     * StandardCardPlaced}'s own hidden treatment; {@code combatCardDrawPileSize} is public to every
-     * viewer uniformly, same treatment as {@link FactionDecksSplit}; {@code discardPile} stays
-     * verbatim for every viewer, being face-up and physically public ({@code BTL-BG-230}) — any
-     * reinforcement {@code BTL-BG-120}'s cascade discarded along the way lands there openly, the
-     * same treatment {@link CombatCardsDrawn}'s own {@code discardPile} already gets.
+     * {@code BTL-BG-080}/{@code BTL-BG-120} (M8.4, Step 6): {@code standardCard} is hidden from
+     * every viewer, including its own drawer, until the source event's {@code faceUp}/{@code
+     * BTL-BG-150}'s reveal — unlike {@link StandardCardPlaced}, {@code BTL-BG-080}'s deck-play is a
+     * blind draw ("face-down, unseen") the drawer never saw, not a card he knowingly chose from his
+     * own hand. {@code combatCardDrawPileSize} is public to every viewer uniformly, same treatment
+     * as {@link FactionDecksSplit}; {@code discardPile} stays verbatim for every viewer, being
+     * face-up and physically public ({@code BTL-BG-230}) — any reinforcement {@code BTL-BG-120}'s
+     * cascade discarded along the way lands there openly, the same treatment {@link
+     * CombatCardsDrawn}'s own {@code discardPile} already gets.
      */
     record CombatCardPlacedFromDeck(
             PlayerId player, BattleSide side, int skirmishIndex, Optional<CardId> standardCard,
@@ -737,10 +740,12 @@ public sealed interface RedactedEvent {
     }
 
     /**
-     * (M11.2, Adaptive Strategy) Both candidates get {@link CombatCardPlacedFromDeck}'s own hidden
-     * treatment (private to {@code player} until {@code BTL-BG-150}'s reveal); {@code
-     * combatCardDrawPileSize}/{@code discardPile} get the same public treatment as {@link
-     * CombatCardPlacedFromDeck}'s own fields.
+     * (M11.2, Adaptive Strategy) Unlike {@link CombatCardPlacedFromDeck}'s own {@code
+     * standardCard} (hidden even from its own drawer — a blind draw), both candidates here stay
+     * visible to {@code player}: Adaptive Strategy's own printed text is "you may draw 2, **look
+     * at them**, and choose 1" — an explicit, card-specific exception to the blind-draw default,
+     * not the same rule. {@code combatCardDrawPileSize}/{@code discardPile} get the same public
+     * treatment as {@link CombatCardPlacedFromDeck}'s own fields.
      */
     record AdaptiveStrategyCardsDrawn(
             PlayerId player, BattleSide side, int skirmishIndex, EventCardId card,
@@ -749,10 +754,12 @@ public sealed interface RedactedEvent {
     }
 
     /**
-     * (M11.2, Adaptive Strategy) {@code chosen} gets {@link CombatCardPlacedFromDeck}'s own hidden
-     * treatment; {@code discarded} is always public — a discarded Combat card is face-up on the
-     * table ({@code BTL-BG-230}), the same treatment {@link CombatCardPlacedFromDeck}'s own {@code
-     * discardPile} already gets.
+     * (M11.2, Adaptive Strategy) {@code chosen} gets {@link StandardCardPlaced}'s own hidden/faceUp
+     * treatment, not {@link CombatCardPlacedFromDeck}'s blind-draw one — {@code player} already saw
+     * both candidates via {@link AdaptiveStrategyCardsDrawn}, so this is a knowing choice, same as
+     * a hand-played card. {@code discarded} is always public — a discarded Combat card is face-up
+     * on the table ({@code BTL-BG-230}), the same treatment {@link CombatCardPlacedFromDeck}'s own
+     * {@code discardPile} already gets.
      */
     record AdaptiveStrategyCardChosen(
             PlayerId player, BattleSide side, int skirmishIndex, Optional<CardId> chosen, Optional<CardId> discarded)

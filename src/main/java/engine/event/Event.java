@@ -1648,11 +1648,14 @@ public sealed interface Event {
      * event" shape rather than one event per cascade iteration — nothing else ever needs to observe
      * an intermediate cascade step (CLAUDE.md's event-granularity convention). {@code rng} is the
      * generator advanced past whatever {@code RCH-BG-080} reshuffling the cascade needed, unchanged
-     * if none was needed. {@code standardCard} gets {@link StandardCardPlaced}'s own hidden
-     * treatment; {@code discardPile} stays verbatim for every viewer, being face-up and physically
-     * public ({@code BTL-BG-230}) — any cascaded reinforcement lands there openly, exactly as
-     * {@code CombatCardsDrawn.discardPile} already does. {@code faceUp} is {@link
-     * StandardCardPlaced}'s own computed fact, carried here identically.
+     * if none was needed. Unlike {@link StandardCardPlaced}, {@code standardCard} is hidden from
+     * every viewer, including {@code player} himself, until {@code faceUp}/{@code BTL-BG-150}'s
+     * reveal: {@code BTL-BG-080}'s deck-play is a blind draw ("face-down, unseen") the player never
+     * saw, not a card he knowingly chose from his own hand. {@code discardPile} stays verbatim for
+     * every viewer, being face-up and physically public ({@code BTL-BG-230}) — any cascaded
+     * reinforcement lands there openly, exactly as {@code CombatCardsDrawn.discardPile} already
+     * does. {@code faceUp} is {@link StandardCardPlaced}'s own computed fact, carried here
+     * identically.
      */
     record CombatCardPlacedFromDeck(
             OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId standardCard,
@@ -1670,10 +1673,13 @@ public sealed interface Event {
      * {@code candidateA}/{@code candidateB} — two standard Combat cards, each surfaced via the same
      * singleton reinforcement-skip cascade {@link CombatCardPlacedFromDeck} already uses, run twice
      * in a row — into {@code Frame.BattleFrame.pendingAdaptiveDraw}, awaiting {@link
-     * AdaptiveStrategyCardChosen}. Neither candidate is placed in the skirmish yet. Same hidden
-     * treatment as {@link CombatCardPlacedFromDeck}'s own {@code standardCard}: both candidates
-     * survive redaction only for {@code player}; {@code discardPile} (every reinforcement skipped
-     * along the way) stays verbatim for every viewer, being face-up and physically public.
+     * AdaptiveStrategyCardChosen}. Neither candidate is placed in the skirmish yet. Unlike {@link
+     * CombatCardPlacedFromDeck}'s own {@code standardCard} (hidden even from its own drawer — a
+     * blind draw), both candidates here survive redaction for {@code player}: Adaptive Strategy's
+     * own printed text is "you may draw 2, **look at them**, and choose 1" — an explicit,
+     * card-specific exception to the blind-draw default, not the same rule. {@code discardPile}
+     * (every reinforcement skipped along the way) stays verbatim for every viewer, being face-up
+     * and physically public.
      */
     record AdaptiveStrategyCardsDrawn(
             OrderId order, PlayerId player, BattleSide side, int skirmishIndex, EventCardId card,
@@ -1691,8 +1697,10 @@ public sealed interface Event {
      * AdaptiveStrategyCardsDrawn}'s own two candidates — into the skirmish at {@code
      * skirmishIndex}, and the other candidate ({@code decide} computes which, so {@code Applier}
      * needs no re-derivation) moves to his discard pile, clearing {@code
-     * Frame.BattleFrame.pendingAdaptiveDraw}. Same hidden/faceUp treatment as {@link
-     * CombatCardPlacedFromDeck}.
+     * Frame.BattleFrame.pendingAdaptiveDraw}. {@code chosen} gets {@link StandardCardPlaced}'s own
+     * hidden/faceUp treatment, not {@link CombatCardPlacedFromDeck}'s blind-draw one — {@code
+     * player} already saw both candidates via {@link AdaptiveStrategyCardsDrawn}, so this is a
+     * knowing choice, same as a hand-played card.
      */
     record AdaptiveStrategyCardChosen(
             OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId chosen, CardId discarded,

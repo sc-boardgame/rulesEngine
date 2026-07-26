@@ -572,13 +572,14 @@ class EventRedactorTest {
     }
 
     /**
-     * {@code RuleId.BTL_BG_080}/{@code RuleId.BTL_BG_120} (M8.4): {@code standardCard} gets the
-     * same hidden treatment as {@code StandardCardPlaced}; {@code combatCardDrawPileSize} is public
-     * to every viewer uniformly (post-M8.7 fix); {@code discardPile} stays verbatim for every
-     * viewer, being face-up ({@code BTL-BG-230}).
+     * {@code RuleId.BTL_BG_080}/{@code RuleId.BTL_BG_120} (M8.4): {@code standardCard} is hidden
+     * from every viewer, including its own drawer — {@code BTL-BG-080}'s deck-play is a blind draw
+     * he never saw, unlike a {@code StandardCardPlaced} card he chose himself; {@code
+     * combatCardDrawPileSize} is public to every viewer uniformly (post-M8.7 fix); {@code
+     * discardPile} stays verbatim for every viewer, being face-up ({@code BTL-BG-230}).
      */
     @Test
-    void combatCardPlacedFromDeckHidesTheStandardCardButNotTheDiscardPileOrPileSize() {
+    void combatCardPlacedFromDeckHidesTheStandardCardEvenFromItsOwnDrawer() {
         CardId standardCard = new CardId(204);
         CardId discarded = new CardId(205);
         Event.CombatCardPlacedFromDeck placed = new Event.CombatCardPlacedFromDeck(
@@ -591,12 +592,41 @@ class EventRedactorTest {
 
         assertEquals(
                 new RedactedEvent.CombatCardPlacedFromDeck(
-                        GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, java.util.Optional.of(standardCard),
+                        GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, java.util.Optional.empty(),
                         0, HashTreePSet.singleton(discarded)),
                 forOwner);
         assertEquals(
                 new RedactedEvent.CombatCardPlacedFromDeck(
                         GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, java.util.Optional.empty(),
+                        0, HashTreePSet.singleton(discarded)),
+                forNonOwner);
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_080}: when a battle-wide effect forces this side's cards face-up (e.g.
+     * an Advanced Reconnaissance-style ability), {@code faceUp} overrides the blind-draw default
+     * for every viewer, including the drawer.
+     */
+    @Test
+    void combatCardPlacedFromDeckRevealsTheStandardCardToEveryViewerWhenForcedFaceUp() {
+        CardId standardCard = new CardId(204);
+        CardId discarded = new CardId(205);
+        Event.CombatCardPlacedFromDeck placed = new Event.CombatCardPlacedFromDeck(
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0), GameStateFixtures.KERRIGAN,
+                BattleSide.ATTACKER, 0, standardCard, TreePVector.empty(), HashTreePSet.singleton(discarded),
+                Rng.seeded(0), true);
+
+        RedactedEvent forOwner = EventRedactor.redact(placed, GameStateFixtures.KERRIGAN);
+        RedactedEvent forNonOwner = EventRedactor.redact(placed, GameStateFixtures.RAYNOR);
+
+        assertEquals(
+                new RedactedEvent.CombatCardPlacedFromDeck(
+                        GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, java.util.Optional.of(standardCard),
+                        0, HashTreePSet.singleton(discarded)),
+                forOwner);
+        assertEquals(
+                new RedactedEvent.CombatCardPlacedFromDeck(
+                        GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, java.util.Optional.of(standardCard),
                         0, HashTreePSet.singleton(discarded)),
                 forNonOwner);
     }

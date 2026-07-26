@@ -13,6 +13,7 @@ import engine.state.BattleSide;
 import engine.state.CardId;
 import engine.state.EventCard;
 import engine.state.EventCardLocation;
+import engine.state.Flow;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
@@ -23,6 +24,7 @@ import engine.state.PendingBattleDecision;
 import engine.state.Player;
 import engine.state.RegroupingStep;
 import engine.state.Rng;
+import engine.state.Skirmish;
 import engine.state.UnitId;
 import engine.state.WorkerPool;
 import java.util.Optional;
@@ -176,6 +178,45 @@ class PlayerViewTest {
         assertEquals(
                 HashTreePMap.singleton(BattleSide.DEFENDER, unit),
                 frame.resolvingSkirmish().orElseThrow().awaitingCloakWithdrawal());
+    }
+
+    /**
+     * {@code BTL-BG-080}: a deck-drawn standard card is a blind draw the player never saw — the
+     * bootstrap/reconnect channel must hide it from its own drawer too, mirroring {@link
+     * EventRedactorTest#combatCardPlacedFromDeckHidesTheStandardCardEvenFromItsOwnDrawer}. Unlike a
+     * hand-played card (visible to its own player, see {@link
+     * #pendingRetreatSurvivesAPlayersOwnView}'s sibling tests), a {@code standardFromDeck} card
+     * must stay hidden even to {@code battleFrame.attacker()} himself.
+     */
+    @Test
+    void aDeckDrawnStandardCardIsHiddenFromItsOwnDrawersOwnView() {
+        GameState base = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        Frame.BattleFrame battleFrame = (Frame.BattleFrame) base.flow().stack().get(0);
+        UnitId attackerUnit = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId defenderUnit = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+        CardId standardCard = new CardId(204);
+        Skirmish.CardPlacement attackerCards =
+                new Skirmish.CardPlacement(Optional.of(standardCard), Optional.empty(), true);
+        Skirmish skirmish = new Skirmish(
+                attackerUnit, defenderUnit, HashTreePSet.empty(), attackerCards, Skirmish.CardPlacement.empty(),
+                HashTreePSet.empty());
+        Frame.BattleFrame updatedFrame = battleFrame.withSkirmishes(TreePVector.singleton(skirmish));
+        Flow updatedFlow = new Flow(
+                base.flow().round(), base.flow().firstPlayer(), base.flow().turnOrder(),
+                base.flow().stack().with(0, updatedFrame));
+        GameState withSkirmish = new GameState(
+                updatedFlow, base.rng(), base.ruleset(), base.players(), base.planets(), base.routes(), base.units(),
+                base.orders(), base.orderStacks(), base.bases(), base.transports(), base.resourceCards(),
+                base.eventCards(), base.eventDeck());
+
+        PlayerView ownDrawersView = engine.viewFor(withSkirmish, GameStateFixtures.KERRIGAN);
+        PlayerView opponentsView = engine.viewFor(withSkirmish, GameStateFixtures.RAYNOR);
+
+        Frame.BattleFrame ownDrawersFrame = (Frame.BattleFrame) ownDrawersView.state().flow().stack().get(0);
+        Frame.BattleFrame opponentsFrame = (Frame.BattleFrame) opponentsView.state().flow().stack().get(0);
+        assertEquals(Optional.empty(), ownDrawersFrame.skirmishes().get(0).attackerCards().standard());
+        assertEquals(Optional.empty(), opponentsFrame.skirmishes().get(0).attackerCards().standard());
+        assertTrue(ownDrawersFrame.skirmishes().get(0).attackerCards().standardFromDeck());
     }
 
     private static GameState twoPlayerRegroupingStepEightWithKerriganHoldingOneRevealedCard() {
