@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 29,
+  "schemaVersion": 30,
   "cards": [
     {
       "kind": "Standard",
@@ -8489,7 +8489,12 @@
       "cardText": "Immediately purchase the technology of your choice at a discount of 1 resource. You may choose to add one of the purchased cards directly to your hand. Then shuffle your discard pile into your Combat deck.",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "GrantsTechnology",
+          "free": false
+        }
+      ]
     },
     {
       "id": 23,
@@ -8500,7 +8505,12 @@
       "cardText": "Immediately purchase the technology of your choice at a discount of 1 resource. You may choose to add one of the purchased cards directly to your hand. Then shuffle your discard pile into your Combat deck.",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "GrantsTechnology",
+          "free": false
+        }
+      ]
     },
     {
       "id": 24,
@@ -8640,7 +8650,12 @@
       "cardText": "Immediately receive one free building or module.",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "GrantsBuildingOrModule",
+          "free": true
+        }
+      ]
     },
     {
       "id": 3,
@@ -9129,7 +9144,12 @@
       "cardText": "Immediately purchase one building or module at a discount of 1 resource.",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "GrantsBuildingOrModule",
+          "free": false
+        }
+      ]
     },
     {
       "id": 50,
@@ -9324,7 +9344,12 @@
       "cardText": "Immediately purchase one building or module at a discount of 1 resource.",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "GrantsBuildingOrModule",
+          "free": false
+        }
+      ]
     },
     {
       "id": 60,
@@ -9400,7 +9425,12 @@
       "cardText": "Immediately receive the technology of your choice for free. You may choose to add any of the newly gained Technology cards directly into your hand. Then shuffle your discard pile into your Combat deck.",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "GrantsTechnology",
+          "free": true
+        }
+      ]
     },
     {
       "id": 66,
@@ -9411,7 +9441,12 @@
       "cardText": "Immediately receive the technology of your choice for free. You may choose to add any of the newly gained Technology cards directly into your hand. Then shuffle your discard pile into your Combat deck.",
       "abilities": [],
       "strategy": false,
-      "effects": []
+      "effects": [
+        {
+          "kind": "GrantsTechnology",
+          "free": true
+        }
+      ]
     },
     {
       "id": 67,

@@ -995,6 +995,163 @@ class EngineTest {
     }
 
     /**
+     * M11.5 exit criterion: Base Construction purchases a building at its own printed
+     * one-resource discount through the real facade, confirming the discount stays scoped to this
+     * Event card's own resolution and never leaks into an ordinary (non-Event-card-funded)
+     * purchase's own cost check — {@code Command.PurchaseBuildingOrModule}'s own {@code
+     * useSpecialDiscount} path is untouched by this milestone.
+     */
+    @Test
+    void baseConstructionPurchasesABuildingAtItsDiscountThroughTheEngineFacade() {
+        EventCardId baseConstruction = eventCardNamed("Base Construction");
+        Player kerriganPlayer = new Player(
+                GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
+                new WorkerPool(1, 0, HashTreePMap.empty()), HashTreePMap.singleton(BuildingType.FIRST, 1),
+                HashTreePMap.empty(), TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), HashTreePSet.empty(), false);
+        Player raynorPlayer = new Player(
+                GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .player(kerriganPlayer)
+                .player(raynorPlayer)
+                .eventCard(baseConstruction, new EventCardLocation.Revealed(GameStateFixtures.KERRIGAN))
+                .stack(new Frame.RegroupingFrame(RegroupingStep.PLAY_EVENT_CARDS))
+                .build();
+
+        GameState next = reduced(engine.reduce(state, new Command.PlayEventCard(
+                GameStateFixtures.KERRIGAN, baseConstruction,
+                new EventCardResolution.PurchaseBuildingOrModuleChoice(
+                        new Command.PurchaseBuildingOrModule.Upgrade.Building(CatalogFixtures.ZERG_SPAWNING_POOL_2),
+                        Map.of()))));
+
+        assertEquals(2, next.players().get(GameStateFixtures.KERRIGAN).buildingLevels().get(BuildingType.FIRST));
+        assertEquals(1, next.players().get(GameStateFixtures.KERRIGAN).workerPool().available(),
+                "the printed discount paid nothing, so the worker stays available");
+        assertInstanceOf(EventCardLocation.Discarded.class, next.eventCards().get(baseConstruction).location());
+    }
+
+    /**
+     * M11.5 exit criterion: Technological Breakthrough receives a technology entirely for free
+     * through the real facade.
+     */
+    @Test
+    void technologicalBreakthroughGrantsAFreeTechnologyThroughTheEngineFacade() {
+        List<CardId> plating = CatalogFixtures.m1Stub().factionCardPool().get(Faction.KERRIGAN).stream()
+                .filter(id -> CatalogFixtures.m1Stub().cards().get(id) instanceof CardDef.TechnologyCard tech
+                        && tech.techName().equals("Chitinous Plating"))
+                .toList();
+        Player kerriganPlayer = new Player(
+                GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.from(plating),
+                HashTreePSet.empty(), false);
+        Player raynorPlayer = new Player(
+                GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+        EventCardId technologicalBreakthrough = eventCardNamed("Technological Breakthrough");
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .player(kerriganPlayer)
+                .player(raynorPlayer)
+                .eventCard(technologicalBreakthrough, new EventCardLocation.Revealed(GameStateFixtures.KERRIGAN))
+                .stack(new Frame.RegroupingFrame(RegroupingStep.PLAY_EVENT_CARDS))
+                .build();
+
+        GameState next = reduced(engine.reduce(state, new Command.PlayEventCard(
+                GameStateFixtures.KERRIGAN, technologicalBreakthrough,
+                new EventCardResolution.PurchaseTechnologyChoice("Chitinous Plating", Map.of(), false))));
+
+        Player kerrigan = next.players().get(GameStateFixtures.KERRIGAN);
+        assertTrue(kerrigan.technologyDeck().isEmpty(), "both copies left the Technology deck, paid for free");
+        assertTrue(kerrigan.combatCardDrawPile().containsAll(plating));
+        assertInstanceOf(EventCardLocation.Discarded.class, next.eventCards().get(technologicalBreakthrough).location());
+    }
+
+    /**
+     * M11.5: {@code legalCommands} offers a {@code Command.PlayEventCard} naming a legal {@code
+     * PurchaseBuildingOrModuleChoice} for Base Construction's own building branch.
+     */
+    @Test
+    void legalCommandsOffersAPurchaseBuildingOrModuleChoiceForBaseConstruction() {
+        EventCardId baseConstruction = eventCardNamed("Base Construction");
+        Player kerriganPlayer = new Player(
+                GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
+                new WorkerPool(1, 0, HashTreePMap.empty()), HashTreePMap.singleton(BuildingType.FIRST, 1),
+                HashTreePMap.empty(), TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), HashTreePSet.empty(), false);
+        Player raynorPlayer = new Player(
+                GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .player(kerriganPlayer)
+                .player(raynorPlayer)
+                .eventCard(baseConstruction, new EventCardLocation.Revealed(GameStateFixtures.KERRIGAN))
+                .stack(new Frame.RegroupingFrame(RegroupingStep.PLAY_EVENT_CARDS))
+                .build();
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+
+        assertTrue(offered.stream().anyMatch(command ->
+                        command instanceof Command.PlayEventCard played
+                                && played.resolutions().values().stream().anyMatch(resolution ->
+                                        resolution instanceof EventCardResolution.PurchaseBuildingOrModuleChoice choice
+                                                && choice.upgrade() instanceof Command.PurchaseBuildingOrModule.Upgrade.Building building
+                                                && building.id().equals(CatalogFixtures.ZERG_SPAWNING_POOL_2))),
+                "a legal Spawning Pool level-2 purchase must be offered: " + offered);
+    }
+
+    /**
+     * M11.5 regression: a zero-cost item (any first-level building, printed cost 0 minerals/0 gas)
+     * must still be offered under Base Construction even with zero workers available — {@code
+     * LegalCommandGenerator}'s own canonical-discounted-payment helper tries the item's undiscounted
+     * cost first, so a cost that's already zero is never skipped for lack of a resource to discount.
+     */
+    @Test
+    void legalCommandsOffersAZeroCostBuildingForBaseConstructionEvenWithNoWorkers() {
+        EventCardId baseConstruction = eventCardNamed("Base Construction");
+        Player kerriganPlayer = new Player(
+                GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+        Player raynorPlayer = new Player(
+                GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
+                new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
+                TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), false);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .player(kerriganPlayer)
+                .player(raynorPlayer)
+                .eventCard(baseConstruction, new EventCardLocation.Revealed(GameStateFixtures.KERRIGAN))
+                .stack(new Frame.RegroupingFrame(RegroupingStep.PLAY_EVENT_CARDS))
+                .build();
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+
+        assertTrue(offered.stream().anyMatch(command ->
+                        command instanceof Command.PlayEventCard played
+                                && played.resolutions().values().stream().anyMatch(resolution ->
+                                        resolution instanceof EventCardResolution.PurchaseBuildingOrModuleChoice choice
+                                                && choice.upgrade() instanceof Command.PurchaseBuildingOrModule.Upgrade.Building building
+                                                && building.id().equals(CatalogFixtures.ZERG_SPAWNING_POOL_1))),
+                "a free first-level building must be offered even with no workers: " + offered);
+    }
+
+    /**
      * {@code RuleId.KEY_BG_020} (M9.4, Step 7, M9.8's own {@code legalCommands} coverage): with
      * {@code Frame.BattleFrame.pending}'s own {@code awaitingCloakWithdrawal} already naming
      * Kerrigan's own Hydralisk, both {@code Command.WithdrawCloakedUnit} (to area 1 — the only area

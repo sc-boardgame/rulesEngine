@@ -208,6 +208,19 @@ public final class EventRedactor {
                     used.player(), used.card(), used.payment());
             case Event.CombatCardsRecoveredByStrategy recovered -> new RedactedEvent.CombatCardsRecoveredByStrategy(
                     recovered.player(), recovered.card(), recovered.cards());
+            case Event.BuildingGrantedByEventCard granted -> new RedactedEvent.BuildingGrantedByEventCard(
+                    granted.player(), granted.card(), granted.building(), granted.track(), granted.level(),
+                    granted.payments());
+            case Event.ModuleGrantedByEventCard granted -> new RedactedEvent.ModuleGrantedByEventCard(
+                    granted.player(), granted.card(), granted.module(), granted.payments());
+            case Event.TechnologyGrantedByEventCard granted -> new RedactedEvent.TechnologyGrantedByEventCard(
+                    granted.player(), granted.card(), granted.techName(), granted.cardsGained(), granted.destination(),
+                    granted.technologyDeck().size(), granted.combatCardDrawPile().size(),
+                    granted.discardPile(), granted.playAreaTechnologies(), granted.payments());
+            case Event.TechnologyCardMovedToHandByEventCard moved -> new RedactedEvent.TechnologyCardMovedToHandByEventCard(
+                    moved.player(), moved.card(),
+                    moved.player().equals(viewer) ? moved.hand() : HashTreePSet.empty(),
+                    moved.combatCardDrawPile().size());
             case Event.StrategyChoiceResolved resolved -> new RedactedEvent.StrategyChoiceResolved(resolved.player());
             case Event.EventCardsDiscardedUnexecuted discarded -> new RedactedEvent.EventCardsDiscardedUnexecuted(
                     discarded.player(), discarded.cards());

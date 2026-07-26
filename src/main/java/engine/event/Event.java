@@ -664,6 +664,87 @@ public sealed interface Event {
     }
 
     /**
+     * (Base Construction/Brilliant Engineering, M11.5) {@code player} — executing {@code card} —
+     * receives {@code building} ({@code RuleId.BLG_BG_010}/{@code BLG_BG_040} already checked by
+     * {@code decide}), funded by {@code card}'s own printed discount/free-of-charge text rather
+     * than an open {@code Frame.BuildFrame}'s ordinary purchase — unlike {@link BuildingPurchased}
+     * this carries no {@code OrderId} and {@code Applier} never touches {@code
+     * Frame.BuildFrame.buildingPurchased}. Folds identically otherwise: {@code payments} through
+     * {@code ResourcePaymentApplier}, {@code level} onto {@code Player.buildingLevels.get(track)}
+     * for every one of {@code player}'s bases, present and future ({@code RuleId.BLD_BG_160}).
+     * Always immediately follows the {@link EventCardExecuted} that triggered it. Fully public,
+     * the same treatment {@link BuildingPurchased} already gets.
+     */
+    record BuildingGrantedByEventCard(
+            PlayerId player, EventCardId card, BuildingDefId building, BuildingType track, int level,
+            Map<ResourceCardId, CardPayment> payments)
+            implements Event {
+    }
+
+    /**
+     * (Base Construction/Brilliant Engineering, M11.5) {@code player} — executing {@code card} —
+     * receives {@code module} ({@code RuleId.MOD_BG_010} already checked by {@code decide}), funded
+     * the same card-text way {@link BuildingGrantedByEventCard} is — unlike {@link ModulePurchased}
+     * this carries no {@code OrderId} and {@code Applier} never touches {@code
+     * Frame.BuildFrame.modulePurchased}. Always immediately follows the {@link EventCardExecuted}
+     * that triggered it. Fully public, the same treatment {@link ModulePurchased} already gets.
+     */
+    record ModuleGrantedByEventCard(
+            PlayerId player, EventCardId card, ModuleDefId module, Map<ResourceCardId, CardPayment> payments)
+            implements Event {
+    }
+
+    /**
+     * (Technological Advance/Technological Breakthrough, M11.5) {@code player} — executing {@code
+     * card} — receives every card in {@code cardsGained} ({@code RuleId.RCH_BG_050} already checked
+     * by {@code decide}), funded by {@code card}'s own printed discount/free-of-charge text rather
+     * than an open {@code Frame.ResearchFrame}'s ordinary purchase — unlike {@link
+     * TechnologyPurchased} this carries no {@code OrderId} and {@code Applier} never touches any
+     * {@code Frame.ResearchFrame} field. Routes {@code destination}/{@code technologyDeck}/{@code
+     * combatCardDrawPile}/{@code discardPile}/{@code playAreaTechnologies}/{@code payments}/{@code
+     * rng} exactly {@link TechnologyPurchased}'s own {@code RuleId.RCH_BG_060}/{@code 070} shape —
+     * {@code decide} already classified/reshuffled everything, so {@code Applier} only ever
+     * installs it. "You may add one purchased card directly to your hand" is a separate, optional
+     * {@link TechnologyCardMovedToHandByEventCard} trailing this event in the same command, never
+     * folded into this one. Always immediately follows the {@link EventCardExecuted} that triggered
+     * it. Fully public, the same treatment {@link TechnologyPurchased} already gets.
+     */
+    record TechnologyGrantedByEventCard(
+            PlayerId player,
+            EventCardId card,
+            String techName,
+            PSet<CardId> cardsGained,
+            TechnologyDestination destination,
+            PSet<CardId> technologyDeck,
+            PVector<CardId> combatCardDrawPile,
+            PSet<CardId> discardPile,
+            PSet<CardId> playAreaTechnologies,
+            Map<ResourceCardId, CardPayment> payments,
+            Rng rng)
+            implements Event {
+        @Override
+        public Optional<Rng> rngAfter() {
+            return Optional.of(rng);
+        }
+    }
+
+    /**
+     * (Technological Advance/Technological Breakthrough, M11.5) {@code player} — executing {@code
+     * card} — exercises the printed "add one purchased card directly to hand" option, moving {@code
+     * movedCard} (one of the immediately-preceding {@link TechnologyGrantedByEventCard}'s own
+     * {@code cardsGained}, {@code decide}'s own deterministic lowest-index pick — {@code
+     * RuleId.SPO_BG_110}'s "no player choice among fungible copies" precedent, Decision 9) from
+     * {@code combatCardDrawPile} directly into {@code hand} — both the full post-move remainder,
+     * mirroring {@link TechnologyCardMovedToHand} exactly, minus its {@code OrderId}. Only ever
+     * emitted immediately after a {@link TechnologyGrantedByEventCard} whose own {@code
+     * destination} was {@link TechnologyDestination#COMBAT_DECK}, from the very same command.
+     */
+    record TechnologyCardMovedToHandByEventCard(
+            PlayerId player, EventCardId card, CardId movedCard, PVector<CardId> combatCardDrawPile, PSet<CardId> hand)
+            implements Event {
+    }
+
+    /**
      * Regrouping Step 8 ({@code RuleId.REGR_BG_140}'s second half): {@code player}'s Step 8 turn
      * concludes with {@code cards} — every {@code EventCardLocation.Revealed} card he still held
      * beyond whichever one(s) {@link EventCardExecuted} just resolved — revealed to everyone and

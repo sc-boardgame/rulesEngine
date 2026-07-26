@@ -1,10 +1,12 @@
 package engine.reduce.decider;
 
 import engine.catalog.BuildingDef;
+import engine.catalog.BuildingDefId;
 import engine.catalog.Catalog;
 import engine.catalog.Cost;
 import engine.catalog.Faction;
 import engine.catalog.ModuleDef;
+import engine.catalog.ModuleDefId;
 import engine.catalog.PlanetDef;
 import engine.catalog.PlanetDefId;
 import engine.catalog.TechRequiredUnitUnlock;
@@ -340,17 +342,12 @@ final class BuildDecider {
                     yield new Decider.DecideOutcome.Refused(
                             new Rejection.BuildingAlreadyPurchasedThisOrder(RuleId.BLD_BG_150));
                 }
-                BuildingDef def = catalog.buildings().get(building.id());
                 Player player = state.players().get(purchase.player());
-                if (def.race() != player.faction().race()) {
-                    yield new Decider.DecideOutcome.Refused(new Rejection.WrongRaceUpgrade(
-                            def.race(), player.faction().race(), RuleId.BLG_BG_010));
+                BuildingPurchaseLegality legality = classifyBuildingPurchase(catalog, player, building.id());
+                if (legality instanceof BuildingPurchaseLegality.Failed failed) {
+                    yield new Decider.DecideOutcome.Refused(failed.rejection());
                 }
-                int currentLevel = player.buildingLevels().getOrDefault(def.track(), 0);
-                if (def.level() != currentLevel + 1) {
-                    yield new Decider.DecideOutcome.Refused(new Rejection.BuildingLevelSkipped(
-                            def.track(), currentLevel, def.level(), RuleId.BLG_BG_040));
-                }
+                BuildingDef def = ((BuildingPurchaseLegality.Ok) legality).def();
                 yield switch (classifyPayment(
                         state, catalog, purchase.player(), purchase.payment(), def.cost(), purchase.useSpecialDiscount())) {
                     case PaymentResult.Failed failed -> new Decider.DecideOutcome.Refused(failed.rejection());
@@ -365,17 +362,11 @@ final class BuildDecider {
                             new Rejection.ModuleAlreadyPurchasedThisOrder(RuleId.BLD_BG_150));
                 }
                 Player modulePlayer = state.players().get(purchase.player());
-                ModuleDef def = catalog.modules().get(module.id());
-                if (def == null || module.id().race() != modulePlayer.faction().race()) {
-                    yield new Decider.DecideOutcome.Refused(new Rejection.WrongRaceUpgrade(
-                            module.id().race(), modulePlayer.faction().race(), RuleId.MOD_BG_010));
+                ModulePurchaseLegality legality = classifyModulePurchase(catalog, modulePlayer, module.id());
+                if (legality instanceof ModulePurchaseLegality.Failed failed) {
+                    yield new Decider.DecideOutcome.Refused(failed.rejection());
                 }
-                int limit = catalog.moduleSpaceLimit().get(modulePlayer.faction().race());
-                int builtModules = modulePlayer.moduleCounts().values().stream().mapToInt(Integer::intValue).sum();
-                if (builtModules + 1 > limit) {
-                    yield new Decider.DecideOutcome.Refused(
-                            new Rejection.ModuleSpaceExhausted(limit, RuleId.MOD_BG_010));
-                }
+                ModuleDef def = ((ModulePurchaseLegality.Ok) legality).def();
                 yield switch (classifyPayment(
                         state, catalog, purchase.player(), purchase.payment(), def.cost(), purchase.useSpecialDiscount())) {
                     case PaymentResult.Failed failed -> new Decider.DecideOutcome.Refused(failed.rejection());
@@ -384,6 +375,64 @@ final class BuildDecider {
                 };
             }
         };
+    }
+
+    /**
+     * Rule evaluation's result for a proposed building purchase: the def to buy, or why it's
+     * illegal. Package-private (M11.5): {@code EventCardDecider} reuses this verbatim for Base
+     * Construction/Brilliant Engineering, since a card-funded building purchase obeys the same
+     * {@code RuleId.BLG_BG_010}/{@code BLG_BG_040} legality an ordinary Build-order purchase does —
+     * there is no second legality check to reimplement.
+     */
+    sealed interface BuildingPurchaseLegality {
+        record Ok(BuildingDef def) implements BuildingPurchaseLegality {
+        }
+
+        record Failed(Rejection rejection) implements BuildingPurchaseLegality {
+        }
+    }
+
+    /** See {@link BuildingPurchaseLegality}. */
+    static BuildingPurchaseLegality classifyBuildingPurchase(Catalog catalog, Player player, BuildingDefId id) {
+        BuildingDef def = catalog.buildings().get(id);
+        if (def.race() != player.faction().race()) {
+            return new BuildingPurchaseLegality.Failed(
+                    new Rejection.WrongRaceUpgrade(def.race(), player.faction().race(), RuleId.BLG_BG_010));
+        }
+        int currentLevel = player.buildingLevels().getOrDefault(def.track(), 0);
+        if (def.level() != currentLevel + 1) {
+            return new BuildingPurchaseLegality.Failed(
+                    new Rejection.BuildingLevelSkipped(def.track(), currentLevel, def.level(), RuleId.BLG_BG_040));
+        }
+        return new BuildingPurchaseLegality.Ok(def);
+    }
+
+    /**
+     * Rule evaluation's result for a proposed module purchase: the def to buy, or why it's illegal.
+     * Package-private (M11.5): {@code EventCardDecider} reuses this verbatim for Base
+     * Construction/Brilliant Engineering, mirroring {@link BuildingPurchaseLegality}'s own reasoning.
+     */
+    sealed interface ModulePurchaseLegality {
+        record Ok(ModuleDef def) implements ModulePurchaseLegality {
+        }
+
+        record Failed(Rejection rejection) implements ModulePurchaseLegality {
+        }
+    }
+
+    /** See {@link ModulePurchaseLegality}. */
+    static ModulePurchaseLegality classifyModulePurchase(Catalog catalog, Player player, ModuleDefId id) {
+        ModuleDef def = catalog.modules().get(id);
+        if (def == null || id.race() != player.faction().race()) {
+            return new ModulePurchaseLegality.Failed(
+                    new Rejection.WrongRaceUpgrade(id.race(), player.faction().race(), RuleId.MOD_BG_010));
+        }
+        int limit = catalog.moduleSpaceLimit().get(player.faction().race());
+        int builtModules = player.moduleCounts().values().stream().mapToInt(Integer::intValue).sum();
+        if (builtModules + 1 > limit) {
+            return new ModulePurchaseLegality.Failed(new Rejection.ModuleSpaceExhausted(limit, RuleId.MOD_BG_010));
+        }
+        return new ModulePurchaseLegality.Ok(def);
     }
 
     /**

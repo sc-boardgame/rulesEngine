@@ -1844,8 +1844,108 @@ final class LegalCommandGenerator {
             if (effect instanceof EventCardEffect.RelocatesUpToNUnitsToAnyPlanet relocatesUnits) {
                 return relocateUnitsChoices(state, player, relocatesUnits.maxUnits());
             }
+            if (effect instanceof EventCardEffect.GrantsBuildingOrModule grant) {
+                return grantsBuildingOrModuleChoices(state, player, grant);
+            }
+            if (effect instanceof EventCardEffect.GrantsTechnology grant) {
+                return grantsTechnologyChoices(state, player, grant);
+            }
         }
         return List.of();
+    }
+
+    /**
+     * (Base Construction/Brilliant Engineering, M11.5) Every catalog building, then every catalog
+     * module (the same deterministic order {@link #legalPurchaseBuildingOrModule} uses), each
+     * against one canonical payment — the full cost, or ({@code effect.free()}) an empty payment,
+     * or (otherwise) one canonical-discounted payment — a no-op skip when none of those is
+     * affordable. {@code decide} rejects a race/level/space-illegal building or module the same
+     * "try, then let decide filter" way every other candidate generator here does.
+     */
+    private List<EventCardResolution> grantsBuildingOrModuleChoices(
+            GameState state, PlayerId player, EventCardEffect.GrantsBuildingOrModule effect) {
+        List<EventCardResolution> candidates = new ArrayList<>();
+        for (BuildingDefId id : catalog.buildings().keySet().stream()
+                .sorted(Comparator.comparing(BuildingDefId::key)).toList()) {
+            Optional<Map<ResourceCardId, Integer>> payment = effect.free()
+                    ? Optional.of(Map.of())
+                    : canonicalDiscountedPayment(state, player, catalog.buildings().get(id).cost());
+            if (payment.isEmpty()) {
+                continue;
+            }
+            candidates.add(new EventCardResolution.PurchaseBuildingOrModuleChoice(
+                    new Command.PurchaseBuildingOrModule.Upgrade.Building(id), payment.get()));
+        }
+        for (ModuleDefId id : catalog.modules().keySet().stream()
+                .sorted(Comparator.comparing(ModuleDefId::race).thenComparing(ModuleDefId::type)).toList()) {
+            Optional<Map<ResourceCardId, Integer>> payment = effect.free()
+                    ? Optional.of(Map.of())
+                    : canonicalDiscountedPayment(state, player, catalog.modules().get(id).cost());
+            if (payment.isEmpty()) {
+                continue;
+            }
+            candidates.add(new EventCardResolution.PurchaseBuildingOrModuleChoice(
+                    new Command.PurchaseBuildingOrModule.Upgrade.Module(id), payment.get()));
+        }
+        return candidates;
+    }
+
+    /**
+     * (Technological Advance/Technological Breakthrough, M11.5) Every distinct technology design
+     * still in {@code player}'s own {@code Player.technologyDeck} (the same deterministic name
+     * order {@link #legalPurchaseTechnology} uses), each against one canonical payment, crossed with
+     * both values of {@code addOneToHand} — {@code decide} rejects the {@code true} branch outright
+     * for a {@code TechnologyOutcome.PermanentPlayAreaEffect} design.
+     */
+    private List<EventCardResolution> grantsTechnologyChoices(
+            GameState state, PlayerId player, EventCardEffect.GrantsTechnology effect) {
+        Player p = state.players().get(player);
+        List<CardDef.TechnologyCard> owned = p.technologyDeck().stream()
+                .map(id -> (CardDef.TechnologyCard) catalog.cards().get(id))
+                .toList();
+        List<String> techNames = owned.stream().map(CardDef.TechnologyCard::techName).distinct().sorted().toList();
+
+        List<EventCardResolution> candidates = new ArrayList<>();
+        for (String techName : techNames) {
+            Cost cost = owned.stream()
+                    .filter(tech -> tech.techName().equals(techName))
+                    .findFirst().orElseThrow().cost();
+            Optional<Map<ResourceCardId, Integer>> payment =
+                    effect.free() ? Optional.of(Map.of()) : canonicalDiscountedPayment(state, player, cost);
+            if (payment.isEmpty()) {
+                continue;
+            }
+            candidates.add(new EventCardResolution.PurchaseTechnologyChoice(techName, payment.get(), false));
+            candidates.add(new EventCardResolution.PurchaseTechnologyChoice(techName, payment.get(), true));
+        }
+        return candidates;
+    }
+
+    /**
+     * ({@code SPO-BG-060}-style discount, M11.5) One canonical payment for {@code cost} unchanged
+     * (the discount is optional — "at a discount," never a requirement to use it), falling back to
+     * {@code cost} reduced by exactly one resource — mineral preferred, then gas — mirroring {@code
+     * BuildDecider#paysCost}'s own "full cost, or one mineral or one gas less, never both" shape.
+     * {@link Optional#empty()} if {@code player} can't afford any of the three. A zero-cost item
+     * (e.g. any first-level building) is caught by the first, undiscounted branch — no resource
+     * ever needs discounting to afford it.
+     */
+    private Optional<Map<ResourceCardId, Integer>> canonicalDiscountedPayment(GameState state, PlayerId player, Cost cost) {
+        Optional<Map<ResourceCardId, Integer>> fullPrice = canonicalPayment(state, player, cost);
+        if (fullPrice.isPresent()) {
+            return fullPrice;
+        }
+        if (cost.mineral() > 0) {
+            Optional<Map<ResourceCardId, Integer>> payment =
+                    canonicalPayment(state, player, new Cost(cost.mineral() - 1, cost.gas()));
+            if (payment.isPresent()) {
+                return payment;
+            }
+        }
+        if (cost.gas() > 0) {
+            return canonicalPayment(state, player, new Cost(cost.mineral(), cost.gas() - 1));
+        }
+        return Optional.empty();
     }
 
     /**

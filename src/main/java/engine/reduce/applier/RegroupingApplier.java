@@ -9,6 +9,7 @@ import engine.state.EventCardLocation;
 import engine.state.Flow;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.ModuleType;
 import engine.state.NavigationRoute;
 import engine.state.Planet;
 import engine.state.PlanetId;
@@ -349,6 +350,70 @@ final class RegroupingApplier {
         return majorEnd
                 ? new NavigationRoute.ZAxisRoute(route.id(), newEndpoint, route.minorEnd())
                 : new NavigationRoute.ZAxisRoute(route.id(), route.majorEnd(), newEndpoint);
+    }
+
+    /**
+     * (Base Construction/Brilliant Engineering, M11.5) Folds {@code event.payments()} and installs
+     * {@code event.level()} onto {@code Player.buildingLevels.get(event.track())} — mirrors {@code
+     * BuildApplier#applyBuildingPurchased} exactly, minus its {@code
+     * Frame.BuildFrame.buildingPurchased} mark, since this purchase is funded by {@code
+     * event.card()}'s own printed text rather than an open Build order.
+     */
+    static GameState applyBuildingGrantedByEventCard(GameState state, Event.BuildingGrantedByEventCard event) {
+        GameState afterPayment = ResourcePaymentApplier.applyResourcePayment(state, event.player(), event.payments());
+        Player player = afterPayment.players().get(event.player());
+        Player updated =
+                Applier.withBuildingLevels(player, player.buildingLevels().plus(event.track(), event.level()));
+        return Applier.withPlayers(afterPayment, afterPayment.players().plus(event.player(), updated));
+    }
+
+    /**
+     * (Base Construction/Brilliant Engineering, M11.5) Folds {@code event.payments()} and
+     * increments {@code Player.moduleCounts.get(event.module().type())} — mirrors {@code
+     * BuildApplier#applyModulePurchased} exactly, minus its {@code
+     * Frame.BuildFrame.modulePurchased} mark.
+     */
+    static GameState applyModuleGrantedByEventCard(GameState state, Event.ModuleGrantedByEventCard event) {
+        GameState afterPayment = ResourcePaymentApplier.applyResourcePayment(state, event.player(), event.payments());
+        Player player = afterPayment.players().get(event.player());
+        ModuleType type = event.module().type();
+        Integer existing = player.moduleCounts().get(type);
+        int updatedCount = (existing == null ? 0 : existing) + 1;
+        Player updated = Applier.withModuleCounts(player, player.moduleCounts().plus(type, updatedCount));
+        return Applier.withPlayers(afterPayment, afterPayment.players().plus(event.player(), updated));
+    }
+
+    /**
+     * (Technological Advance/Technological Breakthrough, M11.5) Folds {@code event.payments()} and
+     * installs {@code event.destination()}'s own routed cards — mirrors {@code
+     * ResearchApplier#applyTechnologyPurchased} exactly, minus its special-order {@code
+     * Frame.ResearchFrame.purchasedCombatDeckCards} store (this purchase is never a special order's
+     * own {@code SPO-BG-090} choice; "add one to hand" is instead the card's own printed option,
+     * folded via the trailing {@link #applyTechnologyCardMovedToHandByEventCard} in the same
+     * command when named).
+     */
+    static GameState applyTechnologyGrantedByEventCard(GameState state, Event.TechnologyGrantedByEventCard event) {
+        GameState afterPayment = ResourcePaymentApplier.applyResourcePayment(state, event.player(), event.payments());
+        Player player = afterPayment.players().get(event.player());
+        Player updated = switch (event.destination()) {
+            case COMBAT_DECK -> Applier.withTechnologyDeckCombatCardDrawPileAndDiscardPile(
+                    player, event.technologyDeck(), event.combatCardDrawPile(), event.discardPile());
+            case PLAY_AREA -> Applier.withPlayAreaTechnologiesAndTechnologyDeck(
+                    player, event.playAreaTechnologies(), event.technologyDeck());
+        };
+        return Applier.withPlayers(afterPayment, afterPayment.players().plus(event.player(), updated));
+    }
+
+    /**
+     * (Technological Advance/Technological Breakthrough, M11.5) Moves {@code event.movedCard()}
+     * from {@code event.combatCardDrawPile()} into {@code event.hand()} — both the full post-move
+     * remainder, mirroring {@code ResearchApplier#applyTechnologyCardMovedToHand} exactly.
+     */
+    static GameState applyTechnologyCardMovedToHandByEventCard(
+            GameState state, Event.TechnologyCardMovedToHandByEventCard event) {
+        Player player = state.players().get(event.player());
+        Player updated = Applier.withHandAndCombatCardDrawPile(player, event.hand(), event.combatCardDrawPile());
+        return Applier.withPlayers(state, state.players().plus(event.player(), updated));
     }
 
     /**

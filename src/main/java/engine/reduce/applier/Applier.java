@@ -166,6 +166,13 @@ public final class Applier {
             case Event.IndustrialStrategyUsed used -> RegroupingApplier.applyIndustrialStrategyUsed(state, used);
             case Event.CombatCardsRecoveredByStrategy recovered ->
                     RegroupingApplier.applyCombatCardsRecoveredByStrategy(state, recovered);
+            case Event.BuildingGrantedByEventCard granted ->
+                    RegroupingApplier.applyBuildingGrantedByEventCard(state, granted);
+            case Event.ModuleGrantedByEventCard granted -> RegroupingApplier.applyModuleGrantedByEventCard(state, granted);
+            case Event.TechnologyGrantedByEventCard granted ->
+                    RegroupingApplier.applyTechnologyGrantedByEventCard(state, granted);
+            case Event.TechnologyCardMovedToHandByEventCard moved ->
+                    RegroupingApplier.applyTechnologyCardMovedToHandByEventCard(state, moved);
             case Event.StrategyChoiceResolved resolved -> RegroupingApplier.applyStrategyChoiceResolved(state, resolved);
             case Event.EventCardsDiscardedUnexecuted discarded ->
                     RegroupingApplier.applyEventCardsDiscardedUnexecuted(state, discarded);

@@ -86,4 +86,27 @@ public sealed interface EventCardResolution extends Serializable {
      */
     record RelocateUnitsChoice(PVector<UnitId> units, PlanetId planet, int areaIndex) implements EventCardResolution {
     }
+
+    /**
+     * (Base Construction/Brilliant Engineering, M11.5) names the building or module to receive via
+     * {@code engine.catalog.EventCardEffect.GrantsBuildingOrModule} and the payment funding it — an
+     * empty {@code payment} is the only legal shape when the effect is free, since the cost
+     * classifies as zero either way ({@code engine.reduce.decider.BuildDecider#classifyPayment}'s
+     * ordinary exact-match path already refuses anything else against a zero cost).
+     */
+    record PurchaseBuildingOrModuleChoice(Command.PurchaseBuildingOrModule.Upgrade upgrade, Map<ResourceCardId, Integer> payment)
+            implements EventCardResolution {
+    }
+
+    /**
+     * (Technological Advance/Technological Breakthrough, M11.5) names the technology design and
+     * its funding payment via {@code engine.catalog.EventCardEffect.GrantsTechnology}, plus whether
+     * to exercise the printed "add one purchased card directly to hand" option — legal only when
+     * the gained technology actually joins the Combat deck, never a {@code
+     * engine.catalog.TechnologyOutcome.PermanentPlayAreaEffect} design ({@code RuleId.SPO_BG_110}'s
+     * own precedent).
+     */
+    record PurchaseTechnologyChoice(String techName, Map<ResourceCardId, Integer> payment, boolean addOneToHand)
+            implements EventCardResolution {
+    }
 }

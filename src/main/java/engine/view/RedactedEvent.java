@@ -307,6 +307,48 @@ public sealed interface RedactedEvent {
             implements RedactedEvent {
     }
 
+    /** (Base Construction/Brilliant Engineering, M11.5) A card-funded building purchase is fully public, the same treatment {@code BuildingPurchased} gets. */
+    record BuildingGrantedByEventCard(
+            PlayerId player, EventCardId card, BuildingDefId building, BuildingType track, int level,
+            Map<ResourceCardId, CardPayment> payments)
+            implements RedactedEvent {
+    }
+
+    /** (Base Construction/Brilliant Engineering, M11.5) A card-funded module purchase is fully public, the same treatment {@code ModulePurchased} gets. */
+    record ModuleGrantedByEventCard(PlayerId player, EventCardId card, ModuleDefId module, Map<ResourceCardId, CardPayment> payments)
+            implements RedactedEvent {
+    }
+
+    /**
+     * (Technological Advance/Technological Breakthrough, M11.5) A card-funded technology purchase
+     * is fully public, the same {@code RCH-BG-060} "must be announced" treatment {@code
+     * TechnologyPurchased} gets — {@code technologyDeckSize}/{@code combatCardDrawPileSize} still
+     * redact to opaque counts.
+     */
+    record TechnologyGrantedByEventCard(
+            PlayerId player,
+            EventCardId card,
+            String techName,
+            PSet<CardId> cardsGained,
+            TechnologyDestination destination,
+            int technologyDeckSize,
+            int combatCardDrawPileSize,
+            PSet<CardId> discardPile,
+            PSet<CardId> playAreaTechnologies,
+            Map<ResourceCardId, CardPayment> payments)
+            implements RedactedEvent {
+    }
+
+    /**
+     * (Technological Advance/Technological Breakthrough, M11.5) The "add one to hand" option
+     * follows {@code TechnologyCardMovedToHand}'s own per-viewer treatment: {@code hand} is full for
+     * {@code player} himself, empty for every other viewer; {@code combatCardDrawPileSize} stays an
+     * opaque count.
+     */
+    record TechnologyCardMovedToHandByEventCard(PlayerId player, EventCardId card, PSet<CardId> hand, int combatCardDrawPileSize)
+            implements RedactedEvent {
+    }
+
     /** (M11.2) A player's start-of-Regrouping-Phase Strategy choice resolving is fully public. */
     record StrategyChoiceResolved(PlayerId player) implements RedactedEvent {
     }

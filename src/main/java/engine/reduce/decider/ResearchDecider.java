@@ -117,24 +117,19 @@ final class ResearchDecider {
             return new Decider.DecideOutcome.Refused(new Rejection.WrongResearchStep(frame.step(), RuleId.RCH_BG_020));
         }
         Player player = state.players().get(purchase.player());
-        List<CardId> matching = player.technologyDeck().stream()
-                .filter(id -> catalog.cards().get(id) instanceof CardDef.TechnologyCard tech
-                        && tech.techName().equals(purchase.techName()))
-                .sorted(Comparator.comparingInt(CardId::index))
-                .toList();
-        if (matching.isEmpty()) {
-            return new Decider.DecideOutcome.Refused(
-                    new Rejection.TechnologyNotInDeck(purchase.techName(), RuleId.RCH_BG_050));
+        TechnologyPurchaseLegality legality = classifyTechnologyPurchase(catalog, player, purchase.techName());
+        if (legality instanceof TechnologyPurchaseLegality.Failed failed) {
+            return new Decider.DecideOutcome.Refused(failed.rejection());
         }
-        CardDef.TechnologyCard sample = (CardDef.TechnologyCard) catalog.cards().get(matching.get(0));
-        Cost cost = sample.cost();
-        return switch (BuildDecider.classifyPayment(state, catalog, purchase.player(), purchase.payment(), cost)) {
+        TechnologyPurchaseLegality.Ok legalityOk = (TechnologyPurchaseLegality.Ok) legality;
+        return switch (BuildDecider.classifyPayment(
+                state, catalog, purchase.player(), purchase.payment(), legalityOk.cost())) {
             case BuildDecider.PaymentResult.Failed failed -> new Decider.DecideOutcome.Refused(failed.rejection());
             case BuildDecider.PaymentResult.Ok ok -> {
-                PSet<CardId> gained = HashTreePSet.from(matching);
-                PSet<CardId> newTechnologyDeck = player.technologyDeck().minusAll(matching);
+                PSet<CardId> gained = HashTreePSet.from(legalityOk.matching());
+                PSet<CardId> newTechnologyDeck = player.technologyDeck().minusAll(legalityOk.matching());
                 Event.TechnologyPurchased purchased = buildPurchaseEvent(
-                        state, player, purchase, gained, newTechnologyDeck, sample.outcome(), ok.payments());
+                        state, player, purchase, gained, newTechnologyDeck, legalityOk.outcome(), ok.payments());
                 List<Event> events = new ArrayList<>();
                 events.add(purchased);
                 events.add(frame.order().special()
@@ -194,6 +189,37 @@ final class ResearchDecider {
                         new Event.OrderReturned(choose.order(), frame.planet())));
             }
         };
+    }
+
+    /**
+     * Rule evaluation's result for a proposed technology purchase: every matching design copy
+     * ({@code RCH-BG-050}'s "paying the cost only once" for however many physical copies of that
+     * design {@code player} owns), its shared cost, and its {@code TechnologyOutcome} — or why it's
+     * illegal. Package-private (M11.5): {@code EventCardDecider} reuses this verbatim for
+     * Technological Advance/Technological Breakthrough, since a card-funded technology purchase
+     * obeys the same {@code RuleId.RCH_BG_050} "must be in your Technology deck" legality an
+     * ordinary Research-order purchase does.
+     */
+    sealed interface TechnologyPurchaseLegality {
+        record Ok(List<CardId> matching, Cost cost, TechnologyOutcome outcome) implements TechnologyPurchaseLegality {
+        }
+
+        record Failed(Rejection rejection) implements TechnologyPurchaseLegality {
+        }
+    }
+
+    /** See {@link TechnologyPurchaseLegality}. */
+    static TechnologyPurchaseLegality classifyTechnologyPurchase(Catalog catalog, Player player, String techName) {
+        List<CardId> matching = player.technologyDeck().stream()
+                .filter(id -> catalog.cards().get(id) instanceof CardDef.TechnologyCard tech
+                        && tech.techName().equals(techName))
+                .sorted(Comparator.comparingInt(CardId::index))
+                .toList();
+        if (matching.isEmpty()) {
+            return new TechnologyPurchaseLegality.Failed(new Rejection.TechnologyNotInDeck(techName, RuleId.RCH_BG_050));
+        }
+        CardDef.TechnologyCard sample = (CardDef.TechnologyCard) catalog.cards().get(matching.get(0));
+        return new TechnologyPurchaseLegality.Ok(matching, sample.cost(), sample.outcome());
     }
 
     /**

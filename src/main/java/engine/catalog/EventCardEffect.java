@@ -178,4 +178,32 @@ public sealed interface EventCardEffect extends Serializable {
      */
     record RelocatesUpToNUnitsToAnyPlanet(int maxUnits) implements EventCardEffect {
     }
+
+    /**
+     * (Base Construction/Brilliant Engineering, M11.5) "Immediately purchase/receive one building
+     * or module" — funded either at the standing {@code SPO-BG-060} one-resource discount ({@code
+     * free} {@code false}, Base Construction) or entirely free ({@code free} {@code true},
+     * Brilliant Engineering). Resolved via {@code engine.command.EventCardResolution
+     * .PurchaseBuildingOrModuleChoice}, reusing {@code Command.PurchaseBuildingOrModule.Upgrade}'s
+     * own Building/Module shape and every ordinary purchase legality check ({@code
+     * RuleId.BLG_BG_010}/{@code BLG_BG_040}/{@code MOD_BG_010}) — a card-funded purchase is not
+     * exempt from any of them.
+     */
+    record GrantsBuildingOrModule(boolean free) implements EventCardEffect {
+    }
+
+    /**
+     * (Technological Advance/Technological Breakthrough, M11.5) "Immediately purchase/receive the
+     * technology of your choice" — {@code free} distinguishes Technological Advance's own
+     * one-resource discount ({@code false}) from Technological Breakthrough's own "for free"
+     * ({@code true}). Both printed texts add "You may choose to add one of the [purchased/newly
+     * gained] cards directly to your hand" — {@code SPO-BG-110}'s own "no player choice among
+     * fungible copies" precedent applies verbatim (Decision 9), so {@code engine.command
+     * .EventCardResolution.PurchaseTechnologyChoice} only ever carries a boolean, never which
+     * specific card. "Then shuffle your discard pile into your Combat deck" is already what an
+     * ordinary {@code TechnologyOutcome.JoinsCombatDeckAsStandard}/{@code AsReinforcement}
+     * purchase's own reshuffle already does — no separate handling needed.
+     */
+    record GrantsTechnology(boolean free) implements EventCardEffect {
+    }
 }
