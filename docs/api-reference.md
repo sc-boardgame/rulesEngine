@@ -956,8 +956,12 @@ What the embedded `state` has stripped, per `PlayerView.of`:
 - **Hidden Event cards:** `DrawnUnread` cards, and `Revealed` cards belonging to *other* players,
   are removed from `state.eventCards`; counts move to `drawnEventCardCounts`. Your own `Revealed`
   cards stay in full.
-- **Hidden hands/decks:** every *other* player's `hand` / `combatCardDrawPile` / `technologyDeck` are
-  zeroed (sizes move to `handSizes`); `discardPile` / `playAreaTechnologies` stay (face-up).
+- **Hidden hands/decks:** every *other* player's `hand` is zeroed (sizes move to `handSizes`);
+  `combatCardDrawPile` is zeroed for *every* player including its own owner (draw-order secrecy;
+  sizes move to `combatCardDrawPileSizes`). `technologyDeck` is **not** redacted — per maintainer
+  decision, no player's technology deck is ever secret, so it is passed through verbatim for every
+  viewer including non-owners (`technologyDeckSizes` still exists but is now redundant, kept only
+  for compatibility). `discardPile` / `playAreaTechnologies` stay (face-up).
 - **Face-down combat cards:** in an open `BattleFrame`, each skirmish's `CardPlacement` for the side
   you don't control has its card identities blanked (unless already revealed). `faceUp` itself
   (post-M11.6 gap-fix) is never blanked, for either side — see §8.4.
@@ -1082,12 +1086,14 @@ public record Player(
         PVector<CardId> combatCardDrawPile,   // hidden: owner-only
         PSet<CardId> hand,                     // hidden: owner-only
         PSet<CardId> discardPile,              // public (face-up)
-        PSet<CardId> technologyDeck,           // hidden: owner-only
+        PSet<CardId> technologyDeck,           // public — never redacted, for any viewer
         PSet<CardId> playAreaTechnologies,     // public (face-up)
         boolean eliminated)
 ```
-`player.faction().race()` resolves the race. `combatCardDrawPile`/`hand`/`technologyDeck` are
-redacted to owner-only in views (others see sizes via `PlayerView.handSizes`).
+`player.faction().race()` resolves the race. `combatCardDrawPile`/`hand` are redacted in views
+(others see sizes via `PlayerView.combatCardDrawPileSizes`/`handSizes`); `technologyDeck` is not —
+per maintainer decision, no player's technology deck is ever secret, so it is exposed verbatim to
+every viewer including non-owners.
 
 ```java
 public record Unit(UnitId id, PlanetId planet, int areaIndex)
