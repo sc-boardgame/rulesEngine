@@ -307,9 +307,9 @@ public record PlayerView(
                 state.eventDeck());
     }
 
-    /** {@code skirmish.cardsOf(side)} with its card identities blanked, {@code standardFromDeck} kept (see {@link #withoutHiddenBattleCards}). */
+    /** {@code skirmish.cardsOf(side)} with its card identities blanked, {@code standardFromDeck}/{@code faceUp} kept (see {@link #withoutHiddenBattleCards}) — face-up-ness is itself never a hidden fact, only the card identity is. */
     private static Skirmish.CardPlacement blanked(Skirmish.CardPlacement placement) {
-        return new Skirmish.CardPlacement(Optional.empty(), Optional.empty(), placement.standardFromDeck());
+        return new Skirmish.CardPlacement(Optional.empty(), Optional.empty(), placement.standardFromDeck(), placement.faceUp());
     }
 
     /**
@@ -324,7 +324,7 @@ public record PlayerView(
         if (!placement.standardFromDeck()) {
             return placement;
         }
-        return new Skirmish.CardPlacement(Optional.empty(), placement.reinforcement(), true);
+        return new Skirmish.CardPlacement(Optional.empty(), placement.reinforcement(), true, placement.faceUp());
     }
 
     /**

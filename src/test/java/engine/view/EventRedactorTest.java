@@ -498,18 +498,21 @@ class EventRedactorTest {
 
         assertEquals(
                 new RedactedEvent.StandardCardPlaced(
-                        GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, java.util.Optional.of(card)),
+                        GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, java.util.Optional.of(card), false),
                 forOwner);
         assertEquals(
                 new RedactedEvent.StandardCardPlaced(
-                        GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, java.util.Optional.empty()),
+                        GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, java.util.Optional.empty(), false),
                 forNonOwner);
     }
 
     /**
      * (M11.1, Advanced Reconnaissance): {@code faceUp = true} reveals the card to every viewer, not
      * just its own owner — the one exception to {@link
-     * #standardCardPlacedHidesTheCardFromEveryoneButItsOwner}'s ordinary hidden treatment.
+     * #standardCardPlacedHidesTheCardFromEveryoneButItsOwner}'s ordinary hidden treatment. The
+     * redacted {@code faceUp} field itself (post-M11.6 gap-fix) is also {@code true} for both
+     * viewers — including the owner, who otherwise has no way to tell "still secret" from "already
+     * known to my opponent" purely from {@code card} being populated.
      */
     @Test
     void standardCardPlacedRevealsTheCardToEveryoneWhenFaceUp() {
@@ -522,7 +525,7 @@ class EventRedactorTest {
         RedactedEvent forNonOwner = EventRedactor.redact(placed, GameStateFixtures.RAYNOR);
 
         RedactedEvent expected = new RedactedEvent.StandardCardPlaced(
-                GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, java.util.Optional.of(card));
+                GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, java.util.Optional.of(card), true);
         assertEquals(expected, forOwner);
         assertEquals(expected, forNonOwner);
     }
@@ -540,12 +543,76 @@ class EventRedactorTest {
 
         assertEquals(
                 new RedactedEvent.ReinforcementCardPlaced(
-                        GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, java.util.Optional.of(card)),
+                        GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, java.util.Optional.of(card), false),
                 forOwner);
         assertEquals(
                 new RedactedEvent.ReinforcementCardPlaced(
-                        GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, java.util.Optional.empty()),
+                        GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, java.util.Optional.empty(), false),
                 forNonOwner);
+    }
+
+    /** Mirrors {@link #standardCardPlacedRevealsTheCardToEveryoneWhenFaceUp} for {@code ReinforcementCardPlaced}. */
+    @Test
+    void reinforcementCardPlacedRevealsTheCardToEveryoneWhenFaceUp() {
+        CardId card = new CardId(207);
+        Event.ReinforcementCardPlaced placed = new Event.ReinforcementCardPlaced(
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0), GameStateFixtures.KERRIGAN,
+                BattleSide.ATTACKER, 0, card, true);
+
+        RedactedEvent forOwner = EventRedactor.redact(placed, GameStateFixtures.KERRIGAN);
+        RedactedEvent forNonOwner = EventRedactor.redact(placed, GameStateFixtures.RAYNOR);
+
+        RedactedEvent expected = new RedactedEvent.ReinforcementCardPlaced(
+                GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, java.util.Optional.of(card), true);
+        assertEquals(expected, forOwner);
+        assertEquals(expected, forNonOwner);
+    }
+
+    /**
+     * (M11.2, Adaptive Strategy): {@code chosen} gets {@code StandardCardPlaced}'s own owner-only
+     * hidden treatment, not {@code CombatCardPlacedFromDeck}'s blind-draw one — mirrors {@link
+     * #standardCardPlacedHidesTheCardFromEveryoneButItsOwner}.
+     */
+    @Test
+    void adaptiveStrategyCardChosenHidesTheCardFromEveryoneButItsOwner() {
+        CardId chosen = new CardId(208);
+        CardId discarded = new CardId(209);
+        Event.AdaptiveStrategyCardChosen event = new Event.AdaptiveStrategyCardChosen(
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0), GameStateFixtures.KERRIGAN,
+                BattleSide.ATTACKER, 0, chosen, discarded, false);
+
+        RedactedEvent forOwner = EventRedactor.redact(event, GameStateFixtures.KERRIGAN);
+        RedactedEvent forNonOwner = EventRedactor.redact(event, GameStateFixtures.RAYNOR);
+
+        assertEquals(
+                new RedactedEvent.AdaptiveStrategyCardChosen(
+                        GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, java.util.Optional.of(chosen),
+                        java.util.Optional.of(discarded), false),
+                forOwner);
+        assertEquals(
+                new RedactedEvent.AdaptiveStrategyCardChosen(
+                        GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, java.util.Optional.empty(),
+                        java.util.Optional.of(discarded), false),
+                forNonOwner);
+    }
+
+    /** Mirrors {@link #standardCardPlacedRevealsTheCardToEveryoneWhenFaceUp} for {@code AdaptiveStrategyCardChosen}. */
+    @Test
+    void adaptiveStrategyCardChosenRevealsTheCardToEveryoneWhenFaceUp() {
+        CardId chosen = new CardId(210);
+        CardId discarded = new CardId(211);
+        Event.AdaptiveStrategyCardChosen event = new Event.AdaptiveStrategyCardChosen(
+                new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0), GameStateFixtures.KERRIGAN,
+                BattleSide.ATTACKER, 0, chosen, discarded, true);
+
+        RedactedEvent forOwner = EventRedactor.redact(event, GameStateFixtures.KERRIGAN);
+        RedactedEvent forNonOwner = EventRedactor.redact(event, GameStateFixtures.RAYNOR);
+
+        RedactedEvent expected = new RedactedEvent.AdaptiveStrategyCardChosen(
+                GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, java.util.Optional.of(chosen),
+                java.util.Optional.of(discarded), true);
+        assertEquals(expected, forOwner);
+        assertEquals(expected, forNonOwner);
     }
 
     /** {@code RuleId.BTL_BG_070} (M8.4): a card returning to a private hand is just as hidden as it was while placed. */

@@ -811,10 +811,10 @@ Units) — is documented in [§5.5](#55-mobilize--voluntary-destruction) instead
 | `BattleSideAwaited` | `(OrderId order, BattleSide side)` | Steps 2/5: which side is awaited (start-of-battle abilities, or support assignment). |
 | `SupportAssigned` | `(OrderId order, UnitId supportingUnit, int skirmishIndex)` | Step 5: support assigned. |
 | `SupportUnassigned` | `(OrderId order, UnitId supportingUnit, int skirmishIndex)` | Step 5: support removed. |
-| `StandardCardPlaced` | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId card, boolean faceUp)` | Step 6 (or a Cancel replacement, M9.3): standard card placed (hidden until reveal, unless `faceUp` — M11.1, Advanced Reconnaissance forces `side` to place face-up). |
+| `StandardCardPlaced` | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId card, boolean faceUp)` | Step 6 (or a Cancel replacement, M9.3): standard card placed (hidden until reveal, unless `faceUp` — M11.1's Advanced Reconnaissance forces `side` to place face-up for the whole battle, or Parasite forces it for just this one skirmish where the opposing defender has a Queen). |
 | `ReinforcementCardPlaced` | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId card, boolean faceUp)` | Step 6: reinforcement placed (hidden unless `faceUp`, same as `StandardCardPlaced`). |
 | `CombatCardUnplaced` | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CombatCardSlot slot, CardId card)` | Step 6: card pulled back to hand. |
-| `CombatCardPlacedFromDeck` **[rng]** | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId standardCard, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, Rng rng, boolean faceUp)` | Step 6 (or a Cancel replacement): standard played off the deck — a blind draw (`BTL-BG-080`, "face-down, unseen"), so `standardCard` is hidden from every viewer, including `player` himself, unless `faceUp`, until reveal. |
+| `CombatCardPlacedFromDeck` **[rng]** | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId standardCard, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, Rng rng, boolean faceUp)` | Step 6 (or a Cancel replacement): standard played off the deck — a blind draw (`BTL-BG-080`, "face-down, unseen"), so `standardCard` is hidden from every viewer, including `player` himself, unless `faceUp` (same two sources as `StandardCardPlaced`), until reveal. |
 | `AdaptiveStrategyCardsDrawn` **[rng]** | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, EventCardId card, CardId candidateA, CardId candidateB, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, Rng rng)` | (M11.2) `Command.UseAdaptiveStrategy`'s own draw; both candidates visible to `player` (Adaptive Strategy's own printed "look at them" text is a deliberate exception to `CombatCardPlacedFromDeck`'s blind-draw default), hidden from everyone else until `AdaptiveStrategyCardChosen`/reveal. |
 | `AdaptiveStrategyCardChosen` | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId chosen, CardId discarded, boolean faceUp)` | (M11.2) `chosen` placed (hidden unless `faceUp`); `discarded` always public (face-up discard pile). |
 | `SkirmishCardsRevealed` | `(OrderId order, int skirmishIndex, SideResult attacker, SideResult defender)` | Step 7: cards flipped, final values frozen (public). |
@@ -842,7 +842,13 @@ Units) — is documented in [§5.5](#55-mobilize--voluntary-destruction) instead
 Clients never receive raw `Event`s. `engine.view.EventRedactor.redact(event, viewer)` produces a
 `RedactedEvent` (`sealed interface engine.view.RedactedEvent`) — the same event with anything
 `viewer` may not see stripped out. **`viewFor` and `EventRedactor` use the same redaction rules**, so
-a bootstrap snapshot and the live event stream never disagree.
+a bootstrap snapshot and the live event stream never disagree — with one known, pre-existing
+exception: a forced-face-up Combat card's own *identity* is revealed to a non-owner by the live
+`EventRedactor` stream (per `faceUp`, below) but not yet by `PlayerView`'s own bootstrap path
+(`withoutHiddenBattleCards` blanks a non-owner's placement unconditionally, without a `faceUp`
+exception of its own) — a reconnecting non-owner can lose a card identity he'd already legitimately
+seen revealed. `faceUp` itself (the boolean fact, not the card identity) is not affected and is
+consistent between both channels.
 
 **The overwhelming majority of events are fully public** and their `RedactedEvent` is a near-identical
 copy (often dropping only internal fields like `rng`, catalog data the client already has, or the
@@ -861,10 +867,11 @@ events:
 | `CombatCardsDrawn` | `(PlayerId player, PSet<CardId> hand, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile)` — `hand`/`drawPile` **only for `player`**; `discardPile` public; `rng` dropped. |
 | `TechnologyPurchased` | `(PlayerId owner, String techName, PSet<CardId> cardsGained, TechnologyDestination destination, int technologyDeckSize, int combatCardDrawPileSize, PSet<CardId> discardPile, PSet<CardId> playAreaTechnologies, Map<ResourceCardId,CardPayment> payments)` — the one M10.2 exception to "hand-shaped fields are owner-only": `RCH-BG-060`'s own "must be announced to the other players" makes `techName`/`cardsGained`/`destination`/`payments` fully **public**, for every viewer; only the remaining `technologyDeck`/`combatCardDrawPile` still redact to opaque sizes (`rng` dropped), the same `CombatCardsDrawn` treatment. |
 | `TechnologyCardMovedToHand` | `(PlayerId owner, PSet<CardId> hand, int combatCardDrawPileSize)` — unlike `TechnologyPurchased`, follows the ordinary `CombatCardsDrawn` hand treatment: `hand` **only for `owner`**, empty otherwise; `combatCardDrawPileSize` an opaque count for everyone (a card in hand redacts the same way regardless of how it arrived there). |
-| `StandardCardPlaced` / `ReinforcementCardPlaced` / `CombatCardUnplaced` | `card` is `Optional<CardId>` — **present only for its owner** until `BTL-BG-150` reveal, **or for every viewer once the raw event's own `faceUp` is `true`** (M11.1, Advanced Reconnaissance); empty for other viewers otherwise. |
-| `CombatCardPlacedFromDeck` | `(PlayerId player, BattleSide side, int skirmishIndex, Optional<CardId> standardCard, PSet<CardId> discardPile)` — `standardCard` hidden from **every** viewer, including `player` himself (`BTL-BG-080`'s deck-play is a blind draw he never saw), unless the raw event's `faceUp` is `true`; `discardPile` public. |
+| `StandardCardPlaced` / `ReinforcementCardPlaced` | `(..., Optional<CardId> card, boolean faceUp)` — `card` is **present only for its owner** until `BTL-BG-150` reveal, **or for every viewer once `faceUp` is `true`** (M11.1's Advanced Reconnaissance, or Parasite). `faceUp` itself (post-M11.6 gap-fix) is carried through **for every viewer, including the owner** — unlike `card`, it is never itself a hidden fact, and is the one signal the owner's own client needs to tell "still secret" from "already known to my opponent" (`card` being populated can't tell you that on its own, since the owner always sees his own choice regardless). |
+| `CombatCardUnplaced` | `card` is `Optional<CardId>` — present only for its owner (a card returning to a private hand was never exposed to begin with; no `faceUp` field). |
+| `CombatCardPlacedFromDeck` | `(PlayerId player, BattleSide side, int skirmishIndex, Optional<CardId> standardCard, PSet<CardId> discardPile)` — `standardCard` hidden from **every** viewer, including `player` himself (`BTL-BG-080`'s deck-play is a blind draw he never saw), unless the raw event's `faceUp` is `true`; `discardPile` public. No separate `faceUp` field: presence already *is* `faceUp` for every viewer here, so one would be pure redundancy. |
 | `AdaptiveStrategyCardsDrawn` (M11.2) | `(PlayerId player, BattleSide side, int skirmishIndex, EventCardId card, Optional<CardId> candidateA, Optional<CardId> candidateB, int combatCardDrawPileSize, PSet<CardId> discardPile)` — both candidates owner-only (Adaptive Strategy's own printed "look at them" text is a deliberate exception to `CombatCardPlacedFromDeck`'s blind-draw hiding); `discardPile` public. |
-| `AdaptiveStrategyCardChosen` (M11.2) | `(PlayerId player, BattleSide side, int skirmishIndex, Optional<CardId> chosen, Optional<CardId> discarded)` — `chosen` gets `StandardCardPlaced`'s own owner-only/`faceUp` treatment (a knowing choice between two already-seen candidates), not `CombatCardPlacedFromDeck`'s blind one; `discarded` always public (a discarded card is face-up). |
+| `AdaptiveStrategyCardChosen` (M11.2) | `(..., Optional<CardId> chosen, Optional<CardId> discarded, boolean faceUp)` — `chosen` gets `StandardCardPlaced`'s own owner-only/`faceUp` treatment (a knowing choice between two already-seen candidates), not `CombatCardPlacedFromDeck`'s blind one; `discarded` always public (a discarded card is face-up). |
 | `SkirmishCardsRevealed` | public to everyone (this *is* the reveal) — `SideResult(CardId standard, Optional<CardId> reinforcement, boolean reinforcementEligible, boolean majorUsed, int finalAttack, int finalHealth)`. |
 | `EventCardShuffledBackIntoDeck` (M11.6, Stalling Tactic) | `(PlayerId player, EventCardId card, int eventDeckSize)` — only the post-reshuffle deck **size**; the full `eventDeck` order (and `rng`) never sent, the same `EventDeckAssembled` reasoning (exposing it would let a viewer predict every future Event-card draw). |
 
@@ -902,7 +909,8 @@ What the embedded `state` has stripped, per `PlayerView.of`:
 - **Hidden hands/decks:** every *other* player's `hand` / `combatCardDrawPile` / `technologyDeck` are
   zeroed (sizes move to `handSizes`); `discardPile` / `playAreaTechnologies` stay (face-up).
 - **Face-down combat cards:** in an open `BattleFrame`, each skirmish's `CardPlacement` for the side
-  you don't control has its card identities blanked (unless already revealed).
+  you don't control has its card identities blanked (unless already revealed). `faceUp` itself
+  (post-M11.6 gap-fix) is never blanked, for either side — see §8.4.
 - **RNG & deck order:** `state.rng` is blanked to a fixed placeholder; `state.eventDeck` is emptied
   (size is on `eventDeckSize`). Neither may ever reach a client (they'd leak future randomness).
 
@@ -1081,13 +1089,19 @@ distinguishing "targeted" from "never targeted"), read once at end-of-Destroy-Un
 and stale afterward.
 
 ```java
-public record CardPlacement(Optional<CardId> standard, Optional<CardId> reinforcement, boolean standardFromDeck)
+public record CardPlacement(
+        Optional<CardId> standard, Optional<CardId> reinforcement, boolean standardFromDeck, boolean faceUp)
 ```
 One side's Step 6 face-down cards. `standardFromDeck` marks a deck-played standard (committed — can't
 be pulled back, blocks a reinforcement). A hand-played card's identity is redacted to its owner until
 the `BTL-BG-150` reveal; a `standardFromDeck` card is redacted from **every** viewer, including its
 own drawer — `BTL-BG-080`'s deck-play is a blind draw ("face-down, unseen") the drawer never saw
-either, unlike a card he knowingly chose from hand.
+either, unlike a card he knowingly chose from hand. `faceUp` (post-M11.6 gap-fix) is whether this
+side must place face-up in this skirmish (Advanced Reconnaissance's whole-battle grant, or
+Parasite's own per-skirmish one) — a genuine persisted fact (not recomputable from state alone once
+a battle has moved on), carried through redaction untouched for every viewer: unlike the card
+identity, face-up-ness is never itself a hidden fact. A 3-arg constructor overload defaults it to
+`false`, the ordinary/ not-forced-face-up shape almost every `CardPlacement` is.
 
 ```java
 public sealed interface TriggeredSplash extends Serializable {

@@ -186,7 +186,8 @@ final class BattleApplier {
     static GameState applyStandardCardPlaced(GameState state, Event.StandardCardPlaced event) {
         GameState withSkirmish = updateCardPlacement(
                 state, event.side(), event.skirmishIndex(),
-                placement -> new Skirmish.CardPlacement(Optional.of(event.card()), placement.reinforcement(), false));
+                placement -> new Skirmish.CardPlacement(
+                        Optional.of(event.card()), placement.reinforcement(), false, event.faceUp()));
         return withCardRemovedFromHand(withSkirmish, event.player(), event.card());
     }
 
@@ -198,7 +199,8 @@ final class BattleApplier {
     static GameState applyReinforcementCardPlaced(GameState state, Event.ReinforcementCardPlaced event) {
         GameState withSkirmish = updateCardPlacement(
                 state, event.side(), event.skirmishIndex(),
-                placement -> new Skirmish.CardPlacement(placement.standard(), Optional.of(event.card()), placement.standardFromDeck()));
+                placement -> new Skirmish.CardPlacement(
+                        placement.standard(), Optional.of(event.card()), placement.standardFromDeck(), event.faceUp()));
         return withCardRemovedFromHand(withSkirmish, event.player(), event.card());
     }
 
@@ -211,9 +213,10 @@ final class BattleApplier {
     static GameState applyCombatCardUnplaced(GameState state, Event.CombatCardUnplaced event) {
         GameState withSkirmish = updateCardPlacement(state, event.side(), event.skirmishIndex(), placement ->
                 switch (event.slot()) {
-                    case STANDARD -> new Skirmish.CardPlacement(Optional.empty(), placement.reinforcement(), false);
-                    case REINFORCEMENT ->
-                            new Skirmish.CardPlacement(placement.standard(), Optional.empty(), placement.standardFromDeck());
+                    case STANDARD -> new Skirmish.CardPlacement(
+                            Optional.empty(), placement.reinforcement(), false, placement.faceUp());
+                    case REINFORCEMENT -> new Skirmish.CardPlacement(
+                            placement.standard(), Optional.empty(), placement.standardFromDeck(), placement.faceUp());
                 });
         Player player = withSkirmish.players().get(event.player());
         Player updated = Applier.withHand(player, player.hand().plus(event.card()));
@@ -230,7 +233,8 @@ final class BattleApplier {
     static GameState applyCombatCardPlacedFromDeck(GameState state, Event.CombatCardPlacedFromDeck event) {
         GameState withSkirmish = updateCardPlacement(
                 state, event.side(), event.skirmishIndex(),
-                placement -> new Skirmish.CardPlacement(Optional.of(event.standardCard()), placement.reinforcement(), true));
+                placement -> new Skirmish.CardPlacement(
+                        Optional.of(event.standardCard()), placement.reinforcement(), true, event.faceUp()));
         Player player = withSkirmish.players().get(event.player());
         Player updated = Applier.withHandDiscardAndCombatCardDrawPile(
                 player, player.hand(), event.combatCardDrawPile(), event.discardPile());
@@ -378,9 +382,10 @@ final class BattleApplier {
         PlayerId owner = event.side() == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
         GameState withSlotCleared = updateCardPlacement(state, event.side(), event.skirmishIndex(), placement ->
                 switch (event.slot()) {
-                    case STANDARD -> new Skirmish.CardPlacement(Optional.empty(), placement.reinforcement(), false);
-                    case REINFORCEMENT ->
-                            new Skirmish.CardPlacement(placement.standard(), Optional.empty(), placement.standardFromDeck());
+                    case STANDARD -> new Skirmish.CardPlacement(
+                            Optional.empty(), placement.reinforcement(), false, placement.faceUp());
+                    case REINFORCEMENT -> new Skirmish.CardPlacement(
+                            placement.standard(), Optional.empty(), placement.standardFromDeck(), placement.faceUp());
                 });
         Player player = withSlotCleared.players().get(owner);
         Player updated = Applier.withHandAndDiscardPile(player, player.hand(), player.discardPile().plus(event.card()));
@@ -652,7 +657,8 @@ final class BattleApplier {
     static GameState applyAdaptiveStrategyCardChosen(GameState state, Event.AdaptiveStrategyCardChosen event) {
         GameState withSkirmish = updateCardPlacement(
                 state, event.side(), event.skirmishIndex(),
-                placement -> new Skirmish.CardPlacement(Optional.of(event.chosen()), placement.reinforcement(), true));
+                placement -> new Skirmish.CardPlacement(
+                        Optional.of(event.chosen()), placement.reinforcement(), true, event.faceUp()));
         Player player = withSkirmish.players().get(event.player());
         Player updated = Applier.withHandAndDiscardPile(player, player.hand(), player.discardPile().plus(event.discarded()));
         GameState withPlayer = Applier.withPlayers(withSkirmish, withSkirmish.players().plus(event.player(), updated));

@@ -310,9 +310,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Metabolic Boost's {@code Gain} via two new {@code GainCondition} variants, and Recall's real
  * {@code engine.effect.HookPoint#AFTER_MOBILIZE_MOVE} consumer — {@code Command.UseRecall}, a new
  * {@code Frame.MobilizeFrame.recallUsed} cursor, proving Decision 3's "not battle-only" claim for
- * real). Guardian Aspect/Summon Archon (Build-order unlocks, M10 scope) and Parasite's own
- * face-up-play clause ({@code HookPoint#CARD_PLAY_CONSTRAINTS}, no consumer yet) stay deliberately
- * unauthored, the same "no consumer exists yet" treatment M9.3 gave Nuke's own Step-8 clause.
+ * real). Guardian Aspect/Summon Archon (Build-order unlocks, M10 scope) stay deliberately
+ * unauthored here, the same "no consumer exists yet" treatment M9.3 gave Nuke's own Step-8 clause.
+ * Parasite's own face-up-play clause was later closed by a post-M11.6 gap-fix, once {@code
+ * HookPoint#CARD_PLAY_CONSTRAINTS} had a real consumer (M11.1's Advanced Reconnaissance) to build
+ * a second one alongside: {@code Ability.ForcesOpponentCardsFaceUpIfUnitPresent}, read directly
+ * off the owner's own play-area abilities at each Combat-card placement site rather than a stored
+ * {@code Frame.BattleFrame} flag, since which skirmish(es) qualify is per-skirmish, not
+ * whole-battle like Advanced Reconnaissance's own grant.
  * The gap-fixes plan (docs/plans/gap-fixes-special-victory-build-limit-plan.md, picked up between
  * M10 and M11) closes two rules that had drifted through several milestones' own deferrals: Part A
  * gives {@code RuleId.BLD_BG_110}'s area-unit-limit clause a real {@code

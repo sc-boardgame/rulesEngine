@@ -321,10 +321,12 @@ public final class EventRedactor {
                     unassigned.supportingUnit(), unassigned.skirmishIndex());
             case Event.StandardCardPlaced placed -> new RedactedEvent.StandardCardPlaced(
                     placed.player(), placed.side(), placed.skirmishIndex(),
-                    placed.player().equals(viewer) || placed.faceUp() ? Optional.of(placed.card()) : Optional.empty());
+                    placed.player().equals(viewer) || placed.faceUp() ? Optional.of(placed.card()) : Optional.empty(),
+                    placed.faceUp());
             case Event.ReinforcementCardPlaced placed -> new RedactedEvent.ReinforcementCardPlaced(
                     placed.player(), placed.side(), placed.skirmishIndex(),
-                    placed.player().equals(viewer) || placed.faceUp() ? Optional.of(placed.card()) : Optional.empty());
+                    placed.player().equals(viewer) || placed.faceUp() ? Optional.of(placed.card()) : Optional.empty(),
+                    placed.faceUp());
             case Event.CombatCardUnplaced unplaced -> new RedactedEvent.CombatCardUnplaced(
                     unplaced.player(), unplaced.side(), unplaced.skirmishIndex(), unplaced.slot(),
                     unplaced.player().equals(viewer) ? Optional.of(unplaced.card()) : Optional.empty());
@@ -340,7 +342,7 @@ public final class EventRedactor {
             case Event.AdaptiveStrategyCardChosen chosen -> new RedactedEvent.AdaptiveStrategyCardChosen(
                     chosen.player(), chosen.side(), chosen.skirmishIndex(),
                     chosen.player().equals(viewer) || chosen.faceUp() ? Optional.of(chosen.chosen()) : Optional.empty(),
-                    Optional.of(chosen.discarded()));
+                    Optional.of(chosen.discarded()), chosen.faceUp());
             case Event.SkirmishCardsRevealed revealed -> new RedactedEvent.SkirmishCardsRevealed(
                     revealed.skirmishIndex(), toRedactedSideResult(revealed.attacker()),
                     toRedactedSideResult(revealed.defender()));

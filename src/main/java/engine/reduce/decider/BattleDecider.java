@@ -412,14 +412,37 @@ final class BattleDecider {
     }
 
     /**
-     * (M11.1, Advanced Reconnaissance): {@code true} once {@code side} is the open {@code
-     * Frame.BattleFrame.mustPlayCardsFirstFaceUp} — the fact {@link Event.StandardCardPlaced}/
-     * {@link Event.ReinforcementCardPlaced}/{@link Event.CombatCardPlacedFromDeck}'s own {@code
-     * faceUp} field carries so {@code EventRedactor} never has to look at {@code Frame} state
-     * itself (docs/architecture.md §3.1).
+     * {@code true} once {@code side} must play its Combat cards face-up in {@code skirmish} — the
+     * fact {@link Event.StandardCardPlaced}/{@link Event.ReinforcementCardPlaced}/{@link
+     * Event.CombatCardPlacedFromDeck}'s own {@code faceUp} field carries so {@code EventRedactor}
+     * never has to look at {@code Frame} state itself (docs/architecture.md §3.1). Two independent
+     * sources, either sufficient: (M11.1, Advanced Reconnaissance) {@code side} is the open {@code
+     * Frame.BattleFrame.mustPlayCardsFirstFaceUp}, a whole-battle grant; or (Parasite) {@code
+     * side}'s opponent currently holds an {@code Ability.ForcesOpponentCardsFaceUpIfUnitPresent}
+     * in his own play area, is this battle's defender, and has a matching unit (a Queen)
+     * front-line or supporting in this one {@code skirmish} — read directly off {@code
+     * playAreaAbilitiesFor} rather than a stored frame flag, since which skirmish(es) qualify can
+     * change from one card placement to the next, unlike a whole-battle grant.
      */
-    private static boolean mustPlayFaceUp(Frame.BattleFrame frame, BattleSide side) {
-        return frame.mustPlayCardsFirstFaceUp().filter(s -> s == side).isPresent();
+    private static boolean mustPlayFaceUp(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish, BattleSide side) {
+        if (frame.mustPlayCardsFirstFaceUp().filter(s -> s == side).isPresent()) {
+            return true;
+        }
+        BattleSide opposingSide = side == BattleSide.ATTACKER ? BattleSide.DEFENDER : BattleSide.ATTACKER;
+        if (opposingSide != BattleSide.DEFENDER) {
+            return false;
+        }
+        Set<UnitId> defenderSupport = ownSupportingUnits(state, skirmish, frame.defender());
+        PVector<Ability> opposingPlayArea = playAreaAbilitiesFor(state, catalog, frame, opposingSide);
+        for (Ability ability : HookRegistry.at(HookPoint.CARD_PLAY_CONSTRAINTS, opposingPlayArea)) {
+            if (ability instanceof Ability.ForcesOpponentCardsFaceUpIfUnitPresent forces
+                    && (forces.requiredUnit().matches(skirmish.defenderUnit().type())
+                            || anyUnitMatches(defenderSupport, forces.requiredUnit()))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -834,12 +857,14 @@ final class BattleDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.SkirmishAlreadyHasStandardCard(place.skirmishIndex(), RuleId.CBT_BG_120));
         }
+        Skirmish targetSkirmish = frame.skirmishes().get(place.skirmishIndex());
         Event.StandardCardPlaced placed = new Event.StandardCardPlaced(
-                place.order(), place.player(), side, place.skirmishIndex(), place.card(), mustPlayFaceUp(frame, side));
+                place.order(), place.player(), side, place.skirmishIndex(), place.card(),
+                mustPlayFaceUp(state, catalog, frame, targetSkirmish, side));
         if (!ok.replacement()) {
             return new Decider.DecideOutcome.Decided(List.of(placed));
         }
-        Skirmish effective = withStandardCard(frame.skirmishes().get(place.skirmishIndex()), side, place.card(), false);
+        Skirmish effective = withStandardCard(targetSkirmish, side, place.card(), false, placed.faceUp());
         return new Decider.DecideOutcome.Decided(fulfillCancelReplacement(
                 state, catalog, frame, place.order(), place.skirmishIndex(), side, placed, effective));
     }
@@ -886,8 +911,10 @@ final class BattleDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.SkirmishAlreadyHasReinforcementCard(place.skirmishIndex(), RuleId.CBT_BG_130));
         }
+        Skirmish targetSkirmish = frame.skirmishes().get(place.skirmishIndex());
         return new Decider.DecideOutcome.Decided(List.of(new Event.ReinforcementCardPlaced(
-                place.order(), place.player(), side, place.skirmishIndex(), place.card(), mustPlayFaceUp(frame, side))));
+                place.order(), place.player(), side, place.skirmishIndex(), place.card(),
+                mustPlayFaceUp(state, catalog, frame, targetSkirmish, side))));
     }
 
     /**
@@ -938,13 +965,15 @@ final class BattleDecider {
                 discardPile.add(drawn);
             }
         }
+        Skirmish targetSkirmish = frame.skirmishes().get(place.skirmishIndex());
         Event.CombatCardPlacedFromDeck placed = new Event.CombatCardPlacedFromDeck(
                 place.order(), place.player(), side, place.skirmishIndex(), standard,
-                TreePVector.from(drawPile), HashTreePSet.from(discardPile), rng, mustPlayFaceUp(frame, side));
+                TreePVector.from(drawPile), HashTreePSet.from(discardPile), rng,
+                mustPlayFaceUp(state, catalog, frame, targetSkirmish, side));
         if (!ok.replacement()) {
             return new Decider.DecideOutcome.Decided(List.of(placed));
         }
-        Skirmish effective = withStandardCard(frame.skirmishes().get(place.skirmishIndex()), side, standard, true);
+        Skirmish effective = withStandardCard(targetSkirmish, side, standard, true, placed.faceUp());
         return new Decider.DecideOutcome.Decided(fulfillCancelReplacement(
                 state, catalog, frame, place.order(), place.skirmishIndex(), side, placed, effective));
     }
@@ -1048,9 +1077,10 @@ final class BattleDecider {
         }
 
         CardId discarded = pending.get().other(choose.chosen());
+        Skirmish targetSkirmish = frame.skirmishes().get(choose.skirmishIndex());
         Event.AdaptiveStrategyCardChosen chosen = new Event.AdaptiveStrategyCardChosen(
                 choose.order(), choose.player(), side.get(), choose.skirmishIndex(), choose.chosen(), discarded,
-                mustPlayFaceUp(frame, side.get()));
+                mustPlayFaceUp(state, catalog, frame, targetSkirmish, side.get()));
         return new Decider.DecideOutcome.Decided(List.of(chosen));
     }
 
@@ -1906,15 +1936,17 @@ final class BattleDecider {
     private static Skirmish clearSlot(Skirmish skirmish, BattleSide side, CombatCardSlot slot) {
         Skirmish.CardPlacement placement = skirmish.cardsOf(side);
         Skirmish.CardPlacement updated = slot == CombatCardSlot.STANDARD
-                ? new Skirmish.CardPlacement(Optional.empty(), placement.reinforcement(), false)
-                : new Skirmish.CardPlacement(placement.standard(), Optional.empty(), placement.standardFromDeck());
+                ? new Skirmish.CardPlacement(Optional.empty(), placement.reinforcement(), false, placement.faceUp())
+                : new Skirmish.CardPlacement(
+                        placement.standard(), Optional.empty(), placement.standardFromDeck(), placement.faceUp());
         return withCardsOf(skirmish, side, updated);
     }
 
     /** {@code skirmish} with {@code side}'s own standard slot set to {@code card} — the local view a Cancel replacement's own continuation reveals against. */
-    private static Skirmish withStandardCard(Skirmish skirmish, BattleSide side, CardId card, boolean fromDeck) {
+    private static Skirmish withStandardCard(Skirmish skirmish, BattleSide side, CardId card, boolean fromDeck, boolean faceUp) {
         Skirmish.CardPlacement placement = skirmish.cardsOf(side);
-        Skirmish.CardPlacement updated = new Skirmish.CardPlacement(Optional.of(card), placement.reinforcement(), fromDeck);
+        Skirmish.CardPlacement updated =
+                new Skirmish.CardPlacement(Optional.of(card), placement.reinforcement(), fromDeck, faceUp);
         return withCardsOf(skirmish, side, updated);
     }
 

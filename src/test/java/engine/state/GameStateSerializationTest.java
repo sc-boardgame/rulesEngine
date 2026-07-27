@@ -251,8 +251,9 @@ class GameStateSerializationTest {
 
     /**
      * {@code Skirmish.CardPlacement} (M8.4): a populated Step 6 card placement — both a hand-placed
-     * standard/reinforcement pair on one side and a deck-played standard (marked {@code
-     * standardFromDeck}) on the other — round-trips too, exercising every field {@link
+     * standard/reinforcement pair, marked {@code faceUp} (post-M11.6 gap-fix), on one side and a
+     * deck-played standard (marked {@code standardFromDeck}) on the other — round-trips too,
+     * exercising every field {@link
      * #battleFrameAtStepFiveWithASupportAssignmentRoundTripsThroughSerialization} leaves untouched.
      */
     @Test
@@ -268,7 +269,7 @@ class GameStateSerializationTest {
         Skirmish skirmish = new Skirmish(
                 attackerUnit, defenderUnit, HashTreePSet.empty(),
                 new Skirmish.CardPlacement(
-                        java.util.Optional.of(standardCard), java.util.Optional.of(reinforcementCard), false),
+                        java.util.Optional.of(standardCard), java.util.Optional.of(reinforcementCard), false, true),
                 new Skirmish.CardPlacement(java.util.Optional.of(deckStandardCard), java.util.Optional.empty(), true));
         GameState original = new GameStateBuilder()
                 .firstPlayer(attacker)
@@ -288,8 +289,10 @@ class GameStateSerializationTest {
         assertEquals(java.util.Optional.of(standardCard), restoredSkirmish.attackerCards().standard());
         assertEquals(java.util.Optional.of(reinforcementCard), restoredSkirmish.attackerCards().reinforcement());
         assertFalse(restoredSkirmish.attackerCards().standardFromDeck());
+        assertTrue(restoredSkirmish.attackerCards().faceUp(), "faceUp (post-M11.6 gap-fix) round-trips too");
         assertEquals(java.util.Optional.of(deckStandardCard), restoredSkirmish.defenderCards().standard());
         assertTrue(restoredSkirmish.defenderCards().standardFromDeck());
+        assertFalse(restoredSkirmish.defenderCards().faceUp());
     }
 
     /**

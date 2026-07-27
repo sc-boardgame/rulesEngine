@@ -188,6 +188,23 @@ public sealed interface Ability extends Serializable {
     }
 
     /**
+     * (Parasite): unlike {@link ForcesOpponentCardsFirstFaceUp}'s whole-battle, whole-side grant,
+     * this play-area technology's own printed condition ("when you are the defender... your
+     * opponent must play his Combat cards faceup in skirmishes containing your Queen unit(s)")
+     * applies only in a skirmish where one of this ability's owner's own units (front-line or
+     * supporting) matches {@code requiredUnit} (a Queen), and only while the owner is currently
+     * the battle's defender — forcing the opposing side to place every Combat card face-up in
+     * that one skirmish specifically, rather than the whole battle. Classified at {@code
+     * engine.effect.HookPoint#CARD_PLAY_CONSTRAINTS}, the same hook {@link
+     * ForcesOpponentCardsFirstFaceUp} uses, but read directly off the owner's own {@code
+     * Player.playAreaTechnologies} at each card-placement site rather than a stored {@code
+     * Frame.BattleFrame} flag, since "which skirmish" can't be known in advance the way a
+     * whole-battle grant can.
+     */
+    record ForcesOpponentCardsFaceUpIfUnitPresent(UnitIconSet requiredUnit) implements Ability {
+    }
+
+    /**
      * {@code RuleId.KEY_BG_080} **Assist** (M9.6): every one of the card-owning player's own units
      * matching {@code targets} is always a supporting unit and never a front-line one ({@code
      * engine.query.BattleQuery#hasAssist}), for as long as this play-area technology stays in

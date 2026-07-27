@@ -314,6 +314,27 @@ class BattleApplierTest {
     }
 
     /**
+     * (post-M11.6 gap-fix): installs {@code event.faceUp()} onto the resulting {@code
+     * Skirmish.CardPlacement} — the fact a client needs to tell "still secret" from "already known
+     * to my opponent" (Advanced Reconnaissance/Parasite), never re-derived here (apply is a
+     * mechanical fold of what the event already carries).
+     */
+    @Test
+    void standardCardPlacedInstallsFaceUpWhenTheEventCarriesIt() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+        GameState paired = Applier.apply(state, new Event.SkirmishPaired(order, ATTACKER_UNIT, DEFENDER_UNIT));
+
+        GameState next = Applier.apply(
+                paired,
+                new Event.StandardCardPlaced(
+                        order, GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, CatalogFixtures.COMBAT_CARD_1, true));
+
+        Frame.BattleFrame battleFrame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
+        assertTrue(battleFrame.skirmishes().get(0).attackerCards().faceUp());
+    }
+
+    /**
      * {@code RuleId.CBT_BG_130} (M8.4): installs {@code event.card()} as the named side's own
      * reinforcement card, leaving its own already-placed standard card untouched, and removes it
      * from {@code event.player()}'s hand.
@@ -342,6 +363,32 @@ class BattleApplierTest {
     }
 
     /**
+     * (post-M11.6 gap-fix): a reinforcement placement's own {@code event.faceUp()} governs the
+     * whole {@code CardPlacement} — installed fresh, not carried over from the standard card's
+     * placement (both are recomputed identically within Step 6, since front-line/support is fixed
+     * by then, but {@code apply} always installs what the event in hand actually carries).
+     */
+    @Test
+    void reinforcementCardPlacedInstallsFaceUpWhenTheEventCarriesIt() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+        GameState paired = Applier.apply(state, new Event.SkirmishPaired(order, ATTACKER_UNIT, DEFENDER_UNIT));
+        GameState standardPlaced = Applier.apply(
+                paired,
+                new Event.StandardCardPlaced(
+                        order, GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, CatalogFixtures.COMBAT_CARD_1, false));
+        CardId reinforcement = new CardId(9006);
+        GameState withReinforcementInHand = withHand(standardPlaced, GameStateFixtures.KERRIGAN, HashTreePSet.singleton(reinforcement));
+
+        GameState next = Applier.apply(
+                withReinforcementInHand,
+                new Event.ReinforcementCardPlaced(order, GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, reinforcement, true));
+
+        Frame.BattleFrame battleFrame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
+        assertTrue(battleFrame.skirmishes().get(0).attackerCards().faceUp());
+    }
+
+    /**
      * {@code RuleId.BTL_BG_070} (M8.4): clears the named slot of the named side's own card
      * placement, and returns the card to {@code event.player()}'s hand.
      */
@@ -364,6 +411,39 @@ class BattleApplierTest {
         Frame.BattleFrame battleFrame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
         assertEquals(Skirmish.CardPlacement.empty(), battleFrame.skirmishes().get(0).attackerCards());
         assertTrue(next.players().get(GameStateFixtures.KERRIGAN).hand().contains(CatalogFixtures.COMBAT_CARD_1));
+    }
+
+    /**
+     * (post-M11.6 gap-fix): clearing the reinforcement slot doesn't reset the side's own {@code
+     * faceUp} fact — the standard card left standing in the other slot is still under whatever
+     * forcing condition put it there, unaffected by pulling the reinforcement back to hand.
+     */
+    @Test
+    void combatCardUnplacedCarriesOverFaceUpWhenAnotherSlotRemains() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+        GameState paired = Applier.apply(state, new Event.SkirmishPaired(order, ATTACKER_UNIT, DEFENDER_UNIT));
+        GameState standardPlaced = Applier.apply(
+                paired,
+                new Event.StandardCardPlaced(
+                        order, GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, CatalogFixtures.COMBAT_CARD_1, true));
+        CardId reinforcement = new CardId(9007);
+        GameState withReinforcementInHand = withHand(standardPlaced, GameStateFixtures.KERRIGAN, HashTreePSet.singleton(reinforcement));
+        GameState reinforcementPlaced = Applier.apply(
+                withReinforcementInHand,
+                new Event.ReinforcementCardPlaced(order, GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, reinforcement, true));
+
+        GameState next = Applier.apply(
+                reinforcementPlaced,
+                new Event.CombatCardUnplaced(
+                        order, GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, CombatCardSlot.REINFORCEMENT,
+                        reinforcement));
+
+        Frame.BattleFrame battleFrame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
+        Skirmish.CardPlacement placement = battleFrame.skirmishes().get(0).attackerCards();
+        assertEquals(Optional.of(CatalogFixtures.COMBAT_CARD_1), placement.standard());
+        assertEquals(Optional.empty(), placement.reinforcement());
+        assertTrue(placement.faceUp());
     }
 
     /**
@@ -397,6 +477,24 @@ class BattleApplierTest {
         assertEquals(HashTreePSet.singleton(discardedReinforcement), kerrigan.discardPile());
     }
 
+    /** (post-M11.6 gap-fix): same {@code faceUp} installation as {@link #standardCardPlacedInstallsFaceUpWhenTheEventCarriesIt}, off a deck-drawn standard. */
+    @Test
+    void combatCardPlacedFromDeckInstallsFaceUpWhenTheEventCarriesIt() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+        GameState paired = Applier.apply(state, new Event.SkirmishPaired(order, ATTACKER_UNIT, DEFENDER_UNIT));
+        CardId standardCard = new CardId(9008);
+
+        GameState next = Applier.apply(
+                paired,
+                new Event.CombatCardPlacedFromDeck(
+                        order, GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, standardCard,
+                        TreePVector.empty(), HashTreePSet.empty(), state.rng(), true));
+
+        Frame.BattleFrame battleFrame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
+        assertTrue(battleFrame.skirmishes().get(0).attackerCards().faceUp());
+    }
+
     // -- M9.3: KEY-BG-050 Cancel, BTL-BG-210 end-of-Destroy-Units --
 
     /**
@@ -424,6 +522,32 @@ class BattleApplierTest {
         Player kerrigan = next.players().get(GameStateFixtures.KERRIGAN);
         assertTrue(kerrigan.discardPile().contains(CatalogFixtures.COMBAT_CARD_1));
         assertEquals(false, kerrigan.hand().contains(CatalogFixtures.COMBAT_CARD_1), "not returned to hand — KEY-BG-050 discards it");
+    }
+
+    /** (post-M11.6 gap-fix): mirrors {@link #combatCardUnplacedCarriesOverFaceUpWhenAnotherSlotRemains} for a Cancel's own slot-clearing fold. */
+    @Test
+    void combatCardCanceledCarriesOverFaceUpWhenAnotherSlotRemains() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
+        GameState paired = Applier.apply(state, new Event.SkirmishPaired(order, ATTACKER_UNIT, DEFENDER_UNIT));
+        GameState standardPlaced = Applier.apply(
+                paired,
+                new Event.StandardCardPlaced(
+                        order, GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, CatalogFixtures.COMBAT_CARD_1, true));
+        CardId reinforcement = new CardId(9009);
+        GameState withReinforcementInHand = withHand(standardPlaced, GameStateFixtures.KERRIGAN, HashTreePSet.singleton(reinforcement));
+        GameState reinforcementPlaced = Applier.apply(
+                withReinforcementInHand,
+                new Event.ReinforcementCardPlaced(order, GameStateFixtures.KERRIGAN, BattleSide.ATTACKER, 0, reinforcement, true));
+
+        GameState next = Applier.apply(
+                reinforcementPlaced,
+                new Event.CombatCardCanceled(order, 0, BattleSide.ATTACKER, CombatCardSlot.REINFORCEMENT, reinforcement));
+
+        Frame.BattleFrame battleFrame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
+        Skirmish.CardPlacement placement = battleFrame.skirmishes().get(0).attackerCards();
+        assertEquals(Optional.of(CatalogFixtures.COMBAT_CARD_1), placement.standard());
+        assertTrue(placement.faceUp());
     }
 
     /** {@code RuleId.KEY_BG_050}: installs {@code awaitingCancelReplacement} on a fresh {@code PendingBattleDecision.SkirmishResolution} as the open {@code Frame.BattleFrame.pending}. */

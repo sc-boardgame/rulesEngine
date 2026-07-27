@@ -188,6 +188,11 @@ final class AbilityFixtures {
         return new Ability.GrantsDetectorIfUnitPresent(icons(requiredUnit));
     }
 
+    /** (Parasite): forces the opponent to play faceup in skirmishes where {@code requiredUnit} is present. */
+    static Ability.ForcesOpponentCardsFaceUpIfUnitPresent forcesOpponentCardsFaceUpIfUnitPresent(UnitDefId requiredUnit) {
+        return new Ability.ForcesOpponentCardsFaceUpIfUnitPresent(icons(requiredUnit));
+    }
+
     /** {@code KEY-BG-130} (M9.5, Recall): {@code engine.effect.HookPoint#AFTER_MOBILIZE_MOVE}. */
     static Ability.RecallsOneUnit recallsOneUnit(UnitDefId destinationRequiresUnit) {
         return new Ability.RecallsOneUnit(destinationRequiresUnit);

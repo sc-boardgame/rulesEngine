@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 33,
+  "schemaVersion": 34,
   "cards": [
     {
       "kind": "Standard",
@@ -4939,6 +4939,15 @@
                 "zerg_queen"
               ]
             }
+          },
+          {
+            "kind": "ForcesOpponentCardsFaceUpIfUnitPresent",
+            "requiredUnit": {
+              "kind": "Specific",
+              "units": [
+                "zerg_queen"
+              ]
+            }
           }
         ],
         "unlock": null
@@ -6163,6 +6172,15 @@
         "abilities": [
           {
             "kind": "GrantsDetectorIfUnitPresent",
+            "requiredUnit": {
+              "kind": "Specific",
+              "units": [
+                "zerg_queen"
+              ]
+            }
+          },
+          {
+            "kind": "ForcesOpponentCardsFaceUpIfUnitPresent",
             "requiredUnit": {
               "kind": "Specific",
               "units": [

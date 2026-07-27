@@ -4,6 +4,7 @@ import static engine.catalog.AbilityFixtures.NO_ABILITIES;
 import static engine.catalog.AbilityFixtures.abilities;
 import static engine.catalog.AbilityFixtures.cancel;
 import static engine.catalog.AbilityFixtures.destroyForCombatCards;
+import static engine.catalog.AbilityFixtures.forcesOpponentCardsFaceUpIfUnitPresent;
 import static engine.catalog.AbilityFixtures.gain;
 import static engine.catalog.AbilityFixtures.grantsBattleWideDetectorForCardReturn;
 import static engine.catalog.AbilityFixtures.grantsBattleWideDetectorForCost;
@@ -343,14 +344,9 @@ final class TechCardFixtures {
             techPlayArea("Metabolic Boost", 0, 2,
                     "After purchasing, place in your play area. When you are the attacker, gain +2 health in each skirmish that your front-line Zergling has sufficient strength vs. an enemy ground unit.",
                     abilities(gain(0, 2, isAttacker(), ownFrontLineIs(ZERG_ZERGLING), vsOpposingType(UnitType.GROUND)))),
-            // The "opponent must play his Combat cards faceup" clause needs
-            // HookPoint.CARD_PLAY_CONSTRAINTS, whose only other named consumer (Advanced
-            // Reconnaissance) isn't in the shipped card data either — no real Step-6 command exists
-            // yet to enforce "played face-up" at all. Only the Detector-grant portion is authored,
-            // mirroring M9.2/M9.3's own "author what the vocabulary covers" treatment.
             techPlayArea("Parasite", 0, 2,
                     "After purchasing, place in your play area. Your Queen units gain Detector. In addition when you are the defender, your opponent must play his Combat cards faceup in skirmishes containing your Queen unit(s).",
-                    abilities(grantsDetectorIfUnitPresent(ZERG_QUEEN))),
+                    abilities(grantsDetectorIfUnitPresent(ZERG_QUEEN), forcesOpponentCardsFaceUpIfUnitPresent(ZERG_QUEEN))),
             techReinforcement("Plague", 1, 2, icons(ZERG_DEFILER), true,
                     "Detector Ground/Flying Splash Damage This card's splash damage is triggered regardless of whether or not you destroy a unit in this skirmish.",
                     abilities(grantsDetector(), splashAlwaysTriggers(SplashRestriction.GROUND_OR_FLYING))),

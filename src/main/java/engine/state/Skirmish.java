@@ -87,24 +87,40 @@ public record Skirmish(
      * deck-played standard) and {@code Command.UnplaceCombatCard} (rejecting an attempt to pull a
      * deck-played standard back out, Decision 11's "committed the moment it's drawn") both need,
      * since an installed {@code standard} is otherwise indistinguishable from a hand-played one.
+     * {@code faceUp} (post-M11.6 gap-fix): whether this side must place its Combat cards face-up in
+     * this skirmish — Advanced Reconnaissance's whole-battle grant or Parasite's own per-skirmish
+     * one (see {@code engine.reduce.decider.BattleDecider.mustPlayFaceUp}). A genuine persisted
+     * fact, not a derived one: unlike {@code standardFromDeck}, it can't be recomputed from state
+     * alone once a battle has moved on (Advanced Reconnaissance's own play-area card may already be
+     * discarded, and Parasite's own Queen unit may have since died), so it must be installed by
+     * {@code apply} the moment each placement event carries it, the same "apply installs what the
+     * event already carries" treatment every other event-sourced fact gets. Carried through
+     * {@code engine.view.EventRedactor}/{@code PlayerView} untouched — face-up-ness is itself never
+     * a hidden fact, only the card identity is.
      */
-    public record CardPlacement(Optional<CardId> standard, Optional<CardId> reinforcement, boolean standardFromDeck)
+    public record CardPlacement(
+            Optional<CardId> standard, Optional<CardId> reinforcement, boolean standardFromDeck, boolean faceUp)
             implements Serializable {
 
-        /** Empty {@code standard}/{@code reinforcement}, {@code standardFromDeck} false — the shape every skirmish's own card placement starts in. */
+        /** Ordinary, not forced face-up — the shape every pre-M11.6-gap-fix call site used. */
+        public CardPlacement(Optional<CardId> standard, Optional<CardId> reinforcement, boolean standardFromDeck) {
+            this(standard, reinforcement, standardFromDeck, false);
+        }
+
+        /** Empty {@code standard}/{@code reinforcement}, {@code standardFromDeck}/{@code faceUp} false — the shape every skirmish's own card placement starts in. */
         public static CardPlacement empty() {
-            return new CardPlacement(Optional.empty(), Optional.empty(), false);
+            return new CardPlacement(Optional.empty(), Optional.empty(), false, false);
         }
 
         private Object writeReplace() {
-            return new SerialProxy(standard.orElse(null), reinforcement.orElse(null), standardFromDeck);
+            return new SerialProxy(standard.orElse(null), reinforcement.orElse(null), standardFromDeck, faceUp);
         }
 
-        private record SerialProxy(CardId standard, CardId reinforcement, boolean standardFromDeck)
+        private record SerialProxy(CardId standard, CardId reinforcement, boolean standardFromDeck, boolean faceUp)
                 implements Serializable {
             private Object readResolve() {
                 return new CardPlacement(
-                        Optional.ofNullable(standard), Optional.ofNullable(reinforcement), standardFromDeck);
+                        Optional.ofNullable(standard), Optional.ofNullable(reinforcement), standardFromDeck, faceUp);
             }
         }
     }

@@ -705,14 +705,21 @@ public sealed interface RedactedEvent {
      * player}'s real card identity only for the viewer who is {@code player} himself — empty
      * otherwise, the same private-reveal redaction {@link CombatCardsDrawn}'s own {@code hand}
      * gets — until {@code BTL-BG-150} reveals it (M8.5). Step 6's first genuinely hidden battle
-     * fact, per {@code Frame.BattleFrame}'s own M8.2 Javadoc.
+     * fact, per {@code Frame.BattleFrame}'s own M8.2 Javadoc. {@code faceUp} (post-M11.6 gap-fix):
+     * carried through for every viewer, including {@code player} himself — unlike {@code card}'s
+     * own owner-only default, this is the one fact the owner's own client needs and can't
+     * otherwise recover: whether his own already-placed card is still secret or already known to
+     * his opponent (Advanced Reconnaissance/Parasite), which `card` being populated can't tell you
+     * on its own since the owner always sees his own choice regardless.
      */
-    record StandardCardPlaced(PlayerId player, BattleSide side, int skirmishIndex, Optional<CardId> card)
+    record StandardCardPlaced(
+            PlayerId player, BattleSide side, int skirmishIndex, Optional<CardId> card, boolean faceUp)
             implements RedactedEvent {
     }
 
-    /** {@code CBT-BG-130} (M8.4, Step 6): same hidden treatment as {@link StandardCardPlaced}. */
-    record ReinforcementCardPlaced(PlayerId player, BattleSide side, int skirmishIndex, Optional<CardId> card)
+    /** {@code CBT-BG-130} (M8.4, Step 6): same hidden/{@code faceUp} treatment as {@link StandardCardPlaced}. */
+    record ReinforcementCardPlaced(
+            PlayerId player, BattleSide side, int skirmishIndex, Optional<CardId> card, boolean faceUp)
             implements RedactedEvent {
     }
 
@@ -731,7 +738,12 @@ public sealed interface RedactedEvent {
      * as {@link FactionDecksSplit}; {@code discardPile} stays verbatim for every viewer, being
      * face-up and physically public ({@code BTL-BG-230}) — any reinforcement {@code BTL-BG-120}'s
      * cascade discarded along the way lands there openly, the same treatment {@link
-     * CombatCardsDrawn}'s own {@code discardPile} already gets.
+     * CombatCardsDrawn}'s own {@code discardPile} already gets. Unlike {@link StandardCardPlaced}/
+     * {@link ReinforcementCardPlaced}/{@link AdaptiveStrategyCardChosen}, this record carries no
+     * explicit {@code faceUp} field of its own (post-M11.6 gap-fix): the blind draw means
+     * {@code standardCard}'s mere presence already <em>is</em> {@code faceUp}, for every viewer
+     * including the drawer, so a duplicate field would say nothing a client couldn't already read
+     * off {@code standardCard.isPresent()}.
      */
     record CombatCardPlacedFromDeck(
             PlayerId player, BattleSide side, int skirmishIndex, Optional<CardId> standardCard,
@@ -762,7 +774,8 @@ public sealed interface RedactedEvent {
      * {@code discardPile} already gets.
      */
     record AdaptiveStrategyCardChosen(
-            PlayerId player, BattleSide side, int skirmishIndex, Optional<CardId> chosen, Optional<CardId> discarded)
+            PlayerId player, BattleSide side, int skirmishIndex, Optional<CardId> chosen, Optional<CardId> discarded,
+            boolean faceUp)
             implements RedactedEvent {
     }
 

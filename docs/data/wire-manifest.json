@@ -68,7 +68,7 @@
     { "name": "WithdrawCloakedUnit", "fields": ["player", "order", "skirmishIndex", "destAreaIndex"] }
   ],
   "redactedEvents": [
-    { "name": "AdaptiveStrategyCardChosen", "fields": ["player", "side", "skirmishIndex", "chosen", "discarded"] },
+    { "name": "AdaptiveStrategyCardChosen", "fields": ["player", "side", "skirmishIndex", "chosen", "discarded", "faceUp"] },
     { "name": "AdaptiveStrategyCardsDrawn", "fields": ["player", "side", "skirmishIndex", "card", "candidateA", "candidateB", "combatCardDrawPileSize", "discardPile"] },
     { "name": "AreaUndepletedByEventCard", "fields": ["player", "card", "area"] },
     { "name": "AreasDepletedByEventCard", "fields": ["player", "card", "depletions"] },
@@ -141,7 +141,7 @@
     { "name": "RecallUsed", "fields": [] },
     { "name": "RegroupingPhaseBegan", "fields": ["pendingStrategyChoices"] },
     { "name": "RegroupingStepAdvanced", "fields": ["step"] },
-    { "name": "ReinforcementCardPlaced", "fields": ["player", "side", "skirmishIndex", "card"] },
+    { "name": "ReinforcementCardPlaced", "fields": ["player", "side", "skirmishIndex", "card", "faceUp"] },
     { "name": "ResearchStarted", "fields": ["owner", "planet"] },
     { "name": "ResearchStepAdvanced", "fields": ["owner", "step"] },
     { "name": "ResourceCardGained", "fields": ["player", "card"] },
@@ -155,7 +155,7 @@
     { "name": "SkirmishUnpaired", "fields": ["skirmishIndex"] },
     { "name": "SplashCasualtyResolved", "fields": ["resolved", "returnedToTechnologyDeck"] },
     { "name": "SplashTriggerCredited", "fields": ["skirmishIndex", "side"] },
-    { "name": "StandardCardPlaced", "fields": ["player", "side", "skirmishIndex", "card"] },
+    { "name": "StandardCardPlaced", "fields": ["player", "side", "skirmishIndex", "card", "faceUp"] },
     { "name": "StartingForcesPlaced", "fields": ["player", "planet", "unitAreas", "transport", "route", "workersGranted"] },
     { "name": "StartingHandDrawn", "fields": ["player", "hand", "combatCardDrawPileSize"] },
     { "name": "StrategyCardSuperseded", "fields": ["player", "superseded"] },

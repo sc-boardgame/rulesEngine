@@ -88,6 +88,8 @@ class BattleDeciderTest {
     private static final UnitId ATTACKER_UNIT_2 = new UnitId(CatalogFixtures.ZERG_ZERGLING, 1);
     private static final UnitId DEFENDER_UNIT = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
     private static final UnitId DEFENDER_UNIT_2 = new UnitId(CatalogFixtures.TERRAN_MARINE, 1);
+    private static final UnitId DEFENDER_QUEEN = new UnitId(CatalogFixtures.ZERG_QUEEN, 0);
+    private static final UnitId DEFENDER_ZERGLING = new UnitId(CatalogFixtures.ZERG_ZERGLING, 2);
     private static final OrderId ORDER = new OrderId(ATTACKER, OrderType.MOBILIZE, false, 0);
 
     // M8.4, Step 6: real catalog combat cards, one per race, indices 0-15 standard/16-17
@@ -4313,6 +4315,180 @@ class BattleDeciderTest {
         assertTrue(decided.events().stream().anyMatch(Event.UnitDestroyed.class::isInstance),
                 "no Arbiter supporting: the Marine is destroyed outright, not cloaked");
         assertTrue(decided.events().stream().noneMatch(Event.CloakWithdrawalAwaited.class::isInstance));
+    }
+
+    // -- Parasite's own second clause (post-M11.6 gap-fix): forces the opponent to place faceup
+    // in skirmishes containing the defender's own Queen unit --
+
+    /**
+     * A {@link #cardPlacementState}-shaped Step 6 fixture, but with DEFENDER (Zerg) owning {@code
+     * PARASITE_CARD} in his own play area — built directly, the same {@code
+     * cloakingFieldPlayAreaState} "{@code GameStateBuilder} has no fluent setter for {@code
+     * Player.playAreaTechnologies}" workaround. {@code mustPlayCardsFirstFaceUp} lets one test
+     * stack Parasite's own per-skirmish grant with Advanced Reconnaissance's whole-battle one.
+     * {@code defenderUnits} are registered on DEFENDER's side so {@code ownSupportingUnits}'
+     * controller lookup resolves for a supporting Queen, not just a front-line one.
+     */
+    private static GameState parasiteCardPlacementState(
+            PVector<Skirmish> skirmishes, List<UnitId> defenderUnits, Optional<BattleSide> mustPlayCardsFirstFaceUp) {
+        GameStateBuilder builder = new GameStateBuilder()
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(player(ATTACKER, Faction.RAYNOR, HashTreePSet.singleton(TERRAN_STANDARD_1), List.of()))
+                .player(new Player(
+                        DEFENDER, Faction.OVERMIND, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                        HashTreePMap.<BuildingType, Integer>empty().plus(BuildingType.FIRST, 1), HashTreePMap.empty(),
+                        TreePVector.empty(), HashTreePSet.singleton(ZERG_STANDARD_1), HashTreePSet.empty(),
+                        HashTreePSet.empty(), HashTreePSet.singleton(PARASITE_CARD), false))
+                .planet(PLANET, 2)
+                .stack(
+                        new Frame.BattleFrame(BattleStep.PLACE_COMBAT_CARDS, ORDER, PLANET, 0, ATTACKER, DEFENDER)
+                                .withAwaiting(Optional.of(BattleSide.ATTACKER)).withSkirmishes(skirmishes)
+                                .withMustPlayCardsFirstFaceUp(mustPlayCardsFirstFaceUp),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
+                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0);
+        for (UnitId unit : defenderUnits) {
+            builder.unit(unit, DEFENDER, PLANET, 0);
+        }
+        return builder.build();
+    }
+
+    /**
+     * Mirror of {@link #parasiteCardPlacementState}, but ATTACKER (not DEFENDER) owns Parasite and
+     * the Queen — proving the ability has no effect while its owner is the battle's attacker,
+     * since Parasite's own printed text ("when you are the defender") gates the owner's own
+     * battle role, not just the presence of a Queen.
+     */
+    private static GameState parasiteHeldByAttackerState(Skirmish skirmish) {
+        return new GameStateBuilder()
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(new Player(
+                        ATTACKER, Faction.OVERMIND, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                        HashTreePMap.<BuildingType, Integer>empty().plus(BuildingType.FIRST, 1), HashTreePMap.empty(),
+                        TreePVector.empty(), HashTreePSet.singleton(ZERG_STANDARD_1), HashTreePSet.empty(),
+                        HashTreePSet.empty(), HashTreePSet.singleton(PARASITE_CARD), false))
+                .player(player(DEFENDER, Faction.RAYNOR, HashTreePSet.singleton(TERRAN_STANDARD_1), List.of()))
+                .planet(PLANET, 2)
+                .stack(
+                        new Frame.BattleFrame(BattleStep.PLACE_COMBAT_CARDS, ORDER, PLANET, 0, ATTACKER, DEFENDER)
+                                .withAwaiting(Optional.of(BattleSide.DEFENDER)).withSkirmishes(TreePVector.singleton(skirmish)),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
+                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(DEFENDER_QUEEN, ATTACKER, PLANET, 0)
+                .build();
+    }
+
+    @Test
+    void parasiteForcesOpponentFaceUpWhenDefenderQueenIsFrontLine() {
+        Skirmish skirmish = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_QUEEN, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.empty(), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.empty(), Optional.empty(), false));
+        GameState state = parasiteCardPlacementState(
+                TreePVector.singleton(skirmish), List.of(DEFENDER_QUEEN), Optional.empty());
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.PlaceStandardCard(ATTACKER, ORDER, 0, TERRAN_STANDARD_1));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.StandardCardPlaced placed = assertInstanceOf(Event.StandardCardPlaced.class, decided.events().get(0));
+        assertTrue(placed.faceUp(), "Parasite forces the attacker to place faceup vs. the defender's own Queen");
+    }
+
+    @Test
+    void parasiteForcesOpponentFaceUpWhenDefenderQueenIsSupporting() {
+        Skirmish skirmish = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_ZERGLING, HashTreePSet.singleton(DEFENDER_QUEEN),
+                new Skirmish.CardPlacement(Optional.empty(), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.empty(), Optional.empty(), false));
+        GameState state = parasiteCardPlacementState(
+                TreePVector.singleton(skirmish), List.of(DEFENDER_ZERGLING, DEFENDER_QUEEN), Optional.empty());
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.PlaceStandardCard(ATTACKER, ORDER, 0, TERRAN_STANDARD_1));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.StandardCardPlaced placed = assertInstanceOf(Event.StandardCardPlaced.class, decided.events().get(0));
+        assertTrue(placed.faceUp(), "a supporting Queen suffices, same as Parasite's own Detector-grant half");
+    }
+
+    @Test
+    void parasiteDoesNotForceFaceUpWithoutAQueenInTheSkirmish() {
+        Skirmish skirmish = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_ZERGLING, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.empty(), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.empty(), Optional.empty(), false));
+        GameState state = parasiteCardPlacementState(
+                TreePVector.singleton(skirmish), List.of(DEFENDER_ZERGLING), Optional.empty());
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.PlaceStandardCard(ATTACKER, ORDER, 0, TERRAN_STANDARD_1));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.StandardCardPlaced placed = assertInstanceOf(Event.StandardCardPlaced.class, decided.events().get(0));
+        assertFalse(placed.faceUp());
+    }
+
+    @Test
+    void parasiteDoesNotApplyWhenItsOwnerIsTheAttacker() {
+        Skirmish skirmish = new Skirmish(
+                DEFENDER_QUEEN, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.empty(), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.empty(), Optional.empty(), false));
+        GameState state = parasiteHeldByAttackerState(skirmish);
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.PlaceStandardCard(DEFENDER, ORDER, 0, TERRAN_STANDARD_1));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.StandardCardPlaced placed = assertInstanceOf(Event.StandardCardPlaced.class, decided.events().get(0));
+        assertFalse(placed.faceUp(), "Parasite's owner is this battle's attacker, so its face-up clause never fires");
+    }
+
+    @Test
+    void parasiteOnlyForcesFaceUpInTheSkirmishContainingTheQueen() {
+        Skirmish withQueen = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_QUEEN, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.empty(), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.empty(), Optional.empty(), false));
+        Skirmish withoutQueen = new Skirmish(
+                ATTACKER_UNIT_2, DEFENDER_ZERGLING, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.empty(), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.empty(), Optional.empty(), false));
+        GameState state = parasiteCardPlacementState(
+                TreePVector.from(List.of(withQueen, withoutQueen)),
+                List.of(DEFENDER_QUEEN, DEFENDER_ZERGLING), Optional.empty());
+
+        DecideOutcome inQueenSkirmish = Decider.decide(
+                state, CATALOG, new Command.PlaceStandardCard(ATTACKER, ORDER, 0, TERRAN_STANDARD_1));
+        Event.StandardCardPlaced placedInQueenSkirmish = assertInstanceOf(
+                Event.StandardCardPlaced.class, ((DecideOutcome.Decided) inQueenSkirmish).events().get(0));
+        assertTrue(placedInQueenSkirmish.faceUp());
+
+        DecideOutcome inOtherSkirmish = Decider.decide(
+                state, CATALOG, new Command.PlaceStandardCard(ATTACKER, ORDER, 1, TERRAN_STANDARD_1));
+        Event.StandardCardPlaced placedInOtherSkirmish = assertInstanceOf(
+                Event.StandardCardPlaced.class, ((DecideOutcome.Decided) inOtherSkirmish).events().get(0));
+        assertFalse(placedInOtherSkirmish.faceUp(), "the other skirmish has no Queen, so it stays unaffected");
+    }
+
+    @Test
+    void parasiteStacksWithAdvancedReconnaissancesWholeBattleFaceUpGrant() {
+        Skirmish skirmish = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_QUEEN, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.empty(), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.empty(), Optional.empty(), false));
+        GameState state = parasiteCardPlacementState(
+                TreePVector.singleton(skirmish), List.of(DEFENDER_QUEEN), Optional.of(BattleSide.ATTACKER));
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.PlaceStandardCard(ATTACKER, ORDER, 0, TERRAN_STANDARD_1));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.StandardCardPlaced placed = assertInstanceOf(Event.StandardCardPlaced.class, decided.events().get(0));
+        assertTrue(placed.faceUp());
     }
 
     // M9.7: splash damage (KEY-BG-140...220, BTL-BG-230's exception, BTL-BG-240).

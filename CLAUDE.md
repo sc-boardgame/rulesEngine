@@ -228,6 +228,45 @@ section, not here.
   to `Event.UnitMoved`'s shape at all. New `Rejection.UnitAlreadyMovedThisOrder`; `docs/rules.md`
   gained a `MOD-BG-070` note recording the adopted interpretation ("already on the active planet"
   means present before this order's Move Units step began).
+- **Gap-fix (post-M11.6, pre-M12)** — Zerg's Parasite tech card was only half-authored since M9.5:
+  its "Your Queen units gain Detector" clause carried an `Ability`, but its second clause ("when
+  you are the defender, your opponent must play his Combat cards faceup in skirmishes containing
+  your Queen unit(s)") didn't, left unauthored because `HookPoint.CARD_PLAY_CONSTRAINTS` had no
+  consumer at all at the time. M11.1 later gave that hook a real (but whole-battle, whole-side)
+  consumer, `Ability.ForcesOpponentCardsFirstFaceUp` (Advanced Reconnaissance) — Parasite's own
+  clause needed a second, narrower consumer instead of reusing that one, since it's scoped to just
+  the one skirmish holding the defender's Queen. Closed with a new `Ability
+  .ForcesOpponentCardsFaceUpIfUnitPresent(UnitIconSet)`, classified at the same `CARD_PLAY_CONSTRAINTS`
+  hook, but read directly off the ability owner's own `Player.playAreaTechnologies` at each
+  Combat-card placement site (`BattleDecider.mustPlayFaceUp`, widened to take the skirmish and
+  check both sources) rather than a stored `Frame.BattleFrame` flag, since which skirmish(es)
+  qualify can change from one placement to the next. No new `RuleId`/`docs/rules.md` entry, the
+  same treatment `ForcesOpponentCardsFirstFaceUp` itself got — this is card-specific printed text,
+  not a new generic rule.
+- **Gap-fix (post-M11.6, pre-M12)** — the Parasite fix above computed `faceUp` correctly but never
+  made it a real, wire-visible fact: `EventRedactor` only ever used it as an `||` gate deciding
+  whether to populate `Optional<CardId>`, never copying it onto `RedactedEvent`, and `Skirmish
+  .CardPlacement` never persisted it at all (`BattleApplier` silently dropped `event.faceUp()`).
+  So a client couldn't tell, from the wire alone, "my own card is still secret" from "my own card
+  is now known to my opponent" — the owner always sees his own placed card regardless of `faceUp`
+  — which is exactly the fact a UI needs to decide whether to render a card face-down in the
+  owner's own tray or face-up on the shared table; a client wanting this today would have had to
+  re-derive `BattleDecider.mustPlayFaceUp`'s whole condition itself, the "client recomputes game
+  logic" pattern `docs/architecture.md §3.1`'s event-expressiveness bar rules out. Closed by making
+  `Skirmish.CardPlacement.faceUp` a genuine persisted field (a new 4th component, with the old 3-arg
+  shape kept as a convenience overload defaulting `false`, mirroring `Ability.Gain`'s own
+  unconditional-constructor precedent) — installed by `BattleApplier` from each placement event, or
+  carried over unchanged by a slot-clearing fold (`Unplace`/`Cancel`) that owns no `faceUp` fact of
+  its own — and by adding the same `boolean faceUp` to `RedactedEvent.StandardCardPlaced`/
+  `ReinforcementCardPlaced`/`AdaptiveStrategyCardChosen` (not `CombatCardPlacedFromDeck`, whose
+  `Optional<CardId>` presence already fully encodes it for every viewer, including the owner, since
+  `BTL-BG-080`'s deck-play is a blind draw nobody sees regardless). `PlayerView.blanked`/
+  `hideOwnDeckDrawnStandard` now carry `faceUp` through untouched too, so a reconnecting client's
+  bootstrap snapshot exposes the same fact the live event stream always could — surfacing, along the
+  way, a separate pre-existing inconsistency this fix does not touch: `PlayerView`'s own bootstrap
+  path never re-derives a face-up reveal of the card *identity* for a non-owner the way the live
+  `EventRedactor` stream's own `faceUp` gate does, so a reconnecting opponent can still lose a card
+  identity he'd already legitimately seen revealed before disconnecting.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

@@ -219,6 +219,51 @@ class PlayerViewTest {
         assertTrue(ownDrawersFrame.skirmishes().get(0).attackerCards().standardFromDeck());
     }
 
+    /**
+     * (post-M11.6 gap-fix): before this fix, a reconnecting owner's bootstrap snapshot had no way
+     * to recover whether his own already-placed card was forced face-up (Advanced Reconnaissance/
+     * Parasite) or still ordinary/secret — {@code faceUp} wasn't real {@code GameState} at all. Now
+     * that {@code Skirmish.CardPlacement} persists it, both the owner's and the opponent's own
+     * bootstrap view expose {@code faceUp() == true} — {@code blanked}/{@code
+     * hideOwnDeckDrawnStandard} carry it through untouched, the same "never itself a hidden fact"
+     * treatment {@code standardFromDeck} already gets. Card *identity* redaction for a non-owner is
+     * unaffected by this fix (still {@code Optional.empty()} here) — {@code
+     * withoutHiddenBattleCards}'s own bootstrap path doesn't re-derive a face-up reveal for a
+     * non-owner at all, unlike the live {@code EventRedactor} stream's own {@code faceUp} gate; that
+     * is a separate, pre-existing inconsistency this fix doesn't touch.
+     */
+    @Test
+    void aForcedFaceUpCardPlacementSurvivesBothPlayersOwnBootstrapView() {
+        GameState base = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        Frame.BattleFrame battleFrame = (Frame.BattleFrame) base.flow().stack().get(0);
+        UnitId attackerUnit = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId defenderUnit = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+        CardId standardCard = new CardId(212);
+        Skirmish.CardPlacement attackerCards =
+                new Skirmish.CardPlacement(Optional.of(standardCard), Optional.empty(), false, true);
+        Skirmish skirmish = new Skirmish(
+                attackerUnit, defenderUnit, HashTreePSet.empty(), attackerCards, Skirmish.CardPlacement.empty(),
+                HashTreePSet.empty());
+        Frame.BattleFrame updatedFrame = battleFrame.withSkirmishes(TreePVector.singleton(skirmish));
+        Flow updatedFlow = new Flow(
+                base.flow().round(), base.flow().firstPlayer(), base.flow().turnOrder(),
+                base.flow().stack().with(0, updatedFrame));
+        GameState withSkirmish = new GameState(
+                updatedFlow, base.rng(), base.ruleset(), base.players(), base.planets(), base.routes(), base.units(),
+                base.orders(), base.orderStacks(), base.bases(), base.transports(), base.resourceCards(),
+                base.eventCards(), base.eventDeck());
+
+        PlayerView ownersView = engine.viewFor(withSkirmish, GameStateFixtures.KERRIGAN);
+        PlayerView opponentsView = engine.viewFor(withSkirmish, GameStateFixtures.RAYNOR);
+
+        Frame.BattleFrame ownersFrame = (Frame.BattleFrame) ownersView.state().flow().stack().get(0);
+        Frame.BattleFrame opponentsFrame = (Frame.BattleFrame) opponentsView.state().flow().stack().get(0);
+        assertEquals(Optional.of(standardCard), ownersFrame.skirmishes().get(0).attackerCards().standard());
+        assertEquals(Optional.empty(), opponentsFrame.skirmishes().get(0).attackerCards().standard());
+        assertTrue(ownersFrame.skirmishes().get(0).attackerCards().faceUp());
+        assertTrue(opponentsFrame.skirmishes().get(0).attackerCards().faceUp());
+    }
+
     private static GameState twoPlayerRegroupingStepEightWithKerriganHoldingOneRevealedCard() {
         return new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
