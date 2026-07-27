@@ -241,13 +241,13 @@ on a special order (`SPO-BG-050`), independent of `useSpecialDiscount`.
 | Command | Components | Step | What it does | Key rejections |
 |---|---|---|---|---|
 | `PassBuildStep` | `(PlayerId player, OrderId order)` | any | Advance past the current sub-step (or close the order if last). | `NoBuildInProgress` |
-| `BuildWorkers` | `(PlayerId player, OrderId order, int count, Map<ResourceCardId,Integer> payment, boolean useSpecialDiscount)` | `UNITS` | Build `count` workers (arrive already-spent, in `unavailable`). | `WrongBuildStep`, `IllegalResourcePayment`, `InsufficientWorkers`, `IncorrectResourcePayment`, `NotASpecialOrder`, `SpecialDiscountAlreadyUsed` |
-| `BuildTransport` | `(PlayerId player, OrderId order, RouteId route, Map<ResourceCardId,Integer> payment, boolean useSpecialDiscount)` | `UNITS` | Build one transport on `route`. | `WrongBuildStep`, `RouteNotConnected`, `TransportAlreadyOnRoute`, payment rejections |
+| `BuildWorkers` | `(PlayerId player, OrderId order, int count, Map<ResourceCardId,Integer> payment, boolean useSpecialDiscount)` | `UNITS` | Build `count` workers (arrive already-spent, in `unavailable`). | `WrongBuildStep`, `IllegalResourcePayment`, `InsufficientWorkers`, `IncorrectResourcePayment`, `NotASpecialOrder`, `SpecialDiscountAlreadyUsed`, `WorkerComponentLimitExceeded` |
+| `BuildTransport` | `(PlayerId player, OrderId order, RouteId route, Map<ResourceCardId,Integer> payment, boolean useSpecialDiscount)` | `UNITS` | Build one transport on `route`. | `WrongBuildStep`, `RouteNotConnected`, `TransportAlreadyOnRoute`, `TransportComponentLimitExceeded`, payment rejections |
 | `BuildUnit` | `(PlayerId player, OrderId order, UnitDefId unit, int areaIndex, Map<ResourceCardId,Integer> payment, Set<UnitId> destroys, boolean useSpecialDiscount)` | `UNITS` | Build one `unit` in `areaIndex`. One per command; bounded by the unit build limit (+1 on a special order, `SPO-BG-050`) and `areaIndex`'s own printed unit limit (`BLD-BG-110`, read net of this same command's own `destroys`, if any). `destroys` is empty for an ordinary unit; for a tech-required unit (Zerg Guardian / Protoss Archon, `BLG-BG-070`/`090`) it names exactly the friendly units of the required type in `areaIndex` destroyed as the build's additional cost, atomic with construction. `legalCommands` pre-fills a canonical `destroys` set, so a client can submit the offered command verbatim. | `WrongBuildStep`, `UnitBuildLimitExceeded`, `UnitTypeNotUnlocked`, `AreaOccupiedByEnemy`, `AreaUnitLimitExceeded`, `InvalidTechRequiredUnitDestroyCost`, payment rejections |
-| `BuildBase` | `(PlayerId player, OrderId order, int areaIndex, Map<ResourceCardId,Integer> payment, boolean useSpecialDiscount)` | `BASE` | Build one base (area must hold a friendly unit; ≤1 base per planet; once per order). | `WrongBuildStep`, `NoFriendlyUnitInArea`, `BaseAlreadyOnPlanet`, `BaseAlreadyBuiltThisOrder`, `AreaOccupiedByEnemy`, payment rejections |
-| `PurchaseBuildingOrModule` | `(PlayerId player, OrderId order, Upgrade upgrade, Map<ResourceCardId,Integer> payment, boolean useSpecialDiscount)` | `UPGRADES` | Purchase one building level **or** one module (≤1 of each per order). Applies to all of `player`'s bases. | `WrongBuildStep`, `BuildingAlreadyPurchasedThisOrder`, `ModuleAlreadyPurchasedThisOrder`, `BuildingLevelSkipped`, `ModuleSpaceExhausted`, `WrongRaceUpgrade`, payment rejections |
+| `BuildBase` | `(PlayerId player, OrderId order, int areaIndex, Map<ResourceCardId,Integer> payment, boolean useSpecialDiscount)` | `BASE` | Build one base (area must hold a friendly unit; ≤1 base per planet; once per order). | `WrongBuildStep`, `NoFriendlyUnitInArea`, `BaseAlreadyOnPlanet`, `BaseAlreadyBuiltThisOrder`, `AreaOccupiedByEnemy`, `BaseComponentLimitExceeded`, payment rejections |
+| `PurchaseBuildingOrModule` | `(PlayerId player, OrderId order, Upgrade upgrade, Map<ResourceCardId,Integer> payment, boolean useSpecialDiscount)` | `UPGRADES` | Purchase one building level **or** one module (≤1 of each per order). Applies to all of `player`'s bases. | `WrongBuildStep`, `BuildingAlreadyPurchasedThisOrder`, `ModuleAlreadyPurchasedThisOrder`, `BuildingLevelSkipped`, `ModuleSpaceExhausted`, `ModuleComponentLimitExceeded`, `WrongRaceUpgrade`, payment rejections |
 | ↳ `Upgrade.Building` | `(BuildingDefId id)` | | Names a building level. Must belong to `player`'s own race (`BLG-BG-010`) — else `WrongRaceUpgrade` — and be exactly one level above the player's current level on that track (`BLG-BG-030`/`040`) — skipping a level is refused with `BuildingLevelSkipped`. | — |
-| ↳ `Upgrade.Module` | `(ModuleDefId id)` | | Names a module. Must belong to `player`'s own race (`MOD-BG-010`) — else `WrongRaceUpgrade`, including a same-race key the catalog has no entry for at all (e.g. Zerg naming a Supply module, `MOD-BG-020`). Combined module count (every type) must stay under the player's race's `Catalog.moduleSpaceLimit` (`MOD-BG-010`, M10.3) — else `ModuleSpaceExhausted`. | — |
+| ↳ `Upgrade.Module` | `(ModuleDefId id)` | | Names a module. Must belong to `player`'s own race (`MOD-BG-010`) — else `WrongRaceUpgrade`, including a same-race key the catalog has no entry for at all (e.g. Zerg naming a Supply module, `MOD-BG-020`). Combined module count (every type) must stay under the player's race's `Catalog.moduleSpaceLimit` (`MOD-BG-010`, M10.3) — else `ModuleSpaceExhausted`. That specific module type's own printed physical component count is a second, narrower cap (`UNIT-BG-050`, gap-fix) — else `ModuleComponentLimitExceeded`. | — |
 
 ### 3.5 Mobilize order — Move Units (`MOB-BG-*`) — while a `MobilizeFrame` is open
 
@@ -382,7 +382,14 @@ field is always an open, physical act). Both events install a gift already minte
 construction event follows; `AreaOccupiedByEnemy`/`AreaUnitLimitExceeded` (`RuleId.UNIT_BG_010`)
 reuse `BuildDecider`'s own destination-legality checks verbatim — a gifted unit is not exempt from
 the ordinary area cap — and `TransportAlreadyOnRoute` (`RuleId.BLD_BG_100`) does the same for the
-transport branch.
+transport branch. A gift is likewise not exempt from `RuleId.UNIT_BG_050`'s physical component-count
+limit (gap-fix): the transport branch (`grantTransports`, backing both `RelocatesOrGrantsTransports`'
+own gain branch and `GainUnitsOrTransports`' own transport branch) refuses with
+`TransportComponentLimitExceeded` if the gift would push your total transport count past your
+race's printed component count. Rich Vein's own mandatory worker gift
+(`GrantsWorkersAndOptionallyUndepletesArea`) is refused outright with `WorkerComponentLimitExceeded`
+under the same condition, rather than capped — playing the card is itself your own command, so a
+hard refusal is unambiguous.
 
 Purchase cards (M11.5) emit `Event.BuildingGrantedByEventCard(PlayerId player, EventCardId card,
 BuildingDefId building, BuildingType track, int level, Map<ResourceCardId,CardPayment> payments)` or
@@ -529,6 +536,10 @@ for brevity). Group by theme:
 | `InvalidTechRequiredUnitDestroyCost` | `(UnitDefId requiredType, int requiredCount, rule)` | A tech-required unit build's `destroys` set didn't name exactly `requiredCount` friendly units of `requiredType` in the area (`BLG-BG-090`, M10.1). |
 | `ModuleSpaceExhausted` | `(int limit, rule)` | Module purchase would exceed your race's combined Faction-Sheet module-space cap (`MOD-BG-010`, M10.3). |
 | `WrongRaceUpgrade` | `(Race attempted, Race playerRace, rule)` | `PurchaseBuildingOrModule` named a building/module belonging to a race other than your own — each race's buildings/modules occupy that race's own Faction Sheet (`BLG-BG-010`/`MOD-BG-010`). |
+| `WorkerComponentLimitExceeded` | `(int limit, rule)` | `BuildWorkers` (or an Event card's worker gift) would push your total worker count past your race's printed physical component count (`UNIT-BG-050`, gap-fix). |
+| `BaseComponentLimitExceeded` | `(int limit, rule)` | `BuildBase` would push your total base count past your race's printed physical component count (`UNIT-BG-050`, gap-fix). |
+| `TransportComponentLimitExceeded` | `(int limit, rule)` | `BuildTransport` (or an Event card's transport gift) would push your total transport count past your race's printed physical component count (`UNIT-BG-050`, gap-fix). |
+| `ModuleComponentLimitExceeded` | `(ModuleDefId module, int limit, rule)` | Module purchase would push your count of that specific module type past its own printed physical component count — distinct from `ModuleSpaceExhausted`'s combined Faction-Sheet cap (`UNIT-BG-050`, gap-fix). |
 | `NotASpecialOrder` | `()` | `useSpecialDiscount = true` on a construction/purchase command whose order isn't special (`SPO-BG-060`, M10.4). |
 | `SpecialDiscountAlreadyUsed` | `()` | This special order's own one-resource discount was already claimed by an earlier command this order (`SPO-BG-060`, M10.4). |
 

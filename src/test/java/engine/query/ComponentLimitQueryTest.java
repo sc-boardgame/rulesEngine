@@ -1,0 +1,141 @@
+package engine.query;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import engine.catalog.Catalog;
+import engine.catalog.CatalogFixtures;
+import engine.catalog.ModuleDefId;
+import engine.catalog.Race;
+import engine.state.BaseId;
+import engine.state.GameState;
+import engine.state.GameStateBuilder;
+import engine.state.GameStateFixtures;
+import engine.state.ModuleType;
+import engine.state.Player;
+import engine.state.PlayerId;
+import engine.state.ResourceCardId;
+import engine.state.RouteId;
+import engine.state.TransportId;
+import engine.state.WorkerPool;
+import org.junit.jupiter.api.Test;
+import org.pcollections.HashTreePMap;
+import org.pcollections.HashTreePSet;
+import org.pcollections.PMap;
+import org.pcollections.TreePVector;
+
+/**
+ * {@code RuleId.UNIT_BG_050} (gap-fix, docs/plans/gap-fix-component-count-limits-plan.md Step 1):
+ * direct unit tests of {@link ComponentLimitQuery}'s pure counting functions, mirroring {@code
+ * WinQueryTest}'s style. Every {@code *InPlay} count is computed live off state — a
+ * destroyed-then-recounted case proves capacity really does reopen for free, the same way {@code
+ * ConstructionQuery#unitCountInArea} already does for area occupancy.
+ */
+class ComponentLimitQueryTest {
+
+    private static final PlayerId KERRIGAN = GameStateFixtures.KERRIGAN;
+    private static final Catalog CATALOG = CatalogFixtures.m1Stub();
+
+    private static Player kerrigan(WorkerPool pool, PMap<ModuleType, Integer> moduleCounts) {
+        return new Player(
+                KERRIGAN, GameStateFixtures.factionOf(KERRIGAN), 0, pool,
+                HashTreePMap.empty(), moduleCounts, TreePVector.empty(),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                false);
+    }
+
+    @Test
+    void workersInPlaySumsAvailableUnavailableAndWorking() {
+        WorkerPool pool = new WorkerPool(3, 2, HashTreePMap.singleton(
+                new ResourceCardId.PermanentResourceId(KERRIGAN, 0), 4));
+        Player player = kerrigan(pool, HashTreePMap.empty());
+
+        assertEquals(9, ComponentLimitQuery.workersInPlay(player));
+    }
+
+    @Test
+    void workerComponentLimitReadsThePlayersRaceFromCatalog() {
+        Player player = kerrigan(new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty());
+
+        assertEquals(15, ComponentLimitQuery.workerComponentLimit(CATALOG, player));
+    }
+
+    @Test
+    void basesInPlayCountsOnlyThisOwnersBasesAndDropsDestroyedOnes() {
+        PlayerId raynor = GameStateFixtures.RAYNOR;
+        GameState beforeDestruction = new GameStateBuilder()
+                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, raynor)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .base(new BaseId(KERRIGAN, 0), GameStateFixtures.PRIDEWATER, 0)
+                .base(new BaseId(KERRIGAN, 1), GameStateFixtures.PRIDEWATER, 1)
+                .base(new BaseId(raynor, 0), GameStateFixtures.PRIDEWATER, 2)
+                .build();
+        assertEquals(2, ComponentLimitQuery.basesInPlay(beforeDestruction, KERRIGAN));
+
+        // Same fixture with Kerrigan's base index 1 destroyed (never added) — live recount drops.
+        GameState afterDestruction = new GameStateBuilder()
+                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, raynor)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .base(new BaseId(KERRIGAN, 0), GameStateFixtures.PRIDEWATER, 0)
+                .base(new BaseId(raynor, 0), GameStateFixtures.PRIDEWATER, 2)
+                .build();
+        assertEquals(1, ComponentLimitQuery.basesInPlay(afterDestruction, KERRIGAN));
+    }
+
+    @Test
+    void baseComponentLimitReadsThePlayersRaceFromCatalog() {
+        Player player = kerrigan(new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty());
+
+        assertEquals(6, ComponentLimitQuery.baseComponentLimit(CATALOG, player));
+    }
+
+    @Test
+    void transportsInPlayCountsOnlyThisOwnersTransportsAndDropsDestroyedOnes() {
+        PlayerId raynor = GameStateFixtures.RAYNOR;
+        GameState beforeDestruction = new GameStateBuilder()
+                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, raynor)
+                .transport(new TransportId(KERRIGAN, 0), new RouteId(0))
+                .transport(new TransportId(KERRIGAN, 1), new RouteId(1))
+                .transport(new TransportId(raynor, 0), new RouteId(2))
+                .build();
+        assertEquals(2, ComponentLimitQuery.transportsInPlay(beforeDestruction, KERRIGAN));
+
+        // Same fixture with Kerrigan's transport index 1 destroyed (never added) — live recount drops.
+        GameState afterDestruction = new GameStateBuilder()
+                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, raynor)
+                .transport(new TransportId(KERRIGAN, 0), new RouteId(0))
+                .transport(new TransportId(raynor, 0), new RouteId(2))
+                .build();
+        assertEquals(1, ComponentLimitQuery.transportsInPlay(afterDestruction, KERRIGAN));
+    }
+
+    @Test
+    void transportComponentLimitReadsThePlayersRaceFromCatalog() {
+        Player player = kerrigan(new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty());
+
+        assertEquals(7, ComponentLimitQuery.transportComponentLimit(CATALOG, player));
+    }
+
+    @Test
+    void modulesInPlayReadsOnlyTheNamedType() {
+        PMap<ModuleType, Integer> counts = HashTreePMap.<ModuleType, Integer>empty()
+                .plus(ModuleType.RESEARCH_AND_DEVELOPMENT, 2)
+                .plus(ModuleType.AIR_SUPPORT, 1);
+        Player player = kerrigan(new WorkerPool(0, 0, HashTreePMap.empty()), counts);
+
+        assertEquals(2, ComponentLimitQuery.modulesInPlay(player, ModuleType.RESEARCH_AND_DEVELOPMENT));
+        assertEquals(1, ComponentLimitQuery.modulesInPlay(player, ModuleType.AIR_SUPPORT));
+        assertEquals(0, ComponentLimitQuery.modulesInPlay(player, ModuleType.SUPPLY));
+    }
+
+    @Test
+    void moduleComponentLimitReadsThePrintedPerTypePerRaceCount() {
+        assertEquals(1, ComponentLimitQuery.moduleComponentLimit(
+                CATALOG, new ModuleDefId(Race.ZERG, ModuleType.AIR_SUPPORT)));
+        assertEquals(3, ComponentLimitQuery.moduleComponentLimit(
+                CATALOG, new ModuleDefId(Race.ZERG, ModuleType.RESEARCH_AND_DEVELOPMENT)));
+        assertEquals(4, ComponentLimitQuery.moduleComponentLimit(
+                CATALOG, new ModuleDefId(Race.TERRAN, ModuleType.SUPPLY)));
+        assertEquals(3, ComponentLimitQuery.moduleComponentLimit(
+                CATALOG, new ModuleDefId(Race.PROTOSS, ModuleType.SUPPLY)));
+    }
+}

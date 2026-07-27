@@ -921,7 +921,7 @@ class DeciderTest {
     @Test
     void buildWorkersWithAnIllegalPaymentIsRefused() {
         OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
-        GameState state = buildFrameState(BuildStep.UNITS, order, kerrigan(20, 0, HashTreePMap.empty()));
+        GameState state = buildFrameState(BuildStep.UNITS, order, kerrigan(5, 0, HashTreePMap.empty()));
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildWorkers(
                 GameStateFixtures.KERRIGAN, order, 10, Map.of(KERRIGAN_MINERAL, 10), false));
@@ -955,6 +955,37 @@ class DeciderTest {
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.InsufficientWorkers(RuleId.RES_BG_020), refused.rejection());
+    }
+
+    // -- Gap-fix (docs/plans/gap-fix-component-count-limits-plan.md) Step 1: UNIT-BG-050 --
+
+    /** {@code RuleId.UNIT_BG_050}: Kerrigan already has 14 workers; building 2 more (16 total) exceeds Zerg's printed 15-token supply. */
+    @Test
+    void buildWorkersPastTheComponentLimitIsRefused() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState state = buildFrameState(BuildStep.UNITS, order, kerrigan(14, 0, HashTreePMap.empty()));
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildWorkers(
+                GameStateFixtures.KERRIGAN, order, 2, Map.of(KERRIGAN_MINERAL, 2), false));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.WorkerComponentLimitExceeded(15, RuleId.UNIT_BG_050), refused.rejection());
+    }
+
+    /** {@code RuleId.UNIT_BG_050}: Kerrigan has 13 workers; building 2 more lands exactly at Zerg's 15-token cap and succeeds. */
+    @Test
+    void buildWorkersLandingExactlyAtTheComponentLimitSucceeds() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState state = buildFrameState(BuildStep.UNITS, order, kerrigan(13, 0, HashTreePMap.empty()));
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildWorkers(
+                GameStateFixtures.KERRIGAN, order, 2, Map.of(KERRIGAN_MINERAL, 2), false));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.WorkersBuilt(order, 2, Map.of(
+                        KERRIGAN_MINERAL, new CardPayment(2, LegalPaymentOutcome.NORMAL)), false)),
+                decided.events());
     }
 
     @Test
@@ -1070,6 +1101,65 @@ class DeciderTest {
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.TransportAlreadyOnRoute(route, RuleId.BLD_BG_100), refused.rejection());
+    }
+
+    /** {@code RuleId.UNIT_BG_050}: Kerrigan already has 7 transports (every race's printed component count); an 8th is refused. */
+    @Test
+    void buildTransportPastTheComponentLimitIsRefused() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        RouteId route = new RouteId(0);
+        GameStateBuilder builder = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .planet(GameStateFixtures.TARSONIS, 3)
+                .route(route, new RouteEndpoint(GameStateFixtures.PRIDEWATER, Side.NORTH),
+                        new RouteEndpoint(GameStateFixtures.TARSONIS, Side.SOUTH))
+                .player(kerrigan(3, 0, HashTreePMap.empty()))
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.PRIDEWATER);
+        for (int i = 1; i <= 7; i++) {
+            builder.transport(new TransportId(GameStateFixtures.KERRIGAN, i), new RouteId(i));
+        }
+        GameState state = builder.build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildTransport(
+                GameStateFixtures.KERRIGAN, order, route, Map.of(KERRIGAN_MINERAL, 1), false));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.TransportComponentLimitExceeded(7, RuleId.UNIT_BG_050), refused.rejection());
+    }
+
+    /** {@code RuleId.UNIT_BG_050}: Kerrigan has 6 transports; a 7th lands exactly at the printed component count and succeeds. */
+    @Test
+    void buildTransportLandingExactlyAtTheComponentLimitSucceeds() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        RouteId route = new RouteId(0);
+        GameStateBuilder builder = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .planet(GameStateFixtures.TARSONIS, 3)
+                .route(route, new RouteEndpoint(GameStateFixtures.PRIDEWATER, Side.NORTH),
+                        new RouteEndpoint(GameStateFixtures.TARSONIS, Side.SOUTH))
+                .player(kerrigan(3, 0, HashTreePMap.empty()))
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.PRIDEWATER);
+        for (int i = 1; i <= 6; i++) {
+            builder.transport(new TransportId(GameStateFixtures.KERRIGAN, i), new RouteId(i));
+        }
+        GameState state = builder.build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildTransport(
+                GameStateFixtures.KERRIGAN, order, route, Map.of(KERRIGAN_MINERAL, 1), false));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.TransportBuilt(order, new TransportId(GameStateFixtures.KERRIGAN, 7), route,
+                        Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false)),
+                decided.events());
     }
 
     @Test
@@ -1645,6 +1735,65 @@ class DeciderTest {
         assertEquals(new Rejection.AreaOccupiedByEnemy(GameStateFixtures.PRIDEWATER, 1, RuleId.BLD_BG_140), refused.rejection());
     }
 
+    /**
+     * {@code RuleId.UNIT_BG_050}: Kerrigan already has 6 bases (every race's printed component
+     * count), one per planet since {@code RuleId.BLD_BG_130} caps a player at one base per planet;
+     * a 7th, on a fresh planet, is refused.
+     */
+    @Test
+    void buildBasePastTheComponentLimitIsRefused() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameStateBuilder builder = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .player(kerrigan(3, 0, HashTreePMap.empty()))
+                .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.PRIDEWATER, 0)
+                .stack(new Frame.BuildFrame(BuildStep.BASE, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.PRIDEWATER);
+        for (int i = 0; i < 6; i++) {
+            PlanetId planet = new PlanetId("component_limit_planet_" + i);
+            builder.planet(planet, 1).base(new BaseId(GameStateFixtures.KERRIGAN, i), planet, 0);
+        }
+        GameState state = builder.build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildBase(
+                GameStateFixtures.KERRIGAN, order, 0, Map.of(KERRIGAN_MINERAL, 2), false));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.BaseComponentLimitExceeded(6, RuleId.UNIT_BG_050), refused.rejection());
+    }
+
+    /** {@code RuleId.UNIT_BG_050}: Kerrigan has 5 bases; a 6th lands exactly at the printed component count and succeeds. */
+    @Test
+    void buildBaseLandingExactlyAtTheComponentLimitSucceeds() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameStateBuilder builder = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .player(kerrigan(3, 0, HashTreePMap.empty()))
+                .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.PRIDEWATER, 0)
+                .stack(new Frame.BuildFrame(BuildStep.BASE, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.PRIDEWATER);
+        for (int i = 0; i < 5; i++) {
+            PlanetId planet = new PlanetId("component_limit_planet_" + i);
+            builder.planet(planet, 1).base(new BaseId(GameStateFixtures.KERRIGAN, i), planet, 0);
+        }
+        GameState state = builder.build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildBase(
+                GameStateFixtures.KERRIGAN, order, 0, Map.of(KERRIGAN_MINERAL, 2), false));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.BaseBuilt(order, new BaseId(GameStateFixtures.KERRIGAN, 5), GameStateFixtures.PRIDEWATER, 0,
+                        Map.of(KERRIGAN_MINERAL, new CardPayment(2, LegalPaymentOutcome.NORMAL)), false)),
+                decided.events());
+    }
+
     @Test
     void purchaseBuildingBuysABuildingLevel() {
         OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
@@ -1772,6 +1921,47 @@ class DeciderTest {
         assertEquals(
                 List.of(new Event.ModulePurchased(order, module,
                         Map.of(KERRIGAN_MINERAL, new CardPayment(2, LegalPaymentOutcome.NORMAL)), false)),
+                decided.events());
+    }
+
+    /**
+     * {@code RuleId.UNIT_BG_050}: Kerrigan already has Zerg's one printed Air Support token built —
+     * well under {@code RuleId.MOD_BG_010}'s combined space cap (3), but a second Air Support module
+     * is refused by its own, narrower per-type physical component limit.
+     */
+    @Test
+    void purchaseModuleAtItsOwnComponentLimitIsRefused() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        PMap<ModuleType, Integer> moduleCounts = HashTreePMap.<ModuleType, Integer>empty()
+                .plus(ModuleType.AIR_SUPPORT, 1);
+        GameState state = buildFrameState(BuildStep.UPGRADES, order, kerriganWithModuleCounts(3, moduleCounts));
+        ModuleDefId module = new ModuleDefId(Race.ZERG, ModuleType.AIR_SUPPORT);
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.PurchaseBuildingOrModule(
+                GameStateFixtures.KERRIGAN, order,
+                new Command.PurchaseBuildingOrModule.Upgrade.Module(module),
+                Map.of(KERRIGAN_MINERAL, 3), false));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.ModuleComponentLimitExceeded(module, 1, RuleId.UNIT_BG_050), refused.rejection());
+    }
+
+    /** {@code RuleId.UNIT_BG_050}: Kerrigan has no Air Support module yet; buying one lands exactly at Zerg's printed count of 1 and succeeds. */
+    @Test
+    void purchaseModuleLandingExactlyAtItsOwnComponentLimitSucceeds() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState state = buildFrameState(BuildStep.UPGRADES, order, kerriganWithModuleCounts(3, HashTreePMap.empty()));
+        ModuleDefId module = new ModuleDefId(Race.ZERG, ModuleType.AIR_SUPPORT);
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.PurchaseBuildingOrModule(
+                GameStateFixtures.KERRIGAN, order,
+                new Command.PurchaseBuildingOrModule.Upgrade.Module(module),
+                Map.of(KERRIGAN_MINERAL, 3), false));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.ModulePurchased(order, module,
+                        Map.of(KERRIGAN_MINERAL, new CardPayment(3, LegalPaymentOutcome.NORMAL)), false)),
                 decided.events());
     }
 

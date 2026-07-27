@@ -282,6 +282,51 @@ class EventCardDeciderResourceTransportGalaxyTest {
         assertEquals(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140), refused.rejection());
     }
 
+    /**
+     * {@code RuleId.UNIT_BG_050} (gap-fix, docs/plans/gap-fix-component-count-limits-plan.md Step
+     * 1): Kerrigan already has 14 workers; Rich Vein's 2-worker gift would push her to 16, past
+     * Zerg's printed 15-token supply — refused outright rather than capped, since playing the card
+     * is itself Kerrigan's own command.
+     */
+    @Test
+    void richVeinRejectedWhenTheWorkerGiftWouldExceedTheComponentLimit() {
+        EventCardId card = eventCardNamed("Rich Vein");
+        Player kerrigan14Workers = new Player(
+                KERRIGAN, GameStateFixtures.factionOf(KERRIGAN), 0, new WorkerPool(14, 0, HashTreePMap.empty()),
+                HashTreePMap.singleton(BuildingType.FIRST, 1), HashTreePMap.empty(), TreePVector.empty(),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false);
+        GameState state = baseState(card).player(kerrigan14Workers).build();
+
+        DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CATALOG,
+                new Command.PlayEventCard(KERRIGAN, card,
+                        new EventCardResolution.UndepleteAreaChoice(Optional.empty())));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.WorkerComponentLimitExceeded(15, RuleId.UNIT_BG_050), refused.rejection());
+    }
+
+    /** {@code RuleId.UNIT_BG_050}: Kerrigan has 13 workers; Rich Vein's 2-worker gift lands exactly at Zerg's 15-token cap and succeeds. */
+    @Test
+    void richVeinSucceedsWhenTheWorkerGiftLandsExactlyAtTheComponentLimit() {
+        EventCardId card = eventCardNamed("Rich Vein");
+        Player kerrigan13Workers = new Player(
+                KERRIGAN, GameStateFixtures.factionOf(KERRIGAN), 0, new WorkerPool(13, 0, HashTreePMap.empty()),
+                HashTreePMap.singleton(BuildingType.FIRST, 1), HashTreePMap.empty(), TreePVector.empty(),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false);
+        GameState state = baseState(card).player(kerrigan13Workers).build();
+
+        DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CATALOG,
+                new Command.PlayEventCard(KERRIGAN, card,
+                        new EventCardResolution.UndepleteAreaChoice(Optional.empty())));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.EventCardExecuted(KERRIGAN, card, new EventCardLocation.Discarded()),
+                        new Event.WorkersGrantedByEventCard(KERRIGAN, card, 2)),
+                decided.events());
+    }
+
     // -- Emergency Rerouting (RelocatesOrGrantsTransports) --
 
     @Test
@@ -300,6 +345,52 @@ class EventCardDeciderResourceTransportGalaxyTest {
         Event.TransportsGrantedByEventCard granted =
                 assertInstanceOf(Event.TransportsGrantedByEventCard.class, decided.events().get(1));
         assertEquals(Set.of(routeA), Set.copyOf(granted.transportRoutes().values()));
+    }
+
+    /**
+     * {@code RuleId.UNIT_BG_050} (gap-fix, docs/plans/gap-fix-component-count-limits-plan.md Step
+     * 1): Kerrigan already has 7 transports (every race's printed component count); the gain
+     * branch's one-transport gift is refused rather than minted.
+     */
+    @Test
+    void emergencyReroutingGainBranchRejectedWhenTheTransportGiftWouldExceedTheComponentLimit() {
+        EventCardId card = eventCardNamed("Emergency Rerouting");
+        RouteId newRoute = new RouteId(0);
+        GameStateBuilder builder = baseState(card)
+                .route(newRoute, new RouteEndpoint(PRIDEWATER, Side.EAST), new RouteEndpoint(TARSONIS, Side.WEST));
+        for (int i = 1; i <= 7; i++) {
+            builder.transport(new TransportId(KERRIGAN, i), new RouteId(i));
+        }
+        GameState state = builder.build();
+
+        DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CATALOG,
+                new Command.PlayEventCard(KERRIGAN, card,
+                        new EventCardResolution.GainTransportsChoice(HashTreePSet.singleton(newRoute))));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.TransportComponentLimitExceeded(7, RuleId.UNIT_BG_050), refused.rejection());
+    }
+
+    /** {@code RuleId.UNIT_BG_050}: Kerrigan has 6 transports; the gain branch's gift lands exactly at the printed component count and succeeds. */
+    @Test
+    void emergencyReroutingGainBranchSucceedsWhenTheTransportGiftLandsExactlyAtTheComponentLimit() {
+        EventCardId card = eventCardNamed("Emergency Rerouting");
+        RouteId newRoute = new RouteId(0);
+        GameStateBuilder builder = baseState(card)
+                .route(newRoute, new RouteEndpoint(PRIDEWATER, Side.EAST), new RouteEndpoint(TARSONIS, Side.WEST));
+        for (int i = 1; i <= 6; i++) {
+            builder.transport(new TransportId(KERRIGAN, i), new RouteId(i));
+        }
+        GameState state = builder.build();
+
+        DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CATALOG,
+                new Command.PlayEventCard(KERRIGAN, card,
+                        new EventCardResolution.GainTransportsChoice(HashTreePSet.singleton(newRoute))));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.TransportsGrantedByEventCard granted =
+                assertInstanceOf(Event.TransportsGrantedByEventCard.class, decided.events().get(1));
+        assertEquals(Set.of(newRoute), Set.copyOf(granted.transportRoutes().values()));
     }
 
     @Test

@@ -2,6 +2,7 @@ package engine.command;
 
 import engine.catalog.Cost;
 import engine.catalog.Faction;
+import engine.catalog.ModuleDefId;
 import engine.catalog.Race;
 import engine.catalog.UnitDefId;
 import engine.rules.RuleId;
@@ -126,6 +127,28 @@ public sealed interface Rejection {
      * ({@code RuleId.UNIT_BG_030}: the unit build limit).
      */
     record UnitBuildLimitExceeded(int limit, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * A worker-minting command/effect would push {@code player}'s total worker count (available +
+     * unavailable + working) past the printed physical component count for his race ({@code
+     * RuleId.UNIT_BG_050}).
+     */
+    record WorkerComponentLimitExceeded(int limit, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * A base-minting command would push {@code player}'s total base count past the printed
+     * physical component count for his race ({@code RuleId.UNIT_BG_050}).
+     */
+    record BaseComponentLimitExceeded(int limit, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * A transport-minting command/effect would push {@code player}'s total transport count past
+     * the printed physical component count for his race ({@code RuleId.UNIT_BG_050}).
+     */
+    record TransportComponentLimitExceeded(int limit, RuleId rule) implements Rejection {
     }
 
     /**
@@ -918,6 +941,15 @@ public sealed interface Rejection {
      * Faction-Sheet space cap, {@code player.faction().race()}'s own printed number).
      */
     record ModuleSpaceExhausted(int limit, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.PurchaseBuildingOrModule} named a module for which {@code player} already has
+     * {@code limit} of that specific type built — the printed physical component count for
+     * {@code module} ({@code RuleId.UNIT_BG_050}), distinct from {@code ModuleSpaceExhausted}'s
+     * combined Faction-Sheet space cap ({@code RuleId.MOD_BG_010}).
+     */
+    record ModuleComponentLimitExceeded(ModuleDefId module, int limit, RuleId rule) implements Rejection {
     }
 
     /**

@@ -15,6 +15,7 @@ import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.BuildOrderQuery;
+import engine.query.ComponentLimitQuery;
 import engine.query.ConstructionQuery;
 import engine.query.OrderPlacementQuery;
 import engine.query.ResourcePaymentQuery;
@@ -98,9 +99,15 @@ final class BuildDecider {
         if (discountPrecondition.isPresent()) {
             return new Decider.DecideOutcome.Refused(discountPrecondition.get());
         }
-        Faction faction = state.players().get(build.player()).faction();
+        Player workerPlayer = state.players().get(build.player());
+        Faction faction = workerPlayer.faction();
         Cost perWorker = catalog.workers().get(faction.race()).cost();
         Cost totalCost = new Cost(perWorker.mineral() * build.count(), perWorker.gas() * build.count());
+        int workerLimit = ComponentLimitQuery.workerComponentLimit(catalog, workerPlayer);
+        if (ComponentLimitQuery.workersInPlay(workerPlayer) + build.count() > workerLimit) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.WorkerComponentLimitExceeded(workerLimit, RuleId.UNIT_BG_050));
+        }
         return switch (classifyPayment(
                 state, catalog, build.player(), build.payment(), totalCost, build.useSpecialDiscount())) {
             case PaymentResult.Failed failed -> new Decider.DecideOutcome.Refused(failed.rejection());
@@ -131,8 +138,14 @@ final class BuildDecider {
         if (ConstructionQuery.hasOwnTransportOnRoute(state, build.player(), build.route())) {
             return new Decider.DecideOutcome.Refused(new Rejection.TransportAlreadyOnRoute(build.route(), RuleId.BLD_BG_100));
         }
-        Faction faction = state.players().get(build.player()).faction();
+        Player transportPlayer = state.players().get(build.player());
+        Faction faction = transportPlayer.faction();
         Cost cost = catalog.transports().get(faction.race()).cost();
+        int transportLimit = ComponentLimitQuery.transportComponentLimit(catalog, transportPlayer);
+        if (ComponentLimitQuery.transportsInPlay(state, build.player()) + 1 > transportLimit) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.TransportComponentLimitExceeded(transportLimit, RuleId.UNIT_BG_050));
+        }
         TransportId id = new TransportId(build.player(), nextTransportIndex(state, build.player()));
         return switch (classifyPayment(state, catalog, build.player(), build.payment(), cost, build.useSpecialDiscount())) {
             case PaymentResult.Failed failed -> new Decider.DecideOutcome.Refused(failed.rejection());
@@ -290,8 +303,14 @@ final class BuildDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.AreaOccupiedByEnemy(frame.planet(), build.areaIndex(), RuleId.BLD_BG_140));
         }
-        Faction faction = state.players().get(build.player()).faction();
+        Player basePlayer = state.players().get(build.player());
+        Faction faction = basePlayer.faction();
         Cost cost = catalog.bases().get(faction.race()).cost();
+        int baseLimit = ComponentLimitQuery.baseComponentLimit(catalog, basePlayer);
+        if (ComponentLimitQuery.basesInPlay(state, build.player()) + 1 > baseLimit) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.BaseComponentLimitExceeded(baseLimit, RuleId.UNIT_BG_050));
+        }
         BaseId id = new BaseId(build.player(), nextBaseIndex(state, build.player()));
         return switch (classifyPayment(state, catalog, build.player(), build.payment(), cost, build.useSpecialDiscount())) {
             case PaymentResult.Failed failed -> new Decider.DecideOutcome.Refused(failed.rejection());
@@ -431,6 +450,11 @@ final class BuildDecider {
         int builtModules = player.moduleCounts().values().stream().mapToInt(Integer::intValue).sum();
         if (builtModules + 1 > limit) {
             return new ModulePurchaseLegality.Failed(new Rejection.ModuleSpaceExhausted(limit, RuleId.MOD_BG_010));
+        }
+        int componentLimit = ComponentLimitQuery.moduleComponentLimit(catalog, id);
+        if (ComponentLimitQuery.modulesInPlay(player, id.type()) + 1 > componentLimit) {
+            return new ModulePurchaseLegality.Failed(
+                    new Rejection.ModuleComponentLimitExceeded(id, componentLimit, RuleId.UNIT_BG_050));
         }
         return new ModulePurchaseLegality.Ok(def);
     }

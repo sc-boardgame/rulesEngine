@@ -17,6 +17,7 @@ import engine.command.Command;
 import engine.command.EventCardResolution;
 import engine.command.Rejection;
 import engine.event.Event;
+import engine.query.ComponentLimitQuery;
 import engine.query.ConstructionQuery;
 import engine.query.EventCardTurnQuery;
 import engine.query.ResourcePaymentQuery.CardPayment;
@@ -473,7 +474,7 @@ final class EventCardDecider {
                 return resolveGrantsWorkersAndOptionallyUndepletesArea(state, catalog, player, card, grant, resolution);
             }
             if (effect instanceof EventCardEffect.RelocatesOrGrantsTransports relocate) {
-                return resolveRelocatesOrGrantsTransports(state, player, card, relocate, resolution);
+                return resolveRelocatesOrGrantsTransports(state, catalog, player, card, relocate, resolution);
             }
             if (effect instanceof EventCardEffect.DestroysTransportsOnChosenRoute) {
                 return resolveDestroysTransportsOnChosenRoute(state, card, resolution);
@@ -668,12 +669,22 @@ final class EventCardDecider {
      * (Rich Vein, M11.4) {@code resolution} must be an {@code UndepleteAreaChoice} — its own
      * optional {@code area}, if named, must currently be {@code PARTIALLY_DEPLETED} and still
      * provide a resource. The mandatory worker gift always fires; the undeplete only if named.
+     * {@code RuleId.UNIT_BG_050}: refused outright (not capped) if the gift would push {@code
+     * player}'s worker count past his race's printed component count — playing the card is itself
+     * {@code player}'s own command, so a hard refusal is unambiguous the same way it is for every
+     * other gift/purchase path in this family.
      */
     private static Decider.DecideOutcome resolveGrantsWorkersAndOptionallyUndepletesArea(
             GameState state, Catalog catalog, PlayerId player, EventCardId card,
             EventCardEffect.GrantsWorkersAndOptionallyUndepletesArea effect, EventCardResolution resolution) {
         if (!(resolution instanceof EventCardResolution.UndepleteAreaChoice choice)) {
             return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
+        }
+        Player workerPlayer = state.players().get(player);
+        int workerLimit = ComponentLimitQuery.workerComponentLimit(catalog, workerPlayer);
+        if (ComponentLimitQuery.workersInPlay(workerPlayer) + effect.workers() > workerLimit) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.WorkerComponentLimitExceeded(workerLimit, RuleId.UNIT_BG_050));
         }
         List<Event> events = new ArrayList<>();
         events.add(new Event.WorkersGrantedByEventCard(player, card, effect.workers()));
@@ -695,10 +706,10 @@ final class EventCardDecider {
      * shape.
      */
     private static Decider.DecideOutcome resolveRelocatesOrGrantsTransports(
-            GameState state, PlayerId player, EventCardId card,
+            GameState state, Catalog catalog, PlayerId player, EventCardId card,
             EventCardEffect.RelocatesOrGrantsTransports effect, EventCardResolution resolution) {
         if (resolution instanceof EventCardResolution.GainTransportsChoice gainChoice) {
-            return grantTransports(state, player, card, effect.grantedTransportCount(), gainChoice.routes());
+            return grantTransports(state, catalog, player, card, effect.grantedTransportCount(), gainChoice.routes());
         }
         if (resolution instanceof EventCardResolution.RelocateTransportsChoice relocateChoice) {
             return resolveRelocateTransports(state, player, card, effect.maxTransportsToRelocate(), relocateChoice.moves());
@@ -1009,7 +1020,7 @@ final class EventCardDecider {
                     effect.unitOptions().get(choice.optionIndex()), choice.planet(), choice.areaIndex());
         }
         if (resolution instanceof EventCardResolution.GainTransportsChoice transportsChoice) {
-            return grantTransports(state, player, card, effect.transportRouteCount(), transportsChoice.routes());
+            return grantTransports(state, catalog, player, card, effect.transportRouteCount(), transportsChoice.routes());
         }
         return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
     }
@@ -1065,10 +1076,14 @@ final class EventCardDecider {
      * {@code RuleId.BLD_BG_100}: {@code routes} must number exactly {@code requiredCount}, each
      * naming a real route on which {@code player} doesn't already have a transport of his own — the
      * same "at most one transport per route" limit an ordinary Build order's own transport
-     * construction enforces, reused verbatim since this gift isn't exempt from it either.
+     * construction enforces, reused verbatim since this gift isn't exempt from it either. {@code
+     * RuleId.UNIT_BG_050}: also refused if the gift would push {@code player}'s transport count
+     * past his race's printed component count — this resolution is itself a player-issued command,
+     * so a hard refusal is unambiguous.
      */
     private static Decider.DecideOutcome grantTransports(
-            GameState state, PlayerId player, EventCardId card, int requiredCount, PSet<RouteId> routes) {
+            GameState state, Catalog catalog, PlayerId player, EventCardId card, int requiredCount,
+            PSet<RouteId> routes) {
         if (routes.size() != requiredCount) {
             return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
         }
@@ -1079,6 +1094,12 @@ final class EventCardDecider {
             if (ConstructionQuery.hasOwnTransportOnRoute(state, player, route)) {
                 return new Decider.DecideOutcome.Refused(new Rejection.TransportAlreadyOnRoute(route, RuleId.BLD_BG_100));
             }
+        }
+        Player transportPlayer = state.players().get(player);
+        int transportLimit = ComponentLimitQuery.transportComponentLimit(catalog, transportPlayer);
+        if (ComponentLimitQuery.transportsInPlay(state, player) + requiredCount > transportLimit) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.TransportComponentLimitExceeded(transportLimit, RuleId.UNIT_BG_050));
         }
         List<RouteId> sortedRoutes = routes.stream().sorted(Comparator.comparingInt(RouteId::index)).toList();
         Map<TransportId, RouteId> transportRoutes = new LinkedHashMap<>();

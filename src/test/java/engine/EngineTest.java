@@ -311,6 +311,45 @@ class EngineTest {
     }
 
     /**
+     * {@code RuleId.UNIT_BG_050} (gap-fix, docs/plans/gap-fix-component-count-limits-plan.md Step
+     * 1): with Kerrigan already at Zerg's printed 15-worker component cap, {@code legalCommands}
+     * must not offer {@code Command.BuildWorkers} at all — {@code LegalCommandGenerator
+     * .legalBuildWorkers}'s decide-filtered offered set excludes it for free now that {@code
+     * decide} itself refuses an over-cap worker build, the same mechanism {@link
+     * #legalCommandsExcludesBuildUnitIntoAFullArea} already proves for the area-unit-limit case.
+     */
+    @Test
+    void legalCommandsExcludesBuildWorkersAtTheComponentLimit() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        Player kerrigan = new Player(
+                GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
+                new WorkerPool(15, 0, HashTreePMap.empty()),
+                HashTreePMap.singleton(BuildingType.FIRST, 1),
+                HashTreePMap.empty(),
+                TreePVector.empty(),
+                HashTreePSet.empty(),
+                HashTreePSet.empty(),
+                HashTreePSet.empty(),
+                HashTreePSet.empty(),
+                false);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .player(kerrigan)
+                .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.PRIDEWATER, 0)
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.PRIDEWATER)
+                .build();
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+
+        assertTrue(offered.stream().noneMatch(command -> command instanceof Command.BuildWorkers),
+                "legalCommands must never offer BuildWorkers once the player is already at the printed component cap: " + offered);
+    }
+
+    /**
      * {@code RuleId.MOB_BG_010}/{@code MOB_BG_020} (M7.1): once a Mobilize order's {@code
      * Frame.MobilizeFrame} is open, {@code Command.MoveUnit} (one per unit Kerrigan controls on
      * the active planet, per legal destination area) and {@code Command.PassMobilizeStep} are
