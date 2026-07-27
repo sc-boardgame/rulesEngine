@@ -307,21 +307,31 @@ public record PlayerView(
                 state.eventDeck());
     }
 
-    /** {@code skirmish.cardsOf(side)} with its card identities blanked, {@code standardFromDeck}/{@code faceUp} kept (see {@link #withoutHiddenBattleCards}) — face-up-ness is itself never a hidden fact, only the card identity is. */
+    /**
+     * {@code skirmish.cardsOf(side)} with its card identities blanked — unless {@code faceUp},
+     * which already made them public knowledge via the live event stream (mirrors {@code
+     * EventRedactor}'s own matching gate, e.g. its {@code Event.StandardCardPlaced} case);
+     * {@code standardFromDeck} is kept regardless.
+     */
     private static Skirmish.CardPlacement blanked(Skirmish.CardPlacement placement) {
-        return new Skirmish.CardPlacement(Optional.empty(), Optional.empty(), placement.standardFromDeck(), placement.faceUp());
+        if (placement.faceUp()) {
+            return placement;
+        }
+        return new Skirmish.CardPlacement(Optional.empty(), Optional.empty(), placement.standardFromDeck(), false);
     }
 
     /**
      * Own-side view of a placement: full visibility, except a deck-drawn standard stays hidden
      * from its own drawer too ({@code BTL-BG-080} is a blind draw) until {@code BTL-BG-150}'s
      * reveal — the {@code revealedIndex} skip in {@link #withoutHiddenBattleCards} already exempts
-     * a fully-revealed skirmish from this entirely. {@code reinforcement} needs no equivalent
-     * carve-out: {@code BTL-BG-080} never lets a reinforcement accompany a deck-played standard, so
-     * it is always empty here regardless.
+     * a fully-revealed skirmish from this entirely. {@code faceUp} overrides that blind draw for
+     * every viewer including the drawer (mirrors {@code EventRedactor}'s own {@code
+     * Event.CombatCardPlacedFromDeck} case, which carries no owner exception at all). {@code
+     * reinforcement} needs no equivalent carve-out: {@code BTL-BG-080} never lets a reinforcement
+     * accompany a deck-played standard, so it is always empty here regardless.
      */
     private static Skirmish.CardPlacement hideOwnDeckDrawnStandard(Skirmish.CardPlacement placement) {
-        if (!placement.standardFromDeck()) {
+        if (!placement.standardFromDeck() || placement.faceUp()) {
             return placement;
         }
         return new Skirmish.CardPlacement(Optional.empty(), placement.reinforcement(), true, placement.faceUp());

@@ -267,6 +267,16 @@ section, not here.
   path never re-derives a face-up reveal of the card *identity* for a non-owner the way the live
   `EventRedactor` stream's own `faceUp` gate does, so a reconnecting opponent can still lose a card
   identity he'd already legitimately seen revealed before disconnecting.
+- **Gap-fix (post-M11.6, pre-M12)** — closed the inconsistency the previous bullet flagged:
+  `PlayerView.blanked`/`hideOwnDeckDrawnStandard` (`src/main/java/engine/view/PlayerView.java`) now
+  branch on `faceUp` the same way `EventRedactor` already did, instead of carrying the flag through
+  as inert metadata. `blanked` returns the placement untouched (identity included) once `faceUp` is
+  set, mirroring `EventRedactor`'s `Event.StandardCardPlaced` case; `hideOwnDeckDrawnStandard` no
+  longer hides a `standardFromDeck` card from its own drawer once `faceUp` overrides `BTL-BG-080`'s
+  blind draw, mirroring `EventRedactor`'s `Event.CombatCardPlacedFromDeck` case (no owner exception
+  at all). `docs/api-reference.md §6`'s "one known, pre-existing exception" caveat is gone — the
+  bootstrap/reconnect channel and the live event stream now agree on card-identity visibility for
+  every `faceUp` combination. Full history: `docs/plans/gap-fix-reconnect-faceup-card-reveal-plan.md`.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

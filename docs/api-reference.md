@@ -842,13 +842,9 @@ Units) — is documented in [§5.5](#55-mobilize--voluntary-destruction) instead
 Clients never receive raw `Event`s. `engine.view.EventRedactor.redact(event, viewer)` produces a
 `RedactedEvent` (`sealed interface engine.view.RedactedEvent`) — the same event with anything
 `viewer` may not see stripped out. **`viewFor` and `EventRedactor` use the same redaction rules**, so
-a bootstrap snapshot and the live event stream never disagree — with one known, pre-existing
-exception: a forced-face-up Combat card's own *identity* is revealed to a non-owner by the live
-`EventRedactor` stream (per `faceUp`, below) but not yet by `PlayerView`'s own bootstrap path
-(`withoutHiddenBattleCards` blanks a non-owner's placement unconditionally, without a `faceUp`
-exception of its own) — a reconnecting non-owner can lose a card identity he'd already legitimately
-seen revealed. `faceUp` itself (the boolean fact, not the card identity) is not affected and is
-consistent between both channels.
+a bootstrap snapshot and the live event stream never disagree, including for a forced-face-up
+Combat card: both channels reveal that card's own *identity* to a non-owner (and, for a deck-drawn
+standard, to its own drawer) once `faceUp` is set, per `faceUp`'s own gate below.
 
 **The overwhelming majority of events are fully public** and their `RedactedEvent` is a near-identical
 copy (often dropping only internal fields like `rng`, catalog data the client already has, or the
