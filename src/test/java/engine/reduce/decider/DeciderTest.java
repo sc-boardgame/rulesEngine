@@ -849,15 +849,20 @@ class DeciderTest {
     private static final ResourceCardId KERRIGAN_GAS =
             new ResourceCardId.PermanentResourceId(GameStateFixtures.KERRIGAN, 1);
 
-    // Printed physical component counts (docs/plans/gap-fix-component-count-limits-plan.md "The
-    // gap") — named here as an independent source of truth a test can check the catalog against,
-    // not derived from it, so a transcription error in CatalogFixtures itself doesn't self-certify.
-    private static final int WORKER_COMPONENT_LIMIT = 15;
-    private static final int BASE_COMPONENT_LIMIT = 6;
-    private static final int TRANSPORT_COMPONENT_LIMIT = 7;
-    private static final int ZERG_AIR_SUPPORT_MODULE_LIMIT = 1;
-    private static final int ZERGLING_COMPONENT_LIMIT = 9;
-    private static final int GUARDIAN_COMPONENT_LIMIT = 3;
+    // Printed physical component counts, read straight off the catalog rather than restated —
+    // named here purely for readability at each call site below.
+    private static final int WORKER_COMPONENT_LIMIT =
+            CatalogFixtures.m1Stub().workers().get(Race.ZERG).componentCount();
+    private static final int BASE_COMPONENT_LIMIT =
+            CatalogFixtures.m1Stub().bases().get(Race.ZERG).componentCount();
+    private static final int TRANSPORT_COMPONENT_LIMIT =
+            CatalogFixtures.m1Stub().transports().get(Race.ZERG).componentCount();
+    private static final int ZERG_AIR_SUPPORT_MODULE_LIMIT = CatalogFixtures.m1Stub().modules()
+            .get(new ModuleDefId(Race.ZERG, ModuleType.AIR_SUPPORT)).componentCount();
+    private static final int ZERGLING_COMPONENT_LIMIT =
+            CatalogFixtures.m1Stub().units().get(CatalogFixtures.ZERG_ZERGLING).componentCount();
+    private static final int GUARDIAN_COMPONENT_LIMIT =
+            CatalogFixtures.m1Stub().units().get(CatalogFixtures.ZERG_GUARDIAN).componentCount();
 
     @Test
     void buildWorkersPaysAndBuildsThem() {

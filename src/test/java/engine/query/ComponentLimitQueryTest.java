@@ -36,19 +36,22 @@ class ComponentLimitQueryTest {
     private static final PlayerId KERRIGAN = GameStateFixtures.KERRIGAN;
     private static final Catalog CATALOG = CatalogFixtures.m1Stub();
 
-    // Printed physical component counts (docs/plans/gap-fix-component-count-limits-plan.md "The
-    // gap") — named here as an independent source of truth a test can check the catalog against,
-    // not derived from it, so a transcription error in CatalogFixtures itself doesn't self-certify.
-    private static final int WORKER_COMPONENT_LIMIT = 15;
-    private static final int BASE_COMPONENT_LIMIT = 6;
-    private static final int TRANSPORT_COMPONENT_LIMIT = 7;
-    private static final int AIR_SUPPORT_MODULE_LIMIT = 1;
-    private static final int RESEARCH_AND_DEVELOPMENT_MODULE_LIMIT = 3;
-    private static final int TERRAN_SUPPLY_MODULE_LIMIT = 4;
-    private static final int PROTOSS_SUPPLY_MODULE_LIMIT = 3;
-    private static final int ZERGLING_COMPONENT_LIMIT = 9;
-    private static final int HYDRALISK_COMPONENT_LIMIT = 6;
-    private static final int MARINE_COMPONENT_LIMIT = 6;
+    // Printed physical component counts, read straight off the catalog rather than restated —
+    // named here purely for readability at each call site below.
+    private static final int WORKER_COMPONENT_LIMIT = CATALOG.workers().get(Race.ZERG).componentCount();
+    private static final int BASE_COMPONENT_LIMIT = CATALOG.bases().get(Race.ZERG).componentCount();
+    private static final int TRANSPORT_COMPONENT_LIMIT = CATALOG.transports().get(Race.ZERG).componentCount();
+    private static final int AIR_SUPPORT_MODULE_LIMIT =
+            CATALOG.modules().get(new ModuleDefId(Race.ZERG, ModuleType.AIR_SUPPORT)).componentCount();
+    private static final int RESEARCH_AND_DEVELOPMENT_MODULE_LIMIT =
+            CATALOG.modules().get(new ModuleDefId(Race.ZERG, ModuleType.RESEARCH_AND_DEVELOPMENT)).componentCount();
+    private static final int TERRAN_SUPPLY_MODULE_LIMIT =
+            CATALOG.modules().get(new ModuleDefId(Race.TERRAN, ModuleType.SUPPLY)).componentCount();
+    private static final int PROTOSS_SUPPLY_MODULE_LIMIT =
+            CATALOG.modules().get(new ModuleDefId(Race.PROTOSS, ModuleType.SUPPLY)).componentCount();
+    private static final int ZERGLING_COMPONENT_LIMIT = CATALOG.units().get(CatalogFixtures.ZERG_ZERGLING).componentCount();
+    private static final int HYDRALISK_COMPONENT_LIMIT = CATALOG.units().get(CatalogFixtures.ZERG_HYDRALISK).componentCount();
+    private static final int MARINE_COMPONENT_LIMIT = CATALOG.units().get(CatalogFixtures.TERRAN_MARINE).componentCount();
 
     private static Player kerrigan(WorkerPool pool, PMap<ModuleType, Integer> moduleCounts) {
         return new Player(

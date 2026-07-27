@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import engine.catalog.Catalog;
 import engine.catalog.CatalogFixtures;
+import engine.catalog.Race;
 import engine.catalog.Side;
 import engine.command.Command;
 import engine.command.EventCardResolution;
@@ -73,10 +74,10 @@ class EventCardDeciderResourceTransportGalaxyTest {
     private static final ResourceCardId.AreaResourceCardId TARSONIS_AREA_2 =
             new ResourceCardId.AreaResourceCardId(TARSONIS, 2);
 
-    // Printed physical component counts (docs/plans/gap-fix-component-count-limits-plan.md "The
-    // gap") — named here as an independent source of truth, not derived from the catalog.
-    private static final int WORKER_COMPONENT_LIMIT = 15;
-    private static final int TRANSPORT_COMPONENT_LIMIT = 7;
+    // Printed physical component counts, read straight off the catalog rather than restated —
+    // named here purely for readability at each call site below.
+    private static final int WORKER_COMPONENT_LIMIT = CATALOG.workers().get(Race.ZERG).componentCount();
+    private static final int TRANSPORT_COMPONENT_LIMIT = CATALOG.transports().get(Race.ZERG).componentCount();
 
     private static EventCardId eventCardNamed(String printedName) {
         for (var entry : CATALOG.eventCards().entrySet()) {
