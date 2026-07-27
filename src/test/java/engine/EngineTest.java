@@ -2639,7 +2639,7 @@ class EngineTest {
 
         BaseId newBase = new BaseId(kerrigan, 0);
         ReduceResult.Reduced built = assertInstanceOf(ReduceResult.Reduced.class,
-                engine.reduce(state, new Command.BuildBase(kerrigan, order, 0, Map.of(areaMineral, 1), false)));
+                engine.reduce(state, new Command.BuildBase(kerrigan, order, 0, Map.of(areaMineral, 2), false)));
         state = built.state();
         assertEquals(new engine.state.Base(newBase, char_, 0), state.bases().get(newBase));
 
@@ -2678,7 +2678,7 @@ class EngineTest {
         assertInstanceOf(Frame.PlanningFrame.class, state.flow().stack().get(0));
         WorkerPool finalPool = state.players().get(kerrigan).workerPool();
         assertEquals(5, finalPool.available(),
-                "5 available minus 2 (module) minus 1 (base), all retrieved back by Step 4 (REGR-BG-100)"
+                "5 available minus 2 (module) minus 2 (base), all retrieved back by Step 4 (REGR-BG-100)"
                         + " since Kerrigan still controls PRIDEWATER");
         assertTrue(finalPool.working().isEmpty());
         assertEquals(0, finalPool.unavailable());

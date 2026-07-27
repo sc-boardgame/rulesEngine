@@ -7941,7 +7941,7 @@
       "id": "ZERG",
       "race": "ZERG",
       "cost": {
-        "mineral": 1,
+        "mineral": 2,
         "gas": 0
       },
       "componentCount": 6

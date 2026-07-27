@@ -436,7 +436,7 @@ public final class CatalogFixtures {
 
     private static Map<Race, BaseDef> bases() {
         return Map.of(
-                Race.ZERG, new BaseDef(Race.ZERG, new Cost(1, 0), 6),
+                Race.ZERG, new BaseDef(Race.ZERG, new Cost(2, 0), 6),
                 Race.TERRAN, new BaseDef(Race.TERRAN, new Cost(2, 0), 6),
                 Race.PROTOSS, new BaseDef(Race.PROTOSS, new Cost(2, 0), 6)
         );
