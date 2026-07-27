@@ -329,6 +329,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * RuleId.WIN_BG_130}'s Aldaris non-interference (Aldaris carries no catalog objective at all, so
  * his presence structurally cannot gate another faction's own check) get their first genuine
  * citations here, not just a documented-no-op comment.
+ * The component-count-limits gap-fix (docs/plans/gap-fix-component-count-limits-plan.md, pre-M12)
+ * Step 1 gives {@code RuleId.UNIT_BG_050} its first real citations: a live, computed-from-state
+ * check (new {@code engine.query.ComponentLimitQuery}) at every command/effect path that mints a
+ * worker, base, transport, or module — {@code BuildDecider.decideBuildWorkers}/{@code
+ * decideBuildBase}/{@code decideBuildTransport}/{@code classifyModulePurchase}, and {@code
+ * EventCardDecider.resolveGrantsWorkersAndOptionallyUndepletesArea}/{@code grantTransports} for the
+ * Rich Vein/transport-gift Event-card paths. {@code RuleId.UNIT_BG_060} stays deliberately uncited
+ * — it names the physical game's own common-marker substitute for depleted resource tokens, not a
+ * fact this digital engine's {@code Depletion} enum needs to enforce. Step 2 (units, gated on a
+ * prerequisite {@code UnitId} ownership fix) is tracked separately in the same plan doc.
  */
 class RuleCoverageReportTest {
 
@@ -396,7 +406,10 @@ class RuleCoverageReportTest {
             "KEY-BG-190", "KEY-BG-200", "KEY-BG-210", "KEY-BG-220", "BTL-BG-240",
             "RCH-BG-010", "RCH-BG-020", "RCH-BG-030", "RCH-BG-040", "RCH-BG-050", "RCH-BG-060", "RCH-BG-070",
             // Post-M11.6 standalone fix: Terran Combat 17/18's worker-move clause.
-            "KEY-BG-290");
+            "KEY-BG-290",
+            // Gap-fix (docs/plans/gap-fix-component-count-limits-plan.md) Step 1: physical
+            // component-count limits for workers/bases/transports/modules.
+            "UNIT-BG-050");
 
     @Test
     void m3ThroughM104AreImplementedAndTestedAndNothingElseIsYet() {

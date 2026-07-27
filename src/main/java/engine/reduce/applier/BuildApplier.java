@@ -100,7 +100,7 @@ final class BuildApplier {
     static GameState applyUnitBuilt(GameState state, Event.UnitBuilt event) {
         GameState afterPayment =
                 ResourcePaymentApplier.applyResourcePayment(state, event.order().owner(), event.payments());
-        Unit unit = new Unit(event.unit(), event.order().owner(), event.planet(), event.areaIndex());
+        Unit unit = new Unit(event.unit(), event.planet(), event.areaIndex());
         GameState afterUnit = Applier.withUnits(afterPayment, afterPayment.units().plus(event.unit(), unit));
 
         PVector<Frame> stack = afterUnit.flow().stack();

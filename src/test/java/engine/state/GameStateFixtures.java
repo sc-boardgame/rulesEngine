@@ -433,8 +433,8 @@ public final class GameStateFixtures {
         RouteId charToTarsonis = new RouteId(0);
         BaseId kerriganBase = new BaseId(KERRIGAN, 0);
         BaseId raynorBase = new BaseId(RAYNOR, 0);
-        UnitId zergling = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
-        UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId zergling = new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId marine = new UnitId(RAYNOR, CatalogFixtures.TERRAN_MARINE, 0);
         ResourceCardId.AreaResourceCardId charResource = new ResourceCardId.AreaResourceCardId(PRIDEWATER, 0);
         // Real Tarsonis's area 0 carries no Resource card at all (it's a conquest-point area);
         // area 1 is the real GAS card (capacity 2).
@@ -479,8 +479,8 @@ public final class GameStateFixtures {
                         new RouteEndpoint(TARSONIS, Side.SOUTH))
                 .base(kerriganBase, PRIDEWATER, 0)
                 .base(raynorBase, TARSONIS, 0)
-                .unit(zergling, KERRIGAN, PRIDEWATER, 0)
-                .unit(marine, RAYNOR, TARSONIS, 0)
+                .unit(zergling, PRIDEWATER, 0)
+                .unit(marine, TARSONIS, 0)
                 .resourceCard(charResource, KERRIGAN)
                 .resourceCard(tarsonisResource, RAYNOR)
                 .eventCard(new EventCardId(2), new EventCardLocation.DrawnUnread(KERRIGAN))

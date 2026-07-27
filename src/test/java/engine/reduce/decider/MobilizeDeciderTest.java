@@ -80,18 +80,18 @@ class MobilizeDeciderTest {
     private static final TransportId KERRIGAN_TRANSPORT = new TransportId(KERRIGAN, 0);
     private static final TransportId RAYNOR_TRANSPORT = new TransportId(RAYNOR, 0);
 
-    private static final UnitId ZERGLING_0 = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
-    private static final UnitId ZERGLING_1 = new UnitId(CatalogFixtures.ZERG_ZERGLING, 1);
-    private static final UnitId ZERGLING_2 = new UnitId(CatalogFixtures.ZERG_ZERGLING, 2);
-    private static final UnitId ZERGLING_3 = new UnitId(CatalogFixtures.ZERG_ZERGLING, 3);
-    private static final UnitId ZERGLING_4 = new UnitId(CatalogFixtures.ZERG_ZERGLING, 4);
-    private static final UnitId MARINE_0 = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
-    private static final UnitId MARINE_1 = new UnitId(CatalogFixtures.TERRAN_MARINE, 1);
-    private static final UnitId ZEALOT_0 = new UnitId(CatalogFixtures.PROTOSS_ZEALOT, 0);
-    private static final UnitId ZEALOT_1 = new UnitId(CatalogFixtures.PROTOSS_ZEALOT, 1);
-    private static final UnitId DRAGOON_0 = new UnitId(CatalogFixtures.PROTOSS_DRAGOON, 0);
-    private static final UnitId DRAGOON_1 = new UnitId(CatalogFixtures.PROTOSS_DRAGOON, 1);
-    private static final UnitId DRAGOON_2 = new UnitId(CatalogFixtures.PROTOSS_DRAGOON, 2);
+    private static final UnitId ZERGLING_0 = new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0);
+    private static final UnitId ZERGLING_1 = new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 1);
+    private static final UnitId ZERGLING_2 = new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 2);
+    private static final UnitId ZERGLING_3 = new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 3);
+    private static final UnitId ZERGLING_4 = new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 4);
+    private static final UnitId MARINE_0 = new UnitId(RAYNOR, CatalogFixtures.TERRAN_MARINE, 0);
+    private static final UnitId MARINE_1 = new UnitId(RAYNOR, CatalogFixtures.TERRAN_MARINE, 1);
+    private static final UnitId ZEALOT_0 = new UnitId(TASSADAR, CatalogFixtures.PROTOSS_ZEALOT, 0);
+    private static final UnitId ZEALOT_1 = new UnitId(TASSADAR, CatalogFixtures.PROTOSS_ZEALOT, 1);
+    private static final UnitId DRAGOON_0 = new UnitId(TASSADAR, CatalogFixtures.PROTOSS_DRAGOON, 0);
+    private static final UnitId DRAGOON_1 = new UnitId(TASSADAR, CatalogFixtures.PROTOSS_DRAGOON, 1);
+    private static final UnitId DRAGOON_2 = new UnitId(TASSADAR, CatalogFixtures.PROTOSS_DRAGOON, 2);
 
     // M9.5 (KEY-BG-130, Recall): a real, already-authored TechnologyOutcome.PermanentPlayAreaEffect
     // card, referenced by its own printed techName — Recall is never placed into a Skirmish.
@@ -108,7 +108,7 @@ class MobilizeDeciderTest {
     }
 
     private static final CardId RECALL_CARD = techCardNamed(Faction.TASSADAR, "Recall");
-    private static final UnitId ARBITER_0 = new UnitId(CatalogFixtures.PROTOSS_ARBITER, 0);
+    private static final UnitId ARBITER_0 = new UnitId(TASSADAR, CatalogFixtures.PROTOSS_ARBITER, 0);
 
     private static Player player(PlayerId id, Faction faction) {
         return new Player(
@@ -266,7 +266,7 @@ class MobilizeDeciderTest {
     void aLegalMoveWithinThePlanetFoldsAUnitMovedEvent() {
         OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
         GameState state = mobilizeFrameState(order)
-                .unit(ZERGLING_0, KERRIGAN, ABADDON, 0)
+                .unit(ZERGLING_0, ABADDON, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, order, ZERGLING_0, 1));
@@ -285,7 +285,7 @@ class MobilizeDeciderTest {
                 .player(player(RAYNOR, Faction.RAYNOR))
                 .planet(ABADDON, 2)
                 .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(order)))
-                .unit(ZERGLING_0, KERRIGAN, ABADDON, 0)
+                .unit(ZERGLING_0, ABADDON, 0)
                 .order(order, ABADDON)
                 .build();
 
@@ -300,7 +300,7 @@ class MobilizeDeciderTest {
         OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
         OrderId wrong = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 1);
         GameState state = mobilizeFrameState(order)
-                .unit(ZERGLING_0, KERRIGAN, ABADDON, 0)
+                .unit(ZERGLING_0, ABADDON, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, wrong, ZERGLING_0, 1));
@@ -313,7 +313,7 @@ class MobilizeDeciderTest {
     void moveUnitOutOfTurnIsRefused() {
         OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
         GameState state = mobilizeFrameState(order)
-                .unit(ZERGLING_0, KERRIGAN, ABADDON, 0)
+                .unit(ZERGLING_0, ABADDON, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnit(RAYNOR, order, ZERGLING_0, 1));
@@ -326,7 +326,7 @@ class MobilizeDeciderTest {
     void moveUnitNotControlledByThePlayerIsRefused() {
         OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
         GameState state = mobilizeFrameState(order)
-                .unit(MARINE_0, RAYNOR, ABADDON, 0)
+                .unit(MARINE_0, ABADDON, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, order, MARINE_0, 1));
@@ -350,7 +350,7 @@ class MobilizeDeciderTest {
     void moveUnitNotOnTheActivePlanetIsRefused() {
         OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
         GameState state = mobilizeFrameState(order)
-                .unit(ZERGLING_0, KERRIGAN, TARSONIS, 0)
+                .unit(ZERGLING_0, TARSONIS, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, order, ZERGLING_0, 1));
@@ -364,7 +364,7 @@ class MobilizeDeciderTest {
     void moveUnitToAnOutOfRangeAreaIsRefused() {
         OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
         GameState state = mobilizeFrameState(order)
-                .unit(ZERGLING_0, KERRIGAN, ABADDON, 0)
+                .unit(ZERGLING_0, ABADDON, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, order, ZERGLING_0, 2));
@@ -384,8 +384,8 @@ class MobilizeDeciderTest {
     void aLegalMoveIntoTheOrdersOneEnemyAreaFoldsAUnitMovedEvent() {
         OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
         GameState state = mobilizeFrameState(order)
-                .unit(ZERGLING_0, KERRIGAN, ABADDON, 0)
-                .unit(MARINE_0, RAYNOR, ABADDON, 1)
+                .unit(ZERGLING_0, ABADDON, 0)
+                .unit(MARINE_0, ABADDON, 1)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, order, ZERGLING_0, 1));
@@ -404,10 +404,10 @@ class MobilizeDeciderTest {
     void moveUnitIntoASecondDifferentEnemyAreaIsRefused() {
         OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
         GameState state = mobilizeFrameState(order)
-                .unit(ZERGLING_0, KERRIGAN, ABADDON, 1)
-                .unit(ZERGLING_1, KERRIGAN, ABADDON, 1)
-                .unit(MARINE_0, RAYNOR, ABADDON, 1)
-                .unit(MARINE_1, RAYNOR, ABADDON, 0)
+                .unit(ZERGLING_0, ABADDON, 1)
+                .unit(ZERGLING_1, ABADDON, 1)
+                .unit(MARINE_0, ABADDON, 1)
+                .unit(MARINE_1, ABADDON, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, order, ZERGLING_1, 0));
@@ -425,9 +425,9 @@ class MobilizeDeciderTest {
     void moveUnitFurtherIntoTheSameEnemyAreaAlreadyEngagedIsLegal() {
         OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
         GameState state = mobilizeFrameState(order)
-                .unit(ZERGLING_0, KERRIGAN, ABADDON, 1)
-                .unit(ZERGLING_1, KERRIGAN, ABADDON, 0)
-                .unit(MARINE_0, RAYNOR, ABADDON, 1)
+                .unit(ZERGLING_0, ABADDON, 1)
+                .unit(ZERGLING_1, ABADDON, 0)
+                .unit(MARINE_0, ABADDON, 1)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, order, ZERGLING_1, 1));
@@ -446,7 +446,7 @@ class MobilizeDeciderTest {
     void moveUnitIntoAnAreaWithOnlyAnEnemyBaseIsAnOrdinaryMove() {
         OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
         GameState state = mobilizeFrameState(order)
-                .unit(ZERGLING_0, KERRIGAN, ABADDON, 1)
+                .unit(ZERGLING_0, ABADDON, 1)
                 .base(new BaseId(RAYNOR, 0), ABADDON, 0)
                 .build();
 
@@ -465,10 +465,10 @@ class MobilizeDeciderTest {
     void moveUnitPastTheOrdinaryLimitIntoAnAreaWithOnlyAnEnemyBaseIsRefused() {
         OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
         GameState state = mobilizeFrameState(order)
-                .unit(ZERGLING_0, KERRIGAN, ABADDON, 0)
-                .unit(ZERGLING_1, KERRIGAN, ABADDON, 0)
-                .unit(ZERGLING_2, KERRIGAN, ABADDON, 0)
-                .unit(ZERGLING_3, KERRIGAN, ABADDON, 1)
+                .unit(ZERGLING_0, ABADDON, 0)
+                .unit(ZERGLING_1, ABADDON, 0)
+                .unit(ZERGLING_2, ABADDON, 0)
+                .unit(ZERGLING_3, ABADDON, 1)
                 .base(new BaseId(RAYNOR, 0), ABADDON, 0)
                 .build();
 
@@ -489,9 +489,9 @@ class MobilizeDeciderTest {
     void moveUnitIntoABaseOnlyAreaThenIntoARealEnemyAreaIsLegalForBoth() {
         OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
         GameState state = mobilizeFrameStateOn(TORUS, 4, order)
-                .unit(ZERGLING_0, KERRIGAN, TORUS, 0)
-                .unit(ZERGLING_1, KERRIGAN, TORUS, 0)
-                .unit(MARINE_0, RAYNOR, TORUS, 3)
+                .unit(ZERGLING_0, TORUS, 0)
+                .unit(ZERGLING_1, TORUS, 0)
+                .unit(MARINE_0, TORUS, 3)
                 .base(new BaseId(RAYNOR, 0), TORUS, 2)
                 .build();
 
@@ -517,12 +517,12 @@ class MobilizeDeciderTest {
     void moveUnitPastTheAttackerUnitLimitIsRefused() {
         OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
         GameState state = mobilizeFrameStateOn(TORUS, 4, order)
-                .unit(ZERGLING_0, KERRIGAN, TORUS, 0)
-                .unit(ZERGLING_1, KERRIGAN, TORUS, 0)
-                .unit(ZERGLING_2, KERRIGAN, TORUS, 0)
-                .unit(ZERGLING_3, KERRIGAN, TORUS, 0)
-                .unit(MARINE_0, RAYNOR, TORUS, 0)
-                .unit(ZERGLING_4, KERRIGAN, TORUS, 1)
+                .unit(ZERGLING_0, TORUS, 0)
+                .unit(ZERGLING_1, TORUS, 0)
+                .unit(ZERGLING_2, TORUS, 0)
+                .unit(ZERGLING_3, TORUS, 0)
+                .unit(MARINE_0, TORUS, 0)
+                .unit(ZERGLING_4, TORUS, 1)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, order, ZERGLING_4, 0));
@@ -536,10 +536,10 @@ class MobilizeDeciderTest {
     void moveUnitPastTheAreaUnitLimitIsRefused() {
         OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
         GameState state = mobilizeFrameState(order)
-                .unit(ZERGLING_0, KERRIGAN, ABADDON, 1)
-                .unit(ZERGLING_1, KERRIGAN, ABADDON, 0)
-                .unit(ZERGLING_2, KERRIGAN, ABADDON, 0)
-                .unit(ZERGLING_3, KERRIGAN, ABADDON, 0)
+                .unit(ZERGLING_0, ABADDON, 1)
+                .unit(ZERGLING_1, ABADDON, 0)
+                .unit(ZERGLING_2, ABADDON, 0)
+                .unit(ZERGLING_3, ABADDON, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, order, ZERGLING_0, 0));
@@ -558,9 +558,9 @@ class MobilizeDeciderTest {
     void moveUnitToTheSameAreaItAlreadyOccupiesIsLegalEvenAtTheLimit() {
         OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
         GameState state = mobilizeFrameState(order)
-                .unit(ZERGLING_0, KERRIGAN, ABADDON, 0)
-                .unit(ZERGLING_1, KERRIGAN, ABADDON, 0)
-                .unit(ZERGLING_2, KERRIGAN, ABADDON, 0)
+                .unit(ZERGLING_0, ABADDON, 0)
+                .unit(ZERGLING_1, ABADDON, 0)
+                .unit(ZERGLING_2, ABADDON, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, order, ZERGLING_0, 0));
@@ -591,10 +591,10 @@ class MobilizeDeciderTest {
                         new Frame.MobilizeFrame(order, ABADDON),
                         new Frame.ExecutionFrame(KERRIGAN, Optional.of(order)))
                 .order(order, ABADDON)
-                .unit(ZERGLING_0, KERRIGAN, ABADDON, 1)
-                .unit(ZERGLING_1, KERRIGAN, ABADDON, 1)
-                .unit(MARINE_0, RAYNOR, ABADDON, 1)
-                .unit(ZEALOT_0, TASSADAR, ABADDON, 0)
+                .unit(ZERGLING_0, ABADDON, 1)
+                .unit(ZERGLING_1, ABADDON, 1)
+                .unit(MARINE_0, ABADDON, 1)
+                .unit(ZEALOT_0, ABADDON, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, order, ZERGLING_1, 0));
@@ -614,7 +614,7 @@ class MobilizeDeciderTest {
     void moveUnitIntoASecondEnemyAreaIsRefusedEvenWhenTheFirstEnemyIsTheSameRace() {
         PlayerId overmind = new PlayerId("overmind");
         OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
-        UnitId overmindZergling = new UnitId(CatalogFixtures.ZERG_ZERGLING, 5);
+        UnitId overmindZergling = new UnitId(overmind, CatalogFixtures.ZERG_ZERGLING, 5);
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN)
                 .turnOrder(KERRIGAN, RAYNOR, overmind)
@@ -626,10 +626,10 @@ class MobilizeDeciderTest {
                         new Frame.MobilizeFrame(order, ABADDON),
                         new Frame.ExecutionFrame(KERRIGAN, Optional.of(order)))
                 .order(order, ABADDON)
-                .unit(ZERGLING_0, KERRIGAN, ABADDON, 1)
-                .unit(ZERGLING_1, KERRIGAN, ABADDON, 1)
-                .unit(overmindZergling, overmind, ABADDON, 1)
-                .unit(MARINE_0, RAYNOR, ABADDON, 0)
+                .unit(ZERGLING_0, ABADDON, 1)
+                .unit(ZERGLING_1, ABADDON, 1)
+                .unit(overmindZergling, ABADDON, 1)
+                .unit(MARINE_0, ABADDON, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, order, ZERGLING_1, 0));
@@ -658,12 +658,12 @@ class MobilizeDeciderTest {
                         new Frame.MobilizeFrame(order, HELIOS),
                         new Frame.ExecutionFrame(TASSADAR, Optional.of(order)))
                 .order(order, HELIOS)
-                .unit(ZEALOT_0, TASSADAR, HELIOS, 1)
-                .unit(ZEALOT_1, TASSADAR, HELIOS, 1)
-                .unit(DRAGOON_0, TASSADAR, HELIOS, 1)
-                .unit(DRAGOON_1, TASSADAR, HELIOS, 1)
-                .unit(MARINE_0, RAYNOR, HELIOS, 1)
-                .unit(DRAGOON_2, TASSADAR, HELIOS, 0)
+                .unit(ZEALOT_0, HELIOS, 1)
+                .unit(ZEALOT_1, HELIOS, 1)
+                .unit(DRAGOON_0, HELIOS, 1)
+                .unit(DRAGOON_1, HELIOS, 1)
+                .unit(MARINE_0, HELIOS, 1)
+                .unit(DRAGOON_2, HELIOS, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnit(TASSADAR, order, DRAGOON_2, 1));
@@ -690,11 +690,11 @@ class MobilizeDeciderTest {
                         new Frame.MobilizeFrame(order, HELIOS),
                         new Frame.ExecutionFrame(TASSADAR, Optional.of(order)))
                 .order(order, HELIOS)
-                .unit(ZEALOT_0, TASSADAR, HELIOS, 1)
-                .unit(ZEALOT_1, TASSADAR, HELIOS, 1)
-                .unit(DRAGOON_0, TASSADAR, HELIOS, 1)
-                .unit(MARINE_0, RAYNOR, HELIOS, 1)
-                .unit(DRAGOON_2, TASSADAR, HELIOS, 0)
+                .unit(ZEALOT_0, HELIOS, 1)
+                .unit(ZEALOT_1, HELIOS, 1)
+                .unit(DRAGOON_0, HELIOS, 1)
+                .unit(MARINE_0, HELIOS, 1)
+                .unit(DRAGOON_2, HELIOS, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnit(TASSADAR, order, DRAGOON_2, 1));
@@ -719,7 +719,7 @@ class MobilizeDeciderTest {
         GameState state = mobilizeFrameState(order)
                 .route(ROUTE, new RouteEndpoint(ABADDON, Side.EAST), new RouteEndpoint(TARSONIS, Side.WEST))
                 .transport(KERRIGAN_TRANSPORT, ROUTE)
-                .unit(ZERGLING_0, KERRIGAN, TARSONIS, 0)
+                .unit(ZERGLING_0, TARSONIS, 0)
                 .build();
 
         DecideOutcome outcome =
@@ -742,7 +742,7 @@ class MobilizeDeciderTest {
         GameState state = mobilizeFrameState(order)
                 .zAxisRoute(ROUTE, new RouteEndpoint(TARSONIS, Side.NORTH), new RouteEndpoint(ABADDON, Side.WEST))
                 .transport(KERRIGAN_TRANSPORT, ROUTE)
-                .unit(ZERGLING_0, KERRIGAN, TARSONIS, 0)
+                .unit(ZERGLING_0, TARSONIS, 0)
                 .build();
 
         DecideOutcome outcome =
@@ -765,7 +765,7 @@ class MobilizeDeciderTest {
                 .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(order)))
                 .route(ROUTE, new RouteEndpoint(ABADDON, Side.EAST), new RouteEndpoint(TARSONIS, Side.WEST))
                 .transport(KERRIGAN_TRANSPORT, ROUTE)
-                .unit(ZERGLING_0, KERRIGAN, TARSONIS, 0)
+                .unit(ZERGLING_0, TARSONIS, 0)
                 .order(order, ABADDON)
                 .build();
 
@@ -782,7 +782,7 @@ class MobilizeDeciderTest {
         GameState state = mobilizeFrameState(order)
                 .route(ROUTE, new RouteEndpoint(ABADDON, Side.EAST), new RouteEndpoint(TARSONIS, Side.WEST))
                 .transport(KERRIGAN_TRANSPORT, ROUTE)
-                .unit(ZERGLING_0, KERRIGAN, TARSONIS, 0)
+                .unit(ZERGLING_0, TARSONIS, 0)
                 .build();
 
         DecideOutcome outcome =
@@ -798,7 +798,7 @@ class MobilizeDeciderTest {
         GameState state = mobilizeFrameState(order)
                 .route(ROUTE, new RouteEndpoint(ABADDON, Side.EAST), new RouteEndpoint(TARSONIS, Side.WEST))
                 .transport(KERRIGAN_TRANSPORT, ROUTE)
-                .unit(MARINE_0, RAYNOR, TARSONIS, 0)
+                .unit(MARINE_0, TARSONIS, 0)
                 .build();
 
         DecideOutcome outcome =
@@ -821,7 +821,7 @@ class MobilizeDeciderTest {
         GameState state = mobilizeFrameState(order)
                 .route(ROUTE, new RouteEndpoint(ABADDON, Side.EAST), new RouteEndpoint(TARSONIS, Side.WEST))
                 .transport(KERRIGAN_TRANSPORT, ROUTE)
-                .unit(ZERGLING_0, KERRIGAN, ABADDON, 0)
+                .unit(ZERGLING_0, ABADDON, 0)
                 .build();
 
         DecideOutcome outcome =
@@ -836,7 +836,7 @@ class MobilizeDeciderTest {
     void transportUnitOnARouteThatDoesNotConnectTheTwoPlanetsIsRefused() {
         OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
         GameState state = mobilizeFrameState(order)
-                .unit(ZERGLING_0, KERRIGAN, TARSONIS, 0)
+                .unit(ZERGLING_0, TARSONIS, 0)
                 .build(); // no route named ROUTE exists at all
 
         DecideOutcome outcome =
@@ -852,7 +852,7 @@ class MobilizeDeciderTest {
         GameState state = mobilizeFrameState(order)
                 .route(ROUTE, new RouteEndpoint(ABADDON, Side.EAST), new RouteEndpoint(TARSONIS, Side.WEST))
                 .transport(RAYNOR_TRANSPORT, ROUTE) // an enemy transport does not help Kerrigan
-                .unit(ZERGLING_0, KERRIGAN, TARSONIS, 0)
+                .unit(ZERGLING_0, TARSONIS, 0)
                 .build();
 
         DecideOutcome outcome =
@@ -868,7 +868,7 @@ class MobilizeDeciderTest {
         GameState state = mobilizeFrameState(order)
                 .route(ROUTE, new RouteEndpoint(ABADDON, Side.EAST), new RouteEndpoint(TARSONIS, Side.WEST))
                 .transport(KERRIGAN_TRANSPORT, ROUTE)
-                .unit(ZERGLING_0, KERRIGAN, TARSONIS, 0)
+                .unit(ZERGLING_0, TARSONIS, 0)
                 .build();
 
         DecideOutcome outcome =
@@ -889,8 +889,8 @@ class MobilizeDeciderTest {
         GameState state = mobilizeFrameState(order)
                 .route(ROUTE, new RouteEndpoint(ABADDON, Side.EAST), new RouteEndpoint(TARSONIS, Side.WEST))
                 .transport(KERRIGAN_TRANSPORT, ROUTE)
-                .unit(ZERGLING_0, KERRIGAN, TARSONIS, 0)
-                .unit(MARINE_0, RAYNOR, ABADDON, 1)
+                .unit(ZERGLING_0, TARSONIS, 0)
+                .unit(MARINE_0, ABADDON, 1)
                 .build();
 
         DecideOutcome outcome =
@@ -907,10 +907,10 @@ class MobilizeDeciderTest {
         GameState state = mobilizeFrameState(order)
                 .route(ROUTE, new RouteEndpoint(ABADDON, Side.EAST), new RouteEndpoint(TARSONIS, Side.WEST))
                 .transport(KERRIGAN_TRANSPORT, ROUTE)
-                .unit(ZERGLING_0, KERRIGAN, TARSONIS, 0)
-                .unit(ZERGLING_1, KERRIGAN, ABADDON, 0)
-                .unit(ZERGLING_2, KERRIGAN, ABADDON, 0)
-                .unit(ZERGLING_3, KERRIGAN, ABADDON, 0)
+                .unit(ZERGLING_0, TARSONIS, 0)
+                .unit(ZERGLING_1, ABADDON, 0)
+                .unit(ZERGLING_2, ABADDON, 0)
+                .unit(ZERGLING_3, ABADDON, 0)
                 .build();
 
         DecideOutcome outcome =
@@ -933,7 +933,7 @@ class MobilizeDeciderTest {
         GameState state = mobilizeFrameStateWithRaynorAirSupportBase(order, 1)
                 .route(ROUTE, new RouteEndpoint(ABADDON, Side.EAST), new RouteEndpoint(TARSONIS, Side.WEST))
                 .transport(KERRIGAN_TRANSPORT, ROUTE)
-                .unit(ZERGLING_0, KERRIGAN, TARSONIS, 0)
+                .unit(ZERGLING_0, TARSONIS, 0)
                 .build();
 
         DecideOutcome outcome =
@@ -953,7 +953,7 @@ class MobilizeDeciderTest {
         GameState state = mobilizeFrameStateWithRaynorAirSupportBase(order, 1)
                 .route(ROUTE, new RouteEndpoint(ABADDON, Side.EAST), new RouteEndpoint(TARSONIS, Side.WEST))
                 .transport(KERRIGAN_TRANSPORT, ROUTE)
-                .unit(ZERGLING_0, KERRIGAN, TARSONIS, 0)
+                .unit(ZERGLING_0, TARSONIS, 0)
                 .build();
 
         DecideOutcome outcome =
@@ -972,7 +972,7 @@ class MobilizeDeciderTest {
     void moveUnitIntoTheAirSupportDefendedAreaIsNotBlocked() {
         OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
         GameState state = mobilizeFrameStateWithRaynorAirSupportBase(order, 1)
-                .unit(ZERGLING_0, KERRIGAN, ABADDON, 0)
+                .unit(ZERGLING_0, ABADDON, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, order, ZERGLING_0, 1));
@@ -994,7 +994,7 @@ class MobilizeDeciderTest {
         GameState state = mobilizeFrameStateWithRaynorAirSupportBase(order, 1)
                 .route(ROUTE, new RouteEndpoint(ABADDON, Side.EAST), new RouteEndpoint(TARSONIS, Side.WEST))
                 .transport(KERRIGAN_TRANSPORT, ROUTE)
-                .unit(ZERGLING_0, KERRIGAN, TARSONIS, 0)
+                .unit(ZERGLING_0, TARSONIS, 0)
                 .build();
 
         DecideOutcome.Decided transportDecided = assertInstanceOf(
@@ -1020,7 +1020,7 @@ class MobilizeDeciderTest {
     void moveUnitTwiceForTheSameUnitIsRefused() {
         OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
         GameState state = mobilizeFrameState(order)
-                .unit(ZERGLING_0, KERRIGAN, ABADDON, 0)
+                .unit(ZERGLING_0, ABADDON, 0)
                 .build();
 
         DecideOutcome.Decided firstDecided = assertInstanceOf(
@@ -1047,7 +1047,7 @@ class MobilizeDeciderTest {
         BaseId raynorBase = new BaseId(RAYNOR, 0);
         GameState state = mobilizeFrameStateForRaynor(order)
                 .base(raynorBase, ABADDON, 0)
-                .unit(MARINE_0, RAYNOR, ABADDON, 1)
+                .unit(MARINE_0, ABADDON, 1)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.LiftBase(RAYNOR, order, raynorBase, 1));
@@ -1068,7 +1068,7 @@ class MobilizeDeciderTest {
                 .planet(ABADDON, 2)
                 .stack(new Frame.ExecutionFrame(RAYNOR, Optional.of(order)))
                 .base(raynorBase, ABADDON, 0)
-                .unit(MARINE_0, RAYNOR, ABADDON, 1)
+                .unit(MARINE_0, ABADDON, 1)
                 .order(order, ABADDON)
                 .build();
 
@@ -1100,7 +1100,7 @@ class MobilizeDeciderTest {
         BaseId kerriganBase = new BaseId(KERRIGAN, 0);
         GameState state = mobilizeFrameState(order)
                 .base(kerriganBase, ABADDON, 0)
-                .unit(ZERGLING_0, KERRIGAN, ABADDON, 1)
+                .unit(ZERGLING_0, ABADDON, 1)
                 .build();
 
         DecideOutcome outcome =
@@ -1116,7 +1116,7 @@ class MobilizeDeciderTest {
         BaseId kerriganBase = new BaseId(KERRIGAN, 0);
         GameState state = mobilizeFrameStateForRaynor(order)
                 .base(kerriganBase, ABADDON, 0)
-                .unit(MARINE_0, RAYNOR, ABADDON, 1)
+                .unit(MARINE_0, ABADDON, 1)
                 .build();
 
         DecideOutcome outcome =
@@ -1191,7 +1191,7 @@ class MobilizeDeciderTest {
         BaseId raynorBase = new BaseId(RAYNOR, 0);
         GameState state = mobilizeFrameStateForRaynor(order)
                 .base(raynorBase, ABADDON, 0)
-                .unit(ZERGLING_0, KERRIGAN, ABADDON, 1)
+                .unit(ZERGLING_0, ABADDON, 1)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.LiftBase(RAYNOR, order, raynorBase, 1));
@@ -1297,9 +1297,9 @@ class MobilizeDeciderTest {
                         KERRIGAN, Faction.OVERMIND,
                         List.of(KERRIGAN_CARD_1, KERRIGAN_CARD_2, KERRIGAN_CARD_3, KERRIGAN_CARD_4)))
                 .player(playerWithCombatCards(RAYNOR, Faction.RAYNOR, List.of(RAYNOR_CARD_1, RAYNOR_CARD_2)))
-                .unit(ZERGLING_0, KERRIGAN, ABADDON, 1)
-                .unit(MARINE_0, RAYNOR, ABADDON, 1)
-                .unit(MARINE_1, RAYNOR, TARSONIS, 0)
+                .unit(ZERGLING_0, ABADDON, 1)
+                .unit(MARINE_0, ABADDON, 1)
+                .unit(MARINE_1, TARSONIS, 0)
                 .order(raynorOrder, TARSONIS)
                 .build();
 
@@ -1349,7 +1349,7 @@ class MobilizeDeciderTest {
         OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
         OrderId raynorOrder = new OrderId(RAYNOR, OrderType.MOBILIZE, false, 0);
         GameState state = mobilizeFrameState(order)
-                .unit(ZERGLING_0, KERRIGAN, ABADDON, 0)
+                .unit(ZERGLING_0, ABADDON, 0)
                 .base(new BaseId(RAYNOR, 0), ABADDON, 0)
                 .order(raynorOrder, TARSONIS)
                 .build();
@@ -1398,9 +1398,9 @@ class MobilizeDeciderTest {
                         List.of(KERRIGAN_CARD_1, KERRIGAN_CARD_2, KERRIGAN_CARD_3, KERRIGAN_CARD_4), kerriganStandard))
                 .player(playerWithCombatCardsAndHand(
                         RAYNOR, Faction.RAYNOR, List.of(RAYNOR_CARD_1, RAYNOR_CARD_2), raynorStandard))
-                .unit(ZERGLING_0, KERRIGAN, ABADDON, 1)
-                .unit(MARINE_0, RAYNOR, ABADDON, 1)
-                .unit(MARINE_1, RAYNOR, TARSONIS, 0)
+                .unit(ZERGLING_0, ABADDON, 1)
+                .unit(MARINE_0, ABADDON, 1)
+                .unit(MARINE_1, TARSONIS, 0)
                 .base(kerriganBase, ABADDON, 0)
                 .base(raynorBase, ABADDON, 1)
                 .order(raynorOrder, TARSONIS)
@@ -1524,9 +1524,9 @@ class MobilizeDeciderTest {
                         new Frame.MobilizeFrame(order, ABADDON),
                         new Frame.ExecutionFrame(RAYNOR, Optional.of(order)))
                 .order(order, ABADDON)
-                .unit(MARINE_0, RAYNOR, ABADDON, 1)
-                .unit(ZEALOT_0, TASSADAR, ABADDON, 1)
-                .unit(ZEALOT_1, TASSADAR, ABADDON, 0)
+                .unit(MARINE_0, ABADDON, 1)
+                .unit(ZEALOT_0, ABADDON, 1)
+                .unit(ZEALOT_1, ABADDON, 0)
                 .order(tassadarOrder, TARSONIS)
                 .build();
 
@@ -1556,8 +1556,8 @@ class MobilizeDeciderTest {
     void useRecallMovesTheUnitAndMarksRecallUsed() {
         OrderId order = new OrderId(TASSADAR, OrderType.MOBILIZE, false, 0);
         GameState state = mobilizeFrameStateForTassadar(order, HashTreePSet.singleton(RECALL_CARD))
-                .unit(ARBITER_0, TASSADAR, ABADDON, 1)
-                .unit(ZEALOT_0, TASSADAR, TARSONIS, 0)
+                .unit(ARBITER_0, ABADDON, 1)
+                .unit(ZEALOT_0, TARSONIS, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.UseRecall(TASSADAR, order, ZEALOT_0, 1));
@@ -1577,7 +1577,7 @@ class MobilizeDeciderTest {
     void useRecallRefusesWithoutAnArbiterInTheDestinationArea() {
         OrderId order = new OrderId(TASSADAR, OrderType.MOBILIZE, false, 0);
         GameState state = mobilizeFrameStateForTassadar(order, HashTreePSet.singleton(RECALL_CARD))
-                .unit(ZEALOT_0, TASSADAR, TARSONIS, 0)
+                .unit(ZEALOT_0, TARSONIS, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.UseRecall(TASSADAR, order, ZEALOT_0, 1));
@@ -1590,8 +1590,8 @@ class MobilizeDeciderTest {
     void useRecallRefusesWhenNotOwned() {
         OrderId order = new OrderId(TASSADAR, OrderType.MOBILIZE, false, 0);
         GameState state = mobilizeFrameStateForTassadar(order, HashTreePSet.empty())
-                .unit(ARBITER_0, TASSADAR, ABADDON, 1)
-                .unit(ZEALOT_0, TASSADAR, TARSONIS, 0)
+                .unit(ARBITER_0, ABADDON, 1)
+                .unit(ZEALOT_0, TARSONIS, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.UseRecall(TASSADAR, order, ZEALOT_0, 1));
@@ -1604,9 +1604,9 @@ class MobilizeDeciderTest {
     void useRecallRefusesWhenAlreadyUsedThisOrder() {
         OrderId order = new OrderId(TASSADAR, OrderType.MOBILIZE, false, 0);
         GameState withUsedFrame = mobilizeFrameStateForTassadar(order, HashTreePSet.singleton(RECALL_CARD))
-                .unit(ARBITER_0, TASSADAR, ABADDON, 1)
-                .unit(ZEALOT_0, TASSADAR, TARSONIS, 0)
-                .unit(ZEALOT_1, TASSADAR, TARSONIS, 0)
+                .unit(ARBITER_0, ABADDON, 1)
+                .unit(ZEALOT_0, TARSONIS, 0)
+                .unit(ZEALOT_1, TARSONIS, 0)
                 .build();
         Frame.MobilizeFrame usedFrame = new Frame.MobilizeFrame(order, ABADDON, true);
         GameState state = new GameState(
@@ -1633,8 +1633,8 @@ class MobilizeDeciderTest {
     void useRecallRefusesForAnAlreadyMovedUnit() {
         OrderId order = new OrderId(TASSADAR, OrderType.MOBILIZE, false, 0);
         GameState state = mobilizeFrameStateForTassadar(order, HashTreePSet.singleton(RECALL_CARD))
-                .unit(ARBITER_0, TASSADAR, ABADDON, 1)
-                .unit(ZEALOT_0, TASSADAR, ABADDON, 0)
+                .unit(ARBITER_0, ABADDON, 1)
+                .unit(ZEALOT_0, ABADDON, 0)
                 .build();
 
         DecideOutcome.Decided moveDecided = assertInstanceOf(
@@ -1658,8 +1658,8 @@ class MobilizeDeciderTest {
     void moveUnitRefusedAfterUsingRecallOnTheSameUnit() {
         OrderId order = new OrderId(TASSADAR, OrderType.MOBILIZE, false, 0);
         GameState state = mobilizeFrameStateForTassadar(order, HashTreePSet.singleton(RECALL_CARD))
-                .unit(ARBITER_0, TASSADAR, ABADDON, 1)
-                .unit(ZEALOT_0, TASSADAR, TARSONIS, 0)
+                .unit(ARBITER_0, ABADDON, 1)
+                .unit(ZEALOT_0, TARSONIS, 0)
                 .build();
 
         DecideOutcome.Decided recallDecided = assertInstanceOf(

@@ -46,7 +46,7 @@ public final class WinQuery {
         if (hasBase) {
             return false;
         }
-        return state.units().values().stream().noneMatch(unit -> unit.controller().equals(player));
+        return state.units().values().stream().noneMatch(unit -> unit.id().owner().equals(player));
     }
 
     /**

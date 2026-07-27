@@ -404,12 +404,12 @@ class ApplierTest {
     void unitBuiltAddsTheUnitAndUpdatesTheFramesTally() {
         GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.UNITS);
         OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
-        UnitId unitId = new UnitId(CatalogFixtures.ZERG_ZERGLING, 1);
+        UnitId unitId = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 1);
 
         GameState next = Applier.apply(state, new Event.UnitBuilt(order, unitId, GameStateFixtures.PRIDEWATER, 0, 1,
                 Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false));
 
-        assertEquals(new Unit(unitId, GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0), next.units().get(unitId));
+        assertEquals(new Unit(unitId, GameStateFixtures.PRIDEWATER, 0), next.units().get(unitId));
         Frame.BuildFrame frame = assertInstanceOf(Frame.BuildFrame.class, next.flow().stack().get(0));
         assertEquals(1, frame.unitsBuilt());
         assertEquals(BuildStep.UNITS, frame.step());
@@ -424,7 +424,7 @@ class ApplierTest {
     void unitBuiltWithDiscountUsedMarksTheFrame() {
         GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.UNITS);
         OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
-        UnitId unitId = new UnitId(CatalogFixtures.ZERG_ZERGLING, 1);
+        UnitId unitId = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 1);
 
         GameState next = Applier.apply(state, new Event.UnitBuilt(order, unitId, GameStateFixtures.PRIDEWATER, 0, 1,
                 Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), true));
@@ -495,7 +495,7 @@ class ApplierTest {
     @Test
     void unitDestroyedRemovesTheUnit() {
         GameState state = GameStateFixtures.twoPlayerExecutionPhase();
-        UnitId zergling = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId zergling = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0);
 
         GameState next = Applier.apply(state, new Event.UnitDestroyed(GameStateFixtures.KERRIGAN, zergling));
 
@@ -1271,8 +1271,8 @@ class ApplierTest {
                 .base(new BaseId(GameStateFixtures.KERRIGAN, 0), ABADDON, 0)
                 .route(new RouteId(0), new RouteEndpoint(ABADDON, Side.EAST), new RouteEndpoint(TORUS, Side.WEST))
                 .build();
-        UnitId zergling0 = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
-        UnitId zergling1 = new UnitId(CatalogFixtures.ZERG_ZERGLING, 1);
+        UnitId zergling0 = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId zergling1 = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 1);
         TransportId transport = new TransportId(GameStateFixtures.KERRIGAN, 0);
 
         GameState next = Applier.apply(state, new Event.StartingForcesPlaced(
@@ -1280,8 +1280,8 @@ class ApplierTest {
                 Map.of(zergling0, 0, zergling1, 1),
                 transport, new RouteId(0), 5));
 
-        assertEquals(new Unit(zergling0, GameStateFixtures.KERRIGAN, ABADDON, 0), next.units().get(zergling0));
-        assertEquals(new Unit(zergling1, GameStateFixtures.KERRIGAN, ABADDON, 1), next.units().get(zergling1));
+        assertEquals(new Unit(zergling0, ABADDON, 0), next.units().get(zergling0));
+        assertEquals(new Unit(zergling1, ABADDON, 1), next.units().get(zergling1));
         assertEquals(new Transport(transport, new RouteId(0)), next.transports().get(transport));
         WorkerPool pool = next.players().get(GameStateFixtures.KERRIGAN).workerPool();
         assertEquals(5, pool.available());

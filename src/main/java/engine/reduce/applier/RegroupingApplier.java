@@ -186,7 +186,7 @@ final class RegroupingApplier {
     static GameState applyUnitsGrantedByEventCard(GameState state, Event.UnitsGrantedByEventCard event) {
         PMap<UnitId, Unit> units = state.units();
         for (UnitId id : event.units()) {
-            units = units.plus(id, new Unit(id, event.player(), event.planet(), event.areaIndex()));
+            units = units.plus(id, new Unit(id, event.planet(), event.areaIndex()));
         }
         return Applier.withUnits(state, units);
     }

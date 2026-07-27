@@ -480,7 +480,7 @@ class RegroupingDeciderStrategyTest {
                 .turnOrder(KERRIGAN, RAYNOR)
                 .planet(GameStateFixtures.PRIDEWATER, 3)
                 .player(holder).player(player(RAYNOR))
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.PRIDEWATER, 0)
                 .stack(new Frame.PlanningFrame(TreePVector.from(List.of(KERRIGAN, RAYNOR))))
                 .eventCard(UNCONVENTIONAL_STRATEGY, new EventCardLocation.InPlayArea(KERRIGAN))
                 .build();
@@ -507,7 +507,7 @@ class RegroupingDeciderStrategyTest {
                 .turnOrder(KERRIGAN, RAYNOR)
                 .planet(GameStateFixtures.PRIDEWATER, 3)
                 .player(holder).player(player(RAYNOR))
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.PRIDEWATER, 0)
                 .stack(new Frame.PlanningFrame(TreePVector.from(List.of(KERRIGAN, RAYNOR))))
                 .build();
 

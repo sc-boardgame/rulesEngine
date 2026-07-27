@@ -87,11 +87,11 @@ class StartingForcesDeciderTest {
                 List.of(new Event.StartingForcesPlaced(
                         PLAYER_1, ABADDON,
                         Map.of(
-                                new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), 0,
-                                new UnitId(CatalogFixtures.ZERG_ZERGLING, 1), 0,
-                                new UnitId(CatalogFixtures.ZERG_ZERGLING, 2), 0,
-                                new UnitId(CatalogFixtures.ZERG_ZERGLING, 3), 1,
-                                new UnitId(CatalogFixtures.ZERG_HYDRALISK, 0), 1),
+                                new UnitId(PLAYER_1, CatalogFixtures.ZERG_ZERGLING, 0), 0,
+                                new UnitId(PLAYER_1, CatalogFixtures.ZERG_ZERGLING, 1), 0,
+                                new UnitId(PLAYER_1, CatalogFixtures.ZERG_ZERGLING, 2), 0,
+                                new UnitId(PLAYER_1, CatalogFixtures.ZERG_ZERGLING, 3), 1,
+                                new UnitId(PLAYER_1, CatalogFixtures.ZERG_HYDRALISK, 0), 1),
                         new TransportId(PLAYER_1, 0), new RouteId(0), 8)),
                 decided.events());
     }
@@ -208,7 +208,7 @@ class StartingForcesDeciderTest {
                 .planet(ABADDON, 2)
                 .planet(TORUS, 4)
                 .base(new BaseId(PLAYER_1, 0), TORUS, 0) // Torus area 0's limit is 2
-                .unit(new UnitId(CatalogFixtures.TERRAN_MARINE, 0), PLAYER_2, TORUS, 0)
+                .unit(new UnitId(PLAYER_2, CatalogFixtures.TERRAN_MARINE, 0), TORUS, 0)
                 .route(new RouteId(0), new RouteEndpoint(TORUS, Side.NORTH), new RouteEndpoint(ABADDON, Side.EAST))
                 .build();
 

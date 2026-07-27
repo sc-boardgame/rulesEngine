@@ -295,14 +295,14 @@ class WinQueryTest {
                 .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
                 .player(player(KERRIGAN, 0)).player(player(RAYNOR, 0))
                 .planet(PRIDEWATER, 1)
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), KERRIGAN, PRIDEWATER, 0)
+                .unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0), PRIDEWATER, 0)
                 .build();
         GameState both = new GameStateBuilder()
                 .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
                 .player(player(KERRIGAN, 0)).player(player(RAYNOR, 0))
                 .planet(PRIDEWATER, 1)
                 .base(new BaseId(KERRIGAN, 0), PRIDEWATER, 0)
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), KERRIGAN, PRIDEWATER, 0)
+                .unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0), PRIDEWATER, 0)
                 .build();
 
         assertTrue(WinQuery.isEliminated(neither, KERRIGAN));

@@ -521,7 +521,7 @@ public final class Decider {
             return new DecideOutcome.Refused(precondition.get());
         }
         Unit unit = state.units().get(destroy.unit());
-        if (unit == null || !unit.controller().equals(destroy.player())) {
+        if (unit == null || !unit.id().owner().equals(destroy.player())) {
             return new DecideOutcome.Refused(
                     new Rejection.UnitNotOwnedByPlayer(destroy.unit(), RuleId.UNIT_BG_070));
         }

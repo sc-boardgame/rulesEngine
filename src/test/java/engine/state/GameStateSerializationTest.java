@@ -36,6 +36,29 @@ class GameStateSerializationTest {
         assertEquals(original, restored);
     }
 
+    /**
+     * {@code UnitId.owner} (gap-fix Step 0, docs/architecture.md §4): a bare {@code Unit} round-trips
+     * with its id's permanent owner fact intact, distinguishing it from another unit of the exact
+     * same type/index owned by a different player — the new shape this step adds.
+     */
+    @Test
+    void unitIdOwnerRoundTripsThroughSerialization() {
+        PlayerId owner = new PlayerId("owner");
+        UnitId unitId = new UnitId(owner, new UnitDefId("zerg_zergling"), 0);
+        GameState original = new GameStateBuilder()
+                .firstPlayer(owner)
+                .turnOrder(owner, new PlayerId("other"))
+                .planet(new PlanetId("abaddon"), 2)
+                .unit(unitId, new PlanetId("abaddon"), 0)
+                .build();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        assertEquals(owner, restored.units().get(unitId).id().owner());
+    }
+
     /** {@code Frame.ExecutionFrame} (M4.2): every new state shape gets this treatment. */
     @Test
     void twoPlayerExecutionPhaseRoundTripsThroughSerialization() {
@@ -224,11 +247,11 @@ class GameStateSerializationTest {
      */
     @Test
     void battleFrameAtStepFiveWithASupportAssignmentRoundTripsThroughSerialization() {
-        UnitId attackerUnit = new UnitId(new UnitDefId("zerg_zergling"), 0);
-        UnitId supportingUnit = new UnitId(new UnitDefId("zerg_zergling"), 1);
-        UnitId defenderUnit = new UnitId(new UnitDefId("terran_marine"), 0);
         PlayerId attacker = new PlayerId("attacker");
         PlayerId defender = new PlayerId("defender");
+        UnitId attackerUnit = new UnitId(attacker, new UnitDefId("zerg_zergling"), 0);
+        UnitId supportingUnit = new UnitId(attacker, new UnitDefId("zerg_zergling"), 1);
+        UnitId defenderUnit = new UnitId(defender, new UnitDefId("terran_marine"), 0);
         OrderId order = new OrderId(attacker, OrderType.MOBILIZE, false, 0);
         Skirmish skirmish = new Skirmish(attackerUnit, defenderUnit, HashTreePSet.singleton(supportingUnit));
         GameState original = new GameStateBuilder()
@@ -258,10 +281,10 @@ class GameStateSerializationTest {
      */
     @Test
     void battleFrameAtStepSixWithACardPlacementRoundTripsThroughSerialization() {
-        UnitId attackerUnit = new UnitId(new UnitDefId("zerg_zergling"), 0);
-        UnitId defenderUnit = new UnitId(new UnitDefId("terran_marine"), 0);
         PlayerId attacker = new PlayerId("attacker");
         PlayerId defender = new PlayerId("defender");
+        UnitId attackerUnit = new UnitId(attacker, new UnitDefId("zerg_zergling"), 0);
+        UnitId defenderUnit = new UnitId(defender, new UnitDefId("terran_marine"), 0);
         OrderId order = new OrderId(attacker, OrderType.MOBILIZE, false, 0);
         CardId standardCard = new CardId(301);
         CardId reinforcementCard = new CardId(302);
@@ -303,10 +326,10 @@ class GameStateSerializationTest {
      */
     @Test
     void battleFrameWithAPendingCancelReplacementRoundTripsThroughSerialization() {
-        UnitId attackerUnit = new UnitId(new UnitDefId("zerg_zergling"), 0);
-        UnitId defenderUnit = new UnitId(new UnitDefId("terran_marine"), 0);
         PlayerId attacker = new PlayerId("attacker");
         PlayerId defender = new PlayerId("defender");
+        UnitId attackerUnit = new UnitId(attacker, new UnitDefId("zerg_zergling"), 0);
+        UnitId defenderUnit = new UnitId(defender, new UnitDefId("terran_marine"), 0);
         OrderId order = new OrderId(attacker, OrderType.MOBILIZE, false, 0);
         CardId standardCard = new CardId(301);
         Skirmish skirmish = new Skirmish(
@@ -339,10 +362,10 @@ class GameStateSerializationTest {
      */
     @Test
     void battleFrameWithAPendingEndOfDestroyUnitsChoiceRoundTripsThroughSerialization() {
-        UnitId attackerUnit = new UnitId(new UnitDefId("zerg_zergling"), 0);
-        UnitId defenderUnit = new UnitId(new UnitDefId("terran_marine"), 0);
         PlayerId attacker = new PlayerId("attacker");
         PlayerId defender = new PlayerId("defender");
+        UnitId attackerUnit = new UnitId(attacker, new UnitDefId("zerg_zergling"), 0);
+        UnitId defenderUnit = new UnitId(defender, new UnitDefId("terran_marine"), 0);
         OrderId order = new OrderId(attacker, OrderType.MOBILIZE, false, 0);
         Skirmish skirmish = new Skirmish(
                 attackerUnit, defenderUnit, HashTreePSet.empty(),
@@ -374,10 +397,10 @@ class GameStateSerializationTest {
      */
     @Test
     void battleFrameWithAPendingCloakWithdrawalRoundTripsThroughSerialization() {
-        UnitId attackerUnit = new UnitId(new UnitDefId("zerg_zergling"), 0);
-        UnitId defenderUnit = new UnitId(new UnitDefId("terran_marine"), 0);
         PlayerId attacker = new PlayerId("attacker");
         PlayerId defender = new PlayerId("defender");
+        UnitId attackerUnit = new UnitId(attacker, new UnitDefId("zerg_zergling"), 0);
+        UnitId defenderUnit = new UnitId(defender, new UnitDefId("terran_marine"), 0);
         OrderId order = new OrderId(attacker, OrderType.MOBILIZE, false, 0);
         Skirmish skirmish = new Skirmish(
                 attackerUnit, defenderUnit, HashTreePSet.empty(),
@@ -414,10 +437,10 @@ class GameStateSerializationTest {
      */
     @Test
     void battleFrameWithASkirmishResolutionHavingEveryFacetPopulatedRoundTripsThroughSerialization() {
-        UnitId attackerUnit = new UnitId(new UnitDefId("zerg_zergling"), 0);
-        UnitId defenderUnit = new UnitId(new UnitDefId("terran_marine"), 0);
         PlayerId attacker = new PlayerId("attacker");
         PlayerId defender = new PlayerId("defender");
+        UnitId attackerUnit = new UnitId(attacker, new UnitDefId("zerg_zergling"), 0);
+        UnitId defenderUnit = new UnitId(defender, new UnitDefId("terran_marine"), 0);
         OrderId order = new OrderId(attacker, OrderType.MOBILIZE, false, 0);
         Skirmish skirmish = new Skirmish(
                 attackerUnit, defenderUnit, HashTreePSet.empty(),
@@ -462,10 +485,10 @@ class GameStateSerializationTest {
      */
     @Test
     void battleFrameWithTriggeredSplashAndASkirmishSplashTriggeredByRoundTripsThroughSerialization() {
-        UnitId attackerUnit = new UnitId(new UnitDefId("zerg_zergling"), 0);
-        UnitId defenderUnit = new UnitId(new UnitDefId("terran_marine"), 0);
         PlayerId attacker = new PlayerId("attacker");
         PlayerId defender = new PlayerId("defender");
+        UnitId attackerUnit = new UnitId(attacker, new UnitDefId("zerg_zergling"), 0);
+        UnitId defenderUnit = new UnitId(defender, new UnitDefId("terran_marine"), 0);
         OrderId order = new OrderId(attacker, OrderType.MOBILIZE, false, 0);
         Skirmish skirmish = new Skirmish(
                 attackerUnit, defenderUnit, HashTreePSet.empty(), Skirmish.CardPlacement.empty(),

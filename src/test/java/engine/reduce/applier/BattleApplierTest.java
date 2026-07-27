@@ -54,9 +54,12 @@ import org.pcollections.TreePVector;
  */
 class BattleApplierTest {
 
-    private static final UnitId ATTACKER_UNIT = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
-    private static final UnitId DEFENDER_UNIT = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
-    private static final UnitId SUPPORTING_UNIT = new UnitId(CatalogFixtures.ZERG_ZERGLING, 1);
+    private static final UnitId ATTACKER_UNIT =
+            new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0);
+    private static final UnitId DEFENDER_UNIT =
+            new UnitId(GameStateFixtures.RAYNOR, CatalogFixtures.TERRAN_MARINE, 0);
+    private static final UnitId SUPPORTING_UNIT =
+            new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 1);
 
     /**
      * {@code RuleId.MOB_BG_010}/{@code MOB_BG_060}/{@code BTL_BG_020}: pushes {@code

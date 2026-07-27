@@ -48,8 +48,7 @@ class OrderPlacementQueryTest {
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
                 .planet(GameStateFixtures.PRIDEWATER, 3)
                 .planet(marSara, 2)
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0),
-                        GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.PRIDEWATER, 0)
                 .build();
 
         assertFalse(OrderPlacementQuery.mayPlaceOrder(state, GameStateFixtures.KERRIGAN, marSara));

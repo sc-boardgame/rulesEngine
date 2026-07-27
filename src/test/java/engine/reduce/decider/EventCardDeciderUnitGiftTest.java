@@ -50,6 +50,11 @@ class EventCardDeciderUnitGiftTest {
     private static final EventCardId REINFORCEMENTS = eventCardNamed("Reinforcements");
     private static final EventCardId INVASION_PREPARATION = eventCardNamed("Invasion Preparation");
 
+    // Zerg's printed physical Zergling figure count, read straight off the catalog rather than
+    // restated — named here purely for readability at its call site below.
+    private static final int ZERGLING_COMPONENT_LIMIT =
+            CatalogFixtures.m1Stub().units().get(CatalogFixtures.ZERG_ZERGLING).componentCount();
+
     private static EventCardId eventCardNamed(String printedName) {
         for (var entry : CatalogFixtures.m1Stub().eventCards().entrySet()) {
             if (entry.getValue().printedName().equals(printedName)) {
@@ -93,8 +98,8 @@ class EventCardDeciderUnitGiftTest {
                         new Event.UnitsGrantedByEventCard(
                                 KERRIGAN, SCOUTING_PARTY,
                                 HashTreePSet.from(List.of(
-                                        new UnitId(CatalogFixtures.TERRAN_MARINE, 0),
-                                        new UnitId(CatalogFixtures.TERRAN_MARINE, 1))),
+                                        new UnitId(KERRIGAN, CatalogFixtures.TERRAN_MARINE, 0),
+                                        new UnitId(KERRIGAN, CatalogFixtures.TERRAN_MARINE, 1))),
                                 GameStateFixtures.PRIDEWATER, 0)),
                 decided.events());
     }
@@ -126,7 +131,7 @@ class EventCardDeciderUnitGiftTest {
     @Test
     void unitGiftRejectedWhenTheDestinationAreaIsEnemyOccupied() {
         GameState state = baseState(SCOUTING_PARTY)
-                .unit(new UnitId(CatalogFixtures.TERRAN_MARINE, 9), RAYNOR, GameStateFixtures.PRIDEWATER, 1)
+                .unit(new UnitId(RAYNOR, CatalogFixtures.TERRAN_MARINE, 9), GameStateFixtures.PRIDEWATER, 1)
                 .build();
 
         DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CatalogFixtures.m1Stub(),
@@ -143,9 +148,9 @@ class EventCardDeciderUnitGiftTest {
     @Test
     void unitGiftRejectedWhenPastTheDestinationAreasUnitLimit() {
         GameState state = baseState(SCOUTING_PARTY)
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 1), KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 2), KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 1), GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 2), GameStateFixtures.PRIDEWATER, 0)
                 .build();
 
         DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CatalogFixtures.m1Stub(),
@@ -156,6 +161,69 @@ class EventCardDeciderUnitGiftTest {
         assertEquals(
                 new Rejection.AreaUnitLimitExceeded(GameStateFixtures.PRIDEWATER, 0, 4, RuleId.UNIT_BG_010),
                 refused.rejection());
+    }
+
+    // -- Gap-fix (docs/plans/gap-fix-component-count-limits-plan.md) Step 2: UNIT-BG-050 --
+
+    /**
+     * {@code RuleId.UNIT_BG_050}: Kerrigan already has 8 Zerglings (Zerg's own component cap is 9)
+     * spread across two friendly-or-empty areas — no {@code UNIT-BG-010} area-limit involvement —
+     * so a 2-Zergling gift into a third, empty area is refused on the physical-supply limit alone.
+     */
+    @Test
+    void unitGiftRejectedWhenPastTheComponentLimit() {
+        GameState state = baseState(SCOUTING_PARTY)
+                .unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 1), GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 2), GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 3), GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 4), GameStateFixtures.PRIDEWATER, 1)
+                .unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 5), GameStateFixtures.PRIDEWATER, 1)
+                .unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 6), GameStateFixtures.PRIDEWATER, 1)
+                .unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 7), GameStateFixtures.PRIDEWATER, 1)
+                .build();
+
+        DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CatalogFixtures.m1Stub(),
+                new Command.PlayEventCard(KERRIGAN, SCOUTING_PARTY,
+                        new EventCardResolution.GainUnitsChoice(1, GameStateFixtures.PRIDEWATER, 2)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.UnitComponentLimitExceeded(CatalogFixtures.ZERG_ZERGLING, ZERGLING_COMPONENT_LIMIT, RuleId.UNIT_BG_050),
+                refused.rejection());
+    }
+
+    /**
+     * {@code RuleId.UNIT_BG_050}: Kerrigan has 7 Zerglings already; the 2-Zergling gift lands
+     * exactly at Zerg's printed 9-figure component cap and succeeds.
+     */
+    @Test
+    void unitGiftLandingExactlyAtTheComponentLimitSucceeds() {
+        GameState state = baseState(SCOUTING_PARTY)
+                .unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 1), GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 2), GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 3), GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 4), GameStateFixtures.PRIDEWATER, 1)
+                .unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 5), GameStateFixtures.PRIDEWATER, 1)
+                .unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 6), GameStateFixtures.PRIDEWATER, 1)
+                .build();
+
+        DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CatalogFixtures.m1Stub(),
+                new Command.PlayEventCard(KERRIGAN, SCOUTING_PARTY,
+                        new EventCardResolution.GainUnitsChoice(1, GameStateFixtures.PRIDEWATER, 2)));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.EventCardExecuted(KERRIGAN, SCOUTING_PARTY, new EventCardLocation.Discarded()),
+                        new Event.UnitsGrantedByEventCard(
+                                KERRIGAN, SCOUTING_PARTY,
+                                HashTreePSet.from(List.of(
+                                        new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 7),
+                                        new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 8))),
+                                GameStateFixtures.PRIDEWATER, 2)),
+                decided.events());
     }
 
     // -- Reinforcements (multi-unit-type options) --
@@ -176,8 +244,8 @@ class EventCardDeciderUnitGiftTest {
                         new Event.UnitsGrantedByEventCard(
                                 KERRIGAN, REINFORCEMENTS,
                                 HashTreePSet.from(List.of(
-                                        new UnitId(CatalogFixtures.TERRAN_MARINE, 0),
-                                        new UnitId(CatalogFixtures.TERRAN_SIEGE_TANK, 0))),
+                                        new UnitId(KERRIGAN, CatalogFixtures.TERRAN_MARINE, 0),
+                                        new UnitId(KERRIGAN, CatalogFixtures.TERRAN_SIEGE_TANK, 0))),
                                 GameStateFixtures.PRIDEWATER, 0)),
                 decided.events());
     }
@@ -198,7 +266,7 @@ class EventCardDeciderUnitGiftTest {
                         new Event.EventCardExecuted(KERRIGAN, INVASION_PREPARATION, new EventCardLocation.Discarded()),
                         new Event.UnitsGrantedByEventCard(
                                 KERRIGAN, INVASION_PREPARATION,
-                                HashTreePSet.singleton(new UnitId(CatalogFixtures.PROTOSS_SCOUT, 0)),
+                                HashTreePSet.singleton(new UnitId(KERRIGAN, CatalogFixtures.PROTOSS_SCOUT, 0)),
                                 GameStateFixtures.PRIDEWATER, 0)),
                 decided.events());
     }
@@ -278,15 +346,15 @@ class EventCardDeciderUnitGiftTest {
     @Test
     void applyingUnitsGrantedByEventCardInstallsEveryUnitInTheNamedArea() {
         GameState state = baseState(SCOUTING_PARTY).build();
-        UnitId marineA = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
-        UnitId marineB = new UnitId(CatalogFixtures.TERRAN_MARINE, 1);
+        UnitId marineA = new UnitId(KERRIGAN, CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId marineB = new UnitId(KERRIGAN, CatalogFixtures.TERRAN_MARINE, 1);
 
         GameState next = Applier.apply(state, new Event.UnitsGrantedByEventCard(
                 KERRIGAN, SCOUTING_PARTY, HashTreePSet.from(List.of(marineA, marineB)),
                 GameStateFixtures.PRIDEWATER, 2));
 
-        assertEquals(new Unit(marineA, KERRIGAN, GameStateFixtures.PRIDEWATER, 2), next.units().get(marineA));
-        assertEquals(new Unit(marineB, KERRIGAN, GameStateFixtures.PRIDEWATER, 2), next.units().get(marineB));
+        assertEquals(new Unit(marineA, GameStateFixtures.PRIDEWATER, 2), next.units().get(marineA));
+        assertEquals(new Unit(marineB, GameStateFixtures.PRIDEWATER, 2), next.units().get(marineB));
     }
 
     @Test

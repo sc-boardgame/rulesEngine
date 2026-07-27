@@ -12,6 +12,7 @@ import engine.catalog.Faction;
 import engine.catalog.UnitIconSet;
 import engine.catalog.UnitType;
 import engine.state.CardId;
+import engine.state.PlayerId;
 import engine.state.UnitId;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -29,13 +30,14 @@ import org.pcollections.HashTreePSet;
 class CombatValueRulesTest {
 
     private static final Catalog CATALOG = CatalogFixtures.m1Stub();
-    private static final UnitId ZERGLING = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
-    private static final UnitId MARINE = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
-    private static final UnitId ULTRALISK = new UnitId(CatalogFixtures.ZERG_ULTRALISK, 0);
-    private static final UnitId HYDRALISK = new UnitId(CatalogFixtures.ZERG_HYDRALISK, 0);
-    private static final UnitId WRAITH = new UnitId(CatalogFixtures.TERRAN_WRAITH, 0);
-    private static final UnitId QUEEN = new UnitId(CatalogFixtures.ZERG_QUEEN, 0);
-    private static final UnitId GUARDIAN = new UnitId(CatalogFixtures.ZERG_GUARDIAN, 0);
+    private static final PlayerId PLAYER = new PlayerId("player");
+    private static final UnitId ZERGLING = new UnitId(PLAYER, CatalogFixtures.ZERG_ZERGLING, 0);
+    private static final UnitId MARINE = new UnitId(PLAYER, CatalogFixtures.TERRAN_MARINE, 0);
+    private static final UnitId ULTRALISK = new UnitId(PLAYER, CatalogFixtures.ZERG_ULTRALISK, 0);
+    private static final UnitId HYDRALISK = new UnitId(PLAYER, CatalogFixtures.ZERG_HYDRALISK, 0);
+    private static final UnitId WRAITH = new UnitId(PLAYER, CatalogFixtures.TERRAN_WRAITH, 0);
+    private static final UnitId QUEEN = new UnitId(PLAYER, CatalogFixtures.ZERG_QUEEN, 0);
+    private static final UnitId GUARDIAN = new UnitId(PLAYER, CatalogFixtures.ZERG_GUARDIAN, 0);
 
     // Faction card pool index 0: standard(4, 5, 4, 3, ZERG_ZERGLING) — major (4,5), minor (4,3).
     private static final CardDef.CombatCard.Standard ZERG_STANDARD_1 = (CardDef.CombatCard.Standard)
@@ -82,7 +84,7 @@ class CombatValueRulesTest {
         // is also one of the five that can target neither ground nor flying, so this can't
         // isolate "absent value" from "incapable" using real catalog data — both already
         // guarantee a zero contribution.
-        UnitId scienceVessel = new UnitId(CatalogFixtures.TERRAN_SCIENCE_VESSEL, 0);
+        UnitId scienceVessel = new UnitId(PLAYER, CatalogFixtures.TERRAN_SCIENCE_VESSEL, 0);
         CombatValueRules.SideValues values = CombatValueRules.finalValues(
                 CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(scienceVessel), UnitType.GROUND);
 
@@ -165,7 +167,7 @@ class CombatValueRulesTest {
 
     @Test
     void noDestructionWhenSupportingUnitsArePresentButNoneAreTargetable() {
-        UnitId scienceVessel = new UnitId(CatalogFixtures.TERRAN_SCIENCE_VESSEL, 0);
+        UnitId scienceVessel = new UnitId(PLAYER, CatalogFixtures.TERRAN_SCIENCE_VESSEL, 0);
 
         CombatValueRules.TargetOutcome outcome =
                 CombatValueRules.targetOutcome(CATALOG, GUARDIAN, WRAITH, Set.of(scienceVessel));

@@ -123,8 +123,8 @@ public final class GameStateBuilder {
         return this;
     }
 
-    public GameStateBuilder unit(UnitId id, PlayerId controller, PlanetId planet, int areaIndex) {
-        units.put(id, new Unit(id, controller, planet, areaIndex));
+    public GameStateBuilder unit(UnitId id, PlanetId planet, int areaIndex) {
+        units.put(id, new Unit(id, planet, areaIndex));
         return this;
     }
 
