@@ -71,6 +71,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.pcollections.HashTreePMap;
 import org.pcollections.HashTreePSet;
+import org.pcollections.PMap;
 import org.pcollections.TreePVector;
 
 /**
@@ -308,6 +309,440 @@ class EngineTest {
         assertTrue(offered.stream().noneMatch(command ->
                         command instanceof Command.BuildUnit build && build.areaIndex() == 0),
                 "legalCommands must never offer BuildUnit into an area already at its printed unit limit: " + offered);
+    }
+
+    // -- RuleId.SPO_BG_060: the special Build order's one-resource discount, as offered by legalCommands
+    //    (sc-boardgame/ui-browser#9: the discount was implemented in decide but never enumerated here,
+    //    so a client with nothing affordable at full price was shown no construction at all).
+
+    private static final ResourceCardId KERRIGAN_PERMANENT_MINERAL =
+            new ResourceCardId.PermanentResourceId(GameStateFixtures.KERRIGAN, 0);
+
+    /**
+     * {@code RuleId.SPO_BG_060}: on a special Build order, {@code Command.BuildWorkers} is offered
+     * twice — once at the printed one-mineral price ({@code useSpecialDiscount = false}), once
+     * claiming the discount, which for a one-mineral cost means an entirely empty payment.
+     */
+    @Test
+    void legalCommandsOffersBuildWorkersAtBothItsFullPriceAndItsSpecialDiscount() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, true, 0);
+        GameState state = specialBuildFrameState(
+                BuildStep.UNITS, order, kerriganWorkers(3, HashTreePMap.empty()), false);
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+
+        assertTrue(offered.contains(new Command.BuildWorkers(
+                        GameStateFixtures.KERRIGAN, order, 1, Map.of(KERRIGAN_PERMANENT_MINERAL, 1), false)),
+                "the full-price candidate must still be offered: " + offered);
+        assertTrue(offered.contains(new Command.BuildWorkers(
+                        GameStateFixtures.KERRIGAN, order, 1, Map.of(), true)),
+                "the discounted candidate must be offered too: " + offered);
+    }
+
+    /** {@code RuleId.SPO_BG_060}: the same two prices for {@code Command.BuildTransport}. */
+    @Test
+    void legalCommandsOffersBuildTransportAtBothItsFullPriceAndItsSpecialDiscount() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, true, 0);
+        GameState state = specialBuildFrameState(
+                BuildStep.UNITS, order, kerriganWorkers(3, HashTreePMap.empty()), false);
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+
+        assertTrue(offered.contains(new Command.BuildTransport(GameStateFixtures.KERRIGAN, order,
+                        new RouteId(0), Map.of(KERRIGAN_PERMANENT_MINERAL, 1), false)),
+                "the full-price candidate must still be offered: " + offered);
+        assertTrue(offered.contains(new Command.BuildTransport(
+                        GameStateFixtures.KERRIGAN, order, new RouteId(0), Map.of(), true)),
+                "the discounted candidate must be offered too: " + offered);
+    }
+
+    /** {@code RuleId.SPO_BG_060}: the same two prices for {@code Command.BuildUnit}. */
+    @Test
+    void legalCommandsOffersBuildUnitAtBothItsFullPriceAndItsSpecialDiscount() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, true, 0);
+        GameState state = specialBuildFrameState(
+                BuildStep.UNITS, order, kerriganWorkers(3, HashTreePMap.empty()), false);
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+
+        assertTrue(offered.contains(new Command.BuildUnit(GameStateFixtures.KERRIGAN, order,
+                        CatalogFixtures.ZERG_ZERGLING, 0, Map.of(KERRIGAN_PERMANENT_MINERAL, 1), Set.of(), false)),
+                "the full-price candidate must still be offered: " + offered);
+        assertTrue(offered.contains(new Command.BuildUnit(GameStateFixtures.KERRIGAN, order,
+                        CatalogFixtures.ZERG_ZERGLING, 0, Map.of(), Set.of(), true)),
+                "the discounted candidate must be offered too: " + offered);
+    }
+
+    /**
+     * {@code RuleId.SPO_BG_060}: the same two prices for {@code Command.BuildBase} — a two-mineral
+     * cost, so the discounted candidate is a real one-worker payment rather than an empty one.
+     */
+    @Test
+    void legalCommandsOffersBuildBaseAtBothItsFullPriceAndItsSpecialDiscount() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, true, 0);
+        GameState state = specialBuildFrameState(
+                BuildStep.BASE, order, kerriganWorkers(3, HashTreePMap.empty()), false);
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+
+        assertTrue(offered.contains(new Command.BuildBase(
+                        GameStateFixtures.KERRIGAN, order, 0, Map.of(KERRIGAN_PERMANENT_MINERAL, 2), false)),
+                "the full-price candidate must still be offered: " + offered);
+        assertTrue(offered.contains(new Command.BuildBase(
+                        GameStateFixtures.KERRIGAN, order, 0, Map.of(KERRIGAN_PERMANENT_MINERAL, 1), true)),
+                "the discounted candidate must be offered too: " + offered);
+    }
+
+    /** {@code RuleId.SPO_BG_060}: the same two prices for {@code Command.PurchaseBuildingOrModule}. */
+    @Test
+    void legalCommandsOffersPurchaseBuildingOrModuleAtBothItsFullPriceAndItsSpecialDiscount() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, true, 0);
+        GameState state = specialBuildFrameState(
+                BuildStep.UPGRADES, order, kerriganWorkers(3, HashTreePMap.empty()), false);
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+
+        Command.PurchaseBuildingOrModule.Upgrade spawningPool2 =
+                new Command.PurchaseBuildingOrModule.Upgrade.Building(CatalogFixtures.ZERG_SPAWNING_POOL_2);
+        assertTrue(offered.contains(new Command.PurchaseBuildingOrModule(GameStateFixtures.KERRIGAN, order,
+                        spawningPool2, Map.of(KERRIGAN_PERMANENT_MINERAL, 1), false)),
+                "the full-price candidate must still be offered: " + offered);
+        assertTrue(offered.contains(new Command.PurchaseBuildingOrModule(
+                        GameStateFixtures.KERRIGAN, order, spawningPool2, Map.of(), true)),
+                "the discounted candidate must be offered too: " + offered);
+        Command.PurchaseBuildingOrModule.Upgrade research = new Command.PurchaseBuildingOrModule.Upgrade.Module(
+                new ModuleDefId(Race.ZERG, ModuleType.RESEARCH_AND_DEVELOPMENT));
+        assertTrue(offered.contains(new Command.PurchaseBuildingOrModule(GameStateFixtures.KERRIGAN, order,
+                        research, Map.of(KERRIGAN_PERMANENT_MINERAL, 2), false)),
+                "a module's own full-price candidate must still be offered: " + offered);
+        assertTrue(offered.contains(new Command.PurchaseBuildingOrModule(GameStateFixtures.KERRIGAN, order,
+                        research, Map.of(KERRIGAN_PERMANENT_MINERAL, 1), true)),
+                "a module's own discounted candidate must be offered too: " + offered);
+    }
+
+    /**
+     * {@code RuleId.SPO_BG_060}: the discount is a special-Build capability, so an ordinary Build
+     * order's construction commands are never offered claiming it — {@code decide} would refuse
+     * every one of them with {@code Rejection.NotASpecialOrder}.
+     */
+    @Test
+    void legalCommandsNeverOffersADiscountedConstructionOnAnOrdinaryOrder() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState state = specialBuildFrameState(
+                BuildStep.UNITS, order, kerriganWorkers(3, HashTreePMap.empty()), false);
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+
+        assertTrue(offered.stream().anyMatch(command -> command instanceof Command.BuildWorkers),
+                "the ordinary full-price candidates are still offered: " + offered);
+        assertTrue(offered.stream().noneMatch(EngineTest::claimsTheSpecialDiscount),
+                "no construction command may claim the discount on an ordinary order: " + offered);
+    }
+
+    /**
+     * {@code RuleId.SPO_BG_060}: at most one discount per special order — once {@code
+     * Frame.BuildFrame.specialDiscountUsed} is set, nothing is offered claiming it again.
+     */
+    @Test
+    void legalCommandsNeverOffersADiscountedConstructionOnceTheSpecialDiscountIsUsed() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, true, 0);
+        GameState state = specialBuildFrameState(
+                BuildStep.UNITS, order, kerriganWorkers(3, HashTreePMap.empty()), true);
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+
+        assertTrue(offered.stream().anyMatch(command -> command instanceof Command.BuildWorkers),
+                "the full-price candidates are unaffected by the spent discount: " + offered);
+        assertTrue(offered.stream().noneMatch(EngineTest::claimsTheSpecialDiscount),
+                "this order's one discount is already spent: " + offered);
+    }
+
+    /**
+     * sc-boardgame/ui-browser#9, reproduced: the reporting player held a special Build order but
+     * every mineral he could reach was already fully worked, so nothing costing a mineral was
+     * affordable at its printed price and {@code legalCommands} offered him no construction at all.
+     * With {@code RuleId.SPO_BG_060} enumerated, the one-mineral unit discounts to nothing and is
+     * offered — and {@code reduce} accepts the offered command verbatim, the standing
+     * "everything offered is accepted" property.
+     */
+    @Test
+    void legalCommandsOffersTheUnitThatIsAffordableOnlyBecauseOfTheSpecialDiscount() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, true, 0);
+        GameState state = specialBuildFrameState(BuildStep.UNITS, order,
+                kerriganWorkers(2, HashTreePMap.singleton(KERRIGAN_PERMANENT_MINERAL, 4)), false);
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+
+        assertTrue(offered.stream().noneMatch(command -> command instanceof Command.BuildUnit build
+                        && build.unit().equals(CatalogFixtures.ZERG_ZERGLING)
+                        && !build.useSpecialDiscount()),
+                "the printed one-mineral price is unaffordable — that mineral card is fully worked: " + offered);
+        Command discounted = new Command.BuildUnit(GameStateFixtures.KERRIGAN, order,
+                CatalogFixtures.ZERG_ZERGLING, 0, Map.of(), Set.of(), true);
+        assertTrue(offered.contains(discounted),
+                "the discount makes the one-mineral unit free, so it must be offered: " + offered);
+        assertInstanceOf(ReduceResult.Reduced.class, engine.reduce(state, discounted),
+                "every command legalCommands offers must be accepted by reduce");
+    }
+
+    /** Whether {@code command} is one of the five construction commands claiming {@code SPO-BG-060}'s discount. */
+    private static boolean claimsTheSpecialDiscount(Command command) {
+        return switch (command) {
+            case Command.BuildWorkers build -> build.useSpecialDiscount();
+            case Command.BuildTransport build -> build.useSpecialDiscount();
+            case Command.BuildUnit build -> build.useSpecialDiscount();
+            case Command.BuildBase build -> build.useSpecialDiscount();
+            case Command.PurchaseBuildingOrModule purchase -> purchase.useSpecialDiscount();
+            default -> false;
+        };
+    }
+
+    /** Kerrigan with her level-1 first building, {@code available} free workers and {@code working} already placed. */
+    private static Player kerriganWorkers(int available, PMap<ResourceCardId, Integer> working) {
+        return new Player(
+                GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
+                new WorkerPool(available, 0, working), HashTreePMap.singleton(BuildingType.FIRST, 1),
+                HashTreePMap.empty(), TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), HashTreePSet.empty(), false);
+    }
+
+    /**
+     * A Build order open at {@code step} on Pridewater — one friendly Zergling in area 0 (so a base
+     * and a unit are both placeable there) and one route out to Tarsonis (so a transport is).
+     * Raynor gets a bare {@link #minimalPlayer} entry because {@code legalPassBuildSteps} tries
+     * closing the order, whose Regrouping cascade reads every seated player.
+     */
+    private static GameState specialBuildFrameState(
+            BuildStep step, OrderId order, Player player, boolean specialDiscountUsed) {
+        return specialBuildFrameState(step, order, player, specialDiscountUsed, Map.of());
+    }
+
+    /**
+     * The same board, plus one Resource card per {@code ownedCards} entry — owned by Kerrigan, its
+     * area set to that entry's {@link Depletion}. The force-mining cases below need real area cards
+     * to force mine; every other case gets by on her two permanent resources alone.
+     */
+    private static GameState specialBuildFrameState(
+            BuildStep step, OrderId order, Player player, boolean specialDiscountUsed,
+            Map<ResourceCardId.AreaResourceCardId, Depletion> ownedCards) {
+        GameStateBuilder builder = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .planet(GameStateFixtures.TARSONIS, 3)
+                .route(new RouteId(0), new RouteEndpoint(GameStateFixtures.PRIDEWATER, Side.NORTH),
+                        new RouteEndpoint(GameStateFixtures.TARSONIS, Side.SOUTH))
+                .player(player)
+                .player(minimalPlayer(GameStateFixtures.RAYNOR))
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN,
+                        GameStateFixtures.PRIDEWATER, 0)
+                .stack(new Frame.BuildFrame(step, order, GameStateFixtures.PRIDEWATER, 0, false, false, false,
+                                specialDiscountUsed),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.PRIDEWATER);
+        ownedCards.forEach((card, depletion) -> builder
+                .resourceCard(card, GameStateFixtures.KERRIGAN)
+                .depleteArea(card.planet(), card.areaIndex(), depletion));
+        return builder.build();
+    }
+
+    // -- RuleId.RES_BG_070…RuleId.RES_BG_100 / RuleId.CORE_BG_130 / RuleId.CORE_BG_140: force mining,
+    //    as offered by legalCommands (sc-boardgame/ui-browser#9's second half: depletion was fully
+    //    implemented in decide/apply but never enumerated, so a client that submits offered
+    //    candidates verbatim could never force mine and was shown nothing to build at all).
+
+    /** Pridewater's area 2 Resource card: mineral, printed capacity 1 — the smallest one to fill. */
+    private static final ResourceCardId.AreaResourceCardId PRIDEWATER_MINERAL =
+            new ResourceCardId.AreaResourceCardId(GameStateFixtures.PRIDEWATER, 2);
+
+    /** Tarsonis's area 2 Resource card: mineral, printed capacity 2 — a second card to spread across. */
+    private static final ResourceCardId.AreaResourceCardId TARSONIS_MINERAL =
+            new ResourceCardId.AreaResourceCardId(GameStateFixtures.TARSONIS, 2);
+
+    /**
+     * {@code RuleId.RES_BG_070}/{@code RuleId.RES_BG_080}/{@code RuleId.CORE_BG_140}: with every
+     * mineral Kerrigan can reach already fully worked, the one-mineral Zergling is unaffordable at
+     * ordinary capacity — so {@code legalCommands} offers it paid by one worker beyond an area
+     * card's capacity, {@code reduce} accepts that command verbatim, and the area flips to
+     * {@code Depletion.PARTIALLY_DEPLETED}.
+     */
+    @Test
+    void legalCommandsOffersAForceMinedPaymentForAnOtherwiseUnaffordableUnit() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState state = specialBuildFrameState(BuildStep.UNITS, order,
+                kerriganWorkers(3, HashTreePMap.<ResourceCardId, Integer>empty()
+                        .plus(KERRIGAN_PERMANENT_MINERAL, 4).plus(PRIDEWATER_MINERAL, 1)),
+                false, Map.of(PRIDEWATER_MINERAL, Depletion.NONE));
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+
+        Command forceMined = new Command.BuildUnit(GameStateFixtures.KERRIGAN, order,
+                CatalogFixtures.ZERG_ZERGLING, 0, Map.of(PRIDEWATER_MINERAL, 1), Set.of(), false);
+        assertTrue(offered.contains(forceMined),
+                "the only way to pay the printed price is to force mine, so that is what must be offered: " + offered);
+        ReduceResult.Reduced reduced = assertInstanceOf(ReduceResult.Reduced.class, engine.reduce(state, forceMined),
+                "every command legalCommands offers must be accepted by reduce");
+        assertEquals(Depletion.PARTIALLY_DEPLETED,
+                reduced.state().planets().get(GameStateFixtures.PRIDEWATER).depletion().get(2),
+                "one worker beyond capacity partially depletes the area (RuleId.CORE_BG_140)");
+    }
+
+    /**
+     * {@code RuleId.RES_BG_060}: a permanent resource can never be force mined, so a fully worked
+     * one leaves nothing offerable at all — {@code legalCommands} must not paper over that by
+     * offering a payment beyond its capacity, which {@code decide} would refuse.
+     */
+    @Test
+    void legalCommandsNeverForceMinesAPermanentResource() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState state = specialBuildFrameState(BuildStep.UNITS, order,
+                kerriganWorkers(3, HashTreePMap.singleton(KERRIGAN_PERMANENT_MINERAL, 4)), false);
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+
+        assertTrue(offered.stream().noneMatch(command ->
+                        paymentOf(command).containsKey(KERRIGAN_PERMANENT_MINERAL)),
+                "her permanent mineral is fully worked and can never be force mined: " + offered);
+        assertTrue(offered.stream().noneMatch(command -> command instanceof Command.BuildWorkers),
+                "nothing costing a mineral is affordable, and no force mine can fix that: " + offered);
+    }
+
+    /**
+     * {@code RuleId.CORE_BG_130}: a fully-depleted area is barren for the rest of the game — its
+     * card takes no worker at all, force mined or not.
+     */
+    @Test
+    void legalCommandsNeverForceMinesAFullyDepletedCard() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState state = specialBuildFrameState(BuildStep.UNITS, order,
+                kerriganWorkers(3, HashTreePMap.singleton(KERRIGAN_PERMANENT_MINERAL, 4)),
+                false, Map.of(PRIDEWATER_MINERAL, Depletion.FULLY_DEPLETED));
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+
+        assertTrue(offered.stream().noneMatch(command -> paymentOf(command).containsKey(PRIDEWATER_MINERAL)),
+                "the area is barren — no payment may name its card: " + offered);
+        assertTrue(offered.stream().noneMatch(command -> command instanceof Command.BuildWorkers),
+                "with her permanent mineral worked out and that area barren, nothing is affordable: " + offered);
+    }
+
+    /**
+     * {@code RuleId.RES_BG_090}/{@code RuleId.CORE_BG_130}: force mining an already
+     * partially-depleted card again is legal and offered — and {@code reduce} accepting the offered
+     * command removes the card from the game, flips the area to {@code Depletion.FULLY_DEPLETED},
+     * and moves every worker on it to the unavailable pool.
+     */
+    @Test
+    void legalCommandsOffersTheSecondForceMineOfAPartiallyDepletedCard() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState state = specialBuildFrameState(BuildStep.UNITS, order,
+                kerriganWorkers(3, HashTreePMap.<ResourceCardId, Integer>empty()
+                        .plus(KERRIGAN_PERMANENT_MINERAL, 4).plus(PRIDEWATER_MINERAL, 1)),
+                false, Map.of(PRIDEWATER_MINERAL, Depletion.PARTIALLY_DEPLETED));
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+
+        Command forceMined = new Command.BuildUnit(GameStateFixtures.KERRIGAN, order,
+                CatalogFixtures.ZERG_ZERGLING, 0, Map.of(PRIDEWATER_MINERAL, 1), Set.of(), false);
+        assertTrue(offered.contains(forceMined), "a partially-depleted card may still be force mined once: " + offered);
+        ReduceResult.Reduced reduced = assertInstanceOf(ReduceResult.Reduced.class, engine.reduce(state, forceMined),
+                "every command legalCommands offers must be accepted by reduce");
+        assertEquals(Depletion.FULLY_DEPLETED,
+                reduced.state().planets().get(GameStateFixtures.PRIDEWATER).depletion().get(2));
+        assertFalse(reduced.state().resourceCards().containsKey(PRIDEWATER_MINERAL),
+                "RuleId.CORE_BG_130 removes the card from the game");
+        assertEquals(2, reduced.state().players().get(GameStateFixtures.KERRIGAN).workerPool().unavailable(),
+                "both workers on the removed card become unavailable");
+    }
+
+    /**
+     * {@code RuleId.RES_BG_100}: both force mines may land in one command when there is nowhere
+     * else to put them — a two-mineral base paid entirely by two workers beyond one card's
+     * capacity, fully depleting it on the spot.
+     */
+    @Test
+    void legalCommandsOffersBothForceMinesInOneCommandWhenOneCardIsAllThereIs() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState state = specialBuildFrameState(BuildStep.BASE, order,
+                kerriganWorkers(3, HashTreePMap.<ResourceCardId, Integer>empty()
+                        .plus(KERRIGAN_PERMANENT_MINERAL, 4).plus(PRIDEWATER_MINERAL, 1)),
+                false, Map.of(PRIDEWATER_MINERAL, Depletion.NONE));
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+
+        Command forceMined = new Command.BuildBase(
+                GameStateFixtures.KERRIGAN, order, 0, Map.of(PRIDEWATER_MINERAL, 2), false);
+        assertTrue(offered.contains(forceMined),
+                "two workers beyond capacity pay the base's two minerals: " + offered);
+        ReduceResult.Reduced reduced = assertInstanceOf(ReduceResult.Reduced.class, engine.reduce(state, forceMined),
+                "every command legalCommands offers must be accepted by reduce");
+        assertEquals(Depletion.FULLY_DEPLETED,
+                reduced.state().planets().get(GameStateFixtures.PRIDEWATER).depletion().get(2));
+    }
+
+    /**
+     * {@code RuleId.RES_BG_080}/{@code RuleId.RES_BG_090}: the offered force mine is the least
+     * destructive one available — with two fully worked cards to choose from, the two minerals a
+     * base costs are taken as one first force mine from each (both cards survive, partially
+     * depleted) rather than twice from either (which would remove that card from the game).
+     */
+    @Test
+    void legalCommandsSpreadsAForceMinedPaymentRatherThanFullyDepletingOneCard() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState state = specialBuildFrameState(BuildStep.BASE, order,
+                kerriganWorkers(3, HashTreePMap.<ResourceCardId, Integer>empty()
+                        .plus(KERRIGAN_PERMANENT_MINERAL, 4).plus(PRIDEWATER_MINERAL, 1).plus(TARSONIS_MINERAL, 2)),
+                false, Map.of(PRIDEWATER_MINERAL, Depletion.NONE, TARSONIS_MINERAL, Depletion.NONE));
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+
+        assertTrue(offered.contains(new Command.BuildBase(GameStateFixtures.KERRIGAN, order, 0,
+                        Map.of(PRIDEWATER_MINERAL, 1, TARSONIS_MINERAL, 1), false)),
+                "one force mine from each card leaves both of them in the game: " + offered);
+        assertTrue(offered.stream().noneMatch(command -> paymentOf(command).entrySet().stream()
+                        .anyMatch(entry -> entry.getValue() > 1)),
+                "no card may be force mined twice while another can still take a first one: " + offered);
+    }
+
+    /**
+     * {@code RuleId.SPO_BG_060} × {@code RuleId.RES_BG_070}: the two prices {@link
+     * LegalCommandGenerator}'s {@code pricings} offers fall back to force mining independently. Here
+     * the base's full two minerals need a force mine on top of her last free permanent worker, while
+     * the special order's discount brings it down to that one worker alone — so both are offered,
+     * and the discounted one depletes nothing.
+     */
+    @Test
+    void legalCommandsForceMinesTheFullPriceWhileTheSpecialDiscountedPriceStillNeedsNoDepletion() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, true, 0);
+        GameState state = specialBuildFrameState(BuildStep.BASE, order,
+                kerriganWorkers(3, HashTreePMap.<ResourceCardId, Integer>empty()
+                        .plus(KERRIGAN_PERMANENT_MINERAL, 3).plus(PRIDEWATER_MINERAL, 1)),
+                false, Map.of(PRIDEWATER_MINERAL, Depletion.NONE));
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+
+        Command fullPrice = new Command.BuildBase(GameStateFixtures.KERRIGAN, order, 0,
+                Map.of(KERRIGAN_PERMANENT_MINERAL, 1, PRIDEWATER_MINERAL, 1), false);
+        assertTrue(offered.contains(fullPrice),
+                "the full price is payable only by force mining the area card: " + offered);
+        assertTrue(offered.contains(new Command.BuildBase(
+                        GameStateFixtures.KERRIGAN, order, 0, Map.of(KERRIGAN_PERMANENT_MINERAL, 1), true)),
+                "the discounted price still fits inside ordinary capacity, so it force mines nothing: " + offered);
+        assertInstanceOf(ReduceResult.Reduced.class, engine.reduce(state, fullPrice),
+                "every command legalCommands offers must be accepted by reduce");
+    }
+
+    /** The {@code payment} of whichever construction command {@code command} is, or an empty map for anything else. */
+    private static Map<ResourceCardId, Integer> paymentOf(Command command) {
+        return switch (command) {
+            case Command.BuildWorkers build -> build.payment();
+            case Command.BuildTransport build -> build.payment();
+            case Command.BuildUnit build -> build.payment();
+            case Command.BuildBase build -> build.payment();
+            case Command.PurchaseBuildingOrModule purchase -> purchase.payment();
+            case Command.PurchaseTechnology purchase -> purchase.payment();
+            default -> Map.of();
+        };
     }
 
     /**

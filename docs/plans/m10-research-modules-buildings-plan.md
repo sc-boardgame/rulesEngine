@@ -645,7 +645,12 @@ own new "special becomes true" case exposed:
   can't go negative" needed no extra guard code at all, just the arithmetic. All six construction/
   purchase events (`WorkersBuilt`/`TransportBuilt`/`UnitBuilt`/`BaseBuilt`/`BuildingPurchased`/
   `ModulePurchased`) gained a trailing `boolean discountUsed` field so `Applier` only ever installs
-  the already-validated fact.
+  the already-validated fact. **Corrected post-M11.6** (sc-boardgame/ui-browser#9): this milestone
+  wired the discount into `decide`/`apply` but never into `LegalCommandGenerator`, whose five
+  construction enumerators kept hardcoding `useSpecialDiscount = false` — so the rule was
+  enforceable but never offered, and a player with nothing affordable at full price saw no
+  construction at all. See CLAUDE.md's own gap-fix bullet; no rule logic changed, only its
+  enumeration.
 - `./gradlew verify` is clean (874 tests, up from 849); rule coverage is 240 implemented/tested (up
   from 228) — every M10.4-scoped rule ID (`SPO-BG-010`…`110`, plus `MOD-BG-030`) now has both an
   implementation and a test citation.

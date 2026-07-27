@@ -277,6 +277,41 @@ section, not here.
   at all). `docs/api-reference.md §6`'s "one known, pre-existing exception" caveat is gone — the
   bootstrap/reconnect channel and the live event stream now agree on card-identity visibility for
   every `faceUp` combination. Full history: `docs/plans/gap-fix-reconnect-faceup-card-reveal-plan.md`.
+- **Gap-fix (post-M11.6, pre-M12)** — a special Build order's one-resource discount (`SPO-BG-060`)
+  was implemented in `BuildDecider` but never *offered*: `LegalCommandGenerator`'s five construction
+  enumerators hardcoded `useSpecialDiscount = false` and priced only via `canonicalPayment` (full
+  cost), so a player whose only affordable purchases were the discounted ones was shown no
+  construction at all and had to pass (reported as sc-boardgame/ui-browser#9). The discount-aware
+  `canonicalDiscountedPayment` already existed but was wired only into M11.5's event-card-funded
+  purchases. Closed by enumerating the flag the same way `legalPlaceOrders` already enumerates
+  `PlaceOrder.special`: a new `LegalCommandGenerator.pricings` offers each construction candidate at
+  its full price and — only while the open `Frame.BuildFrame` belongs to a special order with
+  `specialDiscountUsed == false` — at one strictly cheaper price claiming the discount (mineral
+  preferred, then gas, never both, via the extracted `strictlyDiscountedPayment` that
+  `canonicalDiscountedPayment` now delegates to). Never the full price *with* the flag set, which
+  would burn the order's one discount for nothing. A one-mineral item discounts to an empty payment
+  map — a real payment, and exactly the reported game's case. No `Decider`/`Applier`/state change:
+  the rule logic was already correct, only its enumeration was missing.
+- **Gap-fix (post-M11.6, pre-M12)** — the same issue's second half (sc-boardgame/ui-browser#9:
+  "resource depletion … doesn't give the option to build things"): force mining
+  (`RES-BG-070`…`100`, `CORE-BG-130`/`140`) was complete in `decide`/`apply` but never *offered* —
+  `LegalCommandGenerator.canonicalPayment` filled every card only to its printed capacity, so no
+  payment carrying a force mine ever appeared in `legalCommands` and a player whose reachable cards
+  were all fully worked was shown nothing to build. (A client *can* still author one by hand: both
+  consoles' payment editor has no upper clamp, and `decide` accepts it — so this was
+  undiscoverable, not unreachable.) Closed by treating force mining as part of the collapsed
+  payment-*assignment* choice rather than a new degree of freedom: `canonicalPayment` now falls
+  back to one `forceMinedPayment` assignment when, and only when, no non-force-mining assignment
+  covers that price (force mining is never an advantage at an already-payable price). That
+  assignment fills ordinary capacity everywhere first, then takes one force mine per card, then a
+  second — so no card is removed from the game while any card can still be force mined without
+  being destroyed — and reads each card's headroom straight off `ResourcePaymentQuery.classify`, so
+  a permanent resource (`RES-BG-060`) and an already fully-depleted area (`CORE-BG-130`) exclude
+  themselves with no special case. The offered-candidate count doesn't grow at all (still at most
+  one payment per price, at most two prices per item), and the `SPO-BG-060` full and discounted
+  prices fall back independently, so an item can be offered force-mined at full price *and*
+  un-force-mined at its discounted price — the choice worth showing. No `Decider`/`Applier`/state
+  change.
 - **Gap-fix (post-M11.6, pre-M12)** — `UNIT-BG-050`'s physical component-count limit ("a player can
   only field as many of a component as exist") went from a printed-but-uncited catalog field
   (`WorkerDef`/`TransportDef`/`BaseDef`/`ModuleDef`/`UnitDef.componentCount`) to a real,

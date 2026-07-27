@@ -23,6 +23,7 @@ import engine.query.ConstructionQuery;
 import engine.query.EventCardTurnQuery;
 import engine.query.GalaxyPlacementQuery;
 import engine.query.ResourcePaymentQuery;
+import engine.query.ResourcePaymentQuery.PaymentOutcome;
 import engine.query.SetupQuery;
 import engine.reduce.decider.Decider;
 import engine.reduce.decider.Decider.DecideOutcome;
@@ -99,7 +100,14 @@ import org.pcollections.TreePVector;
  * worker-to-Resource-card assignment, unlike every other command's small enumerable parameter
  * space. Rather than search that space, this offers at most one canonical payment per
  * construction candidate ({@link #canonicalPayment}: permanent resources first, then owned area
- * cards, never force-mining) and tries only that. A real client is not limited to this canonical
+ * cards) and tries only that. Their trailing {@code useSpecialDiscount} flag is <b>not</b> part of
+ * that exception — it is a small enumerable degree of freedom like {@code
+ * PlaceOrder}'s own {@code special}, so every construction candidate is tried at both of {@link
+ * #pricings}' prices whenever both are legal: the full price with {@code useSpecialDiscount =
+ * false}, and — only under a special order that hasn't already claimed its one {@code SPO-BG-060}
+ * discount — one strictly cheaper price with {@code useSpecialDiscount = true}. Either may be the
+ * only affordable one (a one-mineral unit discounts to an empty payment map, still a real payment),
+ * so neither is ever offered in place of the other. A real client is not limited to this canonical
  * payment — it composes its own choice via the same {@code ResourcePaymentQuery} reads this uses
  * and submits it directly to {@code Engine.reduce}, which {@code Decider.decide} validates
  * independently of anything offered here (the same way a human player assigns workers at the
@@ -107,6 +115,45 @@ import org.pcollections.TreePVector;
  * command was offered" property test is scoped to exclude these five commands' {@code payment}
  * field specifically — a player-chosen payment {@code decide} would accept need not appear here
  * verbatim, only the canonical one does.
+ *
+ * <p><b>Force mining</b> ({@code RES-BG-070}…{@code RES-BG-100}, {@code CORE-BG-130}/{@code 140})
+ * is part of that same collapsed payment-assignment choice, not a degree of freedom of its own: it
+ * changes only <i>which</i> cards a cost is paid from, never which command is being paid for. So it
+ * is treated as {@link #canonicalPayment}'s <b>last resort</b> — a candidate is priced by {@link
+ * #normalPayment} (nobody is force mined) whenever any such assignment exists, and only when none
+ * does is the single {@link #forceMinedPayment} assignment offered instead. That is the only case
+ * where offering it can matter: force mining is never an advantage at a cost that is already
+ * payable, since it spends exactly the same workers and additionally deplete-flips a card
+ * ({@code CORE-BG-120}/{@code 140}) or removes it from the game outright ({@code CORE-BG-130}).
+ * The consequences for the offered set are:
+ * <ul>
+ *   <li><b>The candidate count does not grow at all.</b> Each candidate still gets at most one
+ *       payment per price, and {@link #pricings} still yields at most two prices — the full price
+ *       and, under a special order, the {@code SPO-BG-060}-discounted one. Neither an extra
+ *       force-mine <i>depth</i> nor an extra subset of cards is ever enumerated.</li>
+ *   <li><b>Each price falls back independently.</b> The full price may be force mined while the
+ *       discounted price is not (or the reverse), and both are still offered side by side, so a
+ *       client can choose between "pay in full and deplete a card" and "claim the order's one
+ *       discount and deplete nothing". Within the discounted price, {@link
+ *       #strictlyDiscountedPayment} tries both of {@code BuildDecider#paysCost}'s discount branches
+ *       (one mineral off, then one gas off) without force mining before it tries either with it, so
+ *       a payment that depletes nothing always wins over one that does.</li>
+ *   <li><b>The offered force-mine is the least destructive one.</b> {@link #forceMinedPayment}
+ *       fills every card's ordinary capacity first, then takes a <i>first</i> force mine from each
+ *       eligible card in the same deterministic order ({@code RES-BG-080}: the card survives,
+ *       partially depleted), and only then a second one ({@code RES-BG-090}/{@code RES-BG-100}: the
+ *       card is removed from the game). No card is ever fully depleted while any card could still
+ *       be force mined without being destroyed.</li>
+ *   <li><b>Nothing illegal is offered.</b> Per-card headroom is read straight off {@code
+ *       ResourcePaymentQuery.classify} ({@link #headroom}), the same predicate {@code
+ *       BuildDecider.classifyPayment} refuses by, so a permanent resource ({@code RES-BG-060}), an
+ *       already fully-depleted area ({@code CORE-BG-130}), and a third worker beyond capacity are
+ *       all simply invisible to it — and every candidate is still filtered through {@code
+ *       Decider.decide} before being offered, as everything here is.</li>
+ * </ul>
+ * A client that wants some other force-mining split — depleting a card it is about to lose to an
+ * opponent, say, rather than the one this picks — composes it in the same editable-payment way it
+ * composes any other non-canonical payment, above.
  */
 final class LegalCommandGenerator {
 
@@ -463,34 +510,40 @@ final class LegalCommandGenerator {
 
     /**
      * {@code count = 1} is the one representative quantity offered ({@code BLD-BG-080} allows any
-     * number — see this class's {@code generate} javadoc for why the whole space isn't tried).
+     * number — see this class's {@code generate} javadoc for why the whole space isn't tried), at
+     * each of {@link #pricings}' one or two prices.
      */
     private List<Command> legalBuildWorkers(GameState state, PlayerId player) {
-        Optional<Frame.BuildFrame> frame = openBuildFrame(state, player, BuildStep.UNITS);
-        if (frame.isEmpty()) {
+        Optional<Frame.BuildFrame> frameOpt = openBuildFrame(state, player, BuildStep.UNITS);
+        if (frameOpt.isEmpty()) {
             return List.of();
         }
+        Frame.BuildFrame frame = frameOpt.get();
         Faction faction = state.players().get(player).faction();
         Cost cost = catalog.workers().get(faction.race()).cost();
-        Optional<Map<ResourceCardId, Integer>> payment = canonicalPayment(state, player, cost);
-        if (payment.isEmpty()) {
-            return List.of();
+
+        List<Command> legal = new ArrayList<>();
+        for (Pricing pricing : pricings(state, player, frame, cost)) {
+            Command candidate = new Command.BuildWorkers(
+                    player, frame.order(), 1, pricing.payment(), pricing.useSpecialDiscount());
+            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                legal.add(candidate);
+            }
         }
-        Command candidate = new Command.BuildWorkers(player, frame.get().order(), 1, payment.get(), false);
-        return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided
-                ? List.of(candidate) : List.of();
+        return legal;
     }
 
     /** Every navigation route in the galaxy is tried, in index order; {@code decide} keeps only the reachable ones. */
     private List<Command> legalBuildTransport(GameState state, PlayerId player) {
-        Optional<Frame.BuildFrame> frame = openBuildFrame(state, player, BuildStep.UNITS);
-        if (frame.isEmpty()) {
+        Optional<Frame.BuildFrame> frameOpt = openBuildFrame(state, player, BuildStep.UNITS);
+        if (frameOpt.isEmpty()) {
             return List.of();
         }
+        Frame.BuildFrame frame = frameOpt.get();
         Faction faction = state.players().get(player).faction();
         Cost cost = catalog.transports().get(faction.race()).cost();
-        Optional<Map<ResourceCardId, Integer>> payment = canonicalPayment(state, player, cost);
-        if (payment.isEmpty()) {
+        List<Pricing> pricings = pricings(state, player, frame, cost);
+        if (pricings.isEmpty()) {
             return List.of();
         }
         List<RouteId> routes = state.routes().keySet().stream()
@@ -498,9 +551,12 @@ final class LegalCommandGenerator {
                 .toList();
         List<Command> legal = new ArrayList<>();
         for (RouteId route : routes) {
-            Command candidate = new Command.BuildTransport(player, frame.get().order(), route, payment.get(), false);
-            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
-                legal.add(candidate);
+            for (Pricing pricing : pricings) {
+                Command candidate = new Command.BuildTransport(
+                        player, frame.order(), route, pricing.payment(), pricing.useSpecialDiscount());
+                if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                    legal.add(candidate);
+                }
             }
         }
         return legal;
@@ -521,15 +577,14 @@ final class LegalCommandGenerator {
         List<Command> legal = new ArrayList<>();
         for (UnitDefId unitType : unitTypes) {
             Cost cost = catalog.units().get(unitType).cost();
-            Optional<Map<ResourceCardId, Integer>> payment = canonicalPayment(state, player, cost);
-            if (payment.isEmpty()) {
-                continue;
-            }
+            List<Pricing> pricings = pricings(state, player, frame, cost);
             for (int area = 0; area < planetDef.areaCount(); area++) {
-                Command candidate =
-                        new Command.BuildUnit(player, frame.order(), unitType, area, payment.get(), Set.of(), false);
-                if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
-                    legal.add(candidate);
+                for (Pricing pricing : pricings) {
+                    Command candidate = new Command.BuildUnit(player, frame.order(), unitType, area,
+                            pricing.payment(), Set.of(), pricing.useSpecialDiscount());
+                    if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                        legal.add(candidate);
+                    }
                 }
             }
         }
@@ -558,8 +613,8 @@ final class LegalCommandGenerator {
                 continue;
             }
             TechRequiredUnitUnlock unlock = effect.unlock().get();
-            Optional<Map<ResourceCardId, Integer>> payment = canonicalPayment(state, player, unlock.cost());
-            if (payment.isEmpty()) {
+            List<Pricing> pricings = pricings(state, player, frame, unlock.cost());
+            if (pricings.isEmpty()) {
                 continue;
             }
             for (int area = 0; area < planetDef.areaCount(); area++) {
@@ -574,10 +629,12 @@ final class LegalCommandGenerator {
                     continue;
                 }
                 Set<UnitId> destroys = new LinkedHashSet<>(candidates.subList(0, unlock.destroyCount()));
-                Command candidate = new Command.BuildUnit(
-                        player, frame.order(), unlock.unit(), area, payment.get(), destroys, false);
-                if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
-                    legal.add(candidate);
+                for (Pricing pricing : pricings) {
+                    Command candidate = new Command.BuildUnit(player, frame.order(), unlock.unit(), area,
+                            pricing.payment(), destroys, pricing.useSpecialDiscount());
+                    if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                        legal.add(candidate);
+                    }
                 }
             }
         }
@@ -593,17 +650,20 @@ final class LegalCommandGenerator {
         Frame.BuildFrame frame = frameOpt.get();
         Faction faction = state.players().get(player).faction();
         Cost cost = catalog.bases().get(faction.race()).cost();
-        Optional<Map<ResourceCardId, Integer>> payment = canonicalPayment(state, player, cost);
-        if (payment.isEmpty()) {
+        List<Pricing> pricings = pricings(state, player, frame, cost);
+        if (pricings.isEmpty()) {
             return List.of();
         }
         PlanetDef planetDef = catalog.planets().get(new PlanetDefId(frame.planet().name()));
 
         List<Command> legal = new ArrayList<>();
         for (int area = 0; area < planetDef.areaCount(); area++) {
-            Command candidate = new Command.BuildBase(player, frame.order(), area, payment.get(), false);
-            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
-                legal.add(candidate);
+            for (Pricing pricing : pricings) {
+                Command candidate = new Command.BuildBase(
+                        player, frame.order(), area, pricing.payment(), pricing.useSpecialDiscount());
+                if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                    legal.add(candidate);
+                }
             }
         }
         return legal;
@@ -622,15 +682,13 @@ final class LegalCommandGenerator {
                 .sorted(Comparator.comparing(BuildingDefId::key))
                 .toList();
         for (BuildingDefId id : buildingIds) {
-            Optional<Map<ResourceCardId, Integer>> payment =
-                    canonicalPayment(state, player, catalog.buildings().get(id).cost());
-            if (payment.isEmpty()) {
-                continue;
-            }
-            Command candidate = new Command.PurchaseBuildingOrModule(
-                    player, frame.order(), new Command.PurchaseBuildingOrModule.Upgrade.Building(id), payment.get(), false);
-            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
-                legal.add(candidate);
+            for (Pricing pricing : pricings(state, player, frame, catalog.buildings().get(id).cost())) {
+                Command candidate = new Command.PurchaseBuildingOrModule(player, frame.order(),
+                        new Command.PurchaseBuildingOrModule.Upgrade.Building(id),
+                        pricing.payment(), pricing.useSpecialDiscount());
+                if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                    legal.add(candidate);
+                }
             }
         }
 
@@ -638,15 +696,13 @@ final class LegalCommandGenerator {
                 .sorted(Comparator.comparing(ModuleDefId::race).thenComparing(ModuleDefId::type))
                 .toList();
         for (ModuleDefId id : moduleIds) {
-            Optional<Map<ResourceCardId, Integer>> payment =
-                    canonicalPayment(state, player, catalog.modules().get(id).cost());
-            if (payment.isEmpty()) {
-                continue;
-            }
-            Command candidate = new Command.PurchaseBuildingOrModule(
-                    player, frame.order(), new Command.PurchaseBuildingOrModule.Upgrade.Module(id), payment.get(), false);
-            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
-                legal.add(candidate);
+            for (Pricing pricing : pricings(state, player, frame, catalog.modules().get(id).cost())) {
+                Command candidate = new Command.PurchaseBuildingOrModule(player, frame.order(),
+                        new Command.PurchaseBuildingOrModule.Upgrade.Module(id),
+                        pricing.payment(), pricing.useSpecialDiscount());
+                if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                    legal.add(candidate);
+                }
             }
         }
         return legal;
@@ -1977,23 +2033,89 @@ final class LegalCommandGenerator {
      * {@link Optional#empty()} if {@code player} can't afford any of the three. A zero-cost item
      * (e.g. any first-level building) is caught by the first, undiscounted branch — no resource
      * ever needs discounting to afford it.
+     *
+     * <p>Force mining is this whole chain's last resort, not each branch's own: both prices are
+     * tried without force mining anything before either is tried with it, so a payment that
+     * deplete-flips no card always wins over one that does, even when the depleting one is the
+     * cheaper of the two.
      */
     private Optional<Map<ResourceCardId, Integer>> canonicalDiscountedPayment(GameState state, PlayerId player, Cost cost) {
-        Optional<Map<ResourceCardId, Integer>> fullPrice = canonicalPayment(state, player, cost);
-        if (fullPrice.isPresent()) {
-            return fullPrice;
-        }
+        return payment(state, player, cost, false)
+                .or(() -> discountedPayment(state, player, cost, false))
+                .or(() -> payment(state, player, cost, true))
+                .or(() -> discountedPayment(state, player, cost, true));
+    }
+
+    /**
+     * ({@code SPO-BG-060}) One canonical payment for {@code cost} reduced by exactly one resource —
+     * mineral preferred, then gas, matching {@code BuildDecider#paysCost}'s own "one mineral or one
+     * gas less, never both". Unlike {@link #canonicalDiscountedPayment} this never falls back to the
+     * full price: it answers "what does claiming the discount actually buy", so a caller can pair it
+     * with {@code useSpecialDiscount = true} without burning the order's one discount on a payment
+     * that didn't need it. {@link Optional#empty()} when nothing is discountable ({@code cost} is
+     * already free in both resources) or when even the discounted amount is unaffordable. A cost of
+     * one mineral discounts to nothing at all — an empty payment map, which is a legal payment, not
+     * a missing one.
+     *
+     * <p>Both discount branches are tried without force mining before either is tried with it: the
+     * gas-discounted price paid out of ordinary capacity is a better offer than the mineral-
+     * discounted one that has to deplete a card for it, and the two branches are the player's own
+     * implicit choice anyway, never a field of the command.
+     */
+    private Optional<Map<ResourceCardId, Integer>> strictlyDiscountedPayment(
+            GameState state, PlayerId player, Cost cost) {
+        return discountedPayment(state, player, cost, false)
+                .or(() -> discountedPayment(state, player, cost, true));
+    }
+
+    /** {@link #strictlyDiscountedPayment}'s two branches — one mineral off, then one gas off — at one force-mine depth. */
+    private Optional<Map<ResourceCardId, Integer>> discountedPayment(
+            GameState state, PlayerId player, Cost cost, boolean forceMining) {
         if (cost.mineral() > 0) {
             Optional<Map<ResourceCardId, Integer>> payment =
-                    canonicalPayment(state, player, new Cost(cost.mineral() - 1, cost.gas()));
+                    payment(state, player, new Cost(cost.mineral() - 1, cost.gas()), forceMining);
             if (payment.isPresent()) {
                 return payment;
             }
         }
         if (cost.gas() > 0) {
-            return canonicalPayment(state, player, new Cost(cost.mineral(), cost.gas() - 1));
+            return payment(state, player, new Cost(cost.mineral(), cost.gas() - 1), forceMining);
         }
         return Optional.empty();
+    }
+
+    /**
+     * ({@code SPO-BG-060}) The one or two ways a construction candidate costing {@code cost} may be
+     * priced under the currently-open {@code frame}: the full price (never claiming the discount),
+     * and — only while {@code frame} belongs to a special order that hasn't already claimed its one
+     * discount, exactly {@code BuildDecider#discountPrecondition}'s own gate — one strictly
+     * discounted price claiming it. Either may be absent when {@code player} can't afford it; both
+     * are offered when both are legal, since a client groups the two by {@code useSpecialDiscount}
+     * and shows them as distinct choices. This is the same "try every small enumerable degree of
+     * freedom" shape {@link #legalPlaceOrders} gives {@code PlaceOrder}'s own {@code special} flag —
+     * bounded here to at most two pricings per candidate by the same one-canonical-payment
+     * convention this class's {@code generate} javadoc documents.
+     *
+     * <p>Each price falls back to force mining on its own ({@link #canonicalPayment} for the full
+     * price, {@link #strictlyDiscountedPayment} for the discounted one), so the two are independent:
+     * a candidate may be offered force-mined at its full price and not force-mined at its discounted
+     * price, which is exactly the choice worth showing — deplete a card, or spend the order's one
+     * discount. Neither ever force mines while the other price's own assignment could have paid it
+     * without depleting anything, because neither substitutes for the other: both are offered.
+     */
+    private List<Pricing> pricings(GameState state, PlayerId player, Frame.BuildFrame frame, Cost cost) {
+        List<Pricing> pricings = new ArrayList<>();
+        canonicalPayment(state, player, cost)
+                .ifPresent(payment -> pricings.add(new Pricing(payment, false)));
+        if (frame.order().special() && !frame.specialDiscountUsed()) {
+            strictlyDiscountedPayment(state, player, cost)
+                    .ifPresent(payment -> pricings.add(new Pricing(payment, true)));
+        }
+        return pricings;
+    }
+
+    /** One {@code (payment, useSpecialDiscount)} pairing a construction command is offered at. See {@link #pricings}. */
+    private record Pricing(Map<ResourceCardId, Integer> payment, boolean useSpecialDiscount) {
     }
 
     /**
@@ -2539,42 +2661,93 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * See this class's {@code generate} javadoc: one deterministic, non-force-mining assignment
-     * covering {@code cost} exactly — permanent resources first (fixed index order), then owned
-     * area cards (planet name, then area index) — or empty if no such assignment exists. Never
-     * the only valid payment, just one reachable one when any exists.
+     * See this class's {@code generate} javadoc: the one payment for {@code cost} this class
+     * offers — {@link #normalPayment} whenever any assignment covers {@code cost} without force
+     * mining anything, else {@link #forceMinedPayment}'s least-destructive force mine, else empty.
+     * Never the only valid payment, just one reachable one when any exists.
      */
     private Optional<Map<ResourceCardId, Integer>> canonicalPayment(GameState state, PlayerId player, Cost cost) {
+        return payment(state, player, cost, false).or(() -> payment(state, player, cost, true));
+    }
+
+    /** {@link #normalPayment} or {@link #forceMinedPayment}, so a caller can order the two itself. */
+    private Optional<Map<ResourceCardId, Integer>> payment(
+            GameState state, PlayerId player, Cost cost, boolean forceMining) {
+        return forceMining ? forceMinedPayment(state, player, cost) : normalPayment(state, player, cost);
+    }
+
+    /**
+     * One deterministic, non-force-mining assignment covering {@code cost} exactly — permanent
+     * resources first (fixed index order), then owned area cards (planet name, then area index),
+     * each filled only to its printed capacity ({@code RES-BG-050}) — or empty if no such
+     * assignment exists.
+     */
+    private Optional<Map<ResourceCardId, Integer>> normalPayment(GameState state, PlayerId player, Cost cost) {
+        return assign(state, player, cost, List.of(PaymentOutcome.NORMAL));
+    }
+
+    /**
+     * ({@code RES-BG-070}…{@code RES-BG-100}) The one force-mining assignment covering {@code cost}
+     * exactly, or empty if even force mining can't cover it. Same card order as {@link
+     * #normalPayment}, but filled in three passes of increasing damage: every card's ordinary
+     * capacity first, then one force mine per eligible card ({@code RES-BG-080}: the card flips to
+     * its partially-depleted side and survives), then a second one per card ({@code
+     * RES-BG-090}/{@code RES-BG-100}: the card is removed from the game and its workers go to the
+     * unavailable pool). The passes are what make this the least destructive force mine available:
+     * no card is fully depleted while any card can still be force mined without being destroyed,
+     * and no card is force mined at all while ordinary capacity is left anywhere.
+     *
+     * <p>Only ever reached once {@link #normalPayment} came up empty for the same {@code cost} —
+     * this class's {@code generate} javadoc explains why force mining is a last resort rather than
+     * a second candidate. It stays correct if called anyway: its first pass is exactly {@link
+     * #normalPayment}, so a payable cost still comes back force-mining nothing.
+     */
+    private Optional<Map<ResourceCardId, Integer>> forceMinedPayment(GameState state, PlayerId player, Cost cost) {
+        return assign(state, player, cost, List.of(
+                PaymentOutcome.NORMAL, PaymentOutcome.SINGLE_FORCE_MINE,
+                PaymentOutcome.DOUBLE_FORCE_MINE_FULL_DEPLETE));
+    }
+
+    /**
+     * The shared fill: one pass per entry in {@code depths}, each pass topping every candidate card
+     * up to the most workers {@code player} may add to it without classifying deeper than that
+     * pass's {@link PaymentOutcome}. Empty unless both resources are covered exactly.
+     */
+    private Optional<Map<ResourceCardId, Integer>> assign(
+            GameState state, PlayerId player, Cost cost, List<PaymentOutcome> depths) {
         Player p = state.players().get(player);
         if (cost.mineral() + cost.gas() > p.workerPool().available()) {
             return Optional.empty();
         }
         Map<ResourceCardId, Integer> payment = new LinkedHashMap<>();
-        int mineralShortfall = assignFromCards(state, player, ResourceType.MINERAL, cost.mineral(), payment);
-        int gasShortfall = assignFromCards(state, player, ResourceType.GAS, cost.gas(), payment);
+        int mineralShortfall = cost.mineral();
+        int gasShortfall = cost.gas();
+        for (PaymentOutcome depth : depths) {
+            mineralShortfall = assignFromCards(state, player, ResourceType.MINERAL, mineralShortfall, payment, depth);
+            gasShortfall = assignFromCards(state, player, ResourceType.GAS, gasShortfall, payment, depth);
+        }
         if (mineralShortfall > 0 || gasShortfall > 0) {
             return Optional.empty();
         }
         return Optional.of(payment);
     }
 
-    /** Greedily fills {@code needed} units of {@code type} from {@link #candidateCardsOfType}; returns any shortfall. */
+    /**
+     * Greedily fills {@code needed} units of {@code type} from {@link #candidateCardsOfType}, no
+     * card taken past {@link #headroom}{@code (…, deepest)} net of whatever {@code payment} already
+     * assigns it; returns any shortfall.
+     */
     private int assignFromCards(
-            GameState state, PlayerId player, ResourceType type, int needed, Map<ResourceCardId, Integer> payment) {
+            GameState state, PlayerId player, ResourceType type, int needed, Map<ResourceCardId, Integer> payment,
+            PaymentOutcome deepest) {
         if (needed <= 0) {
             return 0;
         }
-        Player p = state.players().get(player);
         for (ResourceCardId card : candidateCardsOfType(state, player, type)) {
             if (needed <= 0) {
                 break;
             }
-            Optional<Integer> capacity = ResourcePaymentQuery.capacityOf(catalog, card);
-            if (capacity.isEmpty()) {
-                continue;
-            }
-            Integer existing = p.workerPool().working().get(card);
-            int room = capacity.get() - (existing == null ? 0 : existing);
+            int room = headroom(state, player, card, deepest) - payment.getOrDefault(card, 0);
             if (room <= 0) {
                 continue;
             }
@@ -2583,6 +2756,39 @@ final class LegalCommandGenerator {
             needed -= assign;
         }
         return needed;
+    }
+
+    /**
+     * The most additional workers {@code player} may assign to {@code card} without {@code
+     * ResourcePaymentQuery.classify} classifying the result deeper than {@code deepest} — 0 for a
+     * card that can't take even one. Read off {@code classify} itself rather than recomputed from
+     * capacity and depletion, so the payments offered here can't drift from the ones {@code
+     * BuildDecider.classifyPayment} accepts: a permanent resource ({@code RES-BG-060}) and an
+     * already fully-depleted area ({@code CORE-BG-130}) cap themselves out with no special case
+     * here at all. {@code classify}'s outcome is monotone in the worker count, so the first
+     * too-deep count ends the scan.
+     */
+    private int headroom(GameState state, PlayerId player, ResourceCardId card, PaymentOutcome deepest) {
+        int capacity = ResourcePaymentQuery.capacityOf(catalog, card).orElse(0);
+        int most = 0;
+        for (int workers = 1; workers <= capacity + 2; workers++) {
+            PaymentOutcome outcome = ResourcePaymentQuery.classify(state, catalog, player, card, workers);
+            if (outcome == PaymentOutcome.ILLEGAL || depth(outcome) > depth(deepest)) {
+                break;
+            }
+            most = workers;
+        }
+        return most;
+    }
+
+    /** How destructive a {@link PaymentOutcome} is, so {@link #headroom} can compare two of them. */
+    private static int depth(PaymentOutcome outcome) {
+        return switch (outcome) {
+            case NORMAL -> 0;
+            case SINGLE_FORCE_MINE -> 1;
+            case DOUBLE_FORCE_MINE_FULL_DEPLETE -> 2;
+            case ILLEGAL -> 3;
+        };
     }
 
     /** {@code player}'s permanent resources of {@code type} first, then his owned area cards of {@code type}. */
