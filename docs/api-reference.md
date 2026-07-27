@@ -158,8 +158,10 @@ is accepted by `reduce`, and every command `reduce` would accept was offered.** 
 enumerate the combinatorial payment space for construction commands — those are offered as
 representative shapes; the client fills in the exact `payment` map. Their `useSpecialDiscount` flag
 *is* enumerated, though, so a special Build order's construction candidates appear at both prices
-(see §3.4). Empty list ⇒ this seat has nothing to do right now (it is someone else's turn, or the
-game is over).
+(see §3.4). The one canonical payment per price does force mine (`RES-BG-070`…`100`) when, and only
+when, nothing else can cover that price — so an item affordable only by depleting a card is still
+offered rather than silently missing (see §3.4). Empty list ⇒ this seat has nothing to do right now
+(it is someone else's turn, or the game is over).
 
 ---
 
@@ -247,6 +249,29 @@ once at its printed price with `useSpecialDiscount = false`, once at a strictly 
 offered list by the flag rather than assume one price per item. A one-mineral item discounts to an
 **empty** `payment` map, which is a real, submittable payment (it is what "one less resource" means
 when there was only one), not a missing one.
+
+**Force mining in offered payments (`RES-BG-070`…`100`, `CORE-BG-130`/`140`).** A `payment` may
+assign a card *more* workers than its printed capacity: one beyond capacity partially depletes the
+card (`RES-BG-080`), two beyond it — in one command or across two — removes it from the game and
+moves every worker on it to the unavailable pool (`RES-BG-090`/`100`, `CORE-BG-130`). A permanent
+resource can never be force mined (`RES-BG-060`), nor can an already fully-depleted area. `decide`
+has always accepted such a payment; `legalCommands` now *offers* one, under a deliberately narrow
+rule, so a client that submits offered candidates verbatim can force mine at all:
+
+- A price is offered force-mined **only when no assignment can cover it without force mining** —
+  force mining is never an advantage at a price that is already payable, since it spends the same
+  workers and additionally depletes a card.
+- The **candidate count does not grow**: still at most one `payment` per price, at most two prices
+  per item. Neither the force-mine depth nor the choice of cards is enumerated.
+- The **two prices fall back independently**, so an item can appear force-mined at its full price
+  and un-force-mined at its `useSpecialDiscount` price in the same list — that is the choice
+  ("deplete a card" vs. "spend the order's one discount"), and a client should render it as one.
+- The offered force mine is the **least destructive** one: ordinary capacity everywhere first, then
+  one force mine per card, and only then a second on any card. No card is fully depleted while
+  another could still take a first force mine.
+
+A client wanting a different split — depleting an area it expects to lose, say — edits `payment`
+itself, exactly as for any other non-canonical payment; the offered one is not the only legal one.
 
 | Command | Components | Step | What it does | Key rejections |
 |---|---|---|---|---|

@@ -292,6 +292,26 @@ section, not here.
   would burn the order's one discount for nothing. A one-mineral item discounts to an empty payment
   map — a real payment, and exactly the reported game's case. No `Decider`/`Applier`/state change:
   the rule logic was already correct, only its enumeration was missing.
+- **Gap-fix (post-M11.6, pre-M12)** — the same issue's second half (sc-boardgame/ui-browser#9:
+  "resource depletion … doesn't give the option to build things"): force mining
+  (`RES-BG-070`…`100`, `CORE-BG-130`/`140`) was complete in `decide`/`apply` but never *offered* —
+  `LegalCommandGenerator.canonicalPayment` filled every card only to its printed capacity, so no
+  payment carrying a force mine ever appeared in `legalCommands` and a player whose reachable cards
+  were all fully worked was shown nothing to build. (A client *can* still author one by hand: both
+  consoles' payment editor has no upper clamp, and `decide` accepts it — so this was
+  undiscoverable, not unreachable.) Closed by treating force mining as part of the collapsed
+  payment-*assignment* choice rather than a new degree of freedom: `canonicalPayment` now falls
+  back to one `forceMinedPayment` assignment when, and only when, no non-force-mining assignment
+  covers that price (force mining is never an advantage at an already-payable price). That
+  assignment fills ordinary capacity everywhere first, then takes one force mine per card, then a
+  second — so no card is removed from the game while any card can still be force mined without
+  being destroyed — and reads each card's headroom straight off `ResourcePaymentQuery.classify`, so
+  a permanent resource (`RES-BG-060`) and an already fully-depleted area (`CORE-BG-130`) exclude
+  themselves with no special case. The offered-candidate count doesn't grow at all (still at most
+  one payment per price, at most two prices per item), and the `SPO-BG-060` full and discounted
+  prices fall back independently, so an item can be offered force-mined at full price *and*
+  un-force-mined at its discounted price — the choice worth showing. No `Decider`/`Applier`/state
+  change.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

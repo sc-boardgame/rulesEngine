@@ -449,6 +449,21 @@ all independent of any Build sub-step existing yet.
 **Dependencies:** M1 (`WorkerPool`, `ResourceCard`, `Planet.depletion`). None of M4's other
 sub-milestones — the earliest, most independent slice.
 
+**Corrected post-M11.6** (sc-boardgame/ui-browser#9): force mining shipped complete on the
+`decide`/`apply` side here and stayed correct — but it was never *offered*.
+`LegalCommandGenerator.canonicalPayment` filled each card only to its printed capacity, documented
+as "never force-mining", so no payment carrying a force mine ever appeared in `legalCommands`.
+Since both console clients gate on `legal-commands` presence and submit offered candidates
+verbatim, a player whose reachable cards were all fully worked was offered nothing to build — the
+rule was implemented and unreachable at the same time. Closed by making `canonicalPayment` fall
+back to a single `forceMinedPayment` assignment when, and only when, no non-force-mining assignment
+covers the price: ordinary capacity everywhere first, then one force mine per card, then a second
+(so no card is destroyed while any can still be force mined harmlessly), with per-card headroom
+read straight off `ResourcePaymentQuery.classify` so a permanent resource (`RES-BG-060`) and an
+already fully-depleted area (`CORE-BG-130`) exclude themselves. The offered-candidate count is
+unchanged — still one payment per price — and the `SPO-BG-060` discounted price falls back
+independently of the full one. No rule logic changed, only its enumeration.
+
 ### M4.2 — ExecutionFrame skeleton & bare order execution
 **Rule IDs:** `EXEC-BG-010/020/030/040/080`
 
