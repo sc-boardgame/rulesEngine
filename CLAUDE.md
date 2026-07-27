@@ -277,6 +277,21 @@ section, not here.
   at all). `docs/api-reference.md §6`'s "one known, pre-existing exception" caveat is gone — the
   bootstrap/reconnect channel and the live event stream now agree on card-identity visibility for
   every `faceUp` combination. Full history: `docs/plans/gap-fix-reconnect-faceup-card-reveal-plan.md`.
+- **Gap-fix (post-M11.6, pre-M12)** — a special Build order's one-resource discount (`SPO-BG-060`)
+  was implemented in `BuildDecider` but never *offered*: `LegalCommandGenerator`'s five construction
+  enumerators hardcoded `useSpecialDiscount = false` and priced only via `canonicalPayment` (full
+  cost), so a player whose only affordable purchases were the discounted ones was shown no
+  construction at all and had to pass (reported as sc-boardgame/ui-browser#9). The discount-aware
+  `canonicalDiscountedPayment` already existed but was wired only into M11.5's event-card-funded
+  purchases. Closed by enumerating the flag the same way `legalPlaceOrders` already enumerates
+  `PlaceOrder.special`: a new `LegalCommandGenerator.pricings` offers each construction candidate at
+  its full price and — only while the open `Frame.BuildFrame` belongs to a special order with
+  `specialDiscountUsed == false` — at one strictly cheaper price claiming the discount (mineral
+  preferred, then gas, never both, via the extracted `strictlyDiscountedPayment` that
+  `canonicalDiscountedPayment` now delegates to). Never the full price *with* the flag set, which
+  would burn the order's one discount for nothing. A one-mineral item discounts to an empty payment
+  map — a real payment, and exactly the reported game's case. No `Decider`/`Applier`/state change:
+  the rule logic was already correct, only its enumeration was missing.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

@@ -156,8 +156,10 @@ Returns a `List<Command>` of fully-formed, ready-to-submit command objects (with
 indices / payment stubs filled in). The property the test suite enforces: **every command offered
 is accepted by `reduce`, and every command `reduce` would accept was offered.** Note it does *not*
 enumerate the combinatorial payment space for construction commands — those are offered as
-representative shapes; the client fills in the exact `payment` map. Empty list ⇒ this seat has
-nothing to do right now (it is someone else's turn, or the game is over).
+representative shapes; the client fills in the exact `payment` map. Their `useSpecialDiscount` flag
+*is* enumerated, though, so a special Build order's construction candidates appear at both prices
+(see §3.4). Empty list ⇒ this seat has nothing to do right now (it is someone else's turn, or the
+game is over).
 
 ---
 
@@ -237,6 +239,14 @@ exactly one mineral **or** one gas less than the printed cost (the player's own 
 which; a resource whose printed cost is already 0 has nothing to discount, so that side is simply
 never satisfiable). `BuildUnit`'s own unit build limit (`RuleId.UNIT_BG_030`/`080`) is raised by one
 on a special order (`SPO-BG-050`), independent of `useSpecialDiscount`.
+
+`legalCommands` enumerates that flag rather than assuming it: while the open `BuildFrame` belongs to
+a special order that hasn't spent its discount, each construction candidate is offered **twice** —
+once at its printed price with `useSpecialDiscount = false`, once at a strictly cheaper price with
+`useSpecialDiscount = true` — and either may be the only one affordable, so a client must group the
+offered list by the flag rather than assume one price per item. A one-mineral item discounts to an
+**empty** `payment` map, which is a real, submittable payment (it is what "one less resource" means
+when there was only one), not a missing one.
 
 | Command | Components | Step | What it does | Key rejections |
 |---|---|---|---|---|
