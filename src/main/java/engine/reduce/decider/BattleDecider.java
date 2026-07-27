@@ -2200,7 +2200,7 @@ final class BattleDecider {
         List<UnitId> attackerSurvivors = survivors(state, frame, frame.attacker());
         List<UnitId> defenderSurvivors = survivors(state, frame, frame.defender());
 
-        BattleOutcome outcome = classify(state, catalog, frame.defender(), attackerSurvivors, defenderSurvivors);
+        BattleOutcome outcome = classify(catalog, attackerSurvivors, defenderSurvivors);
         events.add(new Event.BattleOutcomeDetermined(frame.order(), outcome));
 
         BattleSide retreatingSide = retreatingSide(outcome);
@@ -2246,13 +2246,12 @@ final class BattleDecider {
      * area is empty).
      */
     private static BattleOutcome classify(
-            GameState state, Catalog catalog, PlayerId defender,
-            List<UnitId> attackerSurvivors, List<UnitId> defenderSurvivors) {
+            Catalog catalog, List<UnitId> attackerSurvivors, List<UnitId> defenderSurvivors) {
         boolean attackerAlive = !attackerSurvivors.isEmpty();
         boolean defenderAlive = !defenderSurvivors.isEmpty();
         if (attackerAlive && defenderAlive) {
             boolean allDefenderSurvivorsHaveAssist = defenderSurvivors.stream()
-                    .allMatch(unit -> BattleQuery.hasAssist(state, catalog, defender, unit));
+                    .allMatch(unit -> BattleQuery.hasAssist(catalog, unit));
             return allDefenderSurvivorsHaveAssist
                     ? BattleOutcome.ATTACKER_WINS_BY_DEFENDER_ASSIST : BattleOutcome.BOTH_SURVIVE;
         }
