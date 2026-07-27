@@ -355,16 +355,19 @@ class PlayerViewTest {
     }
 
     /**
-     * {@code docs/architecture.md §6}/{@code RuleId.SET_BG_090}/{@code RuleId.SET_BG_100} (M6.8):
-     * "your own hand in full; opponents' hands as counts" extended to {@code combatCardDrawPile}/
-     * {@code technologyDeck} — both hidden entirely, with {@code combatCardDrawPileSizes}/{@code
-     * technologyDeckSizes} carrying the opaque count replacement (unlike {@code handSizes}, every
-     * player's own size is included too — see this milestone's post-M8.7 fix). {@code discardPile}
-     * stays verbatim for every viewer, since discarded Combat cards are face-up and physically
-     * public.
+     * {@code docs/architecture.md §6}/{@code RuleId.SET_BG_090} (M6.8): "your own hand in full;
+     * opponents' hands as counts" extended to {@code combatCardDrawPile} — hidden entirely, with
+     * {@code combatCardDrawPileSizes} carrying the opaque count replacement (unlike {@code
+     * handSizes}, every player's own size is included too — see this milestone's post-M8.7 fix).
+     * {@code technologyDeck}, by contrast, is exposed verbatim to every viewer including
+     * non-owners — per the maintainer's later decision that no player's technology deck is ever
+     * secret (see {@link PlayerView}'s own top-level Javadoc); this test's {@code opponentView} is
+     * exactly that non-owner case, since it is asserted from {@code KERRIGAN}'s own view of {@code
+     * RAYNOR}'s deck. {@code discardPile} stays verbatim for every viewer too, since discarded
+     * Combat cards are face-up and physically public.
      */
     @Test
-    void opponentHandAndDecksAreRedactedButOwnHandStaysVisible() {
+    void opponentHandAndCombatCardPileAreRedactedButOwnHandAndAnyPlayersTechnologyDeckStayVisible() {
         CardId ownHandCard = new CardId(1);
         CardId opponentHandCard = new CardId(2);
         CardId opponentDeckCard = new CardId(3);
@@ -397,26 +400,32 @@ class PlayerViewTest {
         Player opponentView = view.state().players().get(GameStateFixtures.RAYNOR);
         assertTrue(opponentView.hand().isEmpty());
         assertTrue(opponentView.combatCardDrawPile().isEmpty());
-        assertTrue(opponentView.technologyDeck().isEmpty());
+        assertEquals(
+                HashTreePSet.singleton(opponentTechCard), opponentView.technologyDeck(),
+                "a non-owner viewer (KERRIGAN here) sees another player's (RAYNOR's) technologyDeck in full");
         assertEquals(HashTreePSet.singleton(opponentDiscardCard), opponentView.discardPile());
 
         assertEquals(1, view.handSizes().get(GameStateFixtures.RAYNOR));
         assertNull(view.handSizes().get(GameStateFixtures.KERRIGAN), "own hand size isn't restated — it's visible in full");
 
         assertEquals(1, view.combatCardDrawPileSizes().get(GameStateFixtures.RAYNOR));
-        assertEquals(1, view.technologyDeckSizes().get(GameStateFixtures.RAYNOR));
+        assertEquals(
+                1, view.technologyDeckSizes().get(GameStateFixtures.RAYNOR),
+                "technologyDeckSizes is kept for compatibility even though technologyDeck itself is no longer redacted");
     }
 
     /**
      * {@code docs/architecture.md §6}, same leak class as {@code state.rng()}/{@code
-     * state.eventDeck()} (M6.3), post-M8.7: the viewer's own {@code combatCardDrawPile}/{@code
-     * technologyDeck} are face-down, so neither their draw ORDER nor their composition may reach
-     * even their own owner — a face-down pile is hidden entirely, same as {@code state.eventDeck()};
-     * only {@code combatCardDrawPileSizes}/{@code technologyDeckSizes} carry the pile's size,
-     * uniformly for every viewer including the owner himself.
+     * state.eventDeck()} (M6.3), post-M8.7: the viewer's own {@code combatCardDrawPile} is
+     * face-down, so neither its draw ORDER nor its composition may reach even its own owner — hidden
+     * entirely, same as {@code state.eventDeck()}; only {@code combatCardDrawPileSizes} carries its
+     * size, uniformly for every viewer including the owner himself. {@code technologyDeck}, unlike
+     * the draw pile, is exposed verbatim even to its own owner — per the maintainer's later decision
+     * that no player's technology deck is ever secret (see {@link PlayerView}'s own top-level
+     * Javadoc); {@code technologyDeckSizes} is retained only for compatibility.
      */
     @Test
-    void ownDrawPileAndTechnologyDeckAreHiddenEntirelyButTheirSizeIsExposed() {
+    void ownDrawPileIsHiddenEntirelyButOwnTechnologyDeckAndBothSizesAreExposed() {
         CardId third = new CardId(9);
         CardId first = new CardId(2);
         CardId second = new CardId(5);
@@ -438,8 +447,12 @@ class PlayerViewTest {
 
         Player ownView = view.state().players().get(GameStateFixtures.KERRIGAN);
         assertTrue(ownView.combatCardDrawPile().isEmpty());
-        assertTrue(ownView.technologyDeck().isEmpty());
+        assertEquals(
+                HashTreePSet.singleton(techCard), ownView.technologyDeck(),
+                "an owner's own technologyDeck is visible verbatim, unlike combatCardDrawPile");
         assertEquals(3, view.combatCardDrawPileSizes().get(GameStateFixtures.KERRIGAN));
-        assertEquals(1, view.technologyDeckSizes().get(GameStateFixtures.KERRIGAN));
+        assertEquals(
+                1, view.technologyDeckSizes().get(GameStateFixtures.KERRIGAN),
+                "technologyDeckSizes is kept for compatibility even though technologyDeck itself is no longer redacted");
     }
 }

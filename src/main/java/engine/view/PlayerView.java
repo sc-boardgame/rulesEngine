@@ -77,14 +77,26 @@ import org.pcollections.TreePVector;
  * <p>A post-M8.7 fix first order-blinded the viewer's own {@code combatCardDrawPile} (re-sorted by
  * {@code CardId.index}, content preserved) rather than hiding it outright, on the theory that a
  * face-down pile's composition is legitimately owner-derivable from the printed faction pool minus
- * everything already seen. A second pass supersedes that: identity is never exposed for either
- * {@code combatCardDrawPile} or {@code technologyDeck}, for any viewer including the pile's own
- * owner — both are blanked to empty uniformly, the same treatment {@code state.eventDeck()} already
- * gets. {@code combatCardDrawPileSizes}/{@code technologyDeckSizes} are the opaque replacement, one
- * count per player for every player (including the viewer's own), the same "count, not identity"
- * shape {@code handSizes}/{@code eventDeckSize} already establish — unlike {@code handSizes}, a
- * viewer's own pile sizes are included here, since (unlike a hand held face-up before its owner) a
- * face-down pile's remaining count is not otherwise visible to him from {@code state.players()}.
+ * everything already seen. A second pass superseded that: identity was made never exposed for
+ * either {@code combatCardDrawPile} or {@code technologyDeck}, for any viewer including the pile's
+ * own owner — both blanked to empty uniformly, the same treatment {@code state.eventDeck()} gets.
+ * {@code combatCardDrawPileSizes}/{@code technologyDeckSizes} are the opaque replacement, one count
+ * per player for every player (including the viewer's own), the same "count, not identity" shape
+ * {@code handSizes}/{@code eventDeckSize} already establish — unlike {@code handSizes}, a viewer's
+ * own pile sizes are included here, since (unlike a hand held face-up before its owner) a face-down
+ * pile's remaining count is not otherwise visible to him from {@code state.players()}.
+ *
+ * <p>A third pass un-redacts {@code technologyDeck} specifically: per maintainer decision, no
+ * player's technology deck is ever secret, for any viewer including its own owner.
+ * {@code combatCardDrawPile} is left exactly as the second pass made it — blanked for a different
+ * reason, draw-order secrecy, which no viewer (including the pile's own owner) is entitled to see
+ * through. Unlike a Combat card, a Technology card's printed name does not determine its price: the
+ * catalog can print two same-named designs ({@code CardDef.TechnologyCard}) at different costs, and
+ * the engine prices a technology from the lowest {@code CardId} of that name in the player's own
+ * deck. A client can only reproduce that pricing once it can see {@code CardId}s, not just names —
+ * so exposing {@code technologyDeck} verbatim is what makes catalog pricing correct, not merely
+ * convenient. {@code technologyDeckSizes} is now redundant with {@code technologyDeck} itself being
+ * visible, but is kept on the record for API compatibility.
  */
 public record PlayerView(
         PlayerId player,
@@ -193,13 +205,16 @@ public record PlayerView(
 
     /**
      * {@code docs/architecture.md §6} ("your own hand in full; opponents' hands as counts"), extended
-     * to the two other fields {@code SET-BG-090}/{@code SET-BG-100} first populate: zeroes out
-     * {@code hand} for every player other than {@code viewer}, and {@code combatCardDrawPile}/
-     * {@code technologyDeck} for <em>every</em> player including {@code viewer} himself — both are
-     * face-down piles whose identity is never exposed to anyone (see this class's own top-level
-     * Javadoc); {@link #combatCardDrawPileSizes}/{@link #technologyDeckSizes} carry the opaque
-     * count replacement. {@code discardPile}/{@code playAreaTechnologies} stay verbatim, both being
-     * face-up and physically public.
+     * to {@code combatCardDrawPile} ({@code SET-BG-090}): zeroes out {@code hand} for every player
+     * other than {@code viewer}, and {@code combatCardDrawPile} for <em>every</em> player including
+     * {@code viewer} himself — a face-down pile whose identity is never exposed to anyone, for
+     * draw-order secrecy (see this class's own top-level Javadoc); {@link #combatCardDrawPileSizes}
+     * carries the opaque count replacement. {@code technologyDeck} ({@code SET-BG-100}) is, by
+     * contrast, passed through verbatim for every viewer including non-owners — per maintainer
+     * decision, no player's technology deck is ever secret (see this class's own top-level Javadoc);
+     * {@link #technologyDeckSizes} is kept only for compatibility, now redundant with the deck
+     * itself. {@code discardPile}/{@code playAreaTechnologies} also stay verbatim, both being face-up
+     * and physically public.
      */
     private static GameState withoutHiddenCards(GameState state, PlayerId viewer) {
         PMap<PlayerId, Player> redacted = HashTreePMap.empty();
@@ -214,7 +229,7 @@ public record PlayerView(
                     TreePVector.empty(),
                     player.id().equals(viewer) ? player.hand() : HashTreePSet.empty(),
                     player.discardPile(),
-                    HashTreePSet.empty(),
+                    player.technologyDeck(),
                     player.playAreaTechnologies(),
                     player.eliminated());
             redacted = redacted.plus(player.id(), visible);
