@@ -1085,6 +1085,14 @@ _Base game (`BG`):_
   front-line unit matches the description following "vs."; otherwise the ability has no effect.
 - **[KEY-BG-080]** **Assist:** a unit with assist is always a supporting unit, never a front-line
   unit, and is left out of the attacker's initial skirmish match-ups.
+
+  > _Note (Assist is component data, not a granted ability):_ Assist is a printed property of a
+  > unit type, shown on the Faction Sheet next to that unit's combat stats — the same kind of
+  > component data as its ground/flying type or its printed support value — not something a card
+  > grants. The five base-game assist units are the five that cannot target ground or flying at
+  > all: Zerg **Queen** and **Defiler**, Terran **Science Vessel**, and Protoss **High Templar**
+  > and **Arbiter**. See `docs/plans/gap-fix-assist-printed-unit-property-plan.md` for the
+  > modelling-error history this note records.
 - **[KEY-BG-090]** When units with assist are present on both sides of a battle, both players assign
   supporting units (attacker first, then defender).
 - **[KEY-BG-100]** Assist exception: if all of a player's units in a battle have the assist keyword,
