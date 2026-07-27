@@ -27,10 +27,7 @@ public enum HookPoint {
     COMPUTE_VALUES,
     /**
      * During value computation: a unit or side gains a keyword for the skirmish (e.g. Cloaking,
-     * Detector). {@code KEY-BG-080} Assist (M9.6) is classified here too but consumed on a
-     * different timeline: it must be known before {@code BattleStep.ESTABLISH_SKIRMISHES} even
-     * opens, so {@code engine.query.BattleQuery#hasAssist} reads it directly off a player's own
-     * play-area technologies rather than through {@link ValuePipeline}'s per-skirmish gate.
+     * Detector).
      */
     GRANT_KEYWORD,
     /** {@code BTL-BG-210} timing: resolves at the end of the Destroy Units step (e.g. Scourge, Nuke). */

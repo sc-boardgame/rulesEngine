@@ -835,6 +835,14 @@ field shape; `CatalogExporter`'s own schema version needed no bump, since no rea
 unchanged. `./gradlew verify` is clean (782 tests, up from 770); rule coverage is 199
 implemented/tested (up from 196).
 
+**Superseded (post-M11.6, pre-M12).** This section's own modelling choice — Assist as a play-area-
+technology-granted `Ability.GrantsAssist` — was a genuine error, not a later rule change: Assist is
+a printed, owner-neutral property of a unit type, the same kind of component data as its ground/
+flying type, not something a card grants. `docs/plans/gap-fix-assist-printed-unit-property-plan.md`
+records the modelling error and its fix (a printed `UnitDef.assist`, `Ability.GrantsAssist` deleted
+outright). This note is left in place as an accurate historical record of what M9.6 actually built
+and why — see the gap-fix plan for the corrected model.
+
 ### M9.7 — Splash damage
 
 **Goal:** `KEY-BG-140`…`220`, `BTL-BG-240`, `BTL-BG-230`'s exception — the only cross-skirmish

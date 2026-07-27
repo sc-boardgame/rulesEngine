@@ -91,6 +91,12 @@ class BattleDeciderTest {
     private static final UnitId DEFENDER_QUEEN = new UnitId(DEFENDER, CatalogFixtures.ZERG_QUEEN, 0);
     private static final UnitId ATTACKER_QUEEN = new UnitId(ATTACKER, CatalogFixtures.ZERG_QUEEN, 0);
     private static final UnitId DEFENDER_ZERGLING = new UnitId(DEFENDER, CatalogFixtures.ZERG_ZERGLING, 2);
+    // M9.6 (KEY-BG-080/090/100, BTL-BG-290's exception, docs/plans/gap-fix-assist-printed-unit-
+    // property-plan.md): Assist is now UnitDef.assist, a printed catalog fact, so these Assist
+    // tests just need two real printed assist units (Queen, Defiler, Science Vessel, High
+    // Templar, Arbiter) rather than a synthetic play-area-technology grant.
+    private static final UnitId ATTACKER_DEFILER = new UnitId(ATTACKER, CatalogFixtures.ZERG_DEFILER, 0);
+    private static final UnitId DEFENDER_SCIENCE_VESSEL = new UnitId(DEFENDER, CatalogFixtures.TERRAN_SCIENCE_VESSEL, 0);
     private static final OrderId ORDER = new OrderId(ATTACKER, OrderType.MOBILIZE, false, 0);
 
     // M8.4, Step 6: real catalog combat cards, one per race, indices 0-15 standard/16-17
@@ -286,31 +292,6 @@ class BattleDeciderTest {
             new CardDef.CombatCard.Standard(
                     RETURNS_TO_TECH_DECK_STANDARD_CARD, "Test Increased Carrier Capacity", 9, 8, 5, 6,
                     UnitIconSet.any(), "", TreePVector.<Ability>empty().plus(new Ability.ReturnsToTechnologyDeck()));
-
-    // M9.6 (KEY-BG-080/090/100, BTL-BG-290's exception): no shipped base-game card carries Assist
-    // at all (docs/plans/m9-combat-cards-keywords-plan.md's M9.6 "As implemented" note records the
-    // search) — these play-area technology test doubles mirror M9.4's GRANTS_CLOAKING_CARD etc.,
-    // the same convention this project already uses for a keyword tested independent of one
-    // specific real printed card. GRANTS_ASSIST_ANY grants Assist to a whole side outright (the
-    // KEY-BG-100 all-Assist scenarios); GRANTS_ASSIST_HYDRALISK/MARINE target one specific unit
-    // type so a test can hold one side's own unit non-Assist while the other has it.
-    private static CardDef.TechnologyCard grantsAssistTechnology(CardId id, UnitIconSet targets) {
-        return new CardDef.TechnologyCard(
-                id, "Test Assist Grant", "Test Assist Grant", new Cost(0, 0),
-                new TechnologyOutcome.PermanentPlayAreaEffect(
-                        TreePVector.<Ability>empty().plus(new Ability.GrantsAssist(targets))),
-                "");
-    }
-
-    private static final CardId GRANTS_ASSIST_ANY_CARD = new CardId(9018);
-    private static final CardDef.TechnologyCard GRANTS_ASSIST_ANY_TECHNOLOGY =
-            grantsAssistTechnology(GRANTS_ASSIST_ANY_CARD, UnitIconSet.any());
-    private static final CardId GRANTS_ASSIST_HYDRALISK_CARD = new CardId(9019);
-    private static final CardDef.TechnologyCard GRANTS_ASSIST_HYDRALISK_TECHNOLOGY =
-            grantsAssistTechnology(GRANTS_ASSIST_HYDRALISK_CARD, UnitIconSet.of(CatalogFixtures.ZERG_HYDRALISK));
-    private static final CardId GRANTS_ASSIST_MARINE_CARD = new CardId(9020);
-    private static final CardDef.TechnologyCard GRANTS_ASSIST_MARINE_TECHNOLOGY =
-            grantsAssistTechnology(GRANTS_ASSIST_MARINE_CARD, UnitIconSet.of(CatalogFixtures.TERRAN_MARINE));
 
     // M9.6, BTL-BG-290's Assist exception: two zero-attack standard cards so a skirmish resolves
     // with both front-line units surviving deterministically, without depending on any real card's
@@ -1144,98 +1125,88 @@ class BattleDeciderTest {
                 decided.events());
     }
 
-    // -- KEY-BG-080/090/100 (M9.6): Assist --
+    // -- KEY-BG-080/090/100 (M9.6, rewired to a printed catalog fact by
+    // docs/plans/gap-fix-assist-printed-unit-property-plan.md): Assist --
 
     /**
-     * {@code RuleId.KEY_BG_080}: {@code HYDRALISK_UNIT} has Assist ({@code
-     * GRANTS_ASSIST_HYDRALISK_TECHNOLOGY}); {@code ATTACKER_UNIT} (a Zergling) does not. Pairing the
-     * Assist unit is refused while the non-Assist one remains available — an Assist unit is left out
-     * of the attacker's initial skirmish match-ups entirely.
+     * {@code RuleId.KEY_BG_080}: {@code ATTACKER_QUEEN} is a printed Assist unit; {@code
+     * ATTACKER_UNIT} (a Zergling) is not. Pairing the Assist unit is refused while the non-Assist
+     * one remains available — an Assist unit is left out of the attacker's initial skirmish
+     * match-ups entirely.
      */
     @Test
     void pairSkirmishRefusesAnAssistUnitWhileANonAssistUnitRemainsAvailable() {
-        Catalog testCatalog = withExtraCards(GRANTS_ASSIST_HYDRALISK_TECHNOLOGY);
-        GameState state = battleStateWithPlayAreaTech(
-                        BattleStep.ESTABLISH_SKIRMISHES, Optional.empty(), TreePVector.empty(),
-                        HashTreePSet.singleton(GRANTS_ASSIST_HYDRALISK_CARD), HashTreePSet.empty())
+        GameState state = battleState(BattleStep.ESTABLISH_SKIRMISHES, Optional.empty(), TreePVector.empty())
                 .unit(ATTACKER_UNIT, PLANET, 0)
-                .unit(HYDRALISK_UNIT, PLANET, 0)
+                .unit(ATTACKER_QUEEN, PLANET, 0)
                 .unit(DEFENDER_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(
-                state, testCatalog, new Command.PairSkirmish(ATTACKER, ORDER, HYDRALISK_UNIT, DEFENDER_UNIT));
+                state, CATALOG, new Command.PairSkirmish(ATTACKER, ORDER, ATTACKER_QUEEN, DEFENDER_UNIT));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
-        assertEquals(new Rejection.UnitHasAssist(HYDRALISK_UNIT, RuleId.KEY_BG_080), refused.rejection());
+        assertEquals(new Rejection.UnitHasAssist(ATTACKER_QUEEN, RuleId.KEY_BG_080), refused.rejection());
     }
 
     /** {@code RuleId.KEY_BG_080}: the non-Assist unit remains pairable, leaving the Assist one excluded. */
     @Test
     void pairSkirmishAcceptsTheNonAssistUnitLeavingTheAssistUnitExcluded() {
-        Catalog testCatalog = withExtraCards(GRANTS_ASSIST_HYDRALISK_TECHNOLOGY);
-        GameState state = battleStateWithPlayAreaTech(
-                        BattleStep.ESTABLISH_SKIRMISHES, Optional.empty(), TreePVector.empty(),
-                        HashTreePSet.singleton(GRANTS_ASSIST_HYDRALISK_CARD), HashTreePSet.empty())
+        GameState state = battleState(BattleStep.ESTABLISH_SKIRMISHES, Optional.empty(), TreePVector.empty())
                 .unit(ATTACKER_UNIT, PLANET, 0)
-                .unit(HYDRALISK_UNIT, PLANET, 0)
+                .unit(ATTACKER_QUEEN, PLANET, 0)
                 .unit(DEFENDER_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(
-                state, testCatalog, new Command.PairSkirmish(ATTACKER, ORDER, ATTACKER_UNIT, DEFENDER_UNIT));
+                state, CATALOG, new Command.PairSkirmish(ATTACKER, ORDER, ATTACKER_UNIT, DEFENDER_UNIT));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(List.of(new Event.SkirmishPaired(ORDER, ATTACKER_UNIT, DEFENDER_UNIT)), decided.events());
     }
 
     /**
-     * {@code RuleId.KEY_BG_100}: both of the attacker's own units ({@code ATTACKER_UNIT}/{@code
-     * HYDRALISK_UNIT}) have Assist ({@code GRANTS_ASSIST_ANY_TECHNOLOGY}) — one of them may still
-     * become the battle's own sole front-line unit.
+     * {@code RuleId.KEY_BG_100}: both of the attacker's own units ({@code ATTACKER_QUEEN}/{@code
+     * ATTACKER_DEFILER}) are printed Assist units — one of them may still become the battle's own
+     * sole front-line unit.
      */
     @Test
     void pairSkirmishAllowsOneAssistUnitAsFrontLineWhenTheWholeSideHasAssist() {
-        Catalog testCatalog = withExtraCards(GRANTS_ASSIST_ANY_TECHNOLOGY);
-        GameState state = battleStateWithPlayAreaTech(
-                        BattleStep.ESTABLISH_SKIRMISHES, Optional.empty(), TreePVector.empty(),
-                        HashTreePSet.singleton(GRANTS_ASSIST_ANY_CARD), HashTreePSet.empty())
-                .unit(ATTACKER_UNIT, PLANET, 0)
-                .unit(HYDRALISK_UNIT, PLANET, 0)
+        GameState state = battleState(BattleStep.ESTABLISH_SKIRMISHES, Optional.empty(), TreePVector.empty())
+                .unit(ATTACKER_QUEEN, PLANET, 0)
+                .unit(ATTACKER_DEFILER, PLANET, 0)
                 .unit(DEFENDER_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(
-                state, testCatalog, new Command.PairSkirmish(ATTACKER, ORDER, HYDRALISK_UNIT, DEFENDER_UNIT));
+                state, CATALOG, new Command.PairSkirmish(ATTACKER, ORDER, ATTACKER_QUEEN, DEFENDER_UNIT));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
-        assertEquals(List.of(new Event.SkirmishPaired(ORDER, HYDRALISK_UNIT, DEFENDER_UNIT)), decided.events());
+        assertEquals(List.of(new Event.SkirmishPaired(ORDER, ATTACKER_QUEEN, DEFENDER_UNIT)), decided.events());
     }
 
     /**
      * {@code RuleId.KEY_BG_100}: once the wholly-Assist attacker has already fielded {@code
-     * HYDRALISK_UNIT} as his own one exception front-liner, his other Assist unit ({@code
-     * ATTACKER_UNIT}) stays ineligible — even though a second defender unit ({@code
+     * ATTACKER_QUEEN} as his own one exception front-liner, his other Assist unit ({@code
+     * ATTACKER_DEFILER}) stays ineligible — even though a second defender unit ({@code
      * DEFENDER_UNIT_2}) is available to pair it against. "That battle then has only one skirmish."
      */
     @Test
     void pairSkirmishRefusesASecondAssistUnitOnceTheAllAssistSideHasFieldedItsOne() {
-        Catalog testCatalog = withExtraCards(GRANTS_ASSIST_ANY_TECHNOLOGY);
-        GameState state = battleStateWithPlayAreaTech(
+        GameState state = battleState(
                         BattleStep.ESTABLISH_SKIRMISHES, Optional.empty(),
-                        TreePVector.singleton(new Skirmish(HYDRALISK_UNIT, DEFENDER_UNIT)),
-                        HashTreePSet.singleton(GRANTS_ASSIST_ANY_CARD), HashTreePSet.empty())
-                .unit(ATTACKER_UNIT, PLANET, 0)
-                .unit(HYDRALISK_UNIT, PLANET, 0)
+                        TreePVector.singleton(new Skirmish(ATTACKER_QUEEN, DEFENDER_UNIT)))
+                .unit(ATTACKER_QUEEN, PLANET, 0)
+                .unit(ATTACKER_DEFILER, PLANET, 0)
                 .unit(DEFENDER_UNIT, PLANET, 0)
                 .unit(DEFENDER_UNIT_2, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(
-                state, testCatalog, new Command.PairSkirmish(ATTACKER, ORDER, ATTACKER_UNIT, DEFENDER_UNIT_2));
+                state, CATALOG, new Command.PairSkirmish(ATTACKER, ORDER, ATTACKER_DEFILER, DEFENDER_UNIT_2));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
-        assertEquals(new Rejection.UnitHasAssist(ATTACKER_UNIT, RuleId.KEY_BG_080), refused.rejection());
+        assertEquals(new Rejection.UnitHasAssist(ATTACKER_DEFILER, RuleId.KEY_BG_080), refused.rejection());
     }
 
     /**
@@ -1249,18 +1220,15 @@ class BattleDeciderTest {
      */
     @Test
     void confirmArrangementAcceptsOneSkirmishWhenTheAttackerIsWhollyAssistLeavingBothSidesWithSupportCandidates() {
-        Catalog testCatalog = withExtraCards(GRANTS_ASSIST_ANY_TECHNOLOGY);
-        Skirmish onlySkirmish = new Skirmish(HYDRALISK_UNIT, DEFENDER_UNIT);
-        GameState state = battleStateWithPlayAreaTech(
-                        BattleStep.ESTABLISH_SKIRMISHES, Optional.empty(), TreePVector.singleton(onlySkirmish),
-                        HashTreePSet.singleton(GRANTS_ASSIST_ANY_CARD), HashTreePSet.empty())
-                .unit(ATTACKER_UNIT, PLANET, 0)
-                .unit(HYDRALISK_UNIT, PLANET, 0)
+        Skirmish onlySkirmish = new Skirmish(ATTACKER_QUEEN, DEFENDER_UNIT);
+        GameState state = battleState(BattleStep.ESTABLISH_SKIRMISHES, Optional.empty(), TreePVector.singleton(onlySkirmish))
+                .unit(ATTACKER_QUEEN, PLANET, 0)
+                .unit(ATTACKER_DEFILER, PLANET, 0)
                 .unit(DEFENDER_UNIT, PLANET, 0)
                 .unit(DEFENDER_UNIT_2, PLANET, 0)
                 .build();
 
-        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ConfirmArrangement(ATTACKER, ORDER));
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ConfirmArrangement(ATTACKER, ORDER));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
@@ -1272,7 +1240,7 @@ class BattleDeciderTest {
         Frame.BattleFrame confirmedFrame = new Frame.BattleFrame(BattleStep.ASSIGN_SUPPORT, ORDER, PLANET, 0, ATTACKER, DEFENDER)
                 .withAwaiting(Optional.of(BattleSide.ATTACKER))
                 .withSkirmishes(TreePVector.singleton(onlySkirmish));
-        assertEquals(List.of(ATTACKER_UNIT), BattleQuery.unassignedSupportCandidates(state, confirmedFrame, ATTACKER));
+        assertEquals(List.of(ATTACKER_DEFILER), BattleQuery.unassignedSupportCandidates(state, confirmedFrame, ATTACKER));
         assertEquals(
                 List.of(DEFENDER_UNIT_2), BattleQuery.unassignedSupportCandidates(state, confirmedFrame, DEFENDER));
     }
@@ -1284,17 +1252,14 @@ class BattleDeciderTest {
      */
     @Test
     void confirmArrangementRefusesBeforeTheAllAssistSideHasFieldedItsOneExceptionFrontLiner() {
-        Catalog testCatalog = withExtraCards(GRANTS_ASSIST_ANY_TECHNOLOGY);
-        GameState state = battleStateWithPlayAreaTech(
-                        BattleStep.ESTABLISH_SKIRMISHES, Optional.empty(), TreePVector.empty(),
-                        HashTreePSet.singleton(GRANTS_ASSIST_ANY_CARD), HashTreePSet.empty())
-                .unit(ATTACKER_UNIT, PLANET, 0)
-                .unit(HYDRALISK_UNIT, PLANET, 0)
+        GameState state = battleState(BattleStep.ESTABLISH_SKIRMISHES, Optional.empty(), TreePVector.empty())
+                .unit(ATTACKER_QUEEN, PLANET, 0)
+                .unit(ATTACKER_DEFILER, PLANET, 0)
                 .unit(DEFENDER_UNIT, PLANET, 0)
                 .unit(DEFENDER_UNIT_2, PLANET, 0)
                 .build();
 
-        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ConfirmArrangement(ATTACKER, ORDER));
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ConfirmArrangement(ATTACKER, ORDER));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.ArrangementIncomplete(RuleId.CBT_BG_050), refused.rejection());
@@ -1303,15 +1268,15 @@ class BattleDeciderTest {
     /**
      * {@code RuleId.BTL_BG_290}'s own Assist exception ({@code RuleId.KEY_BG_100}, M9.6): both
      * front-line units survive a zero-attack skirmish, but the defender's own sole survivor ({@code
-     * DEFENDER_UNIT}, a Marine) has Assist ({@code GRANTS_ASSIST_MARINE_TECHNOLOGY}) — the attacker
-     * is victorious after all, and the DEFENDER, not the attacker, owes the mandatory full retreat.
+     * DEFENDER_QUEEN}) is a printed Assist unit, legally fielded as front-line under {@code
+     * KEY-BG-100} since it's the defender's only unit — the attacker is victorious after all, and
+     * the DEFENDER, not the attacker, owes the mandatory full retreat.
      */
     @Test
     void resolvingTheLastSkirmishClassifiesAttackerWinsByDefenderAssistAndAwaitsTheDefendersRetreat() {
-        Catalog testCatalog = withExtraCards(
-                GRANTS_ASSIST_MARINE_TECHNOLOGY, ZERO_ATTACK_ATTACKER_STANDARD, ZERO_ATTACK_DEFENDER_STANDARD);
+        Catalog testCatalog = withExtraCards(ZERO_ATTACK_ATTACKER_STANDARD, ZERO_ATTACK_DEFENDER_STANDARD);
         Skirmish skirmish = new Skirmish(
-                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                ATTACKER_UNIT, DEFENDER_QUEEN, HashTreePSet.empty(),
                 new Skirmish.CardPlacement(Optional.of(ZERO_ATTACK_ATTACKER_CARD), Optional.empty(), false),
                 new Skirmish.CardPlacement(Optional.of(ZERO_ATTACK_DEFENDER_CARD), Optional.empty(), false));
         OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
@@ -1319,8 +1284,7 @@ class BattleDeciderTest {
                 .firstPlayer(ATTACKER)
                 .turnOrder(ATTACKER, DEFENDER)
                 .player(player(ATTACKER, Faction.OVERMIND, List.of(ZERG_STANDARD_2), List.of()))
-                .player(playerWithPlayAreaTech(
-                        DEFENDER, Faction.RAYNOR, List.of(), HashTreePSet.singleton(GRANTS_ASSIST_MARINE_CARD)))
+                .player(player(DEFENDER, Faction.OVERMIND, List.of(), List.of()))
                 .planet(PLANET, 2)
                 .base(new BaseId(DEFENDER, 0), PLANET, 1)
                 .stack(
@@ -1328,7 +1292,7 @@ class BattleDeciderTest {
                                 .withSkirmishes(TreePVector.singleton(skirmish)),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
                 .unit(ATTACKER_UNIT, PLANET, 0)
-                .unit(DEFENDER_UNIT, PLANET, 0)
+                .unit(DEFENDER_QUEEN, PLANET, 0)
                 .order(defenderOrder, PLANET)
                 .order(ORDER, PLANET)
                 .build();
@@ -1349,6 +1313,73 @@ class BattleDeciderTest {
                         new Event.BattleOutcomeDetermined(ORDER, BattleOutcome.ATTACKER_WINS_BY_DEFENDER_ASSIST),
                         new Event.RetreatPending(ORDER, BattleSide.DEFENDER, 1)),
                 decided.events());
+    }
+
+    // -- Real-data Assist coverage the old play-area-technology model could never reach
+    // (docs/plans/gap-fix-assist-printed-unit-property-plan.md's Step 4 "New" section) --
+
+    /**
+     * The real-play scenario {@code KEY-BG-100}'s exception exists for: the defender's contested
+     * area holds nothing but a printed Assist unit ({@code DEFENDER_QUEEN}) — no synthetic grant
+     * needed to reach it, unlike under the old play-area-technology model. The attacker's ordinary
+     * unit may still pair against it, since a defender with no non-Assist unit at all still owes
+     * exactly one front-liner.
+     */
+    @Test
+    void pairSkirmishAcceptsTheDefendersOnlyQueenAsHisSoleFrontLiner() {
+        GameState state = battleState(BattleStep.ESTABLISH_SKIRMISHES, Optional.empty(), TreePVector.empty())
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_QUEEN, PLANET, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.PairSkirmish(ATTACKER, ORDER, ATTACKER_UNIT, DEFENDER_QUEEN));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(List.of(new Event.SkirmishPaired(ORDER, ATTACKER_UNIT, DEFENDER_QUEEN)), decided.events());
+    }
+
+    /**
+     * {@code RuleId.BTL_BG_290}'s Assist exception again, but against a different race's printed
+     * Assist unit ({@code DEFENDER_SCIENCE_VESSEL}, Terran) than {@link
+     * #resolvingTheLastSkirmishClassifiesAttackerWinsByDefenderAssistAndAwaitsTheDefendersRetreat}'s
+     * Queen — proving the outcome is keyed off {@code UnitDef.assist} generically, not one
+     * hand-picked unit type.
+     */
+    @Test
+    void attackerWinsByDefenderAssistAgainstANonQueenAssistUnitToo() {
+        Catalog testCatalog = withExtraCards(ZERO_ATTACK_ATTACKER_STANDARD, ZERO_ATTACK_DEFENDER_STANDARD);
+        Skirmish skirmish = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_SCIENCE_VESSEL, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERO_ATTACK_ATTACKER_CARD), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(ZERO_ATTACK_DEFENDER_CARD), Optional.empty(), false));
+        OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(player(ATTACKER, Faction.OVERMIND, List.of(ZERG_STANDARD_2), List.of()))
+                .player(player(DEFENDER, Faction.RAYNOR, List.of(), List.of()))
+                .planet(PLANET, 2)
+                .base(new BaseId(DEFENDER, 0), PLANET, 1)
+                .stack(
+                        new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
+                                .withSkirmishes(TreePVector.singleton(skirmish)),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_SCIENCE_VESSEL, PLANET, 0)
+                .order(defenderOrder, PLANET)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                BattleOutcome.ATTACKER_WINS_BY_DEFENDER_ASSIST,
+                decided.events().stream()
+                        .filter(Event.BattleOutcomeDetermined.class::isInstance)
+                        .map(Event.BattleOutcomeDetermined.class::cast)
+                        .findFirst().orElseThrow().outcome());
     }
 
     // -- CBT-BG-120/BTL-BG-070: Command.PlaceStandardCard --
@@ -4449,10 +4480,18 @@ class BattleDeciderTest {
         assertFalse(placed.faceUp(), "Parasite's owner is this battle's attacker, so its face-up clause never fires");
     }
 
+    /**
+     * {@code withQueen} fields {@code DEFENDER_QUEEN} as a <em>supporting</em> unit alongside an
+     * ordinary front-liner ({@code DEFENDER_UNIT}), not as a front-line unit itself — a real Assist
+     * unit is always excluded from front-line pairings while a non-Assist unit remains available
+     * ({@code KEY-BG-080}, docs/plans/gap-fix-assist-printed-unit-property-plan.md's fixture-
+     * honesty fix), so a Queen-as-front-liner state alongside an available Zergling elsewhere on the
+     * same side is not one the engine could actually produce.
+     */
     @Test
     void parasiteOnlyForcesFaceUpInTheSkirmishContainingTheQueen() {
         Skirmish withQueen = new Skirmish(
-                ATTACKER_UNIT, DEFENDER_QUEEN, HashTreePSet.empty(),
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.singleton(DEFENDER_QUEEN),
                 new Skirmish.CardPlacement(Optional.empty(), Optional.empty(), false),
                 new Skirmish.CardPlacement(Optional.empty(), Optional.empty(), false));
         Skirmish withoutQueen = new Skirmish(
@@ -4461,7 +4500,7 @@ class BattleDeciderTest {
                 new Skirmish.CardPlacement(Optional.empty(), Optional.empty(), false));
         GameState state = parasiteCardPlacementState(
                 TreePVector.from(List.of(withQueen, withoutQueen)),
-                List.of(DEFENDER_QUEEN, DEFENDER_ZERGLING), Optional.empty());
+                List.of(DEFENDER_UNIT, DEFENDER_QUEEN, DEFENDER_ZERGLING), Optional.empty());
 
         DecideOutcome inQueenSkirmish = Decider.decide(
                 state, CATALOG, new Command.PlaceStandardCard(ATTACKER, ORDER, 0, TERRAN_STANDARD_1));

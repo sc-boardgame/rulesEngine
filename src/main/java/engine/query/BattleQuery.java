@@ -39,10 +39,11 @@ import org.pcollections.TreePVector;
  * each side has finished its half of the current step. Every method here is a plain fact lookup —
  * no rule judgment beyond "is this set empty" — the same role {@code BuildOrderQuery}/{@code
  * ConstructionQuery} play for their own phases. M9.6 folds {@code KEY-BG-080}/{@code 090}/{@code
- * 100} Assist into that same formation-state reading: {@link #hasAssist} and {@link
- * #playAreaAbilitiesFor} (the latter moved here from a private {@code BattleDecider} copy) are the
- * one seam this class now reaches outside a bare {@code Frame.BattleFrame} into {@code Catalog}/
- * {@code Player.playAreaTechnologies}, since Assist must be known before formation even starts.
+ * 100} Assist into that same formation-state reading: {@link #hasAssist} is a plain {@code
+ * UnitDef.assist} catalog read (docs/plans/gap-fix-assist-printed-unit-property-plan.md); {@link
+ * #playAreaAbilitiesFor} remains the one seam this class reaches outside a bare {@code
+ * Frame.BattleFrame} into {@code Catalog}/{@code Player.playAreaTechnologies}, for {@code
+ * BattleDecider}'s sake.
  */
 public final class BattleQuery {
 
@@ -101,7 +102,7 @@ public final class BattleQuery {
             GameState state, Catalog catalog, Frame.BattleFrame frame, PlayerId controller) {
         Set<UnitId> frontLine = frontLineUnits(frame);
         List<UnitId> all = unitsInContestedArea(state, frame, controller);
-        List<UnitId> nonAssist = all.stream().filter(id -> !hasAssist(state, catalog, controller, id)).toList();
+        List<UnitId> nonAssist = all.stream().filter(id -> !hasAssist(catalog, id)).toList();
         if (!nonAssist.isEmpty()) {
             return nonAssist.stream().filter(id -> !frontLine.contains(id)).toList();
         }
@@ -121,7 +122,7 @@ public final class BattleQuery {
      */
     private static int frontLineEligibleCount(GameState state, Catalog catalog, Frame.BattleFrame frame, PlayerId controller) {
         List<UnitId> all = unitsInContestedArea(state, frame, controller);
-        long nonAssistCount = all.stream().filter(id -> !hasAssist(state, catalog, controller, id)).count();
+        long nonAssistCount = all.stream().filter(id -> !hasAssist(catalog, id)).count();
         if (nonAssistCount > 0) {
             return (int) nonAssistCount;
         }
@@ -144,12 +145,10 @@ public final class BattleQuery {
     /**
      * {@code KEY-BG-130}: {@code player}'s own currently-owned {@code
      * TechnologyOutcome.PermanentPlayAreaEffect} abilities (Defense Matrix, Cloaking Field,
-     * Metabolic Boost, Parasite, Assist-granting technologies) — unlike a Combat card's, these apply
-     * for as long as the technology stays in {@code Player.playAreaTechnologies}, not just one
-     * skirmish or even one battle's own Step 6/7. Moved here at M9.6 from a private {@code
-     * BattleDecider} copy of the same name so {@link #hasAssist} — a formation-time (Step 4) read,
-     * ahead of any per-skirmish {@code Frame.BattleFrame.skirmishes} entry — can share it too; {@code
-     * BattleDecider} now calls this one instead of keeping its own.
+     * Metabolic Boost, Parasite) — unlike a Combat card's, these apply for as long as the technology
+     * stays in {@code Player.playAreaTechnologies}, not just one skirmish or even one battle's own
+     * Step 6/7. Moved here at M9.6 from a private {@code BattleDecider} copy of the same name;
+     * {@code BattleDecider} calls this one instead of keeping its own.
      *
      * <p>{@code RuleId.MOD_BG_040}/{@code RuleId.MOD_BG_050} (M10.3): {@code player}'s own built
      * modules' abilities (Air Support's own two, the only base-game module type carrying any — see
@@ -179,20 +178,14 @@ public final class BattleQuery {
     }
 
     /**
-     * {@code RuleId.KEY_BG_080}: whether {@code unit}, owned by {@code controller}, currently has
-     * Assist — one of {@code controller}'s own {@link #playAreaAbilitiesFor} carries an {@code
-     * Ability.GrantsAssist} whose own {@code targets} matches {@code unit}'s type. Known before
-     * {@code BattleStep.ESTABLISH_SKIRMISHES} even opens, unlike a per-skirmish card's own keyword
-     * grant — see {@code Ability.GrantsAssist}'s own Javadoc for why only a play-area technology can
-     * be this ability's source.
+     * {@code RuleId.KEY_BG_080}: whether {@code unit}'s own printed unit type carries the Assist
+     * keyword on its Faction Sheet ({@code UnitDef.assist}) — an owner-neutral, permanent catalog
+     * fact, never granted, modified, or removed by a card, and known before {@code
+     * BattleStep.ESTABLISH_SKIRMISHES} even opens since it needs no in-battle state at all
+     * (docs/plans/gap-fix-assist-printed-unit-property-plan.md).
      */
-    public static boolean hasAssist(GameState state, Catalog catalog, PlayerId controller, UnitId unit) {
-        for (Ability ability : playAreaAbilitiesFor(state, catalog, controller)) {
-            if (ability instanceof Ability.GrantsAssist grants && grants.targets().matches(unit.type())) {
-                return true;
-            }
-        }
-        return false;
+    public static boolean hasAssist(Catalog catalog, UnitId unit) {
+        return catalog.units().get(unit.type()).assist();
     }
 
     /**

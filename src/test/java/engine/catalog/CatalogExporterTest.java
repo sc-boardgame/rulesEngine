@@ -9,7 +9,6 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
-import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.pcollections.TreePVector;
 
@@ -72,9 +71,9 @@ class CatalogExporterTest {
                 Map.of(),
                 Map.of(
                         z, new UnitDef(z, Race.TERRAN, "Z", new Cost(1, 0), 1,
-                                UnitType.GROUND, true, false, Optional.empty()),
+                                UnitType.GROUND, true, false, false, 0),
                         a, new UnitDef(a, Race.TERRAN, "A", new Cost(1, 0), 1,
-                                UnitType.GROUND, true, false, Optional.empty())),
+                                UnitType.GROUND, true, false, false, 0)),
                 Map.of(),
                 Map.of(),
                 Map.of(),

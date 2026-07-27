@@ -15,7 +15,7 @@
 > milestone **M10** (Setup, Planning, Execution incl. Build/Mobilize/Research, full Combat —
 > including the M9 combat-card/technology ability & keyword layer: Gain/vs., Cancel,
 > Cloaking/Detector, capability/support modifiers, start-of-battle & play-area technologies,
-> Assist, Splash damage — Regrouping, win conditions, M10.1's building level progression /
+> Splash damage — Regrouping, win conditions, M10.1's building level progression /
 > tech-required units, M10.2's Research order, M10.3's module space cap & Air Support
 > abilities, and M10.4's special (gold) orders — R&D-module-gated placement, the special Build
 > limit bump / one-resource discount, the special Mobilize extra draw / +1 attack, and special
@@ -332,8 +332,10 @@ the shipped card/technology data gives a side something to do there, and otherwi
 command at all, the same "offer a command only when a genuine choice exists" shape Step 9's
 retreat already established. The **attacker** arranges skirmishes; both sides assign support and
 place cards; skirmishes resolve one at a time, now subject to M9's keyword abilities (Gain/vs.,
-Cancel, Cloaking/Detector, capability/support modifiers, Assist, Splash) threaded through
-`engine.effect.ValuePipeline`/`HookRegistry`. Note: while *any* `BattleFrame` is on the stack, the
+Cancel, Cloaking/Detector, capability/support modifiers, Splash) threaded through
+`engine.effect.ValuePipeline`/`HookRegistry` — Assist (`KEY-BG-080`) is a printed `UnitDef` fact
+read directly at formation time, not a hook-dispatched ability. Note: while *any* `BattleFrame` is
+on the stack, the
 voluntary destroy commands ([§3.9](#39-voluntary-destruction-unit-bg-070)) are refused
 (`CannotDestroyDuringBattle`).
 
@@ -1226,7 +1228,7 @@ and uses it to render names, costs, icons, and limits.
 | # | Component | Type | Holds |
 |---|---|---|---|
 | 1 | `cards` | `Map<CardId, CardDef>` | Every Combat/Technology card design. |
-| 2 | `units` | `Map<UnitDefId, UnitDef>` | Every printed unit type (25 base-game), incl. combat stats. |
+| 2 | `units` | `Map<UnitDefId, UnitDef>` | Every printed unit type (25 base-game), incl. combat stats and the Assist keyword (`KEY-BG-080`). |
 | 3 | `planets` | `Map<PlanetDefId, PlanetDef>` | Each planet's printed layout. |
 | 4 | `normalOrderTokenCounts` | `Map<OrderType, Integer>` | Normal order tokens per type (2/2/2). |
 | 5 | `specialOrderTokenCounts` | `Map<OrderType, Integer>` | Special order tokens per type. |
@@ -1256,7 +1258,8 @@ public record UnitDef(
         UnitType type,               // GROUND | FLYING
         boolean canTargetGround,     // what it can attack (not its own type)
         boolean canTargetFlying,
-        Optional<Integer> supportValue)   // absent ≠ printed 0
+        boolean assist,               // KEY-BG-080, printed on the Faction Sheet
+        int supportValue)
 ```
 
 `sealed interface CardDef` — `CardId id(); String printedName(); String cardText();`:
@@ -1283,7 +1286,7 @@ conditional variants `GrantsCloakingIfSupportingUnitPresent`/`GrantsDetectorIfUn
 the only variant a `ModuleDef` rather than a `CardDef`/`TechnologyOutcome` carries),
 `StripsOpposingCapability`/`StripsGroundCapabilityExcept`, `NullifiesOpposingSupport`,
 `SetsBothAttackToZero`, `ReturnsToTechnologyDeck`, `GrantsBattleWideDetectorForCost`/
-`GrantsBattleWideDetectorForCardReturn`, `DestroyForCombatCards`, `GrantsAssist`, `Splash`,
+`GrantsBattleWideDetectorForCardReturn`, `DestroyForCombatCards`, `Splash`,
 `NukeExtraCasualties`, `RecallsOneUnit`, `GrantsBattleWideBonus`/`ForcesOpponentCardsFirstFaceUp`/
 `CancelsBattleBeforeCombatCardsDrawn` (M11.1 — the 4 battle-modifier Event cards' own printed
 start-of-battle abilities, carried on `EventCardDef.abilities` rather than a `CardDef`/

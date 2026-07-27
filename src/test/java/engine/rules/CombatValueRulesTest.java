@@ -80,10 +80,10 @@ class CombatValueRulesTest {
 
     @Test
     void anIncapableSupportingUnitWithNoPrintedSupportValueContributesNothing() {
-        // Decision 1 (docs/plans/m8-combat-core-plan.md): every unit with an absent supportValue
-        // is also one of the five that can target neither ground nor flying, so this can't
-        // isolate "absent value" from "incapable" using real catalog data — both already
-        // guarantee a zero contribution.
+        // docs/plans/gap-fix-assist-printed-unit-property-plan.md: every printed-Assist unit
+        // (UnitDef.assist) also prints a support value of 0 and can target neither ground nor
+        // flying, so this can't isolate "zero support value" from "incapable" using real catalog
+        // data — both already guarantee a zero contribution.
         UnitId scienceVessel = new UnitId(PLAYER, CatalogFixtures.TERRAN_SCIENCE_VESSEL, 0);
         CombatValueRules.SideValues values = CombatValueRules.finalValues(
                 CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(scienceVessel), UnitType.GROUND);

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 34,
+  "schemaVersion": 35,
   "cards": [
     {
       "kind": "Standard",
@@ -6973,7 +6973,8 @@
       "type": "FLYING",
       "canTargetGround": false,
       "canTargetFlying": false,
-      "supportValue": null
+      "assist": true,
+      "supportValue": 0
     },
     {
       "id": "protoss_archon",
@@ -6987,6 +6988,7 @@
       "type": "GROUND",
       "canTargetGround": true,
       "canTargetFlying": true,
+      "assist": false,
       "supportValue": 2
     },
     {
@@ -7001,6 +7003,7 @@
       "type": "FLYING",
       "canTargetGround": true,
       "canTargetFlying": true,
+      "assist": false,
       "supportValue": 2
     },
     {
@@ -7015,6 +7018,7 @@
       "type": "GROUND",
       "canTargetGround": true,
       "canTargetFlying": true,
+      "assist": false,
       "supportValue": 1
     },
     {
@@ -7029,7 +7033,8 @@
       "type": "GROUND",
       "canTargetGround": false,
       "canTargetFlying": false,
-      "supportValue": null
+      "assist": true,
+      "supportValue": 0
     },
     {
       "id": "protoss_reaver",
@@ -7043,6 +7048,7 @@
       "type": "GROUND",
       "canTargetGround": true,
       "canTargetFlying": false,
+      "assist": false,
       "supportValue": 2
     },
     {
@@ -7057,6 +7063,7 @@
       "type": "FLYING",
       "canTargetGround": true,
       "canTargetFlying": true,
+      "assist": false,
       "supportValue": 1
     },
     {
@@ -7071,6 +7078,7 @@
       "type": "GROUND",
       "canTargetGround": true,
       "canTargetFlying": false,
+      "assist": false,
       "supportValue": 1
     },
     {
@@ -7085,6 +7093,7 @@
       "type": "FLYING",
       "canTargetGround": true,
       "canTargetFlying": true,
+      "assist": false,
       "supportValue": 2
     },
     {
@@ -7099,6 +7108,7 @@
       "type": "GROUND",
       "canTargetGround": true,
       "canTargetFlying": false,
+      "assist": false,
       "supportValue": 1
     },
     {
@@ -7113,6 +7123,7 @@
       "type": "GROUND",
       "canTargetGround": true,
       "canTargetFlying": true,
+      "assist": false,
       "supportValue": 1
     },
     {
@@ -7127,6 +7138,7 @@
       "type": "GROUND",
       "canTargetGround": true,
       "canTargetFlying": true,
+      "assist": false,
       "supportValue": 1
     },
     {
@@ -7141,6 +7153,7 @@
       "type": "GROUND",
       "canTargetGround": true,
       "canTargetFlying": true,
+      "assist": false,
       "supportValue": 1
     },
     {
@@ -7155,7 +7168,8 @@
       "type": "FLYING",
       "canTargetGround": false,
       "canTargetFlying": false,
-      "supportValue": null
+      "assist": true,
+      "supportValue": 0
     },
     {
       "id": "terran_siege_tank",
@@ -7169,6 +7183,7 @@
       "type": "GROUND",
       "canTargetGround": true,
       "canTargetFlying": false,
+      "assist": false,
       "supportValue": 2
     },
     {
@@ -7183,6 +7198,7 @@
       "type": "GROUND",
       "canTargetGround": true,
       "canTargetFlying": true,
+      "assist": false,
       "supportValue": 1
     },
     {
@@ -7197,6 +7213,7 @@
       "type": "FLYING",
       "canTargetGround": true,
       "canTargetFlying": true,
+      "assist": false,
       "supportValue": 1
     },
     {
@@ -7211,7 +7228,8 @@
       "type": "GROUND",
       "canTargetGround": false,
       "canTargetFlying": false,
-      "supportValue": null
+      "assist": true,
+      "supportValue": 0
     },
     {
       "id": "zerg_guardian",
@@ -7225,6 +7243,7 @@
       "type": "FLYING",
       "canTargetGround": true,
       "canTargetFlying": false,
+      "assist": false,
       "supportValue": 2
     },
     {
@@ -7239,6 +7258,7 @@
       "type": "GROUND",
       "canTargetGround": true,
       "canTargetFlying": true,
+      "assist": false,
       "supportValue": 1
     },
     {
@@ -7253,6 +7273,7 @@
       "type": "FLYING",
       "canTargetGround": true,
       "canTargetFlying": true,
+      "assist": false,
       "supportValue": 1
     },
     {
@@ -7267,7 +7288,8 @@
       "type": "FLYING",
       "canTargetGround": false,
       "canTargetFlying": false,
-      "supportValue": null
+      "assist": true,
+      "supportValue": 0
     },
     {
       "id": "zerg_scourge",
@@ -7281,6 +7303,7 @@
       "type": "FLYING",
       "canTargetGround": false,
       "canTargetFlying": true,
+      "assist": false,
       "supportValue": 0
     },
     {
@@ -7295,6 +7318,7 @@
       "type": "GROUND",
       "canTargetGround": true,
       "canTargetFlying": false,
+      "assist": false,
       "supportValue": 2
     },
     {
@@ -7309,6 +7333,7 @@
       "type": "GROUND",
       "canTargetGround": true,
       "canTargetFlying": false,
+      "assist": false,
       "supportValue": 1
     }
   ],

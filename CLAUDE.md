@@ -333,6 +333,29 @@ section, not here.
   `Rejection` variants (`Worker`/`Base`/`Transport`/`Module`/`UnitComponentLimitExceeded`) all cite
   `RuleId.UNIT_BG_050`, which the coverage dashboard now shows `yes | yes` for the first time. Full
   history: `docs/plans/gap-fix-component-count-limits-plan.md`.
+- **Gap-fix (post-M11.6, pre-M12)** — Assist (`KEY-BG-080`/`090`/`100`, `BTL-BG-290`'s exception)
+  was modeled backwards since M9.6: a play-area-technology-granted `Ability.GrantsAssist`, when
+  Assist is actually a printed, owner-neutral property of a unit type shown on the Faction Sheet
+  next to its combat stats — no shipped base-game card ever carried the ability, so in real play no
+  unit had ever had Assist. Traced to M9.6's own search: `docs/data/units.csv` had no `assist`
+  column at the time, and that absence was misread as "nothing prints Assist" rather than "this
+  transcription source is incomplete." Closed by adding the column (`docs/data/units.csv`) and a
+  new printed `UnitDef.assist` (`TRUE` for the five base-game units that can target neither ground
+  nor flying: Zerg Queen/Defiler, Terran Science Vessel, Protoss High Templar/Arbiter);
+  `UnitDef.supportValue` collapses from `Optional<Integer>` to a plain `int` in the same pass, since
+  `assist`, not an absent support value, is now the five's real discriminator (dropping `UnitDef`'s
+  `SerialProxy` entirely — a plain record serializes natively once nothing on it is `Optional`).
+  `Ability.GrantsAssist` and its `HookRegistry`/`HookPoint` plumbing are deleted outright (no
+  `permits` clause, so the compiler enforced every consumer update); `BattleQuery.hasAssist`
+  narrows from `(GameState, Catalog, PlayerId, UnitId)` to a plain `(Catalog, UnitId)` catalog read,
+  and `BattleDecider`'s own `BTL-BG-290` classification drops its now-unused `state`/`defender`
+  parameters. The six existing Assist tests were rewritten against real printed assist units instead
+  of a synthetic play-area-technology grant, plus two new tests real data now makes reachable
+  (a defender fielding nothing but a Queen; the `BTL-BG-290` exception against a second, non-Queen
+  assist unit) and a fixture-honesty fix to a Parasite test whose old two-skirmish state was no
+  longer legally reachable once Assist stopped being a whole-side grant. No `Command`/`Event`/
+  `Rejection`/wire shape changed; `CATALOG_SCHEMA_VERSION` bumped 34 → 35. Full history:
+  `docs/plans/gap-fix-assist-printed-unit-property-plan.md`.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of
