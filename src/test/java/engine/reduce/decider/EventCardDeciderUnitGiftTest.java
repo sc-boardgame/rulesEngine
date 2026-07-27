@@ -83,13 +83,14 @@ class EventCardDeciderUnitGiftTest {
 
     // -- Scouting Party (single-unit-type options) --
 
+    /** Kerrigan is Zerg, so her only legal branch is option 1 (Zerglings) — see {@code RuleId.REGR_BG_140}'s own-race note. */
     @Test
     void scoutingPartyGrantsTheChosenOptionsUnitsInTheChosenArea() {
         GameState state = baseState(SCOUTING_PARTY).build();
 
         DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CatalogFixtures.m1Stub(),
                 new Command.PlayEventCard(KERRIGAN, SCOUTING_PARTY,
-                        new EventCardResolution.GainUnitsChoice(0, GameStateFixtures.PRIDEWATER, 0)));
+                        new EventCardResolution.GainUnitsChoice(1, GameStateFixtures.PRIDEWATER, 0)));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
@@ -98,10 +99,25 @@ class EventCardDeciderUnitGiftTest {
                         new Event.UnitsGrantedByEventCard(
                                 KERRIGAN, SCOUTING_PARTY,
                                 HashTreePSet.from(List.of(
-                                        new UnitId(KERRIGAN, CatalogFixtures.TERRAN_MARINE, 0),
-                                        new UnitId(KERRIGAN, CatalogFixtures.TERRAN_MARINE, 1))),
+                                        new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0),
+                                        new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 1))),
                                 GameStateFixtures.PRIDEWATER, 0)),
                 decided.events());
+    }
+
+    /** {@code RuleId.REGR_BG_140}: Kerrigan (Zerg) naming the Terran branch is refused before any destination check runs. */
+    @Test
+    void unitGiftRejectedWhenTheChosenOptionIsNotThePlayersOwnRace() {
+        GameState state = baseState(SCOUTING_PARTY).build();
+
+        DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CatalogFixtures.m1Stub(),
+                new Command.PlayEventCard(KERRIGAN, SCOUTING_PARTY,
+                        new EventCardResolution.GainUnitsChoice(0, GameStateFixtures.PRIDEWATER, 0)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.WrongRaceUpgrade(engine.catalog.Race.TERRAN, engine.catalog.Race.ZERG, RuleId.REGR_BG_140),
+                refused.rejection());
     }
 
     @Test
@@ -136,7 +152,7 @@ class EventCardDeciderUnitGiftTest {
 
         DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CatalogFixtures.m1Stub(),
                 new Command.PlayEventCard(KERRIGAN, SCOUTING_PARTY,
-                        new EventCardResolution.GainUnitsChoice(0, GameStateFixtures.PRIDEWATER, 1)));
+                        new EventCardResolution.GainUnitsChoice(1, GameStateFixtures.PRIDEWATER, 1)));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(
@@ -155,7 +171,7 @@ class EventCardDeciderUnitGiftTest {
 
         DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CatalogFixtures.m1Stub(),
                 new Command.PlayEventCard(KERRIGAN, SCOUTING_PARTY,
-                        new EventCardResolution.GainUnitsChoice(0, GameStateFixtures.PRIDEWATER, 0)));
+                        new EventCardResolution.GainUnitsChoice(1, GameStateFixtures.PRIDEWATER, 0)));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(
@@ -235,7 +251,7 @@ class EventCardDeciderUnitGiftTest {
 
         DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CatalogFixtures.m1Stub(),
                 new Command.PlayEventCard(KERRIGAN, REINFORCEMENTS,
-                        new EventCardResolution.GainUnitsChoice(0, GameStateFixtures.PRIDEWATER, 0)));
+                        new EventCardResolution.GainUnitsChoice(1, GameStateFixtures.PRIDEWATER, 0)));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
@@ -244,8 +260,8 @@ class EventCardDeciderUnitGiftTest {
                         new Event.UnitsGrantedByEventCard(
                                 KERRIGAN, REINFORCEMENTS,
                                 HashTreePSet.from(List.of(
-                                        new UnitId(KERRIGAN, CatalogFixtures.TERRAN_MARINE, 0),
-                                        new UnitId(KERRIGAN, CatalogFixtures.TERRAN_SIEGE_TANK, 0))),
+                                        new UnitId(KERRIGAN, CatalogFixtures.ZERG_HYDRALISK, 0),
+                                        new UnitId(KERRIGAN, CatalogFixtures.ZERG_ULTRALISK, 0))),
                                 GameStateFixtures.PRIDEWATER, 0)),
                 decided.events());
     }
@@ -258,7 +274,7 @@ class EventCardDeciderUnitGiftTest {
 
         DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CatalogFixtures.m1Stub(),
                 new Command.PlayEventCard(KERRIGAN, INVASION_PREPARATION,
-                        new EventCardResolution.GainUnitsChoice(1, GameStateFixtures.PRIDEWATER, 0)));
+                        new EventCardResolution.GainUnitsChoice(2, GameStateFixtures.PRIDEWATER, 0)));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
@@ -266,7 +282,7 @@ class EventCardDeciderUnitGiftTest {
                         new Event.EventCardExecuted(KERRIGAN, INVASION_PREPARATION, new EventCardLocation.Discarded()),
                         new Event.UnitsGrantedByEventCard(
                                 KERRIGAN, INVASION_PREPARATION,
-                                HashTreePSet.singleton(new UnitId(KERRIGAN, CatalogFixtures.PROTOSS_SCOUT, 0)),
+                                HashTreePSet.singleton(new UnitId(KERRIGAN, CatalogFixtures.ZERG_MUTALISK, 0)),
                                 GameStateFixtures.PRIDEWATER, 0)),
                 decided.events());
     }

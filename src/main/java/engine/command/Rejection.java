@@ -964,6 +964,10 @@ public sealed interface Rejection {
      * {@code Command.PurchaseBuildingOrModule} named a building/module belonging to a race other
      * than {@code player}'s own ({@code RuleId.BLG_BG_010}/{@code RuleId.MOD_BG_010}: each race's
      * buildings/modules occupy that race's own Faction Sheet — there is no cross-race purchase).
+     * Also covers {@code Command.PlayEventCard}'s unit-gift resolution naming a branch belonging to
+     * a race other than {@code player}'s own ({@code RuleId.REGR_BG_140}: a unit-gift card's printed
+     * "OR" branches disambiguate the same effect per race, not a strategic choice among races —
+     * there is no cross-race gift either).
      */
     record WrongRaceUpgrade(Race attempted, Race playerRace, RuleId rule) implements Rejection {
     }

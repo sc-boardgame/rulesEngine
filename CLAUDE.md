@@ -387,6 +387,22 @@ section, not here.
   board) needed a `.base(...)` added to stay representative of a legally-reachable board; three new
   regression tests reproduce issue #14 directly for all three commands. No `Command`/`Event`/wire
   shape changed.
+- **Gap-fix (post-M11.6, pre-M12)** — unit-gift Event cards (Scouting Party, Air Support, Invasion
+  Preparation, Reinforcements, Flagship) let a player mint a unit of a race other than his own,
+  reported live (GitHub issue #17: a Protoss player executed Air Support and gained a Terran
+  Wraith). Each design's printed "OR" branches are one per race (e.g. Air Support: "1 free Wraith
+  OR 1 free Mutalisk OR 1 free Scout") disambiguating the same effect for whichever race executes
+  the card, not a strategic choice among races — no base-game mechanic ever lets a player possess
+  a unit outside his own race (`ConstructionQuery.unitTypeUnlocked` gates ordinary construction the
+  same way), but `EventCardDecider.grantUnits` never checked it. Closed by rejecting a chosen
+  `UnitGiftOption` whose units aren't all the acting player's own race with the existing
+  `Rejection.WrongRaceUpgrade` (reused verbatim, citing `RuleId.REGR_BG_140` since no per-card rule
+  ID exists to cite instead — the same "no dedicated rule ID" treatment `IllegalEventCardResolution`
+  already gets at the same call site), checked first, ahead of the existing area-legality checks.
+  `docs/rules.md` gained a `REGR-BG-140` note recording the adopted interpretation.
+  `LegalCommandGenerator.legalPlayEventCards` needed no edit — it already validates every candidate
+  resolution through a real `Decider.decide` call before offering it. No `Command`/`Event`/wire
+  shape changed.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

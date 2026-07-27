@@ -1354,16 +1354,16 @@ class EngineTest {
 
         GameState next = reduced(engine.reduce(state, new Command.PlayEventCard(
                 GameStateFixtures.KERRIGAN, reinforcements,
-                new EventCardResolution.GainUnitsChoice(0, GameStateFixtures.PRIDEWATER, 0))));
+                new EventCardResolution.GainUnitsChoice(1, GameStateFixtures.PRIDEWATER, 0))));
 
-        UnitId marine = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.TERRAN_MARINE, 0);
-        UnitId siegeTank = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.TERRAN_SIEGE_TANK, 0);
-        assertEquals(GameStateFixtures.KERRIGAN, next.units().get(marine).id().owner());
-        assertEquals(GameStateFixtures.PRIDEWATER, next.units().get(marine).planet());
-        assertEquals(0, next.units().get(marine).areaIndex());
-        assertEquals(GameStateFixtures.KERRIGAN, next.units().get(siegeTank).id().owner());
-        assertEquals(GameStateFixtures.PRIDEWATER, next.units().get(siegeTank).planet());
-        assertEquals(0, next.units().get(siegeTank).areaIndex());
+        UnitId hydralisk = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_HYDRALISK, 0);
+        UnitId ultralisk = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ULTRALISK, 0);
+        assertEquals(GameStateFixtures.KERRIGAN, next.units().get(hydralisk).id().owner());
+        assertEquals(GameStateFixtures.PRIDEWATER, next.units().get(hydralisk).planet());
+        assertEquals(0, next.units().get(hydralisk).areaIndex());
+        assertEquals(GameStateFixtures.KERRIGAN, next.units().get(ultralisk).id().owner());
+        assertEquals(GameStateFixtures.PRIDEWATER, next.units().get(ultralisk).planet());
+        assertEquals(0, next.units().get(ultralisk).areaIndex());
         assertInstanceOf(EventCardLocation.Discarded.class, next.eventCards().get(reinforcements).location());
     }
 
@@ -1403,7 +1403,7 @@ class EngineTest {
         List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
 
         assertTrue(offered.contains(new Command.PlayEventCard(GameStateFixtures.KERRIGAN, scoutingParty,
-                new EventCardResolution.GainUnitsChoice(0, GameStateFixtures.PRIDEWATER, 1))));
+                new EventCardResolution.GainUnitsChoice(1, GameStateFixtures.PRIDEWATER, 1))));
         assertTrue(offered.stream().noneMatch(command ->
                         command instanceof Command.PlayEventCard played
                                 && played.resolutions().values().stream().anyMatch(resolution ->

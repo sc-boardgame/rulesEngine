@@ -468,6 +468,15 @@ new subsystems.
 - **[REGR-BG-140]** Step 8: players simultaneously and secretly read the Event cards they drew
   this round. Then, clockwise from the first player, each player may execute **one** of his
   Event cards; his remaining Event cards are revealed and discarded without effect.
+
+  > _Note:_ several Event cards granting free units (Scouting Party, Air Support, Invasion
+  > Preparation, Reinforcements, Flagship) print one "OR" branch per race (e.g. Air Support: "1
+  > free Wraith OR 1 free Mutalisk OR 1 free Scout"). This is read as the same effect
+  > disambiguated for whichever race executes the card, not a strategic choice available to any
+  > player regardless of race — a player can never possess a unit of a race other than his own
+  > (no base-game mechanic grants or requires this), so only the branch matching the executing
+  > player's own race is a legal resolution. The engine enforces this via `Rejection
+  > .WrongRaceUpgrade` at the same call site that mints the gifted units.
 - **[REGR-BG-145]** A Strategy Event card in a player's play area is discarded the moment that
   player executes a second Strategy Event card — a Strategy card's own printed closing clause
   ("You must discard this card if you execute another Strategy Event card"), printed identically

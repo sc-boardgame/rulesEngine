@@ -9,6 +9,7 @@ import engine.catalog.EventCardKind;
 import engine.catalog.ModuleDef;
 import engine.catalog.PlanetDef;
 import engine.catalog.PlanetDefId;
+import engine.catalog.Race;
 import engine.catalog.TechnologyOutcome;
 import engine.catalog.UnitDefId;
 import engine.catalog.UnitGift;
@@ -1026,14 +1027,27 @@ final class EventCardDecider {
     }
 
     /**
-     * {@code RuleId.UNIT_BG_010}: {@code planet}/{@code areaIndex} must be friendly-or-empty and
-     * have room for every unit {@code option} grants — the same area-limit check {@code
-     * BuildDecider.decideBuildUnit} runs for an ordinary construction, since a gifted unit is not
-     * exempt from it.
+     * {@code RuleId.REGR_BG_140}: a unit-gift card's printed "OR" branches are one per race (never
+     * mixed within a branch), disambiguating the same effect for whichever race executes the card —
+     * not a strategic choice among races. {@code option} must be the branch matching the acting
+     * player's own race, the same "no cross-race component" bar {@code BuildDecider
+     * .classifyBuildingPurchase}/{@code classifyModulePurchase} enforce for purchases
+     * ({@code Rejection.WrongRaceUpgrade}, reused verbatim here). Then, {@code RuleId.UNIT_BG_010}:
+     * {@code planet}/{@code areaIndex} must be friendly-or-empty and have room for every unit
+     * {@code option} grants — the same area-limit check {@code BuildDecider.decideBuildUnit} runs
+     * for an ordinary construction, since a gifted unit is not exempt from it.
      */
     private static Decider.DecideOutcome grantUnits(
             GameState state, Catalog catalog, PlayerId player, EventCardId card, UnitGiftOption option,
             PlanetId planet, int areaIndex) {
+        Race playerRace = state.players().get(player).faction().race();
+        for (UnitGift gift : option.units()) {
+            Race giftRace = catalog.units().get(gift.unit()).race();
+            if (giftRace != playerRace) {
+                return new Decider.DecideOutcome.Refused(
+                        new Rejection.WrongRaceUpgrade(giftRace, playerRace, RuleId.REGR_BG_140));
+            }
+        }
         if (!ConstructionQuery.isFriendlyOrEmptyArea(state, player, planet, areaIndex)) {
             return new Decider.DecideOutcome.Refused(new Rejection.AreaOccupiedByEnemy(planet, areaIndex, RuleId.UNIT_BG_010));
         }
