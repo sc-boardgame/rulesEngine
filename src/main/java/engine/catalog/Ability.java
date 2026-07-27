@@ -205,24 +205,6 @@ public sealed interface Ability extends Serializable {
     }
 
     /**
-     * {@code RuleId.KEY_BG_080} **Assist** (M9.6): every one of the card-owning player's own units
-     * matching {@code targets} is always a supporting unit and never a front-line one ({@code
-     * engine.query.BattleQuery#hasAssist}), for as long as this play-area technology stays in
-     * {@code Player.playAreaTechnologies}. Unlike a per-skirmish card's own {@link GrantsCloaking}/
-     * {@link GrantsDetector}, this must be known before {@code BattleStep.ESTABLISH_SKIRMISHES}
-     * (Step 4) even opens — well before any Combat card is placed or revealed (Steps 6–7) — so a
-     * permanent play-area technology, already owned when the battle begins, is the only source
-     * shape this ability's own timing allows; a per-skirmish card could never grant it in time to
-     * affect formation. No shipped base-game card carries this ability
-     * (docs/plans/m9-combat-cards-keywords-plan.md's M9.6 "As implemented" note records the search);
-     * {@code KEY-BG-080}/{@code 090}/{@code 100} and {@code BTL-BG-290}'s exception are implemented
-     * and tested against a synthetic fixture regardless, the same as every other rule ID this
-     * project holds to 100% coverage independent of whether real card data currently exercises it.
-     */
-    record GrantsAssist(UnitIconSet targets) implements Ability {
-    }
-
-    /**
      * {@code RuleId.KEY_BG_140}…{@code KEY_BG_220} **Splash damage** (M9.7): accumulates across the
      * battle rather than resolving within its own skirmish ({@code KEY-BG-140}) — classified at
      * {@code engine.effect.HookPoint#ON_UNIT_DESTROYED}, evaluated by {@code
