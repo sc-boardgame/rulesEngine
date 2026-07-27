@@ -73,11 +73,10 @@ public final class CombatValueRules {
     /**
      * {@code RuleId.BTL_BG_160}: {@code standard}'s major or minor attack/health ({@code
      * RuleId.BTL_BG_170}'s icon match against {@code frontLine}), plus {@code RuleId.GVF_BG_060}'s
-     * support total — the sum of {@code ownSupportingUnits}' own {@code UnitDef.supportValue},
-     * counting only those capable of targeting {@code opposingFrontLineType}. An absent {@code
-     * supportValue} contributes nothing (docs/plans/m8-combat-core-plan.md's Decision 1: never
-     * silently defaulted to zero, which would conflate "nothing printed" with "a printed zero" —
-     * though the two are behaviorally identical here, both contributing 0).
+     * support total — the sum of {@code ownSupportingUnits}' own printed {@code UnitDef
+     * .supportValue}, counting only those capable of targeting {@code opposingFrontLineType}. The
+     * five printed-Assist units ({@code UnitDef.assist}) print a support value of {@code 0}, so they
+     * already contribute nothing regardless of targeting.
      */
     public static SideValues finalValues(
             Catalog catalog, CardDef.CombatCard.Standard standard, UnitId frontLine,
@@ -89,7 +88,7 @@ public final class CombatValueRules {
         for (UnitId supporter : ownSupportingUnits) {
             UnitDef def = catalog.units().get(supporter.type());
             if (canTarget(def, opposingFrontLineType)) {
-                supportTotal += def.supportValue().orElse(0);
+                supportTotal += def.supportValue();
             }
         }
         return new SideValues(majorUsed, attack + supportTotal, health);
