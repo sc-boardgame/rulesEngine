@@ -71,6 +71,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.pcollections.HashTreePMap;
 import org.pcollections.HashTreePSet;
+import org.pcollections.PMap;
 import org.pcollections.TreePVector;
 
 /**
@@ -308,6 +309,227 @@ class EngineTest {
         assertTrue(offered.stream().noneMatch(command ->
                         command instanceof Command.BuildUnit build && build.areaIndex() == 0),
                 "legalCommands must never offer BuildUnit into an area already at its printed unit limit: " + offered);
+    }
+
+    // -- RuleId.SPO_BG_060: the special Build order's one-resource discount, as offered by legalCommands
+    //    (sc-boardgame/ui-browser#9: the discount was implemented in decide but never enumerated here,
+    //    so a client with nothing affordable at full price was shown no construction at all).
+
+    private static final ResourceCardId KERRIGAN_PERMANENT_MINERAL =
+            new ResourceCardId.PermanentResourceId(GameStateFixtures.KERRIGAN, 0);
+
+    /**
+     * {@code RuleId.SPO_BG_060}: on a special Build order, {@code Command.BuildWorkers} is offered
+     * twice — once at the printed one-mineral price ({@code useSpecialDiscount = false}), once
+     * claiming the discount, which for a one-mineral cost means an entirely empty payment.
+     */
+    @Test
+    void legalCommandsOffersBuildWorkersAtBothItsFullPriceAndItsSpecialDiscount() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, true, 0);
+        GameState state = specialBuildFrameState(
+                BuildStep.UNITS, order, kerriganWorkers(3, HashTreePMap.empty()), false);
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+
+        assertTrue(offered.contains(new Command.BuildWorkers(
+                        GameStateFixtures.KERRIGAN, order, 1, Map.of(KERRIGAN_PERMANENT_MINERAL, 1), false)),
+                "the full-price candidate must still be offered: " + offered);
+        assertTrue(offered.contains(new Command.BuildWorkers(
+                        GameStateFixtures.KERRIGAN, order, 1, Map.of(), true)),
+                "the discounted candidate must be offered too: " + offered);
+    }
+
+    /** {@code RuleId.SPO_BG_060}: the same two prices for {@code Command.BuildTransport}. */
+    @Test
+    void legalCommandsOffersBuildTransportAtBothItsFullPriceAndItsSpecialDiscount() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, true, 0);
+        GameState state = specialBuildFrameState(
+                BuildStep.UNITS, order, kerriganWorkers(3, HashTreePMap.empty()), false);
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+
+        assertTrue(offered.contains(new Command.BuildTransport(GameStateFixtures.KERRIGAN, order,
+                        new RouteId(0), Map.of(KERRIGAN_PERMANENT_MINERAL, 1), false)),
+                "the full-price candidate must still be offered: " + offered);
+        assertTrue(offered.contains(new Command.BuildTransport(
+                        GameStateFixtures.KERRIGAN, order, new RouteId(0), Map.of(), true)),
+                "the discounted candidate must be offered too: " + offered);
+    }
+
+    /** {@code RuleId.SPO_BG_060}: the same two prices for {@code Command.BuildUnit}. */
+    @Test
+    void legalCommandsOffersBuildUnitAtBothItsFullPriceAndItsSpecialDiscount() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, true, 0);
+        GameState state = specialBuildFrameState(
+                BuildStep.UNITS, order, kerriganWorkers(3, HashTreePMap.empty()), false);
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+
+        assertTrue(offered.contains(new Command.BuildUnit(GameStateFixtures.KERRIGAN, order,
+                        CatalogFixtures.ZERG_ZERGLING, 0, Map.of(KERRIGAN_PERMANENT_MINERAL, 1), Set.of(), false)),
+                "the full-price candidate must still be offered: " + offered);
+        assertTrue(offered.contains(new Command.BuildUnit(GameStateFixtures.KERRIGAN, order,
+                        CatalogFixtures.ZERG_ZERGLING, 0, Map.of(), Set.of(), true)),
+                "the discounted candidate must be offered too: " + offered);
+    }
+
+    /**
+     * {@code RuleId.SPO_BG_060}: the same two prices for {@code Command.BuildBase} — a two-mineral
+     * cost, so the discounted candidate is a real one-worker payment rather than an empty one.
+     */
+    @Test
+    void legalCommandsOffersBuildBaseAtBothItsFullPriceAndItsSpecialDiscount() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, true, 0);
+        GameState state = specialBuildFrameState(
+                BuildStep.BASE, order, kerriganWorkers(3, HashTreePMap.empty()), false);
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+
+        assertTrue(offered.contains(new Command.BuildBase(
+                        GameStateFixtures.KERRIGAN, order, 0, Map.of(KERRIGAN_PERMANENT_MINERAL, 2), false)),
+                "the full-price candidate must still be offered: " + offered);
+        assertTrue(offered.contains(new Command.BuildBase(
+                        GameStateFixtures.KERRIGAN, order, 0, Map.of(KERRIGAN_PERMANENT_MINERAL, 1), true)),
+                "the discounted candidate must be offered too: " + offered);
+    }
+
+    /** {@code RuleId.SPO_BG_060}: the same two prices for {@code Command.PurchaseBuildingOrModule}. */
+    @Test
+    void legalCommandsOffersPurchaseBuildingOrModuleAtBothItsFullPriceAndItsSpecialDiscount() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, true, 0);
+        GameState state = specialBuildFrameState(
+                BuildStep.UPGRADES, order, kerriganWorkers(3, HashTreePMap.empty()), false);
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+
+        Command.PurchaseBuildingOrModule.Upgrade spawningPool2 =
+                new Command.PurchaseBuildingOrModule.Upgrade.Building(CatalogFixtures.ZERG_SPAWNING_POOL_2);
+        assertTrue(offered.contains(new Command.PurchaseBuildingOrModule(GameStateFixtures.KERRIGAN, order,
+                        spawningPool2, Map.of(KERRIGAN_PERMANENT_MINERAL, 1), false)),
+                "the full-price candidate must still be offered: " + offered);
+        assertTrue(offered.contains(new Command.PurchaseBuildingOrModule(
+                        GameStateFixtures.KERRIGAN, order, spawningPool2, Map.of(), true)),
+                "the discounted candidate must be offered too: " + offered);
+        Command.PurchaseBuildingOrModule.Upgrade research = new Command.PurchaseBuildingOrModule.Upgrade.Module(
+                new ModuleDefId(Race.ZERG, ModuleType.RESEARCH_AND_DEVELOPMENT));
+        assertTrue(offered.contains(new Command.PurchaseBuildingOrModule(GameStateFixtures.KERRIGAN, order,
+                        research, Map.of(KERRIGAN_PERMANENT_MINERAL, 2), false)),
+                "a module's own full-price candidate must still be offered: " + offered);
+        assertTrue(offered.contains(new Command.PurchaseBuildingOrModule(GameStateFixtures.KERRIGAN, order,
+                        research, Map.of(KERRIGAN_PERMANENT_MINERAL, 1), true)),
+                "a module's own discounted candidate must be offered too: " + offered);
+    }
+
+    /**
+     * {@code RuleId.SPO_BG_060}: the discount is a special-Build capability, so an ordinary Build
+     * order's construction commands are never offered claiming it — {@code decide} would refuse
+     * every one of them with {@code Rejection.NotASpecialOrder}.
+     */
+    @Test
+    void legalCommandsNeverOffersADiscountedConstructionOnAnOrdinaryOrder() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameState state = specialBuildFrameState(
+                BuildStep.UNITS, order, kerriganWorkers(3, HashTreePMap.empty()), false);
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+
+        assertTrue(offered.stream().anyMatch(command -> command instanceof Command.BuildWorkers),
+                "the ordinary full-price candidates are still offered: " + offered);
+        assertTrue(offered.stream().noneMatch(EngineTest::claimsTheSpecialDiscount),
+                "no construction command may claim the discount on an ordinary order: " + offered);
+    }
+
+    /**
+     * {@code RuleId.SPO_BG_060}: at most one discount per special order — once {@code
+     * Frame.BuildFrame.specialDiscountUsed} is set, nothing is offered claiming it again.
+     */
+    @Test
+    void legalCommandsNeverOffersADiscountedConstructionOnceTheSpecialDiscountIsUsed() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, true, 0);
+        GameState state = specialBuildFrameState(
+                BuildStep.UNITS, order, kerriganWorkers(3, HashTreePMap.empty()), true);
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+
+        assertTrue(offered.stream().anyMatch(command -> command instanceof Command.BuildWorkers),
+                "the full-price candidates are unaffected by the spent discount: " + offered);
+        assertTrue(offered.stream().noneMatch(EngineTest::claimsTheSpecialDiscount),
+                "this order's one discount is already spent: " + offered);
+    }
+
+    /**
+     * sc-boardgame/ui-browser#9, reproduced: the reporting player held a special Build order but
+     * every mineral he could reach was already fully worked, so nothing costing a mineral was
+     * affordable at its printed price and {@code legalCommands} offered him no construction at all.
+     * With {@code RuleId.SPO_BG_060} enumerated, the one-mineral unit discounts to nothing and is
+     * offered — and {@code reduce} accepts the offered command verbatim, the standing
+     * "everything offered is accepted" property.
+     */
+    @Test
+    void legalCommandsOffersTheUnitThatIsAffordableOnlyBecauseOfTheSpecialDiscount() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, true, 0);
+        GameState state = specialBuildFrameState(BuildStep.UNITS, order,
+                kerriganWorkers(2, HashTreePMap.singleton(KERRIGAN_PERMANENT_MINERAL, 4)), false);
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+
+        assertTrue(offered.stream().noneMatch(command -> command instanceof Command.BuildUnit build
+                        && build.unit().equals(CatalogFixtures.ZERG_ZERGLING)
+                        && !build.useSpecialDiscount()),
+                "the printed one-mineral price is unaffordable — that mineral card is fully worked: " + offered);
+        Command discounted = new Command.BuildUnit(GameStateFixtures.KERRIGAN, order,
+                CatalogFixtures.ZERG_ZERGLING, 0, Map.of(), Set.of(), true);
+        assertTrue(offered.contains(discounted),
+                "the discount makes the one-mineral unit free, so it must be offered: " + offered);
+        assertInstanceOf(ReduceResult.Reduced.class, engine.reduce(state, discounted),
+                "every command legalCommands offers must be accepted by reduce");
+    }
+
+    /** Whether {@code command} is one of the five construction commands claiming {@code SPO-BG-060}'s discount. */
+    private static boolean claimsTheSpecialDiscount(Command command) {
+        return switch (command) {
+            case Command.BuildWorkers build -> build.useSpecialDiscount();
+            case Command.BuildTransport build -> build.useSpecialDiscount();
+            case Command.BuildUnit build -> build.useSpecialDiscount();
+            case Command.BuildBase build -> build.useSpecialDiscount();
+            case Command.PurchaseBuildingOrModule purchase -> purchase.useSpecialDiscount();
+            default -> false;
+        };
+    }
+
+    /** Kerrigan with her level-1 first building, {@code available} free workers and {@code working} already placed. */
+    private static Player kerriganWorkers(int available, PMap<ResourceCardId, Integer> working) {
+        return new Player(
+                GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
+                new WorkerPool(available, 0, working), HashTreePMap.singleton(BuildingType.FIRST, 1),
+                HashTreePMap.empty(), TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                HashTreePSet.empty(), HashTreePSet.empty(), false);
+    }
+
+    /**
+     * A Build order open at {@code step} on Pridewater — one friendly Zergling in area 0 (so a base
+     * and a unit are both placeable there) and one route out to Tarsonis (so a transport is).
+     * Raynor gets a bare {@link #minimalPlayer} entry because {@code legalPassBuildSteps} tries
+     * closing the order, whose Regrouping cascade reads every seated player.
+     */
+    private static GameState specialBuildFrameState(
+            BuildStep step, OrderId order, Player player, boolean specialDiscountUsed) {
+        return new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .planet(GameStateFixtures.TARSONIS, 3)
+                .route(new RouteId(0), new RouteEndpoint(GameStateFixtures.PRIDEWATER, Side.NORTH),
+                        new RouteEndpoint(GameStateFixtures.TARSONIS, Side.SOUTH))
+                .player(player)
+                .player(minimalPlayer(GameStateFixtures.RAYNOR))
+                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN,
+                        GameStateFixtures.PRIDEWATER, 0)
+                .stack(new Frame.BuildFrame(step, order, GameStateFixtures.PRIDEWATER, 0, false, false, false,
+                                specialDiscountUsed),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.PRIDEWATER)
+                .build();
     }
 
     /**
