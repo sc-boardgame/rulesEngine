@@ -9,7 +9,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import org.pcollections.PVector;
 import org.pcollections.TreePVector;
 
@@ -187,73 +186,69 @@ public final class CatalogFixtures {
 
     /**
      * {@code RuleId.GVF_BG_010}'s ground/flying type, {@code RuleId.GVF_BG_020}'s target
-     * capabilities, and {@code RuleId.CBT_BG_080}'s support value, transcribed from the user-
-     * supplied {@code docs/data/units.csv} (M8.1, docs/plans/m8-combat-core-plan.md's Decision 1) —
-     * every base-game unit, all 25 including the Archon. {@link #NO_SUPPORT} marks the five units
-     * with nothing printed on the Faction Sheet, distinct from {@link #support}'s printed
-     * {@code 0} (the Scourge).
+     * capabilities, {@code RuleId.KEY_BG_080}'s printed Assist keyword, and {@code RuleId
+     * .CBT_BG_080}'s support value, transcribed from the user-supplied {@code docs/data/units.csv}
+     * (M8.1, docs/plans/m8-combat-core-plan.md's Decision 1; assist column added by
+     * docs/plans/gap-fix-assist-printed-unit-property-plan.md) — every base-game unit, all 25
+     * including the Archon. The five assist units (Queen, Defiler, Science Vessel, High Templar,
+     * Arbiter) print a support value of {@code 0}; {@code assist}, not an absent support value, is
+     * the real discriminator for those five.
      */
-    private static Optional<Integer> support(int value) {
-        return Optional.of(value);
-    }
-
-    private static final Optional<Integer> NO_SUPPORT = Optional.empty();
-
     private static Map<UnitDefId, UnitDef> units() {
         return Map.ofEntries(
                 // Zerg
                 Map.entry(ZERG_ZERGLING, new UnitDef(ZERG_ZERGLING, Race.ZERG, "Zergling", new Cost(1, 0), 9,
-                        UnitType.GROUND, true, false, support(1))),
+                        UnitType.GROUND, true, false, false, 1)),
                 Map.entry(ZERG_HYDRALISK, new UnitDef(ZERG_HYDRALISK, Race.ZERG, "Hydralisk", new Cost(1, 1), 6,
-                        UnitType.GROUND, true, true, support(1))),
+                        UnitType.GROUND, true, true, false, 1)),
                 Map.entry(ZERG_ULTRALISK, new UnitDef(ZERG_ULTRALISK, Race.ZERG, "Ultralisk", new Cost(2, 2), 3,
-                        UnitType.GROUND, true, false, support(2))),
+                        UnitType.GROUND, true, false, false, 2)),
                 Map.entry(ZERG_QUEEN, new UnitDef(ZERG_QUEEN, Race.ZERG, "Queen", new Cost(0, 1), 3,
-                        UnitType.FLYING, false, false, NO_SUPPORT)),
+                        UnitType.FLYING, false, false, true, 0)),
                 Map.entry(ZERG_DEFILER, new UnitDef(ZERG_DEFILER, Race.ZERG, "Defiler", new Cost(0, 2), 3,
-                        UnitType.GROUND, false, false, NO_SUPPORT)),
+                        UnitType.GROUND, false, false, true, 0)),
                 Map.entry(ZERG_SCOURGE, new UnitDef(ZERG_SCOURGE, Race.ZERG, "Scourge", new Cost(0, 2), 3,
-                        UnitType.FLYING, false, true, support(0))),
+                        UnitType.FLYING, false, true, false, 0)),
                 Map.entry(ZERG_MUTALISK, new UnitDef(ZERG_MUTALISK, Race.ZERG, "Mutalisk", new Cost(2, 1), 3,
-                        UnitType.FLYING, true, true, support(1))),
+                        UnitType.FLYING, true, true, false, 1)),
                 Map.entry(ZERG_GUARDIAN, new UnitDef(ZERG_GUARDIAN, Race.ZERG, "Guardian", new Cost(0, 1), 3,
-                        UnitType.FLYING, true, false, support(2))),
+                        UnitType.FLYING, true, false, false, 2)),
                 // Terran
                 Map.entry(TERRAN_MARINE, new UnitDef(TERRAN_MARINE, Race.TERRAN, "Marine", new Cost(1, 0), 6,
-                        UnitType.GROUND, true, true, support(1))),
+                        UnitType.GROUND, true, true, false, 1)),
                 Map.entry(TERRAN_FIREBAT, new UnitDef(TERRAN_FIREBAT, Race.TERRAN, "Firebat", new Cost(1, 1), 3,
-                        UnitType.GROUND, true, false, support(1))),
+                        UnitType.GROUND, true, false, false, 1)),
                 Map.entry(TERRAN_GHOST, new UnitDef(TERRAN_GHOST, Race.TERRAN, "Ghost", new Cost(0, 2), 3,
-                        UnitType.GROUND, true, true, support(1))),
+                        UnitType.GROUND, true, true, false, 1)),
                 Map.entry(TERRAN_VULTURE, new UnitDef(TERRAN_VULTURE, Race.TERRAN, "Vulture", new Cost(2, 0), 3,
-                        UnitType.GROUND, true, true, support(1))),
+                        UnitType.GROUND, true, true, false, 1)),
                 Map.entry(TERRAN_GOLIATH, new UnitDef(TERRAN_GOLIATH, Race.TERRAN, "Goliath", new Cost(2, 1), 3,
-                        UnitType.GROUND, true, true, support(1))),
+                        UnitType.GROUND, true, true, false, 1)),
                 Map.entry(TERRAN_SIEGE_TANK, new UnitDef(TERRAN_SIEGE_TANK, Race.TERRAN, "Siege Tank", new Cost(2, 2), 3,
-                        UnitType.GROUND, true, false, support(2))),
+                        UnitType.GROUND, true, false, false, 2)),
                 Map.entry(TERRAN_WRAITH, new UnitDef(TERRAN_WRAITH, Race.TERRAN, "Wraith", new Cost(2, 1), 3,
-                        UnitType.FLYING, true, true, support(1))),
+                        UnitType.FLYING, true, true, false, 1)),
                 Map.entry(TERRAN_SCIENCE_VESSEL, new UnitDef(TERRAN_SCIENCE_VESSEL, Race.TERRAN, "Science Vessel", new Cost(0, 2), 3,
-                        UnitType.FLYING, false, false, NO_SUPPORT)),
+                        UnitType.FLYING, false, false, true, 0)),
                 Map.entry(TERRAN_BATTLECRUISER, new UnitDef(TERRAN_BATTLECRUISER, Race.TERRAN, "Battlecruiser", new Cost(3, 2), 3,
-                        UnitType.FLYING, true, true, support(2))),
+                        UnitType.FLYING, true, true, false, 2)),
                 // Protoss
                 Map.entry(PROTOSS_ZEALOT, new UnitDef(PROTOSS_ZEALOT, Race.PROTOSS, "Zealot", new Cost(2, 0), 6,
-                        UnitType.GROUND, true, false, support(1))),
+                        UnitType.GROUND, true, false, false, 1)),
                 Map.entry(PROTOSS_DRAGOON, new UnitDef(PROTOSS_DRAGOON, Race.PROTOSS, "Dragoon", new Cost(2, 1), 3,
-                        UnitType.GROUND, true, true, support(1))),
+                        UnitType.GROUND, true, true, false, 1)),
                 Map.entry(PROTOSS_HIGH_TEMPLAR, new UnitDef(PROTOSS_HIGH_TEMPLAR, Race.PROTOSS, "High Templar", new Cost(0, 1), 3,
-                        UnitType.GROUND, false, false, NO_SUPPORT)),
+                        UnitType.GROUND, false, false, true, 0)),
                 Map.entry(PROTOSS_REAVER, new UnitDef(PROTOSS_REAVER, Race.PROTOSS, "Reaver", new Cost(2, 2), 3,
-                        UnitType.GROUND, true, false, support(2))),
+                        UnitType.GROUND, true, false, false, 2)),
                 Map.entry(PROTOSS_SCOUT, new UnitDef(PROTOSS_SCOUT, Race.PROTOSS, "Scout", new Cost(2, 2), 3,
-                        UnitType.FLYING, true, true, support(1))),
+                        UnitType.FLYING, true, true, false, 1)),
                 Map.entry(PROTOSS_ARBITER, new UnitDef(PROTOSS_ARBITER, Race.PROTOSS, "Arbiter", new Cost(0, 2), 3,
-                        UnitType.FLYING, false, false, NO_SUPPORT)),
+                        UnitType.FLYING, false, false, true, 0)),
                 Map.entry(PROTOSS_CARRIER, new UnitDef(PROTOSS_CARRIER, Race.PROTOSS, "Carrier", new Cost(3, 2), 3,
-                        UnitType.FLYING, true, true, support(2))),
+                        UnitType.FLYING, true, true, false, 2)),
                 Map.entry(PROTOSS_ARCHON, new UnitDef(PROTOSS_ARCHON, Race.PROTOSS, "Archon", new Cost(0, 1), 3,
-                        UnitType.GROUND, true, true, support(2)))
+                        UnitType.GROUND, true, true, false, 2))
         );
     }
 
