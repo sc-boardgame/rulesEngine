@@ -145,7 +145,7 @@ class BattleDeciderStrategyTest {
 
     private static GameStateBuilder cardPlacementState(List<CardId> attackerDrawPile) {
         Skirmish skirmish = new Skirmish(
-                new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), new UnitId(CatalogFixtures.TERRAN_MARINE, 0),
+                new UnitId(ATTACKER, CatalogFixtures.ZERG_ZERGLING, 0), new UnitId(DEFENDER, CatalogFixtures.TERRAN_MARINE, 0),
                 HashTreePSet.empty(), Skirmish.CardPlacement.empty(), Skirmish.CardPlacement.empty());
         return new GameStateBuilder()
                 .firstPlayer(ATTACKER)
@@ -217,7 +217,7 @@ class BattleDeciderStrategyTest {
                         new Frame.BattleFrame(BattleStep.PLACE_COMBAT_CARDS, ORDER, PLANET, 0, ATTACKER, DEFENDER)
                                 .withAwaiting(Optional.of(BattleSide.ATTACKER))
                                 .withSkirmishes(TreePVector.singleton(new Skirmish(
-                                        new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), new UnitId(CatalogFixtures.TERRAN_MARINE, 0),
+                                        new UnitId(ATTACKER, CatalogFixtures.ZERG_ZERGLING, 0), new UnitId(DEFENDER, CatalogFixtures.TERRAN_MARINE, 0),
                                         HashTreePSet.empty(), Skirmish.CardPlacement.empty(), Skirmish.CardPlacement.empty()))),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
                 .build();

@@ -294,10 +294,10 @@ class EngineTest {
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
                 .planet(GameStateFixtures.PRIDEWATER, 3)
                 .player(kerrigan)
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 1), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 2), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 3), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 1), GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 2), GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 3), GameStateFixtures.PRIDEWATER, 0)
                 .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
                 .order(order, GameStateFixtures.PRIDEWATER)
@@ -326,7 +326,7 @@ class EngineTest {
 
         assertTrue(offered.contains(new Command.PassMobilizeStep(GameStateFixtures.KERRIGAN, order)));
         assertTrue(offered.contains(new Command.MoveUnit(
-                        GameStateFixtures.KERRIGAN, order, new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), 1)),
+                        GameStateFixtures.KERRIGAN, order, new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0), 1)),
                 "Kerrigan's own zergling on PRIDEWATER may move to another friendly-or-empty area: " + offered);
         assertTrue(offered.stream().noneMatch(command ->
                         command instanceof Command.RevealOrder
@@ -346,7 +346,7 @@ class EngineTest {
     void legalCommandsOffersTransportUnitOnceAFriendlyTransportConnectsAnAdjacentPlanet() {
         OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0);
         RouteId route = new RouteId(0);
-        UnitId zergling = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId zergling = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0);
         Player kerriganPlayer = new Player(
                 GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
@@ -368,7 +368,7 @@ class EngineTest {
                         new RouteEndpoint(GameStateFixtures.PRIDEWATER, Side.NORTH),
                         new RouteEndpoint(GameStateFixtures.TARSONIS, Side.SOUTH))
                 .transport(new TransportId(GameStateFixtures.KERRIGAN, 0), route)
-                .unit(zergling, GameStateFixtures.KERRIGAN, GameStateFixtures.TARSONIS, 0)
+                .unit(zergling, GameStateFixtures.TARSONIS, 0)
                 .stack(
                         new Frame.MobilizeFrame(order, GameStateFixtures.PRIDEWATER),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
@@ -391,8 +391,8 @@ class EngineTest {
     @Test
     void legalCommandsOffersMoveUnitIntoAnEnemyArea() {
         OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0);
-        UnitId zergling = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
-        UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId zergling = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId marine = new UnitId(GameStateFixtures.RAYNOR, CatalogFixtures.TERRAN_MARINE, 0);
         Player kerriganPlayer = new Player(
                 GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
@@ -409,8 +409,8 @@ class EngineTest {
                 .player(kerriganPlayer)
                 .player(raynorPlayer)
                 .planet(GameStateFixtures.PRIDEWATER, 3)
-                .unit(zergling, GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
-                .unit(marine, GameStateFixtures.RAYNOR, GameStateFixtures.PRIDEWATER, 1)
+                .unit(zergling, GameStateFixtures.PRIDEWATER, 0)
+                .unit(marine, GameStateFixtures.PRIDEWATER, 1)
                 .stack(
                         new Frame.MobilizeFrame(order, GameStateFixtures.PRIDEWATER),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
@@ -433,7 +433,7 @@ class EngineTest {
     @Test
     void legalCommandsOffersLiftBaseForATerranBaseOnTheActivePlanet() {
         OrderId order = new OrderId(GameStateFixtures.RAYNOR, OrderType.MOBILIZE, false, 0);
-        UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId marine = new UnitId(GameStateFixtures.RAYNOR, CatalogFixtures.TERRAN_MARINE, 0);
         BaseId raynorBase = new BaseId(GameStateFixtures.RAYNOR, 0);
         Player raynorPlayer = new Player(
                 GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
@@ -446,7 +446,7 @@ class EngineTest {
                 .player(raynorPlayer)
                 .planet(GameStateFixtures.PRIDEWATER, 3)
                 .base(raynorBase, GameStateFixtures.PRIDEWATER, 0)
-                .unit(marine, GameStateFixtures.RAYNOR, GameStateFixtures.PRIDEWATER, 1)
+                .unit(marine, GameStateFixtures.PRIDEWATER, 1)
                 .stack(
                         new Frame.MobilizeFrame(order, GameStateFixtures.PRIDEWATER),
                         new Frame.ExecutionFrame(GameStateFixtures.RAYNOR, Optional.of(order)))
@@ -476,9 +476,9 @@ class EngineTest {
     @Test
     void legalCommandsOffersPairSkirmishAndConfirmArrangementDuringStepFour() {
         OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0);
-        UnitId zergling0 = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
-        UnitId zergling1 = new UnitId(CatalogFixtures.ZERG_ZERGLING, 1);
-        UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId zergling0 = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId zergling1 = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 1);
+        UnitId marine = new UnitId(GameStateFixtures.RAYNOR, CatalogFixtures.TERRAN_MARINE, 0);
         Player kerriganPlayer = new Player(
                 GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
@@ -495,9 +495,9 @@ class EngineTest {
                 .player(kerriganPlayer)
                 .player(raynorPlayer)
                 .planet(GameStateFixtures.PRIDEWATER, 2)
-                .unit(zergling0, GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
-                .unit(zergling1, GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
-                .unit(marine, GameStateFixtures.RAYNOR, GameStateFixtures.PRIDEWATER, 0)
+                .unit(zergling0, GameStateFixtures.PRIDEWATER, 0)
+                .unit(zergling1, GameStateFixtures.PRIDEWATER, 0)
+                .unit(marine, GameStateFixtures.PRIDEWATER, 0)
                 .stack(
                         new Frame.BattleFrame(
                                 BattleStep.ESTABLISH_SKIRMISHES, order, GameStateFixtures.PRIDEWATER, 0,
@@ -533,8 +533,8 @@ class EngineTest {
     @Test
     void legalCommandsOffersUseConsumeAndPassStartOfBattleAbilitiesDuringStepTwo() {
         OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0);
-        UnitId defiler = new UnitId(CatalogFixtures.ZERG_DEFILER, 0);
-        UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId defiler = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_DEFILER, 0);
+        UnitId marine = new UnitId(GameStateFixtures.RAYNOR, CatalogFixtures.TERRAN_MARINE, 0);
         CardId consumeCard = CatalogFixtures.m1Stub().factionCardPool().get(Faction.OVERMIND).stream()
                 .filter(id -> CatalogFixtures.m1Stub().cards().get(id) instanceof CardDef.TechnologyCard tech
                         && tech.techName().equals("Consume"))
@@ -556,8 +556,8 @@ class EngineTest {
                 .player(kerriganPlayer)
                 .player(raynorPlayer)
                 .planet(GameStateFixtures.PRIDEWATER, 2)
-                .unit(defiler, GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
-                .unit(marine, GameStateFixtures.RAYNOR, GameStateFixtures.PRIDEWATER, 0)
+                .unit(defiler, GameStateFixtures.PRIDEWATER, 0)
+                .unit(marine, GameStateFixtures.PRIDEWATER, 0)
                 .stack(
                         new Frame.BattleFrame(
                                 BattleStep.START_OF_BATTLE_ABILITIES, order, GameStateFixtures.PRIDEWATER, 0,
@@ -591,8 +591,8 @@ class EngineTest {
     @Test
     void legalCommandsOffersUseStartOfBattleAbilityDuringStepTwo() {
         OrderId order = new OrderId(GameStateFixtures.RAYNOR, OrderType.MOBILIZE, false, 0);
-        UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
-        UnitId zergling = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId marine = new UnitId(GameStateFixtures.RAYNOR, CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId zergling = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0);
         CardId scannerSweepCard = CatalogFixtures.m1Stub().factionCardPool().get(Faction.RAYNOR).stream()
                 .filter(id -> CatalogFixtures.m1Stub().cards().get(id) instanceof CardDef.TechnologyCard tech
                         && tech.techName().equals("Scanner Sweep"))
@@ -613,8 +613,8 @@ class EngineTest {
                 .player(raynorPlayer)
                 .player(kerriganPlayer)
                 .planet(GameStateFixtures.PRIDEWATER, 2)
-                .unit(marine, GameStateFixtures.RAYNOR, GameStateFixtures.PRIDEWATER, 0)
-                .unit(zergling, GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .unit(marine, GameStateFixtures.PRIDEWATER, 0)
+                .unit(zergling, GameStateFixtures.PRIDEWATER, 0)
                 .stack(
                         new Frame.BattleFrame(
                                 BattleStep.START_OF_BATTLE_ABILITIES, order, GameStateFixtures.PRIDEWATER, 0,
@@ -643,8 +643,8 @@ class EngineTest {
     @Test
     void legalCommandsOffersUseEventCardStartOfBattleAbilityAndUseRetreatEventCardDuringStepTwo() {
         OrderId order = new OrderId(GameStateFixtures.RAYNOR, OrderType.MOBILIZE, false, 0);
-        UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
-        UnitId zergling = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId marine = new UnitId(GameStateFixtures.RAYNOR, CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId zergling = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0);
         EventCardId flawlessDefensePlan = eventCardNamed("Flawless Defense Plan");
         EventCardId retreatCard = eventCardNamed("Retreat");
         Player raynorPlayer = new Player(
@@ -663,8 +663,8 @@ class EngineTest {
                 .player(raynorPlayer)
                 .player(kerriganPlayer)
                 .planet(GameStateFixtures.PRIDEWATER, 2)
-                .unit(marine, GameStateFixtures.RAYNOR, GameStateFixtures.PRIDEWATER, 0)
-                .unit(zergling, GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .unit(marine, GameStateFixtures.PRIDEWATER, 0)
+                .unit(zergling, GameStateFixtures.PRIDEWATER, 0)
                 .eventCard(flawlessDefensePlan, new EventCardLocation.InPlayArea(GameStateFixtures.RAYNOR))
                 .eventCard(retreatCard, new EventCardLocation.InPlayArea(GameStateFixtures.RAYNOR))
                 .stack(
@@ -700,8 +700,8 @@ class EngineTest {
     @Test
     void advancedReconnaissanceAndFlawlessDefensePlanResolveThroughTheEngineFacade() {
         OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0);
-        UnitId zergling = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
-        UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId zergling = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId marine = new UnitId(GameStateFixtures.RAYNOR, CatalogFixtures.TERRAN_MARINE, 0);
         EventCardId advancedReconnaissance = eventCardNamed("Advanced Reconnaissance");
         EventCardId flawlessDefensePlan = eventCardNamed("Flawless Defense Plan");
 
@@ -721,8 +721,8 @@ class EngineTest {
                 .player(kerriganPlayer)
                 .player(raynorPlayer)
                 .planet(GameStateFixtures.PRIDEWATER, 2)
-                .unit(zergling, GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
-                .unit(marine, GameStateFixtures.RAYNOR, GameStateFixtures.PRIDEWATER, 0)
+                .unit(zergling, GameStateFixtures.PRIDEWATER, 0)
+                .unit(marine, GameStateFixtures.PRIDEWATER, 0)
                 .eventCard(advancedReconnaissance, new EventCardLocation.InPlayArea(GameStateFixtures.KERRIGAN))
                 .eventCard(flawlessDefensePlan, new EventCardLocation.InPlayArea(GameStateFixtures.RAYNOR))
                 .stack(
@@ -760,8 +760,8 @@ class EngineTest {
     void retreatEventCardCancelsTheBattleThroughTheEngineFacade() {
         OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0);
         OrderId otherOrder = new OrderId(GameStateFixtures.RAYNOR, OrderType.MOBILIZE, false, 0);
-        UnitId zergling = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
-        UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId zergling = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId marine = new UnitId(GameStateFixtures.RAYNOR, CatalogFixtures.TERRAN_MARINE, 0);
         EventCardId retreatCard = eventCardNamed("Retreat");
 
         Player kerriganPlayer = new Player(
@@ -780,8 +780,8 @@ class EngineTest {
                 .player(kerriganPlayer)
                 .player(raynorPlayer)
                 .planet(GameStateFixtures.PRIDEWATER, 2)
-                .unit(zergling, GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
-                .unit(marine, GameStateFixtures.RAYNOR, GameStateFixtures.PRIDEWATER, 0)
+                .unit(zergling, GameStateFixtures.PRIDEWATER, 0)
+                .unit(marine, GameStateFixtures.PRIDEWATER, 0)
                 .eventCard(retreatCard, new EventCardLocation.InPlayArea(GameStateFixtures.KERRIGAN))
                 .order(otherOrder, GameStateFixtures.PRIDEWATER)
                 .order(order, GameStateFixtures.PRIDEWATER)
@@ -835,12 +835,12 @@ class EngineTest {
                 GameStateFixtures.KERRIGAN, reinforcements,
                 new EventCardResolution.GainUnitsChoice(0, GameStateFixtures.PRIDEWATER, 0))));
 
-        UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
-        UnitId siegeTank = new UnitId(CatalogFixtures.TERRAN_SIEGE_TANK, 0);
-        assertEquals(GameStateFixtures.KERRIGAN, next.units().get(marine).controller());
+        UnitId marine = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId siegeTank = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.TERRAN_SIEGE_TANK, 0);
+        assertEquals(GameStateFixtures.KERRIGAN, next.units().get(marine).id().owner());
         assertEquals(GameStateFixtures.PRIDEWATER, next.units().get(marine).planet());
         assertEquals(0, next.units().get(marine).areaIndex());
-        assertEquals(GameStateFixtures.KERRIGAN, next.units().get(siegeTank).controller());
+        assertEquals(GameStateFixtures.KERRIGAN, next.units().get(siegeTank).id().owner());
         assertEquals(GameStateFixtures.PRIDEWATER, next.units().get(siegeTank).planet());
         assertEquals(0, next.units().get(siegeTank).areaIndex());
         assertInstanceOf(EventCardLocation.Discarded.class, next.eventCards().get(reinforcements).location());
@@ -871,10 +871,10 @@ class EngineTest {
                 .player(kerriganPlayer)
                 .player(raynorPlayer)
                 .planet(GameStateFixtures.PRIDEWATER, 3)
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 1), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 2), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 3), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 1), GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 2), GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 3), GameStateFixtures.PRIDEWATER, 0)
                 .eventCard(scoutingParty, new EventCardLocation.Revealed(GameStateFixtures.KERRIGAN))
                 .stack(new Frame.RegroupingFrame(RegroupingStep.PLAY_EVENT_CARDS))
                 .build();
@@ -1164,8 +1164,8 @@ class EngineTest {
     @Test
     void legalCommandsOffersWithdrawCloakedUnitAndDeclineCloakWithdrawalDuringStepSeven() {
         OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0);
-        UnitId hydralisk = new UnitId(CatalogFixtures.ZERG_HYDRALISK, 0);
-        UnitId wraith = new UnitId(CatalogFixtures.TERRAN_WRAITH, 0);
+        UnitId hydralisk = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_HYDRALISK, 0);
+        UnitId wraith = new UnitId(GameStateFixtures.RAYNOR, CatalogFixtures.TERRAN_WRAITH, 0);
         CardId zergStandard = CatalogFixtures.m1Stub().factionCardPool().get(Faction.KERRIGAN).get(3);
         CardId terranStandard = CatalogFixtures.m1Stub().factionCardPool().get(Faction.RAYNOR).get(0);
         Player kerriganPlayer = new Player(
@@ -1184,8 +1184,8 @@ class EngineTest {
                 .player(kerriganPlayer)
                 .player(raynorPlayer)
                 .planet(GameStateFixtures.PRIDEWATER, 2)
-                .unit(hydralisk, GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
-                .unit(wraith, GameStateFixtures.RAYNOR, GameStateFixtures.PRIDEWATER, 0)
+                .unit(hydralisk, GameStateFixtures.PRIDEWATER, 0)
+                .unit(wraith, GameStateFixtures.PRIDEWATER, 0)
                 .stack(
                         new Frame.BattleFrame(
                                 BattleStep.RESOLVE_SKIRMISHES, order, GameStateFixtures.PRIDEWATER, 0,
@@ -1221,8 +1221,8 @@ class EngineTest {
     @Test
     void legalCommandsOffersChooseSplashCasualtyDuringStepEight() {
         OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0);
-        UnitId zergling = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
-        UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId zergling = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId marine = new UnitId(GameStateFixtures.RAYNOR, CatalogFixtures.TERRAN_MARINE, 0);
         Player kerriganPlayer = new Player(
                 GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
@@ -1239,8 +1239,8 @@ class EngineTest {
                 .player(kerriganPlayer)
                 .player(raynorPlayer)
                 .planet(GameStateFixtures.PRIDEWATER, 1)
-                .unit(zergling, GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
-                .unit(marine, GameStateFixtures.RAYNOR, GameStateFixtures.PRIDEWATER, 0)
+                .unit(zergling, GameStateFixtures.PRIDEWATER, 0)
+                .unit(marine, GameStateFixtures.PRIDEWATER, 0)
                 .stack(
                         new Frame.BattleFrame(
                                 BattleStep.RESOLVE_SPLASH_DAMAGE, order, GameStateFixtures.PRIDEWATER, 0,
@@ -1272,9 +1272,9 @@ class EngineTest {
     @Test
     void legalCommandsOffersAssignSupportAndConfirmSupportGatedByTheAwaitedSideDuringStepFive() {
         OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0);
-        UnitId zergling0 = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
-        UnitId zergling1 = new UnitId(CatalogFixtures.ZERG_ZERGLING, 1);
-        UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId zergling0 = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId zergling1 = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 1);
+        UnitId marine = new UnitId(GameStateFixtures.RAYNOR, CatalogFixtures.TERRAN_MARINE, 0);
         Player kerriganPlayer = new Player(
                 GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
@@ -1291,9 +1291,9 @@ class EngineTest {
                 .player(kerriganPlayer)
                 .player(raynorPlayer)
                 .planet(GameStateFixtures.PRIDEWATER, 2)
-                .unit(zergling0, GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
-                .unit(zergling1, GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
-                .unit(marine, GameStateFixtures.RAYNOR, GameStateFixtures.PRIDEWATER, 0)
+                .unit(zergling0, GameStateFixtures.PRIDEWATER, 0)
+                .unit(zergling1, GameStateFixtures.PRIDEWATER, 0)
+                .unit(marine, GameStateFixtures.PRIDEWATER, 0)
                 .stack(
                         new Frame.BattleFrame(
                                 BattleStep.ASSIGN_SUPPORT, order, GameStateFixtures.PRIDEWATER, 0,
@@ -1339,8 +1339,8 @@ class EngineTest {
     @Test
     void legalCommandsOffersCardPlacementCommandsGatedByTheAwaitedSideDuringStepSix() {
         OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0);
-        UnitId zergling0 = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
-        UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId zergling0 = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId marine = new UnitId(GameStateFixtures.RAYNOR, CatalogFixtures.TERRAN_MARINE, 0);
         CardId kerriganStandard = CatalogFixtures.m1Stub().factionCardPool().get(Faction.OVERMIND).get(0);
         CardId kerriganStandardInDeck = CatalogFixtures.m1Stub().factionCardPool().get(Faction.OVERMIND).get(1);
         CardId raynorStandard = CatalogFixtures.m1Stub().factionCardPool().get(Faction.RAYNOR).get(0);
@@ -1361,8 +1361,8 @@ class EngineTest {
                 .player(kerriganPlayer)
                 .player(raynorPlayer)
                 .planet(GameStateFixtures.PRIDEWATER, 2)
-                .unit(zergling0, GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
-                .unit(marine, GameStateFixtures.RAYNOR, GameStateFixtures.PRIDEWATER, 0)
+                .unit(zergling0, GameStateFixtures.PRIDEWATER, 0)
+                .unit(marine, GameStateFixtures.PRIDEWATER, 0)
                 .stack(
                         new Frame.BattleFrame(
                                 BattleStep.PLACE_COMBAT_CARDS, order, GameStateFixtures.PRIDEWATER, 0,
@@ -1410,8 +1410,8 @@ class EngineTest {
     @Test
     void legalCommandsOffersCardReplacementCommandsDuringACancelReplacement() {
         OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0);
-        UnitId zergling0 = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
-        UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId zergling0 = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId marine = new UnitId(GameStateFixtures.RAYNOR, CatalogFixtures.TERRAN_MARINE, 0);
         CardId kerriganStandard = CatalogFixtures.m1Stub().factionCardPool().get(Faction.OVERMIND).get(0);
         CardId raynorReplacement = CatalogFixtures.m1Stub().factionCardPool().get(Faction.RAYNOR).get(0);
         CardId raynorReplacementInDeck = CatalogFixtures.m1Stub().factionCardPool().get(Faction.RAYNOR).get(1);
@@ -1438,8 +1438,8 @@ class EngineTest {
                 .player(kerriganPlayer)
                 .player(raynorPlayer)
                 .planet(GameStateFixtures.PRIDEWATER, 2)
-                .unit(zergling0, GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
-                .unit(marine, GameStateFixtures.RAYNOR, GameStateFixtures.PRIDEWATER, 0)
+                .unit(zergling0, GameStateFixtures.PRIDEWATER, 0)
+                .unit(marine, GameStateFixtures.PRIDEWATER, 0)
                 .order(order, GameStateFixtures.PRIDEWATER)
                 .stack(
                         new Frame.BattleFrame(
@@ -1482,8 +1482,8 @@ class EngineTest {
     void aMobilizeOrderThatEntersAnEnemyAreaResolvesTheBattleInitSequenceThroughTheEngineFacade() {
         OrderId kerriganOrder = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0);
         OrderId raynorOrder = new OrderId(GameStateFixtures.RAYNOR, OrderType.MOBILIZE, false, 0);
-        UnitId zergling = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
-        UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId zergling = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId marine = new UnitId(GameStateFixtures.RAYNOR, CatalogFixtures.TERRAN_MARINE, 0);
         CardId kerriganStandard = CatalogFixtures.m1Stub().factionCardPool().get(Faction.OVERMIND).get(0);
         CardId raynorStandard = CatalogFixtures.m1Stub().factionCardPool().get(Faction.RAYNOR).get(0);
         Player kerriganPlayer = new Player(
@@ -1505,8 +1505,8 @@ class EngineTest {
                 .player(raynorPlayer)
                 .planet(GameStateFixtures.PRIDEWATER, 3)
                 .planet(GameStateFixtures.TARSONIS, 3)
-                .unit(zergling, GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
-                .unit(marine, GameStateFixtures.RAYNOR, GameStateFixtures.PRIDEWATER, 1)
+                .unit(zergling, GameStateFixtures.PRIDEWATER, 0)
+                .unit(marine, GameStateFixtures.PRIDEWATER, 1)
                 .base(new BaseId(GameStateFixtures.KERRIGAN, 0), GameStateFixtures.PRIDEWATER, 2)
                 .base(new BaseId(GameStateFixtures.RAYNOR, 0), GameStateFixtures.TARSONIS, 0)
                 .stack(
@@ -1595,10 +1595,10 @@ class EngineTest {
         OrderId kerriganOrder = new OrderId(kerrigan, OrderType.MOBILIZE, false, 0);
         OrderId raynorOrder = new OrderId(raynor, OrderType.MOBILIZE, false, 0);
         OrderId tassadarOrder = new OrderId(tassadar, OrderType.MOBILIZE, false, 0);
-        UnitId zerglingHome = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
-        UnitId zerglingAttacker = new UnitId(CatalogFixtures.ZERG_ZERGLING, 1);
-        UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
-        UnitId zealot = new UnitId(CatalogFixtures.PROTOSS_ZEALOT, 0);
+        UnitId zerglingHome = new UnitId(kerrigan, CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId zerglingAttacker = new UnitId(kerrigan, CatalogFixtures.ZERG_ZERGLING, 1);
+        UnitId marine = new UnitId(raynor, CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId zealot = new UnitId(tassadar, CatalogFixtures.PROTOSS_ZEALOT, 0);
         CardId kerriganStandard = CatalogFixtures.m1Stub().factionCardPool().get(Faction.OVERMIND).get(0);
         CardId raynorStandard = CatalogFixtures.m1Stub().factionCardPool().get(Faction.RAYNOR).get(0);
         Player kerriganPlayer = new Player(
@@ -1627,10 +1627,10 @@ class EngineTest {
                 .planet(helios, 4)
                 .planet(tarsonis, 3)
                 .planet(vyctorV, 2)
-                .unit(zerglingHome, kerrigan, helios, 0)
-                .unit(zerglingAttacker, kerrigan, helios, 0)
-                .unit(marine, raynor, helios, 1)
-                .unit(zealot, tassadar, helios, 3)
+                .unit(zerglingHome, helios, 0)
+                .unit(zerglingAttacker, helios, 0)
+                .unit(marine, helios, 1)
+                .unit(zealot, helios, 3)
                 .base(new BaseId(raynor, 0), tarsonis, 0)
                 .stack(
                         new Frame.MobilizeFrame(kerriganOrder, helios),
@@ -1720,11 +1720,11 @@ class EngineTest {
         PlanetId tarsonis = GameStateFixtures.TARSONIS;
         RouteId route = new RouteId(0);
         OrderId raynorOrder = new OrderId(raynor, OrderType.MOBILIZE, false, 0);
-        UnitId marineAlreadyThere = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
-        UnitId marineArriving = new UnitId(CatalogFixtures.TERRAN_MARINE, 1);
-        UnitId firebatArriving = new UnitId(CatalogFixtures.TERRAN_FIREBAT, 0);
-        UnitId vultureArriving = new UnitId(CatalogFixtures.TERRAN_VULTURE, 0);
-        UnitId ghostExtra = new UnitId(CatalogFixtures.TERRAN_GHOST, 0);
+        UnitId marineAlreadyThere = new UnitId(raynor, CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId marineArriving = new UnitId(raynor, CatalogFixtures.TERRAN_MARINE, 1);
+        UnitId firebatArriving = new UnitId(raynor, CatalogFixtures.TERRAN_FIREBAT, 0);
+        UnitId vultureArriving = new UnitId(raynor, CatalogFixtures.TERRAN_VULTURE, 0);
+        UnitId ghostExtra = new UnitId(raynor, CatalogFixtures.TERRAN_GHOST, 0);
         Player kerriganPlayer = new Player(
                 kerrigan, GameStateFixtures.factionOf(kerrigan), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
@@ -1744,11 +1744,11 @@ class EngineTest {
                 .planet(tarsonis, 3)
                 .route(route, new RouteEndpoint(pridewater, Side.NORTH), new RouteEndpoint(tarsonis, Side.SOUTH))
                 .transport(new TransportId(raynor, 0), route)
-                .unit(marineAlreadyThere, raynor, pridewater, 0)
-                .unit(marineArriving, raynor, tarsonis, 0)
-                .unit(firebatArriving, raynor, tarsonis, 0)
-                .unit(vultureArriving, raynor, tarsonis, 0)
-                .unit(ghostExtra, raynor, tarsonis, 0)
+                .unit(marineAlreadyThere, pridewater, 0)
+                .unit(marineArriving, tarsonis, 0)
+                .unit(firebatArriving, tarsonis, 0)
+                .unit(vultureArriving, tarsonis, 0)
+                .unit(ghostExtra, tarsonis, 0)
                 .stack(
                         new Frame.MobilizeFrame(raynorOrder, pridewater),
                         new Frame.ExecutionFrame(raynor, Optional.of(raynorOrder)))
@@ -1792,7 +1792,7 @@ class EngineTest {
 
         assertEquals(
                 List.of(new Command.RevealOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER),
-                        new Command.DestroyUnit(GameStateFixtures.KERRIGAN, new UnitId(CatalogFixtures.ZERG_ZERGLING, 0)),
+                        new Command.DestroyUnit(GameStateFixtures.KERRIGAN, new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0)),
                         new Command.DestroyBase(GameStateFixtures.KERRIGAN, new BaseId(GameStateFixtures.KERRIGAN, 0))),
                 offered);
     }
@@ -1815,7 +1815,7 @@ class EngineTest {
         assertEquals(
                 List.of(new Command.ExecuteOrder(GameStateFixtures.KERRIGAN, order),
                         new Command.TakeEventCardOption(GameStateFixtures.KERRIGAN, order),
-                        new Command.DestroyUnit(GameStateFixtures.KERRIGAN, new UnitId(CatalogFixtures.ZERG_ZERGLING, 0)),
+                        new Command.DestroyUnit(GameStateFixtures.KERRIGAN, new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0)),
                         new Command.DestroyBase(GameStateFixtures.KERRIGAN, new BaseId(GameStateFixtures.KERRIGAN, 0))),
                 offered);
     }
@@ -1838,7 +1838,7 @@ class EngineTest {
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
                 .player(kerriganPlayer)
                 .planet(GameStateFixtures.PRIDEWATER, 3)
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.PRIDEWATER, 0)
                 .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0), GameStateFixtures.PRIDEWATER)
                 .order(new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 1), GameStateFixtures.PRIDEWATER)
                 .stack(new Frame.PlanningFrame(TreePVector.singleton(GameStateFixtures.KERRIGAN)))
@@ -1890,7 +1890,7 @@ class EngineTest {
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
                 .player(kerriganPlayer)
                 .planet(GameStateFixtures.PRIDEWATER, 3)
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.PRIDEWATER, 0)
                 .stack(new Frame.PlanningFrame(
                         TreePVector.from(List.of(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR))))
                 .build();
@@ -1942,9 +1942,9 @@ class EngineTest {
         PlanetId pridewater = GameStateFixtures.PRIDEWATER;
         PlanetId tarsonis = GameStateFixtures.TARSONIS;
 
-        UnitId raynorMarine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
-        UnitId raynorPlaceholder = new UnitId(CatalogFixtures.TERRAN_MARINE, 1);
-        UnitId kerriganZergling = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId raynorMarine = new UnitId(raynor, CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId raynorPlaceholder = new UnitId(raynor, CatalogFixtures.TERRAN_MARINE, 1);
+        UnitId kerriganZergling = new UnitId(kerrigan, CatalogFixtures.ZERG_ZERGLING, 0);
 
         CardId terranStandard = CatalogFixtures.m1Stub().factionCardPool().get(Faction.RAYNOR).get(0);
         CardId zergStandard = CatalogFixtures.m1Stub().factionCardPool().get(Faction.KERRIGAN).get(0);
@@ -1983,9 +1983,9 @@ class EngineTest {
                 .planet(pridewater, 1)
                 .planet(tarsonis, 3)
                 .base(new BaseId(kerrigan, 0), pridewater, 0)
-                .unit(raynorMarine, raynor, tarsonis, 0)
-                .unit(raynorPlaceholder, raynor, tarsonis, 2)
-                .unit(kerriganZergling, kerrigan, tarsonis, 1)
+                .unit(raynorMarine, tarsonis, 0)
+                .unit(raynorPlaceholder, tarsonis, 2)
+                .unit(kerriganZergling, tarsonis, 1)
                 .eventDeck(
                         CatalogFixtures.EVENT_CARD_NORMAL, CatalogFixtures.EVENT_CARD_NORMAL,
                         CatalogFixtures.EVENT_CARD_NORMAL)
@@ -2252,7 +2252,7 @@ class EngineTest {
                 .planet(GameStateFixtures.PRIDEWATER, 1).planet(GameStateFixtures.TARSONIS, 1)
                 .base(kerriganBase, GameStateFixtures.PRIDEWATER, 0)
                 .base(new BaseId(raynor, 0), GameStateFixtures.TARSONIS, 0)
-                .unit(new UnitId(CatalogFixtures.TERRAN_MARINE, 0), raynor, GameStateFixtures.TARSONIS, 0)
+                .unit(new UnitId(raynor, CatalogFixtures.TERRAN_MARINE, 0), GameStateFixtures.TARSONIS, 0)
                 .stack(new Frame.ExecutionFrame(kerrigan, Optional.empty()))
                 .order(kerriganOrder, GameStateFixtures.PRIDEWATER)
                 .order(raynorOrder, GameStateFixtures.TARSONIS)
@@ -2465,8 +2465,8 @@ class EngineTest {
                 .player(raynorPlayer)
                 .planet(char_, 1)
                 .planet(tarsonis, 1)
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), kerrigan, char_, 0)
-                .unit(new UnitId(CatalogFixtures.TERRAN_MARINE, 0), raynor, tarsonis, 0)
+                .unit(new UnitId(kerrigan, CatalogFixtures.ZERG_ZERGLING, 0), char_, 0)
+                .unit(new UnitId(raynor, CatalogFixtures.TERRAN_MARINE, 0), tarsonis, 0)
                 .stack(new Frame.PlanningFrame(
                         RoundQuery.fullPlacementSchedule(seatingOrder, CatalogFixtures.ORDERS_PER_ROUND)))
                 .eventDeck(CatalogFixtures.EVENT_CARD_NORMAL)
@@ -2611,7 +2611,7 @@ class EngineTest {
                 .planet(char_, 3)
                 .player(kerriganPlayer)
                 .player(raynorPlayer)
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), kerrigan, char_, 0)
+                .unit(new UnitId(kerrigan, CatalogFixtures.ZERG_ZERGLING, 0), char_, 0)
                 .resourceCard(areaMineral, kerrigan)
                 .stack(new Frame.ExecutionFrame(kerrigan, Optional.of(order)))
                 .order(order, char_)
@@ -2695,7 +2695,7 @@ class EngineTest {
     void aPlayerVoluntarilyDestroysAUnitWhileAnUnrelatedBuildFrameIsOpen() {
         PlayerId kerrigan = GameStateFixtures.KERRIGAN;
         GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansBuildFrameOpen(BuildStep.UNITS);
-        UnitId zergling = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId zergling = new UnitId(kerrigan, CatalogFixtures.ZERG_ZERGLING, 0);
         Frame stackBefore = state.flow().stack().get(0);
 
         ReduceResult.Reduced destroyed = assertInstanceOf(ReduceResult.Reduced.class,
@@ -2850,7 +2850,7 @@ class EngineTest {
                 .allMatch(r -> r instanceof NavigationRoute.NormalRoute || r instanceof NavigationRoute.ZAxisRoute));
         for (PlayerId player : List.of(player1, player2)) {
             Player p = state.players().get(player);
-            long unitCount = state.units().values().stream().filter(u -> u.controller().equals(player)).count();
+            long unitCount = state.units().values().stream().filter(u -> u.id().owner().equals(player)).count();
             assertEquals(CatalogFixtures.m1Stub().startingUnits().get(p.faction()).size(), unitCount);
             long transportCount =
                     state.transports().keySet().stream().filter(id -> id.owner().equals(player)).count();
@@ -2903,9 +2903,9 @@ class EngineTest {
         PlayerId raynor = GameStateFixtures.RAYNOR;
         OrderId order = new OrderId(kerrigan, OrderType.MOBILIZE, false, 0);
         OrderId untouchedOrder = new OrderId(raynor, OrderType.RESEARCH, false, 0);
-        UnitId guardian = new UnitId(CatalogFixtures.ZERG_GUARDIAN, 0);
-        UnitId wraith = new UnitId(CatalogFixtures.TERRAN_WRAITH, 0);
-        UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId guardian = new UnitId(kerrigan, CatalogFixtures.ZERG_GUARDIAN, 0);
+        UnitId wraith = new UnitId(raynor, CatalogFixtures.TERRAN_WRAITH, 0);
+        UnitId marine = new UnitId(raynor, CatalogFixtures.TERRAN_MARINE, 0);
         CardId guardianStandard = CatalogFixtures.m1Stub().factionCardPool().get(Faction.OVERMIND).get(6);
         CardId wraithStandard = CatalogFixtures.m1Stub().factionCardPool().get(Faction.RAYNOR).get(0);
         Skirmish skirmish = new Skirmish(
@@ -2928,9 +2928,9 @@ class EngineTest {
                 .player(kerriganPlayer)
                 .player(raynorPlayer)
                 .planet(GameStateFixtures.PRIDEWATER, 2)
-                .unit(guardian, kerrigan, GameStateFixtures.PRIDEWATER, 1)
-                .unit(wraith, raynor, GameStateFixtures.PRIDEWATER, 1)
-                .unit(marine, raynor, GameStateFixtures.PRIDEWATER, 1)
+                .unit(guardian, GameStateFixtures.PRIDEWATER, 1)
+                .unit(wraith, GameStateFixtures.PRIDEWATER, 1)
+                .unit(marine, GameStateFixtures.PRIDEWATER, 1)
                 .stack(
                         new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, order, GameStateFixtures.PRIDEWATER, 1, kerrigan, raynor)
                                 .withSkirmishes(TreePVector.singleton(skirmish)),
@@ -3015,9 +3015,9 @@ class EngineTest {
         PlayerId raynor = GameStateFixtures.RAYNOR;
         PlanetId pridewater = GameStateFixtures.PRIDEWATER;
         PlanetId tarsonis = GameStateFixtures.TARSONIS;
-        UnitId ultralisk = new UnitId(CatalogFixtures.ZERG_ULTRALISK, 0);
-        UnitId battlecruiser = new UnitId(CatalogFixtures.TERRAN_BATTLECRUISER, 0);
-        UnitId raynorTarsonisPlaceholder = new UnitId(CatalogFixtures.TERRAN_MARINE, 5);
+        UnitId ultralisk = new UnitId(kerrigan, CatalogFixtures.ZERG_ULTRALISK, 0);
+        UnitId battlecruiser = new UnitId(raynor, CatalogFixtures.TERRAN_BATTLECRUISER, 0);
+        UnitId raynorTarsonisPlaceholder = new UnitId(raynor, CatalogFixtures.TERRAN_MARINE, 5);
         CardId ultraStandard = CatalogFixtures.m1Stub().factionCardPool().get(Faction.OVERMIND).get(7);
         // Terran Combat 11 (index 10): major (7, 7) plus M9.2's own "if your front-line unit is a
         // Battlecruiser, gain +1 health" — final (7, 8), preserving this test's scripted
@@ -3047,9 +3047,9 @@ class EngineTest {
                 .player(raynorPlayer)
                 .planet(pridewater, 2)
                 .planet(tarsonis, 1)
-                .unit(ultralisk, kerrigan, pridewater, 0)
-                .unit(battlecruiser, raynor, pridewater, 1)
-                .unit(raynorTarsonisPlaceholder, raynor, tarsonis, 0)
+                .unit(ultralisk, pridewater, 0)
+                .unit(battlecruiser, pridewater, 1)
+                .unit(raynorTarsonisPlaceholder, tarsonis, 0)
                 .stack(new Frame.PlanningFrame(
                         RoundQuery.fullPlacementSchedule(seatingOrder, CatalogFixtures.ORDERS_PER_ROUND)))
                 .build();
@@ -3216,14 +3216,14 @@ class EngineTest {
         PlanetId pridewater = GameStateFixtures.PRIDEWATER;
         PlanetId tarsonis = GameStateFixtures.TARSONIS;
 
-        UnitId ultralisk = new UnitId(CatalogFixtures.ZERG_ULTRALISK, 0);
-        UnitId mutalisk = new UnitId(CatalogFixtures.ZERG_MUTALISK, 0);
-        UnitId scourge = new UnitId(CatalogFixtures.ZERG_SCOURGE, 0);
-        UnitId battlecruiser = new UnitId(CatalogFixtures.TERRAN_BATTLECRUISER, 0);
-        UnitId marine1 = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
-        UnitId marine2 = new UnitId(CatalogFixtures.TERRAN_MARINE, 1);
-        UnitId wraith = new UnitId(CatalogFixtures.TERRAN_WRAITH, 0);
-        UnitId raynorTarsonisPlaceholder = new UnitId(CatalogFixtures.TERRAN_MARINE, 3);
+        UnitId ultralisk = new UnitId(kerrigan, CatalogFixtures.ZERG_ULTRALISK, 0);
+        UnitId mutalisk = new UnitId(kerrigan, CatalogFixtures.ZERG_MUTALISK, 0);
+        UnitId scourge = new UnitId(kerrigan, CatalogFixtures.ZERG_SCOURGE, 0);
+        UnitId battlecruiser = new UnitId(raynor, CatalogFixtures.TERRAN_BATTLECRUISER, 0);
+        UnitId marine1 = new UnitId(raynor, CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId marine2 = new UnitId(raynor, CatalogFixtures.TERRAN_MARINE, 1);
+        UnitId wraith = new UnitId(raynor, CatalogFixtures.TERRAN_WRAITH, 0);
+        UnitId raynorTarsonisPlaceholder = new UnitId(raynor, CatalogFixtures.TERRAN_MARINE, 3);
 
         List<CardId> zergPool = CatalogFixtures.m1Stub().factionCardPool().get(Faction.KERRIGAN);
         List<CardId> terranPool = CatalogFixtures.m1Stub().factionCardPool().get(Faction.RAYNOR);
@@ -3255,14 +3255,14 @@ class EngineTest {
                 .player(raynorPlayer)
                 .planet(pridewater, 2)
                 .planet(tarsonis, 1)
-                .unit(ultralisk, kerrigan, pridewater, 0)
-                .unit(mutalisk, kerrigan, pridewater, 0)
-                .unit(scourge, kerrigan, pridewater, 0)
-                .unit(battlecruiser, raynor, pridewater, 1)
-                .unit(marine1, raynor, pridewater, 1)
-                .unit(marine2, raynor, pridewater, 1)
-                .unit(wraith, raynor, pridewater, 1)
-                .unit(raynorTarsonisPlaceholder, raynor, tarsonis, 0)
+                .unit(ultralisk, pridewater, 0)
+                .unit(mutalisk, pridewater, 0)
+                .unit(scourge, pridewater, 0)
+                .unit(battlecruiser, pridewater, 1)
+                .unit(marine1, pridewater, 1)
+                .unit(marine2, pridewater, 1)
+                .unit(wraith, pridewater, 1)
+                .unit(raynorTarsonisPlaceholder, tarsonis, 0)
                 .stack(new Frame.PlanningFrame(
                         RoundQuery.fullPlacementSchedule(seatingOrder, CatalogFixtures.ORDERS_PER_ROUND)))
                 .build();
@@ -3436,10 +3436,10 @@ class EngineTest {
         PlanetId tarsonis = GameStateFixtures.TARSONIS;
         OrderId kerriganOrder = new OrderId(kerrigan, OrderType.MOBILIZE, false, 0);
         OrderId raynorOrder = new OrderId(raynor, OrderType.MOBILIZE, false, 0);
-        UnitId zergling0 = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
-        UnitId zergling1 = new UnitId(CatalogFixtures.ZERG_ZERGLING, 1);
-        UnitId marine0 = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
-        UnitId marine1 = new UnitId(CatalogFixtures.TERRAN_MARINE, 1);
+        UnitId zergling0 = new UnitId(kerrigan, CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId zergling1 = new UnitId(kerrigan, CatalogFixtures.ZERG_ZERGLING, 1);
+        UnitId marine0 = new UnitId(raynor, CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId marine1 = new UnitId(raynor, CatalogFixtures.TERRAN_MARINE, 1);
         CardId kerriganStandard0 = CatalogFixtures.m1Stub().factionCardPool().get(Faction.OVERMIND).get(0);
         CardId kerriganStandard1 = CatalogFixtures.m1Stub().factionCardPool().get(Faction.OVERMIND).get(1);
         CardId raynorStandard0 = CatalogFixtures.m1Stub().factionCardPool().get(Faction.RAYNOR).get(0);
@@ -3467,10 +3467,10 @@ class EngineTest {
                 .player(raynorPlayer)
                 .planet(pridewater, 2)
                 .planet(tarsonis, 2)
-                .unit(zergling0, kerrigan, pridewater, 0)
-                .unit(marine0, raynor, pridewater, 1)
-                .unit(marine1, raynor, tarsonis, 0)
-                .unit(zergling1, kerrigan, tarsonis, 1)
+                .unit(zergling0, pridewater, 0)
+                .unit(marine0, pridewater, 1)
+                .unit(marine1, tarsonis, 0)
+                .unit(zergling1, tarsonis, 1)
                 .stack(
                         new Frame.MobilizeFrame(kerriganOrder, pridewater),
                         new Frame.ExecutionFrame(kerrigan, Optional.of(kerriganOrder)))
@@ -3559,7 +3559,7 @@ class EngineTest {
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
                 .planet(GameStateFixtures.PRIDEWATER, 3)
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.PRIDEWATER, 0)
                 .player(minimalPlayer(GameStateFixtures.KERRIGAN))
                 .player(minimalPlayer(GameStateFixtures.RAYNOR))
                 .eventCard(preemptiveAction, new EventCardLocation.InPlayArea(GameStateFixtures.KERRIGAN))
@@ -3623,7 +3623,7 @@ class EngineTest {
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
                 .planet(GameStateFixtures.PRIDEWATER, 3)
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.PRIDEWATER, 0)
                 .player(minimalPlayer(GameStateFixtures.KERRIGAN))
                 .player(minimalPlayer(GameStateFixtures.RAYNOR))
                 .eventCard(preemptiveAction, new EventCardLocation.InPlayArea(GameStateFixtures.KERRIGAN))
@@ -3642,7 +3642,7 @@ class EngineTest {
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
                 .planet(GameStateFixtures.PRIDEWATER, 3)
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.PRIDEWATER, 0)
                 .player(minimalPlayer(GameStateFixtures.KERRIGAN))
                 .player(minimalPlayer(GameStateFixtures.RAYNOR))
                 .eventCard(preemptiveAction, new EventCardLocation.InPlayArea(GameStateFixtures.KERRIGAN))

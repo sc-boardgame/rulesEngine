@@ -51,7 +51,7 @@ final class MobilizeApplier {
      */
     static GameState applyUnitMoved(GameState state, Event.UnitMoved event) {
         Unit unit = state.units().get(event.unit());
-        Unit moved = new Unit(unit.id(), unit.controller(), event.planet(), event.areaIndex());
+        Unit moved = new Unit(unit.id(), event.planet(), event.areaIndex());
         GameState next = Applier.withUnits(state, state.units().plus(event.unit(), moved));
 
         PVector<Frame> stack = next.flow().stack();

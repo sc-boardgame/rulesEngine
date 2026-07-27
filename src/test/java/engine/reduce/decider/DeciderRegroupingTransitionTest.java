@@ -202,7 +202,7 @@ class DeciderRegroupingTransitionTest {
                 new Command.ExecuteOrder(kerrigan, KERRIGAN_RESEARCH),
                 new Command.TakeEventCardOption(kerrigan, KERRIGAN_RESEARCH),
                 new Command.PassBuildStep(kerrigan, KERRIGAN_BUILD),
-                new Command.MoveUnit(kerrigan, KERRIGAN_RESEARCH, new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), 0),
+                new Command.MoveUnit(kerrigan, KERRIGAN_RESEARCH, new UnitId(kerrigan, CatalogFixtures.ZERG_ZERGLING, 0), 0),
                 new Command.PassMobilizeStep(kerrigan, KERRIGAN_RESEARCH),
                 new Command.BuildWorkers(kerrigan, KERRIGAN_BUILD, 1, noPayment, false),
                 new Command.BuildTransport(kerrigan, KERRIGAN_BUILD, new RouteId(0), noPayment, false),
@@ -212,7 +212,7 @@ class DeciderRegroupingTransitionTest {
                         new Command.PurchaseBuildingOrModule.Upgrade.Module(
                                 new ModuleDefId(Race.ZERG, ModuleType.RESEARCH_AND_DEVELOPMENT)),
                         noPayment, false),
-                new Command.DestroyUnit(kerrigan, new UnitId(CatalogFixtures.ZERG_ZERGLING, 0)),
+                new Command.DestroyUnit(kerrigan, new UnitId(kerrigan, CatalogFixtures.ZERG_ZERGLING, 0)),
                 new Command.DestroyBase(kerrigan, new BaseId(kerrigan, 0)),
                 new Command.DestroyTransport(kerrigan, new TransportId(kerrigan, 0)),
                 new Command.PlayEventCard(kerrigan, new EventCardId(2)),

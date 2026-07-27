@@ -214,13 +214,13 @@ class EventRedactorTest {
     /** {@code RuleId.CORE_BG_040}/{@code RuleId.MOB_BG_030} (M7.1): a unit's new location is always public. */
     @Test
     void unitMovedIsFullyVisibleToEveryViewer() {
-        Event.UnitMoved moved = new Event.UnitMoved(new UnitId(new UnitDefId("zerg_zergling"), 0), GameStateFixtures.PRIDEWATER, 1);
+        Event.UnitMoved moved = new Event.UnitMoved(new UnitId(GameStateFixtures.KERRIGAN, new UnitDefId("zerg_zergling"), 0), GameStateFixtures.PRIDEWATER, 1);
 
         RedactedEvent forNonOwner = EventRedactor.redact(moved, GameStateFixtures.RAYNOR);
         RedactedEvent forOwner = EventRedactor.redact(moved, GameStateFixtures.KERRIGAN);
 
         RedactedEvent.UnitMoved expected = new RedactedEvent.UnitMoved(
-                new UnitId(new UnitDefId("zerg_zergling"), 0), GameStateFixtures.PRIDEWATER, 1);
+                new UnitId(GameStateFixtures.KERRIGAN, new UnitDefId("zerg_zergling"), 0), GameStateFixtures.PRIDEWATER, 1);
         assertEquals(expected, forNonOwner);
         assertEquals(expected, forOwner);
     }
@@ -361,8 +361,8 @@ class EventRedactorTest {
     /** {@code RuleId.CBT_BG_040} (M8.3): a front-line pairing is always public. */
     @Test
     void skirmishPairedIsFullyVisibleToEveryViewer() {
-        UnitId attackerUnit = new UnitId(new UnitDefId("zerg_zergling"), 0);
-        UnitId defenderUnit = new UnitId(new UnitDefId("terran_marine"), 0);
+        UnitId attackerUnit = new UnitId(GameStateFixtures.KERRIGAN, new UnitDefId("zerg_zergling"), 0);
+        UnitId defenderUnit = new UnitId(GameStateFixtures.RAYNOR, new UnitDefId("terran_marine"), 0);
         Event.SkirmishPaired paired = new Event.SkirmishPaired(
                 new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0), attackerUnit, defenderUnit);
 
@@ -454,7 +454,7 @@ class EventRedactorTest {
     /** {@code RuleId.CBT_BG_080}/{@code RuleId.CBT_BG_090} (M8.3): a support assignment is always public. */
     @Test
     void supportAssignedIsFullyVisibleToEveryViewer() {
-        UnitId supportingUnit = new UnitId(new UnitDefId("zerg_zergling"), 1);
+        UnitId supportingUnit = new UnitId(GameStateFixtures.KERRIGAN, new UnitDefId("zerg_zergling"), 1);
         Event.SupportAssigned assigned = new Event.SupportAssigned(
                 new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0), supportingUnit, 0);
 
@@ -469,7 +469,7 @@ class EventRedactorTest {
     /** {@code RuleId.CBT_BG_090} (M8.3): undoing a support assignment is just as public as making one. */
     @Test
     void supportUnassignedIsFullyVisibleToEveryViewer() {
-        UnitId supportingUnit = new UnitId(new UnitDefId("zerg_zergling"), 1);
+        UnitId supportingUnit = new UnitId(GameStateFixtures.KERRIGAN, new UnitDefId("zerg_zergling"), 1);
         Event.SupportUnassigned unassigned = new Event.SupportUnassigned(
                 new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0), supportingUnit, 0);
 
@@ -702,13 +702,13 @@ class EventRedactorTest {
     @Test
     void unitDestroyedIsFullyVisibleToEveryViewer() {
         Event.UnitDestroyed destroyed =
-                new Event.UnitDestroyed(GameStateFixtures.KERRIGAN, new UnitId(new UnitDefId("zerg_zergling"), 0));
+                new Event.UnitDestroyed(GameStateFixtures.KERRIGAN, new UnitId(GameStateFixtures.KERRIGAN, new UnitDefId("zerg_zergling"), 0));
 
         RedactedEvent forNonOwner = EventRedactor.redact(destroyed, GameStateFixtures.RAYNOR);
         RedactedEvent forOwner = EventRedactor.redact(destroyed, GameStateFixtures.KERRIGAN);
 
         RedactedEvent.UnitDestroyed expected = new RedactedEvent.UnitDestroyed(
-                GameStateFixtures.KERRIGAN, new UnitId(new UnitDefId("zerg_zergling"), 0));
+                GameStateFixtures.KERRIGAN, new UnitId(GameStateFixtures.KERRIGAN, new UnitDefId("zerg_zergling"), 0));
         assertEquals(expected, forNonOwner);
         assertEquals(expected, forOwner);
     }

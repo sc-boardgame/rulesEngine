@@ -142,14 +142,14 @@ class RegroupingDeciderTest {
     @Test
     void baseSharingAnAreaWithAnEnemyUnitIsDestroyed() {
         BaseId kerriganBase = new BaseId(KERRIGAN, 0);
-        UnitId raynorMarine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
-        UnitId kerriganZergling = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId raynorMarine = new UnitId(RAYNOR, CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId kerriganZergling = new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0);
         GameState state = withBoard(b -> b
                 .planet(PRIDEWATER, 1)
                 .planet(TARSONIS, 1)
                 .base(kerriganBase, PRIDEWATER, 0)
-                .unit(raynorMarine, RAYNOR, PRIDEWATER, 0)
-                .unit(kerriganZergling, KERRIGAN, TARSONIS, 0));
+                .unit(raynorMarine, PRIDEWATER, 0)
+                .unit(kerriganZergling, TARSONIS, 0));
 
         assertEquals(
                 withRoundClosing(List.of(
@@ -317,11 +317,11 @@ class RegroupingDeciderTest {
         ResourceCardId.AreaResourceCardId card = new ResourceCardId.AreaResourceCardId(TARSONIS, 1);
         ResourceCardId.AreaResourceCardId otherEmptyCard = new ResourceCardId.AreaResourceCardId(TARSONIS, 2);
         BaseId raynorBase = new BaseId(RAYNOR, 0);
-        UnitId raynorMarine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId raynorMarine = new UnitId(RAYNOR, CatalogFixtures.TERRAN_MARINE, 0);
         GameState state = withBoard(b -> b
                 .planet(TARSONIS, 3)
                 .base(raynorBase, TARSONIS, 1)
-                .unit(raynorMarine, RAYNOR, TARSONIS, 1));
+                .unit(raynorMarine, TARSONIS, 1));
 
         assertEquals(
                 withRoundClosing(List.of(

@@ -565,7 +565,7 @@ final class LegalCommandGenerator {
             for (int area = 0; area < planetDef.areaCount(); area++) {
                 int areaIndex = area;
                 List<UnitId> candidates = state.units().values().stream()
-                        .filter(u -> u.controller().equals(player) && u.planet().equals(frame.planet())
+                        .filter(u -> u.id().owner().equals(player) && u.planet().equals(frame.planet())
                                 && u.areaIndex() == areaIndex && u.id().type().equals(unlock.destroys()))
                         .map(Unit::id)
                         .sorted(Comparator.comparingInt(UnitId::index))
@@ -761,7 +761,7 @@ final class LegalCommandGenerator {
         Frame.MobilizeFrame frame = frameOpt.get();
         PlanetDef planetDef = catalog.planets().get(new PlanetDefId(frame.planet().name()));
         List<UnitId> ownUnitsOnPlanet = state.units().values().stream()
-                .filter(unit -> unit.controller().equals(player) && unit.planet().equals(frame.planet()))
+                .filter(unit -> unit.id().owner().equals(player) && unit.planet().equals(frame.planet()))
                 .map(Unit::id)
                 .sorted(Comparator.comparing((UnitId id) -> id.type().key()).thenComparingInt(UnitId::index))
                 .toList();
@@ -799,7 +799,7 @@ final class LegalCommandGenerator {
                 .sorted(Comparator.comparingInt(RouteId::index))
                 .toList();
         List<UnitId> ownUnitsElsewhere = state.units().values().stream()
-                .filter(unit -> unit.controller().equals(player) && !unit.planet().equals(frame.planet()))
+                .filter(unit -> unit.id().owner().equals(player) && !unit.planet().equals(frame.planet()))
                 .map(Unit::id)
                 .sorted(Comparator.comparing((UnitId id) -> id.type().key()).thenComparingInt(UnitId::index))
                 .toList();
@@ -1050,7 +1050,7 @@ final class LegalCommandGenerator {
         Frame.MobilizeFrame frame = frameOpt.get();
         PlanetDef planetDef = catalog.planets().get(new PlanetDefId(frame.planet().name()));
         List<UnitId> ownUnits = state.units().values().stream()
-                .filter(unit -> unit.controller().equals(player))
+                .filter(unit -> unit.id().owner().equals(player))
                 .map(Unit::id)
                 .sorted(Comparator.comparing((UnitId id) -> id.type().key()).thenComparingInt(UnitId::index))
                 .toList();
@@ -1175,7 +1175,7 @@ final class LegalCommandGenerator {
         List<UnitId> ownSupporting = BattleQuery.supportingUnits(frame).stream()
                 .filter(id -> {
                     Unit unit = state.units().get(id);
-                    return unit != null && unit.controller().equals(player);
+                    return unit != null && unit.id().owner().equals(player);
                 })
                 .sorted(Comparator.comparing((UnitId id) -> id.type().key()).thenComparingInt(UnitId::index))
                 .toList();
@@ -1712,7 +1712,7 @@ final class LegalCommandGenerator {
      */
     private List<Command> legalDestroyUnits(GameState state, PlayerId player) {
         List<UnitId> candidateIds = state.units().values().stream()
-                .filter(unit -> unit.controller().equals(player))
+                .filter(unit -> unit.id().owner().equals(player))
                 .map(Unit::id)
                 .sorted(Comparator.comparing((UnitId id) -> id.type().key()).thenComparingInt(UnitId::index))
                 .toList();
@@ -2122,7 +2122,7 @@ final class LegalCommandGenerator {
         }
         Map<List<Object>, List<UnitId>> byArea = new LinkedHashMap<>();
         for (Unit unit : state.units().values()) {
-            if (unit.controller().equals(player)) {
+            if (unit.id().owner().equals(player)) {
                 byArea.computeIfAbsent(List.of(unit.planet(), unit.areaIndex()), k -> new ArrayList<>()).add(unit.id());
             }
         }

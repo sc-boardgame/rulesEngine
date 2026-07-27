@@ -61,7 +61,7 @@ public final class BattleQuery {
     public static List<UnitId> unitsInContestedArea(
             GameState state, PlayerId controller, PlanetId planet, int areaIndex) {
         return state.units().values().stream()
-                .filter(unit -> unit.controller().equals(controller) && unit.planet().equals(planet)
+                .filter(unit -> unit.id().owner().equals(controller) && unit.planet().equals(planet)
                         && unit.areaIndex() == areaIndex)
                 .map(Unit::id)
                 .sorted(Comparator.comparing((UnitId id) -> id.type().key()).thenComparingInt(UnitId::index))

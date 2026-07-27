@@ -93,8 +93,8 @@ class EventCardDeciderUnitGiftTest {
                         new Event.UnitsGrantedByEventCard(
                                 KERRIGAN, SCOUTING_PARTY,
                                 HashTreePSet.from(List.of(
-                                        new UnitId(CatalogFixtures.TERRAN_MARINE, 0),
-                                        new UnitId(CatalogFixtures.TERRAN_MARINE, 1))),
+                                        new UnitId(KERRIGAN, CatalogFixtures.TERRAN_MARINE, 0),
+                                        new UnitId(KERRIGAN, CatalogFixtures.TERRAN_MARINE, 1))),
                                 GameStateFixtures.PRIDEWATER, 0)),
                 decided.events());
     }
@@ -126,7 +126,7 @@ class EventCardDeciderUnitGiftTest {
     @Test
     void unitGiftRejectedWhenTheDestinationAreaIsEnemyOccupied() {
         GameState state = baseState(SCOUTING_PARTY)
-                .unit(new UnitId(CatalogFixtures.TERRAN_MARINE, 9), RAYNOR, GameStateFixtures.PRIDEWATER, 1)
+                .unit(new UnitId(RAYNOR, CatalogFixtures.TERRAN_MARINE, 9), GameStateFixtures.PRIDEWATER, 1)
                 .build();
 
         DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CatalogFixtures.m1Stub(),
@@ -143,9 +143,9 @@ class EventCardDeciderUnitGiftTest {
     @Test
     void unitGiftRejectedWhenPastTheDestinationAreasUnitLimit() {
         GameState state = baseState(SCOUTING_PARTY)
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 1), KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 2), KERRIGAN, GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 1), GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 2), GameStateFixtures.PRIDEWATER, 0)
                 .build();
 
         DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CatalogFixtures.m1Stub(),
@@ -176,8 +176,8 @@ class EventCardDeciderUnitGiftTest {
                         new Event.UnitsGrantedByEventCard(
                                 KERRIGAN, REINFORCEMENTS,
                                 HashTreePSet.from(List.of(
-                                        new UnitId(CatalogFixtures.TERRAN_MARINE, 0),
-                                        new UnitId(CatalogFixtures.TERRAN_SIEGE_TANK, 0))),
+                                        new UnitId(KERRIGAN, CatalogFixtures.TERRAN_MARINE, 0),
+                                        new UnitId(KERRIGAN, CatalogFixtures.TERRAN_SIEGE_TANK, 0))),
                                 GameStateFixtures.PRIDEWATER, 0)),
                 decided.events());
     }
@@ -198,7 +198,7 @@ class EventCardDeciderUnitGiftTest {
                         new Event.EventCardExecuted(KERRIGAN, INVASION_PREPARATION, new EventCardLocation.Discarded()),
                         new Event.UnitsGrantedByEventCard(
                                 KERRIGAN, INVASION_PREPARATION,
-                                HashTreePSet.singleton(new UnitId(CatalogFixtures.PROTOSS_SCOUT, 0)),
+                                HashTreePSet.singleton(new UnitId(KERRIGAN, CatalogFixtures.PROTOSS_SCOUT, 0)),
                                 GameStateFixtures.PRIDEWATER, 0)),
                 decided.events());
     }
@@ -278,15 +278,15 @@ class EventCardDeciderUnitGiftTest {
     @Test
     void applyingUnitsGrantedByEventCardInstallsEveryUnitInTheNamedArea() {
         GameState state = baseState(SCOUTING_PARTY).build();
-        UnitId marineA = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
-        UnitId marineB = new UnitId(CatalogFixtures.TERRAN_MARINE, 1);
+        UnitId marineA = new UnitId(KERRIGAN, CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId marineB = new UnitId(KERRIGAN, CatalogFixtures.TERRAN_MARINE, 1);
 
         GameState next = Applier.apply(state, new Event.UnitsGrantedByEventCard(
                 KERRIGAN, SCOUTING_PARTY, HashTreePSet.from(List.of(marineA, marineB)),
                 GameStateFixtures.PRIDEWATER, 2));
 
-        assertEquals(new Unit(marineA, KERRIGAN, GameStateFixtures.PRIDEWATER, 2), next.units().get(marineA));
-        assertEquals(new Unit(marineB, KERRIGAN, GameStateFixtures.PRIDEWATER, 2), next.units().get(marineB));
+        assertEquals(new Unit(marineA, GameStateFixtures.PRIDEWATER, 2), next.units().get(marineA));
+        assertEquals(new Unit(marineB, GameStateFixtures.PRIDEWATER, 2), next.units().get(marineB));
     }
 
     @Test

@@ -62,7 +62,7 @@ class ResearchDeciderTest {
     private static final PlanetId ABADDON = new PlanetId("abaddon");
     private static final PlanetId TARSONIS = new PlanetId("tarsonis");
 
-    private static final UnitId ZERGLING_0 = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
+    private static final UnitId ZERGLING_0 = new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0);
 
     /** Every {@code CardId} in {@code faction}'s own catalog pool whose {@code techName} matches, sorted by index. */
     private static List<CardId> techCardsNamed(Faction faction, String techName) {
@@ -152,7 +152,7 @@ class ResearchDeciderTest {
                 .planet(ABADDON, 2)
                 .stack(new Frame.PlanningFrame(TreePVector.from(List.of(KERRIGAN, RAYNOR))))
                 .order(kerriganBuild, ABADDON)
-                .unit(ZERGLING_0, KERRIGAN, ABADDON, 0)
+                .unit(ZERGLING_0, ABADDON, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(

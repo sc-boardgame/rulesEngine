@@ -243,7 +243,7 @@ final class SetupApplier {
     static GameState applyStartingForcesPlaced(GameState state, Event.StartingForcesPlaced event) {
         PMap<UnitId, Unit> units = state.units();
         for (Map.Entry<UnitId, Integer> entry : event.unitAreas().entrySet()) {
-            units = units.plus(entry.getKey(), new Unit(entry.getKey(), event.player(), event.planet(), entry.getValue()));
+            units = units.plus(entry.getKey(), new Unit(entry.getKey(), event.planet(), entry.getValue()));
         }
         GameState withUnits = Applier.withUnits(state, units);
         Transport transport = new Transport(event.transport(), event.route());

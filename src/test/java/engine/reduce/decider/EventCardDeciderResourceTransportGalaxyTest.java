@@ -483,11 +483,11 @@ class EventCardDeciderResourceTransportGalaxyTest {
     @Test
     void surpriseAssaultMovesUpToTwoUnitsToAnEmptyAreaOnAnotherPlanet() {
         EventCardId card = eventCardNamed("Surprise Assault");
-        UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
-        UnitId zealot = new UnitId(CatalogFixtures.PROTOSS_ZEALOT, 0);
+        UnitId marine = new UnitId(KERRIGAN, CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId zealot = new UnitId(KERRIGAN, CatalogFixtures.PROTOSS_ZEALOT, 0);
         GameState state = baseState(card)
-                .unit(marine, KERRIGAN, PRIDEWATER, 0)
-                .unit(zealot, KERRIGAN, PRIDEWATER, 0)
+                .unit(marine, PRIDEWATER, 0)
+                .unit(zealot, PRIDEWATER, 0)
                 .build();
 
         DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CATALOG,
@@ -507,13 +507,13 @@ class EventCardDeciderResourceTransportGalaxyTest {
     @Test
     void surpriseAssaultDestroysUnitsInExcessOfTheDestinationsUnitLimit() {
         EventCardId card = eventCardNamed("Surprise Assault");
-        UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
-        UnitId zealot = new UnitId(CatalogFixtures.PROTOSS_ZEALOT, 0);
+        UnitId marine = new UnitId(KERRIGAN, CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId zealot = new UnitId(KERRIGAN, CatalogFixtures.PROTOSS_ZEALOT, 0);
         GameStateBuilder builder = baseState(card)
-                .unit(marine, KERRIGAN, PRIDEWATER, 0)
-                .unit(zealot, KERRIGAN, PRIDEWATER, 0);
+                .unit(marine, PRIDEWATER, 0)
+                .unit(zealot, PRIDEWATER, 0);
         for (int i = 0; i < 3; i++) {
-            builder.unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, i), KERRIGAN, TARSONIS, 1);
+            builder.unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, i), TARSONIS, 1);
         }
         GameState state = builder.build();
 
@@ -534,10 +534,10 @@ class EventCardDeciderResourceTransportGalaxyTest {
     @Test
     void surpriseAssaultRejectedWhenTheDestinationAreaIsEnemyOccupied() {
         EventCardId card = eventCardNamed("Surprise Assault");
-        UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId marine = new UnitId(KERRIGAN, CatalogFixtures.TERRAN_MARINE, 0);
         GameState state = baseState(card)
-                .unit(marine, KERRIGAN, PRIDEWATER, 0)
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), RAYNOR, TARSONIS, 1)
+                .unit(marine, PRIDEWATER, 0)
+                .unit(new UnitId(RAYNOR, CatalogFixtures.ZERG_ZERGLING, 0), TARSONIS, 1)
                 .build();
 
         DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CATALOG,
@@ -551,8 +551,8 @@ class EventCardDeciderResourceTransportGalaxyTest {
     @Test
     void surpriseAssaultAcceptsMovingNoUnits() {
         EventCardId card = eventCardNamed("Surprise Assault");
-        UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
-        GameState state = baseState(card).unit(marine, KERRIGAN, PRIDEWATER, 0).build();
+        UnitId marine = new UnitId(KERRIGAN, CatalogFixtures.TERRAN_MARINE, 0);
+        GameState state = baseState(card).unit(marine, PRIDEWATER, 0).build();
 
         DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CATALOG,
                 new Command.PlayEventCard(KERRIGAN, card,
@@ -566,8 +566,8 @@ class EventCardDeciderResourceTransportGalaxyTest {
     @Test
     void surpriseAssaultRejectedMovingAUnitNotOwnedByThePlayer() {
         EventCardId card = eventCardNamed("Surprise Assault");
-        UnitId enemyUnit = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
-        GameState state = baseState(card).unit(enemyUnit, RAYNOR, PRIDEWATER, 0).build();
+        UnitId enemyUnit = new UnitId(RAYNOR, CatalogFixtures.ZERG_ZERGLING, 0);
+        GameState state = baseState(card).unit(enemyUnit, PRIDEWATER, 0).build();
 
         DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CATALOG,
                 new Command.PlayEventCard(KERRIGAN, card, new EventCardResolution.RelocateUnitsChoice(
@@ -580,11 +580,11 @@ class EventCardDeciderResourceTransportGalaxyTest {
     @Test
     void surpriseAssaultRejectedWhenNamedUnitsDoNotShareAnArea() {
         EventCardId card = eventCardNamed("Surprise Assault");
-        UnitId marine = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
-        UnitId zealot = new UnitId(CatalogFixtures.PROTOSS_ZEALOT, 0);
+        UnitId marine = new UnitId(KERRIGAN, CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId zealot = new UnitId(KERRIGAN, CatalogFixtures.PROTOSS_ZEALOT, 0);
         GameState state = baseState(card)
-                .unit(marine, KERRIGAN, PRIDEWATER, 0)
-                .unit(zealot, KERRIGAN, PRIDEWATER, 1)
+                .unit(marine, PRIDEWATER, 0)
+                .unit(zealot, PRIDEWATER, 1)
                 .build();
 
         DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CATALOG,
@@ -598,13 +598,13 @@ class EventCardDeciderResourceTransportGalaxyTest {
     @Test
     void surpriseAssaultRejectedNamingMoreThanTwoUnits() {
         EventCardId card = eventCardNamed("Surprise Assault");
-        UnitId a = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
-        UnitId b = new UnitId(CatalogFixtures.TERRAN_MARINE, 1);
-        UnitId c = new UnitId(CatalogFixtures.TERRAN_MARINE, 2);
+        UnitId a = new UnitId(KERRIGAN, CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId b = new UnitId(KERRIGAN, CatalogFixtures.TERRAN_MARINE, 1);
+        UnitId c = new UnitId(KERRIGAN, CatalogFixtures.TERRAN_MARINE, 2);
         GameState state = baseState(card)
-                .unit(a, KERRIGAN, PRIDEWATER, 0)
-                .unit(b, KERRIGAN, PRIDEWATER, 0)
-                .unit(c, KERRIGAN, PRIDEWATER, 0)
+                .unit(a, PRIDEWATER, 0)
+                .unit(b, PRIDEWATER, 0)
+                .unit(c, PRIDEWATER, 0)
                 .build();
 
         DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CATALOG,

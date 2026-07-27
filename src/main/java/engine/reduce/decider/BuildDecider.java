@@ -217,7 +217,7 @@ final class BuildDecider {
                     frame.planet(), build.areaIndex(), areaLimit, RuleId.BLD_BG_110));
         }
 
-        UnitId id = new UnitId(build.unit(), nextUnitIndex(state, build.unit()));
+        UnitId id = new UnitId(build.player(), build.unit(), nextUnitIndex(state, build.player(), build.unit()));
         int unitsBuiltThisOrder = frame.unitsBuilt() + 1;
         return switch (classifyPayment(
                 state, catalog, build.player(), build.payment(), cost, build.useSpecialDiscount())) {
@@ -248,7 +248,7 @@ final class BuildDecider {
         for (UnitId destroyId : build.destroys()) {
             Unit unit = state.units().get(destroyId);
             if (unit == null
-                    || !unit.controller().equals(build.player())
+                    || !unit.id().owner().equals(build.player())
                     || !unit.planet().equals(frame.planet())
                     || unit.areaIndex() != build.areaIndex()
                     || !destroyId.type().equals(unlock.destroys())) {
@@ -610,13 +610,13 @@ final class BuildDecider {
     }
 
     /**
-     * The next unused per-type index for a newly built unit (docs/architecture.md §4 principle 2).
-     * Monotonic (max-live + 1), not a live count: a destroyed unit's index is never reused, so a
-     * later build can't collide with a surviving unit that kept a higher index.
+     * The next unused per-owner-and-type index for a newly built unit (docs/architecture.md §4
+     * principle 2). Monotonic (max-live + 1), not a live count: a destroyed unit's index is never
+     * reused, so a later build can't collide with a surviving unit that kept a higher index.
      */
-    private static int nextUnitIndex(GameState state, UnitDefId type) {
+    private static int nextUnitIndex(GameState state, PlayerId owner, UnitDefId type) {
         return state.units().keySet().stream()
-                .filter(id -> id.type().equals(type))
+                .filter(id -> id.owner().equals(owner) && id.type().equals(type))
                 .mapToInt(UnitId::index)
                 .max().orElse(-1) + 1;
     }

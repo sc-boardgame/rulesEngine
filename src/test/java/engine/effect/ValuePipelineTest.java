@@ -15,6 +15,7 @@ import engine.catalog.TechnologyOutcome;
 import engine.catalog.UnitDefId;
 import engine.catalog.UnitType;
 import engine.rules.CombatValueRules;
+import engine.state.PlayerId;
 import engine.state.UnitId;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -38,10 +39,11 @@ import org.pcollections.TreePVector;
 class ValuePipelineTest {
 
     private static final Catalog CATALOG = CatalogFixtures.m1Stub();
-    private static final UnitId ZERGLING = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
-    private static final UnitId HYDRALISK = new UnitId(CatalogFixtures.ZERG_HYDRALISK, 0);
-    private static final UnitId ULTRALISK = new UnitId(CatalogFixtures.ZERG_ULTRALISK, 0);
-    private static final UnitId GUARDIAN = new UnitId(CatalogFixtures.ZERG_GUARDIAN, 0);
+    private static final PlayerId PLAYER = new PlayerId("player");
+    private static final UnitId ZERGLING = new UnitId(PLAYER, CatalogFixtures.ZERG_ZERGLING, 0);
+    private static final UnitId HYDRALISK = new UnitId(PLAYER, CatalogFixtures.ZERG_HYDRALISK, 0);
+    private static final UnitId ULTRALISK = new UnitId(PLAYER, CatalogFixtures.ZERG_ULTRALISK, 0);
+    private static final UnitId GUARDIAN = new UnitId(PLAYER, CatalogFixtures.ZERG_GUARDIAN, 0);
 
     private static final TreePVector<Ability> NO_ABILITIES = TreePVector.empty();
     private static final CombatValueRules.CapabilityOverrides NONE = CombatValueRules.CapabilityOverrides.NONE;
@@ -183,7 +185,7 @@ class ValuePipelineTest {
     void gainVsConditionGatesOnASpecificOpposingUnit() {
         Ability.Gain vsArchon = new Ability.Gain(3, 0,
                 TreePVector.<GainCondition>empty().plus(new GainCondition.OpposingFrontLineIs(CatalogFixtures.PROTOSS_ARCHON)));
-        UnitId archon = new UnitId(CatalogFixtures.PROTOSS_ARCHON, 0);
+        UnitId archon = new UnitId(PLAYER, CatalogFixtures.PROTOSS_ARCHON, 0);
 
         CombatValueRules.SideValues vsArchonOpponent = ValuePipeline.compute(
                 CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND, archon.type(),
@@ -210,8 +212,8 @@ class ValuePipelineTest {
         Ability.Gain vsOtherProtoss = new Ability.Gain(1, 0, TreePVector.<GainCondition>empty()
                 .plus(new GainCondition.OpposingFrontLineRace(Race.PROTOSS))
                 .plus(new GainCondition.OpposingFrontLineIsNot(CatalogFixtures.PROTOSS_ARCHON)));
-        UnitId archon = new UnitId(CatalogFixtures.PROTOSS_ARCHON, 0);
-        UnitId zealot = new UnitId(CatalogFixtures.PROTOSS_ZEALOT, 0);
+        UnitId archon = new UnitId(PLAYER, CatalogFixtures.PROTOSS_ARCHON, 0);
+        UnitId zealot = new UnitId(PLAYER, CatalogFixtures.PROTOSS_ZEALOT, 0);
 
         CombatValueRules.SideValues vsArchonOpponent = ValuePipeline.compute(
                 CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND, archon.type(),
@@ -245,8 +247,8 @@ class ValuePipelineTest {
         PVector<Ability> abilities =
                 ((TechnologyOutcome.JoinsCombatDeckAsReinforcement) empShockwave.outcome()).abilities();
 
-        UnitId archon = new UnitId(CatalogFixtures.PROTOSS_ARCHON, 0);
-        UnitId zealot = new UnitId(CatalogFixtures.PROTOSS_ZEALOT, 0);
+        UnitId archon = new UnitId(PLAYER, CatalogFixtures.PROTOSS_ARCHON, 0);
+        UnitId zealot = new UnitId(PLAYER, CatalogFixtures.PROTOSS_ZEALOT, 0);
 
         CombatValueRules.SideValues vsArchon = ValuePipeline.compute(
                 CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(), UnitType.GROUND, archon.type(),
@@ -336,7 +338,7 @@ class ValuePipelineTest {
                 CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(HYDRALISK), UnitType.GROUND, ZERGLING.type(),
                 NO_ABILITIES, NO_ABILITIES, TreePVector.<Ability>empty().plus(ifScienceVesselSupporting), NO_ABILITIES,
                 NONE, false, false);
-        UnitId scienceVessel = new UnitId(CatalogFixtures.TERRAN_SCIENCE_VESSEL, 0);
+        UnitId scienceVessel = new UnitId(PLAYER, CatalogFixtures.TERRAN_SCIENCE_VESSEL, 0);
         CombatValueRules.SideValues withRightSupport = ValuePipeline.compute(
                 CATALOG, ZERG_STANDARD_1, ZERGLING, Set.of(scienceVessel), UnitType.GROUND, ZERGLING.type(),
                 NO_ABILITIES, NO_ABILITIES, TreePVector.<Ability>empty().plus(ifScienceVesselSupporting), NO_ABILITIES,

@@ -84,12 +84,13 @@ class BattleDeciderTest {
     private static final PlanetId OTHER_PLANET = new PlanetId(CatalogFixtures.TARSONIS.name());
     private static final RouteId ROUTE = new RouteId(0);
     private static final TransportId ATTACKER_TRANSPORT = new TransportId(ATTACKER, 0);
-    private static final UnitId ATTACKER_UNIT = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
-    private static final UnitId ATTACKER_UNIT_2 = new UnitId(CatalogFixtures.ZERG_ZERGLING, 1);
-    private static final UnitId DEFENDER_UNIT = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
-    private static final UnitId DEFENDER_UNIT_2 = new UnitId(CatalogFixtures.TERRAN_MARINE, 1);
-    private static final UnitId DEFENDER_QUEEN = new UnitId(CatalogFixtures.ZERG_QUEEN, 0);
-    private static final UnitId DEFENDER_ZERGLING = new UnitId(CatalogFixtures.ZERG_ZERGLING, 2);
+    private static final UnitId ATTACKER_UNIT = new UnitId(ATTACKER, CatalogFixtures.ZERG_ZERGLING, 0);
+    private static final UnitId ATTACKER_UNIT_2 = new UnitId(ATTACKER, CatalogFixtures.ZERG_ZERGLING, 1);
+    private static final UnitId DEFENDER_UNIT = new UnitId(DEFENDER, CatalogFixtures.TERRAN_MARINE, 0);
+    private static final UnitId DEFENDER_UNIT_2 = new UnitId(DEFENDER, CatalogFixtures.TERRAN_MARINE, 1);
+    private static final UnitId DEFENDER_QUEEN = new UnitId(DEFENDER, CatalogFixtures.ZERG_QUEEN, 0);
+    private static final UnitId ATTACKER_QUEEN = new UnitId(ATTACKER, CatalogFixtures.ZERG_QUEEN, 0);
+    private static final UnitId DEFENDER_ZERGLING = new UnitId(DEFENDER, CatalogFixtures.ZERG_ZERGLING, 2);
     private static final OrderId ORDER = new OrderId(ATTACKER, OrderType.MOBILIZE, false, 0);
 
     // M8.4, Step 6: real catalog combat cards, one per race, indices 0-15 standard/16-17
@@ -105,16 +106,16 @@ class BattleDeciderTest {
     private static final CardId TERRAN_REINFORCEMENT_1 = CATALOG.factionCardPool().get(Faction.RAYNOR).get(16);
     // M8.5, Step 7: standard(8, 7, 3, 4, ZERG_ULTRALISK, ZERG_GUARDIAN) — major (8,7), matches the Guardian.
     private static final CardId ZERG_STANDARD_GUARDIAN = CATALOG.factionCardPool().get(Faction.OVERMIND).get(6);
-    private static final UnitId GUARDIAN_UNIT = new UnitId(CatalogFixtures.ZERG_GUARDIAN, 0);
-    private static final UnitId WRAITH_UNIT = new UnitId(CatalogFixtures.TERRAN_WRAITH, 0);
+    private static final UnitId GUARDIAN_UNIT = new UnitId(ATTACKER, CatalogFixtures.ZERG_GUARDIAN, 0);
+    private static final UnitId WRAITH_UNIT = new UnitId(DEFENDER, CatalogFixtures.TERRAN_WRAITH, 0);
     // M9.2: ZERG_STANDARD_GUARDIAN also carries Ability.Gain(0, 1, [OwnFrontLineIs(ZERG_ULTRALISK)])
     // — "if your front-line unit is an Ultralisk, gain +1 health" — silent for the Guardian front
     // line above, real for this one.
-    private static final UnitId ULTRALISK_UNIT = new UnitId(CatalogFixtures.ZERG_ULTRALISK, 0);
+    private static final UnitId ULTRALISK_UNIT = new UnitId(ATTACKER, CatalogFixtures.ZERG_ULTRALISK, 0);
     // M9.4: a Hydralisk can target both ground and flying (unlike ATTACKER_UNIT's own Zergling,
     // which can't target flying at all) — needed so a flying cloaked unit like WRAITH_UNIT is
     // actually a legal destroy-front-line target absent cloaking.
-    private static final UnitId HYDRALISK_UNIT = new UnitId(CatalogFixtures.ZERG_HYDRALISK, 0);
+    private static final UnitId HYDRALISK_UNIT = new UnitId(ATTACKER, CatalogFixtures.ZERG_HYDRALISK, 0);
 
     // M9.4: standard(5, 5, 1, 6, ZERG_ZERGLING, ZERG_HYDRALISK) — major (5,5), matches HYDRALISK_UNIT.
     private static final CardId ZERG_STANDARD_HYDRALISK = CATALOG.factionCardPool().get(Faction.OVERMIND).get(3);
@@ -122,7 +123,7 @@ class BattleDeciderTest {
     // M9.3: the three real Scourge standard cards (KEY-BG-050 doesn't need a fixture — Scourge is
     // an ordinary printed Combat card, already real catalog data).
     private static final CardId ZERG_SCOURGE_STANDARD = CATALOG.factionCardPool().get(Faction.OVERMIND).get(9);
-    private static final UnitId SCOURGE_UNIT = new UnitId(CatalogFixtures.ZERG_SCOURGE, 0);
+    private static final UnitId SCOURGE_UNIT = new UnitId(ATTACKER, CatalogFixtures.ZERG_SCOURGE, 0);
 
     // M9.3: Hallucination/EMP Shockwave/Spawn Broodling are all Technology cards — catalog.cards()
     // resolves their real ids to CardDef.TechnologyCard, not CombatCard, since RCH-BG-060 purchase
@@ -409,8 +410,8 @@ class BattleDeciderTest {
                         new Frame.MobilizeFrame(order, PLANET),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(order)))
                 .order(order, PLANET)
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0);
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0);
     }
 
     /**
@@ -478,8 +479,8 @@ class BattleDeciderTest {
                         new Frame.BattleFrame(BattleStep.START_OF_BATTLE_ABILITIES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
                                 .withAwaiting(Optional.of(awaiting)),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0);
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0);
     }
 
     /**
@@ -560,8 +561,8 @@ class BattleDeciderTest {
                 HashTreePMap.<ModuleType, Integer>empty().plus(ModuleType.AIR_SUPPORT, 1));
         OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
         GameState state = resolveSkirmishesStateWithAttacker(attacker, TreePVector.singleton(skirmish), Optional.empty())
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(WRAITH_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(WRAITH_UNIT, PLANET, 0)
                 .base(new BaseId(ATTACKER, 0), PLANET, 0)
                 .order(defenderOrder, PLANET)
                 .order(ORDER, PLANET)
@@ -603,10 +604,10 @@ class BattleDeciderTest {
                 HashTreePMap.<ModuleType, Integer>empty().plus(ModuleType.AIR_SUPPORT, 1));
         GameState state = resolveSkirmishesStateWithAttacker(
                         attacker, TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty())
-                .unit(HYDRALISK_UNIT, ATTACKER, PLANET, 0)
-                .unit(WRAITH_UNIT, DEFENDER, PLANET, 0)
-                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 0)
+                .unit(HYDRALISK_UNIT, PLANET, 0)
+                .unit(WRAITH_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
                 .base(new BaseId(ATTACKER, 0), PLANET, 0)
                 .build();
 
@@ -635,8 +636,8 @@ class BattleDeciderTest {
                 .player(player(ATTACKER, Faction.OVERMIND, List.of(), List.of()))
                 .player(player(DEFENDER, Faction.RAYNOR, List.of(), List.of()))
                 .planet(PLANET, 2)
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 1)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 1)
                 .build();
         OrderId order = new OrderId(ATTACKER, OrderType.MOBILIZE, false, 0);
 
@@ -728,8 +729,8 @@ class BattleDeciderTest {
     @Test
     void pairSkirmishAcceptsAValidAttackerVersusDefenderPairing() {
         GameState state = battleState(BattleStep.ESTABLISH_SKIRMISHES, Optional.empty(), TreePVector.empty())
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(
@@ -742,8 +743,8 @@ class BattleDeciderTest {
     @Test
     void pairSkirmishRefusesWhenSubmittedByTheDefender() {
         GameState state = battleState(BattleStep.ESTABLISH_SKIRMISHES, Optional.empty(), TreePVector.empty())
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(
@@ -756,8 +757,8 @@ class BattleDeciderTest {
     @Test
     void pairSkirmishRefusesOutsideStepFour() {
         GameState state = battleState(BattleStep.ASSIGN_SUPPORT, Optional.of(BattleSide.ATTACKER), TreePVector.empty())
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(
@@ -770,8 +771,8 @@ class BattleDeciderTest {
     @Test
     void pairSkirmishRefusesAUnitNotInTheContestedArea() {
         GameState state = battleState(BattleStep.ESTABLISH_SKIRMISHES, Optional.empty(), TreePVector.empty())
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 1)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 1)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(
@@ -788,9 +789,9 @@ class BattleDeciderTest {
         GameState state = battleState(
                         BattleStep.ESTABLISH_SKIRMISHES, Optional.empty(),
                         TreePVector.singleton(new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT)))
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
-                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(
@@ -819,8 +820,8 @@ class BattleDeciderTest {
         GameState state = battleState(
                         BattleStep.ESTABLISH_SKIRMISHES, Optional.empty(),
                         TreePVector.singleton(new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT)))
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.UnpairSkirmish(ATTACKER, ORDER, 0));
@@ -834,8 +835,8 @@ class BattleDeciderTest {
         GameState state = battleState(
                         BattleStep.ESTABLISH_SKIRMISHES, Optional.empty(),
                         TreePVector.singleton(new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT)))
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.UnpairSkirmish(DEFENDER, ORDER, 0));
@@ -847,8 +848,8 @@ class BattleDeciderTest {
     @Test
     void unpairSkirmishRefusesAnOutOfRangeIndex() {
         GameState state = battleState(BattleStep.ESTABLISH_SKIRMISHES, Optional.empty(), TreePVector.empty())
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.UnpairSkirmish(ATTACKER, ORDER, 0));
@@ -864,8 +865,8 @@ class BattleDeciderTest {
         GameState state = battleState(
                         BattleStep.ESTABLISH_SKIRMISHES, Optional.empty(),
                         TreePVector.singleton(new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT)))
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ConfirmArrangement(ATTACKER, ORDER));
@@ -881,8 +882,8 @@ class BattleDeciderTest {
     @Test
     void confirmArrangementRefusesAnIncompletePairing() {
         GameState state = battleState(BattleStep.ESTABLISH_SKIRMISHES, Optional.empty(), TreePVector.empty())
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ConfirmArrangement(ATTACKER, ORDER));
@@ -894,8 +895,8 @@ class BattleDeciderTest {
     @Test
     void confirmArrangementRefusesWhenSubmittedByTheDefender() {
         GameState state = battleState(BattleStep.ESTABLISH_SKIRMISHES, Optional.empty(), TreePVector.empty())
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ConfirmArrangement(DEFENDER, ORDER));
@@ -911,9 +912,9 @@ class BattleDeciderTest {
         GameState state = battleState(
                         BattleStep.ASSIGN_SUPPORT, Optional.of(BattleSide.ATTACKER),
                         TreePVector.singleton(new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT)))
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(
@@ -928,9 +929,9 @@ class BattleDeciderTest {
         GameState state = battleState(
                         BattleStep.ASSIGN_SUPPORT, Optional.of(BattleSide.ATTACKER),
                         TreePVector.singleton(new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT)))
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
-                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(
@@ -945,8 +946,8 @@ class BattleDeciderTest {
         GameState state = battleState(
                         BattleStep.ASSIGN_SUPPORT, Optional.of(BattleSide.ATTACKER),
                         TreePVector.singleton(new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT)))
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(
@@ -962,8 +963,8 @@ class BattleDeciderTest {
         GameState state = battleState(
                         BattleStep.ASSIGN_SUPPORT, Optional.of(BattleSide.ATTACKER),
                         TreePVector.singleton(new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT)))
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(
@@ -980,9 +981,9 @@ class BattleDeciderTest {
         GameState state = battleState(
                         BattleStep.ASSIGN_SUPPORT, Optional.of(BattleSide.ATTACKER),
                         TreePVector.singleton(alreadySupported))
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(
@@ -997,9 +998,9 @@ class BattleDeciderTest {
         GameState state = battleState(
                         BattleStep.ASSIGN_SUPPORT, Optional.of(BattleSide.ATTACKER),
                         TreePVector.singleton(new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT)))
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(
@@ -1014,9 +1015,9 @@ class BattleDeciderTest {
         GameState state = battleState(
                         BattleStep.ESTABLISH_SKIRMISHES, Optional.empty(),
                         TreePVector.singleton(new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT)))
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(
@@ -1033,9 +1034,9 @@ class BattleDeciderTest {
     void unassignSupportAcceptsACurrentlyAssignedUnitAndLocatesItsSkirmish() {
         Skirmish supported = new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.singleton(ATTACKER_UNIT_2));
         GameState state = battleState(BattleStep.ASSIGN_SUPPORT, Optional.of(BattleSide.ATTACKER), TreePVector.singleton(supported))
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(
@@ -1050,9 +1051,9 @@ class BattleDeciderTest {
         GameState state = battleState(
                         BattleStep.ASSIGN_SUPPORT, Optional.of(BattleSide.ATTACKER),
                         TreePVector.singleton(new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT)))
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(
@@ -1068,9 +1069,9 @@ class BattleDeciderTest {
     void confirmSupportByTheAttackerWithACompleteAssignmentHandsAwaitingToTheDefender() {
         Skirmish supported = new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.singleton(ATTACKER_UNIT_2));
         GameState state = battleState(BattleStep.ASSIGN_SUPPORT, Optional.of(BattleSide.ATTACKER), TreePVector.singleton(supported))
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ConfirmSupport(ATTACKER, ORDER));
@@ -1084,9 +1085,9 @@ class BattleDeciderTest {
         GameState state = battleState(
                         BattleStep.ASSIGN_SUPPORT, Optional.of(BattleSide.ATTACKER),
                         TreePVector.singleton(new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT)))
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ConfirmSupport(ATTACKER, ORDER));
@@ -1100,8 +1101,8 @@ class BattleDeciderTest {
         GameState state = battleState(
                         BattleStep.ASSIGN_SUPPORT, Optional.of(BattleSide.ATTACKER),
                         TreePVector.singleton(new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT)))
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ConfirmSupport(DEFENDER, ORDER));
@@ -1128,9 +1129,9 @@ class BattleDeciderTest {
     void confirmSupportByTheDefenderHandsAwaitingToTheAttackerAndOpensStepSixWithNoTrailingTail() {
         Skirmish supported = new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.singleton(ATTACKER_UNIT_2));
         GameState state = battleState(BattleStep.ASSIGN_SUPPORT, Optional.of(BattleSide.DEFENDER), TreePVector.singleton(supported))
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ConfirmSupport(DEFENDER, ORDER));
@@ -1157,9 +1158,9 @@ class BattleDeciderTest {
         GameState state = battleStateWithPlayAreaTech(
                         BattleStep.ESTABLISH_SKIRMISHES, Optional.empty(), TreePVector.empty(),
                         HashTreePSet.singleton(GRANTS_ASSIST_HYDRALISK_CARD), HashTreePSet.empty())
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(HYDRALISK_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(HYDRALISK_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(
@@ -1176,9 +1177,9 @@ class BattleDeciderTest {
         GameState state = battleStateWithPlayAreaTech(
                         BattleStep.ESTABLISH_SKIRMISHES, Optional.empty(), TreePVector.empty(),
                         HashTreePSet.singleton(GRANTS_ASSIST_HYDRALISK_CARD), HashTreePSet.empty())
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(HYDRALISK_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(HYDRALISK_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(
@@ -1199,9 +1200,9 @@ class BattleDeciderTest {
         GameState state = battleStateWithPlayAreaTech(
                         BattleStep.ESTABLISH_SKIRMISHES, Optional.empty(), TreePVector.empty(),
                         HashTreePSet.singleton(GRANTS_ASSIST_ANY_CARD), HashTreePSet.empty())
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(HYDRALISK_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(HYDRALISK_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(
@@ -1224,10 +1225,10 @@ class BattleDeciderTest {
                         BattleStep.ESTABLISH_SKIRMISHES, Optional.empty(),
                         TreePVector.singleton(new Skirmish(HYDRALISK_UNIT, DEFENDER_UNIT)),
                         HashTreePSet.singleton(GRANTS_ASSIST_ANY_CARD), HashTreePSet.empty())
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(HYDRALISK_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
-                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(HYDRALISK_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(
@@ -1253,10 +1254,10 @@ class BattleDeciderTest {
         GameState state = battleStateWithPlayAreaTech(
                         BattleStep.ESTABLISH_SKIRMISHES, Optional.empty(), TreePVector.singleton(onlySkirmish),
                         HashTreePSet.singleton(GRANTS_ASSIST_ANY_CARD), HashTreePSet.empty())
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(HYDRALISK_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
-                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(HYDRALISK_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ConfirmArrangement(ATTACKER, ORDER));
@@ -1287,10 +1288,10 @@ class BattleDeciderTest {
         GameState state = battleStateWithPlayAreaTech(
                         BattleStep.ESTABLISH_SKIRMISHES, Optional.empty(), TreePVector.empty(),
                         HashTreePSet.singleton(GRANTS_ASSIST_ANY_CARD), HashTreePSet.empty())
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(HYDRALISK_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
-                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(HYDRALISK_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ConfirmArrangement(ATTACKER, ORDER));
@@ -1326,8 +1327,8 @@ class BattleDeciderTest {
                         new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
                                 .withSkirmishes(TreePVector.singleton(skirmish)),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .order(defenderOrder, PLANET)
                 .order(ORDER, PLANET)
                 .build();
@@ -1387,8 +1388,8 @@ class BattleDeciderTest {
         GameState state = battleState(
                         BattleStep.ASSIGN_SUPPORT, Optional.of(BattleSide.ATTACKER),
                         TreePVector.singleton(new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT)))
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(
@@ -1853,7 +1854,7 @@ class BattleDeciderTest {
         OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
         GameState state = cardPlacementState(
                         Optional.of(BattleSide.DEFENDER), TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty())
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
                 .order(defenderOrder, PLANET)
                 .order(ORDER, PLANET)
                 .player(player(ATTACKER, Faction.OVERMIND, List.of(ZERG_STANDARD_1), List.of()))
@@ -1882,8 +1883,8 @@ class BattleDeciderTest {
     @Test
     void resolveSkirmishRefusesOutsideStepSeven() {
         GameState state = battleState(BattleStep.ESTABLISH_SKIRMISHES, Optional.empty(), TreePVector.empty())
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
@@ -1984,8 +1985,8 @@ class BattleDeciderTest {
                 new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
         OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
         GameState state = resolveSkirmishesState(TreePVector.singleton(skirmish), Optional.empty())
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .base(new BaseId(ATTACKER, 0), PLANET, 1)
                 .base(new BaseId(DEFENDER, 0), PLANET, 1)
                 .order(defenderOrder, PLANET)
@@ -2045,8 +2046,8 @@ class BattleDeciderTest {
                 .player(player(ATTACKER, Faction.OVERMIND, List.of(ZERG_STANDARD_2), List.of()))
                 .player(player(DEFENDER, Faction.RAYNOR, List.of(), List.of()))
                 .planet(PLANET, 2)
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .base(new BaseId(ATTACKER, 0), PLANET, 1)
                 .base(new BaseId(DEFENDER, 0), PLANET, 1)
                 .order(defenderOrder, PLANET)
@@ -2103,8 +2104,8 @@ class BattleDeciderTest {
                 new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_3), Optional.empty(), false));
         OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
         GameState state = resolveSkirmishesState(TreePVector.singleton(skirmish), Optional.empty())
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .base(new BaseId(ATTACKER, 0), PLANET, 1)
                 .base(new BaseId(DEFENDER, 0), PLANET, 1)
                 .order(defenderOrder, PLANET)
@@ -2163,8 +2164,8 @@ class BattleDeciderTest {
                         new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, specialOrder, PLANET, 0, ATTACKER, DEFENDER)
                                 .withSkirmishes(TreePVector.singleton(skirmish)),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(specialOrder)))
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .base(new BaseId(ATTACKER, 0), PLANET, 1)
                 .base(new BaseId(DEFENDER, 0), PLANET, 1)
                 .order(defenderOrder, PLANET)
@@ -2200,10 +2201,10 @@ class BattleDeciderTest {
                 new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
         GameState state = resolveSkirmishesState(
                         TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty())
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
-                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
                 .order(ORDER, PLANET)
                 .build();
 
@@ -2235,9 +2236,9 @@ class BattleDeciderTest {
                 new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_GUARDIAN), Optional.empty(), false),
                 new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
         GameState state = resolveSkirmishesState(TreePVector.singleton(skirmish), Optional.empty())
-                .unit(GUARDIAN_UNIT, ATTACKER, PLANET, 0)
-                .unit(WRAITH_UNIT, DEFENDER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(GUARDIAN_UNIT, PLANET, 0)
+                .unit(WRAITH_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .order(ORDER, PLANET)
                 .build();
 
@@ -2275,8 +2276,8 @@ class BattleDeciderTest {
                 new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
         OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
         GameState state = resolveSkirmishesState(TreePVector.singleton(skirmish), Optional.empty())
-                .unit(ULTRALISK_UNIT, ATTACKER, PLANET, 0)
-                .unit(WRAITH_UNIT, DEFENDER, PLANET, 0)
+                .unit(ULTRALISK_UNIT, PLANET, 0)
+                .unit(WRAITH_UNIT, PLANET, 0)
                 .base(new BaseId(ATTACKER, 0), PLANET, 1)
                 .base(new BaseId(DEFENDER, 0), PLANET, 1)
                 .order(defenderOrder, PLANET)
@@ -2310,8 +2311,8 @@ class BattleDeciderTest {
                 new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.of(TERRAN_REINFORCEMENT_1), false));
         OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
         GameState state = resolveSkirmishesState(TreePVector.singleton(skirmish), Optional.empty())
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(WRAITH_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(WRAITH_UNIT, PLANET, 0)
                 .base(new BaseId(ATTACKER, 0), PLANET, 1)
                 .base(new BaseId(DEFENDER, 0), PLANET, 1)
                 .order(defenderOrder, PLANET)
@@ -2338,15 +2339,15 @@ class BattleDeciderTest {
     @Test
     void resolveSkirmishAppliesTheVsConditionOnlyAgainstAMatchingOpposingType() {
         CardId zergHydraliskVsFlying = CATALOG.factionCardPool().get(Faction.OVERMIND).get(4);
-        UnitId hydraliskUnit = new UnitId(CatalogFixtures.ZERG_HYDRALISK, 0);
+        UnitId hydraliskUnit = new UnitId(ATTACKER, CatalogFixtures.ZERG_HYDRALISK, 0);
         Skirmish skirmish = new Skirmish(
                 hydraliskUnit, DEFENDER_UNIT, HashTreePSet.empty(),
                 new Skirmish.CardPlacement(Optional.of(zergHydraliskVsFlying), Optional.empty(), false),
                 new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
         OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
         GameState state = resolveSkirmishesState(TreePVector.singleton(skirmish), Optional.empty())
-                .unit(hydraliskUnit, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(hydraliskUnit, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .base(new BaseId(ATTACKER, 0), PLANET, 1)
                 .base(new BaseId(DEFENDER, 0), PLANET, 1)
                 .order(defenderOrder, PLANET)
@@ -2377,8 +2378,8 @@ class BattleDeciderTest {
                 new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
         Catalog testCatalog = withExtraCards(CANCEL_STANDARD_REINFORCEMENT);
         GameState state = resolveSkirmishesState(TreePVector.singleton(skirmish), Optional.empty())
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .order(ORDER, PLANET)
                 .build();
 
@@ -2412,10 +2413,10 @@ class BattleDeciderTest {
         Catalog testCatalog = withExtraCards(CANCEL_REINFORCEMENT_REINFORCEMENT);
         GameState state = resolveSkirmishesState(
                         TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty())
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(WRAITH_UNIT, DEFENDER, PLANET, 0)
-                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(WRAITH_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
                 .order(ORDER, PLANET)
                 .build();
 
@@ -2451,10 +2452,10 @@ class BattleDeciderTest {
         Catalog testCatalog = withExtraCards(CANCEL_REINFORCEMENT_REINFORCEMENT, CANCEL_STANDARD_REINFORCEMENT);
         GameState state = resolveSkirmishesState(
                         TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty())
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
-                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
                 .order(ORDER, PLANET)
                 .build();
 
@@ -2494,10 +2495,10 @@ class BattleDeciderTest {
                 .player(player(ATTACKER, Faction.OVERMIND, List.of(), List.of()))
                 .player(player(DEFENDER, Faction.RAYNOR, HashTreePSet.singleton(TERRAN_STANDARD_3), List.of()))
                 .planet(PLANET, 2)
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
-                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
                 .order(ORDER, PLANET)
                 .stack(
                         new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
@@ -2546,10 +2547,10 @@ class BattleDeciderTest {
                 .player(player(ATTACKER, Faction.OVERMIND, List.of(), List.of()))
                 .player(player(DEFENDER, Faction.RAYNOR, List.of(TERRAN_STANDARD_3), List.of()))
                 .planet(PLANET, 2)
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
-                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
                 .order(ORDER, PLANET)
                 .stack(
                         new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
@@ -2693,10 +2694,10 @@ class BattleDeciderTest {
                 new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
         GameState state = resolveSkirmishesState(
                         TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty())
-                .unit(SCOURGE_UNIT, ATTACKER, PLANET, 0)
-                .unit(WRAITH_UNIT, DEFENDER, PLANET, 0)
-                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 0)
+                .unit(SCOURGE_UNIT, PLANET, 0)
+                .unit(WRAITH_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
                 .order(ORDER, PLANET)
                 .build();
 
@@ -2731,8 +2732,8 @@ class BattleDeciderTest {
         Catalog testCatalog = withExtraCards(MOVES_WORKER_REINFORCEMENT);
         Player attacker = playerWithWorkerPool(ATTACKER, Faction.OVERMIND, new WorkerPool(1, 0, HashTreePMap.empty()));
         GameState state = resolveSkirmishesStateWithAttacker(attacker, TreePVector.singleton(skirmish), Optional.empty())
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .order(ORDER, PLANET)
                 .build();
 
@@ -2755,8 +2756,8 @@ class BattleDeciderTest {
         Catalog testCatalog = withExtraCards(MOVES_WORKER_REINFORCEMENT);
         Player attacker = playerWithWorkerPool(ATTACKER, Faction.OVERMIND, new WorkerPool(0, 1, HashTreePMap.empty()));
         GameState state = resolveSkirmishesStateWithAttacker(attacker, TreePVector.singleton(skirmish), Optional.empty())
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .order(ORDER, PLANET)
                 .build();
 
@@ -2780,9 +2781,9 @@ class BattleDeciderTest {
                 new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
         Catalog testCatalog = withExtraCards(SPAWN_BROODLING_REINFORCEMENT);
         GameState state = resolveSkirmishesState(TreePVector.singleton(resolvingThis), Optional.empty())
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
-                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
                 .base(new BaseId(ATTACKER, 0), PLANET, 1)
                 .base(new BaseId(DEFENDER, 0), PLANET, 1)
                 .order(ORDER, PLANET)
@@ -2817,7 +2818,7 @@ class BattleDeciderTest {
                 new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.of(SPAWN_BROODLING_TEST_CARD), false),
                 new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
         Skirmish stillOpen = new Skirmish(
-                ATTACKER_UNIT_2, new UnitId(CatalogFixtures.TERRAN_MARINE, 2), HashTreePSet.empty(),
+                ATTACKER_UNIT_2, new UnitId(DEFENDER, CatalogFixtures.TERRAN_MARINE, 2), HashTreePSet.empty(),
                 new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
                 new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
         return new GameStateBuilder()
@@ -2826,9 +2827,9 @@ class BattleDeciderTest {
                 .player(player(ATTACKER, Faction.OVERMIND, List.of(), List.of()))
                 .player(player(DEFENDER, Faction.RAYNOR, List.of(), List.of()))
                 .planet(PLANET, 2)
-                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 0)
-                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
-                .unit(new UnitId(CatalogFixtures.TERRAN_MARINE, 2), DEFENDER, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(new UnitId(DEFENDER, CatalogFixtures.TERRAN_MARINE, 2), PLANET, 0)
                 .order(ORDER, PLANET)
                 .stack(
                         new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
@@ -2909,9 +2910,9 @@ class BattleDeciderTest {
                         TreePVector.singleton(skirmish),
                         Optional.of(PendingBattleDecision.SkirmishResolution.beginning(0)
                                 .withAwaitingTargetChoice(HashTreePSet.singleton(BattleSide.DEFENDER))))
-                .unit(GUARDIAN_UNIT, ATTACKER, PLANET, 0)
-                .unit(WRAITH_UNIT, DEFENDER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(GUARDIAN_UNIT, PLANET, 0)
+                .unit(WRAITH_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .base(new BaseId(DEFENDER, 0), PLANET, 1)
                 .order(defenderOrder, PLANET)
                 .order(ORDER, PLANET)
@@ -3066,7 +3067,7 @@ class BattleDeciderTest {
     void retreatAcceptsAFullRetreatIntoAFriendlyEmptyAreaOnTheSamePlanet() {
         OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
         GameState state = retreatState(new PendingBattleDecision.Retreat(BattleSide.ATTACKER, 1))
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
                 .base(new BaseId(DEFENDER, 0), PLANET, 1)
                 .order(defenderOrder, PLANET)
                 .order(ORDER, PLANET)
@@ -3099,7 +3100,7 @@ class BattleDeciderTest {
     void retreatAcceptsACrossPlanetDestinationViaAFriendlyTransport() {
         OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
         GameState state = retreatState(new PendingBattleDecision.Retreat(BattleSide.ATTACKER, 1))
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
                 .base(new BaseId(DEFENDER, 0), PLANET, 1)
                 .route(ROUTE, new RouteEndpoint(PLANET, Side.NORTH), new RouteEndpoint(OTHER_PLANET, Side.WEST))
                 .transport(ATTACKER_TRANSPORT, ROUTE)
@@ -3118,7 +3119,7 @@ class BattleDeciderTest {
     @Test
     void retreatRefusesOutsideStepNine() {
         GameState state = battleState(BattleStep.RESOLVE_SKIRMISHES, Optional.empty(), TreePVector.empty())
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(
@@ -3139,7 +3140,7 @@ class BattleDeciderTest {
                 .stack(
                         new Frame.BattleFrame(BattleStep.RESOLVE_RETREATS, ORDER, PLANET, 0, ATTACKER, DEFENDER),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(
@@ -3152,7 +3153,7 @@ class BattleDeciderTest {
     @Test
     void retreatRefusesThePlayerNotOwedTheRetreat() {
         GameState state = retreatState(new PendingBattleDecision.Retreat(BattleSide.ATTACKER, 1))
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(
@@ -3165,8 +3166,8 @@ class BattleDeciderTest {
     @Test
     void retreatRefusesAUnitCountMismatch() {
         GameState state = retreatState(new PendingBattleDecision.Retreat(BattleSide.ATTACKER, 1))
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(
@@ -3180,7 +3181,7 @@ class BattleDeciderTest {
     @Test
     void retreatRefusesADestinationInTheSameArea() {
         GameState state = retreatState(new PendingBattleDecision.Retreat(BattleSide.ATTACKER, 1))
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(
@@ -3193,8 +3194,8 @@ class BattleDeciderTest {
     @Test
     void retreatRefusesAnEnemyDestination() {
         GameState state = retreatState(new PendingBattleDecision.Retreat(BattleSide.ATTACKER, 1))
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 1)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 1)
                 .build();
 
         DecideOutcome outcome = Decider.decide(
@@ -3213,10 +3214,10 @@ class BattleDeciderTest {
     @Test
     void retreatDestroysUnitsThatExceedTheDestinationsRemainingCapacity() {
         GameState state = retreatState(new PendingBattleDecision.Retreat(BattleSide.ATTACKER, 2))
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 2), ATTACKER, PLANET, 2)
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 3), ATTACKER, PLANET, 2)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(new UnitId(ATTACKER, CatalogFixtures.ZERG_ZERGLING, 2), PLANET, 2)
+                .unit(new UnitId(ATTACKER, CatalogFixtures.ZERG_ZERGLING, 3), PLANET, 2)
                 .order(ORDER, PLANET)
                 .build();
 
@@ -3248,8 +3249,8 @@ class BattleDeciderTest {
                 new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.of(GRANTS_CLOAKING_CARD), false));
         Catalog testCatalog = withExtraCards(GRANTS_CLOAKING_REINFORCEMENT);
         GameState state = resolveSkirmishesState(TreePVector.singleton(skirmish), Optional.empty())
-                .unit(HYDRALISK_UNIT, ATTACKER, PLANET, 0)
-                .unit(WRAITH_UNIT, DEFENDER, PLANET, 0)
+                .unit(HYDRALISK_UNIT, PLANET, 0)
+                .unit(WRAITH_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
@@ -3286,10 +3287,10 @@ class BattleDeciderTest {
                 new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
         Catalog testCatalog = withExtraCards(GRANTS_CLOAKING_REINFORCEMENT, GRANTS_DETECTOR_REINFORCEMENT);
         GameState state = resolveSkirmishesState(TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty())
-                .unit(HYDRALISK_UNIT, ATTACKER, PLANET, 0)
-                .unit(WRAITH_UNIT, DEFENDER, PLANET, 0)
-                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 0)
+                .unit(HYDRALISK_UNIT, PLANET, 0)
+                .unit(WRAITH_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
@@ -3328,10 +3329,10 @@ class BattleDeciderTest {
                 new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
         Catalog testCatalog = withExtraCards(STRIPS_OPPOSING_CAPABILITY_REINFORCEMENT);
         GameState state = resolveSkirmishesState(TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty())
-                .unit(HYDRALISK_UNIT, ATTACKER, PLANET, 0)
-                .unit(WRAITH_UNIT, DEFENDER, PLANET, 0)
-                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 0)
+                .unit(HYDRALISK_UNIT, PLANET, 0)
+                .unit(WRAITH_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
@@ -3368,10 +3369,10 @@ class BattleDeciderTest {
                 new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
         Catalog testCatalog = withExtraCards(STRIPS_GROUND_EXCEPT_REINFORCEMENT);
         GameState state = resolveSkirmishesState(TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty())
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
-                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
@@ -3407,11 +3408,11 @@ class BattleDeciderTest {
                 new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
         Catalog testCatalog = withExtraCards(NULLIFIES_SUPPORT_REINFORCEMENT);
         GameState state = resolveSkirmishesState(TreePVector.from(List.of(skirmish, stillOpen)), Optional.empty())
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(HYDRALISK_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
-                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(HYDRALISK_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
@@ -3448,10 +3449,10 @@ class BattleDeciderTest {
                 new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
         Catalog testCatalog = withExtraCards(SETS_BOTH_ATTACK_ZERO_REINFORCEMENT);
         GameState state = resolveSkirmishesState(TreePVector.from(List.of(skirmish, stillOpen)), Optional.empty())
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
-                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
@@ -3490,12 +3491,12 @@ class BattleDeciderTest {
                 .player(player(ATTACKER, Faction.OVERMIND, List.of(), List.of()))
                 .player(player(DEFENDER, Faction.RAYNOR, List.of(), List.of()))
                 .planet(PLANET, 3)
-                .unit(HYDRALISK_UNIT, ATTACKER, PLANET, 0)
-                .unit(WRAITH_UNIT, DEFENDER, PLANET, 0)
-                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 0)
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 5), ATTACKER, PLANET, 1)
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 6), ATTACKER, PLANET, 2)
+                .unit(HYDRALISK_UNIT, PLANET, 0)
+                .unit(WRAITH_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
+                .unit(new UnitId(ATTACKER, CatalogFixtures.ZERG_ZERGLING, 5), PLANET, 1)
+                .unit(new UnitId(ATTACKER, CatalogFixtures.ZERG_ZERGLING, 6), PLANET, 2)
                 .stack(
                         new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
                                 .withSkirmishes(TreePVector.from(List.of(resolvingThis, stillOpen))),
@@ -3537,8 +3538,8 @@ class BattleDeciderTest {
                 .player(player(ATTACKER, Faction.OVERMIND, List.of(ZERG_STANDARD_2), List.of()))
                 .player(player(DEFENDER, Faction.RAYNOR, List.of(), List.of()))
                 .planet(PLANET, 2)
-                .unit(HYDRALISK_UNIT, ATTACKER, PLANET, 0)
-                .unit(WRAITH_UNIT, DEFENDER, PLANET, 0)
+                .unit(HYDRALISK_UNIT, PLANET, 0)
+                .unit(WRAITH_UNIT, PLANET, 0)
                 .base(new BaseId(DEFENDER, 0), PLANET, 1)
                 .stack(
                         new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
@@ -3583,7 +3584,7 @@ class BattleDeciderTest {
     @Test
     void withdrawCloakedUnitRefusesAnEnemyOccupiedDestination() {
         GameState state = cloakWithdrawalPendingState()
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 5), ATTACKER, PLANET, 1)
+                .unit(new UnitId(ATTACKER, CatalogFixtures.ZERG_ZERGLING, 5), PLANET, 1)
                 .build();
 
         DecideOutcome outcome = Decider.decide(
@@ -3714,13 +3715,14 @@ class BattleDeciderTest {
         assertEquals(new Rejection.NotYourTurn(ATTACKER, DEFENDER, RuleId.BTL_BG_030), refused.rejection());
     }
 
-    private static final UnitId DEFILER_UNIT = new UnitId(CatalogFixtures.ZERG_DEFILER, 0);
+    private static final UnitId DEFILER_UNIT = new UnitId(ATTACKER, CatalogFixtures.ZERG_DEFILER, 0);
+    private static final UnitId DEFENDER_DEFILER_UNIT = new UnitId(DEFENDER, CatalogFixtures.ZERG_DEFILER, 0);
 
     @Test
     void useConsumeDestroysAChosenUnitToDrawCombatCards() {
         GameState state = startOfBattleState(
                         BattleSide.ATTACKER, HashTreePSet.singleton(CONSUME_CARD), HashTreePSet.empty())
-                .unit(DEFILER_UNIT, ATTACKER, PLANET, 0)
+                .unit(DEFILER_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(
@@ -3738,7 +3740,7 @@ class BattleDeciderTest {
     void useConsumeDestroysAWorkerWhenNoUnitIsChosen() {
         GameState state = startOfBattleState(
                         BattleSide.ATTACKER, HashTreePSet.singleton(CONSUME_CARD), HashTreePSet.empty())
-                .unit(DEFILER_UNIT, ATTACKER, PLANET, 0)
+                .unit(DEFILER_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(
@@ -3760,11 +3762,11 @@ class BattleDeciderTest {
     void useConsumeAsTheDefenderClosingStepTwoDoesNotLoseItsOwnDrawToStepThrees() {
         GameState state = startOfBattleState(
                         BattleSide.DEFENDER, HashTreePSet.empty(), HashTreePSet.singleton(CONSUME_CARD))
-                .unit(DEFILER_UNIT, DEFENDER, PLANET, 0)
+                .unit(DEFENDER_DEFILER_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(
-                state, CATALOG, new Command.UseConsume(DEFENDER, ORDER, CONSUME_CARD, Optional.of(DEFILER_UNIT)));
+                state, CATALOG, new Command.UseConsume(DEFENDER, ORDER, CONSUME_CARD, Optional.of(DEFENDER_DEFILER_UNIT)));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         Event.CombatCardsDrawn consumeDraw = assertInstanceOf(Event.CombatCardsDrawn.class, decided.events().get(1));
@@ -3804,7 +3806,7 @@ class BattleDeciderTest {
     void useConsumeRefusesWhenNoWorkersAreAvailable() {
         GameState withNoDefiler = startOfBattleState(
                         BattleSide.ATTACKER, HashTreePSet.singleton(CONSUME_CARD), HashTreePSet.empty())
-                .unit(DEFILER_UNIT, ATTACKER, PLANET, 0)
+                .unit(DEFILER_UNIT, PLANET, 0)
                 .build();
         Player attacker = withNoDefiler.players().get(ATTACKER);
         Player noWorkers = new Player(
@@ -3973,9 +3975,9 @@ class BattleDeciderTest {
                 .player(player(ATTACKER, Faction.RAYNOR, List.of(), List.of()))
                 .player(player(DEFENDER, Faction.TASSADAR, List.of(), List.of()))
                 .planet(PLANET, 2)
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .eventCard(RETREAT_EVENT_CARD, new EventCardLocation.InPlayArea(ATTACKER))
                 .order(defenderOrder, PLANET)
                 .order(ORDER, PLANET)
@@ -4009,9 +4011,9 @@ class BattleDeciderTest {
      */
     @Test
     void useRetreatEventCardDestroysUnitsInExcessOfTheDestinationsUnitLimit() {
-        UnitId preexisting1 = new UnitId(CatalogFixtures.ZERG_ZERGLING, 2);
-        UnitId preexisting2 = new UnitId(CatalogFixtures.ZERG_ZERGLING, 3);
-        UnitId preexisting3 = new UnitId(CatalogFixtures.ZERG_ZERGLING, 4);
+        UnitId preexisting1 = new UnitId(ATTACKER, CatalogFixtures.ZERG_ZERGLING, 2);
+        UnitId preexisting2 = new UnitId(ATTACKER, CatalogFixtures.ZERG_ZERGLING, 3);
+        UnitId preexisting3 = new UnitId(ATTACKER, CatalogFixtures.ZERG_ZERGLING, 4);
         OrderId defenderOrder = new OrderId(DEFENDER, OrderType.MOBILIZE, false, 0);
         GameState state = new GameStateBuilder()
                 .firstPlayer(ATTACKER)
@@ -4019,12 +4021,12 @@ class BattleDeciderTest {
                 .player(player(ATTACKER, Faction.RAYNOR, List.of(), List.of()))
                 .player(player(DEFENDER, Faction.TASSADAR, List.of(), List.of()))
                 .planet(PLANET, 2)
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
-                .unit(preexisting1, ATTACKER, PLANET, 1)
-                .unit(preexisting2, ATTACKER, PLANET, 1)
-                .unit(preexisting3, ATTACKER, PLANET, 1)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .unit(preexisting1, PLANET, 1)
+                .unit(preexisting2, PLANET, 1)
+                .unit(preexisting3, PLANET, 1)
                 .eventCard(RETREAT_EVENT_CARD, new EventCardLocation.InPlayArea(ATTACKER))
                 .order(defenderOrder, PLANET)
                 .order(ORDER, PLANET)
@@ -4079,7 +4081,7 @@ class BattleDeciderTest {
     void useRetreatEventCardRefusesAnEnemyOccupiedArea() {
         GameState state = startOfBattleState(BattleSide.ATTACKER, HashTreePSet.empty(), HashTreePSet.empty())
                 .eventCard(RETREAT_EVENT_CARD, new EventCardLocation.InPlayArea(ATTACKER))
-                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 1)
+                .unit(DEFENDER_UNIT_2, PLANET, 1)
                 .build();
 
         DecideOutcome outcome = Decider.decide(
@@ -4215,8 +4217,8 @@ class BattleDeciderTest {
                 new Skirmish.CardPlacement(Optional.of(RETURNS_TO_TECH_DECK_STANDARD_CARD), Optional.empty(), false),
                 new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
         GameState state = resolveSkirmishesState(TreePVector.singleton(skirmish), Optional.empty())
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .build();
         Catalog testCatalog = withExtraCards(RETURNS_TO_TECH_DECK_STANDARD);
 
@@ -4267,12 +4269,12 @@ class BattleDeciderTest {
                         new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, ORDER, PLANET, 0, ATTACKER, DEFENDER)
                                 .withSkirmishes(TreePVector.singleton(skirmish)),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
-                .unit(defenderUnit, DEFENDER, PLANET, 0)
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
+                .unit(defenderUnit, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
                 .order(defenderOrder, PLANET)
                 .order(ORDER, PLANET);
         if (withArbiterSupporting) {
-            builder.unit(new UnitId(CatalogFixtures.PROTOSS_ARBITER, 0), DEFENDER, PLANET, 0);
+            builder.unit(new UnitId(DEFENDER, CatalogFixtures.PROTOSS_ARBITER, 0), PLANET, 0);
         }
         return builder.build();
     }
@@ -4282,8 +4284,8 @@ class BattleDeciderTest {
         // Cloaking Field's own printed targets are the controller's own non-Arbiter Protoss units,
         // so the defender must genuinely play Protoss here (unlike the Terran Marine used below,
         // where the ability's own condition is irrelevant to the reject path being tested).
-        UnitId zealot = new UnitId(CatalogFixtures.PROTOSS_ZEALOT, 0);
-        UnitId arbiter = new UnitId(CatalogFixtures.PROTOSS_ARBITER, 0);
+        UnitId zealot = new UnitId(DEFENDER, CatalogFixtures.PROTOSS_ZEALOT, 0);
+        UnitId arbiter = new UnitId(DEFENDER, CatalogFixtures.PROTOSS_ARBITER, 0);
         CardId zealotStandard = CATALOG.factionCardPool().get(Faction.TASSADAR).get(1); // major (7, 5)
         Skirmish skirmish = new Skirmish(
                 ATTACKER_UNIT, zealot, HashTreePSet.singleton(arbiter),
@@ -4346,10 +4348,10 @@ class BattleDeciderTest {
                                 .withAwaiting(Optional.of(BattleSide.ATTACKER)).withSkirmishes(skirmishes)
                                 .withMustPlayCardsFirstFaceUp(mustPlayCardsFirstFaceUp),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(ATTACKER_UNIT_2, ATTACKER, PLANET, 0);
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0);
         for (UnitId unit : defenderUnits) {
-            builder.unit(unit, DEFENDER, PLANET, 0);
+            builder.unit(unit, PLANET, 0);
         }
         return builder.build();
     }
@@ -4375,8 +4377,8 @@ class BattleDeciderTest {
                         new Frame.BattleFrame(BattleStep.PLACE_COMBAT_CARDS, ORDER, PLANET, 0, ATTACKER, DEFENDER)
                                 .withAwaiting(Optional.of(BattleSide.DEFENDER)).withSkirmishes(TreePVector.singleton(skirmish)),
                         new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
-                .unit(DEFENDER_QUEEN, ATTACKER, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .unit(ATTACKER_QUEEN, PLANET, 0)
                 .build();
     }
 
@@ -4434,7 +4436,7 @@ class BattleDeciderTest {
     @Test
     void parasiteDoesNotApplyWhenItsOwnerIsTheAttacker() {
         Skirmish skirmish = new Skirmish(
-                DEFENDER_QUEEN, DEFENDER_UNIT, HashTreePSet.empty(),
+                ATTACKER_QUEEN, DEFENDER_UNIT, HashTreePSet.empty(),
                 new Skirmish.CardPlacement(Optional.empty(), Optional.empty(), false),
                 new Skirmish.CardPlacement(Optional.empty(), Optional.empty(), false));
         GameState state = parasiteHeldByAttackerState(skirmish);
@@ -4511,9 +4513,9 @@ class BattleDeciderTest {
                 new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
         Catalog testCatalog = withExtraCards(SPLASH_STANDARD, SPLASH_REINFORCEMENT);
         GameState state = resolveSkirmishesState(TreePVector.singleton(skirmish), Optional.empty())
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
-                .unit(DEFENDER_UNIT_2, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
@@ -4549,8 +4551,8 @@ class BattleDeciderTest {
                 new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_3), Optional.empty(), false));
         Catalog testCatalog = withExtraCards(weakSplashCard);
         GameState state = resolveSkirmishesState(TreePVector.singleton(skirmish), Optional.empty())
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .build();
 
         // The attacker's own attack (1) falls short of the Marine's health (5), and the Marine's own
@@ -4575,8 +4577,8 @@ class BattleDeciderTest {
                 new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
         Catalog testCatalog = withExtraCards(SPLASH_IF_OPPOSING_UNDETECTED_STANDARD);
         GameState state = resolveSkirmishesState(TreePVector.singleton(skirmish), Optional.empty())
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
@@ -4602,8 +4604,8 @@ class BattleDeciderTest {
                 new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.of(GRANTS_DETECTOR_CARD), false));
         Catalog testCatalog = withExtraCards(SPLASH_IF_OPPOSING_UNDETECTED_STANDARD, GRANTS_DETECTOR_REINFORCEMENT);
         GameState state = resolveSkirmishesState(TreePVector.singleton(skirmish), Optional.empty())
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
@@ -4626,8 +4628,8 @@ class BattleDeciderTest {
                 new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_3), Optional.empty(), false));
         Catalog testCatalog = withExtraCards(SPLASH_ALWAYS_TRIGGERS_STANDARD);
         GameState state = resolveSkirmishesState(TreePVector.singleton(skirmish), Optional.empty())
-                .unit(ATTACKER_UNIT, ATTACKER, PLANET, 0)
-                .unit(DEFENDER_UNIT, DEFENDER, PLANET, 0)
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
@@ -4663,8 +4665,8 @@ class BattleDeciderTest {
      */
     @Test
     void chooseSplashCasualtyOrdersRestrictedEntriesFirstAndEnforcesTheTypeRestriction() {
-        UnitId groundVictim = new UnitId(CatalogFixtures.TERRAN_MARINE, 5);
-        UnitId flyingVictim = new UnitId(CatalogFixtures.TERRAN_WRAITH, 5);
+        UnitId groundVictim = new UnitId(DEFENDER, CatalogFixtures.TERRAN_MARINE, 5);
+        UnitId flyingVictim = new UnitId(DEFENDER, CatalogFixtures.TERRAN_WRAITH, 5);
         Catalog testCatalog = withExtraCards(SPLASH_GROUND_ONLY_STANDARD, SPLASH_UNRESTRICTED_STANDARD);
         PVector<TriggeredSplash> triggered = TreePVector.<TriggeredSplash>empty()
                 .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, SPLASH_UNRESTRICTED_CARD))
@@ -4675,8 +4677,8 @@ class BattleDeciderTest {
                 .player(player(ATTACKER, Faction.OVERMIND, List.of(), List.of()))
                 .player(player(DEFENDER, Faction.RAYNOR, List.of(), List.of()))
                 .planet(PLANET, 2)
-                .unit(groundVictim, DEFENDER, PLANET, 0)
-                .unit(flyingVictim, DEFENDER, PLANET, 0)
+                .unit(groundVictim, PLANET, 0)
+                .unit(flyingVictim, PLANET, 0)
                 // A base elsewhere keeps the defender from being wiped out (WIN-BG-080) once both
                 // of these units die — beside the point of this test, which is Step 8's own
                 // ordering/restriction, not Elimination Victory.
@@ -4731,7 +4733,7 @@ class BattleDeciderTest {
                         .plus(new Ability.Splash(SplashRestriction.GROUND))
                         .plus(new Ability.ReturnsToTechnologyDeck()));
         Catalog testCatalog = withExtraCards(returnsToDeckSplashCard);
-        UnitId groundVictim = new UnitId(CatalogFixtures.TERRAN_MARINE, 5);
+        UnitId groundVictim = new UnitId(DEFENDER, CatalogFixtures.TERRAN_MARINE, 5);
         PVector<TriggeredSplash> triggered = TreePVector.<TriggeredSplash>empty()
                 .plus(new TriggeredSplash.CardTriggered(BattleSide.ATTACKER, returnsToDeckSplashCardId));
         GameState state = new GameStateBuilder()
@@ -4740,7 +4742,7 @@ class BattleDeciderTest {
                 .player(player(ATTACKER, Faction.OVERMIND, List.of(), List.of()))
                 .player(player(DEFENDER, Faction.RAYNOR, List.of(), List.of()))
                 .planet(PLANET, 2)
-                .unit(groundVictim, DEFENDER, PLANET, 0)
+                .unit(groundVictim, PLANET, 0)
                 .order(ORDER, PLANET)
                 .stack(
                         new Frame.BattleFrame(BattleStep.RESOLVE_SPLASH_DAMAGE, ORDER, PLANET, 0, ATTACKER, DEFENDER)

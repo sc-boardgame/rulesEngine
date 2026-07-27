@@ -167,7 +167,7 @@ class PlayerViewTest {
     @Test
     void pendingCloakWithdrawalSurvivesAPlayersOwnView() {
         OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 3);
-        UnitId unit = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId unit = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0);
         GameState base = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
         GameState withCloak = Applier.apply(
                 base, new Event.CloakWithdrawalAwaited(order, 0, BattleSide.DEFENDER, unit));
@@ -192,8 +192,8 @@ class PlayerViewTest {
     void aDeckDrawnStandardCardIsHiddenFromItsOwnDrawersOwnView() {
         GameState base = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
         Frame.BattleFrame battleFrame = (Frame.BattleFrame) base.flow().stack().get(0);
-        UnitId attackerUnit = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
-        UnitId defenderUnit = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId attackerUnit = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId defenderUnit = new UnitId(GameStateFixtures.RAYNOR, CatalogFixtures.TERRAN_MARINE, 0);
         CardId standardCard = new CardId(204);
         Skirmish.CardPlacement attackerCards =
                 new Skirmish.CardPlacement(Optional.of(standardCard), Optional.empty(), true);
@@ -231,8 +231,8 @@ class PlayerViewTest {
     void aForcedFaceUpDeckDrawnStandardCardIsRevealedToItsOwnDrawersOwnView() {
         GameState base = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
         Frame.BattleFrame battleFrame = (Frame.BattleFrame) base.flow().stack().get(0);
-        UnitId attackerUnit = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
-        UnitId defenderUnit = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId attackerUnit = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId defenderUnit = new UnitId(GameStateFixtures.RAYNOR, CatalogFixtures.TERRAN_MARINE, 0);
         CardId standardCard = new CardId(204);
         Skirmish.CardPlacement attackerCards =
                 new Skirmish.CardPlacement(Optional.of(standardCard), Optional.empty(), true, true);
@@ -273,8 +273,8 @@ class PlayerViewTest {
     void aForcedFaceUpCardPlacementSurvivesBothPlayersOwnBootstrapView() {
         GameState base = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
         Frame.BattleFrame battleFrame = (Frame.BattleFrame) base.flow().stack().get(0);
-        UnitId attackerUnit = new UnitId(CatalogFixtures.ZERG_ZERGLING, 0);
-        UnitId defenderUnit = new UnitId(CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId attackerUnit = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId defenderUnit = new UnitId(GameStateFixtures.RAYNOR, CatalogFixtures.TERRAN_MARINE, 0);
         CardId standardCard = new CardId(212);
         Skirmish.CardPlacement attackerCards =
                 new Skirmish.CardPlacement(Optional.of(standardCard), Optional.empty(), false, true);

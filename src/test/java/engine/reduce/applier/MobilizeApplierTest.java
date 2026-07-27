@@ -52,14 +52,14 @@ class MobilizeApplierTest {
     @Test
     void unitMovedInstallsTheNewLocation() {
         GameState state = GameStateFixtures.twoPlayerExecutionPhase();
-        UnitId zergling = new UnitId(engine.catalog.CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId zergling = new UnitId(GameStateFixtures.KERRIGAN, engine.catalog.CatalogFixtures.ZERG_ZERGLING, 0);
 
         GameState next = Applier.apply(state, new Event.UnitMoved(zergling, GameStateFixtures.PRIDEWATER, 2));
 
         Unit moved = next.units().get(zergling);
         assertEquals(GameStateFixtures.PRIDEWATER, moved.planet());
         assertEquals(2, moved.areaIndex());
-        assertEquals(GameStateFixtures.KERRIGAN, moved.controller());
+        assertEquals(GameStateFixtures.KERRIGAN, moved.id().owner());
     }
 
     /**
@@ -117,7 +117,7 @@ class MobilizeApplierTest {
     @Test
     void unitMovedFoldsTheUnitIntoTheOpenMobilizeFramesMovedSet() {
         GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansMobilizeFrameOpen();
-        UnitId zergling = new UnitId(engine.catalog.CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId zergling = new UnitId(GameStateFixtures.KERRIGAN, engine.catalog.CatalogFixtures.ZERG_ZERGLING, 0);
 
         GameState next = Applier.apply(state, new Event.UnitMoved(zergling, GameStateFixtures.PRIDEWATER, 2));
 
@@ -138,7 +138,7 @@ class MobilizeApplierTest {
     @Test
     void unitMovedDoesNotTouchAnyFrameWhenTheTopOfStackIsNotAMobilizeFrame() {
         GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
-        UnitId zergling = new UnitId(engine.catalog.CatalogFixtures.ZERG_ZERGLING, 0);
+        UnitId zergling = new UnitId(GameStateFixtures.KERRIGAN, engine.catalog.CatalogFixtures.ZERG_ZERGLING, 0);
         Frame.MobilizeFrame mobilizeFrameBefore = assertInstanceOf(Frame.MobilizeFrame.class, state.flow().stack().get(1));
 
         GameState next = Applier.apply(state, new Event.UnitMoved(zergling, GameStateFixtures.PRIDEWATER, 2));

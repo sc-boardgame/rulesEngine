@@ -75,7 +75,7 @@ class DeciderEliminationTest {
                 .planet(PRIDEWATER, 1).planet(TARSONIS, 1)
                 .base(kerriganBase, PRIDEWATER, 0)
                 .base(new BaseId(RAYNOR, 0), TARSONIS, 0)
-                .unit(new UnitId(CatalogFixtures.TERRAN_MARINE, 0), RAYNOR, TARSONIS, 0)
+                .unit(new UnitId(RAYNOR, CatalogFixtures.TERRAN_MARINE, 0), TARSONIS, 0)
                 .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.empty()))
                 .build();
 
@@ -108,7 +108,7 @@ class DeciderEliminationTest {
                 .planet(PRIDEWATER, 1).planet(TARSONIS, 1)
                 .base(kerriganBase, PRIDEWATER, 0)
                 .base(new BaseId(RAYNOR, 0), TARSONIS, 0)
-                .unit(new UnitId(CatalogFixtures.TERRAN_MARINE, 0), RAYNOR, TARSONIS, 0)
+                .unit(new UnitId(RAYNOR, CatalogFixtures.TERRAN_MARINE, 0), TARSONIS, 0)
                 .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.empty()))
                 .order(kerriganOrder, PRIDEWATER)
                 .order(raynorOrder, TARSONIS)
@@ -144,7 +144,7 @@ class DeciderEliminationTest {
                 .planet(PRIDEWATER, 1).planet(TARSONIS, 1)
                 .base(raynorBase, PRIDEWATER, 0)
                 .base(new BaseId(TASSADAR, 0), TARSONIS, 0)
-                .unit(new UnitId(CatalogFixtures.PROTOSS_ZEALOT, 0), TASSADAR, TARSONIS, 0)
+                .unit(new UnitId(TASSADAR, CatalogFixtures.PROTOSS_ZEALOT, 0), TARSONIS, 0)
                 .stack(new Frame.ExecutionFrame(RAYNOR, Optional.empty()))
                 .build();
 
@@ -182,7 +182,7 @@ class DeciderEliminationTest {
                 .planet(PRIDEWATER, 1).planet(TARSONIS, 3)
                 .base(kerriganBase, PRIDEWATER, 0)
                 .base(new BaseId(RAYNOR, 0), TARSONIS, 0)
-                .unit(new UnitId(CatalogFixtures.TERRAN_MARINE, 0), RAYNOR, TARSONIS, 0)
+                .unit(new UnitId(RAYNOR, CatalogFixtures.TERRAN_MARINE, 0), TARSONIS, 0)
                 .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.empty()))
                 .order(kerriganOrder, PRIDEWATER)
                 .build();

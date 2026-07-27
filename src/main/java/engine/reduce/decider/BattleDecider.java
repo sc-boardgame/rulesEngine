@@ -209,7 +209,7 @@ final class BattleDecider {
         if (use.unitToDestroy().isPresent()) {
             UnitId unit = use.unitToDestroy().get();
             Unit entity = state.units().get(unit);
-            if (entity == null || !entity.controller().equals(use.player()) || !entity.planet().equals(frame.planet())
+            if (entity == null || !entity.id().owner().equals(use.player()) || !entity.planet().equals(frame.planet())
                     || entity.areaIndex() != frame.areaIndex()) {
                 return new Decider.DecideOutcome.Refused(
                         new Rejection.UnitNotInContestedArea(unit, frame.planet(), frame.areaIndex(), RuleId.BTL_BG_030));
@@ -651,7 +651,7 @@ final class BattleDecider {
             GameState state, Catalog catalog, Frame.BattleFrame frame, PlayerId controller, UnitId unit,
             Set<UnitId> frontLine) {
         Unit entity = state.units().get(unit);
-        if (entity == null || !entity.controller().equals(controller) || !entity.planet().equals(frame.planet())
+        if (entity == null || !entity.id().owner().equals(controller) || !entity.planet().equals(frame.planet())
                 || entity.areaIndex() != frame.areaIndex()) {
             return Optional.of(new Decider.DecideOutcome.Refused(
                     new Rejection.UnitNotInContestedArea(unit, frame.planet(), frame.areaIndex(), RuleId.CBT_BG_040)));
@@ -737,7 +737,7 @@ final class BattleDecider {
         Frame.BattleFrame frame = ((AwaitedStepCheck.Ok) check).frame();
 
         Unit entity = state.units().get(assign.supportingUnit());
-        if (entity == null || !entity.controller().equals(assign.player()) || !entity.planet().equals(frame.planet())
+        if (entity == null || !entity.id().owner().equals(assign.player()) || !entity.planet().equals(frame.planet())
                 || entity.areaIndex() != frame.areaIndex()) {
             return new Decider.DecideOutcome.Refused(new Rejection.UnitNotInContestedArea(
                     assign.supportingUnit(), frame.planet(), frame.areaIndex(), RuleId.CBT_BG_090));
@@ -1631,7 +1631,7 @@ final class BattleDecider {
         Set<UnitId> result = new HashSet<>();
         for (UnitId unit : skirmish.supportingUnits()) {
             Unit entity = state.units().get(unit);
-            if (entity != null && entity.controller().equals(controller)) {
+            if (entity != null && entity.id().owner().equals(controller)) {
                 result.add(unit);
             }
         }

@@ -1036,7 +1036,7 @@ public record Player(
 redacted to owner-only in views (others see sizes via `PlayerView.handSizes`).
 
 ```java
-public record Unit(UnitId id, PlayerId controller, PlanetId planet, int areaIndex)
+public record Unit(UnitId id, PlanetId planet, int areaIndex)
 public record Order(OrderId id, PlanetId planet)              // no type field — redacted structurally
 public record Base(BaseId id, PlanetId planet, int areaIndex)
 public record Transport(TransportId id, RouteId route)        // located by the route it sits on
@@ -1047,10 +1047,11 @@ public record EventCard(EventCardId id, EventCardLocation location)
 public record WorkerPool(int available, int unavailable, PMap<ResourceCardId, Integer> working)
 ```
 
-`Unit.controller` is genuinely mutable (Mind Control) and may differ from the id-implied owner — the
-only entity with a controller override. A face-down `Order` is omitted wholesale from a non-owner's
-view (its `OrderId` carries owner/type/special, so there is no type field to hide — it's hidden
-structurally). `Planet.inPlayerHand` is present only for a drawn-but-unplaced planet during Setup.
+`Unit.id().owner()` is a permanent, mint-time fact (base-game engine scope has no Mind Control-style
+mutable-controller mechanic — `BW-` scope may add one later as its own explicit field, not a change
+to this one). A face-down `Order` is omitted wholesale from a non-owner's view (its `OrderId` carries
+owner/type/special, so there is no type field to hide — it's hidden structurally). `Planet
+.inPlayerHand` is present only for a drawn-but-unplaced planet during Setup.
 
 `sealed interface NavigationRoute extends Serializable` (`RouteId id()`):
 ```java
@@ -1147,7 +1148,7 @@ entities need not store separate owner/type fields).
 |---|---|---|
 | `PlayerId` | `(String leader)` | A player = the leader they play, e.g. `"kerrigan"`. |
 | `PlanetId` | `(String name)` | Printed planet name, e.g. `"char"`. |
-| `UnitId` | `(UnitDefId type, int index)` | Catalog type + disambiguating index. |
+| `UnitId` | `(PlayerId owner, UnitDefId type, int index)` | Owner (permanent, mint-time fact) + catalog type + disambiguating index, scoped per-owner-and-type. |
 | `OrderId` | `(PlayerId owner, OrderType type, boolean special, int index)` | Owner/type/special are part of identity. |
 | `BaseId` | `(PlayerId owner, int index)` | |
 | `TransportId` | `(PlayerId owner, int index)` | |

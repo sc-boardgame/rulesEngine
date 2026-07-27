@@ -827,7 +827,7 @@ final class EventCardDecider {
         int sourceArea = -1;
         for (UnitId unitId : units) {
             Unit unit = state.units().get(unitId);
-            if (unit == null || !unit.controller().equals(player)) {
+            if (unit == null || !unit.id().owner().equals(player)) {
                 return new Decider.DecideOutcome.Refused(new Rejection.UnitNotOwnedByPlayer(unitId, RuleId.REGR_BG_140));
             }
             if (sourcePlanet == null) {
@@ -1034,28 +1034,29 @@ final class EventCardDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.AreaUnitLimitExceeded(planet, areaIndex, areaLimit, RuleId.UNIT_BG_010));
         }
-        PSet<UnitId> minted = HashTreePSet.from(mintUnitIds(state, option));
+        PSet<UnitId> minted = HashTreePSet.from(mintUnitIds(state, player, option));
         return new Decider.DecideOutcome.Decided(
                 List.of(new Event.UnitsGrantedByEventCard(player, card, minted, planet, areaIndex)));
     }
 
-    /** The next unused per-type index for each freshly-minted unit {@code option} grants — see {@code BuildDecider#nextUnitIndex} for why this is max-live + 1, not a live count. */
-    private static List<UnitId> mintUnitIds(GameState state, UnitGiftOption option) {
+    /** The next unused per-owner-and-type index for each freshly-minted unit {@code option} grants
+     * — see {@code BuildDecider#nextUnitIndex} for why this is max-live + 1, not a live count. */
+    private static List<UnitId> mintUnitIds(GameState state, PlayerId player, UnitGiftOption option) {
         List<UnitId> minted = new ArrayList<>();
         Map<UnitDefId, Integer> mintedSoFar = new HashMap<>();
         for (UnitGift gift : option.units()) {
-            int base = nextUnitIndex(state, gift.unit()) + mintedSoFar.getOrDefault(gift.unit(), 0);
+            int base = nextUnitIndex(state, player, gift.unit()) + mintedSoFar.getOrDefault(gift.unit(), 0);
             for (int i = 0; i < gift.count(); i++) {
-                minted.add(new UnitId(gift.unit(), base + i));
+                minted.add(new UnitId(player, gift.unit(), base + i));
             }
             mintedSoFar.merge(gift.unit(), gift.count(), Integer::sum);
         }
         return minted;
     }
 
-    private static int nextUnitIndex(GameState state, UnitDefId type) {
+    private static int nextUnitIndex(GameState state, PlayerId owner, UnitDefId type) {
         return state.units().keySet().stream()
-                .filter(id -> id.type().equals(type))
+                .filter(id -> id.owner().equals(owner) && id.type().equals(type))
                 .mapToInt(UnitId::index)
                 .max().orElse(-1) + 1;
     }

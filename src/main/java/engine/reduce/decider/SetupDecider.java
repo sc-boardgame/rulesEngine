@@ -654,9 +654,9 @@ final class SetupDecider {
         Map<UnitDefId, Integer> nextIndexByType = new HashMap<>();
         for (int i = 0; i < roster.size(); i++) {
             UnitDefId type = roster.get(i);
-            int index = nextIndexByType.getOrDefault(type, nextUnitIndex(state, type));
+            int index = nextIndexByType.getOrDefault(type, nextUnitIndex(state, command.player(), type));
             nextIndexByType.put(type, index + 1);
-            unitAreas.put(new UnitId(type, index), command.unitAreaIndexes().get(i));
+            unitAreas.put(new UnitId(command.player(), type, index), command.unitAreaIndexes().get(i));
         }
         TransportId transportId = new TransportId(command.player(), nextTransportIndex(state, command.player()));
         int workersGranted = catalog.startingWorkers().get(player.faction());
@@ -678,10 +678,11 @@ final class SetupDecider {
                 .max().orElse(-1) + 1;
     }
 
-    /** The next unused global {@code UnitId} index for {@code type} — mirrors {@code BuildDecider}'s own helper. */
-    private static int nextUnitIndex(GameState state, UnitDefId type) {
+    /** The next unused per-owner-and-type {@code UnitId} index for {@code type} — mirrors {@code
+     * BuildDecider}'s own helper. */
+    private static int nextUnitIndex(GameState state, PlayerId owner, UnitDefId type) {
         return state.units().keySet().stream()
-                .filter(id -> id.type().equals(type))
+                .filter(id -> id.owner().equals(owner) && id.type().equals(type))
                 .mapToInt(UnitId::index)
                 .max().orElse(-1) + 1;
     }
