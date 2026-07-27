@@ -534,7 +534,7 @@ class EngineTest {
                         new RouteEndpoint(GameStateFixtures.TARSONIS, Side.SOUTH))
                 .player(player)
                 .player(minimalPlayer(GameStateFixtures.RAYNOR))
-                .unit(new UnitId(CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.KERRIGAN,
+                .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0),
                         GameStateFixtures.PRIDEWATER, 0)
                 .stack(new Frame.BuildFrame(step, order, GameStateFixtures.PRIDEWATER, 0, false, false, false,
                                 specialDiscountUsed),
