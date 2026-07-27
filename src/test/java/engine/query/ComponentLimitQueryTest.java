@@ -36,6 +36,20 @@ class ComponentLimitQueryTest {
     private static final PlayerId KERRIGAN = GameStateFixtures.KERRIGAN;
     private static final Catalog CATALOG = CatalogFixtures.m1Stub();
 
+    // Printed physical component counts (docs/plans/gap-fix-component-count-limits-plan.md "The
+    // gap") — named here as an independent source of truth a test can check the catalog against,
+    // not derived from it, so a transcription error in CatalogFixtures itself doesn't self-certify.
+    private static final int WORKER_COMPONENT_LIMIT = 15;
+    private static final int BASE_COMPONENT_LIMIT = 6;
+    private static final int TRANSPORT_COMPONENT_LIMIT = 7;
+    private static final int AIR_SUPPORT_MODULE_LIMIT = 1;
+    private static final int RESEARCH_AND_DEVELOPMENT_MODULE_LIMIT = 3;
+    private static final int TERRAN_SUPPLY_MODULE_LIMIT = 4;
+    private static final int PROTOSS_SUPPLY_MODULE_LIMIT = 3;
+    private static final int ZERGLING_COMPONENT_LIMIT = 9;
+    private static final int HYDRALISK_COMPONENT_LIMIT = 6;
+    private static final int MARINE_COMPONENT_LIMIT = 6;
+
     private static Player kerrigan(WorkerPool pool, PMap<ModuleType, Integer> moduleCounts) {
         return new Player(
                 KERRIGAN, GameStateFixtures.factionOf(KERRIGAN), 0, pool,
@@ -57,7 +71,7 @@ class ComponentLimitQueryTest {
     void workerComponentLimitReadsThePlayersRaceFromCatalog() {
         Player player = kerrigan(new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty());
 
-        assertEquals(15, ComponentLimitQuery.workerComponentLimit(CATALOG, player));
+        assertEquals(WORKER_COMPONENT_LIMIT, ComponentLimitQuery.workerComponentLimit(CATALOG, player));
     }
 
     @Test
@@ -86,7 +100,7 @@ class ComponentLimitQueryTest {
     void baseComponentLimitReadsThePlayersRaceFromCatalog() {
         Player player = kerrigan(new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty());
 
-        assertEquals(6, ComponentLimitQuery.baseComponentLimit(CATALOG, player));
+        assertEquals(BASE_COMPONENT_LIMIT, ComponentLimitQuery.baseComponentLimit(CATALOG, player));
     }
 
     @Test
@@ -113,7 +127,7 @@ class ComponentLimitQueryTest {
     void transportComponentLimitReadsThePlayersRaceFromCatalog() {
         Player player = kerrigan(new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty());
 
-        assertEquals(7, ComponentLimitQuery.transportComponentLimit(CATALOG, player));
+        assertEquals(TRANSPORT_COMPONENT_LIMIT, ComponentLimitQuery.transportComponentLimit(CATALOG, player));
     }
 
     @Test
@@ -130,13 +144,13 @@ class ComponentLimitQueryTest {
 
     @Test
     void moduleComponentLimitReadsThePrintedPerTypePerRaceCount() {
-        assertEquals(1, ComponentLimitQuery.moduleComponentLimit(
+        assertEquals(AIR_SUPPORT_MODULE_LIMIT, ComponentLimitQuery.moduleComponentLimit(
                 CATALOG, new ModuleDefId(Race.ZERG, ModuleType.AIR_SUPPORT)));
-        assertEquals(3, ComponentLimitQuery.moduleComponentLimit(
+        assertEquals(RESEARCH_AND_DEVELOPMENT_MODULE_LIMIT, ComponentLimitQuery.moduleComponentLimit(
                 CATALOG, new ModuleDefId(Race.ZERG, ModuleType.RESEARCH_AND_DEVELOPMENT)));
-        assertEquals(4, ComponentLimitQuery.moduleComponentLimit(
+        assertEquals(TERRAN_SUPPLY_MODULE_LIMIT, ComponentLimitQuery.moduleComponentLimit(
                 CATALOG, new ModuleDefId(Race.TERRAN, ModuleType.SUPPLY)));
-        assertEquals(3, ComponentLimitQuery.moduleComponentLimit(
+        assertEquals(PROTOSS_SUPPLY_MODULE_LIMIT, ComponentLimitQuery.moduleComponentLimit(
                 CATALOG, new ModuleDefId(Race.PROTOSS, ModuleType.SUPPLY)));
     }
 
@@ -168,8 +182,8 @@ class ComponentLimitQueryTest {
 
     @Test
     void unitComponentLimitReadsThePrintedPerFactionFigureCount() {
-        assertEquals(9, ComponentLimitQuery.unitComponentLimit(CATALOG, CatalogFixtures.ZERG_ZERGLING));
-        assertEquals(6, ComponentLimitQuery.unitComponentLimit(CATALOG, CatalogFixtures.ZERG_HYDRALISK));
-        assertEquals(6, ComponentLimitQuery.unitComponentLimit(CATALOG, CatalogFixtures.TERRAN_MARINE));
+        assertEquals(ZERGLING_COMPONENT_LIMIT, ComponentLimitQuery.unitComponentLimit(CATALOG, CatalogFixtures.ZERG_ZERGLING));
+        assertEquals(HYDRALISK_COMPONENT_LIMIT, ComponentLimitQuery.unitComponentLimit(CATALOG, CatalogFixtures.ZERG_HYDRALISK));
+        assertEquals(MARINE_COMPONENT_LIMIT, ComponentLimitQuery.unitComponentLimit(CATALOG, CatalogFixtures.TERRAN_MARINE));
     }
 }

@@ -50,6 +50,10 @@ class EventCardDeciderUnitGiftTest {
     private static final EventCardId REINFORCEMENTS = eventCardNamed("Reinforcements");
     private static final EventCardId INVASION_PREPARATION = eventCardNamed("Invasion Preparation");
 
+    // Zerg's printed physical Zergling figure count (docs/plans/gap-fix-component-count-limits-plan.md
+    // "The gap") — named as an independent source of truth, not derived from the catalog.
+    private static final int ZERGLING_COMPONENT_LIMIT = 9;
+
     private static EventCardId eventCardNamed(String printedName) {
         for (var entry : CatalogFixtures.m1Stub().eventCards().entrySet()) {
             if (entry.getValue().printedName().equals(printedName)) {
@@ -184,7 +188,7 @@ class EventCardDeciderUnitGiftTest {
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(
-                new Rejection.UnitComponentLimitExceeded(CatalogFixtures.ZERG_ZERGLING, 9, RuleId.UNIT_BG_050),
+                new Rejection.UnitComponentLimitExceeded(CatalogFixtures.ZERG_ZERGLING, ZERGLING_COMPONENT_LIMIT, RuleId.UNIT_BG_050),
                 refused.rejection());
     }
 

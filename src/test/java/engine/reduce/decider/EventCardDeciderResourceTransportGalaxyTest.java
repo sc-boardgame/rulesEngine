@@ -73,6 +73,11 @@ class EventCardDeciderResourceTransportGalaxyTest {
     private static final ResourceCardId.AreaResourceCardId TARSONIS_AREA_2 =
             new ResourceCardId.AreaResourceCardId(TARSONIS, 2);
 
+    // Printed physical component counts (docs/plans/gap-fix-component-count-limits-plan.md "The
+    // gap") — named here as an independent source of truth, not derived from the catalog.
+    private static final int WORKER_COMPONENT_LIMIT = 15;
+    private static final int TRANSPORT_COMPONENT_LIMIT = 7;
+
     private static EventCardId eventCardNamed(String printedName) {
         for (var entry : CATALOG.eventCards().entrySet()) {
             if (entry.getValue().printedName().equals(printedName)) {
@@ -302,7 +307,7 @@ class EventCardDeciderResourceTransportGalaxyTest {
                         new EventCardResolution.UndepleteAreaChoice(Optional.empty())));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
-        assertEquals(new Rejection.WorkerComponentLimitExceeded(15, RuleId.UNIT_BG_050), refused.rejection());
+        assertEquals(new Rejection.WorkerComponentLimitExceeded(WORKER_COMPONENT_LIMIT, RuleId.UNIT_BG_050), refused.rejection());
     }
 
     /** {@code RuleId.UNIT_BG_050}: Kerrigan has 13 workers; Rich Vein's 2-worker gift lands exactly at Zerg's 15-token cap and succeeds. */
@@ -368,7 +373,7 @@ class EventCardDeciderResourceTransportGalaxyTest {
                         new EventCardResolution.GainTransportsChoice(HashTreePSet.singleton(newRoute))));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
-        assertEquals(new Rejection.TransportComponentLimitExceeded(7, RuleId.UNIT_BG_050), refused.rejection());
+        assertEquals(new Rejection.TransportComponentLimitExceeded(TRANSPORT_COMPONENT_LIMIT, RuleId.UNIT_BG_050), refused.rejection());
     }
 
     /** {@code RuleId.UNIT_BG_050}: Kerrigan has 6 transports; the gain branch's gift lands exactly at the printed component count and succeeds. */

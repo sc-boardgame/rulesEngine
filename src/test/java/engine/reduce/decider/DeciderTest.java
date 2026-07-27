@@ -849,6 +849,16 @@ class DeciderTest {
     private static final ResourceCardId KERRIGAN_GAS =
             new ResourceCardId.PermanentResourceId(GameStateFixtures.KERRIGAN, 1);
 
+    // Printed physical component counts (docs/plans/gap-fix-component-count-limits-plan.md "The
+    // gap") — named here as an independent source of truth a test can check the catalog against,
+    // not derived from it, so a transcription error in CatalogFixtures itself doesn't self-certify.
+    private static final int WORKER_COMPONENT_LIMIT = 15;
+    private static final int BASE_COMPONENT_LIMIT = 6;
+    private static final int TRANSPORT_COMPONENT_LIMIT = 7;
+    private static final int ZERG_AIR_SUPPORT_MODULE_LIMIT = 1;
+    private static final int ZERGLING_COMPONENT_LIMIT = 9;
+    private static final int GUARDIAN_COMPONENT_LIMIT = 3;
+
     @Test
     void buildWorkersPaysAndBuildsThem() {
         OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
@@ -969,7 +979,7 @@ class DeciderTest {
                 GameStateFixtures.KERRIGAN, order, 2, Map.of(KERRIGAN_MINERAL, 2), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
-        assertEquals(new Rejection.WorkerComponentLimitExceeded(15, RuleId.UNIT_BG_050), refused.rejection());
+        assertEquals(new Rejection.WorkerComponentLimitExceeded(WORKER_COMPONENT_LIMIT, RuleId.UNIT_BG_050), refused.rejection());
     }
 
     /** {@code RuleId.UNIT_BG_050}: Kerrigan has 13 workers; building 2 more lands exactly at Zerg's 15-token cap and succeeds. */
@@ -1128,7 +1138,7 @@ class DeciderTest {
                 GameStateFixtures.KERRIGAN, order, route, Map.of(KERRIGAN_MINERAL, 1), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
-        assertEquals(new Rejection.TransportComponentLimitExceeded(7, RuleId.UNIT_BG_050), refused.rejection());
+        assertEquals(new Rejection.TransportComponentLimitExceeded(TRANSPORT_COMPONENT_LIMIT, RuleId.UNIT_BG_050), refused.rejection());
     }
 
     /** {@code RuleId.UNIT_BG_050}: Kerrigan has 6 transports; a 7th lands exactly at the printed component count and succeeds. */
@@ -1411,7 +1421,7 @@ class DeciderTest {
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(
-                new Rejection.UnitComponentLimitExceeded(CatalogFixtures.ZERG_ZERGLING, 9, RuleId.UNIT_BG_050),
+                new Rejection.UnitComponentLimitExceeded(CatalogFixtures.ZERG_ZERGLING, ZERGLING_COMPONENT_LIMIT, RuleId.UNIT_BG_050),
                 refused.rejection());
     }
 
@@ -1517,7 +1527,7 @@ class DeciderTest {
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(
-                new Rejection.UnitComponentLimitExceeded(CatalogFixtures.ZERG_GUARDIAN, 3, RuleId.UNIT_BG_050),
+                new Rejection.UnitComponentLimitExceeded(CatalogFixtures.ZERG_GUARDIAN, GUARDIAN_COMPONENT_LIMIT, RuleId.UNIT_BG_050),
                 refused.rejection());
     }
 
@@ -1903,7 +1913,7 @@ class DeciderTest {
                 GameStateFixtures.KERRIGAN, order, 0, Map.of(KERRIGAN_MINERAL, 2), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
-        assertEquals(new Rejection.BaseComponentLimitExceeded(6, RuleId.UNIT_BG_050), refused.rejection());
+        assertEquals(new Rejection.BaseComponentLimitExceeded(BASE_COMPONENT_LIMIT, RuleId.UNIT_BG_050), refused.rejection());
     }
 
     /** {@code RuleId.UNIT_BG_050}: Kerrigan has 5 bases; a 6th lands exactly at the printed component count and succeeds. */
@@ -2084,7 +2094,7 @@ class DeciderTest {
                 Map.of(KERRIGAN_MINERAL, 3), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
-        assertEquals(new Rejection.ModuleComponentLimitExceeded(module, 1, RuleId.UNIT_BG_050), refused.rejection());
+        assertEquals(new Rejection.ModuleComponentLimitExceeded(module, ZERG_AIR_SUPPORT_MODULE_LIMIT, RuleId.UNIT_BG_050), refused.rejection());
     }
 
     /** {@code RuleId.UNIT_BG_050}: Kerrigan has no Air Support module yet; buying one lands exactly at Zerg's printed count of 1 and succeeds. */
