@@ -277,6 +277,27 @@ section, not here.
   at all). `docs/api-reference.md §6`'s "one known, pre-existing exception" caveat is gone — the
   bootstrap/reconnect channel and the live event stream now agree on card-identity visibility for
   every `faceUp` combination. Full history: `docs/plans/gap-fix-reconnect-faceup-card-reveal-plan.md`.
+- **Gap-fix (post-M11.6, pre-M12)** — `UNIT-BG-050`'s physical component-count limit ("a player can
+  only field as many of a component as exist") went from a printed-but-uncited catalog field
+  (`WorkerDef`/`TransportDef`/`BaseDef`/`ModuleDef`/`UnitDef.componentCount`) to a real,
+  centrally-implemented check at every command/effect path that mints a worker, base, transport,
+  module, or unit — found via an audit confirming zero call sites read `componentCount()` anywhere
+  outside its own record declaration. New `engine.query.ComponentLimitQuery` computes every
+  `*InPlay` count live off `GameState` (no tracked/decremented pool field anywhere, so a destroyed
+  component's slot reopens for free the moment its destruction event folds) against the printed
+  catalog limit. Step 0 gave `UnitId` a real, permanent `(owner, type, index)` shape (dropping
+  `Unit.controller` entirely — no base-game mechanic ever changes who controls a unit token; a
+  future Mind Control field belongs on `Unit` when M12 actually needs it) and made unit-index
+  assignment per-owner-and-type, matching `BaseId`/`TransportId`'s existing convention, since
+  per-owner unit counting needed it. Step 1 wired `BuildDecider.decideBuildWorkers`/
+  `decideBuildBase`/`decideBuildTransport`/`classifyModulePurchase` and `EventCardDecider`'s Rich
+  Vein worker gift and `grantTransports`. Step 2 closed the last gap, units: `BuildDecider
+  .decideBuildUnit` (a second, independent cap alongside `BLD-BG-110`'s area limit — read net of
+  nothing, since a tech-required unit's destroy-cost type is always different from its built type)
+  and `EventCardDecider.grantUnits` (per distinct `UnitDefId` in a unit-gift option). Five new
+  `Rejection` variants (`Worker`/`Base`/`Transport`/`Module`/`UnitComponentLimitExceeded`) all cite
+  `RuleId.UNIT_BG_050`, which the coverage dashboard now shows `yes | yes` for the first time. Full
+  history: `docs/plans/gap-fix-component-count-limits-plan.md`.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

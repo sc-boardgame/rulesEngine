@@ -2,6 +2,7 @@ package engine.query;
 
 import engine.catalog.Catalog;
 import engine.catalog.ModuleDefId;
+import engine.catalog.UnitDefId;
 import engine.state.GameState;
 import engine.state.ModuleType;
 import engine.state.Player;
@@ -60,5 +61,18 @@ public final class ComponentLimitQuery {
     /** The printed physical module-token count for {@code id} (one race's version of one module type). */
     public static int moduleComponentLimit(Catalog catalog, ModuleDefId id) {
         return catalog.modules().get(id).componentCount();
+    }
+
+    /** {@code owner}'s live count of one specific unit type — a pure id-keySet filter, exactly like
+     * {@link #basesInPlay}/{@link #transportsInPlay}, since {@code UnitId} carries a permanent owner. */
+    public static int unitsInPlay(GameState state, PlayerId owner, UnitDefId type) {
+        return (int) state.units().keySet().stream()
+                .filter(id -> id.owner().equals(owner) && id.type().equals(type))
+                .count();
+    }
+
+    /** The printed physical figure count for {@code type} (per-faction, not race-wide). */
+    public static int unitComponentLimit(Catalog catalog, UnitDefId type) {
+        return catalog.units().get(type).componentCount();
     }
 }

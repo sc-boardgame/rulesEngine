@@ -953,6 +953,14 @@ public sealed interface Rejection {
     }
 
     /**
+     * A unit-minting command/effect would push {@code player}'s count of {@code unit} past the
+     * printed physical figure count for that unit type ({@code RuleId.UNIT_BG_050}, printed
+     * per-faction, not race-wide).
+     */
+    record UnitComponentLimitExceeded(UnitDefId unit, int limit, RuleId rule) implements Rejection {
+    }
+
+    /**
      * {@code Command.PurchaseBuildingOrModule} named a building/module belonging to a race other
      * than {@code player}'s own ({@code RuleId.BLG_BG_010}/{@code RuleId.MOD_BG_010}: each race's
      * buildings/modules occupy that race's own Faction Sheet — there is no cross-race purchase).

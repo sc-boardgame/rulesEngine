@@ -350,6 +350,48 @@ class EngineTest {
     }
 
     /**
+     * {@code RuleId.UNIT_BG_050} (gap-fix Step 2, docs/plans/gap-fix-component-count-limits-plan.md):
+     * with Kerrigan already at the Zergling's printed 9-figure component cap (spread across
+     * Pridewater's three areas so no single area's own {@code BLD-BG-110} cap is the reason),
+     * {@code legalCommands} must not offer {@code Command.BuildUnit} for that type in any area.
+     */
+    @Test
+    void legalCommandsExcludesBuildUnitAtTheComponentLimit() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        Player kerrigan = new Player(
+                GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
+                new WorkerPool(3, 0, HashTreePMap.empty()),
+                HashTreePMap.singleton(BuildingType.FIRST, 1),
+                HashTreePMap.empty(),
+                TreePVector.empty(),
+                HashTreePSet.empty(),
+                HashTreePSet.empty(),
+                HashTreePSet.empty(),
+                HashTreePSet.empty(),
+                false);
+        GameStateBuilder builder = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .player(kerrigan)
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.PRIDEWATER);
+        int index = 0;
+        for (int areaIndex : new int[] {0, 0, 0, 0, 1, 1, 1, 1, 2}) {
+            builder.unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, index++),
+                    GameStateFixtures.PRIDEWATER, areaIndex);
+        }
+        GameState state = builder.build();
+
+        List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+
+        assertTrue(offered.stream().noneMatch(command ->
+                        command instanceof Command.BuildUnit build && build.unit().equals(CatalogFixtures.ZERG_ZERGLING)),
+                "legalCommands must never offer BuildUnit for a type already at its printed component cap: " + offered);
+    }
+
+    /**
      * {@code RuleId.MOB_BG_010}/{@code MOB_BG_020} (M7.1): once a Mobilize order's {@code
      * Frame.MobilizeFrame} is open, {@code Command.MoveUnit} (one per unit Kerrigan controls on
      * the active planet, per legal destination area) and {@code Command.PassMobilizeStep} are

@@ -1045,6 +1045,17 @@ final class EventCardDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.AreaUnitLimitExceeded(planet, areaIndex, areaLimit, RuleId.UNIT_BG_010));
         }
+        Map<UnitDefId, Integer> grantedByType = new HashMap<>();
+        for (UnitGift gift : option.units()) {
+            grantedByType.merge(gift.unit(), gift.count(), Integer::sum);
+        }
+        for (Map.Entry<UnitDefId, Integer> entry : grantedByType.entrySet()) {
+            int limit = ComponentLimitQuery.unitComponentLimit(catalog, entry.getKey());
+            if (ComponentLimitQuery.unitsInPlay(state, player, entry.getKey()) + entry.getValue() > limit) {
+                return new Decider.DecideOutcome.Refused(
+                        new Rejection.UnitComponentLimitExceeded(entry.getKey(), limit, RuleId.UNIT_BG_050));
+            }
+        }
         PSet<UnitId> minted = HashTreePSet.from(mintUnitIds(state, player, option));
         return new Decider.DecideOutcome.Decided(
                 List.of(new Event.UnitsGrantedByEventCard(player, card, minted, planet, areaIndex)));

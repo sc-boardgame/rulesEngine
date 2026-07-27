@@ -292,6 +292,7 @@
     { "name": "UnitAlreadyMovedThisOrder", "fields": ["unit", "rule"] },
     { "name": "UnitAlreadyOnActivePlanet", "fields": ["unit", "activePlanet", "rule"] },
     { "name": "UnitBuildLimitExceeded", "fields": ["limit", "rule"] },
+    { "name": "UnitComponentLimitExceeded", "fields": ["unit", "limit", "rule"] },
     { "name": "UnitHasAssist", "fields": ["unit", "rule"] },
     { "name": "UnitNotAValidTarget", "fields": ["target", "rule"] },
     { "name": "UnitNotAnEligibleCasualty", "fields": ["target", "rule"] },

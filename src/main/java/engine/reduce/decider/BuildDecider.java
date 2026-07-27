@@ -229,6 +229,11 @@ final class BuildDecider {
             return new Decider.DecideOutcome.Refused(new Rejection.AreaUnitLimitExceeded(
                     frame.planet(), build.areaIndex(), areaLimit, RuleId.BLD_BG_110));
         }
+        int unitComponentLimit = ComponentLimitQuery.unitComponentLimit(catalog, build.unit());
+        if (ComponentLimitQuery.unitsInPlay(state, build.player(), build.unit()) + 1 > unitComponentLimit) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.UnitComponentLimitExceeded(build.unit(), unitComponentLimit, RuleId.UNIT_BG_050));
+        }
 
         UnitId id = new UnitId(build.player(), build.unit(), nextUnitIndex(state, build.player(), build.unit()));
         int unitsBuiltThisOrder = frame.unitsBuilt() + 1;

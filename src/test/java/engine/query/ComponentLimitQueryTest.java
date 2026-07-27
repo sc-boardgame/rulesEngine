@@ -16,6 +16,7 @@ import engine.state.PlayerId;
 import engine.state.ResourceCardId;
 import engine.state.RouteId;
 import engine.state.TransportId;
+import engine.state.UnitId;
 import engine.state.WorkerPool;
 import org.junit.jupiter.api.Test;
 import org.pcollections.HashTreePMap;
@@ -137,5 +138,38 @@ class ComponentLimitQueryTest {
                 CATALOG, new ModuleDefId(Race.TERRAN, ModuleType.SUPPLY)));
         assertEquals(3, ComponentLimitQuery.moduleComponentLimit(
                 CATALOG, new ModuleDefId(Race.PROTOSS, ModuleType.SUPPLY)));
+    }
+
+    @Test
+    void unitsInPlayCountsOnlyThisOwnersUnitsOfThisTypeAndDropsDestroyedOnes() {
+        PlayerId raynor = GameStateFixtures.RAYNOR;
+        GameState beforeDestruction = new GameStateBuilder()
+                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, raynor)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 1), GameStateFixtures.PRIDEWATER, 1)
+                .unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_HYDRALISK, 0), GameStateFixtures.PRIDEWATER, 2)
+                .unit(new UnitId(raynor, CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.PRIDEWATER, 2)
+                .build();
+        assertEquals(2, ComponentLimitQuery.unitsInPlay(beforeDestruction, KERRIGAN, CatalogFixtures.ZERG_ZERGLING));
+        assertEquals(1, ComponentLimitQuery.unitsInPlay(beforeDestruction, KERRIGAN, CatalogFixtures.ZERG_HYDRALISK));
+        assertEquals(1, ComponentLimitQuery.unitsInPlay(beforeDestruction, raynor, CatalogFixtures.ZERG_ZERGLING));
+
+        // Same fixture with Kerrigan's Zergling index 1 destroyed (never added) — live recount drops.
+        GameState afterDestruction = new GameStateBuilder()
+                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, raynor)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(KERRIGAN, CatalogFixtures.ZERG_HYDRALISK, 0), GameStateFixtures.PRIDEWATER, 2)
+                .unit(new UnitId(raynor, CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.PRIDEWATER, 2)
+                .build();
+        assertEquals(1, ComponentLimitQuery.unitsInPlay(afterDestruction, KERRIGAN, CatalogFixtures.ZERG_ZERGLING));
+    }
+
+    @Test
+    void unitComponentLimitReadsThePrintedPerFactionFigureCount() {
+        assertEquals(9, ComponentLimitQuery.unitComponentLimit(CATALOG, CatalogFixtures.ZERG_ZERGLING));
+        assertEquals(6, ComponentLimitQuery.unitComponentLimit(CATALOG, CatalogFixtures.ZERG_HYDRALISK));
+        assertEquals(6, ComponentLimitQuery.unitComponentLimit(CATALOG, CatalogFixtures.TERRAN_MARINE));
     }
 }

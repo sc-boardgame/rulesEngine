@@ -1380,6 +1380,147 @@ class DeciderTest {
                 decided.events());
     }
 
+    // -- Gap-fix (docs/plans/gap-fix-component-count-limits-plan.md) Step 2: UNIT-BG-050 (units) --
+
+    /**
+     * {@code RuleId.UNIT_BG_050}: Kerrigan already has 9 Zerglings (Zerg's printed component cap
+     * for that unit type) spread across Pridewater's three areas (4+4+1) — well under any single
+     * area's own {@code BLD-BG-110} cap — so the attempted 10th is refused on the physical-supply
+     * limit specifically, not an area limit.
+     */
+    @Test
+    void buildUnitPastTheComponentLimitIsRefused() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameStateBuilder builder = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .player(kerrigan(3, 0, HashTreePMap.empty()))
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.PRIDEWATER);
+        int index = 0;
+        for (int areaIndex : new int[] {0, 0, 0, 0, 1, 1, 1, 1, 2}) {
+            builder.unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, index++),
+                    GameStateFixtures.PRIDEWATER, areaIndex);
+        }
+        GameState state = builder.build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 2, Map.of(KERRIGAN_MINERAL, 1), Set.of(), false));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.UnitComponentLimitExceeded(CatalogFixtures.ZERG_ZERGLING, 9, RuleId.UNIT_BG_050),
+                refused.rejection());
+    }
+
+    /**
+     * {@code RuleId.UNIT_BG_050}: Kerrigan has 8 Zerglings (4+4+0 across Pridewater's areas); a
+     * 9th lands exactly at Zerg's printed 9-figure component cap and succeeds.
+     */
+    @Test
+    void buildUnitLandingExactlyAtTheComponentLimitSucceeds() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        GameStateBuilder builder = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .player(kerrigan(3, 0, HashTreePMap.empty()))
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.PRIDEWATER);
+        int index = 0;
+        for (int areaIndex : new int[] {0, 0, 0, 0, 1, 1, 1, 1}) {
+            builder.unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, index++),
+                    GameStateFixtures.PRIDEWATER, areaIndex);
+        }
+        GameState state = builder.build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 2, Map.of(KERRIGAN_MINERAL, 1), Set.of(), false));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.UnitBuilt(order, new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 8),
+                        GameStateFixtures.PRIDEWATER, 2, 1,
+                        Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false)),
+                decided.events());
+    }
+
+    /**
+     * {@code RuleId.UNIT_BG_050} tech-required-unit regression: Mutalisk already sits at its own
+     * printed 3-figure component cap, but that never blocks building a Guardian (a different type)
+     * via Guardian Aspect's destroy-cost unlock — the new per-type check reads only the *built*
+     * type's own in-play count, confirming the destroy-cost's type never needs a net-of adjustment.
+     */
+    @Test
+    void buildUnitTechRequiredDestroyTypeAtItsOwnComponentLimitStillSucceeds() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        CardId guardianAspect = techCardNamed(Faction.KERRIGAN, "Guardian Aspect");
+        UnitId mutalisk0 = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_MUTALISK, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .player(kerriganWithPlayAreaTechnology(1, HashTreePSet.singleton(guardianAspect)))
+                .unit(mutalisk0, GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_MUTALISK, 1), GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_MUTALISK, 2), GameStateFixtures.PRIDEWATER, 0)
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.PRIDEWATER)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_GUARDIAN, 0, Map.of(KERRIGAN_GAS, 1),
+                Set.of(mutalisk0), false));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.UnitDestroyed(GameStateFixtures.KERRIGAN, mutalisk0),
+                        new Event.UnitBuilt(order, new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_GUARDIAN, 0),
+                                GameStateFixtures.PRIDEWATER, 0, 1,
+                                Map.of(KERRIGAN_GAS, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false)),
+                decided.events());
+    }
+
+    /**
+     * {@code RuleId.UNIT_BG_050} tech-required-unit regression, the other half: with 3 Guardians
+     * (Zerg's own printed component cap for that type) already in play elsewhere, a 4th via
+     * Guardian Aspect's destroy-cost unlock is refused on the built type's own cap — a free
+     * destroy-cost slot in the target area is not the same as room in the physical supply.
+     */
+    @Test
+    void buildUnitTechRequiredBuiltTypeAtItsOwnComponentLimitIsRefused() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        CardId guardianAspect = techCardNamed(Faction.KERRIGAN, "Guardian Aspect");
+        UnitId mutalisk = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_MUTALISK, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .player(kerriganWithPlayAreaTechnology(1, HashTreePSet.singleton(guardianAspect)))
+                .unit(mutalisk, GameStateFixtures.PRIDEWATER, 0)
+                .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_GUARDIAN, 0), GameStateFixtures.PRIDEWATER, 1)
+                .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_GUARDIAN, 1), GameStateFixtures.PRIDEWATER, 1)
+                .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_GUARDIAN, 2), GameStateFixtures.PRIDEWATER, 1)
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.PRIDEWATER)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_GUARDIAN, 0, Map.of(KERRIGAN_GAS, 1),
+                Set.of(mutalisk), false));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.UnitComponentLimitExceeded(CatalogFixtures.ZERG_GUARDIAN, 3, RuleId.UNIT_BG_050),
+                refused.rejection());
+    }
+
     /** {@code RuleId.UNIT_BG_030}: the stubbed build-limit-of-2 refuses a third unit in the same order. */
     @Test
     void buildUnitPastTheBuildLimitIsRefused() {
