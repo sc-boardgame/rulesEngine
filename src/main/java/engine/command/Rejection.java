@@ -524,6 +524,17 @@ public sealed interface Rejection {
     }
 
     /**
+     * {@code Command.MoveUnit}/{@code Command.TransportUnit}/{@code Command.UseRecall} named a
+     * {@code unit} already relocated once this Mobilize order (gap-fix, {@code RuleId.MOB_BG_030}/
+     * {@code MOB_BG_040}/{@code KEY_BG_130}): each unit may be relocated at most once per order's
+     * Move Units step. Closes a transport-then-move chain that would otherwise bypass Air
+     * Support's Limited Orbital Defense ({@code RuleId.MOD_BG_060}) by transporting into an
+     * undefended area and then walking into the protected one.
+     */
+    record UnitAlreadyMovedThisOrder(UnitId unit, RuleId rule) implements Rejection {
+    }
+
+    /**
      * {@code Command.LiftBase} was submitted by a player whose faction's {@code race} is not
      * {@code Race.TERRAN} ({@code RuleId.MOB_BG_130}: Liftoff is a Terran-only racial ability).
      */

@@ -1176,6 +1176,15 @@ _Base game (`BG`):_
 - **[MOD-BG-070]** Limited Orbital Defense does not stop opponents from transporting units into
   other areas of the active planet, nor from moving enemy units already on the active planet into
   the base's area normally.
+
+  > _Note:_ "already on the active planet" is read as *present before this order's Move Units
+  > step began*, not "arrived earlier this same order via transport." The engine enforces this by
+  > allowing each unit at most one relocation (`Command.MoveUnit`, `TransportUnit`, or `UseRecall`)
+  > per Mobilize order — otherwise a player could transport into an undefended area and immediately
+  > walk the same unit into the protected base, bypassing `MOD-BG-060` in one order. This costs no
+  > real expressiveness: neither intra-planet movement nor transporting has any adjacency
+  > constraint (`MOB-BG-080`, `MOB-BW-125`), so a second hop for the same unit could never reach a
+  > final position a single, direct command couldn't already reach.
 - **[MOD-BW-110]** _(Brood War)_ Brood War adds three new module types — **Defensive**,
   **Assist**, and **Offensive** — available to every faction, in addition to the core Supply,
   Research & Development, and Air Support modules. Each new module's gas cost varies by race (as

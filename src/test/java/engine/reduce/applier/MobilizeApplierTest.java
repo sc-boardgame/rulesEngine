@@ -3,6 +3,7 @@ package engine.reduce.applier;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import engine.event.Event;
 import engine.state.Base;
@@ -106,5 +107,47 @@ class MobilizeApplierTest {
         Frame.MobilizeFrame mobilizeFrame = assertInstanceOf(Frame.MobilizeFrame.class, next.flow().stack().get(0));
         assertEquals(id, mobilizeFrame.order());
         assertEquals(true, mobilizeFrame.recallUsed());
+    }
+
+    /**
+     * Gap-fix: with a {@code Frame.MobilizeFrame} open on top of the stack, {@code
+     * Event.UnitMoved} also folds the moved unit into {@code movedThisOrder}, alongside installing
+     * its new location.
+     */
+    @Test
+    void unitMovedFoldsTheUnitIntoTheOpenMobilizeFramesMovedSet() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansMobilizeFrameOpen();
+        UnitId zergling = new UnitId(engine.catalog.CatalogFixtures.ZERG_ZERGLING, 0);
+
+        GameState next = Applier.apply(state, new Event.UnitMoved(zergling, GameStateFixtures.PRIDEWATER, 2));
+
+        Unit moved = next.units().get(zergling);
+        assertEquals(GameStateFixtures.PRIDEWATER, moved.planet());
+        assertEquals(2, moved.areaIndex());
+        Frame.MobilizeFrame mobilizeFrame = assertInstanceOf(Frame.MobilizeFrame.class, next.flow().stack().get(0));
+        assertTrue(mobilizeFrame.movedThisOrder().contains(zergling));
+    }
+
+    /**
+     * Gap-fix: when the top of the stack is not a {@code Frame.MobilizeFrame} (e.g. mid-battle,
+     * where {@code Frame.BattleFrame} sits above the still-open {@code Frame.MobilizeFrame} — the
+     * shape Battle retreat/cloak-withdrawal's own {@code Event.UnitMoved} folds against), the new
+     * fold is a no-op: the unit's location still installs verbatim, and the untouched {@code
+     * Frame.MobilizeFrame} one level down keeps its own {@code movedThisOrder} exactly as it was.
+     */
+    @Test
+    void unitMovedDoesNotTouchAnyFrameWhenTheTopOfStackIsNotAMobilizeFrame() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        UnitId zergling = new UnitId(engine.catalog.CatalogFixtures.ZERG_ZERGLING, 0);
+        Frame.MobilizeFrame mobilizeFrameBefore = assertInstanceOf(Frame.MobilizeFrame.class, state.flow().stack().get(1));
+
+        GameState next = Applier.apply(state, new Event.UnitMoved(zergling, GameStateFixtures.PRIDEWATER, 2));
+
+        Unit moved = next.units().get(zergling);
+        assertEquals(GameStateFixtures.PRIDEWATER, moved.planet());
+        assertEquals(2, moved.areaIndex());
+        assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
+        Frame.MobilizeFrame mobilizeFrameAfter = assertInstanceOf(Frame.MobilizeFrame.class, next.flow().stack().get(1));
+        assertEquals(mobilizeFrameBefore, mobilizeFrameAfter);
     }
 }

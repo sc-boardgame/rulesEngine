@@ -289,12 +289,31 @@ public sealed interface Frame extends Serializable {
      * already fired this Mobilize order — Recall's own printed ability is usable at most once per
      * order, the same "genuine stored cursor, nothing else derives it" reasoning {@code
      * Frame.BattleFrame.battleWideDetector} gives its own once-per-battle grant.
+     *
+     * <p>{@code movedThisOrder} (gap-fix, {@code MOB-BG-030}/{@code 040}/{@code KEY-BG-130}): the
+     * units already relocated (by {@code Command.MoveUnit}, {@code TransportUnit}, or {@code
+     * UseRecall}) during this order's Move Units step. A unit may be relocated at most once per
+     * order — closing a transport-then-move chain that would otherwise bypass Air Support's
+     * Limited Orbital Defense ({@code MOD-BG-060}) by transporting into an undefended area and
+     * then walking into the protected one — since neither intra-planet movement nor transporting
+     * has any adjacency constraint (any area reachable in one command), a second hop for the same
+     * unit could never reach a final position a single command couldn't already reach directly.
      */
-    record MobilizeFrame(OrderId order, PlanetId planet, boolean recallUsed) implements Frame {
+    record MobilizeFrame(OrderId order, PlanetId planet, boolean recallUsed, PSet<UnitId> movedThisOrder)
+            implements Frame {
 
-        /** {@code recallUsed} false — the shape every pre-M9.5 call site used. */
+        /** {@code recallUsed} false, {@code movedThisOrder} empty — the shape every pre-M9.5 call site used. */
         public MobilizeFrame(OrderId order, PlanetId planet) {
-            this(order, planet, false);
+            this(order, planet, false, HashTreePSet.empty());
+        }
+
+        /** {@code movedThisOrder} empty — the shape every pre-gap-fix call site used. */
+        public MobilizeFrame(OrderId order, PlanetId planet, boolean recallUsed) {
+            this(order, planet, recallUsed, HashTreePSet.empty());
+        }
+
+        public MobilizeFrame withMovedThisOrder(PSet<UnitId> movedThisOrder) {
+            return new MobilizeFrame(order, planet, recallUsed, movedThisOrder);
         }
     }
 

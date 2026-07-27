@@ -39,12 +39,28 @@ final class MobilizeApplier {
      * Installs {@code event.unit()}'s new {@code (planet, areaIndex)} location — {@code decide}
      * already checked its legality (docs/architecture.md §3.1); this never re-derives it. Shared
      * by every way a unit joins Move Units, M7.1's intra-planet move and (M7.2's) cross-planet
-     * transport alike.
+     * transport alike, plus Recall and the Battle/Event-card relocations that reuse this same
+     * event shape.
+     *
+     * <p>Gap-fix: also folds {@code event.unit()} into the open {@code
+     * Frame.MobilizeFrame.movedThisOrder}, if one is currently on top of the stack — a purely
+     * structural check (frame type, not a rule evaluation), since only the two Mobilize-context
+     * producers of this event (ordinary move/transport, Recall) ever run with a {@code
+     * Frame.MobilizeFrame} at the top; Battle retreat/cloak withdrawal and Event-card relocations
+     * run under a different frame entirely, so the fold is a no-op for them.
      */
     static GameState applyUnitMoved(GameState state, Event.UnitMoved event) {
         Unit unit = state.units().get(event.unit());
         Unit moved = new Unit(unit.id(), unit.controller(), event.planet(), event.areaIndex());
-        return Applier.withUnits(state, state.units().plus(event.unit(), moved));
+        GameState next = Applier.withUnits(state, state.units().plus(event.unit(), moved));
+
+        PVector<Frame> stack = next.flow().stack();
+        if (!stack.isEmpty() && stack.get(0) instanceof Frame.MobilizeFrame frame) {
+            Frame.MobilizeFrame updated = frame.withMovedThisOrder(frame.movedThisOrder().plus(event.unit()));
+            Flow flow = next.flow();
+            next = Applier.withFlow(next, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), stack.with(0, updated)));
+        }
+        return next;
     }
 
     /**
@@ -66,7 +82,7 @@ final class MobilizeApplier {
     static GameState applyRecallUsed(GameState state, Event.RecallUsed event) {
         PVector<Frame> stack = state.flow().stack();
         Frame.MobilizeFrame frame = (Frame.MobilizeFrame) stack.get(0);
-        Frame.MobilizeFrame updated = new Frame.MobilizeFrame(frame.order(), frame.planet(), true);
+        Frame.MobilizeFrame updated = new Frame.MobilizeFrame(frame.order(), frame.planet(), true, frame.movedThisOrder());
         PVector<Frame> newStack = stack.with(0, updated);
         Flow flow = state.flow();
         return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));

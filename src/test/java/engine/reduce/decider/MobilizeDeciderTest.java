@@ -981,6 +981,60 @@ class MobilizeDeciderTest {
         assertEquals(List.of(new Event.UnitMoved(ZERGLING_0, ABADDON, 1)), decided.events());
     }
 
+    /**
+     * Gap-fix: {@code RuleId.MOD_BG_060}'s Limited Orbital Defense can no longer be bypassed by
+     * transporting into a different, undefended area of the planet and then walking the same unit
+     * into the protected base area within the same order — the second command is refused outright
+     * ({@code Rejection.UnitAlreadyMovedThisOrder}) since {@code ZERGLING_0} already relocated once
+     * this order via the first {@code Command.TransportUnit}, regardless of destination.
+     */
+    @Test
+    void transportUnitThenMoveUnitIntoAirSupportDefendedAreaIsRefused() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        GameState state = mobilizeFrameStateWithRaynorAirSupportBase(order, 1)
+                .route(ROUTE, new RouteEndpoint(ABADDON, Side.EAST), new RouteEndpoint(TARSONIS, Side.WEST))
+                .transport(KERRIGAN_TRANSPORT, ROUTE)
+                .unit(ZERGLING_0, KERRIGAN, TARSONIS, 0)
+                .build();
+
+        DecideOutcome.Decided transportDecided = assertInstanceOf(
+                DecideOutcome.Decided.class,
+                Decider.decide(state, CATALOG, new Command.TransportUnit(KERRIGAN, order, ZERGLING_0, ROUTE, 0)));
+        GameState afterTransport = Applier.applyAll(state, transportDecided.events());
+
+        DecideOutcome outcome =
+                Decider.decide(afterTransport, CATALOG, new Command.MoveUnit(KERRIGAN, order, ZERGLING_0, 1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.UnitAlreadyMovedThisOrder(ZERGLING_0, RuleId.MOB_BG_030), refused.rejection());
+    }
+
+    /**
+     * Gap-fix: the once-per-unit-per-order restriction applies generally, not just to the Air
+     * Support scenario above — a unit that has already moved once this order (via {@code
+     * Command.MoveUnit}) cannot move again, even into an area with no Air Support implications at
+     * all. Unlike {@link #moveUnitIntoABaseOnlyAreaThenIntoARealEnemyAreaIsLegalForBoth}, which
+     * moves two <em>different</em> units and remains legal.
+     */
+    @Test
+    void moveUnitTwiceForTheSameUnitIsRefused() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        GameState state = mobilizeFrameState(order)
+                .unit(ZERGLING_0, KERRIGAN, ABADDON, 0)
+                .build();
+
+        DecideOutcome.Decided firstDecided = assertInstanceOf(
+                DecideOutcome.Decided.class,
+                Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, order, ZERGLING_0, 1)));
+        GameState afterFirst = Applier.applyAll(state, firstDecided.events());
+
+        DecideOutcome outcome =
+                Decider.decide(afterFirst, CATALOG, new Command.MoveUnit(KERRIGAN, order, ZERGLING_0, 0));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.UnitAlreadyMovedThisOrder(ZERGLING_0, RuleId.MOB_BG_030), refused.rejection());
+    }
+
     // -- MOB-BG-130 (Terran Liftoff): Command.LiftBase legality --
 
     /**
@@ -1568,5 +1622,54 @@ class MobilizeDeciderTest {
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.RecallAlreadyUsed(RuleId.KEY_BG_130), refused.rejection());
+    }
+
+    /**
+     * Gap-fix: the once-per-unit-per-order restriction applies to {@code Command.UseRecall} too —
+     * {@code ZEALOT_0} already relocated once this order via an ordinary {@code Command.MoveUnit},
+     * so Recalling it afterward is refused, even though {@code recallUsed} is still {@code false}.
+     */
+    @Test
+    void useRecallRefusesForAnAlreadyMovedUnit() {
+        OrderId order = new OrderId(TASSADAR, OrderType.MOBILIZE, false, 0);
+        GameState state = mobilizeFrameStateForTassadar(order, HashTreePSet.singleton(RECALL_CARD))
+                .unit(ARBITER_0, TASSADAR, ABADDON, 1)
+                .unit(ZEALOT_0, TASSADAR, ABADDON, 0)
+                .build();
+
+        DecideOutcome.Decided moveDecided = assertInstanceOf(
+                DecideOutcome.Decided.class,
+                Decider.decide(state, CATALOG, new Command.MoveUnit(TASSADAR, order, ZEALOT_0, 1)));
+        GameState afterMove = Applier.applyAll(state, moveDecided.events());
+
+        DecideOutcome outcome = Decider.decide(afterMove, CATALOG, new Command.UseRecall(TASSADAR, order, ZEALOT_0, 1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.UnitAlreadyMovedThisOrder(ZEALOT_0, RuleId.KEY_BG_130), refused.rejection());
+    }
+
+    /**
+     * Gap-fix, the reverse direction: once {@code Command.UseRecall} has relocated {@code
+     * ZEALOT_0}, an ordinary {@code Command.MoveUnit} for that same unit is refused too — Recall's
+     * own printed condition ("after moving units during a Mobilize order") already presupposes its
+     * landing spot is the unit's last stop this order.
+     */
+    @Test
+    void moveUnitRefusedAfterUsingRecallOnTheSameUnit() {
+        OrderId order = new OrderId(TASSADAR, OrderType.MOBILIZE, false, 0);
+        GameState state = mobilizeFrameStateForTassadar(order, HashTreePSet.singleton(RECALL_CARD))
+                .unit(ARBITER_0, TASSADAR, ABADDON, 1)
+                .unit(ZEALOT_0, TASSADAR, TARSONIS, 0)
+                .build();
+
+        DecideOutcome.Decided recallDecided = assertInstanceOf(
+                DecideOutcome.Decided.class,
+                Decider.decide(state, CATALOG, new Command.UseRecall(TASSADAR, order, ZEALOT_0, 1)));
+        GameState afterRecall = Applier.applyAll(state, recallDecided.events());
+
+        DecideOutcome outcome = Decider.decide(afterRecall, CATALOG, new Command.MoveUnit(TASSADAR, order, ZEALOT_0, 0));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.UnitAlreadyMovedThisOrder(ZEALOT_0, RuleId.MOB_BG_030), refused.rejection());
     }
 }

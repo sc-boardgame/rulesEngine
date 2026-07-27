@@ -119,7 +119,9 @@ final class MobilizeDecider {
 
     /**
      * The destination-area legality {@code Command.MoveUnit} and {@code Command.TransportUnit}
-     * share verbatim once each has confirmed {@code unit}'s eligibility to move at all: {@code
+     * share verbatim once each has confirmed {@code unit}'s eligibility to move at all: first,
+     * {@code unit} must not have already been relocated once this order (gap-fix — {@code
+     * alreadyMovedRejection}, below). Then {@code
      * destAreaIndex} must be a valid area of {@code frame.planet()} ({@code
      * Rejection.AreaIndexOutOfRange}, cited with whichever {@code rule} names the calling command's
      * own move-legality rule). A destination with no enemy unit present — friendly, empty, or
@@ -139,6 +141,10 @@ final class MobilizeDecider {
     private static Decider.DecideOutcome decideDestination(
             GameState state, Catalog catalog, PlayerId player, Frame.MobilizeFrame frame, UnitId unit,
             int destAreaIndex, RuleId rule) {
+        Optional<Rejection> alreadyMoved = alreadyMovedRejection(frame, unit, rule);
+        if (alreadyMoved.isPresent()) {
+            return new Decider.DecideOutcome.Refused(alreadyMoved.get());
+        }
         PlanetDef planetDef = catalog.planets().get(new PlanetDefId(frame.planet().name()));
         if (destAreaIndex < 0 || destAreaIndex >= planetDef.areaCount()) {
             return new Decider.DecideOutcome.Refused(
@@ -161,6 +167,20 @@ final class MobilizeDecider {
                     new Rejection.AreaUnitLimitExceeded(frame.planet(), destAreaIndex, limit, limitRule));
         }
         return new Decider.DecideOutcome.Decided(List.of(new Event.UnitMoved(unit, frame.planet(), destAreaIndex)));
+    }
+
+    /**
+     * Gap-fix: {@code unit} must not already be in {@code frame.movedThisOrder()} — each unit may
+     * be relocated (by {@code Command.MoveUnit}, {@code TransportUnit}, or {@code UseRecall}) at
+     * most once per Mobilize order's Move Units step ({@code Rejection.UnitAlreadyMovedThisOrder}).
+     * Shared by {@link #decideDestination} and {@link #decideUseRecall} so both paths — and their
+     * combinations — are covered by one check.
+     */
+    private static Optional<Rejection> alreadyMovedRejection(Frame.MobilizeFrame frame, UnitId unit, RuleId rule) {
+        if (frame.movedThisOrder().contains(unit)) {
+            return Optional.of(new Rejection.UnitAlreadyMovedThisOrder(unit, rule));
+        }
+        return Optional.empty();
     }
 
     /**
@@ -222,7 +242,9 @@ final class MobilizeDecider {
      * {@code ConstructionQuery.isFriendlyOrEmptyArea} — an owned Arbiter there already implies a
      * legal destination) and stay within {@code UNIT-BG-010}'s ordinary per-area limit (no printed
      * exception the way {@code MOB-BG-090}'s enemy-area allowance is). Emits {@code
-     * Event.UnitMoved} (reused verbatim) then {@code Event.RecallUsed}.
+     * Event.UnitMoved} (reused verbatim) then {@code Event.RecallUsed}. Gap-fix: also refused if
+     * {@code use.unit()} already relocated once this order ({@code alreadyMovedRejection}) — the
+     * same once-per-unit-per-order rule {@code Command.MoveUnit}/{@code TransportUnit} obey.
      */
     static Decider.DecideOutcome decideUseRecall(GameState state, Catalog catalog, Command.UseRecall use) {
         MobilizeFrameCheck check = currentMobilizeFrame(state, use.player(), use.order());
@@ -232,6 +254,10 @@ final class MobilizeDecider {
         Frame.MobilizeFrame frame = ((MobilizeFrameCheck.Ok) check).frame();
         if (frame.recallUsed()) {
             return new Decider.DecideOutcome.Refused(new Rejection.RecallAlreadyUsed(RuleId.KEY_BG_130));
+        }
+        Optional<Rejection> alreadyMoved = alreadyMovedRejection(frame, use.unit(), RuleId.KEY_BG_130);
+        if (alreadyMoved.isPresent()) {
+            return new Decider.DecideOutcome.Refused(alreadyMoved.get());
         }
 
         Player player = state.players().get(use.player());

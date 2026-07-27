@@ -211,6 +211,23 @@ section, not here.
   `printedSideFor` round-trip that's no longer needed. `GalaxyPlacementQuery`'s own rotation
   arithmetic was already correct and unchanged — this was a command-shape defect, not a rotation-
   math bug.
+- **Gap-fix (post-M11.6, pre-M12)** — a Mobilize order's atomic `Command.MoveUnit`/`TransportUnit`
+  commands let a player bypass Air Support's Limited Orbital Defense (`MOD-BG-060`) by
+  transporting a unit into an undefended area of the active planet and then, within the same
+  order, walking that same unit into the protected base area — `decideMoveUnit` had no Air Support
+  awareness at all, and a transported unit becomes indistinguishable from any other unit on the
+  planet the instant it arrives. Closed with a broader, simpler rule rather than tracking
+  transport-provenance specifically: each unit may now be relocated (`Command.MoveUnit`,
+  `TransportUnit`, or `UseRecall`) at most once per Mobilize order (`Frame.MobilizeFrame
+  .movedThisOrder`, folded by `MobilizeApplier.applyUnitMoved` whenever a `Frame.MobilizeFrame` is
+  open at the top of the stack; the other three producers of `Event.UnitMoved` — Battle
+  retreat/cloak withdrawal, Event Card relocation — run under a different frame entirely, so the
+  fold is a no-op for them). This costs no real expressiveness, since neither intra-planet movement
+  nor transporting has any adjacency constraint, so a second hop for the same unit could never
+  reach a final position a single command couldn't already reach directly — and requires no change
+  to `Event.UnitMoved`'s shape at all. New `Rejection.UnitAlreadyMovedThisOrder`; `docs/rules.md`
+  gained a `MOD-BG-070` note recording the adopted interpretation ("already on the active planet"
+  means present before this order's Move Units step began).
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of
