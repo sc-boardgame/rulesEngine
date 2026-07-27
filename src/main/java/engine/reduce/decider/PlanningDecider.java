@@ -32,11 +32,11 @@ final class PlanningDecider {
     }
 
     /**
-     * {@code PLAN-BG-020} turn order, then {@code PLAN-BG-040} placement legality, then (M10.2,
-     * for a Research order only) {@code RCH-BG-010}'s own stricter placement precondition — a
-     * friendly base, not just presence, on the target planet itself ({@code
-     * OrderPlacementQuery.hasFriendlyBase}, {@code Rejection.NoFriendlyBase}) — then {@code
-     * PLAN-BG-015}'s fixed per-type token supply. Refused outright, before any of that, if
+     * {@code PLAN-BG-020} turn order, then {@code PLAN-BG-040} placement legality, then {@code
+     * PLAN-BG-015}'s fixed per-type token supply — placement legality never depends on order
+     * type ({@code RCH-BG-010}'s own friendly-base requirement is a Research order's *execution*
+     * precondition, checked by {@code ExecutionDecider.decideExecuteOrder} instead, not a
+     * placement one). Refused outright, before any of that, if
      * a {@code Frame.PlanningFrame} isn't the flow stack's root frame ({@code RuleId.RND_BG_030}) —
      * either the Execution Phase has already started, or (until M6's real Setup lands) no round has
      * been opened at all; either way there's no {@code pending} schedule to place against. A
@@ -94,20 +94,20 @@ final class PlanningDecider {
     }
 
     /**
-     * {@code RuleId.PLAN_BG_040}/{@code PLAN_BG_015}/{@code RCH_BG_010}/{@code SPO_BG_020}: every
-     * legality check an order placement needs regardless of *how* the player came to be placing it
-     * — {@code decidePlaceOrder}'s own scheduled-turn path, and (M11.6) {@code
+     * {@code RuleId.PLAN_BG_040}/{@code PLAN_BG_015}/{@code SPO_BG_020}: every legality check an
+     * order placement needs regardless of *how* the player came to be placing it — {@code
+     * decidePlaceOrder}'s own scheduled-turn path, and (M11.6) {@code
      * EventCardDecider.decideUsePreemptiveAction}/{@code decideUseUnexpectedAction}'s bonus-order
      * grants, which are exempt only from {@code PLAN-BG-020}'s turn-order check and {@code
-     * Frame.PlanningFrame#pending}'s own schedule bookkeeping, never from these.
+     * Frame.PlanningFrame#pending}'s own schedule bookkeeping, never from these. Deliberately does
+     * not check order type at all: {@code RCH-BG-010}'s friendly-base requirement gates a Research
+     * order's execution, not its placement — a Research order places under the same
+     * presence-or-adjacency rule as every other type.
      */
     static Optional<Rejection> placementLegality(
             GameState state, Catalog catalog, PlayerId player, OrderType type, boolean special, PlanetId planet) {
         if (!OrderPlacementQuery.mayPlaceOrder(state, player, planet)) {
             return Optional.of(new Rejection.NoFriendlyPresence(planet, RuleId.PLAN_BG_040));
-        }
-        if (type == OrderType.RESEARCH && !OrderPlacementQuery.hasFriendlyBase(state, player, planet)) {
-            return Optional.of(new Rejection.NoFriendlyBase(planet, RuleId.RCH_BG_010));
         }
         if (special && !state.ruleset().broodWar() && !hasUnconventionalStrategy(state, catalog, player)) {
             Player p = state.players().get(player);

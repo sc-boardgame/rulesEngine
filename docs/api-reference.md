@@ -222,7 +222,7 @@ or `TakeEventCardOption`). There is deliberately no "pass" command (`EXEC-BG-040
 | Command | Components | What it does | Key rejections |
 |---|---|---|---|
 | `RevealOrder` | `(PlayerId player, PlanetId planet)` | Mandatory first act: reveals the top-of-stack order at `planet`, making its type public. The engine, not the caller, resolves `planet` to the exact `OrderId` on top — its index is an engine-assigned fact, never something a client names directly. | `OrderNotRevealable`, `OrderAlreadyRevealed`, `NotYourTurn`, `WrongPhase` |
-| `ExecuteOrder` | `(PlayerId player, OrderId order)` | Commits to executing the revealed `order`. For a Build order pushes `BuildFrame`; for a Mobilize order pushes `MobilizeFrame`; for a Research order pushes `ResearchFrame` and draws Step 1's mandatory Event card in the same event list (`ResearchStarted` + `EventCardDrawn`, §3.6 below); otherwise the token returns and the turn advances. | `OrderNotRevealed` |
+| `ExecuteOrder` | `(PlayerId player, OrderId order)` | Commits to executing the revealed `order`. For a Build order pushes `BuildFrame`; for a Mobilize order pushes `MobilizeFrame`; for a Research order, refused with `NoFriendlyBase` if the player lacks a friendly base on the order's own planet (§3.6 below), otherwise pushes `ResearchFrame` and draws Step 1's mandatory Event card in the same event list (`ResearchStarted` + `EventCardDrawn`); otherwise the token returns and the turn advances. | `OrderNotRevealed`, `NoFriendlyBase` |
 | `TakeEventCardOption` | `(PlayerId player, OrderId order)` | Declines to execute; draws an Event card instead (`EXEC-BG-050`). The token returns, ability unused. Only before `ExecuteOrder` has committed. | `OrderNotRevealed` |
 | `UseDoubleTime` | `(PlayerId player, OrderId order, EventCardId card)` | (M11.6) Immediately before executing `order` (any time between `RevealOrder` and whichever of `ExecuteOrder`/`TakeEventCardOption` follows): discards your own play-area Double Time `card` — every worker on your Resource cards returns to your Worker Pool's available count. Doesn't otherwise affect `ExecuteOrder`/`TakeEventCardOption`. | `OrderNotRevealed`, `NotYourTurn`, `WrongEventCardEffectCommand`, `WrongPhase` |
 
@@ -303,12 +303,15 @@ there is no separate `BattleFrame` field for it.
 
 ### 3.6 Research order (`RCH-BG-*`) — while a `ResearchFrame` is open
 
-`RCH-BG-010`'s own placement precondition is stricter than every other order type's: `PlaceOrder`
-for `OrderType.RESEARCH` additionally requires a friendly **base** (not just presence) on the
-target planet, refused with `NoFriendlyBase` otherwise — checked at placement time, so
-`ExecuteOrder` commits to a Research order unconditionally (mirroring Mobilize), pushing a
-`ResearchFrame` and drawing Step 1's mandatory Event card (`EventCardDrawn`) in the same event
-list as `ResearchStarted`. `ResearchStep` names which of the two remaining sub-steps
+`RCH-BG-010`'s friendly-base requirement is an **execution** precondition, not a placement one:
+`PlaceOrder` for `OrderType.RESEARCH` places under the same `PLAN-BG-040` presence-or-adjacency
+rule as every other order type (no base needed to place it). `ExecuteOrder` is where the base is
+actually required — refused with `NoFriendlyBase` if the acting player has no friendly base on the
+order's own planet at reveal time (it may have been lost, or never existed, since placement); the
+only legal follow-up left for that revealed order is then `TakeEventCardOption` (`EXEC-BG-050`),
+discarding it for an Event card. With a base present, `ExecuteOrder` commits (mirroring Mobilize),
+pushing a `ResearchFrame` and drawing Step 1's mandatory Event card (`EventCardDrawn`) in the same
+event list as `ResearchStarted`. `ResearchStep` names which of the two remaining sub-steps
 (`COMBAT_CARDS`, `TECHNOLOGY`) is open; unlike `BuildStep`, neither allows repeated action —
 each is a single, all-or-nothing move, so acting *or* declining via `PassResearchStep` both
 advance the cursor — for an **ordinary** order, at `TECHNOLOGY` (the last sub-step) this closes the
@@ -538,7 +541,7 @@ for brevity). Group by theme:
 |---|---|---|
 | `NoFriendlyPresence` | `(PlanetId planet)` | No friendly presence on/adjacent to `planet` (`PLAN-BG-040`). |
 | `OrderTypeExhausted` | `(OrderType type)` | No unused `type` tokens left this round (`PLAN-BG-015`). |
-| `NoFriendlyBase` | `(PlanetId planet)` | Placing a Research order needs a friendly **base** (not just presence) on `planet` (`RCH-BG-010`, M10.2). |
+| `NoFriendlyBase` | `(PlanetId planet)` | Executing a revealed Research order needs a friendly **base** (not just presence) on `planet` (`RCH-BG-010`) — an execution precondition, not a placement one. |
 | `InsufficientResearchModules` | `(int owned)` | Placing a special order (M10.4): the number of special orders already placed this round (any type) isn't strictly less than `owned` R&D modules (`SPO-BG-020`). |
 | `PreemptiveActionChoicePending` | `()` | (M11.6) `PlaceOrder` while `Frame.PlanningFrame.pendingPreemptiveActionChoices` is still nonempty — ordinary placement is paused until every holder resolves his own choice first. |
 | `NoPlanningPhaseChoiceOwed` | `()` | (M11.6) `UsePreemptiveAction`/`DeclinePreemptiveAction`/`UseUnexpectedAction`/`DeclineUnexpectedAction` submitted by a player not currently on the relevant `Frame.PlanningFrame` roster. |

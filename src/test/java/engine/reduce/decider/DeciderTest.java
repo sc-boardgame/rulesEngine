@@ -477,18 +477,19 @@ class DeciderTest {
     }
 
     /**
-     * {@code RuleId.RCH_BG_010}/{@code RCH_BG_020} (M10.2): executing a revealed Research order
-     * commits unconditionally, exactly like Mobilize (see {@code MobilizeDeciderTest}) —
-     * {@code RCH-BG-010}'s only precondition (a friendly base) already gated placement, not
-     * execution — pushing {@code Frame.ResearchFrame} and folding in {@code RCH-BG-030}'s
-     * mandatory Event-card draw in the same {@code Decided} list. The order stays open (not
-     * returned), so the Execution Phase does not end here even though this is the only order left
-     * anywhere — closing it out is {@code Command.PassResearchStep}'s own job, exercised by {@code
-     * ResearchDeciderTest}.
+     * {@code RuleId.RCH_BG_010}/{@code RCH_BG_020}: executing a revealed Research order with a
+     * friendly base present on its planet commits, exactly like Mobilize (see {@code
+     * MobilizeDeciderTest}) — pushing {@code Frame.ResearchFrame} and folding in {@code
+     * RCH-BG-030}'s mandatory Event-card draw in the same {@code Decided} list. The order stays
+     * open (not returned), so the Execution Phase does not end here even though this is the only
+     * order left anywhere — closing it out is {@code Command.PassResearchStep}'s own job,
+     * exercised by {@code ResearchDeciderTest}. (The no-base refusal path is {@code
+     * ResearchDeciderTest.executingAResearchOrderWithNoFriendlyBaseIsRefusedButTheEventCardOptionRemainsLegal}.)
      */
     @Test
     void executingARevealedResearchOrderOpensTheResearchFrameAndDrawsTheMandatoryEventCard() {
         OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.RESEARCH, false, 0);
+        BaseId kerriganBase = new BaseId(GameStateFixtures.KERRIGAN, 0);
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
@@ -497,6 +498,7 @@ class DeciderTest {
                 .player(emptyPlayer(GameStateFixtures.RAYNOR))
                 .stack(new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(id)))
                 .order(id, GameStateFixtures.PRIDEWATER)
+                .base(kerriganBase, GameStateFixtures.PRIDEWATER, 0)
                 .eventDeck(new EventCardId(10))
                 .build();
 

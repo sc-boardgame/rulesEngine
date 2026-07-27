@@ -2420,8 +2420,10 @@ class EngineTest {
         long specialOffers = offered.stream()
                 .filter(command -> command instanceof Command.PlaceOrder place && place.special())
                 .count();
-        assertEquals(2, specialOffers, "Build and Mobilize special orders are both legal here (one R&D module "
-                + "allows one); Research needs a friendly base Kerrigan doesn't have, special or not: " + offered);
+        assertEquals(3, specialOffers, "Build, Mobilize, and Research special orders are all legal here (one "
+                + "R&D module allows one placement; placement itself never depends on order type, so Research "
+                + "places fine even without a base — RCH-BG-010's base requirement is an execution precondition, "
+                + "not a placement one): " + offered);
     }
 
     /**
@@ -2833,10 +2835,9 @@ class EngineTest {
 
         record Placement(PlayerId player, OrderType type, PlanetId planet) {
         }
-        // RCH-BG-010 (M10.2): a Research order needs a friendly base on the target planet itself,
-        // not just presence-or-adjacency — so each player's own RESEARCH placement targets his own
-        // home planet (kerrigan: char_, raynor: tarsonis), unlike BUILD/MOBILIZE below, which only
-        // need PLAN-BG-040's presence-or-adjacency and so can still cross onto the other's planet.
+        // Each player's own RESEARCH placement targets his own home planet (kerrigan: char_,
+        // raynor: tarsonis), which happens to be where his base sits too, though placement itself
+        // (PLAN-BG-040) only needs presence, same as every other order type.
         List<Placement> placements = List.of(
                 new Placement(kerrigan, OrderType.BUILD, char_),
                 new Placement(raynor, OrderType.MOBILIZE, tarsonis),

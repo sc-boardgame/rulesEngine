@@ -46,10 +46,11 @@ import org.pcollections.TreePVector;
 
 /**
  * {@code RCH-BG-010}…{@code 080} (M10.2, docs/plans/m10-research-modules-buildings-plan.md): the
- * Research order's own placement precondition ({@code PlanningDecider}), commit-and-mandatory-draw
- * ({@code ExecutionDecider}), and its two remaining sub-steps ({@code ResearchDecider}). Fixtures
- * are built directly with {@link GameStateBuilder}, the same "hand-placed geometry" convention
- * {@code MobilizeDeciderTest} already uses.
+ * Research order's own execution precondition and commit-and-mandatory-draw ({@code
+ * ExecutionDecider}), and its two remaining sub-steps ({@code ResearchDecider}) — placement itself
+ * (Command.PlaceOrder, {@code PlanningDecider}) never depends on order type ({@code PLAN-BG-040}
+ * alone governs it). Fixtures are built directly with {@link GameStateBuilder}, the same
+ * "hand-placed geometry" convention {@code MobilizeDeciderTest} already uses.
  */
 class ResearchDeciderTest {
 
@@ -139,10 +140,15 @@ class ResearchDeciderTest {
                 .order(otherOrder, TARSONIS);
     }
 
-    // -- RCH-BG-010: Command.PlaceOrder's own stricter placement precondition --
+    // -- PLAN-BG-040: Command.PlaceOrder's placement legality never depends on order type --
 
+    /**
+     * {@code RCH-BG-010}'s friendly-base requirement is an execution precondition (see the
+     * {@code ExecuteOrder} tests below), not a placement one — a Research order places under the
+     * same presence-or-adjacency rule (only a friendly unit, no base) as every other order type.
+     */
     @Test
-    void placingAResearchOrderWithOnlyAFriendlyUnitAndNoBaseIsRefused() {
+    void placingAResearchOrderWithOnlyAFriendlyUnitAndNoBaseSucceeds() {
         OrderId kerriganBuild = new OrderId(KERRIGAN, OrderType.BUILD, false, 0);
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN)
@@ -158,8 +164,10 @@ class ResearchDeciderTest {
         DecideOutcome outcome = Decider.decide(
                 state, CATALOG, new Command.PlaceOrder(KERRIGAN, OrderType.RESEARCH, ABADDON, false));
 
-        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
-        assertEquals(new Rejection.NoFriendlyBase(ABADDON, RuleId.RCH_BG_010), refused.rejection());
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.OrderPlaced(new OrderId(KERRIGAN, OrderType.RESEARCH, false, 0), ABADDON)),
+                decided.events());
     }
 
     @Test
@@ -184,12 +192,13 @@ class ResearchDeciderTest {
                 decided.events());
     }
 
-    // -- RCH-BG-010/020/030: Command.ExecuteOrder commits unconditionally and draws the mandatory Event card --
+    // -- RCH-BG-010/020/030: Command.ExecuteOrder requires a friendly base and draws the mandatory Event card --
 
-    /** {@code RuleId.RCH_BG_030}: Step 1's mandatory draw fires unconditionally, in the same {@code Decided} list as the commit itself. */
+    /** {@code RuleId.RCH_BG_030}: with a friendly base present, Step 1's mandatory draw fires in the same {@code Decided} list as the commit itself. */
     @Test
-    void executingAResearchOrderCommitsAndDrawsTheMandatoryEventCard() {
+    void executingAResearchOrderWithAFriendlyBaseCommitsAndDrawsTheMandatoryEventCard() {
         OrderId order = new OrderId(KERRIGAN, OrderType.RESEARCH, false, 0);
+        BaseId kerriganBase = new BaseId(KERRIGAN, 0);
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN)
                 .turnOrder(KERRIGAN, RAYNOR)
@@ -198,6 +207,7 @@ class ResearchDeciderTest {
                 .planet(ABADDON, 2)
                 .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(order)))
                 .order(order, ABADDON)
+                .base(kerriganBase, ABADDON, 0)
                 .eventDeck(new EventCardId(7))
                 .build();
 
@@ -208,6 +218,48 @@ class ResearchDeciderTest {
                 List.of(
                         new Event.ResearchStarted(order, ABADDON),
                         new Event.EventCardDrawn(KERRIGAN, new EventCardId(7))),
+                decided.events());
+    }
+
+    /**
+     * {@code RuleId.RCH_BG_010}: without a friendly base on the order's own planet (only a
+     * friendly unit, or bare presence, sufficed at placement time), {@code ExecuteOrder} is
+     * refused outright — {@code Command.TakeEventCardOption} ({@code EXEC-BG-050}) is the only
+     * legal follow-up left for that revealed order.
+     */
+    @Test
+    void executingAResearchOrderWithNoFriendlyBaseIsRefusedButTheEventCardOptionRemainsLegal() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.RESEARCH, false, 0);
+        // A second, untouched order elsewhere keeps returning kerrigan's order from being the
+        // Execution Phase's very last (RuleId.RND_BG_020) — not this test's concern.
+        OrderId raynorOrder = new OrderId(RAYNOR, OrderType.BUILD, false, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(KERRIGAN)
+                .turnOrder(KERRIGAN, RAYNOR)
+                .player(player(KERRIGAN, Faction.OVERMIND))
+                .player(player(RAYNOR, Faction.RAYNOR))
+                .planet(ABADDON, 2)
+                .planet(TARSONIS, 2)
+                .stack(new Frame.ExecutionFrame(KERRIGAN, Optional.of(order)))
+                .order(order, ABADDON)
+                .order(raynorOrder, TARSONIS)
+                .unit(ZERGLING_0, ABADDON, 0)
+                .eventDeck(new EventCardId(7))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ExecuteOrder(KERRIGAN, order));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NoFriendlyBase(ABADDON, RuleId.RCH_BG_010), refused.rejection());
+
+        DecideOutcome fallback = Decider.decide(state, CATALOG, new Command.TakeEventCardOption(KERRIGAN, order));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, fallback);
+        assertEquals(
+                List.of(
+                        new Event.EventCardDrawn(KERRIGAN, new EventCardId(7)),
+                        new Event.OrderReturned(order, ABADDON),
+                        new Event.ExecutionTurnAdvanced(RAYNOR)),
                 decided.events());
     }
 

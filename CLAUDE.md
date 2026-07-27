@@ -356,6 +356,18 @@ section, not here.
   longer legally reachable once Assist stopped being a whole-side grant. No `Command`/`Event`/
   `Rejection`/wire shape changed; `CATALOG_SCHEMA_VERSION` bumped 34 → 35. Full history:
   `docs/plans/gap-fix-assist-printed-unit-property-plan.md`.
+- **Gap-fix (post-M11.6, pre-M12)** — `RCH-BG-010`'s friendly-base requirement was enforced at the
+  wrong time: `PlanningDecider.placementLegality` refused placing a Research order on any planet
+  without a base, when placement legality (`PLAN-BG-040`) never depends on order type — no other
+  order type gets one, and Build's own analogous rule (`BLD-BG-040`) is correctly checked only at
+  execution. Found via manual testing. Closed by deleting the placement-time check and adding it
+  instead to `ExecutionDecider.decideExecuteOrder`'s `RESEARCH` branch: if the player has no
+  friendly base on the order's own planet once revealed (lost, or never present — only a friendly
+  unit sufficed at placement), `ExecuteOrder` is refused with the same `Rejection.NoFriendlyBase`
+  type, reused verbatim at its new call site, leaving `Command.TakeEventCardOption` (`EXEC-BG-050`)
+  as the only legal way to resolve that revealed order. No `Command`/`Event`/wire shape changed;
+  `LegalCommandGenerator` needed no edit, since both `legalExecuteOrders` and
+  `legalTakeEventCardOptions` already brute-force every candidate through `Decider.decide`.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

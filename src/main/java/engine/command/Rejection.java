@@ -919,7 +919,7 @@ public sealed interface Rejection {
     record NoSplashCasualtyPending(RuleId rule) implements Rejection {
     }
 
-    /** {@code RuleId.RCH_BG_010} (M10.2): {@code player} has no friendly base on {@code planet} — a Research order's own placement precondition. */
+    /** {@code RuleId.RCH_BG_010}: no friendly base on {@code planet} — a Research order's own execution precondition ({@code ExecutionDecider.decideExecuteOrder}), not a placement one. */
     record NoFriendlyBase(PlanetId planet, RuleId rule) implements Rejection {
     }
 

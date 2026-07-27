@@ -707,6 +707,13 @@ new subsystems.
 
 - **[RCH-BG-010]** A Research order requires the active player to have a base on the active
   planet.
+
+  > _Note:_ this gates the order's *execution*, not its placement — a Research order may be
+  > placed on any planet legal under `PLAN-BG-040` (friendly unit or base, same planet or
+  > adjacent), same as every other order type. If the player has no friendly base on the order's
+  > own planet once it's revealed (e.g. the base was lost between placement and reveal), the
+  > engine refuses `ExecuteOrder` outright, leaving `EXEC-BG-050`'s Event-card option as the only
+  > legal way to resolve that revealed order.
 - **[RCH-BG-020]** A Research order is executed in this fixed sequence: (1) draw an Event card
   (required), (2) draw three Combat cards (optional), (3) purchase one technology (optional),
   (4) shuffle the Combat deck (only if a technology was purchased).

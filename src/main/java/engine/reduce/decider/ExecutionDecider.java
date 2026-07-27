@@ -5,6 +5,7 @@ import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.BuildOrderQuery;
+import engine.query.OrderPlacementQuery;
 import engine.rules.RuleId;
 import engine.state.BuildStep;
 import engine.state.EventCardId;
@@ -105,14 +106,17 @@ final class ExecutionDecider {
      * progress rather than returning it immediately. A Mobilize order ({@code RuleId.MOB_BG_010}/
      * {@code MOB_BG_020}, M7.1) is the same shape but unconditional — Move Units is always
      * reachable — so it always commits, emitting only {@code Event.MobilizationStarted}. A
-     * Research order ({@code RuleId.RCH_BG_010}/{@code RCH_BG_020}, M10.2) is unconditional too —
-     * {@code RCH-BG-010}'s only precondition (a friendly base) already gated placement, not
-     * execution (docs/plans/m10-research-modules-buildings-plan.md's Decision 7) — emitting
-     * {@code Event.ResearchStarted} plus the mandatory {@code RuleId.RCH_BG_030} Event-card draw
-     * together, reusing {@code Event.EventCardDrawn} verbatim (the same context-free shape every
-     * other Event-card draw in the engine already uses). Every other case — a Build order with
-     * neither a friendly base nor unit at all
-     * ({@code RuleId.BLD_BG_070}) — emits a bare {@code Event.OrderReturned}; {@code
+     * Research order ({@code RuleId.RCH_BG_010}/{@code RCH_BG_020}) requires a friendly base on
+     * the order's own planet — unlike placement (gated only by {@code PLAN-BG-040}'s
+     * presence-or-adjacency rule, which never depends on order type), execution genuinely needs
+     * one: refused with {@code Rejection.NoFriendlyBase} if the base has since been lost (or never
+     * existed — only a friendly unit sufficed at placement time), leaving {@code
+     * Command.TakeEventCardOption} ({@code EXEC-BG-050}) as the only legal follow-up for that
+     * revealed order. Otherwise it commits, emitting {@code Event.ResearchStarted} plus the
+     * mandatory {@code RuleId.RCH_BG_030} Event-card draw together, reusing {@code
+     * Event.EventCardDrawn} verbatim (the same context-free shape every other Event-card draw in
+     * the engine already uses). Every other case — a Build order with neither a friendly base nor
+     * unit at all ({@code RuleId.BLD_BG_070}) — emits a bare {@code Event.OrderReturned}; {@code
      * Decider.closeOrderTail} supplies the turn-advance-or-phase-end tail once this returns.
      */
     static Decider.DecideOutcome decideExecuteOrder(GameState state, Catalog catalog, Command.ExecuteOrder execute) {
@@ -136,6 +140,10 @@ final class ExecutionDecider {
             return new Decider.DecideOutcome.Decided(
                     List.of(new Event.MobilizationStarted(id, order.planet())));
         } else if (id.type() == OrderType.RESEARCH) {
+            if (!OrderPlacementQuery.hasFriendlyBase(state, id.owner(), order.planet())) {
+                return new Decider.DecideOutcome.Refused(
+                        new Rejection.NoFriendlyBase(order.planet(), RuleId.RCH_BG_010));
+            }
             EventCardId card = state.eventDeck().get(0);
             return new Decider.DecideOutcome.Decided(List.of(
                     new Event.ResearchStarted(id, order.planet()),
