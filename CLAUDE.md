@@ -368,6 +368,25 @@ section, not here.
   as the only legal way to resolve that revealed order. No `Command`/`Event`/wire shape changed;
   `LegalCommandGenerator` needed no edit, since both `legalExecuteOrders` and
   `legalTakeEventCardOptions` already brute-force every candidate through `Decider.decide`.
+- **Gap-fix (post-M11.6, pre-M12)** — `BLD-BG-040`'s friendly-base requirement was bypassable via
+  `BLG-BG-080`'s own base-less exception, reported live (GitHub issue #14: a player built an
+  ordinary unit on a base-less planet). `BuildOrderQuery.isReachable` (M10.1) widens
+  `BuildStep.UNITS` reachability to `base || (friendly unit && any owned TechRequiredUnitUnlock)`,
+  deliberately, so a base-less planet can still open `UNITS` to build an already-unlocked
+  tech-required unit — but `BuildDecider.decideBuildUnit`'s ordinary-unit branch, `decideBuildWorkers`,
+  and `decideBuildTransport` never re-checked for a real base once the frame sat at `UNITS` for
+  that reason instead of an actual base, so *any* construction was accepted, not just the unlocked
+  tech-required one. Closed by adding an explicit `OrderPlacementQuery.hasFriendlyBase` check —
+  refused with the same reused `Rejection.NoFriendlyBase` type `RCH-BG-010`'s own gap-fix above
+  established — to all three: unconditionally in `decideBuildWorkers`/`decideBuildTransport` (which
+  have no base-less exception at all), and only in `decideBuildUnit`'s `unlock`-absent branch (the
+  `unlock`-present tech-required-unit path is untouched, so `BLG-BG-080` still works as designed).
+  `LegalCommandGenerator` needed no edit, same reason as the bullet above. The many `DeciderTest`/
+  `EngineTest` fixtures that previously left a `Frame.BuildFrame` sitting at `UNITS`/`UPGRADES` with
+  no `Base` entity at all (relying on the frame's step alone, never a real reachability-satisfying
+  board) needed a `.base(...)` added to stay representative of a legally-reachable board; three new
+  regression tests reproduce issue #14 directly for all three commands. No `Command`/`Event`/wire
+  shape changed.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

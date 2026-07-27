@@ -99,6 +99,10 @@ final class BuildDecider {
         if (discountPrecondition.isPresent()) {
             return new Decider.DecideOutcome.Refused(discountPrecondition.get());
         }
+        if (!OrderPlacementQuery.hasFriendlyBase(state, build.player(), frame.planet())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NoFriendlyBase(frame.planet(), RuleId.BLD_BG_040));
+        }
         Player workerPlayer = state.players().get(build.player());
         Faction faction = workerPlayer.faction();
         Cost perWorker = catalog.workers().get(faction.race()).cost();
@@ -131,6 +135,10 @@ final class BuildDecider {
         Optional<Rejection> discountPrecondition = discountPrecondition(frame, build.useSpecialDiscount());
         if (discountPrecondition.isPresent()) {
             return new Decider.DecideOutcome.Refused(discountPrecondition.get());
+        }
+        if (!OrderPlacementQuery.hasFriendlyBase(state, build.player(), frame.planet())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NoFriendlyBase(frame.planet(), RuleId.BLD_BG_040));
         }
         if (!ConstructionQuery.routeConnectsToPlanet(state, build.route(), frame.planet())) {
             return new Decider.DecideOutcome.Refused(new Rejection.RouteNotConnected(build.route(), RuleId.BLD_BG_090));
@@ -216,6 +224,10 @@ final class BuildDecider {
         } else if (!build.destroys().isEmpty()) {
             return new Decider.DecideOutcome.Refused(new Rejection.UnitTypeNotUnlocked(build.unit(), RuleId.UNIT_BG_040));
         } else {
+            if (!OrderPlacementQuery.hasFriendlyBase(state, build.player(), frame.planet())) {
+                return new Decider.DecideOutcome.Refused(
+                        new Rejection.NoFriendlyBase(frame.planet(), RuleId.BLD_BG_040));
+            }
             cost = catalog.units().get(build.unit()).cost();
             destructionEvents = List.of();
             freedInArea = 0;

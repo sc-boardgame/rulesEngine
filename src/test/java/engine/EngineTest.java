@@ -540,6 +540,11 @@ class EngineTest {
                                 specialDiscountUsed),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
                 .order(order, GameStateFixtures.PRIDEWATER);
+        if (step != BuildStep.BASE) {
+            // RuleId.BLD_BG_040/BLD_BG_130: every step but BASE needs a real friendly base present
+            // (BuildStep.BASE's own reachability/legality is exactly "a unit but no base yet").
+            builder.base(new BaseId(GameStateFixtures.KERRIGAN, 0), GameStateFixtures.PRIDEWATER, 0);
+        }
         ownedCards.forEach((card, depletion) -> builder
                 .resourceCard(card, GameStateFixtures.KERRIGAN)
                 .depleteArea(card.planet(), card.areaIndex(), depletion));

@@ -1016,6 +1016,7 @@ class DeciderTest {
                 .planet(GameStateFixtures.TARSONIS, 3)
                 .route(route, new RouteEndpoint(GameStateFixtures.PRIDEWATER, Side.NORTH),
                         new RouteEndpoint(GameStateFixtures.TARSONIS, Side.SOUTH))
+                .base(new BaseId(GameStateFixtures.KERRIGAN, 0), GameStateFixtures.PRIDEWATER, 0)
                 .player(kerrigan(3, 0, HashTreePMap.empty()))
                 .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
@@ -1053,6 +1054,7 @@ class DeciderTest {
                         new RouteEndpoint(GameStateFixtures.TARSONIS, Side.SOUTH))
                 .transport(new TransportId(GameStateFixtures.KERRIGAN, 0), otherRouteA)
                 .transport(new TransportId(GameStateFixtures.KERRIGAN, 2), otherRouteB)
+                .base(new BaseId(GameStateFixtures.KERRIGAN, 0), GameStateFixtures.PRIDEWATER, 0)
                 .player(kerrigan(3, 0, HashTreePMap.empty()))
                 .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
@@ -1081,6 +1083,7 @@ class DeciderTest {
                 .planet(GameStateFixtures.PRIDEWATER, 3)
                 .planet(elsewhere, 2)
                 .route(route, new RouteEndpoint(elsewhere, Side.NORTH), new RouteEndpoint(elsewhere, Side.SOUTH))
+                .base(new BaseId(GameStateFixtures.KERRIGAN, 0), GameStateFixtures.PRIDEWATER, 0)
                 .player(kerrigan(3, 0, HashTreePMap.empty()))
                 .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
@@ -1107,6 +1110,7 @@ class DeciderTest {
                 .route(route, new RouteEndpoint(GameStateFixtures.PRIDEWATER, Side.NORTH),
                         new RouteEndpoint(GameStateFixtures.TARSONIS, Side.SOUTH))
                 .transport(new TransportId(GameStateFixtures.KERRIGAN, 0), route)
+                .base(new BaseId(GameStateFixtures.KERRIGAN, 0), GameStateFixtures.PRIDEWATER, 0)
                 .player(kerrigan(3, 0, HashTreePMap.empty()))
                 .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
@@ -1132,6 +1136,7 @@ class DeciderTest {
                 .planet(GameStateFixtures.TARSONIS, 3)
                 .route(route, new RouteEndpoint(GameStateFixtures.PRIDEWATER, Side.NORTH),
                         new RouteEndpoint(GameStateFixtures.TARSONIS, Side.SOUTH))
+                .base(new BaseId(GameStateFixtures.KERRIGAN, 0), GameStateFixtures.PRIDEWATER, 0)
                 .player(kerrigan(3, 0, HashTreePMap.empty()))
                 .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
@@ -1160,6 +1165,7 @@ class DeciderTest {
                 .planet(GameStateFixtures.TARSONIS, 3)
                 .route(route, new RouteEndpoint(GameStateFixtures.PRIDEWATER, Side.NORTH),
                         new RouteEndpoint(GameStateFixtures.TARSONIS, Side.SOUTH))
+                .base(new BaseId(GameStateFixtures.KERRIGAN, 0), GameStateFixtures.PRIDEWATER, 0)
                 .player(kerrigan(3, 0, HashTreePMap.empty()))
                 .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
@@ -1213,6 +1219,7 @@ class DeciderTest {
                 .player(kerrigan(3, 0, HashTreePMap.empty()))
                 .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.PRIDEWATER, 0)
                 .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 2), GameStateFixtures.PRIDEWATER, 0)
+                .base(new BaseId(GameStateFixtures.KERRIGAN, 0), GameStateFixtures.PRIDEWATER, 0)
                 .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
                 .order(order, GameStateFixtures.PRIDEWATER)
@@ -1254,6 +1261,7 @@ class DeciderTest {
                         TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
                         HashTreePSet.empty(), false))
                 .unit(new UnitId(raynor, CatalogFixtures.TERRAN_MARINE, 0), GameStateFixtures.PRIDEWATER, 1)
+                .base(new BaseId(mengsk, 0), GameStateFixtures.PRIDEWATER, 0)
                 .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false),
                         new Frame.ExecutionFrame(mengsk, Optional.of(order)))
                 .order(order, GameStateFixtures.PRIDEWATER)
@@ -1311,6 +1319,7 @@ class DeciderTest {
                 .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 1), GameStateFixtures.PRIDEWATER, 0)
                 .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 2), GameStateFixtures.PRIDEWATER, 0)
                 .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 3), GameStateFixtures.PRIDEWATER, 0)
+                .base(new BaseId(GameStateFixtures.KERRIGAN, 0), GameStateFixtures.PRIDEWATER, 0)
                 .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
                 .order(order, GameStateFixtures.PRIDEWATER)
@@ -1341,6 +1350,7 @@ class DeciderTest {
                 .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.PRIDEWATER, 0)
                 .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 1), GameStateFixtures.PRIDEWATER, 0)
                 .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 2), GameStateFixtures.PRIDEWATER, 0)
+                .base(new BaseId(GameStateFixtures.KERRIGAN, 0), GameStateFixtures.PRIDEWATER, 0)
                 .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
                 .order(order, GameStateFixtures.PRIDEWATER)
@@ -1415,6 +1425,7 @@ class DeciderTest {
                 .player(kerrigan(3, 0, HashTreePMap.empty()))
                 .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .base(new BaseId(GameStateFixtures.KERRIGAN, 0), GameStateFixtures.PRIDEWATER, 0)
                 .order(order, GameStateFixtures.PRIDEWATER);
         int index = 0;
         for (int areaIndex : new int[] {0, 0, 0, 0, 1, 1, 1, 1, 2}) {
@@ -1446,6 +1457,7 @@ class DeciderTest {
                 .player(kerrigan(3, 0, HashTreePMap.empty()))
                 .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .base(new BaseId(GameStateFixtures.KERRIGAN, 0), GameStateFixtures.PRIDEWATER, 0)
                 .order(order, GameStateFixtures.PRIDEWATER);
         int index = 0;
         for (int areaIndex : new int[] {0, 0, 0, 0, 1, 1, 1, 1}) {
@@ -1571,6 +1583,7 @@ class DeciderTest {
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
                 .planet(GameStateFixtures.PRIDEWATER, 3)
                 .player(kerrigan(3, 0, HashTreePMap.empty()))
+                .base(new BaseId(GameStateFixtures.KERRIGAN, 0), GameStateFixtures.PRIDEWATER, 0)
                 .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 2, false, false, false, false),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
                 .order(order, GameStateFixtures.PRIDEWATER)
@@ -1603,6 +1616,7 @@ class DeciderTest {
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
                 .planet(GameStateFixtures.PRIDEWATER, 3)
                 .player(raynorWithSupplyModule(3, 1))
+                .base(new BaseId(GameStateFixtures.RAYNOR, 0), GameStateFixtures.PRIDEWATER, 0)
                 .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 2, false, false, false, false),
                         new Frame.ExecutionFrame(GameStateFixtures.RAYNOR, Optional.of(order)))
                 .order(order, GameStateFixtures.PRIDEWATER)
@@ -1701,6 +1715,7 @@ class DeciderTest {
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
                 .planet(GameStateFixtures.PRIDEWATER, 3)
                 .player(kerriganWithBuildingLevels(3, buildingLevels))
+                .base(new BaseId(GameStateFixtures.KERRIGAN, 0), GameStateFixtures.PRIDEWATER, 0)
                 .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 5, false, false, false, false),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
                 .order(order, GameStateFixtures.PRIDEWATER)
@@ -2339,6 +2354,101 @@ class DeciderTest {
     }
 
     /**
+     * Gap-fix regression (GitHub issue #14): a friendly unit plus an owned {@code
+     * TechRequiredUnitUnlock} opens {@link BuildStep#UNITS} without a base ({@code
+     * RuleId.BLG_BG_080}), but that base-less exception is narrowly scoped to the unlocked
+     * tech-required unit itself — it must not let an *ordinary* unit type (no unlock of its own)
+     * bypass {@code RuleId.BLD_BG_040}'s base requirement.
+     */
+    @Test
+    void buildingAnOrdinaryUnitWithoutABaseIsRefusedEvenWithATechRequiredUnlockOpeningTheFrame() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        CardId guardianAspect = techCardNamed(Faction.KERRIGAN, "Guardian Aspect");
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .player(kerriganWithPlayAreaTechnology(1, HashTreePSet.singleton(guardianAspect)))
+                .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.PRIDEWATER, 0)
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.PRIDEWATER)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 0, Map.of(KERRIGAN_MINERAL, 1), Set.of(), false));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.NoFriendlyBase(GameStateFixtures.PRIDEWATER, RuleId.BLD_BG_040),
+                refused.rejection());
+    }
+
+    /**
+     * Gap-fix regression (GitHub issue #14), the {@code BuildWorkers} sibling of {@link
+     * #buildingAnOrdinaryUnitWithoutABaseIsRefusedEvenWithATechRequiredUnlockOpeningTheFrame}:
+     * {@code BuildWorkers} has no tech-required-unlock exception at all, so it must be refused the
+     * same way once the frame opens at {@code UNITS} without a real base.
+     */
+    @Test
+    void buildingWorkersWithoutABaseIsRefusedEvenWithATechRequiredUnlockOpeningTheFrame() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        CardId guardianAspect = techCardNamed(Faction.KERRIGAN, "Guardian Aspect");
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .player(kerriganWithPlayAreaTechnology(3, HashTreePSet.singleton(guardianAspect)))
+                .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.PRIDEWATER, 0)
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.PRIDEWATER)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildWorkers(
+                GameStateFixtures.KERRIGAN, order, 2, Map.of(KERRIGAN_MINERAL, 2), false));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.NoFriendlyBase(GameStateFixtures.PRIDEWATER, RuleId.BLD_BG_040),
+                refused.rejection());
+    }
+
+    /**
+     * Gap-fix regression (GitHub issue #14), the {@code BuildTransport} sibling of {@link
+     * #buildingAnOrdinaryUnitWithoutABaseIsRefusedEvenWithATechRequiredUnlockOpeningTheFrame}:
+     * {@code BuildTransport} has no tech-required-unlock exception either, so it must be refused
+     * the same way once the frame opens at {@code UNITS} without a real base.
+     */
+    @Test
+    void buildingATransportWithoutABaseIsRefusedEvenWithATechRequiredUnlockOpeningTheFrame() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        CardId guardianAspect = techCardNamed(Faction.KERRIGAN, "Guardian Aspect");
+        RouteId route = new RouteId(0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .planet(GameStateFixtures.TARSONIS, 3)
+                .route(route, new RouteEndpoint(GameStateFixtures.PRIDEWATER, Side.NORTH),
+                        new RouteEndpoint(GameStateFixtures.TARSONIS, Side.SOUTH))
+                .player(kerriganWithPlayAreaTechnology(3, HashTreePSet.singleton(guardianAspect)))
+                .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.PRIDEWATER, 0)
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, GameStateFixtures.PRIDEWATER)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildTransport(
+                GameStateFixtures.KERRIGAN, order, route, Map.of(KERRIGAN_MINERAL, 1), false));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.NoFriendlyBase(GameStateFixtures.PRIDEWATER, RuleId.BLD_BG_040),
+                refused.rejection());
+    }
+
+    /**
      * {@code RuleId.BLG_BG_080}: a friendly unit plus an owned {@code TechRequiredUnitUnlock} opens
      * {@link BuildStep#UNITS} even with no friendly base at all on the active planet — contrast
      * {@link #executingABuildOrderWithOnlyAUnitOpensTheFrameAtUpgradesNotUnits}, which has neither
@@ -2598,6 +2708,7 @@ class DeciderTest {
                 .planet(GameStateFixtures.PRIDEWATER, 3)
                 .player(player)
                 .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0), GameStateFixtures.PRIDEWATER, 0)
+                .base(new BaseId(GameStateFixtures.KERRIGAN, 0), GameStateFixtures.PRIDEWATER, 0)
                 .stack(new Frame.BuildFrame(step, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false),
                         new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
                 .order(order, GameStateFixtures.PRIDEWATER)
