@@ -45,7 +45,7 @@ import org.pcollections.TreePVector;
  * reaching a client.
  *
  * <p>Every event exposes {@link #rngAfter()}, overridden only by events whose {@code decide}
- * actually consumed randomness (docs/architecture.md §3.1) — none do yet at M3.
+ * actually consumed randomness.
  */
 public sealed interface Event {
 
@@ -82,10 +82,10 @@ public sealed interface Event {
 
     /**
      * {@code order}'s owner revealed it on {@code planet} — the first of {@code EXEC-BG-030}'s
-     * three distinct facts (reveal, execute, return-and-advance), split apart from what was
-     * originally one atomic {@code OrderExecuted} event because a Build order's sub-steps
-     * (M4.4's {@code Frame.BuildFrame}) span multiple commands, so the order cannot both stay
-     * revealed-and-in-progress and already have handed the turn to the next player. Emitted only
+     * three distinct facts (reveal, execute, return-and-advance), split apart since a Build
+     * order's sub-steps ({@code Frame.BuildFrame}) span multiple commands, so the order cannot
+     * both stay revealed-and-in-progress and already have handed the turn to the next player.
+     * Emitted only
      * by {@code Command.RevealOrder}, the player's mandatory first act each turn — {@code
      * Command.ExecuteOrder}/{@code TakeEventCardOption} no longer emit this themselves, they only
      * ever resolve an order this event already revealed. {@code Applier} installs {@code order}
@@ -150,7 +150,7 @@ public sealed interface Event {
      * {@link OrderRevealed} for the same {@code order} (possibly with an {@link EventCardDrawn} in
      * between, for the voluntary-forfeiture case); never carries {@code next} itself — that's a
      * separate fact, {@link ExecutionTurnAdvanced}, since the two don't always coincide once a
-     * type-specific frame (M4.4+) can defer the return well past the reveal. The view projector
+     * type-specific frame can defer the return well past the reveal. The view projector
      * redacts this to {@code RedactedEvent.OrderReturned(owner, planet)} for every viewer — the
      * type was already made public by the preceding {@code OrderRevealed}, so this event doesn't
      * need to restate it.
@@ -165,10 +165,9 @@ public sealed interface Event {
      * {@code next} via {@code ExecutionTurnQuery.nextTurn} against the pre-fold state, per
      * docs/architecture.md §3.1: "who's next" is a rule evaluation, not a mechanical fold. Shared by
      * every way an order's turn concludes — real execution and voluntary Event-card forfeiture
-     * alike, rather than each carrying its own redundant copy of {@code next} (the conflation the
-     * original {@code OrderExecuted}/{@code EventCardDrawn} shapes had). Involuntary obstruction
-     * (`EXEC-BG-070`) is deferred (see {@code docs/plans/m4-build-order-plan.md}'s M4.7) and does not fold
-     * this event today. The view projector redacts this to {@code
+     * alike, rather than each carrying its own redundant copy of {@code next}. Involuntary
+     * obstruction ({@code EXEC-BG-070}) is resolved automatically by {@code
+     * Decider.resolveObstruction} and does not fold this event. The view projector redacts this to {@code
      * RedactedEvent.ExecutionTurnAdvanced(next)} for every viewer — whose turn is next is always
      * public.
      */
@@ -177,18 +176,15 @@ public sealed interface Event {
 
     /**
      * {@code player} drew {@code card} from the top of {@code GameState.eventDeck} — a
-     * deterministic pop, not an {@code Rng} draw, since the deck isn't shuffled until M6's Setup
-     * (this revises M4's original "first RNG draw" framing). {@code Applier} files {@code card}
-     * into {@code GameState.eventCards} at {@code EventCardLocation.DrawnUnread(player)} ({@code
+     * deterministic pop, not an {@code Rng} draw, since the deck is shuffled once, during Setup,
+     * not redrawn from randomness on each draw. {@code Applier} files {@code card} into {@code
+     * GameState.eventCards} at {@code EventCardLocation.DrawnUnread(player)} ({@code
      * EXEC-BG-060}: secret from everyone, including {@code player} himself). The bare draw fact,
-     * with no order or turn-advance baggage — today emitted only by {@code EXEC-BG-050}'s
-     * voluntary Event-card option, always preceded (in an earlier command) by an
-     * {@link OrderRevealed} and followed in the same command by an {@link OrderReturned} for the
-     * forfeited order. {@code EXEC-BG-070}'s involuntary obstructed draw is deferred (see
-     * {@code docs/plans/m4-build-order-plan.md}'s M4.7) and does not fold this event today, but is expected
-     * to reuse it unaccompanied by either surrounding event when it lands. This shape is also
-     * what a future Research order's {@code RCH-BG-030} step will need — the same bare card-draw
-     * fact, with neither an order nor a turn-advance attached. The view projector redacts this to
+     * with no order or turn-advance baggage — reused wherever a bare card-draw fact is needed with
+     * neither an order nor a turn-advance attached (e.g. {@code EXEC-BG-050}'s voluntary
+     * Event-card option, always preceded by an {@link OrderRevealed} and followed by an {@link
+     * OrderReturned} for the forfeited order; a Research order's {@code RCH-BG-030} step). The
+     * view projector redacts this to
      * {@code RedactedEvent.EventCardDrawn(player)} for every viewer — {@code player} is public,
      * but which card was drawn is opaque even to {@code player} himself, the second structurally
      * distinct kind of hidden information after the face-down {@code OrderPlaced}.
@@ -200,10 +196,10 @@ public sealed interface Event {
      * {@code order}'s owner built {@code count} workers ({@code RuleId.BLD_BG_080}: any number
      * may be built) while {@code Frame.BuildFrame} sits at {@link BuildStep#UNITS}, paying via
      * {@code payments} — {@code decide} already classified every card via {@code
-     * engine.query.ResourcePaymentQuery#classify} (M4.1's Gap 3 corrected shape), so {@code
+     * engine.query.ResourcePaymentQuery#classify}, so {@code
      * Applier} only ever installs the outcome, never re-classifying. New workers arrive directly
      * in {@code WorkerPool.unavailable} (already spent this round), not {@code available}. {@code
-     * discountUsed} (M10.4, {@code SPO-BG-060}) is whether this purchase claimed the special
+     * discountUsed} ({@code SPO-BG-060}) is whether this purchase claimed the special
      * order's one-resource discount, already validated by {@code decide} — {@code Applier} marks
      * {@code Frame.BuildFrame.specialDiscountUsed} from it, never re-validating. The view projector
      * redacts this to {@code RedactedEvent.WorkersBuilt(owner, count)} for every
@@ -219,7 +215,7 @@ public sealed interface Event {
      * {@code BLD_BG_100}) while {@code Frame.BuildFrame} sits at {@link BuildStep#UNITS}, paying
      * via {@code payments}. {@code decide} mints {@code transport}'s id (the next unused index
      * for this owner, docs/architecture.md §4 principle 2) since that's a derived fact, never
-     * player-chosen. {@code discountUsed} (M10.4, {@code SPO-BG-060}): see {@link WorkersBuilt}.
+     * player-chosen. {@code discountUsed} ({@code SPO-BG-060}): see {@link WorkersBuilt}.
      * The view projector redacts this to {@code RedactedEvent.TransportBuilt(owner,
      * transport, route)} for every viewer.
      */
@@ -236,7 +232,7 @@ public sealed interface Event {
      * unitsBuiltThisOrder} — the Build order's running tally after this construction, bounding
      * {@code RuleId.UNIT_BG_030}'s build limit — since both are rule evaluation, never {@code
      * Applier}'s job (docs/architecture.md §3.1). {@code Applier} installs {@code unitsBuiltThisOrder}
-     * onto {@code Frame.BuildFrame.unitsBuilt} directly. {@code discountUsed} (M10.4, {@code
+     * onto {@code Frame.BuildFrame.unitsBuilt} directly. {@code discountUsed} ({@code
      * SPO-BG-060}): see {@link WorkersBuilt}. The view projector redacts this to
      * {@code RedactedEvent.UnitBuilt(owner, unit, planet, areaIndex)} for every viewer.
      */
@@ -252,7 +248,7 @@ public sealed interface Event {
      * via {@code payments} — legal only once per order ({@code Frame.BuildFrame.baseBuilt}) and
      * once per planet, ever ({@code RuleId.BLD_BG_130}). {@code decide} mints {@code base}'s id.
      * {@code Applier} installs the new {@code Base} and sets {@code
-     * Frame.BuildFrame.baseBuilt = true}. {@code discountUsed} (M10.4, {@code SPO-BG-060}): see
+     * Frame.BuildFrame.baseBuilt = true}. {@code discountUsed} ({@code SPO-BG-060}): see
      * {@link WorkersBuilt}. The view projector redacts this to {@code
      * RedactedEvent.BaseBuilt(owner, base, planet, areaIndex)} for every viewer.
      */
@@ -271,7 +267,7 @@ public sealed interface Event {
      * without a {@code Catalog} dependency of its own (docs/architecture.md §3.1) — {@code
      * RuleId.BLD_BG_160}: the upgrade applies to all of the owner's bases, present and future, so
      * this is folded onto {@code Player} directly, never per-{@code Base}. {@code discountUsed}
-     * (M10.4, {@code SPO-BG-060}): see {@link WorkersBuilt}. The view projector
+     * ({@code SPO-BG-060}): see {@link WorkersBuilt}. The view projector
      * redacts this to {@code RedactedEvent.BuildingPurchased(owner, building, track, level)} for
      * every viewer.
      */
@@ -288,7 +284,7 @@ public sealed interface Event {
      * Applier} increments {@code Player.moduleCounts.get(module.type())} by one — {@code
      * RuleId.MOD_BG_020}'s Supply-module build-limit bump is a derived read
      * ({@code engine.query.ConstructionQuery#unitBuildLimit}) over this count, not a separately
-     * stored fact. {@code discountUsed} (M10.4, {@code SPO-BG-060}): see {@link WorkersBuilt}. The
+     * stored fact. {@code discountUsed} ({@code SPO-BG-060}): see {@link WorkersBuilt}. The
      * view projector redacts this to {@code RedactedEvent.ModulePurchased(owner,
      * module)} for every viewer.
      */
@@ -298,11 +294,11 @@ public sealed interface Event {
     }
 
     /**
-     * {@code RuleId.RCH_BG_010}/{@code RCH_BG_020} (M10.2): {@code order}'s owner committed to
+     * {@code RuleId.RCH_BG_010}/{@code RCH_BG_020}: {@code order}'s owner committed to
      * executing a Research order via {@code Command.ExecuteOrder} — always reachable, unconditionally
      * (unlike a Build order's own reachable-sub-step guard): {@code RCH-BG-010}'s only precondition
-     * (a friendly base on the active planet) already gated placement, not execution (docs/plans/m10-research-modules-buildings-plan.md's
-     * Decision 7). {@code Applier} pushes {@code Frame.ResearchFrame(order, planet)} — mirrors
+     * (a friendly base on the active planet) already gated placement, not execution. {@code
+     * Applier} pushes {@code Frame.ResearchFrame(order, planet)} — mirrors
      * {@code Event.MobilizationStarted} exactly, minus a sub-step cursor's starting value (Step 1's
      * mandatory draw is a separate {@link EventCardDrawn}, folded into the same {@code Decided} list
      * by {@code ExecutionDecider.decideExecuteOrder} rather than carried on this event itself, since
@@ -323,7 +319,7 @@ public sealed interface Event {
     }
 
     /**
-     * {@code RuleId.RCH_BG_050}/{@code RCH_BG_060}/{@code RCH_BG_070} (M10.2): {@code player}
+     * {@code RuleId.RCH_BG_050}/{@code RCH_BG_060}/{@code RCH_BG_070}: {@code player}
      * purchased every Technology card named {@code techName} ({@code cardsGained}) from his own
      * {@code Player.technologyDeck}, paying {@code payments} once for all of them, while the open
      * {@code Frame.ResearchFrame} for {@code order} sat at {@link ResearchStep#TECHNOLOGY} —
@@ -339,11 +335,11 @@ public sealed interface Event {
      * when no reshuffle was needed) when it is instead {@link TechnologyDestination#PLAY_AREA} —
      * {@code playAreaTechnologies} is the full post-purchase set either way, gaining nothing on the
      * {@code COMBAT_DECK} branch. {@code decide} already classified every card in {@code payment}
-     * via {@code engine.query.ResourcePaymentQuery#classify} (mirroring every M4.5 construction
+     * via {@code engine.query.ResourcePaymentQuery#classify} (mirroring every construction
      * event), so {@code Applier} folds {@code payments} the same mechanical way {@code
      * ResourcePaymentApplier} always does. For an ordinary order, {@code TECHNOLOGY} is its own
      * last sub-step, so this is always immediately followed, in the same {@code Decided} list, by
-     * a bare {@link OrderReturned}; a special order (M10.4, {@code order.special()}) is instead
+     * a bare {@link OrderReturned}; a special order ({@code order.special()}) is instead
      * followed by {@link ResearchStepAdvanced} into {@code ResearchStep.SPECIAL_CAPABILITY} —
      * {@code SPO-BG-090}'s own mandatory choice, still ahead of the order's actual close. When that
      * happens and {@code destination} is {@link TechnologyDestination#COMBAT_DECK}, {@code Applier}
@@ -370,7 +366,7 @@ public sealed interface Event {
     }
 
     /**
-     * {@code RuleId.SPO_BG_110} (M10.4): {@code player} — resolving a special order's own {@code
+     * {@code RuleId.SPO_BG_110}: {@code player} — resolving a special order's own {@code
      * ResearchStep.SPECIAL_CAPABILITY} choice via {@code TECH_CARD_TO_HAND} — moves {@code card}
      * (one of this order's own {@code Frame.ResearchFrame.purchasedCombatDeckCards}, {@code
      * decide}'s own deterministic pick) from {@code combatCardDrawPile} directly into {@code hand}
@@ -385,7 +381,7 @@ public sealed interface Event {
 
     /**
      * {@code player} voluntarily destroyed his own {@code unit} ({@code RuleId.UNIT_BG_070}) — not
-     * tied to any order, unlike every M4.5 construction event, so this carries {@code player}
+     * tied to any order, unlike every construction event, so this carries {@code player}
      * directly rather than deriving it from an {@code order.owner()}, the same bare-fact shape
      * {@link EventCardDrawn} uses. {@code Applier} removes {@code unit} from {@code
      * GameState.units()}; nothing else in state changes. The view projector redacts this to
@@ -421,17 +417,16 @@ public sealed interface Event {
      * the top of the flow stack with a fresh {@code Frame.RegroupingFrame} at its first step
      * ({@code RuleId.REGR_BG_010}). Fully visible to every viewer — a phase change is always public.
      *
-     * <p>{@code pendingStrategyChoices} (M11.2): {@code decide} computes, in the same instant, the
+     * <p>{@code pendingStrategyChoices}: {@code decide} computes, in the same instant, the
      * seating-order roster of players holding an Industrial/Progressive/Specialized Strategy card
-     * (Finding 3's new Regrouping-phase-open cascade step) — installed onto the fresh {@code
-     * Frame.RegroupingFrame} directly, so {@code Decider}'s own cascade can tell "nobody to ask"
-     * (steps 1–7 run immediately, the pre-M11.2 shape) apart from "still awaiting a response"
-     * without a second event. Empty for every game with no such card in play, the overwhelmingly
-     * common case.
+     * — installed onto the fresh {@code Frame.RegroupingFrame} directly, so {@code Decider}'s own
+     * cascade can tell "nobody to ask" (steps 1–7 run immediately) apart from "still awaiting a
+     * response" without a second event. Empty for every game with no such card in play, the
+     * overwhelmingly common case.
      */
     record RegroupingPhaseBegan(PVector<PlayerId> pendingStrategyChoices) implements Event {
 
-        /** {@code pendingStrategyChoices} empty — the shape every pre-M11.2 call site used. */
+        /** {@code pendingStrategyChoices} empty. */
         public RegroupingPhaseBegan() {
             this(TreePVector.empty());
         }
@@ -441,10 +436,9 @@ public sealed interface Event {
      * The open {@code Frame.RegroupingFrame} advances to {@code step}, the next of {@code
      * RuleId.REGR_BG_010}'s ten fixed steps ({@code decide} computes which; {@code Applier} only
      * ever installs it) — mirrors {@link BuildStepAdvanced}'s shape, minus an owning order, since no
-     * step of the Regrouping Phase belongs to any one order. Content-free at M5.2: nothing yet
-     * decides to emit this (every step is currently a stub with no automatic advance), but the
-     * event/fold shape is ready for M5.3's automatic Steps 1–4 cascade and beyond to produce it for
-     * real. The view projector redacts this to {@code RedactedEvent.RegroupingStepAdvanced(step)}
+     * step of the Regrouping Phase belongs to any one order. Emitted between every pair of steps in
+     * the automatic Steps 1–7 cascade, and by Step 8's own turn cycle closing into Step 9. The view
+     * projector redacts this to {@code RedactedEvent.RegroupingStepAdvanced(step)}
      * for every viewer — always public, the same treatment {@link BuildStepAdvanced} gets.
      */
     record RegroupingStepAdvanced(RegroupingStep step) implements Event {
@@ -515,7 +509,7 @@ public sealed interface Event {
      * chain can end in a shared victory. {@code decide} computes both the trigger and the winner
      * set (a rule evaluation); {@code Applier} installs {@code Frame.GameOverFrame(kind, winners)}
      * as the flow stack's sole remaining frame, replacing whatever was open when the game ended —
-     * from that point on, {@code Decider}'s top-of-dispatch guard (M5.2) refuses every further
+     * from that point on, {@code Decider}'s top-of-dispatch guard refuses every further
      * command with {@code Rejection.GameOver}. The view projector redacts this to {@code
      * RedactedEvent.GameEnded(kind, winners)} for every viewer — how and who a game ends is always
      * public.
@@ -549,7 +543,7 @@ public sealed interface Event {
      * ({@code resultLocation}: {@code EventCardLocation.InCommonPlayArea} for a resolved "The End
      * Draws Near" card, per {@code RuleId.REGR_BG_170}; otherwise {@code InPlayArea(player)} or
      * {@code Discarded}, per whether {@code engine.catalog.EventCardDef.keepInPlayArea} — {@code
-     * RuleId.REGR_BG_150}) — the same "decide computes, apply only installs" split M4.5's {@code
+     * RuleId.REGR_BG_150}) — the same "decide computes, apply only installs" split {@code
      * BuildingPurchased} already established for a catalog-derived fact, so {@code Applier} never
      * needs a {@code Catalog} of its own to fold this event. Executing a card is itself the
      * physical act of revealing and playing it, so this is fully public — unlike the private
@@ -559,8 +553,8 @@ public sealed interface Event {
     }
 
     /**
-     * (Scouting Party/Air Support/Reinforcements/Flagship, Invasion Preparation's own unit branch,
-     * M11.3) {@code player} — executing {@code card} — gains {@code units} (already-minted, the next
+     * (Scouting Party/Air Support/Reinforcements/Flagship, Invasion Preparation's own unit branch)
+     * {@code player} — executing {@code card} — gains {@code units} (already-minted, the next
      * unused index per type, docs/architecture.md §4 principle 2, since {@code Applier} has no
      * {@code Catalog} of its own to look their cost/type up) in {@code areaIndex} of {@code planet}.
      * Always immediately follows the {@link EventCardExecuted} that triggered it. Fully public — a
@@ -572,7 +566,7 @@ public sealed interface Event {
     }
 
     /**
-     * (Invasion Preparation's own transport branch, M11.3) {@code player} — executing {@code card} —
+     * (Invasion Preparation's own transport branch) {@code player} — executing {@code card} —
      * gains one free transport on each route in {@code transportRoutes} (each freshly-minted {@code
      * TransportId} paired with the route it lands on, mirroring {@link StartingForcesPlaced
      * #unitAreas}'s own "decide mints, apply installs" pairing). Always
@@ -584,7 +578,7 @@ public sealed interface Event {
     }
 
     /**
-     * {@code RuleId.REGR_BG_145} (M11.2): {@code superseded} — a Strategy card already sitting in
+     * {@code RuleId.REGR_BG_145}: {@code superseded} — a Strategy card already sitting in
      * {@code player}'s play area — is discarded the instant {@link EventCardExecuted} (in the same
      * command) places a <em>different</em> Strategy card there. Always immediately follows the
      * {@link EventCardExecuted} that triggered it. Fully public — a play-area card's own contents
@@ -595,7 +589,7 @@ public sealed interface Event {
     }
 
     /**
-     * (Refinery Bombardement/Sabotage/Materials Shortage, M11.4) {@code player} — executing {@code
+     * (Refinery Bombardement/Sabotage/Materials Shortage) {@code player} — executing {@code
      * card} — steps up {@code depletions}' own already-decided per-area {@link Depletion}
      * ({@code RuleId.CORE_BG_120}/{@code 140}: {@code NONE -> PARTIALLY_DEPLETED}, {@code
      * PARTIALLY_DEPLETED -> FULLY_DEPLETED}). {@code Applier} installs each area's new depletion
@@ -611,7 +605,7 @@ public sealed interface Event {
     }
 
     /**
-     * (Rich Vein, M11.4) {@code player} — executing {@code card} — gains {@code workers} free
+     * (Rich Vein) {@code player} — executing {@code card} — gains {@code workers} free
      * workers directly into {@code WorkerPool#available} ({@code EventCardEffect
      * .GrantsWorkersAndOptionallyUndepletesArea}'s own javadoc: unlike an ordinary Build order's
      * {@code BLD_BG_080}, this card's printed text lands them ready to assign immediately). Always
@@ -623,7 +617,7 @@ public sealed interface Event {
     }
 
     /**
-     * (Rich Vein's own optional half, M11.4) {@code player} — executing {@code card} — steps {@code
+     * (Rich Vein's own optional half) {@code player} — executing {@code card} — steps {@code
      * area} back down from {@code PARTIALLY_DEPLETED} to {@code NONE} ({@code RuleId.CORE_BG_120}).
      * Only ever emitted alongside a {@link WorkersGrantedByEventCard} from the very same command,
      * never alone. Fully public.
@@ -633,7 +627,7 @@ public sealed interface Event {
     }
 
     /**
-     * (Emergency Rerouting's own relocate branch, M11.4) {@code player} — executing {@code card} —
+     * (Emergency Rerouting's own relocate branch) {@code player} — executing {@code card} —
      * reassigns each of his own transports named in {@code newRoutes} to the paired {@code RouteId}
      * ({@code decide} already validated every one against {@code RuleId.BLD_BG_100}'s "at most one
      * transport per route," including conflicts between two transports moved in the very same
@@ -645,7 +639,7 @@ public sealed interface Event {
     }
 
     /**
-     * (Navigation Error, M11.4) {@code player} — executing {@code card} — swaps {@code routeA}'s
+     * (Navigation Error) {@code player} — executing {@code card} — swaps {@code routeA}'s
      * {@code routeAMajorEnd ? majorEnd : minorEnd} for {@code newRouteAEndpoint} and {@code
      * routeB}'s own corresponding end for {@code newRouteBEndpoint} — {@code decide} already
      * verified both {@code NavigationRoute.ZAxisRoute}s exist, are distinct, and that neither
@@ -664,7 +658,7 @@ public sealed interface Event {
     }
 
     /**
-     * (Base Construction/Brilliant Engineering, M11.5) {@code player} — executing {@code card} —
+     * (Base Construction/Brilliant Engineering) {@code player} — executing {@code card} —
      * receives {@code building} ({@code RuleId.BLG_BG_010}/{@code BLG_BG_040} already checked by
      * {@code decide}), funded by {@code card}'s own printed discount/free-of-charge text rather
      * than an open {@code Frame.BuildFrame}'s ordinary purchase — unlike {@link BuildingPurchased}
@@ -682,7 +676,7 @@ public sealed interface Event {
     }
 
     /**
-     * (Base Construction/Brilliant Engineering, M11.5) {@code player} — executing {@code card} —
+     * (Base Construction/Brilliant Engineering) {@code player} — executing {@code card} —
      * receives {@code module} ({@code RuleId.MOD_BG_010} already checked by {@code decide}), funded
      * the same card-text way {@link BuildingGrantedByEventCard} is — unlike {@link ModulePurchased}
      * this carries no {@code OrderId} and {@code Applier} never touches {@code
@@ -695,7 +689,7 @@ public sealed interface Event {
     }
 
     /**
-     * (Technological Advance/Technological Breakthrough, M11.5) {@code player} — executing {@code
+     * (Technological Advance/Technological Breakthrough) {@code player} — executing {@code
      * card} — receives every card in {@code cardsGained} ({@code RuleId.RCH_BG_050} already checked
      * by {@code decide}), funded by {@code card}'s own printed discount/free-of-charge text rather
      * than an open {@code Frame.ResearchFrame}'s ordinary purchase — unlike {@link
@@ -729,7 +723,7 @@ public sealed interface Event {
     }
 
     /**
-     * (Technological Advance/Technological Breakthrough, M11.5) {@code player} — executing {@code
+     * (Technological Advance/Technological Breakthrough) {@code player} — executing {@code
      * card} — exercises the printed "add one purchased card directly to hand" option, moving {@code
      * movedCard} (one of the immediately-preceding {@link TechnologyGrantedByEventCard}'s own
      * {@code cardsGained}, {@code decide}'s own deterministic lowest-index pick — {@code
@@ -796,7 +790,7 @@ public sealed interface Event {
     }
 
     /**
-     * (M11.2, Industrial Strategy) {@code player} — still on the open {@code
+     * (Industrial Strategy) {@code player} — still on the open {@code
      * Frame.RegroupingFrame.pendingStrategyChoices} roster — pays {@code payment} via {@code
      * Command.UseIndustrialStrategy}, folded through {@code
      * engine.reduce.applier.ResourcePaymentApplier#applyResourcePayment} verbatim, the same shared
@@ -809,7 +803,7 @@ public sealed interface Event {
     }
 
     /**
-     * (M11.2, Specialized Strategy) {@code player} — still on the open {@code
+     * (Specialized Strategy) {@code player} — still on the open {@code
      * Frame.RegroupingFrame.pendingStrategyChoices} roster — recovers {@code cards} from his
      * discard pile and/or draw pile into his hand via {@code Command.UseSpecializedStrategy}. Fully
      * public which cards moved (a discard pile is face-up, {@code BTL-BG-230}), even though the
@@ -821,7 +815,7 @@ public sealed interface Event {
     }
 
     /**
-     * (M11.2) {@code player} is removed from the open {@code
+     * {@code player} is removed from the open {@code
      * Frame.RegroupingFrame.pendingStrategyChoices} roster — his own start-of-Regrouping-Phase
      * Strategy choice is resolved for this Regrouping Phase. Emitted alone by {@code
      * Command.DeclineStrategyChoice} (nothing else changes), or trailing whichever specific event
@@ -853,10 +847,9 @@ public sealed interface Event {
      * is {@code decide}'s already-computed full schedule ({@code RoundQuery.seatingOrder} rotated to
      * {@code firstPlayer}, cycled {@code Catalog.ordersPerRound} times) — {@code Applier} installs
      * {@code Frame.PlanningFrame(pending)} verbatim, replacing whichever frame currently sits at the
-     * bottom of the stack, with no {@code Catalog} dependency of its own. Closes the standing gap
-     * {@code docs/implementation-plan.md}'s M5 entry flagged: the next round's {@code
-     * Frame.PlanningFrame} is now always pushed by this explicit event, never inferred by {@code
-     * Applier} from an empty flow stack. Reused verbatim (M6.8) for the game's first-ever {@code
+     * bottom of the stack, with no {@code Catalog} dependency of its own. The next round's {@code
+     * Frame.PlanningFrame} is always pushed by this explicit event, never inferred by {@code
+     * Applier} from an empty flow stack. Reused verbatim for the game's first-ever {@code
      * Frame.PlanningFrame}, closing {@code SetupStep.DRAW_STARTING_HANDS}/{@code SET-BG-100} and
      * replacing the closing {@code Frame.SetupFrame} instead of a {@code Frame.RegroupingFrame} —
      * the same fact ("a fresh Planning Phase begins with this first player and this schedule")
@@ -866,7 +859,7 @@ public sealed interface Event {
      * phase transition is always public, the same treatment {@link ExecutionPhaseBegan}/
      * {@link RegroupingPhaseBegan} already get.
      *
-     * <p>{@code pendingPreemptiveActionChoices} (M11.6): {@code decide} computes, in the same
+     * <p>{@code pendingPreemptiveActionChoices}: {@code decide} computes, in the same
      * instant, the seating-order roster of players holding a Preemptive Action card — installed
      * onto the fresh {@code Frame.PlanningFrame} directly, mirroring {@link RegroupingPhaseBegan
      * #pendingStrategyChoices}'s own reasoning exactly. Empty for every game with no such card in
@@ -876,14 +869,14 @@ public sealed interface Event {
             PlayerId firstPlayer, PVector<PlayerId> pending, PVector<PlayerId> pendingPreemptiveActionChoices)
             implements Event {
 
-        /** {@code pendingPreemptiveActionChoices} empty — the shape every pre-M11.6 call site used. */
+        /** {@code pendingPreemptiveActionChoices} empty. */
         public PlanningPhaseBegan(PlayerId firstPlayer, PVector<PlayerId> pending) {
             this(firstPlayer, pending, TreePVector.empty());
         }
     }
 
     /**
-     * (M11.6, Unexpected Action) {@code Frame.PlanningFrame#pending} has just emptied (the round's
+     * (Unexpected Action) {@code Frame.PlanningFrame#pending} has just emptied (the round's
      * last ordinary placement) and at least one player holds an active Unexpected Action card:
      * {@code decide} pauses the Planning Phase on {@code pendingUnexpectedActionChoices} — the
      * seating-order roster of those holders — rather than opening {@link ExecutionPhaseBegan}
@@ -899,7 +892,7 @@ public sealed interface Event {
     }
 
     /**
-     * (M11.6, Preemptive Action) {@code player} — still on the open {@code
+     * (Preemptive Action) {@code player} — still on the open {@code
      * Frame.PlanningFrame.pendingPreemptiveActionChoices} roster, holding {@code card} as his active
      * Preemptive Action card — discards it to place a bonus {@code order} on {@code planet}, outside
      * {@code Frame.PlanningFrame#pending}'s own four-order schedule entirely. {@code Applier}
@@ -915,7 +908,7 @@ public sealed interface Event {
     }
 
     /**
-     * (M11.6) {@code player} — still on the open {@code
+     * {@code player} — still on the open {@code
      * Frame.PlanningFrame.pendingPreemptiveActionChoices} roster — declines his own active
      * Preemptive Action card's choice; {@code Applier} only ever removes him from the roster — the
      * card itself is untouched, remaining available for a later Planning Phase.
@@ -924,7 +917,7 @@ public sealed interface Event {
     }
 
     /**
-     * (M11.6, Unexpected Action) Mirrors {@link PreemptiveActionUsed} exactly, for the
+     * (Unexpected Action) Mirrors {@link PreemptiveActionUsed} exactly, for the
      * Planning-phase-<em>close</em> grant: {@code player} — still on the open {@code
      * Frame.PlanningFrame.pendingUnexpectedActionChoices} roster — discards {@code card} to place a
      * bonus {@code order} on {@code planet}. Whenever this empties the roster, {@code
@@ -935,7 +928,7 @@ public sealed interface Event {
     }
 
     /**
-     * (M11.6) Mirrors {@link PreemptiveActionDeclined} for the Planning-phase-close roster; may
+     * Mirrors {@link PreemptiveActionDeclined} for the Planning-phase-close roster; may
      * likewise be followed by {@link ExecutionPhaseBegan} in the same command if this was the
      * roster's last entry.
      */
@@ -943,7 +936,7 @@ public sealed interface Event {
     }
 
     /**
-     * (M11.6, Double Time) {@code player} — {@code Frame.ExecutionFrame.current}, with {@code
+     * (Double Time) {@code player} — {@code Frame.ExecutionFrame.current}, with {@code
      * order} currently revealed for him — discards {@code card} immediately before resolving {@code
      * order}: every worker on one of his Resource cards ({@code WorkerPool.working}) returns to his
      * pool's available count, and {@code card} moves to {@code EventCardLocation.Discarded}. {@code
@@ -955,7 +948,7 @@ public sealed interface Event {
     }
 
     /**
-     * (Saboteur, M11.6) {@code actor} — executing {@code card} — discards {@code target}, an Event
+     * (Saboteur) {@code actor} — executing {@code card} — discards {@code target}, an Event
      * card currently sitting in {@code targetOwner}'s own {@code EventCardLocation.InPlayArea}.
      * Always immediately follows the {@link EventCardExecuted} that triggered it. Fully public — a
      * play-area card's own contents and its discard are both open, physical facts, the same
@@ -965,7 +958,7 @@ public sealed interface Event {
     }
 
     /**
-     * (Stalling Tactic, M11.6, Decision 7) {@code player} — executing {@code card} — shuffles it
+     * (Stalling Tactic, Decision 7) {@code player} — executing {@code card} — shuffles it
      * back into {@code GameState.eventDeck} at a freshly {@code Rng}-drawn position: {@code
      * Applier} removes {@code card}'s own {@code GameState.eventCards} entry entirely (a card back
      * in the deck carries no such entry, docs/architecture.md §4 "Event Card") and installs {@code
@@ -987,7 +980,7 @@ public sealed interface Event {
     /**
      * {@code player} has no bases and no units left anywhere on the board ({@code
      * RuleId.WIN_BG_090}) — folded by {@code Decider.resolveElimination}, the seam checked after
-     * every command's own events fold, across every phase, not just Regrouping Step 1 (M4.6's
+     * every command's own events fold, across every phase, not just Regrouping Step 1 (the
      * voluntary {@code UnitDestroyed}/{@code BaseDestroyed}/{@code TransportDestroyed} can already
      * zero a player out mid-Execution-Phase, and Regrouping's own Step 1 destruction can too).
      * {@code Applier} sets {@code Player.eliminated} true — {@code decide} already judged the fact
@@ -1010,9 +1003,7 @@ public sealed interface Event {
      * {@code GAL-BG-*}'s ten fixed Setup steps ({@code decide} computes which; {@code Applier}
      * only ever installs it) — mirrors {@link RegroupingStepAdvanced}'s shape exactly, minus an
      * owning player, for the same reason: no step of Setup belongs to any one player's cursor.
-     * Content-free at M6.2 (docs/plans/m6-setup-galaxy-plan.md): nothing yet decides to emit this —
-     * the event/fold shape is ready for M6.3's first real auto-cascade (Steps 1/3) and every later
-     * sub-milestone to produce it for real. The view projector redacts this to {@code
+     * Emitted between every pair of steps in Setup's own auto-cascade. The view projector redacts this to {@code
      * RedactedEvent.SetupStepAdvanced(step)} for every viewer — always public, the same treatment
      * {@link RegroupingStepAdvanced} gets.
      */
@@ -1022,9 +1013,9 @@ public sealed interface Event {
     /**
      * {@code RuleId.SET_BG_010}: {@code player} is randomly determined as the game's first player —
      * folded automatically the instant {@code Frame.SetupFrame} opens at {@code
-     * SetupStep.DETERMINE_FIRST_PLAYER} (M6.2's very first step, unconditionally on every fresh
-     * {@code GameState.newGame} bootstrap), the same "no command needed" auto-cascade shape M5.3's
-     * Regrouping Steps 1–4 established. {@code rng} is the advanced generator after this draw
+     * SetupStep.DETERMINE_FIRST_PLAYER} (Setup's very first step, unconditionally on every fresh
+     * {@code GameState.newGame} bootstrap), the same "no command needed" auto-cascade shape
+     * Regrouping Steps 1–4 establish. {@code rng} is the advanced generator after this draw
      * ({@code Event#rngAfter}); the component is named {@code rng}, not {@code rngAfter}, since a
      * record component can't share a name with — and a different return type from — the interface
      * method it overrides. {@code Applier} installs {@code player} onto {@code Flow.firstPlayer}
@@ -1047,8 +1038,8 @@ public sealed interface Event {
      * the first act of {@code SetupStep.CHOOSE_FACTIONS}'s turn cycle (clockwise from {@code
      * Flow.firstPlayer}, {@code engine.query.SetupQuery#currentFactionChooser}), via {@code
      * Command.ChooseFaction}. {@code Applier} creates {@code player}'s {@code Player} entity for the
-     * first time (docs/plans/m6-setup-galaxy-plan.md's M6.2 bootstrap leaves every seat absent from
-     * {@code GameState.players()} until this fires) with {@code faction}, an otherwise-empty
+     * first time (every seat is absent from {@code GameState.players()} until this fires) with
+     * {@code faction}, an otherwise-empty
      * everything else, and {@code RuleId.BLG_BG_060}'s starting building already installed
      * ({@code Player.buildingLevels.put(BuildingType.FIRST, 1)}) — a Faction Sheet fact bundled onto
      * this same event rather than a separate one, since it is produced by exactly this one rule with
@@ -1073,7 +1064,7 @@ public sealed interface Event {
      * the rule itself doesn't dictate), then stacks Stage I on top, Stage II in the middle, Stage III
      * on the bottom ({@code SET-BG-070}) into {@code deckOrder}. Bundled into one event rather than
      * three, the same "one rule's worth of consequences" reasoning {@code Event.PlanetsDrawn}
-     * (docs/plans/m6-setup-galaxy-plan.md's M6.4) is planned to get. Removed cards get no {@code
+     * also follows. Removed cards get no {@code
      * GameState.eventCards()} footprint at all — "returned to the box unseen" is the same
      * "never minted until real" discipline {@code GAL-BG-020}'s undrawn planets already follow, and
      * every card actually in {@code deckOrder} is likewise absent from {@code eventCards()} until
@@ -1148,7 +1139,7 @@ public sealed interface Event {
     }
 
     /**
-     * {@code RuleId.GAL_BG_050}/{@code RuleId.GAL_BG_060} (M6.5): a normal navigation route,
+     * {@code RuleId.GAL_BG_050}/{@code RuleId.GAL_BG_060}: a normal navigation route,
      * {@code route}, now connects {@code a} and {@code b} — either the intentional anchor a {@code
      * Command.PlacePlanet} named, or one of {@code GAL-BG-060}'s automatically-forced extra
      * connections {@code decide} detected (both fold through this same event shape, since a client
@@ -1166,7 +1157,7 @@ public sealed interface Event {
     }
 
     /**
-     * {@code RuleId.GAL_BG_030}/{@code RuleId.GAL_BG_040}/{@code RuleId.GAL_BG_080} (M6.5): {@code
+     * {@code RuleId.GAL_BG_030}/{@code RuleId.GAL_BG_040}/{@code RuleId.GAL_BG_080}: {@code
      * player} placed {@code planet} and has not yet founded a base anywhere — folded immediately
      * alongside {@link PlanetPlaced} whenever {@code decide} finds the placer still baseless
      * ({@code state.bases()} has no entry he owns), never when he already has one (each player
@@ -1182,7 +1173,7 @@ public sealed interface Event {
 
     /**
      * {@code RuleId.GAL_BG_030}/{@code RuleId.GAL_BG_040}/{@code RuleId.GAL_BG_080}/{@code
-     * RuleId.GAL_BG_130} (M6.5): {@code player} founded {@code base} in {@code areaIndex} of
+     * RuleId.GAL_BG_130}: {@code player} founded {@code base} in {@code areaIndex} of
      * {@code planet}, via {@code Command.PlaceBase} — legal only while {@code
      * Frame.SetupFrame.pendingBaseDecision} names exactly this pair. {@code decide} also computes
      * {@code claimedResourceCards} — every Resource card printed on {@code planet} ({@code
@@ -1202,7 +1193,7 @@ public sealed interface Event {
     }
 
     /**
-     * {@code RuleId.GAL_BG_030}/{@code RuleId.GAL_BG_040} (M6.5): {@code player} declined to found
+     * {@code RuleId.GAL_BG_030}/{@code RuleId.GAL_BG_040}: {@code player} declined to found
      * a base on {@code planet} via {@code Command.DeclineBasePlacement} — legal only in round 1
      * ({@code GAL-BG-080} makes the decision mandatory, not declinable, by round 2). {@code
      * Applier} clears {@code Frame.SetupFrame.pendingBaseDecision} back to empty; nothing else in
@@ -1214,7 +1205,7 @@ public sealed interface Event {
     }
 
     /**
-     * {@code RuleId.GAL_BG_090}/{@code RuleId.GAL_BG_100} (M6.6): the z-axis route placement turn
+     * {@code RuleId.GAL_BG_090}/{@code RuleId.GAL_BG_100}: the z-axis route placement turn
      * cycle begins — folded alongside the trailing {@link SetupStepAdvanced} the moment {@code
      * SetupStep.PLACE_PLANETS_ROUND_2} concludes. {@code pending} is {@code decide}'s already-
      * computed seating order ({@code engine.query.RoundQuery#seatingOrder}, {@code GAL-BG-100}'s
@@ -1229,7 +1220,7 @@ public sealed interface Event {
     }
 
     /**
-     * {@code RuleId.GAL_BG_100}/{@code RuleId.GAL_BG_110} (M6.6): {@code player}'s z-axis route,
+     * {@code RuleId.GAL_BG_100}/{@code RuleId.GAL_BG_110}: {@code player}'s z-axis route,
      * {@code route}, now connects {@code majorEnd} and {@code minorEnd} — both a *printed*
      * (planet-local) connector side each, the same frame {@link RouteEndpoint#side} always stores,
      * with no position/orientation derivation involved at all (unlike {@link
@@ -1245,14 +1236,14 @@ public sealed interface Event {
     }
 
     /**
-     * {@code RuleId.GAL_BG_120} (M6.6): {@code player}'s z-axis route could not be legally placed —
+     * {@code RuleId.GAL_BG_120}: {@code player}'s z-axis route could not be legally placed —
      * not enough open connector slots remain, across two distinct planets, for both ends at once —
      * so it returns to the box, neither end ever placed. Folded automatically by {@code
      * SetupDecider.resolveAutoSteps} the instant {@code player} reaches the head of {@code
      * Frame.SetupFrame.pendingZAxisRoutePlacement} with zero legal {@code Command.PlaceZAxisRoute}
      * pairs available anywhere on the table — a forced outcome of board state, not a rejected
      * player choice, the same "no dedicated {@code Rejection} where a structural guarantee already
-     * covers it" reasoning M5.7 used for elimination's forced discards, inverted: here there is no
+     * covers it" reasoning elimination's own forced discards use, inverted: here there is no
      * illegal command at all, just an unlucky board. {@code Applier} removes {@code player} from the
      * head of the pending queue; nothing else in state changes — a bounce leaves no other footprint.
      * Fully public — an empty-handed turn is always visible at the table.
@@ -1261,7 +1252,7 @@ public sealed interface Event {
     }
 
     /**
-     * {@code RuleId.GAL_BG_140}/{@code RuleId.GAL_BG_150}/{@code RuleId.GAL_BG_160} (M6.7): {@code
+     * {@code RuleId.GAL_BG_140}/{@code RuleId.GAL_BG_150}/{@code RuleId.GAL_BG_160}: {@code
      * player} places his faction's starting units — {@code unitAreas} pairs each freshly-minted
      * {@code UnitId} (the next unused index per type, docs/architecture.md §4 principle 2, the same
      * "decide mints, apply installs" convention {@code Event.UnitBuilt} already established, since
@@ -1282,7 +1273,7 @@ public sealed interface Event {
     }
 
     /**
-     * {@code RuleId.SET_BG_090} (M6.8): {@code player} separates his faction's full printed card
+     * {@code RuleId.SET_BG_090}: {@code player} separates his faction's full printed card
      * pool ({@code Catalog.factionCardPool}) into {@code technologyDeck} (every {@code
      * CardDef.TechnologyCard} in the pool) and {@code combatCardDrawPile} (every remaining {@code
      * CardDef.CombatCard}) — folded automatically, one event per seated player, the instant {@code
@@ -1304,7 +1295,7 @@ public sealed interface Event {
     }
 
     /**
-     * {@code RuleId.SET_BG_100} (M6.8): {@code player} shuffles his just-split {@code
+     * {@code RuleId.SET_BG_100}: {@code player} shuffles his just-split {@code
      * combatCardDrawPile} and draws {@code Catalog.combatCardHandLimit}'s printed count (six, eight
      * for Terran) off its top into {@code hand} — {@code combatCardDrawPile} here is the shuffled
      * pile's remainder after the hand is dealt. Folded automatically, one event per seated player
@@ -1317,7 +1308,7 @@ public sealed interface Event {
      * across several per-player events instead of folded into one. For the seating order's last
      * player only, always followed in the same {@code decide} call by {@link PlanningPhaseBegan} —
      * {@code SET-BG-100} completing for every seat is the exact fact that pushes the game's
-     * first-ever {@code Frame.PlanningFrame}, closing M6's own exit criterion. Not public, same
+     * first-ever {@code Frame.PlanningFrame}. Not public, same
      * reasoning as {@link FactionDecksSplit}: {@code hand}/{@code combatCardDrawPile} are redacted to
      * {@code player}-only visibility.
      */
@@ -1330,7 +1321,7 @@ public sealed interface Event {
     }
 
     /**
-     * {@code RuleId.MOB_BG_010}/{@code RuleId.MOB_BG_020} (M7.1): {@code order}'s owner commits to
+     * {@code RuleId.MOB_BG_010}/{@code RuleId.MOB_BG_020}: {@code order}'s owner commits to
      * executing a Mobilize order, pushing {@code Frame.MobilizeFrame(order, planet)} above his
      * {@code ExecutionFrame} — the exact structural counterpart {@link BuildingStarted} is for a
      * Build order, minus a first-reachable-step computation, since Move Units is always reachable
@@ -1342,9 +1333,9 @@ public sealed interface Event {
     }
 
     /**
-     * {@code RuleId.CORE_BG_040}/{@code RuleId.MOB_BG_030} (M7.1): {@code unit} is now at {@code
+     * {@code RuleId.CORE_BG_040}/{@code RuleId.MOB_BG_030}: {@code unit} is now at {@code
      * areaIndex} of {@code planet} — deliberately one shape for every way a unit arrives during
-     * Move Units, intra-planet moves (M7.1) and (M7.2's) cross-planet transports alike: {@code
+     * Move Units, intra-planet moves and cross-planet transports alike: {@code
      * Applier}'s fold is identical either way, and nothing downstream needs to distinguish how a
      * unit got there (CLAUDE.md's event-granularity convention — no second, differently-shaped
      * consumer is known to exist). {@code decide} already checked the destination's legality
@@ -1364,7 +1355,7 @@ public sealed interface Event {
     }
 
     /**
-     * {@code KEY-BG-130} (M9.5, Recall): the open {@code Frame.MobilizeFrame.recallUsed} becomes
+     * {@code KEY-BG-130} (Recall): the open {@code Frame.MobilizeFrame.recallUsed} becomes
      * {@code true} — {@code order}'s own Recall use is spent for the rest of this Mobilize order.
      * The unit's own relocation is a separate {@link UnitMoved}, reused verbatim from {@code
      * Command.MoveUnit}/{@code TransportUnit}'s own shape, since nothing about installing a new
@@ -1374,34 +1365,32 @@ public sealed interface Event {
     }
 
     /**
-     * {@code RuleId.MOB_BG_010}/{@code RuleId.MOB_BG_060}/{@code RuleId.BTL_BG_020} (M8.2,
-     * docs/plans/m8-combat-core-plan.md's Decision 3): {@code Command.PassMobilizeStep} found
-     * {@code attacker}'s units coexisting with {@code defender}'s in {@code areaIndex} of {@code
-     * planet} at the close of Move Units — Step 1 of the nine-step battle sequence, the attacker's
-     * order token coming off his stack and into the contested area. Pushes {@code
-     * Frame.BattleFrame(BattleStep.PLACE_ORDER_TOKEN, order, planet, areaIndex, attacker,
-     * defender)} above the open {@code Frame.MobilizeFrame} — the frame's mere presence on the
-     * stack <em>is</em> the token's presence in the contested area; {@code BTL-BG-320} removing it
-     * later is exactly this frame popping, so no separate field tracks the token's location.
-     * Replaces {@code Event.BattleStarted} (M7.3's stub, deleted at M8.2) — same shape, now named
-     * for the rule it actually implements.
+     * {@code RuleId.MOB_BG_010}/{@code RuleId.MOB_BG_060}/{@code RuleId.BTL_BG_020}: {@code
+     * Command.PassMobilizeStep} found {@code attacker}'s units coexisting with {@code defender}'s
+     * in {@code areaIndex} of {@code planet} at the close of Move Units — Step 1 of the nine-step
+     * battle sequence, the attacker's order token coming off his stack and into the contested
+     * area. Pushes {@code Frame.BattleFrame(BattleStep.PLACE_ORDER_TOKEN, order, planet,
+     * areaIndex, attacker, defender)} above the open {@code Frame.MobilizeFrame} — the frame's
+     * mere presence on the stack <em>is</em> the token's presence in the contested area; {@code
+     * BTL-BG-320} removing it later is exactly this frame popping, so no separate field tracks the
+     * token's location.
      */
     record OrderTokenPlacedInBattle(OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender)
             implements Event {
     }
 
     /**
-     * {@code RuleId.BTL_BG_010} (M8.2): a battle step with no further content of its own opens —
+     * {@code RuleId.BTL_BG_010}: a battle step with no further content of its own opens —
      * mirrors {@code Event.BuildStepAdvanced}/{@code RegroupingStepAdvanced} exactly. Every step
      * transition within a battle folds through this one event, whether or not the newly-open step
-     * carries real M8 content ({@link BattleStep#START_OF_BATTLE_ABILITIES}/{@link
-     * BattleStep#RESOLVE_SPLASH_DAMAGE} never do, until M9).
+     * carries content of its own beyond opening (e.g. {@link BattleStep#START_OF_BATTLE_ABILITIES}
+     * is entirely optional and can auto-skip with nothing further).
      */
     record BattleStepAdvanced(BattleStep step) implements Event {
     }
 
     /**
-     * {@code RuleId.BTL_BG_040}/{@code RuleId.BTL_BG_330}/{@code RuleId.RCH_BG_080} (M8.2, Step
+     * {@code RuleId.BTL_BG_040}/{@code RuleId.BTL_BG_330}/{@code RuleId.RCH_BG_080} (Step
      * 3): {@code player} draws Combat cards off the top of his draw pile into {@code hand} — three
      * for the attacker, one for the defender, three instead for a Protoss defender ({@code
      * BTL-BG-330}'s Shields racial ability). {@code combatCardDrawPile}/{@code discardPile} carry
@@ -1427,20 +1416,19 @@ public sealed interface Event {
     }
 
     /**
-     * {@code RuleId.BTL_BG_260}…{@code 290} (M8.6, Step 9): {@code order}'s open {@code
+     * {@code RuleId.BTL_BG_260}…{@code 290} (Step 9): {@code order}'s open {@code
      * Frame.BattleFrame} has classified {@code outcome} from both sides' surviving units in the
      * contested area, once Step 7's skirmishes (and Step 8's auto-skipped splash damage) are done.
      * A genuine no-op fold ({@code Applier} installs nothing — the classification rides on the
      * event purely for a client's benefit, docs/architecture.md §3.1's event-expressiveness bar);
      * {@code BattleDecider} itself acts on {@code outcome} in the very same {@code decide} call
-     * that produced it, deciding whether a retreat is owed. Replaces M8.2's placeholder {@code
-     * Event.BattleShortCircuited}, deleted wholesale at M8.6 now that Steps 8–9 have real content.
+     * that produced it, deciding whether a retreat is owed.
      */
     record BattleOutcomeDetermined(OrderId order, BattleOutcome outcome) implements Event {
     }
 
     /**
-     * {@code RuleId.BTL_BG_260}/{@code RuleId.BTL_BG_290} (M8.6, Step 9): {@code order}'s open
+     * {@code RuleId.BTL_BG_260}/{@code RuleId.BTL_BG_290} (Step 9): {@code order}'s open
      * {@code Frame.BattleFrame} now awaits {@code side}'s own {@code Command.Retreat}, covering
      * exactly {@code requiredCount} of his own units currently in the contested area — {@code
      * BTL-BG-290}'s full mandatory retreat, or {@code BTL-BG-260}'s narrower excess-only one.
@@ -1452,7 +1440,7 @@ public sealed interface Event {
     }
 
     /**
-     * {@code RuleId.BTL_BG_320} (M8.6, Step 9 close-out): pops the {@code Frame.BattleFrame}
+     * {@code RuleId.BTL_BG_320} (Step 9 close-out): pops the {@code Frame.BattleFrame}
      * {@link OrderTokenPlacedInBattle} pushed — the order token leaves the contested area and the
      * battle is over. Fired either immediately after {@link BattleOutcomeDetermined} (no retreat
      * owed, or the "no eligible area" forced-destruction cascade already resolved it) or later,
@@ -1463,7 +1451,7 @@ public sealed interface Event {
     }
 
     /**
-     * {@code RuleId.CBT_BG_040} (M8.3, Step 4): {@code order}'s open {@code Frame.BattleFrame}
+     * {@code RuleId.CBT_BG_040} (Step 4): {@code order}'s open {@code Frame.BattleFrame}
      * gains a new front-line pairing, {@code attackerUnit} against {@code defenderUnit} — {@code
      * Applier} appends a fresh {@code Skirmish(attackerUnit, defenderUnit)} to {@code
      * skirmishes}, the same mechanical "wherever the next slot is" append {@code Event.OrderPlaced}
@@ -1474,16 +1462,16 @@ public sealed interface Event {
     }
 
     /**
-     * {@code RuleId.CBT_BG_040} (M8.3, Step 4): {@code order}'s open {@code Frame.BattleFrame}
+     * {@code RuleId.CBT_BG_040} (Step 4): {@code order}'s open {@code Frame.BattleFrame}
      * loses the pairing at {@code skirmishIndex} — {@code decide} already validated the index;
-     * {@code Applier} only ever removes it (docs/plans/m8-combat-core-plan.md's Decision 3:
-     * skirmishes are addressed positionally, so later indices shift down).
+     * {@code Applier} only ever removes it (skirmishes are addressed positionally, so later
+     * indices shift down).
      */
     record SkirmishUnpaired(OrderId order, int skirmishIndex) implements Event {
     }
 
     /**
-     * {@code RuleId.BTL_BG_060} (M8.3, Step 5): {@code order}'s open {@code Frame.BattleFrame}
+     * {@code RuleId.BTL_BG_060} (Step 5): {@code order}'s open {@code Frame.BattleFrame}
      * now awaits {@code side}'s support assignment — fired once when Step 5 opens ({@code side ==
      * ATTACKER}, from {@code Command.ConfirmArrangement}) and once more when the attacker confirms
      * his own assignment ({@code side == DEFENDER}, from {@code Command.ConfirmSupport}). Kept
@@ -1497,7 +1485,7 @@ public sealed interface Event {
     }
 
     /**
-     * {@code RuleId.BTL_BG_030} (M9.5, Step 2, Observers/Scanner Sweep): {@code side}'s controller
+     * {@code RuleId.BTL_BG_030} (Step 2, Observers/Scanner Sweep): {@code side}'s controller
      * grants whole-battle Detector to all his own units, paying {@code payment} (empty for a free
      * ability like Scanner Sweep, whose own cost is {@link PlayAreaTechnologyReturnedToDeck}
      * instead) — {@code decide} already classified the legal per-card resource outcome, the same
@@ -1510,7 +1498,7 @@ public sealed interface Event {
     }
 
     /**
-     * {@code KEY-BG-130} (M9.5, Scanner Sweep): {@code player}'s own owned play-area technology
+     * {@code KEY-BG-130} (Scanner Sweep): {@code player}'s own owned play-area technology
      * {@code card} leaves his {@code Player.playAreaTechnologies} and returns to his Technology
      * deck — the cost Scanner Sweep's own printed ability names for triggering {@link
      * BattleWideDetectorGranted}, distinct from {@code RuleId.KEY_BG_120}'s Combat-card return,
@@ -1520,7 +1508,7 @@ public sealed interface Event {
     }
 
     /**
-     * {@code RuleId.BTL_BG_030} (M9.5, Consume): {@code player} destroys a worker from his Worker
+     * {@code RuleId.BTL_BG_030} (Consume): {@code player} destroys a worker from his Worker
      * Pool ({@code WorkerPool.available}) as part of Consume's own printed cost — the one way a
      * worker is destroyed outside ordinary resource payment.
      */
@@ -1539,7 +1527,7 @@ public sealed interface Event {
     }
 
     /**
-     * (M11.1, Step 2): {@code player}'s own {@code card} — currently {@code
+     * (Step 2): {@code player}'s own {@code card} — currently {@code
      * EventCardLocation.InPlayArea} — moves to {@code EventCardLocation.Discarded} as the printed
      * cost of using its start-of-battle ability ({@code Command.UseEventCardStartOfBattleAbility}/
      * {@code UseRetreatEventCard}) — kept separate from the effect it pays for ({@link
@@ -1551,7 +1539,7 @@ public sealed interface Event {
     }
 
     /**
-     * (M11.1, Step 2, Flawless Defense/Attack Plan): {@code side}'s controller gains {@code
+     * (Step 2, Flawless Defense/Attack Plan): {@code side}'s controller gains {@code
      * card}'s own printed flat attack/health bonus in every skirmish for the rest of the battle —
      * {@code Applier} folds this onto {@code Frame.BattleFrame.battleWideBonus}, the same
      * whole-battle-grant shape {@link BattleWideDetectorGranted} already gives Observers, but keyed
@@ -1563,7 +1551,7 @@ public sealed interface Event {
     }
 
     /**
-     * (M11.1, Step 2, Advanced Reconnaissance): {@code constrainedSide}'s controller — the card
+     * (Step 2, Advanced Reconnaissance): {@code constrainedSide}'s controller — the card
      * user's own opponent — must place every one of his own Combat cards in Step 6 first, and
      * face-up, for the rest of the battle. {@code Applier} installs {@code constrainedSide} onto
      * {@code Frame.BattleFrame.mustPlayCardsFirstFaceUp}, read back when Step 6 opens ({@code
@@ -1574,7 +1562,7 @@ public sealed interface Event {
     }
 
     /**
-     * {@code RuleId.CBT_BG_080}/{@code RuleId.CBT_BG_090} (M8.3, Step 5): {@code order}'s open
+     * {@code RuleId.CBT_BG_080}/{@code RuleId.CBT_BG_090} (Step 5): {@code order}'s open
      * {@code Frame.BattleFrame} gains a new supporting-unit assignment — {@code supportingUnit}
      * joins the skirmish at {@code skirmishIndex}'s {@code Skirmish.supportingUnits}.
      */
@@ -1582,7 +1570,7 @@ public sealed interface Event {
     }
 
     /**
-     * {@code RuleId.CBT_BG_090} (M8.3, Step 5): {@code order}'s open {@code Frame.BattleFrame}
+     * {@code RuleId.CBT_BG_090} (Step 5): {@code order}'s open {@code Frame.BattleFrame}
      * loses {@code supportingUnit}'s assignment from the skirmish at {@code skirmishIndex} —
      * {@code decide} already located which skirmish currently holds it (docs/architecture.md §3.1:
      * a fact {@code decide} computes, not one {@code Applier} searches for), the same "decide finds
@@ -1593,7 +1581,7 @@ public sealed interface Event {
     }
 
     /**
-     * {@code RuleId.CBT_BG_120}/{@code RuleId.BTL_BG_070} (M8.4, Step 6): {@code player} — whose
+     * {@code RuleId.CBT_BG_120}/{@code RuleId.BTL_BG_070} (Step 6): {@code player} — whose
      * hand loses {@code card} — places it as {@code side}'s own mandatory standard card in the
      * skirmish at {@code skirmishIndex}. {@code order}'s open {@code Frame.BattleFrame} is always
      * the attacker's own Mobilize order, regardless of which side acted (mirrors every other Step
@@ -1602,8 +1590,8 @@ public sealed interface Event {
      * EventRedactor} needs {@code player} to judge visibility, and neither can be derived from the
      * other without re-deriving a fact {@code decide} already computed (docs/architecture.md §3.1).
      * Not public: opaque to every viewer but {@code player} himself until {@code BTL-BG-150}
-     * reveals it (M8.5) — Step 6's first genuinely hidden battle fact. {@code faceUp} (M11.1,
-     * Advanced Reconnaissance) is {@code decide}'s own computed fact — {@code true} whenever {@code
+     * reveals it — Step 6's first genuinely hidden battle fact. {@code faceUp} (Advanced
+     * Reconnaissance) is {@code decide}'s own computed fact — {@code true} whenever {@code
      * side} is the open {@code Frame.BattleFrame.mustPlayCardsFirstFaceUp} — overriding the ordinary
      * hidden treatment below for every viewer, not just {@code player}.
      */
@@ -1613,7 +1601,7 @@ public sealed interface Event {
     }
 
     /**
-     * {@code RuleId.CBT_BG_130} (M8.4, Step 6): {@code player} places {@code card}, a {@code
+     * {@code RuleId.CBT_BG_130} (Step 6): {@code player} places {@code card}, a {@code
      * CardDef.CombatCard.Reinforcement}, alongside {@code side}'s own standard card in the skirmish
      * at {@code skirmishIndex} — always from hand ({@code BTL-BG-080} never lets a reinforcement
      * come from the deck). Same hidden treatment as {@link StandardCardPlaced}, including {@code
@@ -1625,7 +1613,7 @@ public sealed interface Event {
     }
 
     /**
-     * {@code RuleId.BTL_BG_070} (M8.4, Step 6): {@code player} pulls {@code card} back out of
+     * {@code RuleId.BTL_BG_070} (Step 6): {@code player} pulls {@code card} back out of
      * {@code slot} of the skirmish at {@code skirmishIndex}'s own {@code side} card placement, into
      * his hand — {@code decide} already located the card there (docs/architecture.md §3.1's "decide
      * computes the fact, the event carries it"). Same hidden treatment as {@link
@@ -1638,7 +1626,7 @@ public sealed interface Event {
     }
 
     /**
-     * {@code RuleId.BTL_BG_080}/{@code RuleId.BTL_BG_120} (M8.4, Step 6): {@code player} plays
+     * {@code RuleId.BTL_BG_080}/{@code RuleId.BTL_BG_120} (Step 6): {@code player} plays
      * {@code standardCard} — the first standard card drawn off the top of his own Combat deck,
      * after {@code BTL-BG-120}'s singleton-reinforcement cascade discarded zero or more
      * reinforcement cards along the way — as {@code side}'s own mandatory standard card in the
@@ -1668,7 +1656,7 @@ public sealed interface Event {
     }
 
     /**
-     * (M11.2, Adaptive Strategy) {@code Command.UseAdaptiveStrategy}'s own "draw 2, look at them"
+     * (Adaptive Strategy) {@code Command.UseAdaptiveStrategy}'s own "draw 2, look at them"
      * half: {@code player}, holding {@code card} as his active Adaptive Strategy card, draws
      * {@code candidateA}/{@code candidateB} — two standard Combat cards, each surfaced via the same
      * singleton reinforcement-skip cascade {@link CombatCardPlacedFromDeck} already uses, run twice
@@ -1692,7 +1680,7 @@ public sealed interface Event {
     }
 
     /**
-     * (M11.2, Adaptive Strategy) {@code Command.ChooseAdaptiveStrategyCard}'s own "choose 1 to play
+     * (Adaptive Strategy) {@code Command.ChooseAdaptiveStrategyCard}'s own "choose 1 to play
      * and 1 to discard" half: {@code player} places {@code chosen} — one of {@link
      * AdaptiveStrategyCardsDrawn}'s own two candidates — into the skirmish at {@code
      * skirmishIndex}, and the other candidate ({@code decide} computes which, so {@code Applier}
@@ -1710,10 +1698,10 @@ public sealed interface Event {
 
     /**
      * {@code RuleId.BTL_BG_150}/{@code RuleId.BTL_BG_160}/{@code RuleId.BTL_BG_170}/{@code
-     * RuleId.BTL_BG_180} (M8.5, Step 7 sub-steps a/b): {@code order}'s open {@code
+     * RuleId.BTL_BG_180} (Step 7 sub-steps a/b): {@code order}'s open {@code
      * Frame.BattleFrame} flips the skirmish at {@code skirmishIndex} face-up and freezes both
      * sides' final combat values in the same instant ({@code RuleId.BTL_BG_190}: this is the only
-     * point icon-matching is checked). Unlike every M8.4 card-placement event, this is not
+     * point icon-matching is checked). Unlike every card-placement event, this is not
      * redacted — {@code RuleId.BTL_BG_150}'s "both players simultaneously flip... face-up" makes
      * the skirmish's cards public to every viewer from this event forward, the mirror image of
      * {@code StandardCardPlaced}'s own hidden treatment. See {@link SideResult}.
@@ -1726,14 +1714,13 @@ public sealed interface Event {
          * reinforcementEligible} are {@code RuleId.BTL_BG_090}/{@code RuleId.BTL_BG_100}: present
          * only if a reinforcement was placed, eligible per its own icon match against {@code
          * frontLine}/supporting units (folded into {@code Event.SkirmishResolved}'s own discard
-         * either way — M8 never reads {@code cardText}, so an ineligible reinforcement's only
-         * observable M8 effect is this flag, not a different discard timing). {@code majorUsed}
-         * answers both {@code RuleId.BTL_BG_170}'s major/minor selector and {@code
-         * RuleId.BTL_BG_180}'s ability applicability gate — the same icon match decides both (M9
-         * is what actually reads an ability off it). {@code finalAttack}/{@code finalHealth} are
-         * {@code RuleId.BTL_BG_160}'s full sum: term (1) (major or minor, per {@code majorUsed})
-         * plus term (4) ({@code RuleId.GVF_BG_060}'s gated support total) — terms (2)/(3) are
-         * M9's and are folded in as zero.
+         * either way; an ineligible reinforcement's abilities simply don't contribute). {@code
+         * majorUsed} answers both {@code RuleId.BTL_BG_170}'s major/minor selector and {@code
+         * RuleId.BTL_BG_180}'s ability applicability gate — the same icon match decides both.
+         * {@code finalAttack}/{@code finalHealth} are {@code RuleId.BTL_BG_160}'s full sum: term
+         * (1) (major or minor, per {@code majorUsed}), term (4) ({@code RuleId.GVF_BG_060}'s gated
+         * support total), and terms (2)/(3) (every active {@code Ability.Gain}/capability/support
+         * modifier {@link engine.effect.ValuePipeline#compute} applies).
          */
         public record SideResult(
                 CardId standard, Optional<CardId> reinforcement, boolean reinforcementEligible, boolean majorUsed,
@@ -1742,7 +1729,7 @@ public sealed interface Event {
     }
 
     /**
-     * {@code RuleId.GVF_BG_040} (M8.5, Step 7 sub-step c): {@code order}'s open {@code
+     * {@code RuleId.GVF_BG_040} (Step 7 sub-step c): {@code order}'s open {@code
      * Frame.BattleFrame} still awaits a target choice for the skirmish at {@code skirmishIndex} —
      * fired once when {@code Command.ResolveSkirmish} finds one or both sides need {@code
      * Command.ChooseSkirmishTarget} (sufficient strength, but the front-line unit can't target the
@@ -1756,12 +1743,12 @@ public sealed interface Event {
     }
 
     /**
-     * {@code RuleId.BTL_BG_130}/{@code RuleId.BTL_BG_230} (M8.5, Step 7 sub-step c): the skirmish
+     * {@code RuleId.BTL_BG_130}/{@code RuleId.BTL_BG_230} (Step 7 sub-step c): the skirmish
      * at {@code skirmishIndex} is fully resolved — every destruction {@code RuleId.GVF_BG_030}/
      * {@code RuleId.GVF_BG_040}/{@code RuleId.GVF_BG_050} produced has already been emitted as its own {@link
      * engine.event.Event.UnitDestroyed}; this event is only the discard-and-close tail: {@code
      * Applier} moves both sides' own placed cards (standard plus any reinforcement, eligible or
-     * not) to their owner's discard pile — except {@code returnedToTechnologyDeck} (M9.5, {@code
+     * not) to their owner's discard pile — except {@code returnedToTechnologyDeck} ({@code
      * RuleId.KEY_BG_120}: Increased Carrier/Reaver Capacity, Nuke), which files into the owner's
      * Technology deck instead — and clears the skirmish's own {@code Skirmish.CardPlacement} back
      * to empty — the same "cards leave the skirmish once used" fact {@code
@@ -1772,7 +1759,7 @@ public sealed interface Event {
      * ({@code engine.reduce.decider.BattleDecider.cardsReturningToTechnologyDeck}); {@code Applier}
      * only ever installs the split it's told.
      *
-     * <p>{@code triggeredSplash} (M9.7, {@code BTL-BG-230}'s own exception): standard/reinforcement
+     * <p>{@code triggeredSplash} ({@code BTL-BG-230}'s own exception): standard/reinforcement
      * cards from <em>this</em> skirmish whose {@code Ability.Splash} just triggered ({@code
      * KEY-BG-150}/{@code KEY-BG-160}) — excluded from both the ordinary discard fold above and
      * {@code returnedToTechnologyDeck} (a triggered card's own eventual fate, discard pile or
@@ -1784,19 +1771,19 @@ public sealed interface Event {
             PVector<TriggeredSplash> triggeredSplash)
             implements Event {
 
-        /** No card returns to the Technology deck, no splash triggered — the shape every pre-M9.7 call site used. */
+        /** No splash triggered. */
         public SkirmishResolved(OrderId order, int skirmishIndex, PSet<CardId> returnedToTechnologyDeck) {
             this(order, skirmishIndex, returnedToTechnologyDeck, TreePVector.empty());
         }
 
-        /** No card returns to the Technology deck, no splash triggered — the shape every pre-M9.5 call site used. */
+        /** No card returns to the Technology deck, no splash triggered. */
         public SkirmishResolved(OrderId order, int skirmishIndex) {
             this(order, skirmishIndex, HashTreePSet.empty(), TreePVector.empty());
         }
     }
 
     /**
-     * {@code RuleId.KEY_BG_050}/{@code RuleId.KEY_BG_060} **Cancel** (M9.3, Step 7 sub-step a): the
+     * {@code RuleId.KEY_BG_050}/{@code RuleId.KEY_BG_060} **Cancel** (Step 7 sub-step a): the
      * open {@code Frame.BattleFrame}'s skirmish at {@code skirmishIndex} has {@code card}, {@code
      * side}'s own {@code slot}, canceled by the opposing side's own Cancel ability — sent directly
      * to {@code side}'s owner's discard pile and cleared back to empty, its effects ignored ({@code
@@ -1810,7 +1797,7 @@ public sealed interface Event {
     }
 
     /**
-     * {@code RuleId.KEY_BG_050} (M9.3, Step 7 sub-step a): the open {@code Frame.BattleFrame}'s
+     * {@code RuleId.KEY_BG_050} (Step 7 sub-step a): the open {@code Frame.BattleFrame}'s
      * skirmish at {@code skirmishIndex} now awaits a replacement standard card from every side named
      * in {@code awaiting} — each must submit {@code Command.PlaceStandardCard}/{@code
      * PlaceCombatCardFromDeck} before this skirmish's Step 7 resolution can continue. Mirrors {@link
@@ -1820,7 +1807,7 @@ public sealed interface Event {
     }
 
     /**
-     * {@code RuleId.KEY_BG_050} (M9.3, Step 7 sub-step a): {@code side}'s own replacement standard
+     * {@code RuleId.KEY_BG_050} (Step 7 sub-step a): {@code side}'s own replacement standard
      * card for the skirmish at {@code skirmishIndex} is in — {@code decide} already confirmed it
      * against the open {@code Frame.BattleFrame.pending}'s own {@code awaitingCancelReplacement}
      * before emitting {@link Event.StandardCardPlaced}/{@link Event.CombatCardPlacedFromDeck}
@@ -1833,7 +1820,7 @@ public sealed interface Event {
     }
 
     /**
-     * {@code BTL-BG-210} (M9.3, Step 7's own end-of-Destroy-Units-step timing): the open {@code
+     * {@code BTL-BG-210} (Step 7's own end-of-Destroy-Units-step timing): the open {@code
      * Frame.BattleFrame}'s skirmish at {@code skirmishIndex} has triggered a forced-casualty ability
      * (Spawn Broodling) owned by {@code abilityOwner}'s own placed card — the opposing side owes
      * {@code Command.ChooseEndOfDestroyUnitsCasualty}. Mirrors {@link SkirmishTargetChoiceAwaited}'s
@@ -1844,7 +1831,7 @@ public sealed interface Event {
     }
 
     /**
-     * {@code RuleId.KEY_BG_020} (M9.4, Cloaking): the open {@code Frame.BattleFrame}'s skirmish at
+     * {@code RuleId.KEY_BG_020} (Cloaking): the open {@code Frame.BattleFrame}'s skirmish at
      * {@code skirmishIndex} would have destroyed {@code side}'s own {@code unit}, but {@code unit}
      * is cloaked and undetected — {@code side}'s controller now owes {@code Command.
      * WithdrawCloakedUnit}/{@code DeclineCloakWithdrawal} before this skirmish's resolution can
@@ -1855,7 +1842,7 @@ public sealed interface Event {
     }
 
     /**
-     * {@code RuleId.KEY_BG_020} (M9.4, Cloaking): {@code side}'s own withdraw-or-stay decision for
+     * {@code RuleId.KEY_BG_020} (Cloaking): {@code side}'s own withdraw-or-stay decision for
      * the skirmish at {@code skirmishIndex} is resolved — {@code decide} already emitted {@code
      * Event.UnitMoved} alongside this one if he chose to withdraw; a bare {@code
      * CloakWithdrawalResolved} with no accompanying move means he declined. {@code Applier} only
@@ -1866,7 +1853,7 @@ public sealed interface Event {
     }
 
     /**
-     * {@code RuleId.KEY_BG_150}/{@code RuleId.KEY_BG_220} (M9.7): {@code side} destroyed — or, per
+     * {@code RuleId.KEY_BG_150}/{@code RuleId.KEY_BG_220}: {@code side} destroyed — or, per
      * {@code KEY-BG-220}, attempted to destroy via a cloaked unit's own withdraw-or-stay decision —
      * at least one opposing unit in the skirmish at {@code skirmishIndex}'s own Destroy Units step.
      * Recorded independent of {@link UnitDestroyed}/{@link CloakWithdrawalAwaited} (which already
@@ -1880,7 +1867,7 @@ public sealed interface Event {
     }
 
     /**
-     * {@code BTL-BG-210} (M9.7, Nuke's own end-of-Destroy-Units timing): {@code side}'s own front
+     * {@code BTL-BG-210} (Nuke's own end-of-Destroy-Units timing): {@code side}'s own front
      * line survived this skirmish, so his opponent must destroy {@code count} additional units at
      * Step 8 — {@code count} unrestricted, cardless {@code engine.state.TriggeredSplash.
      * ExtraCasualty(side)} entries are appended to the open {@code Frame.BattleFrame.triggeredSplash}
@@ -1897,7 +1884,7 @@ public sealed interface Event {
 
     /**
      * {@code RuleId.KEY_BG_190}/{@code RuleId.KEY_BG_200}/{@code RuleId.KEY_BG_210}/{@code
-     * RuleId.BTL_BG_240} (M9.7, Step 8): {@code resolved} — the open {@code
+     * RuleId.BTL_BG_240} (Step 8): {@code resolved} — the open {@code
      * Frame.BattleFrame.triggeredSplash} entry {@code decide} determined comes next ({@code
      * engine.query.BattleQuery.nextSplashEntry}'s own ordering) — is resolved and removed from that
      * accumulator. {@code decide} already emitted a preceding {@link UnitDestroyed} when the

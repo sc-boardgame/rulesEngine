@@ -9,14 +9,8 @@ import engine.state.Unit;
 import org.pcollections.PVector;
 
 /**
- * Mobilize-order Move Units state transitions (M7.1, {@code MOB-BG-010}…{@code 030}, {@code
- * CORE-BG-040}): the {@code Frame.MobilizeFrame} push, and the one fold every unit relocation
- * shares regardless of how it got there. M7.3 added the enemy-area battle-frame stub's own
- * push/pop; M8.2 moved that job to {@code BattleApplier} wholesale once {@code Frame.BattleFrame}
- * was reshaped into the real nine-step battle cursor (docs/plans/m8-combat-core-plan.md). See
- * {@code engine.reduce.decider.MobilizeDecider} (and {@code ExecutionDecider}, which decides
- * {@code Event.MobilizationStarted} itself) for the rule evaluation these events already passed —
- * this class only ever installs what the event already carries (docs/architecture.md §3.1).
+ * Mobilize-order Move Units state transitions ({@code MOB-BG-010}…{@code 030}, {@code CORE-BG-040}).
+ * Pushes {@code MobilizeFrame} and installs unit/base relocations.
  */
 final class MobilizeApplier {
 
@@ -24,9 +18,7 @@ final class MobilizeApplier {
     }
 
     /**
-     * Pushes {@code Frame.MobilizeFrame(event.order(), event.planet())} above whatever frame is
-     * currently on top ({@code RuleId.MOB_BG_010}/{@code MOB_BG_020}) — mirrors {@code
-     * BuildApplier#applyBuildingStarted} exactly, minus a sub-step cursor.
+     * {@code RuleId.MOB_BG_010}/{@code MOB_BG_020}: pushes a new {@code MobilizeFrame} above the current frame stack.
      */
     static GameState applyMobilizationStarted(GameState state, Event.MobilizationStarted event) {
         PVector<Frame> stack = state.flow().stack();
@@ -36,18 +28,8 @@ final class MobilizeApplier {
     }
 
     /**
-     * Installs {@code event.unit()}'s new {@code (planet, areaIndex)} location — {@code decide}
-     * already checked its legality (docs/architecture.md §3.1); this never re-derives it. Shared
-     * by every way a unit joins Move Units, M7.1's intra-planet move and (M7.2's) cross-planet
-     * transport alike, plus Recall and the Battle/Event-card relocations that reuse this same
-     * event shape.
-     *
-     * <p>Gap-fix: also folds {@code event.unit()} into the open {@code
-     * Frame.MobilizeFrame.movedThisOrder}, if one is currently on top of the stack — a purely
-     * structural check (frame type, not a rule evaluation), since only the two Mobilize-context
-     * producers of this event (ordinary move/transport, Recall) ever run with a {@code
-     * Frame.MobilizeFrame} at the top; Battle retreat/cloak withdrawal and Event-card relocations
-     * run under a different frame entirely, so the fold is a no-op for them.
+     * Installs a unit's new location. Also folds the unit into {@code MobilizeFrame.movedThisOrder}
+     * if a {@code MobilizeFrame} is on top; other frame types ignore this tracking.
      */
     static GameState applyUnitMoved(GameState state, Event.UnitMoved event) {
         Unit unit = state.units().get(event.unit());
@@ -64,9 +46,7 @@ final class MobilizeApplier {
     }
 
     /**
-     * Installs {@code event.base()}'s new {@code (planet, areaIndex)} location (M7's Liftoff
-     * standalone fix, {@code RuleId.MOB_BG_130}) — {@code decide} already checked its legality;
-     * this never re-derives it. Mirrors {@link #applyUnitMoved} exactly.
+     * {@code RuleId.MOB_BG_130}: installs a base's new location (Liftoff).
      */
     static GameState applyBaseMoved(GameState state, Event.BaseMoved event) {
         Base base = state.bases().get(event.base());
@@ -75,9 +55,7 @@ final class MobilizeApplier {
     }
 
     /**
-     * {@code KEY-BG-130} (M9.5, Recall): flips the open {@code Frame.MobilizeFrame.recallUsed} to
-     * {@code true} — {@code decide} already confirmed Recall's own once-per-order use was still
-     * available.
+     * {@code RuleId.KEY_BG_130}: marks Recall as used on the open {@code MobilizeFrame}.
      */
     static GameState applyRecallUsed(GameState state, Event.RecallUsed event) {
         PVector<Frame> stack = state.flow().stack();

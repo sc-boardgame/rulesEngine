@@ -3,10 +3,10 @@ package engine.catalog;
 /**
  * The six base-game playable factions — one per leader, two sharing each {@link Race}
  * ({@code CORE-BG-020}: "There is no alliance between the two factions of the same race"). Brood
- * War's additional/replacement factions are out of scope until M12 lands.
+ * War's additional/replacement factions aren't modeled yet.
  *
- * <p>{@code engine.state.Player.faction()} (M6.1) carries which of these six a seat is playing —
- * chosen at Setup time ({@code Command.ChooseFaction}, M6.3), not fixed catalog data.
+ * <p>{@code engine.state.Player.faction()} carries which of these six a seat is playing — chosen
+ * at Setup time ({@code Command.ChooseFaction}), not fixed catalog data.
  */
 public enum Faction {
     OVERMIND(Race.ZERG),

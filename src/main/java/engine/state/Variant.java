@@ -6,7 +6,7 @@ package engine.state;
  * {@code SURVIVAL}/{@code SCENARIO} can't combine with each other or with the optional-rule
  * flags, and no {@code VAR-BW-*} flag is legal unless {@code Ruleset.broodWar} is {@code true})
  * are deliberately not encoded here — they're cross-field legality checked by {@code decide}/
- * setup validation (M13), the same way an {@code Order}'s legality is a query over state rather
+ * setup validation instead, the same way an {@code Order}'s legality is a query over state rather
  * than a type-level guarantee.
  */
 public enum Variant {

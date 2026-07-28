@@ -1,12 +1,9 @@
 package engine.state;
 
 /**
- * {@code RuleId.BTL_BG_260}…{@code 290} (M8.6, Step 9): a battle's classified outcome, computed
- * once from both sides' surviving units in the contested area at the close of Step 7/8. {@code
- * Frame.BattleFrame} itself never stores this — it is a one-shot fact carried on {@code
- * Event.BattleOutcomeDetermined} for a client's benefit, then acted on immediately within the
- * same {@code decide} call that computed it (docs/architecture.md §3.1: {@code decide} judges,
- * {@code apply} only ever installs).
+ * {@code RuleId.BTL_BG_260}…{@code 290}: a battle's classified outcome, computed once from both
+ * sides' surviving units in the contested area. Not stored on {@code Frame.BattleFrame} — carried
+ * once on {@code Event.BattleOutcomeDetermined} and acted on immediately.
  */
 public enum BattleOutcome {
     /** {@code BTL-BG-260}: every defending unit was destroyed and one or more attacking units survive. */
@@ -18,7 +15,7 @@ public enum BattleOutcome {
     /** {@code BTL-BG-290}: units on both sides survive; the attack failed and the attacker must retreat. */
     BOTH_SURVIVE,
     /**
-     * {@code BTL-BG-290}'s own Assist exception ({@code KEY-BG-100}, M9.6): units on both sides
+     * {@code BTL-BG-290}'s own Assist exception ({@code KEY-BG-100}): units on both sides
      * survive, but every one of the defender's own survivors has the Assist keyword — the attacker
      * is victorious after all, and the defender must retreat instead.
      */

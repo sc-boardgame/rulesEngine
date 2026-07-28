@@ -9,10 +9,9 @@ import java.io.Serializable;
  * same command log reproduces the game exactly. Never use {@code Math.random()} or ambient
  * randomness.
  *
- * <p>At M1 this is a dumb data carrier: {@code seed} is the original game seed (kept for the
- * record/log) and {@code state} is the current internal PRNG state. The stepping algorithm — a
- * pure {@code (Rng) -> (value, Rng')} function — lives in {@code engine.rng} and arrives with
- * the reducer in M2; nothing here advances the state.
+ * <p>A dumb data carrier: {@code seed} is the original game seed (kept for the record/log) and
+ * {@code state} is the current internal PRNG state. The stepping algorithm — a pure {@code
+ * (Rng) -> (value, Rng')} function — lives in {@code engine.rng}; nothing here advances the state.
  */
 public record Rng(long seed, long state) implements Serializable {
 

@@ -4,13 +4,11 @@ import java.io.Serializable;
 import org.pcollections.PVector;
 
 /**
- * A non-battle-modifier Event card's printed effect, expressed as typed data
- * (docs/plans/m11-event-card-effects-plan.md's Decision 1/6) — {@link EventCardDef#effects}
- * mirrors {@link CardDef}'s own {@code abilities} field exactly, hand-transcribed against {@link
- * EventCardDef#cardText}. M11.2 introduces only the variants the eight Strategy designs need;
- * every one of them is read directly at the exact existing rule check site it overrides (Decision
- * 1: "never through the hook system — they are numeric overrides of an existing rule, not new
- * dispatched behavior"), not through {@code engine.effect.HookRegistry}.
+ * A non-battle-modifier Event card's printed effect, expressed as typed data — {@link
+ * EventCardDef#effects} mirrors {@link CardDef}'s own {@code abilities} field exactly,
+ * hand-transcribed against {@link EventCardDef#cardText}. Every variant is read directly at the
+ * exact existing rule check site it overrides — never through the hook system, since these are
+ * numeric overrides of an existing rule, not new dispatched behavior.
  */
 public sealed interface EventCardEffect extends Serializable {
 
@@ -58,8 +56,8 @@ public sealed interface EventCardEffect extends Serializable {
 
     /**
      * (Industrial Strategy) At the start of each Regrouping Phase, the card holder may pay {@code
-     * cost} to gain {@code conquestPoints} — {@code RegroupingDecider}'s new Regrouping-phase-open
-     * cascade step (Finding 3), resolved via {@code Command.UseIndustrialStrategy}.
+     * cost} to gain {@code conquestPoints} — a Regrouping-phase-open cascade step in {@code
+     * RegroupingDecider}, resolved via {@code Command.UseIndustrialStrategy}.
      */
     record OffersConquestPointForResourceCostAtRegroupingOpen(Cost cost, int conquestPoints) implements EventCardEffect {
     }
@@ -90,8 +88,8 @@ public sealed interface EventCardEffect extends Serializable {
     }
 
     /**
-     * (Scouting Party/Air Support/Reinforcements/Flagship, M11.3) "Immediately gain the following
-     * units in one friendly or empty area" — the printed OR-list of {@code options}. {@code
+     * (Scouting Party/Air Support/Reinforcements/Flagship) "Immediately gain the following units
+     * in one friendly or empty area" — the printed OR-list of {@code options}. {@code
      * engine.command.EventCardResolution.GainUnitsChoice} (carried on {@code
      * Command.PlayEventCard#resolutions}) names which option and which area; every unit in the
      * chosen option lands there atomically, subject to {@code RuleId.UNIT_BG_010}'s ordinary
@@ -101,9 +99,9 @@ public sealed interface EventCardEffect extends Serializable {
     }
 
     /**
-     * (Invasion Preparation, M11.3) the same "choose one OR-branch" shape as {@link GainUnits}, but
-     * one branch is a transport gift instead of a unit gift: "gain 1 free transport in each of
-     * {@code transportRouteCount} different navigation routes" (resolved via {@code
+     * (Invasion Preparation) the same "choose one OR-branch" shape as {@link GainUnits}, but one
+     * branch is a transport gift instead of a unit gift: "gain 1 free transport in each of {@code
+     * transportRouteCount} different navigation routes" (resolved via {@code
      * engine.command.EventCardResolution.GainTransportsChoice}) OR one of {@code unitOptions}' own
      * unit choices (resolved via {@code GainUnitsChoice}, exactly {@link GainUnits}'s own shape).
      */
@@ -112,7 +110,7 @@ public sealed interface EventCardEffect extends Serializable {
     }
 
     /**
-     * (Refinery Bombardement/Sabotage/Materials Shortage, M11.4) "Choose [up to] {@code maxAreas}
+     * (Refinery Bombardement/Sabotage/Materials Shortage) "Choose [up to] {@code maxAreas}
      * resource-providing area(s). In each, if partially depleted, deplete it; if undepleted,
      * partially deplete it." {@code optional} is {@code false} only for Refinery Bombardement's own
      * "Choose one" (exactly one, mandatory); Refinery Sabotage/Materials Shortage's own "Choose up
@@ -124,20 +122,20 @@ public sealed interface EventCardEffect extends Serializable {
     }
 
     /**
-     * (Rich Vein, M11.4) "Immediately gain {@code workers} free workers and place them in your
-     * Worker Pool area" — unlike an ordinary Build order's own {@code BLD_BG_080} (new workers land
+     * (Rich Vein) "Immediately gain {@code workers} free workers and place them in your Worker
+     * Pool area" — unlike an ordinary Build order's own {@code BLD_BG_080} (new workers land
      * unavailable until Regrouping), this card's own printed text lands them directly in {@code
      * WorkerPool#available}, the same destination {@code SetupApplier#applyStartingForcesPlaced}
      * already gives a game's starting workers. "You may then remove a partially depleted token from
-     * one resource of your choice" is the one optional undeplete in the whole milestone — resolved
-     * via {@code engine.command.EventCardResolution.UndepleteAreaChoice}'s {@code Optional} field.
+     * one resource of your choice" is the one optional undeplete of its kind — resolved via {@code
+     * engine.command.EventCardResolution.UndepleteAreaChoice}'s {@code Optional} field.
      */
     record GrantsWorkersAndOptionallyUndepletesArea(int workers) implements EventCardEffect {
     }
 
     /**
-     * (Emergency Rerouting, M11.4) "Move up to {@code maxTransportsToRelocate} of your transports
-     * to any other navigation routes" (resolved via {@code engine.command.EventCardResolution
+     * (Emergency Rerouting) "Move up to {@code maxTransportsToRelocate} of your transports to any
+     * other navigation routes" (resolved via {@code engine.command.EventCardResolution
      * .RelocateTransportsChoice}) OR "Gain {@code grantedTransportCount} free transport(s) on any
      * navigation route" — exactly {@link GainUnitsOrTransports}'s own transport-branch shape, reused
      * verbatim via {@code engine.command.EventCardResolution.GainTransportsChoice}.
@@ -147,7 +145,7 @@ public sealed interface EventCardEffect extends Serializable {
     }
 
     /**
-     * (Stellar Maelstrom, M11.4) "Immediately choose one navigation route. Any transports in the
+     * (Stellar Maelstrom) "Immediately choose one navigation route. Any transports in the
      * navigation route are destroyed" — every transport there, regardless of owner. Resolved via
      * {@code engine.command.EventCardResolution.ChooseRouteChoice}, reusing {@code
      * Event.TransportDestroyed} verbatim (the same event {@code Command.DestroyTransport}'s own
@@ -157,21 +155,21 @@ public sealed interface EventCardEffect extends Serializable {
     }
 
     /**
-     * (Navigation Error, M11.4) "Choose either end of any z-axis navigation route. Switch its
-     * location with either end of any other z-axis navigation route. ... Both ends of a z-axis
-     * navigation route may never connect to the same planet" ({@code RuleId.GAL_BG_110}, reused
-     * verbatim from Setup's own {@code Command.PlaceZAxisRoute} check). Resolved via {@code
+     * (Navigation Error) "Choose either end of any z-axis navigation route. Switch its location
+     * with either end of any other z-axis navigation route. ... Both ends of a z-axis navigation
+     * route may never connect to the same planet" ({@code RuleId.GAL_BG_110}, reused verbatim from
+     * Setup's own {@code Command.PlaceZAxisRoute} check). Resolved via {@code
      * engine.command.EventCardResolution.SwapZAxisRouteEndpointsChoice}; contained to a runtime
      * endpoint mutation since {@code engine.query.GalaxyPlacementQuery} derives 2D position/
-     * orientation from {@code NormalRoute} edges only, never {@code ZAxisRoute} ones (Finding 5).
+     * orientation from {@code NormalRoute} edges only, never {@code ZAxisRoute} ones.
      */
     record SwapsZAxisRouteEndpoints() implements EventCardEffect {
     }
 
     /**
-     * (Surprise Assault, M11.4) "Immediately choose one area. You may move up to {@code maxUnits}
-     * of your units from the chosen area to one empty or friendly area on any planet. Units in
-     * excess of the unit limit are destroyed" — resolved via {@code engine.command
+     * (Surprise Assault) "Immediately choose one area. You may move up to {@code maxUnits} of your
+     * units from the chosen area to one empty or friendly area on any planet. Units in excess of
+     * the unit limit are destroyed" — resolved via {@code engine.command
      * .EventCardResolution.RelocateUnitsChoice}, reusing {@code Event.UnitMoved}/{@code
      * UnitDestroyed} verbatim, exactly {@code BattleDecider.decideUseRetreatEventCard}'s own
      * capacity-vs-destroy shape but unrestricted to the source planet.
@@ -180,8 +178,8 @@ public sealed interface EventCardEffect extends Serializable {
     }
 
     /**
-     * (Base Construction/Brilliant Engineering, M11.5) "Immediately purchase/receive one building
-     * or module" — funded either at the standing {@code SPO-BG-060} one-resource discount ({@code
+     * (Base Construction/Brilliant Engineering) "Immediately purchase/receive one building or
+     * module" — funded either at the standing {@code SPO-BG-060} one-resource discount ({@code
      * free} {@code false}, Base Construction) or entirely free ({@code free} {@code true},
      * Brilliant Engineering). Resolved via {@code engine.command.EventCardResolution
      * .PurchaseBuildingOrModuleChoice}, reusing {@code Command.PurchaseBuildingOrModule.Upgrade}'s
@@ -193,12 +191,12 @@ public sealed interface EventCardEffect extends Serializable {
     }
 
     /**
-     * (Technological Advance/Technological Breakthrough, M11.5) "Immediately purchase/receive the
+     * (Technological Advance/Technological Breakthrough) "Immediately purchase/receive the
      * technology of your choice" — {@code free} distinguishes Technological Advance's own
      * one-resource discount ({@code false}) from Technological Breakthrough's own "for free"
      * ({@code true}). Both printed texts add "You may choose to add one of the [purchased/newly
      * gained] cards directly to your hand" — {@code SPO-BG-110}'s own "no player choice among
-     * fungible copies" precedent applies verbatim (Decision 9), so {@code engine.command
+     * fungible copies" precedent applies verbatim, so {@code engine.command
      * .EventCardResolution.PurchaseTechnologyChoice} only ever carries a boolean, never which
      * specific card. "Then shuffle your discard pile into your Combat deck" is already what an
      * ordinary {@code TechnologyOutcome.JoinsCombatDeckAsStandard}/{@code AsReinforcement}
@@ -208,22 +206,21 @@ public sealed interface EventCardEffect extends Serializable {
     }
 
     /**
-     * (Preemptive Action, M11.6) "Discard at the start of the Planning Phase: Place one of your
-     * orders on any planet... You will still place 4 more orders during this planning phase" — a
-     * marker read by {@code engine.reduce.decider.EventCardDecider#preemptiveActionRoster} the
-     * instant {@code Event.PlanningPhaseBegan} fires, offering {@code
-     * Command.UsePreemptiveAction}/{@code DeclinePreemptiveAction} before {@code RuleId.PLAN_BG_020}'s
-     * ordinary placement cycle may proceed. Never dispatched through {@link
-     * engine.reduce.decider.EventCardDecider#resolveEffect} — executing this card at Step 8 only
-     * ever places it in the player's play area (Decision 1's M11.1 precedent), the actual bonus
-     * order is a separate command entirely.
+     * (Preemptive Action) "Discard at the start of the Planning Phase: Place one of your orders on
+     * any planet... You will still place 4 more orders during this planning phase" — a marker read
+     * by {@code engine.reduce.decider.EventCardDecider#preemptiveActionRoster} the instant {@code
+     * Event.PlanningPhaseBegan} fires, offering {@code Command.UsePreemptiveAction}/{@code
+     * DeclinePreemptiveAction} before {@code RuleId.PLAN_BG_020}'s ordinary placement cycle may
+     * proceed. Never dispatched through {@link engine.reduce.decider.EventCardDecider
+     * #resolveEffect} — executing this card only ever places it in the player's play area, the
+     * actual bonus order is a separate command entirely.
      */
     record GrantsBonusOrderAtPlanningPhaseOpen() implements EventCardEffect {
     }
 
     /**
-     * (Unexpected Action, M11.6) "Discard at the end of the Planning Phase: Place one of your
-     * orders on any planet... This will be the fifth order you place this phase" — mirrors {@link
+     * (Unexpected Action) "Discard at the end of the Planning Phase: Place one of your orders on
+     * any planet... This will be the fifth order you place this phase" — mirrors {@link
      * GrantsBonusOrderAtPlanningPhaseOpen} exactly, except the roster ({@code
      * EventCardDecider#unexpectedActionRoster}) is checked the instant {@code
      * Frame.PlanningFrame#pending} empties rather than at phase-open, via {@code
@@ -233,19 +230,19 @@ public sealed interface EventCardEffect extends Serializable {
     }
 
     /**
-     * (Double Time, M11.6) "Immediately before executing one of your orders: You may discard this
-     * card to remove all of your workers from your Resource cards and place them in your Worker
-     * Pool area" — a marker read directly at {@code Command.UseDoubleTime}'s own legality check,
-     * legal any time an order sits revealed for the card's holder ({@code RuleId.EXEC_BG_030}).
-     * Never dispatched through {@code resolveEffect} — see {@link
+     * (Double Time) "Immediately before executing one of your orders: You may discard this card to
+     * remove all of your workers from your Resource cards and place them in your Worker Pool area"
+     * — a marker read directly at {@code Command.UseDoubleTime}'s own legality check, legal any
+     * time an order sits revealed for the card's holder ({@code RuleId.EXEC_BG_030}). Never
+     * dispatched through {@code resolveEffect} — see {@link
      * GrantsBonusOrderAtPlanningPhaseOpen}'s own reasoning.
      */
     record AllowsWorkersRecalledBeforeOrderExecution() implements EventCardEffect {
     }
 
     /**
-     * (Saboteur, M11.6) "Choose one Event card in an opponent's play area and discard it from
-     * play" — resolved via {@code engine.command.EventCardResolution.ChooseOpponentsEventCardChoice},
+     * (Saboteur) "Choose one Event card in an opponent's play area and discard it from play" —
+     * resolved via {@code engine.command.EventCardResolution.ChooseOpponentsEventCardChoice},
      * shared verbatim with {@link StealsAndExecutesOpponentsEventCard} (Informant's own identically-
      * shaped target choice).
      */
@@ -253,47 +250,47 @@ public sealed interface EventCardEffect extends Serializable {
     }
 
     /**
-     * (Informant, M11.6) "Immediately take one Event card that is in an opponent's play area and
-     * execute it (place it in your play area instead)" — resolved via {@code
+     * (Informant) "Immediately take one Event card that is in an opponent's play area and execute
+     * it (place it in your play area instead)" — resolved via {@code
      * engine.command.EventCardResolution.ChooseOpponentsEventCardChoice} (shared with {@link
      * DiscardsOpponentsEventCard}), re-homing the target to the acting player before recursing into
-     * {@code EventCardDecider#resolveCard} (Finding 6's shared reentrant helper) — the target's own
-     * {@code EventCardExecuted} fold overwrites its location, so no separate "stolen" event is
-     * needed to record the ownership change.
+     * {@code EventCardDecider#resolveCard} — the target's own {@code EventCardExecuted} fold
+     * overwrites its location, so no separate "stolen" event is needed to record the ownership
+     * change.
      */
     record StealsAndExecutesOpponentsEventCard() implements EventCardEffect {
     }
 
     /**
-     * (Accelerated Progress, M11.6) "Draw the top card of the Event deck and immediately execute
-     * it" — the first genuine consumer of {@code EventCardDecider#resolveCard}'s recursion (Finding
-     * 6): draws {@code state.eventDeck()}'s top card via the ordinary {@code Event.EventCardDrawn}
-     * shape, then immediately resolves it as though it were the player's own held card, needing no
-     * resolution of its own beyond whatever the drawn card's own effect needs (looked up by its own
-     * id in {@code Command.PlayEventCard#resolutions}).
+     * (Accelerated Progress) "Draw the top card of the Event deck and immediately execute it" —
+     * draws {@code state.eventDeck()}'s top card via the ordinary {@code Event.EventCardDrawn}
+     * shape, then immediately resolves it as though it were the player's own held card via {@code
+     * EventCardDecider#resolveCard}'s recursion, needing no resolution of its own beyond whatever
+     * the drawn card's own effect needs (looked up by its own id in {@code
+     * Command.PlayEventCard#resolutions}).
      */
     record DrawsAndExecutesTopEventCard() implements EventCardEffect {
     }
 
     /**
-     * (Stalling Tactic, M11.6) "Gain 1 conquest point and shuffle this card back into the Event
-     * card deck" — {@code conquestPoints} is always 1 (never a variable printed number, mirroring
-     * {@link GrantsBuildingOrModule}'s own single-field reasoning). Resolved via {@code
-     * Event.EventCardShuffledBackIntoDeck} (Decision 7): the card leaves {@code
-     * GameState.eventCards} entirely and reenters {@code GameState.eventDeck} at a freshly
-     * {@code Rng}-shuffled position, the same shape a Combat-deck reshuffle already has.
+     * (Stalling Tactic) "Gain 1 conquest point and shuffle this card back into the Event card deck"
+     * — {@code conquestPoints} is always 1 (never a variable printed number, mirroring {@link
+     * GrantsBuildingOrModule}'s own single-field reasoning). Resolved via {@code
+     * Event.EventCardShuffledBackIntoDeck}: the card leaves {@code GameState.eventCards} entirely
+     * and reenters {@code GameState.eventDeck} at a freshly {@code Rng}-shuffled position, the same
+     * shape a Combat-deck reshuffle already has.
      */
     record GrantsConquestPointAndReshufflesIntoDeck(int conquestPoints) implements EventCardEffect {
     }
 
     /**
-     * (The End Draws Near, M11.6) "You may either gain 1 conquest point OR execute another Event
-     * card" — {@code REGR-BG-160}/{@code 170}'s own mandatory-play/common-play-area machinery is
-     * already real (M5.5); this is the one printed choice that was never wired. Resolved via
-     * {@code engine.command.EventCardResolution.GainConquestPointChoice} (the first branch) or
-     * {@code ExecuteAnotherEventCardChoice} (the second, naming one of the player's own other
-     * currently-{@code Revealed} cards — never one already resolved elsewhere in the same command,
-     * since resolving a card always moves it off {@code Revealed} first — recursing into {@code
+     * (The End Draws Near) "You may either gain 1 conquest point OR execute another Event card" —
+     * {@code REGR-BG-160}/{@code 170}'s own mandatory-play/common-play-area machinery handles the
+     * card itself; this is the printed choice of what executing it does. Resolved via {@code
+     * engine.command.EventCardResolution.GainConquestPointChoice} (the first branch) or {@code
+     * ExecuteAnotherEventCardChoice} (the second, naming one of the player's own other currently-
+     * {@code Revealed} cards — never one already resolved elsewhere in the same command, since
+     * resolving a card always moves it off {@code Revealed} first — recursing into {@code
      * EventCardDecider#resolveCard}).
      */
     record OffersConquestPointOrExecutesAnotherEventCard(int conquestPoints) implements EventCardEffect {

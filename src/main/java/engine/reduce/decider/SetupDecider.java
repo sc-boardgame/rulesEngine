@@ -51,24 +51,23 @@ import org.pcollections.PVector;
 import org.pcollections.TreePVector;
 
 /**
- * Setup-Phase rule evaluation ({@code SET-BG-*}/{@code GAL-BG-*}, docs/plans/m6-setup-galaxy-plan
- * .md's M6.3/M6.4/M6.5): {@code SetupStep.DETERMINE_FIRST_PLAYER}/{@code ASSEMBLE_EVENT_DECK}/
- * {@code DRAW_PLANETS} are all zero-player-agency auto-cascades, mirroring {@code
- * RegroupingDecider}'s Steps 1–4 (M5.3); {@code CHOOSE_FACTIONS} is interactive, driven by {@link
- * Command.ChooseFaction}; {@code PLACE_PLANETS_ROUND_1}/{@code PLACE_PLANETS_ROUND_2} (M6.5) are
- * interactive turn cycles driven by {@link Command.PlacePlanet}/{@link Command.PlaceBase}/{@link
- * Command.DeclineBasePlacement}, with only their own round-completion transition auto-folded (see
- * {@link #maybeAdvancePastRound}).
+ * Setup-Phase rule evaluation ({@code SET-BG-*}/{@code GAL-BG-*}): {@code
+ * SetupStep.DETERMINE_FIRST_PLAYER}/{@code ASSEMBLE_EVENT_DECK}/{@code DRAW_PLANETS} are all
+ * zero-player-agency auto-cascades, mirroring {@code RegroupingDecider}'s Steps 1–4; {@code
+ * CHOOSE_FACTIONS} is interactive, driven by {@link Command.ChooseFaction}; {@code
+ * PLACE_PLANETS_ROUND_1}/{@code PLACE_PLANETS_ROUND_2} are interactive turn cycles driven by
+ * {@link Command.PlacePlanet}/{@link Command.PlaceBase}/{@link Command.DeclineBasePlacement},
+ * with only their own round-completion transition auto-folded (see {@link
+ * #maybeAdvancePastRound}).
  *
- * <p>Unlike every prior phase's own auto-cascade, {@link #resolveAutoSteps} is folded in from
+ * <p>Unlike every other phase's own auto-cascade, {@link #resolveAutoSteps} is folded in from
  * {@link Decider#decide}'s dispatch seam <em>both before and after</em> the command-specific
- * branch runs, not only after it (M4.7's {@code resolveObstruction}/M5.6's {@code
- * resolveStepConclusions} precedent). This is a genuinely new shape, forced by a fact no earlier
- * milestone had to face: {@code Frame.SetupFrame} at {@code DETERMINE_FIRST_PLAYER} is the very
- * first frame any game's flow stack ever holds, pushed by {@code GameState.newGame}'s bootstrap
- * factory directly, with no prior command to have produced it — so nothing would ever resolve
- * {@code SET-BG-010} at all if this cascade only ever ran after a command's own events (there is
- * no earlier command). Calling the same idempotent, no-op-unless-genuinely-at-this-juncture helper
+ * branch runs, not only after it. This is a genuinely different shape, forced by a fact no other
+ * phase has to face: {@code Frame.SetupFrame} at {@code DETERMINE_FIRST_PLAYER} is the very first
+ * frame any game's flow stack ever holds, pushed by {@code GameState.newGame}'s bootstrap factory
+ * directly, with no prior command to have produced it — so nothing would ever resolve {@code
+ * SET-BG-010} at all if this cascade only ever ran after a command's own events (there is no
+ * earlier command). Calling the same idempotent, no-op-unless-genuinely-at-this-juncture helper
  * before dispatch too closes that gap without adding a fourth {@code Engine} method or a
  * command-less "tick": {@code Decider.decide}'s pre-dispatch call advances a fresh bootstrap past
  * {@code DETERMINE_FIRST_PLAYER} so the very first command ever sent (necessarily {@code
@@ -127,7 +126,7 @@ final class SetupDecider {
      * CHOOSE_FACTIONS} (awaiting commands) or a step past this milestone's own scope — a no-op the
      * instant the stack's root frame isn't a {@code Frame.SetupFrame} at one of those auto-steps at
      * all, the same "cheap no-op unless genuinely at this juncture" shape every other cascade seam
-     * in this package uses. {@code PLACE_PLANETS_ROUND_1}/{@code PLACE_PLANETS_ROUND_2} (M6.5) are
+     * in this package uses. {@code PLACE_PLANETS_ROUND_1}/{@code PLACE_PLANETS_ROUND_2} are
      * genuinely interactive steps, not auto-steps — {@link #maybeAdvancePastRound} only ever
      * produces the step-cursor transition itself, the instant every player has finished the round
      * (including any pending base decision), and otherwise returns {@code null} just like every
@@ -295,7 +294,7 @@ final class SetupDecider {
     }
 
     /**
-     * {@code RuleId.GAL_BG_140} (M6.7): {@code null} while {@code
+     * {@code RuleId.GAL_BG_140}: {@code null} while {@code
      * SetupQuery.currentStartingForcesPlacer} still names someone — the same "awaiting a command"
      * no-op every other {@code resolveAutoSteps} branch returns. Otherwise every seat has placed
      * his starting forces, so advances the step cursor to {@code SetupStep.SPLIT_DECKS}.
@@ -308,13 +307,13 @@ final class SetupDecider {
     }
 
     /**
-     * {@code RuleId.SET_BG_090} (M6.8): for every seated player, partitions {@code
+     * {@code RuleId.SET_BG_090}: for every seated player, partitions {@code
      * catalog.factionCardPool().get(player.faction())} into a technology deck (every {@code
      * CardDef.TechnologyCard}) and a combat draw pile (every remaining {@code CardDef.CombatCard})
      * — a deterministic catalog read, no RNG involved. One {@code Event.FactionDecksSplit} per
-     * player (docs/plans/m6-setup-galaxy-plan.md's per-player-not-shared-pool reasoning — see that
-     * event's own Javadoc), in {@code RoundQuery.seatingOrder}, then advances the step cursor to
-     * {@code SetupStep.DRAW_STARTING_HANDS}.
+     * player (see that event's own Javadoc for why it's per-player rather than a shared pool), in
+     * {@code RoundQuery.seatingOrder}, then advances the step cursor to {@code
+     * SetupStep.DRAW_STARTING_HANDS}.
      */
     private static List<Event> splitFactionDecks(GameState state, Catalog catalog) {
         List<Event> events = new ArrayList<>();
@@ -337,7 +336,7 @@ final class SetupDecider {
     }
 
     /**
-     * {@code RuleId.SET_BG_100} (M6.8): for every seated player (in {@code RoundQuery.seatingOrder},
+     * {@code RuleId.SET_BG_100}: for every seated player (in {@code RoundQuery.seatingOrder},
      * one shared {@code Rng} threaded from one player's shuffle to the next, mirroring {@code
      * assembleEventDeck}'s own multi-shuffle chaining), shuffles the combat draw pile {@link
      * #splitFactionDecks} just installed and deals {@code catalog.combatCardHandLimit()}'s printed
@@ -346,7 +345,7 @@ final class SetupDecider {
      * Flow.firstPlayer} unchanged ({@code SET-BG-010} already determined it once for the whole
      * game), {@code pending} the fresh round's full placement schedule ({@code
      * RoundQuery.fullPlacementSchedule}) — closing {@code SetupStep.DRAW_STARTING_HANDS} into the
-     * game's first-ever {@code Frame.PlanningFrame}, the exact gap this milestone closes.
+     * game's first-ever {@code Frame.PlanningFrame}.
      */
     private static List<Event> drawStartingHands(GameState state, Catalog catalog) {
         List<Event> events = new ArrayList<>();
@@ -369,9 +368,7 @@ final class SetupDecider {
 
     /**
      * {@code RuleId.GAL_BG_030}/{@code RuleId.GAL_BG_040}/{@code RuleId.GAL_BG_050}/{@code
-     * RuleId.GAL_BG_060}/{@code RuleId.GAL_BG_070} (connector-side modeling corrected post-M6.5,
-     * then corrected again to derive orientation via {@code
-     * GalaxyPlacementQuery.derivePlacements} rather than store it): {@code command.player()},
+     * RuleId.GAL_BG_060}/{@code RuleId.GAL_BG_070}: {@code command.player()},
      * whose turn it currently is ({@code SetupQuery.currentPlanetPlacer}), places {@code
      * command.planet()} — one of his two still-in-hand planets. {@code command.attachment()} must
      * be empty for the game's very first placement and present for every one after it. {@code

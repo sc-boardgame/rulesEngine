@@ -29,11 +29,11 @@ import org.pcollections.PVector;
 
 /**
  * Mobilize-order movement ({@code MOB-BG-010}…{@code 100}, {@code 110}, {@code 120}, {@code
- * CORE-BG-040}, {@code UNIT-BG-010}/{@code 020}): the Move Units step, both intra-planet (M7.1,
- * {@code Command.MoveUnit}) and cross-planet via transport (M7.2, {@code Command.TransportUnit}),
- * including enemy-area entry (M7.3, {@code MOB-BG-060}/{@code 090}); plus the step-close-out
- * {@code Command.PassMobilizeStep}, which hands off to {@link BattleDecider} (M8.2) when Move
- * Units left the acting player's units coexisting with an enemy's in some area of the planet.
+ * CORE-BG-040}, {@code UNIT-BG-010}/{@code 020}): the Move Units step, both intra-planet ({@code
+ * Command.MoveUnit}) and cross-planet via transport ({@code Command.TransportUnit}), including
+ * enemy-area entry ({@code MOB-BG-060}/{@code 090}); plus the step-close-out {@code
+ * Command.PassMobilizeStep}, which hands off to {@link BattleDecider} when Move Units left the
+ * acting player's units coexisting with an enemy's in some area of the planet.
  */
 final class MobilizeDecider {
 
@@ -68,7 +68,7 @@ final class MobilizeDecider {
     }
 
     /**
-     * {@code RuleId.MOB_BG_040}/{@code RuleId.MOB_BG_070} (M7.2): {@code transport.unit()} must be
+     * {@code RuleId.MOB_BG_040}/{@code RuleId.MOB_BG_070}: {@code transport.unit()} must be
      * {@code transport.player()}'s own and currently on some planet other than the open {@code
      * Frame.MobilizeFrame}'s active planet ({@code Rejection.UnitAlreadyOnActivePlanet} — {@code
      * Command.MoveUnit} is the command for a unit already there); {@code transport.route()} must
@@ -78,7 +78,7 @@ final class MobilizeDecider {
      * friendly transport already on {@code route} ({@code ConstructionQuery.hasOwnTransportOnRoute}
      * — {@code Rejection.NoFriendlyTransportOnRoute}); and {@code transport.destAreaIndex()} must
      * not be blocked by an opponent's Air Support Limited Orbital Defense ({@code RuleId.MOD_BG_060},
-     * M10.3, {@code ConstructionQuery.blockedByLimitedOrbitalDefense} — {@code
+     * {@code ConstructionQuery.blockedByLimitedOrbitalDefense} — {@code
      * Rejection.BlockedByLimitedOrbitalDefense}). The destination is then checked by {@link
      * #decideDestination}, identically to {@code Command.MoveUnit}'s own.
      */
@@ -120,20 +120,19 @@ final class MobilizeDecider {
     /**
      * The destination-area legality {@code Command.MoveUnit} and {@code Command.TransportUnit}
      * share verbatim once each has confirmed {@code unit}'s eligibility to move at all: first,
-     * {@code unit} must not have already been relocated once this order (gap-fix — {@code
-     * alreadyMovedRejection}, below). Then {@code
-     * destAreaIndex} must be a valid area of {@code frame.planet()} ({@code
-     * Rejection.AreaIndexOutOfRange}, cited with whichever {@code rule} names the calling command's
-     * own move-legality rule). A destination with no enemy unit present — friendly, empty, or
-     * occupied only by an enemy base ({@code RuleId.MOB_BG_010}: a base alone never triggers a
-     * battle, {@code ConstructionQuery.hasEnemyUnitInArea}) — is checked against the ordinary
-     * {@code RuleId.UNIT_BG_010} per-area limit. A destination with an enemy unit present (M7.3)
-     * is legal instead of refused, subject to two further checks: {@code RuleId.MOB_BG_060} — {@code player} may not
-     * already be engaged in a <em>different</em> area of this planet this order ({@code
-     * ConstructionQuery.enemyEngagementArea}, docs/plans/m7-mobilize-plan.md's Decision 4 — derived, not
+     * {@code unit} must not have already been relocated once this order ({@link
+     * #alreadyMovedRejection}, below). Then {@code destAreaIndex} must be a valid area of {@code
+     * frame.planet()} ({@code Rejection.AreaIndexOutOfRange}, cited with whichever {@code rule}
+     * names the calling command's own move-legality rule). A destination with no enemy unit
+     * present — friendly, empty, or occupied only by an enemy base ({@code RuleId.MOB_BG_010}: a
+     * base alone never triggers a battle, {@code ConstructionQuery.hasEnemyUnitInArea}) — is
+     * checked against the ordinary {@code RuleId.UNIT_BG_010} per-area limit. A destination with an
+     * enemy unit present is legal instead of refused, subject to two further checks: {@code
+     * RuleId.MOB_BG_060} — {@code player} may not already be engaged in a <em>different</em> area
+     * of this planet this order ({@code ConstructionQuery.enemyEngagementArea} — derived, not
      * stored; {@code Rejection.SecondEnemyAreaThisOrder}) — and {@code RuleId.MOB_BG_090} — {@code
      * player}'s own unit count already there, plus this move, must stay within the area's printed
-     * limit <em>plus two</em> (Decision 5's controller-filtered {@code
+     * limit <em>plus two</em> (controller-filtered {@code
      * ConstructionQuery.ownUnitCountInAreaExcluding}, so a unit already occupying its own
      * destination isn't double-counted and the defender's own units present don't count against
      * the attacker).
@@ -170,9 +169,9 @@ final class MobilizeDecider {
     }
 
     /**
-     * Gap-fix: {@code unit} must not already be in {@code frame.movedThisOrder()} — each unit may
-     * be relocated (by {@code Command.MoveUnit}, {@code TransportUnit}, or {@code UseRecall}) at
-     * most once per Mobilize order's Move Units step ({@code Rejection.UnitAlreadyMovedThisOrder}).
+     * {@code unit} must not already be in {@code frame.movedThisOrder()} — each unit may be
+     * relocated (by {@code Command.MoveUnit}, {@code TransportUnit}, or {@code UseRecall}) at most
+     * once per Mobilize order's Move Units step ({@code Rejection.UnitAlreadyMovedThisOrder}).
      * Shared by {@link #decideDestination} and {@link #decideUseRecall} so both paths — and their
      * combinations — are covered by one check.
      */
@@ -232,7 +231,7 @@ final class MobilizeDecider {
     }
 
     /**
-     * {@code KEY-BG-130} (M9.5, Recall): {@code use.player()} must own Recall in his {@code
+     * {@code KEY-BG-130} (Recall): {@code use.player()} must own Recall in his {@code
      * Player.playAreaTechnologies}, and the open {@code Frame.MobilizeFrame.recallUsed} must not
      * already be {@code true} ({@code Rejection.RecallAlreadyUsed} — usable at most once per
      * order). {@code use.unit()} must be his own, on any planet (no adjacency or same-planet
@@ -242,9 +241,9 @@ final class MobilizeDecider {
      * {@code ConstructionQuery.isFriendlyOrEmptyArea} — an owned Arbiter there already implies a
      * legal destination) and stay within {@code UNIT-BG-010}'s ordinary per-area limit (no printed
      * exception the way {@code MOB-BG-090}'s enemy-area allowance is). Emits {@code
-     * Event.UnitMoved} (reused verbatim) then {@code Event.RecallUsed}. Gap-fix: also refused if
-     * {@code use.unit()} already relocated once this order ({@code alreadyMovedRejection}) — the
-     * same once-per-unit-per-order rule {@code Command.MoveUnit}/{@code TransportUnit} obey.
+     * Event.UnitMoved} (reused verbatim) then {@code Event.RecallUsed}. Also refused if {@code
+     * use.unit()} already relocated once this order ({@code alreadyMovedRejection}) — the same
+     * once-per-unit-per-order rule {@code Command.MoveUnit}/{@code TransportUnit} obey.
      */
     static Decider.DecideOutcome decideUseRecall(GameState state, Catalog catalog, Command.UseRecall use) {
         MobilizeFrameCheck check = currentMobilizeFrame(state, use.player(), use.order());
@@ -325,13 +324,13 @@ final class MobilizeDecider {
     /**
      * {@code RuleId.MOB_BG_020}: Move Units is a Mobilize order's only interactive sub-step. If
      * Move Units left {@code pass.player()}'s units coexisting with some other player's in an area
-     * of the planet ({@code ConstructionQuery.enemyEngagementArea}, Decision 4 — at most one such
-     * area can exist, {@code MOB-BG-060}), {@link BattleDecider#battleInitEvents} inserts the real
-     * Steps 1–4 of the battle sequence and this command's own {@code decide} call ends there,
-     * leaving {@code Frame.BattleFrame} genuinely open for {@code Command.PairSkirmish}/{@code
-     * ConfirmArrangement}/etc. (M8.3) — the order is <em>not</em> returned yet, since the battle it
-     * just started isn't over; {@code Decider}'s own auto-transition loop closes the order out once
-     * the battle itself concludes ({@code BattleDecider.autoTransition}). Otherwise (no engagement)
+     * of the planet ({@code ConstructionQuery.enemyEngagementArea} — at most one such area can
+     * exist, {@code MOB-BG-060}), {@link BattleDecider#battleInitEvents} inserts the real Steps 1–4
+     * of the battle sequence and this command's own {@code decide} call ends there, leaving {@code
+     * Frame.BattleFrame} genuinely open for {@code Command.PairSkirmish}/{@code
+     * ConfirmArrangement}/etc. — the order is <em>not</em> returned yet, since the battle it just
+     * started isn't over; {@code Decider}'s own auto-transition loop closes the order out once the
+     * battle itself concludes ({@code BattleDecider.autoTransition}). Otherwise (no engagement)
      * this emits a bare {@code Event.OrderReturned}, exactly like ordinary order resolution does —
      * {@code Decider.closeOrderTail} supplies the turn-advance-or-phase-end tail.
      */

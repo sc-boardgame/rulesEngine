@@ -9,13 +9,11 @@ import org.pcollections.TreePVector;
 /**
  * Round-level seating facts, pure reads over {@link GameState}. {@link #seatingOrder} rotates
  * {@code Flow.turnOrder} to begin at {@code Flow.firstPlayer} — the "who starts this cycle" fact
- * every Planning/Execution-Phase-opening computation needs (docs/plans/m5-regrouping-plan.md Finding 1:
- * {@code Flow.firstPlayer} was a fully inert field through M1–M4, with every such computation
- * hardcoding {@code turnOrder.get(0)} instead). Unlike {@link ExecutionTurnQuery}'s turn-legality
- * queries, this is not a rule evaluation — no legality judgment, no outcome classification, just
- * an index rotation over {@code Flow}'s own stored fields — so it is safe to call from both
- * {@code Decider} and {@code Applier} (docs/architecture.md's "apply is a mechanical fold" property
- * only forbids rule-evaluating query calls from {@code apply}).
+ * every Planning/Execution-Phase-opening computation needs. Unlike {@link ExecutionTurnQuery}'s
+ * turn-legality queries, this is not a rule evaluation — no legality judgment, no outcome
+ * classification, just an index rotation over {@code Flow}'s own stored fields — so it is safe to
+ * call from both {@code Decider} and {@code Applier} (docs/architecture.md's "apply is a
+ * mechanical fold" property only forbids rule-evaluating query calls from {@code apply}).
  */
 public final class RoundQuery {
 
@@ -55,10 +53,7 @@ public final class RoundQuery {
      * cycle of every placement a round has — {@code seatingOrder} repeated {@code ordersPerRound}
      * times. Not a rule-evaluating read (no legality judgment, just a repeated index walk over
      * already-given values), so — like {@link #seatingOrder} itself — it's safe to call from both
-     * {@code Decider} (Step 10's fresh-round schedule) and test fixtures standing in for real Setup
-     * (docs/architecture.md's "apply is a mechanical fold" property only forbids rule-evaluating
-     * query calls from {@code apply}, and this milestone's fix means {@code Applier} itself never
-     * calls this at all).
+     * {@code Decider} (Step 10's fresh-round schedule) and test fixtures standing in for real Setup.
      */
     public static PVector<PlayerId> fullPlacementSchedule(PVector<PlayerId> seatingOrder, int ordersPerRound) {
         PVector<PlayerId> schedule = TreePVector.empty();

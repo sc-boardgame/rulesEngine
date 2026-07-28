@@ -23,11 +23,8 @@ import java.util.Set;
 
 /**
  * Pure reads over {@link GameState} for {@code GAL-BG-030}…{@code 080}'s galaxy-graph placement
- * legality (M6.5, {@code docs/plans/m6-setup-galaxy-plan.md}'s Finding 3, corrected post-M6.5 for
- * printed per-side connector data, then corrected again to derive orientation rather than store
- * it) — mirroring {@code ConstructionQuery}/{@code RegroupingQuery}'s house style. Neither planet
- * *position* nor *orientation* is ever stored on {@link GameState} (docs/architecture.md §4
- * principle 4): both are fully recoverable together by walking {@code GameState.routes()}'s
+ * legality. Neither planet *position* nor *orientation* is ever stored on {@link GameState}: both
+ * are fully recoverable together by walking {@code GameState.routes()}'s
  * {@code NavigationRoute.NormalRoute} edges from an arbitrary already-placed anchor, using a fixed
  * direction vector per {@link Side} (galaxy-wide, not per-planet — {@code NORTH = +y}, {@code EAST
  * = +x}, {@code SOUTH = -y}, {@code WEST = -x}). {@code ZAxisRoute} edges are excluded from this
@@ -220,11 +217,10 @@ public final class GalaxyPlacementQuery {
     }
 
     /**
-     * {@code planet}'s printed connector sides minus however many are already in use — replaces
-     * the pre-M6.5-correction bare-count {@code openConnectorSlots}, since a count alone can no
-     * longer answer "is *this specific* side open." Works even for a planet that isn't placed yet
-     * (trivially its full printed layout, since an unplaced planet has no routes) — no orientation
-     * lookup is needed at all, since {@link #usedSides} is already in the printed frame.
+     * {@code planet}'s printed connector sides minus however many are already in use. Works even
+     * for a planet that isn't placed yet (trivially its full printed layout, since an unplaced
+     * planet has no routes) — no orientation lookup is needed, since {@link #usedSides} is already
+     * in the printed frame.
      */
     public static Set<Side> openSides(GameState state, Catalog catalog, PlanetId planet) {
         PlanetDef def = catalog.planets().get(new PlanetDefId(planet.name()));

@@ -14,21 +14,15 @@ import org.pcollections.HashTreePSet;
 import org.pcollections.PVector;
 
 /**
- * {@code RuleId.BTL_BG_160} sub-step (b), as an ordered pipeline rather than a flat sum
- * (docs/plans/m9-combat-cards-keywords-plan.md's Decision 6): capability modification, then
- * support modification, then additive bonuses, then absolute overrides. A flat sum cannot express
- * a card like Stasis Field (*sets* both finals to 0) or Ensnare (*zeroes* opposing support) — this
- * ordering is what lets a later stage's ability override an earlier stage's result rather than
- * merely adding to it.
- *
- * <p>M9.2 gave the additive-bonus stage its real content ({@code Ability.Gain}). M9.4 gives the
- * remaining three stages theirs: capability modification (Lockdown/Dark Swarm, {@code
- * RuleId.GVF_BG_020}), support modification (Ensnare, {@code RuleId.GVF_BG_060}), and absolute
- * override (Stasis Field). Unlike the additive-bonus stage, all three of these can be triggered by
- * the <em>opposing</em> side's own card — {@code opposingActiveAbilities} carries that side's
- * already-gated active list into {@link #compute} for exactly this reason (Decision 6's own
- * "layered modifiers" shape assumed a single side's abilities until this milestone actually needed
- * cross-side ones).
+ * {@code RuleId.BTL_BG_160} sub-step (b), as an ordered pipeline rather than a flat sum:
+ * capability modification, then support modification, then additive bonuses, then absolute
+ * overrides. A flat sum cannot express a card like Stasis Field (*sets* both finals to 0) or
+ * Ensnare (*zeroes* opposing support) — this ordering is what lets a later stage's ability
+ * override an earlier stage's result rather than merely adding to it. Capability modification
+ * (Lockdown/Dark Swarm, {@code RuleId.GVF_BG_020}), support modification (Ensnare, {@code
+ * RuleId.GVF_BG_060}), and absolute override (Stasis Field) can all be triggered by the
+ * <em>opposing</em> side's own card, so {@code opposingActiveAbilities} carries that side's
+ * already-gated active list into {@link #compute}.
  *
  * <p>{@code RuleId.KEY_BG_010}: nothing here is stateful across calls — every ability list is
  * supplied fresh by the caller every time, so no ability can leak past the skirmish it was
@@ -41,13 +35,12 @@ public final class ValuePipeline {
 
     /**
      * One side's final attack/health for {@code BTL-BG-160} sub-step (b). {@code
-     * ownBaseInBattleArea} is {@code GainCondition.OwnBaseInBattleArea}'s one piece of context
-     * {@link CombatValueRules} has no reason to know about (Bunker/Shield Battery/Sunken Colony);
-     * {@code isAttacker} is {@code GainCondition.IsAttacker}'s own (Metabolic Boost). {@code
-     * playAreaAbilities} (M9.5) is the side's own owned {@code TechnologyOutcome.
+     * ownBaseInBattleArea} is {@code GainCondition.OwnBaseInBattleArea}'s own context (Bunker/
+     * Shield Battery/Sunken Colony); {@code isAttacker} is {@code GainCondition.IsAttacker}'s own
+     * (Metabolic Boost). {@code playAreaAbilities} is the side's own owned {@code TechnologyOutcome.
      * PermanentPlayAreaEffect} abilities (Defense Matrix) — merged into the active list ungated by
      * {@code BTL-BG-180}'s icon match, since no card in this skirmish carries them at all. {@code
-     * opposingActiveAbilities} is the opposing side's own already-gated active list (M9.4, {@code
+     * opposingActiveAbilities} is the opposing side's own already-gated active list ({@code
      * engine.reduce.decider.BattleDecider}'s own {@code activeAbilitiesFor} computes it the same
      * way this side's is computed); {@code overrides} is {@link #capabilityOverrides}'
      * skirmish-wide result. {@code opposingFrontLineUnit} is the opposing front line's own printed
@@ -80,12 +73,12 @@ public final class ValuePipeline {
      * {@code RuleId.BTL_BG_180}: the standard card's own abilities apply only if one of its printed
      * icons matches the front-line unit — the same gate {@code BTL-BG-170} uses for major/minor
      * values. Reinforcement abilities carry no further gate here (the caller only ever supplies
-     * them once {@code CombatValueRules.reinforcementEligible} already holds). Exposed publicly
-     * (M9.3) so {@code engine.reduce.decider.BattleDecider} can look up a side's currently-active
-     * abilities for hook points {@link #compute} doesn't itself dispatch (e.g. {@link
+     * them once {@code CombatValueRules.reinforcementEligible} already holds). Exposed publicly so
+     * {@code engine.reduce.decider.BattleDecider} can look up a side's currently-active abilities
+     * for hook points {@link #compute} doesn't itself dispatch (e.g. {@link
      * HookPoint#END_OF_DESTROY_UNITS}, {@link HookPoint#GRANT_KEYWORD}) without duplicating this
-     * same gate. {@code playAreaAbilities} (M9.5) is appended ungated — a play-area technology's
-     * own ability isn't attached to any card placed in this skirmish, so {@code BTL-BG-180}'s icon
+     * same gate. {@code playAreaAbilities} is appended ungated — a play-area technology's own
+     * ability isn't attached to any card placed in this skirmish, so {@code BTL-BG-180}'s icon
      * match has nothing to check it against; it applies whenever its own {@code GainCondition}s
      * (or lack thereof) say so.
      */
@@ -98,7 +91,7 @@ public final class ValuePipeline {
     }
 
     /**
-     * {@code RuleId.GVF_BG_020} (M9.4, Lockdown/Dark Swarm): every skirmish-wide capability
+     * {@code RuleId.GVF_BG_020} (Lockdown/Dark Swarm): every skirmish-wide capability
      * override in effect, derived once from both sides' front-line/supporting units and active
      * ability lists — shared verbatim by this class's own Stage 1 (below) and {@code
      * engine.reduce.decider.BattleDecider}'s own front-line targeting ({@code
@@ -163,11 +156,11 @@ public final class ValuePipeline {
     }
 
     /**
-     * Stage 1 (M9.4, {@code RuleId.GVF_BG_020}/{@code RuleId.GVF_BG_060}): a supporting unit whose
+     * Stage 1 ({@code RuleId.GVF_BG_020}/{@code RuleId.GVF_BG_060}): a supporting unit whose
      * relevant capability (targeting {@code opposingFrontLineType}) is stripped by {@code overrides}
      * contributes nothing — removed from the set outright, so {@code CombatValueRules.finalValues}
-     * (unchanged since M8.5) simply never sums it, the same "contributes 0" result a unit lacking
-     * the printed capability already gets there.
+     * simply never sums it, the same "contributes 0" result a unit lacking the printed capability
+     * already gets there.
      */
     private static Set<UnitId> modifyCapabilities(
             Set<UnitId> ownSupportingUnits, UnitType opposingFrontLineType, CombatValueRules.CapabilityOverrides overrides) {
@@ -183,7 +176,7 @@ public final class ValuePipeline {
     }
 
     /**
-     * Stage 2 (M9.4, {@code RuleId.GVF_BG_060}, Ensnare): if the <em>opposing</em> side has an
+     * Stage 2 ({@code RuleId.GVF_BG_060}, Ensnare): if the <em>opposing</em> side has an
      * active {@code Ability.NullifiesOpposingSupport}, this side's own supporting units contribute
      * nothing at all, regardless of capability — the whole set is cleared rather than filtered.
      */
@@ -200,7 +193,7 @@ public final class ValuePipeline {
      * Stage 3, {@code BTL-BG-160} terms (2)/(3): {@code RuleId.KEY_BG_110} Gain abilities add
      * their flat bonus on top of the base values, gated by every one of their own {@link
      * GainCondition}s ({@code RuleId.KEY_BG_070} **vs.** among them). {@code Ability.
-     * GrantsBattleWideBonus} (M11.1, Flawless Defense/Attack Plan) is unconditional — a whole-battle
+     * GrantsBattleWideBonus} (Flawless Defense/Attack Plan) is unconditional — a whole-battle
      * grant carries no {@link GainCondition} list of its own, unlike a per-card {@link Gain}.
      */
     private static CombatValueRules.SideValues applyAdditiveBonuses(
@@ -225,7 +218,7 @@ public final class ValuePipeline {
 
     /**
      * Every one of {@code conditions} must hold — an AND-list, per {@link GainCondition}'s own
-     * Javadoc. Public (M9.7) so {@code engine.reduce.decider.BattleDecider} can gate {@code
+     * Javadoc. Public so {@code engine.reduce.decider.BattleDecider} can gate {@code
      * Ability.Splash}'s own {@code conditions} through the identical evaluator {@link Ability.Gain}
      * already uses, rather than duplicating the switch.
      */
@@ -255,7 +248,7 @@ public final class ValuePipeline {
     }
 
     /**
-     * Stage 4 (M9.4, Stasis Field): if either side's own active abilities carry {@code
+     * Stage 4 (Stasis Field): if either side's own active abilities carry {@code
      * Ability.SetsBothAttackToZero}, this side's final attack becomes 0 — symmetric by the card's
      * own printed text ("both you and your opponent"), so both {@code activeAbilities} and {@code
      * opposingActiveAbilities} are checked identically.

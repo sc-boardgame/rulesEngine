@@ -34,15 +34,12 @@ import org.pcollections.PVector;
 import org.pcollections.TreePVector;
 
 /**
- * Pure reads over an open {@code Frame.BattleFrame}'s skirmish-formation state (M8.3, {@code
+ * Pure reads over an open {@code Frame.BattleFrame}'s skirmish-formation state ({@code
  * CBT-BG-040}…{@code 100}): who's still unpaired, who's still unassigned as support, and whether
  * each side has finished its half of the current step. Every method here is a plain fact lookup —
- * no rule judgment beyond "is this set empty" — the same role {@code BuildOrderQuery}/{@code
- * ConstructionQuery} play for their own phases. M9.6 folds {@code KEY-BG-080}/{@code 090}/{@code
- * 100} Assist into that same formation-state reading: {@link #hasAssist} is a plain {@code
- * UnitDef.assist} catalog read (docs/plans/gap-fix-assist-printed-unit-property-plan.md); {@link
- * #playAreaAbilitiesFor} remains the one seam this class reaches outside a bare {@code
- * Frame.BattleFrame} into {@code Catalog}/{@code Player.playAreaTechnologies}, for {@code
+ * no rule judgment beyond "is this set empty." {@link #hasAssist} is a plain {@code UnitDef.assist}
+ * catalog read; {@link #playAreaAbilitiesFor} is the one seam this class reaches outside a bare
+ * {@code Frame.BattleFrame} into {@code Catalog}/{@code Player.playAreaTechnologies}, for {@code
  * BattleDecider}'s sake.
  */
 public final class BattleQuery {
@@ -147,14 +144,13 @@ public final class BattleQuery {
      * TechnologyOutcome.PermanentPlayAreaEffect} abilities (Defense Matrix, Cloaking Field,
      * Metabolic Boost, Parasite) — unlike a Combat card's, these apply for as long as the technology
      * stays in {@code Player.playAreaTechnologies}, not just one skirmish or even one battle's own
-     * Step 6/7. Moved here at M9.6 from a private {@code BattleDecider} copy of the same name;
-     * {@code BattleDecider} calls this one instead of keeping its own.
+     * Step 6/7.
      *
-     * <p>{@code RuleId.MOD_BG_040}/{@code RuleId.MOD_BG_050} (M10.3): {@code player}'s own built
-     * modules' abilities (Air Support's own two, the only base-game module type carrying any — see
-     * {@code ModuleDef}'s own Javadoc) merge in the same ungated way, one {@code ModuleDefId} per
-     * distinct {@code Player.moduleCounts()} entry with a nonzero count (a built module's ability
-     * applies once its type is built at all — no shipped module ability stacks with repeat copies).
+     * <p>{@code RuleId.MOD_BG_040}/{@code RuleId.MOD_BG_050}: {@code player}'s own built modules'
+     * abilities (Air Support's own two, the only base-game module type carrying any — see {@code
+     * ModuleDef}'s own Javadoc) merge in the same ungated way, one {@code ModuleDefId} per distinct
+     * {@code Player.moduleCounts()} entry with a nonzero count (a built module's ability applies
+     * once its type is built at all — no shipped module ability stacks with repeat copies).
      */
     public static PVector<Ability> playAreaAbilitiesFor(GameState state, Catalog catalog, PlayerId player) {
         Player controller = state.players().get(player);
@@ -181,8 +177,7 @@ public final class BattleQuery {
      * {@code RuleId.KEY_BG_080}: whether {@code unit}'s own printed unit type carries the Assist
      * keyword on its Faction Sheet ({@code UnitDef.assist}) — an owner-neutral, permanent catalog
      * fact, never granted, modified, or removed by a card, and known before {@code
-     * BattleStep.ESTABLISH_SKIRMISHES} even opens since it needs no in-battle state at all
-     * (docs/plans/gap-fix-assist-printed-unit-property-plan.md).
+     * BattleStep.ESTABLISH_SKIRMISHES} even opens since it needs no in-battle state at all.
      */
     public static boolean hasAssist(Catalog catalog, UnitId unit) {
         return catalog.units().get(unit.type()).assist();
@@ -215,8 +210,7 @@ public final class BattleQuery {
     /**
      * The skirmish index currently holding {@code unit} as a supporting unit, if any — what {@code
      * Command.UnassignSupport}'s own {@code decide} branch resolves before authoring {@code
-     * Event.SupportUnassigned} (docs/architecture.md §3.1: {@code decide} computes the fact, the
-     * event carries it, {@code Applier} only ever installs it).
+     * Event.SupportUnassigned}.
      */
     public static Optional<Integer> skirmishIndexOfSupportingUnit(Frame.BattleFrame frame, UnitId unit) {
         List<Skirmish> skirmishes = new ArrayList<>(frame.skirmishes());
@@ -229,16 +223,16 @@ public final class BattleQuery {
     }
 
     /**
-     * {@code CBT-BG-120} (M8.4, Step 6): whether {@code side}'s own card placement in the skirmish
-     * at {@code skirmishIndex} already holds its mandatory standard card.
+     * {@code CBT-BG-120}: whether {@code side}'s own card placement in the skirmish at {@code
+     * skirmishIndex} already holds its mandatory standard card.
      */
     public static boolean hasStandardCard(Frame.BattleFrame frame, BattleSide side, int skirmishIndex) {
         return frame.skirmishes().get(skirmishIndex).cardsOf(side).standard().isPresent();
     }
 
     /**
-     * {@code CBT-BG-120} (M8.4, Step 6): {@code side} has placed a standard card into every one of
-     * {@code frame}'s skirmishes — the gate {@code Command.ConfirmCardPlacement} enforces.
+     * {@code CBT-BG-120}: {@code side} has placed a standard card into every one of {@code
+     * frame}'s skirmishes — the gate {@code Command.ConfirmCardPlacement} enforces.
      */
     public static boolean cardPlacementComplete(Frame.BattleFrame frame, BattleSide side) {
         for (Skirmish skirmish : frame.skirmishes()) {
@@ -250,11 +244,11 @@ public final class BattleQuery {
     }
 
     /**
-     * {@code BTL-BG-130}/{@code RuleId.BTL_BG_230} (M8.5, Step 7): whether the skirmish at {@code
-     * skirmishIndex} has already been fully resolved — primarily derived from its own now-emptied
-     * {@code Skirmish.CardPlacement.standard} (both sides, M9.3: {@code Event.SkirmishResolved}
-     * always clears both together) rather than a second stored flag. Every skirmish still open in
-     * Step 7 is guaranteed to hold a standard card on both sides when it first opens ({@code
+     * {@code BTL-BG-130}/{@code RuleId.BTL_BG_230}: whether the skirmish at {@code skirmishIndex}
+     * has already been fully resolved — primarily derived from its own now-emptied {@code
+     * Skirmish.CardPlacement.standard} (both sides; {@code Event.SkirmishResolved} always clears
+     * both together) rather than a second stored flag. Every skirmish still open in Step 7 is
+     * guaranteed to hold a standard card on both sides when it first opens ({@code
      * BattleStep.PLACE_COMBAT_CARDS} never closes into Step 7 otherwise, {@code CBT-BG-120}), so an
      * empty standard slot unambiguously means "already resolved" — <em>except</em> for the one
      * genuine mid-resolution gap {@code RuleId.KEY_BG_050} Cancel opens: a canceled standard card
@@ -263,11 +257,7 @@ public final class BattleQuery {
      * misread that still-paused skirmish as resolved. {@code frame}'s own {@code resolvingSkirmish},
      * when it still targets {@code skirmishIndex}, is checked first and takes priority — the same
      * "ask the genuine stored cursor, not a derived proxy, whenever one exists" reasoning {@link
-     * engine.state.PendingBattleDecision} itself gives. This generalizes past just the Cancel/Spawn-
-     * Broodling facets the pre-consolidation checks singled out: a target-choice or cloak-withdrawal
-     * pause also reports "not resolved" here now, though both already did so via the derived
-     * empty-slot check below (neither pause clears a standard slot), so the widened check changes no
-     * observable answer.
+     * engine.state.PendingBattleDecision} itself gives.
      */
     public static boolean isSkirmishResolved(Frame.BattleFrame frame, int skirmishIndex) {
         if (frame.resolvingSkirmish().isPresent() && frame.resolvingSkirmish().get().skirmishIndex() == skirmishIndex) {
@@ -278,8 +268,8 @@ public final class BattleQuery {
     }
 
     /**
-     * {@code BTL-BG-130} (M8.5, Step 7): the pool {@code Command.ResolveSkirmish} draws from — every
-     * index of {@code frame.skirmishes()} not yet resolved, in ascending order.
+     * {@code BTL-BG-130}: the pool {@code Command.ResolveSkirmish} draws from — every index of
+     * {@code frame.skirmishes()} not yet resolved, in ascending order.
      */
     public static List<Integer> unresolvedSkirmishIndices(Frame.BattleFrame frame) {
         List<Integer> unresolved = new ArrayList<>();
@@ -292,7 +282,7 @@ public final class BattleQuery {
     }
 
     /**
-     * {@code RuleId.KEY_BG_190}/{@code RuleId.KEY_BG_200} (M9.7, Step 8): the {@code
+     * {@code RuleId.KEY_BG_190}/{@code RuleId.KEY_BG_200}: the {@code
      * Frame.BattleFrame.triggeredSplash} entry {@code Command.ChooseSplashCasualty}/the engine's own
      * auto-skip should resolve next, or empty once none remain — attacker-triggered entries before
      * defender-triggered ({@code KEY-BG-190}'s "the attacker resolves his first, then the
@@ -366,7 +356,7 @@ public final class BattleQuery {
     }
 
     /**
-     * {@code RuleId.KEY_BG_120}/{@code RuleId.KEY_BG_210} (M9.7, Step 8): whether {@code card}
+     * {@code RuleId.KEY_BG_120}/{@code RuleId.KEY_BG_210}: whether {@code card}
      * carries {@code Ability.ReturnsToTechnologyDeck} — a triggered splash card's own eventual fate
      * (Technology deck instead of discard pile) once resolved.
      */

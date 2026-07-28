@@ -25,8 +25,8 @@ import org.pcollections.PSet;
 
 /**
  * Pure reads over {@link GameState} for {@code WIN-BG-*}'s Normal Victory threshold/tiebreaker
- * chain (M5.4) — mirrors {@link RegroupingQuery}'s house style. Refusal stays {@code Decider}'s
- * job; this class only ever answers "what is the fact" or "who wins," never produces events.
+ * chain. Refusal stays {@code Decider}'s job; this class only ever answers "what is the fact" or
+ * "who wins," never produces events.
  */
 public final class WinQuery {
 
@@ -38,7 +38,7 @@ public final class WinQuery {
     /**
      * {@code RuleId.WIN_BG_090}: {@code player} has no bases and no units left anywhere on the
      * board — checked continuously ({@code Decider.resolveElimination}), not just during
-     * Regrouping Step 1, since M4.6's voluntary destruction commands (and Regrouping's own Step 1
+     * Regrouping Step 1, since voluntary destruction commands (and Regrouping's own Step 1
      * cascade) can each zero a player out on their own.
      */
     public static boolean isEliminated(GameState state, PlayerId player) {
@@ -73,10 +73,9 @@ public final class WinQuery {
 
     /**
      * {@code RuleId.WIN_BG_110}: whether Aldaris is in this game — a bare {@link PlayerId} lookup,
-     * since a leader's name already is the seat identity (docs/plans/m5-regrouping-plan.md
-     * Finding 5), not a catalog/faction fact requiring a lookup elsewhere. Also the fact
-     * WIN-BG-120's End-game Victory override will need once that lands (M5.5) — not cited as that
-     * rule yet, since nothing in this milestone actually reads it for that purpose.
+     * since a leader's name already is the seat identity, not a catalog/faction fact requiring a
+     * lookup elsewhere. Also feeds {@link #resolveEndGameVictoryWinners}'s {@code
+     * RuleId.WIN_BG_120} override.
      */
     public static boolean isAldarisInPlay(GameState state) {
         return state.players().containsKey(ALDARIS);

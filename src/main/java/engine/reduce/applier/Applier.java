@@ -32,16 +32,11 @@ import org.pcollections.PSet;
 import org.pcollections.PVector;
 
 /**
- * The deterministic fold: {@code state + event -> state'}, no rule evaluation, no I/O
- * (docs/architecture.md §3.1). Owns the shared dispatch seam, the small voluntary-destruction
- * folds, and the {@link GameState}/{@link Player} copy-constructor helpers every sibling needs —
- * the bulk of per-phase content lives in sibling per-phase handlers in this same package —
- * {@link PlanningApplier}, {@link ExecutionApplier}, {@link BuildApplier}, {@link MobilizeApplier}
- * (M7.1) — mirroring {@code
- * engine.reduce.decider}'s {@code Decider}/{@code PlanningDecider}/{@code ExecutionDecider}/{@code
- * BuildDecider} split (docs/architecture.md §10). The {@code withXxx} helpers below are
- * package-private, not private, precisely so those siblings can install what their event already
- * carries without re-deriving it.
+ * The deterministic fold: {@code state + event -> state'}, no rule evaluation, no I/O.
+ * Owns the shared dispatch seam, the small voluntary-destruction folds, and the
+ * {@link GameState}/{@link Player} copy-constructor helpers every sibling needs.
+ * The {@code withXxx} helpers are package-private so siblings can install what
+ * their event already carries without re-deriving it.
  */
 public final class Applier {
 
@@ -54,11 +49,8 @@ public final class Applier {
     }
 
     /**
-     * Folds {@code events} onto {@code state} in order, one {@link #apply} call per event — the
-     * shared shape every local-cascade-and-recheck seam in {@code engine.reduce.decider} needs
-     * (docs/architecture.md §3.1: {@code Decider.resolveObstruction}, {@code
-     * Decider.resolveRegroupingCascade}, {@code RegroupingDecider.resolveSteps1Through7}) to see
-     * what state its own just-decided events would produce before deciding anything further.
+     * Folds {@code events} onto {@code state} in order, one {@link #apply} call per event.
+     * Used by deciders to preview state after events before deciding further.
      */
     public static GameState applyAll(GameState state, List<Event> events) {
         GameState result = state;
@@ -218,10 +210,8 @@ public final class Applier {
     }
 
     /**
-     * {@code RuleId.WIN_BG_090}: sets {@code event.player()}'s {@code Player.eliminated} true —
-     * {@code decide} already judged he has no bases and no units left ({@code
-     * engine.query.WinQuery#isEliminated}), so this is a mechanical install, never a re-check of
-     * {@code GameState.bases()}/{@code units()}.
+     * {@code RuleId.WIN_BG_090}: sets {@code event.player()}'s {@code Player.eliminated} true.
+     * Mechanical install only; legality already checked.
      */
     private static GameState applyPlayerEliminated(GameState state, Event.PlayerEliminated event) {
         Player player = state.players().get(event.player());
@@ -229,8 +219,7 @@ public final class Applier {
     }
 
     /**
-     * {@code RuleId.UNIT_BG_070}: removes {@code event.unit()} from {@code GameState.units()} —
-     * not tied to any order or {@code Frame}, so nothing else in state changes.
+     * {@code RuleId.UNIT_BG_070}: removes {@code event.unit()} from {@code GameState.units()}.
      */
     private static GameState applyUnitDestroyed(GameState state, Event.UnitDestroyed event) {
         return withUnits(state, state.units().minus(event.unit()));
@@ -493,9 +482,8 @@ public final class Applier {
     }
 
     /**
-     * {@code RuleId.KEY_BG_120} (M9.5): installs a new discard-pile/Technology-deck pair — a
-     * skirmish's own used cards split between the two, per {@code Event.SkirmishResolved.
-     * returnedToTechnologyDeck}.
+     * {@code RuleId.KEY_BG_120}: installs a new discard-pile/Technology-deck pair.
+     * Splits a skirmish's used cards between the two per {@code Event.SkirmishResolved.returnedToTechnologyDeck}.
      */
     static Player withDiscardPileAndTechnologyDeck(Player player, PSet<CardId> discardPile, PSet<CardId> technologyDeck) {
         return new Player(
@@ -514,10 +502,9 @@ public final class Applier {
     }
 
     /**
-     * {@code RuleId.CBT_BG_120}/{@code RuleId.CBT_BG_130}/{@code RuleId.BTL_BG_070} (M8.4):
-     * installs {@code hand} verbatim, leaving every other field untouched — the plain hand-only
-     * mutation Step 6's own card-placement/unplacement events need (no draw pile or discard pile
-     * change, unlike {@link #withHandDiscardAndCombatCardDrawPile}'s deck-play fold).
+     * {@code RuleId.CBT_BG_120}/{@code RuleId.CBT_BG_130}/{@code RuleId.BTL_BG_070}:
+     * installs {@code hand} verbatim, leaving every other field untouched.
+     * Pure hand mutation for card-placement/unplacement events.
      */
     static Player withHand(Player player, PSet<CardId> hand) {
         return new Player(
@@ -527,9 +514,8 @@ public final class Applier {
     }
 
     /**
-     * {@code KEY-BG-130} (M9.5, Scanner Sweep): installs a new Technology-deck/play-area-technology
-     * pair — {@code Event.PlayAreaTechnologyReturnedToDeck}'s own fold, a card leaving the play area
-     * and returning to the deck it was purchased from.
+     * {@code KEY-BG-130} (Scanner Sweep): installs a new Technology-deck/play-area-technology
+     * pair. A card leaves the play area and returns to its purchase deck.
      */
     static Player withPlayAreaTechnologiesAndTechnologyDeck(
             Player player, PSet<CardId> playAreaTechnologies, PSet<CardId> technologyDeck) {
@@ -549,9 +535,9 @@ public final class Applier {
     }
 
     /**
-     * {@code RuleId.RCH_BG_060}/{@code RCH_BG_070} (M10.2): installs a purchased technology's
-     * {@code TechnologyDestination.COMBAT_DECK} routing — a new Technology deck (the purchased
-     * cards removed) alongside the freshly reshuffled Combat draw pile/discard pile pair.
+     * {@code RuleId.RCH_BG_060}/{@code RCH_BG_070}: installs a purchased technology's
+     * {@code TechnologyDestination.COMBAT_DECK} routing. Updates Technology deck and
+     * reshuffled Combat draw pile/discard pile pair.
      */
     static Player withTechnologyDeckCombatCardDrawPileAndDiscardPile(
             Player player, PSet<CardId> technologyDeck, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile) {
@@ -570,7 +556,7 @@ public final class Applier {
                 player.eliminated());
     }
 
-    /** {@code RuleId.SET_BG_090} (M6.8): installs the freshly-split technology deck/combat draw pile pair. */
+    /** {@code RuleId.SET_BG_090}: installs the split technology deck/combat draw pile pair. */
     static Player withCombatAndTechnologyDecks(
             Player player, PSet<CardId> technologyDeck, PVector<CardId> combatCardDrawPile) {
         return new Player(
@@ -588,7 +574,7 @@ public final class Applier {
                 player.eliminated());
     }
 
-    /** {@code RuleId.SET_BG_100} (M6.8): installs the drawn starting hand and the draw pile's shuffled remainder. */
+    /** {@code RuleId.SET_BG_100}: installs the starting hand and draw pile's shuffled remainder. */
     static Player withHandAndCombatCardDrawPile(Player player, PSet<CardId> hand, PVector<CardId> combatCardDrawPile) {
         return new Player(
                 player.id(),
@@ -606,10 +592,9 @@ public final class Applier {
     }
 
     /**
-     * {@code RuleId.BTL_BG_040}/{@code RuleId.RCH_BG_080} (M8.2): installs a Combat-card draw's
-     * full outcome — hand, draw pile, and discard pile together, since a mid-draw reshuffle
-     * ({@code RCH-BG-080}) can move cards between the latter two in the same event {@link
-     * #withHandAndCombatCardDrawPile} alone can't express.
+     * {@code RuleId.BTL_BG_040}/{@code RuleId.RCH_BG_080}: installs a Combat-card draw's
+     * full outcome — hand, draw pile, and discard pile together.
+     * Needed when a mid-draw reshuffle moves cards between draw pile and discard pile.
      */
     static Player withHandDiscardAndCombatCardDrawPile(
             Player player, PSet<CardId> hand, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile) {

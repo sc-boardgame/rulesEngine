@@ -12,11 +12,8 @@ import org.pcollections.PSet;
 import org.pcollections.PVector;
 
 /**
- * Research-order state transitions ({@code RCH-BG-*}, M10.2): the {@code Frame.ResearchFrame}
- * push, its sub-step advance, and a technology purchase's own fold. See {@code
- * engine.reduce.decider.ResearchDecider} (and {@code ExecutionDecider}, which decides {@code
- * Event.ResearchStarted} itself) for the rule evaluation these events already passed — this class
- * only ever installs what the event already carries (docs/architecture.md §3.1).
+ * Research-order state transitions ({@code RCH-BG-*}):
+ * frame push/advance and technology purchases.
  */
 final class ResearchApplier {
 
@@ -24,9 +21,7 @@ final class ResearchApplier {
     }
 
     /**
-     * Pushes {@code Frame.ResearchFrame(event.order(), event.planet())} above whatever frame is
-     * currently on top ({@code RuleId.RCH_BG_010}/{@code RCH_BG_020}) — mirrors {@code
-     * MobilizeApplier#applyMobilizationStarted} exactly.
+     * {@code RuleId.RCH_BG_010}/{@code RCH_BG_020}: pushes a new {@code ResearchFrame} above the current frame stack.
      */
     static GameState applyResearchStarted(GameState state, Event.ResearchStarted event) {
         PVector<Frame> stack = state.flow().stack();
@@ -36,9 +31,7 @@ final class ResearchApplier {
     }
 
     /**
-     * Installs {@code event.step()} on the open {@code Frame.ResearchFrame} — {@code decide}
-     * already computed it ({@code RuleId.RCH_BG_020}); mirrors {@code
-     * BuildApplier#applyBuildStepAdvanced}.
+     * {@code RuleId.RCH_BG_020}: advances the step on the open {@code ResearchFrame}.
      */
     static GameState applyResearchStepAdvanced(GameState state, Event.ResearchStepAdvanced event) {
         PVector<Frame> stack = state.flow().stack();
@@ -51,15 +44,8 @@ final class ResearchApplier {
     }
 
     /**
-     * {@code RuleId.RCH_BG_050}/{@code RCH_BG_060}/{@code RCH_BG_070}: folds {@code
-     * event.payments()}, then installs {@code event.destination()}'s own already-classified split —
-     * {@code Applier.withTechnologyDeckCombatCardDrawPileAndDiscardPile} for {@code
-     * TechnologyDestination.COMBAT_DECK}, {@code Applier.withPlayAreaTechnologiesAndTechnologyDeck}
-     * for {@code PLAY_AREA} — never re-deriving which branch applies. {@code RuleId.SPO_BG_110}
-     * (M10.4): when {@code event.order().special()} and the purchase went to the Combat deck, also
-     * stores {@code event.cardsGained()} onto the still-open {@code
-     * Frame.ResearchFrame.purchasedCombatDeckCards} — both facts the event already carries, never a
-     * rule this class evaluates itself.
+     * {@code RuleId.RCH_BG_050}/{@code RCH_BG_060}/{@code RCH_BG_070}: applies payment and installs the purchased technology.
+     * {@code RuleId.SPO_BG_110}: also records cards gained on special orders going to Combat deck.
      */
     static GameState applyTechnologyPurchased(GameState state, Event.TechnologyPurchased event) {
         PlayerId owner = event.player();

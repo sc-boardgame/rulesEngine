@@ -28,8 +28,7 @@ public final class RegroupingQuery {
      * {@code RuleId.REGR_BG_020}: whether {@code planet}'s area {@code areaIndex} contains a unit
      * belonging to a player other than {@code owner} — deliberately narrower than {@link
      * ConstructionQuery#isEnemyArea}, since Step 1 only destroys a base for an enemy <em>unit</em>
-     * sharing its area, not an enemy base (which two bases coexisting in one area would need
-     * anyway, an M4.5-onward gap this class does not paper over).
+     * sharing its area, not for another base sharing it.
      */
     public static boolean hasEnemyUnitInArea(GameState state, PlayerId owner, PlanetId planet, int areaIndex) {
         for (Unit unit : state.units().values()) {

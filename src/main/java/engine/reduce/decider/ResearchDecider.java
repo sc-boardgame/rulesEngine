@@ -103,7 +103,7 @@ final class ResearchDecider {
      * worker-to-Resource-card mechanism every other purchase in the engine does. On success, routes
      * the gained cards per {@code RuleId.RCH_BG_060} ({@link #buildPurchaseEvent}). For an ordinary
      * order, {@code TECHNOLOGY} is the order's own last sub-step, so this closes the order in the
-     * same {@code Decided} list; a special order (M10.4) instead advances to {@code
+     * same {@code Decided} list; a special order instead advances to {@code
      * ResearchStep.SPECIAL_CAPABILITY}, {@code SPO-BG-090}'s own mandatory either/or choice.
      */
     static Decider.DecideOutcome decidePurchaseTechnology(
@@ -141,7 +141,7 @@ final class ResearchDecider {
     }
 
     /**
-     * {@code RuleId.SPO_BG_090} (M10.4): {@code choose.player()} resolves a special order's own
+     * {@code RuleId.SPO_BG_090}: {@code choose.player()} resolves a special order's own
      * mandatory either/or choice while {@code Frame.ResearchFrame} sits at {@link
      * ResearchStep#SPECIAL_CAPABILITY}. {@code SpecialResearchCapability#DRAW_EVENT_CARD} (option
      * A, {@code RuleId.SPO_BG_100}) draws one Event card the same deterministic-pop way {@code
@@ -195,7 +195,7 @@ final class ResearchDecider {
      * Rule evaluation's result for a proposed technology purchase: every matching design copy
      * ({@code RCH-BG-050}'s "paying the cost only once" for however many physical copies of that
      * design {@code player} owns), its shared cost, and its {@code TechnologyOutcome} — or why it's
-     * illegal. Package-private (M11.5): {@code EventCardDecider} reuses this verbatim for
+     * illegal. Package-private: {@code EventCardDecider} reuses this verbatim for
      * Technological Advance/Technological Breakthrough, since a card-funded technology purchase
      * obeys the same {@code RuleId.RCH_BG_050} "must be in your Technology deck" legality an
      * ordinary Research-order purchase does.

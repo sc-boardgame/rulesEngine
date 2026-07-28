@@ -16,21 +16,8 @@ import org.pcollections.PMap;
 import org.pcollections.PVector;
 
 /**
- * The resource-payment fold ({@code RuleId.RES_BG_010}: constructing anything requires paying a
- * resource cost): a pure, event-free {@code state -> state'} primitive, deliberately not a method
- * on {@link Applier} itself — {@code Applier}'s own contract is one public method per
- * {@code Event} case, and this primitive folds no event of its own (M4.1 adds none per
- * {@code docs/plans/m4-build-order-plan.md}'s scope boundary). It exists to be called from inside a future
- * real construction command's event fold (M4.5), the same way {@link ExecutionApplier#applyOrderReturned}
- * already does its own mechanical order-removal bookkeeping.
- *
- * <p>Takes each card's payment as an already-decided {@link CardPayment} — a future
- * {@code Decider.decide} classifies every card via {@code ResourcePaymentQuery.classify} first,
- * refusing the whole command with no events if any card is illegal, and only ever hands this fold
- * the per-card outcome once every card is legal (docs/architecture.md §3.1: rule evaluation is
- * {@code decide}'s job, never {@code apply}'s). This primitive itself never calls {@code classify}
- * and never sees an illegal outcome — {@link ResourcePaymentQuery.LegalPaymentOutcome} has no
- * member for it — so it has no {@code Catalog} dependency either.
+ * The resource-payment fold ({@code RuleId.RES_BG_010}):
+ * applies worker movements and resource card depletions for a single player's payment.
  */
 public final class ResourcePaymentApplier {
 

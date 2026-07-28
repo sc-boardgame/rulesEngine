@@ -16,8 +16,8 @@ import org.pcollections.PVector;
  *
  * <p>{@code inPlayerHand} is {@code Optional}, unlike docs/architecture.md's sketch: a
  * drawn-but-not-yet-placed planet is held by exactly one player during the two-round placement
- * dance ({@code GAL-BG-010}…{@code 070}), but every planet reachable outside of Setup — the only
- * case M1's fixture builder produces — has already been placed and holds no one.
+ * dance ({@code GAL-BG-010}…{@code 070}), but every planet reachable outside of Setup has already
+ * been placed and holds no one.
  */
 public record Planet(
         PlanetId id,

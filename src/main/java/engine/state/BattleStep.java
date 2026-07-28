@@ -3,12 +3,7 @@ package engine.state;
 /**
  * {@code RuleId.BTL_BG_010}'s nine fixed battle steps, visited in this order and never reordered
  * or revisited (mirrors {@link BuildStep}/{@link RegroupingStep}'s own fixed-order cursor role).
- * {@code Frame.BattleFrame.step} names whichever of these is currently open. Steps 2 and 8 were
- * content-free through M8 (docs/plans/m8-combat-core-plan.md's M8/M9 seam: M9 owns every rule
- * that reads printed ability text, including both of these) — {@code Decider} advanced through
- * them emitting only {@code Event.BattleStepAdvanced}, offering no legal commands, the same
- * "skeleton before content" treatment {@code RegroupingFrame}'s M5.2-era steps got. Both are real
- * as of M9: Step 2 since M9.5 ({@code BTL-BG-030}), Step 8 since M9.7 ({@code BTL-BG-240}).
+ * {@code Frame.BattleFrame.step} names whichever of these is currently open.
  */
 public enum BattleStep {
     /** Step 1: the attacker's order token comes off his stack and into the contested area — {@code BTL-BG-020}. */

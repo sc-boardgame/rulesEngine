@@ -55,14 +55,13 @@ public final class ExecutionTurnQuery {
      * {@code RuleId.EXEC_BG_010}'s clockwise cycle, skipping any player with zero orders left at
      * all ({@code RuleId.EXEC_BG_080}: "never obstructed... his turn is simply skipped"). This
      * does *not* skip a player who has orders remaining but none reachable ({@code EXEC-BG-070},
-     * obstruction) — {@code Decider}'s obstruction cascade (M4.7) handles that case separately,
-     * after this method's result is folded, by checking {@link #isObstructed} itself. {@code removing}, when
-     * present, is the order this command is about to remove — {@code Decider} calls this against
-     * the *pre-fold* state, treating it as already gone, so "who's next" can be computed and
-     * stamped on the event before any state actually changes (docs/architecture.md §3.1); {@code
-     * Applier} only ever installs the result, never recomputes it. If nobody has any orders left,
-     * returns {@code current} unchanged; the Execution Phase's actual end (a {@code
-     * Frame.RegroupingFrame} push) is M5 scope.
+     * obstruction) — {@code Decider}'s obstruction cascade handles that case separately, after
+     * this method's result is folded, by checking {@link #isObstructed} itself. {@code removing},
+     * when present, is the order this command is about to remove — {@code Decider} calls this
+     * against the *pre-fold* state, treating it as already gone, so "who's next" can be computed
+     * and stamped on the event before any state actually changes (docs/architecture.md §3.1);
+     * {@code Applier} only ever installs the result, never recomputes it. If nobody has any orders
+     * left, returns {@code current} unchanged.
      */
     public static PlayerId nextTurn(GameState state, PlayerId current, Optional<OrderId> removing) {
         PVector<PlayerId> turnOrder = state.flow().turnOrder();

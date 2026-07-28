@@ -4,17 +4,14 @@ import engine.state.Rng;
 import java.util.Objects;
 
 /**
- * The seeded pseudo-random number generator's stepping algorithm — a pure
- * {@code (Rng) -> (value, Rng')} function (docs/architecture.md §6). All randomness in the engine flows
- * through this: shuffles (SET-BG-100), Event/Combat draws (EXEC-BG-060, RCH-BG-*), deck reshuffles
- * (RCH-BG-080). Because the {@link Rng} is carried in {@link engine.state.GameState} and every draw
- * returns the advanced generator, re-running the same seed and the same command log reproduces the
- * game exactly. Never use {@code Math.random()} or ambient randomness.
+ * The seeded pseudo-random number generator's stepping algorithm — a pure {@code (Rng) ->
+ * (value, Rng')} function. All randomness in the engine flows through this: shuffles, Event/Combat
+ * draws, deck reshuffles. Because the {@link Rng} is carried in {@link engine.state.GameState}
+ * and every draw returns the advanced generator, re-running the same seed and the same command
+ * log reproduces the game exactly.
  *
- * <p>The algorithm is SplitMix64 (Steele, Lea &amp; Flood): a fast, well-distributed generator whose
- * state transition is a single addition, making each step trivially pure and deterministic. The
- * {@link engine.state.Rng} record holds the original {@code seed} (kept for the log) and the current
- * internal {@code state}; {@code seed} never changes as the generator advances.
+ * <p>The algorithm is SplitMix64: a fast, well-distributed generator whose state transition is
+ * a single addition, making each step trivially pure and deterministic.
  */
 public final class Prng {
 

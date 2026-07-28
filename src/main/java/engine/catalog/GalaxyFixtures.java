@@ -23,10 +23,9 @@ import org.pcollections.PVector;
 import org.pcollections.TreePVector;
 
 /**
- * The real base-game galaxy (M6.1/M6.10, {@code docs/data/planets.csv}/{@code
- * docs/plans/m6-setup-galaxy-plan.md}'s Decision 2): every planet tile, its per-area resource
- * cards, the generic permanent resources, and {@code SET-BG-060}'s player-count removal table.
- * Pulled out of {@link CatalogFixtures} so the galaxy's own data lives together instead of
+ * The real base-game galaxy ({@code docs/data/planets.csv}): every planet tile, its per-area
+ * resource cards, the generic permanent resources, and {@code SET-BG-060}'s player-count removal
+ * table. Pulled out of {@link CatalogFixtures} so the galaxy's own data lives together instead of
  * interleaved with card-family data.
  */
 final class GalaxyFixtures {
@@ -35,10 +34,9 @@ final class GalaxyFixtures {
     }
 
     /**
-     * The real base-game galaxy's 12 non-homeworld planet tiles (M6.1/M6.10, per-side connector
-     * data corrected post-M6.5), transcribed from {@code docs/data/planets.csv} — supplied by the
-     * user rather than reconstructed from memory (docs/plans/m6-setup-galaxy-plan.md's Decision
-     * 2): printed name, area count, per-area conquest-point value, the printed set of connector
+     * The real base-game galaxy's 12 non-homeworld planet tiles, transcribed from {@code
+     * docs/data/planets.csv} — supplied by the user rather than reconstructed from memory: printed
+     * name, area count, per-area conquest-point value, the printed set of connector
      * sides (the CSV's {@code north}/{@code east}/{@code south}/{@code west} boolean columns, kept
      * as a genuine per-side layout rather than summed into a bare count — {@code GAL-BG-050}'s
      * "any position/orientation" makes which specific sides are printed load-bearing, not just how
@@ -76,8 +74,8 @@ final class GalaxyFixtures {
     }
 
     /**
-     * Real per-area Resource card defs for every {@link #planets()} entry (M6.1/M6.10,
-     * {@code RuleId.CORE_BG_100}): one entry per area whose printed mineral or gas value is
+     * Real per-area Resource card defs for every {@link #planets()} entry ({@code
+     * RuleId.CORE_BG_100}): one entry per area whose printed mineral or gas value is
      * nonzero, omitted entirely for an area with neither (never both — the physical board's areas
      * are always exactly one of resource-bearing-mineral, resource-bearing-gas, or conquest/empty,
      * a real-data invariant confirmed against every planet supplied). {@code Pridewater}'s area 0
@@ -137,8 +135,7 @@ final class GalaxyFixtures {
 
     /**
      * {@code SET-BG-060}'s printed player-count → cards-removed-per-Stage-I/II-group table — real
-     * rules text (not component data), so populated with the real printed numbers now rather than
-     * left as a placeholder pending M6.10. Six-player games use the full deck (no removal).
+     * rules text (not component data). Six-player games use the full deck (no removal).
      */
     static Map<Integer, Integer> eventDeckRemovalCounts() {
         return Map.of(

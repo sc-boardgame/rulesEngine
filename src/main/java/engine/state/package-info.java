@@ -10,12 +10,6 @@
  * CLAUDE.md's tech-stack decision, so consecutive game states share structure instead of
  * deep-copying on every micro-step of combat.
  *
- * <p>{@link engine.state.Rng} is the one record carried over unchanged from the superseded
- * implementation; everything else was rebuilt from scratch at M1 per the state model in
- * docs/architecture.md §4. {@code Flow}'s {@code Frame} hierarchy only has {@code PlanningFrame} so
- * far — {@code ExecutionFrame}/{@code BuildFrame}/{@code RegroupingFrame}/{@code BattleFrame}/
- * {@code SkirmishFrame} arrive with the milestones that need them (§5).
- *
  * <p>See docs/architecture.md §10 for the full package layout and dependency-direction rationale.
  */
 package engine.state;

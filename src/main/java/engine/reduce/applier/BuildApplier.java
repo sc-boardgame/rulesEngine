@@ -16,12 +16,8 @@ import org.pcollections.PMap;
 import org.pcollections.PVector;
 
 /**
- * Build-order construction/purchase state transitions ({@code BLD-BG-*}): the {@code
- * Frame.BuildFrame} push/rewrite/close-out cycle, plus the five construction/purchase folds that
- * pay a {@link ResourcePaymentApplier} cost and install what they built. See {@code
- * engine.reduce.decider.BuildDecider} (and {@code ExecutionDecider}, which decides {@code
- * Event.BuildingStarted} itself) for the rule evaluation these events already passed — this class
- * only ever installs what the event already carries (docs/architecture.md §3.1).
+ * Build-order construction/purchase state transitions ({@code BLD-BG-*}).
+ * Pushes/updates {@code Frame.BuildFrame} and installs built/purchased entities and resources.
  */
 final class BuildApplier {
 
@@ -29,10 +25,7 @@ final class BuildApplier {
     }
 
     /**
-     * Pushes {@code Frame.BuildFrame(event.step(), event.order(), event.planet())} above whatever
-     * frame is currently on top ({@code RuleId.BLD_BG_020}) — {@code decide} already computed
-     * {@code step} as the order's first reachable sub-step (docs/architecture.md §3.1); this is a
-     * mechanical push, never a re-derivation.
+     * {@code RuleId.BLD_BG_020}: pushes a new {@code BuildFrame} above the current frame stack.
      */
     static GameState applyBuildingStarted(GameState state, Event.BuildingStarted event) {
         PVector<Frame> stack = state.flow().stack();
@@ -43,10 +36,8 @@ final class BuildApplier {
     }
 
     /**
-     * Replaces the open {@code Frame.BuildFrame}'s {@code step} with {@code event.step()} ({@code
-     * RuleId.BLD_BG_030}) — {@code decide} already computed it as the next reachable sub-step
-     * (docs/architecture.md §3.1); this is a mechanical install, never a re-derivation. The frame's
-     * per-order tallies carry over unchanged.
+     * {@code RuleId.BLD_BG_030}: replaces the open {@code BuildFrame}'s step.
+     * Per-order tallies carry over unchanged.
      */
     static GameState applyBuildStepAdvanced(GameState state, Event.BuildStepAdvanced event) {
         PVector<Frame> stack = state.flow().stack();
@@ -78,9 +69,7 @@ final class BuildApplier {
     }
 
     /**
-     * {@code RuleId.BLD_BG_090}: folds {@code event.payments()}, then installs the new {@link
-     * Transport} on {@code event.route()} — {@code decide} already minted {@code
-     * event.transport()}'s id (docs/architecture.md §4 principle 2).
+     * {@code RuleId.BLD_BG_090}: applies payment and installs the new transport.
      */
     static GameState applyTransportBuilt(GameState state, Event.TransportBuilt event) {
         GameState afterPayment =
@@ -92,10 +81,7 @@ final class BuildApplier {
     }
 
     /**
-     * {@code RuleId.BLD_BG_110}: folds {@code event.payments()}, installs the new {@link Unit} in
-     * {@code event.areaIndex()} of {@code event.planet()}, and installs {@code
-     * event.unitsBuiltThisOrder()} onto the open {@code Frame.BuildFrame.unitsBuilt} — {@code
-     * decide} already computed both the unit's id and the running tally (docs/architecture.md §3.1).
+     * {@code RuleId.BLD_BG_110}: applies payment, installs the new unit, and updates the per-order unit count.
      */
     static GameState applyUnitBuilt(GameState state, Event.UnitBuilt event) {
         GameState afterPayment =
@@ -135,12 +121,7 @@ final class BuildApplier {
     }
 
     /**
-     * {@code RuleId.BLD_BG_150}/{@code BLD_BG_160}: folds {@code event.payments()}, installs
-     * {@code event.level()} into {@code Player.buildingLevels.get(event.track())} (applying to all
-     * of the owner's bases, present and future, per {@code RuleId.BLD_BG_160} — a {@code Player}
-     * fact, never per-{@code Base}), and marks the open {@code Frame.BuildFrame.buildingPurchased
-     * = true}. {@code decide} already looked up {@code track}/{@code level} from the catalog
-     * (docs/architecture.md §3.1); this never re-derives them.
+     * {@code RuleId.BLD_BG_150}/{@code BLD_BG_160}: applies payment and upgrades a building level.
      */
     static GameState applyBuildingPurchased(GameState state, Event.BuildingPurchased event) {
         PlayerId owner = event.order().owner();
@@ -161,11 +142,7 @@ final class BuildApplier {
     }
 
     /**
-     * {@code RuleId.BLD_BG_150}: folds {@code event.payments()}, increments {@code
-     * Player.moduleCounts.get(event.module().type())} by one, and marks the open {@code
-     * Frame.BuildFrame.modulePurchased = true}. {@code RuleId.MOD_BG_020}'s Supply build-limit
-     * bump is a derived read over this count ({@code engine.query.ConstructionQuery}), not
-     * separately stored.
+     * {@code RuleId.BLD_BG_150}: applies payment and increments the module count.
      */
     static GameState applyModulePurchased(GameState state, Event.ModulePurchased event) {
         PlayerId owner = event.order().owner();
@@ -189,12 +166,7 @@ final class BuildApplier {
     }
 
     /**
-     * {@code RuleId.SPO_BG_060} (M10.4): once any construction/purchase command claims the special
-     * discount, marks the open {@code Frame.BuildFrame.specialDiscountUsed = true} — a no-op when
-     * {@code discountUsed} is {@code false}, the common case. Shared by every one of this class's
-     * five construction/purchase folds; {@link #applyWorkersBuilt}/{@link #applyTransportBuilt}
-     * (which otherwise never touch {@code Frame.BuildFrame} at all) call this directly, while the
-     * other three already reconstruct the frame themselves for their own per-order tally.
+     * {@code RuleId.SPO_BG_060}: marks the special discount as used if claimed.
      */
     private static GameState markDiscountUsed(GameState state, boolean discountUsed) {
         if (!discountUsed) {

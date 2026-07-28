@@ -17,13 +17,11 @@ import org.pcollections.TreePVector;
 
 /**
  * Pure reads over {@link GameState} for Regrouping Step 8's turn cycle ({@code RuleId.REGR_BG_140}
- * …{@code RuleId.REGR_BG_170}, M5.5) — mirrors {@link RegroupingQuery}/{@link WinQuery}'s house
- * style. Deliberately mirrors {@code ExecutionTurnQuery}'s "derive, don't materialize" shape rather
- * than {@code Frame.PlanningFrame}'s stored-schedule one: whose turn it is in Step 8 is always
- * recomputable from {@code state.eventCards()} alone (whoever, in {@code RoundQuery.seatingOrder}
- * order, still holds at least one {@code EventCardLocation.Revealed} card), so {@code
- * Frame.RegroupingFrame} needs no extra field at all to track it — the same reasoning that already
- * keeps {@code Frame.ExecutionFrame} from storing a full turn-order vector.
+ * …{@code RuleId.REGR_BG_170}). Whose turn it is in Step 8 is always recomputable from {@code
+ * state.eventCards()} alone (whoever, in {@code RoundQuery.seatingOrder} order, still holds at
+ * least one {@code EventCardLocation.Revealed} card), so {@code Frame.RegroupingFrame} needs no
+ * extra field to track it — the same "derive, don't materialize" shape as {@code
+ * ExecutionTurnQuery}.
  */
 public final class EventCardTurnQuery {
 
@@ -55,7 +53,7 @@ public final class EventCardTurnQuery {
     }
 
     /**
-     * (M11.1): every {@code EventCardId} currently {@code InPlayArea(player)}, in deterministic id
+     * Every {@code EventCardId} currently {@code InPlayArea(player)}, in deterministic id
      * order — the pool {@code Command.UseEventCardStartOfBattleAbility}/{@code
      * UseRetreatEventCard} draw from.
      */
@@ -107,7 +105,7 @@ public final class EventCardTurnQuery {
     }
 
     /**
-     * (M11.2) {@code player}'s currently active Strategy card, if any — the one {@code
+     * {@code player}'s currently active Strategy card, if any — the one {@code
      * EventCardDef.strategy()} card sitting {@code InPlayArea(player)}. {@code RuleId.REGR_BG_145}
      * guarantees at most one such card is ever active at once (a second execution discards the
      * first the instant it's executed, see {@code EventCardDecider.decidePlayEventCard}), so this
@@ -120,7 +118,7 @@ public final class EventCardTurnQuery {
     }
 
     /**
-     * (M11.6) The first of {@code player}'s own {@link #heldInPlayAreaCards}, in deterministic id
+     * The first of {@code player}'s own {@link #heldInPlayAreaCards}, in deterministic id
      * order, whose {@link EventCardDef#effects} contains an instance of {@code effectType} — the
      * broader, non-Strategy-scoped sibling of {@link #activeStrategyCard} that Preemptive Action/
      * Unexpected Action/Double Time's own single-card grants read: unlike a Strategy card, more than
@@ -136,7 +134,7 @@ public final class EventCardTurnQuery {
                 .findFirst();
     }
 
-    /** (M11.2) {@link #activeStrategyCard}'s own {@link EventCardEffect} list, or empty if none is active. */
+    /** {@link #activeStrategyCard}'s own {@link EventCardEffect} list, or empty if none is active. */
     public static List<EventCardEffect> activeStrategyEffects(GameState state, Catalog catalog, PlayerId player) {
         return activeStrategyCard(state, catalog, player)
                 .map(id -> catalog.eventCards().get(id).effects())
@@ -144,7 +142,7 @@ public final class EventCardTurnQuery {
     }
 
     /**
-     * (M11.2, Aggressive Strategy) {@code RuleId.REGR_BG_180}'s printed hand limit ({@code
+     * (Aggressive Strategy) {@code RuleId.REGR_BG_180}'s printed hand limit ({@code
      * Catalog.combatCardHandLimit}, keyed by {@code Player.faction().race()}) plus every active
      * {@code EventCardEffect.IncreasesCombatCardHandLimit} bonus {@code player} currently holds.
      */
@@ -159,7 +157,7 @@ public final class EventCardTurnQuery {
     }
 
     /**
-     * (M11.2, Versatile Strategy) {@code RuleId.REGR_BG_140}'s printed "may execute one" cap (1)
+     * (Versatile Strategy) {@code RuleId.REGR_BG_140}'s printed "may execute one" cap (1)
      * plus every active {@code EventCardEffect.IncreasesEventCardsExecutedPerRegroupingPhase}
      * bonus {@code player} currently holds.
      */
@@ -172,7 +170,7 @@ public final class EventCardTurnQuery {
     }
 
     /**
-     * (M11.2, Aggressive/Defensive Strategy) The bonus Combat cards {@code player} draws at Step 3
+     * (Aggressive/Defensive Strategy) The bonus Combat cards {@code player} draws at Step 3
      * ({@code RuleId.BTL_BG_040}) from his own active Strategy card when he is {@code
      * startingBattle} (the attacker, Aggressive Strategy's own "each time you start a battle") or
      * not (the defender, Defensive Strategy's own "whenever an opponent starts a battle against

@@ -10,8 +10,7 @@ import java.util.Optional;
 /**
  * {@code RuleId.BLD_BG_010}/{@code RuleId.BLD_BG_020}'s three fixed Build sub-steps and their
  * per-step prerequisites — pure reads over {@link GameState}, planet-scoped like {@link
- * OrderPlacementQuery#hasFriendlyPresence} (M4.4 is content-free; area-level placement legality
- * arrives with real construction at M4.5). Refusal (the typed {@code Rejection}) and stack
+ * OrderPlacementQuery#hasFriendlyPresence}. Refusal (the typed {@code Rejection}) and stack
  * transitions are {@code Decider}'s and {@code Applier}'s jobs, not this class's.
  */
 public final class BuildOrderQuery {
@@ -22,13 +21,13 @@ public final class BuildOrderQuery {
     /**
      * Whether {@code step} is currently reachable for {@code player} on {@code planet}:
      * {@code RuleId.BLD_BG_040} (a friendly base) for {@link BuildStep#UNITS} — {@code
-     * RuleId.BLG_BG_080} (M10.1) widens this: a friendly unit plus any owned tech-required-unit
-     * unlock also opens {@link BuildStep#UNITS}, since a tech-required unit needs no base at all,
-     * only an existing friendly unit to pay {@code RuleId.BLG_BG_090}'s destroy-cost with (the
-     * exact unit type/count match is {@code BuildDecider.decideBuildUnit}'s own job) —
-     * {@code RuleId.BLD_BG_050} (a friendly base or unit) for {@link BuildStep#UPGRADES},
-     * {@code RuleId.BLD_BG_060} (a friendly unit but no base — a second base can never be built
-     * where one already stands) for {@link BuildStep#BASE}.
+     * RuleId.BLG_BG_080} widens this: a friendly unit plus any owned tech-required-unit unlock
+     * also opens {@link BuildStep#UNITS}, since a tech-required unit needs no base at all, only an
+     * existing friendly unit to pay {@code RuleId.BLG_BG_090}'s destroy-cost with (the exact unit
+     * type/count match is {@code BuildDecider.decideBuildUnit}'s own job) — {@code
+     * RuleId.BLD_BG_050} (a friendly base or unit) for {@link BuildStep#UPGRADES}, {@code
+     * RuleId.BLD_BG_060} (a friendly unit but no base — a second base can never be built where one
+     * already stands) for {@link BuildStep#BASE}.
      */
     public static boolean isReachable(
             GameState state, Catalog catalog, PlayerId player, PlanetId planet, BuildStep step) {

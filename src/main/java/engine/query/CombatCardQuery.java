@@ -9,15 +9,13 @@ import java.util.Optional;
 import org.pcollections.PVector;
 
 /**
- * A {@code CardId}'s effective Combat-card face, once a {@code CardDef.TechnologyCard} whose
+ * A {@code CardId}'s effective Combat-card face, resolving a {@code CardDef.TechnologyCard} whose
  * {@code TechnologyOutcome} is {@code JoinsCombatDeckAsStandard}/{@code JoinsCombatDeckAsReinforcement}
- * ({@code RuleId.RCH_BG_060}/{@code RCH_BG_070}) has been shuffled into a player's Combat deck: per
- * {@code TechnologyOutcome}'s own doc, "a card that joins the Combat deck <i>is</i> a Combat card
- * once there" — but {@code catalog.cards().get(id)} keeps returning the printed {@code
- * CardDef.TechnologyCard} forever, since a card's catalog entry never changes kind. Every site that
- * needs to place/draw/value such a card as a standard or reinforcement Combat card resolves it
- * through here instead of matching {@code catalog.cards().get(id)} directly, so a Technology-card
- * -origin Combat card behaves identically to a printed one.
+ * ({@code RuleId.RCH_BG_060}/{@code RCH_BG_070}) to a synthesized Combat-card face once it's been
+ * shuffled into a player's Combat deck — {@code catalog.cards().get(id)} always returns the
+ * printed {@code CardDef.TechnologyCard}, since a card's catalog entry never changes kind. Every
+ * site that places/draws/values such a card resolves it through here instead of matching {@code
+ * catalog.cards().get(id)} directly.
  */
 public final class CombatCardQuery {
 

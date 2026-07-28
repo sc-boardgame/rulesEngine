@@ -1,9 +1,9 @@
 package engine.state;
 
 /**
- * {@code SPO-BG-090}'s either/or choice (M10.4): a special Research order's own additional
- * capability, resolved by {@code Command.ChooseSpecialResearchCapability} while {@code
- * Frame.ResearchFrame} sits at {@link ResearchStep#SPECIAL_CAPABILITY}.
+ * {@code SPO-BG-090}'s either/or choice: a special Research order's own additional capability,
+ * resolved by {@code Command.ChooseSpecialResearchCapability} while {@code Frame.ResearchFrame}
+ * sits at {@link ResearchStep#SPECIAL_CAPABILITY}.
  */
 public enum SpecialResearchCapability {
     /** {@code SPO-BG-100}: draw one additional Event card — always legal. */

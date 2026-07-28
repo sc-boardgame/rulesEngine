@@ -66,11 +66,10 @@ import org.pcollections.TreePVector;
 /**
  * Every Event-card command's actual effect-resolution rule evaluation ({@code RuleId.REGR_BG_140}
  * …{@code RuleId.REGR_BG_170}, {@code RuleId.REGR_BG_145}) that fires from Regrouping Step 8's turn
- * cycle or Step 8's own pre-Steps-1–7 Strategy-choice pause (M11.2, Finding 3) — split out of {@code
- * RegroupingDecider} (a post-M11.2 architecture revision, see {@code docs/plans/m11-event-card-effects
- * -plan.md}'s "Decision 1 revision"): what a card's effect actually does is Event-card domain logic,
- * not Regrouping-phase domain logic, even though it is triggered from Regrouping's own cascade/turn
- * cycle. {@link #strategyChoiceRoster} moves here for the same reason, even though {@code Decider}'s
+ * cycle or Step 8's own pre-Steps-1–7 Strategy-choice pause. Kept separate from {@code
+ * RegroupingDecider}: what a card's effect actually does is Event-card domain logic, not
+ * Regrouping-phase domain logic, even though it is triggered from Regrouping's own cascade/turn
+ * cycle. {@link #strategyChoiceRoster} lives here for the same reason, even though {@code Decider}'s
  * own {@code Event.RegroupingPhaseBegan} construction sites call it directly as part of opening the
  * frame — "who currently holds an active Strategy card granting a Regrouping-open choice" is a read
  * over Event-card state, not Regrouping-phase state. {@code RegroupingDecider} keeps only the thin
@@ -94,7 +93,7 @@ final class EventCardDecider {
     }
 
     /**
-     * (M11.2, Finding 3) The seating-order roster of players holding an active Industrial/
+     * The seating-order roster of players holding an active Industrial/
      * Progressive/Specialized Strategy card the instant the Regrouping Phase opens — {@code
      * Event.RegroupingPhaseBegan.pendingStrategyChoices} installs this verbatim, ahead of Steps
      * 1–7. An eliminated player ({@code RuleId.WIN_BG_100}) is skipped, the same treatment {@code
@@ -118,7 +117,7 @@ final class EventCardDecider {
     }
 
     /**
-     * (M11.2, Industrial Strategy) {@code command.player()} — still on the open {@code
+     * (Industrial Strategy) {@code command.player()} — still on the open {@code
      * Frame.RegroupingFrame.pendingStrategyChoices} roster, holding {@code command.card()} as his
      * active Strategy card — pays {@code command.payment()} (classified via {@code
      * BuildDecider.classifyPayment} verbatim, the same worker-to-Resource-card mechanism every
@@ -151,7 +150,7 @@ final class EventCardDecider {
     }
 
     /**
-     * (M11.2, Progressive Strategy) {@code command.player()} — still on the open {@code
+     * (Progressive Strategy) {@code command.player()} — still on the open {@code
      * Frame.RegroupingFrame.pendingStrategyChoices} roster, holding {@code command.card()} as his
      * active Strategy card — draws the top card of the Event deck, reusing {@code
      * Event.EventCardDrawn} verbatim (the same context-free shape every other Event-card draw
@@ -175,7 +174,7 @@ final class EventCardDecider {
     }
 
     /**
-     * (M11.2, Specialized Strategy) {@code command.player()} — still on the open {@code
+     * (Specialized Strategy) {@code command.player()} — still on the open {@code
      * Frame.RegroupingFrame.pendingStrategyChoices} roster, holding {@code command.card()} as his
      * active Strategy card — recovers up to {@code EventCardEffect
      * .OffersCombatCardRecoveryAtRegroupingOpen}'s own printed maximum of {@code command.cards()}
@@ -213,7 +212,7 @@ final class EventCardDecider {
     }
 
     /**
-     * (M11.2) {@code command.player()} — still on the open {@code
+     * {@code command.player()} — still on the open {@code
      * Frame.RegroupingFrame.pendingStrategyChoices} roster — declines his own active Strategy
      * card's start-of-Regrouping-Phase choice; state is otherwise unchanged beyond removing him
      * from the roster.
@@ -272,12 +271,12 @@ final class EventCardDecider {
      * real choice about any of them, so there is nothing to gain by spreading their resolution
      * across several commands). Otherwise this is {@code REGR-BG-140}'s ordinary "may execute" case
      * — {@code command.cards()} must be non-empty and no larger than {@code
-     * EventCardTurnQuery.eventCardExecutionLimit} (M11.2, Versatile Strategy: 2 instead of 1).
+     * EventCardTurnQuery.eventCardExecutionLimit} (Versatile Strategy: 2 instead of 1).
      * Whichever of his held cards aren't executed here are force-discarded unexecuted, closing out
      * his turn. Every resolved "The End Draws Near" card ({@code RuleId.REGR_BG_170}) — mandatory
      * or an ordinary-case card — moves to the common play area, so {@code RuleId.WIN_BG_070} is
      * checked whenever one was executed either way. Executing a Strategy card ({@code
-     * RuleId.REGR_BG_145}, M11.2) while a <em>different</em> Strategy card already sits in {@code
+     * RuleId.REGR_BG_145}) while a <em>different</em> Strategy card already sits in {@code
      * player}'s play area discards the older one in the same instant — checked and folded card by
      * card, in {@code toExecute} order, so two Strategy cards named in the very same {@code
      * command.cards()} still supersede each other correctly.
@@ -315,7 +314,7 @@ final class EventCardDecider {
             if (!(current.eventCards().get(card) != null
                     && current.eventCards().get(card).location() instanceof EventCardLocation.Revealed revealed
                     && revealed.player().equals(player))) {
-                // (M11.6) An earlier card in this same command's own toExecute already resolved
+                // An earlier card in this same command's own toExecute already resolved
                 // this one via a recursive The-End-Draws-Near "execute another card" branch —
                 // never double-execute it (see resolveEndDrawsNearChoice's own javadoc).
                 return new Decider.DecideOutcome.Refused(new Rejection.EventCardNotHeld(card, RuleId.REGR_BG_140));
@@ -329,7 +328,7 @@ final class EventCardDecider {
             current = Applier.applyAll(current, cardEvents);
         }
 
-        // (M11.6) Filters against current, not just toExecute: The End Draws Near's own "execute
+        // Filters against current, not just toExecute: The End Draws Near's own "execute
         // another held card" branch can already have swept a held card out of Revealed via nested
         // resolveCard recursion without it ever being named in toExecute directly — such a card
         // must not also be force-discarded here as though it were untouched.
@@ -405,7 +404,7 @@ final class EventCardDecider {
     }
 
     /**
-     * (M11.6, Finding 6) Executes exactly one concrete {@code card} for {@code player}, right now:
+     * Executes exactly one concrete {@code card} for {@code player}, right now:
      * {@code Event.EventCardExecuted} plus whatever the card's own {@link EventCardEffect} resolves
      * to (which may itself recurse into a further {@code resolveCard} call — Accelerated Progress's
      * freshly-drawn card, Informant's stolen card, The End Draws Near's "execute another" branch),
@@ -413,8 +412,8 @@ final class EventCardDecider {
      * in a play area. {@code resolutions} is the whole {@code Command.PlayEventCard#resolutions}
      * map, not just {@code card}'s own entry, so a recursive call can look up <em>its own</em> card's
      * entry the same way. Called both from {@code decidePlayEventCard}'s own per-card turn-cycle
-     * loop and from every recursive trigger (Finding 6) — nesting is a property of the call graph,
-     * not a hand-rolled per-card special case.
+     * loop and from every recursive trigger — nesting is a property of the call graph, not a
+     * hand-rolled per-card special case.
      */
     static Decider.DecideOutcome resolveCard(
             GameState state, Catalog catalog, PlayerId player, EventCardId card,
@@ -449,11 +448,11 @@ final class EventCardDecider {
     }
 
     /**
-     * (M11.3) {@code card}'s own effect, if it needs one beyond "which card": {@code GainUnits}/
+     * {@code card}'s own effect, if it needs one beyond "which card": {@code GainUnits}/
      * {@code GainUnitsOrTransports} against {@code resolutions.get(card)} (the entry {@code
      * command.resolutions()} carried for it, if any — every recursive-capable effect below reads
      * its own nested card's entry from this same map, keyed by that card's own id). Every other
-     * design (the Strategy family's own read-only modifiers, the 4 M11.1 battle-modifier designs'
+     * design (the Strategy family's own read-only modifiers, the battle-modifier designs'
      * {@code Ability} data) resolves with no immediate event here — a no-op {@code
      * Decided(List.of())}.
      */
@@ -512,7 +511,7 @@ final class EventCardDecider {
     }
 
     /**
-     * (Saboteur, M11.6) {@code resolution} must be a {@code ChooseOpponentsEventCardChoice} naming
+     * (Saboteur) {@code resolution} must be a {@code ChooseOpponentsEventCardChoice} naming
      * a card currently sitting in some other player's own {@code EventCardLocation.InPlayArea}.
      */
     private static Decider.DecideOutcome resolveDiscardsOpponentsEventCard(
@@ -527,11 +526,11 @@ final class EventCardDecider {
     }
 
     /**
-     * (Informant, M11.6) {@code resolution} must be a {@code ChooseOpponentsEventCardChoice} naming
+     * (Informant) {@code resolution} must be a {@code ChooseOpponentsEventCardChoice} naming
      * a card currently sitting in some other player's own {@code EventCardLocation.InPlayArea} —
-     * re-homed to {@code player} and immediately resolved via {@link #resolveCard} (Finding 6),
-     * which fully overwrites its location; no separate "stolen" event is needed to record the
-     * ownership change.
+     * re-homed to {@code player} and immediately resolved via {@link #resolveCard}, which fully
+     * overwrites its location; no separate "stolen" event is needed to record the ownership
+     * change.
      */
     private static Decider.DecideOutcome resolveStealsAndExecutesOpponentsEventCard(
             GameState state, Catalog catalog, PlayerId player, EventCardId card, EventCardResolution resolution,
@@ -563,9 +562,9 @@ final class EventCardDecider {
     }
 
     /**
-     * (Accelerated Progress, M11.6, Finding 6) Draws {@code state.eventDeck()}'s top card and
-     * immediately resolves it via {@link #resolveCard}, recursing exactly as though the freshly-
-     * drawn card were the player's own held card — the reentrant helper's first genuine consumer.
+     * (Accelerated Progress) Draws {@code state.eventDeck()}'s top card and immediately resolves
+     * it via {@link #resolveCard}, recursing exactly as though the freshly-drawn card were the
+     * player's own held card.
      */
     private static Decider.DecideOutcome resolveDrawsAndExecutesTopEventCard(
             GameState state, Catalog catalog, PlayerId player, Map<EventCardId, EventCardResolution> resolutions) {
@@ -583,7 +582,7 @@ final class EventCardDecider {
     }
 
     /**
-     * (Stalling Tactic, M11.6, Decision 7) Gains {@code effect.conquestPoints()} and shuffles
+     * (Stalling Tactic) Gains {@code effect.conquestPoints()} and shuffles
      * {@code card} back into {@code state.eventDeck()} at a freshly {@code Rng}-drawn position,
      * reusing {@code BattleDecider.shuffle} verbatim — the same reshuffle primitive a Combat-deck
      * reshuffle already uses, applied to the Event deck instead. No resolution needed (mandatory,
@@ -601,10 +600,10 @@ final class EventCardDecider {
     }
 
     /**
-     * (The End Draws Near, M11.6) {@code resolution} is either a {@code GainConquestPointChoice}
+     * (The End Draws Near) {@code resolution} is either a {@code GainConquestPointChoice}
      * (the printed conquest point) or an {@code ExecuteAnotherEventCardChoice} naming one of {@code
      * player}'s own other currently-{@code Revealed} cards — recursed into via {@link
-     * #resolveCard} (Finding 6). The named card must not be {@code card} itself and must still be
+     * #resolveCard}. The named card must not be {@code card} itself and must still be
      * {@code Revealed(player)} right now — a card already resolved earlier in the very same {@code
      * decidePlayEventCard} loop is no longer {@code Revealed}, so this can't retarget it.
      */
@@ -627,7 +626,7 @@ final class EventCardDecider {
     }
 
     /**
-     * (Refinery Bombardement/Sabotage/Materials Shortage, M11.4) {@code resolution} must be a
+     * (Refinery Bombardement/Sabotage/Materials Shortage) {@code resolution} must be a
      * {@code DepleteAreasChoice} naming exactly {@code effect.maxAreas()} resource-providing areas
      * ({@code effect.optional()} false, Refinery Bombardement's own "choose one") or up to that many
      * ({@code effect.optional()} true) — each still providing a resource ({@code
@@ -667,7 +666,7 @@ final class EventCardDecider {
     }
 
     /**
-     * (Rich Vein, M11.4) {@code resolution} must be an {@code UndepleteAreaChoice} — its own
+     * (Rich Vein) {@code resolution} must be an {@code UndepleteAreaChoice} — its own
      * optional {@code area}, if named, must currently be {@code PARTIALLY_DEPLETED} and still
      * provide a resource. The mandatory worker gift always fires; the undeplete only if named.
      * {@code RuleId.UNIT_BG_050}: refused outright (not capped) if the gift would push {@code
@@ -700,7 +699,7 @@ final class EventCardDecider {
     }
 
     /**
-     * (Emergency Rerouting, M11.4) {@code resolution} is either a {@code RelocateTransportsChoice}
+     * (Emergency Rerouting) {@code resolution} is either a {@code RelocateTransportsChoice}
      * (move up to {@code effect.maxTransportsToRelocate()} of the player's own transports) or a
      * {@code GainTransportsChoice} against {@code effect.grantedTransportCount()}, reusing {@link
      * #grantTransports} verbatim — exactly {@link #resolveGainUnitsOrTransports}'s own dispatch
@@ -762,7 +761,7 @@ final class EventCardDecider {
     }
 
     /**
-     * (Stellar Maelstrom, M11.4) {@code resolution} must be a {@code ChooseRouteChoice} naming a
+     * (Stellar Maelstrom) {@code resolution} must be a {@code ChooseRouteChoice} naming a
      * real route; every transport currently there — any owner — is destroyed via {@code
      * Event.TransportDestroyed}, reused verbatim from voluntary destruction.
      */
@@ -782,7 +781,7 @@ final class EventCardDecider {
     }
 
     /**
-     * (Navigation Error, M11.4) {@code resolution} must be a {@code SwapZAxisRouteEndpointsChoice}
+     * (Navigation Error) {@code resolution} must be a {@code SwapZAxisRouteEndpointsChoice}
      * naming two distinct, existing {@code NavigationRoute.ZAxisRoute}s; {@code RuleId.GAL_BG_110}
      * (reused verbatim from Setup's own {@code Command.PlaceZAxisRoute} check) is re-verified
      * against the <em>post</em>-swap configuration of each route.
@@ -815,9 +814,9 @@ final class EventCardDecider {
     }
 
     /**
-     * (Surprise Assault, M11.4) {@code resolution} must be a {@code RelocateUnitsChoice} naming up
+     * (Surprise Assault) {@code resolution} must be a {@code RelocateUnitsChoice} naming up
      * to {@code effect.maxUnits()} of {@code player}'s own units, all currently sharing one area
-     * (the card's own "chosen area," derived from the units themselves — Decision 8); a no-op if
+     * (the card's own "chosen area," derived from the units themselves); a no-op if
      * empty. The destination must be a real, friendly-or-empty area on any planet, different from
      * the source; units beyond its capacity are destroyed instead, in list order, exactly {@code
      * BattleDecider.decideUseRetreatEventCard}'s own capacity-vs-destroy shape.
@@ -877,7 +876,7 @@ final class EventCardDecider {
     }
 
     /**
-     * (Base Construction/Brilliant Engineering, M11.5) {@code resolution} must be a {@code
+     * (Base Construction/Brilliant Engineering) {@code resolution} must be a {@code
      * PurchaseBuildingOrModuleChoice} naming a building/module legal for {@code player} to buy next
      * ({@code BuildDecider.classifyBuildingPurchase}/{@code classifyModulePurchase}, reused
      * verbatim — the same {@code RuleId.BLG_BG_010}/{@code BLG_BG_040}/{@code MOD_BG_010} legality
@@ -927,14 +926,14 @@ final class EventCardDecider {
     }
 
     /**
-     * (Technological Advance/Technological Breakthrough, M11.5) {@code resolution} must be a
+     * (Technological Advance/Technological Breakthrough) {@code resolution} must be a
      * {@code PurchaseTechnologyChoice} naming a technology design {@code player} still has in his
      * {@code Player.technologyDeck} ({@code ResearchDecider.classifyTechnologyPurchase}, reused
      * verbatim). {@code effect.free()} forces the cost to zero, exactly {@link
      * #resolveGrantsBuildingOrModule}'s own shape. {@code choice.addOneToHand()} — {@code
      * RuleId.SPO_BG_110}'s own precedent — is legal only when the granted technology actually joins
-     * the Combat deck; the lowest-index gained card moves to hand deterministically (Decision 9: no
-     * player choice among fungible copies of the same design).
+     * the Combat deck; the lowest-index gained card moves to hand deterministically (no player
+     * choice among fungible copies of the same design).
      */
     private static Decider.DecideOutcome resolveGrantsTechnology(
             GameState state, Catalog catalog, PlayerId player, EventCardId card,
@@ -1144,7 +1143,7 @@ final class EventCardDecider {
     }
 
     /**
-     * (M11.6, Preemptive Action) The seating-order roster of players holding an active Preemptive
+     * (Preemptive Action) The seating-order roster of players holding an active Preemptive
      * Action card the instant the Planning Phase opens — {@code Event.PlanningPhaseBegan}'s own
      * construction sites install this verbatim, mirroring {@link #strategyChoiceRoster} exactly.
      */
@@ -1153,7 +1152,7 @@ final class EventCardDecider {
     }
 
     /**
-     * (M11.6, Unexpected Action) The seating-order roster of players holding an active Unexpected
+     * (Unexpected Action) The seating-order roster of players holding an active Unexpected
      * Action card — checked by {@code PlanningDecider.decidePlaceOrder} the instant {@code
      * Frame.PlanningFrame#pending} empties out, mirroring {@link #preemptiveActionRoster} exactly
      * for the Planning-phase-<em>close</em> grant instead.
@@ -1178,7 +1177,7 @@ final class EventCardDecider {
     }
 
     /**
-     * (M11.6, Preemptive Action) {@code command.player()} — still on the open {@code
+     * (Preemptive Action) {@code command.player()} — still on the open {@code
      * Frame.PlanningFrame.pendingPreemptiveActionChoices} roster, holding {@code command.card()} as
      * his active Preemptive Action card — discards it to place a bonus order, subject to every
      * ordinary placement rule ({@code PlanningDecider.placementLegality}) but outside {@code
@@ -1207,7 +1206,7 @@ final class EventCardDecider {
     }
 
     /**
-     * (M11.6) {@code command.player()} — still on the open {@code
+     * {@code command.player()} — still on the open {@code
      * Frame.PlanningFrame.pendingPreemptiveActionChoices} roster — declines his own active
      * Preemptive Action card's choice; state is otherwise unchanged beyond removing him from the
      * roster.
@@ -1223,7 +1222,7 @@ final class EventCardDecider {
     }
 
     /**
-     * (M11.6, Unexpected Action) Mirrors {@link #decideUsePreemptiveAction} for the Planning-phase-
+     * (Unexpected Action) Mirrors {@link #decideUsePreemptiveAction} for the Planning-phase-
      * close grant; additionally opens {@code Event.ExecutionPhaseBegan} in the same command
      * whenever this was the roster's last entry ({@link #closePlanningPhaseIfReady}).
      */
@@ -1252,7 +1251,7 @@ final class EventCardDecider {
     }
 
     /**
-     * (M11.6) Mirrors {@link #decideDeclinePreemptiveAction} for the Planning-phase-close roster;
+     * Mirrors {@link #decideDeclinePreemptiveAction} for the Planning-phase-close roster;
      * likewise followed by {@code Event.ExecutionPhaseBegan} if this was the roster's last entry.
      */
     static Decider.DecideOutcome decideDeclineUnexpectedAction(
@@ -1283,7 +1282,7 @@ final class EventCardDecider {
     }
 
     /**
-     * (M11.6, Double Time) {@code command.player()} — {@code Frame.ExecutionFrame.current}, with
+     * (Double Time) {@code command.player()} — {@code Frame.ExecutionFrame.current}, with
      * {@code command.order()} currently revealed for him — discards {@code command.card()}, his own
      * active Double Time card, moving every worker currently on one of his Resource cards back to
      * his Worker Pool.

@@ -14,8 +14,8 @@ public enum ResearchStep {
     /** Purchase one technology ({@code RCH-BG-050}) — the order's last sub-step for an ordinary order. */
     TECHNOLOGY,
     /**
-     * {@code SPO-BG-090} (M10.4): a special order's own either/or micro-step, reached only once
-     * {@code TECHNOLOGY} has resolved (by purchase or decline) and only for {@code
+     * {@code SPO-BG-090}: a special order's own either/or micro-step, reached only once {@code
+     * TECHNOLOGY} has resolved (by purchase or decline) and only for {@code
      * Frame.ResearchFrame.order().special()} — an ordinary order closes directly from {@code
      * TECHNOLOGY} instead. The order's own true last sub-step whenever it's reachable at all.
      */

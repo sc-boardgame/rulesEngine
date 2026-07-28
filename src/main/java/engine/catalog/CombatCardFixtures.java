@@ -37,7 +37,7 @@ import java.util.List;
 import org.pcollections.PVector;
 
 /**
- * Every base-game race's real 18-card printed Combat deck (M6.10/M8.1, {@code
+ * Every base-game race's real 18-card printed Combat deck ({@code
  * docs/data/*_combat_cards.ods}), {@code RuleId.CBT_BG_120}/{@code RuleId.CBT_BG_130}'s values and
  * {@code RuleId.BTL_BG_100}'s specialty support icon, transcribed from the user's own source
  * material.
@@ -56,10 +56,9 @@ final class CombatCardFixtures {
 
     /**
      * One printed Combat card's major/minor values, matching-unit icons, printed text, and
-     * abilities (M8.1/M9.2), aligned index-for-index with printed card number — see
-     * {@link #toCombatCard}. Split {@link Standard}/{@link Reinforcement} the same way {@link
-     * CardDef.CombatCard} itself is (docs/plans/m8-combat-core-plan.md's Decision 4), so a
-     * reinforcement's blank printed value columns never need a placeholder number.
+     * abilities, aligned index-for-index with printed card number — see {@link #toCombatCard}.
+     * Split {@link Standard}/{@link Reinforcement} the same way {@link CardDef.CombatCard} itself
+     * is, so a reinforcement's blank printed value columns never need a placeholder number.
      */
     sealed interface CombatCardSpec {
         record Standard(

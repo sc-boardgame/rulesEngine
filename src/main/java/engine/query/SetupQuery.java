@@ -11,12 +11,12 @@ import java.util.Optional;
 import org.pcollections.PVector;
 
 /**
- * Pure reads over {@link GameState} for {@code SetupStep.CHOOSE_FACTIONS} ({@code RuleId.SET_BG_020},
- * M6.3) — mirrors {@code EventCardTurnQuery}'s "derive, don't materialize" house style: whose turn
- * it is to choose is always recomputable from {@code state.players()} alone (docs/plans/
- * m6-setup-galaxy-plan.md's M6.2 bootstrap leaves every seat absent from that map until he
- * chooses — "never minted until real," the same discipline {@code GAL-BG-020}'s undrawn planets
- * follow), so {@code Frame.SetupFrame} needs no extra field at all to track it.
+ * Pure reads over {@link GameState} for Setup's per-step "whose turn is it" facts ({@code
+ * RuleId.SET_BG_020} for {@code SetupStep.CHOOSE_FACTIONS}) — "derive, don't materialize": each
+ * fact below is always recomputable from existing state, so {@code Frame.SetupFrame} needs no
+ * extra field to track most of it. E.g. a seat stays absent from {@code state.players()} until it
+ * chooses a faction — "never minted until real," the same discipline {@code GAL-BG-020}'s undrawn
+ * planets follow.
  */
 public final class SetupQuery {
 
@@ -48,7 +48,7 @@ public final class SetupQuery {
     }
 
     /**
-     * {@code RuleId.GAL_BG_030}/{@code RuleId.GAL_BG_040}/{@code RuleId.GAL_BG_070} (M6.5): whoever
+     * {@code RuleId.GAL_BG_030}/{@code RuleId.GAL_BG_040}/{@code RuleId.GAL_BG_070}: whoever
      * currently owes a {@code Command.PlacePlanet} — empty while {@code
      * Frame.SetupFrame.pendingBaseDecision} is present (that player must resolve it first,
      * blocking everyone else), or while the stack's root frame isn't a {@code Frame.SetupFrame} at
@@ -85,13 +85,13 @@ public final class SetupQuery {
     }
 
     /**
-     * {@code RuleId.GAL_BG_100} (M6.6): whoever currently owes a {@code Command.PlaceZAxisRoute} —
-     * the head of {@code Frame.SetupFrame.pendingZAxisRoutePlacement}, empty once every player has
-     * attempted his one route (placed or bounced per {@code GAL-BG-120} alike), or while the stack's
-     * root frame isn't a {@code Frame.SetupFrame} at {@code SetupStep.PLACE_Z_AXIS_ROUTES} at all.
-     * Unlike {@link #currentPlanetPlacer}, this cannot be derived from any other persistent state
-     * fact — see {@code Frame.SetupFrame.pendingZAxisRoutePlacement}'s own Javadoc for why the queue
-     * itself has to be stored.
+     * {@code RuleId.GAL_BG_100}: whoever currently owes a {@code Command.PlaceZAxisRoute} — the
+     * head of {@code Frame.SetupFrame.pendingZAxisRoutePlacement}, empty once every player has
+     * attempted his one route (placed or bounced per {@code GAL-BG-120} alike), or while the
+     * stack's root frame isn't a {@code Frame.SetupFrame} at {@code SetupStep.PLACE_Z_AXIS_ROUTES}
+     * at all. Unlike {@link #currentPlanetPlacer}, this cannot be derived from any other
+     * persistent state fact — see {@code Frame.SetupFrame.pendingZAxisRoutePlacement}'s own
+     * Javadoc for why the queue itself has to be stored.
      */
     public static Optional<PlayerId> currentZAxisRoutePlacer(GameState state) {
         PVector<Frame> stack = state.flow().stack();
@@ -104,15 +104,13 @@ public final class SetupQuery {
     }
 
     /**
-     * {@code RuleId.GAL_BG_140} (M6.7): whoever, in seating order from {@code Flow.firstPlayer},
-     * owns no {@link engine.state.Transport} yet — empty once every seat has placed his starting
-     * forces, or while the stack's root frame isn't a {@code Frame.SetupFrame} at {@code
+     * {@code RuleId.GAL_BG_140}: whoever, in seating order from {@code Flow.firstPlayer}, owns no
+     * {@link engine.state.Transport} yet — empty once every seat has placed his starting forces,
+     * or while the stack's root frame isn't a {@code Frame.SetupFrame} at {@code
      * SetupStep.PLACE_STARTING_FORCES} at all. Unlike {@link #currentZAxisRoutePlacer}, this needs
      * no stored queue: {@code GAL-BG-140} grants each player exactly one starting transport, and
      * nothing before this step can ever create one, so "owns a transport" is exactly "has already
-     * taken his turn here" — the same "derive, don't materialize" reasoning {@link
-     * #currentFactionChooser} already established for this same reason (a per-seat fact that
-     * either holds or doesn't, with no partial-progress state to track).
+     * taken his turn here."
      */
     public static Optional<PlayerId> currentStartingForcesPlacer(GameState state) {
         PVector<Frame> stack = state.flow().stack();

@@ -77,84 +77,19 @@ import org.pcollections.PVector;
 import org.pcollections.TreePVector;
 
 /**
- * {@code Engine.legalCommands}'s implementation, split out of {@link EngineImpl} so the facade
- * stays a thin composition of {@code decide}/{@code apply}/{@code viewFor} (docs/architecture.md §3).
- * Tries every candidate command shape and offers only those {@code decide} itself would accept —
- * the same predicates, so the two can never drift apart. Every {@code (OrderType, PlanetId)}
- * combination is tried for {@code PlaceOrder} (M3; planets in deterministic name order); every
- * planet in deterministic name order is tried for {@code RevealOrder} (the command names only the
- * planet — which {@code OrderId} sits on top is an engine-resolved fact, never a candidate the
- * caller enumerates); every one of {@code player}'s own currently-placed orders is tried for
- * {@code ExecuteOrder}, {@code TakeEventCardOption}, and {@code PassBuildStep} (deterministic
- * {@code (type, special, index)} order) — {@code decide} itself rejects whichever command shape
- * doesn't match the phase currently on top of the flow stack, the current player, an order's
- * ownership/reachability, whether that order is the one currently revealed, or (for {@code
- * PassBuildStep}) whether its {@code Frame.BuildFrame} is open, so offering all of these
- * unconditionally still yields exactly the legal set. M4.6's three destroy commands ({@code
- * DestroyUnit}/{@code DestroyBase}/{@code DestroyTransport}) follow the same unconditional-try
- * shape: every unit/base/transport {@code player} owns is tried, in deterministic id order,
- * without regard to whether a {@code Frame.BuildFrame} happens to also be open; {@code decide}
- * itself enforces {@code RuleId.UNIT_BG_070}'s "any time during the active player's turn".
+ * {@code Engine.legalCommands}'s implementation (docs/architecture.md §3). Enumerates every
+ * candidate command shape and offers only those {@code decide} would accept—same predicates,
+ * so the two never drift apart.
  *
- * <p><b>M4.5's five construction commands are a documented exception</b> to "every candidate
- * shape is tried": each carries a {@code payment: Map<ResourceCardId, Integer>} — an unbounded
- * worker-to-Resource-card assignment, unlike every other command's small enumerable parameter
- * space. Rather than search that space, this offers at most one canonical payment per
- * construction candidate ({@link #canonicalPayment}: permanent resources first, then owned area
- * cards) and tries only that. Their trailing {@code useSpecialDiscount} flag is <b>not</b> part of
- * that exception — it is a small enumerable degree of freedom like {@code
- * PlaceOrder}'s own {@code special}, so every construction candidate is tried at both of {@link
- * #pricings}' prices whenever both are legal: the full price with {@code useSpecialDiscount =
- * false}, and — only under a special order that hasn't already claimed its one {@code SPO-BG-060}
- * discount — one strictly cheaper price with {@code useSpecialDiscount = true}. Either may be the
- * only affordable one (a one-mineral unit discounts to an empty payment map, still a real payment),
- * so neither is ever offered in place of the other. A real client is not limited to this canonical
- * payment — it composes its own choice via the same {@code ResourcePaymentQuery} reads this uses
- * and submits it directly to {@code Engine.reduce}, which {@code Decider.decide} validates
- * independently of anything offered here (the same way a human player assigns workers at the
- * table and the rules are checked after the fact). Consequently, the standing "every accepted
- * command was offered" property test is scoped to exclude these five commands' {@code payment}
- * field specifically — a player-chosen payment {@code decide} would accept need not appear here
- * verbatim, only the canonical one does.
+ * <p>Construction commands ({@code BuildWorkers}, etc.) are an exception: each carries a
+ * {@code payment} map (unbounded resource-card assignment). Rather than enumerate that space,
+ * this offers one canonical payment per candidate via {@link #canonicalPayment} (permanent
+ * resources first). Clients compose other payments directly and submit them to {@code
+ * Engine.reduce}, which validates independently.
  *
- * <p><b>Force mining</b> ({@code RES-BG-070}…{@code RES-BG-100}, {@code CORE-BG-130}/{@code 140})
- * is part of that same collapsed payment-assignment choice, not a degree of freedom of its own: it
- * changes only <i>which</i> cards a cost is paid from, never which command is being paid for. So it
- * is treated as {@link #canonicalPayment}'s <b>last resort</b> — a candidate is priced by {@link
- * #normalPayment} (nobody is force mined) whenever any such assignment exists, and only when none
- * does is the single {@link #forceMinedPayment} assignment offered instead. That is the only case
- * where offering it can matter: force mining is never an advantage at a cost that is already
- * payable, since it spends exactly the same workers and additionally deplete-flips a card
- * ({@code CORE-BG-120}/{@code 140}) or removes it from the game outright ({@code CORE-BG-130}).
- * The consequences for the offered set are:
- * <ul>
- *   <li><b>The candidate count does not grow at all.</b> Each candidate still gets at most one
- *       payment per price, and {@link #pricings} still yields at most two prices — the full price
- *       and, under a special order, the {@code SPO-BG-060}-discounted one. Neither an extra
- *       force-mine <i>depth</i> nor an extra subset of cards is ever enumerated.</li>
- *   <li><b>Each price falls back independently.</b> The full price may be force mined while the
- *       discounted price is not (or the reverse), and both are still offered side by side, so a
- *       client can choose between "pay in full and deplete a card" and "claim the order's one
- *       discount and deplete nothing". Within the discounted price, {@link
- *       #strictlyDiscountedPayment} tries both of {@code BuildDecider#paysCost}'s discount branches
- *       (one mineral off, then one gas off) without force mining before it tries either with it, so
- *       a payment that depletes nothing always wins over one that does.</li>
- *   <li><b>The offered force-mine is the least destructive one.</b> {@link #forceMinedPayment}
- *       fills every card's ordinary capacity first, then takes a <i>first</i> force mine from each
- *       eligible card in the same deterministic order ({@code RES-BG-080}: the card survives,
- *       partially depleted), and only then a second one ({@code RES-BG-090}/{@code RES-BG-100}: the
- *       card is removed from the game). No card is ever fully depleted while any card could still
- *       be force mined without being destroyed.</li>
- *   <li><b>Nothing illegal is offered.</b> Per-card headroom is read straight off {@code
- *       ResourcePaymentQuery.classify} ({@link #headroom}), the same predicate {@code
- *       BuildDecider.classifyPayment} refuses by, so a permanent resource ({@code RES-BG-060}), an
- *       already fully-depleted area ({@code CORE-BG-130}), and a third worker beyond capacity are
- *       all simply invisible to it — and every candidate is still filtered through {@code
- *       Decider.decide} before being offered, as everything here is.</li>
- * </ul>
- * A client that wants some other force-mining split — depleting a card it is about to lose to an
- * opponent, say, rather than the one this picks — composes it in the same editable-payment way it
- * composes any other non-canonical payment, above.
+ * <p>Force mining ({@code RES-BG-070}…{@code RES-BG-100}) is treated as a last-resort fallback
+ * to {@link #canonicalPayment}—offered only when no normal payment is available. See the
+ * relevant method comments for implementation details.
  */
 final class LegalCommandGenerator {
 
@@ -246,14 +181,9 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * {@code RuleId.GAL_BG_030}/{@code 040}/{@code 050}/{@code 070}: only tried when {@code
-     * player} is currently {@code SetupQuery.currentPlanetPlacer}. Every one of his own still-in-
-     * hand planets is tried; for the game's very first placement, only the no-attachment shape is
-     * tried, otherwise every {@code (existingPlanet, existingPlanetPrintedSide,
-     * newPlanetPrintedSide)} triple over every already-placed planet's four sides and the new
-     * planet's own four printed-side
-     * candidates — a small, fully enumerable space (unlike M4.5's payment fields), so no
-     * canonical-candidate exception is needed here.
+     * {@code RuleId.GAL_BG_030}/{@code 040}/{@code 050}/{@code 070}: tries every planet in hand
+     * when {@code player} is currently the placer. First placement uses no-attachment shape;
+     * later placements try all attachment combinations.
      */
     private List<Command> legalPlacePlanets(GameState state, PlayerId player) {
         if (SetupQuery.currentPlanetPlacer(state).filter(player::equals).isEmpty()) {
@@ -322,7 +252,7 @@ final class LegalCommandGenerator {
      * {@code RuleId.GAL_BG_100}/{@code 110}: only tried when {@code player} is currently {@code
      * SetupQuery.currentZAxisRoutePlacer}. Every ordered pair of distinct placed planets, crossed
      * with every printed side of each, is tried — a small, fully enumerable space (like {@code
-     * legalPlacePlanets}), unlike M4.5's payment fields.
+     * legalPlacePlanets}), unlike a construction command's own payment fields.
      */
     private List<Command> legalPlaceZAxisRoutes(GameState state, PlayerId player) {
         if (SetupQuery.currentZAxisRoutePlacer(state).filter(player::equals).isEmpty()) {
@@ -358,9 +288,9 @@ final class LegalCommandGenerator {
      * {@code RuleId.GAL_BG_140}/{@code 160}: only tried when {@code player} is currently {@code
      * SetupQuery.currentStartingForcesPlacer}. Every navigation route connected to the planet
      * holding his base, crossed with every area-index assignment for his faction's starting-unit
-     * roster (a small, fully enumerable cross product — today's stub roster is two units, like
-     * {@code legalPlacePlanets}/{@code legalPlaceZAxisRoutes}'s own small enumerable spaces, unlike
-     * M4.5's payment fields), is tried.
+     * roster (a small, fully enumerable cross product, like {@code legalPlacePlanets}/{@code
+     * legalPlaceZAxisRoutes}'s own small enumerable spaces, unlike a construction command's own
+     * payment fields), is tried.
      */
     private List<Command> legalPlaceStartingForces(GameState state, PlayerId player) {
         if (SetupQuery.currentStartingForcesPlacer(state).filter(player::equals).isEmpty()) {
@@ -594,7 +524,7 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * {@code RuleId.BLG_BG_090} (M10.1): for each {@code TechRequiredUnitUnlock} {@code player}
+     * {@code RuleId.BLG_BG_090}: for each {@code TechRequiredUnitUnlock} {@code player}
      * owns (deterministic {@code Player.playAreaTechnologies} index order, mirroring {@link
      * #legalUseStartOfBattleAbilities}'s own scan), tries one canonical destroy-set per area — the
      * lowest-index {@code destroyCount} friendly units of the required type present there — the
@@ -710,10 +640,8 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * {@code RuleId.RCH_BG_020} (M10.2): every one of {@code player}'s own orders is tried as
-     * {@code PassResearchStep}'s named order (same deterministic order as {@link
-     * #legalExecuteOrders}); {@code decide} accepts only the one whose {@code Frame.ResearchFrame}
-     * is currently open for {@code player}.
+     * {@code RuleId.RCH_BG_020}: tries every order in deterministic (type, special, index) order.
+     * Only the one with an open {@code Frame.ResearchFrame} is legal.
      */
     private List<Command> legalPassResearchSteps(GameState state, PlayerId player) {
         List<OrderId> candidateIds = state.orders().keySet().stream()
@@ -734,8 +662,7 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * {@code RuleId.RCH_BG_040} (M10.2): at most one candidate, tried while the open {@code
-     * Frame.ResearchFrame} sits at {@link ResearchStep#COMBAT_CARDS}.
+     * {@code RuleId.RCH_BG_040}: tried when {@link ResearchStep#COMBAT_CARDS} is open.
      */
     private List<Command> legalDrawResearchCombatCards(GameState state, PlayerId player) {
         Optional<Frame.ResearchFrame> frameOpt = openResearchFrame(state, player, ResearchStep.COMBAT_CARDS);
@@ -747,11 +674,8 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * {@code RuleId.RCH_BG_050} (M10.2): every distinct {@code techName} still present in {@code
-     * player}'s own {@code Player.technologyDeck} (deterministic name order) is tried, while the
-     * open {@code Frame.ResearchFrame} sits at {@link ResearchStep#TECHNOLOGY}, against one
-     * canonical payment for that technology's shared cost — the same canonical-payment convention
-     * {@code generate}'s own Javadoc documents for the five construction commands.
+     * {@code RuleId.RCH_BG_050}: tries every distinct tech name in deck at TECHNOLOGY step,
+     * with canonical payment.
      */
     private List<Command> legalPurchaseTechnology(GameState state, PlayerId player) {
         Optional<Frame.ResearchFrame> frameOpt = openResearchFrame(state, player, ResearchStep.TECHNOLOGY);
@@ -783,9 +707,8 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * {@code RuleId.SPO_BG_090} (M10.4): both {@code SpecialResearchCapability} values are tried,
-     * while the open {@code Frame.ResearchFrame} sits at {@link ResearchStep#SPECIAL_CAPABILITY} —
-     * {@code decide} keeps only {@code TECH_CARD_TO_HAND} when a card is actually pending.
+     * {@code RuleId.SPO_BG_090}: tries both capability values at SPECIAL_CAPABILITY step.
+     * Only valid choice(s) survive.
      */
     private List<Command> legalChooseSpecialResearchCapability(GameState state, PlayerId player) {
         Optional<Frame.ResearchFrame> frameOpt = openResearchFrame(state, player, ResearchStep.SPECIAL_CAPABILITY);
@@ -804,11 +727,8 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * {@code RuleId.MOB_BG_030}/{@code RuleId.CORE_BG_040} (M7.1): every unit {@code player}
-     * controls on the open {@code Frame.MobilizeFrame}'s active planet is tried against every area
-     * of that planet (a small, fully enumerable space, like every other cross-product this class
-     * tries unconditionally) — {@code decide} keeps only the friendly-or-empty destinations within
-     * {@code RuleId.UNIT_BG_010}'s limit.
+     * {@code RuleId.MOB_BG_030}/{@code RuleId.CORE_BG_040}: tries every unit on active planet
+     * against every area. Only friendly-or-empty destinations within limits survive.
      */
     private List<Command> legalMoveUnits(GameState state, PlayerId player) {
         Optional<Frame.MobilizeFrame> frameOpt = openMobilizeFrame(state, player);
@@ -836,13 +756,8 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * {@code RuleId.MOB_BG_040}/{@code RuleId.MOB_BG_070} (M7.2): every route connected to the
-     * open {@code Frame.MobilizeFrame}'s active planet is tried against every one of {@code
-     * player}'s own units currently sitting on some other planet, against every area of the active
-     * planet — a small, fully enumerable cross-product like {@link #legalMoveUnits}'s own. {@code
-     * decide} keeps only the combinations where the route actually reaches the unit's own planet
-     * too, {@code player} has a friendly transport on it, and the destination is friendly-or-empty
-     * within {@code RuleId.UNIT_BG_010}'s limit.
+     * {@code RuleId.MOB_BG_040}/{@code RuleId.MOB_BG_070}: tries every connected route against
+     * every unit on other planets, against every area. Only legal combinations survive.
      */
     private List<Command> legalTransportUnits(GameState state, PlayerId player) {
         Optional<Frame.MobilizeFrame> frameOpt = openMobilizeFrame(state, player);
@@ -908,7 +823,7 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * {@code RuleId.MOB_BG_020} (M7.1): every one of {@code player}'s own orders is tried as {@code
+     * {@code RuleId.MOB_BG_020}: every one of {@code player}'s own orders is tried as {@code
      * PassMobilizeStep}'s named order (same deterministic order as {@link #legalExecuteOrders});
      * {@code decide} accepts only the one whose {@code Frame.MobilizeFrame} is currently open for
      * {@code player}.
@@ -932,7 +847,7 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * {@code RuleId.BTL_BG_030} (M9.5, Step 2): every {@code CardId} in {@code player}'s own {@code
+     * {@code RuleId.BTL_BG_030} (Step 2): every {@code CardId} in {@code player}'s own {@code
      * Player.playAreaTechnologies} (deterministic index order) is tried — {@code decide} keeps only
      * the ones whose own ability is {@code Ability.GrantsBattleWideDetectorForCost}/{@code
      * GrantsBattleWideDetectorForCardReturn} (Observers/Scanner Sweep). A resource-costed ability's
@@ -978,7 +893,7 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * {@code RuleId.BTL_BG_030} (M9.5, Step 2, Consume): every {@code CardId} in {@code player}'s
+     * {@code RuleId.BTL_BG_030} (Step 2, Consume): every {@code CardId} in {@code player}'s
      * own {@code Player.playAreaTechnologies} whose own ability is {@code Ability.
      * DestroyForCombatCards} is tried against an empty {@code unitToDestroy} (a worker) and every
      * unit {@code player} currently controls in the contested area ({@code
@@ -1019,7 +934,7 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * (M11.1, Step 2, Advanced Reconnaissance/Flawless Defense Plan/Flawless Attack Plan): every
+     * (Step 2, Advanced Reconnaissance/Flawless Defense Plan/Flawless Attack Plan): every
      * {@code EventCardId} in {@code player}'s own {@code EventCardLocation.InPlayArea} pool ({@code
      * EventCardTurnQuery.heldInPlayAreaCards}) whose own printed ability matches either design is
      * tried — a small, fully enumerable space, the same "let decide filter" shape {@link
@@ -1049,7 +964,7 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * (M11.1, Step 2, Retreat): every Retreat card in {@code player}'s own {@code
+     * (Step 2, Retreat): every Retreat card in {@code player}'s own {@code
      * EventCardLocation.InPlayArea} pool, crossed with every same-planet area index other than the
      * contested one — a small, fully enumerable space, the same shape {@link #legalRetreats} uses
      * for the unrelated Step 9 mechanic (no route option here: the card's own text is "on the same
@@ -1082,7 +997,7 @@ final class LegalCommandGenerator {
         return legal;
     }
 
-    /** {@code RuleId.BTL_BG_030} (M9.5, Step 2): {@code player}'s own decline, tried whenever Step 2 currently awaits him. */
+    /** {@code RuleId.BTL_BG_030} (Step 2): {@code player}'s own decline, tried whenever Step 2 currently awaits him. */
     private List<Command> legalPassStartOfBattleAbilities(GameState state, PlayerId player) {
         Optional<Frame.BattleFrame> frameOpt = openAwaitedBattleFrame(state, player, BattleStep.START_OF_BATTLE_ABILITIES);
         if (frameOpt.isEmpty()) {
@@ -1093,7 +1008,7 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * {@code KEY-BG-130} (M9.5, Recall): every one of {@code player}'s own units, on any planet
+     * {@code KEY-BG-130} (Recall): every one of {@code player}'s own units, on any planet
      * (deterministic {@code (type, index)} order), is tried against every area of the open {@code
      * Frame.MobilizeFrame}'s active planet — {@code decide} keeps only the ones landing in an area
      * containing one of {@code player}'s own Arbiters, per {@code Ability.RecallsOneUnit}'s own
@@ -1125,11 +1040,11 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * {@code RuleId.CBT_BG_040} (M8.3, Step 4): every unpaired unit of {@code player}'s own (the
+     * {@code RuleId.CBT_BG_040} (Step 4): every unpaired unit of {@code player}'s own (the
      * open {@code Frame.BattleFrame}'s {@code attacker}, the only side who arranges front-line
      * pairings) is tried against every unpaired unit of the defender's own — {@code BattleQuery.
-     * unpairedUnits} keeps this space at O(N×M), not the factorial full-arrangement space
-     * (docs/plans/m8-combat-core-plan.md's Finding 8), and shrinks it further as pairs are made.
+     * unpairedUnits} keeps this space at O(N×M), not the factorial full-arrangement space, and
+     * shrinks it further as pairs are made.
      */
     private List<Command> legalPairSkirmishes(GameState state, PlayerId player) {
         Optional<Frame.BattleFrame> frameOpt = openBattleFrame(state);
@@ -1153,7 +1068,7 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * {@code RuleId.CBT_BG_040} (M8.3, Step 4): every current skirmish index of the open {@code
+     * {@code RuleId.CBT_BG_040} (Step 4): every current skirmish index of the open {@code
      * Frame.BattleFrame} is tried, for {@code player} the attacker only.
      */
     private List<Command> legalUnpairSkirmishes(GameState state, PlayerId player) {
@@ -1173,7 +1088,7 @@ final class LegalCommandGenerator {
         return legal;
     }
 
-    /** {@code RuleId.CBT_BG_050} (M8.3, Step 4): at most one candidate, tried for {@code player} the attacker only. */
+    /** {@code RuleId.CBT_BG_050} (Step 4): at most one candidate, tried for {@code player} the attacker only. */
     private List<Command> legalConfirmArrangements(GameState state, PlayerId player) {
         Optional<Frame.BattleFrame> frameOpt = openBattleFrame(state);
         if (frameOpt.isEmpty() || !player.equals(frameOpt.get().attacker())) {
@@ -1185,7 +1100,7 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * {@code RuleId.CBT_BG_080}/{@code RuleId.CBT_BG_090} (M8.3, Step 5): every one of {@code
+     * {@code RuleId.CBT_BG_080}/{@code RuleId.CBT_BG_090} (Step 5): every one of {@code
      * player}'s own unassigned units in the contested area ({@code
      * BattleQuery.unassignedSupportCandidates}) is tried against every current skirmish index —
      * {@code decide} itself keeps only the combinations where {@code player} is whichever side the
@@ -1215,7 +1130,7 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * {@code RuleId.CBT_BG_090} (M8.3, Step 5): every one of {@code player}'s own currently
+     * {@code RuleId.CBT_BG_090} (Step 5): every one of {@code player}'s own currently
      * supporting-assigned units is tried, in deterministic {@code (type, index)} order — {@code
      * BattleQuery.supportingUnits} returns both sides' units, so this filters to {@code player}'s
      * own before trying.
@@ -1248,7 +1163,7 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * {@code RuleId.BTL_BG_060}/{@code RuleId.CBT_BG_070} (M8.3, Step 5): at most one candidate,
+     * {@code RuleId.BTL_BG_060}/{@code RuleId.CBT_BG_070} (Step 5): at most one candidate,
      * tried for {@code player} as either side — {@code decide} keeps only whichever side {@code
      * Frame.BattleFrame.awaiting} currently names.
      */
@@ -1264,8 +1179,8 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * {@code RuleId.CBT_BG_120}/{@code RuleId.BTL_BG_070} (M8.4, Step 6), plus {@code
-     * RuleId.KEY_BG_050} (M9.3, a Cancel replacement): every {@code CardDef.CombatCard.Standard} in
+     * {@code RuleId.CBT_BG_120}/{@code RuleId.BTL_BG_070} (Step 6), plus {@code
+     * RuleId.KEY_BG_050} (a Cancel replacement): every {@code CardDef.CombatCard.Standard} in
      * {@code player}'s own hand is tried against every current skirmish index in the ordinary Step 6
      * context, and again against just the pending skirmish index in a Cancel-replacement context —
      * a small, fully enumerable space like every other Step 4–6 cross-product this class tries
@@ -1303,7 +1218,7 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * {@code RuleId.CBT_BG_130} (M8.4, Step 6): every {@code CardDef.CombatCard.Reinforcement} in
+     * {@code RuleId.CBT_BG_130} (Step 6): every {@code CardDef.CombatCard.Reinforcement} in
      * {@code player}'s own hand is tried against every current skirmish index.
      */
     private List<Command> legalPlaceReinforcementCards(GameState state, PlayerId player) {
@@ -1330,8 +1245,8 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * {@code RuleId.BTL_BG_080}/{@code RuleId.BTL_BG_120} (M8.4, Step 6), plus {@code
-     * RuleId.KEY_BG_050} (M9.3, a Cancel replacement): every current skirmish index is tried in the
+     * {@code RuleId.BTL_BG_080}/{@code RuleId.BTL_BG_120} (Step 6), plus {@code
+     * RuleId.KEY_BG_050} (a Cancel replacement): every current skirmish index is tried in the
      * ordinary Step 6 context, and again against just the pending skirmish index in a
      * Cancel-replacement context — no card choice either way, the deck's own top card is unseen and
      * unchosen.
@@ -1366,7 +1281,7 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * {@code RuleId.KEY_BG_050} (M9.3): the open {@code Frame.BattleFrame}, if any, currently at
+     * {@code RuleId.KEY_BG_050}: the open {@code Frame.BattleFrame}, if any, currently at
      * {@code BattleStep.RESOLVE_SKIRMISHES} with a {@code resolvingSkirmish} whose own {@code
      * awaitingCancelReplacement} both exists and still awaits {@code player}'s own side.
      */
@@ -1404,7 +1319,7 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * {@code BTL-BG-210} (M9.3, Spawn Broodling): every unit in the opposing side's own front-line
+     * {@code BTL-BG-210} (Spawn Broodling): every unit in the opposing side's own front-line
      * plus supporting-unit pool is tried as a candidate casualty — over-inclusive (type/ownership
      * restrictions and "already destroyed" are {@code decide}'s job), the same "small enumerable
      * pool, let decide filter" shape {@link #legalChooseSkirmishTargets} already uses.
@@ -1446,7 +1361,7 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * {@code RuleId.KEY_BG_020} (M9.4): every area index of the active planet is tried as a
+     * {@code RuleId.KEY_BG_020}: every area index of the active planet is tried as a
      * candidate withdrawal destination, for {@code player} named by the open {@code
      * Frame.BattleFrame.pending}'s own {@code awaitingCloakWithdrawal} — {@code decide}
      * keeps only the friendly-or-empty ones within their own unit limit, the same "small enumerable
@@ -1481,7 +1396,7 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * {@code RuleId.KEY_BG_020} (M9.4): at most one candidate, for {@code player} named by the
+     * {@code RuleId.KEY_BG_020}: at most one candidate, for {@code player} named by the
      * open {@code Frame.BattleFrame.pending}'s own {@code awaitingCloakWithdrawal}.
      */
     private List<Command> legalDeclineCloakWithdrawals(GameState state, PlayerId player) {
@@ -1498,7 +1413,7 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * {@code RuleId.BTL_BG_070} (M8.4, Step 6): every current skirmish index is tried against both
+     * {@code RuleId.BTL_BG_070} (Step 6): every current skirmish index is tried against both
      * {@link CombatCardSlot} values — {@code decide} keeps only the ones {@code player}'s own side
      * has actually hand-placed a card into.
      */
@@ -1522,7 +1437,7 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * {@code RuleId.BTL_BG_070}/{@code RuleId.CBT_BG_120} (M8.4, Step 6): at most one candidate,
+     * {@code RuleId.BTL_BG_070}/{@code RuleId.CBT_BG_120} (Step 6): at most one candidate,
      * tried for {@code player} as either side — {@code decide} keeps only whichever side {@code
      * Frame.BattleFrame.awaiting} currently names, mirroring {@link #legalConfirmSupport}.
      */
@@ -1538,7 +1453,7 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * {@code RuleId.BTL_BG_130} (M8.5, Step 7): every not-yet-resolved skirmish index ({@code
+     * {@code RuleId.BTL_BG_130} (Step 7): every not-yet-resolved skirmish index ({@code
      * BattleQuery.unresolvedSkirmishIndices}) is tried, for {@code player} the attacker only, and
      * only while no other skirmish is already mid-resolution.
      */
@@ -1562,7 +1477,7 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * {@code RuleId.GVF_BG_040} (M8.5, Step 7 sub-step c): every unit in the pending skirmish's own
+     * {@code RuleId.GVF_BG_040} (Step 7 sub-step c): every unit in the pending skirmish's own
      * {@code Skirmish.supportingUnits()} is tried as a candidate target, for {@code player} as
      * either side — {@code decide} keeps only the ones actually named by the pending skirmish's own
      * {@code awaitingTargetChoice} and actually targetable, the same "small enumerable pool, let decide
@@ -1599,7 +1514,7 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * {@code RuleId.BTL_BG_300}/{@code RuleId.BTL_BG_310} (M8.6, Step 9): every {@code
+     * {@code RuleId.BTL_BG_300}/{@code RuleId.BTL_BG_310} (Step 9): every {@code
      * pending.requiredCount()}-sized subset of the retreat-owing side's own units in the
      * contested area ({@code BattleQuery.unitsInContestedArea}, deterministically ordered) is
      * tried against every candidate destination — every other area of the active planet, or every
@@ -1664,7 +1579,7 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * {@code RuleId.KEY_BG_190} (M9.7, Step 8): every candidate {@code
+     * {@code RuleId.KEY_BG_190} (Step 8): every candidate {@code
      * BattleQuery.splashCasualtyCandidates} offers for the open {@code
      * Frame.BattleFrame.triggeredSplash}'s own current head ({@code BattleQuery.nextSplashEntry}),
      * for the affected player only — mirrors {@link #legalChooseSkirmishTargets}'s own "small
@@ -1722,9 +1637,9 @@ final class LegalCommandGenerator {
 
     /**
      * The open {@code Frame.BattleFrame}, if any, currently at {@code step} and awaiting {@code
-     * player}'s own side specifically (M8.4) — unlike {@link #openBattleFrame}, which either
-     * combatant may act on regardless of whose turn {@code awaiting} names (M8.3's {@code
-     * AssignSupport}/{@code UnassignSupport} accept either side at any point in Step 5; M8.4's
+     * player}'s own side specifically — unlike {@link #openBattleFrame}, which either
+     * combatant may act on regardless of whose turn {@code awaiting} names ({@code
+     * AssignSupport}/{@code UnassignSupport} accept either side at any point in Step 5; the
      * hand/deck card-placement commands only ever accept the currently-awaited side).
      */
     private Optional<Frame.BattleFrame> openAwaitedBattleFrame(GameState state, PlayerId player, BattleStep step) {
@@ -1740,7 +1655,7 @@ final class LegalCommandGenerator {
         return awaited.equals(player) ? Optional.of(frame) : Optional.empty();
     }
 
-    /** The open {@code Frame.BattleFrame}, if any — independent of {@code player}, since either combatant may act on it (M8.3). */
+    /** The open {@code Frame.BattleFrame}, if any — independent of {@code player}, since either combatant may act on it. */
     private Optional<Frame.BattleFrame> openBattleFrame(GameState state) {
         PVector<Frame> stack = state.flow().stack();
         if (stack.isEmpty() || !(stack.get(0) instanceof Frame.BattleFrame battleFrame)) {
@@ -1823,9 +1738,9 @@ final class LegalCommandGenerator {
      * cards is tried alone, in deterministic id order; {@code decide} accepts only the one(s) legal
      * for his current Step 8 turn (any one card if he holds no mandatory "The End Draws Near" cards,
      * or exactly one of those if he does — see {@code EventCardDecider.decidePlayEventCard}). Every
-     * 2-card combination is also tried (M11.2, Versatile Strategy): a no-op search when his
+     * 2-card combination is also tried (Versatile Strategy): a no-op search when his
      * execution limit is 1, but exhaustive when it's 2, since {@code Command.PlayEventCard} lets
-     * him name up to that many cards in one command. {@code resolutionCombinations} (M11.3) crosses
+     * him name up to that many cards in one command. {@code resolutionCombinations} crosses
      * in every candidate {@code EventCardResolution} for whichever of the tried cards actually needs
      * one (a unit/transport gift's own destination) — a no-op cross for every other card, the same
      * "empty candidate list contributes nothing" shape {@link #resolutionCombinations} documents.
@@ -1862,9 +1777,9 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * (M11.3) Every {@code EventCardResolution} {@code def} could possibly need, or {@code List.of()}
-     * for a card whose effect needs none (the Strategy family's own read-only modifiers, the 4
-     * M11.1 battle-modifier designs). {@code GainUnits}/{@code GainUnitsOrTransports}: every printed
+     * Every {@code EventCardResolution} {@code def} could possibly need, or {@code List.of()}
+     * for a card whose effect needs none (the Strategy family's own read-only modifiers, the
+     * battle-modifier designs). {@code GainUnits}/{@code GainUnitsOrTransports}: every printed
      * option crossed with every friendly-or-empty area in the galaxy ({@code
      * EventCardDecider.grantUnits}'s own destination legality; over-limit destinations are left for
      * {@code decide} itself to reject, the same "try, then let decide filter" shape {@code
@@ -1927,7 +1842,7 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * (Saboteur/Informant, M11.6) Every Event card currently sitting in some other player's own
+     * (Saboteur/Informant) Every Event card currently sitting in some other player's own
      * {@code InPlayArea}, in deterministic id order — both designs' identically-shaped target
      * choice.
      */
@@ -1942,7 +1857,7 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * (The End Draws Near, M11.6) The conquest-point branch, plus one execute-another choice per
+     * (The End Draws Near) The conquest-point branch, plus one execute-another choice per
      * other card {@code player} currently holds {@code Revealed} this Step 8 turn (excluding {@code
      * self}) — over-broad relative to {@code decide}'s own "must still be Revealed when resolved"
      * check, the same "enumerate broadly, let decide filter" shape every other candidate generator
@@ -1960,7 +1875,7 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * (Base Construction/Brilliant Engineering, M11.5) Every catalog building, then every catalog
+     * (Base Construction/Brilliant Engineering) Every catalog building, then every catalog
      * module (the same deterministic order {@link #legalPurchaseBuildingOrModule} uses), each
      * against one canonical payment — the full cost, or ({@code effect.free()}) an empty payment,
      * or (otherwise) one canonical-discounted payment — a no-op skip when none of those is
@@ -1996,7 +1911,7 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * (Technological Advance/Technological Breakthrough, M11.5) Every distinct technology design
+     * (Technological Advance/Technological Breakthrough) Every distinct technology design
      * still in {@code player}'s own {@code Player.technologyDeck} (the same deterministic name
      * order {@link #legalPurchaseTechnology} uses), each against one canonical payment, crossed with
      * both values of {@code addOneToHand} — {@code decide} rejects the {@code true} branch outright
@@ -2027,7 +1942,7 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * ({@code SPO-BG-060}-style discount, M11.5) One canonical payment for {@code cost} unchanged
+     * ({@code SPO-BG-060}-style discount) One canonical payment for {@code cost} unchanged
      * (the discount is optional — "at a discount," never a requirement to use it), falling back to
      * {@code cost} reduced by exactly one resource — mineral preferred, then gas — mirroring {@code
      * BuildDecider#paysCost}'s own "full cost, or one mineral or one gas less, never both" shape.
@@ -2120,7 +2035,7 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * (M11.4) Every resource-providing, not-yet-{@code FULLY_DEPLETED} area alone, plus (only when
+     * Every resource-providing, not-yet-{@code FULLY_DEPLETED} area alone, plus (only when
      * {@code effect.optional()}) the empty selection and one full-size combination — a
      * representative sample rather than every subset, the same "try, then let decide filter"
      * non-exhaustive shape {@link #gainUnitsChoices} already accepts for a unit-gift's own bundles.
@@ -2150,7 +2065,7 @@ final class LegalCommandGenerator {
         return state.planets().get(area.planet()).depletion().get(area.areaIndex());
     }
 
-    /** (Rich Vein, M11.4) Declining the optional undeplete, plus one choice per currently-{@code PARTIALLY_DEPLETED} area. */
+    /** (Rich Vein) Declining the optional undeplete, plus one choice per currently-{@code PARTIALLY_DEPLETED} area. */
     private List<EventCardResolution> undepleteAreaChoices(GameState state) {
         List<EventCardResolution> candidates = new ArrayList<>();
         candidates.add(new EventCardResolution.UndepleteAreaChoice(Optional.empty()));
@@ -2167,7 +2082,7 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * (Emergency Rerouting, M11.4) Every {@code effect.grantedTransportCount()}-route combination
+     * (Emergency Rerouting) Every {@code effect.grantedTransportCount()}-route combination
      * for the "gain" branch (exactly {@link #gainUnitsOrTransports}'s own transport-branch reuse),
      * plus the "relocate" branch's own "move none" and every single-transport relocation of one of
      * {@code player}'s own transports to one other route — a representative, non-exhaustive sample
@@ -2201,7 +2116,7 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * (Navigation Error, M11.4) Every distinct pair of z-axis routes, crossed with all four
+     * (Navigation Error) Every distinct pair of z-axis routes, crossed with all four
      * major/minor end combinations.
      */
     private List<EventCardResolution> swapZAxisRouteEndpointsChoices(GameState state) {
@@ -2229,7 +2144,7 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * (Surprise Assault, M11.4) The "move none" choice, plus every subset of size 1..{@code
+     * (Surprise Assault) The "move none" choice, plus every subset of size 1..{@code
      * maxUnits} of a single source area's own units belonging to {@code player}, crossed with
      * every friendly-or-empty destination area of the galaxy — {@link #gainUnitsChoices}'s own
      * "cross every option with every destination" shape, generalized to unit subsets instead of
@@ -2382,7 +2297,7 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * (M11.2, Industrial Strategy) Offers the printed 1 mineral + 1 gas payment, tried against
+     * (Industrial Strategy) Offers the printed 1 mineral + 1 gas payment, tried against
      * {@code player}'s own available Resource cards the same canonical way the five construction
      * commands do (see {@code generate}'s own javadoc): the fewest-workers combination that pays
      * exactly the cost, or nothing if {@code player} isn't currently on the {@code
@@ -2415,14 +2330,14 @@ final class LegalCommandGenerator {
                 ? List.of(candidate) : List.of();
     }
 
-    /** (M11.2, Progressive Strategy) Offered whenever {@code player} is on the roster for this reason. */
+    /** (Progressive Strategy) Offered whenever {@code player} is on the roster for this reason. */
     private List<Command> legalUseProgressiveStrategy(GameState state, PlayerId player) {
         return legalStrategyChoiceOfType(
                 state, player, EventCardEffect.OffersEventCardDrawAtRegroupingOpen.class,
                 card -> new Command.UseProgressiveStrategy(player, card));
     }
 
-    /** (M11.2, Specialized Strategy) Offers recovering the printed maximum of his lowest-{@code CardId} eligible cards. */
+    /** (Specialized Strategy) Offers recovering the printed maximum of his lowest-{@code CardId} eligible cards. */
     private List<Command> legalUseSpecializedStrategy(GameState state, PlayerId player) {
         PVector<Frame> stack = state.flow().stack();
         if (stack.isEmpty() || !(stack.get(0) instanceof Frame.RegroupingFrame frame)
@@ -2453,7 +2368,7 @@ final class LegalCommandGenerator {
                 ? List.of(candidate) : List.of();
     }
 
-    /** (M11.2) Offered whenever {@code player} is currently on the {@code pendingStrategyChoices} roster at all. */
+    /** Offered whenever {@code player} is currently on the {@code pendingStrategyChoices} roster at all. */
     private List<Command> legalDeclineStrategyChoice(GameState state, PlayerId player) {
         PVector<Frame> stack = state.flow().stack();
         if (stack.isEmpty() || !(stack.get(0) instanceof Frame.RegroupingFrame frame)
@@ -2495,7 +2410,7 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * (M11.6) The same {@code (OrderType, planet, special)} enumeration {@link #legalPlaceOrders}
+     * The same {@code (OrderType, planet, special)} enumeration {@link #legalPlaceOrders}
      * uses, shared by {@link #legalUsePreemptiveAction}/{@link #legalUseUnexpectedAction} — both
      * bonus-order grants try the identical placement space, differing only in which command shape
      * (and which held card) wraps the winning triple.
@@ -2519,7 +2434,7 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * (M11.6, Preemptive Action) Tried only while {@code player} is on the open {@code
+     * (Preemptive Action) Tried only while {@code player} is on the open {@code
      * Frame.PlanningFrame.pendingPreemptiveActionChoices} roster and holds an active granting card.
      */
     private List<Command> legalUsePreemptiveAction(GameState state, PlayerId player) {
@@ -2537,7 +2452,7 @@ final class LegalCommandGenerator {
                 (type, special, planet) -> new Command.UsePreemptiveAction(player, active.get(), type, special, planet));
     }
 
-    /** (M11.6) Offered whenever {@code player} is on the {@code pendingPreemptiveActionChoices} roster at all. */
+    /** Offered whenever {@code player} is on the {@code pendingPreemptiveActionChoices} roster at all. */
     private List<Command> legalDeclinePreemptiveAction(GameState state, PlayerId player) {
         PVector<Frame> stack = state.flow().stack();
         if (stack.isEmpty() || !(stack.get(0) instanceof Frame.PlanningFrame frame)
@@ -2548,7 +2463,7 @@ final class LegalCommandGenerator {
         return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided ? List.of(candidate) : List.of();
     }
 
-    /** (M11.6, Unexpected Action) Mirrors {@link #legalUsePreemptiveAction} for the close-of-phase roster. */
+    /** (Unexpected Action) Mirrors {@link #legalUsePreemptiveAction} for the close-of-phase roster. */
     private List<Command> legalUseUnexpectedAction(GameState state, PlayerId player) {
         PVector<Frame> stack = state.flow().stack();
         if (stack.isEmpty() || !(stack.get(0) instanceof Frame.PlanningFrame frame)
@@ -2564,7 +2479,7 @@ final class LegalCommandGenerator {
                 (type, special, planet) -> new Command.UseUnexpectedAction(player, active.get(), type, special, planet));
     }
 
-    /** (M11.6) Mirrors {@link #legalDeclinePreemptiveAction} for the close-of-phase roster. */
+    /** Mirrors {@link #legalDeclinePreemptiveAction} for the close-of-phase roster. */
     private List<Command> legalDeclineUnexpectedAction(GameState state, PlayerId player) {
         PVector<Frame> stack = state.flow().stack();
         if (stack.isEmpty() || !(stack.get(0) instanceof Frame.PlanningFrame frame)
@@ -2576,7 +2491,7 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * (M11.6, Double Time) Tried only while {@code player} is {@code Frame.ExecutionFrame.current}
+     * (Double Time) Tried only while {@code player} is {@code Frame.ExecutionFrame.current}
      * with an order currently revealed for him and an active Double Time card.
      */
     private List<Command> legalUseDoubleTime(GameState state, PlayerId player) {
@@ -2595,7 +2510,7 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * (M11.2, Adaptive Strategy) Offered for each open Step 6 skirmish index where {@code player}
+     * (Adaptive Strategy) Offered for each open Step 6 skirmish index where {@code player}
      * holds an active Adaptive Strategy card and hasn't already placed a standard card there.
      */
     private List<Command> legalUseAdaptiveStrategy(GameState state, PlayerId player) {
@@ -2619,7 +2534,7 @@ final class LegalCommandGenerator {
         return legal;
     }
 
-    /** (M11.2, Adaptive Strategy) Offered for each of the two pending candidates once {@code Command.UseAdaptiveStrategy} has drawn them. */
+    /** (Adaptive Strategy) Offered for each of the two pending candidates once {@code Command.UseAdaptiveStrategy} has drawn them. */
     private List<Command> legalChooseAdaptiveStrategyCard(GameState state, PlayerId player) {
         PVector<Frame> stack = state.flow().stack();
         if (stack.isEmpty() || !(stack.get(0) instanceof Frame.BattleFrame frame)

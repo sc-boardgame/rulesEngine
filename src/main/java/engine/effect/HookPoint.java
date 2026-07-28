@@ -1,16 +1,9 @@
 package engine.effect;
 
 /**
- * Named seams in the flow machine that cards/keywords/modules attach behavior to
- * (docs/architecture.md §8, docs/plans/m9-combat-cards-keywords-plan.md's hook-point catalogue —
- * each name below is evidenced by at least two real card designs). The driver at each seam stays
- * keyword-blind: it fires the hook and lets whatever {@link Ability} data is in scope do the
- * variable work, per {@link HookRegistry}.
- *
- * <p>M9.1 gives every point its name up front (the catalogue is already evidenced off the real
- * card data, not speculative) but wires real dispatch only for {@link #COMPUTE_VALUES}, whose
- * ordered sub-stages are {@link ValuePipeline}. The rest gain real consumers as M9.2–M9.7 author
- * the abilities that need them.
+ * Named seams in the flow machine that cards/keywords/modules attach behavior to. The driver at
+ * each seam stays keyword-blind: it fires the hook and lets whatever {@link Ability} data is in
+ * scope do the variable work, per {@link HookRegistry}.
  */
 public enum HookPoint {
     /** {@code BTL-BG-030}: start-of-battle abilities, attacker then defender, one per player. */

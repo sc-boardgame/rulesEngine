@@ -41,16 +41,10 @@ import org.pcollections.TreePVector;
 
 /**
  * Regrouping-Phase rule evaluation ({@code REGR-BG-*}): Steps 1–4's automatic destroy/lose/gain/
- * retrieve cascade (M5.3), Steps 5–7's conquest-point/Normal-Victory/Special-Victory-stub cascade
- * (M5.4) — the first real use of docs/architecture.md §3.1's predicted cascade seam applied to a
- * fixed step *sequence* rather than {@code Decider.resolveObstruction}'s own repeated single check
- * — Step 8's private reveal cascade and its command-driven "play or decline" turn cycle (M5.5),
- * and Step 9's hand-limit assessment/discard cycle plus Step 10's round-closing first-player pass
- * (M5.6, {@link #resolveStepConclusions}) — the continuation {@code Decider}'s cascade seam folds
- * in once Step 8 (and then Step 9) genuinely has nothing left pending, closing the round loop
- * {@link #resolveSteps1Through7} itself falls straight through to when nobody drew any Event card
- * at all this round. See {@code engine.reduce.applier.RegroupingApplier} for the mechanical fold
- * these events install.
+ * retrieve cascade, Steps 5–7's conquest-point/Normal-Victory cascade, Step 8's private reveal
+ * cascade and command-driven "play or decline" turn cycle, and Step 9's hand-limit discard cycle
+ * plus Step 10's round-closing first-player pass ({@link #resolveStepConclusions}). See {@code
+ * engine.reduce.applier.RegroupingApplier} for the mechanical fold these events install.
  */
 final class RegroupingDecider {
 
@@ -59,23 +53,15 @@ final class RegroupingDecider {
 
     /**
      * Folds Steps 1–7 ({@code RuleId.REGR_BG_020}…{@code RuleId.REGR_BG_130}, {@code
-     * RuleId.WIN_BG_010}…{@code RuleId.WIN_BG_110}) against a local scratch copy of {@code opened}
-     * — the state the instant {@code Frame.RegroupingFrame} opens at its first step — the same
-     * local-fold-and-recheck shape {@code Decider.resolveObstruction} (M4.7) established, applied
-     * to a fixed sequence of steps instead of a repeated check. Each step's predicates are
-     * evaluated against whatever state the step before it left (Step 1's transport check needs
-     * post-base-destruction state; Step 6's victory check needs the post-Step-5 conquest-point
-     * total). Returns every event in order, including the {@code Event.RegroupingStepAdvanced}
-     * markers between steps. If Step 6 fires Normal Victory, the returned list ends with {@code
-     * Event.GameEnded} and stops there — there is no longer a {@code Frame.RegroupingFrame} left
-     * to advance. Otherwise it lands the frame on {@code RegroupingStep.PLAY_EVENT_CARDS} and
-     * immediately folds in Step 8's own opening act ({@code RuleId.REGR_BG_140}'s "simultaneously
-     * and secretly read"): one {@code Event.EventCardsRevealedToOwner} per player (seating order)
-     * who currently holds at least one {@code EventCardLocation.DrawnUnread} card, skipped
-     * entirely for a player with nothing drawn this round (the same no-op skip {@code
-     * retrieveWorkers} already establishes). Nothing beyond that opening act is folded here — the
-     * rest of Step 8 is a command-driven turn cycle ({@code EventCardDecider#decidePlayEventCard}/
-     * {@code EventCardDecider#decideDeclineEventCards}), not part of this automatic cascade.
+     * RuleId.WIN_BG_010}…{@code RuleId.WIN_BG_110}) against a local scratch copy of {@code opened},
+     * each step evaluated against whatever state the step before it left. Returns every event in
+     * order, including the {@code Event.RegroupingStepAdvanced} markers between steps. If Step 6
+     * fires Normal Victory, the list ends with {@code Event.GameEnded}. Otherwise it lands the
+     * frame on {@code RegroupingStep.PLAY_EVENT_CARDS} and folds in Step 8's opening act ({@code
+     * RuleId.REGR_BG_140}): one {@code Event.EventCardsRevealedToOwner} per player holding an
+     * unread drawn card. The rest of Step 8 is a command-driven turn cycle ({@code
+     * EventCardDecider#decidePlayEventCard}/{@code #decideDeclineEventCards}), not part of this
+     * cascade.
      */
     static List<Event> resolveSteps1Through7(GameState opened, Catalog catalog) {
         List<Event> events = new ArrayList<>();
@@ -87,8 +73,7 @@ final class RegroupingDecider {
 
         // RuleId.WIN_BG_090/RuleId.WIN_BG_080: Step 1's destruction is the one place inside this
         // cascade a player's last base/unit can disappear, so elimination is checked immediately —
-        // before Step 6 ever reads Player.eliminated — via the same Decider.resolveEliminationAgainst
-        // seam Decider.decide itself folds after every command's own events (M5.7).
+        // before Step 6 ever reads Player.eliminated — via Decider.resolveEliminationAgainst.
         List<Event> step1Elimination = Decider.resolveEliminationAgainst(opened, state);
         events.addAll(step1Elimination);
         state = Applier.applyAll(state, step1Elimination);
@@ -266,9 +251,8 @@ final class RegroupingDecider {
      * Phase opens in the same beat ({@code RuleId.PLAN_BG_010}/{@code RuleId.RND_BG_020}) — {@code
      * decide} computes both the next first player and the fresh round's full placement schedule
      * ({@code RoundQuery.seatingOrder}, rotated to the new first player, cycled {@code
-     * Catalog.ordersPerRound} times), so {@code Applier} only ever installs them, closing the
-     * standing gap {@code docs/implementation-plan.md}'s M5 entry flagged. An eliminated player
-     * ({@code RuleId.WIN_BG_100}: "may not place orders") is filtered out of the schedule here —
+     * Catalog.ordersPerRound} times), so {@code Applier} only ever installs them. An eliminated
+     * player ({@code RuleId.WIN_BG_100}: "may not place orders") is filtered out of the schedule here —
      * {@code RoundQuery.seatingOrder} itself stays a plain index rotation with no rule evaluation
      * of its own (safe for {@code Applier} to call too), so the filter belongs here, in {@code
      * decide}, not there.

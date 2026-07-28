@@ -3,9 +3,7 @@ package engine.state;
 /**
  * {@code RuleId.REGR_BG_010}'s ten fixed Regrouping-Phase steps, visited in this order and never
  * reordered or revisited (mirrors {@link BuildStep}'s own fixed-order cursor role). {@code
- * Frame.RegroupingFrame.step} names whichever of these is currently open. Content-free at M5.2 —
- * every step is a stub the flow machine can advance through ({@code Event.RegroupingStepAdvanced})
- * without yet enforcing anything; M5.3–M5.7 give each step real content in turn.
+ * Frame.RegroupingFrame.step} names whichever of these is currently open.
  */
 public enum RegroupingStep {
     /** Step 1: destroy bases (and, after them, transports left unsupported) — {@code REGR-BG-020}/{@code 030}. */

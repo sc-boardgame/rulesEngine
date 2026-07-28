@@ -64,8 +64,8 @@ import java.util.Optional;
 import org.pcollections.PVector;
 
 /**
- * Every base-game race's real Technology deck (M6.10/M9.x, {@code docs/data/*_tech_cards.ods}):
- * printed cost, {@code RCH-BG-060} outcome shape, printed text, and abilities, transcribed from the
+ * Every base-game race's real Technology deck ({@code docs/data/*_tech_cards.ods}): printed cost,
+ * {@code RCH-BG-060} outcome shape, printed text, and abilities, transcribed from the
  * user's own source material — pulled out of {@link CatalogFixtures} (which used to hold every
  * card family's data in one file) so a Technology card's full content lives with the rest of the
  * Technology deck instead of interleaved with Combat cards, Event cards, and the galaxy.
@@ -81,7 +81,7 @@ final class TechCardFixtures {
      * {@code type} column ({@code play_area} → {@link TechnologyOutcome.PermanentPlayAreaEffect};
      * {@code standard}/{@code reinforcement} → {@link TechnologyOutcome.JoinsCombatDeckAsStandard}/
      * {@link TechnologyOutcome.JoinsCombatDeckAsReinforcement}, per {@code RCH-BG-060} — a
-     * Technology card in a Combat deck is a Combat card, so M8.1 carries its printed combat values
+     * Technology card in a Combat deck is a Combat card, so it carries its printed combat values
      * too). A named technology with multiple printed copies appears as multiple {@code
      * TechCardSpec} entries, mirroring the physical deck; some copies print distinct values (e.g.
      * Increased Carrier Capacity's three copies), so each is transcribed individually rather than
@@ -154,8 +154,8 @@ final class TechCardFixtures {
     /**
      * {@code RuleId.BLG_BG_070}…{@code 090}: a tech-required unit's Build-order unlock (Summon
      * Archon/Guardian Aspect) — the whole printed text is the unlock itself, so there are no
-     * separate {@code Ability} instances to author here (M9.8's {@code
-     * AbilityAuthoringAuditTest.DELIBERATELY_DEFERRED}).
+     * separate {@code Ability} instances to author here ({@code
+     * AbilityAuthoringAuditTest.DELIBERATELY_DEFERRED} confirms this).
      */
     private static TechCardSpec techPlayAreaUnlock(
             String name, int mineralCost, int gasCost, String cardText, TechRequiredUnitUnlock unlock) {
@@ -216,9 +216,9 @@ final class TechCardFixtures {
                     "Both you and your opponent have a final attack value of 0 in this skirmish.",
                     abilities(setsBothAttackToZero())),
             // Not combat/Mobilize content at all — a Build-order unlock (BLG-BG-070/080/090),
-            // authored below via techPlayAreaUnlock (M10.1) rather than an Ability: M9.8's own
-            // authoring audit (engine.catalog.AbilityAuthoringAuditTest) confirms this card's whole
-            // printed text gates Command.BuildUnit legality (engine.query.ConstructionQuery), not
+            // authored below via techPlayAreaUnlock rather than an Ability: the authoring audit
+            // (engine.catalog.AbilityAuthoringAuditTest) confirms this card's whole printed text
+            // gates Command.BuildUnit legality (engine.query.ConstructionQuery), not
             // battle/Mobilize-time behavior, so its abilities list stays deliberately empty.
             techPlayAreaUnlock("Summon Archon", 0, 1,
                     "After purchasing, place in your play area. You may now build Archon units by paying 1 gas and destroying two friendly High Templar units on the active planet.",
@@ -282,7 +282,7 @@ final class TechCardFixtures {
                     abilities(splash(SplashRestriction.GROUND))),
             techStandard("Siege Mode", 1, 1, 9, 8, 6, 5, icons(TERRAN_SIEGE_TANK), "Ground Splash Damage",
                     abilities(splash(SplashRestriction.GROUND))),
-            // M9.8: closed via Ability.Splash.requiresOpposingLacksDetector, a dedicated gate rather
+            // Closed via Ability.Splash.requiresOpposingLacksDetector, a dedicated gate rather
             // than a GainCondition variant — see that field's own Javadoc for why.
             techStandard("Spider Mines", 0, 1, 7, 7, 5, 6, icons(TERRAN_VULTURE), "If none of your opponent's units in this skirmish have the Detector ability, gain Ground Splash Damage.",
                     abilities(splashIfOpposingLacksDetector(SplashRestriction.GROUND))),
@@ -325,9 +325,9 @@ final class TechCardFixtures {
                     "Detector Gain +1 health. Opposing units in this skirmish have their support values reduced to 0.",
                     abilities(gain(0, 1), grantsDetector(), nullifiesOpposingSupport())),
             // Not combat/Mobilize content at all — a Build-order unlock (BLG-BG-070/080/090),
-            // authored below via techPlayAreaUnlock (M10.1) rather than an Ability: M9.8's own
-            // authoring audit (engine.catalog.AbilityAuthoringAuditTest) confirms this card's whole
-            // printed text gates Command.BuildUnit legality (engine.query.ConstructionQuery), not
+            // authored below via techPlayAreaUnlock rather than an Ability: the authoring audit
+            // (engine.catalog.AbilityAuthoringAuditTest) confirms this card's whole printed text
+            // gates Command.BuildUnit legality (engine.query.ConstructionQuery), not
             // battle/Mobilize-time behavior, so its abilities list stays deliberately empty.
             techPlayAreaUnlock("Guardian Aspect", 0, 1,
                     "After purchasing, place in your play area. You may now build Guardian units by paying 1 gas and destroying one friendly Mutalisk on the active planet.",

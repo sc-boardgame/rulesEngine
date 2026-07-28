@@ -104,8 +104,8 @@ final class ExecutionDecider {
      * order ({@code RuleId.BLD_BG_020}) with at least one reachable sub-step instead commits to
      * building: emits only {@code Event.BuildingStarted}, leaving the order revealed and in
      * progress rather than returning it immediately. A Mobilize order ({@code RuleId.MOB_BG_010}/
-     * {@code MOB_BG_020}, M7.1) is the same shape but unconditional — Move Units is always
-     * reachable — so it always commits, emitting only {@code Event.MobilizationStarted}. A
+     * {@code MOB_BG_020}) is the same shape but unconditional — Move Units is always reachable —
+     * so it always commits, emitting only {@code Event.MobilizationStarted}. A
      * Research order ({@code RuleId.RCH_BG_010}/{@code RCH_BG_020}) requires a friendly base on
      * the order's own planet — unlike placement (gated only by {@code PLAN-BG-040}'s
      * presence-or-adjacency rule, which never depends on order type), execution genuinely needs
@@ -156,10 +156,10 @@ final class ExecutionDecider {
      * Same {@code RuleId.EXEC_BG_010} phase/turn guard and {@code Rejection.OrderNotRevealed}
      * gate as {@code decideExecuteOrder}: {@code take.order()} must be exactly the order already
      * revealed for {@code take.player()} ({@code EXEC-BG-050}, the voluntary form — obstruction,
-     * {@code EXEC-BG-070}, is deferred, see {@code docs/plans/m4-build-order-plan.md}'s M4.7). Drawing itself
-     * is always legal once that check passes: the deck running out (Galactic Conquest's
-     * {@code VAR-BG-030} reshuffle) is variant/M12 scope, out of reach within M4. The order was
-     * already revealed by a prior {@code Command.RevealOrder}, so this command only emits the
+     * {@code EXEC-BG-070}, is a separate cascade). Drawing itself is always legal once that check
+     * passes: the deck running out (Galactic Conquest's {@code VAR-BG-030} reshuffle) is variant
+     * scope. The order was already revealed by a prior {@code Command.RevealOrder}, so this command
+     * only emits the
      * draw and a bare {@code Event.OrderReturned} — {@code EXEC-BG-050}'s "instead of executing a
      * <em>revealed</em> order's ability" is exactly this: the type is already public, the ability
      * is simply never used. {@code Decider.closeOrderTail} supplies the turn-advance-or-phase-end
@@ -187,7 +187,7 @@ final class ExecutionDecider {
      * merely handing the turn to another player. {@code decide} checks this on the pre-fold state,
      * the same "judge on what's about to change" timing {@code ExecutionTurnQuery.nextTurn} already
      * uses for {@code removing}. Package-private: {@code Decider}'s own elimination-driven forced
-     * discard ({@code RuleId.WIN_BG_100}, M5.7) needs this exact same check when it force-returns an
+     * discard ({@code RuleId.WIN_BG_100}) needs this exact same check when it force-returns an
      * eliminated player's reachable order.
      */
     static boolean isLastOrderOfExecutionPhase(GameState state, OrderId returning) {

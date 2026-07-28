@@ -104,8 +104,7 @@ public sealed interface Rejection {
      * A construction command's proposed worker-to-Resource-card {@code payment} classifies
      * {@code card} as illegal ({@code engine.query.ResourcePaymentQuery.PaymentOutcome#ILLEGAL},
      * {@code RuleId.RES_BG_050}…{@code 100}) — refused outright, before anything is built, with no
-     * events (M4.1's Gap 3 corrected shape: {@code decide} classifies and refuses, {@code apply}
-     * never sees an illegal outcome).
+     * events: {@code decide} classifies and refuses, {@code apply} never sees an illegal outcome.
      */
     record IllegalResourcePayment(ResourceCardId card, RuleId rule) implements Rejection {
     }
@@ -287,7 +286,7 @@ public sealed interface Rejection {
 
     /**
      * {@code Command.PlayEventCard}'s own {@code cards} named more cards than {@code
-     * engine.query.EventCardTurnQuery#eventCardExecutionLimit} currently allows (M11.2, Versatile
+     * engine.query.EventCardTurnQuery#eventCardExecutionLimit} currently allows (Versatile
      * Strategy), was empty, or (holding one or more mandatory "The End Draws Near" cards) named a
      * set other than exactly the mandatory one.
      */
@@ -315,7 +314,7 @@ public sealed interface Rejection {
     /**
      * {@code Command.DiscardCombatCards} named a {@code card} not currently in the acting player's
      * hand ({@code RuleId.REGR_BG_180}: only cards actually held may be discarded). Reused by
-     * {@code Command.PlaceStandardCard}/{@code PlaceReinforcementCard} (M8.4, {@code
+     * {@code Command.PlaceStandardCard}/{@code PlaceReinforcementCard} ({@code
      * RuleId.BTL_BG_070}) for the same "must actually hold it" check against a hand-placed Combat
      * card.
      */
@@ -323,7 +322,7 @@ public sealed interface Rejection {
     }
 
     /**
-     * (M11.2) {@code Command.UseIndustrialStrategy}/{@code UseProgressiveStrategy}/{@code
+     * {@code Command.UseIndustrialStrategy}/{@code UseProgressiveStrategy}/{@code
      * UseSpecializedStrategy}/{@code DeclineStrategyChoice} submitted by a {@code player} not
      * currently on the open {@code Frame.RegroupingFrame.pendingStrategyChoices} roster — either he
      * holds no eligible Strategy card this Regrouping Phase, or an earlier command already
@@ -333,7 +332,7 @@ public sealed interface Rejection {
     }
 
     /**
-     * (M11.2) The command's own {@code card} is not {@code player}'s currently active Strategy
+     * The command's own {@code card} is not {@code player}'s currently active Strategy
      * card, or that card's own {@link engine.catalog.EventCardEffect} doesn't match the command
      * (e.g. {@code Command.UseIndustrialStrategy} submitted while holding Progressive Strategy).
      */
@@ -341,7 +340,7 @@ public sealed interface Rejection {
     }
 
     /**
-     * (M11.2, Specialized Strategy) {@code Command.UseSpecializedStrategy} named more cards than
+     * (Specialized Strategy) {@code Command.UseSpecializedStrategy} named more cards than
      * {@code EventCardEffect.OffersCombatCardRecoveryAtRegroupingOpen}'s own printed maximum, or
      * named a card not currently in {@code player}'s discard pile or draw pile.
      */
@@ -349,7 +348,7 @@ public sealed interface Rejection {
     }
 
     /**
-     * (M11.2, Adaptive Strategy) {@code Command.UseAdaptiveStrategy} was submitted while {@code
+     * (Adaptive Strategy) {@code Command.UseAdaptiveStrategy} was submitted while {@code
      * player} doesn't hold an active Adaptive Strategy card, or {@code Command.
      * ChooseAdaptiveStrategyCard} was submitted with no {@code Frame.BattleFrame.pendingAdaptiveDraw}
      * open, or naming a card that isn't one of its two candidates.
@@ -358,7 +357,7 @@ public sealed interface Rejection {
     }
 
     /**
-     * (M11.3) {@code Command.PlayEventCard} executed a card whose {@code
+     * {@code Command.PlayEventCard} executed a card whose {@code
      * engine.catalog.EventCardEffect} is {@code GainUnits}/{@code GainUnitsOrTransports} but named
      * no matching entry in {@code resolutions}, or the entry given doesn't fit — an out-of-range
      * option index, a transport-route count other than the card's own printed number, or a
@@ -368,7 +367,7 @@ public sealed interface Rejection {
     }
 
     /**
-     * (M11.6) {@code Command.PlaceOrder} was submitted while {@code Frame.
+     * {@code Command.PlaceOrder} was submitted while {@code Frame.
      * PlanningFrame.pendingPreemptiveActionChoices} is still nonempty — ordinary {@code
      * RuleId.PLAN_BG_020} placement is paused until every Preemptive-Action-holder resolves his own
      * start-of-Planning-Phase choice first.
@@ -377,7 +376,7 @@ public sealed interface Rejection {
     }
 
     /**
-     * (M11.6) {@code Command.UsePreemptiveAction}/{@code DeclinePreemptiveAction}/{@code
+     * {@code Command.UsePreemptiveAction}/{@code DeclinePreemptiveAction}/{@code
      * UseUnexpectedAction}/{@code DeclineUnexpectedAction} submitted by a {@code player} not
      * currently on the relevant open {@code Frame.PlanningFrame} roster — either he holds no
      * eligible card this Planning Phase, or an earlier command already resolved his own choice.
@@ -386,7 +385,7 @@ public sealed interface Rejection {
     }
 
     /**
-     * (M11.6) The command's own {@code card} is not currently one of {@code player}'s own {@code
+     * The command's own {@code card} is not currently one of {@code player}'s own {@code
      * EventCardLocation.InPlayArea} cards carrying the effect the command expects ({@code
      * Command.UsePreemptiveAction}/{@code UseUnexpectedAction}/{@code UseDoubleTime}) — mirrors
      * {@link WrongStrategyChoiceCommand}'s own reasoning for this broader family of single-card
@@ -515,7 +514,7 @@ public sealed interface Rejection {
      * {@code Command.MoveUnit} named a {@code unit} not currently on {@code activePlanet} — the
      * open {@code Frame.MobilizeFrame}'s own planet ({@code RuleId.CORE_BG_040}: Move Units only
      * ever relocates units already on the active planet; bringing one in from elsewhere is {@code
-     * Command.TransportUnit}'s job, M7.2).
+     * Command.TransportUnit}'s job).
      */
     record UnitNotOnActivePlanet(UnitId unit, PlanetId activePlanet, RuleId rule) implements Rejection {
     }
@@ -537,7 +536,7 @@ public sealed interface Rejection {
     }
 
     /**
-     * {@code Command.MoveUnit}/{@code Command.TransportUnit} (M7.3) named an enemy {@code
+     * {@code Command.MoveUnit}/{@code Command.TransportUnit} named an enemy {@code
      * areaIndex} of {@code planet} that is not the one enemy area {@code player} has already
      * entered this Mobilize order ({@code RuleId.MOB_BG_060}: a Mobilize order may start at most
      * one battle). The first enemy area entered this order is always legal (subject to {@code
@@ -548,7 +547,7 @@ public sealed interface Rejection {
 
     /**
      * {@code Command.MoveUnit}/{@code Command.TransportUnit}/{@code Command.UseRecall} named a
-     * {@code unit} already relocated once this Mobilize order (gap-fix, {@code RuleId.MOB_BG_030}/
+     * {@code unit} already relocated once this Mobilize order ({@code RuleId.MOB_BG_030}/
      * {@code MOB_BG_040}/{@code KEY_BG_130}): each unit may be relocated at most once per order's
      * Move Units step. Closes a transport-then-move chain that would otherwise bypass Air
      * Support's Limited Orbital Defense ({@code RuleId.MOD_BG_060}) by transporting into an
@@ -582,7 +581,7 @@ public sealed interface Rejection {
 
     /**
      * A battle-step command named {@code order}, but no {@code Frame.BattleFrame} for exactly that
-     * order sits on top of the flow stack (M8.3, {@code RuleId.BTL_BG_010}) — mirrors {@code
+     * order sits on top of the flow stack ({@code RuleId.BTL_BG_010}) — mirrors {@code
      * NoMobilizeInProgress}/{@code NoBuildInProgress} exactly.
      */
     record NoBattleInProgress(OrderId order, RuleId rule) implements Rejection {
@@ -590,14 +589,14 @@ public sealed interface Rejection {
 
     /**
      * A battle-step command was submitted while the open {@code Frame.BattleFrame} sits at {@code
-     * actual}, a different step than the one it's only legal during (M8.3) — mirrors {@code
+     * actual}, a different step than the one it's only legal during — mirrors {@code
      * WrongBuildStep}/{@code WrongSetupStep} exactly.
      */
     record WrongBattleStep(BattleStep actual, RuleId rule) implements Rejection {
     }
 
     /**
-     * {@code Command.PairSkirmish}/{@code AssignSupport} (M8.3) named a {@code unit} that either
+     * {@code Command.PairSkirmish}/{@code AssignSupport} named a {@code unit} that either
      * isn't {@code controller}'s own or isn't currently sitting in the contested {@code areaIndex}
      * of {@code planet} — {@code CBT-BG-040}'s "collects all units in the contested area" is the
      * only pool either command may draw from.
@@ -615,7 +614,7 @@ public sealed interface Rejection {
     }
 
     /**
-     * {@code Command.PairSkirmish} (M9.6, {@code RuleId.KEY_BG_080}) named a {@code unit} currently
+     * {@code Command.PairSkirmish} ({@code RuleId.KEY_BG_080}) named a {@code unit} currently
      * ineligible to become a front-line unit: it has the Assist keyword and either {@code
      * controller} still has a non-Assist unit available (Assist units are excluded from the
      * attacker's match-ups entirely) or {@code controller}'s own {@code KEY-BG-100} one-exception
@@ -630,7 +629,7 @@ public sealed interface Rejection {
     }
 
     /**
-     * {@code Command.ConfirmArrangement} (M8.3, {@code RuleId.CBT_BG_050}) was submitted before the
+     * {@code Command.ConfirmArrangement} ({@code RuleId.CBT_BG_050}) was submitted before the
      * current pairing is maximal — the number of skirmishes must equal the smaller side's unit
      * count in the contested area.
      */
@@ -638,7 +637,7 @@ public sealed interface Rejection {
     }
 
     /**
-     * A Step-5 battle command (M8.3) named a {@code player} who is neither the open {@code
+     * A Step-5 battle command named a {@code player} who is neither the open {@code
      * Frame.BattleFrame}'s {@code attacker} nor its {@code defender} — he has no role in this
      * battle at all.
      */
@@ -646,19 +645,19 @@ public sealed interface Rejection {
     }
 
     /**
-     * {@code Command.AssignSupport} (M8.3, {@code CBT-BG-090}) named a {@code unit} already
+     * {@code Command.AssignSupport} ({@code CBT-BG-090}) named a {@code unit} already
      * assigned to some skirmish as a supporting unit — {@code Command.UnassignSupport} must free it
      * first before it can be reassigned elsewhere.
      */
     record UnitAlreadyAssignedAsSupport(UnitId unit, RuleId rule) implements Rejection {
     }
 
-    /** {@code Command.UnassignSupport} (M8.3) named a {@code unit} not currently assigned to any skirmish as a supporting unit. */
+    /** {@code Command.UnassignSupport} named a {@code unit} not currently assigned to any skirmish as a supporting unit. */
     record SupportNotAssigned(UnitId unit, RuleId rule) implements Rejection {
     }
 
     /**
-     * {@code Command.ConfirmSupport} (M8.3, {@code RuleId.CBT_BG_070}) was submitted while the
+     * {@code Command.ConfirmSupport} ({@code RuleId.CBT_BG_070}) was submitted while the
      * acting side still has a unit in the contested area that is neither a front-line unit nor
      * assigned to any skirmish as a supporting one — every unit must participate.
      */
@@ -668,14 +667,13 @@ public sealed interface Rejection {
     /**
      * {@code Command.DestroyUnit}/{@code DestroyBase}/{@code DestroyTransport} was submitted while
      * a {@code Frame.BattleFrame} sits anywhere on the flow stack ({@code RuleId.UNIT_BG_070}'s
-     * "except during a battle" clause, newly reachable as of M8.3 — see {@code
-     * Command.DestroyUnit}'s own Javadoc).
+     * "except during a battle" clause — see {@code Command.DestroyUnit}'s own Javadoc).
      */
     record CannotDestroyDuringBattle(RuleId rule) implements Rejection {
     }
 
     /**
-     * {@code Command.PlaceStandardCard} (M8.4, {@code RuleId.CBT_BG_120}) named a {@code card}
+     * {@code Command.PlaceStandardCard} ({@code RuleId.CBT_BG_120}) named a {@code card}
      * whose catalog definition is not a {@code CardDef.CombatCard.Standard} — only a standard card
      * may establish a skirmish's mandatory base combat value.
      */
@@ -683,14 +681,14 @@ public sealed interface Rejection {
     }
 
     /**
-     * {@code Command.PlaceReinforcementCard} (M8.4, {@code RuleId.CBT_BG_130}) named a {@code card}
+     * {@code Command.PlaceReinforcementCard} ({@code RuleId.CBT_BG_130}) named a {@code card}
      * whose catalog definition is not a {@code CardDef.CombatCard.Reinforcement}.
      */
     record CardNotReinforcementCard(CardId card, RuleId rule) implements Rejection {
     }
 
     /**
-     * {@code Command.PlaceStandardCard}/{@code PlaceCombatCardFromDeck} (M8.4) named a {@code
+     * {@code Command.PlaceStandardCard}/{@code PlaceCombatCardFromDeck} named a {@code
      * skirmishIndex} whose acting side already holds a standard card there — {@code CBT-BG-120}'s
      * "exactly one standard card" per side per skirmish.
      */
@@ -698,7 +696,7 @@ public sealed interface Rejection {
     }
 
     /**
-     * {@code Command.PlaceReinforcementCard} (M8.4, {@code RuleId.CBT_BG_130}) named a {@code
+     * {@code Command.PlaceReinforcementCard} ({@code RuleId.CBT_BG_130}) named a {@code
      * skirmishIndex} whose acting side has no standard card placed yet — {@code CBT-BG-130}'s "may
      * not be the sole card in a skirmish".
      */
@@ -706,7 +704,7 @@ public sealed interface Rejection {
     }
 
     /**
-     * {@code Command.PlaceReinforcementCard} (M8.4, {@code RuleId.BTL_BG_080}) named a {@code
+     * {@code Command.PlaceReinforcementCard} ({@code RuleId.BTL_BG_080}) named a {@code
      * skirmishIndex} whose acting side's own standard card was played from the deck — "may not add
      * a reinforcement card from hand to a card played from the deck".
      */
@@ -714,36 +712,36 @@ public sealed interface Rejection {
     }
 
     /**
-     * {@code Command.PlaceReinforcementCard} (M8.4, {@code RuleId.CBT_BG_130}) named a {@code
+     * {@code Command.PlaceReinforcementCard} ({@code RuleId.CBT_BG_130}) named a {@code
      * skirmishIndex} whose acting side already holds a reinforcement card there — "at most one".
      */
     record SkirmishAlreadyHasReinforcementCard(int skirmishIndex, RuleId rule) implements Rejection {
     }
 
     /**
-     * {@code Command.UnplaceCombatCard} (M8.4) named a {@code skirmishIndex}/{@code slot} the
+     * {@code Command.UnplaceCombatCard} named a {@code skirmishIndex}/{@code slot} the
      * acting side has not actually placed a card into.
      */
     record CombatCardSlotEmpty(int skirmishIndex, CombatCardSlot slot, RuleId rule) implements Rejection {
     }
 
     /**
-     * {@code Command.UnplaceCombatCard} (M8.4, {@code RuleId.BTL_BG_080}) named a {@code
-     * CombatCardSlot.STANDARD} slot filled by {@code Command.PlaceCombatCardFromDeck} — Decision
-     * 11's "a deck-played card is committed the moment it's drawn", not revisable like a hand play.
+     * {@code Command.UnplaceCombatCard} ({@code RuleId.BTL_BG_080}) named a {@code
+     * CombatCardSlot.STANDARD} slot filled by {@code Command.PlaceCombatCardFromDeck} — a
+     * deck-played card is committed the moment it's drawn, not revisable like a hand play.
      */
     record CannotUnplaceCardPlayedFromDeck(int skirmishIndex, RuleId rule) implements Rejection {
     }
 
     /**
-     * {@code Command.ConfirmCardPlacement} (M8.4, {@code RuleId.CBT_BG_120}) was submitted before
+     * {@code Command.ConfirmCardPlacement} ({@code RuleId.CBT_BG_120}) was submitted before
      * the acting side has placed a standard card into every one of his own skirmishes.
      */
     record CardPlacementIncomplete(RuleId rule) implements Rejection {
     }
 
     /**
-     * {@code Command.ResolveSkirmish} (M8.5, {@code RuleId.BTL_BG_130}) named a {@code
+     * {@code Command.ResolveSkirmish} ({@code RuleId.BTL_BG_130}) named a {@code
      * skirmishIndex} while a different skirmish, named by {@code skirmishIndex} here, is still
      * mid-resolution ({@code Frame.BattleFrame.pending} present) — {@code BTL-BG-140}'s
      * three sub-steps finish one skirmish before another may begin.
@@ -752,14 +750,14 @@ public sealed interface Rejection {
     }
 
     /**
-     * {@code Command.ResolveSkirmish} (M8.5, {@code RuleId.BTL_BG_130}) named a {@code
+     * {@code Command.ResolveSkirmish} ({@code RuleId.BTL_BG_130}) named a {@code
      * skirmishIndex} already fully resolved ({@code engine.query.BattleQuery.isSkirmishResolved}).
      */
     record SkirmishAlreadyResolved(int skirmishIndex, RuleId rule) implements Rejection {
     }
 
     /**
-     * {@code Command.ChooseSkirmishTarget} (M8.5, {@code RuleId.GVF_BG_040}) named a {@code
+     * {@code Command.ChooseSkirmishTarget} ({@code RuleId.GVF_BG_040}) named a {@code
      * skirmishIndex} with no pending target choice at all, or one whose {@code
      * Frame.BattleFrame.resolvingSkirmish} names a different skirmish index.
      */
@@ -767,7 +765,7 @@ public sealed interface Rejection {
     }
 
     /**
-     * {@code Command.ChooseSkirmishTarget} (M8.5, {@code RuleId.GVF_BG_040}) was submitted by
+     * {@code Command.ChooseSkirmishTarget} ({@code RuleId.GVF_BG_040}) was submitted by
      * {@code player}, a genuine battle participant, but his own {@link engine.state.BattleSide}
      * isn't named in the pending skirmish's own {@code awaitingChoice} — either the other side
      * owes the only remaining choice, or {@code player}'s own side never owed one to begin with.
@@ -776,7 +774,7 @@ public sealed interface Rejection {
     }
 
     /**
-     * {@code Command.ChooseSkirmishTarget} (M8.5, {@code RuleId.GVF_BG_040}) named a {@code target}
+     * {@code Command.ChooseSkirmishTarget} ({@code RuleId.GVF_BG_040}) named a {@code target}
      * outside the candidate set {@code engine.rules.CombatValueRules.targetOutcome} computed —
      * either not one of the acting side's own supporting units in the skirmish, or not one his
      * capability is even capable of targeting.
@@ -785,7 +783,7 @@ public sealed interface Rejection {
     }
 
     /**
-     * {@code Command.Retreat} (M8.6, {@code RuleId.BTL_BG_300}) was submitted while the open
+     * {@code Command.Retreat} ({@code RuleId.BTL_BG_300}) was submitted while the open
      * {@code Frame.BattleFrame.pendingRetreat} is empty — nobody owes a retreat right now, either
      * because the outcome never required one ({@code BTL-BG-270}/{@code 280}) or because {@code
      * BattleDecider} already resolved it via the "no eligible area" forced-destruction cascade
@@ -795,7 +793,7 @@ public sealed interface Rejection {
     }
 
     /**
-     * {@code Command.Retreat} (M8.6, {@code RuleId.BTL_BG_300}) named {@code actual} units instead
+     * {@code Command.Retreat} ({@code RuleId.BTL_BG_300}) named {@code actual} units instead
      * of the open {@code Frame.BattleFrame.pendingRetreat}'s own {@code expected} — either too many
      * (only the retreat-owing units may be named at all), too few (every one of them must retreat
      * together), or a duplicate/non-owned unit inflating the count.
@@ -804,14 +802,14 @@ public sealed interface Rejection {
     }
 
     /**
-     * {@code Command.Retreat} (M8.6, {@code RuleId.BTL_BG_300}) named the very area the retreating
+     * {@code Command.Retreat} ({@code RuleId.BTL_BG_300}) named the very area the retreating
      * units are already in as its own same-planet destination — not a retreat at all.
      */
     record RetreatDestinationSameArea(RuleId rule) implements Rejection {
     }
 
     /**
-     * {@code Command.PlaceStandardCard}/{@code PlaceCombatCardFromDeck} (M9.3, {@code
+     * {@code Command.PlaceStandardCard}/{@code PlaceCombatCardFromDeck} ({@code
      * RuleId.KEY_BG_050}) was submitted outside {@code BattleStep.PLACE_COMBAT_CARDS} naming a
      * {@code skirmishIndex} with no pending Cancel replacement at all, or one whose {@code
      * Frame.BattleFrame.resolvingSkirmish} names a different skirmish index.
@@ -820,7 +818,7 @@ public sealed interface Rejection {
     }
 
     /**
-     * {@code Command.PlaceStandardCard}/{@code PlaceCombatCardFromDeck} (M9.3, {@code
+     * {@code Command.PlaceStandardCard}/{@code PlaceCombatCardFromDeck} ({@code
      * RuleId.KEY_BG_050}) was submitted by {@code player}, a genuine battle participant, but his own
      * {@link engine.state.BattleSide} isn't named in the pending replacement's own {@code
      * awaitingReplacement} — either the other side owes the only remaining replacement, or {@code
@@ -830,7 +828,7 @@ public sealed interface Rejection {
     }
 
     /**
-     * {@code Command.ChooseEndOfDestroyUnitsCasualty} (M9.3, {@code BTL-BG-210}) named a {@code
+     * {@code Command.ChooseEndOfDestroyUnitsCasualty} ({@code BTL-BG-210}) named a {@code
      * skirmishIndex} with no pending end-of-Destroy-Units choice at all, or one whose {@code
      * Frame.BattleFrame.resolvingSkirmish}'s own {@code awaitingEndOfDestroyChoice} names a
      * different skirmish index.
@@ -839,7 +837,7 @@ public sealed interface Rejection {
     }
 
     /**
-     * {@code Command.ChooseEndOfDestroyUnitsCasualty} (M9.3, {@code BTL-BG-210}) named a {@code
+     * {@code Command.ChooseEndOfDestroyUnitsCasualty} ({@code BTL-BG-210}) named a {@code
      * target} outside the recomputed candidate set — either not one of the affected side's own
      * eligible ground units present in the skirmish, or already destroyed.
      */
@@ -847,7 +845,7 @@ public sealed interface Rejection {
     }
 
     /**
-     * {@code Command.WithdrawCloakedUnit}/{@code DeclineCloakWithdrawal} (M9.4, {@code
+     * {@code Command.WithdrawCloakedUnit}/{@code DeclineCloakWithdrawal} ({@code
      * RuleId.KEY_BG_020}) was submitted by {@code player}, but the open {@code
      * Frame.BattleFrame.resolvingSkirmish} either doesn't exist, names a different skirmish
      * index, or doesn't name {@code player}'s own side among its own {@code awaitingCloakWithdrawal}.
@@ -856,7 +854,7 @@ public sealed interface Rejection {
     }
 
     /**
-     * {@code Command.UseStartOfBattleAbility}/{@code UseConsume} (M9.5, {@code BTL-BG-030}) named
+     * {@code Command.UseStartOfBattleAbility}/{@code UseConsume} ({@code BTL-BG-030}) named
      * {@code card}, but it isn't currently in the acting player's own {@code
      * Player.playAreaTechnologies}.
      */
@@ -864,7 +862,7 @@ public sealed interface Rejection {
     }
 
     /**
-     * {@code Command.UseStartOfBattleAbility}/{@code UseConsume} (M9.5, {@code BTL-BG-030}) named
+     * {@code Command.UseStartOfBattleAbility}/{@code UseConsume} ({@code BTL-BG-030}) named
      * {@code card}, but none of its own printed abilities classify to {@code
      * engine.effect.HookPoint#START_OF_BATTLE} at all, or none matches the specific command
      * variant submitted (e.g. {@code UseConsume} naming Observers instead of Consume).
@@ -873,14 +871,14 @@ public sealed interface Rejection {
     }
 
     /**
-     * {@code Command.UseConsume} (M9.5, Consume) was submitted, but the acting player has no unit
+     * {@code Command.UseConsume} (Consume) was submitted, but the acting player has no unit
      * matching the ability's own required unit (a Defiler) anywhere in the contested area.
      */
     record ConsumeRequiresUnitPresent(RuleId rule) implements Rejection {
     }
 
     /**
-     * {@code Command.UseConsume} (M9.5, Consume) named an empty {@code unitToDestroy} (destroy a
+     * {@code Command.UseConsume} (Consume) named an empty {@code unitToDestroy} (destroy a
      * worker instead), but the acting player has no worker currently {@code
      * WorkerPool.available} to destroy.
      */
@@ -888,7 +886,7 @@ public sealed interface Rejection {
     }
 
     /**
-     * {@code Command.UseRecall} (M9.5, {@code KEY-BG-130}) was submitted, but the open {@code
+     * {@code Command.UseRecall} ({@code KEY-BG-130}) was submitted, but the open {@code
      * Frame.MobilizeFrame.recallUsed} is already {@code true} — Recall is usable at most once per
      * Mobilize order.
      */
@@ -896,7 +894,7 @@ public sealed interface Rejection {
     }
 
     /**
-     * {@code Command.UseRecall} (M9.5, {@code KEY-BG-130}) was submitted, but the acting player
+     * {@code Command.UseRecall} ({@code KEY-BG-130}) was submitted, but the acting player
      * owns no play-area technology carrying {@code Ability.RecallsOneUnit} — unlike {@code
      * Command.UseStartOfBattleAbility}/{@code UseConsume}, this command names no specific {@code
      * CardId} to point {@code PlayAreaTechnologyNotOwned} at.
@@ -905,7 +903,7 @@ public sealed interface Rejection {
     }
 
     /**
-     * {@code Command.UseRecall} (M9.5, {@code KEY-BG-130}) named {@code destAreaIndex} of {@code
+     * {@code Command.UseRecall} ({@code KEY-BG-130}) named {@code destAreaIndex} of {@code
      * planet}, but it contains none of the acting player's own Arbiters — the card's own printed
      * destination condition.
      */
@@ -913,7 +911,7 @@ public sealed interface Rejection {
     }
 
     /**
-     * {@code Command.ChooseSplashCasualty} (M9.7, {@code KEY-BG-190}) was submitted, but the open
+     * {@code Command.ChooseSplashCasualty} ({@code KEY-BG-190}) was submitted, but the open
      * {@code Frame.BattleFrame.triggeredSplash} is currently empty — nothing left to resolve.
      */
     record NoSplashCasualtyPending(RuleId rule) implements Rejection {
@@ -923,15 +921,15 @@ public sealed interface Rejection {
     record NoFriendlyBase(PlanetId planet, RuleId rule) implements Rejection {
     }
 
-    /** {@code RuleId.RCH_BG_020} (M10.2): no {@code Frame.ResearchFrame} for {@code order} is open. */
+    /** {@code RuleId.RCH_BG_020}: no {@code Frame.ResearchFrame} for {@code order} is open. */
     record NoResearchInProgress(OrderId order, RuleId rule) implements Rejection {
     }
 
-    /** {@code RuleId.RCH_BG_020} (M10.2): {@code actual} is not the sub-step the command's own rule requires. */
+    /** {@code RuleId.RCH_BG_020}: {@code actual} is not the sub-step the command's own rule requires. */
     record WrongResearchStep(ResearchStep actual, RuleId rule) implements Rejection {
     }
 
-    /** {@code RuleId.RCH_BG_050} (M10.2): {@code player}'s own {@code Player.technologyDeck} holds no card named {@code techName}. */
+    /** {@code RuleId.RCH_BG_050}: {@code player}'s own {@code Player.technologyDeck} holds no card named {@code techName}. */
     record TechnologyNotInDeck(String techName, RuleId rule) implements Rejection {
     }
 
@@ -973,7 +971,7 @@ public sealed interface Rejection {
     }
 
     /**
-     * {@code Command.TransportUnit} (M10.3) named a {@code planet}/{@code areaIndex} containing a
+     * {@code Command.TransportUnit} named a {@code planet}/{@code areaIndex} containing a
      * base owned by another player who has built an Air Support module ({@code RuleId.MOD_BG_060}
      * Limited Orbital Defense) — the specific cross-planet-route case it blocks, and nothing else
      * ({@code RuleId.MOD_BG_070}'s own carve-outs).
@@ -1016,7 +1014,7 @@ public sealed interface Rejection {
     }
 
     /**
-     * {@code Command.UseEventCardStartOfBattleAbility}/{@code UseRetreatEventCard} (M11.1, {@code
+     * {@code Command.UseEventCardStartOfBattleAbility}/{@code UseRetreatEventCard} ({@code
      * BTL-BG-030}) named {@code card}, but it isn't currently {@code
      * EventCardLocation.InPlayArea} for the acting player — either never placed there, already
      * discarded, or owned by someone else.
@@ -1025,7 +1023,7 @@ public sealed interface Rejection {
     }
 
     /**
-     * {@code Command.UseEventCardStartOfBattleAbility}/{@code UseRetreatEventCard} (M11.1, {@code
+     * {@code Command.UseEventCardStartOfBattleAbility}/{@code UseRetreatEventCard} ({@code
      * BTL-BG-030}) named {@code card}, but its own printed {@code EventCardDef.abilities} doesn't
      * match the command variant submitted (e.g. {@code UseRetreatEventCard} naming Flawless Defense
      * Plan instead of Retreat) — mirrors {@code Rejection.NotAStartOfBattleAbility}'s own shape for

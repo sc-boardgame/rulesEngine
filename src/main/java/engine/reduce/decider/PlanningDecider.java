@@ -36,19 +36,18 @@ final class PlanningDecider {
      * PLAN-BG-015}'s fixed per-type token supply — placement legality never depends on order
      * type ({@code RCH-BG-010}'s own friendly-base requirement is a Research order's *execution*
      * precondition, checked by {@code ExecutionDecider.decideExecuteOrder} instead, not a
-     * placement one). Refused outright, before any of that, if
-     * a {@code Frame.PlanningFrame} isn't the flow stack's root frame ({@code RuleId.RND_BG_030}) —
-     * either the Execution Phase has already started, or (until M6's real Setup lands) no round has
-     * been opened at all; either way there's no {@code pending} schedule to place against. A
-     * {@code Frame.PlanningFrame} is never inferred from an empty stack ({@code
-     * Event.PlanningPhaseBegan}/{@code engine.state.GameStateBuilder} always push a real one first,
-     * per M5.6's fix), so this treats an empty stack exactly like any other wrong frame shape. If
+     * placement one). Refused outright, before any of that, if a {@code Frame.PlanningFrame} isn't
+     * the flow stack's root frame ({@code RuleId.RND_BG_030}) — either the Execution Phase has
+     * already started, or no round has been opened at all; either way there's no {@code pending}
+     * schedule to place against. A {@code Frame.PlanningFrame} is never inferred from an empty
+     * stack ({@code Event.PlanningPhaseBegan}/{@code engine.state.GameStateBuilder} always push a
+     * real one first), so this treats an empty stack exactly like any other wrong frame shape. If
      * this placement is the round's last (the current {@code PlanningFrame}'s {@code pending}
      * schedule has exactly one slot left), also emits {@code Event.ExecutionPhaseBegan} alongside
      * {@code Event.OrderPlaced} — {@code decide}, not {@code Applier}, is the one that reads state
-     * to make the "Execution begins" judgment call (docs/architecture.md §3.1).
+     * to make the "Execution begins" judgment call.
      *
-     * <p>{@code place.special()} (M10.4): a special (gold) order additionally needs {@code
+     * <p>{@code place.special()}: a special (gold) order additionally needs {@code
      * RuleId.SPO_BG_020}'s own gate ({@code RuleId.SPO_BG_010}'s own topic sentence — "building R&D
      * modules allows special orders" — and {@code RuleId.MOD_BG_030}, the module's own printed
      * text naming this exact formula, both cited here alongside it, having no independent
@@ -58,8 +57,7 @@ final class PlanningDecider {
      * totalSpecialPlacedCount}) must be strictly less than his built R&D module count ({@code
      * RuleId.SPO_BG_030}'s "none placeable round 1" falls out of this for free: zero R&D modules ⇒
      * zero placeable). No Brood War branch is written yet ({@code SPO-BW-025}/{@code 035}'s own
-     * Special Order Pool design, out of scope until M12) — {@code docs/architecture.md §8}'s
-     * standing {@code Ruleset} gate.
+     * Special Order Pool design) — the standing {@code Ruleset} gate.
      */
     static Decider.DecideOutcome decidePlaceOrder(GameState state, Catalog catalog, Command.PlaceOrder place) {
         PVector<Frame> stack = state.flow().stack();
@@ -96,7 +94,7 @@ final class PlanningDecider {
     /**
      * {@code RuleId.PLAN_BG_040}/{@code PLAN_BG_015}/{@code SPO_BG_020}: every legality check an
      * order placement needs regardless of *how* the player came to be placing it — {@code
-     * decidePlaceOrder}'s own scheduled-turn path, and (M11.6) {@code
+     * decidePlaceOrder}'s own scheduled-turn path, and {@code
      * EventCardDecider.decideUsePreemptiveAction}/{@code decideUseUnexpectedAction}'s bonus-order
      * grants, which are exempt only from {@code PLAN-BG-020}'s turn-order check and {@code
      * Frame.PlanningFrame#pending}'s own schedule bookkeeping, never from these. Deliberately does
@@ -157,10 +155,10 @@ final class PlanningDecider {
     }
 
     /**
-     * (M11.2, Unconventional Strategy) Whether {@code player} currently holds an active
-     * Unconventional Strategy card — {@code EventCardEffect.IgnoresResearchModuleCapForSpecialOrders}'s
-     * own printed "no matter how many R&D modules you have," overriding {@code RuleId.SPO_BG_020}'s
-     * gate above entirely for as long as the card sits in his play area.
+     * Whether {@code player} currently holds an active Unconventional Strategy card — {@code
+     * EventCardEffect.IgnoresResearchModuleCapForSpecialOrders}'s own printed "no matter how many
+     * R&D modules you have," overriding {@code RuleId.SPO_BG_020}'s gate above entirely for as long
+     * as the card sits in his play area.
      */
     private static boolean hasUnconventionalStrategy(GameState state, Catalog catalog, PlayerId player) {
         return EventCardTurnQuery.activeStrategyEffects(state, catalog, player).stream()

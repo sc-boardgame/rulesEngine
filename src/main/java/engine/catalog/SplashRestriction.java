@@ -1,7 +1,7 @@
 package engine.catalog;
 
 /**
- * {@code RuleId.KEY_BG_180} (M9.7): a Splash Damage ability's own printed type restriction — always
+ * {@code RuleId.KEY_BG_180}: a Splash Damage ability's own printed type restriction — always
  * "ground", "flying", or "ground/flying" (never unrestricted-by-type, and never both a ground-only
  * and flying-only restriction on the same card) — narrowed further, per card, by {@link
  * Ability.Splash#eligibleTargets}. A three-valued enum rather than {@code Optional<UnitType>}: the

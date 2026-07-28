@@ -9,10 +9,10 @@ import org.pcollections.PVector;
 import org.pcollections.TreePVector;
 
 /**
- * The full 70-card real base-game Event deck (M6.10, {@code docs/data/event_cards.ods}),
- * transcribed from the user's own source material rather than researched from memory (per
- * {@code docs/plans/m6-setup-galaxy-plan.md}'s Decision 2) — 25 Stage I, 25 Stage II, 20 Stage III,
- * matching {@code SET-BG-060}'s "up to 20 removed per stage" table exactly. Pulled out of
+ * The full 70-card real base-game Event deck ({@code docs/data/event_cards.ods}), transcribed
+ * from the user's own source material rather than researched from memory — 25 Stage I, 25 Stage
+ * II, 20 Stage III, matching {@code SET-BG-060}'s "up to 20 removed per stage" table exactly.
+ * Pulled out of
  * {@link CatalogFixtures} so the Event deck's own {@link Stage} groups live together instead of
  * interleaved with Combat/Technology card data and the galaxy.
  */
@@ -28,10 +28,8 @@ final class EventCardFixtures {
      * {@code keepInPlayArea} is derived from the printed text's own "Place in your play area"
      * instruction ({@code RuleId.REGR_BG_150}) — cards whose text describes some other
      * post-resolution fate not yet mechanically modeled (Stalling Tactic's "shuffle this card back
-     * into the Event card deck") default to {@code false} (discarded), the same "real text
-     * captured, mechanics deferred to M8/M9" treatment already given every {@code CardDef}'s inert
-     * {@code cardText}. {@code strategy}/{@code effects} (M11.2) are {@link EventCardDef}'s own new
-     * fields, transcribed here identically.
+     * into the Event card deck") default to {@code false} (discarded). {@code strategy}/{@code
+     * effects} are {@link EventCardDef}'s own fields, transcribed here identically.
      */
     private record EventCardSpec(
             String name, int count, boolean keepInPlayArea, EventCardKind kind, String cardText,
@@ -44,8 +42,8 @@ final class EventCardFixtures {
     }
 
     /**
-     * (M11.3) An ordinary (non-Strategy) design whose printed effect is a one-shot command-shaped
-     * action carrying real {@link EventCardEffect} data — the unit/transport-gift designs. A
+     * An ordinary (non-Strategy) design whose printed effect is a one-shot command-shaped action
+     * carrying real {@link EventCardEffect} data — the unit/transport-gift designs. A
      * distinct name from {@link #event(String, int, boolean, String, Ability...)} rather than an
      * overload: a zero-length {@code Ability...}/{@code EventCardEffect...} call is ambiguous
      * between the two, and most of this file's own {@code event(...)} call sites pass no varargs
@@ -57,12 +55,12 @@ final class EventCardFixtures {
                 TreePVector.empty(), false, TreePVector.from(List.of(effects)));
     }
 
-    /** (M11.3) One printed unit-gift OR-branch bundling a single unit type/count. */
+    /** One printed unit-gift OR-branch bundling a single unit type/count. */
     private static UnitGiftOption unitOption(UnitDefId unit, int count) {
         return new UnitGiftOption(unit, count);
     }
 
-    /** (M11.3) One printed unit-gift OR-branch bundling two unit types/counts (Reinforcements/Flagship). */
+    /** One printed unit-gift OR-branch bundling two unit types/counts (Reinforcements/Flagship). */
     private static UnitGiftOption unitOption(UnitDefId firstUnit, int firstCount, UnitDefId secondUnit, int secondCount) {
         return new UnitGiftOption(TreePVector.from(List.of(
                 new UnitGift(firstUnit, firstCount), new UnitGift(secondUnit, secondCount))));
@@ -74,8 +72,8 @@ final class EventCardFixtures {
     }
 
     /**
-     * (M11.2) A Strategy design: always kept in the play area once executed, always {@code
-     * strategy = true} (driving {@code RuleId.REGR_BG_145}), carrying its own {@link
+     * A Strategy design: always kept in the play area once executed, always {@code strategy =
+     * true} (driving {@code RuleId.REGR_BG_145}), carrying its own {@link
      * EventCardEffect} data instead of {@link Ability}.
      */
     private static EventCardSpec strategy(String name, int count, String cardText, EventCardEffect... effects) {
@@ -228,8 +226,8 @@ final class EventCardFixtures {
      * The full 70-card real Event deck pool, keyed by {@link EventCardId} — the state id type,
      * following the same "no duplicate-shape key" reasoning {@code Catalog.resourceCards} follows,
      * since an Event card's id already names one fixed, printed physical card.
-     * {@code EventCardKind.END_DRAWS_NEAR}'s merge (M6.10 standalone fix) reflects this real data:
-     * only one printed card needs both {@code REGR-BG-160}'s "must be played" and {@code
+     * {@code EventCardKind.END_DRAWS_NEAR} reflects this real data: only one printed card needs
+     * both {@code REGR-BG-160}'s "must be played" and {@code
      * REGR-BG-170}'s "goes to the common play area" behavior, so the illustrative {@code
      * END_IS_NEAR} kind — never backed by any real component — is retired rather than ingested.
      */
@@ -256,7 +254,7 @@ final class EventCardFixtures {
 
     /**
      * A convenience handle onto one real, ordinary Stage I card and one real "The End Draws Near"
-     * card (M6.10) — computed off {@link #eventCards()}'s real content rather than a hardcoded id,
+     * card — computed off {@link #eventCards()}'s real content rather than a hardcoded id,
      * so fixtures/tests needing "some normal card" or "the mandatory/end-game card" don't depend
      * on exactly where in the real 70-card deck either one happens to land.
      */

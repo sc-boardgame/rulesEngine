@@ -29,7 +29,7 @@ import org.pcollections.TreePVector;
 
 /**
  * Player intent submitted to {@link engine.Engine#reduce} (docs/architecture.md §3). {@code
- * PlaceOrder} is the Planning Phase's one real command (M3, {@code PLAN-BG-*}): {@code player}
+ * PlaceOrder} is the Planning Phase's one real command ({@code PLAN-BG-*}): {@code player}
  * places a face-down order of {@code type} on {@code planet}. The engine — not the player —
  * assigns the resulting {@code OrderId}'s index and the order's stack position; those are
  * derived facts, never player-chosen.
@@ -43,20 +43,18 @@ public sealed interface Command {
      * player has already claimed it this game. Also installs {@code BLG-BG-060}'s starting
      * level-1 building, a Faction Sheet fact riding on the same {@code Event.FactionChosen} rather
      * than waiting for a separate step. This is the one command that <em>creates</em> {@code
-     * player}'s {@code Player} entity for the first time (docs/plans/m6-setup-galaxy-plan.md's
-     * M6.2 bootstrap leaves every seat absent from {@code GameState.players()} until he chooses),
-     * not update a partial one.
+     * player}'s {@code Player} entity for the first time (every seat is absent from {@code
+     * GameState.players()} until he chooses), not update a partial one.
      */
     record ChooseFaction(PlayerId player, Faction faction) implements Command {
     }
 
     /**
-     * {@code special} (M10.4, {@code SPO-BW-025}): a special (gold) order token of {@code type},
+     * {@code special} ({@code SPO-BW-025}): a special (gold) order token of {@code type},
      * physically distinct from an ordinary one ({@code OrderId#special}'s own reasoning) — gated
      * at placement by {@code RuleId.SPO_BG_020}'s "no more than his R&D module count" cap (base
-     * game; {@code SPO-BW-*}'s own Special Order Pool replaces this check under Brood War, not yet
-     * branched — {@code docs/architecture.md §8}) on top of the ordinary {@code PLAN-BG-040}/
-     * {@code PLAN-BG-015} checks every order placement needs.
+     * game; {@code SPO-BW-*}'s own Special Order Pool replaces this check under Brood War) on top
+     * of the ordinary {@code PLAN-BG-040}/{@code PLAN-BG-015} checks every order placement needs.
      */
     record PlaceOrder(PlayerId player, OrderType type, PlanetId planet, boolean special) implements Command {
     }
@@ -72,10 +70,10 @@ public sealed interface Command {
      * {@code player}'s own — by construction there is no way to name a buried order at all.
      * Legal only when nothing is already revealed for {@code player} — {@code ExecuteOrder}/
      * {@code TakeEventCardOption} are the two follow-ups once this succeeds, and neither performs
-     * the reveal itself. Kept a separate command (rather than bundled into the follow-up, as it
-     * was through M4.3) so the player retains a genuine choice, once the type is public, between
-     * actually executing it and taking the Event-card option instead ({@code EXEC-BG-050}) —
-     * bundling reveal with resolution would collapse that choice into the same command.
+     * the reveal itself. Kept a separate command so the player retains a genuine choice, once the
+     * type is public, between actually executing it and taking the Event-card option instead
+     * ({@code EXEC-BG-050}) — bundling reveal with resolution would collapse that choice into the
+     * same command.
      */
     record RevealOrder(PlayerId player, PlanetId planet) implements Command {
     }
@@ -85,18 +83,17 @@ public sealed interface Command {
      * EXEC-BG-030}). Legal only when {@code order} is exactly the one currently revealed for
      * {@code player}. For a Build order with at least one reachable sub-step ({@code
      * BLD-BG-020}), this is what pushes {@code Frame.BuildFrame} — the token does *not* return
-     * yet, since the order's sub-steps (driven by {@code PassBuildStep}, real construction
-     * commands from M4.5) still need to resolve first. A Mobilize order ({@code MOB-BG-010}/{@code
-     * 020}, M7.1) is the same shape: this pushes {@code Frame.MobilizeFrame}, unconditionally (Move
-     * Units is always reachable, unlike Build's {@code BLD-BG-070} guard). A Research order is
-     * still a no-op beyond the immediate token return until content arrives (M10). There is
-     * deliberately no Pass/skip variant during the Execution Phase: {@code RuleId.EXEC_BG_040}
-     * ("passing is not allowed") holds by construction, since {@code legalCommands} can never
-     * offer a command shape this sealed interface doesn't have. {@code order.special()} (M10.4,
-     * {@code RuleId.SPO_BG_040}): a special order commits and executes through this exact same
-     * command — its own extra capability is layered on top by the phase-specific decider ({@code
-     * BuildDecider}/{@code BattleDecider}/{@code ResearchDecider}) reading {@code order.special()}
-     * itself, never a distinct command shape.
+     * yet, since the order's sub-steps (driven by {@code PassBuildStep} and real construction
+     * commands) still need to resolve first. A Mobilize order ({@code MOB-BG-010}/{@code 020}) is
+     * the same shape: this pushes {@code Frame.MobilizeFrame}, unconditionally (Move Units is
+     * always reachable, unlike Build's {@code BLD-BG-070} guard). There is deliberately no
+     * Pass/skip variant during the Execution Phase: {@code RuleId.EXEC_BG_040} ("passing is not
+     * allowed") holds by construction, since {@code legalCommands} can never offer a command shape
+     * this sealed interface doesn't have. {@code order.special()} ({@code RuleId.SPO_BG_040}): a
+     * special order commits and executes through this exact same command — its own extra
+     * capability is layered on top by the phase-specific decider ({@code BuildDecider}/{@code
+     * BattleDecider}/{@code ResearchDecider}) reading {@code order.special()} itself, never a
+     * distinct command shape.
      */
     record ExecuteOrder(PlayerId player, OrderId order) implements Command {
     }
@@ -109,7 +106,7 @@ public sealed interface Command {
      * ExecuteOrder} has committed to the order (a Build order whose {@code Frame.BuildFrame} is
      * already open can no longer take this option — {@code PassBuildStep} is the only way
      * forward). Obstruction ({@code EXEC-BG-070}) is not modeled by this command at all; it is
-     * deferred (see {@code docs/plans/m4-build-order-plan.md}'s M4.7).
+     * resolved automatically by {@code Decider.resolveObstruction}.
      */
     record TakeEventCardOption(PlayerId player, OrderId order) implements Command {
     }
@@ -117,8 +114,8 @@ public sealed interface Command {
     /**
      * {@code player} advances the open {@code Frame.BuildFrame} for his revealed Build {@code
      * order} past its current sub-step ({@code BLD-BG-030}: fixed order, no revisiting) — the
-     * explicit act of moving on, whether or not anything was actually built at the current step
-     * (M4.4 has no real construction content yet; that arrives at M4.5). Legal only when a {@code
+     * explicit act of moving on, whether or not anything was actually built at the current step.
+     * Legal only when a {@code
      * Frame.BuildFrame} for exactly this {@code order} is open for {@code player}. If another
      * sub-step is still reachable ({@code engine.query.BuildOrderQuery}), the frame's {@code step}
      * moves to it; otherwise this is the order's last sub-step, and the token returns to {@code
@@ -129,25 +126,25 @@ public sealed interface Command {
     }
 
     /**
-     * {@code RuleId.MOB_BG_030}/{@code RuleId.CORE_BG_040} (M7.1): {@code player} moves his own
+     * {@code RuleId.MOB_BG_030}/{@code RuleId.CORE_BG_040}: {@code player} moves his own
      * {@code unit}, currently somewhere on the open {@code Frame.MobilizeFrame}'s active planet, to
      * {@code destAreaIndex} of that same planet — legal only while a {@code Frame.MobilizeFrame} for
      * exactly this {@code order} is open for {@code player}, into a friendly-or-empty area within
      * {@code RuleId.UNIT_BG_010}'s per-area unit limit, or into the one enemy area this order has
-     * entered so far ({@code RuleId.MOB_BG_060}/{@code MOB_BG_090}, M7.3), up to that area's limit
-     * plus two. (M7.2 adds transporting in from an adjacent planet as the other way a unit may join
-     * Move Units.) One unit per command, mirroring {@code Command.BuildUnit}'s
+     * entered so far ({@code RuleId.MOB_BG_060}/{@code MOB_BG_090}), up to that area's limit
+     * plus two. ({@code TransportUnit} is the other way a unit may join Move Units, from an
+     * adjacent planet.) One unit per command, mirroring {@code Command.BuildUnit}'s
      * one-at-a-time granularity — moving several means issuing this command several times while
      * {@code Frame.MobilizeFrame} stays open. Every numeric legality check is evaluated immediately
-     * against the live board, not deferred to {@code PassMobilizeStep} (docs/plans/m7-mobilize-plan.md's
-     * Decision 3): a player who wants to net-swap units between two full areas must sequence the
-     * "move out" command before the "move in" one.
+     * against the live board, not deferred to {@code PassMobilizeStep}: a player who wants to
+     * net-swap units between two full areas must sequence the "move out" command before the
+     * "move in" one.
      */
     record MoveUnit(PlayerId player, OrderId order, UnitId unit, int destAreaIndex) implements Command {
     }
 
     /**
-     * {@code RuleId.MOB_BG_040}/{@code RuleId.MOB_BG_070}/{@code RuleId.MOB_BG_080} (M7.2): {@code
+     * {@code RuleId.MOB_BG_040}/{@code RuleId.MOB_BG_070}/{@code RuleId.MOB_BG_080}: {@code
      * player} transports his own {@code unit}, currently on some planet other than the open {@code
      * Frame.MobilizeFrame}'s active planet, directly onto {@code destAreaIndex} of that active
      * planet, across {@code route} — legal only while a {@code Frame.MobilizeFrame} for exactly
@@ -160,7 +157,7 @@ public sealed interface Command {
      * RuleId.MOB_BG_070}: one transport carries any number of units); and {@code destAreaIndex}
      * is subject to the same destination legality {@code Command.MoveUnit} checks: friendly-or-empty
      * within {@code RuleId.UNIT_BG_010}'s limit, or the order's one enemy area up to its limit plus
-     * two ({@code RuleId.MOB_BG_060}/{@code MOB_BG_090}, M7.3). {@code RuleId.MOB_BG_050} ("units may never
+     * two ({@code RuleId.MOB_BG_060}/{@code MOB_BG_090}). {@code RuleId.MOB_BG_050} ("units may never
      * leave the active planet") and {@code RuleId.MOB_BG_100}/{@code RuleId.MOB_BG_110}/{@code
      * RuleId.MOB_BG_120} (a z-axis route is adjacency-equivalent to a normal one, regardless of
      * which end a transport sits on or what its arrow color is) hold by construction — there is no
@@ -190,16 +187,14 @@ public sealed interface Command {
     }
 
     /**
-     * {@code RuleId.MOB_BG_020} (M7.1): {@code player} closes out the Move Units step of his open
+     * {@code RuleId.MOB_BG_020}: {@code player} closes out the Move Units step of his open
      * {@code Frame.MobilizeFrame} for {@code order} — the explicit act of moving on, whether or not
      * any {@code Command.MoveUnit} was ever issued this order ({@code MOB-BG-010}'s move being
      * optional, mirroring {@code Command.PassBuildStep}'s own do-nothing case). Move Units is a
      * Mobilize order's only interactive sub-step (unlike Build's fixed three), so this always
      * closes the order out: if Move Units left this player's units coexisting with an enemy's in
      * some area of the planet, this pushes {@code Frame.BattleFrame} and drives it through the
-     * real Steps 1–3 of the battle sequence, then — since M8.3 hasn't given Step 4 real commands
-     * yet — immediately resolves it via M8.2's temporary short-circuit ({@code
-     * RuleId.MOB_BG_010}/{@code MOB_BG_060}, docs/plans/m8-combat-core-plan.md); otherwise it
+     * battle sequence's own Steps 1–3 ({@code RuleId.MOB_BG_010}/{@code MOB_BG_060}); otherwise it
      * falls straight into the ordinary {@code Event.OrderReturned}/turn-advance tail every other
      * order-resolving command shares.
      */
@@ -210,17 +205,17 @@ public sealed interface Command {
      * {@code player} builds {@code count} workers on his revealed Build {@code order}'s active
      * planet ({@code BLD-BG-080}: any number may be built), paying via {@code payment} — a raw
      * worker-to-Resource-card assignment ({@code engine.query.ResourcePaymentQuery}'s input
-     * shape), atomic with the construction itself per M4.5's Decision 5: no partially-paid
-     * intermediate state can exist. Legal only while a {@code Frame.BuildFrame} for exactly this
-     * {@code order} is open at {@link engine.state.BuildStep#UNITS}. New workers arrive in {@code
-     * WorkerPool.unavailable}, not {@code available} — they're already spent this round.
+     * shape), atomic with the construction itself: no partially-paid intermediate state can exist.
+     * Legal only while a {@code Frame.BuildFrame} for exactly this {@code order} is open at
+     * {@link engine.state.BuildStep#UNITS}. New workers arrive in {@code WorkerPool.unavailable},
+     * not {@code available} — they're already spent this round.
      *
-     * <p>{@code useSpecialDiscount} (M10.4, {@code SPO-BG-060}): claims the special Build order's
+     * <p>{@code useSpecialDiscount} ({@code SPO-BG-060}): claims the special Build order's
      * one-resource (one gas or one mineral, the acting player's own choice of which — expressed
      * implicitly by {@code payment}'s own totals, never a separate field) discount off this
      * purchase — legal only once per order, only on a special order ({@code Frame.BuildFrame.
      * order().special()}), and only when the discounted total is what {@code payment} actually
-     * pays (docs/plans/m10-research-modules-buildings-plan.md's Decision 4).
+     * pays.
      */
     record BuildWorkers(
             PlayerId player, OrderId order, int count, Map<ResourceCardId, Integer> payment, boolean useSpecialDiscount)
@@ -234,7 +229,7 @@ public sealed interface Command {
      * Frame.BuildFrame} for exactly this {@code order} is open at {@link
      * engine.state.BuildStep#UNITS}.
      *
-     * <p>{@code useSpecialDiscount} (M10.4, {@code SPO-BG-060}): see {@link BuildWorkers}.
+     * <p>{@code useSpecialDiscount} ({@code SPO-BG-060}): see {@link BuildWorkers}.
      */
     record BuildTransport(
             PlayerId player, OrderId order, RouteId route, Map<ResourceCardId, Integer> payment,
@@ -250,14 +245,14 @@ public sealed interface Command {
      * granularity — building several means issuing this command several times while {@code
      * Frame.BuildFrame} stays open at {@link engine.state.BuildStep#UNITS}.
      *
-     * <p>{@code destroys} (M10.1) is empty for an ordinary unit; for a tech-required unit ({@code
+     * <p>{@code destroys} is empty for an ordinary unit; for a tech-required unit ({@code
      * RuleId.BLG_BG_070}) it must name exactly the {@code TechRequiredUnitUnlock.destroyCount()}
      * existing friendly units of {@code TechRequiredUnitUnlock.destroys()}'s type, present in
      * {@code areaIndex}, that {@code RuleId.BLG_BG_090} destroys as this build's additional cost —
      * atomic with the construction itself, mirroring {@code BuildWorkers}/{@code BuildTransport}'s
-     * own no-partially-paid-intermediate-state shape (M4.5's Decision 5).
+     * own no-partially-paid-intermediate-state shape.
      *
-     * <p>{@code useSpecialDiscount} (M10.4, {@code SPO-BG-060}): see {@link BuildWorkers}.
+     * <p>{@code useSpecialDiscount} ({@code SPO-BG-060}): see {@link BuildWorkers}.
      */
     record BuildUnit(
             PlayerId player, OrderId order, UnitDefId unit, int areaIndex, Map<ResourceCardId, Integer> payment,
@@ -273,7 +268,7 @@ public sealed interface Command {
      * {@code order} is open at {@link engine.state.BuildStep#BASE}, and only once per order
      * ({@code BLD-BG-120}).
      *
-     * <p>{@code useSpecialDiscount} (M10.4, {@code SPO-BG-060}): see {@link BuildWorkers}.
+     * <p>{@code useSpecialDiscount} ({@code SPO-BG-060}): see {@link BuildWorkers}.
      */
     record BuildBase(
             PlayerId player, OrderId order, int areaIndex, Map<ResourceCardId, Integer> payment,
@@ -292,7 +287,7 @@ public sealed interface Command {
      * player}'s bases, present and future — {@code Applier} folds it onto {@code Player}
      * directly, not per-base.
      *
-     * <p>{@code useSpecialDiscount} (M10.4, {@code SPO-BG-060}): see {@link BuildWorkers}.
+     * <p>{@code useSpecialDiscount} ({@code SPO-BG-060}): see {@link BuildWorkers}.
      */
     record PurchaseBuildingOrModule(
             PlayerId player, OrderId order, Upgrade upgrade, Map<ResourceCardId, Integer> payment,
@@ -310,7 +305,7 @@ public sealed interface Command {
     }
 
     /**
-     * {@code RuleId.RCH_BG_040} (M10.2): {@code player} draws three Combat cards into hand from his
+     * {@code RuleId.RCH_BG_040}: {@code player} draws three Combat cards into hand from his
      * own Combat deck ({@code RuleId.RCH_BG_080}'s reshuffle-on-exhaustion applies verbatim, the
      * same shared helper Battle's own Step 3 draw uses), while the open {@code
      * Frame.ResearchFrame} for {@code order} sits at {@link engine.state.ResearchStep#COMBAT_CARDS}
@@ -322,7 +317,7 @@ public sealed interface Command {
     }
 
     /**
-     * {@code RuleId.RCH_BG_020} (M10.2): {@code player} declines whichever of the open {@code
+     * {@code RuleId.RCH_BG_020}: {@code player} declines whichever of the open {@code
      * Frame.ResearchFrame}'s two remaining sub-steps it currently sits at — mirrors {@code
      * Command.PassBuildStep}'s role exactly. Declining {@link engine.state.ResearchStep#COMBAT_CARDS}
      * advances to {@link engine.state.ResearchStep#TECHNOLOGY}; declining {@code TECHNOLOGY} (the
@@ -333,7 +328,7 @@ public sealed interface Command {
     }
 
     /**
-     * {@code RuleId.RCH_BG_050}/{@code RCH_BG_060}/{@code RCH_BG_070} (M10.2): {@code player}
+     * {@code RuleId.RCH_BG_050}/{@code RCH_BG_060}/{@code RCH_BG_070}: {@code player}
      * purchases every Technology card named {@code techName} from his own {@code
      * Player.technologyDeck}, paying {@code payment} once for all of them, while the open {@code
      * Frame.ResearchFrame} for {@code order} sits at {@link engine.state.ResearchStep#TECHNOLOGY} —
@@ -351,11 +346,7 @@ public sealed interface Command {
      * an area's unit limit before a later {@code Command.BuildUnit} in the same Build order — see
      * the {@code UNIT-BG-070} example in {@code docs/rules.md}) — refused outright, though, while
      * any {@code Frame.BattleFrame} sits on the stack at all ({@code UNIT-BG-070}'s own "except
-     * during a battle" clause, newly reachable as of M8.3: a {@code Frame.BattleFrame} is now left
-     * genuinely open across separate commands, where before M8.3 it never survived past the single
-     * {@code decide} call that opened and short-circuited it). No physical-component-count
-     * enforcement ({@code UNIT-BG-050}/{@code UNIT-BG-060}) — deferred, same category of gap as
-     * {@code UNIT-BG-040}.
+     * during a battle" clause).
      */
     record DestroyUnit(PlayerId player, UnitId unit) implements Command {
     }
@@ -377,13 +368,13 @@ public sealed interface Command {
      * cards} must name exactly that mandatory set (he has no real choice about any of them, so
      * there is nothing to gain by spreading their resolution across several commands — see {@code
      * RegroupingDecider}). Otherwise (no mandatory card held), {@code cards} must be non-empty and
-     * no larger than {@code engine.query.EventCardTurnQuery#eventCardExecutionLimit} (M11.2,
-     * Versatile Strategy: 2 instead of {@code REGR-BG-140}'s printed 1) — {@code REGR-BG-140}'s
+     * no larger than {@code engine.query.EventCardTurnQuery#eventCardExecutionLimit} (Versatile
+     * Strategy: 2 instead of {@code REGR-BG-140}'s printed 1) — {@code REGR-BG-140}'s
      * "may execute" case. Every other card {@code player} still holds once this command's
      * execution(s) conclude is force-discarded unexecuted ({@code
      * Event.EventCardsDiscardedUnexecuted}), and his Step 8 turn ends.
      *
-     * <p>{@code resolutions} (M11.3): the extra choice a card whose {@code
+     * <p>{@code resolutions}: the extra choice a card whose {@code
      * engine.catalog.EventCardEffect} needs beyond "which card" — keyed by the {@code EventCardId}
      * it resolves, present only for a card whose effect actually needs one (a unit/transport gift's
      * own destination). Empty for every card whose effect is read-only (the Strategy family) or
@@ -392,17 +383,17 @@ public sealed interface Command {
     record PlayEventCard(PlayerId player, PVector<EventCardId> cards, Map<EventCardId, EventCardResolution> resolutions)
             implements Command {
 
-        /** {@code cards} a single card with no resolution — the shape every pre-M11.2 call site used. */
+        /** {@code cards} a single card with no resolution. */
         public PlayEventCard(PlayerId player, EventCardId card) {
             this(player, TreePVector.singleton(card), Map.of());
         }
 
-        /** {@code cards} several cards with no resolution — the shape M11.2's Versatile Strategy call sites use. */
+        /** {@code cards} several cards with no resolution — the shape Versatile Strategy call sites use. */
         public PlayEventCard(PlayerId player, PVector<EventCardId> cards) {
             this(player, cards, Map.of());
         }
 
-        /** (M11.3) a single card whose effect needs {@code resolution} — the shape unit-gift call sites use. */
+        /** A single card whose effect needs {@code resolution} — the shape unit-gift call sites use. */
         public PlayEventCard(PlayerId player, EventCardId card, EventCardResolution resolution) {
             this(player, TreePVector.singleton(card), Map.of(card, resolution));
         }
@@ -419,7 +410,7 @@ public sealed interface Command {
     }
 
     /**
-     * (M11.2, Industrial Strategy) The start-of-Regrouping-Phase choice {@code
+     * (Industrial Strategy) The start-of-Regrouping-Phase choice {@code
      * EventCardEffect.OffersConquestPointForResourceCostAtRegroupingOpen} offers: {@code player} —
      * still on the open {@code Frame.RegroupingFrame.pendingStrategyChoices} roster and holding
      * {@code card} as his active Strategy card — pays {@code payment} (the printed 1 mineral + 1
@@ -431,7 +422,7 @@ public sealed interface Command {
     }
 
     /**
-     * (M11.2, Progressive Strategy) The start-of-Regrouping-Phase choice {@code
+     * (Progressive Strategy) The start-of-Regrouping-Phase choice {@code
      * EventCardEffect.OffersEventCardDrawAtRegroupingOpen} offers: {@code player} draws the top
      * card of the Event deck ({@code Event.EventCardDrawn}, the same shape every other Event-card
      * draw already uses).
@@ -440,7 +431,7 @@ public sealed interface Command {
     }
 
     /**
-     * (M11.2, Specialized Strategy) The start-of-Regrouping-Phase choice {@code
+     * (Specialized Strategy) The start-of-Regrouping-Phase choice {@code
      * EventCardEffect.OffersCombatCardRecoveryAtRegroupingOpen} offers: {@code player} chooses up
      * to the printed maximum of his own Combat cards, from either his discard pile or his draw
      * pile, and adds them to his hand.
@@ -449,7 +440,7 @@ public sealed interface Command {
     }
 
     /**
-     * (M11.2) {@code player} — still on the open {@code
+     * {@code player} — still on the open {@code
      * Frame.RegroupingFrame.pendingStrategyChoices} roster — declines his own active Strategy
      * card's start-of-Regrouping-Phase choice (Industrial/Progressive/Specialized Strategy),
      * leaving state unchanged beyond removing him from the roster.
@@ -458,7 +449,7 @@ public sealed interface Command {
     }
 
     /**
-     * (M11.2, Adaptive Strategy) {@code EventCardEffect.OffersDrawTwoChooseOneFromDeck}'s own
+     * (Adaptive Strategy) {@code EventCardEffect.OffersDrawTwoChooseOneFromDeck}'s own
      * "draw 2, look at them" half: in place of an ordinary {@code Command.PlaceCombatCardFromDeck},
      * {@code player} — whichever side {@code Frame.BattleFrame.awaiting} currently names, holding
      * {@code card} as his active (persistent, not consumed by this use) Adaptive Strategy card —
@@ -472,7 +463,7 @@ public sealed interface Command {
     }
 
     /**
-     * (M11.2, Adaptive Strategy) {@code EventCardEffect.OffersDrawTwoChooseOneFromDeck}'s own
+     * (Adaptive Strategy) {@code EventCardEffect.OffersDrawTwoChooseOneFromDeck}'s own
      * "choose 1 to play and 1 to discard" half: {@code player} names {@code chosen} — one of the
      * two candidates {@code Command.UseAdaptiveStrategy} drew into {@code
      * Frame.BattleFrame.pendingAdaptiveDraw} — to place in the skirmish; the other is discarded.
@@ -494,10 +485,8 @@ public sealed interface Command {
     }
 
     /**
-     * {@code GAL-BG-030}/{@code 040}/{@code 050}/{@code 060}/{@code 070} (M6.5, connector-side
-     * modeling corrected post-M6.5, then corrected again to derive orientation rather than store
-     * it, then corrected once more so both {@code Attachment} sides are named in each planet's own
-     * printed frame): {@code player}, whose turn it currently is ({@code
+     * {@code GAL-BG-030}/{@code 040}/{@code 050}/{@code 060}/{@code 070}: {@code player}, whose
+     * turn it currently is ({@code
      * engine.query.SetupQuery.currentPlanetPlacer} — seating order in round 1, reverse seating
      * order in round 2, {@code RoundQuery.reverseSeatingOrder}), places one of his two still-in-
      * hand planets, {@code planet}. {@code attachment} is {@code Optional.empty()} only for the
@@ -538,7 +527,7 @@ public sealed interface Command {
     }
 
     /**
-     * {@code GAL-BG-030}/{@code 040}/{@code 080} (M6.5): {@code player} founds his base in {@code
+     * {@code GAL-BG-030}/{@code 040}/{@code 080}: {@code player} founds his base in {@code
      * areaIndex} of {@code planet} — legal only while {@code Frame.SetupFrame.pendingBaseDecision}
      * currently names exactly this {@code (player, planet)} pair (his own most recent {@code
      * PlacePlanet}, unresolved). Automatically claims every Resource card printed on {@code
@@ -549,7 +538,7 @@ public sealed interface Command {
     }
 
     /**
-     * {@code GAL-BG-030}/{@code 040} (M6.5): {@code player} declines to found a base on the
+     * {@code GAL-BG-030}/{@code 040}: {@code player} declines to found a base on the
      * planet he just placed — legal only in round 1 ({@code Frame.SetupFrame.pendingBaseDecision}
      * naming {@code player}, {@code SetupStep.PLACE_PLANETS_ROUND_1}); refused in round 2, where
      * {@code GAL-BG-080} makes the decision mandatory for anyone who still has no base.
@@ -558,7 +547,7 @@ public sealed interface Command {
     }
 
     /**
-     * {@code GAL-BG-090}/{@code 100}/{@code 110} (M6.6): {@code player}, whose turn it currently is
+     * {@code GAL-BG-090}/{@code 100}/{@code 110}: {@code player}, whose turn it currently is
      * ({@code engine.query.SetupQuery.currentZAxisRoutePlacer} — seating order from {@code
      * Flow.firstPlayer}, {@code GAL-BG-100}), places his one z-axis route's {@code majorEnd} on any
      * currently open connector slot of one planet and its {@code minorEnd} on any currently open
@@ -572,13 +561,13 @@ public sealed interface Command {
      * something this command can express failing: when no legal pair exists at all, {@code
      * SetupDecider.resolveAutoSteps} folds {@code Event.ZAxisRouteUnplaceable} automatically instead
      * of waiting on a command, the same "forced outcome of board state, not a player's illegal
-     * choice" reasoning M5.7 used for elimination's forced discards.
+     * choice" reasoning elimination's own forced discards use.
      */
     record PlaceZAxisRoute(PlayerId player, RouteEndpoint majorEnd, RouteEndpoint minorEnd) implements Command {
     }
 
     /**
-     * {@code GAL-BG-140}/{@code GAL-BG-160} (M6.7): {@code player} — currently {@code
+     * {@code GAL-BG-140}/{@code GAL-BG-160}: {@code player} — currently {@code
      * engine.query.SetupQuery.currentStartingForcesPlacer} — places every unit in his faction's
      * starting roster ({@code Catalog.startingUnits().get(player.faction())}) onto areas of the
      * planet holding his base, one entry per {@code unitAreaIndexes}, index-aligned with the
@@ -595,7 +584,7 @@ public sealed interface Command {
     }
 
     /**
-     * {@code RuleId.CBT_BG_040}/{@code RuleId.KEY_BG_080} (M8.3, extended M9.6, Step 4): {@code
+     * {@code RuleId.CBT_BG_040}/{@code RuleId.KEY_BG_080} (Step 4): {@code
      * player} — who must be the open {@code Frame.BattleFrame}'s {@code attacker}, the only side who
      * arranges front-line pairings — pairs his own {@code attackerUnit} against the {@code
      * defender}'s own {@code defenderUnit}, both currently sitting unpaired and front-line-eligible
@@ -603,30 +592,28 @@ public sealed interface Command {
      * excludes Assist units from this pool entirely, unless {@code KEY-BG-100}'s all-Assist
      * exception applies to that unit's own side). May be issued any number of times while {@code
      * BattleStep.ESTABLISH_SKIRMISHES} is open, freely interleaved with {@code
-     * Command.UnpairSkirmish} (docs/plans/m8-combat-core-plan.md's Decision 5) — nothing is
-     * committed until {@code Command.ConfirmArrangement} closes the step. One pairing per command,
-     * the same one-at-a-time granularity {@code Command.MoveUnit}/{@code BuildUnit} already
-     * establish, deliberately avoiding a single bundled command over the factorial arrangement
-     * space ({@code docs/plans/m8-combat-core-plan.md}'s Finding 8).
+     * Command.UnpairSkirmish} — nothing is committed until {@code Command.ConfirmArrangement}
+     * closes the step. One pairing per command, the same one-at-a-time granularity {@code
+     * Command.MoveUnit}/{@code BuildUnit} already establish, deliberately avoiding a single
+     * bundled command over the factorial arrangement space.
      */
     record PairSkirmish(PlayerId player, OrderId order, UnitId attackerUnit, UnitId defenderUnit)
             implements Command {
     }
 
     /**
-     * {@code RuleId.CBT_BG_040} (M8.3, Step 4): {@code player} — the open {@code
+     * {@code RuleId.CBT_BG_040} (Step 4): {@code player} — the open {@code
      * Frame.BattleFrame}'s {@code attacker} — undoes the pairing currently sitting at {@code
      * skirmishIndex} of {@code Frame.BattleFrame.skirmishes}, freeing both of its units to be
      * re-paired by a later {@code Command.PairSkirmish} or left as supporting units once {@code
-     * Command.ConfirmArrangement} closes the step. Skirmishes are addressed positionally
-     * (docs/plans/m8-combat-core-plan.md's Decision 3), so removing one shifts every later index
-     * down by one.
+     * Command.ConfirmArrangement} closes the step. Skirmishes are addressed positionally, so
+     * removing one shifts every later index down by one.
      */
     record UnpairSkirmish(PlayerId player, OrderId order, int skirmishIndex) implements Command {
     }
 
     /**
-     * {@code RuleId.CBT_BG_050} (M8.3, extended M9.6, Step 4): {@code player} — the open {@code
+     * {@code RuleId.CBT_BG_050} (Step 4): {@code player} — the open {@code
      * Frame.BattleFrame}'s {@code attacker} — closes {@code BattleStep.ESTABLISH_SKIRMISHES},
      * refused unless the current pairing is already maximal ({@code
      * engine.query.BattleQuery#arrangementComplete}: as many skirmishes exist as the smaller
@@ -638,7 +625,7 @@ public sealed interface Command {
     }
 
     /**
-     * {@code RuleId.CBT_BG_080}/{@code RuleId.CBT_BG_090} (M8.3, Step 5): {@code player} — whichever
+     * {@code RuleId.CBT_BG_080}/{@code RuleId.CBT_BG_090} (Step 5): {@code player} — whichever
      * side the open {@code Frame.BattleFrame.awaiting} currently names — assigns his own {@code
      * supportingUnit}, currently sitting unpaired (not a front-line unit) in the contested area, to
      * the skirmish at {@code skirmishIndex}. {@code CBT-BG-090}: any skirmish may be named,
@@ -651,7 +638,7 @@ public sealed interface Command {
     }
 
     /**
-     * {@code RuleId.CBT_BG_090} (M8.3, Step 5): {@code player} — whichever side {@code
+     * {@code RuleId.CBT_BG_090} (Step 5): {@code player} — whichever side {@code
      * Frame.BattleFrame.awaiting} currently names — undoes a prior {@code Command.AssignSupport}
      * for his own {@code supportingUnit}, freeing it to be reassigned to a different skirmish or
      * left unassigned. See {@link AssignSupport}.
@@ -660,40 +647,38 @@ public sealed interface Command {
     }
 
     /**
-     * {@code RuleId.BTL_BG_060}/{@code RuleId.CBT_BG_070} (M8.3, Step 5): {@code player} —
+     * {@code RuleId.BTL_BG_060}/{@code RuleId.CBT_BG_070} (Step 5): {@code player} —
      * whichever side {@code Frame.BattleFrame.awaiting} currently names — declares his own support
      * assignment complete, refused unless every one of his own units in the contested area that
      * isn't already a front-line unit has been assigned to some skirmish ({@code
      * engine.query.BattleQuery#supportAssignmentComplete}). The attacker's confirmation hands
      * {@code awaiting} to the defender, who must confirm in turn (even with nothing of his own to
-     * assign — {@code RuleId.CBT_BG_100}'s "normally only one side has supporting units" was only an
-     * observation at M8, never a constraint this command enforces: nothing here ever refuses a side
-     * for having supporting units when the other side does too. {@code KEY-BG-090} (M9.6) makes that
-     * genuinely reachable rather than merely unrefused — Assist can leave both sides with leftover
-     * units simultaneously — so both sides always confirm explicitly regardless); the
-     * defender's confirmation closes {@code BattleStep.ASSIGN_SUPPORT} and opens {@code
-     * BattleStep.PLACE_COMBAT_CARDS} — content-free until M8.4, so this is also where M8.3's own
-     * temporary short-circuit fires (docs/plans/m8-combat-core-plan.md's M8.2 sub-milestone moved
-     * forward one step; deleted wholesale at M8.6).
+     * assign — {@code RuleId.CBT_BG_100}'s "normally only one side has supporting units" is only an
+     * observation, never a constraint this command enforces: nothing here ever refuses a side for
+     * having supporting units when the other side does too, and {@code KEY-BG-090} Assist can
+     * genuinely leave both sides with leftover units simultaneously, so both sides always confirm
+     * explicitly regardless); the defender's confirmation closes {@code BattleStep.ASSIGN_SUPPORT}
+     * and opens {@code BattleStep.PLACE_COMBAT_CARDS}, awaiting whichever side goes first there
+     * ({@code RuleId.BTL_BG_070}, normally the attacker).
      */
     record ConfirmSupport(PlayerId player, OrderId order) implements Command {
     }
 
     /**
-     * {@code RuleId.CBT_BG_120}/{@code RuleId.BTL_BG_070} (M8.4, Step 6): {@code player} —
+     * {@code RuleId.CBT_BG_120}/{@code RuleId.BTL_BG_070} (Step 6): {@code player} —
      * whichever side the open {@code Frame.BattleFrame.awaiting} currently names — places {@code
      * card}, a {@code CardDef.CombatCard.Standard} currently in his own hand, face-down as the
      * mandatory base card of the skirmish at {@code skirmishIndex}. Rejected if that skirmish
      * already holds a standard card of his own ({@code CBT-BG-120}: exactly one). Freely revisable
      * via {@code Command.UnplaceCombatCard} until {@code Command.ConfirmCardPlacement} closes this
-     * side's half of the step, the same incremental shape Decisions 5/11 already establish for
-     * arrangement, support, and card placement.
+     * side's half of the step, the same incremental shape arrangement and support already
+     * establish.
      */
     record PlaceStandardCard(PlayerId player, OrderId order, int skirmishIndex, CardId card) implements Command {
     }
 
     /**
-     * {@code RuleId.CBT_BG_130} (M8.4, Step 6): {@code player} places {@code card}, a {@code
+     * {@code RuleId.CBT_BG_130} (Step 6): {@code player} places {@code card}, a {@code
      * CardDef.CombatCard.Reinforcement} currently in his own hand, alongside the skirmish at
      * {@code skirmishIndex}'s own standard card — rejected unless that standard card is already
      * placed, came from hand rather than the deck ({@code RuleId.BTL_BG_080}'s "may not add a
@@ -705,44 +690,43 @@ public sealed interface Command {
     }
 
     /**
-     * {@code RuleId.BTL_BG_080}/{@code RuleId.BTL_BG_120} (M8.4, Step 6): {@code player} plays the
+     * {@code RuleId.BTL_BG_080}/{@code RuleId.BTL_BG_120} (Step 6): {@code player} plays the
      * top card of his own Combat deck face-down as the skirmish at {@code skirmishIndex}'s standard
      * card — rejected if that skirmish already holds a standard card of his. A card revealed as a
      * reinforcement is discarded and another drawn in its place automatically ({@code
-     * BTL-BG-120}'s singleton cascade, Decision 9), with no further player input, until a standard
-     * card is drawn; at most one card is ever played this way per skirmish.
+     * BTL-BG-120}'s singleton cascade), with no further player input, until a standard card is
+     * drawn; at most one card is ever played this way per skirmish.
      */
     record PlaceCombatCardFromDeck(PlayerId player, OrderId order, int skirmishIndex) implements Command {
     }
 
     /**
-     * {@code RuleId.BTL_BG_070} (M8.4, Step 6): {@code player} pulls his own previously hand-placed
+     * {@code RuleId.BTL_BG_070} (Step 6): {@code player} pulls his own previously hand-placed
      * {@code slot} card back out of the skirmish at {@code skirmishIndex}, freeing it to be
      * replaced or left off entirely before {@code Command.ConfirmCardPlacement} closes this side's
      * half of the step. Rejected against a {@code CombatCardSlot.STANDARD} slot filled by {@code
-     * Command.PlaceCombatCardFromDeck} — Decision 11's "a deck-played card is committed the moment
-     * it's drawn", since undoing it would mean reversing already-spent {@code Rng} state.
+     * Command.PlaceCombatCardFromDeck} — a deck-played card is committed the moment it's drawn,
+     * since undoing it would mean reversing already-spent {@code Rng} state.
      */
     record UnplaceCombatCard(PlayerId player, OrderId order, int skirmishIndex, CombatCardSlot slot)
             implements Command {
     }
 
     /**
-     * {@code RuleId.BTL_BG_070}/{@code RuleId.CBT_BG_120} (M8.4, Step 6): {@code player} —
+     * {@code RuleId.BTL_BG_070}/{@code RuleId.CBT_BG_120} (Step 6): {@code player} —
      * whichever side {@code Frame.BattleFrame.awaiting} currently names — declares his own Step 6
      * card placement complete, rejected unless every one of his own skirmishes holds a standard
-     * card ({@code engine.query.BattleQuery#cardPlacementComplete}). The attacker's confirmation
-     * hands {@code awaiting} to the defender; the defender's confirmation closes {@code
-     * BattleStep.PLACE_COMBAT_CARDS} and opens {@code BattleStep.RESOLVE_SKIRMISHES} — content-free
-     * until M8.5, so this is also where M8.4's own temporary short-circuit fires
-     * (docs/plans/m8-combat-core-plan.md's M8.2 sub-milestone, moved forward once more; deleted
-     * wholesale at M8.6).
+     * card ({@code engine.query.BattleQuery#cardPlacementComplete}). Whichever side placed first
+     * this Step 6 confirming hands off to the other side (normally the attacker, or the
+     * Advanced-Reconnaissance-user's own opponent if that ability is active); the other side
+     * confirming closes {@code BattleStep.PLACE_COMBAT_CARDS} and opens {@code
+     * BattleStep.RESOLVE_SKIRMISHES}.
      */
     record ConfirmCardPlacement(PlayerId player, OrderId order) implements Command {
     }
 
     /**
-     * {@code RuleId.BTL_BG_130} (M8.5, Step 7): {@code player} — the open {@code
+     * {@code RuleId.BTL_BG_130} (Step 7): {@code player} — the open {@code
      * Frame.BattleFrame}'s {@code attacker}, the only side who chooses resolution order — resolves
      * the not-yet-resolved skirmish at {@code skirmishIndex} next. Rejected while a different
      * skirmish's own resolution is still mid-way through any Step 7 facet ({@code
@@ -757,7 +741,7 @@ public sealed interface Command {
     }
 
     /**
-     * {@code RuleId.GVF_BG_040} (M8.5, Step 7 sub-step c): {@code player} — the controller of the
+     * {@code RuleId.GVF_BG_040} (Step 7 sub-step c): {@code player} — the controller of the
      * supporting units being targeted, named by {@code Frame.BattleFrame.pending}'s own
      * {@code awaitingTargetChoice} — destroys his own {@code target}, one of the candidates {@code
      * Command.ResolveSkirmish} already found (his front-line unit couldn't be targeted, but {@code
@@ -770,7 +754,7 @@ public sealed interface Command {
     }
 
     /**
-     * {@code RuleId.BTL_BG_300}/{@code RuleId.BTL_BG_310} (M8.6, Step 9): {@code player} — named
+     * {@code RuleId.BTL_BG_300}/{@code RuleId.BTL_BG_310} (Step 9): {@code player} — named
      * by the open {@code Frame.BattleFrame.pendingRetreat}'s own {@code side} — moves {@code
      * units}, exactly as many of his own units currently in the contested area as {@code
      * pendingRetreat.requiredCount()} names ({@code BTL-BG-290}'s mandatory full retreat, or
@@ -793,7 +777,7 @@ public sealed interface Command {
     }
 
     /**
-     * {@code BTL-BG-210} (M9.3, Spawn Broodling's own end-of-Destroy-Units-step ability): {@code
+     * {@code BTL-BG-210} (Spawn Broodling's own end-of-Destroy-Units-step ability): {@code
      * player} — the side opposing whichever side the open {@code Frame.BattleFrame.pending}'s own
      * {@code awaitingEndOfDestroyChoice} names — destroys his own {@code
      * target}, one of the printed-type-restricted ground units {@code
@@ -806,7 +790,7 @@ public sealed interface Command {
     }
 
     /**
-     * {@code RuleId.KEY_BG_020} (M9.4, Cloaking): {@code player} — named by the open {@code
+     * {@code RuleId.KEY_BG_020} (Cloaking): {@code player} — named by the open {@code
      * Frame.BattleFrame.pending}'s own {@code awaitingCloakWithdrawal} for his side —
      * withdraws his own cloaked-and-undetected unit from the battle, moving it to {@code
      * destAreaIndex} of the active planet. The destination must be friendly-or-empty and other than
@@ -820,7 +804,7 @@ public sealed interface Command {
     }
 
     /**
-     * {@code RuleId.KEY_BG_020} (M9.4, Cloaking): {@code player} — named by the open {@code
+     * {@code RuleId.KEY_BG_020} (Cloaking): {@code player} — named by the open {@code
      * Frame.BattleFrame.pending}'s own {@code awaitingCloakWithdrawal} for his side —
      * declines to withdraw his own cloaked-and-undetected unit; it simply is not destroyed and
      * remains in the contested area for the rest of the battle. Mirrors {@code Command.
@@ -830,7 +814,7 @@ public sealed interface Command {
     }
 
     /**
-     * {@code RuleId.BTL_BG_030} (M9.5, Step 2, Observers/Scanner Sweep): {@code player} — whichever
+     * {@code RuleId.BTL_BG_030} (Step 2, Observers/Scanner Sweep): {@code player} — whichever
      * side the open {@code Frame.BattleFrame.awaiting} currently names — uses the start-of-battle
      * ability on {@code ability}, one of his own owned {@code Player.playAreaTechnologies}. {@code
      * payment} is his worker-to-Resource-card assignment for a resource-costed ability (Observers'
@@ -846,7 +830,7 @@ public sealed interface Command {
     }
 
     /**
-     * {@code RuleId.BTL_BG_030} (M9.5, Step 2, Consume): {@code player} — whichever side {@code
+     * {@code RuleId.BTL_BG_030} (Step 2, Consume): {@code player} — whichever side {@code
      * Frame.BattleFrame.awaiting} currently names — uses the start-of-battle ability on {@code
      * ability} (Zerg's Consume, only usable with a Defiler present in the contested area),
      * destroying {@code unitToDestroy} — one of his own units currently there — or, if empty, a
@@ -858,7 +842,7 @@ public sealed interface Command {
     }
 
     /**
-     * {@code RuleId.BTL_BG_030} (M9.5, Step 2): {@code player} — whichever side {@code
+     * {@code RuleId.BTL_BG_030} (Step 2): {@code player} — whichever side {@code
      * Frame.BattleFrame.awaiting} currently names — declines every start-of-battle ability
      * available to him this battle (Step 2 is entirely optional, per its own printed "may"). Hands
      * {@code awaiting} to the other side, or advances Step 2 into Step 3 (Draw Combat Cards) if the
@@ -868,7 +852,7 @@ public sealed interface Command {
     }
 
     /**
-     * (M11.1, Step 2, Advanced Reconnaissance/Flawless Defense Plan/Flawless Attack Plan): {@code
+     * (Step 2, Advanced Reconnaissance/Flawless Defense Plan/Flawless Attack Plan): {@code
      * player} — whichever side {@code Frame.BattleFrame.awaiting} currently names — discards
      * {@code card}, one of his own currently {@code EventCardLocation.InPlayArea} Event cards, to
      * use its printed start-of-battle ability. Mirrors {@code Command.UseStartOfBattleAbility}'s
@@ -882,7 +866,7 @@ public sealed interface Command {
     }
 
     /**
-     * (M11.1, Step 2, Retreat): {@code player} — whichever side {@code Frame.BattleFrame.awaiting}
+     * (Step 2, Retreat): {@code player} — whichever side {@code Frame.BattleFrame.awaiting}
      * currently names — discards {@code card}, one of his own currently {@code
      * EventCardLocation.InPlayArea} Retreat cards, canceling the battle before Step 3's Combat-card
      * draw ever happens. Every one of his own units in the contested area moves to {@code
@@ -895,7 +879,7 @@ public sealed interface Command {
     }
 
     /**
-     * {@code KEY-BG-130} (M9.5, Recall): after Move Units closes on the open {@code
+     * {@code KEY-BG-130} (Recall): after Move Units closes on the open {@code
      * Frame.MobilizeFrame}, {@code player} moves {@code unit} — one of his own units on any planet,
      * not just the active one — to {@code destAreaIndex} of the active planet, an area that must
      * contain one of his own Arbiters (the card's own printed destination condition, checked
@@ -908,7 +892,7 @@ public sealed interface Command {
     }
 
     /**
-     * {@code RuleId.KEY_BG_190} (M9.7, Step 8): {@code player} — {@code
+     * {@code RuleId.KEY_BG_190} (Step 8): {@code player} — {@code
      * engine.query.BattleQuery#affectedPlayer} for the open {@code
      * Frame.BattleFrame.triggeredSplash}'s own current head ({@code
      * engine.query.BattleQuery#nextSplashEntry}'s {@code KEY-BG-190}/{@code KEY-BG-200} priority
@@ -922,7 +906,7 @@ public sealed interface Command {
     }
 
     /**
-     * {@code RuleId.SPO_BG_090}/{@code SPO_BG_100}/{@code SPO_BG_110} (M10.4): {@code player}
+     * {@code RuleId.SPO_BG_090}/{@code SPO_BG_100}/{@code SPO_BG_110}: {@code player}
      * resolves a special Research order's own either/or micro-step, open only while {@code
      * Frame.ResearchFrame} sits at {@link engine.state.ResearchStep#SPECIAL_CAPABILITY} — reached
      * only once {@code order.special()}'s ordinary Step 3 has already resolved (by purchase or by
@@ -931,8 +915,7 @@ public sealed interface Command {
      * always legal; {@code TECH_CARD_TO_HAND} (option B) is legal only once a technology purchase
      * this order actually gained a Combat-deck-bound card ({@code Frame.
      * ResearchFrame.purchasedCombatDeckCards}) — no card is named, since every card {@code
-     * purchasedCombatDeckCards} could name is a fungible copy of the same purchased design
-     * (docs/plans/m10-research-modules-buildings-plan.md's Decision 9).
+     * purchasedCombatDeckCards} could name is a fungible copy of the same purchased design.
      */
     record ChooseSpecialResearchCapability(
             PlayerId player, OrderId order, SpecialResearchCapability choice)
@@ -940,7 +923,7 @@ public sealed interface Command {
     }
 
     /**
-     * (M11.6, Preemptive Action) The Planning-phase-open choice {@code
+     * (Preemptive Action) The Planning-phase-open choice {@code
      * engine.catalog.EventCardEffect.GrantsBonusOrderAtPlanningPhaseOpen} offers: {@code player} —
      * still on the open {@code Frame.PlanningFrame.pendingPreemptiveActionChoices} roster and
      * holding {@code card} as his active Preemptive Action card — discards it to place one bonus
@@ -954,7 +937,7 @@ public sealed interface Command {
     }
 
     /**
-     * (M11.6) {@code player} — still on the open {@code
+     * {@code player} — still on the open {@code
      * Frame.PlanningFrame.pendingPreemptiveActionChoices} roster — declines his own active
      * Preemptive Action card's start-of-Planning-Phase choice, leaving state unchanged beyond
      * removing him from the roster (the card itself is not discarded — it remains available to use
@@ -964,7 +947,7 @@ public sealed interface Command {
     }
 
     /**
-     * (M11.6, Unexpected Action) The Planning-phase-close choice {@code
+     * (Unexpected Action) The Planning-phase-close choice {@code
      * engine.catalog.EventCardEffect.GrantsBonusOrderAtPlanningPhaseClose} offers: {@code player} —
      * still on the open {@code Frame.PlanningFrame.pendingUnexpectedActionChoices} roster and
      * holding {@code card} as his active Unexpected Action card — discards it to place one bonus
@@ -978,7 +961,7 @@ public sealed interface Command {
     }
 
     /**
-     * (M11.6) {@code player} — still on the open {@code
+     * {@code player} — still on the open {@code
      * Frame.PlanningFrame.pendingUnexpectedActionChoices} roster — declines his own active
      * Unexpected Action card's end-of-Planning-Phase choice; mirrors {@code
      * Command.DeclinePreemptiveAction} (the card is not discarded), and likewise opens {@code
@@ -988,7 +971,7 @@ public sealed interface Command {
     }
 
     /**
-     * (M11.6, Double Time) {@code player} — {@code Frame.ExecutionFrame.current}, with {@code
+     * (Double Time) {@code player} — {@code Frame.ExecutionFrame.current}, with {@code
      * order} currently revealed for him ({@code RuleId.EXEC_BG_030}) — discards {@code card}, his
      * own currently {@code EventCardLocation.InPlayArea} Double Time card, immediately before
      * resolving {@code order}: every worker currently on one of his Resource cards moves back to

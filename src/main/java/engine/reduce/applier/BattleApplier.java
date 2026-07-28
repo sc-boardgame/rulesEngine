@@ -28,15 +28,8 @@ import org.pcollections.PSet;
 import org.pcollections.PVector;
 
 /**
- * {@code BTL-BG-010}'s nine-step battle sequence's state transitions: M8.2's own Steps 1–3 (the
- * {@code Frame.BattleFrame} push, its step advances, and the Combat-card draw fold) plus M8.3's
- * own Steps 4–5 (skirmish pairing/unpairing, the awaited-side flip, and support
- * assignment/unassignment) and the temporary short-circuit pop, moved forward from immediately
- * after Step 3 to immediately after Step 5 (docs/plans/m8-combat-core-plan.md's M8.2 sub-milestone).
- * See {@code engine.reduce.decider.BattleDecider} for the rule evaluation these events already
- * passed — this class only ever installs what the event already carries (docs/architecture.md
- * §3.1). Mirrors {@code MobilizeApplier}'s own push/pop pair, which owned this job before M8.2's
- * reshape.
+ * {@code BTL-BG-010}'s nine-step battle sequence's state transitions.
+ * Installs events onto state; rule evaluation happens in {@code engine.reduce.decider.BattleDecider}.
  */
 final class BattleApplier {
 
@@ -44,10 +37,8 @@ final class BattleApplier {
     }
 
     /**
-     * Pushes {@code Frame.BattleFrame(BattleStep.PLACE_ORDER_TOKEN, event.order(), event.planet(),
-     * event.areaIndex(), event.attacker(), event.defender())} above whatever frame is currently on
-     * top ({@code RuleId.MOB_BG_010}/{@code MOB_BG_060}/{@code BTL_BG_020}) — mirrors {@code
-     * MobilizeApplier#applyMobilizationStarted} exactly.
+     * {@code RuleId.MOB_BG_010}/{@code MOB_BG_060}/{@code BTL_BG_020}: pushes a new {@code BattleFrame}
+     * above the current frame stack.
      */
     static GameState applyOrderTokenPlacedInBattle(GameState state, Event.OrderTokenPlacedInBattle event) {
         PVector<Frame> stack = state.flow().stack();
@@ -60,13 +51,8 @@ final class BattleApplier {
     }
 
     /**
-     * Installs {@code event.step()} as the top-of-stack {@code Frame.BattleFrame.step} — {@code
-     * decide} already computed which step comes next (docs/architecture.md §3.1); this never
-     * re-derives it. Mirrors {@code BuildApplier#applyBuildStepAdvanced}/{@code
-     * RegroupingApplier#applyRegroupingStepAdvanced} exactly. {@code Frame.BattleFrame.withStep}
-     * carries every other field — including {@code battleWideDetector} — over from the current
-     * frame verbatim, so a step advance out of {@code BattleStep.START_OF_BATTLE_ABILITIES} (the
-     * first point that field can hold real state, M9.5) can't lose it.
+     * Installs {@code event.step()} as the top-of-stack {@code Frame.BattleFrame.step}.
+     * All other frame fields carry over unchanged.
      */
     static GameState applyBattleStepAdvanced(GameState state, Event.BattleStepAdvanced event) {
         return replaceBattleFrame(state, frame -> frame.withStep(event.step()));
@@ -86,20 +72,15 @@ final class BattleApplier {
     }
 
     /**
-     * {@code RuleId.BTL_BG_260}…{@code 290} (M8.6, Step 9): a genuine no-op fold, mirroring {@link
-     * #applySkirmishCardsRevealed} exactly — {@code decide} already classified {@code
-     * event.outcome()} purely from state this class already had; the event exists only for a
-     * client's own benefit.
+     * {@code RuleId.BTL_BG_260}…{@code 290}: a no-op fold.
+     * The outcome is computed by {@code decide} and carried on the event for client use.
      */
     static GameState applyBattleOutcomeDetermined(GameState state, Event.BattleOutcomeDetermined event) {
         return state;
     }
 
     /**
-     * {@code RuleId.BTL_BG_260}/{@code RuleId.BTL_BG_290} (M8.6, Step 9): installs {@code
-     * PendingBattleDecision.Retreat(event.side(), event.requiredCount())} as the open {@code
-     * Frame.BattleFrame.pending} — {@code decide} already computed who owes a retreat and how many
-     * units it covers.
+     * {@code RuleId.BTL_BG_260}/{@code RuleId.BTL_BG_290}: installs a retreat decision onto the frame.
      */
     static GameState applyRetreatPending(GameState state, Event.RetreatPending event) {
         return replaceBattleFrame(state, frame -> frame.withPending(
@@ -107,10 +88,8 @@ final class BattleApplier {
     }
 
     /**
-     * {@code RuleId.BTL_BG_320} (M8.6, Step 9 close-out): pops the top-of-stack {@code
-     * Frame.BattleFrame} {@link #applyOrderTokenPlacedInBattle} pushed — the order token leaves
-     * the contested area and the battle is over. Replaces the deleted M8.2 placeholder {@code
-     * Event.BattleShortCircuited}'s own fold, which did exactly this and nothing else.
+     * {@code RuleId.BTL_BG_320}: pops the top-of-stack {@code Frame.BattleFrame}.
+     * The battle ends and the order token leaves the contested area.
      */
     static GameState applyBattleConcluded(GameState state, Event.BattleConcluded event) {
         PVector<Frame> stack = state.flow().stack();
@@ -119,11 +98,7 @@ final class BattleApplier {
     }
 
     /**
-     * {@code RuleId.CBT_BG_040} (M8.3, Step 4): appends {@code new
-     * Skirmish(event.attackerUnit(), event.defenderUnit())} to the open {@code
-     * Frame.BattleFrame.skirmishes} — {@code decide} already validated the pairing; this only ever
-     * installs it, at whichever index is next (the same mechanical append {@code
-     * Event.OrderPlaced}'s own stack fold already uses).
+     * {@code RuleId.CBT_BG_040}: appends a new skirmish to the frame's skirmish list.
      */
     static GameState applySkirmishPaired(GameState state, Event.SkirmishPaired event) {
         return replaceBattleFrame(state, frame -> frame.withSkirmishes(
@@ -131,27 +106,21 @@ final class BattleApplier {
     }
 
     /**
-     * {@code RuleId.CBT_BG_040} (M8.3, Step 4): removes the skirmish at {@code
-     * event.skirmishIndex()} from the open {@code Frame.BattleFrame.skirmishes} — {@code decide}
-     * already validated the index.
+     * {@code RuleId.CBT_BG_040}: removes a skirmish from the frame's skirmish list.
      */
     static GameState applySkirmishUnpaired(GameState state, Event.SkirmishUnpaired event) {
         return replaceBattleFrame(state, frame -> frame.withSkirmishes(frame.skirmishes().minus(event.skirmishIndex())));
     }
 
     /**
-     * {@code RuleId.BTL_BG_060} (M8.3, Step 5; also Step 2, M9.5): installs {@code event.side()} as
-     * the open {@code Frame.BattleFrame.awaiting} — {@code decide} already computed which side comes
-     * next.
+     * {@code RuleId.BTL_BG_060}: installs the awaiting side onto the frame.
      */
     static GameState applyBattleSideAwaited(GameState state, Event.BattleSideAwaited event) {
         return replaceBattleFrame(state, frame -> frame.withAwaiting(Optional.of(event.side())));
     }
 
     /**
-     * {@code RuleId.CBT_BG_080}/{@code RuleId.CBT_BG_090} (M8.3, Step 5): adds {@code
-     * event.supportingUnit()} to the {@code Skirmish} at {@code event.skirmishIndex()}'s own {@code
-     * supportingUnits} — {@code decide} already validated the assignment.
+     * {@code RuleId.CBT_BG_080}/{@code RuleId.CBT_BG_090}: adds a supporting unit to a skirmish.
      */
     static GameState applySupportAssigned(GameState state, Event.SupportAssigned event) {
         return replaceBattleFrame(state, frame -> {
@@ -164,9 +133,7 @@ final class BattleApplier {
     }
 
     /**
-     * {@code RuleId.CBT_BG_090} (M8.3, Step 5): removes {@code event.supportingUnit()} from the
-     * {@code Skirmish} at {@code event.skirmishIndex()}'s own {@code supportingUnits} — {@code
-     * decide} already located which skirmish held it.
+     * {@code RuleId.CBT_BG_090}: removes a supporting unit from a skirmish.
      */
     static GameState applySupportUnassigned(GameState state, Event.SupportUnassigned event) {
         return replaceBattleFrame(state, frame -> {
@@ -179,9 +146,7 @@ final class BattleApplier {
     }
 
     /**
-     * {@code RuleId.CBT_BG_120} (M8.4, Step 6): installs {@code event.card()} as {@code
-     * event.side()}'s own standard card in the skirmish at {@code event.skirmishIndex()}, and
-     * removes it from {@code event.player()}'s hand — {@code decide} already validated both.
+     * {@code RuleId.CBT_BG_120}: places a standard card in a skirmish and removes it from hand.
      */
     static GameState applyStandardCardPlaced(GameState state, Event.StandardCardPlaced event) {
         GameState withSkirmish = updateCardPlacement(
@@ -192,9 +157,7 @@ final class BattleApplier {
     }
 
     /**
-     * {@code RuleId.CBT_BG_130} (M8.4, Step 6): installs {@code event.card()} as {@code
-     * event.side()}'s own reinforcement card in the skirmish at {@code event.skirmishIndex()}, and
-     * removes it from {@code event.player()}'s hand.
+     * {@code RuleId.CBT_BG_130}: places a reinforcement card in a skirmish and removes it from hand.
      */
     static GameState applyReinforcementCardPlaced(GameState state, Event.ReinforcementCardPlaced event) {
         GameState withSkirmish = updateCardPlacement(
@@ -205,10 +168,7 @@ final class BattleApplier {
     }
 
     /**
-     * {@code RuleId.BTL_BG_070} (M8.4, Step 6): clears {@code event.slot()} of {@code
-     * event.side()}'s own card placement in the skirmish at {@code event.skirmishIndex()}, and
-     * returns {@code event.card()} to {@code event.player()}'s hand — {@code decide} already
-     * located the card there.
+     * {@code RuleId.BTL_BG_070}: unplaces a card from a skirmish and returns it to hand.
      */
     static GameState applyCombatCardUnplaced(GameState state, Event.CombatCardUnplaced event) {
         GameState withSkirmish = updateCardPlacement(state, event.side(), event.skirmishIndex(), placement ->
@@ -224,11 +184,8 @@ final class BattleApplier {
     }
 
     /**
-     * {@code RuleId.BTL_BG_080}/{@code RuleId.BTL_BG_120} (M8.4, Step 6): installs {@code
-     * event.standardCard()} as {@code event.side()}'s own standard card in the skirmish at {@code
-     * event.skirmishIndex()}, marked as played from the deck, and installs {@code event.player()}'s
-     * post-cascade {@code combatCardDrawPile}/{@code discardPile} verbatim — {@code decide} already
-     * ran {@code BTL-BG-120}'s singleton cascade and any {@code RCH-BG-080} reshuffle it needed.
+     * {@code RuleId.BTL_BG_080}/{@code RuleId.BTL_BG_120}: places a card drawn from the deck
+     * as a standard card in a skirmish, and installs the updated draw pile and discard pile.
      */
     static GameState applyCombatCardPlacedFromDeck(GameState state, Event.CombatCardPlacedFromDeck event) {
         GameState withSkirmish = updateCardPlacement(
@@ -242,28 +199,15 @@ final class BattleApplier {
     }
 
     /**
-     * {@code RuleId.BTL_BG_150}/{@code RuleId.BTL_BG_160}…{@code 180} (M8.5, Step 7): a genuine
-     * no-op fold. {@code decide} already validated and computed everything this event carries
-     * (both sides' revealed cards, frozen final values) purely from state {@link
-     * engine.reduce.decider.BattleDecider} already had — nothing about a skirmish's own {@code
-     * Skirmish.CardPlacement} changes because it was "revealed" (the identities were already
-     * present since Step 6; only their *visibility* changes, and visibility is a view-projector
-     * concern derived from {@code Frame.BattleFrame.resolvingSkirmish}, not a persisted
-     * {@code GameState} fact — see {@code engine.view.PlayerView}/{@code EventRedactor}). The event
-     * exists so a client rendering off the event stream alone can animate the flip
-     * (docs/architecture.md §3.1's event-expressiveness bar), not because {@code apply} has
-     * anything to install.
+     * {@code RuleId.BTL_BG_150}/{@code RuleId.BTL_BG_160}…{@code 180}: a no-op fold.
+     * Card identities are already known from Step 6; only visibility changes, which is a view-layer concern.
      */
     static GameState applySkirmishCardsRevealed(GameState state, Event.SkirmishCardsRevealed event) {
         return state;
     }
 
     /**
-     * {@code RuleId.GVF_BG_040} (M8.5, Step 7 sub-step c): installs {@code event.awaiting()} as the
-     * open {@code Frame.BattleFrame.pending}'s own {@code
-     * PendingBattleDecision.SkirmishResolution.awaitingTargetChoice} (opening a fresh {@code
-     * SkirmishResolution} at {@code event.skirmishIndex()} if none is open yet) — {@code decide}
-     * already computed which side(s) still owe a {@code Command.ChooseSkirmishTarget}.
+     * {@code RuleId.GVF_BG_040}: installs the awaiting target-choice set on the frame.
      */
     static GameState applySkirmishTargetChoiceAwaited(GameState state, Event.SkirmishTargetChoiceAwaited event) {
         return replaceBattleFrame(state, frame -> frame.withPending(Optional.of(
@@ -271,15 +215,8 @@ final class BattleApplier {
     }
 
     /**
-     * {@code RuleId.BTL_BG_130}/{@code RuleId.BTL_BG_230} (M8.5, Step 7 sub-step c): moves both
-     * sides' own placed cards (standard plus any reinforcement) at the skirmish's own {@code
-     * Skirmish.CardPlacement} into their owner's discard pile, clears that placement back to empty
-     * ({@code engine.query.BattleQuery.isSkirmishResolved} reads this back afterward), and clears
-     * the open {@code Frame.BattleFrame.pending} entirely (not just one facet — every one of {@code
-     * PendingBattleDecision.SkirmishResolution}'s facets belongs to this one now-finished skirmish,
-     * so a stale facet can never survive into the next skirmish's own resolution) — {@code
-     * decide}'s own {@code RuleId.GVF_BG_030}/{@code RuleId.GVF_BG_040}/{@code RuleId.GVF_BG_050}
-     * destruction already folded in as separate {@code Event.UnitDestroyed} events before this one.
+     * {@code RuleId.BTL_BG_130}/{@code RuleId.BTL_BG_230}: moves placed cards to discard piles,
+     * clears the card placements, and clears all pending decisions for this skirmish.
      */
     static GameState applySkirmishResolved(GameState state, Event.SkirmishResolved event) {
         Frame.BattleFrame frame = (Frame.BattleFrame) state.flow().stack().get(0);
@@ -300,7 +237,7 @@ final class BattleApplier {
                 .withTriggeredSplash(current.triggeredSplash().plusAll(event.triggeredSplash())));
     }
 
-    /** {@code TriggeredSplash.CardTriggered}'s own {@code card} among {@code triggeredSplash}, if any (M9.7). */
+    /** Extracts {@code card} IDs from {@code TriggeredSplash.CardTriggered} entries. */
     private static Set<CardId> triggeredSplashCardIds(PVector<TriggeredSplash> triggeredSplash) {
         Set<CardId> cards = new HashSet<>();
         for (TriggeredSplash entry : triggeredSplash) {
@@ -312,11 +249,8 @@ final class BattleApplier {
     }
 
     /**
-     * Moves {@code placement}'s own standard/reinforcement cards, if any, either into {@code
-     * owner}'s discard pile or — for whichever of them {@code returnedToTechnologyDeck} (M9.5,
-     * {@code RuleId.KEY_BG_120}) names — into his Technology deck instead. {@code
-     * triggeredSplashCards} (M9.7, {@code BTL-BG-230}'s exception) are skipped entirely: their fate
-     * is decided later, at Step 8's own {@link #applySplashCasualtyResolved}.
+     * Moves placed cards to discard pile or Technology deck per {@code RuleId.KEY_BG_120}.
+     * Triggered splash cards are skipped; their fate is resolved later.
      */
     private static GameState discardSkirmishCards(
             GameState state, PlayerId owner, Skirmish.CardPlacement placement, PSet<CardId> returnedToTechnologyDeck,
@@ -343,15 +277,9 @@ final class BattleApplier {
     }
 
     /**
-     * Shared fold for every M8.4 card-placement event: applies {@code transform} to {@code side}'s
-     * own {@code Skirmish.CardPlacement} in the skirmish at {@code skirmishIndex}, leaving the
-     * other side's placement, the front-line pairing, and the supporting units untouched.
-     * {@code withSkirmishes} carries {@code frame}'s own {@code pending} over verbatim (M9.3):
-     * {@code StandardCardPlaced}/{@code CombatCardPlacedFromDeck} also fire mid-{@code
-     * BattleStep.RESOLVE_SKIRMISHES} (a {@code RuleId.KEY_BG_050} Cancel replacement), exactly when
-     * {@code pending}'s own {@code awaitingCancelReplacement} is genuinely non-empty — losing it
-     * here would erase the very cursor {@code Event.CancelReplacementFulfilled} still needs to
-     * narrow.
+     * Shared fold for card-placement events: applies a transform to one side's card placement
+     * in a skirmish, leaving the other side's placement and units untouched.
+     * Preserves {@code frame.pending} for Cancel replacements.
      */
     private static GameState updateCardPlacement(
             GameState state, BattleSide side, int skirmishIndex, UnaryOperator<Skirmish.CardPlacement> transform) {
@@ -370,12 +298,7 @@ final class BattleApplier {
     }
 
     /**
-     * {@code RuleId.KEY_BG_050} (M9.3, Step 7 sub-step a): clears {@code event.slot()} of {@code
-     * event.side()}'s own card placement in the skirmish at {@code event.skirmishIndex()} — mirrors
-     * {@link #applyCombatCardUnplaced}'s own clearing fold — and moves {@code event.card()} directly
-     * into {@code event.side()}'s owner's discard pile (KEY-BG-050: a canceled card is discarded
-     * immediately, not left for {@link #applySkirmishResolved}'s own end-of-skirmish sweep, since a
-     * canceled standard slot must already read empty while its replacement is still pending).
+     * {@code RuleId.KEY_BG_050}: clears a card slot and immediately discards the canceled card.
      */
     static GameState applyCombatCardCanceled(GameState state, Event.CombatCardCanceled event) {
         Frame.BattleFrame frame = (Frame.BattleFrame) state.flow().stack().get(0);
@@ -393,11 +316,7 @@ final class BattleApplier {
     }
 
     /**
-     * {@code RuleId.KEY_BG_050} (M9.3, Step 7 sub-step a): installs {@code event.awaiting()} as the
-     * open {@code Frame.BattleFrame.pending}'s own {@code
-     * PendingBattleDecision.SkirmishResolution.awaitingCancelReplacement} (opening a fresh {@code
-     * SkirmishResolution} if none is open yet) — {@code decide} already computed which side(s) owe
-     * a replacement standard card.
+     * {@code RuleId.KEY_BG_050}: installs the awaiting cancel-replacement set on the frame.
      */
     static GameState applyCancelReplacementAwaited(GameState state, Event.CancelReplacementAwaited event) {
         return replaceBattleFrame(state, frame -> frame.withPending(Optional.of(
@@ -405,12 +324,8 @@ final class BattleApplier {
     }
 
     /**
-     * {@code RuleId.KEY_BG_050} (M9.3, Step 7 sub-step a): narrows the open {@code
-     * Frame.BattleFrame.pending}'s own {@code awaitingCancelReplacement} by {@code event.side()} —
-     * {@code decide} already confirmed the match before emitting this alongside {@code
-     * Event.StandardCardPlaced}/{@code CombatCardPlacedFromDeck}. Narrowing to empty does not clear
-     * {@code pending} itself — the skirmish's own other facets (if any) may still be outstanding;
-     * {@link #applySkirmishResolved} is the only place the whole cursor clears.
+     * {@code RuleId.KEY_BG_050}: narrows the awaiting cancel-replacement set by one side.
+     * Does not clear pending if other facets remain outstanding.
      */
     static GameState applyCancelReplacementFulfilled(GameState state, Event.CancelReplacementFulfilled event) {
         return replaceBattleFrame(state, frame -> {
@@ -421,16 +336,7 @@ final class BattleApplier {
     }
 
     /**
-     * {@code BTL-BG-210} (M9.3, Step 7's end-of-Destroy-Units timing): installs {@code
-     * event.abilityOwner()} as the open {@code Frame.BattleFrame.pending}'s own {@code
-     * PendingBattleDecision.SkirmishResolution.awaitingEndOfDestroyChoice} (opening a fresh {@code
-     * SkirmishResolution} if none is open yet) — {@code decide} already computed whose ability
-     * triggered the forced casualty. An unconditional install (mirrors {@link
-     * #applySkirmishTargetChoiceAwaited}): a fresh trigger for the opposing side simply overwrites
-     * whatever this facet held a moment before, which is always empty by the time a second trigger
-     * can fire (M9.3's own sequential attacker-then-defender resolution) — and even if it weren't,
-     * {@link #applySkirmishResolved} clears the whole cursor the instant this skirmish finalizes,
-     * so a stale value here can never leak into a later skirmish's own resolution.
+     * {@code RuleId.BTL_BG_210}: installs the ability owner awaiting an end-of-destroy casualty choice.
      */
     static GameState applyEndOfDestroyUnitsCasualtyAwaited(GameState state, Event.EndOfDestroyUnitsCasualtyAwaited event) {
         return replaceBattleFrame(state, frame -> frame.withPending(Optional.of(skirmishResolution(
@@ -438,12 +344,7 @@ final class BattleApplier {
     }
 
     /**
-     * {@code RuleId.KEY_BG_020} (M9.4): merges {@code (event.side(), event.unit())} into the open
-     * {@code Frame.BattleFrame.pending}'s own {@code awaitingCloakWithdrawal} — opening a fresh
-     * {@code PendingBattleDecision.SkirmishResolution} if this is the skirmish's first cloak-
-     * withdrawal pause, or adding a second entry if the other side already owes one (both sides'
-     * own front lines destroying each other, each cloaked). {@code decide} already confirmed {@code
-     * event.unit()} is cloaked and undetected with at least one legal destination.
+     * {@code RuleId.KEY_BG_020}: adds a cloaked unit awaiting withdrawal to the frame.
      */
     static GameState applyCloakWithdrawalAwaited(GameState state, Event.CloakWithdrawalAwaited event) {
         return replaceBattleFrame(state, frame -> {
@@ -454,11 +355,8 @@ final class BattleApplier {
     }
 
     /**
-     * {@code RuleId.KEY_BG_020} (M9.4): narrows the open {@code Frame.BattleFrame.pending}'s own
-     * {@code awaitingCloakWithdrawal} by {@code event.side()} — {@code decide} already resolved his
-     * decision (a preceding {@code Event.UnitMoved} if he withdrew, none if he declined) before
-     * emitting this. Mirrors {@link #applyCancelReplacementFulfilled} exactly: narrowing to empty
-     * does not clear {@code pending} itself.
+     * {@code RuleId.KEY_BG_020}: narrows the awaiting cloaked-withdrawal set by one side.
+     * Does not clear pending if other facets remain outstanding.
      */
     static GameState applyCloakWithdrawalResolved(GameState state, Event.CloakWithdrawalResolved event) {
         return replaceBattleFrame(state, frame -> {
@@ -469,10 +367,8 @@ final class BattleApplier {
     }
 
     /**
-     * {@code frame.pending()}'s own {@code PendingBattleDecision.SkirmishResolution} if it's
-     * already open on {@code skirmishIndex}, otherwise a fresh one beginning there ({@code
-     * RuleId.BTL_BG_130}: at most one skirmish is ever mid-resolution, so an existing {@code
-     * pending} always matches). The shared get-or-create every facet-setting applier above uses.
+     * Returns the open {@code SkirmishResolution} for this skirmish, creating one if necessary.
+     * Per {@code RuleId.BTL_BG_130}, at most one skirmish is mid-resolution at any time.
      */
     private static PendingBattleDecision.SkirmishResolution skirmishResolution(Frame.BattleFrame frame, int skirmishIndex) {
         return frame.resolvingSkirmish()
@@ -481,10 +377,7 @@ final class BattleApplier {
     }
 
     /**
-     * {@code RuleId.BTL_BG_030} (M9.5, Step 2, Observers/Scanner Sweep): folds {@code
-     * event.payment()} via {@code ResourcePaymentApplier.applyResourcePayment} (a no-op when
-     * empty, Scanner Sweep's own free cost) against whichever player {@code event.side()} names,
-     * then adds {@code event.side()} to the open {@code Frame.BattleFrame.battleWideDetector}.
+     * {@code RuleId.BTL_BG_030}: applies any required payment and adds the side to the frame's detector set.
      */
     static GameState applyBattleWideDetectorGranted(GameState state, Event.BattleWideDetectorGranted event) {
         Frame.BattleFrame frame = (Frame.BattleFrame) state.flow().stack().get(0);
@@ -497,9 +390,7 @@ final class BattleApplier {
     }
 
     /**
-     * {@code KEY-BG-130} (M9.5, Scanner Sweep): moves {@code event.card()} out of {@code
-     * event.player()}'s {@code Player.playAreaTechnologies} and into his Technology deck — the
-     * card's own printed cost for triggering {@link #applyBattleWideDetectorGranted}.
+     * {@code RuleId.KEY_BG_130}: moves a play-area technology back to the Technology deck.
      */
     static GameState applyPlayAreaTechnologyReturnedToDeck(GameState state, Event.PlayAreaTechnologyReturnedToDeck event) {
         Player player = state.players().get(event.player());
@@ -509,9 +400,7 @@ final class BattleApplier {
     }
 
     /**
-     * (M11.1, Step 2): moves {@code event.card()} out of {@code GameState.eventCards()}'s {@code
-     * EventCardLocation.InPlayArea} and into {@code EventCardLocation.Discarded} — the printed cost
-     * of using a battle-modifier Event card's own start-of-battle ability.
+     * Moves an event card from play area to discarded. Called when a battle-modifier Event card's ability is used.
      */
     static GameState applyEventCardDiscardedFromPlayArea(GameState state, Event.EventCardDiscardedFromPlayArea event) {
         PMap<EventCardId, EventCard> eventCards =
@@ -520,9 +409,7 @@ final class BattleApplier {
     }
 
     /**
-     * (M11.1, Step 2, Flawless Defense/Attack Plan): installs {@code event.bonus()} onto the open
-     * {@code Frame.BattleFrame.battleWideBonus} for {@code event.side()} — read back for the rest
-     * of the battle by {@code BattleDecider}'s own {@code playAreaAbilitiesFor}.
+     * Installs a battle-wide bonus onto the frame for a side.
      */
     static GameState applyBattleWideBonusGranted(GameState state, Event.BattleWideBonusGranted event) {
         return replaceBattleFrame(state, frame -> frame.withBattleWideBonus(
@@ -530,9 +417,7 @@ final class BattleApplier {
     }
 
     /**
-     * (M11.1, Step 2, Advanced Reconnaissance): installs {@code event.constrainedSide()} onto the
-     * open {@code Frame.BattleFrame.mustPlayCardsFirstFaceUp} — read back when Step 6 opens and by
-     * every Step 6 card-placement event's own {@code faceUp} field.
+     * Installs a card-play constraint (face-up requirement) onto the frame.
      */
     static GameState applyCardPlayConstraintImposed(GameState state, Event.CardPlayConstraintImposed event) {
         return replaceBattleFrame(state, frame -> frame.withMustPlayCardsFirstFaceUp(
@@ -540,8 +425,7 @@ final class BattleApplier {
     }
 
     /**
-     * {@code RuleId.BTL_BG_030} (M9.5, Consume): decrements {@code event.player()}'s {@code
-     * WorkerPool.available} by one — Consume's own "destroy a worker from your Worker Pool" cost.
+     * {@code RuleId.BTL_BG_030}: decrements a player's available worker count.
      */
     static GameState applyWorkerDestroyed(GameState state, Event.WorkerDestroyed event) {
         Player player = state.players().get(event.player());
@@ -552,9 +436,7 @@ final class BattleApplier {
     }
 
     /**
-     * {@code RuleId.KEY_BG_290} (Terran Combat 17/18): moves one worker from {@code
-     * event.player()}'s {@code WorkerPool.available} to {@code WorkerPool.unavailable} —
-     * {@code decide} already confirmed a worker was available before emitting this event.
+     * {@code RuleId.KEY_BG_290}: moves a worker from available to unavailable pool.
      */
     static GameState applyWorkerMovedToUnavailablePool(GameState state, Event.WorkerMovedToUnavailablePool event) {
         Player player = state.players().get(event.player());
@@ -565,10 +447,7 @@ final class BattleApplier {
     }
 
     /**
-     * {@code RuleId.KEY_BG_150}/{@code RuleId.KEY_BG_220} (M9.7): adds {@code event.side()} to the
-     * skirmish at {@code event.skirmishIndex()}'s own {@code Skirmish.splashTriggeredBy} — {@code
-     * decide} already determined {@code side} destroyed (or attempted to, via cloaking) an opposing
-     * unit there.
+     * {@code RuleId.KEY_BG_150}/{@code RuleId.KEY_BG_220}: credits a side as the splash trigger for a skirmish.
      */
     static GameState applySplashTriggerCredited(GameState state, Event.SplashTriggerCredited event) {
         return replaceBattleFrame(state, frame -> {
@@ -582,10 +461,7 @@ final class BattleApplier {
     }
 
     /**
-     * {@code BTL-BG-210} (M9.7, Nuke): appends {@code event.count()} copies of {@code
-     * TriggeredSplash.ExtraCasualty(event.side())} to the open {@code
-     * Frame.BattleFrame.triggeredSplash} — {@code decide} already confirmed {@code event.side()}'s
-     * own front line survived this skirmish.
+     * {@code RuleId.BTL_BG_210}: schedules extra casualties from a splash effect.
      */
     static GameState applyExtraCasualtiesScheduled(GameState state, Event.ExtraCasualtiesScheduled event) {
         return replaceBattleFrame(state, frame -> {
@@ -598,15 +474,8 @@ final class BattleApplier {
     }
 
     /**
-     * {@code RuleId.KEY_BG_190}/{@code RuleId.KEY_BG_210}/{@code RuleId.BTL_BG_240} (M9.7, Step 8):
-     * removes {@code event.resolved()} from the open {@code Frame.BattleFrame.triggeredSplash} (the
-     * one occurrence {@code decide} determined comes next — {@code PVector.minus(Object)} removes a
-     * single matching element, correct even when several structurally-identical {@code
-     * TriggeredSplash.ExtraCasualty} entries are queued), and — for a {@code TriggeredSplash.
-     * CardTriggered} entry only — moves its own card into its owner's discard pile or Technology
-     * deck per {@code decide}'s own {@code event.returnedToTechnologyDeck()} classification ({@code
-     * KEY-BG-210}). Any destruction {@code decide} found is already a separate, preceding {@link
-     * Event.UnitDestroyed} this class installs generically.
+     * {@code RuleId.KEY_BG_190}/{@code RuleId.KEY_BG_210}/{@code RuleId.BTL_BG_240}: removes a triggered splash
+     * from the queue. If a card triggered it, moves the card to discard or Technology deck.
      */
     static GameState applySplashCasualtyResolved(GameState state, Event.SplashCasualtyResolved event) {
         Frame.BattleFrame frame = (Frame.BattleFrame) state.flow().stack().get(0);
@@ -625,7 +494,7 @@ final class BattleApplier {
                 current.withTriggeredSplash(current.triggeredSplash().minus(event.resolved())));
     }
 
-    /** Removes {@code card} from {@code owner}'s hand — the shared tail every hand-placed M8.4 card event needs. */
+    /** Shared tail for card-placement events: removes a card from a player's hand. */
     private static GameState withCardRemovedFromHand(GameState state, PlayerId owner, CardId card) {
         Player player = state.players().get(owner);
         Player updated = Applier.withHand(player, player.hand().minus(card));
@@ -633,10 +502,7 @@ final class BattleApplier {
     }
 
     /**
-     * (M11.2, Adaptive Strategy) Installs {@code event}'s two candidates onto {@code
-     * Frame.BattleFrame.pendingAdaptiveDraw} and folds the post-draw pile state, the same shape
-     * {@link #applyCombatCardPlacedFromDeck} already uses — neither candidate is placed in any
-     * skirmish yet.
+     * Installs two candidate cards for Adaptive Strategy and updates the draw pile state.
      */
     static GameState applyAdaptiveStrategyCardsDrawn(GameState state, Event.AdaptiveStrategyCardsDrawn event) {
         Player player = state.players().get(event.player());
@@ -648,11 +514,7 @@ final class BattleApplier {
     }
 
     /**
-     * (M11.2, Adaptive Strategy) Installs {@code event.chosen()} as {@code event.side()}'s own
-     * standard card in the skirmish at {@code event.skirmishIndex()} (mirrors {@link
-     * #applyCombatCardPlacedFromDeck}'s own {@code Skirmish.CardPlacement} fold), moves {@code
-     * event.discarded()} to {@code event.player()}'s discard pile, and clears {@code
-     * Frame.BattleFrame.pendingAdaptiveDraw}.
+     * Places the chosen Adaptive Strategy candidate in a skirmish, discards the other, and clears the pending state.
      */
     static GameState applyAdaptiveStrategyCardChosen(GameState state, Event.AdaptiveStrategyCardChosen event) {
         GameState withSkirmish = updateCardPlacement(
@@ -666,9 +528,7 @@ final class BattleApplier {
     }
 
     /**
-     * Shared fold for every M8.3/M8.4 event that edits the top-of-stack {@code Frame.BattleFrame}
-     * in place, leaving the rest of the flow stack untouched — the same shape {@link
-     * #applyBattleStepAdvanced} uses inline for its own single field.
+     * Shared fold for events that edit the top-of-stack {@code Frame.BattleFrame} in place.
      */
     private static GameState replaceBattleFrame(GameState state, UnaryOperator<Frame.BattleFrame> transform) {
         PVector<Frame> stack = state.flow().stack();

@@ -3,13 +3,11 @@ package engine.state;
 /**
  * {@code SET-BG-*}/{@code GAL-BG-*}'s ten fixed Setup steps, visited in this order and never
  * reordered or revisited (mirrors {@link BuildStep}/{@link RegroupingStep}'s own fixed-order
- * cursor role). {@code Frame.SetupFrame.step} names whichever of these is currently open.
- * Content-free at M6.2 — every step is a stub the flow machine can advance through ({@code
- * Event.SetupStepAdvanced}) without yet enforcing anything; M6.3–M6.8 give each step real content
- * in turn (docs/plans/m6-setup-galaxy-plan.md). {@code SET-BG-030} (placing the conquest track),
- * {@code SET-BG-040} (the depletion-token pile), and {@code GAL-BG-130} (claiming Resource cards)
- * have no step of their own — none is a player choice, so each folds automatically inside whichever
- * adjacent step actually needs the fact, rather than getting a cursor value with nothing to decide.
+ * cursor role). {@code Frame.SetupFrame.step} names whichever of these is currently open. {@code
+ * SET-BG-030} (placing the conquest track), {@code SET-BG-040} (the depletion-token pile), and
+ * {@code GAL-BG-130} (claiming Resource cards) have no step of their own — none is a player
+ * choice, so each folds automatically inside whichever adjacent step actually needs the fact,
+ * rather than getting a cursor value with nothing to decide.
  */
 public enum SetupStep {
     /** Step 1: randomly determine the first player, who takes the first player token — {@code SET-BG-010}. */

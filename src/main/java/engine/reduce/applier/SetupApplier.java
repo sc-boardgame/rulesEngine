@@ -28,12 +28,8 @@ import org.pcollections.PVector;
 import org.pcollections.TreePVector;
 
 /**
- * The Setup Phase's own state transitions ({@code SET-BG-*}/{@code GAL-BG-*}): at M6.2, just the
- * step-cursor fold — mirrors {@code RegroupingApplier}'s M5.2-era shape, the instant its own
- * skeleton milestone landed and before any real per-step content existed. {@code Frame.SetupFrame}
- * itself is never folded here: it's pushed directly by {@code GameState.newGame}'s bootstrap
- * factory, not by any {@code decide}-side phase-transition event, since a brand-new game has no
- * prior phase to transition from.
+ * Setup Phase state transitions ({@code SET-BG-*}/{@code GAL-BG-*}):
+ * galaxy placement, planet/base/route/force setup, and deck distribution.
  */
 final class SetupApplier {
 
@@ -41,16 +37,7 @@ final class SetupApplier {
     }
 
     /**
-     * Replaces the open {@code Frame.SetupFrame}'s {@code step} with {@code event.step()} — mirrors
-     * {@code RegroupingApplier#applyRegroupingStepAdvanced}'s shape; {@code decide} already computed
-     * the next step (once M6.3+ start emitting this event for real), so this is a mechanical
-     * install, never a re-derivation. Preserves the closing frame's {@code pendingBaseDecision}/
-     * {@code pendingZAxisRoutePlacement} rather than resetting them (both are always already empty
-     * at every step transition today, but M6.6's {@code pendingZAxisRoutePlacement} is genuinely
-     * live in the same command's own event list as this one — see {@code
-     * SetupDecider#maybeAdvancePastRound}'s "content event leads, step-advance trails" ordering —
-     * so a blind reset here would immediately wipe what {@link #applyZAxisRoutePlacementBegan} just
-     * installed).
+     * Advances the step on the open {@code SetupFrame}, preserving pending decisions.
      */
     static GameState applySetupStepAdvanced(GameState state, Event.SetupStepAdvanced event) {
         Flow flow = state.flow();
@@ -69,12 +56,7 @@ final class SetupApplier {
     }
 
     /**
-     * {@code RuleId.SET_BG_020}/{@code RuleId.BLG_BG_060}: creates {@code event.player()}'s {@code
-     * Player} entity for the first time — the game's very first {@code Player} entry for this seat
-     * (docs/plans/m6-setup-galaxy-plan.md's M6.2 bootstrap leaves every seat absent from {@code
-     * GameState.players()} until this fires) — with {@code event.faction()} and an otherwise-empty
-     * everything else, plus the starting level-1 building already installed on {@code
-     * BuildingType.FIRST} ({@code RuleId.BLG_BG_060}).
+     * {@code RuleId.SET_BG_020}/{@code RuleId.BLG_BG_060}: creates a player entity with faction and starting building.
      */
     static GameState applyFactionChosen(GameState state, Event.FactionChosen event) {
         Player player = new Player(
@@ -94,23 +76,14 @@ final class SetupApplier {
     }
 
     /**
-     * {@code RuleId.SET_BG_050}/{@code RuleId.SET_BG_060}/{@code RuleId.SET_BG_070}: installs
-     * {@code event.deckOrder()} verbatim onto {@code GameState.eventDeck} — {@code decide} already
-     * shuffled/trimmed/stacked it, so this is a mechanical install, never a re-derivation. No
-     * {@code EventCard} entry is created for any card here, kept or removed alike — a card still in
-     * the deck (or never dealt in at all) has no footprint in {@code GameState.eventCards()} at
-     * all, per {@code EventCard}'s own contract.
+     * {@code RuleId.SET_BG_050}/{@code RuleId.SET_BG_060}/{@code RuleId.SET_BG_070}: installs the shuffled Event deck.
      */
     static GameState applyEventDeckAssembled(GameState state, Event.EventDeckAssembled event) {
         return Applier.withEventDeck(state, event.deckOrder());
     }
 
     /**
-     * {@code RuleId.GAL_BG_010}: creates one {@code Planet} entity per drawn planet — {@code
-     * event.hands()} already names each owner and {@code event.areaCounts()} already carries the
-     * one {@code Catalog} fact ({@code PlanetDef.areaCount()}) needed to size its {@code
-     * Depletion.NONE}-filled area vector, since {@code Applier} has no {@code Catalog} of its own.
-     * {@code RuleId.GAL_BG_020}'s undrawn planets get no entry at all — nothing to fold.
+     * {@code RuleId.GAL_BG_010}: creates Planet entities for drawn planets.
      */
     static GameState applyPlanetsDrawn(GameState state, Event.PlanetsDrawn event) {
         PMap<PlanetId, Planet> planets = state.planets();
@@ -157,11 +130,8 @@ final class SetupApplier {
     }
 
     /**
-     * {@code RuleId.GAL_BG_030}/{@code RuleId.GAL_BG_040}/{@code RuleId.GAL_BG_080}/{@code
-     * RuleId.GAL_BG_130}: installs the new {@code Base}, sets every claimed Resource card's owner
-     * to {@code event.player()} (creating the entry, non-depleted, if none existed yet — mirroring
-     * {@code RegroupingApplier.applyResourceCardGained}'s own fold), and clears {@code
-     * Frame.SetupFrame.pendingBaseDecision} back to empty.
+     * {@code RuleId.GAL_BG_030}/{@code RuleId.GAL_BG_040}/{@code RuleId.GAL_BG_080}/{@code RuleId.GAL_BG_130}:
+     * installs the base, claims Resource cards, and clears the pending decision.
      */
     static GameState applyBasePlaced(GameState state, Event.BasePlaced event) {
         Base base = new Base(event.base(), event.planet(), event.areaIndex());

@@ -28,11 +28,10 @@ import java.util.Optional;
  *
  * <p>Area-level "friendly or enemy" ({@code RuleId.CORE_BG_030}) is fully derivable from
  * {@code GameState.units()}/{@code bases()} alone — no catalog data needed. {@link
- * #unitCountInArea} (M6.7) is the first real consumer of {@code PlanetDef.unitLimitPerArea} (real
- * per-area data since M6.1) anywhere in the engine — {@code SetupDecider}'s {@code
- * Command.PlaceStartingForces} compares it against the limit for {@code GAL-BG-160}; {@code
- * BuildDecider.decideBuildUnit} is now the same check's ordinary Build-order consumer ({@code
- * BLD-BG-110}), alongside {@code MobilizeDecider}/{@code BattleDecider}'s own unit-placement uses.
+ * #unitCountInArea} is compared against {@code PlanetDef.unitLimitPerArea} by {@code
+ * SetupDecider}'s {@code Command.PlaceStartingForces} ({@code GAL-BG-160}) and {@code
+ * BuildDecider.decideBuildUnit} ({@code BLD-BG-110}), alongside {@code MobilizeDecider}/{@code
+ * BattleDecider}'s own unit-placement uses.
  */
 public final class ConstructionQuery {
 
@@ -62,8 +61,8 @@ public final class ConstructionQuery {
     }
 
     /**
-     * {@code RuleId.UNIT_BG_010}/{@code RuleId.UNIT_BG_020} (M6.7): the number of units — never
-     * bases, {@code UNIT-BG-020} — any player currently controls in this exact area, the raw count
+     * {@code RuleId.UNIT_BG_010}/{@code RuleId.UNIT_BG_020}: the number of units — never bases,
+     * {@code UNIT-BG-020} — any player currently controls in this exact area, the raw count
      * {@code GAL-BG-160} compares against {@code PlanetDef.unitLimitPerArea.get(areaIndex)}.
      */
     public static int unitCountInArea(GameState state, PlanetId planet, int areaIndex) {
@@ -77,16 +76,15 @@ public final class ConstructionQuery {
     }
 
     /**
-     * {@code RuleId.CORE_BG_040}/{@code RuleId.UNIT_BG_010}/{@code RuleId.MOB_BG_090} (M7.1,
-     * controller-filtered since M7.3): {@code player}'s own unit count in this exact area, minus
-     * one if {@code excluding} is one of them — what {@code MobilizeDecider}'s shared {@code
-     * decideDestination} checks a move's destination against, so a unit moving to the area it
-     * already occupies (a legal, if pointless, {@code CORE-BG-040} move) isn't double-counted
-     * against its own prior presence. Filtering by controller is a no-op for a friendly-or-empty
-     * destination (never a mix of controllers, {@code CORE-BG-030}) but is required for {@code
-     * MOB-BG-090}'s attacker-limit check, which must exclude the defender's own units already
-     * present in an enemy area (docs/plans/m7-mobilize-plan.md's Decision 5) — one shared query covers
-     * both cases.
+     * {@code RuleId.CORE_BG_040}/{@code RuleId.UNIT_BG_010}/{@code RuleId.MOB_BG_090}: {@code
+     * player}'s own unit count in this exact area, minus one if {@code excluding} is one of them —
+     * what {@code MobilizeDecider}'s shared {@code decideDestination} checks a move's destination
+     * against, so a unit moving to the area it already occupies (a legal, if pointless, {@code
+     * CORE-BG-040} move) isn't double-counted against its own prior presence. Filtering by
+     * controller is a no-op for a friendly-or-empty destination (never a mix of controllers,
+     * {@code CORE-BG-030}) but is required for {@code MOB-BG-090}'s attacker-limit check, which
+     * must exclude the defender's own units already present in an enemy area — one shared query
+     * covers both cases.
      */
     public static int ownUnitCountInAreaExcluding(
             GameState state, PlayerId player, PlanetId planet, int areaIndex, UnitId excluding) {
@@ -115,9 +113,9 @@ public final class ConstructionQuery {
     }
 
     /**
-     * {@code RuleId.MOB_BG_060}, Decision 4 (docs/plans/m7-mobilize-plan.md): the area index on {@code
-     * planet} where {@code player}'s own units currently coexist with some other player's units, if
-     * any — derived, not stored. An enemy <em>base</em> alone does not count, {@code MOB-BG-010};
+     * {@code RuleId.MOB_BG_060}: the area index on {@code planet} where {@code player}'s own units
+     * currently coexist with some other player's units, if any — derived, not stored. An enemy
+     * <em>base</em> alone does not count, {@code MOB-BG-010};
      * see {@link #hasEnemyUnitInArea}. Outside an in-progress Mobilize order an area never holds
      * two different controllers' units at once ({@code RuleId.CORE_BG_030}; a battle always resolves
      * before play continues), so this is exactly "has {@code player} already entered an
@@ -202,7 +200,7 @@ public final class ConstructionQuery {
 
     /**
      * Bunker/Shield Battery/Sunken Colony's shared "if you have a base in the area of the battle"
-     * condition ({@code GainCondition.OwnBaseInBattleArea}, M9.2): whether {@code player} owns a
+     * condition ({@code GainCondition.OwnBaseInBattleArea}): whether {@code player} owns a
      * base in this exact area — the mirror image of {@link #hasEnemyBaseInArea}.
      */
     public static boolean hasFriendlyBaseInArea(GameState state, PlayerId player, PlanetId planet, int areaIndex) {
@@ -218,7 +216,7 @@ public final class ConstructionQuery {
      * player.buildingLevels().size()} already counts distinct {@code BuildingType} track keys, not
      * summed levels, since multiple levels of the same type share one track's map entry. Terran
      * and Protoss keep the base-{@value #BASE_UNIT_BUILD_LIMIT}-plus-Supply-modules formula.
-     * {@code special} (M10.4, {@code RuleId.SPO_BG_050}) adds one more on top of either formula, when the
+     * {@code special} ({@code RuleId.SPO_BG_050}) adds one more on top of either formula, when the
      * open Build order is a special one.
      */
     public static int unitBuildLimit(Player player, boolean special) {
@@ -240,7 +238,7 @@ public final class ConstructionQuery {
      * level's token in place underneath, {@code RuleId.BLG_BG_050}, so its unit stays buildable
      * too). Every race's pre-printed {@code BuildingType.FIRST} level-one building ({@code
      * RuleId.BLG_BG_060}) is itself an ordinary catalog {@code BuildingDef}, so no separate
-     * bootstrap fact is needed here. {@code RuleId.BLG_BG_070}/{@code 080} (M10.1): a tech-required
+     * bootstrap fact is needed here. {@code RuleId.BLG_BG_070}/{@code 080}: a tech-required
      * unit (Zerg Guardian, Protoss Archon) has no unlocking building at all — it's unlocked purely
      * by {@link #technologyUnlockFor}, tried as a second, independent branch.
      */
@@ -260,11 +258,10 @@ public final class ConstructionQuery {
     }
 
     /**
-     * {@code RuleId.BLG_BG_070}/{@code 090} (M10.1): {@code player}'s own owned {@code
+     * {@code RuleId.BLG_BG_070}/{@code 090}: {@code player}'s own owned {@code
      * TechRequiredUnitUnlock} for {@code unit}, if any of his {@code Player.playAreaTechnologies}
      * carries one — the technology-sourced counterpart to {@link #unitTypeUnlocked}'s
-     * building-sourced branch. Mirrors {@code MobilizeDecider}'s own "scan playAreaTechnologies for
-     * a matching {@code Ability}" shape (M9.5's Recall), except this unlock lives on {@code
+     * building-sourced branch. Unlike Recall and similar abilities, this unlock lives on {@code
      * TechnologyOutcome.PermanentPlayAreaEffect} directly rather than in the {@code Ability} list —
      * it is not dispatched through {@code engine.effect} at all, see that field's own Javadoc.
      */
@@ -283,7 +280,7 @@ public final class ConstructionQuery {
     }
 
     /**
-     * {@code RuleId.BLG_BG_080} (M10.1): whether {@code player} owns any {@code
+     * {@code RuleId.BLG_BG_080}: whether {@code player} owns any {@code
      * TechRequiredUnitUnlock} at all, regardless of which unit it names — {@code
      * engine.query.BuildOrderQuery}'s own {@code BLD-BG-040} reachability check for {@link
      * engine.state.BuildStep#UNITS} uses this coarser test (a base is not the only way in), since
@@ -303,7 +300,7 @@ public final class ConstructionQuery {
     }
 
     /**
-     * {@code RuleId.MOD_BG_060}/{@code RuleId.MOD_BG_070} (M10.3, Air Support — Limited Orbital
+     * {@code RuleId.MOD_BG_060}/{@code RuleId.MOD_BG_070} (Air Support — Limited Orbital
      * Defense): whether {@code areaIndex} of {@code planet} contains a base owned by some player
      * other than {@code mover} who has built an Air Support module — the one, narrow case {@code
      * Command.TransportUnit} blocks outright. Consulted only from {@code MobilizeDecider.
@@ -356,7 +353,7 @@ public final class ConstructionQuery {
     }
 
     /**
-     * {@code RuleId.BTL_BG_300} (M8.6): the planet on the far end of {@code route} from {@code
+     * {@code RuleId.BTL_BG_300}: the planet on the far end of {@code route} from {@code
      * planet}, if {@code route} genuinely has {@code planet} on one end — empty otherwise. Unlike
      * {@link #routeConnectsToPlanet}'s plain membership test, a retreat destination names only the
      * route, not the far planet directly, so {@code Command.Retreat}'s own {@code decide} must

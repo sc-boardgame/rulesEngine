@@ -3,8 +3,8 @@ package engine.catalog;
 import java.io.Serializable;
 
 /**
- * A gate on an {@link Ability.Gain}'s bonus (docs/plans/m9-combat-cards-keywords-plan.md's M9.2):
- * every condition in a {@code Gain}'s list must hold for its bonus to apply — an AND-list, never
+ * A gate on an {@link Ability.Gain}'s bonus: every condition in a {@code Gain}'s list must hold
+ * for its bonus to apply — an AND-list, never
  * an OR, since no base-game card prints an "either/or" condition on a single benefit. Kept as its
  * own small sealed hierarchy rather than one variant per condition-combination on {@link
  * Ability.Gain} itself: {@code KEY-BG-070}/{@code KEY-BG-110} both describe the same additive-bonus
@@ -45,7 +45,7 @@ public sealed interface GainCondition extends Serializable {
     }
 
     /**
-     * {@code KEY-BG-130} (M9.5, Defense Matrix): the bonus applies only if the player has a
+     * {@code KEY-BG-130} (Defense Matrix): the bonus applies only if the player has a
      * supporting unit of exactly {@code unit} present in this skirmish — narrower than {@link
      * OwnSupportingUnitPresent}'s "any supporting unit at all", the same specific-type narrowing
      * {@link OwnFrontLineIs} gives {@link OwnSupportingUnitPresent}'s front-line counterpart.
@@ -54,7 +54,7 @@ public sealed interface GainCondition extends Serializable {
     }
 
     /**
-     * {@code KEY-BG-130} (M9.5, Metabolic Boost): the bonus applies only while the player is the
+     * {@code KEY-BG-130} (Metabolic Boost): the bonus applies only while the player is the
      * battle's attacker ({@code CBT-BG-010}) — no base-game card conditions a {@code Gain} on
      * being the <em>defender</em> instead, so this is the one role-based gate the printed data
      * actually needs, rather than a two-value {@code engine.state.BattleSide} field.

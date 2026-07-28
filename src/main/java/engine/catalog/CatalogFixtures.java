@@ -13,19 +13,15 @@ import org.pcollections.PVector;
 import org.pcollections.TreePVector;
 
 /**
- * The M1 stub catalog (docs/implementation-plan.md M1), grown incrementally as later milestones add
- * real data — as {@link #normalOrderTokenCounts}/{@link #specialOrderTokenCounts} already did, and
- * as M4.1 now does for every unit/building/worker/transport/base/module cost: real printed
- * StarCraft board game numbers, not placeholders (per {@code docs/plans/m4-build-order-plan.md}'s "Decisions
- * locked in" #1). {@link #planets()}/{@link #resourceCards()} are now real base-game galaxy data too
- * (M6.1/M6.10, {@code docs/plans/m6-setup-galaxy-plan.md}'s Decision 1/2) — every planet the
- * physical game's galaxy tiles supply, transcribed from the user's own source material.
- * {@link #eventDeckRemovalCounts()} (M6.1) is real rules text too ({@code SET-BG-060}'s printed
- * 2–5-player table), not placeholder content — it's already fully specified in {@code
- * docs/rules.md}. {@link #factionCardPool()}, {@link #startingUnits()}/{@link #startingWorkers()}/
- * {@link #startingTransports()} (M6.10, {@code docs/data/factions.ods}), and every Combat/
- * Technology/Event card's content are real component data too, transcribed from the user's own
- * source material rather than researched from memory.
+ * The fixture catalog used throughout the engine: real printed StarCraft board game numbers, not
+ * placeholders, for every unit/building/worker/transport/base/module cost. {@link #planets()}/
+ * {@link #resourceCards()} are the real base-game galaxy data — every planet the physical game's
+ * galaxy tiles supply, transcribed from the user's own source material. {@link
+ * #eventDeckRemovalCounts()} is real rules text too ({@code SET-BG-060}'s printed 2–5-player
+ * table), already fully specified in {@code docs/rules.md}. {@link #factionCardPool()}, {@link
+ * #startingUnits()}/{@link #startingWorkers()}/{@link #startingTransports()} ({@code
+ * docs/data/factions.ods}), and every Combat/Technology/Event card's content are real component
+ * data too, transcribed from the user's own source material rather than researched from memory.
  *
  * <p>This class is the {@link Catalog}'s public ID vocabulary (every {@code UnitDefId}/
  * {@code BuildingDefId}/{@code PlanetDefId} constant callers reference by name) plus the
@@ -101,7 +97,7 @@ public final class CatalogFixtures {
     public static final BuildingDefId PROTOSS_STARGATE_2 = new BuildingDefId("protoss_stargate_2");
     public static final BuildingDefId PROTOSS_STARGATE_3 = new BuildingDefId("protoss_stargate_3");
 
-    // -- Planets (M6.1/M6.10: real base-game galaxy tiles, supplied by the user) --
+    // -- Planets (real base-game galaxy tiles, supplied by the user) --
     public static final PlanetDefId ABADDON = new PlanetDefId("abaddon");
     public static final PlanetDefId ANTIGA_PRIME = new PlanetDefId("antiga_prime");
     public static final PlanetDefId BHEKAR_RO = new PlanetDefId("bhekar_ro");
@@ -126,8 +122,7 @@ public final class CatalogFixtures {
 
     /**
      * A catalog covering one card of each {@link CardDef} kind, the real 12-planet base-game
-     * galaxy (M6.1/M6.10), plus the real base-game unit/building/worker/transport/base/module cost
-     * tables (M4.1).
+     * galaxy, plus the real base-game unit/building/worker/transport/base/module cost tables.
      */
     public static Catalog m1Stub() {
         return new Catalog(
@@ -188,9 +183,8 @@ public final class CatalogFixtures {
      * {@code RuleId.GVF_BG_010}'s ground/flying type, {@code RuleId.GVF_BG_020}'s target
      * capabilities, {@code RuleId.KEY_BG_080}'s printed Assist keyword, and {@code RuleId
      * .CBT_BG_080}'s support value, transcribed from the user-supplied {@code docs/data/units.csv}
-     * (M8.1, docs/plans/m8-combat-core-plan.md's Decision 1; assist column added by
-     * docs/plans/gap-fix-assist-printed-unit-property-plan.md) — every base-game unit, all 25
-     * including the Archon. The five assist units (Queen, Defiler, Science Vessel, High Templar,
+     * — every base-game unit, all 25 including the Archon. The five assist units (Queen, Defiler,
+     * Science Vessel, High Templar,
      * Arbiter) print a support value of {@code 0}; {@code assist}, not an absent support value, is
      * the real discriminator for those five.
      */
@@ -261,9 +255,8 @@ public final class CatalogFixtures {
      * unit), not stub content. Its {@code cost} is nominal ({@code Cost(0, 0)}): the physical game
      * never has a player pay for it, since it is never actually purchased via {@code
      * Command.PurchaseBuildingOrModule} — the same not-yet-enforced gap {@link BuildingDef}'s own
-     * Javadoc already flags for {@code BLG-BG-030}/{@code 040}'s level-ordering (M10 scope) applies
-     * here too, so this entry is technically offerable to purchase again like any other level is
-     * today, not a new gap this milestone introduces.
+     * Javadoc already flags for {@code BLG-BG-030}/{@code 040}'s level-ordering applies here too,
+     * so this entry is technically offerable to purchase again like any other level is.
      */
     private static Map<BuildingDefId, BuildingDef> buildings() {
         return Map.ofEntries(
@@ -297,10 +290,9 @@ public final class CatalogFixtures {
     }
 
     /**
-     * Each {@link Faction}'s real Combat+Technology deck (M6.1's {@code factionCardPool}, {@code
+     * Each {@link Faction}'s real Combat+Technology deck ({@code factionCardPool}, {@code
      * SET-BG-090}), assembled from {@link CombatCardFixtures#combatCardSpecs}/{@link
-     * TechCardFixtures#techCards} — supplied by the user (M6.10, per {@code
-     * docs/plans/m6-setup-galaxy-plan.md}'s Decision 2), not researched from memory. The two
+     * TechCardFixtures#techCards} — supplied by the user, not researched from memory. The two
      * factions sharing a {@link Race} take identical card content ({@code SET-BW-006}'s "Terran
      * Combat 4" naming — not "Raynor Combat 4" — confirms the physical deck is printed per-race,
      * not per-faction), each getting its own globally unique {@link CardId} copies since {@code
@@ -340,7 +332,7 @@ public final class CatalogFixtures {
     }
 
     /**
-     * {@code GAL-BG-140}'s per-faction starting-unit roster — real component data (M6.10, {@code
+     * {@code GAL-BG-140}'s per-faction starting-unit roster — real component data ({@code
      * docs/data/factions.ods}), transcribed from each faction's own Faction Sheet.
      */
     private static Map<Faction, PVector<UnitDefId>> startingUnits() {
@@ -361,7 +353,7 @@ public final class CatalogFixtures {
     }
 
     /**
-     * {@code GAL-BG-150}'s starting Worker Pool count — real component data (M6.10, {@code
+     * {@code GAL-BG-150}'s starting Worker Pool count — real component data ({@code
      * docs/data/factions.ods}), genuinely per-{@link Faction} (Aldaris 7 vs Tassadar 8, both
      * {@link Race#PROTOSS}; Overmind 8 vs Kerrigan 7, both {@link Race#ZERG}), per {@link Catalog}'s
      * own Javadoc.
@@ -379,7 +371,7 @@ public final class CatalogFixtures {
 
     /**
      * {@code GAL-BG-140}/{@code GAL-BW-145}'s "single starting transport" — real per-faction Setup
-     * data (M6.10, {@code docs/data/factions.ods}) even though every faction prints the same value:
+     * data ({@code docs/data/factions.ods}) even though every faction prints the same value:
      * {@code Command.PlaceStartingForces}'s single bare {@code transportRoute} field already
      * enforces "exactly one" structurally, so nothing reads this dynamically today, but it is still
      * real printed data worth capturing rather than an unrecorded assumption.
@@ -397,14 +389,14 @@ public final class CatalogFixtures {
 
     /**
      * A convenience handle onto one real, ordinary Stage I card and one real "The End Draws Near"
-     * card (M6.10) — computed off {@link EventCardFixtures#eventCards()}'s real content rather than
+     * card — computed off {@link EventCardFixtures#eventCards()}'s real content rather than
      * a hardcoded id, so fixtures/tests needing "some normal card" or "the mandatory/end-game card"
      * don't depend on exactly where in the real 70-card deck either one happens to land.
      */
     public static final EventCardId EVENT_CARD_NORMAL = EventCardFixtures.firstEventCardOfKind(EventCardKind.NORMAL);
     public static final EventCardId EVENT_CARD_END_DRAWS_NEAR = EventCardFixtures.firstEventCardOfKind(EventCardKind.END_DRAWS_NEAR);
 
-    /** {@code REGR-BG-180} (M5.6): six for Zerg/Protoss, eight for Terran. */
+    /** {@code REGR-BG-180}: six for Zerg/Protoss, eight for Terran. */
     private static Map<Race, Integer> combatCardHandLimit() {
         return Map.of(
                 Race.ZERG, 6,
@@ -477,8 +469,8 @@ public final class CatalogFixtures {
 
     /**
      * {@code RuleId.MOD_BG_010}: each race's own combined Faction-Sheet module-space cap, supplied
-     * by the user (docs/plans/m10-research-modules-buildings-plan.md's Finding 6/Decision 2) —
-     * independent of {@link ModuleDef#componentCount}'s own, unrelated physical-piece-count meaning.
+     * by the user — independent of {@link ModuleDef#componentCount}'s own, unrelated
+     * physical-piece-count meaning.
      */
     private static Map<Race, Integer> moduleSpaceLimit() {
         return Map.of(Race.PROTOSS, 5, Race.TERRAN, 5, Race.ZERG, 3);

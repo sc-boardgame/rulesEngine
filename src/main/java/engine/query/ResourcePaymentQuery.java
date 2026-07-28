@@ -18,10 +18,9 @@ import java.util.Set;
 /**
  * Resource-payment legality and force-mine classification ({@code RuleId.RES_BG_010}…
  * {@code RuleId.RES_BG_100}, {@code RuleId.CORE_BG_100}…{@code RuleId.CORE_BG_150}). Pure reads
- * over {@link GameState}/{@link Catalog}, mirroring {@link OrderPlacementQuery}'s house style;
- * refusal (the typed {@code Rejection}) stays {@code Decider}'s job once a real construction
- * command exists to refuse (M4.5) — this class only answers "is it legal" and "what would
- * happen." {@link #classify} assumes {@code card} genuinely belongs to {@code player} (a
+ * over {@link GameState}/{@link Catalog}; refusal (the typed {@code Rejection}) stays {@code
+ * Decider}'s job — this class only answers "is it legal" and "what would happen." {@link
+ * #classify} assumes {@code card} genuinely belongs to {@code player} (a
  * permanent resource's owner or an area card's actual owner) — callers that can't guarantee that
  * should route through {@link #isLegalAssignment}, which checks ownership via
  * {@link #availableResourceCards} first.

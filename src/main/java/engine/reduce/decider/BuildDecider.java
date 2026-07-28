@@ -85,8 +85,8 @@ final class BuildDecider {
      * {@code RuleId.BLD_BG_080}: pay {@code count} workers' worth of cost and build them, while
      * {@code Frame.BuildFrame} sits at {@link BuildStep#UNITS}. Any number may be built, so the
      * only refusal paths are the shared Build-frame precondition and an illegal/incorrect payment
-     * (M4.1's Gap 3 corrected shape: {@code decide} classifies the whole proposed assignment
-     * before deciding anything else, refusing with no events on the first illegal card).
+     * — {@code decide} classifies the whole proposed assignment before deciding anything else,
+     * refusing with no events on the first illegal card.
      */
     static Decider.DecideOutcome decideBuildWorkers(GameState state, Catalog catalog, Command.BuildWorkers build) {
         Optional<Rejection> precondition =
@@ -164,7 +164,7 @@ final class BuildDecider {
 
     /**
      * {@code RuleId.UNIT_BG_040}: {@code build.unit()} must be unlocked by a building {@code
-     * build.player()} has constructed, or (M10.1) by a {@code TechRequiredUnitUnlock} he owns
+     * build.player()} has constructed, or by a {@code TechRequiredUnitUnlock} he owns
      * ({@code RuleId.BLG_BG_070}); {@code RuleId.BLD_BG_110}: the target area must be
      * friendly-or-empty; {@code RuleId.UNIT_BG_030}/{@code RuleId.UNIT_BG_080}: this Build order's
      * running tally (plus this unit) must not exceed the player's unit build limit — all while
@@ -174,7 +174,7 @@ final class BuildDecider {
      * #validateDestroyCost} — and its cost comes from the unlock's own printed {@code Cost}
      * rather than {@code UnitDef.cost()}. The destroy-cost folds into the same {@code Decided}
      * list as {@code Event.UnitBuilt} (reusing {@code Event.UnitDestroyed} verbatim, {@code
-     * RuleId.UNIT_BG_070}), atomic with the construction (M4.5's Decision 5). {@code
+     * RuleId.UNIT_BG_070}), atomic with the construction. {@code
      * RuleId.BLD_BG_110}'s other clause: the target area's occupancy (plus this unit) must not
      * exceed {@code PlanetDef.unitLimitPerArea}, read <em>net of</em> any same-area destroy-cost
      * folded into this same command — a tech-required unit's destroy-cost frees the area before
@@ -354,11 +354,10 @@ final class BuildDecider {
      * level on {@code def.track()} (0 when the track has no entry yet, covering {@code
      * BLG-BG-030}'s "first must be first-level" as that same formula's {@code currentLevel == 0}
      * case) — else {@code Rejection.BuildingLevelSkipped}. Looks up {@code upgrade}'s track/level
-     * from the catalog so the resulting event carries it — {@code Applier} never re-derives it
-     * (docs/architecture.md §3.1). A module purchase additionally needs {@code RuleId.MOD_BG_010}
-     * (M10.3): {@code player}'s combined module count (every type summed, plus this one) must not
-     * exceed his race's own {@code Catalog.moduleSpaceLimit} — else {@code Rejection.
-     * ModuleSpaceExhausted}.
+     * from the catalog so the resulting event carries it — {@code Applier} never re-derives it. A
+     * module purchase additionally needs {@code RuleId.MOD_BG_010}: {@code player}'s combined
+     * module count (every type summed, plus this one) must not exceed his race's own {@code
+     * Catalog.moduleSpaceLimit} — else {@code Rejection.ModuleSpaceExhausted}.
      */
     static Decider.DecideOutcome decidePurchaseBuildingOrModule(
             GameState state, Catalog catalog, Command.PurchaseBuildingOrModule purchase) {
@@ -415,7 +414,7 @@ final class BuildDecider {
 
     /**
      * Rule evaluation's result for a proposed building purchase: the def to buy, or why it's
-     * illegal. Package-private (M11.5): {@code EventCardDecider} reuses this verbatim for Base
+     * illegal. Package-private: {@code EventCardDecider} reuses this verbatim for Base
      * Construction/Brilliant Engineering, since a card-funded building purchase obeys the same
      * {@code RuleId.BLG_BG_010}/{@code BLG_BG_040} legality an ordinary Build-order purchase does —
      * there is no second legality check to reimplement.
@@ -445,8 +444,8 @@ final class BuildDecider {
 
     /**
      * Rule evaluation's result for a proposed module purchase: the def to buy, or why it's illegal.
-     * Package-private (M11.5): {@code EventCardDecider} reuses this verbatim for Base
-     * Construction/Brilliant Engineering, mirroring {@link BuildingPurchaseLegality}'s own reasoning.
+     * Package-private: {@code EventCardDecider} reuses this verbatim for Base Construction/
+     * Brilliant Engineering, mirroring {@link BuildingPurchaseLegality}'s own reasoning.
      */
     sealed interface ModulePurchaseLegality {
         record Ok(ModuleDef def) implements ModulePurchaseLegality {
@@ -552,7 +551,7 @@ final class BuildDecider {
 
     /**
      * Rule evaluation's result for a proposed resource payment: the per-card outcome map, or why
-     * it was refused. Package-private (M9.5): {@code BattleDecider} reuses {@link #classifyPayment}
+     * it was refused. Package-private: {@code BattleDecider} reuses {@link #classifyPayment}
      * verbatim for {@code BTL-BG-030}'s Observers, since a card ability's resource cost is paid by
      * the same worker-to-Resource-card mechanism {@code RES-BG-020} gives construction — there is
      * no second payment mechanism anywhere in the rules to reimplement.
@@ -567,8 +566,8 @@ final class BuildDecider {
 
     /**
      * {@code RuleId.RES_BG_010}…{@code 100}: classifies every card in {@code assignment} via
-     * {@code ResourcePaymentQuery.classify} before deciding anything else (M4.1's Gap 3 corrected
-     * shape) — refuses with no events on the first card that isn't {@code player}'s to assign to,
+     * {@code ResourcePaymentQuery.classify} before deciding anything else — refuses with no events
+     * on the first card that isn't {@code player}'s to assign to,
      * or that classifies {@code ILLEGAL}, or if the total spends more workers than {@code
      * player} has available ({@code RuleId.RES_BG_020}), or if the resulting mineral/gas totals
      * (split by each card's {@code ResourceType}) don't exactly match {@code cost} ({@code
@@ -582,11 +581,11 @@ final class BuildDecider {
     }
 
     /**
-     * {@code useSpecialDiscount} (M10.4, {@code SPO-BG-060}): the assignment must pay exactly
-     * {@code cost} unchanged, or — only when claimed — exactly one resource (mineral or gas, the
-     * player's own implicit choice, never a separate field) one less than printed, via {@link
-     * #paysCost}. Callers validate via {@link #discountPrecondition} first that claiming
-     * it is even legal on this order; this method only ever checks the arithmetic.
+     * {@code useSpecialDiscount} ({@code SPO-BG-060}): the assignment must pay exactly {@code cost}
+     * unchanged, or — only when claimed — exactly one resource (mineral or gas, the player's own
+     * implicit choice, never a separate field) one less than printed, via {@link #paysCost}.
+     * Callers validate via {@link #discountPrecondition} first that claiming it is even legal on
+     * this order; this method only ever checks the arithmetic.
      */
     static PaymentResult classifyPayment(
             GameState state, Catalog catalog, PlayerId player, Map<ResourceCardId, Integer> assignment, Cost cost,

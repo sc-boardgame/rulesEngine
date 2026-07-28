@@ -16,7 +16,7 @@ import java.util.Optional;
 /**
  * The client-facing {@code Catalog} → JSON exporter (docs/architecture.md §11). Generic and
  * reflection-based rather than one hand-written serializer per {@code *Def} type, so the
- * catalog's shape can grow across M1/M6/M9/M10/M12 without a serializer silently going stale.
+ * catalog's shape can grow without a serializer silently going stale.
  *
  * <p>Walks any {@code Catalog} via {@link Class#getRecordComponents()}:
  * <ul>
@@ -189,7 +189,7 @@ public final class CatalogExporter {
         }
     }
 
-    /** Writes the M1 stub catalog's export to {@code build/generated/catalog/catalog.json}. */
+    /** Writes the fixture catalog's export to {@code build/generated/catalog/catalog.json}. */
     public static void main(String[] args) throws IOException {
         Path outputPath = DEFAULT_OUTPUT_PATH;
         Files.createDirectories(outputPath.getParent());

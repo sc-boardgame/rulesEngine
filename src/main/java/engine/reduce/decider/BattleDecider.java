@@ -67,18 +67,12 @@ import org.pcollections.PVector;
 import org.pcollections.TreePVector;
 
 /**
- * The battle sequence ({@code BTL-BG-010}'s nine steps): M8.2's own Steps 1–3 (order-token
- * placement, the auto-skipped start-of-battle-abilities step, and the Combat-card draw), and
- * M8.3's own Steps 4–5 (skirmish formation, {@code CBT-BG-040}/{@code 050}, and support
- * assignment, {@code CBT-BG-080}…{@code 100}) — the first battle steps genuinely left open across
- * separate commands, per {@code Frame.BattleFrame}'s own Javadoc. The temporary short-circuit that
- * closes the frame back out (docs/plans/m8-combat-core-plan.md's M8.2 sub-milestone) has moved
- * forward accordingly, from immediately after Step 3's draw to immediately after Step 5's defender
- * confirmation — still marked for deletion wholesale at M8.6, once Step 6 gives {@code
- * BattleStep.PLACE_COMBAT_CARDS} real commands. Mirrors {@code engine.reduce.decider.
- * MobilizeDecider}'s house style; {@code MobilizeDecider} calls {@link #battleInitEvents} from
- * {@code decidePassMobilizeStep} the same way it called its own now-deleted {@code
- * battleStubEvents} helper before M8.2's reshape.
+ * Rule evaluation for {@code BTL-BG-010}'s nine-step battle sequence: order-token placement,
+ * start-of-battle abilities, the Combat-card draw, skirmish formation ({@code CBT-BG-040}/
+ * {@code 050}) and support assignment ({@code CBT-BG-080}…{@code 100}), card placement and
+ * resolution, splash damage, retreats, and battle close. {@link #battleInitEvents} is called from
+ * {@code MobilizeDecider.decidePassMobilizeStep} when Move Units leaves a player coexisting with
+ * an enemy.
  */
 final class BattleDecider {
 
@@ -94,10 +88,9 @@ final class BattleDecider {
      * Event#OrderTokenPlacedInBattle} (Step 1, {@code BTL-BG-020}) and an {@link
      * Event#BattleStepAdvanced} into Step 2, left open there awaiting the attacker ({@code
      * Event.BattleSideAwaited}) for {@code Command.UseStartOfBattleAbility}/{@code UseConsume}/
-     * {@code PassStartOfBattleAbilities} (M9.5) — no longer auto-skipped, unlike every other step
-     * this class still auto-skips until M9 gives it real content. Step 2 closing (either side's own
-     * turn there) is what pushes Step 3's Combat-card draw and Step 4's opening ({@link
-     * #closeStartOfBattleTurn}). Unlike every other order-resolving command's own tail, {@code
+     * {@code PassStartOfBattleAbilities}. Step 2 closing (either side's own turn there) is what
+     * pushes Step 3's Combat-card draw and Step 4's opening ({@link #closeStartOfBattleTurn}).
+     * Unlike every other order-resolving command's own tail, {@code
      * MobilizeDecider.decidePassMobilizeStep} does not emit a bare {@code Event.OrderReturned} when
      * this list is non-empty: the order stays in progress until the battle itself concludes
      * ({@link #autoTransition}'s own tail).
@@ -118,7 +111,7 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.BTL_BG_030} (M9.5, Step 2): {@code use.player()} — named by the open {@code
+     * {@code RuleId.BTL_BG_030} (Step 2): {@code use.player()} — named by the open {@code
      * Frame.BattleFrame.awaiting} — uses the start-of-battle ability on {@code use.ability()}, one
      * of his own owned {@code Player.playAreaTechnologies} (Observers/Scanner Sweep). {@code
      * use.payment()} is validated via {@code BuildDecider.classifyPayment} against {@code
@@ -171,7 +164,7 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.BTL_BG_030} (M9.5, Step 2, Consume): {@code use.player()} — named by the open
+     * {@code RuleId.BTL_BG_030} (Step 2, Consume): {@code use.player()} — named by the open
      * {@code Frame.BattleFrame.awaiting} — uses Consume, usable only with a unit matching {@code
      * Ability.DestroyForCombatCards.requiredUnitPresent} (a Defiler) anywhere in the contested area
      * ({@code BattleQuery.unitsInContestedArea}). Destroys {@code use.unitToDestroy()} if present —
@@ -226,17 +219,16 @@ final class BattleDecider {
         DrawResult draw = drawCombatCards(state.rng(), player, consume.cardsDrawn());
         events.add(new Event.CombatCardsDrawn(use.player(), draw.hand(), draw.drawPile(), draw.discardPile(), draw.rng()));
 
-        // RuleId.BTL_BG_040: if this call also closes Step 2 (the defender's own action), Step 3's
-        // draw must read use.player()'s post-Consume hand/pile, not state's stale pre-draw one —
-        // folded locally first, the same cascade-and-recheck seam Decider.resolveObstruction/
-        // RegroupingDecider's own Steps already use.
+        // RuleId.BTL_BG_040: if this call also closes Step 2, Step 3's draw must read
+        // use.player()'s post-Consume hand/pile, not state's stale pre-draw one — folded locally
+        // first.
         GameState afterConsumeDraw = Applier.applyAll(state, events);
         events.addAll(closeStartOfBattleTurn(afterConsumeDraw, catalog, draw.rng(), frame, side));
         return new Decider.DecideOutcome.Decided(events);
     }
 
     /**
-     * {@code RuleId.BTL_BG_030} (M9.5, Step 2): {@code pass.player()} — named by the open {@code
+     * {@code RuleId.BTL_BG_030} (Step 2): {@code pass.player()} — named by the open {@code
      * Frame.BattleFrame.awaiting} — declines every start-of-battle ability available to him this
      * battle. Mirrors {@code Command.UseStartOfBattleAbility}/{@code UseConsume}'s own tail.
      */
@@ -253,7 +245,7 @@ final class BattleDecider {
     }
 
     /**
-     * (M11.1, Step 2, Advanced Reconnaissance/Flawless Defense Plan/Flawless Attack Plan): {@code
+     * (Step 2, Advanced Reconnaissance/Flawless Defense Plan/Flawless Attack Plan): {@code
      * use.player()} — named by the open {@code Frame.BattleFrame.awaiting} — discards {@code
      * use.card()}, one of his own currently {@code EventCardLocation.InPlayArea} Event cards, to
      * use its printed start-of-battle ability. A {@code Ability.GrantsBattleWideBonus} grants a
@@ -297,7 +289,7 @@ final class BattleDecider {
     }
 
     /**
-     * (M11.1, Step 2, Retreat): {@code use.player()} — named by the open {@code
+     * (Step 2, Retreat): {@code use.player()} — named by the open {@code
      * Frame.BattleFrame.awaiting} — discards {@code use.card()}, one of his own currently {@code
      * EventCardLocation.InPlayArea} Retreat cards, canceling the battle before Step 3's Combat-card
      * draw. Every one of his own units in the contested area ({@code
@@ -369,10 +361,10 @@ final class BattleDecider {
     }
 
     /**
-     * (M11.1): {@code card} must currently be {@code EventCardLocation.InPlayArea} for {@code
-     * player} ({@code Rejection.EventCardNotInPlayArea}), and its own {@code EventCardDef.abilities}
-     * must carry at least one entry ({@code Rejection.NotAStartOfBattleEventCardAbility} otherwise —
-     * every M11.1 design carries exactly one).
+     * {@code card} must currently be {@code EventCardLocation.InPlayArea} for {@code player}
+     * ({@code Rejection.EventCardNotInPlayArea}), and its own {@code EventCardDef.abilities} must
+     * carry at least one entry ({@code Rejection.NotAStartOfBattleEventCardAbility} otherwise —
+     * every design here carries exactly one).
      */
     private static EventCardAbilityCheck ownedInPlayAreaAbility(
             GameState state, Catalog catalog, PlayerId player, EventCardId card) {
@@ -390,7 +382,7 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.BTL_BG_030} (M9.5): once {@code side} has used or declined its own one Step-2
+     * {@code RuleId.BTL_BG_030}: once {@code side} has used or declined its own one Step-2
      * opportunity, hands {@code Frame.BattleFrame.awaiting} to the other side (the attacker just
      * acted) or closes Step 2 into Step 3's Combat-card draw (the defender just acted) — mirrors
      * {@code decideConfirmSupport}'s own Step-5 tail shape exactly. {@code rng} is whatever this
@@ -416,8 +408,8 @@ final class BattleDecider {
      * {@code true} once {@code side} must play its Combat cards face-up in {@code skirmish} — the
      * fact {@link Event.StandardCardPlaced}/{@link Event.ReinforcementCardPlaced}/{@link
      * Event.CombatCardPlacedFromDeck}'s own {@code faceUp} field carries so {@code EventRedactor}
-     * never has to look at {@code Frame} state itself (docs/architecture.md §3.1). Two independent
-     * sources, either sufficient: (M11.1, Advanced Reconnaissance) {@code side} is the open {@code
+     * never has to look at {@code Frame} state itself. Two independent sources, either sufficient:
+     * (Advanced Reconnaissance) {@code side} is the open {@code
      * Frame.BattleFrame.mustPlayCardsFirstFaceUp}, a whole-battle grant; or (Parasite) {@code
      * side}'s opponent currently holds an {@code Ability.ForcesOpponentCardsFaceUpIfUnitPresent}
      * in his own play area, is this battle's defender, and has a matching unit (a Queen)
@@ -449,14 +441,14 @@ final class BattleDecider {
     /**
      * {@code RuleId.BTL_BG_040}/{@code RuleId.BTL_BG_330} (Step 3): the attacker's and defender's
      * own Combat-card draw plus the {@code Event.BattleStepAdvanced} into Step 4 — shared by {@link
-     * #battleInitEvents}'s own pre-M9.5 auto-skip call site and {@link #closeStartOfBattleTurn}'s
-     * now-interactive one. {@code startingRng} is threaded rather than re-read from {@code
-     * state.rng()}, so a caller that already consumed randomness earlier in the same {@code decide}
-     * call (Consume's own draw) never has it double-spent. {@code attackerOrderSpecial} ({@code
-     * RuleId.SPO_BG_070}, M10.4) draws the attacker five Combat cards instead of three — the
-     * triggering Mobilize order's own {@code OrderId.special()}, read directly off {@code Frame.
-     * BattleFrame.order()} at every call site rather than a new frame field, since the order id
-     * already carries the fact for as long as the battle stays open.
+     * #battleInitEvents}'s auto-skip call site and {@link #closeStartOfBattleTurn}'s interactive
+     * one. {@code startingRng} is threaded rather than re-read from {@code state.rng()}, so a
+     * caller that already consumed randomness earlier in the same {@code decide} call (Consume's
+     * own draw) never has it double-spent. {@code attackerOrderSpecial} ({@code RuleId.SPO_BG_070})
+     * draws the attacker five Combat cards instead of three — the triggering Mobilize order's own
+     * {@code OrderId.special()}, read directly off {@code Frame.BattleFrame.order()} at every call
+     * site rather than a new frame field, since the order id already carries the fact for as long
+     * as the battle stays open.
      */
     static List<Event> drawCombatCardsForBattle(
             GameState state, Catalog catalog, Rng startingRng, PlayerId attacker, PlayerId defender,
@@ -499,19 +491,16 @@ final class BattleDecider {
     }
 
     /**
-     * {@code Decider}'s auto-transition loop's own {@code Frame.BattleFrame} arm — the pure router
-     * dispatch replacing the four leaf-owned call sites ({@code decideConfirmCardPlacement}'s
-     * zero-skirmish branch, {@code finalizeSkirmish} reached from two commands, {@code
-     * decideRetreat}) that used to each independently reach {@code closeBattle}/{@code
-     * closeBattleFinal} inline. Three mutually exclusive, non-ambiguous guards (distinct {@code
-     * BattleStep} values, so at most one matches per call): {@code RESOLVE_SKIRMISHES} with every
-     * skirmish resolved ({@code BattleQuery.unresolvedSkirmishIndices} vacuously empty when {@code
+     * {@code Decider}'s auto-transition loop's own {@code Frame.BattleFrame} arm: a pure router
+     * dispatch over three mutually exclusive, non-ambiguous guards (distinct {@code BattleStep}
+     * values, so at most one matches per call). {@code RESOLVE_SKIRMISHES} with every skirmish
+     * resolved ({@code BattleQuery.unresolvedSkirmishIndices} vacuously empty when {@code
      * frame.skirmishes()} itself is empty too, covering an undefended contested area with no
-     * special case) advances into {@code RESOLVE_SPLASH_DAMAGE} (M9.7, {@code BTL-BG-240}); that
-     * step itself hands off to {@link #autoTransitionSplash}; {@code RESOLVE_RETREATS} with {@code
-     * pendingRetreat} empty — true both when {@link #concludeBattleOutcome} never set it (no retreat
-     * owed, or one forced by destruction instead) and once {@link #decideRetreat} has just cleared
-     * the obligation it raised — hands off to {@link #concludeBattle}.
+     * special case) advances into {@code RESOLVE_SPLASH_DAMAGE} ({@code BTL-BG-240}); that step
+     * itself hands off to {@link #autoTransitionSplash}. {@code RESOLVE_RETREATS} with {@code
+     * pendingRetreat} empty — true both when {@link #concludeBattleOutcome} never set it (no
+     * retreat owed, or one forced by destruction instead) and once {@link #decideRetreat} has just
+     * cleared the obligation it raised — hands off to {@link #concludeBattle}.
      */
     static List<Event> autoTransition(GameState state, Catalog catalog, Frame.BattleFrame frame) {
         if (frame.step() == BattleStep.RESOLVE_SKIRMISHES && BattleQuery.unresolvedSkirmishIndices(frame).isEmpty()) {
@@ -527,15 +516,14 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.BTL_BG_240} (M9.7, Step 8): {@code BattleQuery.nextSplashEntry} names the next
-     * triggered-splash entry due, in {@code KEY-BG-190}/{@code KEY-BG-200} priority order. Once none
-     * remain, hands off to {@link #concludeBattleOutcome} (unchanged from pre-M9.7 except that it no
-     * longer advances the step into {@code RESOLVE_SPLASH_DAMAGE} itself — {@link #autoTransition}'s
-     * own first arm already did, on an earlier auto-transition loop iteration). Otherwise, if the
-     * affected player has no eligible surviving unit to destroy, resolves the entry automatically
-     * with no destruction ({@code KEY-BG-200}'s own "as many as possible" — nothing left for this
-     * one); if he does, returns no events at all — a real decision is owed, {@code
-     * Command.ChooseSplashCasualty}.
+     * {@code RuleId.BTL_BG_240} (Step 8): {@code BattleQuery.nextSplashEntry} names the next
+     * triggered-splash entry due, in {@code KEY-BG-190}/{@code KEY-BG-200} priority order. Once
+     * none remain, hands off to {@link #concludeBattleOutcome} — it does not advance the step into
+     * {@code RESOLVE_SPLASH_DAMAGE} itself, {@link #autoTransition}'s own first arm already did.
+     * Otherwise, if the affected player has no eligible surviving unit to destroy, resolves the
+     * entry automatically with no destruction ({@code KEY-BG-200}'s own "as many as possible" —
+     * nothing left for this one); if he does, returns no events at all — a real decision is owed,
+     * {@code Command.ChooseSplashCasualty}.
      */
     private static List<Event> autoTransitionSplash(GameState state, Catalog catalog, Frame.BattleFrame frame) {
         Optional<TriggeredSplash> next = BattleQuery.nextSplashEntry(catalog, frame);
@@ -550,7 +538,7 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.KEY_BG_190}/{@code RuleId.KEY_BG_210} (M9.7, Step 8): the event(s) resolving
+     * {@code RuleId.KEY_BG_190}/{@code RuleId.KEY_BG_210} (Step 8): the event(s) resolving
      * {@code entry} — a preceding {@link Event.UnitDestroyed} when {@code target} is present,
      * always followed by {@link Event.SplashCasualtyResolved} (removing {@code entry} from the open
      * {@code Frame.BattleFrame.triggeredSplash} and, for a {@code TriggeredSplash.CardTriggered}
@@ -568,7 +556,7 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.KEY_BG_190} (M9.7, Step 8): {@code choose.player()} must be {@link
+     * {@code RuleId.KEY_BG_190} (Step 8): {@code choose.player()} must be {@link
      * BattleQuery#affectedPlayer} for the current head of the open {@code
      * Frame.BattleFrame.triggeredSplash} ({@code BattleQuery.nextSplashEntry}); {@code
      * choose.target()} must be one of {@code BattleQuery.splashCasualtyCandidates}'s own recomputed
@@ -603,7 +591,7 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.CBT_BG_040}/{@code RuleId.KEY_BG_080} (M8.3, extended M9.6, Step 4): {@code
+     * {@code RuleId.CBT_BG_040}/{@code RuleId.KEY_BG_080} (Step 4): {@code
      * pair.player()} must be the open {@code Frame.BattleFrame}'s {@code attacker} — the only side
      * who arranges front-line pairings — and both named units must currently be unpaired,
      * front-line-eligible members of their own controller's presence in the contested area ({@code
@@ -643,7 +631,7 @@ final class BattleDecider {
     /**
      * Shared {@code CBT-BG-040}/{@code KEY-BG-080} legality {@link #decidePairSkirmish} needs for
      * each side of a proposed pairing: present, owned, and located in the contested area; not
-     * already a front-line unit; and, per M9.6, currently front-line-eligible ({@code
+     * already a front-line unit; and currently front-line-eligible ({@code
      * BattleQuery.unpairedUnits}'s own pool, which already folds in both checks above — this method
      * still checks {@code frontLine} directly first so an already-paired unit gets the more specific
      * {@code UnitAlreadyFrontLine} rejection rather than the generic Assist one).
@@ -669,7 +657,7 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.CBT_BG_040} (M8.3, Step 4): {@code unpair.player()} must be the open {@code
+     * {@code RuleId.CBT_BG_040} (Step 4): {@code unpair.player()} must be the open {@code
      * Frame.BattleFrame}'s {@code attacker}; {@code unpair.skirmishIndex()} must be a valid index
      * into {@code frame.skirmishes()}.
      */
@@ -695,7 +683,7 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.CBT_BG_050} (M8.3, extended M9.6, Step 4): {@code confirm.player()} must be the
+     * {@code RuleId.CBT_BG_050} (Step 4): {@code confirm.player()} must be the
      * open {@code Frame.BattleFrame}'s {@code attacker}; the current pairing must already be maximal
      * ({@code BattleQuery.arrangementComplete}, {@code KEY-BG-100}'s all-Assist exception folded in).
      * Opens Step 5 with the attacker awaited first ({@code RuleId.BTL_BG_060}).
@@ -723,7 +711,7 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.CBT_BG_080}/{@code RuleId.CBT_BG_090} (M8.3, Step 5): {@code assign.player()}
+     * {@code RuleId.CBT_BG_080}/{@code RuleId.CBT_BG_090} (Step 5): {@code assign.player()}
      * must be whichever side {@code frame.awaiting()} currently names; {@code
      * assign.supportingUnit()} must be an unpaired member of his own presence in the contested area
      * ({@code BattleQuery.unassignedSupportCandidates}); {@code assign.skirmishIndex()} must be
@@ -760,10 +748,9 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.CBT_BG_090} (M8.3, Step 5): {@code unassign.player()} must be whichever side
+     * {@code RuleId.CBT_BG_090} (Step 5): {@code unassign.player()} must be whichever side
      * {@code frame.awaiting()} currently names; {@code unassign.supportingUnit()} must currently be
-     * assigned to some skirmish — {@code BattleQuery.skirmishIndexOfSupportingUnit} locates it
-     * (docs/architecture.md §3.1: {@code decide} computes the fact, the event carries it).
+     * assigned to some skirmish — {@code BattleQuery.skirmishIndexOfSupportingUnit} locates it.
      */
     static Decider.DecideOutcome decideUnassignSupport(GameState state, Command.UnassignSupport unassign) {
         AwaitedStepCheck check = currentAwaitedStep(
@@ -783,17 +770,12 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.BTL_BG_060}/{@code RuleId.CBT_BG_070} (M8.3, Step 5): {@code confirm.player()}
-     * must be whichever side {@code frame.awaiting()} currently names, and his own support
-     * assignment must be complete ({@code BattleQuery.supportAssignmentComplete}). The attacker's
-     * confirmation hands {@code awaiting} to the defender; the defender's confirmation closes Step
-     * 5 and — since Step 6 has no real commands until M8.4 — immediately fires the same temporary
-     * short-circuit {@link #battleInitEvents} used to end here at M8.2, now moved one step later:
-     * the placeholder outcome (defender's units/base in the contested area destroyed), {@link
-     * Event#BattleShortCircuited} popping the frame, and the ordinary order-return/turn-advance
-     * tail {@code MobilizeDecider.decidePassMobilizeStep} deferred when the battle began (this
-     * method's own {@code state} is exactly the one that tail needs, since nothing during Steps
-     * 4–5 moves units or returns orders).
+     * {@code RuleId.BTL_BG_060}/{@code RuleId.CBT_BG_070} (Step 5): {@code confirm.player()} must
+     * be whichever side {@code frame.awaiting()} currently names, and his own support assignment
+     * must be complete ({@code BattleQuery.supportAssignmentComplete}). The attacker's confirmation
+     * hands {@code awaiting} to the defender; the defender's confirmation closes Step 5 and opens
+     * Step 6 ({@code PLACE_COMBAT_CARDS}), awaiting whichever side {@code
+     * frame.mustPlayCardsFirstFaceUp} names (Advanced Reconnaissance) or the attacker by default.
      */
     static Decider.DecideOutcome decideConfirmSupport(GameState state, Command.ConfirmSupport confirm) {
         AwaitedStepCheck check =
@@ -813,7 +795,7 @@ final class BattleDecider {
                     List.of(new Event.BattleSideAwaited(confirm.order(), BattleSide.DEFENDER)));
         }
 
-        // RuleId.BTL_BG_070, overridden by Ability.ForcesOpponentCardsFirstFaceUp (M11.1, Advanced
+        // RuleId.BTL_BG_070, overridden by Ability.ForcesOpponentCardsFirstFaceUp (Advanced
         // Reconnaissance): Step 6 ordinarily opens awaiting the attacker, but a player who used
         // Advanced Reconnaissance during Step 2 forces his own opponent to place first instead.
         BattleSide opensStep6Awaiting = frame.mustPlayCardsFirstFaceUp().orElse(BattleSide.ATTACKER);
@@ -823,8 +805,8 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.CBT_BG_120}/{@code RuleId.BTL_BG_070} (M8.4, Step 6) or {@code
-     * RuleId.KEY_BG_050} (M9.3, a Cancel replacement — {@code place.player()} named by the open
+     * {@code RuleId.CBT_BG_120}/{@code RuleId.BTL_BG_070} (Step 6) or {@code
+     * RuleId.KEY_BG_050} (a Cancel replacement — {@code place.player()} named by the open
      * {@code Frame.BattleFrame.pending}'s own {@code awaitingCancelReplacement} instead):
      * {@code place.card()} must be a {@code CardDef.CombatCard.Standard} currently in his own hand;
      * the skirmish at {@code place.skirmishIndex()} must not already hold a standard card of his own
@@ -871,7 +853,7 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.CBT_BG_130} (M8.4, Step 6): {@code place.player()} must be whichever side
+     * {@code RuleId.CBT_BG_130} (Step 6): {@code place.player()} must be whichever side
      * {@code frame.awaiting()} currently names; {@code place.card()} must be a {@code
      * CardDef.CombatCard.Reinforcement} currently in his own hand; the skirmish at {@code
      * place.skirmishIndex()} must already hold a hand-placed standard card of his own (not one from
@@ -919,8 +901,8 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.BTL_BG_080}/{@code RuleId.BTL_BG_120} (M8.4, Step 6) or {@code
-     * RuleId.KEY_BG_050} (M9.3, a Cancel replacement — see {@link #decidePlaceStandardCard}'s own
+     * {@code RuleId.BTL_BG_080}/{@code RuleId.BTL_BG_120} (Step 6) or {@code
+     * RuleId.KEY_BG_050} (a Cancel replacement — see {@link #decidePlaceStandardCard}'s own
      * dual-context Javadoc): the skirmish at {@code place.skirmishIndex()} must not already hold a
      * standard card of his own. Draws the top card of his own Combat deck, discarding and redrawing
      * every reinforcement in a row ({@code BTL-BG-120}'s singleton cascade) until a standard card
@@ -980,7 +962,7 @@ final class BattleDecider {
     }
 
     /**
-     * (M11.2, Adaptive Strategy) {@code EventCardEffect.OffersDrawTwoChooseOneFromDeck}'s own
+     * (Adaptive Strategy) {@code EventCardEffect.OffersDrawTwoChooseOneFromDeck}'s own
      * "draw 2, look at them" half — legal only where an ordinary {@link
      * #decidePlaceCombatCardFromDeck} would be (the Cancel-replacement path, {@code
      * RuleId.KEY_BG_050}, is out of scope: Adaptive Strategy's own printed text is "when playing a
@@ -1053,7 +1035,7 @@ final class BattleDecider {
     }
 
     /**
-     * (M11.2, Adaptive Strategy) {@code EventCardEffect.OffersDrawTwoChooseOneFromDeck}'s own
+     * (Adaptive Strategy) {@code EventCardEffect.OffersDrawTwoChooseOneFromDeck}'s own
      * "choose 1 to play and 1 to discard" half: {@code choose.chosen()} must be one of {@code
      * Frame.BattleFrame.pendingAdaptiveDraw}'s own two candidates, open for {@code choose.player()}
      * 's own side at exactly {@code choose.skirmishIndex()}.
@@ -1086,7 +1068,7 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.BTL_BG_070} (M8.4, Step 6): {@code unplace.player()} must be whichever side
+     * {@code RuleId.BTL_BG_070} (Step 6): {@code unplace.player()} must be whichever side
      * {@code frame.awaiting()} currently names; {@code unplace.slot()} of the skirmish at {@code
      * unplace.skirmishIndex()} must currently hold one of his own hand-placed cards — rejected
      * against a {@code CombatCardSlot.STANDARD} slot filled by {@code
@@ -1121,19 +1103,17 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.BTL_BG_070}/{@code RuleId.CBT_BG_120} (M8.4, Step 6): {@code confirm.player()}
+     * {@code RuleId.BTL_BG_070}/{@code RuleId.CBT_BG_120} (Step 6): {@code confirm.player()}
      * must be whichever side {@code frame.awaiting()} currently names; every one of his own
      * skirmishes must already hold a standard card ({@code BattleQuery.cardPlacementComplete}). The
      * attacker's confirmation hands {@code awaiting} to the defender; the defender's confirmation
-     * closes Step 6 and opens {@code BattleStep.RESOLVE_SKIRMISHES} — real as of M8.5, so this no
-     * longer short-circuits the battle itself; {@code Command.ResolveSkirmish} is what {@code
-     * awaiting} now hands off to, with no order-return tail (mirrors {@code
-     * decideConfirmSupport}'s own M8.4 change exactly). {@code frame.skirmishes()} can genuinely be
-     * empty here (the defender had zero units in the contested area to begin with — an undefended
-     * area entered under {@code MOB-BG-060}) — this no longer needs a special case for it:
-     * {@code Decider}'s own auto-transition loop's {@code BattleDecider.autoTransition} arm treats
-     * an empty skirmish list as vacuously fully-resolved and concludes the battle on its very next
-     * iteration, the same as it would after any genuinely last skirmish resolves.
+     * closes Step 6 and opens {@code BattleStep.RESOLVE_SKIRMISHES}, with {@code
+     * Command.ResolveSkirmish} next and no order-return tail. {@code frame.skirmishes()} can
+     * genuinely be empty here (the defender had zero units in the contested area to begin with —
+     * an undefended area entered under {@code MOB-BG-060}): {@code Decider}'s own auto-transition
+     * loop's {@code BattleDecider.autoTransition} arm treats an empty skirmish list as vacuously
+     * fully-resolved and concludes the battle on its very next iteration, the same as it would
+     * after any genuinely last skirmish resolves.
      */
     static Decider.DecideOutcome decideConfirmCardPlacement(GameState state, Catalog catalog, Command.ConfirmCardPlacement confirm) {
         AwaitedStepCheck check = currentAwaitedStep(
@@ -1148,7 +1128,7 @@ final class BattleDecider {
             return new Decider.DecideOutcome.Refused(new Rejection.CardPlacementIncomplete(RuleId.CBT_BG_120));
         }
 
-        // RuleId.BTL_BG_070, overridden by Ability.ForcesOpponentCardsFirstFaceUp (M11.1): whichever
+        // RuleId.BTL_BG_070, overridden by Ability.ForcesOpponentCardsFirstFaceUp: whichever
         // side placed first this Step 6 (ordinarily the attacker; the reconnaissance-user's own
         // opponent if Advanced Reconnaissance is active) confirming hands off to the other side;
         // the other side confirming closes Step 6.
@@ -1164,12 +1144,12 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.BTL_BG_130} (M8.5, Step 7): {@code resolve.player()} must be the open {@code
+     * {@code RuleId.BTL_BG_130} (Step 7): {@code resolve.player()} must be the open {@code
      * Frame.BattleFrame}'s {@code attacker}; no other skirmish may already be mid-resolution
      * ({@code frame.resolvingSkirmish()} empty — its four facets are concurrent, not alternative,
      * so one check covers all of them); {@code resolve.skirmishIndex()} must name a
      * not-yet-resolved skirmish ({@code BattleQuery.isSkirmishResolved}). {@code RuleId.KEY_BG_050}/
-     * {@code RuleId.KEY_BG_060} Cancel resolves first (M9.3, sub-step (a), before any other ability
+     * {@code RuleId.KEY_BG_060} Cancel resolves first (sub-step (a), before any other ability
      * — {@link #resolveCancels}): if it empties a side's own standard slot, that side owes a
      * replacement card and this skirmish pauses right there ({@link
      * Event.CancelReplacementAwaited}), before any values are ever computed. Otherwise reveals both
@@ -1219,14 +1199,14 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.BTL_BG_150}…{@code RuleId.GVF_BG_050} (M9.3): the shared Step 7 tail once
+     * {@code RuleId.BTL_BG_150}…{@code RuleId.GVF_BG_050}: the shared Step 7 tail once
      * {@code skirmish}'s card set is settled (no pending Cancel replacement) — reveals both sides'
      * cards and final values ({@link #revealEvent}), resolves destruction for whichever side(s) need
      * no {@code GVF-BG-040} target choice, and, if neither does, continues straight into {@code
      * BTL-BG-210}'s end-of-Destroy-Units-step abilities ({@link
-     * #resolveEndOfDestroyUnitsThenFinalize}) rather than finalizing immediately — the one behavior
-     * change M9.3 makes to this tail. Shared by {@link #decideResolveSkirmish}'s own straight-through
-     * path and its Cancel-replacement-fulfilled continuation.
+     * #resolveEndOfDestroyUnitsThenFinalize}) rather than finalizing immediately. Shared by {@link
+     * #decideResolveSkirmish}'s own straight-through path and its Cancel-replacement-fulfilled
+     * continuation.
      */
     private static List<Event> continueSkirmishResolution(
             GameState state, Catalog catalog, Frame.BattleFrame frame, OrderId order, int skirmishIndex,
@@ -1245,7 +1225,7 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.GVF_BG_040} (M8.5, Step 7 sub-step c): {@code choose.player()} must control the
+     * {@code RuleId.GVF_BG_040} (Step 7 sub-step c): {@code choose.player()} must control the
      * side named by the pending skirmish's own {@code awaitingTargetChoice}; {@code choose.target()} must
      * be one of the candidates {@code CombatValueRules.targetOutcome} recomputes for that side (pure
      * given nothing else touches a skirmish's cards or supporting units between {@code
@@ -1311,7 +1291,7 @@ final class BattleDecider {
 
     /**
      * {@code RuleId.BTL_BG_150}/{@code RuleId.BTL_BG_160}/{@code RuleId.BTL_BG_170}/{@code
-     * RuleId.BTL_BG_180} (M8.5, sub-steps a/b): both sides' revealed cards and frozen final values
+     * RuleId.BTL_BG_180} (sub-steps a/b): both sides' revealed cards and frozen final values
      * for the skirmish at {@code skirmishIndex}.
      */
     private static Event.SkirmishCardsRevealed revealEvent(
@@ -1335,11 +1315,11 @@ final class BattleDecider {
     /**
      * One side's own {@link Event.SkirmishCardsRevealed.SideResult}, per {@link
      * ValuePipeline#compute}/{@link CombatValueRules#reinforcementEligible}. {@code
-     * reinforcementEligible} is computed first (M9.2): only an eligible reinforcement's {@code
+     * reinforcementEligible} is computed first: only an eligible reinforcement's {@code
      * abilities} contribute {@code BTL-BG-160} term (3) — the standard card's own term (2) gate
      * ({@code RuleId.BTL_BG_180}) lives inside {@link ValuePipeline#compute} itself, since it needs
      * {@code majorUsed}, which isn't known until the pipeline runs. {@code opposingActiveAbilities}/
-     * {@code overrides} (M9.4) are the opposing side's own already-gated active list and the
+     * {@code overrides} are the opposing side's own already-gated active list and the
      * skirmish-wide capability overrides {@link #revealEvent} computed once for both sides.
      */
     private static Event.SkirmishCardsRevealed.SideResult sideResult(
@@ -1379,7 +1359,7 @@ final class BattleDecider {
     }
 
     /**
-     * {@code side}'s own currently-active abilities for {@code skirmish} (M9.4): the standard
+     * {@code side}'s own currently-active abilities for {@code skirmish}: the standard
      * card's own {@code RuleId.BTL_BG_180}-gated list, plus the reinforcement's if {@code
      * CombatValueRules.reinforcementEligible} holds — the same {@link ValuePipeline#activeAbilities}
      * gate {@link #sideResult} itself feeds into {@link ValuePipeline#compute}, exposed standalone
@@ -1410,12 +1390,12 @@ final class BattleDecider {
     }
 
     /**
-     * {@code KEY-BG-130} (M9.5): {@code side}'s own controller's currently-owned {@code
+     * {@code KEY-BG-130}: {@code side}'s own controller's currently-owned {@code
      * TechnologyOutcome.PermanentPlayAreaEffect} abilities (Defense Matrix, Cloaking Field,
      * Metabolic Boost, Parasite) — unlike a Combat card's, these apply for as long as the
      * technology stays in {@code Player.playAreaTechnologies}, not just one skirmish, so they carry
      * no {@code BTL-BG-180} icon gate of their own ({@link ValuePipeline#activeAbilities} appends
-     * them ungated). {@code frame.battleWideBonus()} (M11.1, Flawless Defense/Attack Plan) is folded
+     * them ungated). {@code frame.battleWideBonus()} (Flawless Defense/Attack Plan) is folded
      * in the same ungated way — a whole-battle Event-card grant is no less permanent, for the
      * purposes of this one battle, than an owned Technology card.
      */
@@ -1428,7 +1408,7 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.GVF_BG_020} (M9.4): the skirmish-wide capability overrides Lockdown/Dark Swarm
+     * {@code RuleId.GVF_BG_020}: the skirmish-wide capability overrides Lockdown/Dark Swarm
      * currently impose, recomputed fresh from {@code state}/{@code skirmish} — the same
      * "recompute, don't persist" treatment {@link #endOfDestroyUnitsAbilities} already gives a
      * side's active abilities.
@@ -1443,7 +1423,7 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.GVF_BG_030}/{@code RuleId.GVF_BG_040}/{@code RuleId.GVF_BG_050} (M8.5, sub-step c): resolves both directions of the
+     * {@code RuleId.GVF_BG_030}/{@code RuleId.GVF_BG_040}/{@code RuleId.GVF_BG_050} (sub-step c): resolves both directions of the
      * skirmish at once — attacker's front-line targeting the defender's side, and vice versa —
      * appending an {@link Event.UnitDestroyed} immediately for whichever side(s) need no choice
      * ({@code RuleId.GVF_BG_030}/{@code RuleId.GVF_BG_050}), and returning the {@link BattleSide}s (named by whichever
@@ -1483,7 +1463,7 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.KEY_BG_020}/{@code RuleId.KEY_BG_030} (M9.4): {@code victim}, controlled by
+     * {@code RuleId.KEY_BG_020}/{@code RuleId.KEY_BG_030}: {@code victim}, controlled by
      * {@code victimSide}, would be destroyed — appends an ordinary {@link Event.UnitDestroyed}
      * unless {@code victim} is cloaked and undetected ({@link #isCloakedAndUndetected}) and its
      * controller has at least one legal withdrawal destination ({@link
@@ -1492,8 +1472,8 @@ final class BattleDecider {
      * instead — his own {@code Command.WithdrawCloakedUnit}/{@code DeclineCloakWithdrawal} decides
      * what actually happens to it. {@code RuleId.KEY_BG_030}: with no eligible destination anywhere,
      * cloaking has nothing left to offer, so this destroys {@code victim} after all rather than
-     * opening a decision with no legal answer. {@code RuleId.KEY_BG_150}/{@code RuleId.KEY_BG_220}
-     * (M9.7): either way, also credits the opposing side ({@code destroyingSide}) with {@link
+     * opening a decision with no legal answer. {@code RuleId.KEY_BG_150}/{@code RuleId.KEY_BG_220}:
+     * either way, also credits the opposing side ({@code destroyingSide}) with {@link
      * Event.SplashTriggerCredited} — a cloak withdrawal still triggers splash, per {@code
      * KEY-BG-220}.
      */
@@ -1513,7 +1493,7 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.KEY_BG_020}/{@code RuleId.KEY_BG_040} (M9.4, extended M9.5): whether {@code
+     * {@code RuleId.KEY_BG_020}/{@code RuleId.KEY_BG_040}: whether {@code
      * victim} currently has cloaking active — one of {@code victimSide}'s own active {@code
      * Ability.GrantsCloaking} abilities names a matching unit type, or {@code
      * Ability.GrantsCloakingIfSupportingUnitPresent} (Cloaking Field — Protoss) does and its own
@@ -1523,7 +1503,7 @@ final class BattleDecider {
      * front-line or supporting unit with detector suffices"), no active {@code
      * Ability.GrantsDetectorIfUnitPresent} (Parasite) whose own required unit (a Queen) is present,
      * and hasn't triggered a whole-battle Detector grant ({@code Frame.BattleFrame.
-     * battleWideDetector}, M9.5's own Observers/Scanner Sweep).
+     * battleWideDetector}, Observers/Scanner Sweep).
      */
     private static boolean isCloakedAndUndetected(
             GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish, BattleSide victimSide,
@@ -1554,10 +1534,10 @@ final class BattleDecider {
      * BTL-BG-030}'s Observers/Scanner Sweep) or one of {@code side}'s own currently-active {@code
      * Ability.GrantsDetector}/{@code GrantsDetectorIfUnitPresent} (Parasite, gated on its own
      * required unit's presence)/{@code GrantsDetectorIfOwnBaseInArea} ({@code RuleId.MOD_BG_040},
-     * M10.3, Air Support's Cloaking Detector — gated on a base in the battle's own area, the only
+     * Air Support's Cloaking Detector — gated on a base in the battle's own area, the only
      * one of the three whose condition isn't itself part of {@code active}'s already-gated list).
-     * Shared by {@link #isCloakedAndUndetected}'s own opposing-side check (M9.4) and Spider Mines'
-     * own {@code Ability.Splash.requiresOpposingLacksDetector} gate (M9.8).
+     * Shared by {@link #isCloakedAndUndetected}'s own opposing-side check and Spider Mines'
+     * own {@code Ability.Splash.requiresOpposingLacksDetector} gate.
      */
     private static boolean hasActiveDetector(
             GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish, BattleSide side) {
@@ -1595,7 +1575,7 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.BTL_BG_210} (M9.3/M9.4): once a skirmish's own destruction/target-choice/cloak-
+     * {@code RuleId.BTL_BG_210}: once a skirmish's own destruction/target-choice/cloak-
      * withdrawal decisions are all settled, continues into {@link
      * #resolveEndOfDestroyUnitsThenFinalize}; otherwise returns {@code events} unchanged, still
      * waiting. "Settled" means: no {@link Event.CloakWithdrawalAwaited} was just appended to {@code
@@ -1640,18 +1620,18 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.BTL_BG_130}/{@code RuleId.BTL_BG_230} (M8.5, sub-step c close-out): appends
-     * {@link Event.SkirmishResolved} to {@code events} and returns — no longer checks whether this
-     * was the battle's last unresolved skirmish itself. {@code Decider}'s own auto-transition loop's
-     * {@code BattleDecider.autoTransition} arm picks that up uniformly on its very next iteration,
-     * re-reading {@code BattleQuery.unresolvedSkirmishIndices} against the now-applied state — the
-     * same guard this method used to evaluate inline. {@code RuleId.BTL_BG_140}'s three sub-steps
-     * ((a) reveal, (b) compare values, (c) destroy units and discard cards) span {@link
-     * #decideResolveSkirmish}/{@link #decideChooseSkirmishTarget} as a whole: (a)/(b) are {@link
-     * #revealEvent}'s {@code Event.SkirmishCardsRevealed}, (c) is {@link #resolveDestruction}'s
-     * destruction plus this method's own {@code Event.SkirmishResolved} discard.
+     * {@code RuleId.BTL_BG_130}/{@code RuleId.BTL_BG_230} (sub-step c close-out): appends
+     * {@link Event.SkirmishResolved} to {@code events} and returns — does not itself check whether
+     * this was the battle's last unresolved skirmish. {@code Decider}'s own auto-transition loop's
+     * {@code BattleDecider.autoTransition} arm picks that up uniformly on its next iteration,
+     * re-reading {@code BattleQuery.unresolvedSkirmishIndices} against the now-applied state.
+     * {@code RuleId.BTL_BG_140}'s three sub-steps ((a) reveal, (b) compare values, (c) destroy units
+     * and discard cards) span {@link #decideResolveSkirmish}/{@link #decideChooseSkirmishTarget} as
+     * a whole: (a)/(b) are {@link #revealEvent}'s {@code Event.SkirmishCardsRevealed}, (c) is
+     * {@link #resolveDestruction}'s destruction plus this method's own {@code Event.SkirmishResolved}
+     * discard.
      *
-     * <p>{@code RuleId.KEY_BG_150}/{@code RuleId.KEY_BG_160} (M9.7): {@code skirmish} is the
+     * <p>{@code RuleId.KEY_BG_150}/{@code RuleId.KEY_BG_160}: {@code skirmish} is the
      * caller's own already-correct effective view (not re-derived from {@code state}, which a
      * Cancel replacement's own local {@code effective} skirmish never gets folded back into before
      * this runs) — the same "local view, not a fresh state read" treatment every other Step 7 helper
@@ -1685,7 +1665,7 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.KEY_BG_150}/{@code RuleId.KEY_BG_160}/{@code RuleId.BTL_BG_180} (M9.7): every
+     * {@code RuleId.KEY_BG_150}/{@code RuleId.KEY_BG_160}/{@code RuleId.BTL_BG_180}: every
      * {@code engine.state.TriggeredSplash.CardTriggered} entry {@code skirmish} triggers this call,
      * both sides in turn.
      */
@@ -1699,14 +1679,14 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.KEY_BG_150}/{@code RuleId.KEY_BG_220} (M9.7): {@code side}'s own {@link
+     * {@code RuleId.KEY_BG_150}/{@code RuleId.KEY_BG_220}: {@code side}'s own {@link
      * #splashCandidatesFor} that actually trigger — {@code splash.triggersWithoutDestruction()}
      * (Plague's own override) or {@code splashTriggeredBy.contains(side)} ({@code KEY-BG-150},
      * crediting a cloak withdrawal per {@code KEY-BG-220} — see {@code
      * engine.state.Skirmish.splashTriggeredBy}'s own Javadoc), every one of {@code splash}'s own
      * {@code engine.catalog.GainCondition}s holds ({@code engine.effect.ValuePipeline#conditionsHold},
      * the identical evaluator {@link Ability.Gain} uses), and — if {@code splash.
-     * requiresOpposingLacksDetector()} (M9.8, Spider Mines) — the opposing side currently has no
+     * requiresOpposingLacksDetector()} (Spider Mines) — the opposing side currently has no
      * active Detector ({@link #hasActiveDetector}).
      */
     private static List<TriggeredSplash> splashTriggersFor(
@@ -1746,7 +1726,7 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.BTL_BG_180} (M9.7): {@code side}'s own currently-active {@code Ability.Splash}
+     * {@code RuleId.BTL_BG_180}: {@code side}'s own currently-active {@code Ability.Splash}
      * abilities this skirmish, paired with the card each came from — the standard card's own (gated
      * by the icon match every other standard ability already needs) and the reinforcement's (gated
      * by {@code CombatValueRules.reinforcementEligible}), mirroring {@link #activeAbilitiesFor}'s own
@@ -1789,7 +1769,7 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.KEY_BG_120} (M9.5): among {@code skirmish}'s own placed standard/reinforcement
+     * {@code RuleId.KEY_BG_120}: among {@code skirmish}'s own placed standard/reinforcement
      * cards (both sides), those carrying {@code Ability.ReturnsToTechnologyDeck} (Increased
      * Carrier/Reaver Capacity, Nuke) — {@code Applier}'s own {@code Event.SkirmishResolved} fold
      * files these into their owner's Technology deck instead of his discard pile. Checked directly
@@ -1817,7 +1797,7 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.KEY_BG_050}/{@code RuleId.KEY_BG_060} (M9.3, sub-step (a)): every card the
+     * {@code RuleId.KEY_BG_050}/{@code RuleId.KEY_BG_060} (sub-step (a)): every card the
      * skirmish's own attacker- or defender-placed cards cancel — {@code {@code Ability.Cancel}}
      * abilities resolve before every other ability, attacker's before defender's ({@code
      * KEY-BG-060}), evaluated strictly in that order against {@code skirmish}'s own placement as it
@@ -1961,7 +1941,7 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.KEY_BG_050} (M9.3): {@code side}'s own Cancel replacement standard card ({@code
+     * {@code RuleId.KEY_BG_050}: {@code side}'s own Cancel replacement standard card ({@code
      * placementEvent}) is in — appends it plus {@link Event.CancelReplacementFulfilled}, and, once
      * {@code frame}'s own {@code pending} names nobody else still owing one via {@code
      * awaitingCancelReplacement}, continues this skirmish's Step 7 resolution in this same call
@@ -1993,8 +1973,8 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.BTL_BG_210} (M9.3, {@code endOfDestroyUnits} timing): resolves {@code skirmish}'s
-     * own end-of-Destroy-Units-step abilities (Scourge, Spawn Broodling, and — M9.7 — Nuke) in
+     * {@code RuleId.BTL_BG_210} ({@code endOfDestroyUnits} timing): resolves {@code skirmish}'s
+     * own end-of-Destroy-Units-step abilities (Scourge, Spawn Broodling, Nuke) in
      * {@code startSide}-then-other order ({@code RuleId.BTL_BG_220}: attacker's abilities resolve
      * before defender's — no more specific rule governs this pair, unlike {@code RuleId.KEY_BG_060}'s
      * own Cancel-specific instance of the same principle), then finalizes —
@@ -2005,11 +1985,11 @@ final class BattleDecider {
      * defender's own trigger, resolved second, always has nothing left to hand off to). {@code
      * destroyed} accumulates every unit removed so far this call (not yet reflected in {@code
      * state}), fed by the caller's own already-built destruction events and grown here by Scourge's
-     * self-destruct. {@code Ability.NukeExtraCasualties} (M9.7): if the card-playing side's own
+     * self-destruct. {@code Ability.NukeExtraCasualties}: if the card-playing side's own
      * front-line unit survived, immediately emits {@link Event.ExtraCasualtiesScheduled} rather than
      * destroying anything itself — this event, not a local accumulator, is what survives a possible
      * Spawn Broodling pause on a later side in the very same call (an early {@code return} still
-     * carries every event appended so far). {@code events} (M9.7) is the caller's own accumulated
+     * carries every event appended so far). {@code events} is the caller's own accumulated
      * list from the very start of this {@code decide} call — not a fresh one — appended to and
      * returned in place: {@link #finalizeSkirmish}'s own {@link #splashCreditedThisCall} scan needs
      * every {@code Event.SplashTriggerCredited} since {@code state} (card placements, the reveal,
@@ -2109,7 +2089,7 @@ final class BattleDecider {
     }
 
     /**
-     * {@code BTL-BG-210} (M9.3, Spawn Broodling): {@code choose.player()} must control the side
+     * {@code BTL-BG-210} (Spawn Broodling): {@code choose.player()} must control the side
      * opposing the open {@code Frame.BattleFrame.pending}'s own {@code
      * awaitingEndOfDestroyChoice}; {@code choose.target()} must be one of {@link #spawnBroodlingCandidates}'s own
      * recomputed candidates (pure given nothing else touches the skirmish between the trigger and
@@ -2173,9 +2153,9 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.BTL_BG_250} (M8.6, Steps 8–9): {@code Decider}'s own auto-transition loop's
+     * {@code RuleId.BTL_BG_250} (Steps 8–9): {@code Decider}'s own auto-transition loop's
      * router arm ({@code BattleDecider.autoTransitionSplash}) reaches this once every triggered
-     * splash-damage casualty is resolved ({@code BTL-BG-240}, M9.7 — real as of this milestone,
+     * splash-damage casualty is resolved ({@code BTL-BG-240},
      * {@code frame.triggeredSplash()} vacuously empty when nothing ever triggered), opens Step 9,
      * classifies the outcome from both sides' surviving units in the contested area ({@link
      * Event.BattleOutcomeDetermined} — {@code decide} judges, the event just carries the verdict;
@@ -2184,14 +2164,14 @@ final class BattleDecider {
      * concludes the battle on the very next loop iteration, once {@code pendingRetreat} is seen
      * still empty) or hands off to whichever retreat the outcome requires ({@code
      * RuleId.BTL_BG_260}'s excess-only retreat, {@code RuleId.BTL_BG_290}'s full mandatory one —
-     * owed by the defender instead of the attacker under {@code KEY-BG-100}'s M9.6 exception, see
-     * {@link #retreatingSide}) — see {@link #requiredRetreatCount}. Unlike the pre-refactor {@code
-     * closeBattle}, this never looks back at its own not-yet-applied events: it only ever runs
-     * *after* the prior loop iteration's own {@code Applier.applyAll} has already folded {@code
-     * Event.UnitDestroyed}/{@code Event.SkirmishResolved}/{@code Event.SplashCasualtyResolved}
-     * (which already move every placed/triggered card to its owner's discard pile or Technology
-     * deck — see {@code BattleApplier.applySkirmishResolved}/{@code applySplashCasualtyResolved}),
-     * so {@code state.units()}/{@code state.players()} are already accurate.
+     * owed by the defender instead of the attacker under {@code KEY-BG-100}'s Assist exception, see
+     * {@link #retreatingSide}) — see {@link #requiredRetreatCount}. This never looks back at its
+     * own not-yet-applied events: it only ever runs *after* the prior loop iteration's own {@code
+     * Applier.applyAll} has already folded {@code Event.UnitDestroyed}/{@code
+     * Event.SkirmishResolved}/{@code Event.SplashCasualtyResolved} (which already move every
+     * placed/triggered card to its owner's discard pile or Technology deck — see {@code
+     * BattleApplier.applySkirmishResolved}/{@code applySplashCasualtyResolved}), so {@code
+     * state.units()}/{@code state.players()} are already accurate.
      */
     private static List<Event> concludeBattleOutcome(GameState state, Catalog catalog, Frame.BattleFrame frame) {
         List<Event> events = new ArrayList<>();
@@ -2343,7 +2323,7 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.BTL_BG_300}/{@code RuleId.BTL_BG_310} (M8.6, Step 9): {@code retreat.player()}
+     * {@code RuleId.BTL_BG_300}/{@code RuleId.BTL_BG_310} (Step 9): {@code retreat.player()}
      * must be whichever side the open {@code Frame.BattleFrame.pendingRetreat} currently names;
      * {@code retreat.units()} must be exactly that many of his own units currently in the
      * contested area, no duplicates. The destination is {@code retreat.destAreaIndex()} of the
@@ -2445,7 +2425,7 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.KEY_BG_020} (M9.4): the shared legality {@code Command.WithdrawCloakedUnit}/
+     * {@code RuleId.KEY_BG_020}: the shared legality {@code Command.WithdrawCloakedUnit}/
      * {@code DeclineCloakWithdrawal} both need: an open {@code Frame.BattleFrame} for exactly {@code
      * order}, {@code player} is one of its two combatants, and {@code frame.resolvingSkirmish()}'s
      * own {@code awaitingCloakWithdrawal} names {@code skirmishIndex} and {@code player}'s own side.
@@ -2471,7 +2451,7 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.KEY_BG_020} (M9.4): {@code withdraw.player()} — named by the open {@code
+     * {@code RuleId.KEY_BG_020}: {@code withdraw.player()} — named by the open {@code
      * Frame.BattleFrame.pending}'s own {@code awaitingCloakWithdrawal} for his side —
      * moves his own pending unit to {@code withdraw.destAreaIndex()} of the active planet, which
      * must be a different, friendly-or-empty area within its own printed unit limit ({@code
@@ -2519,7 +2499,7 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.KEY_BG_020} (M9.4): {@code decline.player()} — named by the open {@code
+     * {@code RuleId.KEY_BG_020}: {@code decline.player()} — named by the open {@code
      * Frame.BattleFrame.pending}'s own {@code awaitingCloakWithdrawal} for his side —
      * declines to withdraw his own pending unit; it simply is never destroyed. Mirrors {@link
      * #decideWithdrawCloakedUnit}'s own tail exactly, minus the move.
@@ -2544,7 +2524,7 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.BTL_BG_320}/{@code RuleId.BTL_BG_340} (M8.6, Step 9 close-out): every Zerg
+     * {@code RuleId.BTL_BG_320}/{@code RuleId.BTL_BG_340} (Step 9 close-out): every Zerg
      * participant draws 1 Combat card ({@code BTL-BG-340}'s Healing racial ability, attacker then
      * defender — reusing {@link #drawCombatCards} and {@link Event.CombatCardsDrawn} verbatim, the
      * same generic "player draws N cards" shape {@code BTL-BG-040}'s Step 3 draw already uses),
@@ -2554,11 +2534,11 @@ final class BattleDecider {
      * {@code events} already carries whatever this call's own leading events are — the automatic
      * conclusion arm ({@code BattleDecider.autoTransition}) passes a fresh list, {@link
      * #decideRetreat} passes its own already-appended {@code Event.UnitMoved}/{@code UnitDestroyed}
-     * events. Reads {@code state.players()} directly with no discard-pile bookkeeping of its own
-     * (unlike the pre-refactor {@code closeBattleFinal}): this only ever runs after the skirmish
-     * that placed those cards was already resolved and folded in an earlier loop iteration or an
-     * earlier line of this same command's own event list, so {@code state.players()}' discard
-     * piles are already accurate by the time {@link #maybeHealingDraw} reads them.
+     * events. Reads {@code state.players()} directly with no discard-pile bookkeeping of its own:
+     * this only ever runs after the skirmish that placed those cards was already resolved and
+     * folded in an earlier loop iteration or an earlier line of this same command's own event
+     * list, so {@code state.players()}' discard piles are already accurate by the time {@link
+     * #maybeHealingDraw} reads them.
      */
     private static List<Event> concludeBattle(GameState state, Frame.BattleFrame frame, List<Event> events) {
         Rng rng = state.rng();
@@ -2619,8 +2599,8 @@ final class BattleDecider {
     }
 
     /**
-     * The shared legality every Step-5 (support assignment, M8.3) and Step-6 (card placement,
-     * M8.4) command needs: an open {@code Frame.BattleFrame} at {@code step} for exactly {@code
+     * The shared legality every Step-5 (support assignment) and Step-6 (card placement)
+     * command needs: an open {@code Frame.BattleFrame} at {@code step} for exactly {@code
      * order}, {@code player} is one of its two combatants ({@code
      * Rejection.NotABattleParticipant}), and {@code player}'s side is exactly the one {@code
      * frame.awaiting()} currently names ({@code Rejection.NotYourTurn}, citing {@code rule}).
@@ -2655,8 +2635,8 @@ final class BattleDecider {
     }
 
     /**
-     * {@code RuleId.CBT_BG_120}/{@code RuleId.BTL_BG_070} (M8.4, Step 6) or {@code
-     * RuleId.KEY_BG_050} (M9.3, a Cancel replacement): either an open {@code Frame.BattleFrame} at
+     * {@code RuleId.CBT_BG_120}/{@code RuleId.BTL_BG_070} (Step 6) or {@code
+     * RuleId.KEY_BG_050} (a Cancel replacement): either an open {@code Frame.BattleFrame} at
      * {@link BattleStep#PLACE_COMBAT_CARDS} with {@code player}'s own side currently awaited — the
      * ordinary path, {@link #currentAwaitedStep}'s own shape — or one at {@link
      * BattleStep#RESOLVE_SKIRMISHES} whose {@code pending}'s own {@code awaitingCancelReplacement}
@@ -2719,7 +2699,7 @@ final class BattleDecider {
 
     /**
      * One player's Combat-card draw outcome: his post-draw hand, draw pile, discard pile, and the
-     * advanced {@link Rng}. Package-private (M10.2): {@code ResearchDecider} reuses {@link
+     * advanced {@link Rng}. Package-private: {@code ResearchDecider} reuses {@link
      * #drawCombatCards} verbatim for {@code RCH-BG-040}'s own Step 2 draw.
      */
     record DrawResult(PSet<CardId> hand, PVector<CardId> drawPile, PSet<CardId> discardPile, Rng rng) {
@@ -2731,7 +2711,7 @@ final class BattleDecider {
      * already-shuffled pile (last shuffled at {@code SET-BG-100}, or by an earlier reshuffle), so
      * this never shuffles the draw pile itself — only {@code RCH-BG-080}'s reshuffle-on-exhaustion
      * consumes {@code rng}, the instant the pile runs out mid-draw; {@code rng} comes back
-     * unchanged whenever a reshuffle was never needed. Package-private (M10.2): {@code
+     * unchanged whenever a reshuffle was never needed. Package-private: {@code
      * ResearchDecider.decideDrawResearchCombatCards} reuses this verbatim for {@code RCH-BG-040}.
      */
     static DrawResult drawCombatCards(Rng rng, Player player, int count) {
@@ -2753,7 +2733,7 @@ final class BattleDecider {
 
     /**
      * A shuffled copy of {@code items} plus the {@link Rng} advanced past every draw the shuffle
-     * consumed. Package-private (M10.2): {@code ResearchDecider} reuses {@link #shuffle} verbatim
+     * consumed. Package-private: {@code ResearchDecider} reuses {@link #shuffle} verbatim
      * for {@code RCH-BG-070}'s own whole-Combat-deck reshuffle.
      */
     record Shuffled<T>(List<T> items, Rng next) {
@@ -2761,7 +2741,7 @@ final class BattleDecider {
 
     /**
      * An in-place Fisher–Yates shuffle over a fresh copy of {@code items}, deterministic given
-     * {@code rng}. Package-private (M10.2): reused verbatim by {@code ResearchDecider} — see
+     * {@code rng}. Package-private: reused verbatim by {@code ResearchDecider} — see
      * {@link Shuffled}'s own Javadoc.
      */
     static <T> Shuffled<T> shuffle(Rng rng, List<T> items) {

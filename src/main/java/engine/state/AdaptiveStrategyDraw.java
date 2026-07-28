@@ -3,13 +3,12 @@ package engine.state;
 import java.io.Serializable;
 
 /**
- * (M11.2, Adaptive Strategy) {@code Frame.BattleFrame.pendingAdaptiveDraw}: the two Combat-card
- * candidates {@code Command.UseAdaptiveStrategy} drew, awaiting {@code
- * Command.ChooseAdaptiveStrategyCard} to name which is actually played in the skirmish at {@code
- * skirmishIndex} and which is discarded. The draw pile/discard pile/{@code Rng} state {@code
- * Event.AdaptiveStrategyCardsDrawn} already advanced are not repeated here — {@code
- * Command.ChooseAdaptiveStrategyCard} needs no further deck access, only to place one candidate
- * and move the other straight into the discard pile already reflected in state.
+ * {@code Frame.BattleFrame.pendingAdaptiveDraw}: the two Combat-card candidates {@code
+ * Command.UseAdaptiveStrategy} drew, awaiting {@code Command.ChooseAdaptiveStrategyCard} to name
+ * which is played in the skirmish at {@code skirmishIndex} and which is discarded. The draw/discard
+ * pile and {@code Rng} state {@code Event.AdaptiveStrategyCardsDrawn} already advanced are not
+ * repeated here — choosing needs no further deck access, only to place one candidate and discard
+ * the other.
  */
 public record AdaptiveStrategyDraw(
         BattleSide side, int skirmishIndex, CardId candidateA, CardId candidateB) implements Serializable {

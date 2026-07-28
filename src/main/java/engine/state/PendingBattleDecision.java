@@ -9,12 +9,7 @@ import org.pcollections.PSet;
 
 /**
  * A player decision {@code Frame.BattleFrame} is genuinely paused on — held in {@code
- * Frame.BattleFrame.pending}. Consolidates what M8.5 through M9.4 each shipped as its own
- * dedicated {@code Optional<...>} field on {@code BattleFrame} directly ({@code
- * PendingSkirmishResolution}, {@code PendingCancelReplacement}, {@code
- * PendingEndOfDestroyUnitsChoice}, {@code PendingCloakWithdrawal}, {@code PendingRetreat} — see
- * {@code docs/plans/m9-combat-cards-keywords-plan.md}'s "Standalone fixes" for the consolidation's
- * own rationale and history).
+ * Frame.BattleFrame.pending}.
  *
  * <p>Only two variants, not five, because the four Step-7 concerns are not mutually exclusive
  * alternatives: {@code BattleDecider.continueSkirmishResolution}/{@code resolveDestruction} can,
@@ -36,24 +31,20 @@ public sealed interface PendingBattleDecision extends Serializable {
      * exactly one {@code skirmishIndex} — is ever open at a time; every facet below shares that
      * one index rather than each carrying its own.
      *
-     * <p>{@code awaitingCancelReplacement} ({@code RuleId.KEY_BG_050}, M9.3): the sides whose
-     * canceled {@code CombatCardSlot.STANDARD} card still needs a replacement (Hallucination) —
-     * was {@code Frame.PendingCancelReplacement.awaitingReplacement}.
+     * <p>{@code awaitingCancelReplacement} ({@code RuleId.KEY_BG_050}): the sides whose canceled
+     * {@code CombatCardSlot.STANDARD} card still needs a replacement (Hallucination).
      *
-     * <p>{@code awaitingTargetChoice} ({@code RuleId.GVF_BG_040}, M8.5): the sides whose
-     * controller still owes {@code Command.ChooseSkirmishTarget} — was {@code
-     * Frame.PendingSkirmishResolution.awaitingChoice}.
+     * <p>{@code awaitingTargetChoice} ({@code RuleId.GVF_BG_040}): the sides whose controller
+     * still owes {@code Command.ChooseSkirmishTarget}.
      *
-     * <p>{@code awaitingCloakWithdrawal} ({@code RuleId.KEY_BG_020}, M9.4): per {@link
-     * BattleSide}, the cloaked-and-undetected unit up for {@code Command.WithdrawCloakedUnit}/
-     * {@code DeclineCloakWithdrawal} — a map because both sides' own front lines can destroy each
-     * other while both cloaked, so both can owe one at once. Was {@code
-     * Frame.PendingCloakWithdrawal.awaitingWithdrawal}.
+     * <p>{@code awaitingCloakWithdrawal} ({@code RuleId.KEY_BG_020}): per {@link BattleSide}, the
+     * cloaked-and-undetected unit up for {@code Command.WithdrawCloakedUnit}/{@code
+     * DeclineCloakWithdrawal} — a map because both sides' own front lines can destroy each other
+     * while both cloaked, so both can owe one at once.
      *
-     * <p>{@code awaitingEndOfDestroyChoice} ({@code BTL-BG-210}, M9.3): the side whose Spawn
+     * <p>{@code awaitingEndOfDestroyChoice} ({@code BTL-BG-210}): the side whose Spawn
      * Broodling-style ability triggered a forced casualty the opposing side still owes via {@code
-     * Command.ChooseEndOfDestroyUnitsCasualty} — was {@code
-     * Frame.PendingEndOfDestroyUnitsChoice.abilityOwner}.
+     * Command.ChooseEndOfDestroyUnitsCasualty}.
      */
     record SkirmishResolution(
             int skirmishIndex,
@@ -130,7 +121,7 @@ public sealed interface PendingBattleDecision extends Serializable {
      * excess-only retreat (just enough attacking units to bring the area back within its printed
      * unit limit, the attacker's own choice of which). {@code Command.Retreat} reads this back to
      * validate itself, and it is never populated when the battle closes with no retreat owed at
-     * all ({@code BTL-BG-270}/{@code 280}). Was {@code Frame.PendingRetreat}, moved here verbatim.
+     * all ({@code BTL-BG-270}/{@code 280}).
      */
     record Retreat(BattleSide side, int requiredCount) implements PendingBattleDecision {
     }

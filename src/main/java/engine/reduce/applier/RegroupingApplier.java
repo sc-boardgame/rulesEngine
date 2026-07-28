@@ -38,13 +38,8 @@ import org.pcollections.PVector;
 import org.pcollections.TreePVector;
 
 /**
- * The Regrouping Phase's own state transitions ({@code REGR-BG-*}): the phase-began/step-advance
- * cursor folds (M5.2), Steps 1–4's cascade folds (M5.3), and Step 5's conquest-point gain plus
- * {@code WIN-BG-*}'s game-ending fold (M5.4) — mirrors {@code
- * engine.reduce.decider.RegroupingDecider}'s rule evaluation, this class only ever installs what
- * the event already carries (docs/architecture.md §3.1). {@link Applier} still owns the shared
- * voluntary-destruction folds ({@code UnitDestroyed}/{@code BaseDestroyed}/{@code
- * TransportDestroyed}) Step 1 reuses, since those are not Regrouping-specific.
+ * Regrouping Phase state transitions ({@code REGR-BG-*}):
+ * phase begin/step advance, cascade/discard, and conquest points/game end.
  */
 final class RegroupingApplier {
 
@@ -52,11 +47,7 @@ final class RegroupingApplier {
     }
 
     /**
-     * Replaces the top of the flow stack with a fresh {@code Frame.RegroupingFrame} at its first
-     * step ({@code RuleId.REGR_BG_010}) — mirrors {@code PlanningApplier#applyExecutionPhaseBegan}'s
-     * shape exactly. Purely mechanical: the judgment that the Execution Phase's last order just
-     * returned was already made by {@code decide} when it emitted this event
-     * (docs/architecture.md §3.1).
+     * {@code RuleId.REGR_BG_010}: replaces the top-of-stack with a fresh {@code RegroupingFrame}.
      */
     static GameState applyRegroupingPhaseBegan(GameState state, Event.RegroupingPhaseBegan event) {
         Flow flow = state.flow();
@@ -179,9 +170,7 @@ final class RegroupingApplier {
     }
 
     /**
-     * (M11.3) Installs each of {@code event.units()} in {@code event.areaIndex()} of {@code
-     * event.planet()} — {@code decide} already minted their ids and validated the destination
-     * (friendly-or-empty, within {@code RuleId.UNIT_BG_010}'s area limit).
+     * Installs units in an area granted by a unit-gift Event card.
      */
     static GameState applyUnitsGrantedByEventCard(GameState state, Event.UnitsGrantedByEventCard event) {
         PMap<UnitId, Unit> units = state.units();
@@ -192,10 +181,7 @@ final class RegroupingApplier {
     }
 
     /**
-     * (M11.3, Invasion Preparation) Installs one new {@link Transport} per {@code
-     * event.transportRoutes()} entry, on the route it's paired with — {@code decide} already minted
-     * their ids and validated every route (exists, not already occupied by one of {@code
-     * event.player()}'s own transports).
+     * Installs transports granted by Invasion Preparation or similar Event cards.
      */
     static GameState applyTransportsGrantedByEventCard(GameState state, Event.TransportsGrantedByEventCard event) {
         PMap<TransportId, Transport> transports = state.transports();
@@ -262,9 +248,7 @@ final class RegroupingApplier {
     }
 
     /**
-     * (M11.2) {@code RuleId.REGR_BG_145}: moves {@code event.superseded()} to {@code
-     * EventCardLocation.Discarded} — mirrors {@link #applyEventCardsDiscardedUnexecuted}'s own
-     * single-card fold.
+     * {@code RuleId.REGR_BG_145}: discards a Strategy card superseded by another.
      */
     static GameState applyStrategyCardSuperseded(GameState state, Event.StrategyCardSuperseded event) {
         PMap<EventCardId, EventCard> eventCards =
@@ -273,11 +257,7 @@ final class RegroupingApplier {
     }
 
     /**
-     * (M11.4, Refinery Bombardement/Sabotage/Materials Shortage) Installs each of {@code
-     * event.depletions()}' already-decided new {@link Depletion} level onto {@code Planet
-     * .depletion}, additionally dropping any live {@code GameState.resourceCards} entry for an
-     * area stepping to {@code FULLY_DEPLETED} ({@code RuleId.CORE_BG_130}) — a no-op removal if
-     * that area was never claimed by any base.
+     * Updates area depletions from Refinery Bombardement/Sabotage/Materials Shortage cards.
      */
     static GameState applyAreasDepletedByEventCard(GameState state, Event.AreasDepletedByEventCard event) {
         PMap<PlanetId, Planet> planets = state.planets();
@@ -299,9 +279,7 @@ final class RegroupingApplier {
     }
 
     /**
-     * (Rich Vein, M11.4) Adds {@code event.workers()} directly to {@code event.player()}'s {@code
-     * WorkerPool#available} — {@code Event.WorkersGrantedByEventCard}'s own javadoc explains why
-     * this differs from {@code BuildApplier#applyWorkersBuilt}'s {@code unavailable} destination.
+     * Adds workers to available pool from Rich Vein or similar Event cards.
      */
     static GameState applyWorkersGrantedByEventCard(GameState state, Event.WorkersGrantedByEventCard event) {
         Player player = state.players().get(event.player());
@@ -310,15 +288,13 @@ final class RegroupingApplier {
         return Applier.withPlayers(state, state.players().plus(event.player(), Applier.withWorkerPool(player, updated)));
     }
 
-    /** (Rich Vein's own optional half, M11.4) Steps {@code event.area()} down to {@code Depletion.NONE}. */
+    /** Removes depletion from an area via Rich Vein's optional effect. */
     static GameState applyAreaUndepletedByEventCard(GameState state, Event.AreaUndepletedByEventCard event) {
         return Applier.withPlanets(state, withDepletion(state.planets(), event.area(), Depletion.NONE));
     }
 
     /**
-     * (Emergency Rerouting's own relocate branch, M11.4) Reassigns each transport named in {@code
-     * event.newRoutes()} to its paired {@code RouteId} — {@code decide} already validated every
-     * move, so this is a mechanical replace of each {@code Transport}'s own {@code route} field.
+     * Relocates transports via Emergency Rerouting or similar Event cards.
      */
     static GameState applyTransportsRelocatedByEventCard(GameState state, Event.TransportsRelocatedByEventCard event) {
         PMap<TransportId, Transport> transports = state.transports();
@@ -329,12 +305,7 @@ final class RegroupingApplier {
     }
 
     /**
-     * (Navigation Error, M11.4) Replaces {@code event.routeA()}'s named end with {@code
-     * event.newRouteAEndpoint()} and {@code event.routeB()}'s own with {@code
-     * event.newRouteBEndpoint()} — {@code decide} already verified both are distinct {@code
-     * NavigationRoute.ZAxisRoute}s and that neither would connect the same planet twice post-swap.
-     * Any transport on either route needs no update of its own — it names only the unchanged
-     * {@code RouteId}.
+     * Swaps route endpoints via Navigation Error or similar Event cards.
      */
     static GameState applyNavigationRouteEndpointsSwapped(GameState state, Event.NavigationRouteEndpointsSwapped event) {
         PMap<RouteId, NavigationRoute> routes = state.routes();
@@ -353,11 +324,7 @@ final class RegroupingApplier {
     }
 
     /**
-     * (Base Construction/Brilliant Engineering, M11.5) Folds {@code event.payments()} and installs
-     * {@code event.level()} onto {@code Player.buildingLevels.get(event.track())} — mirrors {@code
-     * BuildApplier#applyBuildingPurchased} exactly, minus its {@code
-     * Frame.BuildFrame.buildingPurchased} mark, since this purchase is funded by {@code
-     * event.card()}'s own printed text rather than an open Build order.
+     * Grants a building upgrade via Base Construction/Brilliant Engineering or similar cards.
      */
     static GameState applyBuildingGrantedByEventCard(GameState state, Event.BuildingGrantedByEventCard event) {
         GameState afterPayment = ResourcePaymentApplier.applyResourcePayment(state, event.player(), event.payments());
@@ -368,10 +335,7 @@ final class RegroupingApplier {
     }
 
     /**
-     * (Base Construction/Brilliant Engineering, M11.5) Folds {@code event.payments()} and
-     * increments {@code Player.moduleCounts.get(event.module().type())} — mirrors {@code
-     * BuildApplier#applyModulePurchased} exactly, minus its {@code
-     * Frame.BuildFrame.modulePurchased} mark.
+     * Grants a module via Base Construction/Brilliant Engineering or similar cards.
      */
     static GameState applyModuleGrantedByEventCard(GameState state, Event.ModuleGrantedByEventCard event) {
         GameState afterPayment = ResourcePaymentApplier.applyResourcePayment(state, event.player(), event.payments());
@@ -384,13 +348,7 @@ final class RegroupingApplier {
     }
 
     /**
-     * (Technological Advance/Technological Breakthrough, M11.5) Folds {@code event.payments()} and
-     * installs {@code event.destination()}'s own routed cards — mirrors {@code
-     * ResearchApplier#applyTechnologyPurchased} exactly, minus its special-order {@code
-     * Frame.ResearchFrame.purchasedCombatDeckCards} store (this purchase is never a special order's
-     * own {@code SPO-BG-090} choice; "add one to hand" is instead the card's own printed option,
-     * folded via the trailing {@link #applyTechnologyCardMovedToHandByEventCard} in the same
-     * command when named).
+     * Grants a technology via Technological Advance/Breakthrough or similar cards.
      */
     static GameState applyTechnologyGrantedByEventCard(GameState state, Event.TechnologyGrantedByEventCard event) {
         GameState afterPayment = ResourcePaymentApplier.applyResourcePayment(state, event.player(), event.payments());
@@ -405,9 +363,7 @@ final class RegroupingApplier {
     }
 
     /**
-     * (Technological Advance/Technological Breakthrough, M11.5) Moves {@code event.movedCard()}
-     * from {@code event.combatCardDrawPile()} into {@code event.hand()} — both the full post-move
-     * remainder, mirroring {@code ResearchApplier#applyTechnologyCardMovedToHand} exactly.
+     * Moves a card to hand from the draw pile for Technological Advance/Breakthrough cards.
      */
     static GameState applyTechnologyCardMovedToHandByEventCard(
             GameState state, Event.TechnologyCardMovedToHandByEventCard event) {
@@ -417,17 +373,14 @@ final class RegroupingApplier {
     }
 
     /**
-     * (M11.2, Industrial Strategy) Folds {@code event.payment()} through {@code
-     * ResourcePaymentApplier#applyResourcePayment} verbatim, the same shared primitive every other
-     * worker-to-Resource-card payment already uses.
+     * Applies resource payment for Industrial Strategy.
      */
     static GameState applyIndustrialStrategyUsed(GameState state, Event.IndustrialStrategyUsed event) {
         return ResourcePaymentApplier.applyResourcePayment(state, event.player(), event.payment());
     }
 
     /**
-     * (M11.2, Specialized Strategy) Moves each of {@code event.cards()} from wherever it currently
-     * sits — {@code event.player()}'s discard pile or draw pile — into his hand.
+     * Recovers cards to hand from draw or discard pile for Specialized Strategy.
      */
     static GameState applyCombatCardsRecoveredByStrategy(GameState state, Event.CombatCardsRecoveredByStrategy event) {
         Player player = state.players().get(event.player());
@@ -448,9 +401,7 @@ final class RegroupingApplier {
     }
 
     /**
-     * (M11.2) Removes {@code event.player()} from the open {@code
-     * Frame.RegroupingFrame.pendingStrategyChoices} roster — his start-of-Regrouping-Phase
-     * Strategy choice is resolved.
+     * Removes a player from pending Strategy choices.
      */
     static GameState applyStrategyChoiceResolved(GameState state, Event.StrategyChoiceResolved event) {
         Flow flow = state.flow();
@@ -488,9 +439,7 @@ final class RegroupingApplier {
     }
 
     /**
-     * (Saboteur, M11.6) {@code RuleId.REGR_BG_140}: moves {@code event.target()} to {@code
-     * EventCardLocation.Discarded} — mirrors {@link #applyStrategyCardSuperseded}'s own single-card
-     * fold exactly.
+     * {@code RuleId.REGR_BG_140}: discards an Event card targeted by Saboteur.
      */
     static GameState applyEventCardDiscardedBySaboteur(GameState state, Event.EventCardDiscardedBySaboteur event) {
         PMap<EventCardId, EventCard> eventCards = state.eventCards().plus(
@@ -499,11 +448,7 @@ final class RegroupingApplier {
     }
 
     /**
-     * (Stalling Tactic, M11.6, Decision 7) Removes {@code event.card()}'s own {@code
-     * GameState.eventCards} entry entirely (a card back in the deck carries no such entry) and
-     * installs {@code event.eventDeck()} verbatim — {@code decide} already computed the freshly
-     * shuffled order; {@code Applier.apply}'s own generic {@code rngAfter()} wrapper installs the
-     * consumed {@code Rng} state, so this fold never touches it directly.
+     * Removes an Event card from play and reinstalls the shuffled deck for Stalling Tactic.
      */
     static GameState applyEventCardShuffledBackIntoDeck(GameState state, Event.EventCardShuffledBackIntoDeck event) {
         GameState afterRemoval = Applier.withEventCards(state, state.eventCards().minus(event.card()));
@@ -511,10 +456,7 @@ final class RegroupingApplier {
     }
 
     /**
-     * (Double Time, M11.6) Moves {@code event.card()} to {@code EventCardLocation.Discarded} and
-     * returns every worker on {@code event.player()}'s Resource cards ({@code
-     * WorkerPool.working()}) to his pool's available count, mirroring {@code
-     * #applyWorkersRetrieved}'s own "recompute mechanically, no extra fact to carry" shape.
+     * Discards Double Time and returns working workers to available pool.
      */
     static GameState applyDoubleTimeUsed(GameState state, Event.DoubleTimeUsed event) {
         GameState afterDiscard = Applier.withEventCards(state, state.eventCards().plus(

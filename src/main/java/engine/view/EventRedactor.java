@@ -6,118 +6,11 @@ import java.util.Optional;
 import org.pcollections.HashTreePSet;
 
 /**
- * Redacts an {@link Event} for {@code viewer} (docs/architecture.md §6) — the same "who can see what"
- * mechanism {@link PlayerView} uses for bootstrap/reconnect, so the two channels can never drift
- * apart. {@code viewer} was threaded through from M3 onward for exactly this eventual first real
- * consumer: M5.5's {@code Event.EventCardsRevealedToOwner} (Regrouping Step 8's private read,
- * {@code REGR-BG-140}) is the first event whose redaction genuinely depends on who's asking — full
- * card identities for {@code viewer} when he is the event's own {@code player}, empty otherwise.
- * {@code OrderPlaced} doesn't need it —
- * {@code PLAN-BG-060} hides a face-down order's type from every viewer uniformly, including its
- * own owner (docs/architecture.md §6). {@code OrderRevealed}/{@code OrderReturned} don't need it
- * either — {@code EXEC-BG-030} reveals the order fully for every viewer. Nor does {@code
- * ExecutionPhaseBegan}/{@code ExecutionTurnAdvanced} — whose turn it is is always public. {@code
- * EventCardDrawn} doesn't need it either — {@code EXEC-BG-060} hides the drawn card from every
- * viewer uniformly, including the drawer himself, the same "hidden from its own owner too"
- * treatment {@code OrderPlaced} gets. Nor do {@code BuildingStarted}/{@code BuildStepAdvanced} —
- * {@code BLD-BG-020}/{@code BLD-BG-030} make committing to a Build order and its sub-step cursor
- * fully public for every viewer, same as the order's own reveal. Nor do any of M4.5's construction
- * events ({@code WorkersBuilt}/{@code TransportBuilt}/{@code UnitBuilt}/{@code BaseBuilt}/{@code
- * BuildingPurchased}/{@code ModulePurchased}) — {@code RES-BG-*} worker-to-Resource-card payment
- * has no hidden component, so every field, including the per-card payment outcome, is public. Nor
- * do M4.6's destroy events ({@code UnitDestroyed}/{@code BaseDestroyed}/{@code
- * TransportDestroyed}) — {@code UNIT-BG-070} voluntary destruction is a physical token leaving the
- * board, visible to every viewer uniformly. Nor do M5.2's {@code RegroupingPhaseBegan}/{@code
- * RegroupingStepAdvanced} — a phase transition and its step cursor are always public, the same
- * treatment {@code ExecutionPhaseBegan}/{@code BuildStepAdvanced} already get. Nor do M5.3's {@code
- * ResourceCardLost}/{@code ResourceCardGained}/{@code WorkersRetrieved} — a Resource card changing
- * hands and workers returning to a pool are both physically visible on the board, the same
- * treatment the destroy events above get. Nor do M5.4's {@code ConquestPointsGained}/{@code
- * GameEnded} — conquest points and how/who a game ends are both always public. Nor do M5.6's
- * {@code HandLimitExceeded}/{@code CombatCardsDiscarded}/{@code HandLimitSatisfied}/{@code
- * FirstPlayerPassed}/{@code PlanningPhaseBegan} — a hand limit, a Combat card moving to a discard
- * pile, the first-player token passing, and a new round's Planning Phase beginning are all always
- * public, the same treatment every other physically-visible or phase-transition event above gets.
- * Nor does M5.7's {@code PlayerEliminated} — having no bases or units left is a board fact every
- * viewer can already see for himself. Nor does M6.2's {@code SetupStepAdvanced} — a step cursor
- * advancing is always public, the same treatment {@code RegroupingStepAdvanced} already gets. Nor
- * do M6.3's {@code FirstPlayerDetermined}/{@code FactionChosen} — who goes first and who claimed
- * which faction are both open, physical acts at the table. Nor do M6.5's {@code PlanetPlaced}/
- * {@code NavigationRouteCreated}/{@code BaseDecisionPending}/{@code BasePlaced}/{@code
- * BasePlacementDeclined} — placing a planet tile, a route appearing on the table, whose turn it is
- * to decide on a base, and founding or declining a base (with its automatic Resource-card claim)
- * are all open, physical acts, the same treatment every other physically-visible Setup event
- * above gets. Nor do M6.6's {@code ZAxisRoutePlacementBegan}/{@code ZAxisRouteCreated}/{@code
- * ZAxisRouteUnplaceable} — whose turn it is, a route appearing on the table, and an empty-handed
- * turn are all equally open and physically visible, the same treatment M6.5's own turn-cursor and
- * route events already get. Nor does M6.7's {@code StartingForcesPlaced} — starting units and a
- * transport taking the field, and workers joining a pool, are all open, physical acts at the
- * table, the same treatment every other physically-visible Setup event above gets. {@code
- * EventDeckAssembled} is the first
- * event that genuinely does need nonzero-but-partial redaction: its full {@code deckOrder} (and
- * the {@code Rng} draw that produced it) must never reach a client at all — unlike {@code
- * EventCardDrawn}'s single opaque card, exposing an entire deck's future order would let any
- * viewer predict every subsequent Event-card draw for the rest of the game — so only its size
- * survives redaction, dropped uniformly for every viewer. M6.4's {@code PlanetsDrawn} gets the same
- * partial treatment for a different reason — {@code hands} is fully public ({@code GAL-BG-010}
- * has every player reveal his draw), but {@code areaCounts} (catalog data, not a game fact) and
- * {@code rng} still don't belong on the wire, the same "drop what a client already has or must
- * never predict from" reasoning {@code EventDeckAssembled} already established. M6.8's {@code
- * FactionDecksSplit}/{@code StartingHandDrawn} originally gave {@code technologyDeck}/{@code
- * combatCardDrawPile} the same private-reveal redaction {@code EventCardsRevealedToOwner} does; a
- * post-M8.7 fix supersedes that for both face-down piles specifically (a player's freshly-drawn
- * {@code hand} keeps the private-reveal treatment): identity is never exposed for either pile, to
- * any viewer including the event's own {@code player}, and {@code technologyDeckSize}/{@code
- * combatCardDrawPileSize} carry the opaque count replacement instead, public to every viewer
- * uniformly — see {@code PlayerView}'s own Javadoc for the full rationale. Nor does M7.1's {@code
- * MobilizationStarted}/{@code UnitMoved} — committing to a Mobilize order and a unit's new
- * location are both open, physical acts at the table, the same treatment {@code BuildingStarted}/
- * M4.6's destroy events already get. Nor does M8.2's {@code OrderTokenPlacedInBattle}/{@code
- * BattleStepAdvanced}/{@code BattleShortCircuited} (replacing M7.3's now-deleted {@code
- * BattleStarted}/{@code BattleStubResolved}, same treatment) — a battle's order-token placement,
- * step advances, and its (still-placeholder) outcome are just as open and physically visible as
- * every other board event above; the destruction events it brackets already reuse M4.6's own
- * fully-public redaction verbatim. {@code CombatCardsDrawn} gets the same {@code hand}/{@code
- * combatCardDrawPileSize} treatment {@code FactionDecksSplit}/{@code StartingHandDrawn} do, but —
- * unlike either — also carries a genuinely public field of its own, {@code discardPile} (face-up,
- * {@code BTL-BG-230}), which survives verbatim for every viewer. Nor
- * does M8.3's {@code SkirmishPaired}/{@code SkirmishUnpaired}/{@code BattleSideAwaited}/{@code
- * SupportAssigned}/{@code SupportUnassigned} — front-line pairings, whose turn it is to assign
- * support, and support assignments are all open, physical acts at the table, the same treatment
- * {@code OrderTokenPlacedInBattle}/{@code BattleStepAdvanced} already get. M8.4's {@code
- * StandardCardPlaced}/{@code ReinforcementCardPlaced}/{@code CombatCardUnplaced}/{@code
- * CombatCardPlacedFromDeck} are this milestone's first genuinely hidden battle facts: each
- * carries a card identity that survives redaction only for the viewer who is the event's own
- * {@code player}, the same private-reveal treatment {@code CombatCardsDrawn}'s own {@code hand}
- * gets, until {@code BTL-BG-150} reveals it (M8.5). {@code CombatCardPlacedFromDeck}'s own {@code
- * discardPile} stays verbatim for every viewer regardless, being face-up and physically public
- * ({@code BTL-BG-230}) — any reinforcement {@code BTL-BG-120}'s cascade discarded along the way.
- * M8.5's own {@code SkirmishCardsRevealed}/{@code SkirmishTargetChoiceAwaited}/{@code
- * SkirmishResolved} are all public again — {@code BTL-BG-150} is the "flip face-up" moment that
- * ends Step 6's hidden window, and every Step 7 fact after it (final values, who still owes a
- * {@code GVF-BG-040} target choice, a skirmish closing out) is an open, physical act. M8.6's own
- * {@code BattleOutcomeDetermined}/{@code RetreatPending}/{@code BattleConcluded} (replacing the
- * deleted {@code BattleShortCircuited}) are all public too — a battle's classified outcome, whose
- * turn it is to retreat, and the battle concluding are each just as open and physically visible
- * as every other board event above. M9.3's own {@code CombatCardCanceled}/{@code
- * CancelReplacementAwaited}/{@code CancelReplacementFulfilled}/{@code
- * EndOfDestroyUnitsCasualtyAwaited} are public too — {@code BTL-BG-150}'s reveal has already
- * happened by the moment any of these fire, so a canceled card's identity and whose turn it is to
- * replace or supply a forced casualty are all open, physical facts, same as Step 7's other events.
- * M9.7's own {@code SplashTriggerCredited}/{@code ExtraCasualtiesScheduled}/{@code
- * SplashCasualtyResolved} are public too, the same reasoning — every one of them fires strictly
- * after {@code BTL-BG-150}'s own reveal. M10.2's own {@code ResearchStarted}/{@code
- * ResearchStepAdvanced} are public too, the same treatment {@code MobilizationStarted}/{@code
- * BuildStepAdvanced} already get. {@code TechnologyPurchased} is the one M10.2 exception:
- * {@code RCH-BG-060}'s own "must be announced to the other players" makes the purchased cards'
- * identities public for every viewer, unlike an ordinary hand draw — only the remaining Technology
- * deck and reshuffled Combat draw pile still redact to opaque counts, the same {@code
- * CombatCardsDrawn} treatment. M11.1's own {@code StandardCardPlaced}/{@code
- * ReinforcementCardPlaced}/{@code CombatCardPlacedFromDeck} still hide {@code card} by default, but
- * {@code decide} can now compute {@code faceUp = true} for a side under Advanced Reconnaissance's
- * own printed constraint (a card played by a start-of-battle Event card), revealing it to every
- * viewer immediately rather than only {@code player} — the same "decide computes the fact, the
- * event carries it" seam every other redaction decision in this class already relies on.
+ * Redacts an {@link Event} for {@code viewer} — same visibility mechanism as {@link PlayerView}
+ * for bootstrap/reconnect. Most events are fully public (physical board acts and phase transitions);
+ * hidden-info events (drawn hands, face-down cards) expose their identity only to the affected
+ * player. See docs/architecture.md §6 for visibility design rationale; rule IDs cited in each
+ * redaction case explain the relevant rules.
  */
 public final class EventRedactor {
 
@@ -371,7 +264,7 @@ public final class EventRedactor {
         };
     }
 
-    /** {@code BTL-BG-150} (M8.5): {@code Event.SkirmishCardsRevealed.SideResult} carried verbatim — public to every viewer. */
+    /** {@code BTL-BG-150}: {@code Event.SkirmishCardsRevealed.SideResult} is public to every viewer. */
     private static RedactedEvent.SkirmishCardsRevealed.SideResult toRedactedSideResult(
             Event.SkirmishCardsRevealed.SideResult result) {
         return new RedactedEvent.SkirmishCardsRevealed.SideResult(
