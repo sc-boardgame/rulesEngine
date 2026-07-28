@@ -19,6 +19,7 @@ import engine.catalog.UnitGiftOption;
 import engine.command.Command;
 import engine.command.EventCardResolution;
 import engine.query.BattleQuery;
+import engine.query.CombatCardQuery;
 import engine.query.ConstructionQuery;
 import engine.query.EventCardTurnQuery;
 import engine.query.GalaxyPlacementQuery;
@@ -1289,7 +1290,7 @@ final class LegalCommandGenerator {
             List<Command> legal) {
         Player p = state.players().get(player);
         for (CardId card : sortedHand(p)) {
-            if (!(catalog.cards().get(card) instanceof CardDef.CombatCard.Standard)) {
+            if (CombatCardQuery.asStandard(catalog, card).isEmpty()) {
                 continue;
             }
             for (int index : skirmishIndices) {
@@ -1315,7 +1316,7 @@ final class LegalCommandGenerator {
 
         List<Command> legal = new ArrayList<>();
         for (CardId card : sortedHand(p)) {
-            if (!(catalog.cards().get(card) instanceof CardDef.CombatCard.Reinforcement)) {
+            if (CombatCardQuery.asReinforcement(catalog, card).isEmpty()) {
                 continue;
             }
             for (int index = 0; index < frame.skirmishes().size(); index++) {

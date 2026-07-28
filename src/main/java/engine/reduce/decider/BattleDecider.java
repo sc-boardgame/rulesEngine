@@ -21,6 +21,7 @@ import engine.effect.HookRegistry;
 import engine.effect.ValuePipeline;
 import engine.event.Event;
 import engine.query.BattleQuery;
+import engine.query.CombatCardQuery;
 import engine.query.ConstructionQuery;
 import engine.query.EventCardTurnQuery;
 import engine.query.ResourcePaymentQuery.CardPayment;
@@ -849,7 +850,7 @@ final class BattleDecider {
         if (!player.hand().contains(place.card())) {
             return new Decider.DecideOutcome.Refused(new Rejection.CardNotInHand(place.card(), RuleId.BTL_BG_070));
         }
-        if (!(catalog.cards().get(place.card()) instanceof CardDef.CombatCard.Standard)) {
+        if (CombatCardQuery.asStandard(catalog, place.card()).isEmpty()) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.CardNotStandardCard(place.card(), RuleId.CBT_BG_120));
         }
@@ -894,7 +895,7 @@ final class BattleDecider {
         if (!player.hand().contains(place.card())) {
             return new Decider.DecideOutcome.Refused(new Rejection.CardNotInHand(place.card(), RuleId.BTL_BG_070));
         }
-        if (!(catalog.cards().get(place.card()) instanceof CardDef.CombatCard.Reinforcement)) {
+        if (CombatCardQuery.asReinforcement(catalog, place.card()).isEmpty()) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.CardNotReinforcementCard(place.card(), RuleId.CBT_BG_130));
         }
@@ -959,7 +960,7 @@ final class BattleDecider {
                 rng = reshuffled.next();
             }
             CardId drawn = drawPile.remove(0);
-            if (catalog.cards().get(drawn) instanceof CardDef.CombatCard.Standard) {
+            if (CombatCardQuery.asStandard(catalog, drawn).isPresent()) {
                 standard = drawn;
             } else {
                 discardPile.add(drawn);
@@ -1036,7 +1037,7 @@ final class BattleDecider {
                     rng = reshuffled.next();
                 }
                 CardId drawnCard = drawPile.remove(0);
-                if (catalog.cards().get(drawnCard) instanceof CardDef.CombatCard.Standard) {
+                if (CombatCardQuery.asStandard(catalog, drawnCard).isPresent()) {
                     standard = drawnCard;
                 } else {
                     discardPile.add(drawnCard);
@@ -1347,7 +1348,7 @@ final class BattleDecider {
             CombatValueRules.CapabilityOverrides overrides) {
         Skirmish.CardPlacement placement = skirmish.cardsOf(side);
         CardDef.CombatCard.Standard standard =
-                (CardDef.CombatCard.Standard) catalog.cards().get(placement.standard().orElseThrow());
+                CombatCardQuery.asStandard(catalog, placement.standard().orElseThrow()).orElseThrow();
         Set<UnitId> ownSupport = ownSupportingUnits(state, skirmish, controller);
         UnitType opposingType = catalog.units().get(opposingFrontLine.type()).type();
 
@@ -1355,7 +1356,7 @@ final class BattleDecider {
         PVector<Ability> reinforcementAbilities = TreePVector.empty();
         if (placement.reinforcement().isPresent()) {
             CardDef.CombatCard.Reinforcement reinforcement =
-                    (CardDef.CombatCard.Reinforcement) catalog.cards().get(placement.reinforcement().get());
+                    CombatCardQuery.asReinforcement(catalog, placement.reinforcement().get()).orElseThrow();
             reinforcementEligible = CombatValueRules.reinforcementEligible(reinforcement, frontLine, ownSupport);
             if (reinforcementEligible) {
                 reinforcementAbilities = reinforcement.abilities();
@@ -1392,13 +1393,13 @@ final class BattleDecider {
         UnitId frontLine = side == BattleSide.ATTACKER ? skirmish.attackerUnit() : skirmish.defenderUnit();
         Skirmish.CardPlacement placement = skirmish.cardsOf(side);
         CardDef.CombatCard.Standard standard =
-                (CardDef.CombatCard.Standard) catalog.cards().get(placement.standard().orElseThrow());
+                CombatCardQuery.asStandard(catalog, placement.standard().orElseThrow()).orElseThrow();
         Set<UnitId> ownSupport = ownSupportingUnits(state, skirmish, controller);
 
         PVector<Ability> reinforcementAbilities = TreePVector.empty();
         if (placement.reinforcement().isPresent()) {
             CardDef.CombatCard.Reinforcement reinforcement =
-                    (CardDef.CombatCard.Reinforcement) catalog.cards().get(placement.reinforcement().get());
+                    CombatCardQuery.asReinforcement(catalog, placement.reinforcement().get()).orElseThrow();
             if (CombatValueRules.reinforcementEligible(reinforcement, frontLine, ownSupport)) {
                 reinforcementAbilities = reinforcement.abilities();
             }
@@ -1763,13 +1764,13 @@ final class BattleDecider {
 
         List<SplashCandidate> candidates = new ArrayList<>();
         CardDef.CombatCard.Standard standard =
-                (CardDef.CombatCard.Standard) catalog.cards().get(placement.standard().orElseThrow());
+                CombatCardQuery.asStandard(catalog, placement.standard().orElseThrow()).orElseThrow();
         if (standard.matchingUnits().matches(frontLine.type())) {
             addSplashCandidates(standard.abilities(), placement.standard().get(), candidates);
         }
         if (placement.reinforcement().isPresent()) {
             CardDef.CombatCard.Reinforcement reinforcement =
-                    (CardDef.CombatCard.Reinforcement) catalog.cards().get(placement.reinforcement().get());
+                    CombatCardQuery.asReinforcement(catalog, placement.reinforcement().get()).orElseThrow();
             Set<UnitId> ownSupport = ownSupportingUnits(state, skirmish, controller);
             if (CombatValueRules.reinforcementEligible(reinforcement, frontLine, ownSupport)) {
                 addSplashCandidates(reinforcement.abilities(), placement.reinforcement().get(), candidates);
@@ -1809,14 +1810,9 @@ final class BattleDecider {
     }
 
     private static void addIfReturnsToTechnologyDeck(Catalog catalog, CardId id, Set<CardId> result) {
-        if (catalog.cards().get(id) instanceof CardDef.CombatCard card) {
-            PVector<Ability> abilities = switch (card) {
-                case CardDef.CombatCard.Standard s -> s.abilities();
-                case CardDef.CombatCard.Reinforcement r -> r.abilities();
-            };
-            if (abilities.stream().anyMatch(a -> a instanceof Ability.ReturnsToTechnologyDeck)) {
-                result.add(id);
-            }
+        PVector<Ability> abilities = CombatCardQuery.abilitiesOf(catalog, id);
+        if (abilities.stream().anyMatch(a -> a instanceof Ability.ReturnsToTechnologyDeck)) {
+            result.add(id);
         }
     }
 
@@ -1888,15 +1884,19 @@ final class BattleDecider {
             GameState state, Catalog catalog, Skirmish skirmish, BattleSide side, UnitId ownFrontLine,
             PlayerId controller) {
         Skirmish.CardPlacement placement = skirmish.cardsOf(side);
-        if (placement.standard().isPresent()
-                && catalog.cards().get(placement.standard().get()) instanceof CardDef.CombatCard.Standard standard) {
+        Optional<CardDef.CombatCard.Standard> standardOpt = placement.standard().isPresent()
+                ? CombatCardQuery.asStandard(catalog, placement.standard().get()) : Optional.empty();
+        if (standardOpt.isPresent()) {
+            CardDef.CombatCard.Standard standard = standardOpt.get();
             Optional<CombatCardSlot> target = cancelTargetOf(standard.abilities());
             if (target.isPresent() && standard.matchingUnits().matches(ownFrontLine.type())) {
                 return Optional.of(new CancelSource(CombatCardSlot.STANDARD, target.get()));
             }
         }
-        if (placement.reinforcement().isPresent()
-                && catalog.cards().get(placement.reinforcement().get()) instanceof CardDef.CombatCard.Reinforcement reinforcement) {
+        Optional<CardDef.CombatCard.Reinforcement> reinforcementOpt = placement.reinforcement().isPresent()
+                ? CombatCardQuery.asReinforcement(catalog, placement.reinforcement().get()) : Optional.empty();
+        if (reinforcementOpt.isPresent()) {
+            CardDef.CombatCard.Reinforcement reinforcement = reinforcementOpt.get();
             Optional<CombatCardSlot> target = cancelTargetOf(reinforcement.abilities());
             if (target.isPresent()) {
                 Set<UnitId> ownSupport = ownSupportingUnits(state, skirmish, controller);

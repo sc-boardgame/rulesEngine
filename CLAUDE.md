@@ -403,6 +403,24 @@ section, not here.
   `LegalCommandGenerator.legalPlayEventCards` needed no edit — it already validates every candidate
   resolution through a real `Decider.decide` call before offering it. No `Command`/`Event`/wire
   shape changed.
+- **Gap-fix (post-M11.6, pre-M12)** — a Technology card whose `TechnologyOutcome` is
+  `JoinsCombatDeckAsStandard`/`JoinsCombatDeckAsReinforcement` (`RCH-BG-060`/`070`, e.g. Singularity
+  Charge) was permanently unplayable once purchased, reported live (GitHub issue #15: a Protoss
+  player held a drawn Singularity Charge card and couldn't play it as a reinforcement card in
+  battle). `TechnologyOutcome`'s own doc says "a card that joins the Combat deck *is* a Combat card
+  once there," but `catalog.cards().get(id)` keeps returning the printed `CardDef.TechnologyCard`
+  forever — a card's catalog entry never changes kind — while every Step 6/7 call site
+  (`decidePlaceStandardCard`/`decidePlaceReinforcementCard`, the deck-draw reinforcement-skip
+  cascade, `sideResult`/`activeAbilitiesFor`/`splashCandidatesFor`'s value/ability lookups,
+  `eligibleCancelSource`, `BattleQuery.abilitiesOf`, `LegalCommandGenerator`'s two Step 6
+  enumerators) matched `catalog.cards().get(id) instanceof CardDef.CombatCard.Standard/.Reinforcement`
+  directly — true only for a printed Combat card, never a Technology card, so a purchased-into-deck
+  tech card was rejected at placement and would have thrown `ClassCastException` had it ever reached
+  a cast site. Closed with a new `engine.query.CombatCardQuery` (`asStandard`/`asReinforcement`/
+  `abilitiesOf`) that resolves a `CardId` to its effective Combat-card face — native if the catalog
+  entry already is one, else synthesized from a `TechnologyCard`'s own `JoinsCombatDeckAsStandard`/
+  `JoinsCombatDeckAsReinforcement` outcome — and rewiring every call site above to it instead of a
+  direct `catalog.cards().get(id)` type match. No `Command`/`Event`/`Rejection`/wire shape changed.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

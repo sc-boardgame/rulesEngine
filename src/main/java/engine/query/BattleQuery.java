@@ -381,10 +381,6 @@ public final class BattleQuery {
 
     /** {@code card}'s own printed {@code Ability} list, standard or reinforcement alike. */
     private static PVector<Ability> abilitiesOf(Catalog catalog, CardId card) {
-        return switch (catalog.cards().get(card)) {
-            case CardDef.CombatCard.Standard s -> s.abilities();
-            case CardDef.CombatCard.Reinforcement r -> r.abilities();
-            default -> throw new IllegalStateException("Not a Combat card: " + card);
-        };
+        return CombatCardQuery.abilitiesOf(catalog, card);
     }
 }

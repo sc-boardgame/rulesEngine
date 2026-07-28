@@ -281,6 +281,17 @@ class BattleDeciderTest {
     private static final CardId PARASITE_CARD = techCardNamed(Faction.OVERMIND, "Parasite");
     private static final CardId DEFENSE_MATRIX_CARD = techCardNamed(Faction.RAYNOR, "Defense Matrix");
 
+    // GitHub issue #15: a Technology card whose outcome is JoinsCombatDeckAsReinforcement (e.g.
+    // Singularity Charge) never became a real CardDef.CombatCard.Reinforcement once purchased —
+    // catalog.cards().get(id) keeps returning its CardDef.TechnologyCard entry forever, so it was
+    // permanently unplayable in battle. "Improved Carapace" (Zerg, 1 mineral/1 gas) is the same
+    // kind of card, matching Faction.OVERMIND (this file's ATTACKER).
+    private static final CardId IMPROVED_CARAPACE_REINFORCEMENT_CARD =
+            techCardNamed(Faction.OVERMIND, "Improved Carapace");
+    // Same reasoning, JoinsCombatDeckAsStandard side: "Chitinous Plating" (Zerg, 1 mineral/1 gas).
+    private static final CardId CHITINOUS_PLATING_STANDARD_CARD =
+            techCardNamed(Faction.OVERMIND, "Chitinous Plating");
+
     // KEY-BG-120 (Increased Carrier Capacity/Increased Reaver Capacity/Nuke): real catalog data,
     // but — same reasoning as the M9.3 fixtures above — these are Technology cards
     // (JoinsCombatDeckAsStandard), never a real CardDef.CombatCard.Standard in catalog.cards()
@@ -1401,6 +1412,23 @@ class BattleDeciderTest {
     }
 
     @Test
+    void placeStandardCardAcceptsATechnologyCardWhoseOutcomeJoinsTheCombatDeckAsStandard() {
+        GameState state = cardPlacementState(
+                        Optional.of(BattleSide.ATTACKER), TreePVector.singleton(new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT)),
+                        HashTreePSet.singleton(CHITINOUS_PLATING_STANDARD_CARD), HashTreePSet.empty())
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.PlaceStandardCard(ATTACKER, ORDER, 0, CHITINOUS_PLATING_STANDARD_CARD));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.StandardCardPlaced(
+                        ORDER, ATTACKER, BattleSide.ATTACKER, 0, CHITINOUS_PLATING_STANDARD_CARD, false)),
+                decided.events());
+    }
+
+    @Test
     void placeStandardCardRefusesWhenSubmittedByTheNonAwaitedSide() {
         GameState state = cardPlacementState(
                         Optional.of(BattleSide.ATTACKER), TreePVector.singleton(new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT)),
@@ -1509,6 +1537,27 @@ class BattleDeciderTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(new Event.ReinforcementCardPlaced(ORDER, ATTACKER, BattleSide.ATTACKER, 0, ZERG_REINFORCEMENT_1, false)),
+                decided.events());
+    }
+
+    @Test
+    void placeReinforcementCardAcceptsATechnologyCardWhoseOutcomeJoinsTheCombatDeckAsReinforcement() {
+        Skirmish standardPlaced = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                Skirmish.CardPlacement.empty());
+        GameState state = cardPlacementState(
+                        Optional.of(BattleSide.ATTACKER), TreePVector.singleton(standardPlaced),
+                        HashTreePSet.singleton(IMPROVED_CARAPACE_REINFORCEMENT_CARD), HashTreePSet.empty())
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PlaceReinforcementCard(
+                ATTACKER, ORDER, 0, IMPROVED_CARAPACE_REINFORCEMENT_CARD));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.ReinforcementCardPlaced(
+                        ORDER, ATTACKER, BattleSide.ATTACKER, 0, IMPROVED_CARAPACE_REINFORCEMENT_CARD, false)),
                 decided.events());
     }
 
@@ -2357,6 +2406,37 @@ class BattleDeciderTest {
                 ZERG_STANDARD_1, Optional.empty(), false, true, 4, 5);
         Event.SkirmishCardsRevealed.SideResult defenderRevealed = new Event.SkirmishCardsRevealed.SideResult(
                 TERRAN_STANDARD_1, Optional.of(TERRAN_REINFORCEMENT_1), true, false, 2, 6);
+        assertEquals(
+                new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
+                decided.events().get(0));
+    }
+
+    /**
+     * GitHub issue #15: {@code ResolveSkirmish} must value a Technology-card-origin standard/
+     * reinforcement pair (real {@code catalog.cards()} entries typed {@code CardDef.TechnologyCard},
+     * never {@code CardDef.CombatCard}) exactly like printed Combat cards — proving {@code
+     * engine.query.CombatCardQuery} is wired into skirmish resolution, not just placement legality.
+     */
+    @Test
+    void resolveSkirmishValuesATechnologyOriginStandardAndReinforcementPairLikePrintedCombatCards() {
+        Skirmish skirmish = new Skirmish(
+                ATTACKER_UNIT, DEFENDER_UNIT, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(
+                        Optional.of(CHITINOUS_PLATING_STANDARD_CARD), Optional.of(IMPROVED_CARAPACE_REINFORCEMENT_CARD), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        GameState state = resolveSkirmishesState(TreePVector.singleton(skirmish), Optional.empty())
+                .unit(ATTACKER_UNIT, PLANET, 0)
+                .unit(DEFENDER_UNIT, PLANET, 0)
+                .order(ORDER, PLANET)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.SkirmishCardsRevealed.SideResult attackerRevealed = new Event.SkirmishCardsRevealed.SideResult(
+                CHITINOUS_PLATING_STANDARD_CARD, Optional.of(IMPROVED_CARAPACE_REINFORCEMENT_CARD), true, false, 4, 6);
+        Event.SkirmishCardsRevealed.SideResult defenderRevealed = new Event.SkirmishCardsRevealed.SideResult(
+                TERRAN_STANDARD_1, Optional.empty(), false, true, 6, 4);
         assertEquals(
                 new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
                 decided.events().get(0));
