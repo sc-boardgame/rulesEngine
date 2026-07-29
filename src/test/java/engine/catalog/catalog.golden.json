@@ -7818,8 +7818,8 @@
       "printedName": "Queen's Nest",
       "level": 2,
       "cost": {
-        "mineral": 0,
-        "gas": 2
+        "mineral": 1,
+        "gas": 1
       },
       "unlocksUnit": "zerg_defiler",
       "track": "SECOND"
