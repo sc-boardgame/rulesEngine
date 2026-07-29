@@ -376,6 +376,29 @@ public sealed interface Rejection {
     }
 
     /**
+     * {@code Command.PlaceOrder} was submitted with the Planning schedule already exhausted —
+     * {@code Frame.PlanningFrame.pending} is empty, so {@code RuleId.PLAN_BG_020}'s
+     * one-placement-per-player cycle has no next placer to name and every player has placed his
+     * {@code PLAN-BG-010} allotment.
+     *
+     * <p>An open {@code Frame.PlanningFrame} with an empty {@code pending} is a real, reachable
+     * state, not a contradiction: it is exactly the phase-close window {@code
+     * Event.PlanningPhaseCloseChoicesOpened} opens while an Unexpected Action holder still owes a
+     * choice ({@code RuleId.RND_BG_020}). Only the bonus-order commands
+     * ({@code Command.UseUnexpectedAction}/{@code DeclineUnexpectedAction}) are legal there —
+     * ordinary placement is over, which is what this refuses.
+     *
+     * <p>sc-boardgame/ui-browser#27: before this existed, {@code decidePlaceOrder} read
+     * {@code pending().get(0)} unguarded and threw {@code IndexOutOfBoundsException} in that
+     * window. Because {@code LegalCommandGenerator} brute-forces every {@code PlaceOrder} candidate
+     * through {@code Decider.decide} on every seat's view refresh, that throw escaped
+     * {@code Engine.legalCommands} and surfaced as an HTTP 500 for EVERY player, not just the one
+     * holding the card.
+     */
+    record PlanningScheduleExhausted(RuleId rule) implements Rejection {
+    }
+
+    /**
      * {@code Command.UsePreemptiveAction}/{@code DeclinePreemptiveAction}/{@code
      * UseUnexpectedAction}/{@code DeclineUnexpectedAction} submitted by a {@code player} not
      * currently on the relevant open {@code Frame.PlanningFrame} roster — either he holds no

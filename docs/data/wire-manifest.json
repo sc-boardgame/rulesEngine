@@ -262,6 +262,7 @@
     { "name": "OrderTypeExhausted", "fields": ["type", "rule"] },
     { "name": "PlanetNotInHand", "fields": ["planet", "rule"] },
     { "name": "PlanetNotYetPlaced", "fields": ["planet", "rule"] },
+    { "name": "PlanningScheduleExhausted", "fields": ["rule"] },
     { "name": "PlayAreaTechnologyNotOwned", "fields": ["card", "rule"] },
     { "name": "PreemptiveActionChoicePending", "fields": ["rule"] },
     { "name": "RaceLacksAbility", "fields": ["race", "rule"] },
