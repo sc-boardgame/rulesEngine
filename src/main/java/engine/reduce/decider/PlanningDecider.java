@@ -67,6 +67,15 @@ final class PlanningDecider {
         if (!planningFrame.pendingPreemptiveActionChoices().isEmpty()) {
             return new Decider.DecideOutcome.Refused(new Rejection.PreemptiveActionChoicePending(RuleId.PLAN_BG_010));
         }
+        // [sc-boardgame/ui-browser#27] An open PlanningFrame with an EMPTY `pending` is a real,
+        // reachable state — the phase-close window `Event.PlanningPhaseCloseChoicesOpened` opens
+        // while an Unexpected Action holder still owes a choice. Reading `get(0)` unguarded threw
+        // IndexOutOfBoundsException there, and since `LegalCommandGenerator` runs every
+        // `PlaceOrder` candidate through here on every seat's view refresh, that throw escaped
+        // `Engine.legalCommands` and became an HTTP 500 for EVERY player.
+        if (planningFrame.pending().isEmpty()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.PlanningScheduleExhausted(RuleId.PLAN_BG_020));
+        }
         PlayerId expected = planningFrame.pending().get(0);
         if (!expected.equals(place.player())) {
             return new Decider.DecideOutcome.Refused(
