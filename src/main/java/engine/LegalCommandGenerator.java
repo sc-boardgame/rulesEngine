@@ -1942,24 +1942,39 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * ({@code SPO-BG-060}-style discount) One canonical payment for {@code cost} unchanged
-     * (the discount is optional — "at a discount," never a requirement to use it), falling back to
-     * {@code cost} reduced by exactly one resource — mineral preferred, then gas — mirroring {@code
+     * (Card-funded one-resource discount) One canonical payment for {@code cost} reduced by exactly
+     * one resource — mineral preferred, then gas — falling back to the full {@code cost} when
+     * nothing is discountable (a zero-cost item) or the discounted price somehow isn't payable.
+     * {@link Optional#empty()} if {@code player} can't afford any of them. Mirrors {@code
      * BuildDecider#paysCost}'s own "full cost, or one mineral or one gas less, never both" shape.
-     * {@link Optional#empty()} if {@code player} can't afford any of the three. A zero-cost item
-     * (e.g. any first-level building) is caught by the first, undiscounted branch — no resource
-     * ever needs discounting to afford it.
      *
-     * <p>Force mining is this whole chain's last resort, not each branch's own: both prices are
-     * tried without force mining anything before either is tried with it, so a payment that
+     * <p><b>The DISCOUNTED price is tried first — sc-boardgame/ui-browser#21</b>
+     * (<i>"the suggested payments in the console were 1 gas even though I had 1 discount"</i>,
+     * buying Cloaking Field via Technological Advance). This used to try the full price first and
+     * fall back to the discounted one only when the full price was unaffordable, on the reasoning
+     * that "the discount is optional — never a requirement to use it". That ordering is right for
+     * {@code SPO-BG-060}'s special-BUILD-order discount, where claiming it burns {@code
+     * Frame.BuildFrame.specialDiscountUsed} — one per order, genuinely worth saving for a pricier
+     * item ({@link #pricings} offers both prices there, precisely so the client can choose).
+     *
+     * <p>A CARD-funded grant has no such scarcity. Technological Advance / Base Construction are
+     * spent the moment they are executed, whether or not the discount is used, so there is nothing
+     * to save it for and the full price is strictly worse for the player — it costs a worker for
+     * nothing. Every caller of this method is one of those three card-funded grants (the two
+     * {@code GrantsBuildingOrModule} branches and {@code GrantsTechnology}); the special-order path
+     * uses {@link #strictlyDiscountedPayment} instead and is untouched by this ordering.
+     *
+     * <p>Force mining is this whole chain's last resort, not each branch's own: BOTH prices are
+     * tried without force mining anything before EITHER is tried with it, so a payment that
      * deplete-flips no card always wins over one that does, even when the depleting one is the
-     * cheaper of the two.
+     * cheaper of the two. Within each force-mining tier the discounted price still comes first, for
+     * the same reason it does in the first tier.
      */
     private Optional<Map<ResourceCardId, Integer>> canonicalDiscountedPayment(GameState state, PlayerId player, Cost cost) {
-        return payment(state, player, cost, false)
-                .or(() -> discountedPayment(state, player, cost, false))
-                .or(() -> payment(state, player, cost, true))
-                .or(() -> discountedPayment(state, player, cost, true));
+        return discountedPayment(state, player, cost, false)
+                .or(() -> payment(state, player, cost, false))
+                .or(() -> discountedPayment(state, player, cost, true))
+                .or(() -> payment(state, player, cost, true));
     }
 
     /**
