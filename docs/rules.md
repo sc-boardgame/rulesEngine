@@ -748,6 +748,20 @@ new subsystems.
 > _Note:_ The number of copies of a technology in a player's deck is shown by the dots at the
 > bottom of each Technology card.
 
+> _Note:_ The printed text doesn't say what happens if the discard pile is *also* empty when a
+> draw is still owed. This is reachable, not just theoretical: hand-limit discard only happens at
+> Regrouping Step 9 (`REGR-BG-180`), so within a single round a player can draw far more cards than
+> his hand limit across several battles/Research orders before anything returns to a pile — every
+> Combat card he owns can end up in his hand or face-down in an active skirmish at once. The engine
+> resolves this two ways depending on the draw's shape: a fixed-count entitlement draw (Battle's
+> own `BTL-BG-040` Step 3, `RCH-BG-040`'s own draw, Consume, `BTL-BG-340`'s healing draw) is
+> automatic and mandatory, so it's simply capped short of the printed count (possibly zero) rather
+> than refused (`BattleDecider.drawCombatCards`); a "find a standard card" search backing a genuine
+> player command (`Command.PlaceCombatCardFromDeck`'s `BTL-BG-080` deck-play, Adaptive Strategy's
+> `Command.UseAdaptiveStrategy`) is refused via `Rejection.NoStandardCombatCardRemaining` when no
+> standard card is reachable in either pile at all, rather than reshuffling forever looking for one
+> that isn't there.
+
 ---
 
 ## CBT — Combat basics

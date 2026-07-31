@@ -359,6 +359,28 @@ class ResearchDeciderTest {
         assertEquals(Set.of(inDrawPile, discard1, discard2), accounted);
     }
 
+    /**
+     * {@code RuleId.RCH_BG_080} gap-fix: both the draw pile and discard pile are empty when the
+     * mandatory three-card draw is owed — the draw is capped at zero instead of throwing, and
+     * {@code RCH-BG-040}'s own "single, all-or-nothing action" still closes: the step still
+     * advances to {@code TECHNOLOGY} regardless.
+     */
+    @Test
+    void aDrawWithBothPilesEmptyIsCappedAtZeroAndStillAdvancesTheStep() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.RESEARCH, false, 0);
+        Player kerrigan = playerReadyToPurchase(
+                KERRIGAN, Faction.OVERMIND, 0, HashTreePSet.empty(), List.of(), HashTreePSet.empty());
+        GameState state = researchFrameState(KERRIGAN, kerrigan, order, ResearchStep.COMBAT_CARDS).build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.DrawResearchCombatCards(KERRIGAN, order));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.CombatCardsDrawn drawn = assertInstanceOf(Event.CombatCardsDrawn.class, decided.events().get(0));
+        assertTrue(drawn.hand().isEmpty(), "nothing was left anywhere to draw");
+        assertEquals(state.rng(), drawn.rng(), "no reshuffle was attempted, so rng is unchanged");
+        assertEquals(new Event.ResearchStepAdvanced(order, ResearchStep.TECHNOLOGY), decided.events().get(1));
+    }
+
     // -- RCH-BG-020: Command.PassResearchStep --
 
     @Test

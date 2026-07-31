@@ -228,4 +228,22 @@ class BattleDeciderStrategyTest {
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.EventCardNotHeld(ADAPTIVE_STRATEGY, RuleId.BTL_BG_080), refused.rejection());
     }
+
+    /**
+     * {@code RuleId.RCH_BG_080} gap-fix: exactly one standard card is reachable in the whole pool
+     * (the rest is a single reinforcement) — the first of Adaptive Strategy's two draws succeeds
+     * trivially, but the second search, run against the now-smaller remaining pool, finds no
+     * standard card left at all and is refused, rather than reshuffling the same reinforcement
+     * forever.
+     */
+    @Test
+    void useAdaptiveStrategySecondDrawIsRefusedWhenOnlyOneStandardCardIsReachableTotal() {
+        GameState state = cardPlacementState(List.of(ZERG_STANDARD_1, ZERG_REINFORCEMENT_1)).build();
+
+        DecideOutcome outcome = BattleDecider.decideUseAdaptiveStrategy(
+                state, CATALOG, new Command.UseAdaptiveStrategy(ATTACKER, ORDER, 0, ADAPTIVE_STRATEGY));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NoStandardCombatCardRemaining(RuleId.RCH_BG_080), refused.rejection());
+    }
 }

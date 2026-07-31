@@ -246,6 +246,7 @@
     { "name": "NoRetreatPending", "fields": ["rule"] },
     { "name": "NoSkirmishTargetChoicePending", "fields": ["rule"] },
     { "name": "NoSplashCasualtyPending", "fields": ["rule"] },
+    { "name": "NoStandardCombatCardRemaining", "fields": ["rule"] },
     { "name": "NoStrategyChoiceOwed", "fields": ["rule"] },
     { "name": "NoTechnologyPurchasedThisOrder", "fields": ["rule"] },
     { "name": "NoWorkersAvailable", "fields": ["rule"] },

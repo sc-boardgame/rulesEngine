@@ -716,6 +716,49 @@ class BattleDeciderTest {
         assertTrue(defenderDraw.discardPile().isEmpty(), "every reshuffled card was needed for this draw");
     }
 
+    /**
+     * {@code RuleId.RCH_BG_080} gap-fix: the defender's draw pile and discard pile are both empty
+     * when a draw is still owed (every Combat card he owns is already in hand or on the table) —
+     * the draw is capped at zero cards instead of throwing, and since no reshuffle was even
+     * attempted, {@code rng} is unchanged.
+     */
+    @Test
+    void aDrawWithBothPilesEmptyIsCappedAtZeroInsteadOfThrowing() {
+        List<CardId> attackerPile = List.of(new CardId(21), new CardId(22), new CardId(23));
+        GameState state = engagedState(Faction.RAYNOR, attackerPile, List.of(), List.of()).build();
+
+        List<Event> events = BattleDecider.drawCombatCardsForBattle(state, CATALOG, state.rng(), ATTACKER, DEFENDER, false);
+
+        Event.CombatCardsDrawn defenderDraw = assertInstanceOf(Event.CombatCardsDrawn.class, events.get(1));
+        assertTrue(defenderDraw.hand().isEmpty(), "nothing was left anywhere to draw");
+        assertTrue(defenderDraw.combatCardDrawPile().isEmpty());
+        assertTrue(defenderDraw.discardPile().isEmpty());
+        assertEquals(state.rng(), defenderDraw.rng(), "no reshuffle was attempted, so rng is unchanged");
+    }
+
+    /**
+     * {@code RuleId.RCH_BG_080} gap-fix: the defender is entitled to a three-card (Protoss) draw
+     * but only two cards exist anywhere between his draw pile and discard pile — the draw is
+     * capped at those two instead of throwing once both piles run dry.
+     */
+    @Test
+    void aDrawRequestingMoreCardsThanExistAnywhereIsCappedAtWhatsAvailable() {
+        CardId inDrawPile = new CardId(1);
+        CardId inDiscardPile = new CardId(101);
+        List<CardId> attackerPile = List.of(new CardId(21), new CardId(22), new CardId(23));
+        List<CardId> defenderPile = List.of(inDrawPile);
+        List<CardId> defenderDiscard = List.of(inDiscardPile);
+        GameState state = engagedState(Faction.TASSADAR, attackerPile, defenderPile, defenderDiscard).build();
+
+        List<Event> events = BattleDecider.drawCombatCardsForBattle(state, CATALOG, state.rng(), ATTACKER, DEFENDER, false);
+
+        Event.CombatCardsDrawn defenderDraw = assertInstanceOf(Event.CombatCardsDrawn.class, events.get(1));
+        assertEquals(2, defenderDraw.hand().size(), "capped at the two cards that exist total, short of the entitled three");
+        assertEquals(Set.of(inDrawPile, inDiscardPile), new HashSet<>(defenderDraw.hand()));
+        assertTrue(defenderDraw.combatCardDrawPile().isEmpty());
+        assertTrue(defenderDraw.discardPile().isEmpty());
+    }
+
     // -- CBT-BG-040: Command.PairSkirmish --
 
     @Test
@@ -1757,6 +1800,25 @@ class BattleDeciderTest {
                 Set.of(ZERG_REINFORCEMENT_1), accounted,
                 "the reinforcement discarded along the way is accounted for, wherever the reshuffle left it");
         assertNotEquals(state.rng(), placed.rng(), "the reshuffle consumed randomness");
+    }
+
+    /**
+     * {@code RuleId.RCH_BG_080} gap-fix: the attacker's whole reachable pool (draw pile + discard
+     * pile combined) contains only reinforcement cards, so no standard card can ever be found —
+     * refused up front instead of reshuffling the same cards forever.
+     */
+    @Test
+    void placeCombatCardFromDeckRefusesWhenNoStandardCardIsReachableAtAll() {
+        GameState state = cardPlacementState(
+                        Optional.of(BattleSide.ATTACKER), TreePVector.singleton(new Skirmish(ATTACKER_UNIT, DEFENDER_UNIT)),
+                        HashTreePSet.empty(), HashTreePSet.empty())
+                .player(player(ATTACKER, Faction.OVERMIND, List.of(ZERG_REINFORCEMENT_1), List.of(ZERG_REINFORCEMENT_2)))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PlaceCombatCardFromDeck(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NoStandardCombatCardRemaining(RuleId.RCH_BG_080), refused.rejection());
     }
 
     // -- BTL-BG-070: Command.UnplaceCombatCard --

@@ -59,6 +59,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.pcollections.HashTreePMap;
 import org.pcollections.HashTreePSet;
 import org.pcollections.PMap;
@@ -907,7 +908,9 @@ final class BattleDecider {
      * standard card of his own. Draws the top card of his own Combat deck, discarding and redrawing
      * every reinforcement in a row ({@code BTL-BG-120}'s singleton cascade) until a standard card
      * appears, reshuffling from his discard pile ({@code RCH-BG-080}) whenever the draw pile itself
-     * runs out mid-cascade.
+     * runs out mid-cascade. {@code RCH-BG-080} gap-fix: refused up front via {@code
+     * Rejection.NoStandardCombatCardRemaining} if no standard card exists anywhere in his combined
+     * draw/discard pool, rather than reshuffling forever looking for one that isn't there.
      */
     static Decider.DecideOutcome decidePlaceCombatCardFromDeck(
             GameState state, Catalog catalog, Command.PlaceCombatCardFromDeck place) {
@@ -932,6 +935,10 @@ final class BattleDecider {
         Player player = state.players().get(place.player());
         List<CardId> drawPile = new ArrayList<>(player.combatCardDrawPile());
         List<CardId> discardPile = new ArrayList<>(player.discardPile());
+        if (!anyStandardCardReachable(catalog, drawPile, discardPile)) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NoStandardCombatCardRemaining(RuleId.RCH_BG_080));
+        }
         Rng rng = state.rng();
         CardId standard = null;
         while (standard == null) {
@@ -969,7 +976,11 @@ final class BattleDecider {
      * Combat card directly from your deck," the ordinary Step 6 action, not a Hallucination
      * replacement). Draws two standard cards via the same singleton reinforcement-skip cascade
      * {@link #decidePlaceCombatCardFromDeck} uses, run twice in a row, into {@code
-     * Frame.BattleFrame.pendingAdaptiveDraw} — neither is placed yet.
+     * Frame.BattleFrame.pendingAdaptiveDraw} — neither is placed yet. {@code RuleId.RCH_BG_080}
+     * gap-fix: each of the two draws is refused via {@code Rejection.NoStandardCombatCardRemaining}
+     * if no standard card is reachable in the then-current draw/discard pool at the moment that
+     * draw starts — checked per draw, not once upfront, since finding the first candidate removes a
+     * real standard card from the pool the second draw searches next.
      */
     static Decider.DecideOutcome decideUseAdaptiveStrategy(GameState state, Catalog catalog, Command.UseAdaptiveStrategy use) {
         PlacementContext check = currentCardPlacementContext(
@@ -1010,6 +1021,10 @@ final class BattleDecider {
         Rng rng = state.rng();
         CardId[] candidates = new CardId[2];
         for (int i = 0; i < 2; i++) {
+            if (!anyStandardCardReachable(catalog, drawPile, discardPile)) {
+                return new Decider.DecideOutcome.Refused(
+                        new Rejection.NoStandardCombatCardRemaining(RuleId.RCH_BG_080));
+            }
             CardId standard = null;
             while (standard == null) {
                 if (drawPile.isEmpty()) {
@@ -2713,6 +2728,10 @@ final class BattleDecider {
      * consumes {@code rng}, the instant the pile runs out mid-draw; {@code rng} comes back
      * unchanged whenever a reshuffle was never needed. Package-private: {@code
      * ResearchDecider.decideDrawResearchCombatCards} reuses this verbatim for {@code RCH-BG-040}.
+     * {@code RCH-BG-080} gap-fix: since hand-limit discard is deferred to Regrouping Step 9
+     * ({@code REGR-BG-180}), a single round's own draws can exhaust both piles at once — this is a
+     * mandatory, automatic entitlement rather than a refusable command, so the draw is simply
+     * capped short of {@code count} (possibly zero) once both piles are empty, instead of throwing.
      */
     static DrawResult drawCombatCards(Rng rng, Player player, int count) {
         List<CardId> drawPile = new ArrayList<>(player.combatCardDrawPile());
@@ -2721,6 +2740,9 @@ final class BattleDecider {
         Rng current = rng;
         for (int i = 0; i < count; i++) {
             if (drawPile.isEmpty()) {
+                if (discardPile.isEmpty()) {
+                    break;
+                }
                 Shuffled<CardId> reshuffled = shuffle(current, discardPile);
                 drawPile = new ArrayList<>(reshuffled.items());
                 discardPile = new ArrayList<>();
@@ -2729,6 +2751,21 @@ final class BattleDecider {
             hand.add(drawPile.remove(0));
         }
         return new DrawResult(HashTreePSet.from(hand), TreePVector.from(drawPile), HashTreePSet.from(discardPile), current);
+    }
+
+    /**
+     * {@code RuleId.RCH_BG_080} gap-fix: whether a standard Combat card exists anywhere in the
+     * combined {@code drawPile}/{@code discardPile} pool. {@code decidePlaceCombatCardFromDeck}/
+     * {@code decideUseAdaptiveStrategy}'s own reinforcement-skip cascades never shrink this pool on
+     * a non-standard draw (a discarded reinforcement stays reachable via the next reshuffle), so
+     * without this upfront check a pool containing no standard card at all would reshuffle forever
+     * rather than terminate — checked as a plain membership test rather than an iteration-count
+     * bound, since only membership is correct regardless of shuffle order.
+     */
+    private static boolean anyStandardCardReachable(
+            Catalog catalog, List<CardId> drawPile, List<CardId> discardPile) {
+        return Stream.concat(drawPile.stream(), discardPile.stream())
+                .anyMatch(id -> CombatCardQuery.asStandard(catalog, id).isPresent());
     }
 
     /**

@@ -421,6 +421,29 @@ section, not here.
   entry already is one, else synthesized from a `TechnologyCard`'s own `JoinsCombatDeckAsStandard`/
   `JoinsCombatDeckAsReinforcement` outcome — and rewiring every call site above to it instead of a
   direct `catalog.cards().get(id)` type match. No `Command`/`Event`/`Rejection`/wire shape changed.
+- **Gap-fix (post-M11.6, pre-M12)** — `RCH-BG-080`'s reshuffle-on-exhaustion only ever accounted
+  for the draw pile running out, never the discard pile being empty too, flagged by the user as
+  genuinely reachable (not just theoretical): hand-limit discard is deferred to Regrouping Step 9
+  (`REGR-BG-180`), so a single round's own draws across several battles/Research orders can put
+  every Combat card a player owns into his hand or an active skirmish at once, leaving both piles
+  empty mid-draw. `BattleDecider.drawCombatCards`'s reshuffle-then-`remove(0)` would throw
+  `IndexOutOfBoundsException` in that state; worse, `decidePlaceCombatCardFromDeck`/
+  `decideUseAdaptiveStrategy`'s own reinforcement-skip cascades — which never shrink the pool on a
+  non-standard draw, since a discarded reinforcement stays reachable via the next reshuffle — would
+  loop forever reshuffling the same cards if the pool held no standard card at all, a genuine hang
+  rather than a crash. Closed with two different resolutions matching each call site's shape: the
+  four fixed-count entitlement draws funneling through `drawCombatCards` (Battle's own `BTL-BG-040`
+  Step 3, `RCH-BG-040`, Consume, `BTL-BG-340`'s healing draw) are automatic/mandatory game-flow
+  consequences, so the draw is simply capped short of the requested count (possibly zero) instead
+  of refused — `Event.CombatCardsDrawn` already carries the real post-draw hand/piles, so no new
+  event field was needed; the two "find a standard card" searches back genuine player commands
+  (`Command.PlaceCombatCardFromDeck`'s `BTL-BG-080` deck-play, `Command.UseAdaptiveStrategy`), so
+  each is refused up front via a new shared `Rejection.NoStandardCombatCardRemaining` (citing
+  `RuleId.RCH_BG_080`, no dedicated ID) whenever a new `anyStandardCardReachable` membership check
+  finds no standard card anywhere in the combined draw/discard pool — checked once for the single
+  deck-play draw, and once per iteration for Adaptive Strategy's own two sequential draws, since
+  finding the first candidate removes a real standard card from the pool the second draw searches
+  next. `docs/rules.md` gained an `RCH-BG-080` note recording the adopted interpretation.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

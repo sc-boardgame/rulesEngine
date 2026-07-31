@@ -749,6 +749,15 @@ public sealed interface Rejection {
     }
 
     /**
+     * {@code Command.PlaceCombatCardFromDeck}/{@code Command.UseAdaptiveStrategy} ({@code
+     * RuleId.RCH_BG_080} gap-fix) found no standard Combat card anywhere in the acting player's
+     * draw pile or discard pile combined — there is nothing left to draw and place, so the
+     * reinforcement-skip cascade is refused up front rather than reshuffling forever.
+     */
+    record NoStandardCombatCardRemaining(RuleId rule) implements Rejection {
+    }
+
+    /**
      * {@code Command.UnplaceCombatCard} ({@code RuleId.BTL_BG_080}) named a {@code
      * CombatCardSlot.STANDARD} slot filled by {@code Command.PlaceCombatCardFromDeck} — a
      * deck-played card is committed the moment it's drawn, not revisable like a hand play.
