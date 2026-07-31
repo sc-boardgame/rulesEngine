@@ -2630,7 +2630,7 @@ class EngineTest {
         assertEquals(TechnologyDestination.PLAY_AREA, consumePurchased.destination());
         state = afterConsume.state();
         state = reduced(engine.reduce(state, new Command.ChooseSpecialResearchCapability(
-                kerrigan, kerriganResearchSpecial, SpecialResearchCapability.DRAW_EVENT_CARD)));
+                kerrigan, kerriganResearchSpecial, SpecialResearchCapability.DRAW_EVENT_CARD, Optional.empty())));
         assertTrue(state.players().get(kerrigan).playAreaTechnologies().containsAll(consume));
 
         // Turn 6 (Raynor): a trivial ordinary Build order.

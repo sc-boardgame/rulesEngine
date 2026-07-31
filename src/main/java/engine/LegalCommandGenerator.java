@@ -707,18 +707,28 @@ final class LegalCommandGenerator {
     }
 
     /**
-     * {@code RuleId.SPO_BG_090}: tries both capability values at SPECIAL_CAPABILITY step.
-     * Only valid choice(s) survive.
+     * {@code RuleId.SPO_BG_090}: tries {@code DRAW_EVENT_CARD} (no card named) and, per {@code
+     * RuleId.SPO_BG_110}, one {@code TECH_CARD_TO_HAND} candidate per member of {@code
+     * Frame.ResearchFrame.purchasedCombatDeckCards} — a purchased design's several physical copies
+     * can carry different stats, so each is offered as its own distinct choice. Only valid
+     * candidates survive.
      */
     private List<Command> legalChooseSpecialResearchCapability(GameState state, PlayerId player) {
         Optional<Frame.ResearchFrame> frameOpt = openResearchFrame(state, player, ResearchStep.SPECIAL_CAPABILITY);
         if (frameOpt.isEmpty()) {
             return List.of();
         }
-        OrderId order = frameOpt.get().order();
+        Frame.ResearchFrame frame = frameOpt.get();
+        OrderId order = frame.order();
         List<Command> legal = new ArrayList<>();
-        for (SpecialResearchCapability choice : SpecialResearchCapability.values()) {
-            Command candidate = new Command.ChooseSpecialResearchCapability(player, order, choice);
+        Command drawEventCard = new Command.ChooseSpecialResearchCapability(
+                player, order, SpecialResearchCapability.DRAW_EVENT_CARD, Optional.empty());
+        if (Decider.decide(state, catalog, drawEventCard) instanceof DecideOutcome.Decided) {
+            legal.add(drawEventCard);
+        }
+        for (CardId card : frame.purchasedCombatDeckCards()) {
+            Command candidate = new Command.ChooseSpecialResearchCapability(
+                    player, order, SpecialResearchCapability.TECH_CARD_TO_HAND, Optional.of(card));
             if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                 legal.add(candidate);
             }

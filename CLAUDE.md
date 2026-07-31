@@ -444,6 +444,19 @@ section, not here.
   deck-play draw, and once per iteration for Adaptive Strategy's own two sequential draws, since
   finding the first candidate removes a real standard card from the pool the second draw searches
   next. `docs/rules.md` gained an `RCH-BG-080` note recording the adopted interpretation.
+- **Gap-fix (post-M11.6, pre-M12)** — `SPO-BG-110`'s special-Research "place one of its Technology
+  cards directly into his hand" let the engine pick which physical copy, always the lowest-index
+  one, rather than the player, reported live (GitHub issue #16: a Yamato Gun purchase gave no way to
+  choose which of its two copies went to hand). The two-plus physical copies of a purchased design
+  are not fungible — e.g. Yamato Gun's own two copies carry major attack 9 vs. 10 — so `Decision 9`'s
+  "no player choice among fungible copies" precedent, correctly applied elsewhere (drawing Combat
+  cards, `RCH-BG-050`'s single-payment multi-copy purchase), didn't actually hold for `SPO-BG-110`'s
+  one-of-many selection. Closed by adding `Command.ChooseSpecialResearchCapability.card` (`Optional
+  <CardId>`, empty for `DRAW_EVENT_CARD`, naming a member of `Frame.ResearchFrame
+  .purchasedCombatDeckCards` for `TECH_CARD_TO_HAND`) and a new `Rejection.InvalidTechCardChoice` for
+  a card that doesn't fit its `choice`; `LegalCommandGenerator` now offers one `TECH_CARD_TO_HAND`
+  candidate per purchased copy instead of trying the enum value alone. `docs/rules.md` gained an
+  `SPO-BG-110` note recording the adopted interpretation.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

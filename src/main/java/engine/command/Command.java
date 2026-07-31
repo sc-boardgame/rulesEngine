@@ -912,13 +912,16 @@ public sealed interface Command {
      * only once {@code order.special()}'s ordinary Step 3 has already resolved (by purchase or by
      * {@code Command.PassResearchStep} decline), and before {@code RCH-BG-070}'s reshuffle-eligible
      * cards are considered settled. {@code SpecialResearchCapability#DRAW_EVENT_CARD} (option A) is
-     * always legal; {@code TECH_CARD_TO_HAND} (option B) is legal only once a technology purchase
-     * this order actually gained a Combat-deck-bound card ({@code Frame.
-     * ResearchFrame.purchasedCombatDeckCards}) — no card is named, since every card {@code
-     * purchasedCombatDeckCards} could name is a fungible copy of the same purchased design.
+     * always legal and takes no {@code card} ({@code Optional.empty()}); {@code TECH_CARD_TO_HAND}
+     * (option B) requires naming one member of {@code Frame.ResearchFrame.purchasedCombatDeckCards}
+     * — refused ({@code Rejection.NoTechnologyPurchasedThisOrder}) if that set is empty, or ({@code
+     * Rejection.InvalidTechCardChoice}) if {@code card} doesn't name one of its members. A purchased
+     * design's several physical copies are not fungible (e.g. Yamato Gun's two copies carry
+     * different attack values), so which one moves to hand is a genuine player choice, not one the
+     * engine can make on the player's behalf.
      */
     record ChooseSpecialResearchCapability(
-            PlayerId player, OrderId order, SpecialResearchCapability choice)
+            PlayerId player, OrderId order, SpecialResearchCapability choice, Optional<CardId> card)
             implements Command {
     }
 

@@ -991,6 +991,10 @@ new subsystems.
   one of its Technology cards directly into his hand instead of shuffling it into his Combat deck
   (any remaining new Technology cards are shuffled in normally).
 
+> _Note:_ "One of its Technology cards" is the active player's own choice, not the engine's — a
+> design's several physical copies are not guaranteed identical (e.g. Yamato Gun's two copies carry
+> different attack values), so which copy goes to hand can matter.
+
 ---
 
 ## DEF — The Defend order & guard tokens (Brood War)

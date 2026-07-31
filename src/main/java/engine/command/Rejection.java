@@ -1046,6 +1046,15 @@ public sealed interface Rejection {
     }
 
     /**
+     * {@code Command.ChooseSpecialResearchCapability}'s {@code card} doesn't fit its {@code
+     * choice}: {@code TECH_CARD_TO_HAND} named no card, or one not among this order's own {@code
+     * Frame.ResearchFrame.purchasedCombatDeckCards}; or {@code DRAW_EVENT_CARD} named a card at all,
+     * which that option never takes ({@code RuleId.SPO_BG_110}).
+     */
+    record InvalidTechCardChoice(RuleId rule) implements Rejection {
+    }
+
+    /**
      * {@code Command.UseEventCardStartOfBattleAbility}/{@code UseRetreatEventCard} ({@code
      * BTL-BG-030}) named {@code card}, but it isn't currently {@code
      * EventCardLocation.InPlayArea} for the acting player — either never placed there, already

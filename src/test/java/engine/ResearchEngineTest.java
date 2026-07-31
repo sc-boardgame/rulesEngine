@@ -224,20 +224,23 @@ class ResearchEngineTest {
         assertOfferedCommandsAreAllAccepted(atSpecialCapability);
         List<Command> offeredAtSpecialCapability = engine.legalCommands(atSpecialCapability, TASSADAR);
         assertTrue(offeredAtSpecialCapability.contains(new Command.ChooseSpecialResearchCapability(
-                TASSADAR, order, SpecialResearchCapability.DRAW_EVENT_CARD)));
-        assertFalse(offeredAtSpecialCapability.contains(new Command.ChooseSpecialResearchCapability(
-                        TASSADAR, order, SpecialResearchCapability.TECH_CARD_TO_HAND)),
+                TASSADAR, order, SpecialResearchCapability.DRAW_EVENT_CARD, Optional.empty())));
+        assertFalse(offeredAtSpecialCapability.stream().anyMatch(
+                        c -> c instanceof Command.ChooseSpecialResearchCapability choose
+                                && choose.choice() == SpecialResearchCapability.TECH_CARD_TO_HAND),
                 "RuleId.SPO_BG_110: Recall gained no Combat-deck-bound cards this order");
         assertFalse(offeredAtSpecialCapability.stream().anyMatch(c -> c instanceof Command.PassResearchStep),
                 "RuleId.SPO_BG_090: nothing to decline at SPECIAL_CAPABILITY");
         assertInstanceOf(ReduceResult.Refused.class,
                 engine.reduce(atSpecialCapability, new Command.PassResearchStep(TASSADAR, order)));
         assertInstanceOf(ReduceResult.Refused.class, engine.reduce(atSpecialCapability,
-                new Command.ChooseSpecialResearchCapability(TASSADAR, order, SpecialResearchCapability.TECH_CARD_TO_HAND)));
+                new Command.ChooseSpecialResearchCapability(
+                        TASSADAR, order, SpecialResearchCapability.TECH_CARD_TO_HAND, Optional.empty())));
 
         ReduceResult.Reduced afterChoice = assertInstanceOf(ReduceResult.Reduced.class, engine.reduce(
                 atSpecialCapability,
-                new Command.ChooseSpecialResearchCapability(TASSADAR, order, SpecialResearchCapability.DRAW_EVENT_CARD)));
+                new Command.ChooseSpecialResearchCapability(
+                        TASSADAR, order, SpecialResearchCapability.DRAW_EVENT_CARD, Optional.empty())));
         assertInstanceOf(Event.EventCardDrawn.class, afterChoice.events().get(0));
         assertInstanceOf(Event.OrderReturned.class, afterChoice.events().get(1));
     }

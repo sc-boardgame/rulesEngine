@@ -145,14 +145,16 @@ final class ResearchDecider {
      * mandatory either/or choice while {@code Frame.ResearchFrame} sits at {@link
      * ResearchStep#SPECIAL_CAPABILITY}. {@code SpecialResearchCapability#DRAW_EVENT_CARD} (option
      * A, {@code RuleId.SPO_BG_100}) draws one Event card the same deterministic-pop way {@code
-     * ExecutionDecider}'s own Step 1 draw does — always legal. {@code TECH_CARD_TO_HAND} (option B,
-     * {@code RuleId.SPO_BG_110}) is refused ({@code Rejection.NoTechnologyPurchasedThisOrder})
-     * unless {@code frame.purchasedCombatDeckCards()} names a card this order actually gained; one
-     * of those — fungible copies of the same purchased design, so no player choice among them
-     * (Decision 9), the lowest-index one picked deterministically — moves from {@code
-     * Player.combatCardDrawPile} to {@code Player.hand}. Either branch closes the order in the same
-     * {@code Decided} list: {@code SPECIAL_CAPABILITY} is always a special order's own true last
-     * sub-step.
+     * ExecutionDecider}'s own Step 1 draw does — always legal, and takes no {@code choose.card()}
+     * (refused with {@code Rejection.InvalidTechCardChoice} if one is named anyway). {@code
+     * TECH_CARD_TO_HAND} (option B, {@code RuleId.SPO_BG_110}) is refused ({@code
+     * Rejection.NoTechnologyPurchasedThisOrder}) unless {@code frame.purchasedCombatDeckCards()}
+     * names a card this order actually gained, and refused ({@code Rejection.InvalidTechCardChoice})
+     * unless {@code choose.card()} names one of those — a purchased design's several physical copies
+     * are not fungible (e.g. Yamato Gun's two copies carry different attack values), so which one
+     * moves from {@code Player.combatCardDrawPile} to {@code Player.hand} is the player's own choice,
+     * not one the engine may make on his behalf. Either branch closes the order in the same {@code
+     * Decided} list: {@code SPECIAL_CAPABILITY} is always a special order's own true last sub-step.
      */
     static Decider.DecideOutcome decideChooseSpecialResearchCapability(
             GameState state, Command.ChooseSpecialResearchCapability choose) {
@@ -166,6 +168,9 @@ final class ResearchDecider {
         }
         return switch (choose.choice()) {
             case DRAW_EVENT_CARD -> {
+                if (choose.card().isPresent()) {
+                    yield new Decider.DecideOutcome.Refused(new Rejection.InvalidTechCardChoice(RuleId.SPO_BG_110));
+                }
                 // RuleId.SPO_BG_100: draw one additional Event card.
                 EventCardId card = state.eventDeck().get(0);
                 yield new Decider.DecideOutcome.Decided(List.of(
@@ -177,9 +182,10 @@ final class ResearchDecider {
                     yield new Decider.DecideOutcome.Refused(
                             new Rejection.NoTechnologyPurchasedThisOrder(RuleId.SPO_BG_110));
                 }
-                CardId chosen = frame.purchasedCombatDeckCards().stream()
-                        .min(Comparator.comparingInt(CardId::index))
-                        .orElseThrow();
+                if (choose.card().isEmpty() || !frame.purchasedCombatDeckCards().contains(choose.card().get())) {
+                    yield new Decider.DecideOutcome.Refused(new Rejection.InvalidTechCardChoice(RuleId.SPO_BG_110));
+                }
+                CardId chosen = choose.card().get();
                 Player player = state.players().get(choose.player());
                 PVector<CardId> newDrawPile = player.combatCardDrawPile().minus(chosen);
                 PSet<CardId> newHand = player.hand().plus(chosen);
