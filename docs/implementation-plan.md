@@ -9,6 +9,13 @@ stay stable.
 Rule IDs (`PLAN-BG-040`, `BTL-BG-010`, …) refer to [`docs/rules.md`](docs/rules.md),
 the completeness checklist.
 
+**Scope: the base game.** The *Brood War* expansion has its own build order in
+[`docs/brood-war-plan.md`](docs/brood-war-plan.md) (milestones `BW1`…`BW12`) — it is large enough
+(82 rule IDs, six new subsystems, a second complete component library) that carrying it here as a
+single milestone understated it by an order of magnitude. This file's M12 covers the **base-game**
+variants only (`VAR-BG-*`); every `-BW-` rule, including `VAR-BW-*`/`SCEN-BW-*`, belongs to the
+Brood War plan.
+
 ---
 
 ## 1. Guiding principle: build the risky spine first, not the interesting rules
@@ -81,7 +88,7 @@ These are not milestones; they are standing rules for *how* every milestone is b
   a non-negotiable property, and drift is cheap to catch early and expensive to catch late.
 - **BG/BW as config from day one.** Even while only base game is implemented, handlers gate on
   `Ruleset` (see `docs/architecture.md` §7) rather than hard-coding base-game assumptions, so the
-  Brood War milestone (M12) is a data/flag merge, not a rewrite.
+  Brood War plan (`docs/brood-war-plan.md`) is a data/flag merge, not a rewrite.
 
 ---
 
@@ -123,7 +130,7 @@ logic** — plus a minimal catalog and a fixture builder that constructs legal s
 - **`CatalogExporter`** (`docs/architecture.md` §10): the generic, reflection-based `Catalog` → JSON
   exporter, wired to a `catalogExport` Gradle task and into `verify`, plus its golden-file
   drift-check test. Built now, generically, against the M1 stub so it costs nothing extra when
-  M6/M9/M10/M12 add real catalog content later — this is the milestone where `catalog` is first
+  M6/M9/M10 and the Brood War plan's BW1 add real catalog content later — this is the milestone where `catalog` is first
   introduced, so it's also where its client-facing export boundary is proven.
 - A **`GameStateBuilder`** for tests: place planets/units/bases/orders directly using ids drawn
   from the M1 catalog stub, seed the RNG deterministically. This replaces interactive Setup until
@@ -317,7 +324,8 @@ into seven sub-milestones (full rule text, codebase gap analysis, and design rat
   `PlanningFrame`/`ExecutionFrame` already use), not a multi-player synchronized commit at all.
   Building the general primitive for a call site that doesn't need synchronization would be the
   exact speculative abstraction CLAUDE.md warns against — deferred to whenever a genuine second
-  consumer (face-down combat cards, M8; Leadership selection, M12) needs it.
+  consumer (face-down combat cards, M8; Leadership selection, `docs/brood-war-plan.md` BW2) needs
+  it.
 - **M5.6 — Steps 9–10: hand-limit discard, first-player pass, next round's Planning Phase.**
   `REGR-BG-180`/`190`. A bespoke `PSet<PlayerId>` discard roster (order genuinely doesn't matter
   here, unlike M5.5's turn order), not the general primitive either. Closes this milestone's own
@@ -355,7 +363,8 @@ and combat can be taken on with confidence.
 Split into ten sub-milestones (full rule text, codebase gap analysis, and design rationale in
 `docs/plans/m6-setup-galaxy-plan.md` at repo root — read that file before implementing any of these).
 Base game only throughout — every `SET-BW-*`/`GAL-BW-*` rule (Leadership-card choice, Leadership-
-driven starting units) stays deferred to M12, same treatment every other `-BW-` family has had
+driven starting units) stays deferred to `docs/brood-war-plan.md` BW2, same treatment every other
+`-BW-` family has had
 since M1.
 
 - **M6.1 — Catalog & state schema: `Player.faction`, real data shapes, interim content.** Adds
@@ -512,35 +521,18 @@ purchase, `Technological Advance`/`Technological Breakthrough` need `RCH-BG-050`
 **Exit:** every Event card with printed text has typed abilities and resolves correctly; **the base
 game is genuinely feature-complete.**
 
-### M12 — Brood War layer
-**Goal:** merge all `-BW-` rules as data + ruleset flags, not a fork (`docs/architecture.md` §7) —
-validating that the day-one BG/BW gating actually pays off.
-- New subsystems: `DEF-BW-*` (Defend order + guard tokens, incl. the Planning-phase immediate
-  resolution `PLAN-BW-055`), `INST-BW-*` installations, `LEAD-BW-*` Leadership cards (+ the new
-  setup/regrouping choose-leadership steps and `REGR-BW-015`'s 11-step order), `HERO-BW-*`
-  heroes, the new `MOD-BW-*` modules, `KEY-BW-*` keywords (Collateral Damage, Mind Control,
-  Recharge, Sacrifice), `SPO-BW-*` Special Order Pool, `RES-BW-105` resource tokens.
-- Superseded base rules select via the `Ruleset` flag; base-only play is unaffected.
-- Installations, Leadership hands, and guard tokens are new state shapes not modeled before M12
-  (`docs/architecture.md` §4 "Deferred"). A Leadership/Event-card effect granting a player an extra
-  permanent resource (`CORE-BG-150`/`RES-BG-060` style) needs **no new field** on `ResourceCard`:
-  it's a `PermanentResourceId(owner, index)` (already carries its owner directly, `docs/architecture.md`
-  §4), and which Leadership card granted it is derived by reading the player's `LeadershipHand`
-  (modeled this milestone) against a card→resource catalog lookup — provenance is recomputed from
-  state, not stored redundantly on the resource itself.
-- Mind Control (`KEY-BW-260`) needs `Unit` to track an `originalOwner` alongside `controller`,
-  since a mind-controlled unit still draws from its original owner's Combat deck.
-
-**Exit:** a full Brood War game runs; toggling `Ruleset.broodWar` cleanly selects BG vs BW
-behavior on every superseded rule.
-
-### M13 — Variants & game modes
-**Goal:** the optional/variant flags on top of a complete rule set.
-- `VAR-*` (Team Play, Galactic Conquest, and the BW optional rules) and `SCEN-BW-*`
-  (Survival, Scenario framework) as `Variant` flags toggling the relevant victory/elimination/
-  setup rules.
+### M12 — Base-game variants
+**Goal:** the optional/variant flags on top of a complete base-game rule set.
+- `VAR-BG-*` (Galactic Conquest, Team Play) as `Variant` flags toggling the relevant
+  victory/elimination/setup rules.
 
 **Exit:** each variant flag measurably changes the governed rules and is rule-ID-covered.
+
+> The **Brood War expansion** — every `-BW-` rule, including `VAR-BW-*`'s optional rules and
+> `SCEN-BW-*`'s game modes — has its own build order in
+> [`docs/brood-war-plan.md`](docs/brood-war-plan.md), milestones `BW1`…`BW12`. It is not a
+> milestone of this plan. `VAR-BW-200` (Survival) and `SCEN-BW-060` (scenario teams) both build on
+> M12's Galactic Conquest/Team Play, so M12 lands first or those two are stubbed.
 
 ---
 
@@ -565,9 +557,11 @@ behavior on every superseded rule.
   rule's own note makes the defender's resulting informational advantage the point. `REGR-BG-140`
   is simultaneous only in its *reading* step, which carries no decision; its execution is
   sequential clockwise, and M5.5 already implemented it that way. `LEAD-BW-020` is the sole genuine
-  consumer, so the primitive is built with the Brood War layer, when its only real need appears.
-- **Brood War (M12) is intentionally late** because the facade and the day-one ruleset gating
-  make it additive, not structural.
+  consumer, so the primitive is built with the Brood War layer, when its only real need appears
+  (`docs/brood-war-plan.md` BW2/D3).
+- **Brood War is intentionally after the whole base game** because the facade and the day-one
+  ruleset gating make it additive, not structural. It is its own plan
+  (`docs/brood-war-plan.md`), not a milestone here.
 - **Every milestone ends feature-complete and tested for its scope,** with rule-ID coverage as
   the objective progress metric.
 

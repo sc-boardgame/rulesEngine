@@ -348,6 +348,12 @@ new subsystems.
 - **[PLAN-BW-055]** _(Brood War)_ The **Defend order** is an exception to stacking: it is never
   placed in an order stack but is placed face-up and resolved immediately during the Planning
   Phase (see `DEF-BW-*`).
+
+  > _Note (adopted interpretation):_ a Defend order **counts as one of the four orders** a player
+  > places this Planning Phase (`PLAN-BG-010`) — it is an exception to *stacking* and to *timing*,
+  > not to the four-order budget. So placing it consumes that player's turn in `PLAN-BG-020`'s
+  > placement cycle, and a player who uses one places only three ordinary orders. `DEF-BW-050`
+  > independently caps him at one Defend order per Planning Phase.
 - **[PLAN-BG-060]** An order token's face may not be looked at by any player until it is executed.
   Players may, however, inspect the backs of tokens in a stack to see which factions they
   belong to and the order in which they were placed.

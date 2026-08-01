@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Guidance for AI agents working in this repository. Read this first, then the three design
+Guidance for AI agents working in this repository. Read this first, then the four design
 docs it points to.
 
 ## What this is
@@ -24,15 +24,19 @@ The design is already worked out in depth. Do not re-derive it — read the sour
 - **`docs/architecture.md`** — *what* the engine is: the state model, the `Engine` facade, the flow
   machine, the view projector, the effect/hook system. Rule IDs are cited throughout and should
   be cited from code and tests the same way.
-- **`docs/implementation-plan.md`** — *what to build first, in what order, and why*: milestones
-  M0–M13, walking-skeleton-first. **This is the roadmap — consult it to know what milestone
-  we're in and what's in/out of scope for the current work.**
+- **`docs/implementation-plan.md`** — *what to build first, in what order, and why*: the base
+  game's milestones M0–M12, walking-skeleton-first. **This is the roadmap — consult it to know
+  what milestone we're in and what's in/out of scope for the current work.**
+- **`docs/brood-war-plan.md`** — the same thing for the *Brood War* expansion: milestones
+  BW1–BW12, covering every `-BW-` rule ID (including `VAR-BW-*`/`SCEN-BW-*`). A standalone
+  companion to the base-game plan, not a section of it. Consult it whenever the work is
+  expansion-scoped.
 
-When a design question comes up, the answer is very likely already in one of these three. Cite
+When a design question comes up, the answer is very likely already in one of these four. Cite
 the relevant section (e.g. "`docs/architecture.md §5`") rather than inventing a new approach.
 
-A fourth doc, **`docs/api-reference.md`**, is the field-by-field client/UI contract *derived*
-from these three plus the actual `Command`/`Event`/`Rejection`/`PlayerView`/`Catalog` shapes —
+A fifth doc, **`docs/api-reference.md`**, is the field-by-field client/UI contract *derived*
+from these four plus the actual `Command`/`Event`/`Rejection`/`PlayerView`/`Catalog` shapes —
 it isn't source-of-truth design, so it's not required reading before writing code, but it must
 be kept current whenever code changes the contract it documents. See the "`docs/api-reference.md`
 is kept current..." convention below.
@@ -141,7 +145,7 @@ section, not here.
   (`UsePreemptiveAction`/`DeclinePreemptiveAction`/`UseUnexpectedAction`/`DeclineUnexpectedAction`/
   `UseDoubleTime`), eight new `EventCardEffect` variants, three new `EventCardResolution` variants,
   and nine new events. **M11 is complete — the base game is genuinely feature-complete; no
-  milestone before Brood War (M12) touches base-game scope again.** Full history:
+  milestone before Brood War (`docs/brood-war-plan.md`, BW1) touches base-game scope again.** Full history:
   `docs/plans/m11-event-card-effects-plan.md`.
 - **Gap-fixes pass (pre-M11.7)** — closed two rules that had drifted through several milestones'
   own deferrals, found in a post-M10 audit: `BLD-BG-110`'s area-unit-limit clause on ordinary
@@ -151,20 +155,20 @@ section, not here.
   hand-transcribed from `docs/data/special_victory_conditions.json`) and a real
   `RegroupingDecider` Step 7, adding `VictoryKind.SPECIAL`. Full history:
   `docs/plans/gap-fixes-special-victory-build-limit-plan.md`.
-- **Gap-fix (post-M11.6, pre-M12)** — `Command.RevealOrder` corrected from `(player, order)` to
+- **Gap-fix (post-M11.6, pre-Brood-War)** — `Command.RevealOrder` corrected from `(player, order)` to
   `(player, planet)`: naming a specific `OrderId` demanded the caller know an engine-assigned
   index it has no principled way to track, found via manual testing. `ExecutionDecider
   .decideRevealOrder` now resolves the top-of-stack id from `planet` itself;
   `Rejection.OrderNotRevealable` is now `(planet, rule)`. One rejection path (naming a buried
   order) collapsed by construction — there's no longer a way to name one at all.
-- **Gap-fix (post-M11.6, pre-M12)** — closed the M9 finding on Terran Combat 17/18's own
+- **Gap-fix (post-M11.6, pre-Brood-War)** — closed the M9 finding on Terran Combat 17/18's own
   "if able, move one worker from your Worker Pool to your Unavailable Pool" clause, left
   unauthored at M9 because no rule ID named an "Unavailable Pool" then. Added `RuleId.KEY_BG_290`,
   `Ability.MovesWorkerToUnavailablePool` (classified at `HookPoint.END_OF_DESTROY_UNITS`, resolved
   in `BattleDecider` alongside Scourge/Nuke — fires once per skirmish, independent of destruction),
   and a new trailing `Event.WorkerMovedToUnavailablePool`, applied via a `BattleApplier` method
   mirroring `applyWorkerDestroyed`'s own `WorkerPool` rewrite.
-- **Gap-fix (post-M11.6, pre-M12)** — moving into an area holding only an enemy base (no enemy
+- **Gap-fix (post-M11.6, pre-Brood-War)** — moving into an area holding only an enemy base (no enemy
   unit) no longer wrongly starts a battle or consumes `MOB-BG-060`'s one-enemy-area cap, found via
   manual testing: `MOB-BG-010`/`CBT-BG-010` tie the battle trigger to enemy *units*, never a base
   alone (`REGR-BG-020` destroys an unguarded base later, in Regrouping). Added
@@ -173,7 +177,7 @@ section, not here.
   Liftoff's `isFriendlyArea`, `RegroupingDecider`/`RegroupingQuery`); `enemyEngagementArea` and
   `MobilizeDecider.decideDestination`'s `MOB-BG-060`/`090` branch now call it instead, so a
   base-only area behaves like any friendly-or-empty area for movement.
-- **Gap-fix (post-M11.6, pre-M12)** — a Combat card played from the deck (`BTL-BG-080`, "face-down,
+- **Gap-fix (post-M11.6, pre-Brood-War)** — a Combat card played from the deck (`BTL-BG-080`, "face-down,
   unseen") no longer leaks its identity back to its own drawer before `BTL-BG-150`'s reveal, found
   via manual testing: the view layer had been reusing hand-played-card redaction (owner sees his
   own choice) for a blind draw the owner never actually saw. Fixed in both the steady-state stream
@@ -183,7 +187,7 @@ section, not here.
   text is an explicit, card-specific exception to the blind-draw default, not the same rule.
   `Command.UnplaceCombatCard` already correctly refused to unplace a deck-drawn card; that part
   needed no fix.
-- **Gap-fix (post-M11.6, pre-M12)** — Terran's EMP Shockwave tech card ("gain +3 attack vs. an
+- **Gap-fix (post-M11.6, pre-Brood-War)** — Terran's EMP Shockwave tech card ("gain +3 attack vs. an
   Archon unit or +1 attack vs. any other Protoss unit") was only half-authored since M9.2: its
   Cancel(Reinforcement) clause carried an `Ability`, but the attack bonus didn't, because
   `GainCondition` had no way to gate on a specific opposing unit or an opposing race — only
@@ -195,7 +199,7 @@ section, not here.
   `Gain` doesn't also fire when the opponent is specifically the Archon the +3 `Gain` already
   covers) — threaded through `ValuePipeline.compute`/`conditionsHold`, which now take the opposing
   front line's own `UnitDefId` alongside its coarser ground/flying `UnitType`.
-- **Gap-fix (post-M11.6, pre-M12)** — `Command.PlacePlanet.Attachment`'s `existingSide` field was
+- **Gap-fix (post-M11.6, pre-Brood-War)** — `Command.PlacePlanet.Attachment`'s `existingSide` field was
   the one connector-side reference in the whole galaxy-placement model given in the galaxy's
   compass frame instead of the named planet's own printed/local frame (every other connector-side
   reference — `RouteEndpoint.side`, `Attachment.newPlanetPrintedSide`, both
@@ -211,7 +215,7 @@ section, not here.
   `printedSideFor` round-trip that's no longer needed. `GalaxyPlacementQuery`'s own rotation
   arithmetic was already correct and unchanged — this was a command-shape defect, not a rotation-
   math bug.
-- **Gap-fix (post-M11.6, pre-M12)** — a Mobilize order's atomic `Command.MoveUnit`/`TransportUnit`
+- **Gap-fix (post-M11.6, pre-Brood-War)** — a Mobilize order's atomic `Command.MoveUnit`/`TransportUnit`
   commands let a player bypass Air Support's Limited Orbital Defense (`MOD-BG-060`) by
   transporting a unit into an undefended area of the active planet and then, within the same
   order, walking that same unit into the protected base area — `decideMoveUnit` had no Air Support
@@ -228,7 +232,7 @@ section, not here.
   to `Event.UnitMoved`'s shape at all. New `Rejection.UnitAlreadyMovedThisOrder`; `docs/rules.md`
   gained a `MOD-BG-070` note recording the adopted interpretation ("already on the active planet"
   means present before this order's Move Units step began).
-- **Gap-fix (post-M11.6, pre-M12)** — Zerg's Parasite tech card was only half-authored since M9.5:
+- **Gap-fix (post-M11.6, pre-Brood-War)** — Zerg's Parasite tech card was only half-authored since M9.5:
   its "Your Queen units gain Detector" clause carried an `Ability`, but its second clause ("when
   you are the defender, your opponent must play his Combat cards faceup in skirmishes containing
   your Queen unit(s)") didn't, left unauthored because `HookPoint.CARD_PLAY_CONSTRAINTS` had no
@@ -243,7 +247,7 @@ section, not here.
   qualify can change from one placement to the next. No new `RuleId`/`docs/rules.md` entry, the
   same treatment `ForcesOpponentCardsFirstFaceUp` itself got — this is card-specific printed text,
   not a new generic rule.
-- **Gap-fix (post-M11.6, pre-M12)** — the Parasite fix above computed `faceUp` correctly but never
+- **Gap-fix (post-M11.6, pre-Brood-War)** — the Parasite fix above computed `faceUp` correctly but never
   made it a real, wire-visible fact: `EventRedactor` only ever used it as an `||` gate deciding
   whether to populate `Optional<CardId>`, never copying it onto `RedactedEvent`, and `Skirmish
   .CardPlacement` never persisted it at all (`BattleApplier` silently dropped `event.faceUp()`).
@@ -267,7 +271,7 @@ section, not here.
   path never re-derives a face-up reveal of the card *identity* for a non-owner the way the live
   `EventRedactor` stream's own `faceUp` gate does, so a reconnecting opponent can still lose a card
   identity he'd already legitimately seen revealed before disconnecting.
-- **Gap-fix (post-M11.6, pre-M12)** — closed the inconsistency the previous bullet flagged:
+- **Gap-fix (post-M11.6, pre-Brood-War)** — closed the inconsistency the previous bullet flagged:
   `PlayerView.blanked`/`hideOwnDeckDrawnStandard` (`src/main/java/engine/view/PlayerView.java`) now
   branch on `faceUp` the same way `EventRedactor` already did, instead of carrying the flag through
   as inert metadata. `blanked` returns the placement untouched (identity included) once `faceUp` is
@@ -277,7 +281,7 @@ section, not here.
   at all). `docs/api-reference.md §6`'s "one known, pre-existing exception" caveat is gone — the
   bootstrap/reconnect channel and the live event stream now agree on card-identity visibility for
   every `faceUp` combination. Full history: `docs/plans/gap-fix-reconnect-faceup-card-reveal-plan.md`.
-- **Gap-fix (post-M11.6, pre-M12)** — a special Build order's one-resource discount (`SPO-BG-060`)
+- **Gap-fix (post-M11.6, pre-Brood-War)** — a special Build order's one-resource discount (`SPO-BG-060`)
   was implemented in `BuildDecider` but never *offered*: `LegalCommandGenerator`'s five construction
   enumerators hardcoded `useSpecialDiscount = false` and priced only via `canonicalPayment` (full
   cost), so a player whose only affordable purchases were the discounted ones was shown no
@@ -292,7 +296,7 @@ section, not here.
   would burn the order's one discount for nothing. A one-mineral item discounts to an empty payment
   map — a real payment, and exactly the reported game's case. No `Decider`/`Applier`/state change:
   the rule logic was already correct, only its enumeration was missing.
-- **Gap-fix (post-M11.6, pre-M12)** — the same issue's second half (sc-boardgame/ui-browser#9:
+- **Gap-fix (post-M11.6, pre-Brood-War)** — the same issue's second half (sc-boardgame/ui-browser#9:
   "resource depletion … doesn't give the option to build things"): force mining
   (`RES-BG-070`…`100`, `CORE-BG-130`/`140`) was complete in `decide`/`apply` but never *offered* —
   `LegalCommandGenerator.canonicalPayment` filled every card only to its printed capacity, so no
@@ -312,7 +316,7 @@ section, not here.
   prices fall back independently, so an item can be offered force-mined at full price *and*
   un-force-mined at its discounted price — the choice worth showing. No `Decider`/`Applier`/state
   change.
-- **Gap-fix (post-M11.6, pre-M12)** — `UNIT-BG-050`'s physical component-count limit ("a player can
+- **Gap-fix (post-M11.6, pre-Brood-War)** — `UNIT-BG-050`'s physical component-count limit ("a player can
   only field as many of a component as exist") went from a printed-but-uncited catalog field
   (`WorkerDef`/`TransportDef`/`BaseDef`/`ModuleDef`/`UnitDef.componentCount`) to a real,
   centrally-implemented check at every command/effect path that mints a worker, base, transport,
@@ -322,7 +326,7 @@ section, not here.
   component's slot reopens for free the moment its destruction event folds) against the printed
   catalog limit. Step 0 gave `UnitId` a real, permanent `(owner, type, index)` shape (dropping
   `Unit.controller` entirely — no base-game mechanic ever changes who controls a unit token; a
-  future Mind Control field belongs on `Unit` when M12 actually needs it) and made unit-index
+  future Mind Control field belongs on `Unit` when Brood War actually needs it) and made unit-index
   assignment per-owner-and-type, matching `BaseId`/`TransportId`'s existing convention, since
   per-owner unit counting needed it. Step 1 wired `BuildDecider.decideBuildWorkers`/
   `decideBuildBase`/`decideBuildTransport`/`classifyModulePurchase` and `EventCardDecider`'s Rich
@@ -333,7 +337,7 @@ section, not here.
   `Rejection` variants (`Worker`/`Base`/`Transport`/`Module`/`UnitComponentLimitExceeded`) all cite
   `RuleId.UNIT_BG_050`, which the coverage dashboard now shows `yes | yes` for the first time. Full
   history: `docs/plans/gap-fix-component-count-limits-plan.md`.
-- **Gap-fix (post-M11.6, pre-M12)** — Assist (`KEY-BG-080`/`090`/`100`, `BTL-BG-290`'s exception)
+- **Gap-fix (post-M11.6, pre-Brood-War)** — Assist (`KEY-BG-080`/`090`/`100`, `BTL-BG-290`'s exception)
   was modeled backwards since M9.6: a play-area-technology-granted `Ability.GrantsAssist`, when
   Assist is actually a printed, owner-neutral property of a unit type shown on the Faction Sheet
   next to its combat stats — no shipped base-game card ever carried the ability, so in real play no
@@ -356,7 +360,7 @@ section, not here.
   longer legally reachable once Assist stopped being a whole-side grant. No `Command`/`Event`/
   `Rejection`/wire shape changed; `CATALOG_SCHEMA_VERSION` bumped 34 → 35. Full history:
   `docs/plans/gap-fix-assist-printed-unit-property-plan.md`.
-- **Gap-fix (post-M11.6, pre-M12)** — `RCH-BG-010`'s friendly-base requirement was enforced at the
+- **Gap-fix (post-M11.6, pre-Brood-War)** — `RCH-BG-010`'s friendly-base requirement was enforced at the
   wrong time: `PlanningDecider.placementLegality` refused placing a Research order on any planet
   without a base, when placement legality (`PLAN-BG-040`) never depends on order type — no other
   order type gets one, and Build's own analogous rule (`BLD-BG-040`) is correctly checked only at
@@ -368,7 +372,7 @@ section, not here.
   as the only legal way to resolve that revealed order. No `Command`/`Event`/wire shape changed;
   `LegalCommandGenerator` needed no edit, since both `legalExecuteOrders` and
   `legalTakeEventCardOptions` already brute-force every candidate through `Decider.decide`.
-- **Gap-fix (post-M11.6, pre-M12)** — `BLD-BG-040`'s friendly-base requirement was bypassable via
+- **Gap-fix (post-M11.6, pre-Brood-War)** — `BLD-BG-040`'s friendly-base requirement was bypassable via
   `BLG-BG-080`'s own base-less exception, reported live (GitHub issue #14: a player built an
   ordinary unit on a base-less planet). `BuildOrderQuery.isReachable` (M10.1) widens
   `BuildStep.UNITS` reachability to `base || (friendly unit && any owned TechRequiredUnitUnlock)`,
@@ -387,7 +391,7 @@ section, not here.
   board) needed a `.base(...)` added to stay representative of a legally-reachable board; three new
   regression tests reproduce issue #14 directly for all three commands. No `Command`/`Event`/wire
   shape changed.
-- **Gap-fix (post-M11.6, pre-M12)** — unit-gift Event cards (Scouting Party, Air Support, Invasion
+- **Gap-fix (post-M11.6, pre-Brood-War)** — unit-gift Event cards (Scouting Party, Air Support, Invasion
   Preparation, Reinforcements, Flagship) let a player mint a unit of a race other than his own,
   reported live (GitHub issue #17: a Protoss player executed Air Support and gained a Terran
   Wraith). Each design's printed "OR" branches are one per race (e.g. Air Support: "1 free Wraith
@@ -403,7 +407,7 @@ section, not here.
   `LegalCommandGenerator.legalPlayEventCards` needed no edit — it already validates every candidate
   resolution through a real `Decider.decide` call before offering it. No `Command`/`Event`/wire
   shape changed.
-- **Gap-fix (post-M11.6, pre-M12)** — a Technology card whose `TechnologyOutcome` is
+- **Gap-fix (post-M11.6, pre-Brood-War)** — a Technology card whose `TechnologyOutcome` is
   `JoinsCombatDeckAsStandard`/`JoinsCombatDeckAsReinforcement` (`RCH-BG-060`/`070`, e.g. Singularity
   Charge) was permanently unplayable once purchased, reported live (GitHub issue #15: a Protoss
   player held a drawn Singularity Charge card and couldn't play it as a reinforcement card in
@@ -421,7 +425,7 @@ section, not here.
   entry already is one, else synthesized from a `TechnologyCard`'s own `JoinsCombatDeckAsStandard`/
   `JoinsCombatDeckAsReinforcement` outcome — and rewiring every call site above to it instead of a
   direct `catalog.cards().get(id)` type match. No `Command`/`Event`/`Rejection`/wire shape changed.
-- **Gap-fix (post-M11.6, pre-M12)** — `RCH-BG-080`'s reshuffle-on-exhaustion only ever accounted
+- **Gap-fix (post-M11.6, pre-Brood-War)** — `RCH-BG-080`'s reshuffle-on-exhaustion only ever accounted
   for the draw pile running out, never the discard pile being empty too, flagged by the user as
   genuinely reachable (not just theoretical): hand-limit discard is deferred to Regrouping Step 9
   (`REGR-BG-180`), so a single round's own draws across several battles/Research orders can put
@@ -444,7 +448,7 @@ section, not here.
   deck-play draw, and once per iteration for Adaptive Strategy's own two sequential draws, since
   finding the first candidate removes a real standard card from the pool the second draw searches
   next. `docs/rules.md` gained an `RCH-BG-080` note recording the adopted interpretation.
-- **Gap-fix (post-M11.6, pre-M12)** — `SPO-BG-110`'s special-Research "place one of its Technology
+- **Gap-fix (post-M11.6, pre-Brood-War)** — `SPO-BG-110`'s special-Research "place one of its Technology
   cards directly into his hand" let the engine pick which physical copy, always the lowest-index
   one, rather than the player, reported live (GitHub issue #16: a Yamato Gun purchase gave no way to
   choose which of its two copies went to hand). The two-plus physical copies of a purchased design
@@ -533,7 +537,7 @@ These are the standing rules from `docs/implementation-plan.md §2`:
   (serialize → deserialize → equals) test in the same milestone that introduces it.
 - **BG/BW as config from day one.** Even while only the base game is implemented, handlers gate
   on `Ruleset` (see `docs/architecture.md §7`) rather than hard-coding base-game assumptions, so the
-  Brood War milestone (M12) is a data/flag merge, not a rewrite.
+  Brood War plan (`docs/brood-war-plan.md`) is a data/flag merge, not a rewrite.
 - **`legalCommands` is a testing instrument, not an afterthought.** Implement it alongside each
   phase; it powers the property tests above and makes bots/UI free later.
 - **Event granularity: split only on evidence, not speculation.** Before bundling several facts

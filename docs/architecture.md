@@ -442,7 +442,7 @@ pieces, just like distinct unit types, so `type` is part of the token's identity
 mutable-looking field alongside it (M3, resolving the redaction open point below). `special` is
 part of that same identity for the same reason — a special Build token is a physically distinct
 piece from a normal Build token (`SPO-BG-*`, real since M10.4; `SPO-BW-*` remains out of scope
-until M12) — and baking it into the id rather than a separate lookup means the view projector
+until the Brood War plan) — and baking it into the id rather than a separate lookup means the view projector
 hides it for free: neither
 `RedactedOrder` nor `EventRedactor` ever destructures `OrderId` beyond `.owner()`, so a viewer who
 never sees `type` never sees `special` either, with no additional redaction code. There's also no
@@ -473,13 +473,13 @@ the `Order` itself in `orders` in the same step; `Decider` never computes a heig
 
 `Order` itself stays a live entity (not folded away into a bare `OrderId` living only in
 `orderStacks`) for a forward-compatibility reason: Brood War's Special Order Pool
-(`SPO-BW-035`/`REGR-BW-105`, M12 scope) means an executed special order moves to a second
+(`SPO-BW-035`/`REGR-BW-105`, Brood War scope) means an executed special order moves to a second
 named location — a holding pool on the Faction Sheet — before eventually returning to the unused
 pile. That's the same shape problem `EventCard`/`EventCardLocation` (below) already solves with an
 explicit `location` field on a kept entity. `Order.planet` is expected to generalize into
 `Order.location: OrderLocation` (an `InStack(PlanetId)`/`SpecialOrderPool()` sealed interface,
 mirroring `EventCardLocation`) once that milestone actually needs it — not built now, since a
-sealed interface with one variant today would be speculative, but flagged here so M12 doesn't
+sealed interface with one variant today would be speculative, but flagged here so Brood War doesn't
 have to resurrect `Order` from scratch to make room for it.
 
 
@@ -592,7 +592,7 @@ locations (`InCommonPlayArea`, `Discarded`) belong to no player — they don't f
 exactly one player's zone," so they can't be modeled as `Set<EventCardId>` fields on `Player` the
 way Combat/Technology cards are.
 
-### Deferred (Brood War / M12)
+### Deferred (Brood War — see `docs/brood-war-plan.md`)
 
 - Installations, Leadership hands, Guard tokens — not modeled yet.
 - Mind Control may need `Unit` to track an `originalOwner` alongside `controller` (`KEY-BW-260`:
@@ -719,13 +719,13 @@ battle step's prerequisites are met); the mechanical question of what the stack 
   fixes" entry for the consolidation's history and rationale.
 - A reusable simultaneous commit/reveal frame (below) — collects sealed submissions from an
   outstanding *set* of players and only resolves once every required player has committed. Deferred
-  to M12, not M8; see the correction under that heading.
+  to Brood War, not M8; see the correction under that heading.
 
 ### Simultaneous secret choices — the commit/reveal primitive
 
 **One moment in the whole rule set** requires players to commit secretly and reveal together:
 Leadership selection (`LEAD-BW-020`) — "each player chooses one and all are revealed and resolved
-together". That is a Brood War rule, so the primitive is built with the Brood War layer (M12), when
+together". That is a Brood War rule, so the primitive is built with the Brood War layer (`docs/brood-war-plan.md` BW2), when
 its only real consumer appears.
 
 The frame, when built: collect sealed `Commitment`s from each required player, and only once all
@@ -999,7 +999,7 @@ treatment as `RuleCoverageReport` in `engine.rules`, §8) walks a `Catalog` via
   `{"index": 47}` object.
 
 This is deliberately generic rather than one hand-written serializer per `*Def` type: the
-catalog's shape grows across M1/M6/M9/M10/M12 as new definitions and fields are added, and a
+catalog's shape grows across M1/M6/M9/M10 and Brood War's BW1 as new definitions and fields are added, and a
 hand-written serializer silently goes stale the moment a field is added and the export is
 forgotten. Reflection over record components makes that failure mode impossible — every
 component is included by construction, with no separate maintenance burden per catalog type.
