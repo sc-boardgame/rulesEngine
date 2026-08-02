@@ -1,0 +1,5 @@
+bw_replaced_units
+bw_units;;;;;;;;
+race;printed_name;type;ground_attack;flying_attack;support;assist;keywords;"cost(mineral; gas)"
+zerg;Scourge;FLYING;FALSE;TRUE;0;FALSE;Sacrifice;"0;2"
+protoss;Archon;GROUND;TRUE;TRUE;1;FALSE;;"0;2"
