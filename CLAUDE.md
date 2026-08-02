@@ -535,6 +535,27 @@ section, not here.
   command rows, the three new `Rejection` rows, the new `Event`/`RedactedEvent`/`EventCardLocation`
   rows, and the M11.6 narrative section's own now-inaccurate "Accelerated Progress reuses the ordinary
   `Event.EventCardDrawn` shape" line, corrected in place rather than left to rot.
+- **Gap-fix (post-M11.6, pre-Brood-War)** — Terran's Science Vessel is a Detector unit by printed
+  Faction Sheet trait (`KEY-BG-040`) with no card involved, but the engine only ever modelled
+  Detector as something a card/module *grants* (`Ability.GrantsDetector` and its conditional
+  siblings) — `docs/rules.md` didn't even record a rule for Science Vessel's own trait. Rather than
+  a one-off fix, this introduced a reusable catalog mechanism: a new `Ability.Innate` marker
+  sub-interface (narrowing which `Ability` variants may be attached directly to a unit type) and a
+  new `UnitDef.abilities: PVector<Ability.Innate>` field (empty for every unit except Science
+  Vessel, `[Ability.GrantsDetector()]`), folded by `BattleDecider.activeAbilitiesFor` into the same
+  pooled, `HookPoint`-classified ability list a card/module grant already contributes to — so
+  `hasActiveDetector`/`isCloakedAndUndetected` needed zero changes. This directly revises
+  `docs/brood-war-plan.md`'s Decision D4, which had already anticipated this category of gap (BW's
+  own Cloaking/Sacrifice/Collateral Damage unit traits) but picked plain `boolean` fields instead,
+  citing the Assist gap-fix as precedent; shown the conflict, the user chose the `Ability.Innate`
+  route instead, since Detector (and prospectively Cloaking) already has a real `Ability`/
+  `HookPoint` shape and consumer that a plain boolean would bypass — unlike Assist, which really was
+  dead-code-behind-an-ability with zero real producers. D4 now splits the vehicle per trait:
+  Cloaking (`KEY-BW-250`) is expected to extend `Ability.Innate`'s `permits` list when BW7 lands it;
+  Sacrifice/Collateral Damage's own vehicle is left an open call for BW7, since neither fires at a
+  timing any existing `Ability`/`HookPoint` shape covers today. `CatalogExporter
+  .CATALOG_SCHEMA_VERSION` bumped 35 → 36. Full history:
+  `docs/plans/gap-fix-detector-innate-unit-ability-plan.md`.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

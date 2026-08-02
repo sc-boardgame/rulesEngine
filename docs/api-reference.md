@@ -1298,8 +1298,15 @@ public record UnitDef(
         boolean canTargetGround,     // what it can attack (not its own type)
         boolean canTargetFlying,
         boolean assist,               // KEY-BG-080, printed on the Faction Sheet
-        int supportValue)
+        int supportValue,
+        PVector<Ability.Innate> abilities)  // printed unit-intrinsic traits, e.g. KEY-BG-040
+                                             // Detector on Science Vessel — see "Combat abilities"
+                                             // below for Ability.Innate
 ```
+
+`abilities` (gap-fix) is the unit's own printed, unconditional `Ability.Innate` traits — empty for
+every unit except Terran's Science Vessel, whose `KEY-BG-040` Detector is printed on its Faction
+Sheet rather than granted by any card. See "Combat abilities" below for `Ability.Innate` itself.
 
 `sealed interface CardDef` — `CardId id(); String printedName(); String cardText();`:
 - `sealed interface CardDef.CombatCard` adds `UnitIconSet matchingUnits()`:
@@ -1339,6 +1346,17 @@ once). `enum SplashRestriction`:
 `GROUND`/`FLYING`/`GROUND_OR_FLYING`. These are catalog-internal combat logic, not client-facing
 commands, but they are part of the exported `Catalog` JSON (`CardDef`/`TechnologyOutcome`'s own
 `abilities` fields) — see [§9.4](#94-json-export--catalogexporter).
+
+`sealed interface Ability.Innate extends Ability` (gap-fix, Science Vessel's own printed Detector
+trait) is a marker for the subset of `Ability` variants that can be attached directly to a
+`UnitDef` (`UnitDef.abilities`, above) as a printed, owner-neutral, unconditional trait — the same
+"component data next to a unit's combat stats" category `UnitDef.assist` is, but reusing the
+`Ability`/`HookRegistry` machinery a card/module grant already flows through rather than a
+dedicated boolean, since the trait already has (or fits) an existing `Ability` shape and
+`HookPoint` consumer. Only `GrantsDetector` implements it today. `engine.reduce.decider
+.BattleDecider#activeAbilitiesFor` folds a present unit's own `abilities` into the same pooled,
+`HookPoint`-classified list a card/module grant contributes to, so consumers like
+`hasActiveDetector` need no unit-specific branch of their own.
 
 **Event-card effects (M11.2–M11.6).** `sealed interface engine.catalog.EventCardEffect extends
 Serializable` — the typed vocabulary `EventCardDef.effects` draws from. The 8 Strategy designs'
@@ -1471,7 +1489,10 @@ TASSADAR (P) 8 · ALDARIS (P) 7 — every faction 1 transport; hand limit 6 (8 f
 ### 9.4 JSON export — `CatalogExporter`
 
 `public static String toJson(Catalog)` renders the catalog as pretty JSON; `CATALOG_SCHEMA_VERSION`
-is currently **33** (bumped whenever the shape changes — M9's new `Ability`/`GainCondition`/
+is currently **36** (33→34→35 are two later gap-fixes not narrated in this chain — most recently
+the Assist gap-fix's `UnitDef.assist`/`supportValue` shape change, 34→35; 36's own jump is this
+gap-fix's new `UnitDef.abilities` field, `Ability.Innate`, Science Vessel's own printed `KEY-BG-040`
+Detector trait. Bumped whenever the shape changes — M9's new `Ability`/`GainCondition`/
 `SplashRestriction` variants and the `abilities` fields they back account for the jump from 16;
 M10.1's `TechRequiredUnitUnlock`, M10.3's `ModuleDef.abilities` and `Catalog.moduleSpaceLimit`
 account for the rest; M11.1's new `EventCardDef.abilities` field — the 4 battle-modifier Event

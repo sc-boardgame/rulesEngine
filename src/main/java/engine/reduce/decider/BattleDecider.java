@@ -1376,11 +1376,12 @@ final class BattleDecider {
     /**
      * {@code side}'s own currently-active abilities for {@code skirmish}: the standard
      * card's own {@code RuleId.BTL_BG_180}-gated list, plus the reinforcement's if {@code
-     * CombatValueRules.reinforcementEligible} holds — the same {@link ValuePipeline#activeAbilities}
-     * gate {@link #sideResult} itself feeds into {@link ValuePipeline#compute}, exposed standalone
-     * so callers that need a side's active list without a full value computation (capability
-     * overrides, end-of-Destroy-Units abilities, cloak/detector checks) don't have to derive it from
-     * a {@code SideResult} indirectly.
+     * CombatValueRules.reinforcementEligible} holds, plus each present unit's own printed {@link
+     * #innateAbilitiesFor} — the same {@link ValuePipeline#activeAbilities} gate {@link
+     * #sideResult} itself feeds into {@link ValuePipeline#compute}, exposed standalone so callers
+     * that need a side's active list without a full value computation (capability overrides,
+     * end-of-Destroy-Units abilities, cloak/detector checks) don't have to derive it from a
+     * {@code SideResult} indirectly.
      */
     private static PVector<Ability> activeAbilitiesFor(
             GameState state, Catalog catalog, Frame.BattleFrame frame, Skirmish skirmish, BattleSide side) {
@@ -1401,7 +1402,23 @@ final class BattleDecider {
         }
         return ValuePipeline.activeAbilities(
                 standard, frontLine, standard.abilities(), reinforcementAbilities,
-                playAreaAbilitiesFor(state, catalog, frame, side));
+                playAreaAbilitiesFor(state, catalog, frame, side))
+                .plusAll(innateAbilitiesFor(catalog, frontLine, ownSupport));
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_040} (Science Vessel's own printed Detector trait): {@code frontLine}'s
+     * and each of {@code support}'s own catalog-printed {@code UnitDef.abilities} — unconditional
+     * and ungated the same way {@link #playAreaAbilitiesFor}'s abilities are, since a unit's own
+     * printed trait needs no {@code BTL-BG-180} icon match or reinforcement-eligibility check the
+     * way a Combat card's own {@code abilities()} do.
+     */
+    private static PVector<Ability> innateAbilitiesFor(Catalog catalog, UnitId frontLine, Set<UnitId> support) {
+        PVector<Ability> result = TreePVector.<Ability>from(catalog.units().get(frontLine.type()).abilities());
+        for (UnitId unit : support) {
+            result = result.plusAll(TreePVector.<Ability>from(catalog.units().get(unit.type()).abilities()));
+        }
+        return result;
     }
 
     /**

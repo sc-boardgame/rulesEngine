@@ -20,18 +20,24 @@ import org.junit.jupiter.api.Test;
  * printed Assist keyword, and {@code RuleId.CBT_BG_080}'s support value — transcribed verbatim
  * from {@code docs/data/units.csv}, plus the serialization round-trip
  * {@code UnitDef}'s plain fields need (both {@code assist} values), per CLAUDE.md "Serialization
- * is proven continuously".
+ * is proven continuously". Also covers the Science Vessel's printed {@code RuleId.KEY_BG_040}
+ * Detector trait ({@code UnitDef.abilities}, the gap-fix that introduced {@link Ability.Innate}).
  */
 class UnitDefCombatStatsTest {
 
     private record Expected(
             UnitDefId id, UnitType type, boolean canTargetGround, boolean canTargetFlying,
-            boolean assist, int supportValue) {
+            boolean assist, int supportValue, boolean detector) {
     }
 
     private static Expected e(
             UnitDefId id, UnitType type, boolean ground, boolean flying, boolean assist, int support) {
-        return new Expected(id, type, ground, flying, assist, support);
+        return new Expected(id, type, ground, flying, assist, support, false);
+    }
+
+    private static Expected detector(
+            UnitDefId id, UnitType type, boolean ground, boolean flying, boolean assist, int support) {
+        return new Expected(id, type, ground, flying, assist, support, true);
     }
 
     /** Transcribed 1:1 from {@code docs/data/units.csv} — every base-game unit, all 25 including the Archon. */
@@ -51,7 +57,7 @@ class UnitDefCombatStatsTest {
             e(CatalogFixtures.TERRAN_GOLIATH, UnitType.GROUND, true, true, false, 1),
             e(CatalogFixtures.TERRAN_SIEGE_TANK, UnitType.GROUND, true, false, false, 2),
             e(CatalogFixtures.TERRAN_WRAITH, UnitType.FLYING, true, true, false, 1),
-            e(CatalogFixtures.TERRAN_SCIENCE_VESSEL, UnitType.FLYING, false, false, true, 0),
+            detector(CatalogFixtures.TERRAN_SCIENCE_VESSEL, UnitType.FLYING, false, false, true, 0),
             e(CatalogFixtures.TERRAN_BATTLECRUISER, UnitType.FLYING, true, true, false, 2),
             e(CatalogFixtures.PROTOSS_ZEALOT, UnitType.GROUND, true, false, false, 1),
             e(CatalogFixtures.PROTOSS_DRAGOON, UnitType.GROUND, true, true, false, 1),
@@ -75,7 +81,51 @@ class UnitDefCombatStatsTest {
             assertEquals(expected.canTargetFlying(), def.canTargetFlying(), () -> expected.id() + " canTargetFlying");
             assertEquals(expected.assist(), def.assist(), () -> expected.id() + " assist");
             assertEquals(expected.supportValue(), def.supportValue(), () -> expected.id() + " supportValue");
+            assertEquals(expected.detector(), def.abilities().contains(new Ability.GrantsDetector()),
+                    () -> expected.id() + " detector");
         }
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_040}: exactly one base-game unit — Terran's Science Vessel — carries a
+     * printed {@code Ability.GrantsDetector} directly on its {@code UnitDef}; every other unit's
+     * own {@code abilities} is empty. Mirrors {@link #exactlyTheFivePrintedAssistUnitsCarryAssist}'s
+     * "exactly N, here it is" shape for the analogous {@code assist} trait.
+     */
+    @Test
+    void exactlyOnePrintedDetectorUnitCarriesAnInnateGrantsDetector() {
+        Map<UnitDefId, UnitDef> units = CatalogFixtures.m1Stub().units();
+
+        long detectorCount = units.values().stream()
+                .filter(def -> def.abilities().contains(new Ability.GrantsDetector())).count();
+        assertEquals(1, detectorCount);
+
+        assertTrue(units.get(CatalogFixtures.TERRAN_SCIENCE_VESSEL).abilities()
+                .contains(new Ability.GrantsDetector()));
+        assertTrue(units.get(CatalogFixtures.TERRAN_GHOST).abilities().isEmpty());
+    }
+
+    @Test
+    void unitDefWithInnateAbilityRoundTripsThroughSerialization() {
+        UnitDef original = CatalogFixtures.m1Stub().units().get(CatalogFixtures.TERRAN_SCIENCE_VESSEL);
+
+        UnitDef restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        assertEquals(1, restored.abilities().size());
+        assertEquals(new Ability.GrantsDetector(), restored.abilities().get(0));
+    }
+
+    @Test
+    void unitDefWithoutInnateAbilitiesRoundTripsThroughSerialization() {
+        UnitDef original = CatalogFixtures.m1Stub().units().get(CatalogFixtures.ZERG_ZERGLING);
+
+        UnitDef restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        assertTrue(restored.abilities().isEmpty());
     }
 
     /**

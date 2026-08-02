@@ -150,18 +150,42 @@ stored-but-redacted choice is already unforgeable, and the existing redaction la
 the mechanism `docs/architecture.md §6` built for this. `SET-BW-075` and `REGR-BW-107` share the
 one implementation.
 
-### D4 — Cloaking, Sacrifice and Collateral Damage are printed unit properties, not granted abilities
+### D4 — Cloaking, Sacrifice and Collateral Damage are printed unit properties; vehicle chosen per trait
 
 `KEY-BW-250` says a unit "that lists Cloaking on its Faction Sheet" always has it;
 `KEY-BW-280`'s Sacrifice and `KEY-BW-240`'s Collateral Damage read the same way. These are the
-same category as `UnitDef.assist` — printed component data next to a unit's combat stats — and
-they get the same treatment: plain `boolean` fields on `UnitDef`, read directly, **not**
-`Ability` variants routed through `HookRegistry`.
+same category as `UnitDef.assist` — printed component data next to a unit's combat stats, not
+something a card grants — but this revision (superseding the original plain-boolean-only version
+of this decision) splits the *vehicle* per trait rather than mandating one shape for all three,
+following the precedent the base game's own Science Vessel gap-fix established
+(`docs/plans/gap-fix-detector-innate-unit-ability-plan.md`): Terran's Science Vessel needed exactly
+this "printed, unconditional, unit-intrinsic trait" treatment for `KEY-BG-040` Detector, and since
+Detector already had (and still has) a real `Ability`/`HookPoint` shape and consumer — Cloaking
+being the same kind of "cancel/grant a keyword for the skirmish" mechanic as Detector — that fix
+added `UnitDef.abilities: PVector<Ability.Innate>`, a marker sub-interface of `Ability` narrowing
+which variants may be attached directly to a unit type, folded by `BattleDecider
+.activeAbilitiesFor` into the same pooled, `HookPoint`-classified list a card/module grant already
+contributes to. **Cloaking (`KEY-BW-250`) should use the same vehicle**: extend `Ability.Innate`'s
+`permits` list with a `GrantsCloaking`-shaped variant (the existing `GrantsCloaking(UnitIconSet
+targets)` already fits, or a zero-arg sibling if an innate grant turns out not to need a `targets`
+field) — no new decider plumbing, `isCloakedAndUndetected` already reads whatever `activeAbilitiesFor`
+pools.
 
-This is the explicit lesson of `docs/plans/gap-fix-assist-printed-unit-property-plan.md`, where
-Assist was modelled backwards as a card-granted ability for three milestones because the
-transcription source lacked a column. The three new columns land with the data (BW1), before any
-handler reads them.
+Sacrifice (`KEY-BW-280`) and Collateral Damage (`KEY-BW-240`) are a different case: they fire at
+`BTL-BG-210`'s Resolve Skirmishes timing, not skirmish value/keyword computation, and no existing
+`Ability`/`HookPoint` shape covers that timing today. Whether they get a new `Ability.Innate`
+variant (extending the vehicle) or a plain `boolean` field (the original, narrower version of this
+decision) is left an open call for BW7 itself — pick whichever the timing actually needs once it's
+built, rather than deciding it here in the abstract.
+
+This split is the explicit lesson of two gap-fixes read together:
+`docs/plans/gap-fix-assist-printed-unit-property-plan.md` (Assist was modelled backwards as a
+card-granted ability for three milestones because the transcription source lacked a column — the
+"never a real grant" bug a plain boolean fixes) and the Science Vessel Detector gap-fix above (an
+`Ability`-shaped trait that already flows through a real, exercised pipeline is *not* the same bug —
+reusing that pipeline via a narrowed `Ability.Innate` slot is sound, not a repeat of Assist's
+mistake). The `cloaking` column lands with the data (BW1) either way; `sacrifice`/
+`collateral_damage` land as whatever field shape BW7 settles on.
 
 ### D5 — Mind Control: `controller` returns to `Unit`, `owner` stays on `UnitId`
 

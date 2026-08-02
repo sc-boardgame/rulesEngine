@@ -1,26 +1,26 @@
-unit_id,printed_name,type,ground_attack,flying_attack,support,assist
-zerg_zergling,Zergling,ground,TRUE,FALSE,1,FALSE
-zerg_hydralisk,Hydralisk,ground,TRUE,TRUE,1,FALSE
-zerg_ultralisk,Ultralisk,ground,TRUE,FALSE,2,FALSE
-zerg_queen,Queen,flying,FALSE,FALSE,0,TRUE
-zerg_defiler,Defiler,ground,FALSE,FALSE,0,TRUE
-zerg_scourge,Scourge,flying,FALSE,TRUE,0,FALSE
-zerg_mutalisk,Mutalisk,flying,TRUE,TRUE,1,FALSE
-zerg_guardian,Guardian,flying,TRUE,FALSE,2,FALSE
-terran_marine,Marine,ground,TRUE,TRUE,1,FALSE
-terran_firebat,Firebat,ground,TRUE,FALSE,1,FALSE
-terran_ghost,Ghost,ground,TRUE,TRUE,1,FALSE
-terran_vulture,Vulture,ground,TRUE,TRUE,1,FALSE
-terran_goliath,Goliath,ground,TRUE,TRUE,1,FALSE
-terran_siege_tank,Siege Tank,ground,TRUE,FALSE,2,FALSE
-terran_wraith,Wraith,flying,TRUE,TRUE,1,FALSE
-terran_science_vessel,Science Vessel,flying,FALSE,FALSE,0,TRUE
-terran_battlecruiser,Battlecruiser,flying,TRUE,TRUE,2,FALSE
-protoss_zealot,Zealot,ground,TRUE,FALSE,1,FALSE
-protoss_dragoon,Dragoon,ground,TRUE,TRUE,1,FALSE
-protoss_high_templar,High Templar,ground,FALSE,FALSE,0,TRUE
-protoss_reaver,Reaver,ground,TRUE,FALSE,2,FALSE
-protoss_scout,Scout,flying,TRUE,TRUE,1,FALSE
-protoss_arbiter,Arbiter,flying,FALSE,FALSE,0,TRUE
-protoss_carrier,Carrier,flying,TRUE,TRUE,2,FALSE
-protoss_archon,Archon,ground,TRUE,TRUE,2,FALSE
+unit_id,printed_name,type,ground_attack,flying_attack,support,assist,detector
+zerg_zergling,Zergling,ground,TRUE,FALSE,1,FALSE,FALSE
+zerg_hydralisk,Hydralisk,ground,TRUE,TRUE,1,FALSE,FALSE
+zerg_ultralisk,Ultralisk,ground,TRUE,FALSE,2,FALSE,FALSE
+zerg_queen,Queen,flying,FALSE,FALSE,0,TRUE,FALSE
+zerg_defiler,Defiler,ground,FALSE,FALSE,0,TRUE,FALSE
+zerg_scourge,Scourge,flying,FALSE,TRUE,0,FALSE,FALSE
+zerg_mutalisk,Mutalisk,flying,TRUE,TRUE,1,FALSE,FALSE
+zerg_guardian,Guardian,flying,TRUE,FALSE,2,FALSE,FALSE
+terran_marine,Marine,ground,TRUE,TRUE,1,FALSE,FALSE
+terran_firebat,Firebat,ground,TRUE,FALSE,1,FALSE,FALSE
+terran_ghost,Ghost,ground,TRUE,TRUE,1,FALSE,FALSE
+terran_vulture,Vulture,ground,TRUE,TRUE,1,FALSE,FALSE
+terran_goliath,Goliath,ground,TRUE,TRUE,1,FALSE,FALSE
+terran_siege_tank,Siege Tank,ground,TRUE,FALSE,2,FALSE,FALSE
+terran_wraith,Wraith,flying,TRUE,TRUE,1,FALSE,FALSE
+terran_science_vessel,Science Vessel,flying,FALSE,FALSE,0,TRUE,TRUE
+terran_battlecruiser,Battlecruiser,flying,TRUE,TRUE,2,FALSE,FALSE
+protoss_zealot,Zealot,ground,TRUE,FALSE,1,FALSE,FALSE
+protoss_dragoon,Dragoon,ground,TRUE,TRUE,1,FALSE,FALSE
+protoss_high_templar,High Templar,ground,FALSE,FALSE,0,TRUE,FALSE
+protoss_reaver,Reaver,ground,TRUE,FALSE,2,FALSE,FALSE
+protoss_scout,Scout,flying,TRUE,TRUE,1,FALSE,FALSE
+protoss_arbiter,Arbiter,flying,FALSE,FALSE,0,TRUE,FALSE
+protoss_carrier,Carrier,flying,TRUE,TRUE,2,FALSE,FALSE
+protoss_archon,Archon,ground,TRUE,TRUE,2,FALSE,FALSE

@@ -17,6 +17,17 @@ import org.pcollections.TreePVector;
 public sealed interface Ability extends Serializable {
 
     /**
+     * Marker for the subset of {@code Ability} variants that can be attached directly to a {@code
+     * UnitDef} as a printed, owner-neutral, unconditional trait — the same "component data next to
+     * a unit's combat stats" category as {@code UnitDef.assist} — rather than only ever granted by
+     * a card or module (see {@code UnitDef.abilities}). Deliberately narrower than {@code Ability}
+     * itself: most variants (e.g. {@link Splash}, {@link RecallsOneUnit}) only make sense as a
+     * conditional card/module grant and must never be attachable to a unit type directly.
+     */
+    sealed interface Innate extends Ability permits GrantsDetector {
+    }
+
+    /**
      * {@code RuleId.KEY_BG_110} **Gain**: a flat bonus to a side's final attack and/or health,
      * applying only if every one of {@code conditions} holds (empty = unconditional). {@code
      * RuleId.KEY_BG_070} **vs.** is one such condition ({@link GainCondition.OpposingFrontLineType}),
@@ -77,13 +88,15 @@ public sealed interface Ability extends Serializable {
     }
 
     /**
-     * {@code RuleId.KEY_BG_040} **Detector** (Ensnare/Psionic Storm/Plague): the card-playing
-     * side has a detector-capable unit present in this skirmish, canceling every one of the
-     * opposing side's own {@link GrantsCloaking} abilities for this skirmish. No fields: every
-     * shipped card grants Detector to its whole side rather than to a specifically-listed unit
-     * set, unlike {@link GrantsCloaking}'s own printed icon list.
+     * {@code RuleId.KEY_BG_040} **Detector** (Ensnare/Psionic Storm/Plague; also Terran's Science
+     * Vessel, printed directly on {@code UnitDef.abilities} rather than granted by any card — see
+     * {@link Innate}): the card-playing/unit-owning side has a detector-capable unit present in
+     * this skirmish, canceling every one of the opposing side's own {@link GrantsCloaking}
+     * abilities for this skirmish. No fields: every shipped source grants Detector to its whole
+     * side rather than to a specifically-listed unit set, unlike {@link GrantsCloaking}'s own
+     * printed icon list.
      */
-    record GrantsDetector() implements Ability {
+    record GrantsDetector() implements Innate {
     }
 
     /**

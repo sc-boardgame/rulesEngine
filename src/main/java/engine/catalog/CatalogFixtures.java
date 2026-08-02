@@ -223,7 +223,7 @@ public final class CatalogFixtures {
                 Map.entry(TERRAN_WRAITH, new UnitDef(TERRAN_WRAITH, Race.TERRAN, "Wraith", new Cost(2, 1), 3,
                         UnitType.FLYING, true, true, false, 1)),
                 Map.entry(TERRAN_SCIENCE_VESSEL, new UnitDef(TERRAN_SCIENCE_VESSEL, Race.TERRAN, "Science Vessel", new Cost(0, 2), 3,
-                        UnitType.FLYING, false, false, true, 0)),
+                        UnitType.FLYING, false, false, true, 0, TreePVector.from(List.of(new Ability.GrantsDetector())))),
                 Map.entry(TERRAN_BATTLECRUISER, new UnitDef(TERRAN_BATTLECRUISER, Race.TERRAN, "Battlecruiser", new Cost(3, 2), 3,
                         UnitType.FLYING, true, true, false, 2)),
                 // Protoss

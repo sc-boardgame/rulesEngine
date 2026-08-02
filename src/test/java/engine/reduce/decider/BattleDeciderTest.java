@@ -97,6 +97,11 @@ class BattleDeciderTest {
     // Templar, Arbiter) rather than a synthetic play-area-technology grant.
     private static final UnitId ATTACKER_DEFILER = new UnitId(ATTACKER, CatalogFixtures.ZERG_DEFILER, 0);
     private static final UnitId DEFENDER_SCIENCE_VESSEL = new UnitId(DEFENDER, CatalogFixtures.TERRAN_SCIENCE_VESSEL, 0);
+    // Gap-fix (Science Vessel's own printed KEY-BG-040 Detector trait, UnitDef.abilities): this
+    // test's own detecting unit is deliberately Terran under a Zerg-flagged attacker
+    // (Faction.OVERMIND) — UnitDef.abilities is a pure catalog-type lookup with no owner-race
+    // check, so the mechanism under test is exercised identically regardless of who owns it.
+    private static final UnitId ATTACKER_SCIENCE_VESSEL = new UnitId(ATTACKER, CatalogFixtures.TERRAN_SCIENCE_VESSEL, 0);
     private static final OrderId ORDER = new OrderId(ATTACKER, OrderType.MOBILIZE, false, 0);
 
     // M8.4, Step 6: real catalog combat cards, one per race, indices 0-15 standard/16-17
@@ -3471,6 +3476,51 @@ class BattleDeciderTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         Event.SkirmishCardsRevealed.SideResult attackerRevealed = new Event.SkirmishCardsRevealed.SideResult(
                 ZERG_STANDARD_HYDRALISK, Optional.of(GRANTS_DETECTOR_CARD), true, true, 5, 5);
+        Event.SkirmishCardsRevealed.SideResult defenderRevealed = new Event.SkirmishCardsRevealed.SideResult(
+                TERRAN_STANDARD_1, Optional.of(GRANTS_CLOAKING_CARD), true, false, 2, 5);
+        assertEquals(
+                List.of(
+                        new Event.SkirmishCardsRevealed(ORDER, 0, attackerRevealed, defenderRevealed),
+                        new Event.UnitDestroyed(DEFENDER, WRAITH_UNIT),
+                        new Event.SplashTriggerCredited(ORDER, 0, BattleSide.ATTACKER),
+                        new Event.SkirmishResolved(ORDER, 0)),
+                decided.events());
+    }
+
+    /**
+     * {@code RuleId.KEY_BG_040} (Science Vessel's own printed Detector trait, the gap-fix that
+     * introduced {@code UnitDef.abilities}/{@code Ability.Innate}): the attacker's own supporting
+     * Science Vessel cancels the defender's Wraith cloaking for this skirmish even though no card
+     * anywhere in the skirmish grants Detector — proving {@code BattleDecider.activeAbilitiesFor}
+     * folds a present unit's own catalog-printed abilities into the same pool a card-granted
+     * {@code Ability.GrantsDetector} already flows through. Otherwise identical to {@link
+     * #detectorCancelsTheOpposingSidesCloakingSoDestructionProceedsNormally}, minus the
+     * {@code GRANTS_DETECTOR_CARD} reinforcement.
+     */
+    @Test
+    void innateDetectorFromAPrintedUnitTraitCancelsOpposingCloakingWithNoCardInvolved() {
+        Skirmish resolvingThis = new Skirmish(
+                HYDRALISK_UNIT, WRAITH_UNIT, HashTreePSet.singleton(ATTACKER_SCIENCE_VESSEL),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_HYDRALISK), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.of(GRANTS_CLOAKING_CARD), false));
+        Skirmish stillOpen = new Skirmish(
+                ATTACKER_UNIT_2, DEFENDER_UNIT_2, HashTreePSet.empty(),
+                new Skirmish.CardPlacement(Optional.of(ZERG_STANDARD_1), Optional.empty(), false),
+                new Skirmish.CardPlacement(Optional.of(TERRAN_STANDARD_1), Optional.empty(), false));
+        Catalog testCatalog = withExtraCards(GRANTS_CLOAKING_REINFORCEMENT);
+        GameState state = resolveSkirmishesState(TreePVector.from(List.of(resolvingThis, stillOpen)), Optional.empty())
+                .unit(HYDRALISK_UNIT, PLANET, 0)
+                .unit(WRAITH_UNIT, PLANET, 0)
+                .unit(ATTACKER_SCIENCE_VESSEL, PLANET, 0)
+                .unit(ATTACKER_UNIT_2, PLANET, 0)
+                .unit(DEFENDER_UNIT_2, PLANET, 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, testCatalog, new Command.ResolveSkirmish(ATTACKER, ORDER, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.SkirmishCardsRevealed.SideResult attackerRevealed =
+                new Event.SkirmishCardsRevealed.SideResult(ZERG_STANDARD_HYDRALISK, Optional.empty(), false, true, 5, 5);
         Event.SkirmishCardsRevealed.SideResult defenderRevealed = new Event.SkirmishCardsRevealed.SideResult(
                 TERRAN_STANDARD_1, Optional.of(GRANTS_CLOAKING_CARD), true, false, 2, 5);
         assertEquals(

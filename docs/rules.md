@@ -1117,6 +1117,17 @@ _Base game (`BG`):_
 - **[KEY-BG-040]** **Detector:** cancels the cloaking ability of enemy units in the same skirmish;
   if a player has any front-line or supporting unit with detector, opposing units' cloaking has no
   effect in that skirmish.
+
+  > _Note (Science Vessel is a printed Detector unit, not a granted ability):_ Terran's **Science
+  > Vessel** carries Detector as a printed Faction Sheet trait — no card grants it. This wasn't
+  > previously recorded anywhere in this file (a transcription gap found alongside the `KEY-BG-080`
+  > Assist gap-fix's own precedent). The engine models it via a new `UnitDef.abilities` field
+  > (typed `Ability.Innate`, a narrower marker sub-interface of `Ability` for exactly this category
+  > of unconditional, unit-intrinsic trait) rather than `UnitDef.assist`'s own plain-boolean
+  > treatment, since Detector already has an existing `Ability`/`HookPoint` shape that a card grant
+  > uses too — `engine.reduce.decider.BattleDecider#activeAbilitiesFor` folds a present unit's own
+  > printed abilities into the same pooled, `HookPoint`-classified list a card/module grant
+  > contributes to, so `hasActiveDetector` needs no unit-specific branch of its own.
 - **[KEY-BG-050]** **Cancel:** a canceled card is sent to its owner's discard pile and its effects
   are ignored.
 - **[KEY-BG-060]** When cancel abilities are resolved in a skirmish, they resolve before other
