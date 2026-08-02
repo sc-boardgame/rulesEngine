@@ -30,6 +30,19 @@ public sealed interface EventCardLocation extends Serializable {
     record Revealed(PlayerId player) implements EventCardLocation {
     }
 
+    /**
+     * Drawn mid-resolution of a recursive effect (Accelerated Progress: "draw the top card of the
+     * Event deck and immediately execute it," {@code Event.EventCardDrawnForImmediateExecution}) —
+     * known to {@code player} the instant it's drawn (he's the one drawing it), still secret from
+     * every other viewer, the same asymmetric visibility {@link Revealed} gets. Deliberately a
+     * distinct location rather than reusing {@link Revealed}: unlike an ordinary held card, this one
+     * is never optional (no {@code Command.DeclineEventCards} target) and never independently
+     * playable as an ordinary {@code Command.PlayEventCard} candidate — the only legal continuation
+     * is {@code Command.ResolveDrawnEventCard} naming this exact card, which finishes executing it.
+     */
+    record DrawnForImmediateExecution(PlayerId player) implements EventCardLocation {
+    }
+
     /** Resolved and kept per the card's own text instead of being discarded ({@code REGR-BG-150}). */
     record InPlayArea(PlayerId player) implements EventCardLocation {
     }

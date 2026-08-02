@@ -30,16 +30,36 @@ public final class EventCardTurnQuery {
 
     /**
      * Whoever, in seating order from {@code Flow.firstPlayer}, currently holds at least one
-     * {@code EventCardLocation.Revealed} card — empty once every player's Step 8 turn has
-     * concluded (nobody holds a {@code Revealed} card anywhere).
+     * {@code EventCardLocation.Revealed} card or owes a {@link #pendingRecursiveResolution} —
+     * empty once every player's Step 8 turn has concluded (nobody holds a {@code Revealed} card,
+     * or a pending draw, anywhere). A pending resolution keeps its owner on the clock even though
+     * the drawn card itself sits at {@code DrawnForImmediateExecution}, not {@code Revealed} —
+     * turns are strictly sequential, so a pending draw can only ever belong to whoever was already
+     * the current player.
      */
     public static Optional<PlayerId> currentPlayer(GameState state) {
         for (PlayerId player : RoundQuery.seatingOrder(state)) {
-            if (!heldRevealedCards(state, player).isEmpty()) {
+            if (!heldRevealedCards(state, player).isEmpty() || pendingRecursiveResolution(state, player).isPresent()) {
                 return Optional.of(player);
             }
         }
         return Optional.empty();
+    }
+
+    /**
+     * (Accelerated Progress) The one card currently sitting at {@code EventCardLocation
+     * .DrawnForImmediateExecution(player)}, if any — drawn mid-resolution of a recursive effect and
+     * awaiting exactly {@code Command.ResolveDrawnEventCard}. At most one at a time: the only
+     * producer, {@code EventCardDecider.resolveDrawsAndExecutesTopEventCard}, is itself gated on
+     * {@code Command.PlayEventCard}/{@code ResolveDrawnEventCard}'s own precondition refusing a new
+     * card while one is already pending.
+     */
+    public static Optional<EventCardId> pendingRecursiveResolution(GameState state, PlayerId player) {
+        return state.eventCards().values().stream()
+                .filter(card -> card.location() instanceof EventCardLocation.DrawnForImmediateExecution pending
+                        && pending.player().equals(player))
+                .map(EventCard::id)
+                .findFirst();
     }
 
     /** Every {@code EventCardId} currently {@code Revealed(player)}, in deterministic id order. */

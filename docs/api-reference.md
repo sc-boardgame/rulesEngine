@@ -385,8 +385,9 @@ discard) are interactive.
 | `UseProgressiveStrategy` | `(PlayerId player, EventCardId card)` | (M11.2) Pre-Step-1: draws the top card of the Event deck (`Event.EventCardDrawn`). | `NoStrategyChoiceOwed`, `WrongStrategyChoiceCommand` |
 | `UseSpecializedStrategy` | `(PlayerId player, EventCardId card, Set<CardId> cards)` | (M11.2) Pre-Step-1: recovers up to 2 Combat cards from your discard pile or draw pile into hand. | `NoStrategyChoiceOwed`, `WrongStrategyChoiceCommand`, `IllegalCombatCardRecoverySelection` |
 | `DeclineStrategyChoice` | `(PlayerId player, EventCardId card)` | (M11.2) Pre-Step-1: declines the above; only closes your own roster entry. | `NoStrategyChoiceOwed` |
-| `PlayEventCard` | `(PlayerId player, PVector<EventCardId> cards, Map<EventCardId,EventCardResolution> resolutions)` | Step 8: execute one or more of your revealed Event cards, in order (mandatory "The End Draws Near" cards must resolve together as exactly `cards`; otherwise `cards` is 1 card, or up to `EventCardTurnQuery.eventCardExecutionLimit` — 2 under an active Versatile Strategy, M11.2). Leftover cards are force-discarded, turn ends. Executing a Strategy card while a different one is already in your play area discards the older one (`REGR-BG-145`, `Event.StrategyCardSuperseded`). `resolutions` (M11.3) carries the extra choice a card whose `EventCardEffect` needs one — keyed by the `EventCardId` it resolves, e.g. a unit-gift card's own `EventCardResolution.GainUnitsChoice`/`GainTransportsChoice` (§3.8.1) — empty/unread for every card that needs none. Convenience constructors `(PlayerId, EventCardId)`, `(PlayerId, PVector<EventCardId>)`, and `(PlayerId, EventCardId, EventCardResolution)` still exist, each defaulting `resolutions` as appropriate. | `NoEventCardTurnPending`, `EventCardNotHeld`, `EndDrawsNearCardMustBePlayedFirst`, `IllegalEventCardSelection`, `IllegalEventCardResolution`, `WrongRaceUpgrade` |
-| `DeclineEventCards` | `(PlayerId player)` | Step 8: execute none; all held cards force-discarded. Refused if you hold a mandatory card. | `NoEventCardTurnPending`, `EndDrawsNearCardMustBePlayedFirst` |
+| `PlayEventCard` | `(PlayerId player, PVector<EventCardId> cards, Map<EventCardId,EventCardResolution> resolutions)` | Step 8: execute one or more of your revealed Event cards, in order (mandatory "The End Draws Near" cards must resolve together as exactly `cards`; otherwise `cards` is 1 card, or up to `EventCardTurnQuery.eventCardExecutionLimit` — 2 under an active Versatile Strategy, M11.2). Leftover cards are force-discarded, turn ends. Executing a Strategy card while a different one is already in your play area discards the older one (`REGR-BG-145`, `Event.StrategyCardSuperseded`). `resolutions` (M11.3) carries the extra choice a card whose `EventCardEffect` needs one — keyed by the `EventCardId` it resolves, e.g. a unit-gift card's own `EventCardResolution.GainUnitsChoice`/`GainTransportsChoice` (§3.8.1) — empty/unread for every card that needs none. A recursive design (Informant's stolen card, The End Draws Near's "execute another") can carry a nested entry too, keyed by whichever further card its own resolution reaches into — but only when that target is already visible to the acting player before he plays anything (an opponent's public `InPlayArea` card, or one of his own other held cards); see `ResolveDrawnEventCard` below for the one recursive design (Accelerated Progress) this never covers. Refused outright while `EventCardTurnQuery.pendingRecursiveResolution` names a card for you — resolve that first. Convenience constructors `(PlayerId, EventCardId)`, `(PlayerId, PVector<EventCardId>)`, and `(PlayerId, EventCardId, EventCardResolution)` still exist, each defaulting `resolutions` as appropriate. | `NoEventCardTurnPending`, `RecursiveEventCardResolutionMustBeResolvedFirst`, `EventCardNotHeld`, `EndDrawsNearCardMustBePlayedFirst`, `IllegalEventCardSelection`, `IllegalEventCardResolution`, `WrongRaceUpgrade` |
+| `DeclineEventCards` | `(PlayerId player)` | Step 8: execute none; all held cards force-discarded. Refused if you hold a mandatory card, or while `EventCardTurnQuery.pendingRecursiveResolution` names a card for you. | `NoEventCardTurnPending`, `RecursiveEventCardResolutionMustBeResolvedFirst`, `EndDrawsNearCardMustBePlayedFirst` |
+| `ResolveDrawnEventCard` | `(PlayerId player, EventCardId card, Map<EventCardId,EventCardResolution> resolutions)` | (Gap-fix, GitHub issue #23) Step 8 continuation: finishes executing `card` — the one card `EventCardTurnQuery.pendingRecursiveResolution` currently names for you, drawn by an earlier `PlayEventCard`'s own Accelerated Progress effect (`Event.EventCardDrawnForImmediateExecution`) but not yet resolved. Split into its own command specifically because `card`'s identity is genuinely unknowable to any caller before the draw already happened — unlike Informant/The End Draws Near's own recursive targets (always already visible), so folding this into the same atomic `PlayEventCard` that drew it would force `legalCommands` to either leak `GameState.eventDeck()`'s hidden order or guess. `resolutions` is the same shape `PlayEventCard.resolutions` uses; if `card`'s own resolution turns out to be another Accelerated Progress or an unresolved "The End Draws Near," this pauses again the same way, awaiting a further `ResolveDrawnEventCard`. Convenience constructor `(PlayerId, EventCardId)` defaults `resolutions` to empty. | `NoEventCardTurnPending`, `NoRecursiveEventCardResolutionPending` |
 | `DiscardCombatCards` | `(PlayerId player, Set<CardId> cards)` | Step 9: discard `cards` from your hand toward your limit (`EventCardTurnQuery.combatCardHandLimit` — +1 under an active Aggressive Strategy, M11.2). May take several commands; `cards` may be empty. | `NoDiscardOwed`, `CardNotInHand` |
 
 #### 3.8.1 `EventCardResolution` (M11.3–M11.5)
@@ -480,11 +481,9 @@ player, card, resolutions)` — resolves exactly one concrete card right now (it
 `EventCardExecuted` plus whatever its `EventCardEffect` needs, including a further nested
 `resolveCard` call), called both by `PlayEventCard`'s own per-card turn-cycle loop and by every
 recursive trigger, so nesting is a property of the call graph, not a hand-rolled special case per
-card. Accelerated Progress reuses the ordinary `Event.EventCardDrawn` shape for its own draw
-(fully public once resolved, unlike an ordinary Step-8 reveal — the drawn card never sits at
-`Revealed` at all, going straight to its own `EventCardExecuted`); Informant needs no separate
-"stolen" event — re-executing the target under the acting player is itself the whole ownership
-transfer, since `InPlayArea` cards are already fully public either way (Finding 5). Saboteur emits
+card. Informant needs no separate "stolen" event — re-executing the target under the acting player
+is itself the whole ownership transfer, since `InPlayArea` cards are already fully public either
+way (Finding 5). Saboteur emits
 `Event.EventCardDiscardedBySaboteur(PlayerId actor, PlayerId targetOwner, EventCardId target)`,
 trailing the triggering `EventCardExecuted`, fully public. Stalling Tactic emits `Event
 .ConquestPointsGained` plus `Event.EventCardShuffledBackIntoDeck(PlayerId player, EventCardId
@@ -498,6 +497,29 @@ own recursion already swept out of `Revealed` is never also force-discarded as t
 and a card named twice (once directly in `toExecute`, once via a nested `ExecuteAnotherEventCardChoice`)
 is refused with `EventCardNotHeld` on its second, already-resolved attempt, rather than silently
 double-executed.
+
+**Gap-fix (post-M11.6, GitHub issue #23) — Accelerated Progress split into two commands.**
+Accelerated Progress's own recursive target — `state.eventDeck()`'s top card — is the one case
+`resolveCard`'s shared reentrant helper never actually reaches into: unlike Informant's target
+(already public) or The End Draws Near's (the player's own other held card), nobody — including a
+`legalCommands(state, player)` caller — can know that card's identity before the draw genuinely
+happens, so bundling its resolution into the same atomic `PlayEventCard` that draws it would force
+`legalCommands` to either leak `eventDeck`'s hidden order into an offered `Command` or guess.
+`resolveDrawsAndExecutesTopEventCard` now draws and stops there, emitting `Event
+.EventCardDrawnForImmediateExecution(PlayerId player, EventCardId card)` — `card` present only for
+`player` (the same asymmetric redaction `EventCardsRevealedToOwner` already gets), installed at the
+new `EventCardLocation.DrawnForImmediateExecution(player)` rather than `Revealed` (never optional,
+never an ordinary `PlayEventCard`/`DeclineEventCards` target). `Command.ResolveDrawnEventCard`
+(above) is the only legal way to finish it, offered by `legalCommands` only once that reveal has
+already happened — by which point the card is exactly as safe to recurse into as an Informant/The
+End Draws Near target, so `LegalCommandGenerator` reuses the very same recursive-candidate logic.
+If the resolved card turns out to be itself another Accelerated Progress (or an unresolved "The End
+Draws Near"), this pauses again the same way, so a chain plays out over as many `ResolveDrawnEventCard`
+commands deep as it recurses. `EventCardTurnQuery.pendingRecursiveResolution(state, player)` is the
+new derived query naming the pending card, if any; `currentPlayer` now also treats it as keeping
+`player` on the clock even while he holds no ordinary `Revealed` card. An ordinary `PlayEventCard`/
+`DeclineEventCards` is refused (`RecursiveEventCardResolutionMustBeResolvedFirst`) the whole time a
+resolution is pending.
 
 Preemptive Action/Unexpected Action/Double Time (§3.2/§3.3) are the three M11.6 designs that don't
 route through `PlayEventCard`/`resolveCard` at all — each is a genuinely different trigger point
@@ -612,6 +634,9 @@ for brevity). Group by theme:
 | `NoEventCardTurnPending` | `()` | Nobody owes a Step 8 turn. |
 | `EventCardNotHeld` | `(EventCardId card)` | Card isn't currently revealed for you (also reused by `UseAdaptiveStrategy` for "not your active Adaptive Strategy card"). |
 | `EndDrawsNearCardMustBePlayedFirst` | `()` | A mandatory card must be played, not skipped/declined. |
+| `RecursiveEventCardResolutionMustBeResolvedFirst` | `()` | (Gap-fix, GitHub issue #23) `PlayEventCard`/`DeclineEventCards` submitted while `EventCardTurnQuery.pendingRecursiveResolution` names a card for you — `ResolveDrawnEventCard` naming that exact card is the only legal move until it resolves. |
+| `NoRecursiveEventCardResolutionPending` | `(EventCardId card)` | (Gap-fix, GitHub issue #23) `ResolveDrawnEventCard` submitted while you owe no pending resolution at all, or naming a `card` other than the one you actually do. |
+| `EventDeckExhausted` | `()` | (Gap-fix, GitHub issue #23) Accelerated Progress's own "draw the top card" tried to draw from an empty `GameState.eventDeck()` — no base-game mechanic reshuffles it once exhausted, so presently unreachable in practice; cited defensively rather than throwing. |
 | `IllegalEventCardSelection` | `()` | (M11.2) `PlayEventCard.cards` was empty, named a duplicate, exceeded your execution limit, or (holding a mandatory card) wasn't exactly the mandatory set. |
 | `NoDiscardOwed` | `()` | You aren't on the discard roster. |
 | `CardNotInHand` | `(CardId card)` | Card not in your hand (reused by combat card placement). |
@@ -794,6 +819,7 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 | `WorkersRetrieved` | `(PlayerId player)` | Workers returned to the pool (Step 4). |
 | `ConquestPointsGained` | `(PlayerId player, int amount)` | Gained `amount` conquest points (Step 5). |
 | `EventCardsRevealedToOwner` | `(PlayerId player, PSet<EventCardId> cards)` | Step 8: `player` privately reads his drawn cards. |
+| `EventCardDrawnForImmediateExecution` | `(PlayerId player, EventCardId card)` | (Gap-fix, GitHub issue #23, Accelerated Progress) `player` drew `card` mid-resolution and it's already known to him — see redaction below — but not yet executed; only `Command.ResolveDrawnEventCard` can finish it. |
 | `EventCardExecuted` | `(PlayerId player, EventCardId card, EventCardLocation resultLocation)` | Step 8: executed a card; `resultLocation` is where it lands. |
 | `UnitsGrantedByEventCard` | `(PlayerId player, EventCardId card, PSet<UnitId> units, PlanetId planet, int areaIndex)` | (M11.3) Trails `EventCardExecuted` for a unit-gift card's own `GainUnitsChoice` — `units` (already-minted) land together in `areaIndex` of `planet`. |
 | `TransportsGrantedByEventCard` | `(PlayerId player, EventCardId card, Map<TransportId,RouteId> transportRoutes)` | (M11.3, Invasion Preparation) Trails `EventCardExecuted` for the transport branch's own `GainTransportsChoice` — each already-minted `TransportId` paired with the route it lands on. |
@@ -912,6 +938,7 @@ events:
 | `OrderPlaced` | `RedactedEvent.OrderPlaced(PlayerId owner, PlanetId planet)` — only the owner is public; the **type is hidden from everyone**, including the owner (face-down, `PLAN-BG-060`). Stack position is implicit in list order. |
 | `EventCardDrawn` | `RedactedEvent.EventCardDrawn(PlayerId player)` — **which card is hidden from everyone**, including `player`. |
 | `EventCardsRevealedToOwner` | `(PlayerId player, PSet<EventCardId> cards)` — `cards` is full **only for `player`**, empty for everyone else. |
+| `EventCardDrawnForImmediateExecution` | `(PlayerId player, Optional<EventCardId> card)` — (Gap-fix, GitHub issue #23) `card` present **only for `player`**, empty for everyone else — the same asymmetric shape as `EventCardsRevealedToOwner`. |
 | `EventDeckAssembled` | `(int deckSize)` — only the size; `deckOrder`/`rng` never sent (would leak all future draws). |
 | `PlanetsDrawn` | `(Map<PlayerId,PVector<PlanetDefId>> hands)` — hands are public; `areaCounts`/`rng` dropped. |
 | `FactionDecksSplit` | `(PlayerId player, PSet<CardId> technologyDeck, PVector<CardId> combatCardDrawPile)` — card identities **only for `player`**, empty otherwise. |
@@ -1126,6 +1153,7 @@ record ZAxisRoute(RouteId id, RouteEndpoint majorEnd, RouteEndpoint minorEnd)
 |---|---|---|
 | `DrawnUnread` | `(PlayerId player)` | Hidden from **everyone**, including the owner, until Step 8. |
 | `Revealed` | `(PlayerId player)` | Visible to `player` only (the one asymmetric case). |
+| `DrawnForImmediateExecution` | `(PlayerId player)` | (Gap-fix, GitHub issue #23) Visible to `player` only, same as `Revealed` — but drawn mid-resolution of Accelerated Progress rather than held ordinarily: never optional (`DeclineEventCards` never targets it), never independently playable via `PlayEventCard`; the only legal continuation is `Command.ResolveDrawnEventCard` naming this exact card. |
 | `InPlayArea` | `(PlayerId player)` | Public (kept card, `REGR-BG-150`). |
 | `InCommonPlayArea` | `()` | Public, ownerless ("The End Draws Near"). |
 | `Discarded` | `()` | Public. |
@@ -1374,7 +1402,9 @@ shared `EventCardDecider.resolveCard` reentrant helper: `DiscardsOpponentsEventC
 `EventCardResolution.ChooseOpponentsEventCardChoice`), `StealsAndExecutesOpponentsEventCard()`
 (Informant — same resolution shape, then `resolveCard`s the target under the acting player),
 `DrawsAndExecutesTopEventCard()` (Accelerated Progress — draws `state.eventDeck()`'s top card via
-the ordinary `Event.EventCardDrawn` shape, then `resolveCard`s it), `GrantsConquestPointAndReshufflesIntoDeck(int
+`Event.EventCardDrawnForImmediateExecution` and stops there, deliberately *not* recursing into
+`resolveCard` the way the other two do — see the M11.6 section's own gap-fix note above for why;
+`Command.ResolveDrawnEventCard` is what finally `resolveCard`s it), `GrantsConquestPointAndReshufflesIntoDeck(int
 conquestPoints)` (Stalling Tactic — always 1, never a resolution of its own), and
 `OffersConquestPointOrExecutesAnotherEventCard(int conquestPoints)` (The End Draws Near —
 `EventCardResolution.GainConquestPointChoice`/`ExecuteAnotherEventCardChoice`, the latter

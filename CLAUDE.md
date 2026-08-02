@@ -494,6 +494,47 @@ section, not here.
   .pendingAdaptiveDraw`'s own precedent), left open rather than attempted under this gap-fix's scope.
   No `Command`/`Event`/`Rejection` shape changed — `resolutions`' contract was already documented this
   way (`docs/api-reference.md`'s `PlayEventCard` row); only its (partial) enumeration was missing.
+- **Gap-fix (post-M11.6, pre-Brood-War)** — closed the above bullet's own left-open half: Accelerated
+  Progress is now genuinely playable whenever its drawn card needs a resolution, via the real
+  two-command flow that bullet called for rather than a same-command workaround. `EventCardDecider
+  .resolveDrawsAndExecutesTopEventCard` no longer recurses into `resolveCard` at all — it draws
+  `state.eventDeck()`'s top card and stops, emitting a new `Event.EventCardDrawnForImmediateExecution
+  (PlayerId player, EventCardId card)` (`card` present only for `player`, the same asymmetric
+  redaction `EventCardsRevealedToOwner` already gets) into a new `EventCardLocation
+  .DrawnForImmediateExecution(PlayerId player)` — deliberately distinct from `Revealed` since the
+  drawn card is never optional (no `Command.DeclineEventCards` target) and never independently
+  playable via an ordinary `Command.PlayEventCard`. A new `Command.ResolveDrawnEventCard(PlayerId
+  player, EventCardId card, Map<EventCardId,EventCardResolution> resolutions)` is the only legal way
+  to finish it — by the time `legalCommands` offers it, the reveal has already happened, so
+  `LegalCommandGenerator.legalResolveDrawnEventCard` can safely reuse the very same
+  `recursiveEventCardResolutions` the previous bullet built, exactly as safe here as it already was
+  for Informant/The End Draws Near. If the resolved card turns out to be itself another Accelerated
+  Progress (or an unresolved "The End Draws Near"), this pauses again the same way, so a chain plays
+  out over as many `ResolveDrawnEventCard` commands deep as it recurses — proven by rewriting the
+  existing M11.6 nesting-proof test across the now-multiple commands it actually takes. A new derived
+  `EventCardTurnQuery.pendingRecursiveResolution(state, player)` names the pending card (no new
+  `Frame.RegroupingFrame` field — "derive, don't store," the same shape `currentPlayer`/
+  `activeStrategyCard` already use), and `currentPlayer` itself now also treats a pending resolution
+  as keeping its owner on the clock even while he holds no ordinary `Revealed` card. An ordinary
+  `Command.PlayEventCard`/`DeclineEventCards` is refused (new `Rejection
+  .RecursiveEventCardResolutionMustBeResolvedFirst`) for the whole time a resolution is pending — Step
+  8 stays paused on that one player, mirroring the existing "The End Draws Near must be played first"
+  precedent; a `ResolveDrawnEventCard` naming the wrong card (or submitted with nothing pending) gets
+  the new `Rejection.NoRecursiveEventCardResolutionPending`. A `decidePlayEventCard`/
+  `decideResolveDrawnEventCard`-shared `finishEventCardTurn` helper closes out a Step 8 turn (force-
+  discard leftover held cards, the End-Game Victory check) only once nothing is left pending, replacing
+  `decidePlayEventCard`'s own inline tail logic — proved equivalent to the original (the pre-command
+  `held` snapshot it used to filter against turns out to be redundant with a fresh
+  `heldRevealedCards` read, and the win-check's own `anyEndDrawsNearExecuted` gate is redundant with
+  the `commonPlayAreaCount` threshold it was gating, since that count only ever changes via an
+  executed "The End Draws Near" card). Also closed, incidentally, while already touching the draw
+  site: the pre-existing, previously-unreachable `state.eventDeck().get(0)` crash risk on an exhausted
+  Event deck, via a new defensive `Rejection.EventDeckExhausted` (no base-game mechanic reshuffles the
+  Event deck, so this stays presently unreachable in practice — a bounds check, not a new reshuffle
+  design). `docs/api-reference.md` updated throughout: the `PlayEventCard`/`ResolveDrawnEventCard`
+  command rows, the three new `Rejection` rows, the new `Event`/`RedactedEvent`/`EventCardLocation`
+  rows, and the M11.6 narrative section's own now-inaccurate "Accelerated Progress reuses the ordinary
+  `Event.EventCardDrawn` shape" line, corrected in place rather than left to rot.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

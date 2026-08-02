@@ -536,6 +536,33 @@ public sealed interface Event {
     }
 
     /**
+     * Regrouping Step 8 ({@code RuleId.REGR_BG_140}, Accelerated Progress: "draw the top card of
+     * the Event deck and immediately execute it"): {@code player} drew {@code card} off {@code
+     * GameState.eventDeck}'s top mid-resolution of a recursive effect. Unlike the opaque {@link
+     * EventCardDrawn} (hidden even from its own drawer until a later {@link
+     * EventCardsRevealedToOwner}), {@code card}'s identity is known to {@code player} the instant
+     * this fires — he's the one who drew it — so {@code Applier} files it directly into {@code
+     * EventCardLocation.DrawnForImmediateExecution(player)} rather than {@code DrawnUnread}. That
+     * location is deliberately distinct from an ordinary held {@code Revealed} card: the printed
+     * text is "immediately execute it," not "you may," so {@code card} is never optional and never
+     * force-discardable via {@code Command.DeclineEventCards} — the only legal continuation is
+     * {@code Command.ResolveDrawnEventCard} naming this exact card, which finishes executing it
+     * (possibly recursing further, e.g. if {@code card} is itself another Accelerated Progress or
+     * an unresolved The End Draws Near). Splitting the draw from its resolution into two commands
+     * — rather than resolving both atomically the way every other recursive design does — is what
+     * keeps {@code state.eventDeck()}'s hidden order from ever needing to leak into a
+     * {@code LegalCommandGenerator} candidate before {@code player} has actually drawn it: whoever
+     * eventually calls {@code legalCommands} only learns {@code card}'s identity from this very
+     * event, exactly like any other player-visible fact, never by peeking at not-yet-drawn state.
+     * The view projector redacts this to {@code RedactedEvent.EventCardDrawnForImmediateExecution
+     * (player, Optional)} — {@code card} present only for {@code player} himself, empty for every
+     * other viewer, the same asymmetric shape {@link EventCardsRevealedToOwner} already uses (this
+     * private half ends the moment the follow-up {@link EventCardExecuted} publicly reveals it).
+     */
+    record EventCardDrawnForImmediateExecution(PlayerId player, EventCardId card) implements Event {
+    }
+
+    /**
      * Regrouping Step 8 ({@code RuleId.REGR_BG_140}/{@code RuleId.REGR_BG_150}/{@code
      * RuleId.REGR_BG_160}/{@code RuleId.REGR_BG_170}): {@code player} executes {@code card} — one
      * of his own currently-{@code EventCardLocation.Revealed} cards, named by {@code

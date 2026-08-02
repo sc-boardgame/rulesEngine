@@ -303,6 +303,34 @@ public sealed interface Rejection {
     }
 
     /**
+     * {@code Command.PlayEventCard}/{@code Command.DeclineEventCards} submitted while the acting
+     * player owes a {@code engine.query.EventCardTurnQuery#pendingRecursiveResolution} (Accelerated
+     * Progress: a card he already drew but hasn't finished executing) — {@code
+     * Command.ResolveDrawnEventCard} naming that exact card is the only legal move until it
+     * resolves, the same "must be resolved first" precedence {@link EndDrawsNearCardMustBePlayedFirst}
+     * already gives a mandatory "The End Draws Near" card.
+     */
+    record RecursiveEventCardResolutionMustBeResolvedFirst(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.ResolveDrawnEventCard} submitted while the acting player owes no {@code
+     * engine.query.EventCardTurnQuery#pendingRecursiveResolution} at all, or naming a {@code card}
+     * other than the one he actually does.
+     */
+    record NoRecursiveEventCardResolutionPending(EventCardId card, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * (Accelerated Progress) {@code state.eventDeck()} was empty at the moment its own "draw the
+     * top card" effect tried to draw — no base-game mechanic reshuffles the Event deck once
+     * exhausted, so this is presently unreachable in practice, cited defensively rather than
+     * letting the draw throw.
+     */
+    record EventDeckExhausted(RuleId rule) implements Rejection {
+    }
+
+    /**
      * {@code Command.DiscardCombatCards} submitted by a {@code player} not currently on the open
      * {@code Frame.RegroupingFrame.owesDiscard} roster ({@code RuleId.REGR_BG_180}) — either his
      * hand was never over his limit this round, or an earlier command already brought it back

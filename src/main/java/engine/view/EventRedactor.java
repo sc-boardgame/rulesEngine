@@ -30,6 +30,8 @@ public final class EventRedactor {
             case Event.ExecutionTurnAdvanced advanced -> new RedactedEvent.ExecutionTurnAdvanced(
                     advanced.next());
             case Event.EventCardDrawn drawn -> new RedactedEvent.EventCardDrawn(drawn.player());
+            case Event.EventCardDrawnForImmediateExecution drawn -> new RedactedEvent.EventCardDrawnForImmediateExecution(
+                    drawn.player(), drawn.player().equals(viewer) ? Optional.of(drawn.card()) : Optional.empty());
             case Event.BuildingStarted started -> new RedactedEvent.BuildingStarted(
                     started.order().owner(), started.planet(), started.step());
             case Event.BuildStepAdvanced advanced -> new RedactedEvent.BuildStepAdvanced(

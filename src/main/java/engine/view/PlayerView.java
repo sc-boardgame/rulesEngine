@@ -108,15 +108,20 @@ public record PlayerView(
 
     /**
      * {@code RuleId.EXEC_BG_060}/{@code RuleId.REGR_BG_140}: removes {@code DrawnUnread} entries
-     * (hidden from all) and {@code Revealed} entries not belonging to {@code viewer}. Keeps public
-     * cards and {@code viewer}'s own {@code Revealed} cards.
+     * (hidden from all) and {@code Revealed}/{@code DrawnForImmediateExecution} entries not
+     * belonging to {@code viewer}. Keeps public cards and {@code viewer}'s own {@code Revealed}/
+     * {@code DrawnForImmediateExecution} cards — the latter gets the exact same asymmetric
+     * visibility as the former (known to its owner, secret from everyone else) until the follow-up
+     * {@code Command.ResolveDrawnEventCard} publicly executes it.
      */
     private static GameState withoutHiddenEventCards(GameState state, PlayerId viewer) {
         PMap<EventCardId, EventCard> visible = HashTreePMap.empty();
         for (Map.Entry<EventCardId, EventCard> entry : state.eventCards().entrySet()) {
             EventCardLocation location = entry.getValue().location();
             boolean hidden = location instanceof EventCardLocation.DrawnUnread
-                    || (location instanceof EventCardLocation.Revealed revealed && !revealed.player().equals(viewer));
+                    || (location instanceof EventCardLocation.Revealed revealed && !revealed.player().equals(viewer))
+                    || (location instanceof EventCardLocation.DrawnForImmediateExecution pending
+                            && !pending.player().equals(viewer));
             if (!hidden) {
                 visible = visible.plus(entry.getKey(), entry.getValue());
             }
@@ -296,6 +301,11 @@ public record PlayerView(
                 case EventCardLocation.Revealed revealed -> {
                     if (!revealed.player().equals(viewer)) {
                         counts.merge(revealed.player(), 1, Integer::sum);
+                    }
+                }
+                case EventCardLocation.DrawnForImmediateExecution pending -> {
+                    if (!pending.player().equals(viewer)) {
+                        counts.merge(pending.player(), 1, Integer::sum);
                     }
                 }
                 case EventCardLocation.InPlayArea ignored -> {

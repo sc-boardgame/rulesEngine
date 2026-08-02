@@ -289,6 +289,8 @@ public final class Decider {
             case Command.DestroyTransport destroy -> decideDestroyTransport(state, destroy);
             case Command.PlayEventCard play -> EventCardDecider.decidePlayEventCard(state, catalog, play);
             case Command.DeclineEventCards decline -> EventCardDecider.decideDeclineEventCards(state, catalog, decline);
+            case Command.ResolveDrawnEventCard resolve ->
+                    EventCardDecider.decideResolveDrawnEventCard(state, catalog, resolve);
             case Command.DiscardCombatCards discard -> RegroupingDecider.decideDiscardCombatCards(state, catalog, discard);
             case Command.UseIndustrialStrategy use -> EventCardDecider.decideUseIndustrialStrategy(state, catalog, use);
             case Command.UseProgressiveStrategy use -> EventCardDecider.decideUseProgressiveStrategy(state, catalog, use);

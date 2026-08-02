@@ -4125,12 +4125,86 @@ class EngineTest {
                 .eventDeck(drawn)
                 .build();
 
-        GameState next = reduced(engine.reduce(
+        GameState afterDraw = reduced(engine.reduce(
                 state, new Command.PlayEventCard(GameStateFixtures.KERRIGAN, acceleratedProgress)));
 
-        assertInstanceOf(EventCardLocation.Discarded.class, next.eventCards().get(acceleratedProgress).location());
+        assertInstanceOf(EventCardLocation.Discarded.class, afterDraw.eventCards().get(acceleratedProgress).location());
+        assertInstanceOf(EventCardLocation.DrawnForImmediateExecution.class, afterDraw.eventCards().get(drawn).location());
+        assertTrue(afterDraw.eventDeck().isEmpty());
+        engine.viewFor(afterDraw, GameStateFixtures.KERRIGAN);
+        engine.viewFor(afterDraw, GameStateFixtures.RAYNOR);
+        assertEquals(afterDraw, roundTrip(afterDraw));
+
+        GameState next = reduced(engine.reduce(
+                afterDraw, new Command.ResolveDrawnEventCard(GameStateFixtures.KERRIGAN, drawn)));
+
         assertInstanceOf(EventCardLocation.InPlayArea.class, next.eventCards().get(drawn).location());
-        assertTrue(next.eventDeck().isEmpty());
+
+        engine.viewFor(next, GameStateFixtures.KERRIGAN);
+        engine.viewFor(next, GameStateFixtures.RAYNOR);
+        assertEquals(next, roundTrip(next));
+    }
+
+    /**
+     * Gap-fix (reported live, GitHub issue #23): a player couldn't play a held Accelerated Progress
+     * at all when the Event deck's own top card itself needs a resolution (here, The End Draws
+     * Near's own gain-a-point-or-execute-another choice) — {@code LegalCommandGenerator
+     * .legalPlayEventCards} only ever tried Accelerated Progress with an empty {@code resolutions}
+     * map, so {@code Decider.decide} always refused it once the drawn card's own resolution came
+     * back missing, and no legal command for playing it ever existed. An early version of this fix
+     * "solved" that by having {@code legalCommands} compute the drawn card's resolution up front and
+     * hand it back pre-filled — which necessarily leaked the still-undrawn card's identity to the
+     * querying player through the shape of what was offered (caught in review; see {@link
+     * #legalCommandsNeverNamesTheIdentityOfEventDecksHiddenTopCard}). The real fix splits Accelerated
+     * Progress into two commands: {@code PlayEventCard} draws and reveals the card to its owner
+     * ({@code Event.EventCardDrawnForImmediateExecution}, visible only to him, nothing offered in
+     * {@code resolutions}), then {@code Command.ResolveDrawnEventCard} — offered only once that
+     * reveal has already happened — finishes it, following {@code Frame.BattleFrame
+     * .pendingAdaptiveDraw}'s own two-command precedent instead of leaking anything.
+     */
+    @Test
+    void acceleratedProgressCanNowBePlayedWhenItsDrawnCardNeedsAResolution() {
+        EventCardId acceleratedProgress = eventCardNamed("Accelerated Progress");
+        EventCardId endDrawsNear = eventCardNamed("The End Draws Near");
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .player(minimalPlayer(GameStateFixtures.KERRIGAN))
+                .player(minimalPlayer(GameStateFixtures.RAYNOR))
+                .stack(new Frame.RegroupingFrame(RegroupingStep.PLAY_EVENT_CARDS))
+                .eventCard(acceleratedProgress, new EventCardLocation.Revealed(GameStateFixtures.KERRIGAN))
+                .eventDeck(endDrawsNear)
+                .build();
+
+        List<Command> legalBeforeDraw = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+        Command playAcceleratedProgress = legalBeforeDraw.stream()
+                .filter(c -> c.equals(new Command.PlayEventCard(GameStateFixtures.KERRIGAN, acceleratedProgress)))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("Accelerated Progress itself needs no resolution to play"));
+
+        GameState afterDraw = reduced(engine.reduce(state, playAcceleratedProgress));
+        assertEquals(Optional.of(endDrawsNear),
+                engine.legalCommands(afterDraw, GameStateFixtures.KERRIGAN).stream()
+                        .filter(Command.ResolveDrawnEventCard.class::isInstance)
+                        .map(Command.ResolveDrawnEventCard.class::cast)
+                        .map(Command.ResolveDrawnEventCard::card)
+                        .findFirst());
+
+        List<Command> legalAfterDraw = engine.legalCommands(afterDraw, GameStateFixtures.KERRIGAN);
+        Command resolveEndDrawsNear = legalAfterDraw.stream()
+                .filter(Command.ResolveDrawnEventCard.class::isInstance)
+                .map(Command.ResolveDrawnEventCard.class::cast)
+                .filter(c -> c.card().equals(endDrawsNear)
+                        && c.resolutions().get(endDrawsNear) instanceof EventCardResolution.GainConquestPointChoice)
+                .findFirst()
+                .orElseThrow(() -> new AssertionError(
+                        "no legal command resolves the drawn The End Draws Near card via its gain-a-point branch"));
+        assertFalse(legalAfterDraw.stream().anyMatch(Command.PlayEventCard.class::isInstance),
+                "an ordinary PlayEventCard must stay refused while a recursive resolution is pending");
+
+        GameState next = reduced(engine.reduce(afterDraw, resolveEndDrawsNear));
+        assertInstanceOf(EventCardLocation.InCommonPlayArea.class, next.eventCards().get(endDrawsNear).location());
+        assertEquals(1, next.players().get(GameStateFixtures.KERRIGAN).conquestPoints());
 
         engine.viewFor(next, GameStateFixtures.KERRIGAN);
         engine.viewFor(next, GameStateFixtures.RAYNOR);
@@ -4144,15 +4218,15 @@ class EngineTest {
      * families was always tried with an empty map and refused by {@code decide} whenever the nested
      * card needed a resolution of its own — leaving no legal command to play it at all. Accelerated
      * Progress's own recursive target — {@code state.eventDeck()}'s top card — is deliberately
-     * <em>not</em> included in that fix: unlike Informant's target (public, sitting in an opponent's
-     * {@code InPlayArea}) or The End Draws Near's (the player's own other held card), the Event
-     * deck's order is genuinely hidden info ({@code PlayerView} blanks it), so naming it in a
-     * {@code Command} that {@code legalCommands(state, player)} hands back to that very player would
-     * leak it before he's drawn anything — a real regression an early version of this fix
-     * introduced, caught in review. This test locks in that no legal command ever does that,
-     * independent of whichever gap-fix Accelerated Progress itself eventually gets (a genuine
-     * two-command "reveal via event, then resolve" flow, following {@code Frame.BattleFrame
-     * .pendingAdaptiveDraw}'s own precedent, not a same-command resolutions entry).
+     * <em>not</em> included in that same-command fix: unlike Informant's target (public, sitting in
+     * an opponent's {@code InPlayArea}) or The End Draws Near's (the player's own other held card),
+     * the Event deck's order is genuinely hidden info ({@code PlayerView} blanks it), so naming it in
+     * a {@code Command} that {@code legalCommands(state, player)} hands back to that very player
+     * would leak it before he's drawn anything — a real regression an early version of this fix
+     * introduced, caught in review. Accelerated Progress gets its own fix instead — a genuine
+     * two-command "reveal via event, then resolve" flow, {@link
+     * #acceleratedProgressCanNowBePlayedWhenItsDrawnCardNeedsAResolution} — but this test locks in
+     * that the ordinary same-command path specifically never leaks, independent of that.
      */
     @Test
     void legalCommandsNeverNamesTheIdentityOfEventDecksHiddenTopCard() {

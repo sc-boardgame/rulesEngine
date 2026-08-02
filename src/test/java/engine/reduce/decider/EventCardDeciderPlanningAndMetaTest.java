@@ -10,6 +10,7 @@ import engine.command.Command;
 import engine.command.EventCardResolution;
 import engine.command.Rejection;
 import engine.event.Event;
+import engine.query.EventCardTurnQuery;
 import engine.reduce.applier.Applier;
 import engine.reduce.decider.Decider.DecideOutcome;
 import engine.rules.RuleId;
@@ -421,7 +422,7 @@ class EventCardDeciderPlanningAndMetaTest {
     // -- Accelerated Progress (Finding 6: the reentrant resolveCard helper) --
 
     @Test
-    void acceleratedProgressDrawsAndExecutesTheTopCardOfTheDeck() {
+    void acceleratedProgressDrawsAndPausesForAFollowUpResolveCommand() {
         EventCardId acceleratedProgress = eventCardNamed("Accelerated Progress");
         EventCardId drawn = eventCardNamed("Advanced Reconnaissance");
         GameState state = new GameStateBuilder()
@@ -439,15 +440,28 @@ class EventCardDeciderPlanningAndMetaTest {
         assertEquals(
                 List.of(
                         new Event.EventCardExecuted(KERRIGAN, acceleratedProgress, new EventCardLocation.Discarded()),
-                        new Event.EventCardDrawn(KERRIGAN, drawn),
-                        new Event.EventCardExecuted(KERRIGAN, drawn, new EventCardLocation.InPlayArea(KERRIGAN))),
+                        new Event.EventCardDrawnForImmediateExecution(KERRIGAN, drawn)),
                 decided.events());
+
+        GameState afterDraw = Applier.applyAll(state, decided.events());
+        assertEquals(Optional.of(drawn), EventCardTurnQuery.pendingRecursiveResolution(afterDraw, KERRIGAN));
+        assertTrue(EventCardTurnQuery.heldRevealedCards(afterDraw, KERRIGAN).isEmpty(),
+                "the drawn card sits at DrawnForImmediateExecution, not Revealed — never an ordinary optional card");
+
+        DecideOutcome resolveOutcome = EventCardDecider.decideResolveDrawnEventCard(
+                afterDraw, CATALOG, new Command.ResolveDrawnEventCard(KERRIGAN, drawn));
+        DecideOutcome.Decided resolveDecided = assertInstanceOf(DecideOutcome.Decided.class, resolveOutcome);
+        assertEquals(
+                List.of(new Event.EventCardExecuted(KERRIGAN, drawn, new EventCardLocation.InPlayArea(KERRIGAN))),
+                resolveDecided.events());
     }
 
     /**
      * Finding 6's own required nesting proof: the drawn card is itself another Accelerated
      * Progress, which draws a third, ordinary card — proving the recursion both terminates and
-     * folds every level's events in order.
+     * folds every level's events in order. Each recursive draw pauses in its own right (the fix
+     * for GitHub issue #23: a caller can never be asked to supply a resolution for a card it
+     * hasn't actually seen drawn yet), so the whole chain plays out over three separate commands.
      */
     @Test
     void acceleratedProgressChainTerminatesWhenTheDrawnCardIsAnotherAcceleratedProgress() {
@@ -465,16 +479,30 @@ class EventCardDeciderPlanningAndMetaTest {
 
         DecideOutcome outcome = EventCardDecider.decidePlayEventCard(
                 state, CATALOG, new Command.PlayEventCard(KERRIGAN, firstCopy));
-
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(
                         new Event.EventCardExecuted(KERRIGAN, firstCopy, new EventCardLocation.Discarded()),
-                        new Event.EventCardDrawn(KERRIGAN, secondCopy),
-                        new Event.EventCardExecuted(KERRIGAN, secondCopy, new EventCardLocation.Discarded()),
-                        new Event.EventCardDrawn(KERRIGAN, finalCard),
-                        new Event.EventCardExecuted(KERRIGAN, finalCard, new EventCardLocation.InPlayArea(KERRIGAN))),
+                        new Event.EventCardDrawnForImmediateExecution(KERRIGAN, secondCopy)),
                 decided.events());
+        GameState afterFirstDraw = Applier.applyAll(state, decided.events());
+
+        DecideOutcome secondOutcome = EventCardDecider.decideResolveDrawnEventCard(
+                afterFirstDraw, CATALOG, new Command.ResolveDrawnEventCard(KERRIGAN, secondCopy));
+        DecideOutcome.Decided secondDecided = assertInstanceOf(DecideOutcome.Decided.class, secondOutcome);
+        assertEquals(
+                List.of(
+                        new Event.EventCardExecuted(KERRIGAN, secondCopy, new EventCardLocation.Discarded()),
+                        new Event.EventCardDrawnForImmediateExecution(KERRIGAN, finalCard)),
+                secondDecided.events());
+        GameState afterSecondDraw = Applier.applyAll(afterFirstDraw, secondDecided.events());
+
+        DecideOutcome thirdOutcome = EventCardDecider.decideResolveDrawnEventCard(
+                afterSecondDraw, CATALOG, new Command.ResolveDrawnEventCard(KERRIGAN, finalCard));
+        DecideOutcome.Decided thirdDecided = assertInstanceOf(DecideOutcome.Decided.class, thirdOutcome);
+        assertEquals(
+                List.of(new Event.EventCardExecuted(KERRIGAN, finalCard, new EventCardLocation.InPlayArea(KERRIGAN))),
+                thirdDecided.events());
     }
 
     // -- Stalling Tactic --

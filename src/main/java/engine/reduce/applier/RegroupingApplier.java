@@ -33,6 +33,7 @@ import java.util.function.UnaryOperator;
 import org.pcollections.HashTreePMap;
 import org.pcollections.HashTreePSet;
 import org.pcollections.PMap;
+import org.pcollections.PVector;
 import org.pcollections.PSet;
 import org.pcollections.PVector;
 import org.pcollections.TreePVector;
@@ -167,6 +168,22 @@ final class RegroupingApplier {
         PMap<EventCardId, EventCard> eventCards =
                 state.eventCards().plus(event.card(), new EventCard(event.card(), event.resultLocation()));
         return Applier.withEventCards(state, eventCards);
+    }
+
+    /**
+     * {@code RuleId.REGR_BG_140} (Accelerated Progress): pops {@code event.card()} off {@code
+     * GameState.eventDeck}'s head — the same "deterministic pop, not an {@code Rng} draw" shape
+     * {@link engine.reduce.applier.ExecutionApplier#applyEventCardDrawn} already uses — and files
+     * it at {@code EventCardLocation.DrawnForImmediateExecution(event.player())} rather than
+     * {@code DrawnUnread}, since unlike an ordinary deck draw this one is already known to
+     * {@code event.player()} the instant it happens.
+     */
+    static GameState applyEventCardDrawnForImmediateExecution(
+            GameState state, Event.EventCardDrawnForImmediateExecution event) {
+        PVector<EventCardId> newDeck = state.eventDeck().minus(0);
+        PMap<EventCardId, EventCard> newEventCards = state.eventCards().plus(
+                event.card(), new EventCard(event.card(), new EventCardLocation.DrawnForImmediateExecution(event.player())));
+        return Applier.withEventDeck(Applier.withEventCards(state, newEventCards), newDeck);
     }
 
     /**

@@ -158,6 +158,7 @@ final class LegalCommandGenerator {
         legal.addAll(legalDestroyTransports(state, player));
         legal.addAll(legalPlayEventCards(state, player));
         legal.addAll(legalDeclineEventCards(state, player));
+        legal.addAll(legalResolveDrawnEventCard(state, player));
         legal.addAll(legalDiscardCombatCards(state, player));
         legal.addAll(legalUseIndustrialStrategy(state, player));
         legal.addAll(legalUseProgressiveStrategy(state, player));
@@ -2353,6 +2354,33 @@ final class LegalCommandGenerator {
         Command candidate = new Command.DeclineEventCards(player);
         return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided
                 ? List.of(candidate) : List.of();
+    }
+
+    /**
+     * (Accelerated Progress) Offered only while {@code EventCardTurnQuery#pendingRecursiveResolution}
+     * names a card for {@code player} — the follow-up to a {@code Command.PlayEventCard} whose own
+     * recursive effect already drew and revealed it. Unlike Accelerated Progress's own top-level
+     * draw (deliberately never enumerated with a resolution — see {@code
+     * recursiveEventCardResolutions}'s own Javadoc), the pending card here is safe to recurse into:
+     * {@code Event.EventCardDrawnForImmediateExecution} already revealed its identity to
+     * {@code player} before {@code legalCommands} was ever asked, so this is exactly the same
+     * "target already known to the querying player" shape Informant/The End Draws Near's own
+     * recursion relies on.
+     */
+    private List<Command> legalResolveDrawnEventCard(GameState state, PlayerId player) {
+        Optional<EventCardId> pending = EventCardTurnQuery.pendingRecursiveResolution(state, player);
+        if (pending.isEmpty()) {
+            return List.of();
+        }
+        List<Command> legal = new ArrayList<>();
+        for (Map<EventCardId, EventCardResolution> resolutions :
+                recursiveEventCardResolutions(state, player, pending.get())) {
+            Command candidate = new Command.ResolveDrawnEventCard(player, pending.get(), resolutions);
+            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                legal.add(candidate);
+            }
+        }
+        return legal;
     }
 
     /**

@@ -410,6 +410,33 @@ public sealed interface Command {
     }
 
     /**
+     * Regrouping Step 8 continuation (Accelerated Progress, {@code RuleId.REGR_BG_140}): {@code
+     * player} finishes executing {@code card} — the one card currently sitting at {@code
+     * EventCardLocation.DrawnForImmediateExecution(player)}, drawn by an earlier {@code
+     * PlayEventCard}'s own recursive effect ({@code Event.EventCardDrawnForImmediateExecution}) but
+     * not yet resolved. Split into its own command, rather than folded into the same atomic {@code
+     * PlayEventCard} that drew it, specifically because {@code card}'s identity is genuinely
+     * unknowable to any caller before the draw already happened — unlike every other recursive
+     * design ({@code PlayEventCard}'s own Javadoc), whose nested target is always something the
+     * resolving player can already see (an opponent's public {@code InPlayArea} card, or one of his
+     * own other held cards). Refused ({@code Rejection.NoRecursiveEventCardResolutionPending}) if
+     * {@code player} owes no such resolution, or {@code card} doesn't name the one he does; refused
+     * ({@code Rejection.RecursiveEventCardResolutionMustBeResolvedFirst}) is instead what an
+     * ordinary {@code PlayEventCard}/{@code DeclineEventCards} gets while this is pending — Step 8
+     * stays paused on {@code player} until it resolves. {@code resolutions} is the same shape
+     * {@code PlayEventCard#resolutions} uses, keyed by {@code card} itself (if its own effect needs
+     * one) or whichever further card its own recursion reaches into.
+     */
+    record ResolveDrawnEventCard(PlayerId player, EventCardId card, Map<EventCardId, EventCardResolution> resolutions)
+            implements Command {
+
+        /** {@code card} needs no resolution of its own. */
+        public ResolveDrawnEventCard(PlayerId player, EventCardId card) {
+            this(player, card, Map.of());
+        }
+    }
+
+    /**
      * (Industrial Strategy) The start-of-Regrouping-Phase choice {@code
      * EventCardEffect.OffersConquestPointForResourceCostAtRegroupingOpen} offers: {@code player} —
      * still on the open {@code Frame.RegroupingFrame.pendingStrategyChoices} roster and holding

@@ -242,6 +242,16 @@ public sealed interface RedactedEvent {
     record EventCardsRevealedToOwner(PlayerId player, PSet<EventCardId> cards) implements RedactedEvent {
     }
 
+    /**
+     * {@code REGR-BG-140} (Accelerated Progress): {@code card} present only for {@code player}
+     * himself, empty for every other viewer — the same asymmetric shape {@link
+     * EventCardsRevealedToOwner} already uses. This private half ends the moment the follow-up
+     * {@link EventCardExecuted} publicly reveals it.
+     */
+    record EventCardDrawnForImmediateExecution(PlayerId player, Optional<EventCardId> card)
+            implements RedactedEvent {
+    }
+
     /** {@code REGR-BG-140}/{@code 150}/{@code 160}/{@code 170}: executing an Event card is fully public. */
     record EventCardExecuted(PlayerId player, EventCardId card, EventCardLocation resultLocation)
             implements RedactedEvent {

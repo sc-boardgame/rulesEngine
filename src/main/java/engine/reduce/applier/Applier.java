@@ -141,6 +141,8 @@ public final class Applier {
             case Event.EventCardsRevealedToOwner revealed ->
                     RegroupingApplier.applyEventCardsRevealedToOwner(state, revealed);
             case Event.EventCardExecuted executed -> RegroupingApplier.applyEventCardExecuted(state, executed);
+            case Event.EventCardDrawnForImmediateExecution drawn ->
+                    RegroupingApplier.applyEventCardDrawnForImmediateExecution(state, drawn);
             case Event.UnitsGrantedByEventCard granted ->
                     RegroupingApplier.applyUnitsGrantedByEventCard(state, granted);
             case Event.TransportsGrantedByEventCard granted ->

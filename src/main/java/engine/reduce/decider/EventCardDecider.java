@@ -5,7 +5,6 @@ import engine.catalog.Catalog;
 import engine.catalog.Cost;
 import engine.catalog.EventCardDef;
 import engine.catalog.EventCardEffect;
-import engine.catalog.EventCardKind;
 import engine.catalog.ModuleDef;
 import engine.catalog.PlanetDef;
 import engine.catalog.PlanetDefId;
@@ -287,6 +286,10 @@ final class EventCardDecider {
             return new Decider.DecideOutcome.Refused(precondition.get());
         }
         PlayerId player = command.player();
+        Optional<Rejection> pendingGuard = rejectIfRecursiveResolutionPending(state, player);
+        if (pendingGuard.isPresent()) {
+            return new Decider.DecideOutcome.Refused(pendingGuard.get());
+        }
         List<EventCardId> held = EventCardTurnQuery.heldRevealedCards(state, player);
         for (EventCardId card : command.cards()) {
             if (!held.contains(card)) {
@@ -326,32 +329,16 @@ final class EventCardDecider {
             List<Event> cardEvents = ((Decider.DecideOutcome.Decided) cardOutcome).events();
             events.addAll(cardEvents);
             current = Applier.applyAll(current, cardEvents);
-        }
-
-        // Filters against current, not just toExecute: The End Draws Near's own "execute
-        // another held card" branch can already have swept a held card out of Revealed via nested
-        // resolveCard recursion without it ever being named in toExecute directly — such a card
-        // must not also be force-discarded here as though it were untouched.
-        GameState finalState = current;
-        List<EventCardId> remaining = held.stream()
-                .filter(id -> !toExecute.contains(id))
-                .filter(id -> finalState.eventCards().get(id).location() instanceof EventCardLocation.Revealed revealed
-                        && revealed.player().equals(player))
-                .toList();
-        if (!remaining.isEmpty()) {
-            events.add(new Event.EventCardsDiscardedUnexecuted(player, HashTreePSet.from(remaining)));
-        }
-
-        boolean anyEndDrawsNearExecuted = toExecute.stream()
-                .anyMatch(card -> catalog.eventCards().get(card).kind() == EventCardKind.END_DRAWS_NEAR);
-        if (anyEndDrawsNearExecuted) {
-            GameState afterTurn = Applier.applyAll(state, events);
-            if (EventCardTurnQuery.commonPlayAreaCount(afterTurn) >= 2) {
-                PSet<PlayerId> winners = WinQuery.resolveEndGameVictoryWinners(afterTurn, catalog);
-                events.add(new Event.GameEnded(VictoryKind.END_GAME, winners));
+            if (EventCardTurnQuery.pendingRecursiveResolution(current, player).isPresent()) {
+                // Accelerated Progress paused mid-resolution — its own drawn card needs a follow-up
+                // Command.ResolveDrawnEventCard before anything else in this Step 8 turn can
+                // continue, including any further cards this same command also named. finishEventCardTurn
+                // below is a no-op while that's still true, so falling through to it is safe.
+                break;
             }
         }
 
+        events.addAll(finishEventCardTurn(current, catalog, player));
         return new Decider.DecideOutcome.Decided(events);
     }
 
@@ -359,7 +346,10 @@ final class EventCardDecider {
      * {@code Command.DeclineEventCards} ({@code RuleId.REGR_BG_140}): {@code player} declines to
      * execute any of his currently-held Event cards, force-discarding all of them unexecuted and
      * closing out his Step 8 turn. Refused outright ({@code RuleId.REGR_BG_160}) if he holds any
-     * "The End Draws Near" card — those must be played, never declined.
+     * "The End Draws Near" card — those must be played, never declined. Also refused ({@code
+     * RuleId.REGR_BG_140}) while he owes a {@code EventCardTurnQuery#pendingRecursiveResolution} —
+     * declining doesn't discharge an already-drawn Accelerated Progress card; only {@code
+     * Command.ResolveDrawnEventCard} does.
      */
     static Decider.DecideOutcome decideDeclineEventCards(GameState state, Catalog catalog, Command.DeclineEventCards command) {
         Optional<Rejection> precondition = step8Precondition(state, command.player());
@@ -367,6 +357,10 @@ final class EventCardDecider {
             return new Decider.DecideOutcome.Refused(precondition.get());
         }
         PlayerId player = command.player();
+        Optional<Rejection> pendingGuard = rejectIfRecursiveResolutionPending(state, player);
+        if (pendingGuard.isPresent()) {
+            return new Decider.DecideOutcome.Refused(pendingGuard.get());
+        }
         List<EventCardId> mandatory = EventCardTurnQuery.mandatoryCards(state, catalog, player);
         if (!mandatory.isEmpty()) {
             return new Decider.DecideOutcome.Refused(
@@ -377,6 +371,84 @@ final class EventCardDecider {
                 ? List.of()
                 : List.of(new Event.EventCardsDiscardedUnexecuted(player, HashTreePSet.from(held)));
         return new Decider.DecideOutcome.Decided(events);
+    }
+
+    /**
+     * {@code Command.ResolveDrawnEventCard} (Accelerated Progress continuation, {@code
+     * RuleId.REGR_BG_140}): finishes executing {@code command.card()} — the one card {@code
+     * EventCardTurnQuery#pendingRecursiveResolution} currently names for {@code command.player()}
+     * — through the very same {@link #resolveCard} every ordinary Step 8 execution and every other
+     * recursive design already shares (so if {@code command.card()} is itself, say, another
+     * Accelerated Progress or an unresolved "The End Draws Near," this pauses again exactly the
+     * same way, awaiting a further {@code ResolveDrawnEventCard}), then runs the same {@link
+     * #finishEventCardTurn} tail {@code decidePlayEventCard} does.
+     */
+    static Decider.DecideOutcome decideResolveDrawnEventCard(
+            GameState state, Catalog catalog, Command.ResolveDrawnEventCard command) {
+        Optional<Rejection> precondition = step8Precondition(state, command.player());
+        if (precondition.isPresent()) {
+            return new Decider.DecideOutcome.Refused(precondition.get());
+        }
+        PlayerId player = command.player();
+        Optional<EventCardId> pending = EventCardTurnQuery.pendingRecursiveResolution(state, player);
+        if (pending.isEmpty() || !pending.get().equals(command.card())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NoRecursiveEventCardResolutionPending(command.card(), RuleId.REGR_BG_140));
+        }
+
+        Decider.DecideOutcome cardOutcome = resolveCard(state, catalog, player, command.card(), command.resolutions());
+        if (cardOutcome instanceof Decider.DecideOutcome.Refused) {
+            return cardOutcome;
+        }
+        List<Event> events = new ArrayList<>(((Decider.DecideOutcome.Decided) cardOutcome).events());
+        GameState current = Applier.applyAll(state, events);
+        events.addAll(finishEventCardTurn(current, catalog, player));
+        return new Decider.DecideOutcome.Decided(events);
+    }
+
+    /**
+     * Shared by {@code decidePlayEventCard}/{@code decideDeclineEventCards}: refuses either with
+     * {@code Rejection.RecursiveEventCardResolutionMustBeResolvedFirst} while {@code player} owes a
+     * {@code EventCardTurnQuery#pendingRecursiveResolution} — {@code Command.ResolveDrawnEventCard}
+     * naming that exact card is the only legal move until it resolves.
+     */
+    private static Optional<Rejection> rejectIfRecursiveResolutionPending(GameState state, PlayerId player) {
+        if (EventCardTurnQuery.pendingRecursiveResolution(state, player).isPresent()) {
+            return Optional.of(new Rejection.RecursiveEventCardResolutionMustBeResolvedFirst(RuleId.REGR_BG_140));
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * Closes out {@code player}'s Step 8 turn once nothing further is pending: force-discards
+     * every one of his still-{@code Revealed} cards ({@code Event.EventCardsDiscardedUnexecuted})
+     * and runs {@code RuleId.WIN_BG_070}'s End-Game Victory check (safe to evaluate
+     * unconditionally — {@code commonPlayAreaCount} only ever increases via an executed "The End
+     * Draws Near" card, so a command that didn't touch one can never cross the threshold). A
+     * no-op — {@code List.of()} — while {@code player} still owes a {@code
+     * EventCardTurnQuery#pendingRecursiveResolution} (Accelerated Progress paused mid-chain): his
+     * turn isn't actually over yet. Shared by {@code decidePlayEventCard} and {@code
+     * decideResolveDrawnEventCard} — whichever command's own resolution happens to be the one that
+     * genuinely finishes a Step 8 turn needs this exact same tail.
+     */
+    private static List<Event> finishEventCardTurn(GameState current, Catalog catalog, PlayerId player) {
+        if (EventCardTurnQuery.pendingRecursiveResolution(current, player).isPresent()) {
+            return List.of();
+        }
+        List<Event> events = new ArrayList<>();
+        List<EventCardId> remaining = EventCardTurnQuery.heldRevealedCards(current, player);
+        GameState afterDiscard = current;
+        if (!remaining.isEmpty()) {
+            Event.EventCardsDiscardedUnexecuted discarded =
+                    new Event.EventCardsDiscardedUnexecuted(player, HashTreePSet.from(remaining));
+            events.add(discarded);
+            afterDiscard = Applier.apply(current, discarded);
+        }
+        if (EventCardTurnQuery.commonPlayAreaCount(afterDiscard) >= 2) {
+            PSet<PlayerId> winners = WinQuery.resolveEndGameVictoryWinners(afterDiscard, catalog);
+            events.add(new Event.GameEnded(VictoryKind.END_GAME, winners));
+        }
+        return events;
     }
 
     /**
@@ -498,7 +570,7 @@ final class EventCardDecider {
                 return resolveStealsAndExecutesOpponentsEventCard(state, catalog, player, card, resolution, resolutions);
             }
             if (effect instanceof EventCardEffect.DrawsAndExecutesTopEventCard) {
-                return resolveDrawsAndExecutesTopEventCard(state, catalog, player, resolutions);
+                return resolveDrawsAndExecutesTopEventCard(state, player);
             }
             if (effect instanceof EventCardEffect.GrantsConquestPointAndReshufflesIntoDeck grant) {
                 return resolveStallingTactic(state, player, card, grant);
@@ -562,23 +634,26 @@ final class EventCardDecider {
     }
 
     /**
-     * (Accelerated Progress) Draws {@code state.eventDeck()}'s top card and immediately resolves
-     * it via {@link #resolveCard}, recursing exactly as though the freshly-drawn card were the
-     * player's own held card.
+     * (Accelerated Progress) Draws {@code state.eventDeck()}'s top card and pauses there —
+     * deliberately <em>not</em> recursing into {@link #resolveCard} the way Informant/The End Draws
+     * Near's own recursive branches do. The drawn card's identity is the one piece of state no
+     * caller (in particular, {@code LegalCommandGenerator}) can safely know before this exact draw
+     * happens — unlike Informant's target (public, in an opponent's own {@code InPlayArea}) or The
+     * End Draws Near's (the player's own other held card) — so folding its resolution into this same
+     * atomic command would force a caller to either guess or leak {@code state.eventDeck()}'s hidden
+     * order. {@code Command.ResolveDrawnEventCard} is the only legal way to finish executing it, once
+     * {@code Event.EventCardDrawnForImmediateExecution} has actually revealed it to {@code player}.
+     * Refused ({@code Rejection.EventDeckExhausted}) rather than throwing if the deck has run dry —
+     * no base-game mechanic ever reshuffles it, so this is presently unreachable in practice, but a
+     * bounds check costs nothing and a thrown exception would violate {@code decide}'s own purity.
      */
-    private static Decider.DecideOutcome resolveDrawsAndExecutesTopEventCard(
-            GameState state, Catalog catalog, PlayerId player, Map<EventCardId, EventCardResolution> resolutions) {
-        EventCardId drawn = state.eventDeck().get(0);
-        Event.EventCardDrawn drawnEvent = new Event.EventCardDrawn(player, drawn);
-        GameState afterDraw = Applier.apply(state, drawnEvent);
-        Decider.DecideOutcome cardOutcome = resolveCard(afterDraw, catalog, player, drawn, resolutions);
-        if (cardOutcome instanceof Decider.DecideOutcome.Refused) {
-            return cardOutcome;
+    private static Decider.DecideOutcome resolveDrawsAndExecutesTopEventCard(GameState state, PlayerId player) {
+        if (state.eventDeck().isEmpty()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.EventDeckExhausted(RuleId.REGR_BG_140));
         }
-        List<Event> events = new ArrayList<>();
-        events.add(drawnEvent);
-        events.addAll(((Decider.DecideOutcome.Decided) cardOutcome).events());
-        return new Decider.DecideOutcome.Decided(events);
+        EventCardId drawn = state.eventDeck().get(0);
+        return new Decider.DecideOutcome.Decided(
+                List.of(new Event.EventCardDrawnForImmediateExecution(player, drawn)));
     }
 
     /**
