@@ -1,10 +1,11 @@
 bw_units
-race;printed_name;type;ground_attack;flying_attack;support;assist;keywords;"cost(mineral; gas)"
-zerg;Lurker;GROUND;TRUE;FALSE;1;FALSE;Cloaking;"1;1"
-zerg;Infested Terran;GROUND;TRUE;FALSE;0;FALSE;Sacrifice;"1;0"
-zerg;Devourer;FLYING;FALSE;TRUE;2;FALSE;;"1;0"
-terran;Medic;GROUND;FALSE;FALSE;0;TRUE;;"0;1"
-terran;Valkyrie;FLYING;FALSE;TRUE;2;FALSE;;"1;2"
-protoss;Dark Templar;GROUND;TRUE;FALSE;1;FALSE;Cloaking;"1;2"
-protoss;Corsair;FLYING;FALSE;TRUE;1;FALSE;;"2;1"
-protoss;Dark Archon;GROUND;FALSE;FALSE;0;TRUE;;"0;0"
+bw_units;;;;;;;;;
+race;printed_name;type;ground_attack;flying_attack;support;assist;keywords;"cost(mineral; gas)";count
+zerg;Lurker;GROUND;TRUE;FALSE;1;FALSE;Cloaking;"1;1";3
+zerg;Infested Terran;GROUND;TRUE;FALSE;0;FALSE;Sacrifice;"1;0";3
+zerg;Devourer;FLYING;FALSE;TRUE;2;FALSE;;"1;0";3
+terran;Medic;GROUND;FALSE;FALSE;0;TRUE;;"0;1";3
+terran;Valkyrie;FLYING;FALSE;TRUE;2;FALSE;;"1;2";3
+protoss;Dark Templar;GROUND;TRUE;FALSE;1;FALSE;Cloaking;"1;2";3
+protoss;Corsair;FLYING;FALSE;TRUE;1;FALSE;;"2;1";3
+protoss;Dark Archon;GROUND;FALSE;FALSE;0;TRUE;;"0;0";3
