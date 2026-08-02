@@ -461,31 +461,39 @@ section, not here.
   a card that doesn't fit its `choice`; `LegalCommandGenerator` now offers one `TECH_CARD_TO_HAND`
   candidate per purchased copy instead of trying the enum value alone. `docs/rules.md` gained an
   `SPO-BG-110` note recording the adopted interpretation.
-- **Gap-fix (post-M11.6, pre-Brood-War)** — a player holding a legally-playable Accelerated Progress
-  (or Informant) could be shown no legal command for it at all, reported live (GitHub issue #23: a
-  player couldn't play a drawn Accelerated Progress). `EventCardDecider.resolveCard`'s recursive
-  designs (Accelerated Progress's own drawn card, Informant's stolen card, The End Draws Near's
-  "execute another") thread the *whole* `Command.PlayEventCard.resolutions` map through every nested
-  call, keyed by whichever card is being resolved at that instant — so a legal command needs an entry
-  for a card the player hasn't even seen yet. `LegalCommandGenerator.legalPlayEventCards` never
-  enumerated one: `candidateEventCardResolutions` had no case at all for `DrawsAndExecutesTopEventCard`,
-  so every attempt to play such a card was tried with an empty `resolutions` map — legal only when the
-  recursively-reached card happened to need no resolution of its own (as every prior test fixture
-  did), refused by `decide` otherwise, with no fallback candidate ever tried. Closed with a new
-  recursive `LegalCommandGenerator.recursiveEventCardResolutions`, replacing the flat per-card
-  candidate list the three recursive effects used to share with everything else: `state.eventDeck()`'s
-  top card is never actually random (Accelerated Progress draws the literal list head, no shuffle),
-  so it's exactly as enumerable as any other candidate. It mirrors `resolveCard`'s own event order
-  exactly — folding `Event.EventCardExecuted`/`EventCardDrawn` via `Applier.apply` as it descends,
-  rather than probing against one static, unmutated `state` — which is what makes the recursion
-  provably terminate: each recursive target is drawn from a pool (the deck, or whichever cards are
-  currently `Revealed`/`InPlayArea`) that the very same fold shrinks the same way the real engine's
-  own state evolution would, so a card already used earlier in the chain can never be reoffered as a
-  later target (without this, a mutual "The End Draws Near" pair, or an Accelerated Progress drawing
-  a second physical copy of itself, would recurse forever against a state that never stopped
-  presenting the same candidate). No `Command`/`Event`/`Rejection` shape changed — `resolutions`'
-  contract was already documented this way (`docs/api-reference.md`'s `PlayEventCard` row); only its
-  enumeration was missing.
+- **Gap-fix (post-M11.6, pre-Brood-War)** — Informant/The End Draws Near could be shown no legal
+  command at all for their own recursive branch, reported live as an Accelerated Progress symptom
+  (GitHub issue #23: a player couldn't play a drawn Accelerated Progress). `EventCardDecider
+  .resolveCard`'s recursive designs (Accelerated Progress's own drawn card, Informant's stolen card,
+  The End Draws Near's "execute another") thread the *whole* `Command.PlayEventCard.resolutions` map
+  through every nested call, keyed by whichever card is being resolved at that instant — so a legal
+  command needs an entry for that nested card too, not just the top-level one.
+  `LegalCommandGenerator.legalPlayEventCards` never enumerated one, so every attempt to play such a
+  card was tried with an empty `resolutions` map — legal only when the recursively-reached card
+  happened to need no resolution of its own, refused by `decide` otherwise. Closed with a new
+  recursive `LegalCommandGenerator.recursiveEventCardResolutions` **for the two designs where the
+  recursive target is already visible to the querying player** — Informant's target sits face-up in
+  an opponent's `InPlayArea` (`EventCardLocation`'s own Javadoc: "fully public"); The End Draws
+  Near's target is one of the player's own other held cards. It mirrors `resolveCard`'s own event
+  order exactly — folding `Event.EventCardExecuted` via `Applier.apply` as it descends, rather than
+  probing against one static, unmutated `state` — which is what makes the recursion provably
+  terminate: each recursive target is drawn from a pool (whichever cards are currently
+  `Revealed`/`InPlayArea`) that the very same fold shrinks the same way the real engine's own state
+  evolution would, so a card already used earlier in the chain can never be reoffered as a later
+  target (without this, a mutual "The End Draws Near" pair, each offering to execute the other,
+  would recurse forever against a state that never stopped presenting the same candidate).
+  **Accelerated Progress's own recursive target — `state.eventDeck()`'s top card — is deliberately
+  excluded from this fix**, caught in review before it shipped: an early version also recursed into
+  it, but the Event deck's order is genuinely hidden info (`PlayerView` blanks it), and
+  `docs/architecture.md`'s own "`legalCommands` returns... for the player currently asking" line
+  means anything a candidate `Command` names is handed straight to that player — so naming the real
+  drawn card's id there would have leaked it before he'd drawn anything, a strictly worse defect than
+  the one being fixed. Accelerated Progress itself is still not offered whenever its drawn card would
+  need a resolution (the original, narrower symptom the report actually hit) — a real fix needs a
+  genuine two-command "reveal via event, then resolve" flow (following `Frame.BattleFrame
+  .pendingAdaptiveDraw`'s own precedent), left open rather than attempted under this gap-fix's scope.
+  No `Command`/`Event`/`Rejection` shape changed — `resolutions`' contract was already documented this
+  way (`docs/api-reference.md`'s `PlayEventCard` row); only its (partial) enumeration was missing.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

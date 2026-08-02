@@ -4138,15 +4138,24 @@ class EngineTest {
     }
 
     /**
-     * Gap-fix (reported live, GitHub issue #23): a player couldn't play a held Accelerated
-     * Progress at all when the Event deck's own top card itself needs a resolution (here, The End
-     * Draws Near's own gain-a-point-or-execute-another choice) — {@code
-     * LegalCommandGenerator.legalPlayEventCards} only ever tried Accelerated Progress with an
-     * empty {@code resolutions} map, so {@code Decider.decide} always refused it once the nested
-     * card's own resolution came back missing, and no legal command for playing it ever existed.
+     * Gap-fix (reported live, GitHub issue #23): {@code LegalCommandGenerator} never enumerated a
+     * {@code resolutions} entry for the card a recursive Event-card effect reaches into (Informant's
+     * stolen card, The End Draws Near's "execute another"), so a candidate naming one of those
+     * families was always tried with an empty map and refused by {@code decide} whenever the nested
+     * card needed a resolution of its own — leaving no legal command to play it at all. Accelerated
+     * Progress's own recursive target — {@code state.eventDeck()}'s top card — is deliberately
+     * <em>not</em> included in that fix: unlike Informant's target (public, sitting in an opponent's
+     * {@code InPlayArea}) or The End Draws Near's (the player's own other held card), the Event
+     * deck's order is genuinely hidden info ({@code PlayerView} blanks it), so naming it in a
+     * {@code Command} that {@code legalCommands(state, player)} hands back to that very player would
+     * leak it before he's drawn anything — a real regression an early version of this fix
+     * introduced, caught in review. This test locks in that no legal command ever does that,
+     * independent of whichever gap-fix Accelerated Progress itself eventually gets (a genuine
+     * two-command "reveal via event, then resolve" flow, following {@code Frame.BattleFrame
+     * .pendingAdaptiveDraw}'s own precedent, not a same-command resolutions entry).
      */
     @Test
-    void legalCommandsOffersAcceleratedProgressWhenTheDrawnCardNeedsItsOwnResolution() {
+    void legalCommandsNeverNamesTheIdentityOfEventDecksHiddenTopCard() {
         EventCardId acceleratedProgress = eventCardNamed("Accelerated Progress");
         EventCardId endDrawsNear = eventCardNamed("The End Draws Near");
         GameState state = new GameStateBuilder()
@@ -4160,22 +4169,58 @@ class EngineTest {
                 .build();
 
         List<Command> legal = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
-        Optional<Command.PlayEventCard> playAcceleratedProgress = legal.stream()
+        for (Command command : legal) {
+            if (command instanceof Command.PlayEventCard play) {
+                assertFalse(play.resolutions().containsKey(endDrawsNear),
+                        "a legal command must never name the identity of a still-undrawn Event "
+                                + "card — state.eventDeck() order is hidden info");
+            }
+        }
+    }
+
+    /**
+     * Gap-fix (GitHub issue #23, the safe half): The End Draws Near's own "execute another"
+     * recursion now correctly reaches into a nested card's own resolution when that nested card
+     * needs one — here, Flagship's own {@code GainUnitsChoice} destination. Safe to enumerate
+     * because the target is one of the player's own other already-{@code Revealed} cards, adding no
+     * information he doesn't already have (unlike Accelerated Progress's deck-peek, deliberately
+     * excluded — see {@link #legalCommandsNeverNamesTheIdentityOfEventDecksHiddenTopCard}).
+     */
+    @Test
+    void legalCommandsOffersTheEndDrawsNearExecutingAnotherHeldCardThatItselfNeedsAResolution() {
+        EventCardId endDrawsNear = eventCardNamed("The End Draws Near");
+        EventCardId flagship = eventCardNamed("Flagship");
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .player(minimalPlayer(GameStateFixtures.KERRIGAN))
+                .player(minimalPlayer(GameStateFixtures.RAYNOR))
+                .planet(GameStateFixtures.PRIDEWATER, 2)
+                .stack(new Frame.RegroupingFrame(RegroupingStep.PLAY_EVENT_CARDS))
+                .eventCard(endDrawsNear, new EventCardLocation.Revealed(GameStateFixtures.KERRIGAN))
+                .eventCard(flagship, new EventCardLocation.Revealed(GameStateFixtures.KERRIGAN))
+                .build();
+
+        List<Command> legal = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+        Optional<Command.PlayEventCard> playEndDrawsNear = legal.stream()
                 .filter(Command.PlayEventCard.class::isInstance)
                 .map(Command.PlayEventCard.class::cast)
-                .filter(c -> c.cards().equals(TreePVector.singleton(acceleratedProgress)))
+                .filter(c -> c.cards().equals(TreePVector.singleton(endDrawsNear)))
+                .filter(c -> c.resolutions().get(endDrawsNear)
+                        instanceof EventCardResolution.ExecuteAnotherEventCardChoice choice
+                        && choice.card().equals(flagship))
                 .findFirst();
-        assertTrue(playAcceleratedProgress.isPresent(),
-                "no legal command plays Accelerated Progress even though its own drawn card's "
-                        + "resolution is fully determined (the Event deck's top card is never random)");
-        assertEquals(
-                new EventCardResolution.GainConquestPointChoice(),
-                playAcceleratedProgress.get().resolutions().get(endDrawsNear));
+        assertTrue(playEndDrawsNear.isPresent(),
+                "no legal command executes The End Draws Near's own \"execute another\" branch into "
+                        + "Flagship even though both cards, and Flagship's own destination options, "
+                        + "are already fully known to the player");
 
-        GameState next = reduced(engine.reduce(state, playAcceleratedProgress.get()));
-        assertInstanceOf(EventCardLocation.Discarded.class, next.eventCards().get(acceleratedProgress).location());
+        GameState next = reduced(engine.reduce(state, playEndDrawsNear.get()));
         assertInstanceOf(EventCardLocation.InCommonPlayArea.class, next.eventCards().get(endDrawsNear).location());
-        assertEquals(1, next.players().get(GameStateFixtures.KERRIGAN).conquestPoints());
+        assertInstanceOf(EventCardLocation.Discarded.class, next.eventCards().get(flagship).location());
+        assertTrue(next.units().values().stream()
+                .anyMatch(u -> u.id().owner().equals(GameStateFixtures.KERRIGAN)),
+                "Flagship's own gift was granted as part of the same recursive resolution");
 
         engine.viewFor(next, GameStateFixtures.KERRIGAN);
         engine.viewFor(next, GameStateFixtures.RAYNOR);

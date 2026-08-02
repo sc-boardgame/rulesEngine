@@ -1792,30 +1792,33 @@ final class LegalCommandGenerator {
 
     /**
      * Every candidate {@code resolutions} submap that could legally resolve {@code id} for
-     * {@code player}, including whatever a recursive effect reaches into. {@code EventCardDecider
-     * .resolveCard} threads the whole {@code Command.PlayEventCard#resolutions} map through every
-     * recursive call (Accelerated Progress's freshly-drawn card, Informant's stolen card, The End
-     * Draws Near's "execute another"), keyed by whichever concrete card is being resolved at that
-     * instant — so a legal command must carry that nested card's own entry up front, not just
-     * {@code id}'s. {@code state.eventDeck()}'s top card is never actually random (Accelerated
-     * Progress draws the literal head of the list, no shuffle involved), so it's exactly as
-     * enumerable here as any other candidate. A card needing no resolution at all (including every
-     * recursive target that itself needs none) yields a single empty-map candidate, the same
-     * "empty candidate list contributes nothing" shape the non-recursive designs already relied on.
+     * {@code player}, including whatever a recursive effect reaches into <em>and is safe to reveal
+     * to {@code player} up front</em>. {@code EventCardDecider.resolveCard} threads the whole
+     * {@code Command.PlayEventCard#resolutions} map through every recursive call (Informant's
+     * stolen card, The End Draws Near's "execute another"), keyed by whichever concrete card is
+     * being resolved at that instant — so a legal command must carry that nested card's own entry
+     * up front, not just {@code id}'s. Both of those two targets are already visible to
+     * {@code player} before he plays anything (Informant's target sits face-up in an opponent's
+     * {@code InPlayArea} — {@code EventCardLocation}'s own Javadoc calls that "fully public"; The
+     * End Draws Near's target is one of {@code player}'s own other held cards), so recursing into
+     * them adds no new information to what {@code legalCommands(state, player)} hands back.
+     * Accelerated Progress's own recursive target — {@code state.eventDeck()}'s top card — is the
+     * one case deliberately <em>not</em> handled this way; see the comment at its call site below.
+     * A card needing no resolution at all (including every recursive target that itself needs
+     * none) yields a single empty-map candidate, the same "empty candidate list contributes
+     * nothing" shape the non-recursive designs already relied on.
      *
      * <p>Mirrors {@code resolveCard}'s own event order exactly — {@code id} is first "executed"
      * ({@code Event.EventCardExecuted}, folded via {@code Applier.apply}) before its effect is
-     * examined, and every recursive branch folds its own event(s) (a fresh
-     * {@code Event.EventCardDrawn} for Accelerated Progress, nothing extra for Informant/The End
-     * Draws Near, whose own recursive {@code resolveCard} call supplies the target's
-     * {@code EventCardExecuted}) before recursing on the evolved state. This isn't just cosmetic
-     * fidelity: it's what makes the recursion provably terminate. Every recursive target is drawn
-     * from a pool ({@code state.eventDeck()}, or whichever cards are currently {@code Revealed}/
+     * examined, and each recursive branch's own nested {@code resolveCard} call supplies the
+     * target's own {@code EventCardExecuted} — before recursing on the evolved state. This isn't
+     * just cosmetic fidelity: it's what makes the recursion provably terminate. Every recursive
+     * target is drawn from a pool (whichever cards are currently {@code Revealed}/
      * {@code InPlayArea}) that this same fold immediately shrinks the same way the real engine's
      * own state evolution would, so a card already "used" earlier in the chain can never be
      * reoffered as a later target — without this, a mutual The-End-Draws-Near pair (each offering
-     * to execute the other) or an Accelerated Progress drawing another copy of itself would recurse
-     * forever against a state that never stopped presenting the same candidate.
+     * to execute the other) would recurse forever against a state that never stopped presenting the
+     * same candidate.
      */
     private List<Map<EventCardId, EventCardResolution>> recursiveEventCardResolutions(
             GameState state, PlayerId player, EventCardId id) {
@@ -1823,14 +1826,15 @@ final class LegalCommandGenerator {
         EventCardLocation resultLocation = EventCardTurnQuery.resultLocationForExecution(def, player);
         GameState afterExecuted = Applier.apply(state, new Event.EventCardExecuted(player, id, resultLocation));
         for (EventCardEffect effect : def.effects()) {
-            if (effect instanceof EventCardEffect.DrawsAndExecutesTopEventCard) {
-                if (afterExecuted.eventDeck().isEmpty()) {
-                    return List.of();
-                }
-                EventCardId drawn = afterExecuted.eventDeck().get(0);
-                GameState afterDraw = Applier.apply(afterExecuted, new Event.EventCardDrawn(player, drawn));
-                return recursiveEventCardResolutions(afterDraw, player, drawn);
-            }
+            // DrawsAndExecutesTopEventCard (Accelerated Progress) is deliberately NOT recursed into
+            // here, unlike the two cases below: its target is state.eventDeck()'s top card, which is
+            // genuinely hidden from every player (PlayerView blanks eventDeck order) — baking that
+            // card's real id, or even just the shape of its resolution, into a Command this method
+            // hands back to legalCommands(state, player) would leak it to the querying player before
+            // he's actually drawn it. It falls through to the generic no-recursion handling below,
+            // which offers it with an empty resolutions map (legal only when the drawn card turns
+            // out to need none) — the same one-bit "does the top card need a resolution" exposure
+            // this design already had before any recursion was added, not a new leak.
             if (effect instanceof EventCardEffect.StealsAndExecutesOpponentsEventCard) {
                 List<Map<EventCardId, EventCardResolution>> combos = new ArrayList<>();
                 for (EventCardResolution choice : opponentsEventCardChoices(afterExecuted, player)) {
