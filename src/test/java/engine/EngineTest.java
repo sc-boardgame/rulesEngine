@@ -4137,6 +4137,51 @@ class EngineTest {
         assertEquals(next, roundTrip(next));
     }
 
+    /**
+     * Gap-fix (reported live, GitHub issue #23): a player couldn't play a held Accelerated
+     * Progress at all when the Event deck's own top card itself needs a resolution (here, The End
+     * Draws Near's own gain-a-point-or-execute-another choice) — {@code
+     * LegalCommandGenerator.legalPlayEventCards} only ever tried Accelerated Progress with an
+     * empty {@code resolutions} map, so {@code Decider.decide} always refused it once the nested
+     * card's own resolution came back missing, and no legal command for playing it ever existed.
+     */
+    @Test
+    void legalCommandsOffersAcceleratedProgressWhenTheDrawnCardNeedsItsOwnResolution() {
+        EventCardId acceleratedProgress = eventCardNamed("Accelerated Progress");
+        EventCardId endDrawsNear = eventCardNamed("The End Draws Near");
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .player(minimalPlayer(GameStateFixtures.KERRIGAN))
+                .player(minimalPlayer(GameStateFixtures.RAYNOR))
+                .stack(new Frame.RegroupingFrame(RegroupingStep.PLAY_EVENT_CARDS))
+                .eventCard(acceleratedProgress, new EventCardLocation.Revealed(GameStateFixtures.KERRIGAN))
+                .eventDeck(endDrawsNear)
+                .build();
+
+        List<Command> legal = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
+        Optional<Command.PlayEventCard> playAcceleratedProgress = legal.stream()
+                .filter(Command.PlayEventCard.class::isInstance)
+                .map(Command.PlayEventCard.class::cast)
+                .filter(c -> c.cards().equals(TreePVector.singleton(acceleratedProgress)))
+                .findFirst();
+        assertTrue(playAcceleratedProgress.isPresent(),
+                "no legal command plays Accelerated Progress even though its own drawn card's "
+                        + "resolution is fully determined (the Event deck's top card is never random)");
+        assertEquals(
+                new EventCardResolution.GainConquestPointChoice(),
+                playAcceleratedProgress.get().resolutions().get(endDrawsNear));
+
+        GameState next = reduced(engine.reduce(state, playAcceleratedProgress.get()));
+        assertInstanceOf(EventCardLocation.Discarded.class, next.eventCards().get(acceleratedProgress).location());
+        assertInstanceOf(EventCardLocation.InCommonPlayArea.class, next.eventCards().get(endDrawsNear).location());
+        assertEquals(1, next.players().get(GameStateFixtures.KERRIGAN).conquestPoints());
+
+        engine.viewFor(next, GameStateFixtures.KERRIGAN);
+        engine.viewFor(next, GameStateFixtures.RAYNOR);
+        assertEquals(next, roundTrip(next));
+    }
+
     /** M11.6: {@code legalCommands} offers {@code UsePreemptiveAction}/{@code DeclinePreemptiveAction} only while owed. */
     @Test
     void legalCommandsOffersPreemptiveActionOnlyWhileTheChoiceIsPending() {

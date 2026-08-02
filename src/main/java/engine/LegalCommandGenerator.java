@@ -18,6 +18,7 @@ import engine.catalog.UnitDefId;
 import engine.catalog.UnitGiftOption;
 import engine.command.Command;
 import engine.command.EventCardResolution;
+import engine.event.Event;
 import engine.query.BattleQuery;
 import engine.query.CombatCardQuery;
 import engine.query.ConstructionQuery;
@@ -26,6 +27,7 @@ import engine.query.GalaxyPlacementQuery;
 import engine.query.ResourcePaymentQuery;
 import engine.query.ResourcePaymentQuery.PaymentOutcome;
 import engine.query.SetupQuery;
+import engine.reduce.applier.Applier;
 import engine.reduce.decider.Decider;
 import engine.reduce.decider.Decider.DecideOutcome;
 import engine.state.AdaptiveStrategyDraw;
@@ -1758,13 +1760,12 @@ final class LegalCommandGenerator {
     private List<Command> legalPlayEventCards(GameState state, PlayerId player) {
         List<Command> legal = new ArrayList<>();
         List<EventCardId> held = EventCardTurnQuery.heldRevealedCards(state, player);
-        Map<EventCardId, List<EventCardResolution>> candidatesByCard = new LinkedHashMap<>();
+        Map<EventCardId, List<Map<EventCardId, EventCardResolution>>> resolutionsByCard = new LinkedHashMap<>();
         for (EventCardId id : held) {
-            candidatesByCard.put(id, candidateEventCardResolutions(state, player, id, catalog.eventCards().get(id)));
+            resolutionsByCard.put(id, recursiveEventCardResolutions(state, player, id));
         }
         for (EventCardId id : held) {
-            for (Map<EventCardId, EventCardResolution> resolutions :
-                    resolutionCombinations(List.of(id), candidatesByCard)) {
+            for (Map<EventCardId, EventCardResolution> resolutions : resolutionsByCard.get(id)) {
                 Command candidate = new Command.PlayEventCard(player, TreePVector.singleton(id), resolutions);
                 if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                     legal.add(candidate);
@@ -1774,16 +1775,101 @@ final class LegalCommandGenerator {
         for (int i = 0; i < held.size(); i++) {
             for (int j = i + 1; j < held.size(); j++) {
                 List<EventCardId> pair = List.of(held.get(i), held.get(j));
-                for (Map<EventCardId, EventCardResolution> resolutions :
-                        resolutionCombinations(pair, candidatesByCard)) {
-                    Command candidate = new Command.PlayEventCard(player, TreePVector.from(pair), resolutions);
-                    if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
-                        legal.add(candidate);
+                for (Map<EventCardId, EventCardResolution> a : resolutionsByCard.get(held.get(i))) {
+                    for (Map<EventCardId, EventCardResolution> b : resolutionsByCard.get(held.get(j))) {
+                        Map<EventCardId, EventCardResolution> merged = new LinkedHashMap<>(a);
+                        merged.putAll(b);
+                        Command candidate = new Command.PlayEventCard(player, TreePVector.from(pair), merged);
+                        if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                            legal.add(candidate);
+                        }
                     }
                 }
             }
         }
         return legal;
+    }
+
+    /**
+     * Every candidate {@code resolutions} submap that could legally resolve {@code id} for
+     * {@code player}, including whatever a recursive effect reaches into. {@code EventCardDecider
+     * .resolveCard} threads the whole {@code Command.PlayEventCard#resolutions} map through every
+     * recursive call (Accelerated Progress's freshly-drawn card, Informant's stolen card, The End
+     * Draws Near's "execute another"), keyed by whichever concrete card is being resolved at that
+     * instant — so a legal command must carry that nested card's own entry up front, not just
+     * {@code id}'s. {@code state.eventDeck()}'s top card is never actually random (Accelerated
+     * Progress draws the literal head of the list, no shuffle involved), so it's exactly as
+     * enumerable here as any other candidate. A card needing no resolution at all (including every
+     * recursive target that itself needs none) yields a single empty-map candidate, the same
+     * "empty candidate list contributes nothing" shape the non-recursive designs already relied on.
+     *
+     * <p>Mirrors {@code resolveCard}'s own event order exactly — {@code id} is first "executed"
+     * ({@code Event.EventCardExecuted}, folded via {@code Applier.apply}) before its effect is
+     * examined, and every recursive branch folds its own event(s) (a fresh
+     * {@code Event.EventCardDrawn} for Accelerated Progress, nothing extra for Informant/The End
+     * Draws Near, whose own recursive {@code resolveCard} call supplies the target's
+     * {@code EventCardExecuted}) before recursing on the evolved state. This isn't just cosmetic
+     * fidelity: it's what makes the recursion provably terminate. Every recursive target is drawn
+     * from a pool ({@code state.eventDeck()}, or whichever cards are currently {@code Revealed}/
+     * {@code InPlayArea}) that this same fold immediately shrinks the same way the real engine's
+     * own state evolution would, so a card already "used" earlier in the chain can never be
+     * reoffered as a later target — without this, a mutual The-End-Draws-Near pair (each offering
+     * to execute the other) or an Accelerated Progress drawing another copy of itself would recurse
+     * forever against a state that never stopped presenting the same candidate.
+     */
+    private List<Map<EventCardId, EventCardResolution>> recursiveEventCardResolutions(
+            GameState state, PlayerId player, EventCardId id) {
+        EventCardDef def = catalog.eventCards().get(id);
+        EventCardLocation resultLocation = EventCardTurnQuery.resultLocationForExecution(def, player);
+        GameState afterExecuted = Applier.apply(state, new Event.EventCardExecuted(player, id, resultLocation));
+        for (EventCardEffect effect : def.effects()) {
+            if (effect instanceof EventCardEffect.DrawsAndExecutesTopEventCard) {
+                if (afterExecuted.eventDeck().isEmpty()) {
+                    return List.of();
+                }
+                EventCardId drawn = afterExecuted.eventDeck().get(0);
+                GameState afterDraw = Applier.apply(afterExecuted, new Event.EventCardDrawn(player, drawn));
+                return recursiveEventCardResolutions(afterDraw, player, drawn);
+            }
+            if (effect instanceof EventCardEffect.StealsAndExecutesOpponentsEventCard) {
+                List<Map<EventCardId, EventCardResolution>> combos = new ArrayList<>();
+                for (EventCardResolution choice : opponentsEventCardChoices(afterExecuted, player)) {
+                    EventCardId target = ((EventCardResolution.ChooseOpponentsEventCardChoice) choice).card();
+                    for (Map<EventCardId, EventCardResolution> nested :
+                            recursiveEventCardResolutions(afterExecuted, player, target)) {
+                        Map<EventCardId, EventCardResolution> merged = new LinkedHashMap<>(nested);
+                        merged.put(id, choice);
+                        combos.add(merged);
+                    }
+                }
+                return combos;
+            }
+            if (effect instanceof EventCardEffect.OffersConquestPointOrExecutesAnotherEventCard) {
+                List<Map<EventCardId, EventCardResolution>> combos = new ArrayList<>();
+                for (EventCardResolution choice : endDrawsNearChoices(afterExecuted, player, id)) {
+                    if (choice instanceof EventCardResolution.ExecuteAnotherEventCardChoice another) {
+                        for (Map<EventCardId, EventCardResolution> nested :
+                                recursiveEventCardResolutions(afterExecuted, player, another.card())) {
+                            Map<EventCardId, EventCardResolution> merged = new LinkedHashMap<>(nested);
+                            merged.put(id, choice);
+                            combos.add(merged);
+                        }
+                    } else {
+                        combos.add(Map.of(id, choice));
+                    }
+                }
+                return combos;
+            }
+        }
+        List<EventCardResolution> immediate = candidateEventCardResolutions(afterExecuted, player, id, def);
+        if (immediate.isEmpty()) {
+            return List.of(Map.of());
+        }
+        List<Map<EventCardId, EventCardResolution>> combos = new ArrayList<>();
+        for (EventCardResolution choice : immediate) {
+            combos.add(Map.of(id, choice));
+        }
+        return combos;
     }
 
     /**
@@ -1840,13 +1926,12 @@ final class LegalCommandGenerator {
             if (effect instanceof EventCardEffect.GrantsTechnology grant) {
                 return grantsTechnologyChoices(state, player, grant);
             }
-            if (effect instanceof EventCardEffect.DiscardsOpponentsEventCard
-                    || effect instanceof EventCardEffect.StealsAndExecutesOpponentsEventCard) {
+            if (effect instanceof EventCardEffect.DiscardsOpponentsEventCard) {
                 return opponentsEventCardChoices(state, player);
             }
-            if (effect instanceof EventCardEffect.OffersConquestPointOrExecutesAnotherEventCard) {
-                return endDrawsNearChoices(state, player, id);
-            }
+            // StealsAndExecutesOpponentsEventCard and OffersConquestPointOrExecutesAnotherEventCard
+            // are recursive (may reach into a nested card's own resolution) and are handled by
+            // recursiveEventCardResolutions before it ever falls through to this method.
         }
         return List.of();
     }
@@ -2257,34 +2342,6 @@ final class LegalCommandGenerator {
             routeCombinationsInto(items, size, i + 1, partial, out);
             partial.remove(items.get(i));
         }
-    }
-
-    /**
-     * The cross product of every {@code cards} member's own candidate resolutions from {@code
-     * candidatesByCard} — a card contributing {@code List.of()} (needs no resolution) leaves every
-     * existing partial map untouched rather than collapsing the whole product to empty, so a
-     * gift card paired with an ordinary card (or tried alone) still yields its own real candidates.
-     */
-    private static List<Map<EventCardId, EventCardResolution>> resolutionCombinations(
-            List<EventCardId> cards, Map<EventCardId, List<EventCardResolution>> candidatesByCard) {
-        List<Map<EventCardId, EventCardResolution>> combos = new ArrayList<>();
-        combos.add(Map.of());
-        for (EventCardId card : cards) {
-            List<EventCardResolution> candidates = candidatesByCard.get(card);
-            if (candidates.isEmpty()) {
-                continue;
-            }
-            List<Map<EventCardId, EventCardResolution>> next = new ArrayList<>();
-            for (Map<EventCardId, EventCardResolution> partial : combos) {
-                for (EventCardResolution resolution : candidates) {
-                    Map<EventCardId, EventCardResolution> extended = new LinkedHashMap<>(partial);
-                    extended.put(card, resolution);
-                    next.add(extended);
-                }
-            }
-            combos = next;
-        }
-        return combos;
     }
 
     /** {@code RuleId.REGR_BG_140}: tried unconditionally; {@code decide} refuses it if {@code player} holds a mandatory card. */
