@@ -57,8 +57,8 @@ class MobilizeApplierTest {
         GameState next = Applier.apply(state, new Event.UnitMoved(zergling, GameStateFixtures.PRIDEWATER, 2));
 
         Unit moved = next.units().get(zergling);
-        assertEquals(GameStateFixtures.PRIDEWATER, moved.planet());
-        assertEquals(2, moved.areaIndex());
+        assertEquals(GameStateFixtures.PRIDEWATER, moved.inArea().orElseThrow().planet());
+        assertEquals(2, moved.inArea().orElseThrow().areaIndex());
         assertEquals(GameStateFixtures.KERRIGAN, moved.id().owner());
     }
 
@@ -122,8 +122,8 @@ class MobilizeApplierTest {
         GameState next = Applier.apply(state, new Event.UnitMoved(zergling, GameStateFixtures.PRIDEWATER, 2));
 
         Unit moved = next.units().get(zergling);
-        assertEquals(GameStateFixtures.PRIDEWATER, moved.planet());
-        assertEquals(2, moved.areaIndex());
+        assertEquals(GameStateFixtures.PRIDEWATER, moved.inArea().orElseThrow().planet());
+        assertEquals(2, moved.inArea().orElseThrow().areaIndex());
         Frame.MobilizeFrame mobilizeFrame = assertInstanceOf(Frame.MobilizeFrame.class, next.flow().stack().get(0));
         assertTrue(mobilizeFrame.movedThisOrder().contains(zergling));
     }
@@ -144,8 +144,8 @@ class MobilizeApplierTest {
         GameState next = Applier.apply(state, new Event.UnitMoved(zergling, GameStateFixtures.PRIDEWATER, 2));
 
         Unit moved = next.units().get(zergling);
-        assertEquals(GameStateFixtures.PRIDEWATER, moved.planet());
-        assertEquals(2, moved.areaIndex());
+        assertEquals(GameStateFixtures.PRIDEWATER, moved.inArea().orElseThrow().planet());
+        assertEquals(2, moved.inArea().orElseThrow().areaIndex());
         assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
         Frame.MobilizeFrame mobilizeFrameAfter = assertInstanceOf(Frame.MobilizeFrame.class, next.flow().stack().get(1));
         assertEquals(mobilizeFrameBefore, mobilizeFrameAfter);

@@ -24,6 +24,7 @@ import engine.query.GalaxyPlacementQuery;
 import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.query.ResourcePaymentQuery.LegalPaymentOutcome;
 import engine.query.RoundQuery;
+import engine.query.UnitLocationQuery;
 import engine.state.BaseId;
 import engine.state.BattleSide;
 import engine.state.BattleStep;
@@ -1320,8 +1321,8 @@ class EngineTest {
 
         assertTrue(next.flow().stack().stream().noneMatch(frame -> frame instanceof Frame.BattleFrame),
                 "the battle frame is popped once Retreat concludes it: " + next.flow().stack());
-        assertEquals(GameStateFixtures.PRIDEWATER, next.units().get(zergling).planet());
-        assertEquals(1, next.units().get(zergling).areaIndex());
+        assertEquals(GameStateFixtures.PRIDEWATER, next.units().get(zergling).inArea().orElseThrow().planet());
+        assertEquals(1, next.units().get(zergling).inArea().orElseThrow().areaIndex());
         assertInstanceOf(EventCardLocation.Discarded.class, next.eventCards().get(retreatCard).location());
     }
 
@@ -1360,11 +1361,11 @@ class EngineTest {
         UnitId hydralisk = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_HYDRALISK, 0);
         UnitId ultralisk = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ULTRALISK, 0);
         assertEquals(GameStateFixtures.KERRIGAN, next.units().get(hydralisk).id().owner());
-        assertEquals(GameStateFixtures.PRIDEWATER, next.units().get(hydralisk).planet());
-        assertEquals(0, next.units().get(hydralisk).areaIndex());
+        assertEquals(GameStateFixtures.PRIDEWATER, next.units().get(hydralisk).inArea().orElseThrow().planet());
+        assertEquals(0, next.units().get(hydralisk).inArea().orElseThrow().areaIndex());
         assertEquals(GameStateFixtures.KERRIGAN, next.units().get(ultralisk).id().owner());
-        assertEquals(GameStateFixtures.PRIDEWATER, next.units().get(ultralisk).planet());
-        assertEquals(0, next.units().get(ultralisk).areaIndex());
+        assertEquals(GameStateFixtures.PRIDEWATER, next.units().get(ultralisk).inArea().orElseThrow().planet());
+        assertEquals(0, next.units().get(ultralisk).inArea().orElseThrow().areaIndex());
         assertInstanceOf(EventCardLocation.Discarded.class, next.eventCards().get(reinforcements).location());
     }
 
@@ -2207,10 +2208,10 @@ class EngineTest {
                 afterResolve.units().containsKey(zerglingAttacker),
                 "GVF-BG-030 (both ground, both capable): Kerrigan's attacking zergling is destroyed right back");
         assertEquals(
-                helios, afterResolve.units().get(zealot).planet(), "Tassadar's zealot is never touched");
-        assertEquals(3, afterResolve.units().get(zealot).areaIndex());
+                helios, afterResolve.units().get(zealot).inArea().orElseThrow().planet(), "Tassadar's zealot is never touched");
+        assertEquals(3, afterResolve.units().get(zealot).inArea().orElseThrow().areaIndex());
         assertEquals(
-                0, afterResolve.units().get(zerglingHome).areaIndex(),
+                0, afterResolve.units().get(zerglingHome).inArea().orElseThrow().areaIndex(),
                 "Kerrigan's home-area unit never moved");
         Frame.ExecutionFrame executionFrame =
                 assertInstanceOf(Frame.ExecutionFrame.class, afterResolve.flow().stack().get(0));
@@ -2283,11 +2284,11 @@ class EngineTest {
         GameState afterVulture = reduced(engine.reduce(
                 afterFirebat, new Command.TransportUnit(raynor, raynorOrder, vultureArriving, route, 0)));
 
-        assertEquals(pridewater, afterVulture.units().get(marineArriving).planet());
-        assertEquals(pridewater, afterVulture.units().get(firebatArriving).planet());
-        assertEquals(pridewater, afterVulture.units().get(vultureArriving).planet());
+        assertEquals(pridewater, afterVulture.units().get(marineArriving).inArea().orElseThrow().planet());
+        assertEquals(pridewater, afterVulture.units().get(firebatArriving).inArea().orElseThrow().planet());
+        assertEquals(pridewater, afterVulture.units().get(vultureArriving).inArea().orElseThrow().planet());
         assertEquals(4, afterVulture.units().values().stream()
-                .filter(unit -> unit.planet().equals(pridewater) && unit.areaIndex() == 0)
+                .filter(unit -> UnitLocationQuery.isInArea(unit, pridewater, 0))
                 .count(), "the area now sits exactly at its real printed limit of 4");
 
         ReduceResult overLimit = engine.reduce(
@@ -3495,7 +3496,7 @@ class EngineTest {
 
         GameState afterRetreat = reduced(engine.reduce(
                 afterChoice, new Command.Retreat(kerrigan, order, List.of(guardian), Optional.empty(), 0)));
-        assertEquals(0, afterRetreat.units().get(guardian).areaIndex(), "the Guardian retreats to its own empty area 0");
+        assertEquals(0, afterRetreat.units().get(guardian).inArea().orElseThrow().areaIndex(), "the Guardian retreats to its own empty area 0");
         assertInstanceOf(Frame.ExecutionFrame.class, afterRetreat.flow().stack().get(0),
                 "the battle concludes and pops back to the enclosing ExecutionFrame");
         assertFalse(afterRetreat.orders().containsKey(order), "the attacker's order returns");
@@ -3641,7 +3642,7 @@ class EngineTest {
 
         state = reduced(engine.reduce(
                 state, new Command.Retreat(kerrigan, kerriganMobilize1, List.of(ultralisk), Optional.empty(), 0)));
-        assertEquals(0, state.units().get(ultralisk).areaIndex(), "the Ultralisk retreats back to its own empty area 0");
+        assertEquals(0, state.units().get(ultralisk).inArea().orElseThrow().areaIndex(), "the Ultralisk retreats back to its own empty area 0");
         Frame.ExecutionFrame afterBattle = assertInstanceOf(Frame.ExecutionFrame.class, state.flow().stack().get(0),
                 "the battle concludes (RuleId.BTL_BG_320) and the order returns");
         assertEquals(raynor, afterBattle.current(), "the turn hands off to Raynor next");
@@ -3884,7 +3885,7 @@ class EngineTest {
         assertEquals(Optional.of(new PendingBattleDecision.Retreat(BattleSide.ATTACKER, 1)), atRetreat.pendingRetreat());
         state = reduced(engine.reduce(
                 state, new Command.Retreat(kerrigan, kerriganMobilize1, List.of(mutalisk), Optional.empty(), 0)));
-        assertEquals(0, state.units().get(mutalisk).areaIndex());
+        assertEquals(0, state.units().get(mutalisk).inArea().orElseThrow().areaIndex());
         Frame.ExecutionFrame afterBattle = assertInstanceOf(Frame.ExecutionFrame.class, state.flow().stack().get(0),
                 "the battle concludes (RuleId.BTL_BG_320) and the order returns");
         assertEquals(raynor, afterBattle.current());

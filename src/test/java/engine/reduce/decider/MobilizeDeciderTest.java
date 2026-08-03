@@ -1592,8 +1592,8 @@ class MobilizeDeciderTest {
                 List.of(new Event.UnitMoved(ZEALOT_0, ABADDON, 1), new Event.RecallUsed(order)), decided.events());
 
         GameState folded = Applier.applyAll(state, decided.events());
-        assertEquals(ABADDON, folded.units().get(ZEALOT_0).planet());
-        assertEquals(1, folded.units().get(ZEALOT_0).areaIndex());
+        assertEquals(ABADDON, folded.units().get(ZEALOT_0).inArea().orElseThrow().planet());
+        assertEquals(1, folded.units().get(ZEALOT_0).inArea().orElseThrow().areaIndex());
         Frame.MobilizeFrame frame = assertInstanceOf(Frame.MobilizeFrame.class, folded.flow().stack().get(0));
         assertTrue(frame.recallUsed());
     }

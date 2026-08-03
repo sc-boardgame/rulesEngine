@@ -26,6 +26,7 @@ import engine.query.ResourcePaymentQuery;
 import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.query.ResourcePaymentQuery.LegalPaymentOutcome;
 import engine.query.ResourcePaymentQuery.PaymentOutcome;
+import engine.query.UnitLocationQuery;
 import engine.rules.RuleId;
 import engine.state.BaseId;
 import engine.state.BuildStep;
@@ -283,8 +284,7 @@ final class BuildDecider {
             Unit unit = state.units().get(destroyId);
             if (unit == null
                     || !unit.id().owner().equals(build.player())
-                    || !unit.planet().equals(frame.planet())
-                    || unit.areaIndex() != build.areaIndex()
+                    || !UnitLocationQuery.isInArea(unit, frame.planet(), build.areaIndex())
                     || !destroyId.type().equals(unlock.destroys())) {
                 return Optional.of(new Rejection.InvalidTechRequiredUnitDestroyCost(
                         unlock.destroys(), unlock.destroyCount(), RuleId.BLG_BG_090));

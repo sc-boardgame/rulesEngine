@@ -1,0 +1,117 @@
+# BW3 — Leadership framework, the Brood War Setup path & 15 Stage I cards
+
+Working plan for `docs/brood-war-plan.md`'s BW3 (§6). This doc tracks the sub-milestone
+breakdown chosen to make a milestone of this size tractable in solo mode, mirroring how
+M6/M11 split into numbered sub-milestones. Each sub-milestone lands as its own commit(s),
+with `./gradlew verify` green at every commit.
+
+## Scope recap (see brood-war-plan.md for full rule text)
+
+- Leadership framework: `LeadershipCardId`, per-faction 7-card decks, `Player` leadership
+  state, D3's simultaneous secret choice (with a deferred-chooser slot for the not-yet-authored
+  *Subtle Planning* Event card), stage derivation, `LEAD-BW-030` skip, `LEAD-BW-040` clockwise
+  resolution.
+- D11: `UnitLocation` sealed type + full reader audit.
+- D12: order-reveal reaction window on `Frame.ExecutionFrame`.
+- `SetupStep.CHOOSE_STAGE_I_LEADERSHIP_CARDS` (`SET-BW-075`), `RegroupingStep
+  .CHOOSE_LEADERSHIP_CARDS` (`REGR-BW-107`), the eleven-step traversal (`REGR-BW-015`, D10).
+- Real (not just data-marked) `SET-BW-006`/`007`/`009`/`065` deck/token assembly.
+- `WIN-BW-045`: Special Victory gated on holding the SV-trait Leadership card (F10).
+- 15 Stage I card effects (of 18 total — The Overmind/Warp Gate wait for BW4's installations,
+  The Sons Of Korhal waits for BW5's Special Order Pool).
+
+## Data source
+
+`docs/data/bw_leadership_cards.ods` (42 rows), extracted via a one-off Python/ElementTree
+script (ods is a zip of XML) into `/tmp/ods_extract/leadership_dump.tsv` for transcription —
+not checked in; the catalog fixture is the durable transcription.
+
+## The 15 Stage I cards in scope, grouped by mechanism
+
+| Group | Cards | Mechanism |
+|---|---|---|
+| SV-trait only | The Swarm, A New Power Rising, Raynor's Raiders, Terran Dominion, Predestined, Domination | flag consumed by `WIN-BW-045`; Predestined reuses Aldaris's existing `WIN-BG-110`/`120` override — no new `SpecialVictoryObjective` data (F10) |
+| Permanent resources | Endless Hunger (1 mineral, 1 gas), Orbital Platform (2 mineral) | per-player granted permanent resource cards beyond `Catalog.permanentResources()`'s fixed 2 |
+| Setup-flow | Forward Planning (2 bases), Glimpse Of The Future (controls other players' z-axis placement + extra transports), Emperor Arcturus I (F15: retroactive planet-token/first-player choice, resolves *before* `SET-BW-075` even though the card is chosen there) | deep `SetupDecider` integration |
+| Resource tokens | Storage Facilities (3 at game start, +1/worker each Regrouping, max 3) | BW2's `Player.resourceTokens` |
+| Regrouping-end | Riches Of Aiur (undeplete up to 2 cards at Regrouping end; immune to opponents' depletion Event cards) | new Regrouping-close trigger + a read-site gate on the existing depletion Event-card family |
+| Off-board (D11) | Covert Operations (3 Ghosts off-board, move to planet on Mobilize, build-to-card), Conclave Fleet (any built unit to card, D12 reaction window to move to a friendly base area on any Mobilize reveal) | `UnitLocation.HeldOnLeadershipCard` + Build/Mobilize integration |
+
+Deferred (catalog data present, no `LeadershipCardEffect`, withheld from `legalCommands` by
+the same "authored only once its effect exists" pattern BW1 already established for its own
+deferred content):
+- The Overmind, Warp Gate (BW4 — installations)
+- The Sons Of Korhal (BW5 — Special Order Pool)
+- All 12 Stage II and 12 Stage III cards (BW10/BW11)
+
+## Sub-milestones (commit boundaries)
+
+1. **BW3.1 — D11 `UnitLocation`.** `Unit(UnitId, PlanetId, int)` → `Unit(UnitId, UnitLocation)`.
+   Compiler-forced reader audit; no behavior change (nothing mints `HeldOnLeadershipCard` yet).
+2. **BW3.2 — Leadership catalog framework.** `LeadershipCardId`, `LeadershipCardDef`,
+   `LeadershipCardEffect` (sealed, mirrors `EventCardEffect`), all 42 cards ingested, 15
+   Stage-I-in-scope ones get a real `effect`.
+3. **BW3.3 — D3 choice mechanism.** Generic stage-agnostic "choose one, reveal together,
+   resolve clockwise" machinery, stored-and-redacted.
+4. **BW3.4 — Setup path wiring.** `SET-BW-075` step insertion, `GAL-BW-145`, real BW deck/
+   building/order-token assembly.
+5. **BW3.5 — Regrouping wiring + `WIN-BW-045`.**
+6. **BW3.6 — D12 reaction window** (built ahead of its only BW3 consumer, Conclave Fleet).
+7. **BW3.7 — the 6 SV-trait cards.**
+8. **BW3.8 — the 2 permanent-resource cards.**
+9. **BW3.9 — the 3 setup-flow cards.**
+10. **BW3.10 — Storage Facilities + Riches Of Aiur.**
+11. **BW3.11 — Covert Operations + Conclave Fleet.**
+12. **BW3.12 — verify/review/close-out.**
+
+## Design notes carried from research (not repeated in brood-war-plan.md)
+
+- `LeadershipCardId(Faction faction, Stage stage, int index)` — cards are per-faction,
+  never randomized, so a compound printed-position id (mirroring how per-faction combat/tech
+  cards are transcribed) is cheaper than a name-based id and gives `index` meaning identical to
+  `CardId`'s own "physical copy" role.
+- Player gains: `chosenLeadershipCards: PSet<LeadershipCardId>` (every card ever chosen, across
+  all stages so far — backs `LEAD-BW-030`'s skip and `LEAD-BW-070`/`WIN-BW-045`'s gate) and
+  `leadershipCardsInPlayArea: PSet<LeadershipCardId>` (the subset that stays in play per
+  `LEAD-BW-050` — explicit "place in play area" text, SV trait, or Hero trait).
+- Permanent resources: `Player.grantedPermanentResources: PVector<ResourceCardDef>`, read
+  through a widened `ResourcePaymentQuery` (index space extends past
+  `catalog.permanentResources().size()`) and `WinQuery.totalResources`.
+- D12's roster lives on `Frame.ExecutionFrame`, structurally identical to
+  `Frame.PlanningFrame.pendingPreemptiveActionChoices`/`pendingUnexpectedActionChoices` (F14).
+
+## As implemented
+
+### BW3.1 — D11 `UnitLocation`
+
+`engine.state.UnitLocation` (sealed: `InArea(PlanetId, int)` / `HeldOnLeadershipCard
+(LeadershipCardId)`) plus `engine.state.LeadershipCardId(Faction, Stage, int)` (a bare id, no
+catalog data yet — that's BW3.2). `Unit(UnitId, PlanetId, int)` becomes `Unit(UnitId,
+UnitLocation)` with the old three-arg shape kept as a convenience constructor delegating to
+`InArea` — this meant every *construction* call site (`SetupApplier`/`BuildApplier`/
+`MobilizeApplier`/`RegroupingApplier`, every test fixture) needed no change at all; only
+*readers* of `.planet()`/`.areaIndex()` did, exactly the "compiler enumerates every reader" bar
+D11 sets. `Unit.inArea()` (`Optional<UnitLocation.InArea>`) is the one narrowing accessor,
+mirroring `Frame.BattleFrame#resolvingSkirmish`'s existing style for a sealed field.
+
+New `engine.query.UnitLocationQuery` (`isOnPlanet`/`isInArea`) is the one place every ordinary
+(on-planet-only) rule reads through — `RegroupingQuery`, `ConstructionQuery`, `BattleQuery`,
+`OrderPlacementQuery`, `BuildDecider`, `BattleDecider`, `MobilizeDecider`, `EventCardDecider`,
+`LegalCommandGenerator` (10 files, ~30 call sites) all switched to it, each now correctly reading
+"false" for an off-board unit — area control, area unit limits, `REGR-BG-020`, and battle
+participation. `engine.query.ComponentLimitQuery` and `WinQuery.isEliminated`/
+`eliminationVictoryWinner` needed **no change**: both already count by presence in
+`GameState.units()`'s keyset/values, never by location, so they already gave D11's "yes, counts
+off-board" answer for free.
+
+One new `Rejection.UnitHeldOnLeadershipCard(UnitId, RuleId)`: `Command.TransportUnit` needs an
+actual source `PlanetId` for its route-connectivity check, which an off-board unit has none of —
+refused rather than crashing, structurally unreachable today (nothing mints `HeldOnLeadershipCard`
+until BW3.11) but a real, correctly-typed answer once it is. `Command.MoveUnit` needed no new
+rejection — its existing `Rejection.UnitNotOnActivePlanet` already reads correctly for "not on
+this planet," on-board-elsewhere or off-board alike.
+
+No base-game behavior change (nothing mints `HeldOnLeadershipCard` yet); one new serialization
+round-trip test (`GameStateSerializationTest.unitHeldOnLeadershipCardRoundTripsThroughSerialization`)
+proves the new sealed variant survives regardless. Wire-manifest regenerated for the new
+`Rejection` variant (`docs/data/wire-manifest.json`).

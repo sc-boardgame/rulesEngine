@@ -48,6 +48,7 @@ import engine.state.Transport;
 import engine.state.TransportId;
 import engine.state.Unit;
 import engine.state.UnitId;
+import engine.state.UnitLocation;
 import engine.state.VictoryKind;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -917,10 +918,14 @@ final class EventCardDecider {
             if (unit == null || !unit.id().owner().equals(player)) {
                 return new Decider.DecideOutcome.Refused(new Rejection.UnitNotOwnedByPlayer(unitId, RuleId.REGR_BG_140));
             }
+            Optional<UnitLocation.InArea> location = unit.inArea();
+            if (location.isEmpty()) {
+                return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
+            }
             if (sourcePlanet == null) {
-                sourcePlanet = unit.planet();
-                sourceArea = unit.areaIndex();
-            } else if (!unit.planet().equals(sourcePlanet) || unit.areaIndex() != sourceArea) {
+                sourcePlanet = location.get().planet();
+                sourceArea = location.get().areaIndex();
+            } else if (!location.get().planet().equals(sourcePlanet) || location.get().areaIndex() != sourceArea) {
                 return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
             }
         }

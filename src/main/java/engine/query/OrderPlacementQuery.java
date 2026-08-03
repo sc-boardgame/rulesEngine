@@ -36,7 +36,7 @@ public final class OrderPlacementQuery {
     /** Whether {@code player} controls at least one unit on {@code planet}, ignoring area. */
     public static boolean hasFriendlyUnit(GameState state, PlayerId player, PlanetId planet) {
         return state.units().values().stream()
-                .anyMatch(unit -> unit.id().owner().equals(player) && unit.planet().equals(planet));
+                .anyMatch(unit -> unit.id().owner().equals(player) && UnitLocationQuery.isOnPlanet(unit, planet));
     }
 
     /** Whether {@code player} owns at least one base on {@code planet}, ignoring area. */

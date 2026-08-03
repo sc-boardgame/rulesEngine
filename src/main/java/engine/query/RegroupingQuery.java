@@ -32,7 +32,7 @@ public final class RegroupingQuery {
      */
     public static boolean hasEnemyUnitInArea(GameState state, PlayerId owner, PlanetId planet, int areaIndex) {
         for (Unit unit : state.units().values()) {
-            if (unit.planet().equals(planet) && unit.areaIndex() == areaIndex && !unit.id().owner().equals(owner)) {
+            if (UnitLocationQuery.isInArea(unit, planet, areaIndex) && !unit.id().owner().equals(owner)) {
                 return true;
             }
         }
@@ -73,7 +73,7 @@ public final class RegroupingQuery {
     /** Whether {@code owner} has a unit or base of his own in this exact area. */
     public static boolean hasFriendlyPresenceInArea(GameState state, PlayerId owner, PlanetId planet, int areaIndex) {
         for (Unit unit : state.units().values()) {
-            if (unit.planet().equals(planet) && unit.areaIndex() == areaIndex && unit.id().owner().equals(owner)) {
+            if (UnitLocationQuery.isInArea(unit, planet, areaIndex) && unit.id().owner().equals(owner)) {
                 return true;
             }
         }
@@ -99,7 +99,7 @@ public final class RegroupingQuery {
     /** {@code RuleId.REGR_BG_080}: whether {@code planet}'s area {@code areaIndex} has no unit or base at all. */
     public static boolean isEmptyArea(GameState state, PlanetId planet, int areaIndex) {
         for (Unit unit : state.units().values()) {
-            if (unit.planet().equals(planet) && unit.areaIndex() == areaIndex) {
+            if (UnitLocationQuery.isInArea(unit, planet, areaIndex)) {
                 return false;
             }
         }

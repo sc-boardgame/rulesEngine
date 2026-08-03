@@ -19,6 +19,7 @@ import engine.state.RouteEndpoint;
 import engine.state.RouteId;
 import engine.state.Unit;
 import engine.state.UnitId;
+import engine.state.UnitLocation;
 import java.util.Optional;
 
 /**
@@ -48,7 +49,7 @@ public final class ConstructionQuery {
      */
     public static boolean isEnemyArea(GameState state, PlayerId player, PlanetId planet, int areaIndex) {
         for (Unit unit : state.units().values()) {
-            if (unit.planet().equals(planet) && unit.areaIndex() == areaIndex && !unit.id().owner().equals(player)) {
+            if (UnitLocationQuery.isInArea(unit, planet, areaIndex) && !unit.id().owner().equals(player)) {
                 return true;
             }
         }
@@ -68,7 +69,7 @@ public final class ConstructionQuery {
     public static int unitCountInArea(GameState state, PlanetId planet, int areaIndex) {
         int count = 0;
         for (Unit unit : state.units().values()) {
-            if (unit.planet().equals(planet) && unit.areaIndex() == areaIndex) {
+            if (UnitLocationQuery.isInArea(unit, planet, areaIndex)) {
                 count++;
             }
         }
@@ -90,7 +91,7 @@ public final class ConstructionQuery {
             GameState state, PlayerId player, PlanetId planet, int areaIndex, UnitId excluding) {
         int count = 0;
         for (Unit unit : state.units().values()) {
-            if (unit.id().owner().equals(player) && unit.planet().equals(planet) && unit.areaIndex() == areaIndex
+            if (unit.id().owner().equals(player) && UnitLocationQuery.isInArea(unit, planet, areaIndex)
                     && !unit.id().equals(excluding)) {
                 count++;
             }
@@ -109,7 +110,7 @@ public final class ConstructionQuery {
      */
     public static boolean hasEnemyUnitInArea(GameState state, PlayerId player, PlanetId planet, int areaIndex) {
         return state.units().values().stream().anyMatch(unit ->
-                unit.planet().equals(planet) && unit.areaIndex() == areaIndex && !unit.id().owner().equals(player));
+                UnitLocationQuery.isInArea(unit, planet, areaIndex) && !unit.id().owner().equals(player));
     }
 
     /**
@@ -125,9 +126,10 @@ public final class ConstructionQuery {
      */
     public static Optional<Integer> enemyEngagementArea(GameState state, PlayerId player, PlanetId planet) {
         for (Unit unit : state.units().values()) {
-            if (unit.id().owner().equals(player) && unit.planet().equals(planet)
-                    && hasEnemyUnitInArea(state, player, planet, unit.areaIndex())) {
-                return Optional.of(unit.areaIndex());
+            Optional<UnitLocation.InArea> location = unit.inArea();
+            if (unit.id().owner().equals(player) && location.isPresent() && location.get().planet().equals(planet)
+                    && hasEnemyUnitInArea(state, player, planet, location.get().areaIndex())) {
+                return Optional.of(location.get().areaIndex());
             }
         }
         return Optional.empty();
@@ -142,7 +144,7 @@ public final class ConstructionQuery {
     public static Optional<PlayerId> otherControllerInArea(
             GameState state, PlayerId player, PlanetId planet, int areaIndex) {
         for (Unit unit : state.units().values()) {
-            if (unit.planet().equals(planet) && unit.areaIndex() == areaIndex && !unit.id().owner().equals(player)) {
+            if (UnitLocationQuery.isInArea(unit, planet, areaIndex) && !unit.id().owner().equals(player)) {
                 return Optional.of(unit.id().owner());
             }
         }
@@ -185,7 +187,7 @@ public final class ConstructionQuery {
     /** {@code RuleId.BLD_BG_120}: whether {@code player} controls at least one unit in this exact area. */
     public static boolean hasFriendlyUnitInArea(GameState state, PlayerId player, PlanetId planet, int areaIndex) {
         return state.units().values().stream().anyMatch(unit ->
-                unit.id().owner().equals(player) && unit.planet().equals(planet) && unit.areaIndex() == areaIndex);
+                unit.id().owner().equals(player) && UnitLocationQuery.isInArea(unit, planet, areaIndex));
     }
 
     /**

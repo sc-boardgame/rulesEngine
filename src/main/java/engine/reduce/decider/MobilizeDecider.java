@@ -12,6 +12,7 @@ import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.ConstructionQuery;
+import engine.query.UnitLocationQuery;
 import engine.rules.RuleId;
 import engine.state.Base;
 import engine.state.CardId;
@@ -23,6 +24,7 @@ import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.Unit;
 import engine.state.UnitId;
+import engine.state.UnitLocation;
 import java.util.List;
 import java.util.Optional;
 import org.pcollections.PVector;
@@ -59,7 +61,7 @@ final class MobilizeDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.UnitNotOwnedByPlayer(move.unit(), RuleId.MOB_BG_030));
         }
-        if (!unit.planet().equals(frame.planet())) {
+        if (!UnitLocationQuery.isOnPlanet(unit, frame.planet())) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.UnitNotOnActivePlanet(move.unit(), frame.planet(), RuleId.CORE_BG_040));
         }
@@ -94,12 +96,17 @@ final class MobilizeDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.UnitNotOwnedByPlayer(transport.unit(), RuleId.MOB_BG_040));
         }
-        if (unit.planet().equals(frame.planet())) {
+        if (UnitLocationQuery.isOnPlanet(unit, frame.planet())) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.UnitAlreadyOnActivePlanet(transport.unit(), frame.planet(), RuleId.MOB_BG_040));
         }
+        Optional<UnitLocation.InArea> unitLocation = unit.inArea();
+        if (unitLocation.isEmpty()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.UnitHeldOnLeadershipCard(transport.unit(), RuleId.MOB_BG_040));
+        }
         if (!ConstructionQuery.routeConnectsToPlanet(state, transport.route(), frame.planet())
-                || !ConstructionQuery.routeConnectsToPlanet(state, transport.route(), unit.planet())) {
+                || !ConstructionQuery.routeConnectsToPlanet(state, transport.route(), unitLocation.get().planet())) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.RouteNotConnected(transport.route(), RuleId.MOB_BG_040));
         }
@@ -313,7 +320,7 @@ final class MobilizeDecider {
     private static boolean hasFriendlyUnitOfTypeInArea(
             GameState state, PlayerId player, PlanetId planet, int areaIndex, UnitDefId type) {
         for (Unit unit : state.units().values()) {
-            if (unit.id().owner().equals(player) && unit.planet().equals(planet) && unit.areaIndex() == areaIndex
+            if (unit.id().owner().equals(player) && UnitLocationQuery.isInArea(unit, planet, areaIndex)
                     && unit.id().type().equals(type)) {
                 return true;
             }

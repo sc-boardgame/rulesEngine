@@ -589,6 +589,16 @@ public sealed interface Rejection {
     }
 
     /**
+     * {@code Command.TransportUnit} named a {@code unit} held on a Stage I Leadership card
+     * (docs/brood-war-plan.md §3 Decision D11) rather than sitting on any planet — transporting
+     * needs a source planet to check route connectivity against, which an off-board unit has
+     * none of; moving it onto the active planet is instead its own granting card's own dedicated
+     * command (e.g. Covert Operations).
+     */
+    record UnitHeldOnLeadershipCard(UnitId unit, RuleId rule) implements Rejection {
+    }
+
+    /**
      * {@code Command.TransportUnit} named a {@code route} with no friendly transport on it ({@code
      * RuleId.MOB_BG_070}: transporting requires a friendly transport on the connecting route).
      */

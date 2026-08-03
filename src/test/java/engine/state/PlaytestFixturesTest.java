@@ -20,6 +20,7 @@ import engine.catalog.UnitDefId;
 import engine.catalog.UnitType;
 import engine.query.CombatCardQuery;
 import engine.query.FactionSheetQuery;
+import engine.query.UnitLocationQuery;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -214,7 +215,7 @@ class PlaytestFixturesTest {
         // so no area fits the whole roster: the first area achieving the largest limit (3, area 0)
         // wins, and only 3 of the 8 designs (alphabetically first by UnitDefId) get placed.
         assertEquals(3, state.units().size());
-        assertTrue(state.units().values().stream().allMatch(u -> u.planet().equals(dylarIv) && u.areaIndex() == 0));
+        assertTrue(state.units().values().stream().allMatch(u -> UnitLocationQuery.isInArea(u, dylarIv, 0)));
         Set<String> placedKeys = state.units().keySet().stream().map(id -> id.type().key()).collect(java.util.stream.Collectors.toSet());
         assertEquals(Set.of("zerg_defiler", "zerg_guardian", "zerg_hydralisk"), placedKeys);
         assertTrue(state.units().keySet().stream().allMatch(id -> id.owner().equals(KERRIGAN) && id.index() == 0));
@@ -252,7 +253,7 @@ class PlaytestFixturesTest {
 
         // Area 0 has room for only 2; area 1 has room for 5, enough for the whole 3-design roster.
         assertEquals(3, state.units().size());
-        assertTrue(state.units().values().stream().allMatch(u -> u.planet().equals(planet) && u.areaIndex() == 1));
+        assertTrue(state.units().values().stream().allMatch(u -> UnitLocationQuery.isInArea(u, planet, 1)));
         assertEquals(Set.of(unitA, unitB, unitC),
                 state.units().keySet().stream().map(UnitId::type).collect(java.util.stream.Collectors.toSet()));
     }
@@ -304,10 +305,10 @@ class PlaytestFixturesTest {
 
         // Each player's own big planet holds one of every unit type it can field, up to that
         // area's own capacity — same area-selection logic proven for withOneOfEachUnitType alone.
-        assertEquals(3, state.units().values().stream().filter(u -> u.planet().equals(dylarIv)).count());
-        assertTrue(state.units().values().stream().filter(u -> u.planet().equals(dylarIv)).allMatch(u -> u.areaIndex() == 0));
-        assertEquals(4, state.units().values().stream().filter(u -> u.planet().equals(helios)).count());
-        assertTrue(state.units().values().stream().filter(u -> u.planet().equals(helios)).allMatch(u -> u.areaIndex() == 0));
+        assertEquals(3, state.units().values().stream().filter(u -> UnitLocationQuery.isOnPlanet(u, dylarIv)).count());
+        assertTrue(state.units().values().stream().filter(u -> UnitLocationQuery.isOnPlanet(u, dylarIv)).allMatch(u -> UnitLocationQuery.isInArea(u, dylarIv, 0)));
+        assertEquals(4, state.units().values().stream().filter(u -> UnitLocationQuery.isOnPlanet(u, helios)).count());
+        assertTrue(state.units().values().stream().filter(u -> UnitLocationQuery.isOnPlanet(u, helios)).allMatch(u -> UnitLocationQuery.isInArea(u, helios, 0)));
         assertTrue(state.units().keySet().stream()
                 .allMatch(id -> id.owner().equals(zerg) ? id.type().key().startsWith("zerg_") : id.type().key().startsWith("protoss_")));
 

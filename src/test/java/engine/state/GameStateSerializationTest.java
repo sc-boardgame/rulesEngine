@@ -62,6 +62,39 @@ class GameStateSerializationTest {
     }
 
     /**
+     * {@code Unit.location} ({@code UnitLocation.HeldOnLeadershipCard}, docs/brood-war-plan.md §3
+     * Decision D11, BW3): a unit held off-board on a Leadership card round-trips too — the new
+     * sealed variant {@link #unitIdOwnerRoundTripsThroughSerialization}'s {@code InArea} case
+     * doesn't exercise.
+     */
+    @Test
+    void unitHeldOnLeadershipCardRoundTripsThroughSerialization() {
+        PlayerId owner = new PlayerId("owner");
+        UnitId unitId = new UnitId(owner, new UnitDefId("terran_ghost"), 0);
+        LeadershipCardId card = new LeadershipCardId(Faction.RAYNOR, engine.catalog.Stage.I, 0);
+        GameState withOnBoardUnit = new GameStateBuilder()
+                .firstPlayer(owner)
+                .turnOrder(owner, new PlayerId("other"))
+                .planet(new PlanetId("abaddon"), 2)
+                .unit(unitId, new PlanetId("abaddon"), 0)
+                .build();
+        GameState original = new GameState(
+                withOnBoardUnit.flow(), withOnBoardUnit.rng(), withOnBoardUnit.ruleset(), withOnBoardUnit.players(),
+                withOnBoardUnit.planets(), withOnBoardUnit.routes(),
+                withOnBoardUnit.units().plus(unitId, new Unit(unitId, new UnitLocation.HeldOnLeadershipCard(card))),
+                withOnBoardUnit.orders(), withOnBoardUnit.orderStacks(), withOnBoardUnit.bases(),
+                withOnBoardUnit.transports(), withOnBoardUnit.resourceCards(), withOnBoardUnit.eventCards(),
+                withOnBoardUnit.eventDeck());
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        assertEquals(new UnitLocation.HeldOnLeadershipCard(card), restored.units().get(unitId).location());
+        assertTrue(restored.units().get(unitId).inArea().isEmpty());
+    }
+
+    /**
      * {@code Player.resourceTokens} ({@code RuleId.RES_BW_105}, BW2): a player holding resource
      * tokens round-trips with their per-type counts intact — the new shape this milestone adds.
      */
