@@ -198,3 +198,48 @@ last-commit-reveals-and-resolves, identical behavior on both frame types, `openC
 derivation) and a `GameStateSerializationTest` round-trip for a populated `PendingLeadershipChoice`
 on both frame shapes. `RuleCoverageReportTest`'s `IMPLEMENTED_RULES` snapshot and the wire manifest
 both regenerated for the new citation/shapes.
+
+### BW3.4 — Setup path wiring (`SET-BW-075`, `GAL-BW-145`)
+
+`SetupDecider.assembleEventDeck` now branches its trailing `Event.SetupStepAdvanced` target on
+`state.ruleset().broodWar()`: `SetupStep.CHOOSE_STAGE_I_LEADERSHIP_CARDS` under Brood War,
+straight to `DRAW_PLANETS` under the base game (unchanged). A new `resolveLeadershipChoiceStep`
+case in `resolveAutoSteps` opens the Stage I roster (`LeadershipDecider.openChoice`) the moment
+that step is reached with no roster yet open, then — the *same* case, re-entered by the auto-
+cascade's own loop — correctly falls through to "await real commands" once one is; a new
+`LeadershipChoiceQuery.alreadyChosenForStage` (derived from `Player.chosenLeadershipCards`, the
+same fact `LEAD-BW-030`'s Regrouping-side skip will read in BW3.5) tells the *next* pass through
+this step, after the roster has genuinely closed, to advance to `DRAW_PLANETS` — distinguishing
+"never opened" from "opened and resolved" without a second stored flag.
+
+`GAL-BW-145`: `SetupDecider.decidePlaceStartingForces` now resolves its starting roster/worker
+grant through a small `StartingRoster(units, workers)` record and a new `startingRosterFor`
+helper — the base game's own `FactionSheetDef` under `!broodWar`, or (under Brood War) the
+player's own chosen Stage I `LeadershipCardDef` (`player.chosenLeadershipCards()` filtered to
+`Stage.I`, guaranteed present since `SET-BW-075` always resolves upstream of `PLACE_STARTING_FORCES`).
+
+**Explicitly deferred, not silently dropped** (all three genuinely blocked on missing catalog
+data, not an oversight): `SET-BW-006`/`007`'s "add the Brood War Combat/Technology/building
+tokens" half (BW9 hasn't ingested the 19 Combat + 24 Technology Brood War card designs yet —
+`splitFactionDecks` still reads the base-game-only `factionCardPool`, unchanged, since the
+*removal* half these rules also need was already fully handled at BW1 via
+`ComponentAvailability`); `SET-BW-009`'s "Event cards... shuffled into the appropriate core
+decks" half (`EventCardDef` carries no `ComponentAvailability` field at all yet — genuinely
+BW11's own content; the Resource-card half of `SET-BW-009` was already complete at BW1, via the
+same planet-availability filter `drawPlanets` already applies); `SET-BW-065`'s own
+player-count → removal-count table (its numbers assume the Brood War Event cards are already in
+the 70-card pool, which they aren't until BW11 — using them today would remove the wrong count
+relative to what's actually there, so `assembleEventDeck` keeps `SET-BG-060`'s base-game table
+under both rulesets for now, a correctness call, not a gap).
+
+New tests: `SetupDeciderTest` (two Brood-War-specific cascade tests — opening the roster stops
+short of drawing planets, and both seats choosing cascades on through to `PLACE_PLANETS_ROUND_1`,
+mirroring the file's own base-game sibling tests) and `StartingForcesDeciderTest` (a Brood War
+placement sourcing its roster from a chosen Stage I card, same shape as the base-game fixture but
+provably different data). Two `LeadershipDeciderTest` fixtures needed correction once this
+sub-milestone's own auto-cascade became reachable: a `SetupFrame` sitting at
+`CHOOSE_STAGE_I_LEADERSHIP_CARDS` with no roster yet open is no longer a genuine "nothing
+pending" state under Brood War (the pre-dispatch cascade would open one before the command under
+test ever ran) — switched to a `Frame.PlanningFrame` fixture instead, and the
+reveal-and-resolve test now asserts only its own leading two events rather than the full
+downstream cascade tail.

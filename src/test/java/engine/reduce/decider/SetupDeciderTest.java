@@ -27,6 +27,7 @@ import engine.state.EventCardId;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
+import engine.state.LeadershipCardId;
 import engine.state.Planet;
 import engine.state.PlanetId;
 import engine.state.Player;
@@ -244,6 +245,83 @@ class SetupDeciderTest {
             planetOwners.add(planet.inPlayerHand().get());
         }
         assertEquals(new HashSet<>(ids), planetOwners);
+    }
+
+    // -- SET-BW-075: CHOOSE_STAGE_I_LEADERSHIP_CARDS (BW3.4) --
+
+    /**
+     * {@code RuleId.SET_BW_075}: under Brood War, the last chooser's own {@code decide} call cascades
+     * only as far as opening the Stage I Leadership roster — every seat's own choice is a real
+     * player command, so {@code resolveAutoSteps} correctly stops and awaits them rather than
+     * drawing planets yet (contrast {@link #theLastChooserCascadesStraightThroughEventDeckAssemblyAndPlanetDraw},
+     * the base-game sibling that sails straight through).
+     */
+    @Test
+    void theLastChooserUnderBroodWarCascadesOnlyAsFarAsOpeningTheLeadershipRoster() {
+        PVector<PlayerId> ids = players(2);
+        GameState state = fastForwardPastFirstPlayerDetermination(
+                GameState.newGame(ids, new Ruleset(true, HashTreePSet.empty()), 5L));
+        PlayerId firstChooser = findCurrentChooser(state, ids, Faction.OVERMIND);
+        DecideOutcome.Decided firstChoice =
+                assertInstanceOf(DecideOutcome.Decided.class,
+                        Decider.decide(state, CATALOG, new Command.ChooseFaction(firstChooser, Faction.OVERMIND)));
+        state = Applier.applyAll(state, firstChoice.events());
+        PlayerId lastChooser = findCurrentChooser(state, ids, Faction.RAYNOR);
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ChooseFaction(lastChooser, Faction.RAYNOR));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        List<Event> events = decided.events();
+        assertEquals(new Event.FactionChosen(lastChooser, Faction.RAYNOR), events.get(0));
+        assertEquals(new Event.SetupStepAdvanced(SetupStep.ASSEMBLE_EVENT_DECK), events.get(1));
+        assertInstanceOf(Event.EventDeckAssembled.class, events.get(2));
+        assertEquals(new Event.SetupStepAdvanced(SetupStep.CHOOSE_STAGE_I_LEADERSHIP_CARDS), events.get(3));
+        Event.LeadershipChoiceOpened opened = assertInstanceOf(Event.LeadershipChoiceOpened.class, events.get(4));
+        assertEquals(Stage.I, opened.stage());
+        assertEquals(new HashSet<>(ids), opened.awaiting());
+        assertEquals(5, events.size());
+
+        GameState next = Applier.applyAll(state, events);
+        Frame.SetupFrame setupFrame = assertInstanceOf(Frame.SetupFrame.class, next.flow().stack().get(0));
+        assertEquals(SetupStep.CHOOSE_STAGE_I_LEADERSHIP_CARDS, setupFrame.step());
+        assertTrue(setupFrame.pendingLeadershipChoice().isPresent());
+    }
+
+    /**
+     * {@code SET-BW-075}/{@code GAL-BW-145}: once both seats commit their Stage I card, the same
+     * command that closes the roster (the last committer's own {@code Command
+     * .ChooseLeadershipCard}) cascades onward through {@code DRAW_PLANETS}, exactly mirroring the
+     * base game's own {@code CHOOSE_FACTIONS} → {@code ASSEMBLE_EVENT_DECK} → {@code DRAW_PLANETS}
+     * chain one step later.
+     */
+    @Test
+    void bothSeatsChoosingStageOneCascadesOnwardThroughThePlanetDraw() {
+        PVector<PlayerId> ids = players(2);
+        GameState state = fastForwardPastFirstPlayerDetermination(
+                GameState.newGame(ids, new Ruleset(true, HashTreePSet.empty()), 5L));
+        PlayerId overmindPlayer = findCurrentChooser(state, ids, Faction.OVERMIND);
+        state = Applier.applyAll(state, decided(state, new Command.ChooseFaction(overmindPlayer, Faction.OVERMIND)));
+        PlayerId raynorPlayer = findCurrentChooser(state, ids, Faction.RAYNOR);
+        state = Applier.applyAll(state, decided(state, new Command.ChooseFaction(raynorPlayer, Faction.RAYNOR)));
+
+        LeadershipCardId overmindSv = new engine.state.LeadershipCardId(Faction.OVERMIND, Stage.I, 2);
+        LeadershipCardId raynorSv = new engine.state.LeadershipCardId(Faction.RAYNOR, Stage.I, 2);
+        state = Applier.applyAll(
+                state, decided(state, new Command.ChooseLeadershipCard(overmindPlayer, overmindSv)));
+
+        DecideOutcome outcome =
+                Decider.decide(state, CATALOG, new Command.ChooseLeadershipCard(raynorPlayer, raynorSv));
+
+        DecideOutcome.Decided decidedOutcome = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        GameState next = Applier.applyAll(state, decidedOutcome.events());
+        Frame.SetupFrame setupFrame = assertInstanceOf(Frame.SetupFrame.class, next.flow().stack().get(0));
+        assertEquals(SetupStep.PLACE_PLANETS_ROUND_1, setupFrame.step());
+        assertTrue(setupFrame.pendingLeadershipChoice().isEmpty());
+        assertEquals(4, next.planets().size(), "GAL-BG-010: both seats' planets drawn once DRAW_PLANETS runs");
+    }
+
+    private static List<Event> decided(GameState state, Command command) {
+        return assertInstanceOf(DecideOutcome.Decided.class, Decider.decide(state, CATALOG, command)).events();
     }
 
     // -- SET-BG-050 / 060 / 070: ASSEMBLE_EVENT_DECK --

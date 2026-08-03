@@ -65,14 +65,19 @@ class LeadershipDeciderTest {
                 .build();
     }
 
+    /**
+     * A {@code Frame.PlanningFrame} genuinely has no {@code PendingLeadershipChoice} concept at
+     * all — unlike a bare {@code Frame.SetupFrame} at {@code CHOOSE_STAGE_I_LEADERSHIP_CARDS}
+     * under Brood War, which {@code SetupDecider}'s own pre-dispatch auto-cascade (BW3.4) would
+     * open a fresh roster for before this command's own {@code decide} ever ran.
+     */
     @Test
     void refusedWhenNoPendingChoiceOpen() {
         GameState state = new GameStateBuilder()
-                .broodWar(true)
                 .firstPlayer(KERRIGAN)
                 .turnOrder(KERRIGAN)
                 .player(PlaytestFixtures.minimalPlayer(KERRIGAN, Faction.KERRIGAN))
-                .stack(new Frame.SetupFrame(SetupStep.CHOOSE_STAGE_I_LEADERSHIP_CARDS))
+                .stack(new Frame.PlanningFrame(org.pcollections.TreePVector.empty()))
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ChooseLeadershipCard(KERRIGAN, KERRIGAN_SV));
@@ -173,7 +178,10 @@ class LeadershipDeciderTest {
      * The last committer's own command closes the roster: reveals both choices, folds {@code
      * chosenLeadershipCards}/{@code leadershipCardsInPlayArea} for both players (both cards here
      * carry {@code keepInPlayArea = true} — the SV trait forces it), and clears the pending choice
-     * off the frame.
+     * off the frame. Only the leading two events are asserted verbatim (a {@code
+     * SetupDecider} auto-cascade, BW3.4, continues straight on into {@code DRAW_PLANETS} once the
+     * roster resolves — real, desirable behavior, but {@code SetupDecider}'s own tests are the
+     * right place to pin its exact shape).
      */
     @Test
     void lastCommitterRevealsAndResolvesTheWholeRoster() {
@@ -191,7 +199,7 @@ class LeadershipDeciderTest {
                         new Event.LeadershipCardsRevealed(
                                 Stage.I, pmapOf(KERRIGAN, KERRIGAN_SV, RAYNOR, RAYNOR_SV),
                                 HashTreePSet.from(List.of(KERRIGAN, RAYNOR)))),
-                decided.events());
+                decided.events().subList(0, 2));
 
         GameState next = Applier.applyAll(afterKerrigan, decided.events());
         Frame.SetupFrame frame = assertInstanceOf(Frame.SetupFrame.class, next.flow().stack().get(0));

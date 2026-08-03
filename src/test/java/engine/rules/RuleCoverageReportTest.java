@@ -423,7 +423,11 @@ class RuleCoverageReportTest {
             // BW3.3 (docs/plans/bw3-leadership-framework-setup-plan.md): the "Choose Leadership
             // Cards" simultaneous secret choice mechanism (Decision D3) — shared between Setup
             // and Regrouping, but neither phase wires it into its own step yet (BW3.4/BW3.5).
-            "LEAD-BW-020");
+            "LEAD-BW-020",
+            // BW3.4: SetupStep.CHOOSE_STAGE_I_LEADERSHIP_CARDS wired into the real Setup
+            // auto-cascade (SET-BW-075), and starting units/workers sourced from the chosen
+            // Stage I Leadership card instead of the Faction Sheet (GAL-BW-145).
+            "SET-BW-075", "GAL-BW-145");
 
     @Test
     void m3ThroughM104AreImplementedAndTestedAndNothingElseIsYet() {

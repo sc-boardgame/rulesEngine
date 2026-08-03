@@ -4,6 +4,7 @@ import engine.catalog.Catalog;
 import engine.catalog.CardDef;
 import engine.catalog.EventCardDef;
 import engine.catalog.FactionSheetDef;
+import engine.catalog.LeadershipCardDef;
 import engine.catalog.PlanetDef;
 import engine.catalog.PlanetDefId;
 import engine.catalog.Side;
@@ -17,6 +18,7 @@ import engine.query.ConstructionQuery;
 import engine.query.FactionSheetQuery;
 import engine.query.GalaxyPlacementQuery;
 import engine.query.GridCoordinate;
+import engine.query.LeadershipChoiceQuery;
 import engine.query.RoundQuery;
 import engine.query.SetupQuery;
 import engine.reduce.applier.Applier;
@@ -28,6 +30,7 @@ import engine.state.CardId;
 import engine.state.EventCardId;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.LeadershipCardId;
 import engine.state.Planet;
 import engine.state.PlanetId;
 import engine.state.Player;
@@ -143,6 +146,7 @@ final class SetupDecider {
             List<Event> step = switch (setupFrame.step()) {
                 case DETERMINE_FIRST_PLAYER -> determineFirstPlayer(current);
                 case ASSEMBLE_EVENT_DECK -> assembleEventDeck(current, catalog);
+                case CHOOSE_STAGE_I_LEADERSHIP_CARDS -> resolveLeadershipChoiceStep(current, setupFrame);
                 case DRAW_PLANETS -> drawPlanets(current, catalog);
                 case PLACE_PLANETS_ROUND_1 ->
                         maybeAdvancePastRound(current, setupFrame, 1, SetupStep.PLACE_PLANETS_ROUND_2);
@@ -182,7 +186,12 @@ final class SetupDecider {
      * Catalog.eventDeckRemovalCounts.get(playerCount)} random cards from the Stage I and Stage II
      * groups each (one shuffle-then-truncate per group covers both facts at once — an
      * implementation detail, not a rule), stacks Stage I on top, Stage II in the middle, Stage III
-     * on the bottom, then advances the step cursor to {@code DRAW_PLANETS}.
+     * on the bottom, then advances the step cursor to {@code SetupStep.CHOOSE_STAGE_I_LEADERSHIP_CARDS}
+     * under Brood War ({@code SET-BW-075}) or straight to {@code DRAW_PLANETS} under the base game.
+     * The removal-count table itself stays {@code SET-BG-060}'s base-game one under Brood War too
+     * (not yet {@code SET-BW-065}'s own numbers) — those assume the real Brood War Event cards are
+     * already in the pool, which they aren't until BW11; using them against today's still-70-card
+     * pool would remove the wrong count relative to what's actually there.
      */
     private static List<Event> assembleEventDeck(GameState state, Catalog catalog) {
         int playerCount = state.flow().turnOrder().size();
@@ -201,10 +210,17 @@ final class SetupDecider {
         deck.addAll(stageIII.items());
 
         Event.EventDeckAssembled assembled = new Event.EventDeckAssembled(TreePVector.from(deck), stageIII.next());
-        return List.of(assembled, new Event.SetupStepAdvanced(SetupStep.DRAW_PLANETS));
+        SetupStep nextStep =
+                state.ruleset().broodWar() ? SetupStep.CHOOSE_STAGE_I_LEADERSHIP_CARDS : SetupStep.DRAW_PLANETS;
+        return List.of(assembled, new Event.SetupStepAdvanced(nextStep));
     }
 
-    /** Every {@code EventCardId} of {@code stage} in the catalog, in deterministic id order. */
+    /**
+     * Every {@code EventCardId} of {@code stage} in the catalog, in deterministic id order. No
+     * {@code ComponentAvailability} filter: {@code EventCardDef} carries no such field yet — the
+     * Brood War Event cards are BW11's own content, not yet ingested at all — so this pool is
+     * exactly the 70 base-game cards under either ruleset until then.
+     */
     private static List<EventCardId> cardsOfStage(Catalog catalog, Stage stage) {
         List<EventCardId> ids = new ArrayList<>();
         for (Map.Entry<EventCardId, EventCardDef> entry : catalog.eventCards().entrySet()) {
@@ -278,6 +294,25 @@ final class SetupDecider {
         }
         events.add(new Event.SetupStepAdvanced(nextStep));
         return events;
+    }
+
+    /**
+     * {@code RuleId.SET_BW_075}: {@code null} while nobody has chosen for {@code Stage.I} yet and no
+     * roster is open — this branch opens one ({@code LeadershipDecider.openChoice}), and the loop
+     * immediately re-enters this same case to find it present, correctly falling through to the
+     * "awaiting real {@code Command.ChooseLeadershipCard}s" no-op below. Once every seat's own
+     * {@code Player.chosenLeadershipCards} carries a Stage I entry ({@code LeadershipChoiceQuery
+     * .alreadyChosenForStage} — the same derived fact {@code LEAD-BW-030}'s Regrouping-side skip
+     * reads, BW3.5), advances the step cursor to {@code SetupStep.DRAW_PLANETS}.
+     */
+    private static List<Event> resolveLeadershipChoiceStep(GameState state, Frame.SetupFrame setupFrame) {
+        if (LeadershipChoiceQuery.alreadyChosenForStage(state, Stage.I)) {
+            return List.of(new Event.SetupStepAdvanced(SetupStep.DRAW_PLANETS));
+        }
+        if (setupFrame.pendingLeadershipChoice().isPresent()) {
+            return null;
+        }
+        return LeadershipDecider.openChoice(state, Stage.I);
     }
 
     /**
@@ -621,8 +656,8 @@ final class SetupDecider {
                     new Rejection.NotYourTurn(who, command.player(), RuleId.GAL_BG_140));
         }
         Player player = state.players().get(command.player());
-        FactionSheetDef sheet = FactionSheetQuery.of(catalog, player.faction(), state.ruleset().broodWar());
-        PVector<UnitDefId> roster = sheet.startingUnits();
+        StartingRoster startingRoster = startingRosterFor(state, catalog, player);
+        PVector<UnitDefId> roster = startingRoster.units();
         if (roster.size() != command.unitAreaIndexes().size()) {
             return new Decider.DecideOutcome.Refused(new Rejection.StartingUnitCountMismatch(
                     roster.size(), command.unitAreaIndexes().size(), RuleId.GAL_BG_140));
@@ -665,10 +700,34 @@ final class SetupDecider {
             unitAreas.put(new UnitId(command.player(), type, index), command.unitAreaIndexes().get(i));
         }
         TransportId transportId = new TransportId(command.player(), nextTransportIndex(state, command.player()));
-        int workersGranted = sheet.startingWorkers();
+        int workersGranted = startingRoster.workers();
 
         return new Decider.DecideOutcome.Decided(List.of(new Event.StartingForcesPlaced(
                 command.player(), planet, unitAreas, transportId, command.transportRoute(), workersGranted)));
+    }
+
+    /** {@code GAL-BG-140}/{@code GAL-BW-145}'s starting unit roster plus worker grant, together. */
+    private record StartingRoster(PVector<UnitDefId> units, int workers) {
+    }
+
+    /**
+     * {@code RuleId.GAL_BW_145}: under Brood War, {@code player}'s starting roster comes from his
+     * own chosen Stage I Leadership card ({@code LEAD-BW-060}) rather than his Faction Sheet —
+     * {@code FactionSheetDef.startingUnits}/{@code startingWorkers} are structurally empty/zero
+     * for a Brood War sheet (see that type's own Javadoc), since {@code SET-BW-075} guarantees a
+     * Stage I choice is already on record by the time {@code PLACE_STARTING_FORCES} is reachable.
+     */
+    private static StartingRoster startingRosterFor(GameState state, Catalog catalog, Player player) {
+        if (!state.ruleset().broodWar()) {
+            FactionSheetDef sheet = FactionSheetQuery.of(catalog, player.faction(), false);
+            return new StartingRoster(sheet.startingUnits(), sheet.startingWorkers());
+        }
+        LeadershipCardId stageOneChoice = player.chosenLeadershipCards().stream()
+                .filter(card -> card.stage() == Stage.I)
+                .findFirst()
+                .orElseThrow();
+        LeadershipCardDef def = catalog.leadershipCards().get(stageOneChoice);
+        return new StartingRoster(def.startingUnits(), def.startingWorkers());
     }
 
     /** The next unused global {@code RouteId} index (max-live + 1, docs/architecture.md §4 principle 2 as extended for build-time ids). */

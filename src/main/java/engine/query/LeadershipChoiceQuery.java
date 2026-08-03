@@ -1,8 +1,11 @@
 package engine.query;
 
+import engine.catalog.Stage;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.LeadershipCardId;
 import engine.state.PendingLeadershipChoice;
+import engine.state.Player;
 import java.util.Optional;
 
 /**
@@ -28,5 +31,32 @@ public final class LeadershipChoiceQuery {
             case Frame.RegroupingFrame f -> f.pendingLeadershipChoice();
             default -> Optional.empty();
         };
+    }
+
+    /**
+     * {@code LEAD-BW-030}: whether every non-eliminated seated player already holds a chosen
+     * Leadership card for {@code stage} — the "already chosen for this stage" fact both {@code
+     * SET-BW-075} (has the roster for this game's one-and-only Stage I choose finished?) and
+     * {@code REGR-BW-107} (should this Regrouping Phase's own Choose-Leadership-Cards step be
+     * skipped entirely?) read, derived from {@code Player.chosenLeadershipCards} rather than
+     * stored, since nothing else ever removes an entry from that set once added.
+     */
+    public static boolean alreadyChosenForStage(GameState state, Stage stage) {
+        for (Player player : state.players().values()) {
+            if (player.eliminated()) {
+                continue;
+            }
+            boolean chosen = false;
+            for (LeadershipCardId card : player.chosenLeadershipCards()) {
+                if (card.stage() == stage) {
+                    chosen = true;
+                    break;
+                }
+            }
+            if (!chosen) {
+                return false;
+            }
+        }
+        return true;
     }
 }
