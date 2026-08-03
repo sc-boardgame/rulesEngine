@@ -193,6 +193,63 @@ narrower, more specific "Rules:" line and recorded why:
 - `TechnologyOutcomeCatalogTest.permanentPlayAreaEffectWithTwoUnlocksRoundTripsThroughSerialization` —
   the two-unlocks-per-card shape Finding F4 needed the pluralization for.
 
+## Standalone fix (same session, post-commit): three real base-game leaks closed
+
+The initial "zero base-game behavior change" claim was checked by running the full suite, but not
+by auditing every place that enumerates a catalog map wholesale (as opposed to looking up one
+already-known id) — the actual risk BW1 introduces, since `Catalog` grew several maps that now hold
+more than one `ComponentAvailability` value. Asked to double-check, an audit of every `catalog
+.planets()`/`.buildings()`/`.units()`/`.cards()` enumeration site found three real regressions, all
+now fixed:
+
+1. **`SetupDecider.drawPlanets`** built the planet-draw pool from `catalog.planets().keySet()`
+   unfiltered — a base-game game's own Setup could draw one of the 6 new Brood War planets. Fixed by
+   filtering the pool through `ComponentAvailability.reachableUnder(state.ruleset().broodWar())`.
+2. **`ConstructionQuery.unitTypeUnlocked`** iterated `catalog.buildings().values()` unfiltered,
+   matching on `(race, track, level)` alone. Several Brood War replacement building levels share
+   their base-game predecessor's exact `(track, level)` while unlocking one extra unit (Terran
+   Barracks III's Brood War replacement also unlocks Medic; Gateway III also unlocks Dark Templar;
+   Starport II also unlocks Valkyrie; the new Robotics Bay I shares Robotics Facility I's own
+   `(SECOND, 1)` and unlocks Corsair) — so a base-game player who had genuinely built the *real*,
+   base-game level was wrongly credited with the Brood War building's own extra unlock too. Fixed
+   with the same `reachableUnder` filter, added to the loop's existing `(race, unlocksUnits)` guard.
+3. **`BuildDecider.classifyBuildingPurchase`** had no availability check at all — a hand-submitted
+   `Command.PurchaseBuildingOrModule` naming a Brood-War-only `BuildingDefId` directly (e.g. the new
+   Robotics Bay) would have been *accepted* by `decide()` even in a base-game game, and therefore
+   also offered by `legalCommands` (which only adds a candidate once `decide()` accepts it). Fixed
+   with an explicit check, refused with a new `Rejection.ComponentNotAvailableUnderRuleset` — the
+   milestone's first new `Rejection` variant (wire manifest regenerated, `docs/api-reference.md`
+   updated). `classifyBuildingPurchase` gained a `GameState state` parameter for this, threaded
+   through its two callers (`BuildDecider`/`EventCardDecider`, mirroring `classifyModulePurchase`'s
+   own earlier parameter addition in the main pass).
+
+Added `ComponentAvailability.reachableUnder(boolean broodWar)` as the one shared predicate both
+fixes use, rather than repeating the three-way `BOTH`/ruleset-match logic inline at each site.
+
+**Everything else was re-audited and confirmed already safe by construction**, not just by absence
+of a failing test: `LegalCommandGenerator`'s own `catalog.units()`/`catalog.buildings()`
+enumerations (building candidate lists to try against `Decider.decide`) inherit both fixes
+automatically, since they only keep a candidate once `decide()` itself accepts it.
+`RegroupingQuery`/`WinQuery`'s own `catalog.planets().values()` scans stay safe because a Brood War
+planet can now never enter `state.planets()` in a base-game game in the first place (fix #1) — the
+scan itself doesn't need its own filter. `catalog.cards()` has no wholesale-enumeration site at all
+in production code; the 3 new Brood War tech-required-unit-unlock cards and the 13
+`BASE_ONLY`-marked base-game cards are only ever reached by an id a player already legitimately
+owns (hand/deck/`playAreaTechnologies`), and none of those collections can ever contain one of the
+3 new cards (they aren't wired into any `factionCardPool`). `catalog.modules()` carries no new
+Brood War entries yet (BW1 only added the `ModuleType` enum constants, not `ModuleDef`s), so nothing
+to leak there either.
+
+Two new regression tests prove each fix directly rather than relying on the absence of a symptom:
+`SetupDeciderTest.aBaseGameGameNeverDrawsABroodWarPlanet` (a full 6-player draw — the entire
+base-game pool — never turns up a Brood War planet) and `DeciderTest
+.medicIsNotUnlockedByBaseGameBarracksThreeEvenThoughTheBroodWarReplacementSharesItsLevel` /
+`DeciderTest.roboticsBayIsNotPurchasableUnderTheBaseGameRuleset`. Full suite green afterward (1200
+tests). The lesson for the rest of the expansion: any milestone that adds Brood-War-only entries to
+an existing `Catalog` map must audit every *wholesale* enumeration of that map, not just believe
+"nothing filters by availability yet" is automatically safe — it's only safe where nothing already
+enumerated the map unconditionally before the new entries existed.
+
 ## Rule-ID coverage
 
 `RuleCoverageReportTest.IMPLEMENTED_RULES` gained exactly the eight rule IDs the plan's own "Rules:"

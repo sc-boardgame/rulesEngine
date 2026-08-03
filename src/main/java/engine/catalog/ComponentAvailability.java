@@ -15,5 +15,15 @@ package engine.catalog;
 public enum ComponentAvailability {
     BASE_ONLY,
     BOTH,
-    BROOD_WAR_ONLY
+    BROOD_WAR_ONLY;
+
+    /**
+     * Whether a component marked with this availability is reachable under the given ruleset —
+     * the one predicate every enumeration over a catalog map with more than one {@code
+     * ComponentAvailability} value present must filter by, so a Brood War-only (or, symmetrically,
+     * a Brood-War-removed) component never leaks into the other ruleset's own legal-command space.
+     */
+    public boolean reachableUnder(boolean broodWar) {
+        return this == BOTH || (broodWar ? this == BROOD_WAR_ONLY : this == BASE_ONLY);
+    }
 }

@@ -1031,6 +1031,18 @@ public sealed interface Rejection {
     }
 
     /**
+     * {@code Command.PurchaseBuildingOrModule}/{@code Command.PlaceOrder} (Setup's own planet draw)
+     * named a catalog component not reachable under the game's own {@code Ruleset} ({@code
+     * ComponentAvailability.reachableUnder} — a base game naming a {@code BROOD_WAR_ONLY} component,
+     * or a Brood War game naming a {@code BASE_ONLY} one). {@code SET-BW-006}/{@code 007} are the
+     * revision-list rules a {@code BASE_ONLY} mismatch traces back to; there is no single rule ID
+     * for the general "wrong ruleset" case, so {@code rule} names whichever specific revision rule
+     * is closest.
+     */
+    record ComponentNotAvailableUnderRuleset(RuleId rule) implements Rejection {
+    }
+
+    /**
      * {@code Command.TransportUnit} named a {@code planet}/{@code areaIndex} containing a
      * base owned by another player who has built an Air Support module ({@code RuleId.MOD_BG_060}
      * Limited Orbital Defense) — the specific cross-planet-route case it blocks, and nothing else

@@ -970,7 +970,7 @@ final class EventCardDecider {
         return switch (choice.upgrade()) {
             case Command.PurchaseBuildingOrModule.Upgrade.Building building -> {
                 BuildDecider.BuildingPurchaseLegality legality =
-                        BuildDecider.classifyBuildingPurchase(catalog, buyer, building.id());
+                        BuildDecider.classifyBuildingPurchase(state, catalog, buyer, building.id());
                 if (legality instanceof BuildDecider.BuildingPurchaseLegality.Failed failed) {
                     yield new Decider.DecideOutcome.Refused(failed.rejection());
                 }

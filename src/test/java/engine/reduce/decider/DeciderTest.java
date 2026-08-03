@@ -1,6 +1,7 @@
 package engine.reduce.decider;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 import engine.catalog.CardDef;
@@ -1702,6 +1703,90 @@ class DeciderTest {
                         GameStateFixtures.PRIDEWATER, 0, 1,
                         Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false)),
                 decided.events());
+    }
+
+    /**
+     * Regression (BW1): Terran Barracks III's Brood War replacement ({@code
+     * CatalogFixtures.TERRAN_BARRACKS_3_BW}) unlocks Medic in addition to Marine/Firebat/Ghost —
+     * sharing the exact same {@code (track, level)} as the base game's own Barracks III. A base-game
+     * (non-Brood-War) Raynor player with Barracks III built must still be refused Medic: {@code
+     * ConstructionQuery.unitTypeUnlocked} filters every candidate building by {@code
+     * ComponentAvailability.reachableUnder(state.ruleset().broodWar())} before matching {@code
+     * (track, level)}, so the Brood-War-only entry never counts under a base-game ruleset even
+     * though the base-game entry at the same level is genuinely built.
+     */
+    @Test
+    void medicIsNotUnlockedByBaseGameBarracksThreeEvenThoughTheBroodWarReplacementSharesItsLevel() {
+        OrderId order = new OrderId(GameStateFixtures.RAYNOR, OrderType.BUILD, false, 0);
+        Player raynorWithBarracksThree = new Player(
+                GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
+                new WorkerPool(3, 0, HashTreePMap.empty()),
+                HashTreePMap.singleton(BuildingType.FIRST, 3),
+                HashTreePMap.empty(), TreePVector.empty(),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                false);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.RAYNOR)
+                .turnOrder(GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .player(raynorWithBarracksThree)
+                .unit(new UnitId(GameStateFixtures.RAYNOR, CatalogFixtures.TERRAN_MARINE, 0), GameStateFixtures.PRIDEWATER, 0)
+                .base(new BaseId(GameStateFixtures.RAYNOR, 0), GameStateFixtures.PRIDEWATER, 0)
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false),
+                        new Frame.ExecutionFrame(GameStateFixtures.RAYNOR, Optional.of(order)))
+                .order(order, GameStateFixtures.PRIDEWATER)
+                .build();
+        assertFalse(state.ruleset().broodWar());
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
+                GameStateFixtures.RAYNOR, order, CatalogFixtures.TERRAN_MEDIC, 0, Map.of(), Set.of(), false));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.UnitTypeNotUnlocked(CatalogFixtures.TERRAN_MEDIC, RuleId.UNIT_BG_040),
+                refused.rejection());
+    }
+
+    /**
+     * Regression (BW1): a base-game Protoss player must be refused purchasing the Brood-War-only
+     * Robotics Bay ({@code CatalogFixtures.PROTOSS_ROBOTICS_BAY_1}), even at the exact {@code
+     * (track, level)} his own printed progression would otherwise accept for the base game's own
+     * Robotics Facility I — {@code BuildDecider.classifyBuildingPurchase} refuses it outright with
+     * {@code Rejection.ComponentNotAvailableUnderRuleset}, so it can never enter {@code
+     * legalCommands} either.
+     */
+    @Test
+    void roboticsBayIsNotPurchasableUnderTheBaseGameRuleset() {
+        OrderId order = new OrderId(GameStateFixtures.TASSADAR, OrderType.BUILD, false, 0);
+        Player tassadar = new Player(
+                GameStateFixtures.TASSADAR, GameStateFixtures.factionOf(GameStateFixtures.TASSADAR), 0,
+                new WorkerPool(3, 0, HashTreePMap.empty()),
+                HashTreePMap.singleton(BuildingType.FIRST, 1),
+                HashTreePMap.empty(), TreePVector.empty(),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                false);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.TASSADAR)
+                .turnOrder(GameStateFixtures.TASSADAR, GameStateFixtures.KERRIGAN)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .player(tassadar)
+                .unit(new UnitId(GameStateFixtures.TASSADAR, CatalogFixtures.PROTOSS_ZEALOT, 0), GameStateFixtures.PRIDEWATER, 0)
+                .base(new BaseId(GameStateFixtures.TASSADAR, 0), GameStateFixtures.PRIDEWATER, 0)
+                .stack(new Frame.BuildFrame(BuildStep.UPGRADES, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false),
+                        new Frame.ExecutionFrame(GameStateFixtures.TASSADAR, Optional.of(order)))
+                .order(order, GameStateFixtures.PRIDEWATER)
+                .build();
+        assertFalse(state.ruleset().broodWar());
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.PurchaseBuildingOrModule(
+                GameStateFixtures.TASSADAR, order,
+                new Command.PurchaseBuildingOrModule.Upgrade.Building(CatalogFixtures.PROTOSS_ROBOTICS_BAY_1),
+                Map.of(), false));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.ComponentNotAvailableUnderRuleset(RuleId.SET_BW_007),
+                refused.rejection());
     }
 
     /**

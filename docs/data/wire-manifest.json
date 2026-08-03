@@ -209,6 +209,7 @@
     { "name": "CardNotStandardCard", "fields": ["card", "rule"] },
     { "name": "CardPlacementIncomplete", "fields": ["rule"] },
     { "name": "CombatCardSlotEmpty", "fields": ["skirmishIndex", "slot", "rule"] },
+    { "name": "ComponentNotAvailableUnderRuleset", "fields": ["rule"] },
     { "name": "ConnectorSideNotPrinted", "fields": ["planet", "side", "rule"] },
     { "name": "ConnectorSideOccupied", "fields": ["planet", "side", "rule"] },
     { "name": "ConsumeRequiresUnitPresent", "fields": ["rule"] },

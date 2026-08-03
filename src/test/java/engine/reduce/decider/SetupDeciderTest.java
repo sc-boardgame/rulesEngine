@@ -1,12 +1,14 @@
 package engine.reduce.decider;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import engine.catalog.Catalog;
 import engine.catalog.CatalogFixtures;
+import engine.catalog.ComponentAvailability;
 import engine.catalog.EventCardDef;
 import engine.catalog.Faction;
 import engine.catalog.PlanetDef;
@@ -26,6 +28,7 @@ import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
 import engine.state.Planet;
+import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.Rng;
@@ -334,6 +337,36 @@ class SetupDeciderTest {
 
         assertEquals(4, next.planets().size());
         assertTrue(CATALOG.planets().size() > 4, "the catalog holds more planets than any 2-player game draws");
+    }
+
+    /**
+     * Regression (BW1): a base-game (non-Brood-War) game's own planet-draw pool must stay exactly
+     * the 12 base-game planets — {@code drawPlanets} filters {@code Catalog.planets()} by {@code
+     * ComponentAvailability.reachableUnder(state.ruleset().broodWar())}, so none of BW1's 6 new
+     * Brood War planets can ever be drawn into a base-game game. Runs with a full 6-player seating
+     * order (12 planets drawn = the entire base-game pool) so a leaked Brood War planet would be
+     * forced to appear if the filter were missing.
+     */
+    @Test
+    void aBaseGameGameNeverDrawsABroodWarPlanet() {
+        GameState state = new GameStateBuilder()
+                .firstPlayer(new PlayerId("p1"))
+                .turnOrder(
+                        new PlayerId("p1"), new PlayerId("p2"), new PlayerId("p3"),
+                        new PlayerId("p4"), new PlayerId("p5"), new PlayerId("p6"))
+                .stack(new Frame.SetupFrame(SetupStep.DRAW_PLANETS))
+                .build();
+        assertFalse(state.ruleset().broodWar());
+
+        List<Event> events = SetupDecider.resolveAutoSteps(state, CATALOG);
+        GameState next = Applier.applyAll(state, events);
+
+        assertEquals(12, next.planets().size(), "a 6-player game draws the entire base-game pool");
+        for (PlanetId planet : next.planets().keySet()) {
+            PlanetDefId id = new PlanetDefId(planet.name());
+            assertEquals(ComponentAvailability.BOTH, CATALOG.planets().get(id).availability(),
+                    planet + " must be a base-game planet");
+        }
     }
 
     /**

@@ -379,7 +379,7 @@ final class BuildDecider {
                             new Rejection.BuildingAlreadyPurchasedThisOrder(RuleId.BLD_BG_150));
                 }
                 Player player = state.players().get(purchase.player());
-                BuildingPurchaseLegality legality = classifyBuildingPurchase(catalog, player, building.id());
+                BuildingPurchaseLegality legality = classifyBuildingPurchase(state, catalog, player, building.id());
                 if (legality instanceof BuildingPurchaseLegality.Failed failed) {
                     yield new Decider.DecideOutcome.Refused(failed.rejection());
                 }
@@ -429,11 +429,16 @@ final class BuildDecider {
     }
 
     /** See {@link BuildingPurchaseLegality}. */
-    static BuildingPurchaseLegality classifyBuildingPurchase(Catalog catalog, Player player, BuildingDefId id) {
+    static BuildingPurchaseLegality classifyBuildingPurchase(
+            GameState state, Catalog catalog, Player player, BuildingDefId id) {
         BuildingDef def = catalog.buildings().get(id);
         if (def.race() != player.faction().race()) {
             return new BuildingPurchaseLegality.Failed(
                     new Rejection.WrongRaceUpgrade(def.race(), player.faction().race(), RuleId.BLG_BG_010));
+        }
+        if (!def.availability().reachableUnder(state.ruleset().broodWar())) {
+            return new BuildingPurchaseLegality.Failed(
+                    new Rejection.ComponentNotAvailableUnderRuleset(RuleId.SET_BW_007));
         }
         int currentLevel = player.buildingLevels().getOrDefault(def.track(), 0);
         if (def.level() != currentLevel + 1) {

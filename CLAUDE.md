@@ -597,8 +597,17 @@ two-level Robotics Bay. `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 36 → 3
 exactly the 8 rule IDs the plan's own "Rules:" line names (`SET-BW-005/006/007/009`, `BLG-BW-095/097`,
 `MOB-BW-125`, `UNIT-BW-015` data half) — several plan bullets read more broadly than that line (full
 Sacrifice modeling, `LeadershipCardDef`, `SET-BW-008`, `SPO-BW-037`'s behavior) and were deliberately
-deferred to the milestone that actually needs them, each recorded with its own reasoning. Full
-history: `docs/plans/bw1-component-data-catalog-schema-plan.md`.
+deferred to the milestone that actually needs them, each recorded with its own reasoning.
+**Standalone fix, same session:** the initial "zero base-game behavior change" claim was checked by
+running the full suite but not by auditing every *wholesale* catalog-map enumeration; asked to
+double-check, three real leaks turned up and were closed — `SetupDecider.drawPlanets`'s planet pool,
+`ConstructionQuery.unitTypeUnlocked`'s building scan (several Brood War replacement levels share
+their base-game predecessor's own `(track, level)` while unlocking one extra unit — Barracks
+III→Medic, Gateway III→Dark Templar, Starport II→Valkyrie, the new Robotics Bay I→Corsair), and
+`BuildDecider.classifyBuildingPurchase` (no availability check at all before). New `ComponentAvailability
+.reachableUnder(boolean)` is the shared fix; new `Rejection.ComponentNotAvailableUnderRuleset` is the
+milestone's first new `Rejection` variant (wire manifest regenerated). Full history:
+`docs/plans/bw1-component-data-catalog-schema-plan.md`.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of
