@@ -15,7 +15,7 @@ import org.pcollections.TreePVector;
  * icons, the standard/reinforcement split ({@code RuleId.CBT_BG_110}…{@code RuleId.CBT_BG_130}) —
  * never reads {@code cardText} itself.
  */
-public sealed interface CardDef extends Serializable {
+public sealed interface CardDef extends Serializable, HasAvailability {
 
     CardId id();
 

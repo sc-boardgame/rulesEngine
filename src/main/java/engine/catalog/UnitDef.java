@@ -47,7 +47,7 @@ public record UnitDef(
         int supportValue,
         PVector<Ability.Innate> abilities,
         ComponentAvailability availability
-) implements Serializable {
+) implements Serializable, HasAvailability {
 
     /** Convenience overload for the common case of no innate abilities, available in both rulesets. */
     public UnitDef(

@@ -12,6 +12,7 @@ import engine.catalog.UnitDefId;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
+import engine.query.CatalogAvailabilityQuery;
 import engine.query.ConstructionQuery;
 import engine.query.FactionSheetQuery;
 import engine.query.GalaxyPlacementQuery;
@@ -47,7 +48,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Collectors;
 import org.pcollections.HashTreePSet;
 import org.pcollections.PSet;
 import org.pcollections.PVector;
@@ -218,23 +218,20 @@ final class SetupDecider {
 
     /**
      * {@code RuleId.GAL_BG_010}/{@code RuleId.GAL_BG_020}: shuffles the full planet-token pool
-     * ({@code Catalog.planets()} filtered to {@code ComponentAvailability.reachableUnder(state
-     * .ruleset().broodWar())} — a base-game game's own pool stays exactly the 12 base-game planets,
-     * never one of BW1's 6 Brood War additions — {@code GAL-BG-010}'s "randomize the
-     * planet tokens"), then deals two consecutive planets to each player in seating order from
-     * {@code Flow.firstPlayer} ("starting with the first player and proceeding clockwise, each
-     * player draws two planet tokens"). Every planet past {@code seatingOrder.size() * 2} is left
-     * undrawn — {@code GAL-BG-020}'s "return... to the box" needs no fold, per {@code
-     * Event.PlanetsDrawn}'s own Javadoc. {@code areaCounts} carries {@code PlanetDef.areaCount()}
-     * for exactly the drawn planets, the one {@code Catalog} fact {@code Applier} needs and cannot
-     * look up itself. Advances the step cursor to {@code PLACE_PLANETS_ROUND_1}.
+     * ({@code CatalogAvailabilityQuery.reachable(state, catalog.planets())} — a base-game game's
+     * own pool stays exactly the 12 base-game planets, never one of BW1's 6 Brood War additions —
+     * {@code GAL-BG-010}'s "randomize the planet tokens"), then deals two consecutive planets to
+     * each player in seating order from {@code Flow.firstPlayer} ("starting with the first player
+     * and proceeding clockwise, each player draws two planet tokens"). Every planet past {@code
+     * seatingOrder.size() * 2} is left undrawn — {@code GAL-BG-020}'s "return... to the box" needs
+     * no fold, per {@code Event.PlanetsDrawn}'s own Javadoc. {@code areaCounts} carries {@code
+     * PlanetDef.areaCount()} for exactly the drawn planets, the one {@code Catalog} fact {@code
+     * Applier} needs and cannot look up itself. Advances the step cursor to {@code
+     * PLACE_PLANETS_ROUND_1}.
      */
     private static List<Event> drawPlanets(GameState state, Catalog catalog) {
-        boolean broodWar = state.ruleset().broodWar();
-        List<PlanetDefId> pool = catalog.planets().entrySet().stream()
-                .filter(entry -> entry.getValue().availability().reachableUnder(broodWar))
-                .map(Map.Entry::getKey)
-                .collect(Collectors.toCollection(ArrayList::new));
+        List<PlanetDefId> pool =
+                new ArrayList<>(CatalogAvailabilityQuery.reachable(state, catalog.planets()).keySet());
         pool.sort(Comparator.comparing(PlanetDefId::name));
         Shuffled<PlanetDefId> shuffled = shuffle(state.rng(), pool);
         List<PlanetDefId> drawOrder = shuffled.items();

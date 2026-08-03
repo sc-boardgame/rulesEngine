@@ -38,7 +38,7 @@ public record PlanetDef(
         List<AreaDef> areas,
         Set<Side> connectorSides,
         ComponentAvailability availability
-) implements Serializable {
+) implements Serializable, HasAvailability {
 
     /** Convenience overload for a base-game planet: available in both rulesets. */
     public PlanetDef(PlanetDefId id, String printedName, List<AreaDef> areas, Set<Side> connectorSides) {

@@ -233,12 +233,12 @@ public final class ConstructionQuery {
     /**
      * {@code RuleId.UNIT_BG_040}: whether {@code player} has constructed a building whose {@link
      * BuildingDef#unlocksUnits} names {@code unit} — i.e. some catalog {@code BuildingDef} of
-     * {@code player}'s race, reachable under the game's own {@code Ruleset} ({@code
-     * ComponentAvailability.reachableUnder} — a base game never matches a Brood War replacement
-     * level sharing the same {@code (track, level)} as a real base-game one, e.g. Terran Barracks
-     * III's Brood War replacement also unlocking Medic), unlocks it, and {@code
-     * player.buildingLevels()} holds that building's {@code track} at a level at or above its own
-     * (a higher-level building leaves the lower level's token in place underneath, {@code
+     * {@code player}'s race, reachable under the game's own {@code Ruleset} ({@link
+     * CatalogAvailabilityQuery#reachable(GameState, java.util.Map)} — a base game never matches a
+     * Brood War replacement level sharing the same {@code (track, level)} as a real base-game one,
+     * e.g. Terran Barracks III's Brood War replacement also unlocking Medic), unlocks it, and
+     * {@code player.buildingLevels()} holds that building's {@code track} at a level at or above
+     * its own (a higher-level building leaves the lower level's token in place underneath, {@code
      * RuleId.BLG_BG_050}, so its unit stays buildable too). Every race's pre-printed {@code
      * BuildingType.FIRST} level-one building ({@code RuleId.BLG_BG_060}) is itself an ordinary
      * catalog {@code BuildingDef}, so no separate bootstrap fact is needed here. {@code
@@ -249,10 +249,8 @@ public final class ConstructionQuery {
     public static boolean unitTypeUnlocked(GameState state, Catalog catalog, PlayerId player, UnitDefId unit) {
         Player p = state.players().get(player);
         Race race = p.faction().race();
-        boolean broodWar = state.ruleset().broodWar();
-        for (BuildingDef def : catalog.buildings().values()) {
-            if (def.race() != race || !def.unlocksUnits().contains(unit)
-                    || !def.availability().reachableUnder(broodWar)) {
+        for (BuildingDef def : CatalogAvailabilityQuery.reachable(state, catalog.buildings()).values()) {
+            if (def.race() != race || !def.unlocksUnits().contains(unit)) {
                 continue;
             }
             Integer level = p.buildingLevels().get(def.track());

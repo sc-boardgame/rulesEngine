@@ -15,6 +15,7 @@ import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.BuildOrderQuery;
+import engine.query.CatalogAvailabilityQuery;
 import engine.query.ComponentLimitQuery;
 import engine.query.ConstructionQuery;
 import engine.query.FactionSheetQuery;
@@ -436,7 +437,7 @@ final class BuildDecider {
             return new BuildingPurchaseLegality.Failed(
                     new Rejection.WrongRaceUpgrade(def.race(), player.faction().race(), RuleId.BLG_BG_010));
         }
-        if (!def.availability().reachableUnder(state.ruleset().broodWar())) {
+        if (!CatalogAvailabilityQuery.isReachable(state, def)) {
             return new BuildingPurchaseLegality.Failed(
                     new Rejection.ComponentNotAvailableUnderRuleset(RuleId.SET_BW_007));
         }

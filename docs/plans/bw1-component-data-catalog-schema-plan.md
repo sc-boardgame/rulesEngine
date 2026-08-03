@@ -250,6 +250,39 @@ an existing `Catalog` map must audit every *wholesale* enumeration of that map, 
 "nothing filters by availability yet" is automatically safe — it's only safe where nothing already
 enumerated the map unconditionally before the new entries existed.
 
+## Second standalone fix (same session): centralized the three sites behind `CatalogAvailabilityQuery`
+
+The three fixes above each hand-rolled their own `.filter(reachableUnder(...))`/loop-guard inline,
+duplicating the same predicate. Asked whether decider/query code could instead just ask "give me the
+planets/buildings for this game" without branching on `Ruleset.broodWar()` itself, two designs were
+weighed:
+
+- **Pre-filter `Catalog` itself into a per-ruleset instance at game creation** (`Catalog.forRuleset
+  (full, broodWar)`, fed into `Engine`/`CatalogExporter` once per game) — rejected. This would
+  reverse `docs/architecture.md §10`/`§11`'s explicit "one ruleset-independent `Catalog` instance,
+  no parallel copy" design, and would break the existing `Decider`-level test pattern used
+  throughout the suite (one shared full-catalog fixture, `Ruleset` toggled per test) — including
+  this milestone's own `aBaseGameGameNeverDrawsABroodWarPlanet`, which proves the *decider* filters
+  correctly against a catalog that genuinely still contains the other ruleset's components. A
+  pre-filtered catalog couldn't even express that scenario: the Brood War planet wouldn't exist in
+  the base-game catalog instance to test against.
+- **A shared query helper, `Catalog` unchanged** — adopted. New `engine.catalog.HasAvailability`
+  marker interface (`ComponentAvailability availability()`), implemented by `PlanetDef`/
+  `BuildingDef`/`UnitDef` and extended by `CardDef`, lets one generic method work across every
+  family: `engine.query.CatalogAvailabilityQuery.reachable(Map<K, V extends HasAvailability>,
+  boolean broodWar)` (plus a `GameState`-resolving overload) for enumeration sites, and
+  `isReachable(HasAvailability, boolean)` (plus its own `GameState` overload) for a single
+  already-resolved entry — mirroring `FactionSheetQuery`'s existing "one place that branches on
+  `Ruleset.broodWar()`" shape, which does the equivalent job for D2b's whole-sheet revision rather
+  than D2a's per-component inclusion/exclusion.
+
+All three call sites (`SetupDecider.drawPlanets`, `ConstructionQuery.unitTypeUnlocked`,
+`BuildDecider.classifyBuildingPurchase`) migrated to it; no other behavior change (`./gradlew
+verify` green, same 253/253 implemented/tested rule-ID counts as before). `docs/brood-war-plan.md`
+§3 Decision D2a records this as the standing pattern: a new call site needing to know which catalog
+entries a game can reach calls `CatalogAvailabilityQuery` rather than reading
+`.availability().reachableUnder(...)` inline.
+
 ## Rule-ID coverage
 
 `RuleCoverageReportTest.IMPLEMENTED_RULES` gained exactly the eight rule IDs the plan's own "Rules:"

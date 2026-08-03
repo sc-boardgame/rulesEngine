@@ -44,7 +44,7 @@ public record BuildingDef(
         PVector<UnitDefId> unlocksUnits,
         BuildingType track,
         ComponentAvailability availability
-) implements Serializable {
+) implements Serializable, HasAvailability {
 
     /** Convenience overload for the common base-game case: one unlocked unit, available in both rulesets. */
     public BuildingDef(

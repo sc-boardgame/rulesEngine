@@ -145,6 +145,23 @@ Setup filters by it when assembling decks, token piles, and the planet pool. `Ca
 exports the field verbatim and still exports everything — a client fetches one library and learns
 which pieces a given match uses from the match's own `Ruleset`.
 
+**The standing mechanism for D2a is `engine.query.CatalogAvailabilityQuery`** (added post-BW1, a
+gap-fix pass found three real call sites — the planet pool, the building-based unit-unlock scan,
+building purchase — that had each hand-rolled the same `.filter(reachableUnder(...))` predicate
+inline). Every `PlanetDef`/`BuildingDef`/`UnitDef`/`CardDef` implements the shared `HasAvailability`
+marker interface; a new call site enumerating "all of X" to find legal options calls
+`CatalogAvailabilityQuery.reachable(state, catalog.xs())` instead of re-deriving the filter, and a
+call site checking one already-resolved entry calls `CatalogAvailabilityQuery.isReachable(state,
+def)`. This mirrors `FactionSheetQuery`'s own "one place that branches on `Ruleset.broodWar()`"
+shape for D2b below — the general rule going forward: **no decider/query call site should read
+`.availability().reachableUnder(...)` directly; it always goes through `CatalogAvailabilityQuery`.**
+Deliberately *not* pursued: pre-filtering `Catalog` itself into a per-ruleset instance at game
+creation (considered and rejected — it would reverse `docs/architecture.md §10`/`§11`'s explicit
+"one ruleset-independent instance, no parallel copy" design and break the existing `Decider`-level
+test pattern of one shared full-catalog fixture with `Ruleset` toggled on `GameState`, e.g.
+`SetupDeciderTest.aBaseGameGameNeverDrawsABroodWarPlanet`, which proves the *decider* filters
+correctly against a catalog that genuinely contains the other ruleset's components).
+
 **D2b — revision.** `SET-BW-008` is a *restatement*, not an add/remove: the Brood War Faction
 Sheet reprints a faction's unit statistics, module spaces, order-token counts, and (under
 `LEAD-BW-060`) drops starting units and the special-victory objective entirely. Availability

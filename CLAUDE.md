@@ -606,7 +606,17 @@ their base-game predecessor's own `(track, level)` while unlocking one extra uni
 III→Medic, Gateway III→Dark Templar, Starport II→Valkyrie, the new Robotics Bay I→Corsair), and
 `BuildDecider.classifyBuildingPurchase` (no availability check at all before). New `ComponentAvailability
 .reachableUnder(boolean)` is the shared fix; new `Rejection.ComponentNotAvailableUnderRuleset` is the
-milestone's first new `Rejection` variant (wire manifest regenerated). Full history:
+milestone's first new `Rejection` variant (wire manifest regenerated). **Second standalone fix, same
+session:** those three call sites each hand-rolled the same `.filter(reachableUnder(...))` predicate
+inline — asked whether this could be centralized so decider code never branches on `Ruleset.broodWar()`
+itself, a design change pre-filtering `Catalog` per ruleset at game creation was considered and
+explicitly rejected (it would reverse `docs/architecture.md §10`/`§11`'s "one ruleset-independent
+instance" design and break the existing `Decider`-level test pattern of one shared full-catalog
+fixture with `Ruleset` toggled per test). Closed instead with a new `HasAvailability` marker interface
+(`PlanetDef`/`BuildingDef`/`UnitDef`/`CardDef`) and `engine.query.CatalogAvailabilityQuery`
+(`reachable`/`isReachable`, plus `GameState`-resolving overloads mirroring `FactionSheetQuery`'s own
+shape) — now the one place every D2a availability check reads through; see `docs/brood-war-plan.md`
+§3 Decision D2 for the standing rule this establishes for future call sites. Full history:
 `docs/plans/bw1-component-data-catalog-schema-plan.md`.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
