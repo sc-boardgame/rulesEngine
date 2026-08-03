@@ -28,9 +28,12 @@ The design is already worked out in depth. Do not re-derive it — read the sour
   game's milestones M0–M12, walking-skeleton-first. **This is the roadmap — consult it to know
   what milestone we're in and what's in/out of scope for the current work.**
 - **`docs/brood-war-plan.md`** — the same thing for the *Brood War* expansion: milestones
-  BW1–BW12, covering every `-BW-` rule ID (including `VAR-BW-*`/`SCEN-BW-*`). A standalone
-  companion to the base-game plan, not a section of it. Consult it whenever the work is
-  expansion-scoped.
+  BW1–BW14, covering every `-BW-` rule ID (including `VAR-BW-*`/`SCEN-BW-*`) and all 92 printed
+  Brood War card designs. A standalone companion to the base-game plan, not a section of it.
+  Consult it whenever the work is expansion-scoped. **It was re-derived against the real component
+  data in `docs/data/bw_*` after that data landed** — the milestone numbers, D4 and F4 all changed
+  in that pass, so treat any BW milestone number quoted elsewhere in this file or in
+  `docs/plans/` as predating the revision unless it agrees with the plan.
 
 When a design question comes up, the answer is very likely already in one of these four. Cite
 the relevant section (e.g. "`docs/architecture.md §5`") rather than inventing a new approach.
@@ -551,11 +554,15 @@ section, not here.
   route instead, since Detector (and prospectively Cloaking) already has a real `Ability`/
   `HookPoint` shape and consumer that a plain boolean would bypass — unlike Assist, which really was
   dead-code-behind-an-ability with zero real producers. D4 now splits the vehicle per trait:
-  Cloaking (`KEY-BW-250`) is expected to extend `Ability.Innate`'s `permits` list when BW7 lands it;
-  Sacrifice/Collateral Damage's own vehicle is left an open call for BW7, since neither fires at a
-  timing any existing `Ability`/`HookPoint` shape covers today. `CatalogExporter
-  .CATALOG_SCHEMA_VERSION` bumped 35 → 36. Full history:
-  `docs/plans/gap-fix-detector-innate-unit-ability-plan.md`.
+  Cloaking (`KEY-BW-250`) is expected to extend `Ability.Innate`'s `permits` list when the keyword
+  milestone lands it; Sacrifice/Collateral Damage's own vehicle was left an open call for that
+  milestone, since neither fires at a timing any existing `Ability`/`HookPoint` shape covers today.
+  `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 35 → 36. Full history:
+  `docs/plans/gap-fix-detector-innate-unit-ability-plan.md`. **Partly superseded by the post-data
+  Brood War plan revision:** the real `bw_units.csv` shows *no* unit prints Collateral Damage, so it
+  is card-granted only and never touches `UnitDef`; Cloaking (Lurker, Dark Templar) and Sacrifice
+  (Infested Terran, Scourge) are the only printed traits, and only Sacrifice's vehicle is still open.
+  That milestone is now **BW8**, not BW7 — the plan renumbered.
 
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of

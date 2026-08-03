@@ -122,6 +122,16 @@ No other method changed.
 
 - Brood War's own Cloaking/Sacrifice/Collateral Damage implementation (BW7) — this fix only revises
   the *decision* those milestones will build against.
+
+> **Later correction (post-data Brood War plan revision).** The BW milestone numbers above predate
+> the plan's re-derivation against the real `docs/data/bw_*` component data: the keyword milestone is
+> now **BW8**, not BW7. More substantively, `bw_units.csv` shows that **no unit prints Collateral
+> Damage** — its only carriers are cards (Siege Mode, Improved Flyer Attack, the Heroic Strategy
+> Event card, Mengsk's Scorched Earth Policy), so it never touches `UnitDef` at all. Cloaking (Lurker,
+> Dark Templar) and Sacrifice (Infested Terran, Scourge) are the only printed traits, and only
+> Sacrifice's vehicle remains an open call. The `Ability.Innate` mechanism this fix introduced is
+> unaffected and is still D4's chosen vehicle for Cloaking. Nothing in this document's own
+> implementation record changed.
 - Revisiting whether any other keyword is mis-sourced — Cloaking/Splash/Cancel are genuinely
   card-granted per their own printed text and are not in question here.
 
