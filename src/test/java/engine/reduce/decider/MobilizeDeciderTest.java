@@ -275,6 +275,31 @@ class MobilizeDeciderTest {
         assertEquals(List.of(new Event.UnitMoved(ZERGLING_0, ABADDON, 1)), decided.events());
     }
 
+    /**
+     * {@code RuleId.MOB_BW_125}: Moria is a "large" Brood War planet (five areas that don't
+     * visually appear adjacent) but carries no special movement rule — a unit may move directly
+     * from area 0 all the way to area 3 (the last {@code AreaRestriction.ANY} area; area 4 is
+     * {@code FLYING_ONLY}, restriction enforcement itself is out of this milestone's scope), exactly
+     * as {@code CORE-BG-040} already allows on any other planet — proving the existing Mobilize
+     * machinery needed no Brood-War-specific change at all.
+     */
+    @Test
+    void moriasFiveAreasNeedNoSpecialMovementRuleEvenAcrossTheWholePlanet() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        UnitId zergling = new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0);
+        GameState state = mobilizeFrameStateOn(new PlanetId(CatalogFixtures.MORIA.name()), 5, order)
+                .unit(zergling, new PlanetId(CatalogFixtures.MORIA.name()), 0)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.MoveUnit(KERRIGAN, order, zergling, 3));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(new Event.UnitMoved(zergling, new PlanetId(CatalogFixtures.MORIA.name()), 3)),
+                decided.events());
+    }
+
     @Test
     void moveUnitWithNoMobilizeFrameOpenIsRefused() {
         OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);

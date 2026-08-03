@@ -1,7 +1,6 @@
 package engine.catalog;
 
 import java.io.Serializable;
-import java.util.Optional;
 import org.pcollections.PVector;
 import org.pcollections.TreePVector;
 
@@ -63,38 +62,35 @@ public sealed interface TechnologyOutcome extends Serializable {
      * ({@code RuleId.KEY_BG_130}), owned via {@code Player.playAreaTechnologies}. {@code abilities}
      * mirrors {@link CardDef.CombatCard.Standard#abilities()} — unlike a Combat card's own, these
      * apply for as long as the card stays in the play area (every relevant battle/Mobilize order),
-     * not just one skirmish. {@code unlock} is Summon Archon/Guardian Aspect's own distinct
-     * Build-order-unlock text ({@code RuleId.BLG_BG_070}…{@code 090}) — not an {@code Ability} at
-     * all (deliberately empty {@code abilities} for these two cards), since it gates {@code
-     * Command.BuildUnit} legality ({@code engine.query.ConstructionQuery}), not battle/Mobilize-time
-     * behavior.
+     * not just one skirmish. {@code unlock} is a tech-required-unit's own distinct Build-order-unlock
+     * text ({@code RuleId.BLG_BG_070}…{@code 090}, e.g. base-game Summon Archon/Guardian Aspect) —
+     * not an {@code Ability} at all (deliberately empty {@code abilities} for these cards), since it
+     * gates {@code Command.BuildUnit} legality ({@code engine.query.ConstructionQuery}), not
+     * battle/Mobilize-time behavior.
      *
-     * <p>{@code java.util.Optional} does not itself implement {@code Serializable}, so this record
-     * substitutes a serializable proxy on the wire, the same pattern {@code UnitDef}/{@code
-     * engine.state.ResourceCard} already use.
+     * <p>Plural rather than {@code Optional<TechRequiredUnitUnlock>} (docs/brood-war-plan.md §3
+     * Finding F4): Brood War's own replacement carriers can unlock <em>two</em> units off one card,
+     * each with its own cost/destroy-cost (Zerg Guardian And Devourer Aspect; Protoss Summon Archon
+     * and Dark Archon) — empty for a card with no unlock at all, one element for the base-game
+     * single-unlock shape. {@code PVector} is natively {@code Serializable}, so — unlike the
+     * {@code Optional} shape this replaces — no serial-proxy indirection is needed here.
      */
-    record PermanentPlayAreaEffect(PVector<Ability> abilities, Optional<TechRequiredUnitUnlock> unlock)
+    record PermanentPlayAreaEffect(PVector<Ability> abilities, PVector<TechRequiredUnitUnlock> unlock)
             implements TechnologyOutcome {
 
         /** No printed ability, no Build-order unlock. */
         public PermanentPlayAreaEffect() {
-            this(TreePVector.empty(), Optional.empty());
+            this(TreePVector.empty(), TreePVector.empty());
         }
 
         /** Printed abilities only, no Build-order unlock. */
         public PermanentPlayAreaEffect(PVector<Ability> abilities) {
-            this(abilities, Optional.empty());
+            this(abilities, TreePVector.empty());
         }
 
-        private Object writeReplace() {
-            return new SerialProxy(abilities, unlock.orElse(null));
-        }
-
-        private record SerialProxy(PVector<Ability> abilities, TechRequiredUnitUnlock unlock)
-                implements Serializable {
-            private Object readResolve() {
-                return new PermanentPlayAreaEffect(abilities, Optional.ofNullable(unlock));
-            }
+        /** No printed ability, exactly one Build-order unlock — the base-game single-unlock shape. */
+        public PermanentPlayAreaEffect(PVector<Ability> abilities, TechRequiredUnitUnlock unlock) {
+            this(abilities, TreePVector.<TechRequiredUnitUnlock>empty().plus(unlock));
         }
     }
 }

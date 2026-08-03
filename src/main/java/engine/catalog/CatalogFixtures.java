@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.pcollections.PVector;
 import org.pcollections.TreePVector;
 
@@ -68,6 +69,16 @@ public final class CatalogFixtures {
     public static final UnitDefId PROTOSS_CARRIER = new UnitDefId("protoss_carrier");
     public static final UnitDefId PROTOSS_ARCHON = new UnitDefId("protoss_archon");
 
+    // -- Brood War units (docs/data/bw_units.csv) --
+    public static final UnitDefId ZERG_LURKER = new UnitDefId("zerg_lurker");
+    public static final UnitDefId ZERG_INFESTED_TERRAN = new UnitDefId("zerg_infested_terran");
+    public static final UnitDefId ZERG_DEVOURER = new UnitDefId("zerg_devourer");
+    public static final UnitDefId TERRAN_MEDIC = new UnitDefId("terran_medic");
+    public static final UnitDefId TERRAN_VALKYRIE = new UnitDefId("terran_valkyrie");
+    public static final UnitDefId PROTOSS_DARK_TEMPLAR = new UnitDefId("protoss_dark_templar");
+    public static final UnitDefId PROTOSS_CORSAIR = new UnitDefId("protoss_corsair");
+    public static final UnitDefId PROTOSS_DARK_ARCHON = new UnitDefId("protoss_dark_archon");
+
     // -- Zerg buildings --
     public static final BuildingDefId ZERG_SPAWNING_POOL_1 = new BuildingDefId("zerg_spawning_pool_1");
     public static final BuildingDefId ZERG_SPAWNING_POOL_2 = new BuildingDefId("zerg_spawning_pool_2");
@@ -92,10 +103,26 @@ public final class CatalogFixtures {
     public static final BuildingDefId PROTOSS_GATEWAY_1 = new BuildingDefId("protoss_gateway_1");
     public static final BuildingDefId PROTOSS_GATEWAY_2 = new BuildingDefId("protoss_gateway_2");
     public static final BuildingDefId PROTOSS_GATEWAY_3 = new BuildingDefId("protoss_gateway_3");
-    public static final BuildingDefId PROTOSS_ROBOTICS_BAY_1 = new BuildingDefId("protoss_robotics_bay_1");
+    // Renamed from the base game's own mistranscribed "Robotics Bay" (docs/rules.md's base-game
+    // reference table prints "Robotics Facility") once Brood War's own, genuinely different,
+    // two-level "Robotics Bay" (BLG-BW-097) needed the real name for its own building family on
+    // the same track.
+    public static final BuildingDefId PROTOSS_ROBOTICS_FACILITY_1 = new BuildingDefId("protoss_robotics_facility_1");
     public static final BuildingDefId PROTOSS_STARGATE_1 = new BuildingDefId("protoss_stargate_1");
     public static final BuildingDefId PROTOSS_STARGATE_2 = new BuildingDefId("protoss_stargate_2");
     public static final BuildingDefId PROTOSS_STARGATE_3 = new BuildingDefId("protoss_stargate_3");
+
+    // -- Brood War buildings (docs/data/bw_buildings.ods): replacement levels for building
+    // families Brood War's own revision list removes (SET-BW-007) and one wholly new family
+    // (Protoss Robotics Bay, BLG-BW-097) --
+    public static final BuildingDefId TERRAN_BARRACKS_2_BW = new BuildingDefId("terran_barracks_2_bw");
+    public static final BuildingDefId TERRAN_BARRACKS_3_BW = new BuildingDefId("terran_barracks_3_bw");
+    public static final BuildingDefId TERRAN_STARPORT_2_BW = new BuildingDefId("terran_starport_2_bw");
+    public static final BuildingDefId TERRAN_STARPORT_3_BW = new BuildingDefId("terran_starport_3_bw");
+    public static final BuildingDefId PROTOSS_GATEWAY_2_BW = new BuildingDefId("protoss_gateway_2_bw");
+    public static final BuildingDefId PROTOSS_GATEWAY_3_BW = new BuildingDefId("protoss_gateway_3_bw");
+    public static final BuildingDefId PROTOSS_ROBOTICS_BAY_1 = new BuildingDefId("protoss_robotics_bay_1");
+    public static final BuildingDefId PROTOSS_ROBOTICS_BAY_2 = new BuildingDefId("protoss_robotics_bay_2");
 
     // -- Planets (real base-game galaxy tiles, supplied by the user) --
     public static final PlanetDefId ABADDON = new PlanetDefId("abaddon");
@@ -111,8 +138,28 @@ public final class CatalogFixtures {
     public static final PlanetDefId TORUS = new PlanetDefId("torus");
     public static final PlanetDefId VYCTOR_V = new PlanetDefId("vyctor_v");
 
+    // -- Brood War planets (docs/data/bw_planets.csv) --
+    public static final PlanetDefId AVERNUS_STATION = new PlanetDefId("avernus_station");
+    public static final PlanetDefId EREBUS_STATION = new PlanetDefId("erebus_station");
+    public static final PlanetDefId GEHENNA_STATION = new PlanetDefId("gehenna_station");
+    public static final PlanetDefId HYDRAX = new PlanetDefId("hydrax");
+    public static final PlanetDefId MORIA = new PlanetDefId("moria");
+    public static final PlanetDefId PALADINO_BELT = new PlanetDefId("paladino_belt");
+
+    /** {@code INST-BW-050}: the only installation with a real catalog entry as of this milestone. */
+    public static final InstallationDefId INFESTED_COMMAND_CENTER = new InstallationDefId("infested_command_center");
+
     public static final CardId COMBAT_CARD_1 = new CardId(1);
     public static final CardId TECH_CARD_1 = new CardId(2);
+
+    // -- Brood War Finding F4's three tech-required-unit unlock carriers (docs/data/bw_tech_cards.ods)
+    // — catalog data only in this milestone (BW1); not wired into any faction's playable pool yet
+    // (SET-BW-006's deck assembly is BW3's job), so given ids well outside the generated range
+    // rather than folded into factionDecks(), mirroring BattleDeciderTest's own out-of-band test
+    // card id convention. --
+    public static final CardId BW_TECH_LURKER_ASPECT = new CardId(9101);
+    public static final CardId BW_TECH_GUARDIAN_AND_DEVOURER_ASPECT = new CardId(9102);
+    public static final CardId BW_TECH_SUMMON_ARCHON_AND_DARK_ARCHON = new CardId(9103);
 
     /** {@code RuleId.PLAN_BG_010}: four orders per player per round, constant across BG/BW. */
     public static final int ORDERS_PER_ROUND = 4;
@@ -129,16 +176,6 @@ public final class CatalogFixtures {
                 cards(),
                 units(),
                 GalaxyFixtures.planets(),
-                Map.of(
-                        OrderType.BUILD, 2,
-                        OrderType.MOBILIZE, 2,
-                        OrderType.RESEARCH, 2
-                ),
-                Map.of(
-                        OrderType.BUILD, 1,
-                        OrderType.MOBILIZE, 1,
-                        OrderType.RESEARCH, 1
-                ),
                 buildings(),
                 workers(),
                 transports(),
@@ -147,15 +184,14 @@ public final class CatalogFixtures {
                 GalaxyFixtures.resourceCards(),
                 GalaxyFixtures.permanentResources(),
                 EventCardFixtures.eventCards(),
-                combatCardHandLimit(),
                 ORDERS_PER_ROUND,
                 factionCardPool(),
-                startingUnits(),
-                startingWorkers(),
-                startingTransports(),
                 GalaxyFixtures.eventDeckRemovalCounts(),
-                moduleSpaceLimit(),
-                specialVictoryObjectives()
+                specialVictoryObjectives(),
+                factionSheets(),
+                broodWarFactionSheets(),
+                broodWarUnitOverlays(),
+                installations()
         );
     }
 
@@ -176,7 +212,65 @@ public final class CatalogFixtures {
                 all.put(def.id(), def);
             }
         }
+        for (CardDef def : broodWarTechRequiredUnitUnlockCards()) {
+            all.put(def.id(), def);
+        }
         return all;
+    }
+
+    /**
+     * Brood War Finding F4's three replacement tech-required-unit unlock carriers — the
+     * {@code BLG-BG-070}…{@code 090} carriers Summon Archon/Guardian Aspect leave behind once
+     * {@code SET-BW-006} removes them. {@code TechnologyOutcome.PermanentPlayAreaEffect.unlock}'s
+     * own BW1 pluralization (Finding F4) is what lets two of these three unlock <em>two</em> units
+     * off one card, each with its own cost/destroy-cost. {@code BROOD_WAR_ONLY}: real catalog data,
+     * but deliberately not wired into any faction's {@link #factionDecks()}/{@link
+     * #factionCardPool()} yet — {@code SET-BW-006}'s actual ruleset-aware deck assembly is BW3's
+     * job, and Brood War's other 16 Combat/16 remaining Technology card designs are BW9's (the
+     * milestone that authors their {@link Ability} content) — so adding these three into a
+     * playable pool now, alone, would misrepresent both a Zerg's and a Protoss's real 20-card Brood
+     * War deck.
+     */
+    private static PVector<CardDef> broodWarTechRequiredUnitUnlockCards() {
+        return TreePVector.<CardDef>empty()
+                .plus(new CardDef.TechnologyCard(
+                        BW_TECH_LURKER_ASPECT, "Lurker Aspect", "Lurker Aspect", new Cost(0, 1),
+                        new TechnologyOutcome.PermanentPlayAreaEffect(
+                                TreePVector.empty(),
+                                // Lurker's own printed build cost (bw_units.csv: 1 mineral, 1 gas) — the
+                                // card's own text spells out the number rather than saying "its cost".
+                                new TechRequiredUnitUnlock(ZERG_LURKER, new Cost(1, 1), ZERG_HYDRALISK, 1)),
+                        "After purchasing, place in your play area. You may now build Lurker units by paying "
+                                + "1 gas and 1 mineral and destroying 1 friendly Hydralisk on the active planet.",
+                        ComponentAvailability.BROOD_WAR_ONLY))
+                .plus(new CardDef.TechnologyCard(
+                        BW_TECH_GUARDIAN_AND_DEVOURER_ASPECT, "Guardian And Devourer Aspect",
+                        "Guardian And Devourer Aspect", new Cost(0, 1),
+                        new TechnologyOutcome.PermanentPlayAreaEffect(
+                                TreePVector.empty(),
+                                // "paying their cost": each unlocked unit's own printed build cost (Guardian
+                                // 0m/1g unchanged from the base game; Devourer 1m/0g, bw_units.csv).
+                                TreePVector.<TechRequiredUnitUnlock>empty()
+                                        .plus(new TechRequiredUnitUnlock(ZERG_GUARDIAN, new Cost(0, 1), ZERG_MUTALISK, 1))
+                                        .plus(new TechRequiredUnitUnlock(ZERG_DEVOURER, new Cost(1, 0), ZERG_MUTALISK, 1))),
+                        "After purchasing, place in your play area. You may now build Guardian or Devourer units "
+                                + "by paying their cost and destroying 1 friendly Mutalisk on the active planet.",
+                        ComponentAvailability.BROOD_WAR_ONLY))
+                .plus(new CardDef.TechnologyCard(
+                        BW_TECH_SUMMON_ARCHON_AND_DARK_ARCHON, "Summon Archon and Dark Archon",
+                        "Summon Archon and Dark Archon", new Cost(0, 1),
+                        new TechnologyOutcome.PermanentPlayAreaEffect(
+                                TreePVector.empty(),
+                                // "paying their cost": Archon's own restatted BW cost (0m/2g,
+                                // bw_replaced_units.csv — not the base game's 0m/1g) and Dark Archon's own
+                                // printed cost (0m/0g, bw_units.csv).
+                                TreePVector.<TechRequiredUnitUnlock>empty()
+                                        .plus(new TechRequiredUnitUnlock(PROTOSS_ARCHON, new Cost(0, 2), PROTOSS_HIGH_TEMPLAR, 2))
+                                        .plus(new TechRequiredUnitUnlock(PROTOSS_DARK_ARCHON, new Cost(0, 0), PROTOSS_DARK_TEMPLAR, 1))),
+                        "After purchasing, place in your play area. You may now build Archons and Dark Archons by "
+                                + "paying their cost and destroying 2 High Templars (for an Archon) or 1 Dark "
+                                + "Templar (for a Dark Archon) on the active planet.",
+                        ComponentAvailability.BROOD_WAR_ONLY));
     }
 
     /**
@@ -242,7 +336,53 @@ public final class CatalogFixtures {
                 Map.entry(PROTOSS_CARRIER, new UnitDef(PROTOSS_CARRIER, Race.PROTOSS, "Carrier", new Cost(3, 2), 3,
                         UnitType.FLYING, true, true, false, 2)),
                 Map.entry(PROTOSS_ARCHON, new UnitDef(PROTOSS_ARCHON, Race.PROTOSS, "Archon", new Cost(0, 1), 3,
-                        UnitType.GROUND, true, true, false, 2))
+                        UnitType.GROUND, true, true, false, 2)),
+                // Brood War units (docs/data/bw_units.csv) — availability BROOD_WAR_ONLY.
+                // Cloaking (KEY-BW-250) rides Ability.Innate's existing GrantsCloaking vehicle
+                // (Decision D4); Sacrifice (KEY-BW-280) is deliberately not modeled on UnitDef yet
+                // — D4 reserves its own vehicle decision for BW8.
+                Map.entry(ZERG_LURKER, new UnitDef(ZERG_LURKER, Race.ZERG, "Lurker", new Cost(1, 1), 3,
+                        UnitType.GROUND, true, false, false, 1,
+                        TreePVector.from(List.of(new Ability.GrantsCloaking(UnitIconSet.of(ZERG_LURKER)))),
+                        ComponentAvailability.BROOD_WAR_ONLY)),
+                Map.entry(ZERG_INFESTED_TERRAN, new UnitDef(ZERG_INFESTED_TERRAN, Race.ZERG, "Infested Terran",
+                        new Cost(1, 0), 3, UnitType.GROUND, true, false, false, 0,
+                        TreePVector.empty(), ComponentAvailability.BROOD_WAR_ONLY)),
+                Map.entry(ZERG_DEVOURER, new UnitDef(ZERG_DEVOURER, Race.ZERG, "Devourer", new Cost(1, 0), 3,
+                        UnitType.FLYING, false, true, false, 2,
+                        TreePVector.empty(), ComponentAvailability.BROOD_WAR_ONLY)),
+                Map.entry(TERRAN_MEDIC, new UnitDef(TERRAN_MEDIC, Race.TERRAN, "Medic", new Cost(0, 1), 3,
+                        UnitType.GROUND, false, false, true, 0,
+                        TreePVector.empty(), ComponentAvailability.BROOD_WAR_ONLY)),
+                Map.entry(TERRAN_VALKYRIE, new UnitDef(TERRAN_VALKYRIE, Race.TERRAN, "Valkyrie", new Cost(1, 2), 3,
+                        UnitType.FLYING, false, true, false, 2,
+                        TreePVector.empty(), ComponentAvailability.BROOD_WAR_ONLY)),
+                Map.entry(PROTOSS_DARK_TEMPLAR, new UnitDef(PROTOSS_DARK_TEMPLAR, Race.PROTOSS, "Dark Templar",
+                        new Cost(1, 2), 3, UnitType.GROUND, true, false, false, 1,
+                        TreePVector.from(List.of(new Ability.GrantsCloaking(UnitIconSet.of(PROTOSS_DARK_TEMPLAR)))),
+                        ComponentAvailability.BROOD_WAR_ONLY)),
+                Map.entry(PROTOSS_CORSAIR, new UnitDef(PROTOSS_CORSAIR, Race.PROTOSS, "Corsair", new Cost(2, 1), 3,
+                        UnitType.FLYING, false, true, false, 1,
+                        TreePVector.empty(), ComponentAvailability.BROOD_WAR_ONLY)),
+                Map.entry(PROTOSS_DARK_ARCHON, new UnitDef(PROTOSS_DARK_ARCHON, Race.PROTOSS, "Dark Archon",
+                        new Cost(0, 0), 3, UnitType.GROUND, false, false, true, 0,
+                        TreePVector.empty(), ComponentAvailability.BROOD_WAR_ONLY))
+        );
+    }
+
+    /**
+     * {@code SET-BW-008}/Decision D2b: the small number of existing base-game unit types Brood War
+     * re-stats wholesale ({@code docs/data/bw_replaced_units.csv}) — a Brood War stat overlay on top
+     * of {@link #units()}, resolved by a Brood-War-aware reader (a future milestone's job; nothing
+     * consumes this yet). Zerg Scourge is deliberately <em>not</em> included here: its only printed
+     * delta is gaining the Sacrifice keyword (deferred to BW8, see {@link #units()}'s own note) —
+     * every stat column bw_replaced_units.csv prints for Scourge is identical to its base-game entry,
+     * so an overlay entry here would carry no new information until Sacrifice's own vehicle exists.
+     */
+    private static Map<UnitDefId, UnitDef> broodWarUnitOverlays() {
+        return Map.of(
+                PROTOSS_ARCHON, new UnitDef(PROTOSS_ARCHON, Race.PROTOSS, "Archon", new Cost(0, 2), 3,
+                        UnitType.GROUND, true, true, false, 1)
         );
     }
 
@@ -260,7 +400,8 @@ public final class CatalogFixtures {
      */
     private static Map<BuildingDefId, BuildingDef> buildings() {
         return Map.ofEntries(
-                // Zerg
+                // Zerg — unchanged under Brood War (BLG-BW-095's own note: all three new Zerg units
+                // arrive via Technology cards or an installation, not a building).
                 Map.entry(ZERG_SPAWNING_POOL_1, new BuildingDef(ZERG_SPAWNING_POOL_1, Race.ZERG, "Spawning Pool", 1, new Cost(0, 0), ZERG_ZERGLING, BuildingType.FIRST)),
                 Map.entry(ZERG_SPAWNING_POOL_2, new BuildingDef(ZERG_SPAWNING_POOL_2, Race.ZERG, "Spawning Pool", 2, new Cost(1, 0), ZERG_HYDRALISK, BuildingType.FIRST)),
                 Map.entry(ZERG_SPAWNING_POOL_3, new BuildingDef(ZERG_SPAWNING_POOL_3, Race.ZERG, "Spawning Pool", 3, new Cost(2, 0), ZERG_ULTRALISK, BuildingType.FIRST)),
@@ -268,24 +409,61 @@ public final class CatalogFixtures {
                 Map.entry(ZERG_QUEENS_NEST_2, new BuildingDef(ZERG_QUEENS_NEST_2, Race.ZERG, "Queen's Nest", 2, new Cost(1, 1), ZERG_DEFILER, BuildingType.SECOND)),
                 Map.entry(ZERG_SPIRE_1, new BuildingDef(ZERG_SPIRE_1, Race.ZERG, "Spire", 1, new Cost(2, 0), ZERG_SCOURGE, BuildingType.THIRD)),
                 Map.entry(ZERG_SPIRE_2, new BuildingDef(ZERG_SPIRE_2, Race.ZERG, "Spire", 2, new Cost(1, 1), ZERG_MUTALISK, BuildingType.THIRD)),
-                // Terran
+                // Terran — level 1 of each track is unchanged under Brood War; levels 2-3 of
+                // Barracks/Starport are SET-BW-007's own revision list, replaced below.
                 Map.entry(TERRAN_BARRACKS_1, new BuildingDef(TERRAN_BARRACKS_1, Race.TERRAN, "Barracks", 1, new Cost(0, 0), TERRAN_MARINE, BuildingType.FIRST)),
-                Map.entry(TERRAN_BARRACKS_2, new BuildingDef(TERRAN_BARRACKS_2, Race.TERRAN, "Barracks", 2, new Cost(1, 1), TERRAN_FIREBAT, BuildingType.FIRST)),
-                Map.entry(TERRAN_BARRACKS_3, new BuildingDef(TERRAN_BARRACKS_3, Race.TERRAN, "Barracks", 3, new Cost(1, 0), TERRAN_GHOST, BuildingType.FIRST)),
+                Map.entry(TERRAN_BARRACKS_2, new BuildingDef(TERRAN_BARRACKS_2, Race.TERRAN, "Barracks", 2, new Cost(1, 1), TERRAN_FIREBAT, BuildingType.FIRST,
+                        ComponentAvailability.BASE_ONLY)),
+                Map.entry(TERRAN_BARRACKS_3, new BuildingDef(TERRAN_BARRACKS_3, Race.TERRAN, "Barracks", 3, new Cost(1, 0), TERRAN_GHOST, BuildingType.FIRST,
+                        ComponentAvailability.BASE_ONLY)),
                 Map.entry(TERRAN_FACTORY_1, new BuildingDef(TERRAN_FACTORY_1, Race.TERRAN, "Factory", 1, new Cost(2, 0), TERRAN_VULTURE, BuildingType.SECOND)),
                 Map.entry(TERRAN_FACTORY_2, new BuildingDef(TERRAN_FACTORY_2, Race.TERRAN, "Factory", 2, new Cost(1, 1), TERRAN_GOLIATH, BuildingType.SECOND)),
                 Map.entry(TERRAN_FACTORY_3, new BuildingDef(TERRAN_FACTORY_3, Race.TERRAN, "Factory", 3, new Cost(1, 1), TERRAN_SIEGE_TANK, BuildingType.SECOND)),
+                // Starport I's own token is physically larger under Brood War but its content is
+                // unchanged (owner-confirmed, docs/brood-war-plan.md §5 item 4) — BOTH, not BASE_ONLY.
                 Map.entry(TERRAN_STARPORT_1, new BuildingDef(TERRAN_STARPORT_1, Race.TERRAN, "Starport", 1, new Cost(1, 1), TERRAN_WRAITH, BuildingType.THIRD)),
-                Map.entry(TERRAN_STARPORT_2, new BuildingDef(TERRAN_STARPORT_2, Race.TERRAN, "Starport", 2, new Cost(1, 1), TERRAN_SCIENCE_VESSEL, BuildingType.THIRD)),
-                Map.entry(TERRAN_STARPORT_3, new BuildingDef(TERRAN_STARPORT_3, Race.TERRAN, "Starport", 3, new Cost(1, 1), TERRAN_BATTLECRUISER, BuildingType.THIRD)),
-                // Protoss
+                Map.entry(TERRAN_STARPORT_2, new BuildingDef(TERRAN_STARPORT_2, Race.TERRAN, "Starport", 2, new Cost(1, 1), TERRAN_SCIENCE_VESSEL, BuildingType.THIRD,
+                        ComponentAvailability.BASE_ONLY)),
+                Map.entry(TERRAN_STARPORT_3, new BuildingDef(TERRAN_STARPORT_3, Race.TERRAN, "Starport", 3, new Cost(1, 1), TERRAN_BATTLECRUISER, BuildingType.THIRD,
+                        ComponentAvailability.BASE_ONLY)),
+                // Protoss — Gateway I unchanged; Gateway II-III and Robotics Facility I (renamed
+                // from the base game's own mistranscribed "Robotics Bay") are SET-BW-007's revision
+                // list, replaced below; Stargate is untouched by Brood War.
                 Map.entry(PROTOSS_GATEWAY_1, new BuildingDef(PROTOSS_GATEWAY_1, Race.PROTOSS, "Gateway", 1, new Cost(0, 0), PROTOSS_ZEALOT, BuildingType.FIRST)),
-                Map.entry(PROTOSS_GATEWAY_2, new BuildingDef(PROTOSS_GATEWAY_2, Race.PROTOSS, "Gateway", 2, new Cost(2, 0), PROTOSS_DRAGOON, BuildingType.FIRST)),
-                Map.entry(PROTOSS_GATEWAY_3, new BuildingDef(PROTOSS_GATEWAY_3, Race.PROTOSS, "Gateway", 3, new Cost(2, 0), PROTOSS_HIGH_TEMPLAR, BuildingType.FIRST)),
-                Map.entry(PROTOSS_ROBOTICS_BAY_1, new BuildingDef(PROTOSS_ROBOTICS_BAY_1, Race.PROTOSS, "Robotics Bay", 1, new Cost(1, 1), PROTOSS_REAVER, BuildingType.SECOND)),
+                Map.entry(PROTOSS_GATEWAY_2, new BuildingDef(PROTOSS_GATEWAY_2, Race.PROTOSS, "Gateway", 2, new Cost(2, 0), PROTOSS_DRAGOON, BuildingType.FIRST,
+                        ComponentAvailability.BASE_ONLY)),
+                Map.entry(PROTOSS_GATEWAY_3, new BuildingDef(PROTOSS_GATEWAY_3, Race.PROTOSS, "Gateway", 3, new Cost(2, 0), PROTOSS_HIGH_TEMPLAR, BuildingType.FIRST,
+                        ComponentAvailability.BASE_ONLY)),
+                Map.entry(PROTOSS_ROBOTICS_FACILITY_1, new BuildingDef(PROTOSS_ROBOTICS_FACILITY_1, Race.PROTOSS, "Robotics Facility", 1, new Cost(1, 1), PROTOSS_REAVER, BuildingType.SECOND,
+                        ComponentAvailability.BASE_ONLY)),
                 Map.entry(PROTOSS_STARGATE_1, new BuildingDef(PROTOSS_STARGATE_1, Race.PROTOSS, "Stargate", 1, new Cost(1, 1), PROTOSS_SCOUT, BuildingType.THIRD)),
                 Map.entry(PROTOSS_STARGATE_2, new BuildingDef(PROTOSS_STARGATE_2, Race.PROTOSS, "Stargate", 2, new Cost(1, 1), PROTOSS_ARBITER, BuildingType.THIRD)),
-                Map.entry(PROTOSS_STARGATE_3, new BuildingDef(PROTOSS_STARGATE_3, Race.PROTOSS, "Stargate", 3, new Cost(1, 1), PROTOSS_CARRIER, BuildingType.THIRD))
+                Map.entry(PROTOSS_STARGATE_3, new BuildingDef(PROTOSS_STARGATE_3, Race.PROTOSS, "Stargate", 3, new Cost(1, 1), PROTOSS_CARRIER, BuildingType.THIRD)),
+                // Brood War replacement/new buildings (docs/data/bw_buildings.ods, F3/BLG-BW-095/097).
+                Map.entry(TERRAN_BARRACKS_2_BW, new BuildingDef(TERRAN_BARRACKS_2_BW, Race.TERRAN, "Barracks", 2, new Cost(1, 1),
+                        TreePVector.from(List.of(TERRAN_MARINE, TERRAN_FIREBAT, TERRAN_MEDIC)), BuildingType.FIRST,
+                        ComponentAvailability.BROOD_WAR_ONLY)),
+                Map.entry(TERRAN_BARRACKS_3_BW, new BuildingDef(TERRAN_BARRACKS_3_BW, Race.TERRAN, "Barracks", 3, new Cost(1, 0),
+                        TreePVector.from(List.of(TERRAN_MARINE, TERRAN_FIREBAT, TERRAN_MEDIC, TERRAN_GHOST)), BuildingType.FIRST,
+                        ComponentAvailability.BROOD_WAR_ONLY)),
+                Map.entry(TERRAN_STARPORT_2_BW, new BuildingDef(TERRAN_STARPORT_2_BW, Race.TERRAN, "Starport", 2, new Cost(1, 1),
+                        TreePVector.from(List.of(TERRAN_WRAITH, TERRAN_SCIENCE_VESSEL, TERRAN_VALKYRIE)), BuildingType.THIRD,
+                        ComponentAvailability.BROOD_WAR_ONLY)),
+                Map.entry(TERRAN_STARPORT_3_BW, new BuildingDef(TERRAN_STARPORT_3_BW, Race.TERRAN, "Starport", 3, new Cost(1, 1),
+                        TreePVector.from(List.of(TERRAN_WRAITH, TERRAN_SCIENCE_VESSEL, TERRAN_VALKYRIE, TERRAN_BATTLECRUISER)), BuildingType.THIRD,
+                        ComponentAvailability.BROOD_WAR_ONLY)),
+                Map.entry(PROTOSS_GATEWAY_2_BW, new BuildingDef(PROTOSS_GATEWAY_2_BW, Race.PROTOSS, "Gateway", 2, new Cost(1, 0),
+                        TreePVector.from(List.of(PROTOSS_ZEALOT, PROTOSS_DRAGOON)), BuildingType.FIRST,
+                        ComponentAvailability.BROOD_WAR_ONLY)),
+                Map.entry(PROTOSS_GATEWAY_3_BW, new BuildingDef(PROTOSS_GATEWAY_3_BW, Race.PROTOSS, "Gateway", 3, new Cost(2, 0),
+                        TreePVector.from(List.of(PROTOSS_ZEALOT, PROTOSS_DRAGOON, PROTOSS_DARK_TEMPLAR, PROTOSS_HIGH_TEMPLAR)), BuildingType.FIRST,
+                        ComponentAvailability.BROOD_WAR_ONLY)),
+                Map.entry(PROTOSS_ROBOTICS_BAY_1, new BuildingDef(PROTOSS_ROBOTICS_BAY_1, Race.PROTOSS, "Robotics Bay", 1, new Cost(0, 1),
+                        TreePVector.from(List.of(PROTOSS_CORSAIR)), BuildingType.SECOND,
+                        ComponentAvailability.BROOD_WAR_ONLY)),
+                Map.entry(PROTOSS_ROBOTICS_BAY_2, new BuildingDef(PROTOSS_ROBOTICS_BAY_2, Race.PROTOSS, "Robotics Bay", 2, new Cost(1, 1),
+                        TreePVector.from(List.of(PROTOSS_CORSAIR, PROTOSS_REAVER)), BuildingType.SECOND,
+                        ComponentAvailability.BROOD_WAR_ONLY))
         );
     }
 
@@ -306,16 +484,22 @@ public final class CatalogFixtures {
             Race race = faction.race();
             List<CardDef> deck = new ArrayList<>();
             List<CombatCardFixtures.CombatCardSpec> combatSpecs = CombatCardFixtures.combatCardSpecs(race);
+            Set<Integer> removedCombatIndexes = CombatCardFixtures.combatCardIndexesRemovedUnderBroodWar(race);
             for (int i = 0; i < combatSpecs.size(); i++) {
                 CardId id = new CardId(nextId++);
                 String name = CombatCardFixtures.raceDisplayName(race) + " Combat " + (i + 1);
-                deck.add(CombatCardFixtures.toCombatCard(id, name, combatSpecs.get(i)));
+                ComponentAvailability availability =
+                        removedCombatIndexes.contains(i) ? ComponentAvailability.BASE_ONLY : ComponentAvailability.BOTH;
+                deck.add(CombatCardFixtures.toCombatCard(id, name, combatSpecs.get(i), availability));
             }
+            Set<String> removedTechNames = TechCardFixtures.techNamesRemovedUnderBroodWar(race);
             for (TechCardFixtures.TechCardSpec spec : TechCardFixtures.techCards(race)) {
                 CardId id = new CardId(nextId++);
+                ComponentAvailability availability =
+                        removedTechNames.contains(spec.name()) ? ComponentAvailability.BASE_ONLY : ComponentAvailability.BOTH;
                 deck.add(new CardDef.TechnologyCard(
                         id, spec.name(), spec.name(), new Cost(spec.mineralCost(), spec.gasCost()),
-                        spec.outcome(), spec.cardText()));
+                        spec.outcome(), spec.cardText(), availability));
             }
             decks.put(faction, TreePVector.from(deck));
         }
@@ -333,9 +517,11 @@ public final class CatalogFixtures {
 
     /**
      * {@code GAL-BG-140}'s per-faction starting-unit roster — real component data ({@code
-     * docs/data/factions.ods}), transcribed from each faction's own Faction Sheet.
+     * docs/data/factions.ods}), transcribed from each faction's own Faction Sheet. Base-game only:
+     * under Brood War this moves onto the player's chosen Stage I Leadership card ({@code
+     * LEAD-BW-060}), see {@link #broodWarFactionSheets()}.
      */
-    private static Map<Faction, PVector<UnitDefId>> startingUnits() {
+    private static Map<Faction, PVector<UnitDefId>> baseStartingUnits() {
         return Map.of(
                 Faction.OVERMIND, TreePVector.from(List.of(
                         ZERG_ZERGLING, ZERG_ZERGLING, ZERG_ZERGLING, ZERG_ZERGLING, ZERG_HYDRALISK)),
@@ -355,10 +541,10 @@ public final class CatalogFixtures {
     /**
      * {@code GAL-BG-150}'s starting Worker Pool count — real component data ({@code
      * docs/data/factions.ods}), genuinely per-{@link Faction} (Aldaris 7 vs Tassadar 8, both
-     * {@link Race#PROTOSS}; Overmind 8 vs Kerrigan 7, both {@link Race#ZERG}), per {@link Catalog}'s
-     * own Javadoc.
+     * {@link Race#PROTOSS}; Overmind 8 vs Kerrigan 7, both {@link Race#ZERG}). Base-game only —
+     * see {@link #baseStartingUnits()}'s own note.
      */
-    private static Map<Faction, Integer> startingWorkers() {
+    private static Map<Faction, Integer> baseStartingWorkers() {
         return Map.of(
                 Faction.OVERMIND, 8,
                 Faction.KERRIGAN, 7,
@@ -366,24 +552,6 @@ public final class CatalogFixtures {
                 Faction.MENGSK, 8,
                 Faction.TASSADAR, 8,
                 Faction.ALDARIS, 7
-        );
-    }
-
-    /**
-     * {@code GAL-BG-140}/{@code GAL-BW-145}'s "single starting transport" — real per-faction Setup
-     * data ({@code docs/data/factions.ods}) even though every faction prints the same value:
-     * {@code Command.PlaceStartingForces}'s single bare {@code transportRoute} field already
-     * enforces "exactly one" structurally, so nothing reads this dynamically today, but it is still
-     * real printed data worth capturing rather than an unrecorded assumption.
-     */
-    private static Map<Faction, Integer> startingTransports() {
-        return Map.of(
-                Faction.OVERMIND, 1,
-                Faction.KERRIGAN, 1,
-                Faction.RAYNOR, 1,
-                Faction.MENGSK, 1,
-                Faction.TASSADAR, 1,
-                Faction.ALDARIS, 1
         );
     }
 
@@ -396,8 +564,11 @@ public final class CatalogFixtures {
     public static final EventCardId EVENT_CARD_NORMAL = EventCardFixtures.firstEventCardOfKind(EventCardKind.NORMAL);
     public static final EventCardId EVENT_CARD_END_DRAWS_NEAR = EventCardFixtures.firstEventCardOfKind(EventCardKind.END_DRAWS_NEAR);
 
-    /** {@code REGR-BG-180}: six for Zerg/Protoss, eight for Terran. */
-    private static Map<Race, Integer> combatCardHandLimit() {
+    /**
+     * {@code REGR-BG-180}: six for Zerg/Protoss, eight for Terran — unchanged under Brood War
+     * (docs/brood-war-plan.md §5 item 3: "no other order-count or hand-limit change under BW").
+     */
+    private static Map<Race, Integer> combatCardHandLimitByRace() {
         return Map.of(
                 Race.ZERG, 6,
                 Race.TERRAN, 8,
@@ -472,8 +643,91 @@ public final class CatalogFixtures {
      * by the user — independent of {@link ModuleDef#componentCount}'s own, unrelated
      * physical-piece-count meaning.
      */
-    private static Map<Race, Integer> moduleSpaceLimit() {
+    private static Map<Race, Integer> moduleSpaceLimitByRace() {
         return Map.of(Race.PROTOSS, 5, Race.TERRAN, 5, Race.ZERG, 3);
+    }
+
+    /**
+     * {@code SET-BW-008}: each race's own Brood War Faction-Sheet module-space cap ({@code
+     * docs/data/bw_modules_spaces.ods}) — Zerg 5, Terran 6, Protoss 6, each strictly larger than its
+     * base-game counterpart (three new module types, {@code MOD-BW-110}…{@code 140}).
+     */
+    private static Map<Race, Integer> broodWarModuleSpaceLimitByRace() {
+        return Map.of(Race.ZERG, 5, Race.TERRAN, 6, Race.PROTOSS, 6);
+    }
+
+    /**
+     * {@code PLAN-BG-015}'s printed per-type order-token counts — identical across every faction
+     * (unlike the rest of {@link FactionSheetDef}), so a bare per-{@link OrderType} map suffices
+     * without a {@code Faction} dimension. {@code starToken} is {@code 1} only for Mengsk's own
+     * Brood War sheet, once Decision D13's Star order exists at all ({@code 0} for a base-game
+     * sheet, which never places an {@code OrderType.STAR} token) — the count and the {@code
+     * The Sons Of Korhal} Leadership card's own component gate are the same fact by construction
+     * (docs/brood-war-plan.md §3 Decision D13).
+     */
+    private static Map<OrderType, Integer> normalOrderTokenCounts(int starToken) {
+        return Map.of(OrderType.BUILD, 2, OrderType.MOBILIZE, 2, OrderType.RESEARCH, 2, OrderType.STAR, starToken);
+    }
+
+    /** No special/gold token exists for {@code OrderType.STAR} — see {@link #normalOrderTokenCounts}. */
+    private static Map<OrderType, Integer> specialOrderTokenCounts() {
+        return Map.of(OrderType.BUILD, 1, OrderType.MOBILIZE, 1, OrderType.RESEARCH, 1, OrderType.STAR, 0);
+    }
+
+    /**
+     * Every faction's base-game Faction Sheet ({@code SET-BG-*}), consolidated per Decision D2b.
+     */
+    private static Map<Faction, FactionSheetDef> factionSheets() {
+        Map<Faction, FactionSheetDef> sheets = new LinkedHashMap<>();
+        Map<Faction, PVector<UnitDefId>> startingUnits = baseStartingUnits();
+        Map<Faction, Integer> startingWorkers = baseStartingWorkers();
+        Map<Race, Integer> handLimit = combatCardHandLimitByRace();
+        Map<Race, Integer> moduleSpaceLimit = moduleSpaceLimitByRace();
+        for (Faction faction : Faction.values()) {
+            sheets.put(faction, new FactionSheetDef(
+                    normalOrderTokenCounts(0),
+                    specialOrderTokenCounts(),
+                    handLimit.get(faction.race()),
+                    startingUnits.get(faction),
+                    startingWorkers.get(faction),
+                    1,
+                    moduleSpaceLimit.get(faction.race())));
+        }
+        return sheets;
+    }
+
+    /**
+     * Every faction's Brood War Faction Sheet ({@code SET-BW-008}), replacing the core sheet
+     * wholesale rather than revising it in place. {@code startingUnits}/{@code startingWorkers}/
+     * {@code startingTransports} are structurally unused here — see {@link FactionSheetDef}'s own
+     * Javadoc for why (Decision D2b: they move onto the player's chosen Stage I Leadership card,
+     * {@code LEAD-BW-060}, a subsystem this milestone doesn't build yet).
+     */
+    private static Map<Faction, FactionSheetDef> broodWarFactionSheets() {
+        Map<Faction, FactionSheetDef> sheets = new LinkedHashMap<>();
+        Map<Race, Integer> handLimit = combatCardHandLimitByRace();
+        Map<Race, Integer> moduleSpaceLimit = broodWarModuleSpaceLimitByRace();
+        for (Faction faction : Faction.values()) {
+            sheets.put(faction, new FactionSheetDef(
+                    normalOrderTokenCounts(faction == Faction.MENGSK ? 1 : 0),
+                    specialOrderTokenCounts(),
+                    handLimit.get(faction.race()),
+                    TreePVector.empty(),
+                    0,
+                    0,
+                    moduleSpaceLimit.get(faction.race())));
+        }
+        return sheets;
+    }
+
+    /**
+     * {@code INST-BW-050}: the Infested Command Center — the only installation with a real catalog
+     * entry as of this milestone (BW1); see {@link InstallationDef}'s own Javadoc for why the other
+     * three named installations (Cerebrate, Overmind, Warp Gate) aren't minted yet.
+     */
+    private static Map<InstallationDefId, InstallationDef> installations() {
+        return Map.of(INFESTED_COMMAND_CENTER,
+                new InstallationDef(INFESTED_COMMAND_CENTER, Race.ZERG, "Infested Command Center", 2));
     }
 
     /**

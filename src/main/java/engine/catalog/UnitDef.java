@@ -23,7 +23,16 @@ import org.pcollections.TreePVector;
  * ({@code [Ability.GrantsDetector()]}). {@link engine.reduce.decider.BattleDecider
  * #activeAbilitiesFor} folds a present unit's own {@code abilities} into the same pooled,
  * {@code HookPoint}-classified list a card/module grant contributes to, so a consumer like {@code
- * hasActiveDetector} needs no unit-specific branch of its own.
+ * hasActiveDetector} needs no unit-specific branch of its own. Brood War's own printed Cloaking
+ * trait ({@code KEY-BW-250}, Zerg Lurker/Protoss Dark Templar) rides the same vehicle — {@link
+ * Ability.GrantsCloaking} doubling as an {@link Ability.Innate} — per docs/brood-war-plan.md §3
+ * Decision D4. (Brood War's Sacrifice trait, {@code KEY-BW-280}, is deliberately <em>not</em>
+ * modeled here yet — D4 reserves its own vehicle decision for the milestone that consumes it,
+ * BW8.)
+ *
+ * <p>{@code availability} is {@code SET-BW-005}'s per-component availability marker ({@link
+ * ComponentAvailability}) — {@code BOTH} for every base-game unit, {@code BROOD_WAR_ONLY} for a
+ * Brood War addition; nothing filters by it yet in this milestone (BW1).
  */
 public record UnitDef(
         UnitDefId id,
@@ -36,14 +45,24 @@ public record UnitDef(
         boolean canTargetFlying,
         boolean assist,
         int supportValue,
-        PVector<Ability.Innate> abilities
+        PVector<Ability.Innate> abilities,
+        ComponentAvailability availability
 ) implements Serializable {
 
-    /** Convenience overload for the common case of no innate abilities. */
+    /** Convenience overload for the common case of no innate abilities, available in both rulesets. */
     public UnitDef(
             UnitDefId id, Race race, String printedName, Cost cost, int componentCount, UnitType type,
             boolean canTargetGround, boolean canTargetFlying, boolean assist, int supportValue) {
         this(id, race, printedName, cost, componentCount, type, canTargetGround, canTargetFlying, assist,
-                supportValue, TreePVector.empty());
+                supportValue, TreePVector.empty(), ComponentAvailability.BOTH);
+    }
+
+    /** Convenience overload for the common case of a base-game unit (available in both rulesets). */
+    public UnitDef(
+            UnitDefId id, Race race, String printedName, Cost cost, int componentCount, UnitType type,
+            boolean canTargetGround, boolean canTargetFlying, boolean assist, int supportValue,
+            PVector<Ability.Innate> abilities) {
+        this(id, race, printedName, cost, componentCount, type, canTargetGround, canTargetFlying, assist,
+                supportValue, abilities, ComponentAvailability.BOTH);
     }
 }

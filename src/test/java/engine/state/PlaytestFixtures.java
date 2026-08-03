@@ -3,6 +3,7 @@ package engine.state;
 import engine.catalog.Catalog;
 import engine.catalog.CardDef;
 import engine.catalog.CatalogFixtures;
+import engine.catalog.ComponentAvailability;
 import engine.catalog.EventCardDef;
 import engine.catalog.Faction;
 import engine.catalog.ModuleDef;
@@ -16,6 +17,7 @@ import engine.catalog.TechnologyOutcome;
 import engine.catalog.UnitDef;
 import engine.catalog.UnitDefId;
 import engine.query.CombatCardQuery;
+import engine.query.FactionSheetQuery;
 import engine.query.RoundQuery;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -124,7 +126,7 @@ public final class PlaytestFixtures {
      */
     public static Player withFullModules(Player player, Catalog catalog) {
         Race race = player.faction().race();
-        int limit = catalog.moduleSpaceLimit().get(race);
+        int limit = FactionSheetQuery.of(catalog, player.faction(), false).moduleSpaceLimit();
         Map<ModuleType, Integer> counts = new EnumMap<>(ModuleType.class);
         int used = 0;
         for (ModuleType type : ModuleType.values()) {
@@ -282,6 +284,7 @@ public final class PlaytestFixtures {
         Race race = player.faction().race();
         List<UnitDefId> roster = catalog.units().values().stream()
                 .filter(def -> def.race() == race)
+                .filter(def -> def.availability() != ComponentAvailability.BROOD_WAR_ONLY)
                 .map(UnitDef::id)
                 .sorted(Comparator.comparing(UnitDefId::key))
                 .toList();

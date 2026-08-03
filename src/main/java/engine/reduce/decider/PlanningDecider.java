@@ -2,10 +2,12 @@ package engine.reduce.decider;
 
 import engine.catalog.Catalog;
 import engine.catalog.EventCardEffect;
+import engine.catalog.FactionSheetDef;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.EventCardTurnQuery;
+import engine.query.FactionSheetQuery;
 import engine.query.OrderPlacementQuery;
 import engine.rules.RuleId;
 import engine.state.Frame;
@@ -125,7 +127,8 @@ final class PlanningDecider {
             }
         }
         int placed = placedCount(state, player, type, special);
-        int max = special ? catalog.specialOrderTokenCounts().get(type) : catalog.normalOrderTokenCounts().get(type);
+        FactionSheetDef sheet = FactionSheetQuery.forPlayer(state, catalog, player);
+        int max = special ? sheet.specialOrderTokenCounts().get(type) : sheet.normalOrderTokenCounts().get(type);
         if (placed >= max) {
             return Optional.of(new Rejection.OrderTypeExhausted(type, RuleId.PLAN_BG_015));
         }

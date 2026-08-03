@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 36,
+  "schemaVersion": 37,
   "cards": [
     {
       "kind": "Standard",
@@ -13,7 +13,8 @@
         "kind": "Any"
       },
       "cardText": "",
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -31,7 +32,8 @@
         ]
       },
       "cardText": "",
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "kind": "Reinforcement",
@@ -60,7 +62,8 @@
         {
           "kind": "MovesWorkerToUnavailablePool"
         }
-      ]
+      ],
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "TechnologyCard",
@@ -95,7 +98,8 @@
           }
         ]
       },
-      "cardText": "If you have a base in the area of the battle, gain +3 health."
+      "cardText": "If you have a base in the area of the battle, gain +3 health.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -130,7 +134,8 @@
           }
         ]
       },
-      "cardText": "If you have a base in the area of the battle, gain +3 health."
+      "cardText": "If you have a base in the area of the battle, gain +3 health.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -164,7 +169,8 @@
           }
         ]
       },
-      "cardText": "Your Wraith and Ghost units in this skirmish gain Cloaking."
+      "cardText": "Your Wraith and Ghost units in this skirmish gain Cloaking.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -198,7 +204,8 @@
           }
         ]
       },
-      "cardText": "Your Wraith and Ghost units in this skirmish gain Cloaking."
+      "cardText": "Your Wraith and Ghost units in this skirmish gain Cloaking.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -251,7 +258,8 @@
           }
         ]
       },
-      "cardText": "Cancel your opponent's Reinforcement card. In addition, gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit."
+      "cardText": "Cancel your opponent's Reinforcement card. In addition, gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -304,7 +312,8 @@
           }
         ]
       },
-      "cardText": "Cancel your opponent's Reinforcement card. In addition, gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit."
+      "cardText": "Cancel your opponent's Reinforcement card. In addition, gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -358,7 +367,8 @@
           }
         ]
       },
-      "cardText": "Gain +1 attack and Ground/Flying Splash Damage. This splash damage can only destroy a Marine, Firebat, Ghost, Zealot, High Templar or Zerg unit."
+      "cardText": "Gain +1 attack and Ground/Flying Splash Damage. This splash damage can only destroy a Marine, Firebat, Ghost, Zealot, High Templar or Zerg unit.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -412,7 +422,8 @@
           }
         ]
       },
-      "cardText": "Gain +1 attack and Ground/Flying Splash Damage. This splash damage can only destroy a Marine, Firebat, Ghost, Zealot, High Templar or Zerg unit."
+      "cardText": "Gain +1 attack and Ground/Flying Splash Damage. This splash damage can only destroy a Marine, Firebat, Ghost, Zealot, High Templar or Zerg unit.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -455,7 +466,8 @@
           }
         ]
       },
-      "cardText": "Opposing Vultures, Goliaths, Siege Tanks, Wraiths, Science Vessels, Battlecruisers, Carriers, Scouts, Reavers, and Dragoons in this skirmish lose ground and air attack capabilities."
+      "cardText": "Opposing Vultures, Goliaths, Siege Tanks, Wraiths, Science Vessels, Battlecruisers, Carriers, Scouts, Reavers, and Dragoons in this skirmish lose ground and air attack capabilities.",
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "Standard",
@@ -485,7 +497,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -528,7 +541,8 @@
           }
         ]
       },
-      "cardText": "Opposing Vultures, Goliaths, Siege Tanks, Wraiths, Science Vessels, Battlecruisers, Carriers, Scouts, Reavers, and Dragoons in this skirmish lose ground and air attack capabilities."
+      "cardText": "Opposing Vultures, Goliaths, Siege Tanks, Wraiths, Science Vessels, Battlecruisers, Carriers, Scouts, Reavers, and Dragoons in this skirmish lose ground and air attack capabilities.",
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "TechnologyCard",
@@ -560,7 +574,8 @@
           }
         ]
       },
-      "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, then your opponent must destroy two additional units at the end of the Splash Damage step. Return to your Technology deck after use."
+      "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, then your opponent must destroy two additional units at the end of the Splash Damage step. Return to your Technology deck after use.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -596,7 +611,8 @@
           }
         ]
       },
-      "cardText": "Ground Splash Damage"
+      "cardText": "Ground Splash Damage",
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "TechnologyCard",
@@ -632,7 +648,8 @@
           }
         ]
       },
-      "cardText": "Ground Splash Damage"
+      "cardText": "Ground Splash Damage",
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "TechnologyCard",
@@ -668,7 +685,8 @@
           }
         ]
       },
-      "cardText": "If none of your opponent's units in this skirmish have the Detector ability, gain Ground Splash Damage."
+      "cardText": "If none of your opponent's units in this skirmish have the Detector ability, gain Ground Splash Damage.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -704,7 +722,8 @@
           }
         ]
       },
-      "cardText": "If none of your opponent's units in this skirmish have the Detector ability, gain Ground Splash Damage."
+      "cardText": "If none of your opponent's units in this skirmish have the Detector ability, gain Ground Splash Damage.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -730,7 +749,8 @@
         },
         "abilities": []
       },
-      "cardText": ""
+      "cardText": "",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -756,7 +776,8 @@
         },
         "abilities": []
       },
-      "cardText": ""
+      "cardText": "",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -781,7 +802,8 @@
         },
         "abilities": []
       },
-      "cardText": ""
+      "cardText": "",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -806,7 +828,8 @@
         },
         "abilities": []
       },
-      "cardText": ""
+      "cardText": "",
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -827,7 +850,8 @@
         {
           "kind": "Scourge"
         }
-      ]
+      ],
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "TechnologyCard",
@@ -853,9 +877,10 @@
             ]
           }
         ],
-        "unlock": null
+        "unlock": []
       },
-      "cardText": "After purchasing, place in your play area. Gain +1 health in each skirmish where you have a Science Vessel supporting."
+      "cardText": "After purchasing, place in your play area. Gain +1 health in each skirmish where you have a Science Vessel supporting.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -873,9 +898,10 @@
             "kind": "GrantsBattleWideDetectorForCardReturn"
           }
         ],
-        "unlock": null
+        "unlock": []
       },
-      "cardText": "After purchasing, place in your play area. At the start of a battle: You may return this card to your Technology deck to have all your units in the battle gain Detector."
+      "cardText": "After purchasing, place in your play area. At the start of a battle: You may return this card to your Technology deck to have all your units in the battle gain Detector.",
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -894,7 +920,8 @@
         ]
       },
       "cardText": "",
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -924,7 +951,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -954,7 +982,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -988,7 +1017,8 @@
           "conditions": [],
           "requiresOpposingLacksDetector": false
         }
-      ]
+      ],
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "Standard",
@@ -1006,7 +1036,8 @@
         ]
       },
       "cardText": "",
-      "abilities": []
+      "abilities": [],
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "Standard",
@@ -1040,7 +1071,8 @@
           "conditions": [],
           "requiresOpposingLacksDetector": false
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -1058,7 +1090,8 @@
         ]
       },
       "cardText": "",
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -1076,7 +1109,8 @@
         ]
       },
       "cardText": "",
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -1097,7 +1131,8 @@
         {
           "kind": "Scourge"
         }
-      ]
+      ],
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "Standard",
@@ -1131,7 +1166,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -1161,7 +1197,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -1191,7 +1228,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -1221,7 +1259,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -1251,7 +1290,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -1281,7 +1321,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -1316,7 +1357,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "Standard",
@@ -1346,7 +1388,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Reinforcement",
@@ -1375,7 +1418,8 @@
         {
           "kind": "MovesWorkerToUnavailablePool"
         }
-      ]
+      ],
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "Reinforcement",
@@ -1404,7 +1448,8 @@
         {
           "kind": "MovesWorkerToUnavailablePool"
         }
-      ]
+      ],
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "Standard",
@@ -1425,7 +1470,8 @@
         {
           "kind": "Scourge"
         }
-      ]
+      ],
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "TechnologyCard",
@@ -1460,7 +1506,8 @@
           }
         ]
       },
-      "cardText": "If you have a base in the area of the battle, gain +3 health."
+      "cardText": "If you have a base in the area of the battle, gain +3 health.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -1495,7 +1542,8 @@
           }
         ]
       },
-      "cardText": "If you have a base in the area of the battle, gain +3 health."
+      "cardText": "If you have a base in the area of the battle, gain +3 health.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -1529,7 +1577,8 @@
           }
         ]
       },
-      "cardText": "Your Wraith and Ghost units in this skirmish gain Cloaking."
+      "cardText": "Your Wraith and Ghost units in this skirmish gain Cloaking.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -1563,7 +1612,8 @@
           }
         ]
       },
-      "cardText": "Your Wraith and Ghost units in this skirmish gain Cloaking."
+      "cardText": "Your Wraith and Ghost units in this skirmish gain Cloaking.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -1616,7 +1666,8 @@
           }
         ]
       },
-      "cardText": "Cancel your opponent's Reinforcement card. In addition, gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit."
+      "cardText": "Cancel your opponent's Reinforcement card. In addition, gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -1669,7 +1720,8 @@
           }
         ]
       },
-      "cardText": "Cancel your opponent's Reinforcement card. In addition, gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit."
+      "cardText": "Cancel your opponent's Reinforcement card. In addition, gain +3 attack vs. an Archon unit or +1 attack vs. any other Protoss unit.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -1723,7 +1775,8 @@
           }
         ]
       },
-      "cardText": "Gain +1 attack and Ground/Flying Splash Damage. This splash damage can only destroy a Marine, Firebat, Ghost, Zealot, High Templar or Zerg unit."
+      "cardText": "Gain +1 attack and Ground/Flying Splash Damage. This splash damage can only destroy a Marine, Firebat, Ghost, Zealot, High Templar or Zerg unit.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -1777,7 +1830,8 @@
           }
         ]
       },
-      "cardText": "Gain +1 attack and Ground/Flying Splash Damage. This splash damage can only destroy a Marine, Firebat, Ghost, Zealot, High Templar or Zerg unit."
+      "cardText": "Gain +1 attack and Ground/Flying Splash Damage. This splash damage can only destroy a Marine, Firebat, Ghost, Zealot, High Templar or Zerg unit.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -1820,7 +1874,8 @@
           }
         ]
       },
-      "cardText": "Opposing Vultures, Goliaths, Siege Tanks, Wraiths, Science Vessels, Battlecruisers, Carriers, Scouts, Reavers, and Dragoons in this skirmish lose ground and air attack capabilities."
+      "cardText": "Opposing Vultures, Goliaths, Siege Tanks, Wraiths, Science Vessels, Battlecruisers, Carriers, Scouts, Reavers, and Dragoons in this skirmish lose ground and air attack capabilities.",
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "TechnologyCard",
@@ -1863,7 +1918,8 @@
           }
         ]
       },
-      "cardText": "Opposing Vultures, Goliaths, Siege Tanks, Wraiths, Science Vessels, Battlecruisers, Carriers, Scouts, Reavers, and Dragoons in this skirmish lose ground and air attack capabilities."
+      "cardText": "Opposing Vultures, Goliaths, Siege Tanks, Wraiths, Science Vessels, Battlecruisers, Carriers, Scouts, Reavers, and Dragoons in this skirmish lose ground and air attack capabilities.",
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "Standard",
@@ -1881,7 +1937,8 @@
         ]
       },
       "cardText": "",
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -1913,7 +1970,8 @@
           }
         ]
       },
-      "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, then your opponent must destroy two additional units at the end of the Splash Damage step. Return to your Technology deck after use."
+      "cardText": "End of the Destroy Units Step: If your front-line unit was not destroyed, then your opponent must destroy two additional units at the end of the Splash Damage step. Return to your Technology deck after use.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -1949,7 +2007,8 @@
           }
         ]
       },
-      "cardText": "Ground Splash Damage"
+      "cardText": "Ground Splash Damage",
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "TechnologyCard",
@@ -1985,7 +2044,8 @@
           }
         ]
       },
-      "cardText": "Ground Splash Damage"
+      "cardText": "Ground Splash Damage",
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "TechnologyCard",
@@ -2021,7 +2081,8 @@
           }
         ]
       },
-      "cardText": "If none of your opponent's units in this skirmish have the Detector ability, gain Ground Splash Damage."
+      "cardText": "If none of your opponent's units in this skirmish have the Detector ability, gain Ground Splash Damage.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -2057,7 +2118,8 @@
           }
         ]
       },
-      "cardText": "If none of your opponent's units in this skirmish have the Detector ability, gain Ground Splash Damage."
+      "cardText": "If none of your opponent's units in this skirmish have the Detector ability, gain Ground Splash Damage.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -2083,7 +2145,8 @@
         },
         "abilities": []
       },
-      "cardText": ""
+      "cardText": "",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -2109,7 +2172,8 @@
         },
         "abilities": []
       },
-      "cardText": ""
+      "cardText": "",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -2134,7 +2198,8 @@
         },
         "abilities": []
       },
-      "cardText": ""
+      "cardText": "",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -2159,7 +2224,8 @@
         },
         "abilities": []
       },
-      "cardText": ""
+      "cardText": "",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -2185,9 +2251,10 @@
             ]
           }
         ],
-        "unlock": null
+        "unlock": []
       },
-      "cardText": "After purchasing, place in your play area. Gain +1 health in each skirmish where you have a Science Vessel supporting."
+      "cardText": "After purchasing, place in your play area. Gain +1 health in each skirmish where you have a Science Vessel supporting.",
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -2220,7 +2287,8 @@
           "conditions": [],
           "requiresOpposingLacksDetector": false
         }
-      ]
+      ],
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "TechnologyCard",
@@ -2238,9 +2306,10 @@
             "kind": "GrantsBattleWideDetectorForCardReturn"
           }
         ],
-        "unlock": null
+        "unlock": []
       },
-      "cardText": "After purchasing, place in your play area. At the start of a battle: You may return this card to your Technology deck to have all your units in the battle gain Detector."
+      "cardText": "After purchasing, place in your play area. At the start of a battle: You may return this card to your Technology deck to have all your units in the battle gain Detector.",
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -2257,7 +2326,8 @@
         ]
       },
       "cardText": "",
-      "abilities": []
+      "abilities": [],
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "Standard",
@@ -2274,7 +2344,8 @@
         ]
       },
       "cardText": "",
-      "abilities": []
+      "abilities": [],
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "Standard",
@@ -2291,7 +2362,8 @@
         ]
       },
       "cardText": "",
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -2309,7 +2381,8 @@
         ]
       },
       "cardText": "",
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -2343,7 +2416,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -2361,7 +2435,8 @@
         ]
       },
       "cardText": "",
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -2391,7 +2466,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -2408,7 +2484,8 @@
         ]
       },
       "cardText": "",
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -2437,7 +2514,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "Standard",
@@ -2470,7 +2548,8 @@
           "conditions": [],
           "requiresOpposingLacksDetector": false
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -2488,7 +2567,8 @@
         ]
       },
       "cardText": "",
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -2506,7 +2586,8 @@
         ]
       },
       "cardText": "",
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -2535,7 +2616,8 @@
           "conditions": [],
           "requiresOpposingLacksDetector": false
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -2563,7 +2645,8 @@
           "conditions": [],
           "requiresOpposingLacksDetector": false
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -2597,7 +2680,8 @@
           ],
           "requiresOpposingLacksDetector": false
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -2631,7 +2715,8 @@
           ],
           "requiresOpposingLacksDetector": false
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -2659,7 +2744,8 @@
           "conditions": [],
           "requiresOpposingLacksDetector": false
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Reinforcement",
@@ -2677,7 +2763,8 @@
           "healthBonus": 1,
           "conditions": []
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Reinforcement",
@@ -2695,7 +2782,8 @@
           "healthBonus": 1,
           "conditions": []
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -2726,9 +2814,10 @@
             }
           }
         ],
-        "unlock": null
+        "unlock": []
       },
-      "cardText": "After purchasing, place in your play area. When you have an Arbiter supporting in a battle, all of your non-Arbiter units in the same skirmish gain cloaking."
+      "cardText": "After purchasing, place in your play area. When you have an Arbiter supporting in a battle, all of your non-Arbiter units in the same skirmish gain cloaking.",
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -2761,7 +2850,8 @@
           "conditions": [],
           "requiresOpposingLacksDetector": false
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -2788,7 +2878,8 @@
           }
         ]
       },
-      "cardText": "Cancel your opponent's normal Combat card. He must play a new one (from his choice of his hand or the top of his deck)."
+      "cardText": "Cancel your opponent's normal Combat card. He must play a new one (from his choice of his hand or the top of his deck).",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -2815,7 +2906,8 @@
           }
         ]
       },
-      "cardText": "Cancel your opponent's normal Combat card. He must play a new one (from his choice of his hand or the top of his deck)."
+      "cardText": "Cancel your opponent's normal Combat card. He must play a new one (from his choice of his hand or the top of his deck).",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -2844,7 +2936,8 @@
           }
         ]
       },
-      "cardText": "Return to your Technology deck after use."
+      "cardText": "Return to your Technology deck after use.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -2873,7 +2966,8 @@
           }
         ]
       },
-      "cardText": "Return to your Technology deck after use."
+      "cardText": "Return to your Technology deck after use.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -2902,7 +2996,8 @@
           }
         ]
       },
-      "cardText": "Return to your Technology deck after use."
+      "cardText": "Return to your Technology deck after use.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -2941,7 +3036,8 @@
           }
         ]
       },
-      "cardText": "Ground Splash Damage Return to your Technology deck after use."
+      "cardText": "Ground Splash Damage Return to your Technology deck after use.",
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "TechnologyCard",
@@ -2980,7 +3076,8 @@
           }
         ]
       },
-      "cardText": "Ground Splash Damage Return to your Technology deck after use."
+      "cardText": "Ground Splash Damage Return to your Technology deck after use.",
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "TechnologyCard",
@@ -3019,7 +3116,8 @@
           }
         ]
       },
-      "cardText": "Ground Splash Damage Return to your Technology deck after use."
+      "cardText": "Ground Splash Damage Return to your Technology deck after use.",
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "TechnologyCard",
@@ -3041,9 +3139,10 @@
             }
           }
         ],
-        "unlock": null
+        "unlock": []
       },
-      "cardText": "After purchasing, place in your play area. At the start of the battle: You may pay 1 gas to have all your units in the battle gain Detector."
+      "cardText": "After purchasing, place in your play area. At the start of the battle: You may pay 1 gas to have all your units in the battle gain Detector.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -3085,7 +3184,8 @@
           }
         ]
       },
-      "cardText": "Gain +2 attack, Detector, and Ground/Flying Splash Damage."
+      "cardText": "Gain +2 attack, Detector, and Ground/Flying Splash Damage.",
+      "availability": "BOTH"
     },
     {
       "kind": "Reinforcement",
@@ -3107,7 +3207,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -3149,7 +3250,8 @@
           }
         ]
       },
-      "cardText": "Gain +2 attack, Detector, and Ground/Flying Splash Damage."
+      "cardText": "Gain +2 attack, Detector, and Ground/Flying Splash Damage.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -3168,9 +3270,10 @@
             "destinationRequiresUnit": "protoss_arbiter"
           }
         ],
-        "unlock": null
+        "unlock": []
       },
-      "cardText": "After purchasing, place in your play area. After moving units during a Mobilize order: You may move one of your units from any planet to any area on the active planet that contains one of your Arbiters."
+      "cardText": "After purchasing, place in your play area. After moving units during a Mobilize order: You may move one of your units from any planet to any area on the active planet that contains one of your Arbiters.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -3200,7 +3303,8 @@
           }
         ]
       },
-      "cardText": "If you have a base in the area of the battle, gain +2 health."
+      "cardText": "If you have a base in the area of the battle, gain +2 health.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -3230,7 +3334,8 @@
           }
         ]
       },
-      "cardText": "If you have a base in the area of the battle, gain +2 health."
+      "cardText": "If you have a base in the area of the battle, gain +2 health.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -3259,7 +3364,8 @@
           }
         ]
       },
-      "cardText": "Gain +1 attack."
+      "cardText": "Gain +1 attack.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -3288,7 +3394,8 @@
           }
         ]
       },
-      "cardText": "Gain +1 attack."
+      "cardText": "Gain +1 attack.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -3314,7 +3421,8 @@
           }
         ]
       },
-      "cardText": "Both you and your opponent have a final attack value of 0 in this skirmish."
+      "cardText": "Both you and your opponent have a final attack value of 0 in this skirmish.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -3340,7 +3448,8 @@
           }
         ]
       },
-      "cardText": "Both you and your opponent have a final attack value of 0 in this skirmish."
+      "cardText": "Both you and your opponent have a final attack value of 0 in this skirmish.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -3354,17 +3463,20 @@
       "outcome": {
         "kind": "PermanentPlayAreaEffect",
         "abilities": [],
-        "unlock": {
-          "unit": "protoss_archon",
-          "cost": {
-            "mineral": 0,
-            "gas": 1
-          },
-          "destroys": "protoss_high_templar",
-          "destroyCount": 2
-        }
+        "unlock": [
+          {
+            "unit": "protoss_archon",
+            "cost": {
+              "mineral": 0,
+              "gas": 1
+            },
+            "destroys": "protoss_high_templar",
+            "destroyCount": 2
+          }
+        ]
       },
-      "cardText": "After purchasing, place in your play area. You may now build Archon units by paying 1 gas and destroying two friendly High Templar units on the active planet."
+      "cardText": "After purchasing, place in your play area. You may now build Archon units by paying 1 gas and destroying two friendly High Templar units on the active planet.",
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "Standard",
@@ -3381,7 +3493,8 @@
         ]
       },
       "cardText": "",
-      "abilities": []
+      "abilities": [],
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "TechnologyCard",
@@ -3403,7 +3516,8 @@
         },
         "abilities": []
       },
-      "cardText": ""
+      "cardText": "",
+      "availability": "BOTH"
     },
     {
       "kind": "Reinforcement",
@@ -3425,7 +3539,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -3442,7 +3557,8 @@
         ]
       },
       "cardText": "",
-      "abilities": []
+      "abilities": [],
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "Standard",
@@ -3459,7 +3575,8 @@
         ]
       },
       "cardText": "",
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -3477,7 +3594,8 @@
         ]
       },
       "cardText": "",
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -3511,7 +3629,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -3529,7 +3648,8 @@
         ]
       },
       "cardText": "",
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -3559,7 +3679,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -3576,7 +3697,8 @@
         ]
       },
       "cardText": "",
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -3605,7 +3727,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "Standard",
@@ -3623,7 +3746,8 @@
         ]
       },
       "cardText": "",
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -3641,7 +3765,8 @@
         ]
       },
       "cardText": "",
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -3680,7 +3805,8 @@
           }
         ]
       },
-      "cardText": "All of your Zergling, Hydralisk, and Defiler units in this skirmish gain Cloaking."
+      "cardText": "All of your Zergling, Hydralisk, and Defiler units in this skirmish gain Cloaking.",
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -3709,7 +3835,8 @@
           "conditions": [],
           "requiresOpposingLacksDetector": false
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -3737,7 +3864,8 @@
           "conditions": [],
           "requiresOpposingLacksDetector": false
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -3771,7 +3899,8 @@
           ],
           "requiresOpposingLacksDetector": false
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -3805,7 +3934,8 @@
           ],
           "requiresOpposingLacksDetector": false
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -3833,7 +3963,8 @@
           "conditions": [],
           "requiresOpposingLacksDetector": false
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Reinforcement",
@@ -3851,7 +3982,8 @@
           "healthBonus": 1,
           "conditions": []
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Reinforcement",
@@ -3869,7 +4001,8 @@
           "healthBonus": 1,
           "conditions": []
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -3900,9 +4033,10 @@
             }
           }
         ],
-        "unlock": null
+        "unlock": []
       },
-      "cardText": "After purchasing, place in your play area. When you have an Arbiter supporting in a battle, all of your non-Arbiter units in the same skirmish gain cloaking."
+      "cardText": "After purchasing, place in your play area. When you have an Arbiter supporting in a battle, all of your non-Arbiter units in the same skirmish gain cloaking.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -3929,7 +4063,8 @@
           }
         ]
       },
-      "cardText": "Cancel your opponent's normal Combat card. He must play a new one (from his choice of his hand or the top of his deck)."
+      "cardText": "Cancel your opponent's normal Combat card. He must play a new one (from his choice of his hand or the top of his deck).",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -3956,7 +4091,8 @@
           }
         ]
       },
-      "cardText": "Cancel your opponent's normal Combat card. He must play a new one (from his choice of his hand or the top of his deck)."
+      "cardText": "Cancel your opponent's normal Combat card. He must play a new one (from his choice of his hand or the top of his deck).",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -3995,7 +4131,8 @@
           }
         ]
       },
-      "cardText": "All of your Zergling, Hydralisk, and Defiler units in this skirmish gain Cloaking."
+      "cardText": "All of your Zergling, Hydralisk, and Defiler units in this skirmish gain Cloaking.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -4024,7 +4161,8 @@
           }
         ]
       },
-      "cardText": "Return to your Technology deck after use."
+      "cardText": "Return to your Technology deck after use.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -4053,7 +4191,8 @@
           }
         ]
       },
-      "cardText": "Return to your Technology deck after use."
+      "cardText": "Return to your Technology deck after use.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -4082,7 +4221,8 @@
           }
         ]
       },
-      "cardText": "Return to your Technology deck after use."
+      "cardText": "Return to your Technology deck after use.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -4121,7 +4261,8 @@
           }
         ]
       },
-      "cardText": "Ground Splash Damage Return to your Technology deck after use."
+      "cardText": "Ground Splash Damage Return to your Technology deck after use.",
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "TechnologyCard",
@@ -4160,7 +4301,8 @@
           }
         ]
       },
-      "cardText": "Ground Splash Damage Return to your Technology deck after use."
+      "cardText": "Ground Splash Damage Return to your Technology deck after use.",
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "TechnologyCard",
@@ -4199,7 +4341,8 @@
           }
         ]
       },
-      "cardText": "Ground Splash Damage Return to your Technology deck after use."
+      "cardText": "Ground Splash Damage Return to your Technology deck after use.",
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "TechnologyCard",
@@ -4221,9 +4364,10 @@
             }
           }
         ],
-        "unlock": null
+        "unlock": []
       },
-      "cardText": "After purchasing, place in your play area. At the start of the battle: You may pay 1 gas to have all your units in the battle gain Detector."
+      "cardText": "After purchasing, place in your play area. At the start of the battle: You may pay 1 gas to have all your units in the battle gain Detector.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -4265,7 +4409,8 @@
           }
         ]
       },
-      "cardText": "Gain +2 attack, Detector, and Ground/Flying Splash Damage."
+      "cardText": "Gain +2 attack, Detector, and Ground/Flying Splash Damage.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -4307,7 +4452,8 @@
           }
         ]
       },
-      "cardText": "Gain +2 attack, Detector, and Ground/Flying Splash Damage."
+      "cardText": "Gain +2 attack, Detector, and Ground/Flying Splash Damage.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -4326,9 +4472,10 @@
             "destinationRequiresUnit": "protoss_arbiter"
           }
         ],
-        "unlock": null
+        "unlock": []
       },
-      "cardText": "After purchasing, place in your play area. After moving units during a Mobilize order: You may move one of your units from any planet to any area on the active planet that contains one of your Arbiters."
+      "cardText": "After purchasing, place in your play area. After moving units during a Mobilize order: You may move one of your units from any planet to any area on the active planet that contains one of your Arbiters.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -4353,7 +4500,8 @@
         },
         "abilities": []
       },
-      "cardText": ""
+      "cardText": "",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -4383,7 +4531,8 @@
           }
         ]
       },
-      "cardText": "If you have a base in the area of the battle, gain +2 health."
+      "cardText": "If you have a base in the area of the battle, gain +2 health.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -4413,7 +4562,8 @@
           }
         ]
       },
-      "cardText": "If you have a base in the area of the battle, gain +2 health."
+      "cardText": "If you have a base in the area of the battle, gain +2 health.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -4442,7 +4592,8 @@
           }
         ]
       },
-      "cardText": "Gain +1 attack."
+      "cardText": "Gain +1 attack.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -4471,7 +4622,8 @@
           }
         ]
       },
-      "cardText": "Gain +1 attack."
+      "cardText": "Gain +1 attack.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -4497,7 +4649,8 @@
           }
         ]
       },
-      "cardText": "Both you and your opponent have a final attack value of 0 in this skirmish."
+      "cardText": "Both you and your opponent have a final attack value of 0 in this skirmish.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -4523,7 +4676,8 @@
           }
         ]
       },
-      "cardText": "Both you and your opponent have a final attack value of 0 in this skirmish."
+      "cardText": "Both you and your opponent have a final attack value of 0 in this skirmish.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -4537,17 +4691,20 @@
       "outcome": {
         "kind": "PermanentPlayAreaEffect",
         "abilities": [],
-        "unlock": {
-          "unit": "protoss_archon",
-          "cost": {
-            "mineral": 0,
-            "gas": 1
-          },
-          "destroys": "protoss_high_templar",
-          "destroyCount": 2
-        }
+        "unlock": [
+          {
+            "unit": "protoss_archon",
+            "cost": {
+              "mineral": 0,
+              "gas": 1
+            },
+            "destroys": "protoss_high_templar",
+            "destroyCount": 2
+          }
+        ]
       },
-      "cardText": "After purchasing, place in your play area. You may now build Archon units by paying 1 gas and destroying two friendly High Templar units on the active planet."
+      "cardText": "After purchasing, place in your play area. You may now build Archon units by paying 1 gas and destroying two friendly High Templar units on the active planet.",
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "TechnologyCard",
@@ -4572,7 +4729,8 @@
         },
         "abilities": []
       },
-      "cardText": ""
+      "cardText": "",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -4597,9 +4755,10 @@
             "cardsDrawn": 3
           }
         ],
-        "unlock": null
+        "unlock": []
       },
-      "cardText": "After purchasing, place in your play area. At the start of a battle: If you have a Defiler in the battle, you may destroy one of your units in the battle or a worker from your Worker Pool to draw 3 Combat cards."
+      "cardText": "After purchasing, place in your play area. At the start of a battle: If you have a Defiler in the battle, you may destroy one of your units in the battle or a worker from your Worker Pool to draw 3 Combat cards.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -4634,7 +4793,8 @@
           }
         ]
       },
-      "cardText": "All units in this skirmish except Firebats, Zerglings, Ultralisks and Zealots lose ground attack capability."
+      "cardText": "All units in this skirmish except Firebats, Zerglings, Ultralisks and Zealots lose ground attack capability.",
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "TechnologyCard",
@@ -4669,7 +4829,8 @@
           }
         ]
       },
-      "cardText": "All units in this skirmish except Firebats, Zerglings, Ultralisks and Zealots lose ground attack capability."
+      "cardText": "All units in this skirmish except Firebats, Zerglings, Ultralisks and Zealots lose ground attack capability.",
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "TechnologyCard",
@@ -4704,7 +4865,8 @@
           }
         ]
       },
-      "cardText": "Detector Gain +1 health. Opposing units in this skirmish have their support values reduced to 0."
+      "cardText": "Detector Gain +1 health. Opposing units in this skirmish have their support values reduced to 0.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -4739,7 +4901,8 @@
           }
         ]
       },
-      "cardText": "Detector Gain +1 health. Opposing units in this skirmish have their support values reduced to 0."
+      "cardText": "Detector Gain +1 health. Opposing units in this skirmish have their support values reduced to 0.",
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -4756,7 +4919,8 @@
         ]
       },
       "cardText": "",
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -4770,17 +4934,20 @@
       "outcome": {
         "kind": "PermanentPlayAreaEffect",
         "abilities": [],
-        "unlock": {
-          "unit": "zerg_guardian",
-          "cost": {
-            "mineral": 0,
-            "gas": 1
-          },
-          "destroys": "zerg_mutalisk",
-          "destroyCount": 1
-        }
+        "unlock": [
+          {
+            "unit": "zerg_guardian",
+            "cost": {
+              "mineral": 0,
+              "gas": 1
+            },
+            "destroys": "zerg_mutalisk",
+            "destroyCount": 1
+          }
+        ]
       },
-      "cardText": "After purchasing, place in your play area. You may now build Guardian units by paying 1 gas and destroying one friendly Mutalisk on the active planet."
+      "cardText": "After purchasing, place in your play area. You may now build Guardian units by paying 1 gas and destroying one friendly Mutalisk on the active planet.",
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "TechnologyCard",
@@ -4806,7 +4973,8 @@
           }
         ]
       },
-      "cardText": "Gain +1 health."
+      "cardText": "Gain +1 health.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -4832,7 +5000,8 @@
           }
         ]
       },
-      "cardText": "Gain +1 health."
+      "cardText": "Gain +1 health.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -4857,7 +5026,8 @@
         },
         "abilities": []
       },
-      "cardText": ""
+      "cardText": "",
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "TechnologyCard",
@@ -4882,7 +5052,8 @@
         },
         "abilities": []
       },
-      "cardText": ""
+      "cardText": "",
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "TechnologyCard",
@@ -4915,9 +5086,10 @@
             ]
           }
         ],
-        "unlock": null
+        "unlock": []
       },
-      "cardText": "After purchasing, place in your play area. When you are the attacker, gain +2 health in each skirmish that your front-line Zergling has sufficient strength vs. an enemy ground unit."
+      "cardText": "After purchasing, place in your play area. When you are the attacker, gain +2 health in each skirmish that your front-line Zergling has sufficient strength vs. an enemy ground unit.",
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "TechnologyCard",
@@ -4950,9 +5122,10 @@
             }
           }
         ],
-        "unlock": null
+        "unlock": []
       },
-      "cardText": "After purchasing, place in your play area. Your Queen units gain Detector. In addition when you are the defender, your opponent must play his Combat cards faceup in skirmishes containing your Queen unit(s)."
+      "cardText": "After purchasing, place in your play area. Your Queen units gain Detector. In addition when you are the defender, your opponent must play his Combat cards faceup in skirmishes containing your Queen unit(s).",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -4988,7 +5161,8 @@
           }
         ]
       },
-      "cardText": "Detector Ground/Flying Splash Damage This card's splash damage is triggered regardless of whether or not you destroy a unit in this skirmish."
+      "cardText": "Detector Ground/Flying Splash Damage This card's splash damage is triggered regardless of whether or not you destroy a unit in this skirmish.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -5024,7 +5198,8 @@
           }
         ]
       },
-      "cardText": "Detector Ground/Flying Splash Damage This card's splash damage is triggered regardless of whether or not you destroy a unit in this skirmish."
+      "cardText": "Detector Ground/Flying Splash Damage This card's splash damage is triggered regardless of whether or not you destroy a unit in this skirmish.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -5068,7 +5243,8 @@
           }
         ]
       },
-      "cardText": "End of the Destroy Units step: Your opponent must choose and destroy one of his Marine, Firebat, Ghost, Vulture, Goliath, Siege Tank, Zealot, Dragoon, High Templar, or Zerg ground units in this skirmish."
+      "cardText": "End of the Destroy Units step: Your opponent must choose and destroy one of his Marine, Firebat, Ghost, Vulture, Goliath, Siege Tank, Zealot, Dragoon, High Templar, or Zerg ground units in this skirmish.",
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -5085,7 +5261,8 @@
         ]
       },
       "cardText": "",
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -5129,7 +5306,8 @@
           }
         ]
       },
-      "cardText": "End of the Destroy Units step: Your opponent must choose and destroy one of his Marine, Firebat, Ghost, Vulture, Goliath, Siege Tank, Zealot, Dragoon, High Templar, or Zerg ground units in this skirmish."
+      "cardText": "End of the Destroy Units step: Your opponent must choose and destroy one of his Marine, Firebat, Ghost, Vulture, Goliath, Siege Tank, Zealot, Dragoon, High Templar, or Zerg ground units in this skirmish.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -5163,7 +5341,8 @@
           }
         ]
       },
-      "cardText": "If you have a base in the area of the battle, gain +2 attack vs. a ground unit."
+      "cardText": "If you have a base in the area of the battle, gain +2 attack vs. a ground unit.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -5197,7 +5376,8 @@
           }
         ]
       },
-      "cardText": "If you have a base in the area of the battle, gain +2 attack vs. a ground unit."
+      "cardText": "If you have a base in the area of the battle, gain +2 attack vs. a ground unit.",
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -5214,7 +5394,8 @@
         ]
       },
       "cardText": "",
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -5231,7 +5412,8 @@
         ]
       },
       "cardText": "",
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -5248,7 +5430,8 @@
         ]
       },
       "cardText": "",
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -5266,7 +5449,8 @@
         ]
       },
       "cardText": "",
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -5300,7 +5484,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -5329,7 +5514,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "Standard",
@@ -5359,7 +5545,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -5376,7 +5563,8 @@
         ]
       },
       "cardText": "",
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -5394,7 +5582,8 @@
         ]
       },
       "cardText": "",
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -5424,7 +5613,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -5445,7 +5635,8 @@
         {
           "kind": "Scourge"
         }
-      ]
+      ],
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "Standard",
@@ -5466,7 +5657,8 @@
         {
           "kind": "Scourge"
         }
-      ]
+      ],
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "Standard",
@@ -5487,7 +5679,8 @@
         {
           "kind": "Scourge"
         }
-      ]
+      ],
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "Standard",
@@ -5505,7 +5698,8 @@
         ]
       },
       "cardText": "",
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -5538,7 +5732,8 @@
           "conditions": [],
           "requiresOpposingLacksDetector": false
         }
-      ]
+      ],
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "Standard",
@@ -5571,7 +5766,8 @@
           "conditions": [],
           "requiresOpposingLacksDetector": false
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -5604,7 +5800,8 @@
           "conditions": [],
           "requiresOpposingLacksDetector": false
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Reinforcement",
@@ -5626,7 +5823,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -5644,7 +5842,8 @@
         ]
       },
       "cardText": "",
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "kind": "Reinforcement",
@@ -5666,7 +5865,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -5705,7 +5905,8 @@
           }
         ]
       },
-      "cardText": "All of your Zergling, Hydralisk, and Defiler units in this skirmish gain Cloaking."
+      "cardText": "All of your Zergling, Hydralisk, and Defiler units in this skirmish gain Cloaking.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -5744,7 +5945,8 @@
           }
         ]
       },
-      "cardText": "All of your Zergling, Hydralisk, and Defiler units in this skirmish gain Cloaking."
+      "cardText": "All of your Zergling, Hydralisk, and Defiler units in this skirmish gain Cloaking.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -5769,7 +5971,8 @@
         },
         "abilities": []
       },
-      "cardText": ""
+      "cardText": "",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -5794,7 +5997,8 @@
         },
         "abilities": []
       },
-      "cardText": ""
+      "cardText": "",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -5819,9 +6023,10 @@
             "cardsDrawn": 3
           }
         ],
-        "unlock": null
+        "unlock": []
       },
-      "cardText": "After purchasing, place in your play area. At the start of a battle: If you have a Defiler in the battle, you may destroy one of your units in the battle or a worker from your Worker Pool to draw 3 Combat cards."
+      "cardText": "After purchasing, place in your play area. At the start of a battle: If you have a Defiler in the battle, you may destroy one of your units in the battle or a worker from your Worker Pool to draw 3 Combat cards.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -5856,7 +6061,8 @@
           }
         ]
       },
-      "cardText": "All units in this skirmish except Firebats, Zerglings, Ultralisks and Zealots lose ground attack capability."
+      "cardText": "All units in this skirmish except Firebats, Zerglings, Ultralisks and Zealots lose ground attack capability.",
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "TechnologyCard",
@@ -5891,7 +6097,8 @@
           }
         ]
       },
-      "cardText": "All units in this skirmish except Firebats, Zerglings, Ultralisks and Zealots lose ground attack capability."
+      "cardText": "All units in this skirmish except Firebats, Zerglings, Ultralisks and Zealots lose ground attack capability.",
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "TechnologyCard",
@@ -5926,7 +6133,8 @@
           }
         ]
       },
-      "cardText": "Detector Gain +1 health. Opposing units in this skirmish have their support values reduced to 0."
+      "cardText": "Detector Gain +1 health. Opposing units in this skirmish have their support values reduced to 0.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -5961,7 +6169,8 @@
           }
         ]
       },
-      "cardText": "Detector Gain +1 health. Opposing units in this skirmish have their support values reduced to 0."
+      "cardText": "Detector Gain +1 health. Opposing units in this skirmish have their support values reduced to 0.",
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -5995,7 +6204,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -6009,17 +6219,20 @@
       "outcome": {
         "kind": "PermanentPlayAreaEffect",
         "abilities": [],
-        "unlock": {
-          "unit": "zerg_guardian",
-          "cost": {
-            "mineral": 0,
-            "gas": 1
-          },
-          "destroys": "zerg_mutalisk",
-          "destroyCount": 1
-        }
+        "unlock": [
+          {
+            "unit": "zerg_guardian",
+            "cost": {
+              "mineral": 0,
+              "gas": 1
+            },
+            "destroys": "zerg_mutalisk",
+            "destroyCount": 1
+          }
+        ]
       },
-      "cardText": "After purchasing, place in your play area. You may now build Guardian units by paying 1 gas and destroying one friendly Mutalisk on the active planet."
+      "cardText": "After purchasing, place in your play area. You may now build Guardian units by paying 1 gas and destroying one friendly Mutalisk on the active planet.",
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "TechnologyCard",
@@ -6045,7 +6258,8 @@
           }
         ]
       },
-      "cardText": "Gain +1 health."
+      "cardText": "Gain +1 health.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -6071,7 +6285,8 @@
           }
         ]
       },
-      "cardText": "Gain +1 health."
+      "cardText": "Gain +1 health.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -6096,7 +6311,8 @@
         },
         "abilities": []
       },
-      "cardText": ""
+      "cardText": "",
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "TechnologyCard",
@@ -6121,7 +6337,8 @@
         },
         "abilities": []
       },
-      "cardText": ""
+      "cardText": "",
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "TechnologyCard",
@@ -6154,9 +6371,10 @@
             ]
           }
         ],
-        "unlock": null
+        "unlock": []
       },
-      "cardText": "After purchasing, place in your play area. When you are the attacker, gain +2 health in each skirmish that your front-line Zergling has sufficient strength vs. an enemy ground unit."
+      "cardText": "After purchasing, place in your play area. When you are the attacker, gain +2 health in each skirmish that your front-line Zergling has sufficient strength vs. an enemy ground unit.",
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "TechnologyCard",
@@ -6189,9 +6407,10 @@
             }
           }
         ],
-        "unlock": null
+        "unlock": []
       },
-      "cardText": "After purchasing, place in your play area. Your Queen units gain Detector. In addition when you are the defender, your opponent must play his Combat cards faceup in skirmishes containing your Queen unit(s)."
+      "cardText": "After purchasing, place in your play area. Your Queen units gain Detector. In addition when you are the defender, your opponent must play his Combat cards faceup in skirmishes containing your Queen unit(s).",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -6227,7 +6446,8 @@
           }
         ]
       },
-      "cardText": "Detector Ground/Flying Splash Damage This card's splash damage is triggered regardless of whether or not you destroy a unit in this skirmish."
+      "cardText": "Detector Ground/Flying Splash Damage This card's splash damage is triggered regardless of whether or not you destroy a unit in this skirmish.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -6263,7 +6483,8 @@
           }
         ]
       },
-      "cardText": "Detector Ground/Flying Splash Damage This card's splash damage is triggered regardless of whether or not you destroy a unit in this skirmish."
+      "cardText": "Detector Ground/Flying Splash Damage This card's splash damage is triggered regardless of whether or not you destroy a unit in this skirmish.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -6307,7 +6528,8 @@
           }
         ]
       },
-      "cardText": "End of the Destroy Units step: Your opponent must choose and destroy one of his Marine, Firebat, Ghost, Vulture, Goliath, Siege Tank, Zealot, Dragoon, High Templar, or Zerg ground units in this skirmish."
+      "cardText": "End of the Destroy Units step: Your opponent must choose and destroy one of his Marine, Firebat, Ghost, Vulture, Goliath, Siege Tank, Zealot, Dragoon, High Templar, or Zerg ground units in this skirmish.",
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -6336,7 +6558,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "TechnologyCard",
@@ -6380,7 +6603,8 @@
           }
         ]
       },
-      "cardText": "End of the Destroy Units step: Your opponent must choose and destroy one of his Marine, Firebat, Ghost, Vulture, Goliath, Siege Tank, Zealot, Dragoon, High Templar, or Zerg ground units in this skirmish."
+      "cardText": "End of the Destroy Units step: Your opponent must choose and destroy one of his Marine, Firebat, Ghost, Vulture, Goliath, Siege Tank, Zealot, Dragoon, High Templar, or Zerg ground units in this skirmish.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -6414,7 +6638,8 @@
           }
         ]
       },
-      "cardText": "If you have a base in the area of the battle, gain +2 attack vs. a ground unit."
+      "cardText": "If you have a base in the area of the battle, gain +2 attack vs. a ground unit.",
+      "availability": "BOTH"
     },
     {
       "kind": "TechnologyCard",
@@ -6448,7 +6673,8 @@
           }
         ]
       },
-      "cardText": "If you have a base in the area of the battle, gain +2 attack vs. a ground unit."
+      "cardText": "If you have a base in the area of the battle, gain +2 attack vs. a ground unit.",
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -6467,7 +6693,8 @@
         ]
       },
       "cardText": "",
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -6497,7 +6724,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -6527,7 +6755,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -6561,7 +6790,8 @@
           "conditions": [],
           "requiresOpposingLacksDetector": false
         }
-      ]
+      ],
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "Standard",
@@ -6579,7 +6809,8 @@
         ]
       },
       "cardText": "",
-      "abilities": []
+      "abilities": [],
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "Standard",
@@ -6613,7 +6844,8 @@
           "conditions": [],
           "requiresOpposingLacksDetector": false
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -6631,7 +6863,8 @@
         ]
       },
       "cardText": "",
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -6661,7 +6894,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -6679,7 +6913,8 @@
         ]
       },
       "cardText": "",
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -6713,7 +6948,107 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BOTH"
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 9101,
+      "printedName": "Lurker Aspect",
+      "techName": "Lurker Aspect",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "PermanentPlayAreaEffect",
+        "abilities": [],
+        "unlock": [
+          {
+            "unit": "zerg_lurker",
+            "cost": {
+              "mineral": 1,
+              "gas": 1
+            },
+            "destroys": "zerg_hydralisk",
+            "destroyCount": 1
+          }
+        ]
+      },
+      "cardText": "After purchasing, place in your play area. You may now build Lurker units by paying 1 gas and 1 mineral and destroying 1 friendly Hydralisk on the active planet.",
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 9102,
+      "printedName": "Guardian And Devourer Aspect",
+      "techName": "Guardian And Devourer Aspect",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "PermanentPlayAreaEffect",
+        "abilities": [],
+        "unlock": [
+          {
+            "unit": "zerg_guardian",
+            "cost": {
+              "mineral": 0,
+              "gas": 1
+            },
+            "destroys": "zerg_mutalisk",
+            "destroyCount": 1
+          },
+          {
+            "unit": "zerg_devourer",
+            "cost": {
+              "mineral": 1,
+              "gas": 0
+            },
+            "destroys": "zerg_mutalisk",
+            "destroyCount": 1
+          }
+        ]
+      },
+      "cardText": "After purchasing, place in your play area. You may now build Guardian or Devourer units by paying their cost and destroying 1 friendly Mutalisk on the active planet.",
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "kind": "TechnologyCard",
+      "id": 9103,
+      "printedName": "Summon Archon and Dark Archon",
+      "techName": "Summon Archon and Dark Archon",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "outcome": {
+        "kind": "PermanentPlayAreaEffect",
+        "abilities": [],
+        "unlock": [
+          {
+            "unit": "protoss_archon",
+            "cost": {
+              "mineral": 0,
+              "gas": 2
+            },
+            "destroys": "protoss_high_templar",
+            "destroyCount": 2
+          },
+          {
+            "unit": "protoss_dark_archon",
+            "cost": {
+              "mineral": 0,
+              "gas": 0
+            },
+            "destroys": "protoss_dark_templar",
+            "destroyCount": 1
+          }
+        ]
+      },
+      "cardText": "After purchasing, place in your play area. You may now build Archons and Dark Archons by paying their cost and destroying 2 High Templars (for an Archon) or 1 Dark Templar (for a Dark Archon) on the active planet.",
+      "availability": "BROOD_WAR_ONLY"
     },
     {
       "kind": "Standard",
@@ -6743,7 +7078,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -6773,7 +7109,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -6803,7 +7140,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -6833,7 +7171,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -6863,7 +7202,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Standard",
@@ -6898,7 +7238,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BASE_ONLY"
     },
     {
       "kind": "Standard",
@@ -6928,7 +7269,8 @@
             }
           ]
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "kind": "Reinforcement",
@@ -6957,7 +7299,8 @@
         {
           "kind": "MovesWorkerToUnavailablePool"
         }
-      ]
+      ],
+      "availability": "BASE_ONLY"
     }
   ],
   "units": [
@@ -6975,7 +7318,8 @@
       "canTargetFlying": false,
       "assist": true,
       "supportValue": 0,
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "id": "protoss_archon",
@@ -6991,7 +7335,8 @@
       "canTargetFlying": true,
       "assist": false,
       "supportValue": 2,
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "id": "protoss_carrier",
@@ -7007,7 +7352,69 @@
       "canTargetFlying": true,
       "assist": false,
       "supportValue": 2,
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
+    },
+    {
+      "id": "protoss_corsair",
+      "race": "PROTOSS",
+      "printedName": "Corsair",
+      "cost": {
+        "mineral": 2,
+        "gas": 1
+      },
+      "componentCount": 3,
+      "type": "FLYING",
+      "canTargetGround": false,
+      "canTargetFlying": true,
+      "assist": false,
+      "supportValue": 1,
+      "abilities": [],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "id": "protoss_dark_archon",
+      "race": "PROTOSS",
+      "printedName": "Dark Archon",
+      "cost": {
+        "mineral": 0,
+        "gas": 0
+      },
+      "componentCount": 3,
+      "type": "GROUND",
+      "canTargetGround": false,
+      "canTargetFlying": false,
+      "assist": true,
+      "supportValue": 0,
+      "abilities": [],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "id": "protoss_dark_templar",
+      "race": "PROTOSS",
+      "printedName": "Dark Templar",
+      "cost": {
+        "mineral": 1,
+        "gas": 2
+      },
+      "componentCount": 3,
+      "type": "GROUND",
+      "canTargetGround": true,
+      "canTargetFlying": false,
+      "assist": false,
+      "supportValue": 1,
+      "abilities": [
+        {
+          "kind": "GrantsCloaking",
+          "targets": {
+            "kind": "Specific",
+            "units": [
+              "protoss_dark_templar"
+            ]
+          }
+        }
+      ],
+      "availability": "BROOD_WAR_ONLY"
     },
     {
       "id": "protoss_dragoon",
@@ -7023,7 +7430,8 @@
       "canTargetFlying": true,
       "assist": false,
       "supportValue": 1,
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "id": "protoss_high_templar",
@@ -7039,7 +7447,8 @@
       "canTargetFlying": false,
       "assist": true,
       "supportValue": 0,
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "id": "protoss_reaver",
@@ -7055,7 +7464,8 @@
       "canTargetFlying": false,
       "assist": false,
       "supportValue": 2,
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "id": "protoss_scout",
@@ -7071,7 +7481,8 @@
       "canTargetFlying": true,
       "assist": false,
       "supportValue": 1,
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "id": "protoss_zealot",
@@ -7087,7 +7498,8 @@
       "canTargetFlying": false,
       "assist": false,
       "supportValue": 1,
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "id": "terran_battlecruiser",
@@ -7103,7 +7515,8 @@
       "canTargetFlying": true,
       "assist": false,
       "supportValue": 2,
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "id": "terran_firebat",
@@ -7119,7 +7532,8 @@
       "canTargetFlying": false,
       "assist": false,
       "supportValue": 1,
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "id": "terran_ghost",
@@ -7135,7 +7549,8 @@
       "canTargetFlying": true,
       "assist": false,
       "supportValue": 1,
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "id": "terran_goliath",
@@ -7151,7 +7566,8 @@
       "canTargetFlying": true,
       "assist": false,
       "supportValue": 1,
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "id": "terran_marine",
@@ -7167,7 +7583,25 @@
       "canTargetFlying": true,
       "assist": false,
       "supportValue": 1,
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
+    },
+    {
+      "id": "terran_medic",
+      "race": "TERRAN",
+      "printedName": "Medic",
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "componentCount": 3,
+      "type": "GROUND",
+      "canTargetGround": false,
+      "canTargetFlying": false,
+      "assist": true,
+      "supportValue": 0,
+      "abilities": [],
+      "availability": "BROOD_WAR_ONLY"
     },
     {
       "id": "terran_science_vessel",
@@ -7187,7 +7621,8 @@
         {
           "kind": "GrantsDetector"
         }
-      ]
+      ],
+      "availability": "BOTH"
     },
     {
       "id": "terran_siege_tank",
@@ -7203,7 +7638,25 @@
       "canTargetFlying": false,
       "assist": false,
       "supportValue": 2,
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
+    },
+    {
+      "id": "terran_valkyrie",
+      "race": "TERRAN",
+      "printedName": "Valkyrie",
+      "cost": {
+        "mineral": 1,
+        "gas": 2
+      },
+      "componentCount": 3,
+      "type": "FLYING",
+      "canTargetGround": false,
+      "canTargetFlying": true,
+      "assist": false,
+      "supportValue": 2,
+      "abilities": [],
+      "availability": "BROOD_WAR_ONLY"
     },
     {
       "id": "terran_vulture",
@@ -7219,7 +7672,8 @@
       "canTargetFlying": true,
       "assist": false,
       "supportValue": 1,
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "id": "terran_wraith",
@@ -7235,7 +7689,8 @@
       "canTargetFlying": true,
       "assist": false,
       "supportValue": 1,
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "id": "zerg_defiler",
@@ -7251,7 +7706,25 @@
       "canTargetFlying": false,
       "assist": true,
       "supportValue": 0,
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
+    },
+    {
+      "id": "zerg_devourer",
+      "race": "ZERG",
+      "printedName": "Devourer",
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "componentCount": 3,
+      "type": "FLYING",
+      "canTargetGround": false,
+      "canTargetFlying": true,
+      "assist": false,
+      "supportValue": 2,
+      "abilities": [],
+      "availability": "BROOD_WAR_ONLY"
     },
     {
       "id": "zerg_guardian",
@@ -7267,7 +7740,8 @@
       "canTargetFlying": false,
       "assist": false,
       "supportValue": 2,
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "id": "zerg_hydralisk",
@@ -7283,7 +7757,52 @@
       "canTargetFlying": true,
       "assist": false,
       "supportValue": 1,
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
+    },
+    {
+      "id": "zerg_infested_terran",
+      "race": "ZERG",
+      "printedName": "Infested Terran",
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "componentCount": 3,
+      "type": "GROUND",
+      "canTargetGround": true,
+      "canTargetFlying": false,
+      "assist": false,
+      "supportValue": 0,
+      "abilities": [],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "id": "zerg_lurker",
+      "race": "ZERG",
+      "printedName": "Lurker",
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "componentCount": 3,
+      "type": "GROUND",
+      "canTargetGround": true,
+      "canTargetFlying": false,
+      "assist": false,
+      "supportValue": 1,
+      "abilities": [
+        {
+          "kind": "GrantsCloaking",
+          "targets": {
+            "kind": "Specific",
+            "units": [
+              "zerg_lurker"
+            ]
+          }
+        }
+      ],
+      "availability": "BROOD_WAR_ONLY"
     },
     {
       "id": "zerg_mutalisk",
@@ -7299,7 +7818,8 @@
       "canTargetFlying": true,
       "assist": false,
       "supportValue": 1,
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "id": "zerg_queen",
@@ -7315,7 +7835,8 @@
       "canTargetFlying": false,
       "assist": true,
       "supportValue": 0,
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "id": "zerg_scourge",
@@ -7331,7 +7852,8 @@
       "canTargetFlying": true,
       "assist": false,
       "supportValue": 0,
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "id": "zerg_ultralisk",
@@ -7347,7 +7869,8 @@
       "canTargetFlying": false,
       "assist": false,
       "supportValue": 2,
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "id": "zerg_zergling",
@@ -7363,113 +7886,209 @@
       "canTargetFlying": false,
       "assist": false,
       "supportValue": 1,
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     }
   ],
   "planets": [
     {
       "id": "abaddon",
       "printedName": "Abaddon",
-      "areaCount": 2,
-      "conquestPointValues": [
-        0,
-        1
+      "areas": [
+        {
+          "unitLimit": 3,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 0
+        },
+        {
+          "unitLimit": 4,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 1
+        }
       ],
       "connectorSides": [
         "EAST",
         "WEST"
       ],
-      "unitLimitPerArea": [
-        3,
-        4
-      ]
+      "availability": "BOTH"
     },
     {
       "id": "antiga_prime",
       "printedName": "Antiga Prime",
-      "areaCount": 3,
-      "conquestPointValues": [
-        0,
-        1,
-        0
+      "areas": [
+        {
+          "unitLimit": 3,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 0
+        },
+        {
+          "unitLimit": 4,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 1
+        },
+        {
+          "unitLimit": 3,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 0
+        }
       ],
       "connectorSides": [
         "NORTH",
         "SOUTH",
         "WEST"
       ],
-      "unitLimitPerArea": [
-        3,
-        4,
-        3
-      ]
+      "availability": "BOTH"
+    },
+    {
+      "id": "avernus_station",
+      "printedName": "Avernus Station",
+      "areas": [
+        {
+          "unitLimit": 4,
+          "restriction": "GROUND_ONLY",
+          "strategic": false,
+          "conquestPoints": 0
+        },
+        {
+          "unitLimit": 2,
+          "restriction": "FLYING_ONLY",
+          "strategic": false,
+          "conquestPoints": 1
+        },
+        {
+          "unitLimit": 3,
+          "restriction": "GROUND_ONLY",
+          "strategic": false,
+          "conquestPoints": 0
+        }
+      ],
+      "connectorSides": [
+        "NORTH",
+        "EAST",
+        "WEST"
+      ],
+      "availability": "BROOD_WAR_ONLY"
     },
     {
       "id": "bhekar_ro",
       "printedName": "Bhekar Ro",
-      "areaCount": 3,
-      "conquestPointValues": [
-        0,
-        0,
-        0
+      "areas": [
+        {
+          "unitLimit": 3,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 0
+        },
+        {
+          "unitLimit": 4,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 0
+        },
+        {
+          "unitLimit": 3,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 0
+        }
       ],
       "connectorSides": [
         "NORTH",
         "SOUTH"
       ],
-      "unitLimitPerArea": [
-        3,
-        4,
-        3
-      ]
+      "availability": "BOTH"
     },
     {
       "id": "braken",
       "printedName": "Braken",
-      "areaCount": 3,
-      "conquestPointValues": [
-        1,
-        0,
-        0
+      "areas": [
+        {
+          "unitLimit": 4,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 1
+        },
+        {
+          "unitLimit": 3,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 0
+        },
+        {
+          "unitLimit": 2,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 0
+        }
       ],
       "connectorSides": [
         "NORTH",
         "EAST"
       ],
-      "unitLimitPerArea": [
-        4,
-        3,
-        2
-      ]
+      "availability": "BOTH"
     },
     {
       "id": "chau_sara",
       "printedName": "Chau Sara",
-      "areaCount": 3,
-      "conquestPointValues": [
-        1,
-        0,
-        0
+      "areas": [
+        {
+          "unitLimit": 3,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 1
+        },
+        {
+          "unitLimit": 4,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 0
+        },
+        {
+          "unitLimit": 3,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 0
+        }
       ],
       "connectorSides": [
         "NORTH",
         "WEST"
       ],
-      "unitLimitPerArea": [
-        3,
-        4,
-        3
-      ]
+      "availability": "BOTH"
     },
     {
       "id": "dylar_iv",
       "printedName": "Dylar IV",
-      "areaCount": 4,
-      "conquestPointValues": [
-        1,
-        0,
-        0,
-        0
+      "areas": [
+        {
+          "unitLimit": 3,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 1
+        },
+        {
+          "unitLimit": 3,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 0
+        },
+        {
+          "unitLimit": 3,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 0
+        },
+        {
+          "unitLimit": 2,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 0
+        }
       ],
       "connectorSides": [
         "NORTH",
@@ -7477,41 +8096,117 @@
         "SOUTH",
         "WEST"
       ],
-      "unitLimitPerArea": [
-        3,
-        3,
-        3,
-        2
-      ]
+      "availability": "BOTH"
     },
     {
-      "id": "halcyon",
-      "printedName": "Halcyon",
-      "areaCount": 3,
-      "conquestPointValues": [
-        1,
-        0,
-        0
+      "id": "erebus_station",
+      "printedName": "Erebus Station",
+      "areas": [
+        {
+          "unitLimit": 3,
+          "restriction": "FLYING_ONLY",
+          "strategic": false,
+          "conquestPoints": 2
+        },
+        {
+          "unitLimit": 4,
+          "restriction": "GROUND_ONLY",
+          "strategic": true,
+          "conquestPoints": 0
+        }
+      ],
+      "connectorSides": [
+        "EAST",
+        "WEST"
+      ],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "id": "gehenna_station",
+      "printedName": "Gehenna Station",
+      "areas": [
+        {
+          "unitLimit": 2,
+          "restriction": "FLYING_ONLY",
+          "strategic": true,
+          "conquestPoints": 0
+        },
+        {
+          "unitLimit": 3,
+          "restriction": "GROUND_ONLY",
+          "strategic": false,
+          "conquestPoints": 0
+        },
+        {
+          "unitLimit": 3,
+          "restriction": "GROUND_ONLY",
+          "strategic": false,
+          "conquestPoints": 0
+        }
       ],
       "connectorSides": [
         "NORTH",
         "SOUTH"
       ],
-      "unitLimitPerArea": [
-        3,
-        4,
-        3
-      ]
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "id": "halcyon",
+      "printedName": "Halcyon",
+      "areas": [
+        {
+          "unitLimit": 3,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 1
+        },
+        {
+          "unitLimit": 4,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 0
+        },
+        {
+          "unitLimit": 3,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 0
+        }
+      ],
+      "connectorSides": [
+        "NORTH",
+        "SOUTH"
+      ],
+      "availability": "BOTH"
     },
     {
       "id": "helios",
       "printedName": "Helios",
-      "areaCount": 4,
-      "conquestPointValues": [
-        0,
-        1,
-        0,
-        1
+      "areas": [
+        {
+          "unitLimit": 4,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 0
+        },
+        {
+          "unitLimit": 2,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 1
+        },
+        {
+          "unitLimit": 3,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 0
+        },
+        {
+          "unitLimit": 2,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 1
+        }
       ],
       "connectorSides": [
         "NORTH",
@@ -7519,62 +8214,213 @@
         "SOUTH",
         "WEST"
       ],
-      "unitLimitPerArea": [
-        4,
-        2,
-        3,
-        2
-      ]
+      "availability": "BOTH"
+    },
+    {
+      "id": "hydrax",
+      "printedName": "Hydrax",
+      "areas": [
+        {
+          "unitLimit": 3,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 0
+        },
+        {
+          "unitLimit": 2,
+          "restriction": "FLYING_ONLY",
+          "strategic": false,
+          "conquestPoints": 1
+        },
+        {
+          "unitLimit": 2,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 0
+        },
+        {
+          "unitLimit": 3,
+          "restriction": "FLYING_ONLY",
+          "strategic": true,
+          "conquestPoints": 0
+        }
+      ],
+      "connectorSides": [
+        "NORTH",
+        "EAST",
+        "SOUTH",
+        "WEST"
+      ],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "id": "moria",
+      "printedName": "Moria",
+      "areas": [
+        {
+          "unitLimit": 3,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 0
+        },
+        {
+          "unitLimit": 3,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 0
+        },
+        {
+          "unitLimit": 2,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 0
+        },
+        {
+          "unitLimit": 2,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 0
+        },
+        {
+          "unitLimit": 2,
+          "restriction": "FLYING_ONLY",
+          "strategic": false,
+          "conquestPoints": 1
+        }
+      ],
+      "connectorSides": [
+        "NORTH",
+        "EAST",
+        "SOUTH",
+        "WEST"
+      ],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "id": "paladino_belt",
+      "printedName": "Paladino Belt",
+      "areas": [
+        {
+          "unitLimit": 3,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 0
+        },
+        {
+          "unitLimit": 2,
+          "restriction": "FLYING_ONLY",
+          "strategic": false,
+          "conquestPoints": 1
+        },
+        {
+          "unitLimit": 2,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 0
+        },
+        {
+          "unitLimit": 3,
+          "restriction": "FLYING_ONLY",
+          "strategic": false,
+          "conquestPoints": 1
+        }
+      ],
+      "connectorSides": [
+        "NORTH",
+        "EAST",
+        "SOUTH",
+        "WEST"
+      ],
+      "availability": "BROOD_WAR_ONLY"
     },
     {
       "id": "pridewater",
       "printedName": "Pridewater",
-      "areaCount": 3,
-      "conquestPointValues": [
-        0,
-        0,
-        0
+      "areas": [
+        {
+          "unitLimit": 4,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 0
+        },
+        {
+          "unitLimit": 4,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 0
+        },
+        {
+          "unitLimit": 3,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 0
+        }
       ],
       "connectorSides": [
         "NORTH",
         "SOUTH",
         "WEST"
       ],
-      "unitLimitPerArea": [
-        4,
-        4,
-        3
-      ]
+      "availability": "BOTH"
     },
     {
       "id": "tarsonis",
       "printedName": "Tarsonis",
-      "areaCount": 3,
-      "conquestPointValues": [
-        1,
-        0,
-        0
+      "areas": [
+        {
+          "unitLimit": 3,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 1
+        },
+        {
+          "unitLimit": 4,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 0
+        },
+        {
+          "unitLimit": 3,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 0
+        }
       ],
       "connectorSides": [
         "NORTH",
         "SOUTH",
         "WEST"
       ],
-      "unitLimitPerArea": [
-        3,
-        4,
-        3
-      ]
+      "availability": "BOTH"
     },
     {
       "id": "torus",
       "printedName": "Torus",
-      "areaCount": 4,
-      "conquestPointValues": [
-        0,
-        0,
-        0,
-        2
+      "areas": [
+        {
+          "unitLimit": 2,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 0
+        },
+        {
+          "unitLimit": 4,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 0
+        },
+        {
+          "unitLimit": 2,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 0
+        },
+        {
+          "unitLimit": 2,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 2
+        }
       ],
       "connectorSides": [
         "NORTH",
@@ -7582,58 +8428,31 @@
         "SOUTH",
         "WEST"
       ],
-      "unitLimitPerArea": [
-        2,
-        4,
-        2,
-        2
-      ]
+      "availability": "BOTH"
     },
     {
       "id": "vyctor_v",
       "printedName": "Vyctor V",
-      "areaCount": 2,
-      "conquestPointValues": [
-        2,
-        0
+      "areas": [
+        {
+          "unitLimit": 3,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 2
+        },
+        {
+          "unitLimit": 4,
+          "restriction": "ANY",
+          "strategic": false,
+          "conquestPoints": 0
+        }
       ],
       "connectorSides": [
         "EAST",
         "SOUTH",
         "WEST"
       ],
-      "unitLimitPerArea": [
-        3,
-        4
-      ]
-    }
-  ],
-  "normalOrderTokenCounts": [
-    {
-      "id": "BUILD",
-      "value": 2
-    },
-    {
-      "id": "MOBILIZE",
-      "value": 2
-    },
-    {
-      "id": "RESEARCH",
-      "value": 2
-    }
-  ],
-  "specialOrderTokenCounts": [
-    {
-      "id": "BUILD",
-      "value": 1
-    },
-    {
-      "id": "MOBILIZE",
-      "value": 1
-    },
-    {
-      "id": "RESEARCH",
-      "value": 1
+      "availability": "BOTH"
     }
   ],
   "buildings": [
@@ -7646,8 +8465,11 @@
         "mineral": 0,
         "gas": 0
       },
-      "unlocksUnit": "protoss_zealot",
-      "track": "FIRST"
+      "unlocksUnits": [
+        "protoss_zealot"
+      ],
+      "track": "FIRST",
+      "availability": "BOTH"
     },
     {
       "id": "protoss_gateway_2",
@@ -7658,8 +8480,27 @@
         "mineral": 2,
         "gas": 0
       },
-      "unlocksUnit": "protoss_dragoon",
-      "track": "FIRST"
+      "unlocksUnits": [
+        "protoss_dragoon"
+      ],
+      "track": "FIRST",
+      "availability": "BASE_ONLY"
+    },
+    {
+      "id": "protoss_gateway_2_bw",
+      "race": "PROTOSS",
+      "printedName": "Gateway",
+      "level": 2,
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "unlocksUnits": [
+        "protoss_zealot",
+        "protoss_dragoon"
+      ],
+      "track": "FIRST",
+      "availability": "BROOD_WAR_ONLY"
     },
     {
       "id": "protoss_gateway_3",
@@ -7670,8 +8511,29 @@
         "mineral": 2,
         "gas": 0
       },
-      "unlocksUnit": "protoss_high_templar",
-      "track": "FIRST"
+      "unlocksUnits": [
+        "protoss_high_templar"
+      ],
+      "track": "FIRST",
+      "availability": "BASE_ONLY"
+    },
+    {
+      "id": "protoss_gateway_3_bw",
+      "race": "PROTOSS",
+      "printedName": "Gateway",
+      "level": 3,
+      "cost": {
+        "mineral": 2,
+        "gas": 0
+      },
+      "unlocksUnits": [
+        "protoss_zealot",
+        "protoss_dragoon",
+        "protoss_dark_templar",
+        "protoss_high_templar"
+      ],
+      "track": "FIRST",
+      "availability": "BROOD_WAR_ONLY"
     },
     {
       "id": "protoss_robotics_bay_1",
@@ -7679,11 +8541,45 @@
       "printedName": "Robotics Bay",
       "level": 1,
       "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "unlocksUnits": [
+        "protoss_corsair"
+      ],
+      "track": "SECOND",
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "id": "protoss_robotics_bay_2",
+      "race": "PROTOSS",
+      "printedName": "Robotics Bay",
+      "level": 2,
+      "cost": {
         "mineral": 1,
         "gas": 1
       },
-      "unlocksUnit": "protoss_reaver",
-      "track": "SECOND"
+      "unlocksUnits": [
+        "protoss_corsair",
+        "protoss_reaver"
+      ],
+      "track": "SECOND",
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "id": "protoss_robotics_facility_1",
+      "race": "PROTOSS",
+      "printedName": "Robotics Facility",
+      "level": 1,
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "unlocksUnits": [
+        "protoss_reaver"
+      ],
+      "track": "SECOND",
+      "availability": "BASE_ONLY"
     },
     {
       "id": "protoss_stargate_1",
@@ -7694,8 +8590,11 @@
         "mineral": 1,
         "gas": 1
       },
-      "unlocksUnit": "protoss_scout",
-      "track": "THIRD"
+      "unlocksUnits": [
+        "protoss_scout"
+      ],
+      "track": "THIRD",
+      "availability": "BOTH"
     },
     {
       "id": "protoss_stargate_2",
@@ -7706,8 +8605,11 @@
         "mineral": 1,
         "gas": 1
       },
-      "unlocksUnit": "protoss_arbiter",
-      "track": "THIRD"
+      "unlocksUnits": [
+        "protoss_arbiter"
+      ],
+      "track": "THIRD",
+      "availability": "BOTH"
     },
     {
       "id": "protoss_stargate_3",
@@ -7718,8 +8620,11 @@
         "mineral": 1,
         "gas": 1
       },
-      "unlocksUnit": "protoss_carrier",
-      "track": "THIRD"
+      "unlocksUnits": [
+        "protoss_carrier"
+      ],
+      "track": "THIRD",
+      "availability": "BOTH"
     },
     {
       "id": "terran_barracks_1",
@@ -7730,8 +8635,11 @@
         "mineral": 0,
         "gas": 0
       },
-      "unlocksUnit": "terran_marine",
-      "track": "FIRST"
+      "unlocksUnits": [
+        "terran_marine"
+      ],
+      "track": "FIRST",
+      "availability": "BOTH"
     },
     {
       "id": "terran_barracks_2",
@@ -7742,8 +8650,28 @@
         "mineral": 1,
         "gas": 1
       },
-      "unlocksUnit": "terran_firebat",
-      "track": "FIRST"
+      "unlocksUnits": [
+        "terran_firebat"
+      ],
+      "track": "FIRST",
+      "availability": "BASE_ONLY"
+    },
+    {
+      "id": "terran_barracks_2_bw",
+      "race": "TERRAN",
+      "printedName": "Barracks",
+      "level": 2,
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "unlocksUnits": [
+        "terran_marine",
+        "terran_firebat",
+        "terran_medic"
+      ],
+      "track": "FIRST",
+      "availability": "BROOD_WAR_ONLY"
     },
     {
       "id": "terran_barracks_3",
@@ -7754,8 +8682,29 @@
         "mineral": 1,
         "gas": 0
       },
-      "unlocksUnit": "terran_ghost",
-      "track": "FIRST"
+      "unlocksUnits": [
+        "terran_ghost"
+      ],
+      "track": "FIRST",
+      "availability": "BASE_ONLY"
+    },
+    {
+      "id": "terran_barracks_3_bw",
+      "race": "TERRAN",
+      "printedName": "Barracks",
+      "level": 3,
+      "cost": {
+        "mineral": 1,
+        "gas": 0
+      },
+      "unlocksUnits": [
+        "terran_marine",
+        "terran_firebat",
+        "terran_medic",
+        "terran_ghost"
+      ],
+      "track": "FIRST",
+      "availability": "BROOD_WAR_ONLY"
     },
     {
       "id": "terran_factory_1",
@@ -7766,8 +8715,11 @@
         "mineral": 2,
         "gas": 0
       },
-      "unlocksUnit": "terran_vulture",
-      "track": "SECOND"
+      "unlocksUnits": [
+        "terran_vulture"
+      ],
+      "track": "SECOND",
+      "availability": "BOTH"
     },
     {
       "id": "terran_factory_2",
@@ -7778,8 +8730,11 @@
         "mineral": 1,
         "gas": 1
       },
-      "unlocksUnit": "terran_goliath",
-      "track": "SECOND"
+      "unlocksUnits": [
+        "terran_goliath"
+      ],
+      "track": "SECOND",
+      "availability": "BOTH"
     },
     {
       "id": "terran_factory_3",
@@ -7790,8 +8745,11 @@
         "mineral": 1,
         "gas": 1
       },
-      "unlocksUnit": "terran_siege_tank",
-      "track": "SECOND"
+      "unlocksUnits": [
+        "terran_siege_tank"
+      ],
+      "track": "SECOND",
+      "availability": "BOTH"
     },
     {
       "id": "terran_starport_1",
@@ -7802,8 +8760,11 @@
         "mineral": 1,
         "gas": 1
       },
-      "unlocksUnit": "terran_wraith",
-      "track": "THIRD"
+      "unlocksUnits": [
+        "terran_wraith"
+      ],
+      "track": "THIRD",
+      "availability": "BOTH"
     },
     {
       "id": "terran_starport_2",
@@ -7814,8 +8775,28 @@
         "mineral": 1,
         "gas": 1
       },
-      "unlocksUnit": "terran_science_vessel",
-      "track": "THIRD"
+      "unlocksUnits": [
+        "terran_science_vessel"
+      ],
+      "track": "THIRD",
+      "availability": "BASE_ONLY"
+    },
+    {
+      "id": "terran_starport_2_bw",
+      "race": "TERRAN",
+      "printedName": "Starport",
+      "level": 2,
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "unlocksUnits": [
+        "terran_wraith",
+        "terran_science_vessel",
+        "terran_valkyrie"
+      ],
+      "track": "THIRD",
+      "availability": "BROOD_WAR_ONLY"
     },
     {
       "id": "terran_starport_3",
@@ -7826,8 +8807,29 @@
         "mineral": 1,
         "gas": 1
       },
-      "unlocksUnit": "terran_battlecruiser",
-      "track": "THIRD"
+      "unlocksUnits": [
+        "terran_battlecruiser"
+      ],
+      "track": "THIRD",
+      "availability": "BASE_ONLY"
+    },
+    {
+      "id": "terran_starport_3_bw",
+      "race": "TERRAN",
+      "printedName": "Starport",
+      "level": 3,
+      "cost": {
+        "mineral": 1,
+        "gas": 1
+      },
+      "unlocksUnits": [
+        "terran_wraith",
+        "terran_science_vessel",
+        "terran_valkyrie",
+        "terran_battlecruiser"
+      ],
+      "track": "THIRD",
+      "availability": "BROOD_WAR_ONLY"
     },
     {
       "id": "zerg_queens_nest_1",
@@ -7838,8 +8840,11 @@
         "mineral": 0,
         "gas": 1
       },
-      "unlocksUnit": "zerg_queen",
-      "track": "SECOND"
+      "unlocksUnits": [
+        "zerg_queen"
+      ],
+      "track": "SECOND",
+      "availability": "BOTH"
     },
     {
       "id": "zerg_queens_nest_2",
@@ -7850,8 +8855,11 @@
         "mineral": 1,
         "gas": 1
       },
-      "unlocksUnit": "zerg_defiler",
-      "track": "SECOND"
+      "unlocksUnits": [
+        "zerg_defiler"
+      ],
+      "track": "SECOND",
+      "availability": "BOTH"
     },
     {
       "id": "zerg_spawning_pool_1",
@@ -7862,8 +8870,11 @@
         "mineral": 0,
         "gas": 0
       },
-      "unlocksUnit": "zerg_zergling",
-      "track": "FIRST"
+      "unlocksUnits": [
+        "zerg_zergling"
+      ],
+      "track": "FIRST",
+      "availability": "BOTH"
     },
     {
       "id": "zerg_spawning_pool_2",
@@ -7874,8 +8885,11 @@
         "mineral": 1,
         "gas": 0
       },
-      "unlocksUnit": "zerg_hydralisk",
-      "track": "FIRST"
+      "unlocksUnits": [
+        "zerg_hydralisk"
+      ],
+      "track": "FIRST",
+      "availability": "BOTH"
     },
     {
       "id": "zerg_spawning_pool_3",
@@ -7886,8 +8900,11 @@
         "mineral": 2,
         "gas": 0
       },
-      "unlocksUnit": "zerg_ultralisk",
-      "track": "FIRST"
+      "unlocksUnits": [
+        "zerg_ultralisk"
+      ],
+      "track": "FIRST",
+      "availability": "BOTH"
     },
     {
       "id": "zerg_spire_1",
@@ -7898,8 +8915,11 @@
         "mineral": 2,
         "gas": 0
       },
-      "unlocksUnit": "zerg_scourge",
-      "track": "THIRD"
+      "unlocksUnits": [
+        "zerg_scourge"
+      ],
+      "track": "THIRD",
+      "availability": "BOTH"
     },
     {
       "id": "zerg_spire_2",
@@ -7910,8 +8930,11 @@
         "mineral": 1,
         "gas": 1
       },
-      "unlocksUnit": "zerg_mutalisk",
-      "track": "THIRD"
+      "unlocksUnits": [
+        "zerg_mutalisk"
+      ],
+      "track": "THIRD",
+      "availability": "BOTH"
     }
   ],
   "workers": [
@@ -8184,6 +9207,24 @@
     {
       "id": {
         "kind": "AreaResourceCardId",
+        "planet": "avernus_station",
+        "areaIndex": 0
+      },
+      "type": "GAS",
+      "capacity": 3
+    },
+    {
+      "id": {
+        "kind": "AreaResourceCardId",
+        "planet": "avernus_station",
+        "areaIndex": 2
+      },
+      "type": "MINERAL",
+      "capacity": 1
+    },
+    {
+      "id": {
+        "kind": "AreaResourceCardId",
         "planet": "bhekar_ro",
         "areaIndex": 0
       },
@@ -8274,6 +9315,24 @@
     {
       "id": {
         "kind": "AreaResourceCardId",
+        "planet": "gehenna_station",
+        "areaIndex": 1
+      },
+      "type": "GAS",
+      "capacity": 2
+    },
+    {
+      "id": {
+        "kind": "AreaResourceCardId",
+        "planet": "gehenna_station",
+        "areaIndex": 2
+      },
+      "type": "MINERAL",
+      "capacity": 2
+    },
+    {
+      "id": {
+        "kind": "AreaResourceCardId",
         "planet": "halcyon",
         "areaIndex": 1
       },
@@ -8306,6 +9365,78 @@
       },
       "type": "GAS",
       "capacity": 1
+    },
+    {
+      "id": {
+        "kind": "AreaResourceCardId",
+        "planet": "hydrax",
+        "areaIndex": 0
+      },
+      "type": "MINERAL",
+      "capacity": 2
+    },
+    {
+      "id": {
+        "kind": "AreaResourceCardId",
+        "planet": "hydrax",
+        "areaIndex": 2
+      },
+      "type": "GAS",
+      "capacity": 3
+    },
+    {
+      "id": {
+        "kind": "AreaResourceCardId",
+        "planet": "moria",
+        "areaIndex": 0
+      },
+      "type": "GAS",
+      "capacity": 1
+    },
+    {
+      "id": {
+        "kind": "AreaResourceCardId",
+        "planet": "moria",
+        "areaIndex": 1
+      },
+      "type": "MINERAL",
+      "capacity": 1
+    },
+    {
+      "id": {
+        "kind": "AreaResourceCardId",
+        "planet": "moria",
+        "areaIndex": 2
+      },
+      "type": "GAS",
+      "capacity": 2
+    },
+    {
+      "id": {
+        "kind": "AreaResourceCardId",
+        "planet": "moria",
+        "areaIndex": 3
+      },
+      "type": "MINERAL",
+      "capacity": 2
+    },
+    {
+      "id": {
+        "kind": "AreaResourceCardId",
+        "planet": "paladino_belt",
+        "areaIndex": 0
+      },
+      "type": "MINERAL",
+      "capacity": 1
+    },
+    {
+      "id": {
+        "kind": "AreaResourceCardId",
+        "planet": "paladino_belt",
+        "areaIndex": 2
+      },
+      "type": "MINERAL",
+      "capacity": 2
     },
     {
       "id": {
@@ -9804,20 +10935,6 @@
       ]
     }
   ],
-  "combatCardHandLimit": [
-    {
-      "id": "PROTOSS",
-      "value": 6
-    },
-    {
-      "id": "TERRAN",
-      "value": 8
-    },
-    {
-      "id": "ZERG",
-      "value": 6
-    }
-  ],
   "ordersPerRound": 4,
   "factionCardPool": [
     {
@@ -10085,114 +11202,6 @@
       ]
     }
   ],
-  "startingUnits": [
-    {
-      "id": "ALDARIS",
-      "value": [
-        "protoss_zealot",
-        "protoss_zealot",
-        "protoss_dragoon"
-      ]
-    },
-    {
-      "id": "KERRIGAN",
-      "value": [
-        "zerg_zergling",
-        "zerg_zergling",
-        "zerg_zergling",
-        "zerg_hydralisk",
-        "zerg_hydralisk"
-      ]
-    },
-    {
-      "id": "MENGSK",
-      "value": [
-        "terran_marine",
-        "terran_marine",
-        "terran_firebat",
-        "terran_ghost"
-      ]
-    },
-    {
-      "id": "OVERMIND",
-      "value": [
-        "zerg_zergling",
-        "zerg_zergling",
-        "zerg_zergling",
-        "zerg_zergling",
-        "zerg_hydralisk"
-      ]
-    },
-    {
-      "id": "RAYNOR",
-      "value": [
-        "terran_marine",
-        "terran_marine",
-        "terran_firebat",
-        "terran_vulture"
-      ]
-    },
-    {
-      "id": "TASSADAR",
-      "value": [
-        "protoss_zealot",
-        "protoss_zealot",
-        "protoss_zealot"
-      ]
-    }
-  ],
-  "startingWorkers": [
-    {
-      "id": "ALDARIS",
-      "value": 7
-    },
-    {
-      "id": "KERRIGAN",
-      "value": 7
-    },
-    {
-      "id": "MENGSK",
-      "value": 8
-    },
-    {
-      "id": "OVERMIND",
-      "value": 8
-    },
-    {
-      "id": "RAYNOR",
-      "value": 8
-    },
-    {
-      "id": "TASSADAR",
-      "value": 8
-    }
-  ],
-  "startingTransports": [
-    {
-      "id": "ALDARIS",
-      "value": 1
-    },
-    {
-      "id": "KERRIGAN",
-      "value": 1
-    },
-    {
-      "id": "MENGSK",
-      "value": 1
-    },
-    {
-      "id": "OVERMIND",
-      "value": 1
-    },
-    {
-      "id": "RAYNOR",
-      "value": 1
-    },
-    {
-      "id": "TASSADAR",
-      "value": 1
-    }
-  ],
   "eventDeckRemovalCounts": [
     {
       "id": 2,
@@ -10213,20 +11222,6 @@
     {
       "id": 6,
       "value": 0
-    }
-  ],
-  "moduleSpaceLimit": [
-    {
-      "id": "PROTOSS",
-      "value": 5
-    },
-    {
-      "id": "TERRAN",
-      "value": 5
-    },
-    {
-      "id": "ZERG",
-      "value": 3
     }
   ],
   "specialVictoryObjectives": [
@@ -10255,6 +11250,595 @@
     {
       "id": "TASSADAR",
       "kind": "ControlsMoreAreasThanEveryOpponent"
+    }
+  ],
+  "factionSheets": [
+    {
+      "id": "ALDARIS",
+      "normalOrderTokenCounts": [
+        {
+          "id": "BUILD",
+          "value": 2
+        },
+        {
+          "id": "MOBILIZE",
+          "value": 2
+        },
+        {
+          "id": "RESEARCH",
+          "value": 2
+        },
+        {
+          "id": "STAR",
+          "value": 0
+        }
+      ],
+      "specialOrderTokenCounts": [
+        {
+          "id": "BUILD",
+          "value": 1
+        },
+        {
+          "id": "MOBILIZE",
+          "value": 1
+        },
+        {
+          "id": "RESEARCH",
+          "value": 1
+        },
+        {
+          "id": "STAR",
+          "value": 0
+        }
+      ],
+      "combatCardHandLimit": 6,
+      "startingUnits": [
+        "protoss_zealot",
+        "protoss_zealot",
+        "protoss_dragoon"
+      ],
+      "startingWorkers": 7,
+      "startingTransports": 1,
+      "moduleSpaceLimit": 5
+    },
+    {
+      "id": "KERRIGAN",
+      "normalOrderTokenCounts": [
+        {
+          "id": "BUILD",
+          "value": 2
+        },
+        {
+          "id": "MOBILIZE",
+          "value": 2
+        },
+        {
+          "id": "RESEARCH",
+          "value": 2
+        },
+        {
+          "id": "STAR",
+          "value": 0
+        }
+      ],
+      "specialOrderTokenCounts": [
+        {
+          "id": "BUILD",
+          "value": 1
+        },
+        {
+          "id": "MOBILIZE",
+          "value": 1
+        },
+        {
+          "id": "RESEARCH",
+          "value": 1
+        },
+        {
+          "id": "STAR",
+          "value": 0
+        }
+      ],
+      "combatCardHandLimit": 6,
+      "startingUnits": [
+        "zerg_zergling",
+        "zerg_zergling",
+        "zerg_zergling",
+        "zerg_hydralisk",
+        "zerg_hydralisk"
+      ],
+      "startingWorkers": 7,
+      "startingTransports": 1,
+      "moduleSpaceLimit": 3
+    },
+    {
+      "id": "MENGSK",
+      "normalOrderTokenCounts": [
+        {
+          "id": "BUILD",
+          "value": 2
+        },
+        {
+          "id": "MOBILIZE",
+          "value": 2
+        },
+        {
+          "id": "RESEARCH",
+          "value": 2
+        },
+        {
+          "id": "STAR",
+          "value": 0
+        }
+      ],
+      "specialOrderTokenCounts": [
+        {
+          "id": "BUILD",
+          "value": 1
+        },
+        {
+          "id": "MOBILIZE",
+          "value": 1
+        },
+        {
+          "id": "RESEARCH",
+          "value": 1
+        },
+        {
+          "id": "STAR",
+          "value": 0
+        }
+      ],
+      "combatCardHandLimit": 8,
+      "startingUnits": [
+        "terran_marine",
+        "terran_marine",
+        "terran_firebat",
+        "terran_ghost"
+      ],
+      "startingWorkers": 8,
+      "startingTransports": 1,
+      "moduleSpaceLimit": 5
+    },
+    {
+      "id": "OVERMIND",
+      "normalOrderTokenCounts": [
+        {
+          "id": "BUILD",
+          "value": 2
+        },
+        {
+          "id": "MOBILIZE",
+          "value": 2
+        },
+        {
+          "id": "RESEARCH",
+          "value": 2
+        },
+        {
+          "id": "STAR",
+          "value": 0
+        }
+      ],
+      "specialOrderTokenCounts": [
+        {
+          "id": "BUILD",
+          "value": 1
+        },
+        {
+          "id": "MOBILIZE",
+          "value": 1
+        },
+        {
+          "id": "RESEARCH",
+          "value": 1
+        },
+        {
+          "id": "STAR",
+          "value": 0
+        }
+      ],
+      "combatCardHandLimit": 6,
+      "startingUnits": [
+        "zerg_zergling",
+        "zerg_zergling",
+        "zerg_zergling",
+        "zerg_zergling",
+        "zerg_hydralisk"
+      ],
+      "startingWorkers": 8,
+      "startingTransports": 1,
+      "moduleSpaceLimit": 3
+    },
+    {
+      "id": "RAYNOR",
+      "normalOrderTokenCounts": [
+        {
+          "id": "BUILD",
+          "value": 2
+        },
+        {
+          "id": "MOBILIZE",
+          "value": 2
+        },
+        {
+          "id": "RESEARCH",
+          "value": 2
+        },
+        {
+          "id": "STAR",
+          "value": 0
+        }
+      ],
+      "specialOrderTokenCounts": [
+        {
+          "id": "BUILD",
+          "value": 1
+        },
+        {
+          "id": "MOBILIZE",
+          "value": 1
+        },
+        {
+          "id": "RESEARCH",
+          "value": 1
+        },
+        {
+          "id": "STAR",
+          "value": 0
+        }
+      ],
+      "combatCardHandLimit": 8,
+      "startingUnits": [
+        "terran_marine",
+        "terran_marine",
+        "terran_firebat",
+        "terran_vulture"
+      ],
+      "startingWorkers": 8,
+      "startingTransports": 1,
+      "moduleSpaceLimit": 5
+    },
+    {
+      "id": "TASSADAR",
+      "normalOrderTokenCounts": [
+        {
+          "id": "BUILD",
+          "value": 2
+        },
+        {
+          "id": "MOBILIZE",
+          "value": 2
+        },
+        {
+          "id": "RESEARCH",
+          "value": 2
+        },
+        {
+          "id": "STAR",
+          "value": 0
+        }
+      ],
+      "specialOrderTokenCounts": [
+        {
+          "id": "BUILD",
+          "value": 1
+        },
+        {
+          "id": "MOBILIZE",
+          "value": 1
+        },
+        {
+          "id": "RESEARCH",
+          "value": 1
+        },
+        {
+          "id": "STAR",
+          "value": 0
+        }
+      ],
+      "combatCardHandLimit": 6,
+      "startingUnits": [
+        "protoss_zealot",
+        "protoss_zealot",
+        "protoss_zealot"
+      ],
+      "startingWorkers": 8,
+      "startingTransports": 1,
+      "moduleSpaceLimit": 5
+    }
+  ],
+  "broodWarFactionSheets": [
+    {
+      "id": "ALDARIS",
+      "normalOrderTokenCounts": [
+        {
+          "id": "BUILD",
+          "value": 2
+        },
+        {
+          "id": "MOBILIZE",
+          "value": 2
+        },
+        {
+          "id": "RESEARCH",
+          "value": 2
+        },
+        {
+          "id": "STAR",
+          "value": 0
+        }
+      ],
+      "specialOrderTokenCounts": [
+        {
+          "id": "BUILD",
+          "value": 1
+        },
+        {
+          "id": "MOBILIZE",
+          "value": 1
+        },
+        {
+          "id": "RESEARCH",
+          "value": 1
+        },
+        {
+          "id": "STAR",
+          "value": 0
+        }
+      ],
+      "combatCardHandLimit": 6,
+      "startingUnits": [],
+      "startingWorkers": 0,
+      "startingTransports": 0,
+      "moduleSpaceLimit": 6
+    },
+    {
+      "id": "KERRIGAN",
+      "normalOrderTokenCounts": [
+        {
+          "id": "BUILD",
+          "value": 2
+        },
+        {
+          "id": "MOBILIZE",
+          "value": 2
+        },
+        {
+          "id": "RESEARCH",
+          "value": 2
+        },
+        {
+          "id": "STAR",
+          "value": 0
+        }
+      ],
+      "specialOrderTokenCounts": [
+        {
+          "id": "BUILD",
+          "value": 1
+        },
+        {
+          "id": "MOBILIZE",
+          "value": 1
+        },
+        {
+          "id": "RESEARCH",
+          "value": 1
+        },
+        {
+          "id": "STAR",
+          "value": 0
+        }
+      ],
+      "combatCardHandLimit": 6,
+      "startingUnits": [],
+      "startingWorkers": 0,
+      "startingTransports": 0,
+      "moduleSpaceLimit": 5
+    },
+    {
+      "id": "MENGSK",
+      "normalOrderTokenCounts": [
+        {
+          "id": "BUILD",
+          "value": 2
+        },
+        {
+          "id": "MOBILIZE",
+          "value": 2
+        },
+        {
+          "id": "RESEARCH",
+          "value": 2
+        },
+        {
+          "id": "STAR",
+          "value": 1
+        }
+      ],
+      "specialOrderTokenCounts": [
+        {
+          "id": "BUILD",
+          "value": 1
+        },
+        {
+          "id": "MOBILIZE",
+          "value": 1
+        },
+        {
+          "id": "RESEARCH",
+          "value": 1
+        },
+        {
+          "id": "STAR",
+          "value": 0
+        }
+      ],
+      "combatCardHandLimit": 8,
+      "startingUnits": [],
+      "startingWorkers": 0,
+      "startingTransports": 0,
+      "moduleSpaceLimit": 6
+    },
+    {
+      "id": "OVERMIND",
+      "normalOrderTokenCounts": [
+        {
+          "id": "BUILD",
+          "value": 2
+        },
+        {
+          "id": "MOBILIZE",
+          "value": 2
+        },
+        {
+          "id": "RESEARCH",
+          "value": 2
+        },
+        {
+          "id": "STAR",
+          "value": 0
+        }
+      ],
+      "specialOrderTokenCounts": [
+        {
+          "id": "BUILD",
+          "value": 1
+        },
+        {
+          "id": "MOBILIZE",
+          "value": 1
+        },
+        {
+          "id": "RESEARCH",
+          "value": 1
+        },
+        {
+          "id": "STAR",
+          "value": 0
+        }
+      ],
+      "combatCardHandLimit": 6,
+      "startingUnits": [],
+      "startingWorkers": 0,
+      "startingTransports": 0,
+      "moduleSpaceLimit": 5
+    },
+    {
+      "id": "RAYNOR",
+      "normalOrderTokenCounts": [
+        {
+          "id": "BUILD",
+          "value": 2
+        },
+        {
+          "id": "MOBILIZE",
+          "value": 2
+        },
+        {
+          "id": "RESEARCH",
+          "value": 2
+        },
+        {
+          "id": "STAR",
+          "value": 0
+        }
+      ],
+      "specialOrderTokenCounts": [
+        {
+          "id": "BUILD",
+          "value": 1
+        },
+        {
+          "id": "MOBILIZE",
+          "value": 1
+        },
+        {
+          "id": "RESEARCH",
+          "value": 1
+        },
+        {
+          "id": "STAR",
+          "value": 0
+        }
+      ],
+      "combatCardHandLimit": 8,
+      "startingUnits": [],
+      "startingWorkers": 0,
+      "startingTransports": 0,
+      "moduleSpaceLimit": 6
+    },
+    {
+      "id": "TASSADAR",
+      "normalOrderTokenCounts": [
+        {
+          "id": "BUILD",
+          "value": 2
+        },
+        {
+          "id": "MOBILIZE",
+          "value": 2
+        },
+        {
+          "id": "RESEARCH",
+          "value": 2
+        },
+        {
+          "id": "STAR",
+          "value": 0
+        }
+      ],
+      "specialOrderTokenCounts": [
+        {
+          "id": "BUILD",
+          "value": 1
+        },
+        {
+          "id": "MOBILIZE",
+          "value": 1
+        },
+        {
+          "id": "RESEARCH",
+          "value": 1
+        },
+        {
+          "id": "STAR",
+          "value": 0
+        }
+      ],
+      "combatCardHandLimit": 6,
+      "startingUnits": [],
+      "startingWorkers": 0,
+      "startingTransports": 0,
+      "moduleSpaceLimit": 6
+    }
+  ],
+  "broodWarUnitOverlays": [
+    {
+      "id": "protoss_archon",
+      "race": "PROTOSS",
+      "printedName": "Archon",
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "componentCount": 3,
+      "type": "GROUND",
+      "canTargetGround": true,
+      "canTargetFlying": true,
+      "assist": false,
+      "supportValue": 1,
+      "abilities": [],
+      "availability": "BOTH"
+    }
+  ],
+  "installations": [
+    {
+      "id": "infested_command_center",
+      "race": "ZERG",
+      "printedName": "Infested Command Center",
+      "componentCount": 2
     }
   ]
 }

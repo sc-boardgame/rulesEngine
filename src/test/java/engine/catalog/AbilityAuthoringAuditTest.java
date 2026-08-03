@@ -29,7 +29,11 @@ import org.pcollections.PVector;
  */
 class AbilityAuthoringAuditTest {
 
-    private static final Set<String> DELIBERATELY_DEFERRED = Set.of("Summon Archon", "Guardian Aspect");
+    private static final Set<String> DELIBERATELY_DEFERRED = Set.of(
+            "Summon Archon", "Guardian Aspect",
+            // Brood War Finding F4's three replacement carriers (BW1) — the same Build-order-unlock
+            // shape, now TechRequiredUnitUnlock's own pluralized (PVector) form.
+            "Lurker Aspect", "Guardian And Devourer Aspect", "Summon Archon and Dark Archon");
 
     private static PVector<Ability> abilitiesOf(CardDef card) {
         return switch (card) {

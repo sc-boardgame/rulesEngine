@@ -564,6 +564,42 @@ section, not here.
   (Infested Terran, Scourge) are the only printed traits, and only Sacrifice's vehicle is still open.
   That milestone is now **BW8**, not BW7 — the plan renumbered.
 
+**BW1 — Component data & catalog schema.** The first Brood War milestone (`docs/brood-war-plan.md`,
+not this file's own base-game M-numbering): the Brood War component library and catalog schema, with
+zero base-game behavior change. New catalog types — `ComponentAvailability` (BASE_ONLY/BOTH/
+BROOD_WAR_ONLY, added to `UnitDef`/`PlanetDef`/`BuildingDef`/every `CardDef` variant via
+canonical-plus-convenience-overload, so every existing base-game call site needed no change),
+`AreaDef`/`AreaRestriction` (`PlanetDef.areas` replaces the old parallel `areaCount`/
+`conquestPointValues`/`unitLimitPerArea` lists; those three survive as derived, non-exported instance
+methods rather than being deleted, to avoid rewriting ~40 existing read call sites), `FactionSheetDef`
+(consolidates seven old per-faction/per-race `Catalog` fields into `Catalog.factionSheets`/
+`broodWarFactionSheets`, two parallel maps rather than a `(Faction, RuleSource)`-keyed one since
+`engine.catalog` may not depend on `engine.rules`; `engine.query.FactionSheetQuery` is the new single
+read point), and `InstallationDef`/`InstallationDefId` (one real entry, the Infested Command Center —
+Cerebrate/Overmind/Warp Gate wait for their own Leadership card, BW3/BW4). `BuildingDef.unlocksUnits`
+pluralized (Finding F3, Brood War building levels can show more than one unit image);
+`TechnologyOutcome.PermanentPlayAreaEffect.unlock` pluralized from `Optional` to `PVector` (Finding
+F4, two Brood War cards each unlock two units) — `PVector`'s native `Serializable`-ness let the old
+`SerialProxy` be deleted outright. Real component data: 8 new units (Lurker/Infested Terran/Devourer,
+Medic/Valkyrie, Dark Templar/Corsair/Dark Archon — Lurker/Dark Templar's printed Cloaking trait,
+`KEY-BW-250`, reuses `Ability.GrantsCloaking` now also marked `Ability.Innate`, so `BattleDecider`
+needs no new plumbing once Brood War battles exist), one Brood War stat overlay (Protoss Archon only —
+Scourge's own delta, Sacrifice, is deferred to BW8, D4's own call), 6 new planets with real `AreaDef`
+data (confirming Decision D9's own 3-strategic/3-not prediction exactly), 8 new/replacement building
+levels, and 3 Brood War tech-required-unit-unlock cards (Lurker Aspect, Guardian And Devourer Aspect,
+Summon Archon and Dark Archon — real catalog data but deliberately not wired into any faction's
+playable card pool yet, unlike the rest of the 92-card Brood War library, which stays BW9/BW11's job
+entirely). `OrderType` gains `STAR`, `ModuleType` gains `DEFENSIVE`/`ASSIST`/`OFFENSIVE` (schema only,
+no behavior until BW5/BW7). A pre-existing base-game naming bug was fixed in passing: the catalog's
+own `PROTOSS_ROBOTICS_BAY_1` was really "Robotics Facility" (per `docs/rules.md`'s base-game table),
+renamed to `PROTOSS_ROBOTICS_FACILITY_1` to free up the name for Brood War's own, genuinely different,
+two-level Robotics Bay. `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 36 → 37. Coverage gained
+exactly the 8 rule IDs the plan's own "Rules:" line names (`SET-BW-005/006/007/009`, `BLG-BW-095/097`,
+`MOB-BW-125`, `UNIT-BW-015` data half) — several plan bullets read more broadly than that line (full
+Sacrifice modeling, `LeadershipCardDef`, `SET-BW-008`, `SPO-BW-037`'s behavior) and were deliberately
+deferred to the milestone that actually needs them, each recorded with its own reasoning. Full
+history: `docs/plans/bw1-component-data-catalog-schema-plan.md`.
+
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of
 this doc's last snapshot.

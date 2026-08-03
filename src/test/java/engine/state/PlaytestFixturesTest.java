@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import engine.catalog.AreaDef;
 import engine.catalog.Catalog;
 import engine.catalog.CardDef;
 import engine.catalog.CatalogFixtures;
@@ -17,6 +18,7 @@ import engine.catalog.UnitDef;
 import engine.catalog.UnitDefId;
 import engine.catalog.UnitType;
 import engine.query.CombatCardQuery;
+import engine.query.FactionSheetQuery;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -70,20 +72,25 @@ class PlaytestFixturesTest {
         assertTrue(enriched.moduleCounts().getOrDefault(ModuleType.AIR_SUPPORT, 0) >= 1);
         assertEquals(0, enriched.moduleCounts().getOrDefault(ModuleType.SUPPLY, 0));
         int total = enriched.moduleCounts().values().stream().mapToInt(Integer::intValue).sum();
-        assertEquals(CATALOG.moduleSpaceLimit().get(Faction.KERRIGAN.race()), total);
+        assertEquals(FactionSheetQuery.of(CATALOG, Faction.KERRIGAN, false).moduleSpaceLimit(), total);
     }
 
+    /**
+     * Brood War's own three module types ({@code MOD-BW-110}…{@code 140}) carry no {@code
+     * ModuleDef} yet (schema only as of BW1; content lands in BW7), so the base-game module types
+     * are the only ones {@link ModuleType#values()} can be expected to be buildable at all.
+     */
     @Test
     void withFullModulesGivesTerranAtLeastOneOfEachOfItsThreeModuleTypes() {
         Player player = PlaytestFixtures.minimalPlayer(new PlayerId("raynor"), Faction.RAYNOR);
 
         Player enriched = PlaytestFixtures.withFullModules(player, CATALOG);
 
-        for (ModuleType type : ModuleType.values()) {
+        for (ModuleType type : Set.of(ModuleType.SUPPLY, ModuleType.RESEARCH_AND_DEVELOPMENT, ModuleType.AIR_SUPPORT)) {
             assertTrue(enriched.moduleCounts().getOrDefault(type, 0) >= 1);
         }
         int total = enriched.moduleCounts().values().stream().mapToInt(Integer::intValue).sum();
-        assertEquals(CATALOG.moduleSpaceLimit().get(Faction.RAYNOR.race()), total);
+        assertEquals(FactionSheetQuery.of(CATALOG, Faction.RAYNOR, false).moduleSpaceLimit(), total);
     }
 
     @Test
@@ -223,12 +230,12 @@ class PlaytestFixturesTest {
                 unitC, new UnitDef(unitC, Race.ZERG, "C", new Cost(0, 0), 9, UnitType.GROUND, true, false, false, 1));
         PlanetDefId planetDefId = new PlanetDefId("test_planet");
         PlanetDef planetDef = new PlanetDef(
-                planetDefId, "Test Planet", 2, List.of(0, 0), java.util.EnumSet.noneOf(engine.catalog.Side.class),
-                List.of(2, 5));
+                planetDefId, "Test Planet", List.of(new AreaDef(2, 0), new AreaDef(5, 0)),
+                java.util.EnumSet.noneOf(engine.catalog.Side.class));
         Catalog syntheticCatalog = new Catalog(
                 Map.of(), units, Map.of(planetDefId, planetDef), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(),
-                Map.of(), Map.of(), Map.of(), TreePVector.empty(), Map.of(), Map.of(), 4, Map.of(), Map.of(),
-                Map.of(), Map.of(), Map.of(), Map.of(), Map.of());
+                Map.of(), TreePVector.empty(), Map.of(), 4, Map.of(), Map.of(), Map.of(), Map.of(), Map.of(),
+                Map.of(), Map.of());
 
         PlanetId planet = new PlanetId(planetDefId.name());
         GameStateBuilder builder = new GameStateBuilder()
@@ -270,7 +277,7 @@ class PlaytestFixturesTest {
                 assertEquals(3, player.buildingLevels().get(type));
             }
             int totalModules = player.moduleCounts().values().stream().mapToInt(Integer::intValue).sum();
-            assertEquals(catalog.moduleSpaceLimit().get(player.faction().race()), totalModules);
+            assertEquals(FactionSheetQuery.of(catalog, player.faction(), false).moduleSpaceLimit(), totalModules);
         }
 
         // All play-area technologies owned, technology decks fully drained, for both players.

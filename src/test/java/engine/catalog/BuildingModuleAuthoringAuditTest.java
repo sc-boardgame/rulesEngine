@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import engine.query.FactionSheetQuery;
 import engine.state.ModuleType;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -25,14 +26,31 @@ class BuildingModuleAuthoringAuditTest {
 
     /**
      * {@code RuleId.BLG_BG_020}: "some building types are available in all three levels; others
-     * only in first and second" — every (race, track) family's levels must form a contiguous
-     * 1..N ladder with no gaps or duplicates, whatever N happens to be for that family (Protoss
-     * Robotics Bay is N=1; most others are N=2 or N=3).
+     * only in first and second" — every (race, track, printedName) family's levels, <em>as
+     * reachable under one ruleset at a time</em>, must form a contiguous 1..N ladder with no gaps
+     * or duplicates (Protoss Robotics Facility is N=1; most others are N=2 or N=3). Checked once
+     * per ruleset ({@code BOTH} levels plus that ruleset's own {@code BASE_ONLY}/{@code
+     * BROOD_WAR_ONLY} levels) rather than by raw {@link ComponentAvailability} grouping: Brood War
+     * keeps some building names unchanged (Barracks, Starport, Gateway) while replacing their own
+     * <em>higher</em> levels wholesale ({@code BLG-BW-095}) — level 1 stays {@code BOTH} and must
+     * still open both rulesets' own ladders, so grouping by raw availability alone would wrongly
+     * see the {@code BASE_ONLY}/{@code BROOD_WAR_ONLY} levels as starting from 1, not continuing it.
      */
     @Test
     void everyRaceTrackBuildingFamilyFormsAContiguousLevelLadder() {
+        assertContiguousLadders(false);
+        assertContiguousLadders(true);
+    }
+
+    private static void assertContiguousLadders(boolean broodWar) {
         Map<String, List<Integer>> levelsByFamily = new HashMap<>();
         for (BuildingDef def : CatalogFixtures.m1Stub().buildings().values()) {
+            boolean reachable = def.availability() == ComponentAvailability.BOTH
+                    || (broodWar && def.availability() == ComponentAvailability.BROOD_WAR_ONLY)
+                    || (!broodWar && def.availability() == ComponentAvailability.BASE_ONLY);
+            if (!reachable) {
+                continue;
+            }
             String family = def.race() + "/" + def.track() + "/" + def.printedName();
             levelsByFamily.computeIfAbsent(family, k -> new ArrayList<>()).add(def.level());
         }
@@ -45,25 +63,30 @@ class BuildingModuleAuthoringAuditTest {
             for (int i = 1; i <= levels.size(); i++) {
                 expected.add(i);
             }
-            assertEquals(expected, levels, entry.getKey() + " must form a contiguous 1..N level ladder");
+            assertEquals(expected, levels,
+                    "[broodWar=" + broodWar + "] " + entry.getKey() + " must form a contiguous 1..N level ladder");
         }
     }
 
-    /** Every building's {@code unlocksUnit} must actually belong to that building's own race. */
+    /** Every building's {@code unlocksUnits} must actually belong to that building's own race. */
     @Test
     void everyBuildingUnlocksAUnitOfItsOwnRace() {
         for (BuildingDef def : CatalogFixtures.m1Stub().buildings().values()) {
-            UnitDef unlocked = CatalogFixtures.m1Stub().units().get(def.unlocksUnit());
-            assertEquals(def.race(), unlocked.race(),
-                    def.printedName() + " level " + def.level() + " unlocks a unit of the wrong race");
+            for (UnitDefId unlockedId : def.unlocksUnits()) {
+                UnitDef unlocked = CatalogFixtures.m1Stub().units().get(unlockedId);
+                assertEquals(def.race(), unlocked.race(),
+                        def.printedName() + " level " + def.level() + " unlocks a unit of the wrong race");
+            }
         }
     }
 
     /** {@code RuleId.MOD_BG_010}: the Faction-Sheet module-space cap is defined for every race. */
     @Test
     void moduleSpaceLimitCoversEveryRace() {
-        assertEquals(Map.of(Race.PROTOSS, 5, Race.TERRAN, 5, Race.ZERG, 3),
-                CatalogFixtures.m1Stub().moduleSpaceLimit());
+        Catalog catalog = CatalogFixtures.m1Stub();
+        assertEquals(5, FactionSheetQuery.of(catalog, Faction.TASSADAR, false).moduleSpaceLimit());
+        assertEquals(5, FactionSheetQuery.of(catalog, Faction.RAYNOR, false).moduleSpaceLimit());
+        assertEquals(3, FactionSheetQuery.of(catalog, Faction.KERRIGAN, false).moduleSpaceLimit());
     }
 
     /**
@@ -101,12 +124,15 @@ class BuildingModuleAuthoringAuditTest {
     }
 
     /**
-     * {@code RuleId.BLG_BG_070}/{@code 090} (M10.1): exactly two named technologies carry a
-     * {@code TechRequiredUnitUnlock} — Summon Archon and Guardian Aspect, already pinned by name
+     * {@code RuleId.BLG_BG_070}/{@code 090} (M10.1): exactly two named base-game technologies carry
+     * a {@code TechRequiredUnitUnlock} — Summon Archon and Guardian Aspect, already pinned by name
      * in {@code TechnologyOutcomeCatalogTest} — each printed once per faction of its own race (two
      * Protoss factions each get their own "Summon Archon" copy; two Zerg factions each get their
-     * own "Guardian Aspect" copy), so four physical cards total. This is the regression guard that
-     * a future data change can't silently add or drop a named unlock without a corresponding test.
+     * own "Guardian Aspect" copy), so four physical cards total. Plus Brood War Finding F4's three
+     * replacement carriers ({@code docs/plans/bw1-*.md}), each a single {@code
+     * ComponentAvailability.BROOD_WAR_ONLY} catalog entry rather than duplicated per faction (they
+     * aren't wired into any faction's pool yet). This is the regression guard that a future data
+     * change can't silently add or drop a named unlock without a corresponding test.
      */
     @Test
     void exactlyTwoNamedTechnologiesCarryABuildOrderUnitUnlockOncePerFactionOfTheirRace() {
@@ -114,11 +140,16 @@ class BuildingModuleAuthoringAuditTest {
         for (CardDef card : CatalogFixtures.m1Stub().cards().values()) {
             if (card instanceof CardDef.TechnologyCard tech
                     && tech.outcome() instanceof TechnologyOutcome.PermanentPlayAreaEffect effect
-                    && effect.unlock().isPresent()) {
+                    && !effect.unlock().isEmpty()) {
                 countsByName.merge(tech.techName(), 1, Integer::sum);
             }
         }
-        assertEquals(Map.of("Guardian Aspect", 2, "Summon Archon", 2), countsByName,
-                "one physical copy per faction of the unlocking race (two Protoss, two Zerg factions)");
+        Map<String, Integer> expected = new HashMap<>(Map.of("Guardian Aspect", 2, "Summon Archon", 2));
+        expected.put("Lurker Aspect", 1);
+        expected.put("Guardian And Devourer Aspect", 1);
+        expected.put("Summon Archon and Dark Archon", 1);
+        assertEquals(expected, countsByName,
+                "one physical copy per faction of the unlocking race (two Protoss, two Zerg factions), "
+                        + "plus one each for Brood War Finding F4's three replacement carriers");
     }
 }

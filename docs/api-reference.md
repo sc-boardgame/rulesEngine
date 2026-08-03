@@ -65,9 +65,16 @@
 > post-M11 fix closed the M9 finding on Terran Combat 17/18's worker-move clause: `Ability
 > .MovesWorkerToUnavailablePool` (`KEY-BG-290`), classified at `HookPoint.END_OF_DESTROY_UNITS`
 > alongside Scourge/Nuke, and a new trailing event `Event.WorkerMovedToUnavailablePool`. The
-> Brood War expansion (M12), including its own
-> Special Order Pool replacement for the R&D-module gate, is not yet implemented — commands/fields
-> for it are noted where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
+> Brood War expansion (`docs/brood-war-plan.md`, BW1…BW14) has begun: **BW1** ("Component data &
+> catalog schema") landed the Brood War component library and catalog schema —
+> `ComponentAvailability` on every component family, `AreaDef`/`AreaRestriction` replacing
+> `PlanetDef`'s old parallel lists, `BuildingDef.unlocksUnits` pluralized, `FactionSheetDef`
+> consolidating seven old per-faction/per-race `Catalog` fields, `InstallationDef`, and real Brood
+> War unit/planet/building/Faction-Sheet data — with zero behavioral `Decider`/`Command`/`Event`
+> change (`Ruleset.broodWar()` still isn't reachable via any real Setup path). §9 below reflects the
+> new `Catalog` shape; no other section changed. The rest of the expansion (BW2…BW14), including its
+> own Special Order Pool replacement for the R&D-module gate, is not yet implemented — commands/
+> fields for it are noted where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing
 > fails if it drifts from the actual `Command`/`Event`/`Rejection`/`PlayerView`/`GameState`/
@@ -203,7 +210,7 @@ flow stack) every command is refused with `Rejection.GameOver`.
 | `DeclineUnexpectedAction` | `(PlayerId player)` | (M11.6) Declines the above; likewise may open `Event.ExecutionPhaseBegan` if this was the roster's last entry. | `NoPlanningPhaseChoiceOwed` |
 
 **Special orders (`SPO-BG-*`, M10.4):** `special = true` claims one of `player`'s special-token
-pool for `type` (`Catalog.specialOrderTokenCounts`, tracked independently of the normal pool —
+pool for `type` (`FactionSheetDef.specialOrderTokenCounts`, tracked independently of the normal pool —
 `OrderId.special` is part of the token's identity, the same "physically distinct piece" reasoning
 `type` already gets). Under the base game, placing a special order also needs `SPO-BG-020`'s own
 gate: the number of special orders `player` already has placed this round (any `type` combined)
@@ -282,7 +289,7 @@ itself, exactly as for any other non-canonical payment; the offered one is not t
 | `BuildBase` | `(PlayerId player, OrderId order, int areaIndex, Map<ResourceCardId,Integer> payment, boolean useSpecialDiscount)` | `BASE` | Build one base (area must hold a friendly unit; ≤1 base per planet; once per order). | `WrongBuildStep`, `NoFriendlyUnitInArea`, `BaseAlreadyOnPlanet`, `BaseAlreadyBuiltThisOrder`, `AreaOccupiedByEnemy`, `BaseComponentLimitExceeded`, payment rejections |
 | `PurchaseBuildingOrModule` | `(PlayerId player, OrderId order, Upgrade upgrade, Map<ResourceCardId,Integer> payment, boolean useSpecialDiscount)` | `UPGRADES` | Purchase one building level **or** one module (≤1 of each per order). Applies to all of `player`'s bases. | `WrongBuildStep`, `BuildingAlreadyPurchasedThisOrder`, `ModuleAlreadyPurchasedThisOrder`, `BuildingLevelSkipped`, `ModuleSpaceExhausted`, `ModuleComponentLimitExceeded`, `WrongRaceUpgrade`, payment rejections |
 | ↳ `Upgrade.Building` | `(BuildingDefId id)` | | Names a building level. Must belong to `player`'s own race (`BLG-BG-010`) — else `WrongRaceUpgrade` — and be exactly one level above the player's current level on that track (`BLG-BG-030`/`040`) — skipping a level is refused with `BuildingLevelSkipped`. | — |
-| ↳ `Upgrade.Module` | `(ModuleDefId id)` | | Names a module. Must belong to `player`'s own race (`MOD-BG-010`) — else `WrongRaceUpgrade`, including a same-race key the catalog has no entry for at all (e.g. Zerg naming a Supply module, `MOD-BG-020`). Combined module count (every type) must stay under the player's race's `Catalog.moduleSpaceLimit` (`MOD-BG-010`, M10.3) — else `ModuleSpaceExhausted`. That specific module type's own printed physical component count is a second, narrower cap (`UNIT-BG-050`, gap-fix) — else `ModuleComponentLimitExceeded`. | — |
+| ↳ `Upgrade.Module` | `(ModuleDefId id)` | | Names a module. Must belong to `player`'s own race (`MOD-BG-010`) — else `WrongRaceUpgrade`, including a same-race key the catalog has no entry for at all (e.g. Zerg naming a Supply module, `MOD-BG-020`). Combined module count (every type) must stay under the player's own `FactionSheetQuery.of(catalog, faction, ruleset.broodWar()).moduleSpaceLimit()` (`MOD-BG-010`, M10.3; BW1 moved this off `Catalog` onto `FactionSheetDef`) — else `ModuleSpaceExhausted`. That specific module type's own printed physical component count is a second, narrower cap (`UNIT-BG-050`, gap-fix) — else `ModuleComponentLimitExceeded`. | — |
 
 ### 3.5 Mobilize order — Move Units (`MOB-BG-*`) — while a `MobilizeFrame` is open
 
@@ -1210,7 +1217,7 @@ at a time, regardless of variant.
 
 | Enum | Constants |
 |---|---|
-| `OrderType` | `BUILD`, `MOBILIZE`, `RESEARCH` |
+| `OrderType` | `BUILD`, `MOBILIZE`, `RESEARCH`, `STAR` (BW1 schema; Decision D13 — Mengsk's own Brood War Star order, execution-time-typed, no behavior until BW5) |
 | `BuildStep` | `UNITS`, `UPGRADES`, `BASE` |
 | `ResearchStep` | `COMBAT_CARDS`, `TECHNOLOGY` |
 | `TechnologyDestination` | `COMBAT_DECK`, `PLAY_AREA` |
@@ -1221,7 +1228,7 @@ at a time, regardless of variant.
 | `SetupStep` | `DETERMINE_FIRST_PLAYER`, `CHOOSE_FACTIONS`, `ASSEMBLE_EVENT_DECK`, `DRAW_PLANETS`, `PLACE_PLANETS_ROUND_1`, `PLACE_PLANETS_ROUND_2`, `PLACE_Z_AXIS_ROUTES`, `PLACE_STARTING_FORCES`, `SPLIT_DECKS`, `DRAW_STARTING_HANDS` |
 | `VictoryKind` | `NORMAL`, `SPECIAL`, `END_GAME`, `ELIMINATION` |
 | `BuildingType` | `FIRST`, `SECOND`, `THIRD` |
-| `ModuleType` | `SUPPLY`, `RESEARCH_AND_DEVELOPMENT`, `AIR_SUPPORT` |
+| `ModuleType` | `SUPPLY`, `RESEARCH_AND_DEVELOPMENT`, `AIR_SUPPORT`, `DEFENSIVE`, `ASSIST`, `OFFENSIVE` (BW1 schema; `MOD-BW-110`…`140` — no `ModuleDef` until BW7) |
 | `CombatCardSlot` | `STANDARD`, `REINFORCEMENT` |
 | `Depletion` | `NONE`, `PARTIALLY_DEPLETED`, `FULLY_DEPLETED` |
 | `Variant` | `GALACTIC_CONQUEST`, `TEAM_PLAY`, `RANDOMIZED_FACTIONS`, `DISPOSABLE_SPECIAL_ORDERS`, `MORE_STARTING_PLANET_TOKENS`, `LARGER_GALAXY`, `NO_LEADERSHIP_CARDS`, `SURVIVAL`, `SCENARIO` |
@@ -1262,32 +1269,36 @@ never drift from what the rules resolve against. State references it by id; no g
 A client typically fetches it **once** as JSON ([server `GET /api/catalog`](../../server/docs/api-reference.md#1-endpoint-table))
 and uses it to render names, costs, icons, and limits.
 
-### 9.1 `Catalog` root (22 components, declaration order)
+### 9.1 `Catalog` root (19 components, declaration order)
+
+**Changed by BW1** (docs/brood-war-plan.md §3 Decision D2b): the seven old per-faction/per-race
+fields `normalOrderTokenCounts`/`specialOrderTokenCounts`/`combatCardHandLimit`/`startingUnits`/
+`startingWorkers`/`startingTransports`/`moduleSpaceLimit` are gone, consolidated into
+`factionSheets`/`broodWarFactionSheets` (two `FactionSheetDef` maps — one per `Ruleset`, since
+`engine.catalog` may not depend on `engine.rules.RuleSource`); `engine.query.FactionSheetQuery`
+resolves which map a call site reads. `broodWarUnitOverlays` and `installations` are new.
 
 | # | Component | Type | Holds |
 |---|---|---|---|
-| 1 | `cards` | `Map<CardId, CardDef>` | Every Combat/Technology card design. |
-| 2 | `units` | `Map<UnitDefId, UnitDef>` | Every printed unit type (25 base-game), incl. combat stats and the Assist keyword (`KEY-BG-080`). |
-| 3 | `planets` | `Map<PlanetDefId, PlanetDef>` | Each planet's printed layout. |
-| 4 | `normalOrderTokenCounts` | `Map<OrderType, Integer>` | Normal order tokens per type (2/2/2). |
-| 5 | `specialOrderTokenCounts` | `Map<OrderType, Integer>` | Special order tokens per type. |
-| 6 | `buildings` | `Map<BuildingDefId, BuildingDef>` | Each race's building at each level. |
-| 7 | `workers` | `Map<Race, WorkerDef>` | Per-race worker facts. |
-| 8 | `transports` | `Map<Race, TransportDef>` | Per-race transport facts. |
-| 9 | `bases` | `Map<Race, BaseDef>` | Per-race base facts. |
-| 10 | `modules` | `Map<ModuleDefId, ModuleDef>` | Per-(race, module-type); not every pair exists (Zerg have no Supply). |
-| 11 | `resourceCards` | `Map<ResourceCardId.AreaResourceCardId, ResourceCardDef>` | Planet+area Resource card defs. |
-| 12 | `permanentResources` | `PVector<ResourceCardDef>` | The 2 per-player permanent resources (index-aligned to `PermanentResourceId.index`). |
-| 13 | `eventCards` | `Map<EventCardId, EventCardDef>` | Every Event card (70-card deck). |
-| 14 | `combatCardHandLimit` | `Map<Race, Integer>` | Per-race hand limit (6, or 8 Terran). |
-| 15 | `ordersPerRound` | `int` | Orders each player places per round (= 4). |
-| 16 | `factionCardPool` | `Map<Faction, PVector<CardId>>` | Each faction's full Combat+Technology pool. |
-| 17 | `startingUnits` | `Map<Faction, PVector<UnitDefId>>` | Each faction's starting roster. |
-| 18 | `startingWorkers` | `Map<Faction, Integer>` | Each faction's starting worker count. |
-| 19 | `startingTransports` | `Map<Faction, Integer>` | Each faction's starting transport count (all 1). |
-| 20 | `eventDeckRemovalCounts` | `Map<Integer, Integer>` | Player-count → cards removed per stage. |
-| 21 | `moduleSpaceLimit` | `Map<Race, Integer>` | Each race's combined Faction-Sheet module-space cap (Protoss 5, Terran 5, Zerg 3 — `MOD-BG-010`, M10.3). |
-| 22 | `specialVictoryObjectives` | `Map<Faction, SpecialVictoryObjective>` | Each of the 5 non-Aldaris factions' printed Special Victory objective (`WIN-BG-040`). No entry for `ALDARIS` — his own Faction Sheet text is entirely `WIN-BG-110`/`WIN-BG-120`'s already-enforced threshold/End-game-Victory exceptions, not a Step 7 objective of his own. |
+| 1 | `cards` | `Map<CardId, CardDef>` | Every Combat/Technology card design, each now carrying a printed `ComponentAvailability`. |
+| 2 | `units` | `Map<UnitDefId, UnitDef>` | Every printed unit type (25 base-game + 8 Brood War), incl. combat stats, the Assist keyword (`KEY-BG-080`), and (Brood War) the printed Cloaking trait (`KEY-BW-250`) via `Ability.Innate`. |
+| 3 | `planets` | `Map<PlanetDefId, PlanetDef>` | Each planet's printed layout (12 base-game + 6 Brood War), now via `areas: List<AreaDef>`. |
+| 4 | `buildings` | `Map<BuildingDefId, BuildingDef>` | Each race's building at each level, `unlocksUnits` now a list (Finding F3, `BLG-BW-095`). |
+| 5 | `workers` | `Map<Race, WorkerDef>` | Per-race worker facts. |
+| 6 | `transports` | `Map<Race, TransportDef>` | Per-race transport facts. |
+| 7 | `bases` | `Map<Race, BaseDef>` | Per-race base facts. |
+| 8 | `modules` | `Map<ModuleDefId, ModuleDef>` | Per-(race, module-type); not every pair exists (Zerg have no Supply; Brood War's `DEFENSIVE`/`ASSIST`/`OFFENSIVE` types have no `ModuleDef` yet — schema only until BW7). |
+| 9 | `resourceCards` | `Map<ResourceCardId.AreaResourceCardId, ResourceCardDef>` | Planet+area Resource card defs, now including the 6 Brood War planets' own areas (`SET-BW-009`). |
+| 10 | `permanentResources` | `PVector<ResourceCardDef>` | The 2 per-player permanent resources (index-aligned to `PermanentResourceId.index`). |
+| 11 | `eventCards` | `Map<EventCardId, EventCardDef>` | Every Event card (70-card deck). |
+| 12 | `ordersPerRound` | `int` | Orders each player places per round (= 4). |
+| 13 | `factionCardPool` | `Map<Faction, PVector<CardId>>` | Each faction's full Combat+Technology pool. |
+| 14 | `eventDeckRemovalCounts` | `Map<Integer, Integer>` | Player-count → cards removed per stage. |
+| 15 | `specialVictoryObjectives` | `Map<Faction, SpecialVictoryObjective>` | Each of the 5 non-Aldaris factions' printed Special Victory objective (`WIN-BG-040`). No entry for `ALDARIS` — his own Faction Sheet text is entirely `WIN-BG-110`/`WIN-BG-120`'s already-enforced threshold/End-game-Victory exceptions, not a Step 7 objective of his own. |
+| 16 | `factionSheets` | `Map<Faction, FactionSheetDef>` | Each faction's base-game Faction Sheet — order token counts, hand limit, starting roster, module-space cap. |
+| 17 | `broodWarFactionSheets` | `Map<Faction, FactionSheetDef>` | Each faction's Brood War Faction Sheet (`SET-BW-008`) — replaces the core sheet wholesale, not a per-field overlay; `startingUnits`/`startingWorkers`/`startingTransports` are structurally empty/zero here (they move onto the player's Stage I Leadership card, not built until BW3). |
+| 18 | `broodWarUnitOverlays` | `Map<UnitDefId, UnitDef>` | The unit types Brood War re-stats wholesale under a Brood War ruleset — as of BW1, just Protoss Archon (support 2→1, cost 0/1→0/2 gas); Zerg Scourge carries no overlay entry (its only delta, Sacrifice, is deferred to BW8). |
+| 19 | `installations` | `Map<InstallationDefId, InstallationDef>` | The installation component library (`INST-BW-010`…`050`) — as of BW1, just the Infested Command Center (2 per Zerg faction); Cerebrate/Overmind/Warp Gate are minted only once their own Leadership card lands (BW3/BW4). |
 
 ### 9.2 Definition types
 
@@ -1299,29 +1310,38 @@ public record UnitDef(
         boolean canTargetFlying,
         boolean assist,               // KEY-BG-080, printed on the Faction Sheet
         int supportValue,
-        PVector<Ability.Innate> abilities)  // printed unit-intrinsic traits, e.g. KEY-BG-040
-                                             // Detector on Science Vessel — see "Combat abilities"
-                                             // below for Ability.Innate
+        PVector<Ability.Innate> abilities,  // printed unit-intrinsic traits, e.g. KEY-BG-040
+                                             // Detector on Science Vessel, KEY-BW-250 Cloaking on
+                                             // Lurker/Dark Templar — see "Combat abilities" below
+        ComponentAvailability availability) // BW1: BOTH for every base-game unit, BROOD_WAR_ONLY
+                                             // for the 8 Brood War additions
 ```
 
-`abilities` (gap-fix) is the unit's own printed, unconditional `Ability.Innate` traits — empty for
-every unit except Terran's Science Vessel, whose `KEY-BG-040` Detector is printed on its Faction
-Sheet rather than granted by any card. See "Combat abilities" below for `Ability.Innate` itself.
+`abilities` (gap-fix; BW1 adds Cloaking) is the unit's own printed, unconditional `Ability.Innate`
+traits — empty for every base-game unit except Terran's Science Vessel (`KEY-BG-040` Detector) and,
+under Brood War, Zerg Lurker/Protoss Dark Templar (`KEY-BW-250` Cloaking, via the same
+`Ability.GrantsCloaking` record now also marked `Innate`). See "Combat abilities" below for
+`Ability.Innate` itself. `availability` is BW1's own `ComponentAvailability` marker (§9.2 below).
 
-`sealed interface CardDef` — `CardId id(); String printedName(); String cardText();`:
+`sealed interface CardDef` — `CardId id(); String printedName(); String cardText(); ComponentAvailability availability();`:
 - `sealed interface CardDef.CombatCard` adds `UnitIconSet matchingUnits()`:
-  - `record Standard(CardId id, String printedName, int majorAttack, int majorHealth, int minorAttack, int minorHealth, UnitIconSet matchingUnits, String cardText, PVector<Ability> abilities)`
-  - `record Reinforcement(CardId id, String printedName, UnitIconSet matchingUnits, boolean matchesSupportUnits, String cardText, PVector<Ability> abilities)` — no base values (blank columns are structurally unrepresentable).
-- `record CardDef.TechnologyCard(CardId id, String printedName, String techName, Cost cost, TechnologyOutcome outcome, String cardText)`
+  - `record Standard(CardId id, String printedName, int majorAttack, int majorHealth, int minorAttack, int minorHealth, UnitIconSet matchingUnits, String cardText, PVector<Ability> abilities, ComponentAvailability availability)`
+  - `record Reinforcement(CardId id, String printedName, UnitIconSet matchingUnits, boolean matchesSupportUnits, String cardText, PVector<Ability> abilities, ComponentAvailability availability)` — no base values (blank columns are structurally unrepresentable).
+- `record CardDef.TechnologyCard(CardId id, String printedName, String techName, Cost cost, TechnologyOutcome outcome, String cardText, ComponentAvailability availability)`
 
 `abilities` (M9.2) is the card's typed printed ability list — `BTL-BG-160` term (2)/(3) for a
 Standard/Reinforcement card respectively — empty for any card whose printed text carries no
-combat-relevant effect. See "Combat abilities (M9)" below.
+combat-relevant effect. See "Combat abilities (M9)" below. `availability` (BW1, `SET-BW-006`) is
+`BOTH` for a card Brood War doesn't touch, `BASE_ONLY` for a core card Brood War's own revision
+list removes — it stays a real, exported catalog entry regardless (`Catalog` never shrinks per
+`Ruleset`) — `BROOD_WAR_ONLY` for a Brood War replacement/addition. As of BW1 only three
+Brood-War-only `TechnologyCard`s exist (Finding F4's tech-required-unit unlock carriers, below);
+the full 19 Combat + 35 Technology Brood War card library is authored at BW9.
 
 `sealed interface TechnologyOutcome`:
 - `record JoinsCombatDeckAsStandard(int majorAttack, int majorHealth, int minorAttack, int minorHealth, UnitIconSet matchingUnits, PVector<Ability> abilities)`
 - `record JoinsCombatDeckAsReinforcement(UnitIconSet matchingUnits, boolean matchesSupportUnits, PVector<Ability> abilities)`
-- `record PermanentPlayAreaEffect(PVector<Ability> abilities, Optional<TechRequiredUnitUnlock> unlock)` — a play-area technology's own abilities apply for as long as it's owned (every relevant battle/Mobilize order), not just one skirmish (M9.5). `unlock` (M10.1) is present on Summon Archon / Guardian Aspect: `record TechRequiredUnitUnlock(UnitDefId unit, Cost cost, UnitDefId destroys, int destroyCount)` — the tech-required unit made buildable, its extra `Cost`, and the `destroyCount` friendly units of type `destroys` a `BuildUnit` must additionally destroy (`BLG-BG-070`/`090`).
+- `record PermanentPlayAreaEffect(PVector<Ability> abilities, PVector<TechRequiredUnitUnlock> unlock)` — a play-area technology's own abilities apply for as long as it's owned (every relevant battle/Mobilize order), not just one skirmish (M9.5). `unlock` (M10.1; pluralized from `Optional` at BW1, Finding F4 — two Brood War replacement cards unlock *two* units off one purchase) is present on Summon Archon / Guardian Aspect and Brood War's own Lurker Aspect / Guardian And Devourer Aspect / Summon Archon and Dark Archon: `record TechRequiredUnitUnlock(UnitDefId unit, Cost cost, UnitDefId destroys, int destroyCount)` — the tech-required unit made buildable, its extra `Cost`, and the `destroyCount` friendly units of type `destroys` a `BuildUnit` must additionally destroy (`BLG-BG-070`/`090`). `PVector` is natively `Serializable`, so (unlike the `Optional` shape this replaces) no serial-proxy indirection is needed.
 
 **Combat abilities (M9).** `sealed interface engine.catalog.Ability extends Serializable` — the
 typed vocabulary every `abilities` list above draws from, dispatched by `engine.effect.HookRegistry`
@@ -1353,7 +1373,8 @@ trait) is a marker for the subset of `Ability` variants that can be attached dir
 "component data next to a unit's combat stats" category `UnitDef.assist` is, but reusing the
 `Ability`/`HookRegistry` machinery a card/module grant already flows through rather than a
 dedicated boolean, since the trait already has (or fits) an existing `Ability` shape and
-`HookPoint` consumer. Only `GrantsDetector` implements it today. `engine.reduce.decider
+`HookPoint` consumer. `GrantsDetector` and, since BW1, `GrantsCloaking` (`KEY-BW-250`, Zerg Lurker/
+Protoss Dark Templar) implement it. `engine.reduce.decider
 .BattleDecider#activeAbilitiesFor` folds a present unit's own `abilities` into the same pooled,
 `HookPoint`-classified list a card/module grant contributes to, so consumers like
 `hasActiveDetector` need no unit-specific branch of their own.
@@ -1433,10 +1454,20 @@ recursing into `resolveCard` for one of your own other currently-`Revealed` card
 - `record Any()` — the printed "Any" wildcard; always matches.
 
 ```java
-public record PlanetDef(PlanetDefId id, String printedName, int areaCount,
-        List<Integer> conquestPointValues,   // index-aligned to areaIndex
+public record PlanetDef(PlanetDefId id, String printedName,
+        List<AreaDef> areas,                  // BW1 (Decision D9): index-aligned to areaIndex,
+                                                // replaces the old areaCount/conquestPointValues/
+                                                // unitLimitPerArea parallel lists
         Set<Side> connectorSides,             // printed sides bearing a connector
-        List<Integer> unitLimitPerArea)       // per-area unit limit
+        ComponentAvailability availability)   // BW1: BOTH for base-game, BROOD_WAR_ONLY for one
+                                                // of the 6 Brood War planets
+
+// Derived instance methods (not exported components — the exported JSON carries only `areas`):
+// int areaCount(); List<Integer> conquestPointValues(); List<Integer> unitLimitPerArea()
+
+public record AreaDef(int unitLimit, AreaRestriction restriction, boolean strategic, int conquestPoints)
+// restriction: ANY | GROUND_ONLY | FLYING_ONLY (UNIT-BW-015's printed icon; every base-game area is ANY)
+// strategic: SPO-BW-037's flag (every base-game area is false)
 
 public record EventCardDef(String printedName, EventCardKind kind, Stage stage,
         boolean keepInPlayArea, String cardText,
@@ -1446,16 +1477,34 @@ public record EventCardDef(String printedName, EventCardKind kind, Stage stage,
 
 public record ModuleDef(ModuleDefId id, Cost cost, int componentCount, PVector<Ability> abilities)
 public record BuildingDef(BuildingDefId id, Race race, String printedName, int level, Cost cost,
-        UnitDefId unlocksUnit, BuildingType track)
+        PVector<UnitDefId> unlocksUnits,      // BW1 (Finding F3, BLG-BW-095): pluralized — a Brood
+                                                // War level can show more than one unit image
+        BuildingType track, ComponentAvailability availability)
 public record BaseDef(Race race, Cost cost, int componentCount)
 public record TransportDef(Race race, Cost cost, int componentCount)
 public record WorkerDef(Race race, Cost cost, int componentCount)
 public record ResourceCardDef(ResourceType type, int capacity)
 public record Cost(int mineral, int gas)
+
+// -- BW1 additions --
+
+public record FactionSheetDef(
+        Map<OrderType, Integer> normalOrderTokenCounts,   // incl. STAR (0 except Mengsk's own BW sheet)
+        Map<OrderType, Integer> specialOrderTokenCounts,  // no special STAR token exists; always 0
+        int combatCardHandLimit,
+        PVector<UnitDefId> startingUnits,   // empty on a Brood War sheet — see §9.1's own note
+        int startingWorkers,                 // 0 on a Brood War sheet
+        int startingTransports,              // 0 on a Brood War sheet
+        int moduleSpaceLimit)
+
+public record InstallationDef(InstallationDefId id, Race race, String printedName, int componentCount)
+
+public enum ComponentAvailability { BASE_ONLY, BOTH, BROOD_WAR_ONLY }
+public enum AreaRestriction { ANY, GROUND_ONLY, FLYING_ONLY }
 ```
 
 Catalog id types: `UnitDefId(String key)`, `BuildingDefId(String key)`, `PlanetDefId(String name)`,
-`ModuleDefId(Race race, ModuleType type)`.
+`ModuleDefId(Race race, ModuleType type)`, `InstallationDefId(String key)` (BW1).
 
 **Special Victory objectives.** `sealed interface engine.catalog.SpecialVictoryObjective extends
 Serializable` — one variant per distinct mechanism, hand-transcribed from each faction's Faction
@@ -1482,6 +1531,8 @@ Sheet (`WIN-BG-040`), evaluated by `engine.query.WinQuery#meetsSpecialVictoryObj
 | `ResourceType` | `MINERAL`, `GAS` |
 | `EventCardKind` | `NORMAL`, `END_DRAWS_NEAR` |
 | `UnitType` | `GROUND`, `FLYING` |
+| `ComponentAvailability` (BW1) | `BASE_ONLY`, `BOTH`, `BROOD_WAR_ONLY` |
+| `AreaRestriction` (BW1) | `ANY`, `GROUND_ONLY`, `FLYING_ONLY` |
 
 Six factions' starting data: OVERMIND (Z) 8 workers · KERRIGAN (Z) 7 · RAYNOR (T) 8 · MENGSK (T) 8 ·
 TASSADAR (P) 8 · ALDARIS (P) 7 — every faction 1 transport; hand limit 6 (8 for Terran).
@@ -1489,7 +1540,13 @@ TASSADAR (P) 8 · ALDARIS (P) 7 — every faction 1 transport; hand limit 6 (8 f
 ### 9.4 JSON export — `CatalogExporter`
 
 `public static String toJson(Catalog)` renders the catalog as pretty JSON; `CATALOG_SCHEMA_VERSION`
-is currently **36** (33→34→35 are two later gap-fixes not narrated in this chain — most recently
+is currently **37** (BW1's own jump from 36: the whole §9.1/§9.2 reshape above — `ComponentAvailability`
+on `UnitDef`/`PlanetDef`/`BuildingDef`/`CardDef`; `PlanetDef.areas: List<AreaDef>` replacing the old
+`areaCount`/`conquestPointValues`/`unitLimitPerArea`; `BuildingDef.unlocksUnits` pluralized;
+`Catalog`'s net -3 field count from consolidating seven old fields into `factionSheets`/
+`broodWarFactionSheets` (`FactionSheetDef`) plus two new fields, `broodWarUnitOverlays`/
+`installations` — enforced by the same golden-file test. 33→34→35 are two earlier gap-fixes not
+narrated in this chain — most recently
 the Assist gap-fix's `UnitDef.assist`/`supportValue` shape change, 34→35; 36's own jump is this
 gap-fix's new `UnitDef.abilities` field, `Ability.Innate`, Science Vessel's own printed `KEY-BG-040`
 Detector trait. Bumped whenever the shape changes — M9's new `Ability`/`GainCondition`/
@@ -1537,22 +1594,35 @@ hand-written serializer. Serialization rules:
 - **Map** → array of entry objects; the key merges in as `"id"`, or `{"id":…,"value":…}` for scalar
   values. Entries are sorted deterministically by stringified id.
 
-Top-level shape: `{"schemaVersion":21, <one key per Catalog component in declaration order>}`.
+Top-level shape: `{"schemaVersion":37, <one key per Catalog component in declaration order>}`.
 Example fragment:
 
 ```json
 {
-  "schemaVersion": 21,
+  "schemaVersion": 37,
   "cards": [
     { "kind": "Standard", "id": 1, "printedName": "Assault",
       "majorAttack": 1, "majorHealth": 1, "minorAttack": 1, "minorHealth": 1,
-      "matchingUnits": { "kind": "Any" }, "cardText": "", "abilities": [] }
+      "matchingUnits": { "kind": "Any" }, "cardText": "", "abilities": [], "availability": "BOTH" }
   ],
-  "combatCardHandLimit": [ { "id": "PROTOSS", "value": 6 }, { "id": "TERRAN", "value": 8 }, { "id": "ZERG", "value": 6 } ],
   "ordersPerRound": 4,
-  "startingWorkers": [ { "id": "ALDARIS", "value": 7 }, { "id": "MENGSK", "value": 8 } ]
+  "factionSheets": [
+    { "id": "ALDARIS", "normalOrderTokenCounts": [ { "id": "BUILD", "value": 2 } ],
+      "specialOrderTokenCounts": [ { "id": "BUILD", "value": 1 } ],
+      "combatCardHandLimit": 6, "startingUnits": [ "protoss_zealot", "protoss_zealot", "protoss_dragoon" ],
+      "startingWorkers": 7, "startingTransports": 1, "moduleSpaceLimit": 5 }
+  ],
+  "broodWarFactionSheets": [
+    { "id": "ALDARIS", "normalOrderTokenCounts": [ { "id": "STAR", "value": 0 } ],
+      "specialOrderTokenCounts": [ { "id": "STAR", "value": 0 } ],
+      "combatCardHandLimit": 6, "startingUnits": [], "startingWorkers": 0, "startingTransports": 0,
+      "moduleSpaceLimit": 6 }
+  ]
 }
 ```
+
+(elided: the full `cards`/`units`/`planets`/... entries — see the checked-in golden file,
+`src/test/java/engine/catalog/catalog.golden.json`, for a complete real example.)
 
 > The server's `CatalogExporter` value tagging (`@kind`) differs slightly from the standalone
 > exporter's (`"kind"`) — see the [server codec section](../../server/docs/api-reference.md#3-serialization--wire-format).

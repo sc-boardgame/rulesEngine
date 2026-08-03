@@ -14,7 +14,6 @@ import java.io.ObjectOutputStream;
 import engine.state.CardId;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.pcollections.PVector;
 import org.pcollections.TreePVector;
@@ -111,7 +110,7 @@ class TechnologyOutcomeCatalogTest {
         assertTrue(summonArchonOutcome.abilities().isEmpty());
         assertEquals(
                 new TechRequiredUnitUnlock(CatalogFixtures.PROTOSS_ARCHON, new Cost(0, 1), CatalogFixtures.PROTOSS_HIGH_TEMPLAR, 2),
-                summonArchonOutcome.unlock().orElseThrow());
+                summonArchonOutcome.unlock().get(0));
 
         CardDef.TechnologyCard guardianAspect = techCardNamed(Faction.OVERMIND, "Guardian Aspect");
         TechnologyOutcome.PermanentPlayAreaEffect guardianAspectOutcome =
@@ -119,7 +118,7 @@ class TechnologyOutcomeCatalogTest {
         assertTrue(guardianAspectOutcome.abilities().isEmpty());
         assertEquals(
                 new TechRequiredUnitUnlock(CatalogFixtures.ZERG_GUARDIAN, new Cost(0, 1), CatalogFixtures.ZERG_MUTALISK, 1),
-                guardianAspectOutcome.unlock().orElseThrow());
+                guardianAspectOutcome.unlock().get(0));
     }
 
     @Test
@@ -137,8 +136,8 @@ class TechnologyOutcomeCatalogTest {
     void permanentPlayAreaEffectWithAnUnlockRoundTripsThroughSerialization() {
         TechnologyOutcome.PermanentPlayAreaEffect original = new TechnologyOutcome.PermanentPlayAreaEffect(
                 TreePVector.empty(),
-                Optional.of(new TechRequiredUnitUnlock(
-                        CatalogFixtures.ZERG_GUARDIAN, new Cost(0, 1), CatalogFixtures.ZERG_MUTALISK, 1)));
+                new TechRequiredUnitUnlock(
+                        CatalogFixtures.ZERG_GUARDIAN, new Cost(0, 1), CatalogFixtures.ZERG_MUTALISK, 1));
 
         TechnologyOutcome.PermanentPlayAreaEffect restored = roundTrip(original);
 
@@ -146,7 +145,28 @@ class TechnologyOutcomeCatalogTest {
         assertEquals(original, restored);
         assertEquals(
                 new TechRequiredUnitUnlock(CatalogFixtures.ZERG_GUARDIAN, new Cost(0, 1), CatalogFixtures.ZERG_MUTALISK, 1),
-                restored.unlock().orElseThrow());
+                restored.unlock().get(0));
+    }
+
+    /**
+     * Brood War Finding F4: a card can unlock <em>two</em> units off one purchase, each with its
+     * own cost/destroy-cost — {@code PermanentPlayAreaEffect.unlock}'s own reason for pluralizing
+     * from {@code Optional} to {@code PVector} in the first place.
+     */
+    @Test
+    void permanentPlayAreaEffectWithTwoUnlocksRoundTripsThroughSerialization() {
+        TechRequiredUnitUnlock guardian = new TechRequiredUnitUnlock(
+                CatalogFixtures.ZERG_GUARDIAN, new Cost(0, 1), CatalogFixtures.ZERG_MUTALISK, 1);
+        TechRequiredUnitUnlock devourer = new TechRequiredUnitUnlock(
+                CatalogFixtures.ZERG_DEVOURER, new Cost(1, 0), CatalogFixtures.ZERG_MUTALISK, 1);
+        TechnologyOutcome.PermanentPlayAreaEffect original = new TechnologyOutcome.PermanentPlayAreaEffect(
+                TreePVector.empty(), TreePVector.<TechRequiredUnitUnlock>empty().plus(guardian).plus(devourer));
+
+        TechnologyOutcome.PermanentPlayAreaEffect restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        assertEquals(List.of(guardian, devourer), restored.unlock());
     }
 
     /** Mirrors {@code BattleDeciderTest#techCardNamed}: a real catalog technology card, addressed by printed name. */

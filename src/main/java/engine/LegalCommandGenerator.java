@@ -23,6 +23,7 @@ import engine.query.BattleQuery;
 import engine.query.CombatCardQuery;
 import engine.query.ConstructionQuery;
 import engine.query.EventCardTurnQuery;
+import engine.query.FactionSheetQuery;
 import engine.query.GalaxyPlacementQuery;
 import engine.query.ResourcePaymentQuery;
 import engine.query.ResourcePaymentQuery.PaymentOutcome;
@@ -300,7 +301,8 @@ final class LegalCommandGenerator {
             return List.of();
         }
         Player p = state.players().get(player);
-        PVector<UnitDefId> roster = catalog.startingUnits().get(p.faction());
+        PVector<UnitDefId> roster =
+                FactionSheetQuery.of(catalog, p.faction(), state.ruleset().broodWar()).startingUnits();
         Optional<PlanetId> basePlanet = state.bases().values().stream()
                 .filter(base -> base.id().owner().equals(player))
                 .map(Base::planet)
@@ -542,32 +544,32 @@ final class LegalCommandGenerator {
                 owner.playAreaTechnologies().stream().sorted(Comparator.comparingInt(CardId::index)).toList();
         for (CardId card : owned) {
             if (!(catalog.cards().get(card) instanceof CardDef.TechnologyCard tech
-                    && tech.outcome() instanceof TechnologyOutcome.PermanentPlayAreaEffect effect
-                    && effect.unlock().isPresent())) {
+                    && tech.outcome() instanceof TechnologyOutcome.PermanentPlayAreaEffect effect)) {
                 continue;
             }
-            TechRequiredUnitUnlock unlock = effect.unlock().get();
-            List<Pricing> pricings = pricings(state, player, frame, unlock.cost());
-            if (pricings.isEmpty()) {
-                continue;
-            }
-            for (int area = 0; area < planetDef.areaCount(); area++) {
-                int areaIndex = area;
-                List<UnitId> candidates = state.units().values().stream()
-                        .filter(u -> u.id().owner().equals(player) && u.planet().equals(frame.planet())
-                                && u.areaIndex() == areaIndex && u.id().type().equals(unlock.destroys()))
-                        .map(Unit::id)
-                        .sorted(Comparator.comparingInt(UnitId::index))
-                        .toList();
-                if (candidates.size() < unlock.destroyCount()) {
+            for (TechRequiredUnitUnlock unlock : effect.unlock()) {
+                List<Pricing> pricings = pricings(state, player, frame, unlock.cost());
+                if (pricings.isEmpty()) {
                     continue;
                 }
-                Set<UnitId> destroys = new LinkedHashSet<>(candidates.subList(0, unlock.destroyCount()));
-                for (Pricing pricing : pricings) {
-                    Command candidate = new Command.BuildUnit(player, frame.order(), unlock.unit(), area,
-                            pricing.payment(), destroys, pricing.useSpecialDiscount());
-                    if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
-                        legal.add(candidate);
+                for (int area = 0; area < planetDef.areaCount(); area++) {
+                    int areaIndex = area;
+                    List<UnitId> candidates = state.units().values().stream()
+                            .filter(u -> u.id().owner().equals(player) && u.planet().equals(frame.planet())
+                                    && u.areaIndex() == areaIndex && u.id().type().equals(unlock.destroys()))
+                            .map(Unit::id)
+                            .sorted(Comparator.comparingInt(UnitId::index))
+                            .toList();
+                    if (candidates.size() < unlock.destroyCount()) {
+                        continue;
+                    }
+                    Set<UnitId> destroys = new LinkedHashSet<>(candidates.subList(0, unlock.destroyCount()));
+                    for (Pricing pricing : pricings) {
+                        Command candidate = new Command.BuildUnit(player, frame.order(), unlock.unit(), area,
+                                pricing.payment(), destroys, pricing.useSpecialDiscount());
+                        if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                            legal.add(candidate);
+                        }
                     }
                 }
             }

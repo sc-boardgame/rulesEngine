@@ -409,7 +409,15 @@ class RuleCoverageReportTest {
             "KEY-BG-290",
             // Gap-fix (docs/plans/gap-fix-component-count-limits-plan.md) Step 1: physical
             // component-count limits for workers/bases/transports/modules.
-            "UNIT-BG-050");
+            "UNIT-BG-050",
+            // BW1 (docs/plans/bw1-component-data-catalog-schema-plan.md): the Brood War component
+            // library and catalog schema — ComponentAvailability, AreaDef/AreaRestriction,
+            // BuildingDef.unlocksUnits pluralization, FactionSheetDef. Each cited here is the
+            // "data half" only (docs/brood-war-plan.md §6's own BW1 "Rules:" line) — a later
+            // milestone builds the real behavioral consumer for UNIT-BW-015's restriction and
+            // completes SET-BW-006's full 20-card-deck count (BW9).
+            "SET-BW-005", "SET-BW-006", "SET-BW-007", "SET-BW-009",
+            "BLG-BW-095", "BLG-BW-097", "MOB-BW-125", "UNIT-BW-015");
 
     @Test
     void m3ThroughM104AreImplementedAndTestedAndNothingElseIsYet() {

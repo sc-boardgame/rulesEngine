@@ -537,8 +537,8 @@ public sealed interface Rejection {
 
     /**
      * {@code Command.PlaceStartingForces}'s {@code unitAreaIndexes} did not have exactly one entry
-     * per {@code Catalog.startingUnits().get(player.faction())} roster slot ({@code
-     * RuleId.GAL_BG_140}).
+     * per {@code FactionSheetQuery.of(catalog, player.faction(), ...).startingUnits()} roster slot
+     * ({@code RuleId.GAL_BG_140}).
      */
     record StartingUnitCountMismatch(int expected, int actual, RuleId rule) implements Rejection {
     }

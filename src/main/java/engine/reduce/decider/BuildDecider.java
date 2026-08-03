@@ -17,6 +17,7 @@ import engine.event.Event;
 import engine.query.BuildOrderQuery;
 import engine.query.ComponentLimitQuery;
 import engine.query.ConstructionQuery;
+import engine.query.FactionSheetQuery;
 import engine.query.OrderPlacementQuery;
 import engine.query.ResourcePaymentQuery;
 import engine.query.ResourcePaymentQuery.CardPayment;
@@ -397,7 +398,7 @@ final class BuildDecider {
                             new Rejection.ModuleAlreadyPurchasedThisOrder(RuleId.BLD_BG_150));
                 }
                 Player modulePlayer = state.players().get(purchase.player());
-                ModulePurchaseLegality legality = classifyModulePurchase(catalog, modulePlayer, module.id());
+                ModulePurchaseLegality legality = classifyModulePurchase(state, catalog, modulePlayer, module.id());
                 if (legality instanceof ModulePurchaseLegality.Failed failed) {
                     yield new Decider.DecideOutcome.Refused(failed.rejection());
                 }
@@ -456,13 +457,14 @@ final class BuildDecider {
     }
 
     /** See {@link ModulePurchaseLegality}. */
-    static ModulePurchaseLegality classifyModulePurchase(Catalog catalog, Player player, ModuleDefId id) {
+    static ModulePurchaseLegality classifyModulePurchase(
+            GameState state, Catalog catalog, Player player, ModuleDefId id) {
         ModuleDef def = catalog.modules().get(id);
         if (def == null || id.race() != player.faction().race()) {
             return new ModulePurchaseLegality.Failed(
                     new Rejection.WrongRaceUpgrade(id.race(), player.faction().race(), RuleId.MOD_BG_010));
         }
-        int limit = catalog.moduleSpaceLimit().get(player.faction().race());
+        int limit = FactionSheetQuery.of(catalog, player.faction(), state.ruleset().broodWar()).moduleSpaceLimit();
         int builtModules = player.moduleCounts().values().stream().mapToInt(Integer::intValue).sum();
         if (builtModules + 1 > limit) {
             return new ModulePurchaseLegality.Failed(new Rejection.ModuleSpaceExhausted(limit, RuleId.MOD_BG_010));

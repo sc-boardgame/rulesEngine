@@ -10,6 +10,7 @@ import engine.catalog.Ability;
 import engine.catalog.CardDef;
 import engine.catalog.CatalogFixtures;
 import engine.catalog.Faction;
+import engine.catalog.FactionSheetDef;
 import engine.catalog.Race;
 import engine.catalog.ModuleDefId;
 import engine.command.Command;
@@ -17,6 +18,7 @@ import engine.command.EventCardResolution;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.rules.RuleId;
+import engine.query.FactionSheetQuery;
 import engine.query.GalaxyPlacementQuery;
 import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.query.ResourcePaymentQuery.LegalPaymentOutcome;
@@ -2224,7 +2226,7 @@ class EngineTest {
 
     /**
      * A genuinely multi-command Mobilize order through the real facade: Raynor's entire real
-     * starting roster ({@code CatalogFixtures.startingUnits()}: 2 Marine, 1 Firebat, 1 Vulture)
+     * starting roster ({@code CatalogFixtures.baseStartingUnits()}: 2 Marine, 1 Firebat, 1 Vulture)
      * arrives on Pridewater by transport across three sequential {@code Command.TransportUnit}
      * calls, joining one marine already there and filling area 0's real printed unit limit
      * ({@code PlanetDef.unitLimitPerArea}, 4) exactly. A fourth arrival — an extra Ghost, no longer
@@ -3373,14 +3375,13 @@ class EngineTest {
         for (PlayerId player : List.of(player1, player2)) {
             Player p = state.players().get(player);
             long unitCount = state.units().values().stream().filter(u -> u.id().owner().equals(player)).count();
-            assertEquals(CatalogFixtures.m1Stub().startingUnits().get(p.faction()).size(), unitCount);
+            FactionSheetDef sheet = FactionSheetQuery.of(CatalogFixtures.m1Stub(), p.faction(), false);
+            assertEquals(sheet.startingUnits().size(), unitCount);
             long transportCount =
                     state.transports().keySet().stream().filter(id -> id.owner().equals(player)).count();
             assertEquals(1, transportCount, "each player ends with exactly one starting transport");
-            assertEquals(
-                    CatalogFixtures.m1Stub().startingWorkers().get(p.faction()),
-                    p.workerPool().available());
-            assertEquals(CatalogFixtures.m1Stub().combatCardHandLimit().get(p.faction().race()), p.hand().size());
+            assertEquals(sheet.startingWorkers(), p.workerPool().available());
+            assertEquals(sheet.combatCardHandLimit(), p.hand().size());
             long technologyCardCount = CatalogFixtures.m1Stub().factionCardPool().get(p.faction()).stream()
                     .filter(id -> CatalogFixtures.m1Stub().cards().get(id) instanceof CardDef.TechnologyCard)
                     .count();

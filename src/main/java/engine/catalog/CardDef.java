@@ -24,6 +24,13 @@ public sealed interface CardDef extends Serializable {
     String cardText();
 
     /**
+     * {@code RuleId.SET_BW_006}'s per-component availability marker ({@link ComponentAvailability}) —
+     * {@code BOTH} for a card Brood War doesn't touch, {@code BASE_ONLY} for a core card Brood
+     * War's own revision list removes, {@code BROOD_WAR_ONLY} for a Brood War replacement/addition.
+     */
+    ComponentAvailability availability();
+
+    /**
      * A plain Combat card, split into {@link Standard}/{@link Reinforcement} rather than one
      * record with nullable value fields: {@code RuleId.CBT_BG_120}/{@code RuleId.CBT_BG_130}'s
      * "exactly one standard, optionally one reinforcement" and a reinforcement's blank printed
@@ -49,15 +56,24 @@ public sealed interface CardDef extends Serializable {
                 int minorHealth,
                 UnitIconSet matchingUnits,
                 String cardText,
-                PVector<Ability> abilities
+                PVector<Ability> abilities,
+                ComponentAvailability availability
         ) implements CombatCard {
 
-            /** No printed ability. */
+            /** No printed ability, available in both rulesets. */
             public Standard(
                     CardId id, String printedName, int majorAttack, int majorHealth, int minorAttack,
                     int minorHealth, UnitIconSet matchingUnits, String cardText) {
                 this(id, printedName, majorAttack, majorHealth, minorAttack, minorHealth, matchingUnits, cardText,
-                        TreePVector.empty());
+                        TreePVector.empty(), ComponentAvailability.BOTH);
+            }
+
+            /** Available in both rulesets — the common base-game case. */
+            public Standard(
+                    CardId id, String printedName, int majorAttack, int majorHealth, int minorAttack,
+                    int minorHealth, UnitIconSet matchingUnits, String cardText, PVector<Ability> abilities) {
+                this(id, printedName, majorAttack, majorHealth, minorAttack, minorHealth, matchingUnits, cardText,
+                        abilities, ComponentAvailability.BOTH);
             }
         }
 
@@ -75,14 +91,24 @@ public sealed interface CardDef extends Serializable {
                 UnitIconSet matchingUnits,
                 boolean matchesSupportUnits,
                 String cardText,
-                PVector<Ability> abilities
+                PVector<Ability> abilities,
+                ComponentAvailability availability
         ) implements CombatCard {
 
-            /** No printed ability. */
+            /** No printed ability, available in both rulesets. */
             public Reinforcement(
                     CardId id, String printedName, UnitIconSet matchingUnits, boolean matchesSupportUnits,
                     String cardText) {
-                this(id, printedName, matchingUnits, matchesSupportUnits, cardText, TreePVector.empty());
+                this(id, printedName, matchingUnits, matchesSupportUnits, cardText, TreePVector.empty(),
+                        ComponentAvailability.BOTH);
+            }
+
+            /** Available in both rulesets — the common base-game case. */
+            public Reinforcement(
+                    CardId id, String printedName, UnitIconSet matchingUnits, boolean matchesSupportUnits,
+                    String cardText, PVector<Ability> abilities) {
+                this(id, printedName, matchingUnits, matchesSupportUnits, cardText, abilities,
+                        ComponentAvailability.BOTH);
             }
         }
     }
@@ -100,7 +126,15 @@ public sealed interface CardDef extends Serializable {
             String techName,
             Cost cost,
             TechnologyOutcome outcome,
-            String cardText
+            String cardText,
+            ComponentAvailability availability
     ) implements CardDef {
+
+        /** Available in both rulesets — the common base-game case. */
+        public TechnologyCard(
+                CardId id, String printedName, String techName, Cost cost, TechnologyOutcome outcome,
+                String cardText) {
+            this(id, printedName, techName, cost, outcome, cardText, ComponentAvailability.BOTH);
+        }
     }
 }

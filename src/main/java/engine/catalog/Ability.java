@@ -24,7 +24,7 @@ public sealed interface Ability extends Serializable {
      * itself: most variants (e.g. {@link Splash}, {@link RecallsOneUnit}) only make sense as a
      * conditional card/module grant and must never be attachable to a unit type directly.
      */
-    sealed interface Innate extends Ability permits GrantsDetector {
+    sealed interface Innate extends Ability permits GrantsDetector, GrantsCloaking {
     }
 
     /**
@@ -82,9 +82,14 @@ public sealed interface Ability extends Serializable {
      * card-playing side's own units in this skirmish (front-line or supporting) whose type
      * matches {@code targets} gains cloaking — see {@link engine.reduce.decider.BattleDecider}'s
      * own destroy-or-withdraw handling for how a cloaked unit's would-be destruction resolves
-     * ({@code RuleId.KEY_BG_030}).
+     * ({@code RuleId.KEY_BG_030}). Also the vehicle for {@code KEY-BW-250}'s Brood War
+     * printed-unit Cloaking trait (Zerg Lurker, Protoss Dark Templar, docs/brood-war-plan.md §3
+     * Decision D4) via {@link Innate} — {@code targets} then names just the one printed unit
+     * carrying the trait, the same self-referential shape a per-card grant would use for a
+     * single-unit icon list, so {@code engine.reduce.decider.BattleDecider#activeAbilitiesFor}'s
+     * existing pooling needs no unit-vs-card branch to apply it.
      */
-    record GrantsCloaking(UnitIconSet targets) implements Ability {
+    record GrantsCloaking(UnitIconSet targets) implements Innate {
     }
 
     /**

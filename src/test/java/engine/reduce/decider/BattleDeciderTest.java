@@ -326,13 +326,12 @@ class BattleDeciderTest {
             cards.put(card.id(), card);
         }
         return new Catalog(
-                cards, CATALOG.units(), CATALOG.planets(), CATALOG.normalOrderTokenCounts(),
-                CATALOG.specialOrderTokenCounts(), CATALOG.buildings(), CATALOG.workers(), CATALOG.transports(),
-                CATALOG.bases(), CATALOG.modules(), CATALOG.resourceCards(), CATALOG.permanentResources(),
-                CATALOG.eventCards(), CATALOG.combatCardHandLimit(), CATALOG.ordersPerRound(),
-                CATALOG.factionCardPool(), CATALOG.startingUnits(), CATALOG.startingWorkers(),
-                CATALOG.startingTransports(), CATALOG.eventDeckRemovalCounts(), CATALOG.moduleSpaceLimit(),
-                CATALOG.specialVictoryObjectives());
+                cards, CATALOG.units(), CATALOG.planets(), CATALOG.buildings(), CATALOG.workers(),
+                CATALOG.transports(), CATALOG.bases(), CATALOG.modules(), CATALOG.resourceCards(),
+                CATALOG.permanentResources(), CATALOG.eventCards(), CATALOG.ordersPerRound(),
+                CATALOG.factionCardPool(), CATALOG.eventDeckRemovalCounts(), CATALOG.specialVictoryObjectives(),
+                CATALOG.factionSheets(), CATALOG.broodWarFactionSheets(), CATALOG.broodWarUnitOverlays(),
+                CATALOG.installations());
     }
 
     private static Player player(PlayerId id, Faction faction, List<CardId> combatCardDrawPile, List<CardId> discardPile) {

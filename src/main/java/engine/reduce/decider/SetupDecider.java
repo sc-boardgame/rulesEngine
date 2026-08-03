@@ -3,6 +3,7 @@ package engine.reduce.decider;
 import engine.catalog.Catalog;
 import engine.catalog.CardDef;
 import engine.catalog.EventCardDef;
+import engine.catalog.FactionSheetDef;
 import engine.catalog.PlanetDef;
 import engine.catalog.PlanetDefId;
 import engine.catalog.Side;
@@ -12,6 +13,7 @@ import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.ConstructionQuery;
+import engine.query.FactionSheetQuery;
 import engine.query.GalaxyPlacementQuery;
 import engine.query.GridCoordinate;
 import engine.query.RoundQuery;
@@ -339,8 +341,9 @@ final class SetupDecider {
      * {@code RuleId.SET_BG_100}: for every seated player (in {@code RoundQuery.seatingOrder},
      * one shared {@code Rng} threaded from one player's shuffle to the next, mirroring {@code
      * assembleEventDeck}'s own multi-shuffle chaining), shuffles the combat draw pile {@link
-     * #splitFactionDecks} just installed and deals {@code catalog.combatCardHandLimit()}'s printed
-     * count off its top into a starting hand — one {@code Event.StartingHandDrawn} per player. Once
+     * #splitFactionDecks} just installed and deals {@code FactionSheetQuery.of(...).
+     * combatCardHandLimit()}'s printed count off its top into a starting hand — one {@code
+     * Event.StartingHandDrawn} per player. Once
      * every seat has drawn, folds {@code Event.PlanningPhaseBegan} in the same batch — {@code
      * Flow.firstPlayer} unchanged ({@code SET-BG-010} already determined it once for the whole
      * game), {@code pending} the fresh round's full placement schedule ({@code
@@ -354,7 +357,8 @@ final class SetupDecider {
             Player player = state.players().get(playerId);
             Shuffled<CardId> shuffled = shuffle(rng, player.combatCardDrawPile());
             rng = shuffled.next();
-            int handSize = catalog.combatCardHandLimit().get(player.faction().race());
+            int handSize = FactionSheetQuery.of(catalog, player.faction(), state.ruleset().broodWar())
+                    .combatCardHandLimit();
             List<CardId> deck = shuffled.items();
             PSet<CardId> hand = HashTreePSet.from(deck.subList(0, handSize));
             PVector<CardId> remainder = TreePVector.from(deck.subList(handSize, deck.size()));
@@ -613,7 +617,8 @@ final class SetupDecider {
                     new Rejection.NotYourTurn(who, command.player(), RuleId.GAL_BG_140));
         }
         Player player = state.players().get(command.player());
-        PVector<UnitDefId> roster = catalog.startingUnits().get(player.faction());
+        FactionSheetDef sheet = FactionSheetQuery.of(catalog, player.faction(), state.ruleset().broodWar());
+        PVector<UnitDefId> roster = sheet.startingUnits();
         if (roster.size() != command.unitAreaIndexes().size()) {
             return new Decider.DecideOutcome.Refused(new Rejection.StartingUnitCountMismatch(
                     roster.size(), command.unitAreaIndexes().size(), RuleId.GAL_BG_140));
@@ -656,7 +661,7 @@ final class SetupDecider {
             unitAreas.put(new UnitId(command.player(), type, index), command.unitAreaIndexes().get(i));
         }
         TransportId transportId = new TransportId(command.player(), nextTransportIndex(state, command.player()));
-        int workersGranted = catalog.startingWorkers().get(player.faction());
+        int workersGranted = sheet.startingWorkers();
 
         return new Decider.DecideOutcome.Decided(List.of(new Event.StartingForcesPlaced(
                 command.player(), planet, unitAreas, transportId, command.transportRoute(), workersGranted)));

@@ -2,7 +2,6 @@ package engine.catalog;
 
 import engine.state.CardId;
 import engine.state.EventCardId;
-import engine.state.OrderType;
 import engine.state.ResourceCardId;
 import java.util.Map;
 import org.pcollections.PVector;
@@ -28,50 +27,51 @@ import org.pcollections.PVector;
  *
  * <p>{@code eventCards} is keyed by {@link EventCardId} — the state id type, following the same
  * "no duplicate-shape key" reasoning {@code resourceCards} already follows, since an Event card's
- * id already names one fixed, printed physical card. {@code combatCardHandLimit} is {@code
- * REGR-BG-180}'s per-race printed hand limit (six, eight for Terran) — the same
- * per-race-printed-number shape {@code normalOrderTokenCounts} already established.
+ * id already names one fixed, printed physical card.
  *
  * <p>{@code ordersPerRound} is {@code PLAN-BG-010}'s "each player places exactly four orders on
- * game turns" — a genuinely separate fact from {@code normalOrderTokenCounts}, which sums to a
- * different number (2 Build + 2 Mobilize + 2 Research = 6 per {@code PLAN-BG-015}'s token cap, not
- * 4) and is constant across BG/BW ({@code SPO-BW-025}'s "still no more than four orders total").
- * {@code RegroupingDecider}'s Step 10 reads it (via {@code RoundQuery.seatingOrder}) to build each
- * new round's full placement schedule.
+ * game turns" — a genuinely separate fact from {@code FactionSheetDef.normalOrderTokenCounts}, which
+ * sums to a different number (2 Build + 2 Mobilize + 2 Research = 6 per {@code PLAN-BG-015}'s token
+ * cap, not 4) and is constant across BG/BW ({@code SPO-BW-025}'s "still no more than four orders
+ * total"). {@code RegroupingDecider}'s Step 10 reads it (via {@code RoundQuery.seatingOrder}) to
+ * build each new round's full placement schedule.
  *
  * <p>{@code factionCardPool} is each {@link Faction}'s full Combat+Technology card pool ({@code
  * SET-BG-090} partitions this by {@link CardDef}'s sealed type at split time); {@code
- * startingUnits} is {@code GAL-BG-140}'s per-faction starting unit roster; {@code startingWorkers}
- * is {@code GAL-BG-150}'s starting Worker Pool count, keyed by {@link Faction} rather than {@link
- * Race} since the printed count genuinely varies per faction (e.g. Aldaris 7 vs Tassadar 8, both
- * {@link Race#PROTOSS}), unlike {@link WorkerDef}'s printed cost; {@code startingTransports} is
- * {@code GAL-BG-140}/{@code GAL-BW-145}'s "single starting transport" — every faction prints
- * exactly one, and nothing branches on a value other than 1 today (the command shape itself, one
- * bare {@code transportRoute} field, already enforces "exactly one" structurally), but it is still
- * real per-faction Setup data, so it is captured here rather than left as an uncaptured constant;
- * {@code eventDeckRemovalCounts} is {@code SET-BG-060}'s player-count → cards-removed-per-stage
- * table. A {@code PlayerId} resolves to its {@link Faction} via {@code
- * engine.state.Player#faction()}.
+ * eventDeckRemovalCounts} is {@code SET-BG-060}'s player-count → cards-removed-per-stage table. A
+ * {@code PlayerId} resolves to its {@link Faction} via {@code engine.state.Player#faction()}.
  *
- * <p>{@code moduleSpaceLimit} ({@code RuleId.MOD_BG_010}): each race's own combined Faction-Sheet
- * module-space cap — Protoss 5, Terran 5, Zerg 3 — checked against the sum of {@code
- * Player.moduleCounts().values()} across every module type before a purchase, independent of
- * {@link ModuleDef#componentCount}'s own, unrelated physical-piece-count meaning.
+ * <p>{@code factionSheets}/{@code broodWarFactionSheets} ({@code SET-BW-008}, docs/brood-war-plan.md
+ * §3 Decision D2b) consolidate what used to be seven separate per-faction/per-race {@code Catalog}
+ * fields (order token counts, hand limit, starting units/workers/transports, module-space cap) into
+ * one {@link FactionSheetDef} per faction, kept as two parallel maps — one per {@link
+ * engine.rules.RuleSource} — rather than a single map keyed by a faction/ruleset tuple, since {@code
+ * engine.catalog} may not depend on {@code engine.rules} at all (§9: "catalog depends on nothing").
+ * {@code engine.query.FactionSheetQuery} resolves which map a call site reads. Every faction has an
+ * entry in both maps: the two Brood War Faction Sheets are a wholesale replacement of the core
+ * sheets ({@code SET-BW-008}), not a per-field overlay on top of them.
+ *
+ * <p>{@code broodWarUnitOverlays} ({@code SET-BW-008}, Decision D2b): the small number of existing
+ * unit types Brood War re-stats wholesale (Zerg Scourge, Protoss Archon, per {@code
+ * docs/data/bw_replaced_units.csv}) — a {@link UnitDefId} present here overrides that unit's own
+ * {@link #units()} entry under a Brood War ruleset; absent for every unit Brood War leaves
+ * unchanged (the vast majority). {@code UnitDefId} keeps one id per physical figure regardless —
+ * this is a stat overlay, not a second unit type.
+ *
+ * <p>{@code installations} ({@code INST-BW-010}…{@code 050}): the installation component library.
+ * Only the Infested Command Center has a real entry as of this milestone (BW1) — the other three
+ * named installations (Cerebrate, Overmind, Warp Gate) are minted only once their own granting
+ * Stage I Leadership card is authored (BW3/BW4), per {@link InstallationDef}'s own Javadoc.
  *
  * <p>{@code specialVictoryObjectives} ({@code WIN-BG-040}): each of the five non-Aldaris {@link
  * Faction}'s own printed Special Victory objective, hand-transcribed from {@code
  * docs/data/special_victory_conditions.json} — see {@link SpecialVictoryObjective}'s own Javadoc
- * for why Aldaris carries no entry here. Keyed by {@code Faction} rather than {@code PlayerId},
- * mirroring {@code startingWorkers}/{@code startingTransports}'s own "printed per faction, not
- * per seat" shape, since a faction's objective is fixed catalog data independent of who is
- * playing it this game.
+ * for why Aldaris carries no entry here.
  */
 public record Catalog(
         Map<CardId, CardDef> cards,
         Map<UnitDefId, UnitDef> units,
         Map<PlanetDefId, PlanetDef> planets,
-        Map<OrderType, Integer> normalOrderTokenCounts,
-        Map<OrderType, Integer> specialOrderTokenCounts,
         Map<BuildingDefId, BuildingDef> buildings,
         Map<Race, WorkerDef> workers,
         Map<Race, TransportDef> transports,
@@ -80,14 +80,13 @@ public record Catalog(
         Map<ResourceCardId.AreaResourceCardId, ResourceCardDef> resourceCards,
         PVector<ResourceCardDef> permanentResources,
         Map<EventCardId, EventCardDef> eventCards,
-        Map<Race, Integer> combatCardHandLimit,
         int ordersPerRound,
         Map<Faction, PVector<CardId>> factionCardPool,
-        Map<Faction, PVector<UnitDefId>> startingUnits,
-        Map<Faction, Integer> startingWorkers,
-        Map<Faction, Integer> startingTransports,
         Map<Integer, Integer> eventDeckRemovalCounts,
-        Map<Race, Integer> moduleSpaceLimit,
-        Map<Faction, SpecialVictoryObjective> specialVictoryObjectives
+        Map<Faction, SpecialVictoryObjective> specialVictoryObjectives,
+        Map<Faction, FactionSheetDef> factionSheets,
+        Map<Faction, FactionSheetDef> broodWarFactionSheets,
+        Map<UnitDefId, UnitDef> broodWarUnitOverlays,
+        Map<InstallationDefId, InstallationDef> installations
 ) {
 }

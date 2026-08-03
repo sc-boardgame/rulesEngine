@@ -12,6 +12,7 @@ import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.EventCardTurnQuery;
+import engine.query.FactionSheetQuery;
 import engine.reduce.applier.Applier;
 import engine.reduce.decider.Decider.DecideOutcome;
 import engine.rules.RuleId;
@@ -154,7 +155,7 @@ class RegroupingDeciderStrategyTest {
      */
     @Test
     void aggressiveStrategyRaisesTheHandLimitByOneAtStepNine() {
-        int printedLimit = CATALOG.combatCardHandLimit().get(GameStateFixtures.factionOf(KERRIGAN).race());
+        int printedLimit = FactionSheetQuery.of(CATALOG, GameStateFixtures.factionOf(KERRIGAN), false).combatCardHandLimit();
         Player holder = withHandSizeAndInPlayArea(KERRIGAN, printedLimit + 1, AGGRESSIVE_STRATEGY);
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN)
@@ -175,7 +176,7 @@ class RegroupingDeciderStrategyTest {
     /** Control: the same hand size, no Aggressive Strategy, still owes a discard. */
     @Test
     void withoutAggressiveStrategyTheSameHandSizeStillOwesADiscard() {
-        int printedLimit = CATALOG.combatCardHandLimit().get(GameStateFixtures.factionOf(KERRIGAN).race());
+        int printedLimit = FactionSheetQuery.of(CATALOG, GameStateFixtures.factionOf(KERRIGAN), false).combatCardHandLimit();
         Player nonHolder = playerWithHand(KERRIGAN, printedLimit + 1);
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN)

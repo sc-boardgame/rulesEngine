@@ -60,7 +60,7 @@ import static engine.catalog.CatalogFixtures.ZERG_ZERGLING;
 
 import engine.state.CombatCardSlot;
 import java.util.List;
-import java.util.Optional;
+import java.util.Set;
 import org.pcollections.PVector;
 
 /**
@@ -148,7 +148,7 @@ final class TechCardFixtures {
             String name, int mineralCost, int gasCost, String cardText, PVector<Ability> abilities) {
         return new TechCardSpec(
                 name, mineralCost, gasCost,
-                new TechnologyOutcome.PermanentPlayAreaEffect(abilities, Optional.empty()), cardText);
+                new TechnologyOutcome.PermanentPlayAreaEffect(abilities), cardText);
     }
 
     /**
@@ -161,7 +161,7 @@ final class TechCardFixtures {
             String name, int mineralCost, int gasCost, String cardText, TechRequiredUnitUnlock unlock) {
         return new TechCardSpec(
                 name, mineralCost, gasCost,
-                new TechnologyOutcome.PermanentPlayAreaEffect(NO_ABILITIES, Optional.of(unlock)), cardText);
+                new TechnologyOutcome.PermanentPlayAreaEffect(NO_ABILITIES, unlock), cardText);
     }
 
     private static final List<TechCardSpec> PROTOSS_TECH_CARDS = List.of(
@@ -384,6 +384,23 @@ final class TechCardFixtures {
             case ZERG -> ZERG_TECH_CARDS;
             case TERRAN -> TERRAN_TECH_CARDS;
             case PROTOSS -> PROTOSS_TECH_CARDS;
+        };
+    }
+
+    /**
+     * {@code SET-BW-006}'s revision list (component data, see {@code docs/rules.md}'s own note
+     * under {@code SET-BW-065}): the printed {@code techName}s of every core Technology card Brood
+     * War removes and replaces, per race. Consulted by {@code CatalogFixtures#factionDecks} to mark
+     * the matching generated {@code CardDef.TechnologyCard}'s {@link ComponentAvailability} as
+     * {@code BASE_ONLY} rather than {@code BOTH} — the card stays a real, exported catalog entry
+     * (Brood War plan §3 Decision D2a), it's simply not offered under a Brood War ruleset once a
+     * later milestone's deck assembly filters by this field.
+     */
+    static Set<String> techNamesRemovedUnderBroodWar(Race race) {
+        return switch (race) {
+            case ZERG -> Set.of("Metabolic Boost", "Improved Flyer Attack", "Dark Swarm", "Guardian Aspect");
+            case TERRAN -> Set.of("Siege Mode", "Lockdown");
+            case PROTOSS -> Set.of("Increased Reaver Capacity", "Summon Archon");
         };
     }
 }

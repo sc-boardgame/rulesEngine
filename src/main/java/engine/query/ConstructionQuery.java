@@ -232,7 +232,7 @@ public final class ConstructionQuery {
 
     /**
      * {@code RuleId.UNIT_BG_040}: whether {@code player} has constructed a building whose {@link
-     * BuildingDef#unlocksUnit} names {@code unit} — i.e. some catalog {@code BuildingDef} of
+     * BuildingDef#unlocksUnits} names {@code unit} — i.e. some catalog {@code BuildingDef} of
      * {@code player}'s race unlocks it, and {@code player.buildingLevels()} holds that building's
      * {@code track} at a level at or above its own (a higher-level building leaves the lower
      * level's token in place underneath, {@code RuleId.BLG_BG_050}, so its unit stays buildable
@@ -246,7 +246,7 @@ public final class ConstructionQuery {
         Player p = state.players().get(player);
         Race race = p.faction().race();
         for (BuildingDef def : catalog.buildings().values()) {
-            if (def.race() != race || !def.unlocksUnit().equals(unit)) {
+            if (def.race() != race || !def.unlocksUnits().contains(unit)) {
                 continue;
             }
             Integer level = p.buildingLevels().get(def.track());
@@ -270,10 +270,12 @@ public final class ConstructionQuery {
         Player p = state.players().get(player);
         for (CardId card : p.playAreaTechnologies()) {
             if (catalog.cards().get(card) instanceof CardDef.TechnologyCard tech
-                    && tech.outcome() instanceof TechnologyOutcome.PermanentPlayAreaEffect effect
-                    && effect.unlock().isPresent()
-                    && effect.unlock().get().unit().equals(unit)) {
-                return effect.unlock();
+                    && tech.outcome() instanceof TechnologyOutcome.PermanentPlayAreaEffect effect) {
+                for (TechRequiredUnitUnlock unlock : effect.unlock()) {
+                    if (unlock.unit().equals(unit)) {
+                        return Optional.of(unlock);
+                    }
+                }
             }
         }
         return Optional.empty();
@@ -292,7 +294,7 @@ public final class ConstructionQuery {
         for (CardId card : p.playAreaTechnologies()) {
             if (catalog.cards().get(card) instanceof CardDef.TechnologyCard tech
                     && tech.outcome() instanceof TechnologyOutcome.PermanentPlayAreaEffect effect
-                    && effect.unlock().isPresent()) {
+                    && !effect.unlock().isEmpty()) {
                 return true;
             }
         }

@@ -168,7 +168,7 @@ public final class EventCardTurnQuery {
      */
     public static int combatCardHandLimit(GameState state, Catalog catalog, PlayerId player) {
         Player p = state.players().get(player);
-        int base = catalog.combatCardHandLimit().get(p.faction().race());
+        int base = FactionSheetQuery.of(catalog, p.faction(), state.ruleset().broodWar()).combatCardHandLimit();
         int bonus = activeStrategyEffects(state, catalog, player).stream()
                 .filter(effect -> effect instanceof EventCardEffect.IncreasesCombatCardHandLimit)
                 .mapToInt(effect -> ((EventCardEffect.IncreasesCombatCardHandLimit) effect).amount())

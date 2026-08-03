@@ -72,7 +72,9 @@ class UnitDefCombatStatsTest {
     @Test
     void everyBaseGameUnitMatchesItsPrintedCombatStats() {
         Map<UnitDefId, UnitDef> units = CatalogFixtures.m1Stub().units();
-        assertEquals(25, units.size());
+        long baseGameCount = units.values().stream()
+                .filter(def -> def.availability() == ComponentAvailability.BOTH).count();
+        assertEquals(25, baseGameCount, "the 25 base-game units — Brood War's 8 additions carry BROOD_WAR_ONLY");
 
         for (Expected expected : EXPECTED) {
             UnitDef def = units.get(expected.id());
@@ -140,8 +142,10 @@ class UnitDefCombatStatsTest {
     void exactlyTheFivePrintedAssistUnitsCarryAssist() {
         Map<UnitDefId, UnitDef> units = CatalogFixtures.m1Stub().units();
 
-        long assistCount = units.values().stream().filter(UnitDef::assist).count();
-        assertEquals(5, assistCount);
+        long assistCount = units.values().stream()
+                .filter(def -> def.availability() == ComponentAvailability.BOTH)
+                .filter(UnitDef::assist).count();
+        assertEquals(5, assistCount, "the base game's 5 assist units — Brood War adds 2 more (Medic, Dark Archon)");
 
         assertTrue(units.get(CatalogFixtures.ZERG_QUEEN).assist());
         assertTrue(units.get(CatalogFixtures.ZERG_DEFILER).assist());
@@ -152,6 +156,19 @@ class UnitDefCombatStatsTest {
         UnitDef scourge = units.get(CatalogFixtures.ZERG_SCOURGE);
         assertEquals(0, scourge.supportValue());
         assertFalse(scourge.assist());
+    }
+
+    /**
+     * Brood War Finding F5's own confirmation: two more assist units join the base game's five
+     * (docs/brood-war-plan.md §5 item 1) — Terran Medic and Protoss Dark Archon.
+     */
+    @Test
+    void broodWarAddsTwoMoreAssistUnits() {
+        Map<UnitDefId, UnitDef> units = CatalogFixtures.m1Stub().units();
+        assertTrue(units.get(CatalogFixtures.TERRAN_MEDIC).assist());
+        assertTrue(units.get(CatalogFixtures.PROTOSS_DARK_ARCHON).assist());
+        long totalAssistCount = units.values().stream().filter(UnitDef::assist).count();
+        assertEquals(7, totalAssistCount);
     }
 
     @Test

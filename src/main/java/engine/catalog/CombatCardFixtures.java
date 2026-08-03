@@ -34,6 +34,7 @@ import static engine.catalog.CatalogFixtures.ZERG_ZERGLING;
 
 import engine.state.CardId;
 import java.util.List;
+import java.util.Set;
 import org.pcollections.PVector;
 
 /**
@@ -256,12 +257,36 @@ final class CombatCardFixtures {
     }
 
     static CardDef.CombatCard toCombatCard(CardId id, String printedName, CombatCardSpec spec) {
+        return toCombatCard(id, printedName, spec, ComponentAvailability.BOTH);
+    }
+
+    static CardDef.CombatCard toCombatCard(
+            CardId id, String printedName, CombatCardSpec spec, ComponentAvailability availability) {
         return switch (spec) {
             case CombatCardSpec.Standard s -> new CardDef.CombatCard.Standard(
                     id, printedName, s.majorAttack(), s.majorHealth(), s.minorAttack(), s.minorHealth(),
-                    s.matchingUnits(), s.cardText(), s.abilities());
+                    s.matchingUnits(), s.cardText(), s.abilities(), availability);
             case CombatCardSpec.Reinforcement r -> new CardDef.CombatCard.Reinforcement(
-                    id, printedName, r.matchingUnits(), r.matchesSupportUnits(), r.cardText(), r.abilities());
+                    id, printedName, r.matchingUnits(), r.matchesSupportUnits(), r.cardText(), r.abilities(),
+                    availability);
+        };
+    }
+
+    /**
+     * {@code SET-BW-006}'s revision list (component data, see {@code docs/rules.md}'s own note
+     * under {@code SET-BW-065}): the 0-based {@link #combatCardSpecs} indices of every core Combat
+     * card Brood War removes and replaces, per race (Terran Combat 4/5/15/17/18; Zerg Combat
+     * 6/10/11/12/14; Protoss Combat 1/2/9) — an index-based lookup rather than a name-based one
+     * since these cards, unlike Technology cards, print no name of their own beyond "Combat N".
+     * Consulted by {@code CatalogFixtures#factionDecks} the same way {@code
+     * TechCardFixtures#techNamesRemovedUnderBroodWar} is — see that method's own Javadoc for why
+     * marking rather than removing the entry is correct.
+     */
+    static Set<Integer> combatCardIndexesRemovedUnderBroodWar(Race race) {
+        return switch (race) {
+            case ZERG -> Set.of(5, 9, 10, 11, 13);
+            case TERRAN -> Set.of(3, 4, 14, 16, 17);
+            case PROTOSS -> Set.of(0, 1, 8);
         };
     }
 }
