@@ -112,6 +112,24 @@ public sealed interface Event {
     }
 
     /**
+     * (docs/brood-war-plan.md §3 Decision D12, BW3.6) Fired alongside {@link OrderRevealed}
+     * whenever the reveal enrolls at least one other player with a live reaction (Maelstrom,
+     * Conclave Fleet) — {@code Command.ExecuteOrder}/{@code TakeEventCardOption} are refused until
+     * {@code pending} drains, mirroring {@link PlanningPhaseBegan}'s own {@code
+     * pendingPreemptiveActionChoices} field exactly (F14). Never fired for an ordinary reveal with
+     * no such card in play.
+     */
+    record OrderRevealReactionsOpened(PSet<PlayerId> pending) implements Event {
+    }
+
+    /**
+     * {@code player} — enrolled on the open roster — declines his own live reaction, leaving the
+     * revealed order otherwise untouched.
+     */
+    record OrderRevealReactionDeclined(PlayerId player) implements Event {
+    }
+
+    /**
      * {@code order}'s owner committed to executing it via {@code Command.ExecuteOrder}, and it has
      * at least one reachable {@link BuildStep} ({@code BLD-BG-020}/{@code BLD-BG-040}/{@code
      * BLD-BG-050}/{@code BLD-BG-060}) — {@code decide} computes {@code step} (the first reachable

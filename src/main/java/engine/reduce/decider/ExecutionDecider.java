@@ -1,23 +1,31 @@
 package engine.reduce.decider;
 
 import engine.catalog.Catalog;
+import engine.catalog.LeadershipCardDef;
+import engine.catalog.LeadershipCardEffect;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.BuildOrderQuery;
 import engine.query.OrderPlacementQuery;
+import engine.query.RoundQuery;
 import engine.rules.RuleId;
 import engine.state.BuildStep;
 import engine.state.EventCardId;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.LeadershipCardId;
 import engine.state.Order;
 import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.PlanetId;
+import engine.state.Player;
 import engine.state.PlayerId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import org.pcollections.HashTreePSet;
+import org.pcollections.PSet;
 import org.pcollections.PVector;
 
 /**
@@ -73,7 +81,7 @@ final class ExecutionDecider {
      * return, no turn advance; those are {@code decideExecuteOrder}/{@code
      * decideTakeEventCardOption}'s job once the player picks one of the two follow-ups.
      */
-    static Decider.DecideOutcome decideRevealOrder(GameState state, Command.RevealOrder reveal) {
+    static Decider.DecideOutcome decideRevealOrder(GameState state, Catalog catalog, Command.RevealOrder reveal) {
         TurnCheck check = currentPlayerExecutionFrame(state, reveal.player());
         if (check instanceof TurnCheck.Refused refused) {
             return new Decider.DecideOutcome.Refused(refused.rejection());
@@ -94,7 +102,70 @@ final class ExecutionDecider {
                     new Rejection.OrderNotRevealable(reveal.planet(), RuleId.EXEC_BG_020));
         }
         Order order = state.orders().get(id);
-        return new Decider.DecideOutcome.Decided(List.of(new Event.OrderRevealed(id, order.planet())));
+        List<Event> events = new ArrayList<>();
+        events.add(new Event.OrderRevealed(id, order.planet()));
+        List<PlayerId> reactors = orderRevealReactionRoster(state, catalog, id.owner(), id.type());
+        if (!reactors.isEmpty()) {
+            events.add(new Event.OrderRevealReactionsOpened(HashTreePSet.from(reactors)));
+        }
+        return new Decider.DecideOutcome.Decided(events);
+    }
+
+    /**
+     * (docs/brood-war-plan.md §3 Decision D12) Every other player (seating order, never the
+     * revealer himself) with a live reaction to this reveal — as of BW3.6, only Conclave Fleet's
+     * own "when any player's Mobilize order is revealed" grant ({@code
+     * LeadershipCardEffect.HoldsAnyBuiltUnitOffBoardMovableOnAnyMobilizeReveal}, read off {@code
+     * Player.leadershipCardsInPlayArea}), gated to {@code OrderType.MOBILIZE} reveals only.
+     * Maelstrom (BW9) extends this with a second, Technology-card-granted check later.
+     */
+    private static List<PlayerId> orderRevealReactionRoster(
+            GameState state, Catalog catalog, PlayerId revealer, OrderType type) {
+        if (type != OrderType.MOBILIZE) {
+            return List.of();
+        }
+        List<PlayerId> roster = new ArrayList<>();
+        for (PlayerId playerId : RoundQuery.seatingOrder(state)) {
+            if (playerId.equals(revealer)) {
+                continue;
+            }
+            Player player = state.players().get(playerId);
+            if (player == null || player.eliminated()) {
+                continue;
+            }
+            boolean hasReaction = false;
+            for (LeadershipCardId cardId : player.leadershipCardsInPlayArea()) {
+                LeadershipCardDef def = catalog.leadershipCards().get(cardId);
+                if (def != null && !def.effects().isEmpty()
+                        && def.effects().get(0) instanceof LeadershipCardEffect.HoldsAnyBuiltUnitOffBoardMovableOnAnyMobilizeReveal) {
+                    hasReaction = true;
+                    break;
+                }
+            }
+            if (hasReaction) {
+                roster.add(playerId);
+            }
+        }
+        return roster;
+    }
+
+    /**
+     * (Decision D12) {@code command.player()} — still on the open {@code
+     * Frame.ExecutionFrame.pendingOrderRevealReactions} roster — declines his own live reaction;
+     * state is otherwise unchanged beyond removing him from the roster.
+     */
+    static Decider.DecideOutcome decideDeclineOrderRevealReaction(
+            GameState state, Command.DeclineOrderRevealReaction command) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.ExecutionFrame frame)) {
+            return new Decider.DecideOutcome.Refused(new Rejection.WrongPhase(RuleId.EXEC_BG_030));
+        }
+        if (!frame.pendingOrderRevealReactions().contains(command.player())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NoOrderRevealReactionPending(command.player(), RuleId.EXEC_BG_030));
+        }
+        return new Decider.DecideOutcome.Decided(
+                List.of(new Event.OrderRevealReactionDeclined(command.player())));
     }
 
     /**
@@ -128,6 +199,9 @@ final class ExecutionDecider {
         OrderId id = execute.order();
         if (!executionFrame.revealed().equals(Optional.of(id))) {
             return new Decider.DecideOutcome.Refused(new Rejection.OrderNotRevealed(id, RuleId.EXEC_BG_030));
+        }
+        if (!executionFrame.pendingOrderRevealReactions().isEmpty()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.OrderRevealReactionPending(RuleId.EXEC_BG_030));
         }
         Order order = state.orders().get(id);
         if (id.type() == OrderType.BUILD) {
@@ -174,6 +248,9 @@ final class ExecutionDecider {
         OrderId id = take.order();
         if (!executionFrame.revealed().equals(Optional.of(id))) {
             return new Decider.DecideOutcome.Refused(new Rejection.OrderNotRevealed(id, RuleId.EXEC_BG_030));
+        }
+        if (!executionFrame.pendingOrderRevealReactions().isEmpty()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.OrderRevealReactionPending(RuleId.EXEC_BG_030));
         }
         PlanetId planet = state.orders().get(id).planet();
         EventCardId card = state.eventDeck().get(0);

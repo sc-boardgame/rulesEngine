@@ -86,6 +86,23 @@ public sealed interface Rejection {
     }
 
     /**
+     * (Decision D12) {@code Command.ExecuteOrder}/{@code TakeEventCardOption} was submitted while
+     * {@code Frame.ExecutionFrame.pendingOrderRevealReactions} is still non-empty — one or more
+     * players with a live reaction to the just-revealed order (Maelstrom, Conclave Fleet) haven't
+     * yet used or declined it.
+     */
+    record OrderRevealReactionPending(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * (Decision D12) {@code Command.DeclineOrderRevealReaction}'s {@code player} doesn't currently
+     * sit on the open {@code pendingOrderRevealReactions} roster — either no reveal reaction is
+     * pending at all, or he already used or declined his own.
+     */
+    record NoOrderRevealReactionPending(PlayerId player, RuleId rule) implements Rejection {
+    }
+
+    /**
      * {@code Command.PassBuildStep} named {@code order}, but no {@code Frame.BuildFrame} for
      * exactly that order is currently open for the acting player ({@code RuleId.BLD_BG_020}) —
      * either nothing is being built at all right now, or a different order's frame is.

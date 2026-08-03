@@ -152,16 +152,36 @@ public sealed interface Frame extends Serializable {
      * record substitutes a serializable proxy on the wire (the same pattern {@link Planet}/
      * {@link ResourceCard} already use) rather than weakening the public {@code
      * Optional<OrderId>} accessor type.
+     *
+     * <p>{@code pendingOrderRevealReactions} (docs/brood-war-plan.md §3 Decision D12, BW3.6): the
+     * roster of players who may still react to the order just named by {@code revealed} before
+     * {@code Command.ExecuteOrder}/{@code TakeEventCardOption} may proceed — structurally identical
+     * to {@code Frame.PlanningFrame.pendingPreemptiveActionChoices}' own "roster gates an ordinary
+     * command until it drains" shape (F14). Only players with a live reaction available are ever
+     * enrolled, so an ordinary reveal with no such card in play leaves this empty and every
+     * base-game replay byte-identical.
      */
-    record ExecutionFrame(PlayerId current, Optional<OrderId> revealed) implements Frame {
+    record ExecutionFrame(PlayerId current, Optional<OrderId> revealed, PSet<PlayerId> pendingOrderRevealReactions)
+            implements Frame {
 
-        private Object writeReplace() {
-            return new SerialProxy(current, revealed.orElse(null));
+        /** {@code pendingOrderRevealReactions} starts empty. */
+        public ExecutionFrame(PlayerId current, Optional<OrderId> revealed) {
+            this(current, revealed, HashTreePSet.empty());
         }
 
-        private record SerialProxy(PlayerId current, OrderId revealed) implements Serializable {
+        /** {@code this} with {@code pendingOrderRevealReactions} replaced — every other field carried over verbatim. */
+        public ExecutionFrame withPendingOrderRevealReactions(PSet<PlayerId> pendingOrderRevealReactions) {
+            return new ExecutionFrame(current, revealed, pendingOrderRevealReactions);
+        }
+
+        private Object writeReplace() {
+            return new SerialProxy(current, revealed.orElse(null), pendingOrderRevealReactions);
+        }
+
+        private record SerialProxy(PlayerId current, OrderId revealed, PSet<PlayerId> pendingOrderRevealReactions)
+                implements Serializable {
             private Object readResolve() {
-                return new ExecutionFrame(current, Optional.ofNullable(revealed));
+                return new ExecutionFrame(current, Optional.ofNullable(revealed), pendingOrderRevealReactions);
             }
         }
     }

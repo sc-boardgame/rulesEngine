@@ -25,6 +25,10 @@ public final class EventRedactor {
                     began.firstPlayer());
             case Event.OrderRevealed revealed -> new RedactedEvent.OrderRevealed(
                     revealed.order().owner(), revealed.order().type(), revealed.planet(), revealed.order().special());
+            case Event.OrderRevealReactionsOpened opened -> new RedactedEvent.OrderRevealReactionsOpened(
+                    opened.pending());
+            case Event.OrderRevealReactionDeclined declined -> new RedactedEvent.OrderRevealReactionDeclined(
+                    declined.player());
             case Event.OrderReturned returned -> new RedactedEvent.OrderReturned(
                     returned.order().owner(), returned.planet());
             case Event.ExecutionTurnAdvanced advanced -> new RedactedEvent.ExecutionTurnAdvanced(

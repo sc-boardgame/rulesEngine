@@ -171,6 +171,38 @@ class ApplierTest {
     }
 
     /**
+     * (docs/brood-war-plan.md §3 Decision D12) opening the reaction roster installs it on the
+     * current {@code Frame.ExecutionFrame}, leaving everything else on the frame untouched.
+     */
+    @Test
+    void orderRevealReactionsOpenedInstallsThePendingRoster() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansOrderRevealed();
+
+        GameState next = Applier.apply(state, new Event.OrderRevealReactionsOpened(
+                HashTreePSet.singleton(GameStateFixtures.RAYNOR)));
+
+        Frame.ExecutionFrame executionFrame = assertInstanceOf(Frame.ExecutionFrame.class, next.flow().stack().get(0));
+        assertEquals(GameStateFixtures.KERRIGAN, executionFrame.current());
+        assertEquals(HashTreePSet.singleton(GameStateFixtures.RAYNOR), executionFrame.pendingOrderRevealReactions());
+    }
+
+    /**
+     * (Decision D12) declining removes just that player from the pending roster, leaving the rest
+     * of the frame (and any other still-pending reactor) untouched.
+     */
+    @Test
+    void orderRevealReactionDeclinedRemovesJustThatPlayerFromThePendingRoster() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansOrderRevealed();
+        GameState opened = Applier.apply(state, new Event.OrderRevealReactionsOpened(
+                HashTreePSet.singleton(GameStateFixtures.RAYNOR)));
+
+        GameState next = Applier.apply(opened, new Event.OrderRevealReactionDeclined(GameStateFixtures.RAYNOR));
+
+        Frame.ExecutionFrame executionFrame = assertInstanceOf(Frame.ExecutionFrame.class, next.flow().stack().get(0));
+        assertTrue(executionFrame.pendingOrderRevealReactions().isEmpty());
+    }
+
+    /**
      * {@code RuleId.EXEC_BG_030}: returning an order removes it from {@code GameState.orders} and
      * pops it off its planet's stack, revealing the next order below.
      */

@@ -66,6 +66,10 @@ public final class Applier {
             case Event.OrderPlaced placed -> PlanningApplier.applyOrderPlaced(state, placed);
             case Event.ExecutionPhaseBegan began -> PlanningApplier.applyExecutionPhaseBegan(state, began);
             case Event.OrderRevealed revealed -> ExecutionApplier.applyOrderRevealed(state, revealed);
+            case Event.OrderRevealReactionsOpened opened ->
+                    ExecutionApplier.applyOrderRevealReactionsOpened(state, opened);
+            case Event.OrderRevealReactionDeclined declined ->
+                    ExecutionApplier.applyOrderRevealReactionDeclined(state, declined);
             case Event.OrderReturned returned -> ExecutionApplier.applyOrderReturned(state, returned);
             case Event.ExecutionTurnAdvanced advanced -> ExecutionApplier.applyExecutionTurnAdvanced(state, advanced);
             case Event.EventCardDrawn drawn -> ExecutionApplier.applyEventCardDrawn(state, drawn);

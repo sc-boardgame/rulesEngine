@@ -282,6 +282,53 @@ New tests: `RegroupingDeciderLeadershipTest` (opens-and-pauses, base game never 
 (an otherwise-qualifying board state failing without the chosen SV card and passing with it, for
 both an ordinary faction and Aldaris's own differently-shaped objective).
 
+### BW3.6 — Decision D12's order-reveal reaction window
+
+Built ahead of its only BW3 consumer (Conclave Fleet, BW3.11) so that milestone's remaining work
+is just the "use" reaction command plus off-board unit minting. `Frame.ExecutionFrame` gains a
+third field, `PSet<PlayerId> pendingOrderRevealReactions` (a 2-arg convenience constructor
+preserves every existing base-game call site, defaulting it empty — `withPendingOrderRevealReactions`
+is the one mutator). `Command.RevealOrder`'s decider (`ExecutionDecider.decideRevealOrder`) gained
+a `Catalog` parameter and now, after emitting `Event.OrderRevealed`, computes a new private
+`orderRevealReactionRoster(state, catalog, revealer, type)`: for a Mobilize reveal only
+(`type != MOBILIZE` short-circuits to `List.of()`, since no other order type has a printed reaction
+today), every other player in seating order — skipping eliminated players — whose
+`Player.leadershipCardsInPlayArea` holds a card whose first `LeadershipCardEffect` is
+`HoldsAnyBuiltUnitOffBoardMovableOnAnyMobilizeReveal` (Conclave Fleet's own shape) joins the roster.
+A non-empty roster appends `Event.OrderRevealReactionsOpened(pending)`; an empty one appends
+nothing, so a base-game replay (no Leadership cards exist at all) stays byte-identical by
+construction — `orderRevealReactionRoster` returns `List.of()` for every player, always.
+
+`Command.DeclineOrderRevealReaction(PlayerId player)` is the new command: `ExecutionDecider
+.decideDeclineOrderRevealReaction` refuses `Rejection.WrongPhase` unless a `Frame.ExecutionFrame`
+sits on top of the stack, and `Rejection.NoOrderRevealReactionPending(player, rule)` unless
+`player` is actually on the open roster; otherwise it emits `Event.OrderRevealReactionDeclined
+(player)`. Both `decideExecuteOrder` and `decideTakeEventCardOption` gained an identical new gate,
+checked right after their existing `OrderNotRevealed` guard: `Rejection.OrderRevealReactionPending
+(RuleId.EXEC_BG_030)` refuses either command outright while any reaction is still pending — Step
+resolution genuinely pauses on the reveal until every reactor has used-or-declined. No real base-
+game rule ID exists for this Brood-War-only gate, so both new rejections cite `RuleId.EXEC_BG_030`
+(the same "no dedicated ID" treatment several earlier Brood-War gap-fixes already used) — the D12
+mechanism itself has no rules.md entry of its own since it is an engine-level scheduling device,
+not a printed rule.
+
+`ExecutionApplier` gained two matching folds — `applyOrderRevealReactionsOpened` (installs the
+roster via `withPendingOrderRevealReactions`) and `applyOrderRevealReactionDeclined` (removes just
+the declining player, `frame.pendingOrderRevealReactions().minus(event.player())`) — both wired into
+`Applier.java`'s dispatch switch right after `Event.OrderRevealed`. Both events are fully public
+(who might react, and who declined, are never hidden information): `EventRedactor` and
+`RedactedEvent` gained matching pass-through cases/records with no redaction. `LegalCommandGenerator`
+gained `legalDeclineOrderRevealReactions`, brute-forcing the one candidate `Command
+.DeclineOrderRevealReaction(player)` through `Decider.decide` exactly like every other single-
+candidate legal-command helper in the class.
+
+New tests: `DeciderTest` gained the roster-open case (Mobilize reveal with an opponent's Conclave
+Fleet in play area), the non-Mobilize negative case (same card, Build order, no roster opens), the
+`ExecuteOrder`/`TakeEventCardOption` pending-reaction refusals, and the decline success/refusal
+(no-pending, wrong-phase) cases; `ApplierTest` gained the two fold tests (`OrderRevealReactionsOpened`
+installs the roster; `OrderRevealReactionDeclined` drains just the declining player). Regenerated
+`docs/data/wire-manifest.json` for the new `Command`/`Event`/`RedactedEvent` shapes.
+
 ### BW3.7 — the 6 Special-Victory-trait Stage I cards
 
 No new production code: the six SV-trait cards (The Swarm, A New Power Rising, Raynor's Raiders,

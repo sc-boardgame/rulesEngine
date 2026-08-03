@@ -234,7 +234,9 @@ public final class Decider {
             case Command.PlaceZAxisRoute place -> SetupDecider.decidePlaceZAxisRoute(state, catalog, place);
             case Command.PlaceStartingForces place -> SetupDecider.decidePlaceStartingForces(state, catalog, place);
             case Command.PlaceOrder place -> PlanningDecider.decidePlaceOrder(state, catalog, place);
-            case Command.RevealOrder reveal -> ExecutionDecider.decideRevealOrder(state, reveal);
+            case Command.RevealOrder reveal -> ExecutionDecider.decideRevealOrder(state, catalog, reveal);
+            case Command.DeclineOrderRevealReaction decline ->
+                    ExecutionDecider.decideDeclineOrderRevealReaction(state, decline);
             case Command.ExecuteOrder execute -> ExecutionDecider.decideExecuteOrder(state, catalog, execute);
             case Command.TakeEventCardOption take -> ExecutionDecider.decideTakeEventCardOption(state, take);
             case Command.PassBuildStep pass -> BuildDecider.decidePassBuildStep(state, catalog, pass);

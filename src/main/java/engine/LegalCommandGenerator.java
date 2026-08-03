@@ -119,6 +119,7 @@ final class LegalCommandGenerator {
         legal.addAll(legalPlaceStartingForces(state, player));
         legal.addAll(legalPlaceOrders(state, player));
         legal.addAll(legalRevealOrders(state, player));
+        legal.addAll(legalDeclineOrderRevealReactions(state, player));
         legal.addAll(legalExecuteOrders(state, player));
         legal.addAll(legalTakeEventCardOptions(state, player));
         legal.addAll(legalPassBuildSteps(state, player));
@@ -402,6 +403,18 @@ final class LegalCommandGenerator {
             }
         }
         return legal;
+    }
+
+    /**
+     * (Decision D12) offers {@code Command.DeclineOrderRevealReaction} for {@code player} whenever
+     * he's currently on the open {@code Frame.ExecutionFrame.pendingOrderRevealReactions} roster.
+     */
+    private List<Command> legalDeclineOrderRevealReactions(GameState state, PlayerId player) {
+        Command candidate = new Command.DeclineOrderRevealReaction(player);
+        if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+            return List.of(candidate);
+        }
+        return List.of();
     }
 
     private List<Command> legalExecuteOrders(GameState state, PlayerId player) {

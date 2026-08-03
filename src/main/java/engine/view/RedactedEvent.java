@@ -71,6 +71,20 @@ public sealed interface RedactedEvent {
     }
 
     /**
+     * (docs/brood-war-plan.md §3 Decision D12) the roster of players with a live reaction to the
+     * just-revealed Mobilize order (e.g. Conclave Fleet) — fully public, since it's derived from
+     * public game state (who has which Leadership card in his play area).
+     */
+    record OrderRevealReactionsOpened(PSet<PlayerId> pending) implements RedactedEvent {
+    }
+
+    /**
+     * (Decision D12) {@code player} declined his own live reveal reaction — fully public.
+     */
+    record OrderRevealReactionDeclined(PlayerId player) implements RedactedEvent {
+    }
+
+    /**
      * {@code EXEC-BG-030}/{@code EXEC-BG-050}: an order's token returns to its owner's play area —
      * {@code owner} and {@code planet} are public; the type was already made public by the
      * preceding {@code RedactedEvent.OrderRevealed}, so this doesn't restate it.

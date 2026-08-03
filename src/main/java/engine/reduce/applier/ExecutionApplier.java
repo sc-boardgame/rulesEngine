@@ -13,6 +13,7 @@ import engine.state.PlanetId;
 import engine.state.PlayerId;
 import java.util.Optional;
 import org.pcollections.PMap;
+import org.pcollections.PSet;
 import org.pcollections.PVector;
 
 /**
@@ -97,6 +98,32 @@ final class ExecutionApplier {
         PVector<OrderId> updatedStack = existingStack.minus(existingStack.size() - 1);
         PMap<PlanetId, PVector<OrderId>> newOrderStacks = state.orderStacks().plus(planet, updatedStack);
         return Applier.withOrderStacks(Applier.withOrders(state, newOrders), newOrderStacks);
+    }
+
+    /**
+     * (Decision D12) installs the reaction roster onto the current {@code Frame.ExecutionFrame},
+     * gating {@code ExecuteOrder}/{@code TakeEventCardOption} until it drains.
+     */
+    static GameState applyOrderRevealReactionsOpened(GameState state, Event.OrderRevealReactionsOpened event) {
+        return withPendingOrderRevealReactions(state, event.pending());
+    }
+
+    /**
+     * (Decision D12) removes {@code event.player()} from the open reaction roster.
+     */
+    static GameState applyOrderRevealReactionDeclined(GameState state, Event.OrderRevealReactionDeclined event) {
+        PVector<Frame> stack = state.flow().stack();
+        Frame.ExecutionFrame frame = (Frame.ExecutionFrame) stack.get(0);
+        PSet<PlayerId> remaining = frame.pendingOrderRevealReactions().minus(event.player());
+        return withPendingOrderRevealReactions(state, remaining);
+    }
+
+    private static GameState withPendingOrderRevealReactions(GameState state, PSet<PlayerId> pending) {
+        PVector<Frame> stack = state.flow().stack();
+        Frame.ExecutionFrame frame = (Frame.ExecutionFrame) stack.get(0);
+        PVector<Frame> newStack = stack.with(0, frame.withPendingOrderRevealReactions(pending));
+        Flow flow = state.flow();
+        return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
 
     /**

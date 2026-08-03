@@ -10,6 +10,7 @@ import engine.catalog.Cost;
 import engine.catalog.Faction;
 import engine.catalog.Race;
 import engine.catalog.ModuleDefId;
+import engine.catalog.Stage;
 import engine.command.Command;
 import engine.command.Payment;
 import engine.command.Rejection;
@@ -27,6 +28,7 @@ import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
 import engine.state.GameStateFixtures;
+import engine.state.LeadershipCardId;
 import engine.state.ModuleType;
 import engine.state.OrderId;
 import engine.state.OrderType;
@@ -438,6 +440,64 @@ class DeciderTest {
     }
 
     /**
+     * (docs/brood-war-plan.md §3 Decision D12) revealing a Mobilize order also opens an
+     * order-reveal reaction roster for every opponent holding a live reaction — here, Raynor's
+     * Conclave Fleet ({@code LeadershipCardEffect.HoldsAnyBuiltUnitOffBoardMovableOnAnyMobilizeReveal}).
+     */
+    @Test
+    void revealingAMobilizeOrderOpensAnOrderRevealReactionRosterForAnOpponentHoldingConclaveFleet() {
+        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0);
+        LeadershipCardId conclaveFleet = new LeadershipCardId(Faction.ALDARIS, Stage.I, 0);
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .player(emptyPlayer(GameStateFixtures.KERRIGAN))
+                .player(playerWithLeadershipCardInPlayArea(GameStateFixtures.RAYNOR, conclaveFleet))
+                .stack(new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.empty()))
+                .order(id, GameStateFixtures.PRIDEWATER)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.RevealOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(
+                List.of(
+                        new Event.OrderRevealed(id, GameStateFixtures.PRIDEWATER),
+                        new Event.OrderRevealReactionsOpened(HashTreePSet.singleton(GameStateFixtures.RAYNOR))),
+                decided.events());
+    }
+
+    /**
+     * (Decision D12) Conclave Fleet's reaction is gated to Mobilize reveals only ({@code
+     * LeadershipCardEffect.HoldsAnyBuiltUnitOffBoardMovableOnAnyMobilizeReveal}'s own printed
+     * text) — revealing a Build order never opens a roster even with the same card in play.
+     */
+    @Test
+    void revealingANonMobilizeOrderNeverOpensAnOrderRevealReactionRosterEvenWithConclaveFleetInPlay() {
+        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        LeadershipCardId conclaveFleet = new LeadershipCardId(Faction.ALDARIS, Stage.I, 0);
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .player(emptyPlayer(GameStateFixtures.KERRIGAN))
+                .player(playerWithLeadershipCardInPlayArea(GameStateFixtures.RAYNOR, conclaveFleet))
+                .stack(new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.empty()))
+                .order(id, GameStateFixtures.PRIDEWATER)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.RevealOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(List.of(new Event.OrderRevealed(id, GameStateFixtures.PRIDEWATER)), decided.events());
+    }
+
+    /**
      * {@code RuleId.EXEC_BG_030}/{@code RuleId.BLD_BG_020}: committing to execute a revealed Build
      * order pushes {@code Frame.BuildFrame} rather than immediately returning the token — Kerrigan
      * has both a base and a unit on PRIDEWATER, so {@code BuildStep.UNITS} (the first step) is reachable.
@@ -790,6 +850,104 @@ class DeciderTest {
         assertEquals(
                 new Rejection.OrderNotRevealable(GameStateFixtures.TARSONIS, RuleId.EXEC_BG_020),
                 refused.rejection());
+    }
+
+    /**
+     * (Decision D12) {@code ExecuteOrder} is refused while an order-reveal reaction roster is
+     * still open, even for the order's own already-revealed owner.
+     */
+    @Test
+    void executingARevealedOrderIsRefusedWhileAnOrderRevealReactionIsPending() {
+        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0);
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .player(emptyPlayer(GameStateFixtures.KERRIGAN))
+                .player(emptyPlayer(GameStateFixtures.RAYNOR))
+                .stack(new Frame.ExecutionFrame(
+                        GameStateFixtures.KERRIGAN, Optional.of(id), HashTreePSet.singleton(GameStateFixtures.RAYNOR)))
+                .order(id, GameStateFixtures.PRIDEWATER)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.ExecuteOrder(GameStateFixtures.KERRIGAN, id));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.OrderRevealReactionPending(RuleId.EXEC_BG_030), refused.rejection());
+    }
+
+    /** (Decision D12) same gate as {@code ExecuteOrder} applies to the Event-card option. */
+    @Test
+    void takingTheEventCardOptionIsRefusedWhileAnOrderRevealReactionIsPending() {
+        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0);
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .player(emptyPlayer(GameStateFixtures.KERRIGAN))
+                .player(emptyPlayer(GameStateFixtures.RAYNOR))
+                .stack(new Frame.ExecutionFrame(
+                        GameStateFixtures.KERRIGAN, Optional.of(id), HashTreePSet.singleton(GameStateFixtures.RAYNOR)))
+                .order(id, GameStateFixtures.PRIDEWATER)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.TakeEventCardOption(GameStateFixtures.KERRIGAN, id));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.OrderRevealReactionPending(RuleId.EXEC_BG_030), refused.rejection());
+    }
+
+    /** (Decision D12) a pending reactor may decline his own live reaction, draining the roster. */
+    @Test
+    void aPendingReactorMayDeclineHisOwnReaction() {
+        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.MOBILIZE, false, 0);
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .player(emptyPlayer(GameStateFixtures.KERRIGAN))
+                .player(emptyPlayer(GameStateFixtures.RAYNOR))
+                .stack(new Frame.ExecutionFrame(
+                        GameStateFixtures.KERRIGAN, Optional.of(id), HashTreePSet.singleton(GameStateFixtures.RAYNOR)))
+                .order(id, GameStateFixtures.PRIDEWATER)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.DeclineOrderRevealReaction(GameStateFixtures.RAYNOR));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(List.of(new Event.OrderRevealReactionDeclined(GameStateFixtures.RAYNOR)), decided.events());
+    }
+
+    /** (Decision D12) declining is refused for a player with no live reaction currently pending. */
+    @Test
+    void decliningAnOrderRevealReactionWithNonePendingForThatPlayerIsRefused() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.DeclineOrderRevealReaction(GameStateFixtures.RAYNOR));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.NoOrderRevealReactionPending(GameStateFixtures.RAYNOR, RuleId.EXEC_BG_030),
+                refused.rejection());
+    }
+
+    /** (Decision D12) declining is refused outside the Execution Phase entirely. */
+    @Test
+    void decliningAnOrderRevealReactionOutsideTheExecutionPhaseIsRefused() {
+        GameState state = GameStateFixtures.twoPlayerMidGame();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(),
+                new Command.DeclineOrderRevealReaction(GameStateFixtures.RAYNOR));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.WrongPhase(RuleId.EXEC_BG_030), refused.rejection());
     }
 
     /** {@code RuleId.EXEC_BG_050}: the Event-card option resolves the already-revealed order by drawing instead. */
@@ -2806,6 +2964,19 @@ class DeciderTest {
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
                 false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+    }
+
+    /**
+     * (docs/brood-war-plan.md §3 Decision D12) {@link #emptyPlayer} with a single Leadership card
+     * already in his play area — the precondition {@code ExecutionDecider.orderRevealReactionRoster}
+     * needs to grant a live order-reveal reaction (e.g. Conclave Fleet).
+     */
+    private static Player playerWithLeadershipCardInPlayArea(PlayerId id, LeadershipCardId card) {
+        return new Player(
+                id, GameStateFixtures.factionOf(id), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
+                HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.singleton(card));
     }
 
     /**

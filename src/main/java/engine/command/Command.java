@@ -125,6 +125,16 @@ public sealed interface Command {
     }
 
     /**
+     * (docs/brood-war-plan.md §3 Decision D12, BW3.6) {@code player} — enrolled on the open {@code
+     * Frame.ExecutionFrame.pendingOrderRevealReactions} roster by the order reveal just before this
+     * — declines his own live reaction (Maelstrom, Conclave Fleet), leaving the just-revealed order
+     * otherwise untouched. The generic "I don't want to use it" half of the mechanism; each card's
+     * own specific reaction is its own separate command (Conclave Fleet's, BW3.11).
+     */
+    record DeclineOrderRevealReaction(PlayerId player) implements Command {
+    }
+
+    /**
      * {@code player} advances the open {@code Frame.BuildFrame} for his revealed Build {@code
      * order} past its current sub-step ({@code BLD-BG-030}: fixed order, no revisiting) — the
      * explicit act of moving on, whether or not anything was actually built at the current step.
