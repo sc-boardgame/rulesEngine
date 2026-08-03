@@ -281,3 +281,16 @@ New tests: `RegroupingDeciderLeadershipTest` (opens-and-pauses, base game never 
 `LEAD-BW-030`'s skip, and `resolveStepConclusions`'s own resume) and two `WinQueryTest` additions
 (an otherwise-qualifying board state failing without the chosen SV card and passing with it, for
 both an ordinary faction and Aldaris's own differently-shaped objective).
+
+### BW3.7 — the 6 Special-Victory-trait Stage I cards
+
+No new production code: the six SV-trait cards (The Swarm, A New Power Rising, Raynor's Raiders,
+Terran Dominion, Predestined, Domination) were already fully functional as an emergent property of
+BW3.2–BW3.5 — `LeadershipCardOfferingQuery.isOffered` already returns `true` for a
+`specialVictoryTrait` card with no `LeadershipCardEffect` needed at all (F10), `LeadershipDecider
+.resolveEffect`'s empty-effects branch already folds nothing beyond the standing chosen/play-area
+bookkeeping, and `WinQuery.meetsSpecialVictoryObjective`'s `WIN-BW-045` gate (BW3.5) already reads
+exactly this trait. One new capstone test, `LeadershipDeciderTest
+.everyFactionsSpecialVictoryCardIsOfferedAndResolvesToChosenAndInPlayArea`, proves it for all six
+factions at once: every SV card is offered, and a six-player roster choosing them all resolves
+`chosenLeadershipCards`/`leadershipCardsInPlayArea` correctly for every one.

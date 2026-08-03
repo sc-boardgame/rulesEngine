@@ -238,6 +238,59 @@ class LeadershipDeciderTest {
         assertEquals(HashTreePSet.singleton(KERRIGAN_SV), next.players().get(KERRIGAN).chosenLeadershipCards());
     }
 
+    /**
+     * BW3.7: every faction's own Special-Victory-trait Stage I card is offered and fully
+     * resolvable end to end — no {@code LeadershipCardEffect} at all is needed for any of them
+     * (F10), so this exercises the whole choose/reveal/resolve mechanism for all six factions at
+     * once, the milestone's own capstone proof that the six SV-trait cards are already complete.
+     */
+    @Test
+    void everyFactionsSpecialVictoryCardIsOfferedAndResolvesToChosenAndInPlayArea() {
+        java.util.Map<PlayerId, LeadershipCardId> svCardByPlayer = new java.util.LinkedHashMap<>();
+        java.util.Map<PlayerId, Faction> factionByPlayer = new java.util.LinkedHashMap<>();
+        for (Faction faction : Faction.values()) {
+            PlayerId player = new PlayerId(faction.name().toLowerCase(java.util.Locale.ROOT));
+            factionByPlayer.put(player, faction);
+            LeadershipCardId svCard = CATALOG.leadershipCards().entrySet().stream()
+                    .filter(e -> e.getKey().faction() == faction && e.getKey().stage() == Stage.I
+                            && e.getValue().specialVictoryTrait())
+                    .map(java.util.Map.Entry::getKey)
+                    .findFirst()
+                    .orElseThrow();
+            svCardByPlayer.put(player, svCard);
+        }
+        GameStateBuilder builder = new GameStateBuilder().broodWar(true).firstPlayer(factionByPlayer.keySet().iterator().next());
+        builder.turnOrder(factionByPlayer.keySet().toArray(PlayerId[]::new));
+        for (var entry : factionByPlayer.entrySet()) {
+            builder.player(PlaytestFixtures.minimalPlayer(entry.getKey(), entry.getValue()));
+        }
+        GameState state = builder
+                .stack(new Frame.SetupFrame(
+                        SetupStep.CHOOSE_STAGE_I_LEADERSHIP_CARDS, Optional.empty(), org.pcollections.TreePVector.empty(),
+                        Optional.of(new PendingLeadershipChoice(Stage.I, HashTreePSet.from(factionByPlayer.keySet())))))
+                .build();
+
+        for (LeadershipCardId card : svCardByPlayer.values()) {
+            assertTrue(engine.query.LeadershipCardOfferingQuery.isOffered(CATALOG.leadershipCards().get(card)),
+                    card + " should be offered");
+        }
+
+        List<PlayerId> players = new java.util.ArrayList<>(factionByPlayer.keySet());
+        for (int i = 0; i < players.size(); i++) {
+            PlayerId player = players.get(i);
+            DecideOutcome outcome =
+                    Decider.decide(state, CATALOG, new Command.ChooseLeadershipCard(player, svCardByPlayer.get(player)));
+            DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+            state = Applier.applyAll(state, decided.events());
+        }
+
+        for (var entry : svCardByPlayer.entrySet()) {
+            assertEquals(HashTreePSet.singleton(entry.getValue()), state.players().get(entry.getKey()).chosenLeadershipCards());
+            assertEquals(
+                    HashTreePSet.singleton(entry.getValue()), state.players().get(entry.getKey()).leadershipCardsInPlayArea());
+        }
+    }
+
     @Test
     void openChoiceEnrollsEveryNonEliminatedSeatedPlayer() {
         GameState state = new GameStateBuilder()
