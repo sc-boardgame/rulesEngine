@@ -243,3 +243,41 @@ pending" state under Brood War (the pre-dispatch cascade would open one before t
 test ever ran) — switched to a `Frame.PlanningFrame` fixture instead, and the
 reveal-and-resolve test now asserts only its own leading two events rather than the full
 downstream cascade tail.
+
+### BW3.5 — `RegroupingStep.CHOOSE_LEADERSHIP_CARDS` (`REGR-BW-015`) + `WIN-BW-045`
+
+`RegroupingDecider.resolveSteps1Through7` now, after Step 4 (`RETRIEVE_WORKERS`), checks (Brood
+War only) `LeadershipChoiceQuery.needsChoiceThisRegroupingPhase` — a new query combining `{@code
+LEAD-BW-030}`'s "already chosen for this stage" skip (`alreadyChosenForStage`, the same derived
+fact `SET-BW-075` already reads) with a new `currentStage` read of the Event deck's own top card
+(mirroring `WinQuery.isTopEventCardStageIII`'s identical shape). If a fresh roster genuinely needs
+opening, the method emits the `RegroupingStepAdvanced(CHOOSE_LEADERSHIP_CARDS)`/
+`LeadershipChoiceOpened` pair and returns early, pausing; otherwise (the base game always, or
+Brood War once `LEAD-BW-030` skips) it falls straight through to a new `continueFromGainConquestPoints`
+— the old Steps 5–7 body, extracted verbatim, renumbered to 6–8 per `REGR-BW-015`. Base-game replays
+stay byte-identical: the `CHOOSE_LEADERSHIP_CARDS` step-advance event is conditionally emitted at
+all (mirrors `SetupDecider.assembleEventDeck`'s own conditional next-step choice), never a visited-
+but-instantly-passed-through marker. `RegroupingDecider.resolveStepConclusions` — the existing seam
+that resumes Steps 9/10 once a command interrupts them — gained a matching first check: once a
+genuinely-opened roster's `pendingLeadershipChoice` empties (a real `Command.ChooseLeadershipCard`
+closed it), it resumes via the same `continueFromGainConquestPoints`, reusing `Decider`'s existing
+`runAutoTransitions` fixed-point loop (which already re-invokes `resolveRegroupingCascade` — and
+therefore `resolveStepConclusions` — on every iteration) rather than adding any new cascade-
+triggering machinery to `Decider` itself.
+
+`WIN-BW-045`: `WinQuery.meetsSpecialVictoryObjective` now also requires (Brood War only) that the
+player has chosen a Leadership card carrying the Special Victory trait (`LEAD-BW-070`) among his
+`chosenLeadershipCards` — a new shared `hasSpecialVictoryTraitCardChosen` helper. Aldaris's own
+special objective (`WIN-BG-110`/`120`, expressed as a game-wide Normal-Victory-threshold raise and
+an End-game-Victory override rather than a Regrouping Step 8 achievement check) needed the *same*
+gate: `WinQuery.isAldarisInPlay` (its two real consumers, `normalVictoryThreshold` and
+`resolveEndGameVictoryWinners`) now takes a `Catalog` and, under Brood War, also requires Aldaris
+to have chosen "Predestined" — otherwise a Brood War game where Aldaris didn't choose his own SV
+card would still, wrongly, raise every other player's threshold to 20 and reserve End-game Victory
+for him alone. `normalVictoryThreshold` gained a `Catalog` parameter to reach it (one real call
+site, `RegroupingDecider.checkNormalVictory`, already had `catalog` in scope).
+
+New tests: `RegroupingDeciderLeadershipTest` (opens-and-pauses, base game never opens at all,
+`LEAD-BW-030`'s skip, and `resolveStepConclusions`'s own resume) and two `WinQueryTest` additions
+(an otherwise-qualifying board state failing without the chosen SV card and passing with it, for
+both an ordinary faction and Aldaris's own differently-shaped objective).

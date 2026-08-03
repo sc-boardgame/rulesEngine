@@ -427,7 +427,12 @@ class RuleCoverageReportTest {
             // BW3.4: SetupStep.CHOOSE_STAGE_I_LEADERSHIP_CARDS wired into the real Setup
             // auto-cascade (SET-BW-075), and starting units/workers sourced from the chosen
             // Stage I Leadership card instead of the Faction Sheet (GAL-BW-145).
-            "SET-BW-075", "GAL-BW-145");
+            "SET-BW-075", "GAL-BW-145",
+            // BW3.5: RegroupingStep.CHOOSE_LEADERSHIP_CARDS wired into the real eleven-step
+            // Brood War Regrouping traversal (REGR-BW-015), and Special Victory (including
+            // Aldaris's own WIN-BG-110/120 objective) gated on holding the chosen Special-
+            // Victory-trait Leadership card (WIN-BW-045).
+            "REGR-BW-015", "WIN-BW-045", "LEAD-BW-030");
 
     @Test
     void m3ThroughM104AreImplementedAndTestedAndNothingElseIsYet() {

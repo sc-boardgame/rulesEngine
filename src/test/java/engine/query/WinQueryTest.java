@@ -6,10 +6,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import engine.catalog.Catalog;
 import engine.catalog.CatalogFixtures;
+import engine.catalog.Faction;
+import engine.catalog.Stage;
 import engine.state.BaseId;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
 import engine.state.GameStateFixtures;
+import engine.state.LeadershipCardId;
 import engine.state.Player;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
@@ -76,8 +79,8 @@ class WinQueryTest {
                 .player(player(KERRIGAN, 0)).player(player(RAYNOR, 0))
                 .build();
 
-        assertTrue(WinQuery.isAldarisInPlay(withAldaris));
-        assertFalse(WinQuery.isAldarisInPlay(withoutAldaris));
+        assertTrue(WinQuery.isAldarisInPlay(withAldaris, CATALOG));
+        assertFalse(WinQuery.isAldarisInPlay(withoutAldaris, CATALOG));
     }
 
     /** {@code RuleId.WIN_BG_020}/{@code RuleId.WIN_BG_110}: 15 normally, 20 for a non-Aldaris player while Aldaris is in play. */
@@ -92,9 +95,9 @@ class WinQueryTest {
                 .player(player(KERRIGAN, 0)).player(player(RAYNOR, 0))
                 .build();
 
-        assertEquals(20, WinQuery.normalVictoryThreshold(withAldaris, KERRIGAN));
-        assertEquals(15, WinQuery.normalVictoryThreshold(withAldaris, ALDARIS));
-        assertEquals(15, WinQuery.normalVictoryThreshold(withoutAldaris, KERRIGAN));
+        assertEquals(20, WinQuery.normalVictoryThreshold(withAldaris, CATALOG, KERRIGAN));
+        assertEquals(15, WinQuery.normalVictoryThreshold(withAldaris, CATALOG, ALDARIS));
+        assertEquals(15, WinQuery.normalVictoryThreshold(withoutAldaris, CATALOG, KERRIGAN));
     }
 
     /**
@@ -507,6 +510,73 @@ class WinQueryTest {
 
         assertTrue(WinQuery.meetsSpecialVictoryObjective(threeAreas, CATALOG, KERRIGAN));
         assertFalse(WinQuery.meetsSpecialVictoryObjective(twoAreas, CATALOG, KERRIGAN));
+    }
+
+    /**
+     * {@code RuleId.WIN_BW_045}: the same board state that satisfies Kerrigan's printed objective
+     * under the base game is no longer enough under Brood War unless she also chose her own
+     * Special-Victory-trait Stage I Leadership card ("A New Power Rising") — "a player who did not
+     * take that card can win only by conquest points."
+     */
+    @Test
+    void meetsSpecialVictoryObjectiveUnderBroodWarAlsoRequiresTheChosenSpecialVictoryCard() {
+        PlanetId braken = new PlanetId(CatalogFixtures.BRAKEN.name());
+        PlanetId chauSara = new PlanetId(CatalogFixtures.CHAU_SARA.name());
+        LeadershipCardId kerriganSv = new LeadershipCardId(Faction.KERRIGAN, Stage.I, 2);
+        GameStateBuilder boardOnly = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
+                .planet(GameStateFixtures.TARSONIS, 3).planet(braken, 3).planet(chauSara, 3)
+                .base(new BaseId(KERRIGAN, 0), GameStateFixtures.TARSONIS, 0)
+                .base(new BaseId(KERRIGAN, 1), braken, 0)
+                .base(new BaseId(KERRIGAN, 2), chauSara, 0);
+        GameState withoutCard = boardOnly.player(player(KERRIGAN, 0)).player(player(RAYNOR, 0)).build();
+        GameState withCard = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
+                .planet(GameStateFixtures.TARSONIS, 3).planet(braken, 3).planet(chauSara, 3)
+                .base(new BaseId(KERRIGAN, 0), GameStateFixtures.TARSONIS, 0)
+                .base(new BaseId(KERRIGAN, 1), braken, 0)
+                .base(new BaseId(KERRIGAN, 2), chauSara, 0)
+                .player(withChosenLeadershipCard(player(KERRIGAN, 0), kerriganSv))
+                .player(player(RAYNOR, 0))
+                .build();
+
+        assertFalse(WinQuery.meetsSpecialVictoryObjective(withoutCard, CATALOG, KERRIGAN));
+        assertTrue(WinQuery.meetsSpecialVictoryObjective(withCard, CATALOG, KERRIGAN));
+    }
+
+    /**
+     * {@code RuleId.WIN_BW_045}: Aldaris's own special objective ({@code WIN-BG-110}/{@code 120})
+     * is gated the same way — his threshold-raise/End-game override only apply once he's chosen
+     * "Predestined," not merely by playing the Aldaris faction.
+     */
+    @Test
+    void aldarisSpecialObjectiveUnderBroodWarRequiresPredestinedChosen() {
+        LeadershipCardId predestined = new LeadershipCardId(Faction.ALDARIS, Stage.I, 1);
+        GameState withoutCard = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(ALDARIS).turnOrder(ALDARIS, KERRIGAN)
+                .player(player(ALDARIS, 0)).player(player(KERRIGAN, 0))
+                .build();
+        GameState withCard = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(ALDARIS).turnOrder(ALDARIS, KERRIGAN)
+                .player(withChosenLeadershipCard(player(ALDARIS, 0), predestined)).player(player(KERRIGAN, 0))
+                .build();
+
+        assertFalse(WinQuery.isAldarisInPlay(withoutCard, CATALOG));
+        assertTrue(WinQuery.isAldarisInPlay(withCard, CATALOG));
+        assertEquals(15, WinQuery.normalVictoryThreshold(withoutCard, CATALOG, KERRIGAN));
+        assertEquals(20, WinQuery.normalVictoryThreshold(withCard, CATALOG, KERRIGAN));
+    }
+
+    private static Player withChosenLeadershipCard(Player player, LeadershipCardId card) {
+        return new Player(
+                player.id(), player.faction(), player.conquestPoints(), player.workerPool(),
+                player.buildingLevels(), player.moduleCounts(), player.combatCardDrawPile(), player.hand(),
+                player.discardPile(), player.technologyDeck(), player.playAreaTechnologies(), player.eliminated(),
+                player.resourceTokens(), HashTreePSet.singleton(card), HashTreePSet.singleton(card));
     }
 
     /**

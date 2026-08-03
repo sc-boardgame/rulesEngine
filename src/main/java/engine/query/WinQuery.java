@@ -2,6 +2,7 @@ package engine.query;
 
 import engine.catalog.Catalog;
 import engine.catalog.EventCardDef;
+import engine.catalog.LeadershipCardDef;
 import engine.catalog.PlanetDef;
 import engine.catalog.ResourceCardDef;
 import engine.catalog.SpecialVictoryObjective;
@@ -9,6 +10,7 @@ import engine.catalog.Stage;
 import engine.state.Base;
 import engine.state.EventCardId;
 import engine.state.GameState;
+import engine.state.LeadershipCardId;
 import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
@@ -72,13 +74,44 @@ public final class WinQuery {
     }
 
     /**
-     * {@code RuleId.WIN_BG_110}: whether Aldaris is in this game — a bare {@link PlayerId} lookup,
-     * since a leader's name already is the seat identity, not a catalog/faction fact requiring a
-     * lookup elsewhere. Also feeds {@link #resolveEndGameVictoryWinners}'s {@code
-     * RuleId.WIN_BG_120} override.
+     * {@code RuleId.WIN_BG_110}: whether Aldaris is in this game and — under Brood War only,
+     * {@code RuleId.WIN_BW_045} — has actually chosen his own Special-Victory-trait Stage I
+     * Leadership card ("Predestined"), since his own special objective ({@code WIN-BG-110}/{@code
+     * 120}) *is* a special victory objective in every sense but shape (a game-wide threshold/
+     * override rather than a Regrouping Step 8 achievement check), so {@code WIN-BW-045}'s "may
+     * achieve his Special Victory only if he chose his faction's Special Victory Leadership card"
+     * governs it exactly like any other faction's. Base game: a bare {@link PlayerId} lookup, since
+     * a leader's name already is the seat identity. Also feeds {@link #resolveEndGameVictoryWinners}'s
+     * {@code RuleId.WIN_BG_120} override.
      */
-    public static boolean isAldarisInPlay(GameState state) {
-        return state.players().containsKey(ALDARIS);
+    public static boolean isAldarisInPlay(GameState state, Catalog catalog) {
+        if (!state.players().containsKey(ALDARIS)) {
+            return false;
+        }
+        if (!state.ruleset().broodWar()) {
+            return true;
+        }
+        return hasSpecialVictoryTraitCardChosen(state, catalog, ALDARIS);
+    }
+
+    /**
+     * {@code RuleId.WIN_BW_045}: whether {@code player} has chosen a Leadership card carrying the
+     * Special Victory trait ({@code LEAD-BW-070}) among {@code Player.chosenLeadershipCards} —
+     * always {@code false} under the base game (the field is always empty there). Shared between
+     * {@link #isAldarisInPlay}'s own gate and {@link #meetsSpecialVictoryObjective}'s.
+     */
+    private static boolean hasSpecialVictoryTraitCardChosen(GameState state, Catalog catalog, PlayerId player) {
+        Player p = state.players().get(player);
+        if (p == null) {
+            return false;
+        }
+        for (LeadershipCardId cardId : p.chosenLeadershipCards()) {
+            LeadershipCardDef def = catalog.leadershipCards().get(cardId);
+            if (def != null && def.specialVictoryTrait()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -86,8 +119,8 @@ public final class WinQuery {
      * Player.conquestPoints} total {@code player} needs to trigger Normal Victory — 15, or 20 for
      * every player other than Aldaris while Aldaris is in play (Aldaris himself always needs 15).
      */
-    public static int normalVictoryThreshold(GameState state, PlayerId player) {
-        return isAldarisInPlay(state) && !player.equals(ALDARIS) ? 20 : 15;
+    public static int normalVictoryThreshold(GameState state, Catalog catalog, PlayerId player) {
+        return isAldarisInPlay(state, catalog) && !player.equals(ALDARIS) ? 20 : 15;
     }
 
     /**
@@ -215,13 +248,18 @@ public final class WinQuery {
      * {@link SpecialVictoryObjective}, if {@code catalog.specialVictoryObjectives} carries one for
      * {@code player.faction()} at all — false for a faction with no entry (Aldaris, see {@code
      * SpecialVictoryObjective}'s own Javadoc for why) or for an eliminated player ({@code
-     * RuleId.WIN_BG_100}: may not qualify for any victory condition). Dispatches to one {@code
-     * meets*} method per variant kind, mirroring {@code engine.effect}'s own exhaustive-{@code
-     * switch} treatment of {@code Ability}.
+     * RuleId.WIN_BG_100}: may not qualify for any victory condition). Under Brood War ({@code
+     * RuleId.WIN_BW_045}), also false unless {@code player} chose his faction's own Special-
+     * Victory-trait Stage I Leadership card ({@code LEAD-BW-070}) — a player who didn't "can win
+     * only by conquest points." Dispatches to one {@code meets*} method per variant kind, mirroring
+     * {@code engine.effect}'s own exhaustive-{@code switch} treatment of {@code Ability}.
      */
     public static boolean meetsSpecialVictoryObjective(GameState state, Catalog catalog, PlayerId player) {
         Player p = state.players().get(player);
         if (p.eliminated()) {
+            return false;
+        }
+        if (state.ruleset().broodWar() && !hasSpecialVictoryTraitCardChosen(state, catalog, player)) {
             return false;
         }
         SpecialVictoryObjective objective = catalog.specialVictoryObjectives().get(p.faction());
@@ -324,7 +362,7 @@ public final class WinQuery {
      * tiebreaker chain, per {@code RuleId.WIN_BG_070}'s "Normal Victory tiebreakers apply".
      */
     public static PSet<PlayerId> resolveEndGameVictoryWinners(GameState state, Catalog catalog) {
-        if (isAldarisInPlay(state)) {
+        if (isAldarisInPlay(state, catalog)) {
             return HashTreePSet.singleton(ALDARIS);
         }
         return resolveNormalVictoryWinners(state, catalog);

@@ -210,7 +210,15 @@ class LeadershipDeciderTest {
         assertEquals(HashTreePSet.singleton(RAYNOR_SV), next.players().get(RAYNOR).leadershipCardsInPlayArea());
     }
 
-    /** The same mechanism, opened on a {@code Frame.RegroupingFrame} instead ({@code REGR-BW-107}) — shares the one implementation. */
+    /**
+     * The same mechanism, opened on a {@code Frame.RegroupingFrame} instead ({@code REGR-BW-107})
+     * — shares the one implementation. {@code Decider.decide}'s own trailing cascade (BW3.5)
+     * continues straight on past this single-player fixture's now-empty roster all the way through
+     * the rest of Regrouping (nothing else pending in a minimal one-player fixture) into a fresh
+     * round's {@code Frame.PlanningFrame} — real, desirable behavior, but {@code
+     * RegroupingDeciderTest} is where that exact cascade shape is pinned down; this test only
+     * checks the Leadership-specific fold survived it.
+     */
     @Test
     void worksIdenticallyOnARegroupingFrame() {
         GameState state = new GameStateBuilder()
@@ -227,8 +235,6 @@ class LeadershipDeciderTest {
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         GameState next = Applier.applyAll(state, decided.events());
-        Frame.RegroupingFrame frame = assertInstanceOf(Frame.RegroupingFrame.class, next.flow().stack().get(0));
-        assertTrue(frame.pendingLeadershipChoice().isEmpty());
         assertEquals(HashTreePSet.singleton(KERRIGAN_SV), next.players().get(KERRIGAN).chosenLeadershipCards());
     }
 

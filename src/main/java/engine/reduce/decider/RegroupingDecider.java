@@ -1,11 +1,13 @@
 package engine.reduce.decider;
 
 import engine.catalog.Catalog;
+import engine.catalog.Stage;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.ConstructionQuery;
 import engine.query.EventCardTurnQuery;
+import engine.query.LeadershipChoiceQuery;
 import engine.query.RegroupingQuery;
 import engine.query.RegroupingQuery.RoutePlanets;
 import engine.query.RoundQuery;
@@ -52,16 +54,14 @@ final class RegroupingDecider {
     }
 
     /**
-     * Folds Steps 1–7 ({@code RuleId.REGR_BG_020}…{@code RuleId.REGR_BG_130}, {@code
-     * RuleId.WIN_BG_010}…{@code RuleId.WIN_BG_110}) against a local scratch copy of {@code opened},
-     * each step evaluated against whatever state the step before it left. Returns every event in
-     * order, including the {@code Event.RegroupingStepAdvanced} markers between steps. If Step 6
-     * fires Normal Victory, the list ends with {@code Event.GameEnded}. Otherwise it lands the
-     * frame on {@code RegroupingStep.PLAY_EVENT_CARDS} and folds in Step 8's opening act ({@code
-     * RuleId.REGR_BG_140}): one {@code Event.EventCardsRevealedToOwner} per player holding an
-     * unread drawn card. The rest of Step 8 is a command-driven turn cycle ({@code
-     * EventCardDecider#decidePlayEventCard}/{@code #decideDeclineEventCards}), not part of this
-     * cascade.
+     * Folds Steps 1–4 ({@code RuleId.REGR_BG_020}…{@code RuleId.REGR_BG_100}) against a local
+     * scratch copy of {@code opened}, then either pauses at the new Brood War Step 5 ({@code
+     * REGR-BW-107}) awaiting real {@code Command.ChooseLeadershipCard} commands, or — the base
+     * game always, Brood War whenever {@code LEAD-BW-030} skips it — falls straight through {@link
+     * #continueFromGainConquestPoints}'s own Steps 5(6)–7(8), returned here as one seam. Returns
+     * every event in order, including the {@code Event.RegroupingStepAdvanced} markers between
+     * steps. See {@link #continueFromGainConquestPoints} for what happens once the game's own
+     * conquest/victory checks run and, if the game hasn't ended, Step 8's own reveal cascade opens.
      */
     static List<Event> resolveSteps1Through7(GameState opened, Catalog catalog) {
         List<Event> events = new ArrayList<>();
@@ -106,17 +106,50 @@ final class RegroupingDecider {
         events.addAll(step4);
         state = Applier.applyAll(state, step4);
 
-        Event advanceToStep5 = new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS);
-        events.add(advanceToStep5);
-        state = Applier.apply(state, advanceToStep5);
+        // RuleId.REGR_BW_015/D10: the base game's own un-renumbered ten-step traversal has no
+        // Step 5 at all — RegroupingStep.CHOOSE_LEADERSHIP_CARDS is a shared enum constant, but a
+        // base-game round never even advances into it (mirrors SetupDecider.assembleEventDeck's
+        // own conditional next-step choice), so base-game replays stay byte-identical.
+        if (state.ruleset().broodWar() && LeadershipChoiceQuery.needsChoiceThisRegroupingPhase(state, catalog)) {
+            Event advanceToStep5 = new Event.RegroupingStepAdvanced(RegroupingStep.CHOOSE_LEADERSHIP_CARDS);
+            events.add(advanceToStep5);
+            state = Applier.apply(state, advanceToStep5);
 
-        List<Event> step5 = gainConquestPoints(state, catalog);
-        events.addAll(step5);
-        state = Applier.applyAll(state, step5);
+            Stage stage = LeadershipChoiceQuery.currentStage(state, catalog).orElseThrow();
+            events.addAll(LeadershipDecider.openChoice(state, stage));
+            return events;
+        }
 
-        Event advanceToStep6 = new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY);
+        events.addAll(continueFromGainConquestPoints(state, catalog));
+        return events;
+    }
+
+    /**
+     * Steps 6–8 ({@code RuleId.REGR_BG_110}…{@code RuleId.REGR_BG_130}, {@code
+     * RuleId.WIN_BG_010}…{@code RuleId.WIN_BG_110}): conquest-point gain, the Normal/Special
+     * Victory checks, and — if neither ends the game — Step 9's opening reveal act ({@code
+     * RuleId.REGR_BG_140}'s "simultaneously and secretly read": one {@code
+     * Event.EventCardsRevealedToOwner} per player holding an unread drawn card). The rest of Step
+     * 9 is a command-driven turn cycle ({@code EventCardDecider#decidePlayEventCard}/{@code
+     * #decideDeclineEventCards}), not part of this cascade. Called both from {@link
+     * #resolveSteps1Through7} directly (base game always; Brood War whenever {@code LEAD-BW-030}
+     * skips Step 5) and from {@link #resolveStepConclusions} (Brood War, once a genuinely-opened
+     * Step 5 roster closes via real commands) — the one seam either path resumes into.
+     */
+    private static List<Event> continueFromGainConquestPoints(GameState state, Catalog catalog) {
+        List<Event> events = new ArrayList<>();
+
+        Event advanceToStep6 = new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS);
         events.add(advanceToStep6);
         state = Applier.apply(state, advanceToStep6);
+
+        List<Event> step6 = gainConquestPoints(state, catalog);
+        events.addAll(step6);
+        state = Applier.applyAll(state, step6);
+
+        Event advanceToStep7 = new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY);
+        events.add(advanceToStep7);
+        state = Applier.apply(state, advanceToStep7);
 
         Optional<Event.GameEnded> normalVictory = checkNormalVictory(state, catalog);
         if (normalVictory.isPresent()) {
@@ -124,9 +157,9 @@ final class RegroupingDecider {
             return events;
         }
 
-        Event advanceToStep7 = new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY);
-        events.add(advanceToStep7);
-        state = Applier.apply(state, advanceToStep7);
+        Event advanceToStep8 = new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY);
+        events.add(advanceToStep8);
+        state = Applier.apply(state, advanceToStep8);
 
         Optional<Event.GameEnded> specialVictory = checkSpecialVictory(state, catalog);
         if (specialVictory.isPresent()) {
@@ -198,7 +231,16 @@ final class RegroupingDecider {
             return events;
         }
 
-        if (frame.step() == RegroupingStep.PLAY_EVENT_CARDS
+        if (frame.step() == RegroupingStep.CHOOSE_LEADERSHIP_CARDS && frame.pendingLeadershipChoice().isEmpty()) {
+            List<Event> continued = continueFromGainConquestPoints(current, catalog);
+            events.addAll(continued);
+            current = Applier.applyAll(current, continued);
+        }
+
+        PVector<Frame> stackAtStep9 = current.flow().stack();
+        if (!stackAtStep9.isEmpty()
+                && stackAtStep9.get(0) instanceof Frame.RegroupingFrame frameAtStep9Check
+                && frameAtStep9Check.step() == RegroupingStep.PLAY_EVENT_CARDS
                 && EventCardTurnQuery.currentPlayer(current).isEmpty()) {
             Event advanceToStep9 = new Event.RegroupingStepAdvanced(RegroupingStep.DISCARD_COMBAT_CARDS);
             events.add(advanceToStep9);
@@ -209,11 +251,11 @@ final class RegroupingDecider {
             current = Applier.applyAll(current, assessed);
         }
 
-        PVector<Frame> stackAfterStep8 = current.flow().stack();
-        if (!stackAfterStep8.isEmpty()
-                && stackAfterStep8.get(0) instanceof Frame.RegroupingFrame frameAtStep9
-                && frameAtStep9.step() == RegroupingStep.DISCARD_COMBAT_CARDS
-                && frameAtStep9.owesDiscard().isEmpty()) {
+        PVector<Frame> stackAfterStep9 = current.flow().stack();
+        if (!stackAfterStep9.isEmpty()
+                && stackAfterStep9.get(0) instanceof Frame.RegroupingFrame frameAtStep10
+                && frameAtStep10.step() == RegroupingStep.DISCARD_COMBAT_CARDS
+                && frameAtStep10.owesDiscard().isEmpty()) {
             events.addAll(resolveStep10(current, catalog));
         }
 
@@ -363,7 +405,7 @@ final class RegroupingDecider {
             if (player.eliminated()) {
                 continue;
             }
-            int threshold = WinQuery.normalVictoryThreshold(state, player.id());
+            int threshold = WinQuery.normalVictoryThreshold(state, catalog, player.id());
             if (player.conquestPoints() >= threshold) {
                 anyMeetsThreshold = true;
                 break;

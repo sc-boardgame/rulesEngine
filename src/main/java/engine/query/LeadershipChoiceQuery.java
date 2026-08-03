@@ -1,6 +1,9 @@
 package engine.query;
 
+import engine.catalog.Catalog;
+import engine.catalog.EventCardDef;
 import engine.catalog.Stage;
+import engine.state.EventCardId;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.LeadershipCardId;
@@ -34,7 +37,7 @@ public final class LeadershipChoiceQuery {
     }
 
     /**
-     * {@code LEAD-BW-030}: whether every non-eliminated seated player already holds a chosen
+     * {@code RuleId.LEAD_BW_030}: whether every non-eliminated seated player already holds a chosen
      * Leadership card for {@code stage} — the "already chosen for this stage" fact both {@code
      * SET-BW-075} (has the roster for this game's one-and-only Stage I choose finished?) and
      * {@code REGR-BW-107} (should this Regrouping Phase's own Choose-Leadership-Cards step be
@@ -58,5 +61,36 @@ public final class LeadershipChoiceQuery {
             }
         }
         return true;
+    }
+
+    /**
+     * {@code REGR-BW-107}: the {@link Stage} whose Event cards are currently on top of the deck —
+     * "a new game stage has been reached" reads this the same way {@code
+     * WinQuery#isTopEventCardStageIII} already does for {@code WIN-BG-060}. Empty only if the
+     * Event deck itself is empty, a state no base-game mechanic reshuffles into and Brood War
+     * doesn't either — a defensive absence, not a reachable game state.
+     */
+    public static Optional<Stage> currentStage(GameState state, Catalog catalog) {
+        if (state.eventDeck().isEmpty()) {
+            return Optional.empty();
+        }
+        EventCardId top = state.eventDeck().get(0);
+        EventCardDef def = catalog.eventCards().get(top);
+        return def == null ? Optional.empty() : Optional.of(def.stage());
+    }
+
+    /**
+     * {@code LEAD-BW-030}: whether {@code REGR-BW-107}'s own "Choose Leadership Cards" step needs
+     * to genuinely open a roster right now — Brood War only, and only once for each stage reached
+     * (never for the base game, and never a second time for a stage already resolved, including
+     * {@code SET-BW-075}'s own Stage I choice at Setup — {@link #alreadyChosenForStage} reads the
+     * same {@code Player.chosenLeadershipCards} fact regardless of which step originally set it).
+     */
+    public static boolean needsChoiceThisRegroupingPhase(GameState state, Catalog catalog) {
+        if (!state.ruleset().broodWar()) {
+            return false;
+        }
+        Optional<Stage> stage = currentStage(state, catalog);
+        return stage.isPresent() && !alreadyChosenForStage(state, stage.get());
     }
 }
