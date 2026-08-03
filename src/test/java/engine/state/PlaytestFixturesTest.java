@@ -237,7 +237,7 @@ class PlaytestFixturesTest {
         Catalog syntheticCatalog = new Catalog(
                 Map.of(), units, Map.of(planetDefId, planetDef), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(),
                 Map.of(), TreePVector.empty(), Map.of(), 4, Map.of(), Map.of(), Map.of(), Map.of(), Map.of(),
-                Map.of(), Map.of());
+                Map.of(), Map.of(), Map.of());
 
         PlanetId planet = new PlanetId(planetDefId.name());
         GameStateBuilder builder = new GameStateBuilder()

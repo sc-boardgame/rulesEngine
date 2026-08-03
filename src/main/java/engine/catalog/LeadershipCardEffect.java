@@ -1,0 +1,114 @@
+package engine.catalog;
+
+import java.io.Serializable;
+import org.pcollections.PVector;
+
+/**
+ * A Leadership card's printed one-time or ongoing effect, expressed as typed data — {@link
+ * LeadershipCardDef#effects} mirrors {@link EventCardDef#effects} exactly: hand-transcribed
+ * against {@link LeadershipCardDef#cardText}, empty for a card not yet authored (the milestone
+ * that owns its mechanic hasn't landed) or for a card whose only printed effect is a trait alone
+ * ({@link LeadershipCardDef#specialVictoryTrait}/{@code heroTrait}, which need no {@code
+ * LeadershipCardEffect} of their own — see that field's own Javadoc). Every variant is read
+ * directly at the exact call site it needs, the same "no hook-system indirection for a numeric/
+ * structural override" discipline {@link EventCardEffect}'s own Javadoc states.
+ */
+public sealed interface LeadershipCardEffect extends Serializable {
+
+    /**
+     * (Endless Hunger, Orbital Platform) "Place this card underneath your Faction Sheet and add
+     * the following to your permanent resources" — one or more additional, player-specific
+     * permanent Resource cards, on top of {@code Catalog.permanentResources()}'s own fixed two
+     * ({@code RuleId.CORE_BG_150}). Resolved once, at the instant this card is chosen and
+     * resolved ({@code LEAD-BW-050}), by appending {@code resources} onto {@code
+     * Player.grantedPermanentResources}.
+     */
+    record GrantsPermanentResources(PVector<ResourceCardDef> resources) implements LeadershipCardEffect {
+    }
+
+    /**
+     * (Forward Planning) "you receive 2 bases. During setup, place 1 of them on each planet that
+     * you place (instead of 1 base on a single planet)" — overrides {@code GAL-BG-030}/{@code
+     * GAL-BG-080}'s ordinary single-base placement for this card's owner only: a base decision is
+     * offered (and, by round 2, mandatory) after <em>each</em> of his two planet placements,
+     * rather than only until his first base lands.
+     */
+    record GrantsSecondStartingBaseOnePerPlanet() implements LeadershipCardEffect {
+    }
+
+    /**
+     * (Glimpse Of The Future) "During setup, you choose where each player must place his z-axis
+     * navigation routes (obeying the normal rules of placement). When placing starting units,
+     * place 1 transport on each navigation route of the planet with your base" — this card's
+     * owner, not each route's own placer, chooses every {@code Command.PlaceZAxisRoute} this
+     * game's Setup resolves ({@code GAL-BG-100}'s ordinary "each player places his own route" is
+     * overridden game-wide for as long as this card is in play); at his own starting-forces
+     * placement, he receives one transport per navigation route already connected to his base
+     * planet instead of {@code GAL-BW-145}'s ordinary single transport.
+     */
+    record ControlsZAxisRoutePlacementForAllPlayersAndGrantsTransportPerRoute() implements LeadershipCardEffect {
+    }
+
+    /**
+     * (Emperor Arcturus I) "Before players receive starting planet tokens, you may select which
+     * starting planet tokens you receive (instead of drawing them randomly). You may then choose
+     * to give the first player token to any player" — F15: this card's own choice resolves
+     * <em>before</em> {@code SET-BW-075}'s own "Choose Stage I Leadership Cards" step even though
+     * the card is chosen there, since {@code GAL-BG-010}'s planet draw it overrides comes earlier
+     * in {@code SetupStep} order; the first-player reassignment retroactively overwrites {@code
+     * SET-BG-010}'s already-determined value, read by every seating-order derivation from that
+     * point on ({@code LEAD-BW-040}'s own clockwise resolution order included).
+     */
+    record SelectsOwnStartingPlanetsAndMayReassignFirstPlayer() implements LeadershipCardEffect {
+    }
+
+    /**
+     * (Storage Facilities) "At the start of the game, receive {@code atGameStart} resource tokens
+     * of your choice. At the start of each Regrouping Phase, gain 1 resource token of your choice
+     * for each worker in your Worker Pool (maximum of {@code maxPerRegroupingPhase} per
+     * Regrouping Phase)" — {@code RES-BW-105}'s tokens (BW2), granted at two distinct timings:
+     * once, the instant this card resolves at Setup, and again automatically at the open of every
+     * later Regrouping Phase.
+     */
+    record GrantsResourceTokensAtGameStartAndEachRegroupingPhase(int atGameStart, int maxPerRegroupingPhase)
+            implements LeadershipCardEffect {
+    }
+
+    /**
+     * (Riches Of Aiur) "At the end of each Regrouping Phase, you may 'undeplete' up to {@code
+     * maxCardsPerRegroupingPhase} partially depleted Resource cards. In addition, your resources
+     * may not be depleted by opponents' Event cards" — the first clause is a new end-of-Regrouping
+     * trigger; the second is a read-site gate this card's owner's own {@code AreaResourceCardId}s
+     * are exempted from wherever an opponent's Event card would otherwise deplete/partially
+     * deplete them ({@code EventCardEffect.DepleteAreas}'s own resolution site).
+     */
+    record UndepletesResourceCardsAtRegroupingEndAndImmuneToOpponentsDepletion(int maxCardsPerRegroupingPhase)
+            implements LeadershipCardEffect {
+    }
+
+    /**
+     * (Covert Operations) "Place {@code initialCount} {@code unitType}s on this card. When you
+     * resolve a Mobilize order, you may move any [{@code unitType}s] from this card to the active
+     * planet (as if they were on the planet). When you build a [{@code unitType}], you may place
+     * it on this card (instead of on the active planet)" — {@code UnitLocation
+     * .HeldOnLeadershipCard}'s (D11) first real minting site: {@code initialCount} units of {@code
+     * unitType} start held on the card rather than on the board, movable to the active planet
+     * during any of this player's own Mobilize orders, with a standing option to route a newly
+     * built {@code unitType} back onto the card instead of the active planet.
+     */
+    record HoldsUnitsOffBoardMovableDuringMobilizeAndBuildableToCard(UnitDefId unitType, int initialCount)
+            implements LeadershipCardEffect {
+    }
+
+    /**
+     * (Conclave Fleet) "Whenever you build a unit, you may place it on this card rather than on a
+     * planet. When any player's Mobilize order is revealed, you may move any units from this card
+     * to a friendly area containing one of your bases (obeying unit limits)" — the second D11
+     * off-board consumer, but unlike {@link HoldsUnitsOffBoardMovableDuringMobilizeAndBuildableToCard}
+     * it accepts <em>any</em> built unit type (not one fixed type) and reacts to <em>any</em>
+     * player's Mobilize-order reveal (D12's reaction window, not just this owner's own Mobilize
+     * order) — the milestone's first real D12 consumer.
+     */
+    record HoldsAnyBuiltUnitOffBoardMovableOnAnyMobilizeReveal() implements LeadershipCardEffect {
+    }
+}

@@ -332,7 +332,7 @@ class BattleDeciderTest {
                 CATALOG.permanentResources(), CATALOG.eventCards(), CATALOG.ordersPerRound(),
                 CATALOG.factionCardPool(), CATALOG.eventDeckRemovalCounts(), CATALOG.specialVictoryObjectives(),
                 CATALOG.factionSheets(), CATALOG.broodWarFactionSheets(), CATALOG.broodWarUnitOverlays(),
-                CATALOG.installations());
+                CATALOG.installations(), CATALOG.leadershipCards());
     }
 
     private static Player player(PlayerId id, Faction faction, List<CardId> combatCardDrawPile, List<CardId> discardPile) {

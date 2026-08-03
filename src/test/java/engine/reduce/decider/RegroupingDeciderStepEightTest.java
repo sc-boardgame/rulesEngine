@@ -70,7 +70,7 @@ class RegroupingDeciderStepEightTest {
                 base.bases(), base.modules(), base.resourceCards(), base.permanentResources(), defs,
                 base.ordersPerRound(), base.factionCardPool(), base.eventDeckRemovalCounts(),
                 base.specialVictoryObjectives(), base.factionSheets(), base.broodWarFactionSheets(),
-                base.broodWarUnitOverlays(), base.installations());
+                base.broodWarUnitOverlays(), base.installations(), base.leadershipCards());
     }
 
     /**

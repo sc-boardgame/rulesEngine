@@ -191,7 +191,8 @@ public final class CatalogFixtures {
                 factionSheets(),
                 broodWarFactionSheets(),
                 broodWarUnitOverlays(),
-                installations()
+                installations(),
+                LeadershipCardFixtures.leadershipCards()
         );
     }
 

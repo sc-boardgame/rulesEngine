@@ -2,6 +2,7 @@ package engine.catalog;
 
 import engine.state.CardId;
 import engine.state.EventCardId;
+import engine.state.LeadershipCardId;
 import engine.state.ResourceCardId;
 import java.util.Map;
 import org.pcollections.PVector;
@@ -67,6 +68,10 @@ import org.pcollections.PVector;
  * Faction}'s own printed Special Victory objective, hand-transcribed from {@code
  * docs/data/special_victory_conditions.json} — see {@link SpecialVictoryObjective}'s own Javadoc
  * for why Aldaris carries no entry here.
+ *
+ * <p>{@code leadershipCards} ({@code LEAD-BW-010}, BW3): the full 42-card Leadership library — see
+ * {@link LeadershipCardDef}'s own Javadoc for why every card is transcribed regardless of whether
+ * its own {@code effects} has landed yet.
  */
 public record Catalog(
         Map<CardId, CardDef> cards,
@@ -87,6 +92,7 @@ public record Catalog(
         Map<Faction, FactionSheetDef> factionSheets,
         Map<Faction, FactionSheetDef> broodWarFactionSheets,
         Map<UnitDefId, UnitDef> broodWarUnitOverlays,
-        Map<InstallationDefId, InstallationDef> installations
+        Map<InstallationDefId, InstallationDef> installations,
+        Map<LeadershipCardId, LeadershipCardDef> leadershipCards
 ) {
 }

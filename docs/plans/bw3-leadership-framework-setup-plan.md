@@ -115,3 +115,31 @@ No base-game behavior change (nothing mints `HeldOnLeadershipCard` yet); one new
 round-trip test (`GameStateSerializationTest.unitHeldOnLeadershipCardRoundTripsThroughSerialization`)
 proves the new sealed variant survives regardless. Wire-manifest regenerated for the new
 `Rejection` variant (`docs/data/wire-manifest.json`).
+
+### BW3.2 — Leadership catalog framework
+
+`engine.catalog.LeadershipCardDef` (mirrors `EventCardDef`'s own shape exactly) and
+`engine.catalog.LeadershipCardEffect` (sealed, mirrors `EventCardEffect`), plus a new
+`engine.catalog.LeadershipCardFixtures` (mirrors `EventCardFixtures`) transcribing all 42 cards
+from `docs/data/bw_leadership_cards.ods` (extracted via a one-off Python/ElementTree script into a
+TSV, not checked in) into `Catalog.leadershipCards`. `CatalogExporter.CATALOG_SCHEMA_VERSION`
+bumped 37 → 38 (the exporter itself is fully generic/reflection-based, so needed no per-field
+code); both the wire manifest and the golden catalog export were regenerated.
+
+Every card's printed data (name, starting roster, `specialVictoryTrait`/`heroTrait`/
+`keepInPlayArea` traits, card text) is transcribed regardless of whether its mechanic is authored
+— `LeadershipCardEffect` is what's actually deferred: 8 non-trivial variants cover the 9 BW3-scoped
+Stage I cards that need one (`GrantsPermanentResources` shared by Endless Hunger/Orbital Platform;
+one variant each for Forward Planning, Glimpse Of The Future, Emperor Arcturus I, Storage
+Facilities, Riches Of Aiur, Covert Operations, Conclave Fleet); the 6 Special-Victory-trait cards
+need no effect variant at all, just the flag (F10: the objective itself already lives in
+`Catalog.specialVictoryObjectives`); The Overmind/Warp Gate/The Sons Of Korhal (BW4/BW5) are
+transcribed with empty `effects` and `specialVictoryTrait = false`, the same "authored in the
+milestone that owns its mechanic" withholding BW1 established for its own deferred content.
+`LeadershipCardCatalogTest` proves the whole table's shape (42 cards, 3+2+2 per faction, one
+Special-Victory card per faction, one Hero-trait Stage II card per faction except Tassadar's two
+— seven heroes total, confirming F17 — and exactly the 15 BW3-scoped Stage I cards carrying a
+real effect or the SV flag, the other 3 carrying neither).
+
+No `Command`/`Event`/`Rejection`/behavior change yet — pure catalog data, unreachable from any
+handler until BW3.3 builds the choice mechanism.
