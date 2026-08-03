@@ -2,6 +2,9 @@ package engine.query;
 
 import engine.catalog.Catalog;
 import engine.catalog.EventCardDef;
+import engine.catalog.LeadershipCardDef;
+import engine.catalog.LeadershipCardEffect;
+import engine.catalog.ResourceCardDef;
 import engine.catalog.Stage;
 import engine.state.EventCardId;
 import engine.state.Frame;
@@ -9,6 +12,9 @@ import engine.state.GameState;
 import engine.state.LeadershipCardId;
 import engine.state.PendingLeadershipChoice;
 import engine.state.Player;
+import engine.state.PlayerId;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -92,5 +98,34 @@ public final class LeadershipChoiceQuery {
         }
         Optional<Stage> stage = currentStage(state, catalog);
         return stage.isPresent() && !alreadyChosenForStage(state, stage.get());
+    }
+
+    /**
+     * (Endless Hunger, Orbital Platform) every additional permanent Resource card {@code player}'s
+     * own chosen Leadership cards have granted him — derived from {@code
+     * Player.chosenLeadershipCards} rather than stored, since choosing a card is already the one
+     * fact that determines whether its grant applies, forever, for the rest of the game (no base-
+     * game or Brood War mechanic ever revokes a chosen card's own effect). Empty for every
+     * base-game player, and for a Brood War player who chose no {@code LeadershipCardEffect
+     * .GrantsPermanentResources} card. Order is deterministic (catalog map iteration, itself
+     * insertion-ordered from {@code LeadershipCardFixtures}), giving {@code
+     * ResourceCardId.PermanentResourceId#index} a stable meaning across repeated calls.
+     */
+    public static List<ResourceCardDef> grantedPermanentResources(GameState state, Catalog catalog, PlayerId player) {
+        Player p = state.players().get(player);
+        if (p == null) {
+            return List.of();
+        }
+        List<ResourceCardDef> granted = new ArrayList<>();
+        for (LeadershipCardId cardId : p.chosenLeadershipCards()) {
+            LeadershipCardDef def = catalog.leadershipCards().get(cardId);
+            if (def == null || def.effects().isEmpty()) {
+                continue;
+            }
+            if (def.effects().get(0) instanceof LeadershipCardEffect.GrantsPermanentResources grant) {
+                granted.addAll(grant.resources());
+            }
+        }
+        return granted;
     }
 }

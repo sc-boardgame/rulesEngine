@@ -123,8 +123,16 @@ final class LeadershipDecider {
             return List.of();
         }
         LeadershipCardEffect effect = def.effects().get(0);
-        throw new IllegalStateException(
-                "LeadershipCardEffect resolution not yet authored (unreachable via LeadershipCardOfferingQuery): "
-                        + effect);
+        return switch (effect) {
+            // BW3.8 (Endless Hunger, Orbital Platform): no trailing event at all — choosing the
+            // card already recorded it in Player.chosenLeadershipCards (this same command's own
+            // Event.LeadershipCardsRevealed fold, above), and every reader of a player's granted
+            // permanent resources (ResourcePaymentQuery, WinQuery) derives them from that fact
+            // directly via engine.query.LeadershipChoiceQuery#grantedPermanentResources.
+            case LeadershipCardEffect.GrantsPermanentResources ignored -> List.of();
+            default -> throw new IllegalStateException(
+                    "LeadershipCardEffect resolution not yet authored (unreachable via LeadershipCardOfferingQuery): "
+                            + effect);
+        };
     }
 }

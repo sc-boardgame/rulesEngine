@@ -5,6 +5,7 @@ import engine.catalog.BuildingDefId;
 import engine.catalog.CardDef;
 import engine.catalog.Catalog;
 import engine.catalog.Cost;
+import engine.catalog.ResourceCardDef;
 import engine.catalog.EventCardDef;
 import engine.catalog.EventCardEffect;
 import engine.catalog.Faction;
@@ -26,6 +27,7 @@ import engine.query.ConstructionQuery;
 import engine.query.EventCardTurnQuery;
 import engine.query.FactionSheetQuery;
 import engine.query.GalaxyPlacementQuery;
+import engine.query.LeadershipChoiceQuery;
 import engine.query.ResourcePaymentQuery;
 import engine.query.ResourcePaymentQuery.PaymentOutcome;
 import engine.query.SetupQuery;
@@ -2896,7 +2898,7 @@ final class LegalCommandGenerator {
      * too-deep count ends the scan.
      */
     private int headroom(GameState state, PlayerId player, ResourceCardId card, PaymentOutcome deepest) {
-        int capacity = ResourcePaymentQuery.capacityOf(catalog, card).orElse(0);
+        int capacity = ResourcePaymentQuery.capacityOf(state, catalog, card).orElse(0);
         int most = 0;
         for (int workers = 1; workers <= capacity + 2; workers++) {
             PaymentOutcome outcome = ResourcePaymentQuery.classify(state, catalog, player, card, workers);
@@ -2918,7 +2920,11 @@ final class LegalCommandGenerator {
         };
     }
 
-    /** {@code player}'s permanent resources of {@code type} first, then his owned area cards of {@code type}. */
+    /**
+     * {@code player}'s permanent resources of {@code type} first (the catalog's fixed base two,
+     * then — under Brood War — any his own chosen Leadership cards granted him, {@code
+     * RES-BW-105}), then his owned area cards of {@code type}.
+     */
     private List<ResourceCardId> candidateCardsOfType(GameState state, PlayerId player, ResourceType type) {
         List<ResourceCardId> candidates = new ArrayList<>();
         for (int i = 0; i < catalog.permanentResources().size(); i++) {
@@ -2926,9 +2932,15 @@ final class LegalCommandGenerator {
                 candidates.add(new ResourceCardId.PermanentResourceId(player, i));
             }
         }
+        List<ResourceCardDef> granted = LeadershipChoiceQuery.grantedPermanentResources(state, catalog, player);
+        for (int i = 0; i < granted.size(); i++) {
+            if (granted.get(i).type() == type) {
+                candidates.add(new ResourceCardId.PermanentResourceId(player, catalog.permanentResources().size() + i));
+            }
+        }
         state.resourceCards().values().stream()
                 .filter(card -> card.owner().equals(Optional.of(player)))
-                .filter(card -> ResourcePaymentQuery.typeOf(catalog, card.id()).equals(Optional.of(type)))
+                .filter(card -> ResourcePaymentQuery.typeOf(state, catalog, card.id()).equals(Optional.of(type)))
                 .sorted(Comparator.<ResourceCard, String>comparing(c -> c.id().planet().name())
                         .thenComparingInt(c -> c.id().areaIndex()))
                 .forEach(card -> candidates.add(card.id()));

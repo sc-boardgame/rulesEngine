@@ -294,3 +294,36 @@ exactly this trait. One new capstone test, `LeadershipDeciderTest
 .everyFactionsSpecialVictoryCardIsOfferedAndResolvesToChosenAndInPlayArea`, proves it for all six
 factions at once: every SV card is offered, and a six-player roster choosing them all resolves
 `chosenLeadershipCards`/`leadershipCardsInPlayArea` correctly for every one.
+
+### BW3.8 — the 2 permanent-resource Stage I cards (Endless Hunger, Orbital Platform)
+
+No new `Player` field, deliberately: a granted permanent resource is fully derived from `Player
+.chosenLeadershipCards` via a new `LeadershipChoiceQuery.grantedPermanentResources(state, catalog,
+player)` — for each chosen card whose own effect is `LeadershipCardEffect.GrantsPermanentResources`,
+its `resources()` are collected. `LeadershipDecider.resolveEffect`'s new case for this variant
+returns no trailing event at all (`List.of()`): choosing the card, already folded via the same
+command's `Event.LeadershipCardsRevealed`, is the only fact the grant needs — the same reasoning
+that made BW3.7's SV-trait cards need no event either. `LeadershipCardOfferingQuery.isResolvable`
+gained its first real case (not just `default -> false`), a template BW3.9–BW3.11's own effects
+follow.
+
+`ResourceCardId.PermanentResourceId(PlayerId owner, int index)`'s index space now extends past
+`catalog.permanentResources()`'s own fixed two: a new `ResourcePaymentQuery.availableResourceCards
+(GameState, Catalog, PlayerId)` overload (the existing 2-arg one is unchanged, base-two-only, for
+callers with no `Catalog` in scope) and a widened `defOf` (now `(GameState, Catalog,
+ResourceCardId)` — the `PermanentResourceId` itself already names its owner, so no separate
+`player` parameter was needed) resolve a granted index against `grantedPermanentResources`. A
+granted resource is still never force-minable (`RES-BG-060`) — `classify`'s own `instanceof
+PermanentResourceId` branch already covers *any* index, base or granted, with no change needed.
+Every call site with the narrowing 2-arg `capacityOf`/`typeOf`/`availableResourceCards` shape
+threaded `state`/`catalog` through instead (`BuildDecider.classifyPayment`,
+`LegalCommandGenerator.headroom`/`candidateCardsOfType` — the latter now also *enumerates* granted
+indices, so a construction command can actually be paid with them via `legalCommands`, not just
+accepted if hand-authored). `WinQuery.totalResources` sums granted capacities into `RuleId.WIN_BG_030`'s
+own tiebreaker too.
+
+New tests: two `ResourcePaymentQueryTest` additions (a chosen grant card widens `availableResourceCards`
+with the right capacity/type, resolves correctly, and still can't be force-mined; a player with no
+grant card has nothing beyond the base two) and a `LeadershipDeciderTest` addition (Orbital
+Platform's own full choose/resolve cycle, checked by reading `grantedPermanentResources` back off
+the post-fold state).

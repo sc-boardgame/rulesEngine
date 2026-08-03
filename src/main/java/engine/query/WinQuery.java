@@ -144,6 +144,10 @@ public final class WinQuery {
         for (ResourceCardDef permanent : catalog.permanentResources()) {
             total += permanent.capacity();
         }
+        // RuleId.RES_BW_105: Endless Hunger/Orbital Platform's own further permanent resources.
+        for (ResourceCardDef granted : LeadershipChoiceQuery.grantedPermanentResources(state, catalog, player)) {
+            total += granted.capacity();
+        }
         return total;
     }
 

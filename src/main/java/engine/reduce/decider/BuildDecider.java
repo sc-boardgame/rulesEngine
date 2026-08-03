@@ -618,7 +618,7 @@ final class BuildDecider {
                     new Rejection.InsufficientResourceTokens(ResourceType.GAS, RuleId.RES_BW_105));
         }
 
-        Set<ResourceCardId> available = ResourcePaymentQuery.availableResourceCards(state, player);
+        Set<ResourceCardId> available = ResourcePaymentQuery.availableResourceCards(state, catalog, player);
         Map<ResourceCardId, CardPayment> payments = new HashMap<>();
         int totalWorkers = 0;
         int mineralsPaid = tokensMineral;
@@ -635,7 +635,7 @@ final class BuildDecider {
             }
             payments.put(card, new CardPayment(additionalWorkers, toLegalOutcome(outcome)));
             totalWorkers += additionalWorkers;
-            switch (ResourcePaymentQuery.typeOf(catalog, card).orElseThrow()) {
+            switch (ResourcePaymentQuery.typeOf(state, catalog, card).orElseThrow()) {
                 case MINERAL -> mineralsPaid += additionalWorkers;
                 case GAS -> gasPaid += additionalWorkers;
             }

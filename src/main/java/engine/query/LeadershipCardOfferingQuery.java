@@ -34,6 +34,12 @@ public final class LeadershipCardOfferingQuery {
      * effect}'s own variant yet.
      */
     private static boolean isResolvable(LeadershipCardEffect effect) {
-        return false;
+        return switch (effect) {
+            // BW3.8 (Endless Hunger, Orbital Platform): fully derived from Player
+            // .chosenLeadershipCards via LeadershipChoiceQuery.grantedPermanentResources — no
+            // resolution event needed at all, see LeadershipDecider#resolveEffect.
+            case LeadershipCardEffect.GrantsPermanentResources ignored -> true;
+            default -> false;
+        };
     }
 }

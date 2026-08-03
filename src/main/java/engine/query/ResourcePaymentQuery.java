@@ -11,6 +11,7 @@ import engine.state.PlayerId;
 import engine.state.ResourceCard;
 import engine.state.ResourceCardId;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -33,7 +34,10 @@ public final class ResourcePaymentQuery {
     /**
      * Every Resource card {@code player} may assign workers to: any owned area card, regardless of
      * which planet is active ({@code RuleId.RES_BG_030}), plus both of his permanent resources
-     * (always available, no {@code GameState} entry — {@code RuleId.CORE_BG_150}).
+     * (always available, no {@code GameState} entry — {@code RuleId.CORE_BG_150}), plus — under
+     * Brood War — any further permanent resource his own chosen Leadership cards have granted him
+     * ({@code engine.query.LeadershipChoiceQuery#grantedPermanentResources}, Endless Hunger/Orbital
+     * Platform).
      */
     public static Set<ResourceCardId> availableResourceCards(GameState state, PlayerId player) {
         Set<ResourceCardId> available = new HashSet<>();
@@ -47,9 +51,25 @@ public final class ResourcePaymentQuery {
         return available;
     }
 
+    /**
+     * Every Resource card {@code player} may assign workers to, given {@code catalog} to resolve
+     * how many extra permanent resources his own chosen Leadership cards have granted him — the
+     * one overload that can actually name a granted index beyond the base two; {@link
+     * #availableResourceCards(GameState, PlayerId)} alone can't, since it has no {@link Catalog}
+     * to derive the count from.
+     */
+    public static Set<ResourceCardId> availableResourceCards(GameState state, Catalog catalog, PlayerId player) {
+        Set<ResourceCardId> available = availableResourceCards(state, player);
+        List<ResourceCardDef> granted = LeadershipChoiceQuery.grantedPermanentResources(state, catalog, player);
+        for (int i = 0; i < granted.size(); i++) {
+            available.add(new ResourceCardId.PermanentResourceId(player, catalog.permanentResources().size() + i));
+        }
+        return available;
+    }
+
     /** The printed capacity of {@code card} ({@code RuleId.CORE_BG_110}), or empty if unknown to the catalog. */
-    public static Optional<Integer> capacityOf(Catalog catalog, ResourceCardId card) {
-        return defOf(catalog, card).map(ResourceCardDef::capacity);
+    public static Optional<Integer> capacityOf(GameState state, Catalog catalog, ResourceCardId card) {
+        return defOf(state, catalog, card).map(ResourceCardDef::capacity);
     }
 
     /**
@@ -57,19 +77,32 @@ public final class ResourcePaymentQuery {
      * "each worker placed pays one resource (mineral or gas, matching the card)", so a construction
      * command's total payment must be split by this type to check against a printed {@code Cost}.
      */
-    public static Optional<ResourceType> typeOf(Catalog catalog, ResourceCardId card) {
-        return defOf(catalog, card).map(ResourceCardDef::type);
+    public static Optional<ResourceType> typeOf(GameState state, Catalog catalog, ResourceCardId card) {
+        return defOf(state, catalog, card).map(ResourceCardDef::type);
     }
 
-    private static Optional<ResourceCardDef> defOf(Catalog catalog, ResourceCardId card) {
+    /**
+     * {@code RuleId.RES_BW_105}: a {@link ResourceCardId.PermanentResourceId} beyond {@code
+     * catalog.permanentResources()}'s own fixed two resolves against {@code permanent.owner()}'s
+     * own granted resources instead — the id already names its owner, so no separate {@code
+     * player} parameter is needed here.
+     */
+    private static Optional<ResourceCardDef> defOf(GameState state, Catalog catalog, ResourceCardId card) {
         return switch (card) {
             case ResourceCardId.AreaResourceCardId area ->
                     Optional.ofNullable(catalog.resourceCards().get(area));
             case ResourceCardId.PermanentResourceId permanent -> {
-                if (permanent.index() < 0 || permanent.index() >= catalog.permanentResources().size()) {
+                int baseCount = catalog.permanentResources().size();
+                if (permanent.index() < 0) {
                     yield Optional.empty();
                 }
-                yield Optional.of(catalog.permanentResources().get(permanent.index()));
+                if (permanent.index() < baseCount) {
+                    yield Optional.of(catalog.permanentResources().get(permanent.index()));
+                }
+                List<ResourceCardDef> granted =
+                        LeadershipChoiceQuery.grantedPermanentResources(state, catalog, permanent.owner());
+                int grantedIndex = permanent.index() - baseCount;
+                yield grantedIndex < granted.size() ? Optional.of(granted.get(grantedIndex)) : Optional.empty();
             }
         };
     }
@@ -84,7 +117,7 @@ public final class ResourcePaymentQuery {
      */
     public static PaymentOutcome classify(
             GameState state, Catalog catalog, PlayerId player, ResourceCardId card, int additionalWorkers) {
-        Optional<ResourceCardDef> def = defOf(catalog, card);
+        Optional<ResourceCardDef> def = defOf(state, catalog, card);
         if (def.isEmpty()) {
             return PaymentOutcome.ILLEGAL;
         }
@@ -137,7 +170,7 @@ public final class ResourcePaymentQuery {
      */
     public static boolean isLegalAssignment(
             GameState state, Catalog catalog, PlayerId player, Map<ResourceCardId, Integer> assignment) {
-        Set<ResourceCardId> available = availableResourceCards(state, player);
+        Set<ResourceCardId> available = availableResourceCards(state, catalog, player);
         int total = 0;
         for (Map.Entry<ResourceCardId, Integer> entry : assignment.entrySet()) {
             if (!available.contains(entry.getKey())) {

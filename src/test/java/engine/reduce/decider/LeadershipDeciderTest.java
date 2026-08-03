@@ -291,6 +291,37 @@ class LeadershipDeciderTest {
         }
     }
 
+    /**
+     * BW3.8: Orbital Platform ("add 2 mineral to your permanent resources") resolves with no
+     * trailing event at all — {@code chosenLeadershipCards} alone is enough for {@code
+     * engine.query.LeadershipChoiceQuery#grantedPermanentResources} to derive the grant.
+     */
+    @Test
+    void orbitalPlatformResolvesAndGrantsAPermanentResourceDerivedFromTheChosenCard() {
+        LeadershipCardId orbitalPlatform = new LeadershipCardId(Faction.TASSADAR, Stage.I, 0);
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(new PlayerId("tassadar"))
+                .turnOrder(new PlayerId("tassadar"))
+                .player(PlaytestFixtures.minimalPlayer(new PlayerId("tassadar"), Faction.TASSADAR))
+                .stack(new Frame.SetupFrame(
+                        SetupStep.CHOOSE_STAGE_I_LEADERSHIP_CARDS, Optional.empty(), org.pcollections.TreePVector.empty(),
+                        Optional.of(new PendingLeadershipChoice(Stage.I, HashTreePSet.singleton(new PlayerId("tassadar"))))))
+                .build();
+
+        DecideOutcome outcome =
+                Decider.decide(state, CATALOG, new Command.ChooseLeadershipCard(new PlayerId("tassadar"), orbitalPlatform));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        GameState next = Applier.applyAll(state, decided.events());
+        assertEquals(
+                HashTreePSet.singleton(orbitalPlatform), next.players().get(new PlayerId("tassadar")).chosenLeadershipCards());
+        var granted = engine.query.LeadershipChoiceQuery.grantedPermanentResources(next, CATALOG, new PlayerId("tassadar"));
+        assertEquals(1, granted.size());
+        assertEquals(engine.catalog.ResourceType.MINERAL, granted.get(0).type());
+        assertEquals(2, granted.get(0).capacity());
+    }
+
     @Test
     void openChoiceEnrollsEveryNonEliminatedSeatedPlayer() {
         GameState state = new GameStateBuilder()

@@ -16,6 +16,7 @@ import engine.state.PlayerId;
 import engine.state.ResourceCardId;
 import engine.state.WorkerPool;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.pcollections.HashTreePMap;
@@ -45,6 +46,63 @@ class ResourcePaymentQueryTest {
         assertTrue(kerrigan.contains(PRIDEWATER_RESOURCE));
         assertTrue(kerrigan.contains(new ResourceCardId.PermanentResourceId(GameStateFixtures.KERRIGAN, 0)));
         assertTrue(kerrigan.contains(new ResourceCardId.PermanentResourceId(GameStateFixtures.KERRIGAN, 1)));
+    }
+
+    /**
+     * {@code RuleId.RES_BW_105} (Endless Hunger): a player who chose it gets two further granted
+     * permanent resources — indices beyond the catalog's own fixed two — visible only through the
+     * catalog-aware overload, resolving to the printed capacities/types the card grants, and never
+     * force-minable (the same {@code PermanentResourceId} type check {@code RES-BG-060} already
+     * enforces for the base two).
+     */
+    @Test
+    void aChosenPermanentResourceGrantCardWidensAvailableResourceCards() {
+        engine.state.LeadershipCardId endlessHunger =
+                new engine.state.LeadershipCardId(engine.catalog.Faction.OVERMIND, engine.catalog.Stage.I, 1);
+        PlayerId overmindPlayer = new PlayerId("overmind");
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(overmindPlayer)
+                .turnOrder(overmindPlayer)
+                .player(withChosenCard(
+                        engine.state.PlaytestFixtures.minimalPlayer(overmindPlayer, engine.catalog.Faction.OVERMIND),
+                        endlessHunger))
+                .build();
+
+        Set<ResourceCardId> available = ResourcePaymentQuery.availableResourceCards(state, CATALOG, overmindPlayer);
+        ResourceCardId grantedMineral = new ResourceCardId.PermanentResourceId(overmindPlayer, 2);
+        ResourceCardId grantedGas = new ResourceCardId.PermanentResourceId(overmindPlayer, 3);
+
+        assertTrue(available.contains(grantedMineral));
+        assertTrue(available.contains(grantedGas));
+        assertEquals(Optional.of(1), ResourcePaymentQuery.capacityOf(state, CATALOG, grantedMineral));
+        assertEquals(Optional.of(engine.catalog.ResourceType.MINERAL), ResourcePaymentQuery.typeOf(state, CATALOG, grantedMineral));
+        assertEquals(Optional.of(engine.catalog.ResourceType.GAS), ResourcePaymentQuery.typeOf(state, CATALOG, grantedGas));
+        assertEquals(
+                PaymentOutcome.NORMAL, ResourcePaymentQuery.classify(state, CATALOG, overmindPlayer, grantedMineral, 1));
+        assertEquals(
+                PaymentOutcome.ILLEGAL,
+                ResourcePaymentQuery.classify(state, CATALOG, overmindPlayer, grantedMineral, 2),
+                "a granted permanent resource can never be force mined either");
+    }
+
+    /** A player who chose no such card has nothing beyond the base two, under either ruleset. */
+    @Test
+    void aPlayerWithNoGrantCardHasNoGrantedPermanentResources() {
+        GameState state = GameStateFixtures.twoPlayerRoundStart();
+
+        Set<ResourceCardId> available =
+                ResourcePaymentQuery.availableResourceCards(state, CATALOG, GameStateFixtures.KERRIGAN);
+
+        assertFalse(available.contains(new ResourceCardId.PermanentResourceId(GameStateFixtures.KERRIGAN, 2)));
+    }
+
+    private static Player withChosenCard(Player player, engine.state.LeadershipCardId card) {
+        return new Player(
+                player.id(), player.faction(), player.conquestPoints(), player.workerPool(),
+                player.buildingLevels(), player.moduleCounts(), player.combatCardDrawPile(), player.hand(),
+                player.discardPile(), player.technologyDeck(), player.playAreaTechnologies(), player.eliminated(),
+                player.resourceTokens(), HashTreePSet.singleton(card), HashTreePSet.singleton(card));
     }
 
     @Test
