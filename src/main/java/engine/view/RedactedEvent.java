@@ -6,6 +6,7 @@ import engine.catalog.Faction;
 import engine.catalog.ModuleDefId;
 import engine.catalog.PlanetDefId;
 import engine.catalog.ResourceType;
+import engine.catalog.Stage;
 import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.state.BaseId;
 import engine.state.BattleOutcome;
@@ -18,6 +19,7 @@ import engine.state.CombatCardSlot;
 import engine.state.Depletion;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
+import engine.state.LeadershipCardId;
 import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.PlanetId;
@@ -35,6 +37,7 @@ import engine.state.UnitId;
 import engine.state.VictoryKind;
 import java.util.Map;
 import java.util.Optional;
+import org.pcollections.PMap;
 import org.pcollections.PSet;
 import org.pcollections.PVector;
 
@@ -451,6 +454,22 @@ public sealed interface RedactedEvent {
 
     /** {@code RuleId.SET_BG_020}/{@code RuleId.BLG_BG_060}: claiming faction is always public. */
     record FactionChosen(PlayerId player, Faction faction) implements RedactedEvent {
+    }
+
+    /** {@code RuleId.LEAD_BW_020}: a freshly opened Leadership-card roster — who's still awaiting is public. */
+    record LeadershipChoiceOpened(Stage stage, PSet<PlayerId> awaiting) implements RedactedEvent {
+    }
+
+    /**
+     * {@code RuleId.LEAD_BW_020}: {@code player} committed a Leadership card — hidden from every
+     * other viewer until the roster is fully revealed ({@link LeadershipCardsRevealed}).
+     */
+    record LeadershipCardCommitted(PlayerId player, Optional<LeadershipCardId> card) implements RedactedEvent {
+    }
+
+    /** {@code RuleId.LEAD_BW_020} ({@code LEAD-BW-040}'s resolution order): the full roster, revealed to everyone at once. */
+    record LeadershipCardsRevealed(Stage stage, PMap<PlayerId, LeadershipCardId> chosen, PSet<PlayerId> keptInPlayArea)
+            implements RedactedEvent {
     }
 
     /**

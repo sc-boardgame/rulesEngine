@@ -73,7 +73,7 @@ public final class PlaytestFixtures {
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
-                false, HashTreePMap.empty());
+                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
     }
 
     /**
@@ -101,7 +101,7 @@ public final class PlaytestFixtures {
                 player.id(), player.faction(), player.conquestPoints(), player.workerPool(),
                 player.buildingLevels(), player.moduleCounts(), TreePVector.empty(),
                 player.hand().plusAll(combatCards), player.discardPile(), player.technologyDeck(),
-                player.playAreaTechnologies(), player.eliminated(), HashTreePMap.empty());
+                player.playAreaTechnologies(), player.eliminated(), HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
     }
 
     /** Every {@link BuildingType} track at level 3, the top of every race's progression ({@code BLG-BG-020}). */
@@ -114,7 +114,7 @@ public final class PlaytestFixtures {
                 player.id(), player.faction(), player.conquestPoints(), player.workerPool(),
                 levels, player.moduleCounts(), player.combatCardDrawPile(), player.hand(),
                 player.discardPile(), player.technologyDeck(), player.playAreaTechnologies(),
-                player.eliminated(), HashTreePMap.empty());
+                player.eliminated(), HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
     }
 
     /**
@@ -156,7 +156,7 @@ public final class PlaytestFixtures {
                 player.id(), player.faction(), player.conquestPoints(), player.workerPool(),
                 player.buildingLevels(), HashTreePMap.from(counts), player.combatCardDrawPile(),
                 player.hand(), player.discardPile(), player.technologyDeck(),
-                player.playAreaTechnologies(), player.eliminated(), HashTreePMap.empty());
+                player.playAreaTechnologies(), player.eliminated(), HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
     }
 
     /**
@@ -187,7 +187,7 @@ public final class PlaytestFixtures {
         return new Player(
                 player.id(), player.faction(), player.conquestPoints(), player.workerPool(),
                 player.buildingLevels(), player.moduleCounts(), player.combatCardDrawPile(), player.hand(),
-                player.discardPile(), newTechnologyDeck, playArea, player.eliminated(), HashTreePMap.empty());
+                player.discardPile(), newTechnologyDeck, playArea, player.eliminated(), HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
     }
 
     /**
@@ -202,7 +202,7 @@ public final class PlaytestFixtures {
                 player.id(), player.faction(), player.conquestPoints(), pool,
                 player.buildingLevels(), player.moduleCounts(), player.combatCardDrawPile(),
                 player.hand(), player.discardPile(), player.technologyDeck(),
-                player.playAreaTechnologies(), player.eliminated(), HashTreePMap.empty());
+                player.playAreaTechnologies(), player.eliminated(), HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
     }
 
     /**

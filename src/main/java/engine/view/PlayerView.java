@@ -7,8 +7,10 @@ import engine.state.EventCardLocation;
 import engine.state.Flow;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.LeadershipCardId;
 import engine.state.OrderId;
 import engine.state.PendingBattleDecision;
+import engine.state.PendingLeadershipChoice;
 import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
@@ -54,6 +56,7 @@ public record PlayerView(
         working = withoutHiddenEventCards(working, player);
         working = withoutHiddenCards(working, player);
         working = withoutHiddenBattleCards(working, player);
+        working = withoutHiddenLeadershipChoices(working, player);
         working = withoutRngAndDeckOrder(working);
         return new PlayerView(
                 player,
@@ -165,7 +168,7 @@ public record PlayerView(
                     player.technologyDeck(),
                     player.playAreaTechnologies(),
                     player.eliminated(),
-                    player.resourceTokens());
+                    player.resourceTokens(), player.chosenLeadershipCards(), player.leadershipCardsInPlayArea());
             redacted = redacted.plus(player.id(), visible);
         }
         return new GameState(
@@ -223,6 +226,59 @@ public record PlayerView(
                     defenderCards, skirmish.splashTriggeredBy()));
         }
         Frame.BattleFrame redactedFrame = battleFrame.withSkirmishes(redacted);
+        PVector<Frame> newStack = stack.with(0, redactedFrame);
+        Flow flow = state.flow();
+        return new GameState(
+                new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack),
+                state.rng(),
+                state.ruleset(),
+                state.players(),
+                state.planets(),
+                state.routes(),
+                state.units(),
+                state.orders(),
+                state.orderStacks(),
+                state.bases(),
+                state.transports(),
+                state.resourceCards(),
+                state.eventCards(),
+                state.eventDeck());
+    }
+
+    /**
+     * {@code RuleId.LEAD_BW_020}: if the stack's top frame carries an open {@code
+     * PendingLeadershipChoice}, blanks every {@code committed} entry but {@code viewer}'s own —
+     * mirrors {@link #withoutHiddenBattleCards}'s "stored-but-redacted" treatment for a different
+     * sealed-frame pair (docs/brood-war-plan.md §3 Decision D3).
+     */
+    private static GameState withoutHiddenLeadershipChoices(GameState state, PlayerId viewer) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty()) {
+            return state;
+        }
+        Frame top = stack.get(0);
+        Optional<PendingLeadershipChoice> pending = switch (top) {
+            case Frame.SetupFrame f -> f.pendingLeadershipChoice();
+            case Frame.RegroupingFrame f -> f.pendingLeadershipChoice();
+            default -> Optional.empty();
+        };
+        if (pending.isEmpty()) {
+            return state;
+        }
+        PendingLeadershipChoice choice = pending.get();
+        PMap<PlayerId, LeadershipCardId> redactedCommitted = HashTreePMap.empty();
+        for (Map.Entry<PlayerId, LeadershipCardId> entry : choice.committed().entrySet()) {
+            if (entry.getKey().equals(viewer)) {
+                redactedCommitted = redactedCommitted.plus(entry.getKey(), entry.getValue());
+            }
+        }
+        PendingLeadershipChoice redactedChoice =
+                new PendingLeadershipChoice(choice.stage(), redactedCommitted, choice.awaiting(), choice.deferred());
+        Frame redactedFrame = switch (top) {
+            case Frame.SetupFrame f -> f.withPendingLeadershipChoice(Optional.of(redactedChoice));
+            case Frame.RegroupingFrame f -> f.withPendingLeadershipChoice(Optional.of(redactedChoice));
+            default -> top;
+        };
         PVector<Frame> newStack = stack.with(0, redactedFrame);
         Flow flow = state.flow();
         return new GameState(

@@ -31,6 +31,15 @@ import org.pcollections.PVector;
  * grouped next to {@code workerPool} purely to keep this record's very large existing call-site
  * count a mechanical append rather than a positional insert; empty for every base-game player,
  * since nothing in the base game ever grants one.
+ *
+ * <p>{@code chosenLeadershipCards}/{@code leadershipCardsInPlayArea} ({@code LEAD-BW-010},
+ * BW3): every Leadership card {@code id} has ever chosen, across every stage reached so far
+ * (backs {@code LEAD-BW-030}'s "already chosen for this stage" skip and {@code WIN-BW-045}'s
+ * Special Victory gate), and the subset of those that stay in play for the rest of the game
+ * ({@code LEAD-BW-050}: an explicit "place in your play area" card, or one carrying the Special
+ * Victory or Hero trait — {@code engine.catalog.LeadershipCardDef#keepInPlayArea}). Both empty
+ * for every base-game player and for a Brood War player who hasn't reached a Choose Leadership
+ * Cards step yet.
  */
 public record Player(
         PlayerId id,
@@ -45,6 +54,8 @@ public record Player(
         PSet<CardId> technologyDeck,
         PSet<CardId> playAreaTechnologies,
         boolean eliminated,
-        PMap<ResourceType, Integer> resourceTokens
+        PMap<ResourceType, Integer> resourceTokens,
+        PSet<LeadershipCardId> chosenLeadershipCards,
+        PSet<LeadershipCardId> leadershipCardsInPlayArea
 ) implements Serializable {
 }

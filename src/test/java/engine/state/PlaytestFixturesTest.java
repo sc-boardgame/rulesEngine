@@ -1,6 +1,7 @@
 package engine.state;
 
 import org.pcollections.HashTreePMap;
+import org.pcollections.HashTreePSet;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -130,7 +131,7 @@ class PlaytestFixturesTest {
                 player.id(), player.faction(), player.conquestPoints(), player.workerPool(),
                 player.buildingLevels(), player.moduleCounts(), player.combatCardDrawPile(), player.hand(),
                 player.discardPile(), org.pcollections.HashTreePSet.from(technologyDeck),
-                player.playAreaTechnologies(), player.eliminated(), HashTreePMap.empty());
+                player.playAreaTechnologies(), player.eliminated(), HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
     }
 
     @Test

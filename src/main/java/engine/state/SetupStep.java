@@ -16,6 +16,12 @@ public enum SetupStep {
     CHOOSE_FACTIONS,
     /** Step 3: separate the Event cards by stage, shuffle, trim for player count, and stack the Event deck — {@code SET-BG-050}/{@code SET-BG-060}/{@code SET-BG-070}. */
     ASSEMBLE_EVENT_DECK,
+    /**
+     * Brood War only, before galaxy setup ({@code SET-BW-075}): each player secretly chooses one
+     * Stage I Leadership card; all are revealed and resolved together ({@code LEAD-BW-020}). His
+     * chosen card determines his starting units ({@code LEAD-BW-060}, {@code GAL-BW-145}).
+     */
+    CHOOSE_STAGE_I_LEADERSHIP_CARDS,
     /** Step 4: starting with the first player and clockwise, each player draws two planet tokens — {@code GAL-BG-010}/{@code GAL-BG-020}. */
     DRAW_PLANETS,
     /** Step 5: first round of planet placement (clockwise from the first player) with optional base placement — {@code GAL-BG-030}/{@code GAL-BG-040}/{@code GAL-BG-050}/{@code GAL-BG-060}. */

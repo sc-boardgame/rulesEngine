@@ -60,7 +60,7 @@ class StartingForcesDeciderTest {
                 id, faction, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.<BuildingType, Integer>empty().plus(BuildingType.FIRST, 1), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false, HashTreePMap.empty());
+                HashTreePSet.empty(), false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
     }
 
     // -- GAL-BG-140/150/160: Command.PlaceStartingForces legality --

@@ -45,25 +45,40 @@ public sealed interface Frame extends Serializable {
      */
     record SetupFrame(
             SetupStep step, Optional<PendingBaseDecision> pendingBaseDecision,
-            PVector<PlayerId> pendingZAxisRoutePlacement) implements Frame {
+            PVector<PlayerId> pendingZAxisRoutePlacement,
+            Optional<PendingLeadershipChoice> pendingLeadershipChoice) implements Frame {
 
         public SetupFrame(SetupStep step) {
-            this(step, Optional.empty(), TreePVector.empty());
+            this(step, Optional.empty(), TreePVector.empty(), Optional.empty());
         }
 
         public SetupFrame(SetupStep step, Optional<PendingBaseDecision> pendingBaseDecision) {
-            this(step, pendingBaseDecision, TreePVector.empty());
+            this(step, pendingBaseDecision, TreePVector.empty(), Optional.empty());
+        }
+
+        public SetupFrame(SetupStep step, Optional<PendingBaseDecision> pendingBaseDecision,
+                PVector<PlayerId> pendingZAxisRoutePlacement) {
+            this(step, pendingBaseDecision, pendingZAxisRoutePlacement, Optional.empty());
+        }
+
+        /** {@code this} with {@code pendingLeadershipChoice} replaced — every other field carried over verbatim. */
+        public SetupFrame withPendingLeadershipChoice(Optional<PendingLeadershipChoice> pendingLeadershipChoice) {
+            return new SetupFrame(step, pendingBaseDecision, pendingZAxisRoutePlacement, pendingLeadershipChoice);
         }
 
         private Object writeReplace() {
-            return new SerialProxy(step, pendingBaseDecision.orElse(null), pendingZAxisRoutePlacement);
+            return new SerialProxy(
+                    step, pendingBaseDecision.orElse(null), pendingZAxisRoutePlacement,
+                    pendingLeadershipChoice.orElse(null));
         }
 
         private record SerialProxy(
-                SetupStep step, PendingBaseDecision pendingBaseDecision, PVector<PlayerId> pendingZAxisRoutePlacement)
+                SetupStep step, PendingBaseDecision pendingBaseDecision, PVector<PlayerId> pendingZAxisRoutePlacement,
+                PendingLeadershipChoice pendingLeadershipChoice)
                 implements Serializable {
             private Object readResolve() {
-                return new SetupFrame(step, Optional.ofNullable(pendingBaseDecision), pendingZAxisRoutePlacement);
+                return new SetupFrame(step, Optional.ofNullable(pendingBaseDecision), pendingZAxisRoutePlacement,
+                        Optional.ofNullable(pendingLeadershipChoice));
             }
         }
     }
@@ -203,17 +218,23 @@ public sealed interface Frame extends Serializable {
      * and it can only shrink from there ({@code Command.DiscardCombatCards}/{@code
      * Event.HandLimitSatisfied}). Meaningless (always empty) at every other step.
      */
-    record RegroupingFrame(RegroupingStep step, PSet<PlayerId> owesDiscard, PSet<PlayerId> pendingStrategyChoices)
+    record RegroupingFrame(
+            RegroupingStep step, PSet<PlayerId> owesDiscard, PSet<PlayerId> pendingStrategyChoices,
+            Optional<PendingLeadershipChoice> pendingLeadershipChoice)
             implements Frame {
 
         /** {@code owesDiscard}/{@code pendingStrategyChoices} both start empty. */
         public RegroupingFrame(RegroupingStep step) {
-            this(step, HashTreePSet.empty(), HashTreePSet.empty());
+            this(step, HashTreePSet.empty(), HashTreePSet.empty(), Optional.empty());
         }
 
         /** {@code pendingStrategyChoices} starts empty. */
         public RegroupingFrame(RegroupingStep step, PSet<PlayerId> owesDiscard) {
-            this(step, owesDiscard, HashTreePSet.empty());
+            this(step, owesDiscard, HashTreePSet.empty(), Optional.empty());
+        }
+
+        public RegroupingFrame(RegroupingStep step, PSet<PlayerId> owesDiscard, PSet<PlayerId> pendingStrategyChoices) {
+            this(step, owesDiscard, pendingStrategyChoices, Optional.empty());
         }
 
         /**
@@ -221,7 +242,7 @@ public sealed interface Frame extends Serializable {
          * verbatim.
          */
         public RegroupingFrame withOwesDiscard(PSet<PlayerId> owesDiscard) {
-            return new RegroupingFrame(step, owesDiscard, pendingStrategyChoices);
+            return new RegroupingFrame(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice);
         }
 
         /**
@@ -229,7 +250,25 @@ public sealed interface Frame extends Serializable {
          * over verbatim.
          */
         public RegroupingFrame withPendingStrategyChoices(PSet<PlayerId> pendingStrategyChoices) {
-            return new RegroupingFrame(step, owesDiscard, pendingStrategyChoices);
+            return new RegroupingFrame(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice);
+        }
+
+        /** {@code this} with {@code pendingLeadershipChoice} replaced — every other field carried over verbatim. */
+        public RegroupingFrame withPendingLeadershipChoice(Optional<PendingLeadershipChoice> pendingLeadershipChoice) {
+            return new RegroupingFrame(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice);
+        }
+
+        private Object writeReplace() {
+            return new SerialProxy(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice.orElse(null));
+        }
+
+        private record SerialProxy(
+                RegroupingStep step, PSet<PlayerId> owesDiscard, PSet<PlayerId> pendingStrategyChoices,
+                PendingLeadershipChoice pendingLeadershipChoice) implements Serializable {
+            private Object readResolve() {
+                return new RegroupingFrame(
+                        step, owesDiscard, pendingStrategyChoices, Optional.ofNullable(pendingLeadershipChoice));
+            }
         }
     }
 

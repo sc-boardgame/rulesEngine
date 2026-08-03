@@ -14,6 +14,7 @@ import engine.state.BuildingType;
 import engine.state.CardId;
 import engine.state.CombatCardSlot;
 import engine.state.EventCardId;
+import engine.state.LeadershipCardId;
 import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.PlanetId;
@@ -469,6 +470,40 @@ public sealed interface Rejection {
      * an earlier chooser cannot be taken again).
      */
     record FactionAlreadyClaimed(Faction faction, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.ChooseLeadershipCard} was submitted while no {@code PendingLeadershipChoice}
+     * is open on the current stack frame ({@code RuleId.LEAD_BW_020}) — either the "Choose
+     * Leadership Cards" step hasn't opened one yet, or it already closed (every player committed).
+     */
+    record NoLeadershipChoicePending(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.ChooseLeadershipCard}'s {@code player} doesn't currently sit in the open
+     * {@code PendingLeadershipChoice.awaiting} roster ({@code RuleId.LEAD_BW_020}) — either he's
+     * not seated in this game, or he already committed a card this roster.
+     */
+    record NotAwaitingLeadershipChoice(PlayerId player, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.ChooseLeadershipCard} named a {@code card} that isn't one of {@code player}'s
+     * own faction's Leadership cards matching the stage this roster is currently resolving ({@code
+     * RuleId.LEAD_BW_020}).
+     */
+    record WrongLeadershipCardFactionOrStage(PlayerId player, LeadershipCardId card, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.ChooseLeadershipCard} named a {@code card} whose own mechanic isn't authored
+     * yet (docs/brood-war-plan.md §6's own "each Stage I card is authored in the milestone that
+     * owns its mechanic" scheduling — The Overmind/Warp Gate/The Sons Of Korhal as of BW3, every
+     * Stage II/III card until BW10/BW11) — {@code engine.query.LeadershipCardOfferingQuery
+     * #isOffered} is the one place this gate is judged.
+     */
+    record LeadershipCardEffectNotYetAvailable(LeadershipCardId card, RuleId rule) implements Rejection {
     }
 
     /**

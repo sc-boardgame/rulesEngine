@@ -789,7 +789,7 @@ class ApplierTest {
                         GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
                         new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                         TreePVector.singleton(fromDeck), HashTreePSet.empty(), HashTreePSet.singleton(fromDiscard),
-                        HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty()))
+                        HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty()))
                 .stack(new Frame.RegroupingFrame(RegroupingStep.DESTROY_BASES_AND_TRANSPORTS))
                 .build();
 
@@ -852,7 +852,7 @@ class ApplierTest {
                         HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
                         HashTreePSet.from(java.util.List.of(new CardId(1), new CardId(2))),
                         HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                false, HashTreePMap.empty()))
+                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty()))
                 .stack(new Frame.RegroupingFrame(
                         RegroupingStep.DISCARD_COMBAT_CARDS, HashTreePSet.singleton(GameStateFixtures.KERRIGAN)))
                 .build();
@@ -1260,7 +1260,7 @@ class ApplierTest {
                 GameStateFixtures.KERRIGAN, Faction.KERRIGAN, 0,
                 new WorkerPool(0, 2, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
-                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty());
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
@@ -1295,7 +1295,7 @@ class ApplierTest {
         return new Player(
                 id, faction, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
-                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty());
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
     }
 
     /**
@@ -1338,7 +1338,7 @@ class ApplierTest {
                 GameStateFixtures.KERRIGAN, Faction.KERRIGAN, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.from(List.of(new CardId(201), new CardId(202), new CardId(203))),
-                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.singleton(tech), HashTreePSet.empty(), false, HashTreePMap.empty());
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.singleton(tech), HashTreePSet.empty(), false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN)

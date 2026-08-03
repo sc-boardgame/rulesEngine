@@ -14,6 +14,13 @@ public enum RegroupingStep {
     GAIN_RESOURCE_CARDS,
     /** Step 4: retrieve workers to the Worker Pool — {@code REGR-BG-100}. */
     RETRIEVE_WORKERS,
+    /**
+     * Brood War only ({@code REGR-BW-107}): if a new game stage has been reached and players
+     * haven't yet chosen a Leadership card for it, each secretly chooses one and all are revealed
+     * and resolved together ({@code LEAD-BW-020}); skipped if already chosen this stage ({@code
+     * LEAD-BW-030}).
+     */
+    CHOOSE_LEADERSHIP_CARDS,
     /** Step 5: gain conquest points — {@code REGR-BG-110}. */
     GAIN_CONQUEST_POINTS,
     /** Step 6: check for Normal Victory — {@code REGR-BG-120}, {@code WIN-BG-020}. */

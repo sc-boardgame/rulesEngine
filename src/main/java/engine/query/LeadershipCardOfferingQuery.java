@@ -1,0 +1,39 @@
+package engine.query;
+
+import engine.catalog.LeadershipCardDef;
+import engine.catalog.LeadershipCardEffect;
+
+/**
+ * Which Leadership cards are legal to choose right now — narrower than "this card exists in the
+ * catalog" (docs/brood-war-plan.md §6's own scheduling table: 15 of 18 Stage I cards are BW3-
+ * scoped, the rest wait for BW4/BW5/BW10/BW11). A card with the {@code specialVictoryTrait} flag
+ * needs no {@link LeadershipCardEffect} at all (F10: the objective lives in {@code
+ * Catalog.specialVictoryObjectives}); a card with an effect is offered only once {@link
+ * #isResolvable} recognizes that effect's own variant — extended by name, one line per sub-
+ * milestone, as each is authored ({@code engine.reduce.decider.LeadershipDecider#resolveEffect}
+ * is the corresponding exhaustive switch this must never outrun).
+ */
+public final class LeadershipCardOfferingQuery {
+
+    private LeadershipCardOfferingQuery() {
+    }
+
+    /** Whether {@code def} may legally be chosen via {@code Command.ChooseLeadershipCard}. */
+    public static boolean isOffered(LeadershipCardDef def) {
+        if (def.specialVictoryTrait()) {
+            return true;
+        }
+        if (def.effects().isEmpty()) {
+            return false;
+        }
+        return isResolvable(def.effects().get(0));
+    }
+
+    /**
+     * Whether {@code LeadershipDecider#resolveEffect} has a real (non-placeholder) case for {@code
+     * effect}'s own variant yet.
+     */
+    private static boolean isResolvable(LeadershipCardEffect effect) {
+        return false;
+    }
+}

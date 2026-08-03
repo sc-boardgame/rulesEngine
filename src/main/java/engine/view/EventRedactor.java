@@ -149,6 +149,13 @@ public final class EventRedactor {
             case Event.FirstPlayerDetermined determined -> new RedactedEvent.FirstPlayerDetermined(
                     determined.player());
             case Event.FactionChosen chosen -> new RedactedEvent.FactionChosen(chosen.player(), chosen.faction());
+            case Event.LeadershipChoiceOpened opened -> new RedactedEvent.LeadershipChoiceOpened(
+                    opened.stage(), opened.awaiting());
+            case Event.LeadershipCardCommitted committed -> new RedactedEvent.LeadershipCardCommitted(
+                    committed.player(),
+                    committed.player().equals(viewer) ? Optional.of(committed.card()) : Optional.empty());
+            case Event.LeadershipCardsRevealed revealed -> new RedactedEvent.LeadershipCardsRevealed(
+                    revealed.stage(), revealed.chosen(), revealed.keptInPlayArea());
             case Event.EventDeckAssembled assembled -> new RedactedEvent.EventDeckAssembled(
                     assembled.deckOrder().size());
             case Event.PlanetsDrawn drawn -> new RedactedEvent.PlanetsDrawn(drawn.hands());

@@ -66,6 +66,7 @@ import engine.state.TriggeredSplash;
 import engine.catalog.Side;
 import engine.state.Transport;
 import engine.state.TransportId;
+import engine.state.LeadershipCardId;
 import engine.state.Unit;
 import engine.state.UnitId;
 import engine.state.UnitLocation;
@@ -108,6 +109,7 @@ final class LegalCommandGenerator {
     List<Command> generate(GameState state, PlayerId player) {
         List<Command> legal = new ArrayList<>();
         legal.addAll(legalChooseFactions(state, player));
+        legal.addAll(legalChooseLeadershipCards(state, player));
         legal.addAll(legalPlacePlanets(state, player));
         legal.addAll(legalPlaceBases(state, player));
         legal.addAll(legalDeclineBasePlacements(state, player));
@@ -180,6 +182,23 @@ final class LegalCommandGenerator {
         List<Command> legal = new ArrayList<>();
         for (Faction faction : Faction.values()) {
             Command candidate = new Command.ChooseFaction(player, faction);
+            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                legal.add(candidate);
+            }
+        }
+        return legal;
+    }
+
+    /**
+     * {@code RuleId.LEAD_BW_020}: tries every catalog {@code LeadershipCardId} against {@code
+     * player} — a real {@code Decider.decide} call already narrows this to his own faction, the
+     * roster's current stage, and {@code LeadershipCardOfferingQuery.isOffered}, so no separate
+     * pre-filter is needed here.
+     */
+    private List<Command> legalChooseLeadershipCards(GameState state, PlayerId player) {
+        List<Command> legal = new ArrayList<>();
+        for (LeadershipCardId cardId : catalog.leadershipCards().keySet()) {
+            Command candidate = new Command.ChooseLeadershipCard(player, cardId);
             if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                 legal.add(candidate);
             }

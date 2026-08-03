@@ -145,7 +145,7 @@ class ResourceTokensDeciderTest {
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
                 false,
-                resourceTokens);
+                resourceTokens, HashTreePSet.empty(), HashTreePSet.empty());
     }
 
     private static GameState buildFrameState(OrderId order, Player player) {

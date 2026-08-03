@@ -143,3 +143,58 @@ real effect or the SV flag, the other 3 carrying neither).
 
 No `Command`/`Event`/`Rejection`/behavior change yet — pure catalog data, unreachable from any
 handler until BW3.3 builds the choice mechanism.
+
+### BW3.3 — D3 simultaneous secret Leadership-card choice
+
+New `engine.state.PendingLeadershipChoice(Stage, PMap<PlayerId,LeadershipCardId> committed,
+PSet<PlayerId> awaiting, PSet<PlayerId> deferred)` — `deferred` is Subtle Planning's (BW11) own
+seam, built now and always empty, mirroring `Frame.BattleFrame.pendingAdaptiveDraw`'s "seam built
+early, consumer later" precedent. Added as an `Optional` field to *both* `Frame.SetupFrame` and
+`Frame.RegroupingFrame` (new `SetupStep.CHOOSE_STAGE_I_LEADERSHIP_CARDS`/`RegroupingStep
+.CHOOSE_LEADERSHIP_CARDS` enum constants, schema-only — nothing transitions into them yet, that's
+BW3.4/BW3.5), so the one `LeadershipDecider`/`LeadershipApplier` implementation genuinely serves
+both phases per D3's own "share the one implementation" note; a new `engine.query
+.LeadershipChoiceQuery.pendingChoice` (mirrors `RoundQuery`'s "structural navigation, safe from
+both Decider and Applier" precedent) locates whichever frame currently carries one.
+
+New `Command.ChooseLeadershipCard(player, card)`, `Event.LeadershipChoiceOpened`/
+`LeadershipCardCommitted`/`LeadershipCardsRevealed`, four new `Rejection` variants
+(`NoLeadershipChoicePending`/`NotAwaitingLeadershipChoice`/`WrongLeadershipCardFactionOrStage`/
+`LeadershipCardEffectNotYetAvailable`), all citing `RuleId.LEAD_BW_020` (no more granular ID
+exists per failure mode). `LeadershipDecider.decideChooseLeadershipCard`: refuses unless a
+roster is open, the player is in `awaiting`, the card matches his own faction/the roster's stage,
+and the card is offered (new `engine.query.LeadershipCardOfferingQuery.isOffered` — a
+Special-Victory-trait card needs no effect at all, F10; an effect-carrying card is offered only
+once `isResolvable` recognizes that variant, extended one line per later sub-milestone as each
+`LeadershipCardEffect` is authored). Commits are hidden (`EventRedactor`/`PlayerView` blank every
+`committed` entry but the viewer's own — a new `PlayerView.withoutHiddenLeadershipChoices` mirrors
+`withoutHiddenBattleCards`'s "stored-but-redacted" pattern for a different sealed-frame pair)
+until the roster empties, at which point the same command's own event batch also reveals
+everyone's choice, folds `Player.chosenLeadershipCards`/`leadershipCardsInPlayArea` (`LEAD-BW-050`:
+the latter only for cards with `keepInPlayArea`), and resolves each chosen card's own
+`LeadershipCardEffect` in `LEAD-BW-040`'s clockwise-from-first-player order (`RoundQuery
+.seatingOrder`) — via `Applier.applyAll` previewing cumulative state between resolutions, the same
+"decide previews its own multi-event batch" pattern `EventCardDecider.resolveCard` already uses.
+`LeadershipDecider.resolveEffect`'s dispatch is a plain `if (effects.isEmpty()) return List.of();
+throw ...` for now (no card offered today carries a real effect) — genuinely unreachable rather
+than a placeholder, since the offering gate excludes every not-yet-resolvable variant; the switch
+proper lands with BW3.8's first real `LeadershipCardEffect` case.
+
+`Player` gains two trailing `PSet<LeadershipCardId>` fields (`chosenLeadershipCards`/
+`leadershipCardsInPlayArea`) — the single largest mechanical diff of this sub-milestone, since
+`Player` is a 13-(now 15-)field record with ~200 direct construction call sites across the
+codebase; a scripted balanced-paren rewrite handled the append, but every genuine "copy an
+existing `Player` and change one field" helper (`Applier`'s thirteen `withXxx` methods,
+`ResourcePaymentApplier`, `PlayerView`) needed a manual follow-up fix to thread the two new fields
+through from the source `player` rather than blanking them — caught by re-deriving the "which
+call sites already read `player.something()` for other fields but got a blind `HashTreePSet
+.empty()` insert for these two" pattern, since a blind script insert is correct only at a
+brand-new-Player construction site, never a copy-with-modification one. Test-only
+`PlaytestFixtures` enrichers were left blanking the two new fields (and `resourceTokens`), matching
+that file's own pre-existing convention of not bothering to preserve every field.
+
+Full layered coverage: `LeadershipDeciderTest` (refusal per precondition, single-commit vs
+last-commit-reveals-and-resolves, identical behavior on both frame types, `openChoice`'s roster
+derivation) and a `GameStateSerializationTest` round-trip for a populated `PendingLeadershipChoice`
+on both frame shapes. `RuleCoverageReportTest`'s `IMPLEMENTED_RULES` snapshot and the wire manifest
+both regenerated for the new citation/shapes.

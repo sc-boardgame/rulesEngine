@@ -202,7 +202,7 @@ class ResourcePaymentQueryTest {
                         HashTreePSet.empty(),
                         HashTreePSet.empty(),
                         HashTreePSet.empty(),
-                false, HashTreePMap.empty()))
+                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty()))
                 .build();
     }
 }

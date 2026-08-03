@@ -81,12 +81,12 @@ class ResearchEngineTest {
                 HashTreePMap.<BuildingType, Integer>empty(), HashTreePMap.empty(),
                 TreePVector.from(List.of(new CardId(9001), new CardId(9002), new CardId(9003), new CardId(9004))),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.singleton(RECALL_CARD),
-                HashTreePSet.empty(), false, HashTreePMap.empty());
+                HashTreePSet.empty(), false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
         Player raynor = new Player(
                 RAYNOR, Faction.RAYNOR, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.<BuildingType, Integer>empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false, HashTreePMap.empty());
+                HashTreePSet.empty(), false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
         return new GameStateBuilder()
                 .firstPlayer(TASSADAR)
                 .turnOrder(TASSADAR, RAYNOR)

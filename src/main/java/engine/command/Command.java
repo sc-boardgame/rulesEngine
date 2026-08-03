@@ -8,6 +8,7 @@ import engine.state.BaseId;
 import engine.state.CardId;
 import engine.state.CombatCardSlot;
 import engine.state.EventCardId;
+import engine.state.LeadershipCardId;
 import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.PlanetId;
@@ -47,6 +48,18 @@ public sealed interface Command {
      * GameState.players()} until he chooses), not update a partial one.
      */
     record ChooseFaction(PlayerId player, Faction faction) implements Command {
+    }
+
+    /**
+     * {@code LEAD-BW-020} (BW3, Decision D3): {@code player} secretly commits {@code card} — one
+     * of his own faction's Leadership cards matching the stage this "Choose Leadership Cards" step
+     * is currently resolving (Stage I at Setup, {@code SET-BW-075}; any later stage at Regrouping,
+     * {@code REGR-BW-107}) — while a {@code PendingLeadershipChoice} is open on the stack's current
+     * frame and {@code player} still sits in its {@code awaiting} roster. Hidden from every other
+     * player until the whole roster has committed, then revealed and resolved together in {@code
+     * LEAD-BW-040}'s clockwise-from-first-player order.
+     */
+    record ChooseLeadershipCard(PlayerId player, LeadershipCardId card) implements Command {
     }
 
     /**

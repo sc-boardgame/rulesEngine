@@ -6,6 +6,7 @@ import engine.catalog.Faction;
 import engine.catalog.ModuleDefId;
 import engine.catalog.PlanetDefId;
 import engine.catalog.ResourceType;
+import engine.catalog.Stage;
 import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.state.BaseId;
 import engine.state.BattleOutcome;
@@ -18,6 +19,7 @@ import engine.state.CombatCardSlot;
 import engine.state.Depletion;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
+import engine.state.LeadershipCardId;
 import engine.state.OrderId;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
@@ -36,6 +38,7 @@ import engine.state.VictoryKind;
 import java.util.Map;
 import java.util.Optional;
 import org.pcollections.HashTreePSet;
+import org.pcollections.PMap;
 import org.pcollections.PSet;
 import org.pcollections.PVector;
 import org.pcollections.TreePVector;
@@ -1095,6 +1098,43 @@ public sealed interface Event {
      * — choosing a faction and taking its components at the table is an open act.
      */
     record FactionChosen(PlayerId player, Faction faction) implements Event {
+    }
+
+    /**
+     * {@code SET-BW-075}/{@code REGR-BW-107}: opens a fresh {@code PendingLeadershipChoice} for
+     * {@code stage} on the current stack frame — {@code awaiting} is every seat eligible to choose
+     * (derived by {@code decide}, since "who's still in the game" is a rule-evaluating read {@code
+     * Applier} may not make). Fired alongside {@code Event.SetupStepAdvanced}/{@code
+     * RegroupingStepAdvanced} into the relevant Choose-Leadership-Cards step, the same
+     * "content event leads, the generic step-advance trails" convention {@code
+     * Event.ZAxisRoutePlacementBegan} already established.
+     */
+    record LeadershipChoiceOpened(Stage stage, PSet<PlayerId> awaiting) implements Event {
+    }
+
+    /**
+     * {@code LEAD-BW-020} (BW3, Decision D3): {@code player} commits {@code card} to the open
+     * {@code PendingLeadershipChoice}, removing him from {@code awaiting}. Hidden from every other
+     * player until {@link LeadershipCardsRevealed} fires — {@code engine.view.EventRedactor}/
+     * {@code engine.view.PlayerView} blank {@code card} for a non-owner viewer.
+     */
+    record LeadershipCardCommitted(PlayerId player, LeadershipCardId card) implements Event {
+    }
+
+    /**
+     * {@code LEAD-BW-020}/{@code LEAD-BW-040}: the whole roster has committed — every entry of
+     * {@code chosen} is now public, and {@code keptInPlayArea} names the subset whose card stays
+     * in play for the rest of the game ({@code LEAD-BW-050}, {@code
+     * engine.catalog.LeadershipCardDef#keepInPlayArea} — a catalog fact {@code decide} resolves,
+     * since {@code Applier} has no {@code Catalog} of its own). {@code Applier} folds {@code
+     * chosenLeadershipCards}/{@code leadershipCardsInPlayArea} for every named player and clears
+     * the pending choice off the current frame; resolving each card's own {@code
+     * LeadershipCardEffect} (clockwise from {@code Flow.firstPlayer}, {@code LEAD-BW-040}) is
+     * further trailing events in the same command.
+     */
+    record LeadershipCardsRevealed(
+            Stage stage, PMap<PlayerId, LeadershipCardId> chosen, PSet<PlayerId> keptInPlayArea)
+            implements Event {
     }
 
     /**

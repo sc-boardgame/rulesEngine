@@ -60,7 +60,7 @@ class RegroupingDeciderStepEightTest {
                 id, GameStateFixtures.factionOf(id), conquestPoints, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                false, HashTreePMap.empty());
+                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
     }
 
     private static Catalog catalogWithEventCards(Map<EventCardId, EventCardDef> defs) {

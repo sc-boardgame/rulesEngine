@@ -113,7 +113,7 @@ class GameStateSerializationTest {
                         false,
                         HashTreePMap.<ResourceType, Integer>empty()
                                 .plus(ResourceType.MINERAL, 2)
-                                .plus(ResourceType.GAS, 1)))
+                                .plus(ResourceType.GAS, 1), HashTreePSet.empty(), HashTreePSet.empty()))
                 .build();
 
         GameState restored = roundTrip(original);
@@ -673,6 +673,53 @@ class GameStateSerializationTest {
         assertEquals(original, restored);
         Frame.RegroupingFrame frame = (Frame.RegroupingFrame) restored.flow().stack().get(0);
         assertEquals(HashTreePSet.from(List.of(player1, player2)), frame.pendingStrategyChoices());
+    }
+
+    /**
+     * {@code Frame.SetupFrame.pendingLeadershipChoice}/{@code Frame.RegroupingFrame
+     * .pendingLeadershipChoice} ({@code RuleId.LEAD_BW_020}, BW3, Decision D3): a populated {@code
+     * PendingLeadershipChoice} (mid-commit, one player still awaiting) round-trips on both frame
+     * shapes that share it.
+     */
+    @Test
+    void setupFrameAndRegroupingFrameWithAPendingLeadershipChoiceRoundTripThroughSerialization() {
+        PlayerId player1 = new PlayerId("player1");
+        PlayerId player2 = new PlayerId("player2");
+        engine.state.LeadershipCardId card =
+                new engine.state.LeadershipCardId(engine.catalog.Faction.KERRIGAN, engine.catalog.Stage.I, 2);
+        engine.state.PendingLeadershipChoice choice = new engine.state.PendingLeadershipChoice(
+                engine.catalog.Stage.I,
+                HashTreePMap.<PlayerId, engine.state.LeadershipCardId>empty().plus(player1, card),
+                HashTreePSet.singleton(player2),
+                HashTreePSet.empty());
+
+        GameState originalSetup = new GameStateBuilder()
+                .firstPlayer(player1)
+                .turnOrder(player1, player2)
+                .stack(new Frame.SetupFrame(
+                        SetupStep.CHOOSE_STAGE_I_LEADERSHIP_CARDS, java.util.Optional.empty(), TreePVector.empty(),
+                        java.util.Optional.of(choice)))
+                .build();
+        GameState restoredSetup = roundTrip(originalSetup);
+        assertNotSame(originalSetup, restoredSetup);
+        assertEquals(originalSetup, restoredSetup);
+        assertEquals(
+                java.util.Optional.of(choice),
+                ((Frame.SetupFrame) restoredSetup.flow().stack().get(0)).pendingLeadershipChoice());
+
+        GameState originalRegrouping = new GameStateBuilder()
+                .firstPlayer(player1)
+                .turnOrder(player1, player2)
+                .stack(new Frame.RegroupingFrame(
+                        RegroupingStep.CHOOSE_LEADERSHIP_CARDS, HashTreePSet.empty(), HashTreePSet.empty(),
+                        java.util.Optional.of(choice)))
+                .build();
+        GameState restoredRegrouping = roundTrip(originalRegrouping);
+        assertNotSame(originalRegrouping, restoredRegrouping);
+        assertEquals(originalRegrouping, restoredRegrouping);
+        assertEquals(
+                java.util.Optional.of(choice),
+                ((Frame.RegroupingFrame) restoredRegrouping.flow().stack().get(0)).pendingLeadershipChoice());
     }
 
     /**

@@ -419,7 +419,11 @@ class RuleCoverageReportTest {
             "SET-BW-005", "SET-BW-006", "SET-BW-007", "SET-BW-009",
             "BLG-BW-095", "BLG-BW-097", "MOB-BW-125", "UNIT-BW-015",
             // BW2 (docs/plans/bw2-resource-tokens-payment-refactor-plan.md): resource tokens.
-            "RES-BW-105");
+            "RES-BW-105",
+            // BW3.3 (docs/plans/bw3-leadership-framework-setup-plan.md): the "Choose Leadership
+            // Cards" simultaneous secret choice mechanism (Decision D3) — shared between Setup
+            // and Regrouping, but neither phase wires it into its own step yet (BW3.4/BW3.5).
+            "LEAD-BW-020");
 
     @Test
     void m3ThroughM104AreImplementedAndTestedAndNothingElseIsYet() {

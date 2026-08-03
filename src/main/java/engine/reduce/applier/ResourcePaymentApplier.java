@@ -13,6 +13,7 @@ import engine.state.ResourceCard;
 import engine.state.ResourceCardId;
 import engine.state.WorkerPool;
 import java.util.Map;
+import org.pcollections.HashTreePSet;
 import org.pcollections.PMap;
 import org.pcollections.PVector;
 
@@ -95,7 +96,7 @@ public final class ResourcePaymentApplier {
                 player.technologyDeck(),
                 player.playAreaTechnologies(),
                 player.eliminated(),
-                resourceTokens);
+                resourceTokens, player.chosenLeadershipCards(), player.leadershipCardsInPlayArea());
 
         return new GameState(
                 state.flow(),

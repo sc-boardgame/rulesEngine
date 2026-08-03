@@ -89,7 +89,7 @@ class ResourceTokensLegalCommandsTest {
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
                 false,
-                resourceTokens);
+                resourceTokens, HashTreePSet.empty(), HashTreePSet.empty());
     }
 
     private static Player minimalPlayer(engine.state.PlayerId id) {
@@ -97,7 +97,7 @@ class ResourceTokensLegalCommandsTest {
                 id, GameStateFixtures.factionOf(id), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                false, HashTreePMap.empty());
+                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
     }
 
     private static GameState buildFrameState(OrderId order, Player player) {
