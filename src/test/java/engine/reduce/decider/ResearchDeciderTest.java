@@ -10,6 +10,7 @@ import engine.catalog.CardDef;
 import engine.catalog.CatalogFixtures;
 import engine.catalog.Faction;
 import engine.command.Command;
+import engine.command.Payment;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.reduce.applier.Applier;
@@ -87,7 +88,7 @@ class ResearchDeciderTest {
                 id, faction, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.<BuildingType, Integer>empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
     }
 
     /** Same shape as {@link #player}, but with {@code available} workers — technology purchases need real payment capacity. */
@@ -96,7 +97,7 @@ class ResearchDeciderTest {
                 id, faction, 0, new WorkerPool(available, 0, HashTreePMap.empty()),
                 HashTreePMap.<BuildingType, Integer>empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
     }
 
     /**
@@ -112,7 +113,7 @@ class ResearchDeciderTest {
                 id, faction, 0, new WorkerPool(available, 0, HashTreePMap.empty()),
                 HashTreePMap.<BuildingType, Integer>empty(), HashTreePMap.empty(),
                 TreePVector.from(combatCardDrawPile), HashTreePSet.empty(), discardPile, technologyDeck,
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
     }
 
     /**
@@ -442,7 +443,7 @@ class ResearchDeciderTest {
                 ResearchStep.COMBAT_CARDS).build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG,
-                new Command.PurchaseTechnology(TASSADAR, order, "Recall", Map.of()));
+                new Command.PurchaseTechnology(TASSADAR, order, "Recall", new Payment(Map.of())));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.WrongResearchStep(ResearchStep.COMBAT_CARDS, RuleId.RCH_BG_020), refused.rejection());
@@ -455,7 +456,7 @@ class ResearchDeciderTest {
                 ResearchStep.TECHNOLOGY).build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG,
-                new Command.PurchaseTechnology(TASSADAR, order, "Recall", Map.of()));
+                new Command.PurchaseTechnology(TASSADAR, order, "Recall", new Payment(Map.of())));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.TechnologyNotInDeck("Recall", RuleId.RCH_BG_050), refused.rejection());
@@ -477,7 +478,7 @@ class ResearchDeciderTest {
         Map<ResourceCardId, Integer> payment = Map.of(new ResourceCardId.PermanentResourceId(TASSADAR, 1), 2);
 
         DecideOutcome outcome = Decider.decide(
-                state, CATALOG, new Command.PurchaseTechnology(TASSADAR, order, "Recall", payment));
+                state, CATALOG, new Command.PurchaseTechnology(TASSADAR, order, "Recall", new Payment(payment)));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         Event.TechnologyPurchased purchased =
@@ -513,7 +514,7 @@ class ResearchDeciderTest {
         Map<ResourceCardId, Integer> payment = Map.of(new ResourceCardId.PermanentResourceId(TASSADAR, 1), 2);
 
         DecideOutcome outcome = Decider.decide(
-                state, CATALOG, new Command.PurchaseTechnology(TASSADAR, order, "Hallucination", payment));
+                state, CATALOG, new Command.PurchaseTechnology(TASSADAR, order, "Hallucination", new Payment(payment)));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         Event.TechnologyPurchased purchased =
@@ -583,7 +584,7 @@ class ResearchDeciderTest {
         Map<ResourceCardId, Integer> payment = Map.of(new ResourceCardId.PermanentResourceId(TASSADAR, 1), 2);
 
         DecideOutcome purchaseOutcome = Decider.decide(
-                state, CATALOG, new Command.PurchaseTechnology(TASSADAR, order, "Hallucination", payment));
+                state, CATALOG, new Command.PurchaseTechnology(TASSADAR, order, "Hallucination", new Payment(payment)));
         DecideOutcome.Decided purchaseDecided = assertInstanceOf(DecideOutcome.Decided.class, purchaseOutcome);
         assertEquals(
                 new Event.ResearchStepAdvanced(order, ResearchStep.SPECIAL_CAPABILITY),
@@ -624,7 +625,7 @@ class ResearchDeciderTest {
                 new ResourceCardId.PermanentResourceId(RAYNOR, 1), 1);
 
         DecideOutcome purchaseOutcome = Decider.decide(
-                state, CATALOG, new Command.PurchaseTechnology(RAYNOR, order, "Yamato Gun", payment));
+                state, CATALOG, new Command.PurchaseTechnology(RAYNOR, order, "Yamato Gun", new Payment(payment)));
         DecideOutcome.Decided purchaseDecided = assertInstanceOf(DecideOutcome.Decided.class, purchaseOutcome);
         GameState afterPurchase = Applier.applyAll(state, purchaseDecided.events());
 
@@ -655,7 +656,7 @@ class ResearchDeciderTest {
         GameState state = researchFrameState(TASSADAR, tassadar, order, ResearchStep.TECHNOLOGY).build();
         Map<ResourceCardId, Integer> payment = Map.of(new ResourceCardId.PermanentResourceId(TASSADAR, 1), 2);
         DecideOutcome purchaseOutcome = Decider.decide(
-                state, CATALOG, new Command.PurchaseTechnology(TASSADAR, order, "Hallucination", payment));
+                state, CATALOG, new Command.PurchaseTechnology(TASSADAR, order, "Hallucination", new Payment(payment)));
         GameState afterPurchase = Applier.applyAll(
                 state, assertInstanceOf(DecideOutcome.Decided.class, purchaseOutcome).events());
 

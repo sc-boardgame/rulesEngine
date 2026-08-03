@@ -671,7 +671,7 @@ class BattleApplierTest {
         Player updated = new Player(
                 player.id(), player.faction(), player.conquestPoints(), player.workerPool(), player.buildingLevels(),
                 player.moduleCounts(), player.combatCardDrawPile(), hand, player.discardPile(),
-                player.technologyDeck(), player.playAreaTechnologies(), player.eliminated());
+                player.technologyDeck(), player.playAreaTechnologies(), player.eliminated(), HashTreePMap.empty());
         return new GameState(
                 state.flow(), state.rng(), state.ruleset(), state.players().plus(playerId, updated), state.planets(),
                 state.routes(), state.units(), state.orders(), state.orderStacks(), state.bases(), state.transports(),
@@ -683,7 +683,7 @@ class BattleApplierTest {
         Player updated = new Player(
                 player.id(), player.faction(), player.conquestPoints(), player.workerPool(), player.buildingLevels(),
                 player.moduleCounts(), player.combatCardDrawPile(), player.hand(), player.discardPile(),
-                player.technologyDeck(), playAreaTechnologies, player.eliminated());
+                player.technologyDeck(), playAreaTechnologies, player.eliminated(), HashTreePMap.empty());
         return new GameState(
                 state.flow(), state.rng(), state.ruleset(), state.players().plus(playerId, updated), state.planets(),
                 state.routes(), state.units(), state.orders(), state.orderStacks(), state.bases(), state.transports(),
@@ -695,7 +695,7 @@ class BattleApplierTest {
         Player updated = new Player(
                 player.id(), player.faction(), player.conquestPoints(), pool, player.buildingLevels(),
                 player.moduleCounts(), player.combatCardDrawPile(), player.hand(), player.discardPile(),
-                player.technologyDeck(), player.playAreaTechnologies(), player.eliminated());
+                player.technologyDeck(), player.playAreaTechnologies(), player.eliminated(), HashTreePMap.empty());
         return new GameState(
                 state.flow(), state.rng(), state.ruleset(), state.players().plus(playerId, updated), state.planets(),
                 state.routes(), state.units(), state.orders(), state.orderStacks(), state.bases(), state.transports(),
@@ -718,7 +718,7 @@ class BattleApplierTest {
                 new ResourceCardId.PermanentResourceId(GameStateFixtures.KERRIGAN, 1),
                 new CardPayment(1, LegalPaymentOutcome.NORMAL));
 
-        GameState next = Applier.apply(state, new Event.BattleWideDetectorGranted(order, BattleSide.ATTACKER, payment));
+        GameState next = Applier.apply(state, new Event.BattleWideDetectorGranted(order, BattleSide.ATTACKER, payment, Map.of()));
 
         Frame.BattleFrame battleFrame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
         assertEquals(HashTreePSet.singleton(BattleSide.ATTACKER), battleFrame.battleWideDetector());

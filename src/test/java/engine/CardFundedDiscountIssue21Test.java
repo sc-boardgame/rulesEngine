@@ -11,6 +11,7 @@ import engine.catalog.CatalogFixtures;
 import engine.catalog.Faction;
 import engine.command.Command;
 import engine.command.EventCardResolution;
+import engine.command.Payment;
 import engine.event.Event;
 import engine.state.BuildingType;
 import engine.state.CardId;
@@ -84,14 +85,14 @@ class CardFundedDiscountIssue21Test {
         return new Player(
                 KERRIGAN, GameStateFixtures.factionOf(KERRIGAN), 0, new WorkerPool(4, 0, HashTreePMap.empty()),
                 HashTreePMap.singleton(BuildingType.FIRST, 1), HashTreePMap.empty(), TreePVector.empty(),
-                HashTreePSet.empty(), HashTreePSet.empty(), technologyDeck, HashTreePSet.empty(), false);
+                HashTreePSet.empty(), HashTreePSet.empty(), technologyDeck, HashTreePSet.empty(), false, HashTreePMap.empty());
     }
 
     private static Player raynor() {
         return new Player(
                 RAYNOR, GameStateFixtures.factionOf(RAYNOR), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
-                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false);
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty());
     }
 
     /**
@@ -131,7 +132,7 @@ class CardFundedDiscountIssue21Test {
         for (EventCardResolution.PurchaseTechnologyChoice choice : offered) {
             // 1 gas minus the card's own one-resource discount = nothing to pay.
             assertEquals(
-                    Map.of(),
+                    new Payment(Map.of()),
                     choice.payment(),
                     "suggested the FULL price instead of the card's own discounted one (#21)");
         }
@@ -143,7 +144,7 @@ class CardFundedDiscountIssue21Test {
 
         for (EventCardResolution.PurchaseTechnologyChoice choice : offeredChoicesFor(state, "Consume")) {
             assertFalse(
-                    choice.payment().equals(Map.of(KERRIGAN_GAS, 1)),
+                    choice.payment().equals(new Payment(Map.of(KERRIGAN_GAS, 1))),
                     "offered the full 1-gas price the reported console showed");
         }
     }

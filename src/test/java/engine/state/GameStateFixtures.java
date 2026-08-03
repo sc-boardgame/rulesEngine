@@ -41,7 +41,7 @@ public final class GameStateFixtures {
      * {@code PlayerId} across the test suite is one of the six lowercase leader names) — M6.1
      * retired {@code Catalog.leaders()}'s stand-in map now that {@code Player} carries its own
      * {@code faction} field, so fixtures derive the same fact this way instead of hand-picking a
-     * {@link Faction} constant at every {@code new Player(...)} call site.
+     * {@link Faction} constant at every {@code new Player(..., HashTreePMap.empty())} call site.
      */
     public static Faction factionOf(PlayerId id) {
         return Faction.valueOf(id.leader().toUpperCase(java.util.Locale.ROOT));
@@ -417,7 +417,7 @@ public final class GameStateFixtures {
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
-                false);
+                false, HashTreePMap.empty());
     }
 
     private static GameStateBuilder twoPlayerExecutionPhaseBuilder(Optional<OrderId> revealed) {
@@ -451,7 +451,7 @@ public final class GameStateFixtures {
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
-                false);
+                false, HashTreePMap.empty());
 
         Player raynor = new Player(
                 RAYNOR, factionOf(RAYNOR), 0,
@@ -463,7 +463,7 @@ public final class GameStateFixtures {
                 HashTreePSet.empty(),
                 HashTreePSet.singleton(CatalogFixtures.TECH_CARD_1),
                 HashTreePSet.empty(),
-                false);
+                false, HashTreePMap.empty());
 
         return new GameStateBuilder()
                 .round(1)

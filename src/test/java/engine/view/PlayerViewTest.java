@@ -377,13 +377,13 @@ class PlayerViewTest {
                 GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.singleton(ownHandCard), HashTreePSet.empty(),
-                HashTreePSet.empty(), HashTreePSet.empty(), false);
+                HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty());
         Player raynor = new Player(
                 GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.singleton(opponentDeckCard), HashTreePSet.singleton(opponentHandCard),
                 HashTreePSet.singleton(opponentDiscardCard), HashTreePSet.singleton(opponentTechCard),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
@@ -435,7 +435,7 @@ class PlayerViewTest {
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.<CardId>empty().plus(third).plus(first).plus(second), // stored order: 9, 2, 5
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.singleton(techCard), HashTreePSet.empty(),
-                false);
+                false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN)

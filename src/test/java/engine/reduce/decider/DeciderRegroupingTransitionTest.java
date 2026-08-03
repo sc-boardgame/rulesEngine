@@ -7,6 +7,7 @@ import engine.catalog.CatalogFixtures;
 import engine.catalog.Race;
 import engine.catalog.ModuleDefId;
 import engine.command.Command;
+import engine.command.Payment;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.reduce.decider.Decider.DecideOutcome;
@@ -204,14 +205,13 @@ class DeciderRegroupingTransitionTest {
                 new Command.PassBuildStep(kerrigan, KERRIGAN_BUILD),
                 new Command.MoveUnit(kerrigan, KERRIGAN_RESEARCH, new UnitId(kerrigan, CatalogFixtures.ZERG_ZERGLING, 0), 0),
                 new Command.PassMobilizeStep(kerrigan, KERRIGAN_RESEARCH),
-                new Command.BuildWorkers(kerrigan, KERRIGAN_BUILD, 1, noPayment, false),
-                new Command.BuildTransport(kerrigan, KERRIGAN_BUILD, new RouteId(0), noPayment, false),
-                new Command.BuildUnit(kerrigan, KERRIGAN_BUILD, CatalogFixtures.ZERG_ZERGLING, 0, noPayment, Set.of(), false),
-                new Command.BuildBase(kerrigan, KERRIGAN_BUILD, 0, noPayment, false),
+                new Command.BuildWorkers(kerrigan, KERRIGAN_BUILD, 1, new Payment(noPayment), false),
+                new Command.BuildTransport(kerrigan, KERRIGAN_BUILD, new RouteId(0), new Payment(noPayment), false),
+                new Command.BuildUnit(kerrigan, KERRIGAN_BUILD, CatalogFixtures.ZERG_ZERGLING, 0, new Payment(noPayment), Set.of(), false),
+                new Command.BuildBase(kerrigan, KERRIGAN_BUILD, 0, new Payment(noPayment), false),
                 new Command.PurchaseBuildingOrModule(kerrigan, KERRIGAN_BUILD,
                         new Command.PurchaseBuildingOrModule.Upgrade.Module(
-                                new ModuleDefId(Race.ZERG, ModuleType.RESEARCH_AND_DEVELOPMENT)),
-                        noPayment, false),
+                                new ModuleDefId(Race.ZERG, ModuleType.RESEARCH_AND_DEVELOPMENT)), new Payment(noPayment), false),
                 new Command.DestroyUnit(kerrigan, new UnitId(kerrigan, CatalogFixtures.ZERG_ZERGLING, 0)),
                 new Command.DestroyBase(kerrigan, new BaseId(kerrigan, 0)),
                 new Command.DestroyTransport(kerrigan, new TransportId(kerrigan, 0)),

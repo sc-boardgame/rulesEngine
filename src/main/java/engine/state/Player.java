@@ -1,6 +1,7 @@
 package engine.state;
 
 import engine.catalog.Faction;
+import engine.catalog.ResourceType;
 import java.io.Serializable;
 import org.pcollections.PMap;
 import org.pcollections.PSet;
@@ -23,6 +24,13 @@ import org.pcollections.PVector;
  * engine.query.WinQuery#isEliminated} judges the fact, {@code Decider.resolveElimination} folds
  * {@code Event.PlayerEliminated} the moment it becomes true, {@code Applier} only ever installs it
  * here.
+ *
+ * <p>{@code resourceTokens} ({@code RuleId.RES_BW_105}, Brood War): how many mineral/gas resource
+ * tokens {@code id} currently holds, discardable at payment time to shave one resource of the
+ * matching type off any cost ({@code engine.command.Payment#tokens}). Trailing rather than
+ * grouped next to {@code workerPool} purely to keep this record's very large existing call-site
+ * count a mechanical append rather than a positional insert; empty for every base-game player,
+ * since nothing in the base game ever grants one.
  */
 public record Player(
         PlayerId id,
@@ -36,6 +44,7 @@ public record Player(
         PSet<CardId> discardPile,
         PSet<CardId> technologyDeck,
         PSet<CardId> playAreaTechnologies,
-        boolean eliminated
+        boolean eliminated,
+        PMap<ResourceType, Integer> resourceTokens
 ) implements Serializable {
 }

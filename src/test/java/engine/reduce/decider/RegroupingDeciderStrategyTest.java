@@ -9,6 +9,7 @@ import engine.catalog.CatalogFixtures;
 import engine.catalog.EventCardEffect;
 import engine.catalog.Faction;
 import engine.command.Command;
+import engine.command.Payment;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.EventCardTurnQuery;
@@ -76,7 +77,7 @@ class RegroupingDeciderStrategyTest {
         return new Player(
                 id, GameStateFixtures.factionOf(id), 0, new WorkerPool(2, 0, HashTreePMap.empty()),
                 HashTreePMap.singleton(BuildingType.FIRST, 1), HashTreePMap.empty(), TreePVector.empty(),
-                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false);
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty());
     }
 
     private static Player playerWithHand(PlayerId id, int handSize) {
@@ -87,7 +88,7 @@ class RegroupingDeciderStrategyTest {
         return new Player(
                 id, GameStateFixtures.factionOf(id), 0, new WorkerPool(2, 0, HashTreePMap.empty()),
                 HashTreePMap.singleton(BuildingType.FIRST, 1), HashTreePMap.empty(), TreePVector.empty(),
-                HashTreePSet.from(hand), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false);
+                HashTreePSet.from(hand), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty());
     }
 
     // -- REGR-BG-145: Strategy mutual exclusion --
@@ -201,7 +202,7 @@ class RegroupingDeciderStrategyTest {
         return new Player(
                 id, GameStateFixtures.factionOf(id), 0, new WorkerPool(2, 0, HashTreePMap.empty()),
                 HashTreePMap.singleton(BuildingType.FIRST, 1), HashTreePMap.empty(), TreePVector.empty(),
-                HashTreePSet.from(hand), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false);
+                HashTreePSet.from(hand), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty());
     }
 
     // -- Versatile Strategy: execute 2 event cards per Regrouping Phase --
@@ -281,7 +282,7 @@ class RegroupingDeciderStrategyTest {
                 new ResourceCardId.PermanentResourceId(KERRIGAN, 1), 1);
 
         DecideOutcome outcome = EventCardDecider.decideUseIndustrialStrategy(
-                state, CATALOG, new Command.UseIndustrialStrategy(KERRIGAN, INDUSTRIAL_STRATEGY, payment));
+                state, CATALOG, new Command.UseIndustrialStrategy(KERRIGAN, INDUSTRIAL_STRATEGY, new Payment(payment)));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         Map<ResourceCardId, engine.query.ResourcePaymentQuery.CardPayment> expectedPayment = Map.of(
@@ -291,7 +292,7 @@ class RegroupingDeciderStrategyTest {
                 new engine.query.ResourcePaymentQuery.CardPayment(1, engine.query.ResourcePaymentQuery.LegalPaymentOutcome.NORMAL));
         assertEquals(
                 List.of(
-                        new Event.IndustrialStrategyUsed(KERRIGAN, INDUSTRIAL_STRATEGY, expectedPayment),
+                        new Event.IndustrialStrategyUsed(KERRIGAN, INDUSTRIAL_STRATEGY, expectedPayment, Map.of()),
                         new Event.ConquestPointsGained(KERRIGAN, 1),
                         new Event.StrategyChoiceResolved(KERRIGAN)),
                 decided.events());
@@ -338,7 +339,7 @@ class RegroupingDeciderStrategyTest {
                 KERRIGAN, GameStateFixtures.factionOf(KERRIGAN), 0, new WorkerPool(2, 0, HashTreePMap.empty()),
                 HashTreePMap.singleton(BuildingType.FIRST, 1), HashTreePMap.empty(),
                 TreePVector.singleton(fromDeck), HashTreePSet.empty(), HashTreePSet.singleton(fromDiscard),
-                HashTreePSet.empty(), HashTreePSet.empty(), false);
+                HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN)
                 .turnOrder(KERRIGAN, RAYNOR)
@@ -378,7 +379,7 @@ class RegroupingDeciderStrategyTest {
                 KERRIGAN, GameStateFixtures.factionOf(KERRIGAN), 0, new WorkerPool(2, 0, HashTreePMap.empty()),
                 HashTreePMap.singleton(BuildingType.FIRST, 1), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.from(List.of(a, b, c)),
-                HashTreePSet.empty(), HashTreePSet.empty(), false);
+                HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN)
                 .turnOrder(KERRIGAN, RAYNOR)
@@ -475,7 +476,7 @@ class RegroupingDeciderStrategyTest {
         Player holder = new Player(
                 KERRIGAN, GameStateFixtures.factionOf(KERRIGAN), 0, new WorkerPool(3, 0, HashTreePMap.empty()),
                 HashTreePMap.singleton(BuildingType.FIRST, 1), HashTreePMap.empty(), TreePVector.empty(),
-                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false);
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN)
                 .turnOrder(KERRIGAN, RAYNOR)
@@ -502,7 +503,7 @@ class RegroupingDeciderStrategyTest {
         Player holder = new Player(
                 KERRIGAN, GameStateFixtures.factionOf(KERRIGAN), 0, new WorkerPool(3, 0, HashTreePMap.empty()),
                 HashTreePMap.singleton(BuildingType.FIRST, 1), HashTreePMap.empty(), TreePVector.empty(),
-                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false);
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(KERRIGAN)
                 .turnOrder(KERRIGAN, RAYNOR)

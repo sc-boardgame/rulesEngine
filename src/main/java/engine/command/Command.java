@@ -218,7 +218,7 @@ public sealed interface Command {
      * pays.
      */
     record BuildWorkers(
-            PlayerId player, OrderId order, int count, Map<ResourceCardId, Integer> payment, boolean useSpecialDiscount)
+            PlayerId player, OrderId order, int count, Payment payment, boolean useSpecialDiscount)
             implements Command {
     }
 
@@ -232,7 +232,7 @@ public sealed interface Command {
      * <p>{@code useSpecialDiscount} ({@code SPO-BG-060}): see {@link BuildWorkers}.
      */
     record BuildTransport(
-            PlayerId player, OrderId order, RouteId route, Map<ResourceCardId, Integer> payment,
+            PlayerId player, OrderId order, RouteId route, Payment payment,
             boolean useSpecialDiscount)
             implements Command {
     }
@@ -255,7 +255,7 @@ public sealed interface Command {
      * <p>{@code useSpecialDiscount} ({@code SPO-BG-060}): see {@link BuildWorkers}.
      */
     record BuildUnit(
-            PlayerId player, OrderId order, UnitDefId unit, int areaIndex, Map<ResourceCardId, Integer> payment,
+            PlayerId player, OrderId order, UnitDefId unit, int areaIndex, Payment payment,
             Set<UnitId> destroys, boolean useSpecialDiscount)
             implements Command {
     }
@@ -271,7 +271,7 @@ public sealed interface Command {
      * <p>{@code useSpecialDiscount} ({@code SPO-BG-060}): see {@link BuildWorkers}.
      */
     record BuildBase(
-            PlayerId player, OrderId order, int areaIndex, Map<ResourceCardId, Integer> payment,
+            PlayerId player, OrderId order, int areaIndex, Payment payment,
             boolean useSpecialDiscount)
             implements Command {
     }
@@ -290,7 +290,7 @@ public sealed interface Command {
      * <p>{@code useSpecialDiscount} ({@code SPO-BG-060}): see {@link BuildWorkers}.
      */
     record PurchaseBuildingOrModule(
-            PlayerId player, OrderId order, Upgrade upgrade, Map<ResourceCardId, Integer> payment,
+            PlayerId player, OrderId order, Upgrade upgrade, Payment payment,
             boolean useSpecialDiscount)
             implements Command {
 
@@ -335,7 +335,7 @@ public sealed interface Command {
      * {@code RCH-BG-020}'s own last sub-step, so a successful purchase closes the order immediately,
      * the same single-action shape {@link Command.DrawResearchCombatCards} takes at its own step.
      */
-    record PurchaseTechnology(PlayerId player, OrderId order, String techName, Map<ResourceCardId, Integer> payment)
+    record PurchaseTechnology(PlayerId player, OrderId order, String techName, Payment payment)
             implements Command {
     }
 
@@ -444,7 +444,7 @@ public sealed interface Command {
      * gas, via the same worker-to-Resource-card mechanism every other purchase uses) to gain 1
      * conquest point.
      */
-    record UseIndustrialStrategy(PlayerId player, EventCardId card, Map<ResourceCardId, Integer> payment)
+    record UseIndustrialStrategy(PlayerId player, EventCardId card, Payment payment)
             implements Command {
     }
 
@@ -853,7 +853,7 @@ public sealed interface Command {
      * awaiting} to the other side, or advances Step 2 into Step 3 if the defender was the one who
      * just acted.
      */
-    record UseStartOfBattleAbility(PlayerId player, OrderId order, CardId ability, Map<ResourceCardId, Integer> payment)
+    record UseStartOfBattleAbility(PlayerId player, OrderId order, CardId ability, Payment payment)
             implements Command {
     }
 

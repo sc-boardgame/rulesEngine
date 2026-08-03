@@ -164,7 +164,8 @@ public record PlayerView(
                     player.discardPile(),
                     player.technologyDeck(),
                     player.playAreaTechnologies(),
-                    player.eliminated());
+                    player.eliminated(),
+                    player.resourceTokens());
             redacted = redacted.plus(player.id(), visible);
         }
         return new GameState(

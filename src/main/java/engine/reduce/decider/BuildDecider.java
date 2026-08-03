@@ -9,9 +9,11 @@ import engine.catalog.ModuleDef;
 import engine.catalog.ModuleDefId;
 import engine.catalog.PlanetDef;
 import engine.catalog.PlanetDefId;
+import engine.catalog.ResourceType;
 import engine.catalog.TechRequiredUnitUnlock;
 import engine.catalog.UnitDefId;
 import engine.command.Command;
+import engine.command.Payment;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.BuildOrderQuery;
@@ -118,7 +120,7 @@ final class BuildDecider {
                 state, catalog, build.player(), build.payment(), totalCost, build.useSpecialDiscount())) {
             case PaymentResult.Failed failed -> new Decider.DecideOutcome.Refused(failed.rejection());
             case PaymentResult.Ok ok -> new Decider.DecideOutcome.Decided(List.of(new Event.WorkersBuilt(
-                    build.order(), build.count(), ok.payments(), build.useSpecialDiscount())));
+                    build.order(), build.count(), ok.payments(), build.useSpecialDiscount(), ok.tokensSpent())));
         };
     }
 
@@ -160,7 +162,7 @@ final class BuildDecider {
         return switch (classifyPayment(state, catalog, build.player(), build.payment(), cost, build.useSpecialDiscount())) {
             case PaymentResult.Failed failed -> new Decider.DecideOutcome.Refused(failed.rejection());
             case PaymentResult.Ok ok -> new Decider.DecideOutcome.Decided(List.of(new Event.TransportBuilt(
-                    build.order(), id, build.route(), ok.payments(), build.useSpecialDiscount())));
+                    build.order(), id, build.route(), ok.payments(), build.useSpecialDiscount(), ok.tokensSpent())));
         };
     }
 
@@ -258,7 +260,7 @@ final class BuildDecider {
                 List<Event> events = new ArrayList<>(destructionEvents);
                 events.add(new Event.UnitBuilt(
                         build.order(), id, frame.planet(), build.areaIndex(), unitsBuiltThisOrder, ok.payments(),
-                        build.useSpecialDiscount()));
+                        build.useSpecialDiscount(), ok.tokensSpent()));
                 yield new Decider.DecideOutcome.Decided(events);
             }
         };
@@ -334,7 +336,8 @@ final class BuildDecider {
         return switch (classifyPayment(state, catalog, build.player(), build.payment(), cost, build.useSpecialDiscount())) {
             case PaymentResult.Failed failed -> new Decider.DecideOutcome.Refused(failed.rejection());
             case PaymentResult.Ok ok -> new Decider.DecideOutcome.Decided(List.of(new Event.BaseBuilt(
-                    build.order(), id, frame.planet(), build.areaIndex(), ok.payments(), build.useSpecialDiscount())));
+                    build.order(), id, frame.planet(), build.areaIndex(), ok.payments(), build.useSpecialDiscount(),
+                    ok.tokensSpent())));
         };
     }
 
@@ -390,7 +393,7 @@ final class BuildDecider {
                     case PaymentResult.Failed failed -> new Decider.DecideOutcome.Refused(failed.rejection());
                     case PaymentResult.Ok ok -> new Decider.DecideOutcome.Decided(List.of(new Event.BuildingPurchased(
                             purchase.order(), building.id(), def.track(), def.level(), ok.payments(),
-                            purchase.useSpecialDiscount())));
+                            purchase.useSpecialDiscount(), ok.tokensSpent())));
                 };
             }
             case Command.PurchaseBuildingOrModule.Upgrade.Module module -> {
@@ -408,7 +411,8 @@ final class BuildDecider {
                         state, catalog, purchase.player(), purchase.payment(), def.cost(), purchase.useSpecialDiscount())) {
                     case PaymentResult.Failed failed -> new Decider.DecideOutcome.Refused(failed.rejection());
                     case PaymentResult.Ok ok -> new Decider.DecideOutcome.Decided(List.of(new Event.ModulePurchased(
-                            purchase.order(), module.id(), ok.payments(), purchase.useSpecialDiscount())));
+                            purchase.order(), module.id(), ok.payments(), purchase.useSpecialDiscount(),
+                            ok.tokensSpent())));
                 };
             }
         };
@@ -558,14 +562,15 @@ final class BuildDecider {
     }
 
     /**
-     * Rule evaluation's result for a proposed resource payment: the per-card outcome map, or why
-     * it was refused. Package-private: {@code BattleDecider} reuses {@link #classifyPayment}
-     * verbatim for {@code BTL-BG-030}'s Observers, since a card ability's resource cost is paid by
-     * the same worker-to-Resource-card mechanism {@code RES-BG-020} gives construction — there is
-     * no second payment mechanism anywhere in the rules to reimplement.
+     * Rule evaluation's result for a proposed resource payment: the per-card outcome map and the
+     * resource-token spend, or why it was refused. Package-private: {@code BattleDecider} reuses
+     * {@link #classifyPayment} verbatim for {@code BTL-BG-030}'s Observers, since a card ability's
+     * resource cost is paid by the same worker-to-Resource-card mechanism {@code RES-BG-020} gives
+     * construction — there is no second payment mechanism anywhere in the rules to reimplement.
      */
     sealed interface PaymentResult {
-        record Ok(Map<ResourceCardId, CardPayment> payments) implements PaymentResult {
+        record Ok(Map<ResourceCardId, CardPayment> payments, Map<ResourceType, Integer> tokensSpent)
+                implements PaymentResult {
         }
 
         record Failed(Rejection rejection) implements PaymentResult {
@@ -573,19 +578,19 @@ final class BuildDecider {
     }
 
     /**
-     * {@code RuleId.RES_BG_010}…{@code 100}: classifies every card in {@code assignment} via
+     * {@code RuleId.RES_BG_010}…{@code 100}: classifies every card in {@code payment.workers()} via
      * {@code ResourcePaymentQuery.classify} before deciding anything else — refuses with no events
      * on the first card that isn't {@code player}'s to assign to,
      * or that classifies {@code ILLEGAL}, or if the total spends more workers than {@code
      * player} has available ({@code RuleId.RES_BG_020}), or if the resulting mineral/gas totals
-     * (split by each card's {@code ResourceType}) don't exactly match {@code cost} ({@code
-     * RuleId.RES_BG_020}: "each worker placed pays one resource, matching the card"). Only once
-     * every check passes does it return the per-card outcome map a construction event carries.
-     * Delegates to the discount-aware overload below with {@code useSpecialDiscount = false}.
+     * (split by each card's {@code ResourceType}, plus any {@code payment.tokens()} — {@code
+     * RuleId.RES_BW_105}) don't exactly match {@code cost} ({@code RuleId.RES_BG_020}: "each
+     * worker placed pays one resource, matching the card"). Only once every check passes does it
+     * return the per-card outcome map a construction event carries. Delegates to the discount-aware
+     * overload below with {@code useSpecialDiscount = false}.
      */
-    static PaymentResult classifyPayment(
-            GameState state, Catalog catalog, PlayerId player, Map<ResourceCardId, Integer> assignment, Cost cost) {
-        return classifyPayment(state, catalog, player, assignment, cost, false);
+    static PaymentResult classifyPayment(GameState state, Catalog catalog, PlayerId player, Payment payment, Cost cost) {
+        return classifyPayment(state, catalog, player, payment, cost, false);
     }
 
     /**
@@ -593,17 +598,32 @@ final class BuildDecider {
      * unchanged, or — only when claimed — exactly one resource (mineral or gas, the player's own
      * implicit choice, never a separate field) one less than printed, via {@link #paysCost}.
      * Callers validate via {@link #discountPrecondition} first that claiming it is even legal on
-     * this order; this method only ever checks the arithmetic.
+     * this order; this method only ever checks the arithmetic. {@code payment.tokens()} ({@code
+     * RuleId.RES_BW_105}) is validated against {@code Player.resourceTokens} first — refused via
+     * {@code Rejection.InsufficientResourceTokens} if it claims more of a type than {@code player}
+     * currently holds — then folded into the same mineral/gas totals {@code payment.workers()}
+     * contributes, so a discount and a token spend combine freely against the one shared total.
      */
     static PaymentResult classifyPayment(
-            GameState state, Catalog catalog, PlayerId player, Map<ResourceCardId, Integer> assignment, Cost cost,
-            boolean useSpecialDiscount) {
+            GameState state, Catalog catalog, PlayerId player, Payment payment, Cost cost, boolean useSpecialDiscount) {
+        Player p = state.players().get(player);
+        int tokensMineral = tokensOf(payment, ResourceType.MINERAL);
+        int tokensGas = tokensOf(payment, ResourceType.GAS);
+        if (tokensMineral > tokenCountOf(p, ResourceType.MINERAL)) {
+            return new PaymentResult.Failed(
+                    new Rejection.InsufficientResourceTokens(ResourceType.MINERAL, RuleId.RES_BW_105));
+        }
+        if (tokensGas > tokenCountOf(p, ResourceType.GAS)) {
+            return new PaymentResult.Failed(
+                    new Rejection.InsufficientResourceTokens(ResourceType.GAS, RuleId.RES_BW_105));
+        }
+
         Set<ResourceCardId> available = ResourcePaymentQuery.availableResourceCards(state, player);
         Map<ResourceCardId, CardPayment> payments = new HashMap<>();
         int totalWorkers = 0;
-        int mineralsPaid = 0;
-        int gasPaid = 0;
-        for (Map.Entry<ResourceCardId, Integer> entry : assignment.entrySet()) {
+        int mineralsPaid = tokensMineral;
+        int gasPaid = tokensGas;
+        for (Map.Entry<ResourceCardId, Integer> entry : payment.workers().entrySet()) {
             ResourceCardId card = entry.getKey();
             int additionalWorkers = entry.getValue();
             if (!available.contains(card)) {
@@ -620,14 +640,30 @@ final class BuildDecider {
                 case GAS -> gasPaid += additionalWorkers;
             }
         }
-        Player p = state.players().get(player);
         if (totalWorkers > p.workerPool().available()) {
             return new PaymentResult.Failed(new Rejection.InsufficientWorkers(RuleId.RES_BG_020));
         }
         if (!paysCost(mineralsPaid, gasPaid, cost, useSpecialDiscount)) {
             return new PaymentResult.Failed(new Rejection.IncorrectResourcePayment(cost, RuleId.RES_BG_020));
         }
-        return new PaymentResult.Ok(payments);
+        Map<ResourceType, Integer> tokensSpent = new HashMap<>();
+        if (tokensMineral > 0) {
+            tokensSpent.put(ResourceType.MINERAL, tokensMineral);
+        }
+        if (tokensGas > 0) {
+            tokensSpent.put(ResourceType.GAS, tokensGas);
+        }
+        return new PaymentResult.Ok(payments, tokensSpent);
+    }
+
+    private static int tokensOf(Payment payment, ResourceType type) {
+        Integer count = payment.tokens().get(type);
+        return count == null ? 0 : count;
+    }
+
+    private static int tokenCountOf(Player player, ResourceType type) {
+        Integer count = player.resourceTokens().get(type);
+        return count == null ? 0 : count;
     }
 
     /**

@@ -5,6 +5,7 @@ import engine.catalog.BuildingDefId;
 import engine.catalog.Faction;
 import engine.catalog.ModuleDefId;
 import engine.catalog.PlanetDefId;
+import engine.catalog.ResourceType;
 import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.state.BaseId;
 import engine.state.BattleOutcome;
@@ -118,13 +119,16 @@ public sealed interface RedactedEvent {
      * depletion without re-deriving the payment rule itself (docs/architecture.md §6: a client "stays
      * current by consuming redacted event deltas," not by re-polling {@code viewFor}).
      */
-    record WorkersBuilt(PlayerId owner, int count, Map<ResourceCardId, CardPayment> payments)
+    record WorkersBuilt(
+            PlayerId owner, int count, Map<ResourceCardId, CardPayment> payments,
+            Map<ResourceType, Integer> tokensSpent)
             implements RedactedEvent {
     }
 
     /** {@code BLD-BG-090}/{@code BLD-BG-100}: building a transport is fully public. */
     record TransportBuilt(
-            PlayerId owner, TransportId transport, RouteId route, Map<ResourceCardId, CardPayment> payments)
+            PlayerId owner, TransportId transport, RouteId route, Map<ResourceCardId, CardPayment> payments,
+            Map<ResourceType, Integer> tokensSpent)
             implements RedactedEvent {
     }
 
@@ -135,24 +139,28 @@ public sealed interface RedactedEvent {
      */
     record UnitBuilt(
             PlayerId owner, UnitId unit, PlanetId planet, int areaIndex, int unitsBuiltThisOrder,
-            Map<ResourceCardId, CardPayment> payments)
+            Map<ResourceCardId, CardPayment> payments, Map<ResourceType, Integer> tokensSpent)
             implements RedactedEvent {
     }
 
     /** {@code BLD-BG-120}: building a base is fully public. */
-    record BaseBuilt(PlayerId owner, BaseId base, PlanetId planet, int areaIndex, Map<ResourceCardId, CardPayment> payments)
+    record BaseBuilt(
+            PlayerId owner, BaseId base, PlanetId planet, int areaIndex, Map<ResourceCardId, CardPayment> payments,
+            Map<ResourceType, Integer> tokensSpent)
             implements RedactedEvent {
     }
 
     /** {@code BLD-BG-150}/{@code BLD-BG-160}: purchasing a building is fully public. */
     record BuildingPurchased(
             PlayerId owner, BuildingDefId building, BuildingType track, int level,
-            Map<ResourceCardId, CardPayment> payments)
+            Map<ResourceCardId, CardPayment> payments, Map<ResourceType, Integer> tokensSpent)
             implements RedactedEvent {
     }
 
     /** {@code BLD-BG-150}: purchasing a module is fully public. */
-    record ModulePurchased(PlayerId owner, ModuleDefId module, Map<ResourceCardId, CardPayment> payments)
+    record ModulePurchased(
+            PlayerId owner, ModuleDefId module, Map<ResourceCardId, CardPayment> payments,
+            Map<ResourceType, Integer> tokensSpent)
             implements RedactedEvent {
     }
 
@@ -179,7 +187,8 @@ public sealed interface RedactedEvent {
             int combatCardDrawPileSize,
             PSet<CardId> discardPile,
             PSet<CardId> playAreaTechnologies,
-            Map<ResourceCardId, CardPayment> payments)
+            Map<ResourceCardId, CardPayment> payments,
+            Map<ResourceType, Integer> tokensSpent)
             implements RedactedEvent {
     }
 
@@ -300,7 +309,9 @@ public sealed interface RedactedEvent {
     }
 
     /** A resource payment for a conquest point is fully public. */
-    record IndustrialStrategyUsed(PlayerId player, EventCardId card, Map<ResourceCardId, CardPayment> payment)
+    record IndustrialStrategyUsed(
+            PlayerId player, EventCardId card, Map<ResourceCardId, CardPayment> payment,
+            Map<ResourceType, Integer> tokensSpent)
             implements RedactedEvent {
     }
 
@@ -312,12 +323,14 @@ public sealed interface RedactedEvent {
     /** A card-funded building purchase is fully public. */
     record BuildingGrantedByEventCard(
             PlayerId player, EventCardId card, BuildingDefId building, BuildingType track, int level,
-            Map<ResourceCardId, CardPayment> payments)
+            Map<ResourceCardId, CardPayment> payments, Map<ResourceType, Integer> tokensSpent)
             implements RedactedEvent {
     }
 
     /** A card-funded module purchase is fully public. */
-    record ModuleGrantedByEventCard(PlayerId player, EventCardId card, ModuleDefId module, Map<ResourceCardId, CardPayment> payments)
+    record ModuleGrantedByEventCard(
+            PlayerId player, EventCardId card, ModuleDefId module, Map<ResourceCardId, CardPayment> payments,
+            Map<ResourceType, Integer> tokensSpent)
             implements RedactedEvent {
     }
 
@@ -335,7 +348,8 @@ public sealed interface RedactedEvent {
             int combatCardDrawPileSize,
             PSet<CardId> discardPile,
             PSet<CardId> playAreaTechnologies,
-            Map<ResourceCardId, CardPayment> payments)
+            Map<ResourceCardId, CardPayment> payments,
+            Map<ResourceType, Integer> tokensSpent)
             implements RedactedEvent {
     }
 
@@ -596,7 +610,8 @@ public sealed interface RedactedEvent {
      * {@code BTL-BG-030}: a whole-battle Detector grant is always public.
      * {@code payments} is carried verbatim.
      */
-    record BattleWideDetectorGranted(BattleSide side, Map<ResourceCardId, CardPayment> payment)
+    record BattleWideDetectorGranted(
+            BattleSide side, Map<ResourceCardId, CardPayment> payment, Map<ResourceType, Integer> tokensSpent)
             implements RedactedEvent {
     }
 

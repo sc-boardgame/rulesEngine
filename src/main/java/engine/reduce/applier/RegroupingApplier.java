@@ -344,7 +344,8 @@ final class RegroupingApplier {
      * Grants a building upgrade via Base Construction/Brilliant Engineering or similar cards.
      */
     static GameState applyBuildingGrantedByEventCard(GameState state, Event.BuildingGrantedByEventCard event) {
-        GameState afterPayment = ResourcePaymentApplier.applyResourcePayment(state, event.player(), event.payments());
+        GameState afterPayment = ResourcePaymentApplier.applyResourcePayment(
+                state, event.player(), event.payments(), event.tokensSpent());
         Player player = afterPayment.players().get(event.player());
         Player updated =
                 Applier.withBuildingLevels(player, player.buildingLevels().plus(event.track(), event.level()));
@@ -355,7 +356,8 @@ final class RegroupingApplier {
      * Grants a module via Base Construction/Brilliant Engineering or similar cards.
      */
     static GameState applyModuleGrantedByEventCard(GameState state, Event.ModuleGrantedByEventCard event) {
-        GameState afterPayment = ResourcePaymentApplier.applyResourcePayment(state, event.player(), event.payments());
+        GameState afterPayment = ResourcePaymentApplier.applyResourcePayment(
+                state, event.player(), event.payments(), event.tokensSpent());
         Player player = afterPayment.players().get(event.player());
         ModuleType type = event.module().type();
         Integer existing = player.moduleCounts().get(type);
@@ -368,7 +370,8 @@ final class RegroupingApplier {
      * Grants a technology via Technological Advance/Breakthrough or similar cards.
      */
     static GameState applyTechnologyGrantedByEventCard(GameState state, Event.TechnologyGrantedByEventCard event) {
-        GameState afterPayment = ResourcePaymentApplier.applyResourcePayment(state, event.player(), event.payments());
+        GameState afterPayment = ResourcePaymentApplier.applyResourcePayment(
+                state, event.player(), event.payments(), event.tokensSpent());
         Player player = afterPayment.players().get(event.player());
         Player updated = switch (event.destination()) {
             case COMBAT_DECK -> Applier.withTechnologyDeckCombatCardDrawPileAndDiscardPile(
@@ -393,7 +396,8 @@ final class RegroupingApplier {
      * Applies resource payment for Industrial Strategy.
      */
     static GameState applyIndustrialStrategyUsed(GameState state, Event.IndustrialStrategyUsed event) {
-        return ResourcePaymentApplier.applyResourcePayment(state, event.player(), event.payment());
+        return ResourcePaymentApplier.applyResourcePayment(
+                state, event.player(), event.payment(), event.tokensSpent());
     }
 
     /**

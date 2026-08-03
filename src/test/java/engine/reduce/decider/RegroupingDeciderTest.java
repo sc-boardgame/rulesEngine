@@ -86,7 +86,7 @@ class RegroupingDeciderTest {
                 id, GameStateFixtures.factionOf(id), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                false);
+                false, HashTreePMap.empty());
     }
 
     private static List<Event> cascadeTail(GameState state) {
@@ -397,7 +397,7 @@ class RegroupingDeciderTest {
                 KERRIGAN, GameStateFixtures.factionOf(KERRIGAN), 0, new WorkerPool(2, 1, HashTreePMap.singleton(card, 1)),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                false);
+                false, HashTreePMap.empty());
         GameState state = withBoard(b -> b.planet(PRIDEWATER, 1).player(kerrigan));
 
         assertEquals(

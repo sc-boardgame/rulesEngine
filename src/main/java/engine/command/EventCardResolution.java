@@ -84,7 +84,7 @@ public sealed interface EventCardResolution extends Serializable {
      * Building/module grant choice: names the building or module to receive via {@code
      * engine.catalog.EventCardEffect.GrantsBuildingOrModule}} and the payment funding it.
      */
-    record PurchaseBuildingOrModuleChoice(Command.PurchaseBuildingOrModule.Upgrade upgrade, Map<ResourceCardId, Integer> payment)
+    record PurchaseBuildingOrModuleChoice(Command.PurchaseBuildingOrModule.Upgrade upgrade, Payment payment)
             implements EventCardResolution {
     }
 
@@ -93,7 +93,7 @@ public sealed interface EventCardResolution extends Serializable {
      * engine.catalog.EventCardEffect.GrantsTechnology}}, plus whether to exercise the printed
      * "add one purchased card directly to hand" option.
      */
-    record PurchaseTechnologyChoice(String techName, Map<ResourceCardId, Integer> payment, boolean addOneToHand)
+    record PurchaseTechnologyChoice(String techName, Payment payment, boolean addOneToHand)
             implements EventCardResolution {
     }
 

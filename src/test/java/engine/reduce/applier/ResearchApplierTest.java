@@ -50,7 +50,7 @@ class ResearchApplierTest {
                 id, faction, 0, new WorkerPool(workersAvailable, 0, HashTreePMap.empty()),
                 HashTreePMap.<BuildingType, Integer>empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
     }
 
     private static Player playerWithDecks(
@@ -60,7 +60,7 @@ class ResearchApplierTest {
                 id, faction, 0, new WorkerPool(workersAvailable, 0, HashTreePMap.empty()),
                 HashTreePMap.<BuildingType, Integer>empty(), HashTreePMap.empty(),
                 TreePVector.from(combatCardDrawPile), HashTreePSet.empty(), discardPile, technologyDeck,
-                playAreaTechnologies, false);
+                playAreaTechnologies, false, HashTreePMap.empty());
     }
 
     /** A minimal Execution-Phase state with {@code order} revealed for Kerrigan, no sub-frame open yet. */
@@ -136,7 +136,7 @@ class ResearchApplierTest {
         Event.TechnologyPurchased event = new Event.TechnologyPurchased(
                 order, KERRIGAN, "Some Tech", HashTreePSet.singleton(gained), TechnologyDestination.COMBAT_DECK,
                 HashTreePSet.singleton(keptInDeck), reshuffled, HashTreePSet.empty(),
-                HashTreePSet.empty(), payments, new Rng(1L, 2L));
+                HashTreePSet.empty(), payments, Map.of(), new Rng(1L, 2L));
 
         GameState next = Applier.apply(state, event);
 
@@ -171,7 +171,7 @@ class ResearchApplierTest {
         Event.TechnologyPurchased event = new Event.TechnologyPurchased(
                 order, KERRIGAN, "Recall", HashTreePSet.singleton(gained), TechnologyDestination.PLAY_AREA,
                 HashTreePSet.empty(), TreePVector.from(List.of(existingDrawPileCard)), HashTreePSet.empty(),
-                HashTreePSet.singleton(gained), payments, state.rng());
+                HashTreePSet.singleton(gained), payments, Map.of(), state.rng());
 
         GameState next = Applier.apply(state, event);
 
@@ -204,7 +204,7 @@ class ResearchApplierTest {
         Event.TechnologyPurchased event = new Event.TechnologyPurchased(
                 order, KERRIGAN, "Some Tech", HashTreePSet.singleton(gained), TechnologyDestination.COMBAT_DECK,
                 HashTreePSet.singleton(keptInDeck), reshuffled, HashTreePSet.empty(),
-                HashTreePSet.empty(), Map.of(), state.rng());
+                HashTreePSet.empty(), Map.of(), Map.of(), state.rng());
 
         GameState next = Applier.apply(state, event);
 

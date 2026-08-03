@@ -14,6 +14,7 @@ import engine.catalog.FactionSheetDef;
 import engine.catalog.Race;
 import engine.catalog.ModuleDefId;
 import engine.command.Command;
+import engine.command.Payment;
 import engine.command.EventCardResolution;
 import engine.command.Rejection;
 import engine.event.Event;
@@ -291,7 +292,7 @@ class EngineTest {
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
-                false);
+                false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
@@ -334,10 +335,10 @@ class EngineTest {
         List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
 
         assertTrue(offered.contains(new Command.BuildWorkers(
-                        GameStateFixtures.KERRIGAN, order, 1, Map.of(KERRIGAN_PERMANENT_MINERAL, 1), false)),
+                        GameStateFixtures.KERRIGAN, order, 1, new Payment(Map.of(KERRIGAN_PERMANENT_MINERAL, 1)), false)),
                 "the full-price candidate must still be offered: " + offered);
         assertTrue(offered.contains(new Command.BuildWorkers(
-                        GameStateFixtures.KERRIGAN, order, 1, Map.of(), true)),
+                        GameStateFixtures.KERRIGAN, order, 1, new Payment(Map.of()), true)),
                 "the discounted candidate must be offered too: " + offered);
     }
 
@@ -351,10 +352,10 @@ class EngineTest {
         List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
 
         assertTrue(offered.contains(new Command.BuildTransport(GameStateFixtures.KERRIGAN, order,
-                        new RouteId(0), Map.of(KERRIGAN_PERMANENT_MINERAL, 1), false)),
+                        new RouteId(0), new Payment(Map.of(KERRIGAN_PERMANENT_MINERAL, 1)), false)),
                 "the full-price candidate must still be offered: " + offered);
         assertTrue(offered.contains(new Command.BuildTransport(
-                        GameStateFixtures.KERRIGAN, order, new RouteId(0), Map.of(), true)),
+                        GameStateFixtures.KERRIGAN, order, new RouteId(0), new Payment(Map.of()), true)),
                 "the discounted candidate must be offered too: " + offered);
     }
 
@@ -368,10 +369,10 @@ class EngineTest {
         List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
 
         assertTrue(offered.contains(new Command.BuildUnit(GameStateFixtures.KERRIGAN, order,
-                        CatalogFixtures.ZERG_ZERGLING, 0, Map.of(KERRIGAN_PERMANENT_MINERAL, 1), Set.of(), false)),
+                        CatalogFixtures.ZERG_ZERGLING, 0, new Payment(Map.of(KERRIGAN_PERMANENT_MINERAL, 1)), Set.of(), false)),
                 "the full-price candidate must still be offered: " + offered);
         assertTrue(offered.contains(new Command.BuildUnit(GameStateFixtures.KERRIGAN, order,
-                        CatalogFixtures.ZERG_ZERGLING, 0, Map.of(), Set.of(), true)),
+                        CatalogFixtures.ZERG_ZERGLING, 0, new Payment(Map.of()), Set.of(), true)),
                 "the discounted candidate must be offered too: " + offered);
     }
 
@@ -388,10 +389,10 @@ class EngineTest {
         List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
 
         assertTrue(offered.contains(new Command.BuildBase(
-                        GameStateFixtures.KERRIGAN, order, 0, Map.of(KERRIGAN_PERMANENT_MINERAL, 2), false)),
+                        GameStateFixtures.KERRIGAN, order, 0, new Payment(Map.of(KERRIGAN_PERMANENT_MINERAL, 2)), false)),
                 "the full-price candidate must still be offered: " + offered);
         assertTrue(offered.contains(new Command.BuildBase(
-                        GameStateFixtures.KERRIGAN, order, 0, Map.of(KERRIGAN_PERMANENT_MINERAL, 1), true)),
+                        GameStateFixtures.KERRIGAN, order, 0, new Payment(Map.of(KERRIGAN_PERMANENT_MINERAL, 1)), true)),
                 "the discounted candidate must be offered too: " + offered);
     }
 
@@ -407,18 +408,18 @@ class EngineTest {
         Command.PurchaseBuildingOrModule.Upgrade spawningPool2 =
                 new Command.PurchaseBuildingOrModule.Upgrade.Building(CatalogFixtures.ZERG_SPAWNING_POOL_2);
         assertTrue(offered.contains(new Command.PurchaseBuildingOrModule(GameStateFixtures.KERRIGAN, order,
-                        spawningPool2, Map.of(KERRIGAN_PERMANENT_MINERAL, 1), false)),
+                        spawningPool2, new Payment(Map.of(KERRIGAN_PERMANENT_MINERAL, 1)), false)),
                 "the full-price candidate must still be offered: " + offered);
         assertTrue(offered.contains(new Command.PurchaseBuildingOrModule(
-                        GameStateFixtures.KERRIGAN, order, spawningPool2, Map.of(), true)),
+                        GameStateFixtures.KERRIGAN, order, spawningPool2, new Payment(Map.of()), true)),
                 "the discounted candidate must be offered too: " + offered);
         Command.PurchaseBuildingOrModule.Upgrade research = new Command.PurchaseBuildingOrModule.Upgrade.Module(
                 new ModuleDefId(Race.ZERG, ModuleType.RESEARCH_AND_DEVELOPMENT));
         assertTrue(offered.contains(new Command.PurchaseBuildingOrModule(GameStateFixtures.KERRIGAN, order,
-                        research, Map.of(KERRIGAN_PERMANENT_MINERAL, 2), false)),
+                        research, new Payment(Map.of(KERRIGAN_PERMANENT_MINERAL, 2)), false)),
                 "a module's own full-price candidate must still be offered: " + offered);
         assertTrue(offered.contains(new Command.PurchaseBuildingOrModule(GameStateFixtures.KERRIGAN, order,
-                        research, Map.of(KERRIGAN_PERMANENT_MINERAL, 1), true)),
+                        research, new Payment(Map.of(KERRIGAN_PERMANENT_MINERAL, 1)), true)),
                 "a module's own discounted candidate must be offered too: " + offered);
     }
 
@@ -480,7 +481,7 @@ class EngineTest {
                         && !build.useSpecialDiscount()),
                 "the printed one-mineral price is unaffordable — that mineral card is fully worked: " + offered);
         Command discounted = new Command.BuildUnit(GameStateFixtures.KERRIGAN, order,
-                CatalogFixtures.ZERG_ZERGLING, 0, Map.of(), Set.of(), true);
+                CatalogFixtures.ZERG_ZERGLING, 0, new Payment(Map.of()), Set.of(), true);
         assertTrue(offered.contains(discounted),
                 "the discount makes the one-mineral unit free, so it must be offered: " + offered);
         assertInstanceOf(ReduceResult.Reduced.class, engine.reduce(state, discounted),
@@ -505,7 +506,7 @@ class EngineTest {
                 GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
                 new WorkerPool(available, 0, working), HashTreePMap.singleton(BuildingType.FIRST, 1),
                 HashTreePMap.empty(), TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), HashTreePSet.empty(), false);
+                HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty());
     }
 
     /**
@@ -584,7 +585,7 @@ class EngineTest {
         List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
 
         Command forceMined = new Command.BuildUnit(GameStateFixtures.KERRIGAN, order,
-                CatalogFixtures.ZERG_ZERGLING, 0, Map.of(PRIDEWATER_MINERAL, 1), Set.of(), false);
+                CatalogFixtures.ZERG_ZERGLING, 0, new Payment(Map.of(PRIDEWATER_MINERAL, 1)), Set.of(), false);
         assertTrue(offered.contains(forceMined),
                 "the only way to pay the printed price is to force mine, so that is what must be offered: " + offered);
         ReduceResult.Reduced reduced = assertInstanceOf(ReduceResult.Reduced.class, engine.reduce(state, forceMined),
@@ -650,7 +651,7 @@ class EngineTest {
         List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
 
         Command forceMined = new Command.BuildUnit(GameStateFixtures.KERRIGAN, order,
-                CatalogFixtures.ZERG_ZERGLING, 0, Map.of(PRIDEWATER_MINERAL, 1), Set.of(), false);
+                CatalogFixtures.ZERG_ZERGLING, 0, new Payment(Map.of(PRIDEWATER_MINERAL, 1)), Set.of(), false);
         assertTrue(offered.contains(forceMined), "a partially-depleted card may still be force mined once: " + offered);
         ReduceResult.Reduced reduced = assertInstanceOf(ReduceResult.Reduced.class, engine.reduce(state, forceMined),
                 "every command legalCommands offers must be accepted by reduce");
@@ -678,7 +679,7 @@ class EngineTest {
         List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
 
         Command forceMined = new Command.BuildBase(
-                GameStateFixtures.KERRIGAN, order, 0, Map.of(PRIDEWATER_MINERAL, 2), false);
+                GameStateFixtures.KERRIGAN, order, 0, new Payment(Map.of(PRIDEWATER_MINERAL, 2)), false);
         assertTrue(offered.contains(forceMined),
                 "two workers beyond capacity pay the base's two minerals: " + offered);
         ReduceResult.Reduced reduced = assertInstanceOf(ReduceResult.Reduced.class, engine.reduce(state, forceMined),
@@ -703,8 +704,7 @@ class EngineTest {
 
         List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
 
-        assertTrue(offered.contains(new Command.BuildBase(GameStateFixtures.KERRIGAN, order, 0,
-                        Map.of(PRIDEWATER_MINERAL, 1, TARSONIS_MINERAL, 1), false)),
+        assertTrue(offered.contains(new Command.BuildBase(GameStateFixtures.KERRIGAN, order, 0, new Payment(Map.of(PRIDEWATER_MINERAL, 1, TARSONIS_MINERAL, 1)), false)),
                 "one force mine from each card leaves both of them in the game: " + offered);
         assertTrue(offered.stream().noneMatch(command -> paymentOf(command).entrySet().stream()
                         .anyMatch(entry -> entry.getValue() > 1)),
@@ -728,26 +728,25 @@ class EngineTest {
 
         List<Command> offered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
 
-        Command fullPrice = new Command.BuildBase(GameStateFixtures.KERRIGAN, order, 0,
-                Map.of(KERRIGAN_PERMANENT_MINERAL, 1, PRIDEWATER_MINERAL, 1), false);
+        Command fullPrice = new Command.BuildBase(GameStateFixtures.KERRIGAN, order, 0, new Payment(Map.of(KERRIGAN_PERMANENT_MINERAL, 1, PRIDEWATER_MINERAL, 1)), false);
         assertTrue(offered.contains(fullPrice),
                 "the full price is payable only by force mining the area card: " + offered);
         assertTrue(offered.contains(new Command.BuildBase(
-                        GameStateFixtures.KERRIGAN, order, 0, Map.of(KERRIGAN_PERMANENT_MINERAL, 1), true)),
+                        GameStateFixtures.KERRIGAN, order, 0, new Payment(Map.of(KERRIGAN_PERMANENT_MINERAL, 1)), true)),
                 "the discounted price still fits inside ordinary capacity, so it force mines nothing: " + offered);
         assertInstanceOf(ReduceResult.Reduced.class, engine.reduce(state, fullPrice),
                 "every command legalCommands offers must be accepted by reduce");
     }
 
-    /** The {@code payment} of whichever construction command {@code command} is, or an empty map for anything else. */
+    /** The worker payment of whichever construction command {@code command} is, or an empty map for anything else. */
     private static Map<ResourceCardId, Integer> paymentOf(Command command) {
         return switch (command) {
-            case Command.BuildWorkers build -> build.payment();
-            case Command.BuildTransport build -> build.payment();
-            case Command.BuildUnit build -> build.payment();
-            case Command.BuildBase build -> build.payment();
-            case Command.PurchaseBuildingOrModule purchase -> purchase.payment();
-            case Command.PurchaseTechnology purchase -> purchase.payment();
+            case Command.BuildWorkers build -> build.payment().workers();
+            case Command.BuildTransport build -> build.payment().workers();
+            case Command.BuildUnit build -> build.payment().workers();
+            case Command.BuildBase build -> build.payment().workers();
+            case Command.PurchaseBuildingOrModule purchase -> purchase.payment().workers();
+            case Command.PurchaseTechnology purchase -> purchase.payment().workers();
             default -> Map.of();
         };
     }
@@ -773,7 +772,7 @@ class EngineTest {
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
-                false);
+                false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
@@ -810,7 +809,7 @@ class EngineTest {
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
-                false);
+                false, HashTreePMap.empty());
         GameStateBuilder builder = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
@@ -874,12 +873,12 @@ class EngineTest {
                 GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         Player raynorPlayer = new Player(
                 GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
@@ -920,12 +919,12 @@ class EngineTest {
                 GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         Player raynorPlayer = new Player(
                 GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
@@ -962,7 +961,7 @@ class EngineTest {
                 GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.RAYNOR)
                 .turnOrder(GameStateFixtures.RAYNOR)
@@ -1006,12 +1005,12 @@ class EngineTest {
                 GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         Player raynorPlayer = new Player(
                 GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
@@ -1067,12 +1066,12 @@ class EngineTest {
                 new WorkerPool(1, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.from(List.of(new CardId(9601), new CardId(9602), new CardId(9603))),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.singleton(consumeCard), false);
+                HashTreePSet.singleton(consumeCard), false, HashTreePMap.empty());
         Player raynorPlayer = new Player(
                 GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
@@ -1124,12 +1123,12 @@ class EngineTest {
                 GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.singleton(scannerSweepCard), false);
+                HashTreePSet.singleton(scannerSweepCard), false, HashTreePMap.empty());
         Player kerriganPlayer = new Player(
                 GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.RAYNOR)
                 .turnOrder(GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN)
@@ -1149,7 +1148,7 @@ class EngineTest {
 
         List<Command> raynorOffered = engine.legalCommands(state, GameStateFixtures.RAYNOR);
         assertTrue(raynorOffered.contains(
-                new Command.UseStartOfBattleAbility(GameStateFixtures.RAYNOR, order, scannerSweepCard, Map.of())));
+                new Command.UseStartOfBattleAbility(GameStateFixtures.RAYNOR, order, scannerSweepCard, new Payment(Map.of()))));
 
         List<Command> kerriganOffered = engine.legalCommands(state, GameStateFixtures.KERRIGAN);
         assertTrue(kerriganOffered.stream().noneMatch(command -> command instanceof Command.UseStartOfBattleAbility),
@@ -1174,12 +1173,12 @@ class EngineTest {
                 GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         Player kerriganPlayer = new Player(
                 GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.singleton(new CardId(9701)), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), HashTreePSet.empty(), false);
+                HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.RAYNOR)
                 .turnOrder(GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN)
@@ -1232,12 +1231,12 @@ class EngineTest {
                 GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.from(List.of(new CardId(9710), new CardId(9711), new CardId(9712))),
-                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false);
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty());
         Player raynorPlayer = new Player(
                 GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.singleton(new CardId(9713)),
-                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false);
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
@@ -1291,12 +1290,12 @@ class EngineTest {
                 GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.singleton(new CardId(9720)),
-                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false);
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty());
         Player raynorPlayer = new Player(
                 GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
@@ -1338,12 +1337,12 @@ class EngineTest {
                 GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         Player raynorPlayer = new Player(
                 GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
@@ -1382,12 +1381,12 @@ class EngineTest {
                 GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         Player raynorPlayer = new Player(
                 GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
@@ -1433,12 +1432,12 @@ class EngineTest {
                 GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         Player raynorPlayer = new Player(
                 GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
@@ -1487,12 +1486,12 @@ class EngineTest {
                 GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         Player raynorPlayer = new Player(
                 GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
@@ -1533,12 +1532,12 @@ class EngineTest {
                 GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
                 new WorkerPool(1, 0, HashTreePMap.empty()), HashTreePMap.singleton(BuildingType.FIRST, 1),
                 HashTreePMap.empty(), TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), HashTreePSet.empty(), false);
+                HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty());
         Player raynorPlayer = new Player(
                 GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
@@ -1551,8 +1550,7 @@ class EngineTest {
         GameState next = reduced(engine.reduce(state, new Command.PlayEventCard(
                 GameStateFixtures.KERRIGAN, baseConstruction,
                 new EventCardResolution.PurchaseBuildingOrModuleChoice(
-                        new Command.PurchaseBuildingOrModule.Upgrade.Building(CatalogFixtures.ZERG_SPAWNING_POOL_2),
-                        Map.of()))));
+                        new Command.PurchaseBuildingOrModule.Upgrade.Building(CatalogFixtures.ZERG_SPAWNING_POOL_2), new Payment(Map.of())))));
 
         assertEquals(2, next.players().get(GameStateFixtures.KERRIGAN).buildingLevels().get(BuildingType.FIRST));
         assertEquals(1, next.players().get(GameStateFixtures.KERRIGAN).workerPool().available(),
@@ -1574,12 +1572,12 @@ class EngineTest {
                 GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.from(plating),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         Player raynorPlayer = new Player(
                 GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         EventCardId technologicalBreakthrough = eventCardNamed("Technological Breakthrough");
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
@@ -1592,7 +1590,7 @@ class EngineTest {
 
         GameState next = reduced(engine.reduce(state, new Command.PlayEventCard(
                 GameStateFixtures.KERRIGAN, technologicalBreakthrough,
-                new EventCardResolution.PurchaseTechnologyChoice("Chitinous Plating", Map.of(), false))));
+                new EventCardResolution.PurchaseTechnologyChoice("Chitinous Plating", new Payment(Map.of()), false))));
 
         Player kerrigan = next.players().get(GameStateFixtures.KERRIGAN);
         assertTrue(kerrigan.technologyDeck().isEmpty(), "both copies left the Technology deck, paid for free");
@@ -1611,12 +1609,12 @@ class EngineTest {
                 GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
                 new WorkerPool(1, 0, HashTreePMap.empty()), HashTreePMap.singleton(BuildingType.FIRST, 1),
                 HashTreePMap.empty(), TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), HashTreePSet.empty(), false);
+                HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty());
         Player raynorPlayer = new Player(
                 GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
@@ -1650,12 +1648,12 @@ class EngineTest {
                 GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         Player raynorPlayer = new Player(
                 GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
@@ -1695,12 +1693,12 @@ class EngineTest {
                 GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         Player raynorPlayer = new Player(
                 GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
@@ -1750,12 +1748,12 @@ class EngineTest {
                 GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         Player raynorPlayer = new Player(
                 GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
@@ -1802,12 +1800,12 @@ class EngineTest {
                 GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         Player raynorPlayer = new Player(
                 GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
@@ -1872,12 +1870,12 @@ class EngineTest {
                 GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.singleton(kerriganStandardInDeck), HashTreePSet.singleton(kerriganStandard),
-                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false);
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty());
         Player raynorPlayer = new Player(
                 GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.singleton(raynorStandardInDeck), HashTreePSet.singleton(raynorStandard),
-                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false);
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
@@ -1942,12 +1940,12 @@ class EngineTest {
                 GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         Player raynorPlayer = new Player(
                 GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.singleton(raynorReplacementInDeck), HashTreePSet.singleton(raynorReplacement),
-                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false);
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty());
         // The attacker's own standard card is already placed and untouched — only the defender's
         // was canceled (KEY-BG-050, Hallucination-style); the canceling card itself already
         // resolved and isn't part of this fixture, only the resulting pendingCancelReplacement is.
@@ -2014,13 +2012,13 @@ class EngineTest {
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.from(List.of(new CardId(1001), new CardId(1002), new CardId(1003))),
                 HashTreePSet.singleton(kerriganStandard), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         Player raynorPlayer = new Player(
                 GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.from(List.of(new CardId(2001))),
                 HashTreePSet.singleton(raynorStandard), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
@@ -2129,18 +2127,18 @@ class EngineTest {
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.from(List.of(new CardId(1001), new CardId(1002), new CardId(1003))),
                 HashTreePSet.singleton(kerriganStandard), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         Player raynorPlayer = new Player(
                 raynor, GameStateFixtures.factionOf(raynor), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.from(List.of(new CardId(2001))),
                 HashTreePSet.singleton(raynorStandard), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         Player tassadarPlayer = new Player(
                 tassadar, GameStateFixtures.factionOf(tassadar), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(kerrigan)
                 .turnOrder(kerrigan, raynor, tassadar)
@@ -2252,12 +2250,12 @@ class EngineTest {
                 kerrigan, GameStateFixtures.factionOf(kerrigan), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         Player raynorPlayer = new Player(
                 raynor, GameStateFixtures.factionOf(raynor), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(raynor)
                 .turnOrder(raynor, kerrigan)
@@ -2355,7 +2353,7 @@ class EngineTest {
                 GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
@@ -2407,7 +2405,7 @@ class EngineTest {
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(),
                 HashTreePMap.singleton(ModuleType.RESEARCH_AND_DEVELOPMENT, 1),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
@@ -2488,7 +2486,7 @@ class EngineTest {
                         new CardId(91004), new CardId(91005))),
                 HashTreePSet.singleton(zergStandard), HashTreePSet.empty(),
                 HashTreePSet.<CardId>empty().plusAll(chitinousPlating).plusAll(consume),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         Player raynorPlayer = new Player(
                 raynor, GameStateFixtures.factionOf(raynor), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(),
@@ -2497,7 +2495,7 @@ class EngineTest {
                         new CardId(92001), new CardId(92002), new CardId(92003),
                         new CardId(92004), new CardId(92005))),
                 HashTreePSet.singleton(terranStandard), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
 
         var seatingOrder = TreePVector.from(List.of(kerrigan, raynor));
         GameState state = new GameStateBuilder()
@@ -2604,10 +2602,10 @@ class EngineTest {
         state = reduced(engine.reduce(state, new Command.RevealOrder(kerrigan, pridewater)));
         state = reduced(engine.reduce(state, new Command.ExecuteOrder(kerrigan, kerriganBuildSpecial)));
         ReduceResult.Reduced afterWorkers = assertInstanceOf(ReduceResult.Reduced.class, engine.reduce(state,
-                new Command.BuildWorkers(kerrigan, kerriganBuildSpecial, 2, Map.of(kerriganMineral, 1), true)));
+                new Command.BuildWorkers(kerrigan, kerriganBuildSpecial, 2, new Payment(Map.of(kerriganMineral, 1)), true)));
         assertEquals(
                 List.of(new Event.WorkersBuilt(kerriganBuildSpecial, 2,
-                        Map.of(kerriganMineral, new CardPayment(1, LegalPaymentOutcome.NORMAL)), true)),
+                        Map.of(kerriganMineral, new CardPayment(1, LegalPaymentOutcome.NORMAL)), true, Map.of())),
                 afterWorkers.events());
         state = afterWorkers.state();
         state = reduced(engine.reduce(state, new Command.PassBuildStep(kerrigan, kerriganBuildSpecial)));
@@ -2626,7 +2624,7 @@ class EngineTest {
         state = reduced(engine.reduce(state, new Command.PassResearchStep(kerrigan, kerriganResearchSpecial)));
         ReduceResult.Reduced afterConsume = assertInstanceOf(ReduceResult.Reduced.class, engine.reduce(state,
                 new Command.PurchaseTechnology(
-                        kerrigan, kerriganResearchSpecial, "Consume", Map.of(kerriganGas, 1))));
+                        kerrigan, kerriganResearchSpecial, "Consume", new Payment(Map.of(kerriganGas, 1)))));
         Event.TechnologyPurchased consumePurchased =
                 assertInstanceOf(Event.TechnologyPurchased.class, afterConsume.events().get(0));
         assertEquals(TechnologyDestination.PLAY_AREA, consumePurchased.destination());
@@ -2655,8 +2653,7 @@ class EngineTest {
                         + "hand from the Turn 2 battle's own defender and Zerg-healing draws");
         state = afterDraw.state();
         ReduceResult.Reduced afterChitinous = assertInstanceOf(ReduceResult.Reduced.class, engine.reduce(state,
-                new Command.PurchaseTechnology(kerrigan, kerriganResearchOrdinary, "Chitinous Plating",
-                        Map.of(kerriganMineral, 1, kerriganGas, 1))));
+                new Command.PurchaseTechnology(kerrigan, kerriganResearchOrdinary, "Chitinous Plating", new Payment(Map.of(kerriganMineral, 1, kerriganGas, 1)))));
         Event.TechnologyPurchased chitinousPurchased =
                 assertInstanceOf(Event.TechnologyPurchased.class, afterChitinous.events().get(0));
         assertEquals(TechnologyDestination.COMBAT_DECK, chitinousPurchased.destination());
@@ -2713,12 +2710,12 @@ class EngineTest {
                         new CardId(1), new CardId(2), new CardId(3), new CardId(4),
                         new CardId(5), new CardId(6), new CardId(7))),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                false);
+                false, HashTreePMap.empty());
         Player raynorPlayer = new Player(
                 raynor, GameStateFixtures.factionOf(raynor), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                false);
+                false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(kerrigan)
                 .turnOrder(kerrigan, raynor)
@@ -2759,17 +2756,17 @@ class EngineTest {
                 kerrigan, GameStateFixtures.factionOf(kerrigan), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                false);
+                false, HashTreePMap.empty());
         Player raynorPlayer = new Player(
                 raynor, GameStateFixtures.factionOf(raynor), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                false);
+                false, HashTreePMap.empty());
         Player tassadarPlayer = new Player(
                 tassadar, GameStateFixtures.factionOf(tassadar), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                false);
+                false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(kerrigan)
                 .turnOrder(kerrigan, raynor, tassadar)
@@ -2974,12 +2971,12 @@ class EngineTest {
                 kerrigan, GameStateFixtures.factionOf(kerrigan), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
                 HashTreePSet.from(kerriganHand), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                false);
+                false, HashTreePMap.empty());
         Player raynorPlayer = new Player(
                 raynor, GameStateFixtures.factionOf(raynor), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                false);
+                false, HashTreePMap.empty());
 
         var seatingOrder = TreePVector.from(List.of(kerrigan, raynor));
         GameState state = new GameStateBuilder()
@@ -3122,13 +3119,13 @@ class EngineTest {
                 new WorkerPool(5, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                false);
+                false, HashTreePMap.empty());
         Player raynorPlayer = new Player(
                 raynor, GameStateFixtures.factionOf(raynor), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                false);
+                false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(kerrigan)
                 .turnOrder(kerrigan, raynor)
@@ -3151,8 +3148,7 @@ class EngineTest {
         ModuleDefId module = new ModuleDefId(Race.ZERG, ModuleType.RESEARCH_AND_DEVELOPMENT);
         ReduceResult.Reduced purchased = assertInstanceOf(ReduceResult.Reduced.class,
                 engine.reduce(state, new Command.PurchaseBuildingOrModule(kerrigan, order,
-                        new Command.PurchaseBuildingOrModule.Upgrade.Module(module),
-                        Map.of(permanentMineral, 2), false)));
+                        new Command.PurchaseBuildingOrModule.Upgrade.Module(module), new Payment(Map.of(permanentMineral, 2)), false)));
         state = purchased.state();
         assertEquals(1, state.players().get(kerrigan).moduleCounts().get(ModuleType.RESEARCH_AND_DEVELOPMENT));
 
@@ -3163,7 +3159,7 @@ class EngineTest {
 
         BaseId newBase = new BaseId(kerrigan, 0);
         ReduceResult.Reduced built = assertInstanceOf(ReduceResult.Reduced.class,
-                engine.reduce(state, new Command.BuildBase(kerrigan, order, 0, Map.of(areaMineral, 2), false)));
+                engine.reduce(state, new Command.BuildBase(kerrigan, order, 0, new Payment(Map.of(areaMineral, 2)), false)));
         state = built.state();
         assertEquals(new engine.state.Base(newBase, char_, 0), state.bases().get(newBase));
 
@@ -3439,12 +3435,12 @@ class EngineTest {
                 kerrigan, GameStateFixtures.factionOf(kerrigan), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.singleton(new CardId(9999)), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), HashTreePSet.empty(), false);
+                HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty());
         Player raynorPlayer = new Player(
                 raynor, GameStateFixtures.factionOf(raynor), 0,
                 new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(kerrigan)
                 .turnOrder(kerrigan, raynor)
@@ -3554,13 +3550,13 @@ class EngineTest {
                 TreePVector.from(List.of(
                         new CardId(31001), new CardId(31002), new CardId(31003), new CardId(31004))),
                 HashTreePSet.singleton(ultraStandard), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         Player raynorPlayer = new Player(
                 raynor, GameStateFixtures.factionOf(raynor), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.singleton(new CardId(32001)),
                 HashTreePSet.singleton(bcStandard), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
 
         var seatingOrder = TreePVector.from(List.of(kerrigan, raynor));
         GameState state = new GameStateBuilder()
@@ -3762,13 +3758,13 @@ class EngineTest {
                 HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.from(List.of(new CardId(31001), new CardId(31002), new CardId(31003), new CardId(31004))),
                 HashTreePSet.from(List.of(zergCombat8, zergCombat14, zergCombat10)),
-                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false);
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty());
         Player raynorPlayer = new Player(
                 raynor, GameStateFixtures.factionOf(raynor), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.singleton(new CardId(32001)),
                 HashTreePSet.from(List.of(terranCombat12, terranCombat1, terranCombat9)),
-                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false);
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty());
 
         var seatingOrder = TreePVector.from(List.of(kerrigan, raynor));
         GameState state = new GameStateBuilder()
@@ -3975,14 +3971,14 @@ class EngineTest {
                         new CardId(41001), new CardId(41002), new CardId(41003), new CardId(41004),
                         new CardId(41005), new CardId(41006))),
                 HashTreePSet.from(List.of(kerriganStandard0, kerriganStandard1)),
-                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false);
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty());
         Player raynorPlayer = new Player(
                 raynor, GameStateFixtures.factionOf(raynor), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.from(List.of(
                         new CardId(42001), new CardId(42002), new CardId(42003), new CardId(42004))),
                 HashTreePSet.from(List.of(raynorStandard0, raynorStandard1)),
-                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false);
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(kerrigan)
                 .turnOrder(kerrigan, raynor)
@@ -4067,7 +4063,7 @@ class EngineTest {
         return new Player(
                 id, GameStateFixtures.factionOf(id), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
-                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false);
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty());
     }
 
     /**

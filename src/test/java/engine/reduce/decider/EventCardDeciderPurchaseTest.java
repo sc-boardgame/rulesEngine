@@ -11,6 +11,7 @@ import engine.catalog.Faction;
 import engine.catalog.ModuleDefId;
 import engine.catalog.Race;
 import engine.command.Command;
+import engine.command.Payment;
 import engine.command.EventCardResolution;
 import engine.command.Rejection;
 import engine.event.Event;
@@ -88,7 +89,7 @@ class EventCardDeciderPurchaseTest {
         return new Player(
                 KERRIGAN, GameStateFixtures.factionOf(KERRIGAN), 0, new WorkerPool(available, 0, HashTreePMap.empty()),
                 HashTreePMap.singleton(BuildingType.FIRST, 1), HashTreePMap.empty(), TreePVector.empty(),
-                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false);
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty());
     }
 
     /** Same shape as {@link #player}, but seeded with {@code technologyDeck} — the technology purchase's own tests need real deck content. */
@@ -96,14 +97,14 @@ class EventCardDeciderPurchaseTest {
         return new Player(
                 KERRIGAN, GameStateFixtures.factionOf(KERRIGAN), 0, new WorkerPool(available, 0, HashTreePMap.empty()),
                 HashTreePMap.singleton(BuildingType.FIRST, 1), HashTreePMap.empty(), TreePVector.empty(),
-                HashTreePSet.empty(), HashTreePSet.empty(), technologyDeck, HashTreePSet.empty(), false);
+                HashTreePSet.empty(), HashTreePSet.empty(), technologyDeck, HashTreePSet.empty(), false, HashTreePMap.empty());
     }
 
     private static Player raynor() {
         return new Player(
                 RAYNOR, GameStateFixtures.factionOf(RAYNOR), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
-                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false);
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty());
     }
 
     private static GameStateBuilder baseState(EventCardId revealedCard, Player kerrigan) {
@@ -124,15 +125,14 @@ class EventCardDeciderPurchaseTest {
 
         DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CATALOG,
                 new Command.PlayEventCard(KERRIGAN, card, new EventCardResolution.PurchaseBuildingOrModuleChoice(
-                        new Command.PurchaseBuildingOrModule.Upgrade.Building(CatalogFixtures.ZERG_SPAWNING_POOL_2),
-                        Map.of())));
+                        new Command.PurchaseBuildingOrModule.Upgrade.Building(CatalogFixtures.ZERG_SPAWNING_POOL_2), new Payment(Map.of()))));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(
                         new Event.EventCardExecuted(KERRIGAN, card, new EventCardLocation.Discarded()),
                         new Event.BuildingGrantedByEventCard(
-                                KERRIGAN, card, CatalogFixtures.ZERG_SPAWNING_POOL_2, BuildingType.FIRST, 2, Map.of())),
+                                KERRIGAN, card, CatalogFixtures.ZERG_SPAWNING_POOL_2, BuildingType.FIRST, 2, Map.of(), Map.of())),
                 decided.events());
     }
 
@@ -143,8 +143,7 @@ class EventCardDeciderPurchaseTest {
 
         DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CATALOG,
                 new Command.PlayEventCard(KERRIGAN, card, new EventCardResolution.PurchaseBuildingOrModuleChoice(
-                        new Command.PurchaseBuildingOrModule.Upgrade.Module(ZERG_RESEARCH_MODULE),
-                        Map.of(KERRIGAN_MINERAL, 2))));
+                        new Command.PurchaseBuildingOrModule.Upgrade.Module(ZERG_RESEARCH_MODULE), new Payment(Map.of(KERRIGAN_MINERAL, 2)))));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         Event.ModuleGrantedByEventCard granted =
@@ -160,8 +159,7 @@ class EventCardDeciderPurchaseTest {
 
         DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CATALOG,
                 new Command.PlayEventCard(KERRIGAN, card, new EventCardResolution.PurchaseBuildingOrModuleChoice(
-                        new Command.PurchaseBuildingOrModule.Upgrade.Building(CatalogFixtures.TERRAN_BARRACKS_1),
-                        Map.of())));
+                        new Command.PurchaseBuildingOrModule.Upgrade.Building(CatalogFixtures.TERRAN_BARRACKS_1), new Payment(Map.of()))));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.WrongRaceUpgrade(Race.TERRAN, Race.ZERG, RuleId.BLG_BG_010), refused.rejection());
@@ -188,15 +186,14 @@ class EventCardDeciderPurchaseTest {
 
         DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CATALOG,
                 new Command.PlayEventCard(KERRIGAN, card, new EventCardResolution.PurchaseBuildingOrModuleChoice(
-                        new Command.PurchaseBuildingOrModule.Upgrade.Building(CatalogFixtures.ZERG_SPAWNING_POOL_2),
-                        Map.of())));
+                        new Command.PurchaseBuildingOrModule.Upgrade.Building(CatalogFixtures.ZERG_SPAWNING_POOL_2), new Payment(Map.of()))));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(
                         new Event.EventCardExecuted(KERRIGAN, card, new EventCardLocation.Discarded()),
                         new Event.BuildingGrantedByEventCard(
-                                KERRIGAN, card, CatalogFixtures.ZERG_SPAWNING_POOL_2, BuildingType.FIRST, 2, Map.of())),
+                                KERRIGAN, card, CatalogFixtures.ZERG_SPAWNING_POOL_2, BuildingType.FIRST, 2, Map.of(), Map.of())),
                 decided.events());
     }
 
@@ -207,8 +204,7 @@ class EventCardDeciderPurchaseTest {
 
         DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CATALOG,
                 new Command.PlayEventCard(KERRIGAN, card, new EventCardResolution.PurchaseBuildingOrModuleChoice(
-                        new Command.PurchaseBuildingOrModule.Upgrade.Building(CatalogFixtures.ZERG_SPAWNING_POOL_2),
-                        Map.of(KERRIGAN_MINERAL, 1))));
+                        new Command.PurchaseBuildingOrModule.Upgrade.Building(CatalogFixtures.ZERG_SPAWNING_POOL_2), new Payment(Map.of(KERRIGAN_MINERAL, 1)))));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(RuleId.RES_BG_020, ((Rejection.IncorrectResourcePayment) refused.rejection()).rule());
@@ -224,7 +220,7 @@ class EventCardDeciderPurchaseTest {
 
         DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CATALOG,
                 new Command.PlayEventCard(KERRIGAN, card, new EventCardResolution.PurchaseTechnologyChoice(
-                        "Chitinous Plating", Map.of(KERRIGAN_MINERAL, 1), false)));
+                        "Chitinous Plating", new Payment(Map.of(KERRIGAN_MINERAL, 1)), false)));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(2, decided.events().size());
@@ -247,7 +243,7 @@ class EventCardDeciderPurchaseTest {
 
         DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CATALOG,
                 new Command.PlayEventCard(KERRIGAN, card, new EventCardResolution.PurchaseTechnologyChoice(
-                        "Chitinous Plating", Map.of(KERRIGAN_MINERAL, 1, KERRIGAN_GAS, 1), true)));
+                        "Chitinous Plating", new Payment(Map.of(KERRIGAN_MINERAL, 1, KERRIGAN_GAS, 1)), true)));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(3, decided.events().size());
@@ -274,7 +270,7 @@ class EventCardDeciderPurchaseTest {
 
         DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CATALOG,
                 new Command.PlayEventCard(KERRIGAN, card, new EventCardResolution.PurchaseTechnologyChoice(
-                        "Consume", Map.of(), true)));
+                        "Consume", new Payment(Map.of()), true)));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140), refused.rejection());
@@ -287,7 +283,7 @@ class EventCardDeciderPurchaseTest {
 
         DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CATALOG,
                 new Command.PlayEventCard(KERRIGAN, card, new EventCardResolution.PurchaseTechnologyChoice(
-                        "Chitinous Plating", Map.of(), false)));
+                        "Chitinous Plating", new Payment(Map.of()), false)));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.TechnologyNotInDeck("Chitinous Plating", RuleId.RCH_BG_050), refused.rejection());
@@ -315,7 +311,7 @@ class EventCardDeciderPurchaseTest {
 
         DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CATALOG,
                 new Command.PlayEventCard(KERRIGAN, card,
-                        new EventCardResolution.PurchaseTechnologyChoice("Chitinous Plating", Map.of(), false)));
+                        new EventCardResolution.PurchaseTechnologyChoice("Chitinous Plating", new Payment(Map.of()), false)));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         Event.TechnologyGrantedByEventCard granted =
@@ -336,7 +332,7 @@ class EventCardDeciderPurchaseTest {
         EventCardId card = eventCardNamed("Base Construction");
 
         GameState next = Applier.apply(state, new Event.BuildingGrantedByEventCard(
-                KERRIGAN, card, CatalogFixtures.ZERG_SPAWNING_POOL_2, BuildingType.FIRST, 2, Map.of()));
+                KERRIGAN, card, CatalogFixtures.ZERG_SPAWNING_POOL_2, BuildingType.FIRST, 2, Map.of(), Map.of()));
 
         assertEquals(2, next.players().get(KERRIGAN).buildingLevels().get(BuildingType.FIRST));
     }
@@ -351,7 +347,7 @@ class EventCardDeciderPurchaseTest {
         EventCardId card = eventCardNamed("Brilliant Engineering");
 
         GameState next = Applier.apply(
-                state, new Event.ModuleGrantedByEventCard(KERRIGAN, card, ZERG_RESEARCH_MODULE, Map.of()));
+                state, new Event.ModuleGrantedByEventCard(KERRIGAN, card, ZERG_RESEARCH_MODULE, Map.of(), Map.of()));
 
         assertEquals(1, next.players().get(KERRIGAN).moduleCounts().get(ModuleType.RESEARCH_AND_DEVELOPMENT));
     }
@@ -370,7 +366,7 @@ class EventCardDeciderPurchaseTest {
         GameState next = Applier.apply(state, new Event.TechnologyGrantedByEventCard(
                 KERRIGAN, card, "Chitinous Plating", gained, TechnologyDestination.COMBAT_DECK,
                 HashTreePSet.empty(), TreePVector.from(CHITINOUS_PLATING_CARDS), HashTreePSet.empty(),
-                HashTreePSet.empty(), Map.of(), state.rng()));
+                HashTreePSet.empty(), Map.of(), Map.of(), state.rng()));
 
         Player kerrigan = next.players().get(KERRIGAN);
         assertTrue(kerrigan.technologyDeck().isEmpty());

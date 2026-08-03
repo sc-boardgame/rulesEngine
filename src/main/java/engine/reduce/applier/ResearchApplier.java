@@ -49,7 +49,8 @@ final class ResearchApplier {
      */
     static GameState applyTechnologyPurchased(GameState state, Event.TechnologyPurchased event) {
         PlayerId owner = event.player();
-        GameState afterPayment = ResourcePaymentApplier.applyResourcePayment(state, owner, event.payments());
+        GameState afterPayment =
+                ResourcePaymentApplier.applyResourcePayment(state, owner, event.payments(), event.tokensSpent());
         Player player = afterPayment.players().get(owner);
         Player updated = switch (event.destination()) {
             case COMBAT_DECK -> Applier.withTechnologyDeckCombatCardDrawPileAndDiscardPile(

@@ -382,9 +382,9 @@ final class BattleApplier {
     static GameState applyBattleWideDetectorGranted(GameState state, Event.BattleWideDetectorGranted event) {
         Frame.BattleFrame frame = (Frame.BattleFrame) state.flow().stack().get(0);
         PlayerId player = event.side() == BattleSide.ATTACKER ? frame.attacker() : frame.defender();
-        GameState afterPayment = event.payment().isEmpty()
+        GameState afterPayment = event.payment().isEmpty() && event.tokensSpent().isEmpty()
                 ? state
-                : ResourcePaymentApplier.applyResourcePayment(state, player, event.payment());
+                : ResourcePaymentApplier.applyResourcePayment(state, player, event.payment(), event.tokensSpent());
         return replaceBattleFrame(afterPayment, current -> current.withBattleWideDetector(
                 current.battleWideDetector().plus(event.side())));
     }

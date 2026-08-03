@@ -353,7 +353,7 @@ class ApplierTest {
         OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
 
         GameState next = Applier.apply(state, new Event.WorkersBuilt(order, 2,
-                Map.of(KERRIGAN_MINERAL, new CardPayment(2, LegalPaymentOutcome.NORMAL)), false));
+                Map.of(KERRIGAN_MINERAL, new CardPayment(2, LegalPaymentOutcome.NORMAL)), false, Map.of()));
 
         WorkerPool pool = next.players().get(GameStateFixtures.KERRIGAN).workerPool();
         assertEquals(1, pool.available());
@@ -373,7 +373,7 @@ class ApplierTest {
         OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
 
         GameState next = Applier.apply(state, new Event.WorkersBuilt(order, 2,
-                Map.of(KERRIGAN_MINERAL, new CardPayment(2, LegalPaymentOutcome.NORMAL)), true));
+                Map.of(KERRIGAN_MINERAL, new CardPayment(2, LegalPaymentOutcome.NORMAL)), true, Map.of()));
 
         Frame.BuildFrame frame = assertInstanceOf(Frame.BuildFrame.class, next.flow().stack().get(0));
         assertTrue(frame.specialDiscountUsed());
@@ -388,7 +388,7 @@ class ApplierTest {
         RouteId route = new RouteId(0); // char <-> tarsonis, from baseTwoPlayerSetup
 
         GameState next = Applier.apply(state, new Event.TransportBuilt(order, transportId, route,
-                Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false));
+                Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false, Map.of()));
 
         assertEquals(new Transport(transportId, route), next.transports().get(transportId));
         WorkerPool pool = next.players().get(GameStateFixtures.KERRIGAN).workerPool();
@@ -407,7 +407,7 @@ class ApplierTest {
         UnitId unitId = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 1);
 
         GameState next = Applier.apply(state, new Event.UnitBuilt(order, unitId, GameStateFixtures.PRIDEWATER, 0, 1,
-                Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false));
+                Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false, Map.of()));
 
         assertEquals(new Unit(unitId, GameStateFixtures.PRIDEWATER, 0), next.units().get(unitId));
         Frame.BuildFrame frame = assertInstanceOf(Frame.BuildFrame.class, next.flow().stack().get(0));
@@ -427,7 +427,7 @@ class ApplierTest {
         UnitId unitId = new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 1);
 
         GameState next = Applier.apply(state, new Event.UnitBuilt(order, unitId, GameStateFixtures.PRIDEWATER, 0, 1,
-                Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), true));
+                Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), true, Map.of()));
 
         Frame.BuildFrame frame = assertInstanceOf(Frame.BuildFrame.class, next.flow().stack().get(0));
         assertTrue(frame.specialDiscountUsed());
@@ -444,7 +444,7 @@ class ApplierTest {
         BaseId baseId = new BaseId(GameStateFixtures.KERRIGAN, 1);
 
         GameState next = Applier.apply(state, new Event.BaseBuilt(order, baseId, GameStateFixtures.PRIDEWATER, 1,
-                Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false));
+                Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false, Map.of()));
 
         assertEquals(new Base(baseId, GameStateFixtures.PRIDEWATER, 1), next.bases().get(baseId));
         Frame.BuildFrame frame = assertInstanceOf(Frame.BuildFrame.class, next.flow().stack().get(0));
@@ -463,7 +463,7 @@ class ApplierTest {
 
         GameState next = Applier.apply(state, new Event.BuildingPurchased(
                 order, CatalogFixtures.ZERG_SPAWNING_POOL_2, BuildingType.FIRST, 2,
-                Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false));
+                Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false, Map.of()));
 
         Player player = next.players().get(GameStateFixtures.KERRIGAN);
         assertEquals(2, player.buildingLevels().get(BuildingType.FIRST));
@@ -483,7 +483,7 @@ class ApplierTest {
         ModuleDefId module = new ModuleDefId(Race.ZERG, ModuleType.RESEARCH_AND_DEVELOPMENT);
 
         GameState next = Applier.apply(state, new Event.ModulePurchased(order, module,
-                Map.of(KERRIGAN_MINERAL, new CardPayment(2, LegalPaymentOutcome.NORMAL)), false));
+                Map.of(KERRIGAN_MINERAL, new CardPayment(2, LegalPaymentOutcome.NORMAL)), false, Map.of()));
 
         Player player = next.players().get(GameStateFixtures.KERRIGAN);
         assertEquals(1, player.moduleCounts().get(ModuleType.RESEARCH_AND_DEVELOPMENT));
@@ -769,7 +769,7 @@ class ApplierTest {
         WorkerPool before = state.players().get(GameStateFixtures.KERRIGAN).workerPool();
 
         GameState next = Applier.apply(
-                state, new Event.IndustrialStrategyUsed(GameStateFixtures.KERRIGAN, new EventCardId(2), payment));
+                state, new Event.IndustrialStrategyUsed(GameStateFixtures.KERRIGAN, new EventCardId(2), payment, Map.of()));
 
         WorkerPool after = next.players().get(GameStateFixtures.KERRIGAN).workerPool();
         assertEquals(before.available() - 2, after.available());
@@ -789,7 +789,7 @@ class ApplierTest {
                         GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
                         new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                         TreePVector.singleton(fromDeck), HashTreePSet.empty(), HashTreePSet.singleton(fromDiscard),
-                        HashTreePSet.empty(), HashTreePSet.empty(), false))
+                        HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty()))
                 .stack(new Frame.RegroupingFrame(RegroupingStep.DESTROY_BASES_AND_TRANSPORTS))
                 .build();
 
@@ -852,7 +852,7 @@ class ApplierTest {
                         HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
                         HashTreePSet.from(java.util.List.of(new CardId(1), new CardId(2))),
                         HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                false))
+                false, HashTreePMap.empty()))
                 .stack(new Frame.RegroupingFrame(
                         RegroupingStep.DISCARD_COMBAT_CARDS, HashTreePSet.singleton(GameStateFixtures.KERRIGAN)))
                 .build();
@@ -1260,7 +1260,7 @@ class ApplierTest {
                 GameStateFixtures.KERRIGAN, Faction.KERRIGAN, 0,
                 new WorkerPool(0, 2, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
-                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false);
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
@@ -1295,7 +1295,7 @@ class ApplierTest {
         return new Player(
                 id, faction, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
-                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false);
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty());
     }
 
     /**
@@ -1338,7 +1338,7 @@ class ApplierTest {
                 GameStateFixtures.KERRIGAN, Faction.KERRIGAN, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.from(List.of(new CardId(201), new CardId(202), new CardId(203))),
-                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.singleton(tech), HashTreePSet.empty(), false);
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.singleton(tech), HashTreePSet.empty(), false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN)

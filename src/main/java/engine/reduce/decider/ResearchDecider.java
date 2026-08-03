@@ -3,6 +3,7 @@ package engine.reduce.decider;
 import engine.catalog.CardDef;
 import engine.catalog.Catalog;
 import engine.catalog.Cost;
+import engine.catalog.ResourceType;
 import engine.catalog.TechnologyOutcome;
 import engine.command.Command;
 import engine.command.Rejection;
@@ -129,7 +130,8 @@ final class ResearchDecider {
                 PSet<CardId> gained = HashTreePSet.from(legalityOk.matching());
                 PSet<CardId> newTechnologyDeck = player.technologyDeck().minusAll(legalityOk.matching());
                 Event.TechnologyPurchased purchased = buildPurchaseEvent(
-                        state, player, purchase, gained, newTechnologyDeck, legalityOk.outcome(), ok.payments());
+                        state, player, purchase, gained, newTechnologyDeck, legalityOk.outcome(), ok.payments(),
+                        ok.tokensSpent());
                 List<Event> events = new ArrayList<>();
                 events.add(purchased);
                 events.add(frame.order().special()
@@ -241,13 +243,14 @@ final class ResearchDecider {
      */
     private static Event.TechnologyPurchased buildPurchaseEvent(
             GameState state, Player player, Command.PurchaseTechnology purchase, PSet<CardId> gained,
-            PSet<CardId> newTechnologyDeck, TechnologyOutcome outcome, Map<ResourceCardId, CardPayment> payments) {
+            PSet<CardId> newTechnologyDeck, TechnologyOutcome outcome, Map<ResourceCardId, CardPayment> payments,
+            Map<ResourceType, Integer> tokensSpent) {
         if (outcome instanceof TechnologyOutcome.PermanentPlayAreaEffect) {
             PSet<CardId> newPlayArea = player.playAreaTechnologies().plusAll(gained);
             return new Event.TechnologyPurchased(
                     purchase.order(), purchase.player(), purchase.techName(), gained,
                     TechnologyDestination.PLAY_AREA, newTechnologyDeck, player.combatCardDrawPile(),
-                    player.discardPile(), newPlayArea, payments, state.rng());
+                    player.discardPile(), newPlayArea, payments, tokensSpent, state.rng());
         }
         List<CardId> combined = new ArrayList<>(player.combatCardDrawPile());
         combined.addAll(player.discardPile());
@@ -256,7 +259,7 @@ final class ResearchDecider {
         return new Event.TechnologyPurchased(
                 purchase.order(), purchase.player(), purchase.techName(), gained,
                 TechnologyDestination.COMBAT_DECK, newTechnologyDeck, TreePVector.from(shuffled.items()),
-                HashTreePSet.empty(), player.playAreaTechnologies(), payments, shuffled.next());
+                HashTreePSet.empty(), player.playAreaTechnologies(), payments, tokensSpent, shuffled.next());
     }
 
     /** Rule evaluation's result for locating the open research frame: the frame itself, or why there isn't one. */

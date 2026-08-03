@@ -9,6 +9,7 @@ import engine.catalog.CardDef;
 import engine.catalog.CatalogFixtures;
 import engine.catalog.Faction;
 import engine.command.Command;
+import engine.command.Payment;
 import engine.event.Event;
 import engine.state.BaseId;
 import engine.state.BuildingType;
@@ -80,12 +81,12 @@ class ResearchEngineTest {
                 HashTreePMap.<BuildingType, Integer>empty(), HashTreePMap.empty(),
                 TreePVector.from(List.of(new CardId(9001), new CardId(9002), new CardId(9003), new CardId(9004))),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.singleton(RECALL_CARD),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         Player raynor = new Player(
                 RAYNOR, Faction.RAYNOR, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.<BuildingType, Integer>empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false);
+                HashTreePSet.empty(), false, HashTreePMap.empty());
         return new GameStateBuilder()
                 .firstPlayer(TASSADAR)
                 .turnOrder(TASSADAR, RAYNOR)
@@ -143,7 +144,7 @@ class ResearchEngineTest {
         // hands the turn to Raynor, whose own order is still reachable.
         Map<ResourceCardId, Integer> payment = Map.of(new ResourceCardId.PermanentResourceId(TASSADAR, 1), 2);
         ReduceResult.Reduced afterPurchase = assertInstanceOf(ReduceResult.Reduced.class, engine.reduce(
-                afterDraw.state(), new Command.PurchaseTechnology(TASSADAR, order, "Recall", payment)));
+                afterDraw.state(), new Command.PurchaseTechnology(TASSADAR, order, "Recall", new Payment(payment))));
         Event.TechnologyPurchased purchased =
                 assertInstanceOf(Event.TechnologyPurchased.class, afterPurchase.events().get(0));
         assertEquals(HashTreePSet.singleton(RECALL_CARD), purchased.cardsGained());
@@ -206,7 +207,7 @@ class ResearchEngineTest {
         assertFalse(offeredAtCombatCards.stream().anyMatch(c -> c instanceof Command.PurchaseTechnology));
         assertFalse(offeredAtCombatCards.stream().anyMatch(c -> c instanceof Command.ChooseSpecialResearchCapability));
         assertInstanceOf(ReduceResult.Refused.class, engine.reduce(
-                atCombatCards, new Command.PurchaseTechnology(TASSADAR, order, "Recall", Map.of())));
+                atCombatCards, new Command.PurchaseTechnology(TASSADAR, order, "Recall", new Payment(Map.of()))));
 
         GameState atTechnology = reduced(engine.reduce(atCombatCards, new Command.PassResearchStep(TASSADAR, order)));
         assertOfferedCommandsAreAllAccepted(atTechnology);
@@ -220,7 +221,7 @@ class ResearchEngineTest {
 
         Map<ResourceCardId, Integer> payment = Map.of(new ResourceCardId.PermanentResourceId(TASSADAR, 1), 2);
         GameState atSpecialCapability = reduced(engine.reduce(
-                atTechnology, new Command.PurchaseTechnology(TASSADAR, order, "Recall", payment)));
+                atTechnology, new Command.PurchaseTechnology(TASSADAR, order, "Recall", new Payment(payment))));
         assertOfferedCommandsAreAllAccepted(atSpecialCapability);
         List<Command> offeredAtSpecialCapability = engine.legalCommands(atSpecialCapability, TASSADAR);
         assertTrue(offeredAtSpecialCapability.contains(new Command.ChooseSpecialResearchCapability(

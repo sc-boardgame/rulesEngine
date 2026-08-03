@@ -11,6 +11,7 @@ import engine.catalog.Faction;
 import engine.catalog.Race;
 import engine.catalog.ModuleDefId;
 import engine.command.Command;
+import engine.command.Payment;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.ResourcePaymentQuery.CardPayment;
@@ -879,12 +880,12 @@ class DeciderTest {
         GameState state = buildFrameState(BuildStep.UNITS, order, kerrigan(3, 0, HashTreePMap.empty()));
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildWorkers(
-                GameStateFixtures.KERRIGAN, order, 2, Map.of(KERRIGAN_MINERAL, 2), false));
+                GameStateFixtures.KERRIGAN, order, 2, new Payment(Map.of(KERRIGAN_MINERAL, 2)), false));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(new Event.WorkersBuilt(order, 2, Map.of(
-                        KERRIGAN_MINERAL, new CardPayment(2, LegalPaymentOutcome.NORMAL)), false)),
+                        KERRIGAN_MINERAL, new CardPayment(2, LegalPaymentOutcome.NORMAL)), false, Map.of())),
                 decided.events());
     }
 
@@ -898,12 +899,12 @@ class DeciderTest {
         GameState state = buildFrameState(BuildStep.UNITS, order, kerrigan(3, 0, HashTreePMap.empty()));
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildWorkers(
-                GameStateFixtures.KERRIGAN, order, 2, Map.of(KERRIGAN_MINERAL, 1), true));
+                GameStateFixtures.KERRIGAN, order, 2, new Payment(Map.of(KERRIGAN_MINERAL, 1)), true));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(new Event.WorkersBuilt(order, 2, Map.of(
-                        KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), true)),
+                        KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), true, Map.of())),
                 decided.events());
     }
 
@@ -914,7 +915,7 @@ class DeciderTest {
         GameState state = buildFrameState(BuildStep.UNITS, order, kerrigan(3, 0, HashTreePMap.empty()));
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildWorkers(
-                GameStateFixtures.KERRIGAN, order, 2, Map.of(KERRIGAN_MINERAL, 1), true));
+                GameStateFixtures.KERRIGAN, order, 2, new Payment(Map.of(KERRIGAN_MINERAL, 1)), true));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.NotASpecialOrder(RuleId.SPO_BG_060), refused.rejection());
@@ -935,7 +936,7 @@ class DeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildWorkers(
-                GameStateFixtures.KERRIGAN, order, 2, Map.of(KERRIGAN_MINERAL, 1), true));
+                GameStateFixtures.KERRIGAN, order, 2, new Payment(Map.of(KERRIGAN_MINERAL, 1)), true));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.SpecialDiscountAlreadyUsed(RuleId.SPO_BG_060), refused.rejection());
@@ -948,7 +949,7 @@ class DeciderTest {
         GameState state = buildFrameState(BuildStep.UNITS, order, kerrigan(5, 0, HashTreePMap.empty()));
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildWorkers(
-                GameStateFixtures.KERRIGAN, order, 10, Map.of(KERRIGAN_MINERAL, 10), false));
+                GameStateFixtures.KERRIGAN, order, 10, new Payment(Map.of(KERRIGAN_MINERAL, 10)), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.IllegalResourcePayment(KERRIGAN_MINERAL, RuleId.RES_BG_050), refused.rejection());
@@ -961,7 +962,7 @@ class DeciderTest {
         GameState state = buildFrameState(BuildStep.UNITS, order, kerrigan(3, 0, HashTreePMap.empty()));
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildWorkers(
-                GameStateFixtures.KERRIGAN, order, 2, Map.of(KERRIGAN_MINERAL, 1), false));
+                GameStateFixtures.KERRIGAN, order, 2, new Payment(Map.of(KERRIGAN_MINERAL, 1)), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.IncorrectResourcePayment(new Cost(2, 0), RuleId.RES_BG_020),
@@ -975,7 +976,7 @@ class DeciderTest {
         GameState state = buildFrameState(BuildStep.UNITS, order, kerrigan(1, 0, HashTreePMap.empty()));
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildWorkers(
-                GameStateFixtures.KERRIGAN, order, 2, Map.of(KERRIGAN_MINERAL, 2), false));
+                GameStateFixtures.KERRIGAN, order, 2, new Payment(Map.of(KERRIGAN_MINERAL, 2)), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.InsufficientWorkers(RuleId.RES_BG_020), refused.rejection());
@@ -990,7 +991,7 @@ class DeciderTest {
         GameState state = buildFrameState(BuildStep.UNITS, order, kerrigan(14, 0, HashTreePMap.empty()));
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildWorkers(
-                GameStateFixtures.KERRIGAN, order, 2, Map.of(KERRIGAN_MINERAL, 2), false));
+                GameStateFixtures.KERRIGAN, order, 2, new Payment(Map.of(KERRIGAN_MINERAL, 2)), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.WorkerComponentLimitExceeded(WORKER_COMPONENT_LIMIT, RuleId.UNIT_BG_050), refused.rejection());
@@ -1003,12 +1004,12 @@ class DeciderTest {
         GameState state = buildFrameState(BuildStep.UNITS, order, kerrigan(13, 0, HashTreePMap.empty()));
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildWorkers(
-                GameStateFixtures.KERRIGAN, order, 2, Map.of(KERRIGAN_MINERAL, 2), false));
+                GameStateFixtures.KERRIGAN, order, 2, new Payment(Map.of(KERRIGAN_MINERAL, 2)), false));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(new Event.WorkersBuilt(order, 2, Map.of(
-                        KERRIGAN_MINERAL, new CardPayment(2, LegalPaymentOutcome.NORMAL)), false)),
+                        KERRIGAN_MINERAL, new CardPayment(2, LegalPaymentOutcome.NORMAL)), false, Map.of())),
                 decided.events());
     }
 
@@ -1031,12 +1032,12 @@ class DeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildTransport(
-                GameStateFixtures.KERRIGAN, order, route, Map.of(KERRIGAN_MINERAL, 1), false));
+                GameStateFixtures.KERRIGAN, order, route, new Payment(Map.of(KERRIGAN_MINERAL, 1)), false));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(new Event.TransportBuilt(order, new TransportId(GameStateFixtures.KERRIGAN, 0), route,
-                        Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false)),
+                        Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false, Map.of())),
                 decided.events());
     }
 
@@ -1069,12 +1070,12 @@ class DeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildTransport(
-                GameStateFixtures.KERRIGAN, order, route, Map.of(KERRIGAN_MINERAL, 1), false));
+                GameStateFixtures.KERRIGAN, order, route, new Payment(Map.of(KERRIGAN_MINERAL, 1)), false));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(new Event.TransportBuilt(order, new TransportId(GameStateFixtures.KERRIGAN, 3), route,
-                        Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false)),
+                        Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false, Map.of())),
                 decided.events());
     }
 
@@ -1098,7 +1099,7 @@ class DeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildTransport(
-                GameStateFixtures.KERRIGAN, order, route, Map.of(KERRIGAN_MINERAL, 1), false));
+                GameStateFixtures.KERRIGAN, order, route, new Payment(Map.of(KERRIGAN_MINERAL, 1)), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.RouteNotConnected(route, RuleId.BLD_BG_090), refused.rejection());
@@ -1125,7 +1126,7 @@ class DeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildTransport(
-                GameStateFixtures.KERRIGAN, order, route, Map.of(KERRIGAN_MINERAL, 1), false));
+                GameStateFixtures.KERRIGAN, order, route, new Payment(Map.of(KERRIGAN_MINERAL, 1)), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.TransportAlreadyOnRoute(route, RuleId.BLD_BG_100), refused.rejection());
@@ -1154,7 +1155,7 @@ class DeciderTest {
         GameState state = builder.build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildTransport(
-                GameStateFixtures.KERRIGAN, order, route, Map.of(KERRIGAN_MINERAL, 1), false));
+                GameStateFixtures.KERRIGAN, order, route, new Payment(Map.of(KERRIGAN_MINERAL, 1)), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.TransportComponentLimitExceeded(TRANSPORT_COMPONENT_LIMIT, RuleId.UNIT_BG_050), refused.rejection());
@@ -1183,12 +1184,12 @@ class DeciderTest {
         GameState state = builder.build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildTransport(
-                GameStateFixtures.KERRIGAN, order, route, Map.of(KERRIGAN_MINERAL, 1), false));
+                GameStateFixtures.KERRIGAN, order, route, new Payment(Map.of(KERRIGAN_MINERAL, 1)), false));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(new Event.TransportBuilt(order, new TransportId(GameStateFixtures.KERRIGAN, 7), route,
-                        Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false)),
+                        Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false, Map.of())),
                 decided.events());
     }
 
@@ -1198,7 +1199,7 @@ class DeciderTest {
         GameState state = buildFrameState(BuildStep.UNITS, order, kerrigan(3, 0, HashTreePMap.empty()));
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
-                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 0, Map.of(KERRIGAN_MINERAL, 1), Set.of(), false));
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 0, new Payment(Map.of(KERRIGAN_MINERAL, 1)), Set.of(), false));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
@@ -1206,7 +1207,7 @@ class DeciderTest {
                 // to establish the "friendly area" default.
                 List.of(new Event.UnitBuilt(order, new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 1),
                         GameStateFixtures.PRIDEWATER, 0, 1,
-                        Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false)),
+                        Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false, Map.of())),
                 decided.events());
     }
 
@@ -1233,13 +1234,13 @@ class DeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
-                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 0, Map.of(KERRIGAN_MINERAL, 1), Set.of(), false));
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 0, new Payment(Map.of(KERRIGAN_MINERAL, 1)), Set.of(), false));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(new Event.UnitBuilt(order, new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 3),
                         GameStateFixtures.PRIDEWATER, 0, 1,
-                        Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false)),
+                        Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false, Map.of())),
                 decided.events());
     }
 
@@ -1266,7 +1267,7 @@ class DeciderTest {
                         mengsk, Faction.MENGSK, 0, new WorkerPool(3, 0, HashTreePMap.empty()),
                         HashTreePMap.singleton(BuildingType.FIRST, 1), HashTreePMap.empty(),
                         TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                        HashTreePSet.empty(), false))
+                        HashTreePSet.empty(), false, HashTreePMap.empty()))
                 .unit(new UnitId(raynor, CatalogFixtures.TERRAN_MARINE, 0), GameStateFixtures.PRIDEWATER, 1)
                 .base(new BaseId(mengsk, 0), GameStateFixtures.PRIDEWATER, 0)
                 .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false),
@@ -1275,7 +1276,7 @@ class DeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
-                mengsk, order, CatalogFixtures.TERRAN_MARINE, 0, Map.of(mengskMineral, 1), Set.of(), false));
+                mengsk, order, CatalogFixtures.TERRAN_MARINE, 0, new Payment(Map.of(mengskMineral, 1)), Set.of(), false));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         Event.UnitBuilt built = assertInstanceOf(Event.UnitBuilt.class, decided.events().get(0));
@@ -1300,7 +1301,7 @@ class DeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
-                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 1, Map.of(KERRIGAN_MINERAL, 1), Set.of(), false));
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 1, new Payment(Map.of(KERRIGAN_MINERAL, 1)), Set.of(), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(
@@ -1333,7 +1334,7 @@ class DeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
-                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 0, Map.of(KERRIGAN_MINERAL, 1), Set.of(), false));
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 0, new Payment(Map.of(KERRIGAN_MINERAL, 1)), Set.of(), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(
@@ -1364,13 +1365,13 @@ class DeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
-                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 0, Map.of(KERRIGAN_MINERAL, 1), Set.of(), false));
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 0, new Payment(Map.of(KERRIGAN_MINERAL, 1)), Set.of(), false));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(new Event.UnitBuilt(order, new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 3),
                         GameStateFixtures.PRIDEWATER, 0, 1,
-                        Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false)),
+                        Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false, Map.of())),
                 decided.events());
     }
 
@@ -1401,7 +1402,7 @@ class DeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
-                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_GUARDIAN, 0, Map.of(KERRIGAN_GAS, 1),
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_GUARDIAN, 0, new Payment(Map.of(KERRIGAN_GAS, 1)),
                 Set.of(mutalisk), false));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
@@ -1410,7 +1411,7 @@ class DeciderTest {
                         new Event.UnitDestroyed(GameStateFixtures.KERRIGAN, mutalisk),
                         new Event.UnitBuilt(order, new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_GUARDIAN, 0),
                                 GameStateFixtures.PRIDEWATER, 0, 1,
-                                Map.of(KERRIGAN_GAS, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false)),
+                                Map.of(KERRIGAN_GAS, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false, Map.of())),
                 decided.events());
     }
 
@@ -1442,7 +1443,7 @@ class DeciderTest {
         GameState state = builder.build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
-                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 2, Map.of(KERRIGAN_MINERAL, 1), Set.of(), false));
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 2, new Payment(Map.of(KERRIGAN_MINERAL, 1)), Set.of(), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(
@@ -1474,13 +1475,13 @@ class DeciderTest {
         GameState state = builder.build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
-                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 2, Map.of(KERRIGAN_MINERAL, 1), Set.of(), false));
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 2, new Payment(Map.of(KERRIGAN_MINERAL, 1)), Set.of(), false));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(new Event.UnitBuilt(order, new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 8),
                         GameStateFixtures.PRIDEWATER, 2, 1,
-                        Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false)),
+                        Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false, Map.of())),
                 decided.events());
     }
 
@@ -1509,7 +1510,7 @@ class DeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
-                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_GUARDIAN, 0, Map.of(KERRIGAN_GAS, 1),
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_GUARDIAN, 0, new Payment(Map.of(KERRIGAN_GAS, 1)),
                 Set.of(mutalisk0), false));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
@@ -1518,7 +1519,7 @@ class DeciderTest {
                         new Event.UnitDestroyed(GameStateFixtures.KERRIGAN, mutalisk0),
                         new Event.UnitBuilt(order, new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_GUARDIAN, 0),
                                 GameStateFixtures.PRIDEWATER, 0, 1,
-                                Map.of(KERRIGAN_GAS, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false)),
+                                Map.of(KERRIGAN_GAS, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false, Map.of())),
                 decided.events());
     }
 
@@ -1548,7 +1549,7 @@ class DeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
-                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_GUARDIAN, 0, Map.of(KERRIGAN_GAS, 1),
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_GUARDIAN, 0, new Payment(Map.of(KERRIGAN_GAS, 1)),
                 Set.of(mutalisk), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
@@ -1572,7 +1573,7 @@ class DeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
-                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 0, Map.of(KERRIGAN_MINERAL, 1), Set.of(), false));
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 0, new Payment(Map.of(KERRIGAN_MINERAL, 1)), Set.of(), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.UnitBuildLimitExceeded(2, RuleId.UNIT_BG_030), refused.rejection());
@@ -1597,13 +1598,13 @@ class DeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
-                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 0, Map.of(KERRIGAN_MINERAL, 1), Set.of(), false));
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 0, new Payment(Map.of(KERRIGAN_MINERAL, 1)), Set.of(), false));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(new Event.UnitBuilt(order, new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0),
                         GameStateFixtures.PRIDEWATER, 0, 3,
-                        Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false)),
+                        Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false, Map.of())),
                 decided.events());
     }
 
@@ -1630,13 +1631,13 @@ class DeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
-                GameStateFixtures.RAYNOR, order, CatalogFixtures.TERRAN_MARINE, 0, Map.of(raynorMineral, 1), Set.of(), false));
+                GameStateFixtures.RAYNOR, order, CatalogFixtures.TERRAN_MARINE, 0, new Payment(Map.of(raynorMineral, 1)), Set.of(), false));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(new Event.UnitBuilt(order, new UnitId(GameStateFixtures.RAYNOR, CatalogFixtures.TERRAN_MARINE, 0),
                         GameStateFixtures.PRIDEWATER, 0, 3,
-                        Map.of(raynorMineral, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false)),
+                        Map.of(raynorMineral, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false, Map.of())),
                 decided.events());
     }
 
@@ -1651,7 +1652,7 @@ class DeciderTest {
         GameState state = buildFrameState(BuildStep.UNITS, order, kerrigan(3, 0, HashTreePMap.empty()));
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
-                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_HYDRALISK, 0, Map.of(KERRIGAN_MINERAL, 1), Set.of(), false));
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_HYDRALISK, 0, new Payment(Map.of(KERRIGAN_MINERAL, 1)), Set.of(), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(
@@ -1673,13 +1674,13 @@ class DeciderTest {
         GameState state = buildFrameState(BuildStep.UNITS, order, kerriganWithBuildingLevels(3, buildingLevels));
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
-                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_QUEEN, 0, Map.of(KERRIGAN_GAS, 1), Set.of(), false));
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_QUEEN, 0, new Payment(Map.of(KERRIGAN_GAS, 1)), Set.of(), false));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(new Event.UnitBuilt(order, new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_QUEEN, 0),
                         GameStateFixtures.PRIDEWATER, 0, 1,
-                        Map.of(KERRIGAN_GAS, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false)),
+                        Map.of(KERRIGAN_GAS, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false, Map.of())),
                 decided.events());
     }
 
@@ -1695,13 +1696,13 @@ class DeciderTest {
                 BuildStep.UNITS, order, kerriganWithBuildingLevels(3, HashTreePMap.singleton(BuildingType.FIRST, 2)));
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
-                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 0, Map.of(KERRIGAN_MINERAL, 1), Set.of(), false));
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 0, new Payment(Map.of(KERRIGAN_MINERAL, 1)), Set.of(), false));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(new Event.UnitBuilt(order, new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 1),
                         GameStateFixtures.PRIDEWATER, 0, 1,
-                        Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false)),
+                        Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false, Map.of())),
                 decided.events());
     }
 
@@ -1724,7 +1725,7 @@ class DeciderTest {
                 HashTreePMap.singleton(BuildingType.FIRST, 3),
                 HashTreePMap.empty(), TreePVector.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                false);
+                false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.RAYNOR)
                 .turnOrder(GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN)
@@ -1739,7 +1740,7 @@ class DeciderTest {
         assertFalse(state.ruleset().broodWar());
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
-                GameStateFixtures.RAYNOR, order, CatalogFixtures.TERRAN_MEDIC, 0, Map.of(), Set.of(), false));
+                GameStateFixtures.RAYNOR, order, CatalogFixtures.TERRAN_MEDIC, 0, new Payment(Map.of()), Set.of(), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(
@@ -1764,7 +1765,7 @@ class DeciderTest {
                 HashTreePMap.singleton(BuildingType.FIRST, 1),
                 HashTreePMap.empty(), TreePVector.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                false);
+                false, HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.TASSADAR)
                 .turnOrder(GameStateFixtures.TASSADAR, GameStateFixtures.KERRIGAN)
@@ -1780,8 +1781,7 @@ class DeciderTest {
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.PurchaseBuildingOrModule(
                 GameStateFixtures.TASSADAR, order,
-                new Command.PurchaseBuildingOrModule.Upgrade.Building(CatalogFixtures.PROTOSS_ROBOTICS_BAY_1),
-                Map.of(), false));
+                new Command.PurchaseBuildingOrModule.Upgrade.Building(CatalogFixtures.PROTOSS_ROBOTICS_BAY_1), new Payment(Map.of()), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(
@@ -1813,13 +1813,13 @@ class DeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
-                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 0, Map.of(KERRIGAN_MINERAL, 1), Set.of(), false));
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 0, new Payment(Map.of(KERRIGAN_MINERAL, 1)), Set.of(), false));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(new Event.UnitBuilt(order, new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0),
                         GameStateFixtures.PRIDEWATER, 0, 6,
-                        Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false)),
+                        Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false, Map.of())),
                 decided.events());
     }
 
@@ -1842,7 +1842,7 @@ class DeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
-                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 0, Map.of(KERRIGAN_MINERAL, 1), Set.of(), false));
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 0, new Payment(Map.of(KERRIGAN_MINERAL, 1)), Set.of(), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.UnitBuildLimitExceeded(6, RuleId.UNIT_BG_030), refused.rejection());
@@ -1863,12 +1863,12 @@ class DeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildBase(
-                GameStateFixtures.KERRIGAN, order, 0, Map.of(KERRIGAN_MINERAL, 2), false));
+                GameStateFixtures.KERRIGAN, order, 0, new Payment(Map.of(KERRIGAN_MINERAL, 2)), false));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(new Event.BaseBuilt(order, new BaseId(GameStateFixtures.KERRIGAN, 0), GameStateFixtures.PRIDEWATER, 0,
-                        Map.of(KERRIGAN_MINERAL, new CardPayment(2, LegalPaymentOutcome.NORMAL)), false)),
+                        Map.of(KERRIGAN_MINERAL, new CardPayment(2, LegalPaymentOutcome.NORMAL)), false, Map.of())),
                 decided.events());
     }
 
@@ -1900,12 +1900,12 @@ class DeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildBase(
-                GameStateFixtures.KERRIGAN, order, 0, Map.of(KERRIGAN_MINERAL, 2), false));
+                GameStateFixtures.KERRIGAN, order, 0, new Payment(Map.of(KERRIGAN_MINERAL, 2)), false));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(new Event.BaseBuilt(order, new BaseId(GameStateFixtures.KERRIGAN, 3), GameStateFixtures.PRIDEWATER, 0,
-                        Map.of(KERRIGAN_MINERAL, new CardPayment(2, LegalPaymentOutcome.NORMAL)), false)),
+                        Map.of(KERRIGAN_MINERAL, new CardPayment(2, LegalPaymentOutcome.NORMAL)), false, Map.of())),
                 decided.events());
     }
 
@@ -1925,7 +1925,7 @@ class DeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildBase(
-                GameStateFixtures.KERRIGAN, order, 1, Map.of(KERRIGAN_MINERAL, 1), false));
+                GameStateFixtures.KERRIGAN, order, 1, new Payment(Map.of(KERRIGAN_MINERAL, 1)), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.NoFriendlyUnitInArea(GameStateFixtures.PRIDEWATER, 1, RuleId.BLD_BG_120), refused.rejection());
@@ -1948,7 +1948,7 @@ class DeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildBase(
-                GameStateFixtures.KERRIGAN, order, 1, Map.of(KERRIGAN_MINERAL, 1), false));
+                GameStateFixtures.KERRIGAN, order, 1, new Payment(Map.of(KERRIGAN_MINERAL, 1)), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.BaseAlreadyOnPlanet(GameStateFixtures.PRIDEWATER, RuleId.BLD_BG_130), refused.rejection());
@@ -1970,7 +1970,7 @@ class DeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildBase(
-                GameStateFixtures.KERRIGAN, order, 1, Map.of(KERRIGAN_MINERAL, 1), false));
+                GameStateFixtures.KERRIGAN, order, 1, new Payment(Map.of(KERRIGAN_MINERAL, 1)), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.BaseAlreadyBuiltThisOrder(RuleId.BLD_BG_120), refused.rejection());
@@ -1993,7 +1993,7 @@ class DeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildBase(
-                GameStateFixtures.KERRIGAN, order, 1, Map.of(KERRIGAN_MINERAL, 1), false));
+                GameStateFixtures.KERRIGAN, order, 1, new Payment(Map.of(KERRIGAN_MINERAL, 1)), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.AreaOccupiedByEnemy(GameStateFixtures.PRIDEWATER, 1, RuleId.BLD_BG_140), refused.rejection());
@@ -2023,7 +2023,7 @@ class DeciderTest {
         GameState state = builder.build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildBase(
-                GameStateFixtures.KERRIGAN, order, 0, Map.of(KERRIGAN_MINERAL, 2), false));
+                GameStateFixtures.KERRIGAN, order, 0, new Payment(Map.of(KERRIGAN_MINERAL, 2)), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.BaseComponentLimitExceeded(BASE_COMPONENT_LIMIT, RuleId.UNIT_BG_050), refused.rejection());
@@ -2049,12 +2049,12 @@ class DeciderTest {
         GameState state = builder.build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildBase(
-                GameStateFixtures.KERRIGAN, order, 0, Map.of(KERRIGAN_MINERAL, 2), false));
+                GameStateFixtures.KERRIGAN, order, 0, new Payment(Map.of(KERRIGAN_MINERAL, 2)), false));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(new Event.BaseBuilt(order, new BaseId(GameStateFixtures.KERRIGAN, 5), GameStateFixtures.PRIDEWATER, 0,
-                        Map.of(KERRIGAN_MINERAL, new CardPayment(2, LegalPaymentOutcome.NORMAL)), false)),
+                        Map.of(KERRIGAN_MINERAL, new CardPayment(2, LegalPaymentOutcome.NORMAL)), false, Map.of())),
                 decided.events());
     }
 
@@ -2065,13 +2065,12 @@ class DeciderTest {
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.PurchaseBuildingOrModule(
                 GameStateFixtures.KERRIGAN, order,
-                new Command.PurchaseBuildingOrModule.Upgrade.Building(CatalogFixtures.ZERG_SPAWNING_POOL_2),
-                Map.of(KERRIGAN_MINERAL, 1), false));
+                new Command.PurchaseBuildingOrModule.Upgrade.Building(CatalogFixtures.ZERG_SPAWNING_POOL_2), new Payment(Map.of(KERRIGAN_MINERAL, 1)), false));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(new Event.BuildingPurchased(order, CatalogFixtures.ZERG_SPAWNING_POOL_2, BuildingType.FIRST, 2,
-                        Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false)),
+                        Map.of(KERRIGAN_MINERAL, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false, Map.of())),
                 decided.events());
     }
 
@@ -2091,8 +2090,7 @@ class DeciderTest {
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.PurchaseBuildingOrModule(
                 GameStateFixtures.KERRIGAN, order,
-                new Command.PurchaseBuildingOrModule.Upgrade.Building(CatalogFixtures.ZERG_SPAWNING_POOL_2),
-                Map.of(KERRIGAN_MINERAL, 1), false));
+                new Command.PurchaseBuildingOrModule.Upgrade.Building(CatalogFixtures.ZERG_SPAWNING_POOL_2), new Payment(Map.of(KERRIGAN_MINERAL, 1)), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.BuildingAlreadyPurchasedThisOrder(RuleId.BLD_BG_150), refused.rejection());
@@ -2106,13 +2104,12 @@ class DeciderTest {
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.PurchaseBuildingOrModule(
                 GameStateFixtures.KERRIGAN, order,
-                new Command.PurchaseBuildingOrModule.Upgrade.Module(module),
-                Map.of(KERRIGAN_MINERAL, 2), false));
+                new Command.PurchaseBuildingOrModule.Upgrade.Module(module), new Payment(Map.of(KERRIGAN_MINERAL, 2)), false));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(new Event.ModulePurchased(order, module,
-                        Map.of(KERRIGAN_MINERAL, new CardPayment(2, LegalPaymentOutcome.NORMAL)), false)),
+                        Map.of(KERRIGAN_MINERAL, new CardPayment(2, LegalPaymentOutcome.NORMAL)), false, Map.of())),
                 decided.events());
     }
 
@@ -2133,8 +2130,7 @@ class DeciderTest {
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.PurchaseBuildingOrModule(
                 GameStateFixtures.KERRIGAN, order,
-                new Command.PurchaseBuildingOrModule.Upgrade.Module(module),
-                Map.of(KERRIGAN_MINERAL, 2), false));
+                new Command.PurchaseBuildingOrModule.Upgrade.Module(module), new Payment(Map.of(KERRIGAN_MINERAL, 2)), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.ModuleAlreadyPurchasedThisOrder(RuleId.BLD_BG_150), refused.rejection());
@@ -2159,8 +2155,7 @@ class DeciderTest {
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.PurchaseBuildingOrModule(
                 GameStateFixtures.KERRIGAN, order,
-                new Command.PurchaseBuildingOrModule.Upgrade.Module(module),
-                Map.of(KERRIGAN_MINERAL, 2), false));
+                new Command.PurchaseBuildingOrModule.Upgrade.Module(module), new Payment(Map.of(KERRIGAN_MINERAL, 2)), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.ModuleSpaceExhausted(3, RuleId.MOD_BG_010), refused.rejection());
@@ -2178,13 +2173,12 @@ class DeciderTest {
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.PurchaseBuildingOrModule(
                 GameStateFixtures.KERRIGAN, order,
-                new Command.PurchaseBuildingOrModule.Upgrade.Module(module),
-                Map.of(KERRIGAN_MINERAL, 2), false));
+                new Command.PurchaseBuildingOrModule.Upgrade.Module(module), new Payment(Map.of(KERRIGAN_MINERAL, 2)), false));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(new Event.ModulePurchased(order, module,
-                        Map.of(KERRIGAN_MINERAL, new CardPayment(2, LegalPaymentOutcome.NORMAL)), false)),
+                        Map.of(KERRIGAN_MINERAL, new CardPayment(2, LegalPaymentOutcome.NORMAL)), false, Map.of())),
                 decided.events());
     }
 
@@ -2203,8 +2197,7 @@ class DeciderTest {
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.PurchaseBuildingOrModule(
                 GameStateFixtures.KERRIGAN, order,
-                new Command.PurchaseBuildingOrModule.Upgrade.Module(module),
-                Map.of(KERRIGAN_MINERAL, 3), false));
+                new Command.PurchaseBuildingOrModule.Upgrade.Module(module), new Payment(Map.of(KERRIGAN_MINERAL, 3)), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.ModuleComponentLimitExceeded(module, ZERG_AIR_SUPPORT_MODULE_LIMIT, RuleId.UNIT_BG_050), refused.rejection());
@@ -2219,13 +2212,12 @@ class DeciderTest {
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.PurchaseBuildingOrModule(
                 GameStateFixtures.KERRIGAN, order,
-                new Command.PurchaseBuildingOrModule.Upgrade.Module(module),
-                Map.of(KERRIGAN_MINERAL, 3), false));
+                new Command.PurchaseBuildingOrModule.Upgrade.Module(module), new Payment(Map.of(KERRIGAN_MINERAL, 3)), false));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(new Event.ModulePurchased(order, module,
-                        Map.of(KERRIGAN_MINERAL, new CardPayment(3, LegalPaymentOutcome.NORMAL)), false)),
+                        Map.of(KERRIGAN_MINERAL, new CardPayment(3, LegalPaymentOutcome.NORMAL)), false, Map.of())),
                 decided.events());
     }
 
@@ -2243,8 +2235,7 @@ class DeciderTest {
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.PurchaseBuildingOrModule(
                 GameStateFixtures.KERRIGAN, order,
-                new Command.PurchaseBuildingOrModule.Upgrade.Building(CatalogFixtures.TERRAN_BARRACKS_1),
-                Map.of(KERRIGAN_MINERAL, 1), false));
+                new Command.PurchaseBuildingOrModule.Upgrade.Building(CatalogFixtures.TERRAN_BARRACKS_1), new Payment(Map.of(KERRIGAN_MINERAL, 1)), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.WrongRaceUpgrade(Race.TERRAN, Race.ZERG, RuleId.BLG_BG_010), refused.rejection());
@@ -2262,8 +2253,7 @@ class DeciderTest {
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.PurchaseBuildingOrModule(
                 GameStateFixtures.KERRIGAN, order,
-                new Command.PurchaseBuildingOrModule.Upgrade.Module(module),
-                Map.of(KERRIGAN_MINERAL, 2), false));
+                new Command.PurchaseBuildingOrModule.Upgrade.Module(module), new Payment(Map.of(KERRIGAN_MINERAL, 2)), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.WrongRaceUpgrade(Race.TERRAN, Race.ZERG, RuleId.MOD_BG_010), refused.rejection());
@@ -2285,8 +2275,7 @@ class DeciderTest {
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.PurchaseBuildingOrModule(
                 GameStateFixtures.KERRIGAN, order,
-                new Command.PurchaseBuildingOrModule.Upgrade.Module(module),
-                Map.of(KERRIGAN_MINERAL, 2), false));
+                new Command.PurchaseBuildingOrModule.Upgrade.Module(module), new Payment(Map.of(KERRIGAN_MINERAL, 2)), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.WrongRaceUpgrade(Race.ZERG, Race.ZERG, RuleId.MOD_BG_010), refused.rejection());
@@ -2307,13 +2296,12 @@ class DeciderTest {
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.PurchaseBuildingOrModule(
                 GameStateFixtures.KERRIGAN, order,
-                new Command.PurchaseBuildingOrModule.Upgrade.Building(CatalogFixtures.ZERG_QUEENS_NEST_1),
-                Map.of(KERRIGAN_GAS, 1), false));
+                new Command.PurchaseBuildingOrModule.Upgrade.Building(CatalogFixtures.ZERG_QUEENS_NEST_1), new Payment(Map.of(KERRIGAN_GAS, 1)), false));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(new Event.BuildingPurchased(order, CatalogFixtures.ZERG_QUEENS_NEST_1, BuildingType.SECOND, 1,
-                        Map.of(KERRIGAN_GAS, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false)),
+                        Map.of(KERRIGAN_GAS, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false, Map.of())),
                 decided.events());
     }
 
@@ -2329,8 +2317,7 @@ class DeciderTest {
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.PurchaseBuildingOrModule(
                 GameStateFixtures.KERRIGAN, order,
-                new Command.PurchaseBuildingOrModule.Upgrade.Building(CatalogFixtures.ZERG_QUEENS_NEST_2),
-                Map.of(KERRIGAN_GAS, 2), false));
+                new Command.PurchaseBuildingOrModule.Upgrade.Building(CatalogFixtures.ZERG_QUEENS_NEST_2), new Payment(Map.of(KERRIGAN_GAS, 2)), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(
@@ -2350,8 +2337,7 @@ class DeciderTest {
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.PurchaseBuildingOrModule(
                 GameStateFixtures.KERRIGAN, order,
-                new Command.PurchaseBuildingOrModule.Upgrade.Building(CatalogFixtures.ZERG_SPAWNING_POOL_3),
-                Map.of(KERRIGAN_MINERAL, 2), false));
+                new Command.PurchaseBuildingOrModule.Upgrade.Building(CatalogFixtures.ZERG_SPAWNING_POOL_3), new Payment(Map.of(KERRIGAN_MINERAL, 2)), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(
@@ -2370,7 +2356,7 @@ class DeciderTest {
         GameState state = buildFrameState(BuildStep.UNITS, order, kerrigan(3, 0, HashTreePMap.empty()));
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
-                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_GUARDIAN, 0, Map.of(KERRIGAN_GAS, 1), Set.of(), false));
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_GUARDIAN, 0, new Payment(Map.of(KERRIGAN_GAS, 1)), Set.of(), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(
@@ -2401,7 +2387,7 @@ class DeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
-                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_GUARDIAN, 0, Map.of(KERRIGAN_GAS, 1),
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_GUARDIAN, 0, new Payment(Map.of(KERRIGAN_GAS, 1)),
                 Set.of(mutalisk), false));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
@@ -2410,7 +2396,7 @@ class DeciderTest {
                         new Event.UnitDestroyed(GameStateFixtures.KERRIGAN, mutalisk),
                         new Event.UnitBuilt(order, new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_GUARDIAN, 0),
                                 GameStateFixtures.PRIDEWATER, 0, 1,
-                                Map.of(KERRIGAN_GAS, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false)),
+                                Map.of(KERRIGAN_GAS, new CardPayment(1, LegalPaymentOutcome.NORMAL)), false, Map.of())),
                 decided.events());
     }
 
@@ -2435,7 +2421,7 @@ class DeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
-                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_GUARDIAN, 0, Map.of(KERRIGAN_GAS, 1),
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_GUARDIAN, 0, new Payment(Map.of(KERRIGAN_GAS, 1)),
                 Set.of(zergling), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
@@ -2467,7 +2453,7 @@ class DeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
-                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 0, Map.of(KERRIGAN_MINERAL, 1), Set.of(), false));
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 0, new Payment(Map.of(KERRIGAN_MINERAL, 1)), Set.of(), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(
@@ -2497,7 +2483,7 @@ class DeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildWorkers(
-                GameStateFixtures.KERRIGAN, order, 2, Map.of(KERRIGAN_MINERAL, 2), false));
+                GameStateFixtures.KERRIGAN, order, 2, new Payment(Map.of(KERRIGAN_MINERAL, 2)), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(
@@ -2531,7 +2517,7 @@ class DeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildTransport(
-                GameStateFixtures.KERRIGAN, order, route, Map.of(KERRIGAN_MINERAL, 1), false));
+                GameStateFixtures.KERRIGAN, order, route, new Payment(Map.of(KERRIGAN_MINERAL, 1)), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(
@@ -2579,7 +2565,7 @@ class DeciderTest {
         GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansOrderRevealed();
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
-                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 0, Map.of(KERRIGAN_MINERAL, 1), Set.of(), false));
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 0, new Payment(Map.of(KERRIGAN_MINERAL, 1)), Set.of(), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.NoBuildInProgress(order, RuleId.BLD_BG_020), refused.rejection());
@@ -2592,7 +2578,7 @@ class DeciderTest {
         GameState state = buildFrameState(BuildStep.UPGRADES, order, kerrigan(3, 0, HashTreePMap.empty()));
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
-                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 0, Map.of(KERRIGAN_MINERAL, 1), Set.of(), false));
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 0, new Payment(Map.of(KERRIGAN_MINERAL, 1)), Set.of(), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.WrongBuildStep(BuildStep.UPGRADES, RuleId.BLD_BG_030), refused.rejection());
@@ -2605,7 +2591,7 @@ class DeciderTest {
         GameState state = buildFrameState(BuildStep.UNITS, order, kerrigan(3, 0, HashTreePMap.empty()));
 
         DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
-                GameStateFixtures.RAYNOR, order, CatalogFixtures.ZERG_ZERGLING, 0, Map.of(KERRIGAN_MINERAL, 1), Set.of(), false));
+                GameStateFixtures.RAYNOR, order, CatalogFixtures.ZERG_ZERGLING, 0, new Payment(Map.of(KERRIGAN_MINERAL, 1)), Set.of(), false));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(
@@ -2819,7 +2805,7 @@ class DeciderTest {
                 id, GameStateFixtures.factionOf(id), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                false);
+                false, HashTreePMap.empty());
     }
 
     /**
@@ -2867,7 +2853,7 @@ class DeciderTest {
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
-                false);
+                false, HashTreePMap.empty());
     }
 
     /** Like {@link #kerrigan} but with a caller-chosen {@code buildingLevels}, for {@code RuleId.UNIT_BG_040}/{@code UNIT_BG_080} tests. */
@@ -2884,7 +2870,7 @@ class DeciderTest {
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
-                false);
+                false, HashTreePMap.empty());
     }
 
     /**
@@ -2905,7 +2891,7 @@ class DeciderTest {
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
                 playAreaTechnologies,
-                false);
+                false, HashTreePMap.empty());
     }
 
     /**
@@ -2941,7 +2927,7 @@ class DeciderTest {
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
-                false);
+                false, HashTreePMap.empty());
     }
 
     /**
@@ -2962,6 +2948,6 @@ class DeciderTest {
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
-                false);
+                false, HashTreePMap.empty());
     }
 }

@@ -18,6 +18,7 @@ import engine.catalog.UnitDefId;
 import engine.catalog.UnitGiftOption;
 import engine.command.Command;
 import engine.command.EventCardResolution;
+import engine.command.Payment;
 import engine.event.Event;
 import engine.query.BattleQuery;
 import engine.query.CombatCardQuery;
@@ -516,8 +517,7 @@ final class LegalCommandGenerator {
             List<Pricing> pricings = pricings(state, player, frame, cost);
             for (int area = 0; area < planetDef.areaCount(); area++) {
                 for (Pricing pricing : pricings) {
-                    Command candidate = new Command.BuildUnit(player, frame.order(), unitType, area,
-                            pricing.payment(), Set.of(), pricing.useSpecialDiscount());
+                    Command candidate = new Command.BuildUnit(player, frame.order(), unitType, area, pricing.payment(), Set.of(), pricing.useSpecialDiscount());
                     if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                         legal.add(candidate);
                     }
@@ -565,8 +565,7 @@ final class LegalCommandGenerator {
                     }
                     Set<UnitId> destroys = new LinkedHashSet<>(candidates.subList(0, unlock.destroyCount()));
                     for (Pricing pricing : pricings) {
-                        Command candidate = new Command.BuildUnit(player, frame.order(), unlock.unit(), area,
-                                pricing.payment(), destroys, pricing.useSpecialDiscount());
+                        Command candidate = new Command.BuildUnit(player, frame.order(), unlock.unit(), area, pricing.payment(), destroys, pricing.useSpecialDiscount());
                         if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                             legal.add(candidate);
                         }
@@ -620,8 +619,7 @@ final class LegalCommandGenerator {
         for (BuildingDefId id : buildingIds) {
             for (Pricing pricing : pricings(state, player, frame, catalog.buildings().get(id).cost())) {
                 Command candidate = new Command.PurchaseBuildingOrModule(player, frame.order(),
-                        new Command.PurchaseBuildingOrModule.Upgrade.Building(id),
-                        pricing.payment(), pricing.useSpecialDiscount());
+                        new Command.PurchaseBuildingOrModule.Upgrade.Building(id), pricing.payment(), pricing.useSpecialDiscount());
                 if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                     legal.add(candidate);
                 }
@@ -634,8 +632,7 @@ final class LegalCommandGenerator {
         for (ModuleDefId id : moduleIds) {
             for (Pricing pricing : pricings(state, player, frame, catalog.modules().get(id).cost())) {
                 Command candidate = new Command.PurchaseBuildingOrModule(player, frame.order(),
-                        new Command.PurchaseBuildingOrModule.Upgrade.Module(id),
-                        pricing.payment(), pricing.useSpecialDiscount());
+                        new Command.PurchaseBuildingOrModule.Upgrade.Module(id), pricing.payment(), pricing.useSpecialDiscount());
                 if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
                     legal.add(candidate);
                 }
@@ -699,13 +696,11 @@ final class LegalCommandGenerator {
             Cost cost = owned.stream()
                     .filter(tech -> tech.techName().equals(techName))
                     .findFirst().orElseThrow().cost();
-            Optional<Map<ResourceCardId, Integer>> payment = canonicalPayment(state, player, cost);
-            if (payment.isEmpty()) {
-                continue;
-            }
-            Command candidate = new Command.PurchaseTechnology(player, frame.order(), techName, payment.get());
-            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
-                legal.add(candidate);
+            for (Payment payment : paymentOptions(state, player, cost)) {
+                Command candidate = new Command.PurchaseTechnology(player, frame.order(), techName, payment);
+                if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                    legal.add(candidate);
+                }
             }
         }
         return legal;
@@ -886,21 +881,19 @@ final class LegalCommandGenerator {
                 continue;
             }
             for (Ability ability : effect.abilities()) {
-                Map<ResourceCardId, Integer> payment;
+                List<Payment> payments;
                 if (ability instanceof Ability.GrantsBattleWideDetectorForCost cost) {
-                    Optional<Map<ResourceCardId, Integer>> canonical = canonicalPayment(state, player, cost.cost());
-                    if (canonical.isEmpty()) {
-                        continue;
-                    }
-                    payment = canonical.get();
+                    payments = paymentOptions(state, player, cost.cost());
                 } else if (ability instanceof Ability.GrantsBattleWideDetectorForCardReturn) {
-                    payment = Map.of();
+                    payments = List.of(new Payment(Map.of()));
                 } else {
                     continue;
                 }
-                Command candidate = new Command.UseStartOfBattleAbility(player, frame.order(), card, payment);
-                if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
-                    legal.add(candidate);
+                for (Payment payment : payments) {
+                    Command candidate = new Command.UseStartOfBattleAbility(player, frame.order(), card, payment);
+                    if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                        legal.add(candidate);
+                    }
                 }
             }
         }
@@ -1996,7 +1989,7 @@ final class LegalCommandGenerator {
                 continue;
             }
             candidates.add(new EventCardResolution.PurchaseBuildingOrModuleChoice(
-                    new Command.PurchaseBuildingOrModule.Upgrade.Building(id), payment.get()));
+                    new Command.PurchaseBuildingOrModule.Upgrade.Building(id), new Payment(payment.get())));
         }
         for (ModuleDefId id : catalog.modules().keySet().stream()
                 .sorted(Comparator.comparing(ModuleDefId::race).thenComparing(ModuleDefId::type)).toList()) {
@@ -2007,7 +2000,7 @@ final class LegalCommandGenerator {
                 continue;
             }
             candidates.add(new EventCardResolution.PurchaseBuildingOrModuleChoice(
-                    new Command.PurchaseBuildingOrModule.Upgrade.Module(id), payment.get()));
+                    new Command.PurchaseBuildingOrModule.Upgrade.Module(id), new Payment(payment.get())));
         }
         return candidates;
     }
@@ -2037,8 +2030,8 @@ final class LegalCommandGenerator {
             if (payment.isEmpty()) {
                 continue;
             }
-            candidates.add(new EventCardResolution.PurchaseTechnologyChoice(techName, payment.get(), false));
-            candidates.add(new EventCardResolution.PurchaseTechnologyChoice(techName, payment.get(), true));
+            candidates.add(new EventCardResolution.PurchaseTechnologyChoice(techName, new Payment(payment.get()), false));
+            candidates.add(new EventCardResolution.PurchaseTechnologyChoice(techName, new Payment(payment.get()), true));
         }
         return candidates;
     }
@@ -2139,16 +2132,20 @@ final class LegalCommandGenerator {
     private List<Pricing> pricings(GameState state, PlayerId player, Frame.BuildFrame frame, Cost cost) {
         List<Pricing> pricings = new ArrayList<>();
         canonicalPayment(state, player, cost)
+                .ifPresent(workers -> pricings.add(new Pricing(new Payment(workers), false)));
+        tokenAssistedPayment(state, player, cost, this::canonicalPayment)
                 .ifPresent(payment -> pricings.add(new Pricing(payment, false)));
         if (frame.order().special() && !frame.specialDiscountUsed()) {
             strictlyDiscountedPayment(state, player, cost)
+                    .ifPresent(workers -> pricings.add(new Pricing(new Payment(workers), true)));
+            tokenAssistedPayment(state, player, cost, this::strictlyDiscountedPayment)
                     .ifPresent(payment -> pricings.add(new Pricing(payment, true)));
         }
         return pricings;
     }
 
     /** One {@code (payment, useSpecialDiscount)} pairing a construction command is offered at. See {@link #pricings}. */
-    private record Pricing(Map<ResourceCardId, Integer> payment, boolean useSpecialDiscount) {
+    private record Pricing(Payment payment, boolean useSpecialDiscount) {
     }
 
     /**
@@ -2437,13 +2434,14 @@ final class LegalCommandGenerator {
         if (effect.isEmpty()) {
             return List.of();
         }
-        Optional<Map<ResourceCardId, Integer>> payment = canonicalPayment(state, player, effect.get().cost());
-        if (payment.isEmpty()) {
-            return List.of();
+        List<Command> legal = new ArrayList<>();
+        for (Payment payment : paymentOptions(state, player, effect.get().cost())) {
+            Command candidate = new Command.UseIndustrialStrategy(player, active.get(), payment);
+            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                legal.add(candidate);
+            }
         }
-        Command candidate = new Command.UseIndustrialStrategy(player, active.get(), payment.get());
-        return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided
-                ? List.of(candidate) : List.of();
+        return legal;
     }
 
     /** (Progressive Strategy) Offered whenever {@code player} is on the roster for this reason. */
@@ -2700,6 +2698,79 @@ final class LegalCommandGenerator {
      */
     private Optional<Map<ResourceCardId, Integer>> canonicalPayment(GameState state, PlayerId player, Cost cost) {
         return payment(state, player, cost, false).or(() -> payment(state, player, cost, true));
+    }
+
+    /**
+     * {@code RuleId.RES_BW_105}: {@link #canonicalPayment}, plus — only while {@code player} holds
+     * at least one resource token of a type {@code cost} actually charges for — a second candidate
+     * spending as many of them as {@code cost} can use (never more than the printed amount of that
+     * type, since a token only ever shaves an existing charge) and covering the remainder the
+     * canonical way. Always empty under the base-game ruleset, since {@code Player.resourceTokens}
+     * has no producer there. The worker-only candidate always comes first, matching every other
+     * "canonical, then the richer alternative" ordering in this class.
+     */
+    private List<Payment> paymentOptions(GameState state, PlayerId player, Cost cost) {
+        List<Payment> options = new ArrayList<>();
+        canonicalPayment(state, player, cost).ifPresent(workers -> options.add(new Payment(workers)));
+        tokenAssistedPayment(state, player, cost, this::canonicalPayment).ifPresent(options::add);
+        return options;
+    }
+
+    /**
+     * {@link #paymentOptions}'s token-assisted candidate, generalized over which worker-payment
+     * function covers the token-reduced remainder — {@link #canonicalPayment} for an ordinary
+     * candidate, {@link #strictlyDiscountedPayment} for one already claiming {@code SPO-BG-060}'s
+     * discount ({@link #pricings}' own use). Empty whenever {@code player} holds no token of a type
+     * {@code cost} charges for.
+     */
+    private Optional<Payment> tokenAssistedPayment(
+            GameState state, PlayerId player, Cost cost, WorkerPaymentFn workerPayment) {
+        TokenSpend spend = tokenSpend(state, player, cost);
+        if (spend.isEmpty()) {
+            return Optional.empty();
+        }
+        return workerPayment.apply(state, player, spend.reduce(cost)).map(workers -> new Payment(workers, spend.toMap()));
+    }
+
+    /** See {@link #tokenAssistedPayment}. */
+    @FunctionalInterface
+    private interface WorkerPaymentFn {
+        Optional<Map<ResourceCardId, Integer>> apply(GameState state, PlayerId player, Cost cost);
+    }
+
+    /** How many of {@code player}'s own resource tokens {@code cost} can actually use, per type. */
+    private TokenSpend tokenSpend(GameState state, PlayerId player, Cost cost) {
+        Player p = state.players().get(player);
+        int mineral = Math.min(tokenCountOf(p, ResourceType.MINERAL), cost.mineral());
+        int gas = Math.min(tokenCountOf(p, ResourceType.GAS), cost.gas());
+        return new TokenSpend(mineral, gas);
+    }
+
+    private static int tokenCountOf(Player player, ResourceType type) {
+        Integer count = player.resourceTokens().get(type);
+        return count == null ? 0 : count;
+    }
+
+    /** {@code mineral}/{@code gas} resource tokens to spend against a cost; see {@link #tokenSpend}. */
+    private record TokenSpend(int mineral, int gas) {
+        boolean isEmpty() {
+            return mineral == 0 && gas == 0;
+        }
+
+        Cost reduce(Cost cost) {
+            return new Cost(cost.mineral() - mineral, cost.gas() - gas);
+        }
+
+        Map<ResourceType, Integer> toMap() {
+            Map<ResourceType, Integer> map = new LinkedHashMap<>();
+            if (mineral > 0) {
+                map.put(ResourceType.MINERAL, mineral);
+            }
+            if (gas > 0) {
+                map.put(ResourceType.GAS, gas);
+            }
+            return map;
+        }
     }
 
     /** {@link #normalPayment} or {@link #forceMinedPayment}, so a caller can order the two itself. */

@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import engine.catalog.Ability;
+import engine.catalog.Faction;
+import engine.catalog.ResourceType;
 import engine.catalog.UnitDefId;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -57,6 +59,36 @@ class GameStateSerializationTest {
         assertNotSame(original, restored);
         assertEquals(original, restored);
         assertEquals(owner, restored.units().get(unitId).id().owner());
+    }
+
+    /**
+     * {@code Player.resourceTokens} ({@code RuleId.RES_BW_105}, BW2): a player holding resource
+     * tokens round-trips with their per-type counts intact — the new shape this milestone adds.
+     */
+    @Test
+    void playerResourceTokensRoundTripThroughSerialization() {
+        PlayerId owner = new PlayerId("owner");
+        GameState original = new GameStateBuilder()
+                .firstPlayer(owner)
+                .turnOrder(owner, new PlayerId("other"))
+                .planet(new PlanetId("abaddon"), 2)
+                .player(new Player(
+                        owner, Faction.KERRIGAN, 0,
+                        new WorkerPool(0, 0, HashTreePMap.empty()),
+                        HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
+                        HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                        false,
+                        HashTreePMap.<ResourceType, Integer>empty()
+                                .plus(ResourceType.MINERAL, 2)
+                                .plus(ResourceType.GAS, 1)))
+                .build();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        assertEquals(2, restored.players().get(owner).resourceTokens().get(ResourceType.MINERAL));
+        assertEquals(1, restored.players().get(owner).resourceTokens().get(ResourceType.GAS));
     }
 
     /** {@code Frame.ExecutionFrame} (M4.2): every new state shape gets this treatment. */

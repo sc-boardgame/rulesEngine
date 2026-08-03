@@ -1,5 +1,6 @@
 package engine.reduce.applier;
 
+import engine.catalog.ResourceType;
 import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.query.ResourcePaymentQuery.LegalPaymentOutcome;
 import engine.state.Depletion;
@@ -16,8 +17,9 @@ import org.pcollections.PMap;
 import org.pcollections.PVector;
 
 /**
- * The resource-payment fold ({@code RuleId.RES_BG_010}):
- * applies worker movements and resource card depletions for a single player's payment.
+ * The resource-payment fold ({@code RuleId.RES_BG_010}, {@code RuleId.RES_BW_105}):
+ * applies worker movements, resource card depletions, and resource-token spending for a single
+ * player's payment.
  */
 public final class ResourcePaymentApplier {
 
@@ -33,10 +35,14 @@ public final class ResourcePaymentApplier {
      * into {@link WorkerPool#unavailable()} while removing the card entirely and marking its area
      * fully depleted ({@code RuleId.RES_BG_090}/{@code RuleId.RES_BG_100},
      * {@code RuleId.CORE_BG_130}). A single force mine also flips the area's {@link Depletion}
-     * from {@code NONE} to {@code PARTIALLY_DEPLETED} ({@code RuleId.CORE_BG_140}).
+     * from {@code NONE} to {@code PARTIALLY_DEPLETED} ({@code RuleId.CORE_BG_140}). {@code
+     * tokensSpent} ({@code RuleId.RES_BW_105}) is deducted from {@code Player.resourceTokens} the
+     * same mechanical way — {@code decide} already validated {@code player} holds at least that
+     * many of each type, so this only ever installs the outcome. Empty for every base-game payment.
      */
     public static GameState applyResourcePayment(
-            GameState state, PlayerId playerId, Map<ResourceCardId, CardPayment> payments) {
+            GameState state, PlayerId playerId, Map<ResourceCardId, CardPayment> payments,
+            Map<ResourceType, Integer> tokensSpent) {
         Player player = state.players().get(playerId);
         WorkerPool pool = player.workerPool();
         int available = pool.available();
@@ -44,6 +50,11 @@ public final class ResourcePaymentApplier {
         PMap<ResourceCardId, Integer> working = pool.working();
         PMap<PlanetId, Planet> planets = state.planets();
         PMap<ResourceCardId.AreaResourceCardId, ResourceCard> resourceCards = state.resourceCards();
+        PMap<ResourceType, Integer> resourceTokens = player.resourceTokens();
+        for (Map.Entry<ResourceType, Integer> entry : tokensSpent.entrySet()) {
+            int remaining = tokenCountOf(resourceTokens, entry.getKey()) - entry.getValue();
+            resourceTokens = resourceTokens.plus(entry.getKey(), remaining);
+        }
 
         for (Map.Entry<ResourceCardId, CardPayment> entry : payments.entrySet()) {
             ResourceCardId card = entry.getKey();
@@ -83,7 +94,8 @@ public final class ResourcePaymentApplier {
                 player.discardPile(),
                 player.technologyDeck(),
                 player.playAreaTechnologies(),
-                player.eliminated());
+                player.eliminated(),
+                resourceTokens);
 
         return new GameState(
                 state.flow(),
@@ -104,6 +116,11 @@ public final class ResourcePaymentApplier {
 
     private static int workingOn(PMap<ResourceCardId, Integer> working, ResourceCardId card) {
         Integer count = working.get(card);
+        return count == null ? 0 : count;
+    }
+
+    private static int tokenCountOf(PMap<ResourceType, Integer> tokens, ResourceType type) {
+        Integer count = tokens.get(type);
         return count == null ? 0 : count;
     }
 

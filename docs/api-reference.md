@@ -72,9 +72,33 @@
 > consolidating seven old per-faction/per-race `Catalog` fields, `InstallationDef`, and real Brood
 > War unit/planet/building/Faction-Sheet data — with zero behavioral `Decider`/`Command`/`Event`
 > change (`Ruleset.broodWar()` still isn't reachable via any real Setup path). §9 below reflects the
-> new `Catalog` shape; no other section changed. The rest of the expansion (BW2…BW14), including its
-> own Special Order Pool replacement for the R&D-module gate, is not yet implemented — commands/
-> fields for it are noted where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
+> new `Catalog` shape; no other section changed. **BW2** ("Resource tokens & the payment refactor")
+> landed the expansion's one wire-contract break: every payment-carrying `Command`/
+> `EventCardResolution` field (`BuildWorkers`/`BuildTransport`/`BuildUnit`/`BuildBase`/
+> `PurchaseBuildingOrModule`/`PurchaseTechnology`/`UseIndustrialStrategy`/`UseStartOfBattleAbility`,
+> `PurchaseBuildingOrModuleChoice`/`PurchaseTechnologyChoice`) changed from a bare
+> `Map<ResourceCardId,Integer>` to one `engine.command.Payment(Map<ResourceCardId,Integer> workers,
+> Map<ResourceType,Integer> tokens)` record — the raw worker-to-Resource-card assignment plus how
+> many mineral/gas resource tokens (`RES-BW-105`) to discard alongside it, each shaving one resource
+> of the matching type off the cost before the remainder is paid by `workers`. Every event that used
+> to carry a payment's `Map<ResourceCardId,CardPayment>` outcome gained a new trailing
+> `Map<ResourceType,Integer> tokensSpent` field alongside it (unchanged position for `TechnologyPurchased`/
+> `TechnologyGrantedByEventCard`, inserted just ahead of their own trailing `rng`) — twelve `Event`
+> shapes and their `RedactedEvent` mirrors in all: `WorkersBuilt`/`TransportBuilt`/`UnitBuilt`/
+> `BaseBuilt`/`BuildingPurchased`/`ModulePurchased`/`TechnologyPurchased`/`IndustrialStrategyUsed`/
+> `BattleWideDetectorGranted`/`BuildingGrantedByEventCard`/`ModuleGrantedByEventCard`/
+> `TechnologyGrantedByEventCard`. `Player` gained a new trailing `PMap<ResourceType,Integer>
+> resourceTokens` field (empty for every base-game player — nothing in the base game ever grants
+> one), and a new `Rejection.InsufficientResourceTokens(ResourceType type, RuleId rule)` covers a
+> `Payment.tokens()` claim exceeding what `Player.resourceTokens` actually holds. `legalCommands`
+> now offers a token-assisted payment alongside the worker-only one for every construction/purchase
+> command whenever the acting player holds a useful token — deliberately **not** yet extended to the
+> two card-funded-grant `EventCardResolution` choices (`PurchaseBuildingOrModuleChoice`/
+> `PurchaseTechnologyChoice`), since no producer of resource tokens exists until BW3/BW9/BW11's
+> Leadership/Event cards, making that gap presently unreachable in practice. The rest of the
+> expansion (BW3…BW14), including its own Special Order Pool replacement for the R&D-module gate, is
+> not yet implemented — commands/fields for it are noted where relevant. Rule IDs like
+> `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing
 > fails if it drifts from the actual `Command`/`Event`/`Rejection`/`PlayerView`/`GameState`/
@@ -236,8 +260,14 @@ or `TakeEventCardOption`). There is deliberately no "pass" command (`EXEC-BG-040
 ### 3.4 Build order sub-steps (`BLD-BG-*`) — while a `BuildFrame` is open
 
 A `BuildFrame` walks a fixed sub-step cursor: `UNITS` → `BASE` → `UPGRADES`. All construction
-commands pay via a `Map<ResourceCardId, Integer>` `payment` (worker→resource-card assignment,
-atomic with the build). `PassBuildStep` advances the cursor (and, at the last step, closes the
+commands pay via one `engine.command.Payment(Map<ResourceCardId,Integer> workers,
+Map<ResourceType,Integer> tokens)` record, atomic with the build: `workers` is the ordinary
+worker→resource-card assignment; `tokens` (`RES-BW-105`, Brood War) is how many mineral/gas
+resource tokens to discard alongside it, each shaving one resource of the matching type off the
+cost before the remainder is paid by `workers` — refused with `InsufficientResourceTokens` if it
+claims more of a type than `Player.resourceTokens` currently holds (always empty for a base-game
+player, so `tokens` is always legally empty there). A single-arg `new Payment(workers)` constructor
+covers the base-game shape. `PassBuildStep` advances the cursor (and, at the last step, closes the
 order out).
 
 Every construction/purchase command also carries `boolean useSpecialDiscount` (M10.4,
@@ -253,13 +283,13 @@ on a special order (`SPO-BG-050`), independent of `useSpecialDiscount`.
 a special order that hasn't spent its discount, each construction candidate is offered **twice** —
 once at its printed price with `useSpecialDiscount = false`, once at a strictly cheaper price with
 `useSpecialDiscount = true` — and either may be the only one affordable, so a client must group the
-offered list by the flag rather than assume one price per item. A one-mineral item discounts to an
-**empty** `payment` map, which is a real, submittable payment (it is what "one less resource" means
-when there was only one), not a missing one.
+offered list by the flag rather than assume one price per item. A one-mineral item discounts to a
+`Payment` with an **empty** `workers` map, which is a real, submittable payment (it is what "one
+less resource" means when there was only one), not a missing one.
 
-**Force mining in offered payments (`RES-BG-070`…`100`, `CORE-BG-130`/`140`).** A `payment` may
-assign a card *more* workers than its printed capacity: one beyond capacity partially depletes the
-card (`RES-BG-080`), two beyond it — in one command or across two — removes it from the game and
+**Force mining in offered payments (`RES-BG-070`…`100`, `CORE-BG-130`/`140`).** A `Payment.workers`
+may assign a card *more* workers than its printed capacity: one beyond capacity partially depletes
+the card (`RES-BG-080`), two beyond it — in one command or across two — removes it from the game and
 moves every worker on it to the unavailable pool (`RES-BG-090`/`100`, `CORE-BG-130`). A permanent
 resource can never be force mined (`RES-BG-060`), nor can an already fully-depleted area. `decide`
 has always accepted such a payment; `legalCommands` now *offers* one, under a deliberately narrow
@@ -268,8 +298,9 @@ rule, so a client that submits offered candidates verbatim can force mine at all
 - A price is offered force-mined **only when no assignment can cover it without force mining** —
   force mining is never an advantage at a price that is already payable, since it spends the same
   workers and additionally depletes a card.
-- The **candidate count does not grow**: still at most one `payment` per price, at most two prices
-  per item. Neither the force-mine depth nor the choice of cards is enumerated.
+- The **candidate count does not grow**: still at most one `Payment` per price, at most two prices
+  per item (BW2 adds, at most, one further token-assisted `Payment` per price — see below). Neither
+  the force-mine depth nor the choice of cards is enumerated.
 - The **two prices fall back independently**, so an item can appear force-mined at its full price
   and un-force-mined at its `useSpecialDiscount` price in the same list — that is the choice
   ("deplete a card" vs. "spend the order's one discount"), and a client should render it as one.
@@ -277,17 +308,25 @@ rule, so a client that submits offered candidates verbatim can force mine at all
   one force mine per card, and only then a second on any card. No card is fully depleted while
   another could still take a first force mine.
 
-A client wanting a different split — depleting an area it expects to lose, say — edits `payment`
+A client wanting a different split — depleting an area it expects to lose, say — edits `Payment`
 itself, exactly as for any other non-canonical payment; the offered one is not the only legal one.
+
+**Token-assisted payments (`RES-BW-105`, Brood War, BW2).** Whenever the acting player holds at
+least one resource token of a type the price actually charges for, `legalCommands` offers a second
+`Payment` per price alongside the worker-only one: as many of those tokens as the price can use
+(never more than its printed amount of that type), covering the remainder the canonical worker way.
+Always absent under the base game, since `Player.resourceTokens` has no producer there. Combines
+freely with `useSpecialDiscount` — a token spend and the discount reduce the same shared total
+independently, so both may appear on the same offered candidate.
 
 | Command | Components | Step | What it does | Key rejections |
 |---|---|---|---|---|
 | `PassBuildStep` | `(PlayerId player, OrderId order)` | any | Advance past the current sub-step (or close the order if last). | `NoBuildInProgress` |
-| `BuildWorkers` | `(PlayerId player, OrderId order, int count, Map<ResourceCardId,Integer> payment, boolean useSpecialDiscount)` | `UNITS` | Build `count` workers (arrive already-spent, in `unavailable`). Refused with `NoFriendlyBase` if the player has no friendly base on the order's own planet (`BLD-BG-040`) — `UNITS` can also be reached with no base at all when a tech-required-unit unlock is owned (`BLG-BG-080`), an exception `BuildUnit`'s own tech-required-unit path carries but `BuildWorkers` never does, gap-fix. | `WrongBuildStep`, `NoFriendlyBase`, `IllegalResourcePayment`, `InsufficientWorkers`, `IncorrectResourcePayment`, `NotASpecialOrder`, `SpecialDiscountAlreadyUsed`, `WorkerComponentLimitExceeded` |
-| `BuildTransport` | `(PlayerId player, OrderId order, RouteId route, Map<ResourceCardId,Integer> payment, boolean useSpecialDiscount)` | `UNITS` | Build one transport on `route`. Refused with `NoFriendlyBase` under the same `BLD-BG-040` condition as `BuildWorkers` above (gap-fix). | `WrongBuildStep`, `NoFriendlyBase`, `RouteNotConnected`, `TransportAlreadyOnRoute`, `TransportComponentLimitExceeded`, payment rejections |
-| `BuildUnit` | `(PlayerId player, OrderId order, UnitDefId unit, int areaIndex, Map<ResourceCardId,Integer> payment, Set<UnitId> destroys, boolean useSpecialDiscount)` | `UNITS` | Build one `unit` in `areaIndex`. One per command; bounded by the unit build limit (+1 on a special order, `SPO-BG-050`), `areaIndex`'s own printed unit limit (`BLD-BG-110`, read net of this same command's own `destroys`, if any), and `unit`'s own printed physical figure count (`UNIT-BG-050`, gap-fix — a second, independent supply cap read net of nothing, since a tech-required unit's `destroys` is always a different `UnitDefId` than the type being built). `destroys` is empty for an ordinary unit; for a tech-required unit (Zerg Guardian / Protoss Archon, `BLG-BG-070`/`090`) it names exactly the friendly units of the required type in `areaIndex` destroyed as the build's additional cost, atomic with construction, and is buildable with no friendly base at all (`BLG-BG-080`). An *ordinary* `unit` (no unlock of its own) still requires a friendly base (`BLD-BG-040`) even when `UNITS` is only reachable via another unit type's tech-required-unit unlock — refused with `NoFriendlyBase` otherwise (gap-fix). `legalCommands` pre-fills a canonical `destroys` set, so a client can submit the offered command verbatim. | `WrongBuildStep`, `NoFriendlyBase`, `UnitBuildLimitExceeded`, `UnitTypeNotUnlocked`, `AreaOccupiedByEnemy`, `AreaUnitLimitExceeded`, `UnitComponentLimitExceeded`, `InvalidTechRequiredUnitDestroyCost`, payment rejections |
-| `BuildBase` | `(PlayerId player, OrderId order, int areaIndex, Map<ResourceCardId,Integer> payment, boolean useSpecialDiscount)` | `BASE` | Build one base (area must hold a friendly unit; ≤1 base per planet; once per order). | `WrongBuildStep`, `NoFriendlyUnitInArea`, `BaseAlreadyOnPlanet`, `BaseAlreadyBuiltThisOrder`, `AreaOccupiedByEnemy`, `BaseComponentLimitExceeded`, payment rejections |
-| `PurchaseBuildingOrModule` | `(PlayerId player, OrderId order, Upgrade upgrade, Map<ResourceCardId,Integer> payment, boolean useSpecialDiscount)` | `UPGRADES` | Purchase one building level **or** one module (≤1 of each per order). Applies to all of `player`'s bases. | `WrongBuildStep`, `BuildingAlreadyPurchasedThisOrder`, `ModuleAlreadyPurchasedThisOrder`, `BuildingLevelSkipped`, `ModuleSpaceExhausted`, `ModuleComponentLimitExceeded`, `WrongRaceUpgrade`, `ComponentNotAvailableUnderRuleset`, payment rejections |
+| `BuildWorkers` | `(PlayerId player, OrderId order, int count, Payment payment, boolean useSpecialDiscount)` | `UNITS` | Build `count` workers (arrive already-spent, in `unavailable`). Refused with `NoFriendlyBase` if the player has no friendly base on the order's own planet (`BLD-BG-040`) — `UNITS` can also be reached with no base at all when a tech-required-unit unlock is owned (`BLG-BG-080`), an exception `BuildUnit`'s own tech-required-unit path carries but `BuildWorkers` never does, gap-fix. | `WrongBuildStep`, `NoFriendlyBase`, `IllegalResourcePayment`, `InsufficientWorkers`, `IncorrectResourcePayment`, `InsufficientResourceTokens`, `NotASpecialOrder`, `SpecialDiscountAlreadyUsed`, `WorkerComponentLimitExceeded` |
+| `BuildTransport` | `(PlayerId player, OrderId order, RouteId route, Payment payment, boolean useSpecialDiscount)` | `UNITS` | Build one transport on `route`. Refused with `NoFriendlyBase` under the same `BLD-BG-040` condition as `BuildWorkers` above (gap-fix). | `WrongBuildStep`, `NoFriendlyBase`, `RouteNotConnected`, `TransportAlreadyOnRoute`, `TransportComponentLimitExceeded`, payment rejections |
+| `BuildUnit` | `(PlayerId player, OrderId order, UnitDefId unit, int areaIndex, Payment payment, Set<UnitId> destroys, boolean useSpecialDiscount)` | `UNITS` | Build one `unit` in `areaIndex`. One per command; bounded by the unit build limit (+1 on a special order, `SPO-BG-050`), `areaIndex`'s own printed unit limit (`BLD-BG-110`, read net of this same command's own `destroys`, if any), and `unit`'s own printed physical figure count (`UNIT-BG-050`, gap-fix — a second, independent supply cap read net of nothing, since a tech-required unit's `destroys` is always a different `UnitDefId` than the type being built). `destroys` is empty for an ordinary unit; for a tech-required unit (Zerg Guardian / Protoss Archon, `BLG-BG-070`/`090`) it names exactly the friendly units of the required type in `areaIndex` destroyed as the build's additional cost, atomic with construction, and is buildable with no friendly base at all (`BLG-BG-080`). An *ordinary* `unit` (no unlock of its own) still requires a friendly base (`BLD-BG-040`) even when `UNITS` is only reachable via another unit type's tech-required-unit unlock — refused with `NoFriendlyBase` otherwise (gap-fix). `legalCommands` pre-fills a canonical `destroys` set, so a client can submit the offered command verbatim. | `WrongBuildStep`, `NoFriendlyBase`, `UnitBuildLimitExceeded`, `UnitTypeNotUnlocked`, `AreaOccupiedByEnemy`, `AreaUnitLimitExceeded`, `UnitComponentLimitExceeded`, `InvalidTechRequiredUnitDestroyCost`, payment rejections |
+| `BuildBase` | `(PlayerId player, OrderId order, int areaIndex, Payment payment, boolean useSpecialDiscount)` | `BASE` | Build one base (area must hold a friendly unit; ≤1 base per planet; once per order). | `WrongBuildStep`, `NoFriendlyUnitInArea`, `BaseAlreadyOnPlanet`, `BaseAlreadyBuiltThisOrder`, `AreaOccupiedByEnemy`, `BaseComponentLimitExceeded`, payment rejections |
+| `PurchaseBuildingOrModule` | `(PlayerId player, OrderId order, Upgrade upgrade, Payment payment, boolean useSpecialDiscount)` | `UPGRADES` | Purchase one building level **or** one module (≤1 of each per order). Applies to all of `player`'s bases. | `WrongBuildStep`, `BuildingAlreadyPurchasedThisOrder`, `ModuleAlreadyPurchasedThisOrder`, `BuildingLevelSkipped`, `ModuleSpaceExhausted`, `ModuleComponentLimitExceeded`, `WrongRaceUpgrade`, `ComponentNotAvailableUnderRuleset`, payment rejections |
 | ↳ `Upgrade.Building` | `(BuildingDefId id)` | | Names a building level. Must belong to `player`'s own race (`BLG-BG-010`) — else `WrongRaceUpgrade` — be reachable under the game's own `Ruleset` (BW1) — else `ComponentNotAvailableUnderRuleset` — and be exactly one level above the player's current level on that track (`BLG-BG-030`/`040`) — skipping a level is refused with `BuildingLevelSkipped`. | — |
 | ↳ `Upgrade.Module` | `(ModuleDefId id)` | | Names a module. Must belong to `player`'s own race (`MOD-BG-010`) — else `WrongRaceUpgrade`, including a same-race key the catalog has no entry for at all (e.g. Zerg naming a Supply module, `MOD-BG-020`). Combined module count (every type) must stay under the player's own `FactionSheetQuery.of(catalog, faction, ruleset.broodWar()).moduleSpaceLimit()` (`MOD-BG-010`, M10.3; BW1 moved this off `Catalog` onto `FactionSheetDef`) — else `ModuleSpaceExhausted`. That specific module type's own printed physical component count is a second, narrower cap (`UNIT-BG-050`, gap-fix) — else `ModuleComponentLimitExceeded`. | — |
 
@@ -331,7 +370,7 @@ mandatory, not declinable.
 |---|---|---|---|---|
 | `DrawResearchCombatCards` | `(PlayerId player, OrderId order)` | `COMBAT_CARDS` | Draw three Combat cards into hand (`RCH-BG-040`; `RCH-BG-080` reshuffle-on-exhaustion applies, same shared helper Battle's own Step 3 draw uses). Always followed by advancing to `TECHNOLOGY`. | `NoResearchInProgress`, `WrongResearchStep` |
 | `PassResearchStep` | `(PlayerId player, OrderId order)` | any | Decline the current sub-step: at `COMBAT_CARDS` advances to `TECHNOLOGY`; at `TECHNOLOGY` closes an ordinary order, or advances a special order to `SPECIAL_CAPABILITY`. | `NoResearchInProgress`, `WrongResearchStep` |
-| `PurchaseTechnology` | `(PlayerId player, OrderId order, String techName, Map<ResourceCardId,Integer> payment)` | `TECHNOLOGY` | Purchase **every** Technology card named `techName` from `player`'s own `Player.technologyDeck`, paying `payment` once for all of them (`RCH-BG-050`). Routes the gained cards per `RCH-BG-060`: a `JoinsCombatDeckAsStandard`/`AsReinforcement` outcome joins the Combat deck and triggers `RCH-BG-070`'s whole-deck reshuffle; a `PermanentPlayAreaEffect` outcome joins `Player.playAreaTechnologies` untouched, no reshuffle. Being the order's last sub-step for an ordinary order, a successful purchase closes it in the same event list; on a special order it advances to `SPECIAL_CAPABILITY` instead, and (for a Combat-deck-bound purchase) tracks the gained cards onto `Frame.ResearchFrame.purchasedCombatDeckCards` for `ChooseSpecialResearchCapability` below. | `NoResearchInProgress`, `WrongResearchStep`, `TechnologyNotInDeck`, payment rejections |
+| `PurchaseTechnology` | `(PlayerId player, OrderId order, String techName, Payment payment)` | `TECHNOLOGY` | Purchase **every** Technology card named `techName` from `player`'s own `Player.technologyDeck`, paying `payment` once for all of them (`RCH-BG-050`). Routes the gained cards per `RCH-BG-060`: a `JoinsCombatDeckAsStandard`/`AsReinforcement` outcome joins the Combat deck and triggers `RCH-BG-070`'s whole-deck reshuffle; a `PermanentPlayAreaEffect` outcome joins `Player.playAreaTechnologies` untouched, no reshuffle. Being the order's last sub-step for an ordinary order, a successful purchase closes it in the same event list; on a special order it advances to `SPECIAL_CAPABILITY` instead, and (for a Combat-deck-bound purchase) tracks the gained cards onto `Frame.ResearchFrame.purchasedCombatDeckCards` for `ChooseSpecialResearchCapability` below. | `NoResearchInProgress`, `WrongResearchStep`, `TechnologyNotInDeck`, payment rejections |
 | `ChooseSpecialResearchCapability` | `(PlayerId player, OrderId order, SpecialResearchCapability choice, Optional<CardId> card)` | `SPECIAL_CAPABILITY` | Special order only (`SPO-BG-090`). `choice = DRAW_EVENT_CARD` (option A, `SPO-BG-100`): always legal, draws one Event card; `card` must be `Optional.empty()`. `choice = TECH_CARD_TO_HAND` (option B, `SPO-BG-110`): legal only when `Frame.ResearchFrame.purchasedCombatDeckCards` is non-empty and `card` names one of its members — a purchased design's physical copies are not fungible (e.g. Yamato Gun's two copies carry different attack values), so which one moves from `Player.combatCardDrawPile` to `Player.hand` is the player's own choice. Either branch closes the order in the same event list. | `NoResearchInProgress`, `WrongResearchStep`, `NoTechnologyPurchasedThisOrder`, `InvalidTechCardChoice` |
 
 ### 3.7 Combat — while a `BattleFrame` is open (`BTL-BG-*`, `CBT-BG-*`, `GVF-BG-*`, `KEY-BG-*`)
@@ -351,7 +390,7 @@ voluntary destroy commands ([§3.9](#39-voluntary-destruction-unit-bg-070)) are 
 
 | Command | Components | Step | What it does | Key rejections |
 |---|---|---|---|---|
-| `UseStartOfBattleAbility` | `(PlayerId player, OrderId order, CardId ability, Map<ResourceCardId,Integer> payment)` | 2 Start-of-battle abilities | The awaited side uses an owned play-area technology's start-of-battle ability (e.g. Observers' whole-battle Detector grant), paying `payment` if it has a resource cost. Hands `awaiting` to the other side, or opens Step 3 if the defender just acted. | `WrongBattleStep`, `PlayAreaTechnologyNotOwned`, `NotAStartOfBattleAbility`, payment rejections |
+| `UseStartOfBattleAbility` | `(PlayerId player, OrderId order, CardId ability, Payment payment)` | 2 Start-of-battle abilities | The awaited side uses an owned play-area technology's start-of-battle ability (e.g. Observers' whole-battle Detector grant), paying `payment` if it has a resource cost. Hands `awaiting` to the other side, or opens Step 3 if the defender just acted. | `WrongBattleStep`, `PlayAreaTechnologyNotOwned`, `NotAStartOfBattleAbility`, payment rejections |
 | `UseConsume` | `(PlayerId player, OrderId order, CardId ability, Optional<UnitId> unitToDestroy)` | 2 | Zerg-only Consume (requires a Defiler present): destroys `unitToDestroy` — one of `player`'s own units there — or, if empty, a worker from his pool, to draw three Combat cards. | `WrongBattleStep`, `PlayAreaTechnologyNotOwned`, `NotAStartOfBattleAbility`, `ConsumeRequiresUnitPresent`, `NoWorkersAvailable` |
 | `UseEventCardStartOfBattleAbility` | `(PlayerId player, OrderId order, EventCardId card)` | 2 | (M11.1) The awaited side discards an own play-area Event card (Advanced Reconnaissance/Flawless Defense Plan/Flawless Attack Plan) to use its printed start-of-battle ability — a whole-battle attack/health bonus, or forcing the opponent to place Combat cards first and face-up in Step 6. Same turn-handoff as `UseStartOfBattleAbility`; counts toward the same one-ability-per-player cap. | `WrongBattleStep`, `EventCardNotInPlayArea`, `NotAStartOfBattleEventCardAbility` |
 | `UseRetreatEventCard` | `(PlayerId player, OrderId order, EventCardId card, int destAreaIndex)` | 2 | (M11.1) The awaited side discards an own play-area Retreat card to cancel the battle before Step 3's Combat-card draw; all of his own units in the contested area move to `destAreaIndex` of the same planet (friendly-or-empty; excess destroyed). Closes the battle directly rather than handing off Step 2's turn. | `WrongBattleStep`, `EventCardNotInPlayArea`, `NotAStartOfBattleEventCardAbility`, `RetreatDestinationSameArea`, `AreaOccupiedByEnemy` |
@@ -388,7 +427,7 @@ discard) are interactive.
 
 | Command | Components | What it does | Key rejections |
 |---|---|---|---|
-| `UseIndustrialStrategy` | `(PlayerId player, EventCardId card, Map<ResourceCardId,Integer> payment)` | (M11.2) Pre-Step-1: pays the printed 1 mineral + 1 gas to gain 1 conquest point. | `NoStrategyChoiceOwed`, `WrongStrategyChoiceCommand`, payment rejections |
+| `UseIndustrialStrategy` | `(PlayerId player, EventCardId card, Payment payment)` | (M11.2) Pre-Step-1: pays the printed 1 mineral + 1 gas to gain 1 conquest point. | `NoStrategyChoiceOwed`, `WrongStrategyChoiceCommand`, payment rejections |
 | `UseProgressiveStrategy` | `(PlayerId player, EventCardId card)` | (M11.2) Pre-Step-1: draws the top card of the Event deck (`Event.EventCardDrawn`). | `NoStrategyChoiceOwed`, `WrongStrategyChoiceCommand` |
 | `UseSpecializedStrategy` | `(PlayerId player, EventCardId card, Set<CardId> cards)` | (M11.2) Pre-Step-1: recovers up to 2 Combat cards from your discard pile or draw pile into hand. | `NoStrategyChoiceOwed`, `WrongStrategyChoiceCommand`, `IllegalCombatCardRecoverySelection` |
 | `DeclineStrategyChoice` | `(PlayerId player, EventCardId card)` | (M11.2) Pre-Step-1: declines the above; only closes your own roster entry. | `NoStrategyChoiceOwed` |
@@ -414,8 +453,8 @@ resolves.
 | `ChooseRouteChoice` | `(RouteId route)` | (M11.4, Stellar Maelstrom) `EventCardEffect.DestroysTransportsOnChosenRoute` — every transport on `route`, any owner, is destroyed. |
 | `SwapZAxisRouteEndpointsChoice` | `(RouteId routeA, boolean routeAMajorEnd, RouteId routeB, boolean routeBMajorEnd)` | (M11.4, Navigation Error) `EventCardEffect.SwapsZAxisRouteEndpoints` — swaps `routeA`'s named end with `routeB`'s named end; `routeA`/`routeB` must be distinct `NavigationRoute.ZAxisRoute`s and neither may connect the same planet on both ends post-swap (`GAL-BG-110`). |
 | `RelocateUnitsChoice` | `(PVector<UnitId> units, PlanetId planet, int areaIndex)` | (M11.4, Surprise Assault) `EventCardEffect.RelocatesUpToNUnitsToAnyPlanet` — moves up to `maxUnits` of your own units (all sharing one source area, derived from `units` itself) to `areaIndex` of `planet`, any planet in the galaxy; units beyond its capacity are destroyed instead, in list order. An empty `units` list is the legal "move none" case. |
-| `PurchaseBuildingOrModuleChoice` | `(Command.PurchaseBuildingOrModule.Upgrade upgrade, Map<ResourceCardId,Integer> payment)` | (M11.5, Base Construction/Brilliant Engineering) `EventCardEffect.GrantsBuildingOrModule` — names the building/module (reusing `Command.PurchaseBuildingOrModule.Upgrade`'s own `Building`/`Module` shape) and its funding payment. `payment` must be empty when the effect is free (`Cost(0,0)`); otherwise it must match the printed cost exactly or the standing one-resource discount (`SPO-BG-060`'s own arithmetic, reused verbatim). Every ordinary purchase legality check applies unchanged (`BLG-BG-010`/`040`, `MOD-BG-010`). |
-| `PurchaseTechnologyChoice` | `(String techName, Map<ResourceCardId,Integer> payment, boolean addOneToHand)` | (M11.5, Technological Advance/Technological Breakthrough) `EventCardEffect.GrantsTechnology` — names the technology design still in your `Player.technologyDeck` (`RCH-BG-050`) and its funding payment, exactly `PurchaseBuildingOrModuleChoice`'s own free/discount shape. `addOneToHand` exercises the printed "add one purchased card directly to your hand" option — legal only when the gained technology actually joins the Combat deck (never a `TechnologyOutcome.PermanentPlayAreaEffect` design); the lowest-index gained copy moves deterministically (`SPO-BG-110`'s "no player choice among fungible copies" precedent). |
+| `PurchaseBuildingOrModuleChoice` | `(Command.PurchaseBuildingOrModule.Upgrade upgrade, Payment payment)` | (M11.5, Base Construction/Brilliant Engineering) `EventCardEffect.GrantsBuildingOrModule` — names the building/module (reusing `Command.PurchaseBuildingOrModule.Upgrade`'s own `Building`/`Module` shape) and its funding payment. `payment` must be empty when the effect is free (`Cost(0,0)`); otherwise it must match the printed cost exactly or the standing one-resource discount (`SPO-BG-060`'s own arithmetic, reused verbatim); `payment.tokens()` (`RES-BW-105`) is accepted the same way an ordinary purchase's is, though `legalCommands` doesn't yet suggest a token-assisted candidate here (BW2, deliberately deferred — no producer of resource tokens exists until BW3/BW9/BW11). Every ordinary purchase legality check applies unchanged (`BLG-BG-010`/`040`, `MOD-BG-010`). |
+| `PurchaseTechnologyChoice` | `(String techName, Payment payment, boolean addOneToHand)` | (M11.5, Technological Advance/Technological Breakthrough) `EventCardEffect.GrantsTechnology` — names the technology design still in your `Player.technologyDeck` (`RCH-BG-050`) and its funding payment, exactly `PurchaseBuildingOrModuleChoice`'s own free/discount shape (including its own not-yet-suggested token-assisted candidate). `addOneToHand` exercises the printed "add one purchased card directly to your hand" option — legal only when the gained technology actually joins the Combat deck (never a `TechnologyOutcome.PermanentPlayAreaEffect` design); the lowest-index gained copy moves deterministically (`SPO-BG-110`'s "no player choice among fungible copies" precedent). |
 | `ChooseOpponentsEventCardChoice` | `(EventCardId card)` | (M11.6, Saboteur/Informant) Names `card` — currently sitting in some *other* player's own `EventCardLocation.InPlayArea` — to discard (`EventCardEffect.DiscardsOpponentsEventCard`) or steal-and-execute (`StealsAndExecutesOpponentsEventCard`); identically shaped for both. |
 | `GainConquestPointChoice` | `()` | (M11.6, The End Draws Near) The first branch of `EventCardEffect.OffersConquestPointOrExecutesAnotherEventCard` — the printed conquest point instead of executing another card. |
 | `ExecuteAnotherEventCardChoice` | `(EventCardId card)` | (M11.6, The End Draws Near) The second branch — names `card`, one of your own other currently-`Revealed` cards this turn, to execute right now instead (recurses into the same reentrant resolution helper Accelerated Progress/Informant use, below). Refused (`IllegalEventCardResolution`) if `card` names itself or isn't currently `Revealed` for you (already resolved earlier in the same command doesn't count twice). |
@@ -442,13 +481,16 @@ mandatory worker gift (`GrantsWorkersAndOptionallyUndepletesArea`) is refused ou
 itself your own command, so a hard refusal is unambiguous.
 
 Purchase cards (M11.5) emit `Event.BuildingGrantedByEventCard(PlayerId player, EventCardId card,
-BuildingDefId building, BuildingType track, int level, Map<ResourceCardId,CardPayment> payments)` or
+BuildingDefId building, BuildingType track, int level, Map<ResourceCardId,CardPayment> payments,
+Map<ResourceType,Integer> tokensSpent)` or
 `Event.ModuleGrantedByEventCard(PlayerId player, EventCardId card, ModuleDefId module,
-Map<ResourceCardId,CardPayment> payments)` (`PurchaseBuildingOrModuleChoice`'s two branches) and
+Map<ResourceCardId,CardPayment> payments, Map<ResourceType,Integer> tokensSpent)`
+(`PurchaseBuildingOrModuleChoice`'s two branches) and
 `Event.TechnologyGrantedByEventCard(PlayerId player, EventCardId card, String techName,
 PSet<CardId> cardsGained, TechnologyDestination destination, PSet<CardId> technologyDeck,
 PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, PSet<CardId> playAreaTechnologies,
-Map<ResourceCardId,CardPayment> payments, Rng rng)` (`PurchaseTechnologyChoice`) — all four fully
+Map<ResourceCardId,CardPayment> payments, Map<ResourceType,Integer> tokensSpent, Rng rng)`
+(`PurchaseTechnologyChoice`) — all four fully
 public, mirroring `BuildingPurchased`/`ModulePurchased`/`TechnologyPurchased`'s own established
 treatment exactly, minus the `OrderId` those carry: a card-funded purchase is never tied to an open
 Build/Research order, so `Applier` never touches any `Frame.BuildFrame`/`Frame.ResearchFrame` field
@@ -593,6 +635,7 @@ for brevity). Group by theme:
 | `IllegalResourcePayment` | `(ResourceCardId card)` | A payment card is illegal (`RES-BG-*`). |
 | `InsufficientWorkers` | `()` | Payment would spend more workers than available. |
 | `IncorrectResourcePayment` | `(Cost cost)` | Payment split doesn't match the printed `cost`. |
+| `InsufficientResourceTokens` | `(ResourceType type)` | (Brood War, `RES-BW-105`, BW2) `Payment.tokens()` claims more resource tokens of `type` than `Player.resourceTokens` currently holds — always empty under the base game, so this is the refusal a base-game client sees for even a single claimed token. |
 | `UnitBuildLimitExceeded` | `(int limit)` | Build order past its unit build limit. |
 | `UnitTypeNotUnlocked` | `(UnitDefId unit)` | No constructed building unlocks that unit type. |
 | `AreaOccupiedByEnemy` | `(PlanetId planet, int areaIndex)` | Target area holds an enemy. |
@@ -783,12 +826,12 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 |---|---|---|
 | `BuildingStarted` | `(OrderId order, PlanetId planet, BuildStep step)` | `BuildFrame` opened at its first reachable step. |
 | `BuildStepAdvanced` | `(OrderId order, BuildStep step)` | Build sub-step cursor advanced. |
-| `WorkersBuilt` | `(OrderId order, int count, Map<ResourceCardId,CardPayment> payments, boolean discountUsed)` | Built `count` workers. |
-| `TransportBuilt` | `(OrderId order, TransportId transport, RouteId route, Map<ResourceCardId,CardPayment> payments, boolean discountUsed)` | Built a transport. |
-| `UnitBuilt` | `(OrderId order, UnitId unit, PlanetId planet, int areaIndex, int unitsBuiltThisOrder, Map<ResourceCardId,CardPayment> payments, boolean discountUsed)` | Built a unit; `unitsBuiltThisOrder` is the running tally. |
-| `BaseBuilt` | `(OrderId order, BaseId base, PlanetId planet, int areaIndex, Map<ResourceCardId,CardPayment> payments, boolean discountUsed)` | Built a base. |
-| `BuildingPurchased` | `(OrderId order, BuildingDefId building, BuildingType track, int level, Map<ResourceCardId,CardPayment> payments, boolean discountUsed)` | Purchased a building level. |
-| `ModulePurchased` | `(OrderId order, ModuleDefId module, Map<ResourceCardId,CardPayment> payments, boolean discountUsed)` | Purchased a module. |
+| `WorkersBuilt` | `(OrderId order, int count, Map<ResourceCardId,CardPayment> payments, boolean discountUsed, Map<ResourceType,Integer> tokensSpent)` | Built `count` workers. |
+| `TransportBuilt` | `(OrderId order, TransportId transport, RouteId route, Map<ResourceCardId,CardPayment> payments, boolean discountUsed, Map<ResourceType,Integer> tokensSpent)` | Built a transport. |
+| `UnitBuilt` | `(OrderId order, UnitId unit, PlanetId planet, int areaIndex, int unitsBuiltThisOrder, Map<ResourceCardId,CardPayment> payments, boolean discountUsed, Map<ResourceType,Integer> tokensSpent)` | Built a unit; `unitsBuiltThisOrder` is the running tally. |
+| `BaseBuilt` | `(OrderId order, BaseId base, PlanetId planet, int areaIndex, Map<ResourceCardId,CardPayment> payments, boolean discountUsed, Map<ResourceType,Integer> tokensSpent)` | Built a base. |
+| `BuildingPurchased` | `(OrderId order, BuildingDefId building, BuildingType track, int level, Map<ResourceCardId,CardPayment> payments, boolean discountUsed, Map<ResourceType,Integer> tokensSpent)` | Purchased a building level. |
+| `ModulePurchased` | `(OrderId order, ModuleDefId module, Map<ResourceCardId,CardPayment> payments, boolean discountUsed, Map<ResourceType,Integer> tokensSpent)` | Purchased a module. |
 
 > `CardPayment` is a value from `engine.query.ResourcePaymentQuery` describing one resource card's
 > role in a payment (see [§9](#9-catalog--static-game-data) / the `engine.query` package).
@@ -802,7 +845,7 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 |---|---|---|
 | `ResearchStarted` | `(OrderId order, PlanetId planet)` | `ResearchFrame` opened (Step 1's mandatory draw is a separate, immediately-following `EventCardDrawn`). |
 | `ResearchStepAdvanced` | `(OrderId order, ResearchStep step)` | Research sub-step cursor advanced — including, for a special order, into `SPECIAL_CAPABILITY`. |
-| `TechnologyPurchased` | `(OrderId order, PlayerId player, String techName, PSet<CardId> cardsGained, TechnologyDestination destination, PSet<CardId> technologyDeck, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, PSet<CardId> playAreaTechnologies, Map<ResourceCardId,CardPayment> payments, Rng rng)` **[rng]** | Purchased every card named `techName`; `technologyDeck`/`combatCardDrawPile`/`discardPile`/`playAreaTechnologies` are the full post-purchase piles (`RCH-BG-070`'s reshuffle only actually changes `combatCardDrawPile`/`discardPile` when `destination` is `COMBAT_DECK` — otherwise they pass through unchanged, same as a no-op `CombatCardsDrawn` reshuffle). `RCH-BG-060`'s "must be announced" makes this event's card identities public for every viewer, unlike an ordinary hand draw — see [§6](#6-redaction--the-wire-form-redactedevent). On a special order with `destination = COMBAT_DECK`, `Applier` also stores `cardsGained` onto `Frame.ResearchFrame.purchasedCombatDeckCards` for `ChooseSpecialResearchCapability`'s own `TECH_CARD_TO_HAND` option. |
+| `TechnologyPurchased` | `(OrderId order, PlayerId player, String techName, PSet<CardId> cardsGained, TechnologyDestination destination, PSet<CardId> technologyDeck, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, PSet<CardId> playAreaTechnologies, Map<ResourceCardId,CardPayment> payments, Map<ResourceType,Integer> tokensSpent, Rng rng)` **[rng]** | Purchased every card named `techName`; `technologyDeck`/`combatCardDrawPile`/`discardPile`/`playAreaTechnologies` are the full post-purchase piles (`RCH-BG-070`'s reshuffle only actually changes `combatCardDrawPile`/`discardPile` when `destination` is `COMBAT_DECK` — otherwise they pass through unchanged, same as a no-op `CombatCardsDrawn` reshuffle). `RCH-BG-060`'s "must be announced" makes this event's card identities public for every viewer, unlike an ordinary hand draw — see [§6](#6-redaction--the-wire-form-redactedevent). On a special order with `destination = COMBAT_DECK`, `Applier` also stores `cardsGained` onto `Frame.ResearchFrame.purchasedCombatDeckCards` for `ChooseSpecialResearchCapability`'s own `TECH_CARD_TO_HAND` option. |
 | `TechnologyCardMovedToHand` | `(OrderId order, PlayerId player, CardId card, PVector<CardId> combatCardDrawPile, PSet<CardId> hand)` | `SPO-BG-110`: `player`'s special order moved `card` from `combatCardDrawPile` into `hand` (both the full post-move piles). |
 
 ### 5.5 Mobilize & voluntary destruction
@@ -836,14 +879,14 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 | `AreaUndepletedByEventCard` | `(PlayerId player, EventCardId card, ResourceCardId.AreaResourceCardId area)` | (M11.4, Rich Vein's own optional half) Trails `WorkersGrantedByEventCard` when named — steps `area` from `PARTIALLY_DEPLETED` back down to `NONE`. |
 | `TransportsRelocatedByEventCard` | `(PlayerId player, EventCardId card, Map<TransportId,RouteId> newRoutes)` | (M11.4, Emergency Rerouting's own relocate branch) Trails `EventCardExecuted` — reassigns each of `player`'s own named transports to its paired route. |
 | `NavigationRouteEndpointsSwapped` | `(PlayerId player, EventCardId card, RouteId routeA, boolean routeAMajorEnd, RouteEndpoint newRouteAEndpoint, RouteId routeB, boolean routeBMajorEnd, RouteEndpoint newRouteBEndpoint)` | (M11.4, Navigation Error) Trails `EventCardExecuted` — swaps `routeA`'s/`routeB`'s named end for the other's old value; any transport on either route is unaffected (it names only the unchanged `RouteId`). |
-| `BuildingGrantedByEventCard` | `(PlayerId player, EventCardId card, BuildingDefId building, BuildingType track, int level, Map<ResourceCardId,CardPayment> payments)` | (M11.5, Base Construction/Brilliant Engineering) Trails `EventCardExecuted` for `PurchaseBuildingOrModuleChoice`'s building branch — mirrors `BuildingPurchased` exactly, minus its `OrderId`/`Frame.BuildFrame.buildingPurchased` mark. |
-| `ModuleGrantedByEventCard` | `(PlayerId player, EventCardId card, ModuleDefId module, Map<ResourceCardId,CardPayment> payments)` | (M11.5, Base Construction/Brilliant Engineering) Trails `EventCardExecuted` for `PurchaseBuildingOrModuleChoice`'s module branch — mirrors `ModulePurchased` exactly, minus its `OrderId`/`Frame.BuildFrame.modulePurchased` mark. |
-| `TechnologyGrantedByEventCard` | `(PlayerId player, EventCardId card, String techName, PSet<CardId> cardsGained, TechnologyDestination destination, PSet<CardId> technologyDeck, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, PSet<CardId> playAreaTechnologies, Map<ResourceCardId,CardPayment> payments, Rng rng)` | (M11.5, Technological Advance/Technological Breakthrough) Trails `EventCardExecuted` for `PurchaseTechnologyChoice` — mirrors `TechnologyPurchased` exactly, minus its `OrderId`/special-order `Frame.ResearchFrame.purchasedCombatDeckCards` store. |
+| `BuildingGrantedByEventCard` | `(PlayerId player, EventCardId card, BuildingDefId building, BuildingType track, int level, Map<ResourceCardId,CardPayment> payments, Map<ResourceType,Integer> tokensSpent)` | (M11.5, Base Construction/Brilliant Engineering) Trails `EventCardExecuted` for `PurchaseBuildingOrModuleChoice`'s building branch — mirrors `BuildingPurchased` exactly, minus its `OrderId`/`Frame.BuildFrame.buildingPurchased` mark. |
+| `ModuleGrantedByEventCard` | `(PlayerId player, EventCardId card, ModuleDefId module, Map<ResourceCardId,CardPayment> payments, Map<ResourceType,Integer> tokensSpent)` | (M11.5, Base Construction/Brilliant Engineering) Trails `EventCardExecuted` for `PurchaseBuildingOrModuleChoice`'s module branch — mirrors `ModulePurchased` exactly, minus its `OrderId`/`Frame.BuildFrame.modulePurchased` mark. |
+| `TechnologyGrantedByEventCard` | `(PlayerId player, EventCardId card, String techName, PSet<CardId> cardsGained, TechnologyDestination destination, PSet<CardId> technologyDeck, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, PSet<CardId> playAreaTechnologies, Map<ResourceCardId,CardPayment> payments, Map<ResourceType,Integer> tokensSpent, Rng rng)` | (M11.5, Technological Advance/Technological Breakthrough) Trails `EventCardExecuted` for `PurchaseTechnologyChoice` — mirrors `TechnologyPurchased` exactly, minus its `OrderId`/special-order `Frame.ResearchFrame.purchasedCombatDeckCards` store. |
 | `TechnologyCardMovedToHandByEventCard` | `(PlayerId player, EventCardId card, CardId movedCard, PVector<CardId> combatCardDrawPile, PSet<CardId> hand)` | (M11.5) Trails `TechnologyGrantedByEventCard` when `addOneToHand` was named and the grant joined the Combat deck — mirrors `TechnologyCardMovedToHand` exactly, minus its `OrderId`. |
 | `EventCardDiscardedBySaboteur` | `(PlayerId actor, PlayerId targetOwner, EventCardId target)` | (M11.6, Saboteur) Trails `EventCardExecuted` — `target`, sitting in `targetOwner`'s own play area, moves to `Discarded`. |
 | `EventCardShuffledBackIntoDeck` **[rng]** | `(PlayerId player, EventCardId card, PVector<EventCardId> eventDeck, Rng rng)` | (M11.6, Stalling Tactic) Trails `EventCardExecuted`/`ConquestPointsGained` — `card`'s own `eventCards` entry is removed entirely and `eventDeck` installs the freshly shuffled order (redacted to `eventDeckSize` only, never the full order). |
 | `StrategyCardSuperseded` | `(PlayerId player, EventCardId superseded)` | (M11.2, `REGR-BG-145`) Trails `EventCardExecuted` when a second Strategy card lands in `player`'s play area; `superseded` moves to `Discarded`. |
-| `IndustrialStrategyUsed` | `(PlayerId player, EventCardId card, Map<ResourceCardId,CardPayment> payment)` | (M11.2, pre-Step-1) Folds `payment` (same shape as any construction payment); always followed by `ConquestPointsGained` and `StrategyChoiceResolved`. |
+| `IndustrialStrategyUsed` | `(PlayerId player, EventCardId card, Map<ResourceCardId,CardPayment> payment, Map<ResourceType,Integer> tokensSpent)` | (M11.2, pre-Step-1) Folds `payment` (same shape as any construction payment); always followed by `ConquestPointsGained` and `StrategyChoiceResolved`. |
 | `CombatCardsRecoveredByStrategy` | `(PlayerId player, EventCardId card, PSet<CardId> cards)` | (M11.2, Specialized Strategy, pre-Step-1) `cards` move from discard/draw pile into hand. |
 | `StrategyChoiceResolved` | `(PlayerId player)` | (M11.2, pre-Step-1) Removes `player` from `pendingStrategyChoices` — emitted alone by `DeclineStrategyChoice`, or trailing whichever specific event above already fired. |
 | `EventCardsDiscardedUnexecuted` | `(PlayerId player, PSet<EventCardId> cards)` | Step 8: leftover cards revealed & discarded. |
@@ -889,7 +932,7 @@ Units) — is documented in [§5.5](#55-mobilize--voluntary-destruction) instead
 |---|---|---|
 | `OrderTokenPlacedInBattle` | `(OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender)` | Step 1: `BattleFrame` pushed. |
 | `BattleStepAdvanced` | `(BattleStep step)` | Battle cursor advanced. |
-| `BattleWideDetectorGranted` | `(OrderId order, BattleSide side, Map<ResourceCardId,CardPayment> payment)` | Step 2 (M9.5): `side`'s controller grants whole-battle Detector to all his own units (Observers/Scanner Sweep), paying `payment` (empty if the ability is free). |
+| `BattleWideDetectorGranted` | `(OrderId order, BattleSide side, Map<ResourceCardId,CardPayment> payment, Map<ResourceType,Integer> tokensSpent)` | Step 2 (M9.5): `side`'s controller grants whole-battle Detector to all his own units (Observers/Scanner Sweep), paying `payment` (empty if the ability is free). |
 | `PlayAreaTechnologyReturnedToDeck` | `(PlayerId player, CardId card)` | Step 2 (M9.5): `player`'s owned play-area technology `card` returns to his Technology deck — Scanner Sweep's own printed cost, distinct from `KEY-BG-120`'s Combat-card return via `SkirmishResolved`. |
 | `WorkerDestroyed` | `(PlayerId player)` | Step 2 (M9.5): `player` destroys a worker from his Worker Pool — Consume's worker-cost option. |
 | `EventCardDiscardedFromPlayArea` | `(PlayerId player, EventCardId card)` | Step 2 (M11.1): `player`'s own play-area Event card `card` moves to the discard pile — the printed cost of using a battle-modifier Event card's start-of-battle ability. |
@@ -952,7 +995,7 @@ events:
 | `FactionDecksSplit` | `(PlayerId player, PSet<CardId> technologyDeck, PVector<CardId> combatCardDrawPile)` — card identities **only for `player`**, empty otherwise. |
 | `StartingHandDrawn` | `(PlayerId player, PSet<CardId> hand, PVector<CardId> combatCardDrawPile)` — **only for `player`**; `rng` dropped. |
 | `CombatCardsDrawn` | `(PlayerId player, PSet<CardId> hand, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile)` — `hand`/`drawPile` **only for `player`**; `discardPile` public; `rng` dropped. |
-| `TechnologyPurchased` | `(PlayerId owner, String techName, PSet<CardId> cardsGained, TechnologyDestination destination, int technologyDeckSize, int combatCardDrawPileSize, PSet<CardId> discardPile, PSet<CardId> playAreaTechnologies, Map<ResourceCardId,CardPayment> payments)` — the one M10.2 exception to "hand-shaped fields are owner-only": `RCH-BG-060`'s own "must be announced to the other players" makes `techName`/`cardsGained`/`destination`/`payments` fully **public**, for every viewer; only the remaining `technologyDeck`/`combatCardDrawPile` still redact to opaque sizes (`rng` dropped), the same `CombatCardsDrawn` treatment. |
+| `TechnologyPurchased` | `(PlayerId owner, String techName, PSet<CardId> cardsGained, TechnologyDestination destination, int technologyDeckSize, int combatCardDrawPileSize, PSet<CardId> discardPile, PSet<CardId> playAreaTechnologies, Map<ResourceCardId,CardPayment> payments, Map<ResourceType,Integer> tokensSpent)` — the one M10.2 exception to "hand-shaped fields are owner-only": `RCH-BG-060`'s own "must be announced to the other players" makes `techName`/`cardsGained`/`destination`/`payments`/`tokensSpent` fully **public**, for every viewer; only the remaining `technologyDeck`/`combatCardDrawPile` still redact to opaque sizes (`rng` dropped), the same `CombatCardsDrawn` treatment. |
 | `TechnologyCardMovedToHand` | `(PlayerId owner, PSet<CardId> hand, int combatCardDrawPileSize)` — unlike `TechnologyPurchased`, follows the ordinary `CombatCardsDrawn` hand treatment: `hand` **only for `owner`**, empty otherwise; `combatCardDrawPileSize` an opaque count for everyone (a card in hand redacts the same way regardless of how it arrived there). |
 | `StandardCardPlaced` / `ReinforcementCardPlaced` | `(..., Optional<CardId> card, boolean faceUp)` — `card` is **present only for its owner** until `BTL-BG-150` reveal, **or for every viewer once `faceUp` is `true`** (M11.1's Advanced Reconnaissance, or Parasite). `faceUp` itself (post-M11.6 gap-fix) is carried through **for every viewer, including the owner** — unlike `card`, it is never itself a hidden fact, and is the one signal the owner's own client needs to tell "still secret" from "already known to my opponent" (`card` being populated can't tell you that on its own, since the owner always sees his own choice regardless). |
 | `CombatCardUnplaced` | `card` is `Optional<CardId>` — present only for its owner (a card returning to a private hand was never exposed to begin with; no `faceUp` field). |
@@ -1125,12 +1168,15 @@ public record Player(
         PSet<CardId> discardPile,              // public (face-up)
         PSet<CardId> technologyDeck,           // public — never redacted, for any viewer
         PSet<CardId> playAreaTechnologies,     // public (face-up)
-        boolean eliminated)
+        boolean eliminated,
+        PMap<ResourceType, Integer> resourceTokens)  // public; empty for every base-game player
 ```
 `player.faction().race()` resolves the race. `combatCardDrawPile`/`hand` are redacted in views
 (others see sizes via `PlayerView.combatCardDrawPileSizes`/`handSizes`); `technologyDeck` is not —
 per maintainer decision, no player's technology deck is ever secret, so it is exposed verbatim to
-every viewer including non-owners.
+every viewer including non-owners. `resourceTokens` (`RES-BW-105`, Brood War, BW2) is likewise never
+redacted — a resource token is an open, physical component in a player's play area — and stays
+empty for every base-game player, since nothing in the base game ever grants one.
 
 ```java
 public record Unit(UnitId id, PlanetId planet, int areaIndex)
@@ -1529,7 +1575,7 @@ Sheet (`WIN-BG-040`), evaluated by `engine.query.WinQuery#meetsSpecialVictoryObj
 | `Race` | `ZERG`, `TERRAN`, `PROTOSS` |
 | `Side` | `NORTH`, `EAST`, `SOUTH`, `WEST` |
 | `Stage` | `I`, `II`, `III` |
-| `ResourceType` | `MINERAL`, `GAS` |
+| `ResourceType` | `MINERAL`, `GAS` — also used runtime-side by `Player.resourceTokens`/`Payment.tokens()` (§3.4/§8.3, BW2), not catalog data alone |
 | `EventCardKind` | `NORMAL`, `END_DRAWS_NEAR` |
 | `UnitType` | `GROUND`, `FLYING` |
 | `ComponentAvailability` (BW1) | `BASE_ONLY`, `BOTH`, `BROOD_WAR_ONLY` |

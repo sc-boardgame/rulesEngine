@@ -17,6 +17,7 @@ import engine.catalog.SplashRestriction;
 import engine.catalog.TechnologyOutcome;
 import engine.catalog.UnitIconSet;
 import engine.command.Command;
+import engine.command.Payment;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.BattleQuery;
@@ -339,7 +340,7 @@ class BattleDeciderTest {
                 id, faction, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.<BuildingType, Integer>empty().plus(BuildingType.FIRST, 1), HashTreePMap.empty(),
                 TreePVector.from(combatCardDrawPile), HashTreePSet.empty(), HashTreePSet.from(discardPile),
-                HashTreePSet.empty(), HashTreePSet.empty(), false);
+                HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty());
     }
 
     /**
@@ -352,7 +353,7 @@ class BattleDeciderTest {
                 id, faction, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.<BuildingType, Integer>empty().plus(BuildingType.FIRST, 1), moduleCounts,
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), HashTreePSet.empty(), false);
+                HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty());
     }
 
     /**
@@ -366,7 +367,7 @@ class BattleDeciderTest {
                 id, faction, 0, new WorkerPool(1, 0, HashTreePMap.empty()),
                 HashTreePMap.<BuildingType, Integer>empty().plus(BuildingType.FIRST, 1), HashTreePMap.empty(),
                 TreePVector.from(combatCardDrawPile), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), playAreaTechnologies, false);
+                HashTreePSet.empty(), playAreaTechnologies, false, HashTreePMap.empty());
     }
 
     /**
@@ -380,7 +381,7 @@ class BattleDeciderTest {
                 id, faction, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.<BuildingType, Integer>empty().plus(BuildingType.FIRST, 1), HashTreePMap.empty(),
                 TreePVector.from(combatCardDrawPile), hand, HashTreePSet.empty(),
-                HashTreePSet.empty(), HashTreePSet.empty(), false);
+                HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty());
     }
 
     /** Same shape as {@link #player(PlayerId, Faction, List, List)}, but with a caller-chosen {@code workerPool}. */
@@ -389,7 +390,7 @@ class BattleDeciderTest {
                 id, faction, 0, workerPool,
                 HashTreePMap.<BuildingType, Integer>empty().plus(BuildingType.FIRST, 1), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), HashTreePSet.empty(), false);
+                HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty());
     }
 
     private static GameStateBuilder engagedState(
@@ -1789,7 +1790,7 @@ class BattleDeciderTest {
                         ATTACKER, Faction.OVERMIND, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                         HashTreePMap.<BuildingType, Integer>empty().plus(BuildingType.FIRST, 1), HashTreePMap.empty(),
                         TreePVector.singleton(ZERG_REINFORCEMENT_1), HashTreePSet.empty(),
-                        HashTreePSet.singleton(ZERG_STANDARD_1), HashTreePSet.empty(), HashTreePSet.empty(), false))
+                        HashTreePSet.singleton(ZERG_STANDARD_1), HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty()))
                 .build();
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PlaceCombatCardFromDeck(ATTACKER, ORDER, 0));
@@ -3850,7 +3851,7 @@ class BattleDeciderTest {
         Map<ResourceCardId, Integer> payment = Map.of(new ResourceCardId.PermanentResourceId(ATTACKER, 1), 1);
 
         DecideOutcome outcome = Decider.decide(
-                state, CATALOG, new Command.UseStartOfBattleAbility(ATTACKER, ORDER, OBSERVERS_CARD, payment));
+                state, CATALOG, new Command.UseStartOfBattleAbility(ATTACKER, ORDER, OBSERVERS_CARD, new Payment(payment)));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(2, decided.events().size());
@@ -3868,7 +3869,7 @@ class BattleDeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(
-                state, CATALOG, new Command.UseStartOfBattleAbility(ATTACKER, ORDER, OBSERVERS_CARD, Map.of()));
+                state, CATALOG, new Command.UseStartOfBattleAbility(ATTACKER, ORDER, OBSERVERS_CARD, new Payment(Map.of())));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.IncorrectResourcePayment(new Cost(0, 1), RuleId.RES_BG_020), refused.rejection());
@@ -3879,7 +3880,7 @@ class BattleDeciderTest {
         GameState state = startOfBattleState(BattleSide.ATTACKER, HashTreePSet.empty(), HashTreePSet.empty()).build();
 
         DecideOutcome outcome = Decider.decide(
-                state, CATALOG, new Command.UseStartOfBattleAbility(ATTACKER, ORDER, OBSERVERS_CARD, Map.of()));
+                state, CATALOG, new Command.UseStartOfBattleAbility(ATTACKER, ORDER, OBSERVERS_CARD, new Payment(Map.of())));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.PlayAreaTechnologyNotOwned(OBSERVERS_CARD, RuleId.BTL_BG_030), refused.rejection());
@@ -3892,13 +3893,13 @@ class BattleDeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(
-                state, CATALOG, new Command.UseStartOfBattleAbility(ATTACKER, ORDER, SCANNER_SWEEP_CARD, Map.of()));
+                state, CATALOG, new Command.UseStartOfBattleAbility(ATTACKER, ORDER, SCANNER_SWEEP_CARD, new Payment(Map.of())));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(
                         new Event.PlayAreaTechnologyReturnedToDeck(ATTACKER, SCANNER_SWEEP_CARD),
-                        new Event.BattleWideDetectorGranted(ORDER, BattleSide.ATTACKER, Map.of()),
+                        new Event.BattleWideDetectorGranted(ORDER, BattleSide.ATTACKER, Map.of(), Map.of()),
                         new Event.BattleSideAwaited(ORDER, BattleSide.DEFENDER)),
                 decided.events());
 
@@ -3918,7 +3919,7 @@ class BattleDeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(
-                state, CATALOG, new Command.UseStartOfBattleAbility(ATTACKER, ORDER, CONSUME_CARD, Map.of()));
+                state, CATALOG, new Command.UseStartOfBattleAbility(ATTACKER, ORDER, CONSUME_CARD, new Payment(Map.of())));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.NotAStartOfBattleAbility(CONSUME_CARD, RuleId.BTL_BG_030), refused.rejection());
@@ -3931,7 +3932,7 @@ class BattleDeciderTest {
                 .build();
 
         DecideOutcome outcome = Decider.decide(
-                state, CATALOG, new Command.UseStartOfBattleAbility(DEFENDER, ORDER, OBSERVERS_CARD, Map.of()));
+                state, CATALOG, new Command.UseStartOfBattleAbility(DEFENDER, ORDER, OBSERVERS_CARD, new Payment(Map.of())));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(new Rejection.NotYourTurn(ATTACKER, DEFENDER, RuleId.BTL_BG_030), refused.rejection());
@@ -4034,7 +4035,7 @@ class BattleDeciderTest {
         Player noWorkers = new Player(
                 attacker.id(), attacker.faction(), attacker.conquestPoints(), new WorkerPool(0, 0, HashTreePMap.empty()),
                 attacker.buildingLevels(), attacker.moduleCounts(), attacker.combatCardDrawPile(), attacker.hand(),
-                attacker.discardPile(), attacker.technologyDeck(), attacker.playAreaTechnologies(), attacker.eliminated());
+                attacker.discardPile(), attacker.technologyDeck(), attacker.playAreaTechnologies(), attacker.eliminated(), HashTreePMap.empty());
         GameState state = new GameState(
                 withNoDefiler.flow(), withNoDefiler.rng(), withNoDefiler.ruleset(),
                 withNoDefiler.players().plus(ATTACKER, noWorkers), withNoDefiler.planets(), withNoDefiler.routes(),
@@ -4484,7 +4485,7 @@ class BattleDeciderTest {
                         DEFENDER, defenderFaction, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                         HashTreePMap.<BuildingType, Integer>empty().plus(BuildingType.FIRST, 1), HashTreePMap.empty(),
                         TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                        HashTreePSet.singleton(CLOAKING_FIELD_PLAY_AREA_CARD), false))
+                        HashTreePSet.singleton(CLOAKING_FIELD_PLAY_AREA_CARD), false, HashTreePMap.empty()))
                 .planet(PLANET, 2)
                 .base(new BaseId(DEFENDER, 0), PLANET, 1)
                 .stack(
@@ -4563,7 +4564,7 @@ class BattleDeciderTest {
                         DEFENDER, Faction.OVERMIND, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                         HashTreePMap.<BuildingType, Integer>empty().plus(BuildingType.FIRST, 1), HashTreePMap.empty(),
                         TreePVector.empty(), HashTreePSet.singleton(ZERG_STANDARD_1), HashTreePSet.empty(),
-                        HashTreePSet.empty(), HashTreePSet.singleton(PARASITE_CARD), false))
+                        HashTreePSet.empty(), HashTreePSet.singleton(PARASITE_CARD), false, HashTreePMap.empty()))
                 .planet(PLANET, 2)
                 .stack(
                         new Frame.BattleFrame(BattleStep.PLACE_COMBAT_CARDS, ORDER, PLANET, 0, ATTACKER, DEFENDER)
@@ -4592,7 +4593,7 @@ class BattleDeciderTest {
                         ATTACKER, Faction.OVERMIND, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                         HashTreePMap.<BuildingType, Integer>empty().plus(BuildingType.FIRST, 1), HashTreePMap.empty(),
                         TreePVector.empty(), HashTreePSet.singleton(ZERG_STANDARD_1), HashTreePSet.empty(),
-                        HashTreePSet.empty(), HashTreePSet.singleton(PARASITE_CARD), false))
+                        HashTreePSet.empty(), HashTreePSet.singleton(PARASITE_CARD), false, HashTreePMap.empty()))
                 .player(player(DEFENDER, Faction.RAYNOR, HashTreePSet.singleton(TERRAN_STANDARD_1), List.of()))
                 .planet(PLANET, 2)
                 .stack(

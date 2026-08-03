@@ -619,6 +619,26 @@ shape) — now the one place every D2a availability check reads through; see `do
 §3 Decision D2 for the standing rule this establishes for future call sites. Full history:
 `docs/plans/bw1-component-data-catalog-schema-plan.md`.
 
+**BW2 — Resource tokens & the payment refactor.** The expansion's one wire-contract break, done
+early per D8's own "data revision" (Storage Facilities, a Stage I Leadership card, needs tokens to
+exist before Brood War Setup can resolve). New `engine.command.Payment(Map<ResourceCardId,Integer>
+workers, Map<ResourceType,Integer> tokens)` record replaces the bare worker-only map on **ten**
+payment-carrying shapes, not the plan's originally-named seven — `Command.UseIndustrialStrategy`
+(M11.2) and `EventCardResolution.PurchaseBuildingOrModuleChoice`/`PurchaseTechnologyChoice` (M11.5)
+carry the identical shape and were migrated in the same pass rather than left inconsistent. `Player`
+gains a trailing `PMap<ResourceType,Integer> resourceTokens` (empty for every base-game player);
+`BuildDecider.classifyPayment` validates `payment.tokens()` against it (new `Rejection
+.InsufficientResourceTokens`) and folds a token spend into the same mineral/gas total a discount
+already reduces, so the two combine freely; `ResourcePaymentApplier` decrements the tokens fold;
+twelve `Event`/`RedactedEvent` shapes gained a new `tokensSpent` field alongside their existing
+`payments`; `LegalCommandGenerator` offers a token-assisted `Payment` alongside the worker-only one
+for every construction/purchase command (not yet for the two card-funded-grant `EventCardResolution`
+choices — deliberately deferred, unreachable until BW3/BW9/BW11 actually grant a token). No
+`Ruleset.broodWar()` branch anywhere in this path: a base-game player's `resourceTokens` is
+structurally always empty, so the "more than held" check alone keeps tokens unreachable there.
+`RES-BW-105` is the milestone's own new rule-ID citation. Full history:
+`docs/plans/bw2-resource-tokens-payment-refactor-plan.md`.
+
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of
 this doc's last snapshot.

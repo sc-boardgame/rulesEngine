@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import engine.catalog.ResourceType;
 import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.query.ResourcePaymentQuery.LegalPaymentOutcome;
 import engine.state.Depletion;
@@ -41,7 +42,7 @@ class ResourcePaymentApplierTest {
         // Kerrigan starts with 3 available, 2 already working on CHAR_RESOURCE (capacity 3).
 
         GameState result = ResourcePaymentApplier.applyResourcePayment(
-                state, kerrigan, Map.of(CHAR_RESOURCE, new CardPayment(1, LegalPaymentOutcome.NORMAL)));
+                state, kerrigan, Map.of(CHAR_RESOURCE, new CardPayment(1, LegalPaymentOutcome.NORMAL)), Map.of());
 
         WorkerPool pool = result.players().get(kerrigan).workerPool();
         assertEquals(2, pool.available());
@@ -57,7 +58,7 @@ class ResourcePaymentApplierTest {
         PlayerId kerrigan = GameStateFixtures.KERRIGAN;
 
         GameState result = ResourcePaymentApplier.applyResourcePayment(
-                state, kerrigan, Map.of(CHAR_RESOURCE, new CardPayment(2, LegalPaymentOutcome.SINGLE_FORCE_MINE)));
+                state, kerrigan, Map.of(CHAR_RESOURCE, new CardPayment(2, LegalPaymentOutcome.SINGLE_FORCE_MINE)), Map.of());
 
         WorkerPool pool = result.players().get(kerrigan).workerPool();
         assertEquals(1, pool.available());
@@ -74,7 +75,7 @@ class ResourcePaymentApplierTest {
 
         GameState result = ResourcePaymentApplier.applyResourcePayment(
                 state, kerrigan,
-                Map.of(CHAR_RESOURCE, new CardPayment(3, LegalPaymentOutcome.DOUBLE_FORCE_MINE_FULL_DEPLETE)));
+                Map.of(CHAR_RESOURCE, new CardPayment(3, LegalPaymentOutcome.DOUBLE_FORCE_MINE_FULL_DEPLETE)), Map.of());
 
         WorkerPool pool = result.players().get(kerrigan).workerPool();
         assertEquals(0, pool.available());
@@ -103,12 +104,12 @@ class ResourcePaymentApplierTest {
                         HashTreePSet.empty(),
                         HashTreePSet.empty(),
                         HashTreePSet.empty(),
-                false))
+                        false, HashTreePMap.empty()))
                 .build();
 
         GameState result = ResourcePaymentApplier.applyResourcePayment(
                 state, kerrigan,
-                Map.of(CHAR_RESOURCE, new CardPayment(1, LegalPaymentOutcome.DOUBLE_FORCE_MINE_FULL_DEPLETE)));
+                Map.of(CHAR_RESOURCE, new CardPayment(1, LegalPaymentOutcome.DOUBLE_FORCE_MINE_FULL_DEPLETE)), Map.of());
 
         WorkerPool pool = result.players().get(kerrigan).workerPool();
         assertEquals(4, pool.available());
@@ -116,5 +117,40 @@ class ResourcePaymentApplierTest {
         assertFalse(pool.working().containsKey(CHAR_RESOURCE));
         assertFalse(result.resourceCards().containsKey(CHAR_RESOURCE));
         assertEquals(Depletion.FULLY_DEPLETED, result.planets().get(GameStateFixtures.PRIDEWATER).depletion().get(0));
+    }
+
+    /**
+     * {@code RuleId.RES_BW_105}: a token spend decrements {@code Player.resourceTokens} by exactly
+     * the folded amount per type, independent of any card payment folded in the same call — proven
+     * here with an empty {@code payments} map, since the two channels never interact.
+     */
+    @Test
+    void tokenSpendDecrementsResourceTokensByType() {
+        PlayerId kerrigan = GameStateFixtures.KERRIGAN;
+        GameState state = new GameStateBuilder()
+                .firstPlayer(kerrigan)
+                .turnOrder(kerrigan, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .player(new Player(
+                        kerrigan, GameStateFixtures.factionOf(kerrigan), 0,
+                        new WorkerPool(0, 0, HashTreePMap.empty()),
+                        HashTreePMap.empty(),
+                        HashTreePMap.empty(),
+                        TreePVector.empty(),
+                        HashTreePSet.empty(),
+                        HashTreePSet.empty(),
+                        HashTreePSet.empty(),
+                        HashTreePSet.empty(),
+                        false,
+                        HashTreePMap.<ResourceType, Integer>empty()
+                                .plus(ResourceType.MINERAL, 3).plus(ResourceType.GAS, 2)))
+                .build();
+
+        GameState result = ResourcePaymentApplier.applyResourcePayment(
+                state, kerrigan, Map.of(), Map.of(ResourceType.MINERAL, 2, ResourceType.GAS, 1));
+
+        Map<ResourceType, Integer> tokens = result.players().get(kerrigan).resourceTokens();
+        assertEquals(1, tokens.get(ResourceType.MINERAL));
+        assertEquals(1, tokens.get(ResourceType.GAS));
     }
 }

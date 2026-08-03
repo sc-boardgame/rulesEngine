@@ -9,6 +9,7 @@ import engine.catalog.ModuleDef;
 import engine.catalog.PlanetDef;
 import engine.catalog.PlanetDefId;
 import engine.catalog.Race;
+import engine.catalog.ResourceType;
 import engine.catalog.TechnologyOutcome;
 import engine.catalog.UnitDefId;
 import engine.catalog.UnitGift;
@@ -141,9 +142,9 @@ final class EventCardDecider {
         if (paymentResult instanceof BuildDecider.PaymentResult.Failed failed) {
             return new Decider.DecideOutcome.Refused(failed.rejection());
         }
-        var payments = ((BuildDecider.PaymentResult.Ok) paymentResult).payments();
+        BuildDecider.PaymentResult.Ok ok = (BuildDecider.PaymentResult.Ok) paymentResult;
         return new Decider.DecideOutcome.Decided(List.of(
-                new Event.IndustrialStrategyUsed(command.player(), command.card(), payments),
+                new Event.IndustrialStrategyUsed(command.player(), command.card(), ok.payments(), ok.tokensSpent()),
                 new Event.ConquestPointsGained(command.player(), effect.get().conquestPoints()),
                 new Event.StrategyChoiceResolved(command.player())));
     }
@@ -980,7 +981,8 @@ final class EventCardDecider {
                     case BuildDecider.PaymentResult.Failed failed -> new Decider.DecideOutcome.Refused(failed.rejection());
                     case BuildDecider.PaymentResult.Ok ok -> new Decider.DecideOutcome.Decided(List.of(
                             new Event.BuildingGrantedByEventCard(
-                                    player, card, building.id(), def.track(), def.level(), ok.payments())));
+                                    player, card, building.id(), def.track(), def.level(), ok.payments(),
+                                    ok.tokensSpent())));
                 };
             }
             case Command.PurchaseBuildingOrModule.Upgrade.Module module -> {
@@ -994,7 +996,8 @@ final class EventCardDecider {
                 yield switch (BuildDecider.classifyPayment(state, catalog, player, choice.payment(), cost, !effect.free())) {
                     case BuildDecider.PaymentResult.Failed failed -> new Decider.DecideOutcome.Refused(failed.rejection());
                     case BuildDecider.PaymentResult.Ok ok -> new Decider.DecideOutcome.Decided(List.of(
-                            new Event.ModuleGrantedByEventCard(player, card, module.id(), ok.payments())));
+                            new Event.ModuleGrantedByEventCard(
+                                    player, card, module.id(), ok.payments(), ok.tokensSpent())));
                 };
             }
         };
@@ -1029,11 +1032,12 @@ final class EventCardDecider {
         if (paymentResult instanceof BuildDecider.PaymentResult.Failed failed) {
             return new Decider.DecideOutcome.Refused(failed.rejection());
         }
-        Map<ResourceCardId, CardPayment> payments = ((BuildDecider.PaymentResult.Ok) paymentResult).payments();
+        BuildDecider.PaymentResult.Ok paymentOk = (BuildDecider.PaymentResult.Ok) paymentResult;
         PSet<CardId> gained = HashTreePSet.from(ok.matching());
         PSet<CardId> newTechnologyDeck = buyer.technologyDeck().minusAll(ok.matching());
         Event.TechnologyGrantedByEventCard granted = buildTechnologyGrantedEvent(
-                state, buyer, player, card, choice.techName(), gained, newTechnologyDeck, ok.outcome(), payments);
+                state, buyer, player, card, choice.techName(), gained, newTechnologyDeck, ok.outcome(),
+                paymentOk.payments(), paymentOk.tokensSpent());
         List<Event> events = new ArrayList<>();
         events.add(granted);
         if (choice.addOneToHand()) {
@@ -1051,12 +1055,14 @@ final class EventCardDecider {
     /** See {@code ResearchDecider#buildPurchaseEvent} — identical routing, minus the {@code OrderId} an Event-card-funded purchase never has. */
     private static Event.TechnologyGrantedByEventCard buildTechnologyGrantedEvent(
             GameState state, Player player, PlayerId playerId, EventCardId card, String techName, PSet<CardId> gained,
-            PSet<CardId> newTechnologyDeck, TechnologyOutcome outcome, Map<ResourceCardId, CardPayment> payments) {
+            PSet<CardId> newTechnologyDeck, TechnologyOutcome outcome, Map<ResourceCardId, CardPayment> payments,
+            Map<ResourceType, Integer> tokensSpent) {
         if (outcome instanceof TechnologyOutcome.PermanentPlayAreaEffect) {
             PSet<CardId> newPlayArea = player.playAreaTechnologies().plusAll(gained);
             return new Event.TechnologyGrantedByEventCard(
                     playerId, card, techName, gained, TechnologyDestination.PLAY_AREA, newTechnologyDeck,
-                    player.combatCardDrawPile(), player.discardPile(), newPlayArea, payments, state.rng());
+                    player.combatCardDrawPile(), player.discardPile(), newPlayArea, payments, tokensSpent,
+                    state.rng());
         }
         List<CardId> combined = new ArrayList<>(player.combatCardDrawPile());
         combined.addAll(player.discardPile());
@@ -1065,7 +1071,7 @@ final class EventCardDecider {
         return new Event.TechnologyGrantedByEventCard(
                 playerId, card, techName, gained, TechnologyDestination.COMBAT_DECK, newTechnologyDeck,
                 TreePVector.from(shuffled.items()), HashTreePSet.empty(), player.playAreaTechnologies(), payments,
-                shuffled.next());
+                tokensSpent, shuffled.next());
     }
 
     /** (Scouting Party/Air Support/Reinforcements/Flagship) {@code resolution} must be a {@code GainUnitsChoice} naming one of {@code options}. */

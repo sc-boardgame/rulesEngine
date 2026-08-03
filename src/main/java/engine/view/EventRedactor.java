@@ -37,19 +37,20 @@ public final class EventRedactor {
             case Event.BuildStepAdvanced advanced -> new RedactedEvent.BuildStepAdvanced(
                     advanced.order().owner(), advanced.step());
             case Event.WorkersBuilt built -> new RedactedEvent.WorkersBuilt(
-                    built.order().owner(), built.count(), built.payments());
+                    built.order().owner(), built.count(), built.payments(), built.tokensSpent());
             case Event.TransportBuilt built -> new RedactedEvent.TransportBuilt(
-                    built.order().owner(), built.transport(), built.route(), built.payments());
+                    built.order().owner(), built.transport(), built.route(), built.payments(), built.tokensSpent());
             case Event.UnitBuilt built -> new RedactedEvent.UnitBuilt(
                     built.order().owner(), built.unit(), built.planet(), built.areaIndex(),
-                    built.unitsBuiltThisOrder(), built.payments());
+                    built.unitsBuiltThisOrder(), built.payments(), built.tokensSpent());
             case Event.BaseBuilt built -> new RedactedEvent.BaseBuilt(
-                    built.order().owner(), built.base(), built.planet(), built.areaIndex(), built.payments());
+                    built.order().owner(), built.base(), built.planet(), built.areaIndex(), built.payments(),
+                    built.tokensSpent());
             case Event.BuildingPurchased purchased -> new RedactedEvent.BuildingPurchased(
                     purchased.order().owner(), purchased.building(), purchased.track(), purchased.level(),
-                    purchased.payments());
+                    purchased.payments(), purchased.tokensSpent());
             case Event.ModulePurchased purchased -> new RedactedEvent.ModulePurchased(
-                    purchased.order().owner(), purchased.module(), purchased.payments());
+                    purchased.order().owner(), purchased.module(), purchased.payments(), purchased.tokensSpent());
             case Event.ResearchStarted started -> new RedactedEvent.ResearchStarted(
                     started.order().owner(), started.planet());
             case Event.ResearchStepAdvanced advanced -> new RedactedEvent.ResearchStepAdvanced(
@@ -57,7 +58,8 @@ public final class EventRedactor {
             case Event.TechnologyPurchased purchased -> new RedactedEvent.TechnologyPurchased(
                     purchased.player(), purchased.techName(), purchased.cardsGained(), purchased.destination(),
                     purchased.technologyDeck().size(), purchased.combatCardDrawPile().size(),
-                    purchased.discardPile(), purchased.playAreaTechnologies(), purchased.payments());
+                    purchased.discardPile(), purchased.playAreaTechnologies(), purchased.payments(),
+                    purchased.tokensSpent());
             case Event.TechnologyCardMovedToHand moved -> new RedactedEvent.TechnologyCardMovedToHand(
                     moved.player(),
                     moved.player().equals(viewer) ? moved.hand() : HashTreePSet.empty(),
@@ -100,18 +102,18 @@ public final class EventRedactor {
                     swapped.player(), swapped.card(), swapped.routeA(), swapped.routeAMajorEnd(),
                     swapped.newRouteAEndpoint(), swapped.routeB(), swapped.routeBMajorEnd(), swapped.newRouteBEndpoint());
             case Event.IndustrialStrategyUsed used -> new RedactedEvent.IndustrialStrategyUsed(
-                    used.player(), used.card(), used.payment());
+                    used.player(), used.card(), used.payment(), used.tokensSpent());
             case Event.CombatCardsRecoveredByStrategy recovered -> new RedactedEvent.CombatCardsRecoveredByStrategy(
                     recovered.player(), recovered.card(), recovered.cards());
             case Event.BuildingGrantedByEventCard granted -> new RedactedEvent.BuildingGrantedByEventCard(
                     granted.player(), granted.card(), granted.building(), granted.track(), granted.level(),
-                    granted.payments());
+                    granted.payments(), granted.tokensSpent());
             case Event.ModuleGrantedByEventCard granted -> new RedactedEvent.ModuleGrantedByEventCard(
-                    granted.player(), granted.card(), granted.module(), granted.payments());
+                    granted.player(), granted.card(), granted.module(), granted.payments(), granted.tokensSpent());
             case Event.TechnologyGrantedByEventCard granted -> new RedactedEvent.TechnologyGrantedByEventCard(
                     granted.player(), granted.card(), granted.techName(), granted.cardsGained(), granted.destination(),
                     granted.technologyDeck().size(), granted.combatCardDrawPile().size(),
-                    granted.discardPile(), granted.playAreaTechnologies(), granted.payments());
+                    granted.discardPile(), granted.playAreaTechnologies(), granted.payments(), granted.tokensSpent());
             case Event.TechnologyCardMovedToHandByEventCard moved -> new RedactedEvent.TechnologyCardMovedToHandByEventCard(
                     moved.player(), moved.card(),
                     moved.player().equals(viewer) ? moved.hand() : HashTreePSet.empty(),
@@ -197,7 +199,7 @@ public final class EventRedactor {
             case Event.SkirmishUnpaired unpaired -> new RedactedEvent.SkirmishUnpaired(unpaired.skirmishIndex());
             case Event.BattleSideAwaited awaited -> new RedactedEvent.BattleSideAwaited(awaited.side());
             case Event.BattleWideDetectorGranted granted -> new RedactedEvent.BattleWideDetectorGranted(
-                    granted.side(), granted.payment());
+                    granted.side(), granted.payment(), granted.tokensSpent());
             case Event.EventCardDiscardedFromPlayArea discarded -> new RedactedEvent.EventCardDiscardedFromPlayArea(
                     discarded.player(), discarded.card());
             case Event.BattleWideBonusGranted granted -> new RedactedEvent.BattleWideBonusGranted(

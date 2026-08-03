@@ -417,7 +417,9 @@ class RuleCoverageReportTest {
             // milestone builds the real behavioral consumer for UNIT-BW-015's restriction and
             // completes SET-BW-006's full 20-card-deck count (BW9).
             "SET-BW-005", "SET-BW-006", "SET-BW-007", "SET-BW-009",
-            "BLG-BW-095", "BLG-BW-097", "MOB-BW-125", "UNIT-BW-015");
+            "BLG-BW-095", "BLG-BW-097", "MOB-BW-125", "UNIT-BW-015",
+            // BW2 (docs/plans/bw2-resource-tokens-payment-refactor-plan.md): resource tokens.
+            "RES-BW-105");
 
     @Test
     void m3ThroughM104AreImplementedAndTestedAndNothingElseIsYet() {

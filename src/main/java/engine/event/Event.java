@@ -5,6 +5,7 @@ import engine.catalog.BuildingDefId;
 import engine.catalog.Faction;
 import engine.catalog.ModuleDefId;
 import engine.catalog.PlanetDefId;
+import engine.catalog.ResourceType;
 import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.state.BaseId;
 import engine.state.BattleOutcome;
@@ -201,12 +202,15 @@ public sealed interface Event {
      * in {@code WorkerPool.unavailable} (already spent this round), not {@code available}. {@code
      * discountUsed} ({@code SPO-BG-060}) is whether this purchase claimed the special
      * order's one-resource discount, already validated by {@code decide} — {@code Applier} marks
-     * {@code Frame.BuildFrame.specialDiscountUsed} from it, never re-validating. The view projector
-     * redacts this to {@code RedactedEvent.WorkersBuilt(owner, count)} for every
+     * {@code Frame.BuildFrame.specialDiscountUsed} from it, never re-validating. {@code
+     * tokensSpent} ({@code RuleId.RES_BW_105}): how many resource tokens of each type {@code
+     * decide} already validated and folded into this payment — empty for every base-game purchase.
+     * The view projector redacts this to {@code RedactedEvent.WorkersBuilt(owner, count)} for every
      * viewer — building is a public act.
      */
     record WorkersBuilt(
-            OrderId order, int count, Map<ResourceCardId, CardPayment> payments, boolean discountUsed)
+            OrderId order, int count, Map<ResourceCardId, CardPayment> payments, boolean discountUsed,
+            Map<ResourceType, Integer> tokensSpent)
             implements Event {
     }
 
@@ -215,13 +219,14 @@ public sealed interface Event {
      * {@code BLD_BG_100}) while {@code Frame.BuildFrame} sits at {@link BuildStep#UNITS}, paying
      * via {@code payments}. {@code decide} mints {@code transport}'s id (the next unused index
      * for this owner, docs/architecture.md §4 principle 2) since that's a derived fact, never
-     * player-chosen. {@code discountUsed} ({@code SPO-BG-060}): see {@link WorkersBuilt}.
+     * player-chosen. {@code discountUsed} ({@code SPO-BG-060}): see {@link WorkersBuilt}. {@code
+     * tokensSpent} ({@code RuleId.RES_BW_105}): see {@link WorkersBuilt}.
      * The view projector redacts this to {@code RedactedEvent.TransportBuilt(owner,
      * transport, route)} for every viewer.
      */
     record TransportBuilt(
             OrderId order, TransportId transport, RouteId route, Map<ResourceCardId, CardPayment> payments,
-            boolean discountUsed)
+            boolean discountUsed, Map<ResourceType, Integer> tokensSpent)
             implements Event {
     }
 
@@ -233,12 +238,13 @@ public sealed interface Event {
      * {@code RuleId.UNIT_BG_030}'s build limit — since both are rule evaluation, never {@code
      * Applier}'s job (docs/architecture.md §3.1). {@code Applier} installs {@code unitsBuiltThisOrder}
      * onto {@code Frame.BuildFrame.unitsBuilt} directly. {@code discountUsed} ({@code
-     * SPO-BG-060}): see {@link WorkersBuilt}. The view projector redacts this to
+     * SPO-BG-060}): see {@link WorkersBuilt}. {@code tokensSpent} ({@code RuleId.RES_BW_105}): see
+     * {@link WorkersBuilt}. The view projector redacts this to
      * {@code RedactedEvent.UnitBuilt(owner, unit, planet, areaIndex)} for every viewer.
      */
     record UnitBuilt(
             OrderId order, UnitId unit, PlanetId planet, int areaIndex, int unitsBuiltThisOrder,
-            Map<ResourceCardId, CardPayment> payments, boolean discountUsed)
+            Map<ResourceCardId, CardPayment> payments, boolean discountUsed, Map<ResourceType, Integer> tokensSpent)
             implements Event {
     }
 
@@ -249,12 +255,13 @@ public sealed interface Event {
      * once per planet, ever ({@code RuleId.BLD_BG_130}). {@code decide} mints {@code base}'s id.
      * {@code Applier} installs the new {@code Base} and sets {@code
      * Frame.BuildFrame.baseBuilt = true}. {@code discountUsed} ({@code SPO-BG-060}): see
-     * {@link WorkersBuilt}. The view projector redacts this to {@code
+     * {@link WorkersBuilt}. {@code tokensSpent} ({@code RuleId.RES_BW_105}): see {@link
+     * WorkersBuilt}. The view projector redacts this to {@code
      * RedactedEvent.BaseBuilt(owner, base, planet, areaIndex)} for every viewer.
      */
     record BaseBuilt(
             OrderId order, BaseId base, PlanetId planet, int areaIndex, Map<ResourceCardId, CardPayment> payments,
-            boolean discountUsed)
+            boolean discountUsed, Map<ResourceType, Integer> tokensSpent)
             implements Event {
     }
 
@@ -267,13 +274,14 @@ public sealed interface Event {
      * without a {@code Catalog} dependency of its own (docs/architecture.md §3.1) — {@code
      * RuleId.BLD_BG_160}: the upgrade applies to all of the owner's bases, present and future, so
      * this is folded onto {@code Player} directly, never per-{@code Base}. {@code discountUsed}
-     * ({@code SPO-BG-060}): see {@link WorkersBuilt}. The view projector
+     * ({@code SPO-BG-060}): see {@link WorkersBuilt}. {@code tokensSpent} ({@code
+     * RuleId.RES_BW_105}): see {@link WorkersBuilt}. The view projector
      * redacts this to {@code RedactedEvent.BuildingPurchased(owner, building, track, level)} for
      * every viewer.
      */
     record BuildingPurchased(
             OrderId order, BuildingDefId building, BuildingType track, int level,
-            Map<ResourceCardId, CardPayment> payments, boolean discountUsed)
+            Map<ResourceCardId, CardPayment> payments, boolean discountUsed, Map<ResourceType, Integer> tokensSpent)
             implements Event {
     }
 
@@ -286,10 +294,12 @@ public sealed interface Event {
      * ({@code engine.query.ConstructionQuery#unitBuildLimit}) over this count, not a separately
      * stored fact. {@code discountUsed} ({@code SPO-BG-060}): see {@link WorkersBuilt}. The
      * view projector redacts this to {@code RedactedEvent.ModulePurchased(owner,
-     * module)} for every viewer.
+     * module)} for every viewer. {@code tokensSpent} ({@code RuleId.RES_BW_105}): see {@link
+     * WorkersBuilt}.
      */
     record ModulePurchased(
-            OrderId order, ModuleDefId module, Map<ResourceCardId, CardPayment> payments, boolean discountUsed)
+            OrderId order, ModuleDefId module, Map<ResourceCardId, CardPayment> payments, boolean discountUsed,
+            Map<ResourceType, Integer> tokensSpent)
             implements Event {
     }
 
@@ -344,7 +354,8 @@ public sealed interface Event {
      * {@code SPO-BG-090}'s own mandatory choice, still ahead of the order's actual close. When that
      * happens and {@code destination} is {@link TechnologyDestination#COMBAT_DECK}, {@code Applier}
      * also stores {@code cardsGained} onto {@code Frame.ResearchFrame.purchasedCombatDeckCards} —
-     * derived from fields this event already carries, never a new one of its own.
+     * derived from fields this event already carries, never a new one of its own. {@code
+     * tokensSpent} ({@code RuleId.RES_BW_105}): see {@link WorkersBuilt}.
      */
     record TechnologyPurchased(
             OrderId order,
@@ -357,6 +368,7 @@ public sealed interface Event {
             PSet<CardId> discardPile,
             PSet<CardId> playAreaTechnologies,
             Map<ResourceCardId, CardPayment> payments,
+            Map<ResourceType, Integer> tokensSpent,
             Rng rng)
             implements Event {
         @Override
@@ -698,7 +710,7 @@ public sealed interface Event {
      */
     record BuildingGrantedByEventCard(
             PlayerId player, EventCardId card, BuildingDefId building, BuildingType track, int level,
-            Map<ResourceCardId, CardPayment> payments)
+            Map<ResourceCardId, CardPayment> payments, Map<ResourceType, Integer> tokensSpent)
             implements Event {
     }
 
@@ -711,7 +723,8 @@ public sealed interface Event {
      * that triggered it. Fully public, the same treatment {@link ModulePurchased} already gets.
      */
     record ModuleGrantedByEventCard(
-            PlayerId player, EventCardId card, ModuleDefId module, Map<ResourceCardId, CardPayment> payments)
+            PlayerId player, EventCardId card, ModuleDefId module, Map<ResourceCardId, CardPayment> payments,
+            Map<ResourceType, Integer> tokensSpent)
             implements Event {
     }
 
@@ -741,6 +754,7 @@ public sealed interface Event {
             PSet<CardId> discardPile,
             PSet<CardId> playAreaTechnologies,
             Map<ResourceCardId, CardPayment> payments,
+            Map<ResourceType, Integer> tokensSpent,
             Rng rng)
             implements Event {
         @Override
@@ -823,9 +837,12 @@ public sealed interface Event {
      * engine.reduce.applier.ResourcePaymentApplier#applyResourcePayment} verbatim, the same shared
      * primitive every other worker-to-Resource-card payment already uses. Always immediately
      * followed by {@link ConquestPointsGained} for the printed conquest point. Fully public — a
-     * resource payment is an open, physical act at the table.
+     * resource payment is an open, physical act at the table. {@code tokensSpent} ({@code
+     * RuleId.RES_BW_105}): see {@link WorkersBuilt}.
      */
-    record IndustrialStrategyUsed(PlayerId player, EventCardId card, Map<ResourceCardId, CardPayment> payment)
+    record IndustrialStrategyUsed(
+            PlayerId player, EventCardId card, Map<ResourceCardId, CardPayment> payment,
+            Map<ResourceType, Integer> tokensSpent)
             implements Event {
     }
 
@@ -1518,9 +1535,12 @@ public sealed interface Event {
      * instead) — {@code decide} already classified the legal per-card resource outcome, the same
      * shape every ordinary construction event ({@code Event.WorkersBuilt} et al.) already carries;
      * {@code Applier} folds {@code payment} via {@code ResourcePaymentApplier.applyResourcePayment}
-     * and adds {@code side} to {@code Frame.BattleFrame.battleWideDetector}.
+     * and adds {@code side} to {@code Frame.BattleFrame.battleWideDetector}. {@code tokensSpent}
+     * ({@code RuleId.RES_BW_105}): see {@link WorkersBuilt}.
      */
-    record BattleWideDetectorGranted(OrderId order, BattleSide side, Map<ResourceCardId, CardPayment> payment)
+    record BattleWideDetectorGranted(
+            OrderId order, BattleSide side, Map<ResourceCardId, CardPayment> payment,
+            Map<ResourceType, Integer> tokensSpent)
             implements Event {
     }
 

@@ -59,7 +59,8 @@ final class BuildApplier {
      */
     static GameState applyWorkersBuilt(GameState state, Event.WorkersBuilt event) {
         PlayerId owner = event.order().owner();
-        GameState afterPayment = ResourcePaymentApplier.applyResourcePayment(state, owner, event.payments());
+        GameState afterPayment =
+                ResourcePaymentApplier.applyResourcePayment(state, owner, event.payments(), event.tokensSpent());
         Player player = afterPayment.players().get(owner);
         WorkerPool pool = player.workerPool();
         WorkerPool updatedPool = new WorkerPool(pool.available(), pool.unavailable() + event.count(), pool.working());
@@ -73,7 +74,7 @@ final class BuildApplier {
      */
     static GameState applyTransportBuilt(GameState state, Event.TransportBuilt event) {
         GameState afterPayment =
-                ResourcePaymentApplier.applyResourcePayment(state, event.order().owner(), event.payments());
+                ResourcePaymentApplier.applyResourcePayment(state, event.order().owner(), event.payments(), event.tokensSpent());
         PMap<TransportId, Transport> transports =
                 afterPayment.transports().plus(event.transport(), new Transport(event.transport(), event.route()));
         GameState afterTransport = Applier.withTransports(afterPayment, transports);
@@ -85,7 +86,7 @@ final class BuildApplier {
      */
     static GameState applyUnitBuilt(GameState state, Event.UnitBuilt event) {
         GameState afterPayment =
-                ResourcePaymentApplier.applyResourcePayment(state, event.order().owner(), event.payments());
+                ResourcePaymentApplier.applyResourcePayment(state, event.order().owner(), event.payments(), event.tokensSpent());
         Unit unit = new Unit(event.unit(), event.planet(), event.areaIndex());
         GameState afterUnit = Applier.withUnits(afterPayment, afterPayment.units().plus(event.unit(), unit));
 
@@ -106,7 +107,7 @@ final class BuildApplier {
      */
     static GameState applyBaseBuilt(GameState state, Event.BaseBuilt event) {
         GameState afterPayment =
-                ResourcePaymentApplier.applyResourcePayment(state, event.order().owner(), event.payments());
+                ResourcePaymentApplier.applyResourcePayment(state, event.order().owner(), event.payments(), event.tokensSpent());
         Base base = new Base(event.base(), event.planet(), event.areaIndex());
         GameState afterBase = Applier.withBases(afterPayment, afterPayment.bases().plus(event.base(), base));
 
@@ -125,7 +126,8 @@ final class BuildApplier {
      */
     static GameState applyBuildingPurchased(GameState state, Event.BuildingPurchased event) {
         PlayerId owner = event.order().owner();
-        GameState afterPayment = ResourcePaymentApplier.applyResourcePayment(state, owner, event.payments());
+        GameState afterPayment =
+                ResourcePaymentApplier.applyResourcePayment(state, owner, event.payments(), event.tokensSpent());
         Player player = afterPayment.players().get(owner);
         Player updatedPlayer = Applier.withBuildingLevels(player, player.buildingLevels().plus(event.track(), event.level()));
         GameState afterPurchase =
@@ -146,7 +148,8 @@ final class BuildApplier {
      */
     static GameState applyModulePurchased(GameState state, Event.ModulePurchased event) {
         PlayerId owner = event.order().owner();
-        GameState afterPayment = ResourcePaymentApplier.applyResourcePayment(state, owner, event.payments());
+        GameState afterPayment =
+                ResourcePaymentApplier.applyResourcePayment(state, owner, event.payments(), event.tokensSpent());
         Player player = afterPayment.players().get(owner);
         ModuleType type = event.module().type();
         Integer existing = player.moduleCounts().get(type);

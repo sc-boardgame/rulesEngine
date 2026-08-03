@@ -61,7 +61,7 @@ class WinQueryTest {
                 id, GameStateFixtures.factionOf(id), conquestPoints, pool,
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                eliminated);
+                eliminated, HashTreePMap.empty());
     }
 
     /** {@code RuleId.WIN_BG_110}: Aldaris's presence is a bare seat lookup, no catalog data needed. */

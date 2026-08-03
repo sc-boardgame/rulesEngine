@@ -146,15 +146,15 @@ final class BattleDecider {
             if (paymentResult instanceof BuildDecider.PaymentResult.Failed failed) {
                 return new Decider.DecideOutcome.Refused(failed.rejection());
             }
-            Map<ResourceCardId, CardPayment> payments = ((BuildDecider.PaymentResult.Ok) paymentResult).payments();
-            events.add(new Event.BattleWideDetectorGranted(use.order(), side, payments));
+            BuildDecider.PaymentResult.Ok ok = (BuildDecider.PaymentResult.Ok) paymentResult;
+            events.add(new Event.BattleWideDetectorGranted(use.order(), side, ok.payments(), ok.tokensSpent()));
         } else if (ability.isPresent() && ability.get() instanceof Ability.GrantsBattleWideDetectorForCardReturn) {
-            if (!use.payment().isEmpty()) {
+            if (!use.payment().workers().isEmpty() || !use.payment().tokens().isEmpty()) {
                 return new Decider.DecideOutcome.Refused(
                         new Rejection.IncorrectResourcePayment(new Cost(0, 0), RuleId.BTL_BG_030));
             }
             events.add(new Event.PlayAreaTechnologyReturnedToDeck(use.player(), use.ability()));
-            events.add(new Event.BattleWideDetectorGranted(use.order(), side, Map.of()));
+            events.add(new Event.BattleWideDetectorGranted(use.order(), side, Map.of(), Map.of()));
         } else {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.NotAStartOfBattleAbility(use.ability(), RuleId.BTL_BG_030));

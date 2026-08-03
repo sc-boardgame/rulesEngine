@@ -71,7 +71,8 @@ final class SetupApplier {
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
-                false);
+                false,
+                HashTreePMap.empty());
         return Applier.withPlayers(state, state.players().plus(event.player(), player));
     }
 

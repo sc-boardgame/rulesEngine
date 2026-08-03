@@ -4,6 +4,7 @@ import engine.catalog.Cost;
 import engine.catalog.Faction;
 import engine.catalog.ModuleDefId;
 import engine.catalog.Race;
+import engine.catalog.ResourceType;
 import engine.catalog.UnitDefId;
 import engine.rules.RuleId;
 import engine.state.BaseId;
@@ -114,11 +115,19 @@ public sealed interface Rejection {
     }
 
     /**
-     * A construction command's proposed payment, split by each card's mineral/gas type, doesn't
-     * exactly match the printed {@code cost} of what's being built/purchased ({@code
-     * RuleId.RES_BG_020}: "each worker placed pays one resource, matching the card").
+     * A construction command's proposed payment, split by each card's mineral/gas type plus any
+     * discarded resource tokens, doesn't exactly match the printed {@code cost} of what's being
+     * built/purchased ({@code RuleId.RES_BG_020}: "each worker placed pays one resource, matching
+     * the card"; {@code RuleId.RES_BW_105}: a token shaves one resource of its own type first).
      */
     record IncorrectResourcePayment(Cost cost, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code RuleId.RES_BW_105}: a {@code Command.Payment.tokens} claims more resource tokens of
+     * {@code type} than {@code player} currently holds ({@code Player.resourceTokens}).
+     */
+    record InsufficientResourceTokens(ResourceType type, RuleId rule) implements Rejection {
     }
 
     /**
