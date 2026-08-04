@@ -102,7 +102,7 @@ class ResourcePaymentQueryTest {
                 player.id(), player.faction(), player.conquestPoints(), player.workerPool(),
                 player.buildingLevels(), player.moduleCounts(), player.combatCardDrawPile(), player.hand(),
                 player.discardPile(), player.technologyDeck(), player.playAreaTechnologies(), player.eliminated(),
-                player.resourceTokens(), HashTreePSet.singleton(card), HashTreePSet.singleton(card));
+                player.resourceTokens(), HashTreePSet.singleton(card), HashTreePSet.singleton(card), HashTreePMap.empty());
     }
 
     @Test
@@ -260,7 +260,7 @@ class ResourcePaymentQueryTest {
                         HashTreePSet.empty(),
                         HashTreePSet.empty(),
                         HashTreePSet.empty(),
-                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty()))
+                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty()))
                 .build();
     }
 }

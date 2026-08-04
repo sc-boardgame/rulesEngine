@@ -45,7 +45,12 @@ final class ResearchApplier {
 
     /**
      * {@code RuleId.RCH_BG_050}/{@code RCH_BG_060}/{@code RCH_BG_070}: applies payment and installs the purchased technology.
-     * {@code RuleId.SPO_BG_110}: also records cards gained on special orders going to Combat deck.
+     * {@code RuleId.SPO_BG_110}: also records cards gained going to the Combat deck, regardless of
+     * whether {@code event.order()} is itself a genuinely gold order — a strategic-area-promoted
+     * ordinary order ({@code SPO-BW-037}) can reach {@code ResearchStep.SPECIAL_CAPABILITY} too
+     * (D6, BW5), and this record is only ever read there
+     * ({@code ResearchDecider.decideChooseSpecialResearchCapability}'s own step guard), so
+     * populating it unconditionally is harmless for every order that never reaches that step.
      */
     static GameState applyTechnologyPurchased(GameState state, Event.TechnologyPurchased event) {
         PlayerId owner = event.player();
@@ -59,7 +64,7 @@ final class ResearchApplier {
                     player, event.playAreaTechnologies(), event.technologyDeck());
         };
         GameState afterPurchase = Applier.withPlayers(afterPayment, afterPayment.players().plus(owner, updated));
-        if (event.order().special() && event.destination() == TechnologyDestination.COMBAT_DECK) {
+        if (event.destination() == TechnologyDestination.COMBAT_DECK) {
             return withPurchasedCombatDeckCards(afterPurchase, event.cardsGained());
         }
         return afterPurchase;

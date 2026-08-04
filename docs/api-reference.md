@@ -220,9 +220,25 @@
 > catalog entries (`OVERMIND_TOKEN`/`WARP_GATE_TOKEN`, one-per-card, §9.1/§9.2;
 > `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 38→39).
 >
-> The rest of the expansion (BW5…BW14), including its own Special Order Pool replacement for the
-> R&D-module gate, is not yet implemented — commands/fields for it are noted where relevant. Rule
-> IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
+> **BW5.1/BW5.2** ("Special orders reworked: the pool & its execution-time gate") landed the Special
+> Order Pool, replacing `SPO-BG-020`'s R&D-module placement gate under Brood War (`SPO-BW-025`) with
+> a pool the active player draws down at execution time instead (`SPO-BW-035`/`SPO-BW-037`,
+> `EXEC-BW-055`, `REGR-BW-105`). `Player` gained a new trailing `PMap<OrderType,Integer>
+> specialOrderPool` (§8.3); `PlaceOrder`'s per-type supply check now also counts pooled tokens under
+> Brood War (§3.2). A new `engine.query.SpecialOrderQuery` centralizes every fact this needs —
+> `poolSize`/`poolCapacity`, `controlsStrategicAreaOn` (`AreaDef.strategic`, BW1), and D6's
+> `executesAsSpecial` (a genuinely gold order, or any order — gold or not — executed on a planet
+> where its owner controls a strategic area); every `SPO-BG-050`…`110` capability call site now reads
+> `executesAsSpecial` instead of the raw `OrderId.special` flag. `ExecuteOrder` gained the
+> `EXEC-BW-055` gate ahead of every existing branch (new `Rejection.SpecialOrderPoolExhausted`, §4);
+> `Event.OrderReturned` gained a trailing `boolean toSpecialOrderPool` (§5.2, a 2-arg convenience
+> overload keeps every non-pooling call site unchanged); Regrouping Step 4 gained a sibling fold, new
+> `Event.SpecialOrdersRetrievedFromPool` (§5.6). See §3.10 for the full picture. D13's own Star order
+> (Mengsk-only, The Sons Of Korhal) and BW5.4's `legalCommands` wiring remain open — BW5.3/5.4's own
+> job.
+>
+> The rest of the expansion (BW5.3…BW14) is not yet implemented — commands/fields for it are noted
+> where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing
 > fails if it drifts from the actual `Command`/`Event`/`Rejection`/`PlayerView`/`GameState`/
@@ -357,17 +373,24 @@ flow stack) every command is refused with `Rejection.GameOver`.
 | `UseUnexpectedAction` | `(PlayerId player, EventCardId card, OrderType type, boolean special, PlanetId planet)` | (M11.6) End-of-Planning-Phase: mirrors `UsePreemptiveAction` for Unexpected Action, checked instead against `Frame.PlanningFrame.pendingUnexpectedActionChoices` (populated the instant `pending` empties, pausing `Event.ExecutionPhaseBegan` until the roster clears). Opens `Event.ExecutionPhaseBegan` in the same command if this closes the roster's last entry. | `NoPlanningPhaseChoiceOwed`, `WrongEventCardEffectCommand`, `NoFriendlyPresence`, `OrderTypeExhausted`, `InsufficientResearchModules` |
 | `DeclineUnexpectedAction` | `(PlayerId player)` | (M11.6) Declines the above; likewise may open `Event.ExecutionPhaseBegan` if this was the roster's last entry. | `NoPlanningPhaseChoiceOwed` |
 
-**Special orders (`SPO-BG-*`, M10.4):** `special = true` claims one of `player`'s special-token
-pool for `type` (`FactionSheetDef.specialOrderTokenCounts`, tracked independently of the normal pool —
+**Special orders (`SPO-BG-*`, M10.4; Brood War's Special Order Pool, `SPO-BW-*`, BW5.1/5.2):**
+`special = true` claims one of `player`'s special-token pool for `type`
+(`FactionSheetDef.specialOrderTokenCounts`, tracked independently of the normal pool —
 `OrderId.special` is part of the token's identity, the same "physically distinct piece" reasoning
 `type` already gets). Under the base game, placing a special order also needs `SPO-BG-020`'s own
 gate: the number of special orders `player` already has placed this round (any `type` combined)
 must be strictly less than his built R&D module count (`Player.moduleCounts.get(RESEARCH_AND_DEVELOPMENT)`)
 — refused with `InsufficientResearchModules(int owned)` otherwise. `SPO-BG-030`'s "none placeable
-round 1" falls out of this for free (zero R&D modules ⇒ zero placeable); no Brood War branch
-(`SPO-BW-025`'s own Special Order Pool) is implemented yet. A special order's own extra capability
-is layered onto the *same* `ExecuteOrder`/sub-step commands every ordinary order uses — there is no
-separate "special execute" command — see the per-order-type notes below (§3.4/§3.5/§3.6).
+round 1" falls out of this for free (zero R&D modules ⇒ zero placeable). **Under Brood War
+(`SPO-BW-025`), this whole R&D-module gate is skipped entirely** — a gold order places freely up to
+its own physical per-type token supply, which now also counts any of `player`'s tokens currently
+sitting in his `Player.specialOrderPool` (`SPO-BW-035`, the Special Order Pool — a token there is
+exactly as unavailable for re-placement as one still on the stack; §3.10 below covers when a token
+lands there instead of returning to unused). A special order's own extra capability is layered onto
+the *same* `ExecuteOrder`/sub-step commands every ordinary order uses — there is no separate
+"special execute" command — see the per-order-type notes below (§3.4/§3.5/§3.6). Under Brood War,
+those same capabilities also extend to an ordinary order executed on a planet where its owner
+controls a strategic area (`SPO-BW-037`, `SpecialOrderQuery.executesAsSpecial`) — see §3.10.
 
 ### 3.3 Execution phase — reveal & resolve (`EXEC-BG-*`)
 
@@ -377,7 +400,7 @@ or `TakeEventCardOption`). There is deliberately no "pass" command (`EXEC-BG-040
 | Command | Components | What it does | Key rejections |
 |---|---|---|---|
 | `RevealOrder` | `(PlayerId player, PlanetId planet)` | Mandatory first act: reveals the top-of-stack order at `planet`, making its type public. The engine, not the caller, resolves `planet` to the exact `OrderId` on top — its index is an engine-assigned fact, never something a client names directly. | `OrderNotRevealable`, `OrderAlreadyRevealed`, `NotYourTurn`, `WrongPhase` |
-| `ExecuteOrder` | `(PlayerId player, OrderId order)` | Commits to executing the revealed `order`. For a Build order pushes `BuildFrame`; for a Mobilize order pushes `MobilizeFrame`; for a Research order, refused with `NoFriendlyBase` if the player lacks a friendly base on the order's own planet (§3.6 below), otherwise pushes `ResearchFrame` and draws Step 1's mandatory Event card in the same event list (`ResearchStarted` + `EventCardDrawn`); otherwise the token returns and the turn advances. | `OrderNotRevealed`, `NoFriendlyBase` |
+| `ExecuteOrder` | `(PlayerId player, OrderId order)` | Commits to executing the revealed `order`. For a Build order pushes `BuildFrame`; for a Mobilize order pushes `MobilizeFrame`; for a Research order, refused with `NoFriendlyBase` if the player lacks a friendly base on the order's own planet (§3.6 below), otherwise pushes `ResearchFrame` and draws Step 1's mandatory Event card in the same event list (`ResearchStarted` + `EventCardDrawn`); otherwise the token returns and the turn advances. Brood War (`EXEC-BW-055`, BW5.2): ahead of every branch above, a genuinely gold `order` executed off a planet where its owner doesn't control a strategic area is refused `SpecialOrderPoolExhausted` unless his Special Order Pool currently holds fewer tokens than its capacity (built R&D modules plus controlled strategic areas) — his only legal follow-up is then `TakeEventCardOption`. | `OrderNotRevealed`, `NoFriendlyBase`, `SpecialOrderPoolExhausted` |
 | `TakeEventCardOption` | `(PlayerId player, OrderId order)` | Declines to execute; draws an Event card instead (`EXEC-BG-050`). The token returns, ability unused. Only before `ExecuteOrder` has committed. | `OrderNotRevealed` |
 | `UseDoubleTime` | `(PlayerId player, OrderId order, EventCardId card)` | (M11.6) Immediately before executing `order` (any time between `RevealOrder` and whichever of `ExecuteOrder`/`TakeEventCardOption` follows): discards your own play-area Double Time `card` — every worker on your Resource cards returns to your Worker Pool's available count. Doesn't otherwise affect `ExecuteOrder`/`TakeEventCardOption`. | `OrderNotRevealed`, `NotYourTurn`, `WrongEventCardEffectCommand`, `WrongPhase` |
 
@@ -713,10 +736,20 @@ while any `BattleFrame` is on the stack**.
 | `DestroyBase` | `(PlayerId player, BaseId base)` | `BaseNotOwnedByPlayer`, `CannotDestroyDuringBattle` |
 | `DestroyTransport` | `(PlayerId player, TransportId transport)` | `TransportNotOwnedByPlayer`, `CannotDestroyDuringBattle` |
 
-### 3.10 Brood War — Leadership cards, off-board units & Regrouping-Phase choices (BW3–BW4)
+### 3.10 Brood War — Leadership cards, off-board units, Regrouping-Phase choices & the Special Order Pool (BW3–BW5)
 
 Brood War only (`Ruleset.broodWar()`). See §8.2/§8.3/§8.6 for the new `Frame`/`Player`/`Unit`/
 `LeadershipCardId` shapes these read and write.
+
+**The Special Order Pool (BW5.1/5.2, `SPO-BW-*`/`EXEC-BW-055`/`REGR-BW-105`)** adds no new command
+shape of its own — it widens `PlaceOrder`'s own supply check (§3.2 above) and `ExecuteOrder`'s own
+gate (§3.3 above). When a genuinely gold order genuinely executes off a strategic-area planet, its
+token installs into `Player.specialOrderPool` instead of returning to unused supply — `OrderReturned`
+carries this as `toSpecialOrderPool` (§5.2); Step 4 of Regrouping (§3.8) returns every pooled token
+to unused via `Event.SpecialOrdersRetrievedFromPool` (§5.10). While a player controls a strategic
+area (`AreaDef.strategic`, §9.2), *every* order he executes there — gold or not — gets every
+`SPO-BG-050`…`110` capability an actually-gold order would (`SpecialOrderQuery.executesAsSpecial`),
+exempt from the pool entirely: it always returns straight to unused.
 
 | Command | Components | What it does | Key rejections |
 |---|---|---|---|
@@ -800,8 +833,9 @@ for brevity). Group by theme:
 | `TransportComponentLimitExceeded` | `(int limit, rule)` | `BuildTransport` (or an Event card's transport gift) would push your total transport count past your race's printed physical component count (`UNIT-BG-050`, gap-fix). |
 | `ModuleComponentLimitExceeded` | `(ModuleDefId module, int limit, rule)` | Module purchase would push your count of that specific module type past its own printed physical component count — distinct from `ModuleSpaceExhausted`'s combined Faction-Sheet cap (`UNIT-BG-050`, gap-fix). |
 | `UnitComponentLimitExceeded` | `(UnitDefId unit, int limit, rule)` | `BuildUnit` (or an Event card's unit gift) would push your count of that specific unit type past its own printed physical figure count — printed per unit type, not race-wide (`UNIT-BG-050`, gap-fix). |
-| `NotASpecialOrder` | `()` | `useSpecialDiscount = true` on a construction/purchase command whose order isn't special (`SPO-BG-060`, M10.4). |
+| `NotASpecialOrder` | `()` | `useSpecialDiscount = true` on a construction/purchase command whose order's capability resolution doesn't count as special (`SPO-BG-060`, M10.4; widened BW5.1 to `SpecialOrderQuery.executesAsSpecial` — a strategic-area-promoted ordinary order qualifies too). |
 | `SpecialDiscountAlreadyUsed` | `()` | This special order's own one-resource discount was already claimed by an earlier command this order (`SPO-BG-060`, M10.4). |
+| `SpecialOrderPoolExhausted` | `(int poolSize, int poolCapacity, rule)` | Brood War (`EXEC-BW-055`/`SPO-BW-035`, BW5.2): `ExecuteOrder` named a genuinely gold order executed off a planet where its owner doesn't control a strategic area, but his Special Order Pool already holds `poolSize` tokens against a capacity of only `poolCapacity` (built R&D modules plus strategic areas controlled). His only legal follow-up is `TakeEventCardOption`. |
 
 **Research (M10.2; special orders M10.4)**
 
@@ -983,7 +1017,7 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 | Event | Components | Meaning |
 |---|---|---|
 | `OrderRevealed` | `(OrderId order, PlanetId planet)` | Order revealed (type — and `OrderId.special`, M10.4 — now public). |
-| `OrderReturned` | `(OrderId order, PlanetId planet)` | Token returns to the play area. |
+| `OrderReturned` | `(OrderId order, PlanetId planet, boolean toSpecialOrderPool)` | Token returns to the play area. `toSpecialOrderPool` (Brood War, `SPO-BW-035`/`SPO-BW-037`, BW5.2): `true` when this return installs the token into `Player.specialOrderPool` instead — a genuinely gold order, genuinely executed, off a planet where its owner doesn't control a strategic area. A 2-arg convenience constructor defaults `false` for every call site that can never route to the pool (the Event-card option, an eliminated player's forced return). |
 | `ExecutionTurnAdvanced` | `(PlayerId next)` | Execution cursor moves to `next`. |
 | `EventCardDrawn` | `(PlayerId player, EventCardId card)` | `player` drew `card` (opaque even to `player` — see redaction). |
 | `DoubleTimeUsed` | `(PlayerId player, EventCardId card, OrderId order)` | (M11.6) `player` discarded his play-area Double Time `card` immediately before resolving `order` — every worker on his Resource cards returns to his Worker Pool. |
@@ -1037,6 +1071,7 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 | `ResourceCardLost` | `(PlayerId player, ResourceCardId.AreaResourceCardId card)` | Lost a Resource card (Step 2). |
 | `ResourceCardGained` | `(PlayerId player, ResourceCardId.AreaResourceCardId card)` | Gained a Resource card (Step 3). |
 | `WorkersRetrieved` | `(PlayerId player)` | Workers returned to the pool (Step 4). |
+| `SpecialOrdersRetrievedFromPool` | `(PlayerId player)` | (Brood War, `REGR-BW-105`, BW5.2) Step 4's own sibling: `player`'s pooled gold order tokens (`Player.specialOrderPool`) return to his unused supply. Only emitted for a player with something to retrieve; structurally unreachable under the base game. |
 | `ConquestPointsGained` | `(PlayerId player, int amount)` | Gained `amount` conquest points (Step 5's area tally; also reused, riding alongside `RegroupingPhaseBegan` itself rather than Step 5, for The Overmind's own recurring 1-point grant — see §5.1). |
 | `EventCardsRevealedToOwner` | `(PlayerId player, PSet<EventCardId> cards)` | Step 8: `player` privately reads his drawn cards. |
 | `EventCardDrawnForImmediateExecution` | `(PlayerId player, EventCardId card)` | (Gap-fix, GitHub issue #23, Accelerated Progress) `player` drew `card` mid-resolution and it's already known to him — see redaction below — but not yet executed; only `Command.ResolveDrawnEventCard` can finish it. |
@@ -1371,7 +1406,8 @@ public record Player(
         boolean eliminated,
         PMap<ResourceType, Integer> resourceTokens,  // public; empty for every base-game player
         PSet<LeadershipCardId> chosenLeadershipCards,       // public (BW3); every card ever chosen
-        PSet<LeadershipCardId> leadershipCardsInPlayArea)   // public (BW3); the subset kept in play
+        PSet<LeadershipCardId> leadershipCardsInPlayArea,   // public (BW3); the subset kept in play
+        PMap<OrderType, Integer> specialOrderPool)  // public (BW5.1); per-type pooled gold tokens
 ```
 `player.faction().race()` resolves the race. `combatCardDrawPile`/`hand` are redacted in views
 (others see sizes via `PlayerView.combatCardDrawPileSizes`/`handSizes`); `technologyDeck` is not —
@@ -1382,7 +1418,10 @@ empty for every base-game player, since nothing in the base game ever grants one
 `chosenLeadershipCards`/`leadershipCardsInPlayArea` (Brood War, BW3) are likewise never redacted
 (a card's own identity, once revealed via `LeadershipCardsRevealed`, is public forever after — only
 the *pending, unrevealed* commit is ever secret, on `PendingLeadershipChoice` itself, §7/§8.2) and
-stay empty for every base-game player.
+stay empty for every base-game player. `specialOrderPool` (`SPO-BW-035`, Brood War, BW5.1) is also
+never redacted — how many gold tokens of each type sit in a player's Special Order Pool is public
+board state, the same treatment `resourceTokens` gets — and stays empty for every base-game player
+and for a Brood War player who hasn't yet executed a special order off a non-strategic-area planet.
 
 ```java
 public record Unit(UnitId id, UnitLocation location)
@@ -1853,8 +1892,8 @@ branch (throwing) is unreachable in practice, not a real runtime risk.
   holding.
 
 One Stage I card (The Sons Of Korhal) and every Stage II/III card still carry real printed data but
-an empty `effects` list — their own mechanics (BW5's Special Order Pool and BW10/BW11's Stage
-II/III milestones respectively) haven't landed yet.
+an empty `effects` list — their own mechanics (BW5.3's Star order and BW10/BW11's Stage II/III
+milestones respectively) haven't landed yet.
 
 ### 9.3 Catalog enums
 

@@ -40,6 +40,18 @@ import org.pcollections.PVector;
  * Victory or Hero trait — {@code engine.catalog.LeadershipCardDef#keepInPlayArea}). Both empty
  * for every base-game player and for a Brood War player who hasn't reached a Choose Leadership
  * Cards step yet.
+ *
+ * <p>{@code specialOrderPool} ({@code RuleId.SPO_BW_035}, Brood War, the Special Order Pool): a
+ * per-{@code OrderType} count of {@code id}'s own gold order tokens currently sitting in his pool
+ * rather than his unused supply — a token there is exactly as unavailable for re-placement as one
+ * still on the stack ({@code PlanningDecider.placementLegality}'s per-type supply check adds this
+ * count in under Brood War), and its total size gates {@code EXEC-BW-055}'s own "execute or
+ * Event-card" choice ({@code engine.query.SpecialOrderQuery#poolSize}/{@code #poolCapacity}). A
+ * count, not an id-keyed set, mirroring {@code moduleCounts}' own "physical pieces of the same
+ * type are fungible" convention — {@code SPO-BW-035}'s own text never distinguishes *which*
+ * special order sits in the pool, only how many. Cleared to empty every Regrouping Step 4
+ * ({@code RuleId.REGR_BW_105}); empty for every base-game player and for a Brood War player who
+ * hasn't yet executed a special order off a non-strategic-area planet.
  */
 public record Player(
         PlayerId id,
@@ -56,6 +68,7 @@ public record Player(
         boolean eliminated,
         PMap<ResourceType, Integer> resourceTokens,
         PSet<LeadershipCardId> chosenLeadershipCards,
-        PSet<LeadershipCardId> leadershipCardsInPlayArea
+        PSet<LeadershipCardId> leadershipCardsInPlayArea,
+        PMap<OrderType, Integer> specialOrderPool
 ) implements Serializable {
 }

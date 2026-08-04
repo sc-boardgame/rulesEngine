@@ -1451,7 +1451,7 @@ class DeciderTest {
                         mengsk, Faction.MENGSK, 0, new WorkerPool(3, 0, HashTreePMap.empty()),
                         HashTreePMap.singleton(BuildingType.FIRST, 1), HashTreePMap.empty(),
                         TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                        HashTreePSet.empty(), false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty()))
+                        HashTreePSet.empty(), false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty()))
                 .unit(new UnitId(raynor, CatalogFixtures.TERRAN_MARINE, 0), GameStateFixtures.PRIDEWATER, 1)
                 .base(new BaseId(mengsk, 0), GameStateFixtures.PRIDEWATER, 0)
                 .stack(new Frame.BuildFrame(BuildStep.UNITS, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false),
@@ -1909,7 +1909,7 @@ class DeciderTest {
                 HashTreePMap.singleton(BuildingType.FIRST, 3),
                 HashTreePMap.empty(), TreePVector.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.RAYNOR)
                 .turnOrder(GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN)
@@ -1949,7 +1949,7 @@ class DeciderTest {
                 HashTreePMap.singleton(BuildingType.FIRST, 1),
                 HashTreePMap.empty(), TreePVector.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.TASSADAR)
                 .turnOrder(GameStateFixtures.TASSADAR, GameStateFixtures.KERRIGAN)
@@ -3016,7 +3016,7 @@ class DeciderTest {
                 id, GameStateFixtures.factionOf(id), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
     }
 
     /**
@@ -3029,7 +3029,7 @@ class DeciderTest {
                 id, GameStateFixtures.factionOf(id), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.singleton(card));
+                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.singleton(card), HashTreePMap.empty());
     }
 
     /**
@@ -3077,7 +3077,7 @@ class DeciderTest {
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
-                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
     }
 
     /** Like {@link #kerrigan} but with a caller-chosen {@code buildingLevels}, for {@code RuleId.UNIT_BG_040}/{@code UNIT_BG_080} tests. */
@@ -3094,7 +3094,7 @@ class DeciderTest {
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
-                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
     }
 
     /**
@@ -3115,7 +3115,7 @@ class DeciderTest {
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
                 playAreaTechnologies,
-                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
     }
 
     /**
@@ -3151,7 +3151,7 @@ class DeciderTest {
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
-                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
     }
 
     /**
@@ -3172,6 +3172,6 @@ class DeciderTest {
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
-                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
     }
 }

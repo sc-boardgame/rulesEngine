@@ -176,11 +176,24 @@ public sealed interface Event {
      * between, for the voluntary-forfeiture case); never carries {@code next} itself — that's a
      * separate fact, {@link ExecutionTurnAdvanced}, since the two don't always coincide once a
      * type-specific frame can defer the return well past the reveal. The view projector
-     * redacts this to {@code RedactedEvent.OrderReturned(owner, planet)} for every viewer — the
-     * type was already made public by the preceding {@code OrderRevealed}, so this event doesn't
-     * need to restate it.
+     * redacts this to {@code RedactedEvent.OrderReturned(owner, planet, toSpecialOrderPool)} for
+     * every viewer — the type was already made public by the preceding {@code OrderRevealed}, so
+     * this event doesn't need to restate it.
+     *
+     * <p>{@code toSpecialOrderPool} ({@code RuleId.SPO_BW_035}/{@code SPO_BW_037}, Brood War):
+     * {@code true} when this return installs the token into {@code Player.specialOrderPool}
+     * instead of the ordinary unused supply — {@code decide} judges this via {@code
+     * SpecialOrderQuery.returnsToSpecialOrderPool} (a genuinely gold order, executed off a planet
+     * where its owner doesn't control a strategic area); {@code Applier} only ever installs the
+     * already-computed fact. A convenience two-arg overload defaults this {@code false} for every
+     * call site that can never route to the pool (the Event-card option, obstruction/elimination's
+     * forced return), mirroring the {@code faceUp}/{@code Ability.Gain} unconditional-constructor
+     * precedent.
      */
-    record OrderReturned(OrderId order, PlanetId planet) implements Event {
+    record OrderReturned(OrderId order, PlanetId planet, boolean toSpecialOrderPool) implements Event {
+        public OrderReturned(OrderId order, PlanetId planet) {
+            this(order, planet, false);
+        }
     }
 
     /**
@@ -582,6 +595,19 @@ public sealed interface Event {
      * this to {@code RedactedEvent.WorkersRetrieved(player)} for every viewer.
      */
     record WorkersRetrieved(PlayerId player) implements Event {
+    }
+
+    /**
+     * {@code RuleId.REGR_BW_105} (Brood War, Step 4's sibling fold): {@code player}'s Special Order
+     * Pool tokens return to his unused supply — folded automatically inside the same cascade, only
+     * for a player whose {@code Player.specialOrderPool} is actually non-empty. Carries no
+     * magnitude of its own, mirroring {@link WorkersRetrieved}'s own shape; {@code Applier} clears
+     * {@code Player.specialOrderPool} to empty. The view projector redacts this to {@code
+     * RedactedEvent.SpecialOrdersRetrievedFromPool(player)} for every viewer. Structurally
+     * unreachable under the base game, since a base-game player's {@code specialOrderPool} is
+     * always empty.
+     */
+    record SpecialOrdersRetrievedFromPool(PlayerId player) implements Event {
     }
 
     /**

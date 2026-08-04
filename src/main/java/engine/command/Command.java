@@ -119,8 +119,11 @@ public sealed interface Command {
      * this sealed interface doesn't have. {@code order.special()} ({@code RuleId.SPO_BG_040}): a
      * special order commits and executes through this exact same command — its own extra
      * capability is layered on top by the phase-specific decider ({@code BuildDecider}/{@code
-     * BattleDecider}/{@code ResearchDecider}) reading {@code order.special()} itself, never a
-     * distinct command shape.
+     * BattleDecider}/{@code ResearchDecider}) reading {@code engine.query.SpecialOrderQuery
+     * #executesAsSpecial} (D6, BW5: {@code order.special()} itself, or an ordinary order promoted
+     * by {@code SPO-BW-037}'s strategic-area rule), never a distinct command shape. Under Brood
+     * War, {@code order.special()} alone also gates {@code EXEC-BW-055}'s own Special Order Pool
+     * check ({@code Rejection.SpecialOrderPoolExhausted}) ahead of every branch above.
      */
     record ExecuteOrder(PlayerId player, OrderId order) implements Command {
     }
@@ -303,9 +306,9 @@ public sealed interface Command {
      * <p>{@code useSpecialDiscount} ({@code SPO-BG-060}): claims the special Build order's
      * one-resource (one gas or one mineral, the acting player's own choice of which — expressed
      * implicitly by {@code payment}'s own totals, never a separate field) discount off this
-     * purchase — legal only once per order, only on a special order ({@code Frame.BuildFrame.
-     * order().special()}), and only when the discounted total is what {@code payment} actually
-     * pays.
+     * purchase — legal only once per order, only on an order whose capability resolution counts as
+     * special ({@code engine.query.SpecialOrderQuery#executesAsSpecial}, D6/BW5), and only when the
+     * discounted total is what {@code payment} actually pays.
      */
     record BuildWorkers(
             PlayerId player, OrderId order, int count, Payment payment, boolean useSpecialDiscount)
@@ -1071,8 +1074,10 @@ public sealed interface Command {
      * {@code RuleId.SPO_BG_090}/{@code SPO_BG_100}/{@code SPO_BG_110}: {@code player}
      * resolves a special Research order's own either/or micro-step, open only while {@code
      * Frame.ResearchFrame} sits at {@link engine.state.ResearchStep#SPECIAL_CAPABILITY} — reached
-     * only once {@code order.special()}'s ordinary Step 3 has already resolved (by purchase or by
-     * {@code Command.PassResearchStep} decline), and before {@code RCH-BG-070}'s reshuffle-eligible
+     * only once an order whose capability resolution counts as special ({@code
+     * engine.query.SpecialOrderQuery#executesAsSpecial}, D6/BW5) has already resolved its ordinary
+     * Step 3 (by purchase or by {@code Command.PassResearchStep} decline), and before {@code
+     * RCH-BG-070}'s reshuffle-eligible
      * cards are considered settled. {@code SpecialResearchCapability#DRAW_EVENT_CARD} (option A) is
      * always legal and takes no {@code card} ({@code Optional.empty()}); {@code TECH_CARD_TO_HAND}
      * (option B) requires naming one member of {@code Frame.ResearchFrame.purchasedCombatDeckCards}

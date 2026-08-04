@@ -115,7 +115,7 @@ class EventRedactorTest {
         RedactedEvent forOwner = EventRedactor.redact(returned, GameStateFixtures.KERRIGAN);
 
         RedactedEvent.OrderReturned expected =
-                new RedactedEvent.OrderReturned(GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER);
+                new RedactedEvent.OrderReturned(GameStateFixtures.KERRIGAN, GameStateFixtures.PRIDEWATER, false);
         assertEquals(expected, forNonOwner);
         assertEquals(expected, forOwner);
     }

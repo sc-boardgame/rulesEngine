@@ -34,6 +34,7 @@ import engine.state.TransportId;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.pcollections.HashTreePMap;
 import org.pcollections.HashTreePSet;
 import org.pcollections.TreePVector;
 
@@ -61,7 +62,7 @@ class SetupDeciderLeadershipStageOneCardsTest {
                 player.id(), player.faction(), player.conquestPoints(), player.workerPool(),
                 player.buildingLevels(), player.moduleCounts(), player.combatCardDrawPile(), player.hand(),
                 player.discardPile(), player.technologyDeck(), player.playAreaTechnologies(), player.eliminated(),
-                player.resourceTokens(), HashTreePSet.singleton(card), HashTreePSet.singleton(card));
+                player.resourceTokens(), HashTreePSet.singleton(card), HashTreePSet.singleton(card), HashTreePMap.empty());
     }
 
     // -- Forward Planning: GrantsSecondStartingBaseOnePerPlanet --

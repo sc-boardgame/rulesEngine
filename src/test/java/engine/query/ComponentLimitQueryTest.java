@@ -59,7 +59,7 @@ class ComponentLimitQueryTest {
                 KERRIGAN, GameStateFixtures.factionOf(KERRIGAN), 0, pool,
                 HashTreePMap.empty(), moduleCounts, TreePVector.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
     }
 
     @Test

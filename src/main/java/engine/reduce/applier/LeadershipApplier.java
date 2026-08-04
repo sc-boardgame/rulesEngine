@@ -71,7 +71,7 @@ final class LeadershipApplier {
                 player.id(), player.faction(), player.conquestPoints(), player.workerPool(), player.buildingLevels(),
                 player.moduleCounts(), player.combatCardDrawPile(), player.hand(), player.discardPile(),
                 player.technologyDeck(), player.playAreaTechnologies(), player.eliminated(), player.resourceTokens(),
-                chosen, playArea);
+                chosen, playArea, player.specialOrderPool());
     }
 
     /**
@@ -91,7 +91,7 @@ final class LeadershipApplier {
                 player.id(), player.faction(), player.conquestPoints(), player.workerPool(), player.buildingLevels(),
                 player.moduleCounts(), player.combatCardDrawPile(), player.hand(), player.discardPile(),
                 player.technologyDeck(), player.playAreaTechnologies(), player.eliminated(), tokens,
-                player.chosenLeadershipCards(), player.leadershipCardsInPlayArea());
+                player.chosenLeadershipCards(), player.leadershipCardsInPlayArea(), player.specialOrderPool());
         GameState withPlayer = Applier.withPlayers(state, state.players().plus(event.player(), updated));
 
         PVector<Frame> stack = withPlayer.flow().stack();

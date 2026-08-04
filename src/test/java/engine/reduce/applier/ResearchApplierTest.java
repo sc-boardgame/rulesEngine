@@ -50,7 +50,7 @@ class ResearchApplierTest {
                 id, faction, 0, new WorkerPool(workersAvailable, 0, HashTreePMap.empty()),
                 HashTreePMap.<BuildingType, Integer>empty(), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+                HashTreePSet.empty(), false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
     }
 
     private static Player playerWithDecks(
@@ -60,7 +60,7 @@ class ResearchApplierTest {
                 id, faction, 0, new WorkerPool(workersAvailable, 0, HashTreePMap.empty()),
                 HashTreePMap.<BuildingType, Integer>empty(), HashTreePMap.empty(),
                 TreePVector.from(combatCardDrawPile), HashTreePSet.empty(), discardPile, technologyDeck,
-                playAreaTechnologies, false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+                playAreaTechnologies, false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
     }
 
     /** A minimal Execution-Phase state with {@code order} revealed for Kerrigan, no sub-frame open yet. */

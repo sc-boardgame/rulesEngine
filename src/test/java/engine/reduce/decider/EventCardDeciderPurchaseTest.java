@@ -89,7 +89,7 @@ class EventCardDeciderPurchaseTest {
         return new Player(
                 KERRIGAN, GameStateFixtures.factionOf(KERRIGAN), 0, new WorkerPool(available, 0, HashTreePMap.empty()),
                 HashTreePMap.singleton(BuildingType.FIRST, 1), HashTreePMap.empty(), TreePVector.empty(),
-                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
     }
 
     /** Same shape as {@link #player}, but seeded with {@code technologyDeck} — the technology purchase's own tests need real deck content. */
@@ -97,14 +97,14 @@ class EventCardDeciderPurchaseTest {
         return new Player(
                 KERRIGAN, GameStateFixtures.factionOf(KERRIGAN), 0, new WorkerPool(available, 0, HashTreePMap.empty()),
                 HashTreePMap.singleton(BuildingType.FIRST, 1), HashTreePMap.empty(), TreePVector.empty(),
-                HashTreePSet.empty(), HashTreePSet.empty(), technologyDeck, HashTreePSet.empty(), false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+                HashTreePSet.empty(), HashTreePSet.empty(), technologyDeck, HashTreePSet.empty(), false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
     }
 
     private static Player raynor() {
         return new Player(
                 RAYNOR, GameStateFixtures.factionOf(RAYNOR), 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
-                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
     }
 
     private static GameStateBuilder baseState(EventCardId revealedCard, Player kerrigan) {

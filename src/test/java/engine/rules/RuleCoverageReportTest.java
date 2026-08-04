@@ -450,7 +450,16 @@ class RuleCoverageReportTest {
             // and RegroupingQuery.hasFriendlyPresenceInArea/isEmptyArea/controlsArea; INST-BW-020
             // (installations don't function as bases) recorded as the reason RegroupingQuery
             // .hasFriendlyBaseOnPlanet/Resource-card gain-loss deliberately stay base-only.
-            "REGR-BW-025", "INST-BW-030", "INST-BW-020");
+            "REGR-BW-025", "INST-BW-030", "INST-BW-020",
+            // BW5.1/BW5.2 (docs/plans/bw5-special-order-pool-plan.md): the Special Order Pool —
+            // SPO-BW-025 (Brood War drops SPO-BG-020's R&D-module placement gate entirely,
+            // PlanningDecider.placementLegality), SPO-BW-035/SPO-BW-037 (Player.specialOrderPool,
+            // SpecialOrderQuery.poolSize/poolCapacity/executesAsSpecial/controlsStrategicAreaOn,
+            // every SPO-BG-050..110 capability call site swapped onto executesAsSpecial), EXEC-BW-055
+            // (ExecutionDecider.decideExecuteOrder's pool-exhaustion gate, Rejection
+            // .SpecialOrderPoolExhausted), and REGR-BW-105 (RegroupingDecider Step 4's own
+            // Event.SpecialOrdersRetrievedFromPool sibling fold).
+            "SPO-BW-025", "SPO-BW-035", "SPO-BW-037", "EXEC-BW-055", "REGR-BW-105");
 
     @Test
     void m3ThroughM104AreImplementedAndTestedAndNothingElseIsYet() {

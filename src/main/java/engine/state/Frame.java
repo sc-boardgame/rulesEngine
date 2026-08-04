@@ -437,11 +437,13 @@ public sealed interface Frame extends Serializable {
      * <p>{@code purchasedCombatDeckCards} ({@code SPO-BG-110}): the {@code CardId}s a technology
      * purchase this order routed to the Combat deck ({@code TechnologyDestination.COMBAT_DECK}) —
      * a fact with no other home, since nothing else records *which order* gained a given card.
-     * Only ever populated for a special order ({@code order.special()}); empty for an ordinary
-     * order, or for a special order whose purchase (if any) routed to the play area instead, or
-     * that purchased nothing at all — every case where {@link
+     * Only ever read while an order whose capability resolution counts as special ({@code
+     * SpecialOrderQuery.executesAsSpecial} — D6, BW5: a genuinely gold order, or an ordinary order
+     * promoted by {@code SPO-BW-037}'s strategic-area rule) sits at {@code
+     * ResearchStep.SPECIAL_CAPABILITY}; harmless when populated for any other order, since {@link
      * engine.command.Command.ChooseSpecialResearchCapability}'s own {@code TECH_CARD_TO_HAND}
-     * option has nothing to name.
+     * option is never reachable for one. Empty whenever no purchase this order made routed to the
+     * Combat deck at all.
      */
     record ResearchFrame(
             OrderId order, PlanetId planet, ResearchStep step, PSet<CardId> purchasedCombatDeckCards)

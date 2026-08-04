@@ -60,7 +60,7 @@ class StartingForcesDeciderTest {
                 id, faction, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.<BuildingType, Integer>empty().plus(BuildingType.FIRST, 1), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                HashTreePSet.empty(), false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+                HashTreePSet.empty(), false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
     }
 
     // -- GAL-BG-140/150/160: Command.PlaceStartingForces legality --
@@ -138,7 +138,7 @@ class StartingForcesDeciderTest {
                 HashTreePMap.<BuildingType, Integer>empty().plus(BuildingType.FIRST, 1), HashTreePMap.empty(),
                 TreePVector.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
                 HashTreePSet.empty(), false, HashTreePMap.empty(), HashTreePSet.singleton(theSwarm),
-                HashTreePSet.singleton(theSwarm));
+                HashTreePSet.singleton(theSwarm), HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .broodWar(true)
                 .firstPlayer(PLAYER_1)

@@ -120,6 +120,18 @@ final class RegroupingApplier {
     }
 
     /**
+     * {@code RuleId.REGR_BW_105} (Brood War): clears {@code event.player()}'s {@code
+     * Player.specialOrderPool} to empty — an unconditional, purely mechanical move, mirroring
+     * {@link #applyWorkersRetrieved}'s own shape; {@code decide} only ever emits this event for a
+     * player whose pool is actually non-empty, but the fold itself doesn't need to check.
+     */
+    static GameState applySpecialOrdersRetrievedFromPool(GameState state, Event.SpecialOrdersRetrievedFromPool event) {
+        Player player = state.players().get(event.player());
+        Player updated = Applier.withSpecialOrderPool(player, HashTreePMap.empty());
+        return Applier.withPlayers(state, state.players().plus(event.player(), updated));
+    }
+
+    /**
      * {@code RuleId.REGR_BG_110}: adds {@code event.amount()} onto {@code event.player()}'s
      * accumulated {@code Player.conquestPoints} — {@code decide} already computed the amount, so
      * this is a mechanical add, never a re-derivation of which areas he controls.

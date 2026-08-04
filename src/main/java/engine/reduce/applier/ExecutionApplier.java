@@ -9,7 +9,9 @@ import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.Order;
 import engine.state.OrderId;
+import engine.state.OrderType;
 import engine.state.PlanetId;
+import engine.state.Player;
 import engine.state.PlayerId;
 import java.util.Optional;
 import org.pcollections.PMap;
@@ -39,13 +41,27 @@ final class ExecutionApplier {
 
     /**
      * {@code RuleId.EXEC_BG_030}/{@code RuleId.EXEC_BG_050}: removes the order from state
-     * and pops it off its planet's stack. Also pops any open Build/Mobilize/Research frame for this order.
+     * and pops it off its planet's stack. Also pops any open Build/Mobilize/Research frame for this
+     * order. {@code RuleId.SPO_BW_035} (Brood War): when {@code event.toSpecialOrderPool()} is
+     * set, also folds the returned token into {@code Player.specialOrderPool} instead of letting it
+     * simply vanish back to unused supply — {@code decide} already judged this destination.
      */
     static GameState applyOrderReturned(GameState state, Event.OrderReturned event) {
         GameState afterBuildFrame = popMatchingBuildFrame(state, event.order());
         GameState afterMobilizeFrame = popMatchingMobilizeFrame(afterBuildFrame, event.order());
         GameState afterResearchFrame = popMatchingResearchFrame(afterMobilizeFrame, event.order());
-        return removeOrderToken(afterResearchFrame, event.order());
+        GameState afterToken = removeOrderToken(afterResearchFrame, event.order());
+        return event.toSpecialOrderPool() ? addToSpecialOrderPool(afterToken, event.order()) : afterToken;
+    }
+
+    /** {@code RuleId.SPO_BW_035}: increments {@code order.owner()}'s {@code specialOrderPool} count for {@code order.type()}. */
+    private static GameState addToSpecialOrderPool(GameState state, OrderId order) {
+        Player player = state.players().get(order.owner());
+        PMap<OrderType, Integer> pool = player.specialOrderPool();
+        Integer current = pool.get(order.type());
+        PMap<OrderType, Integer> updated = pool.plus(order.type(), (current == null ? 0 : current) + 1);
+        Player newPlayer = Applier.withSpecialOrderPool(player, updated);
+        return Applier.withPlayers(state, state.players().plus(order.owner(), newPlayer));
     }
 
     /** Pops the top-of-stack {@code Frame.BuildFrame} if (and only if) it belongs to {@code order}. */

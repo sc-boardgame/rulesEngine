@@ -9,6 +9,7 @@ import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.ResourcePaymentQuery.CardPayment;
+import engine.query.SpecialOrderQuery;
 import engine.rules.RuleId;
 import engine.state.CardId;
 import engine.state.EventCardId;
@@ -78,7 +79,7 @@ final class ResearchDecider {
      * to {@link ResearchStep#TECHNOLOGY}; declining {@code TECHNOLOGY} — the order's own last
      * sub-step — closes it, mirroring {@code BuildDecider.decidePassBuildStep}'s own last-step shape.
      */
-    static Decider.DecideOutcome decidePassResearchStep(GameState state, Command.PassResearchStep pass) {
+    static Decider.DecideOutcome decidePassResearchStep(GameState state, Catalog catalog, Command.PassResearchStep pass) {
         ResearchFrameCheck check = currentResearchFrame(state, pass.player(), pass.order());
         if (check instanceof ResearchFrameCheck.Refused refused) {
             return new Decider.DecideOutcome.Refused(refused.rejection());
@@ -87,9 +88,11 @@ final class ResearchDecider {
         return switch (frame.step()) {
             case COMBAT_CARDS -> new Decider.DecideOutcome.Decided(
                     List.of(new Event.ResearchStepAdvanced(pass.order(), ResearchStep.TECHNOLOGY)));
-            case TECHNOLOGY -> new Decider.DecideOutcome.Decided(List.of(frame.order().special()
+            case TECHNOLOGY -> new Decider.DecideOutcome.Decided(List.of(
+                    SpecialOrderQuery.executesAsSpecial(state, catalog, frame.order(), frame.planet())
                     ? new Event.ResearchStepAdvanced(pass.order(), ResearchStep.SPECIAL_CAPABILITY)
-                    : new Event.OrderReturned(pass.order(), frame.planet())));
+                    : new Event.OrderReturned(pass.order(), frame.planet(),
+                            SpecialOrderQuery.returnsToSpecialOrderPool(state, catalog, frame.order(), frame.planet()))));
             case SPECIAL_CAPABILITY -> new Decider.DecideOutcome.Refused(
                     new Rejection.WrongResearchStep(frame.step(), RuleId.SPO_BG_090));
         };
@@ -134,9 +137,10 @@ final class ResearchDecider {
                         ok.tokensSpent());
                 List<Event> events = new ArrayList<>();
                 events.add(purchased);
-                events.add(frame.order().special()
+                events.add(SpecialOrderQuery.executesAsSpecial(state, catalog, frame.order(), frame.planet())
                         ? new Event.ResearchStepAdvanced(purchase.order(), ResearchStep.SPECIAL_CAPABILITY)
-                        : new Event.OrderReturned(purchase.order(), frame.planet()));
+                        : new Event.OrderReturned(purchase.order(), frame.planet(),
+                                SpecialOrderQuery.returnsToSpecialOrderPool(state, catalog, frame.order(), frame.planet())));
                 yield new Decider.DecideOutcome.Decided(events);
             }
         };
@@ -159,7 +163,7 @@ final class ResearchDecider {
      * Decided} list: {@code SPECIAL_CAPABILITY} is always a special order's own true last sub-step.
      */
     static Decider.DecideOutcome decideChooseSpecialResearchCapability(
-            GameState state, Command.ChooseSpecialResearchCapability choose) {
+            GameState state, Catalog catalog, Command.ChooseSpecialResearchCapability choose) {
         ResearchFrameCheck check = currentResearchFrame(state, choose.player(), choose.order());
         if (check instanceof ResearchFrameCheck.Refused refused) {
             return new Decider.DecideOutcome.Refused(refused.rejection());
@@ -168,6 +172,8 @@ final class ResearchDecider {
         if (frame.step() != ResearchStep.SPECIAL_CAPABILITY) {
             return new Decider.DecideOutcome.Refused(new Rejection.WrongResearchStep(frame.step(), RuleId.SPO_BG_090));
         }
+        boolean toSpecialOrderPool =
+                SpecialOrderQuery.returnsToSpecialOrderPool(state, catalog, frame.order(), frame.planet());
         return switch (choose.choice()) {
             case DRAW_EVENT_CARD -> {
                 if (choose.card().isPresent()) {
@@ -177,7 +183,7 @@ final class ResearchDecider {
                 EventCardId card = state.eventDeck().get(0);
                 yield new Decider.DecideOutcome.Decided(List.of(
                         new Event.EventCardDrawn(choose.player(), card),
-                        new Event.OrderReturned(choose.order(), frame.planet())));
+                        new Event.OrderReturned(choose.order(), frame.planet(), toSpecialOrderPool)));
             }
             case TECH_CARD_TO_HAND -> {
                 if (frame.purchasedCombatDeckCards().isEmpty()) {
@@ -194,7 +200,7 @@ final class ResearchDecider {
                 yield new Decider.DecideOutcome.Decided(List.of(
                         new Event.TechnologyCardMovedToHand(
                                 choose.order(), choose.player(), chosen, newDrawPile, newHand),
-                        new Event.OrderReturned(choose.order(), frame.planet())));
+                        new Event.OrderReturned(choose.order(), frame.planet(), toSpecialOrderPool)));
             }
         };
     }

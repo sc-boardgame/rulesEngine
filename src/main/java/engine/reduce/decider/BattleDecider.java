@@ -27,6 +27,7 @@ import engine.query.CombatCardQuery;
 import engine.query.ConstructionQuery;
 import engine.query.EventCardTurnQuery;
 import engine.query.ResourcePaymentQuery.CardPayment;
+import engine.query.SpecialOrderQuery;
 import engine.query.UnitLocationQuery;
 import engine.reduce.applier.Applier;
 import engine.rng.Prng;
@@ -352,7 +353,7 @@ final class BattleDecider {
                 events.add(new Event.UnitDestroyed(use.player(), unit));
             }
         }
-        return new Decider.DecideOutcome.Decided(concludeBattle(state, frame, events));
+        return new Decider.DecideOutcome.Decided(concludeBattle(state, catalog, frame, events));
     }
 
     /** Rule evaluation's result for locating {@code Command.UseEventCardStartOfBattleAbility}/{@code UseRetreatEventCard}'s own named card: its printed {@link Ability}, or why it's refused. */
@@ -404,7 +405,8 @@ final class BattleDecider {
         List<Event> events = new ArrayList<>();
         events.add(new Event.BattleStepAdvanced(BattleStep.DRAW_COMBAT_CARDS));
         events.addAll(drawCombatCardsForBattle(
-                state, catalog, rng, frame.attacker(), frame.defender(), frame.order().special()));
+                state, catalog, rng, frame.attacker(), frame.defender(),
+                SpecialOrderQuery.executesAsSpecial(state, catalog, frame.order(), frame.planet())));
         return events;
     }
 
@@ -514,7 +516,7 @@ final class BattleDecider {
             return autoTransitionSplash(state, catalog, frame);
         }
         if (frame.step() == BattleStep.RESOLVE_RETREATS && frame.pendingRetreat().isEmpty()) {
-            return concludeBattle(state, frame, new ArrayList<>());
+            return concludeBattle(state, catalog, frame, new ArrayList<>());
         }
         return List.of();
     }
@@ -1369,7 +1371,10 @@ final class BattleDecider {
         // RuleId.SPO_BG_080: a special Mobilize order adds one to the attacker's own final attack
         // value in every skirmish of the battle it starts — a flat, order-level fact rather than a
         // card/technology Ability, so it's applied here directly instead of through ValuePipeline.
-        int finalAttack = values.finalAttack() + (side == BattleSide.ATTACKER && frame.order().special() ? 1 : 0);
+        // SpecialOrderQuery.executesAsSpecial (D6/SPO-BW-037): a strategic-area-promoted ordinary
+        // Mobilize order gets this bonus too, not just a genuinely gold one.
+        int finalAttack = values.finalAttack()
+                + (side == BattleSide.ATTACKER && SpecialOrderQuery.executesAsSpecial(state, catalog, frame.order(), frame.planet()) ? 1 : 0);
 
         return new Event.SkirmishCardsRevealed.SideResult(
                 placement.standard().orElseThrow(), placement.reinforcement(), reinforcementEligible,
@@ -2455,7 +2460,7 @@ final class BattleDecider {
                 events.add(new Event.UnitDestroyed(retreat.player(), unit));
             }
         }
-        return new Decider.DecideOutcome.Decided(concludeBattle(state, frame, events));
+        return new Decider.DecideOutcome.Decided(concludeBattle(state, catalog, frame, events));
     }
 
     /** Rule evaluation's result for a {@code Command.WithdrawCloakedUnit}/{@code DeclineCloakWithdrawal}: the frame, acting side, and the pending unit, or why it's refused. */
@@ -2588,13 +2593,14 @@ final class BattleDecider {
      * list, so {@code state.players()}' discard piles are already accurate by the time {@link
      * #maybeHealingDraw} reads them.
      */
-    private static List<Event> concludeBattle(GameState state, Frame.BattleFrame frame, List<Event> events) {
+    private static List<Event> concludeBattle(GameState state, Catalog catalog, Frame.BattleFrame frame, List<Event> events) {
         Rng rng = state.rng();
         rng = maybeHealingDraw(state, rng, frame.attacker(), events);
         rng = maybeHealingDraw(state, rng, frame.defender(), events);
 
         events.add(new Event.BattleConcluded(frame.order(), frame.planet(), frame.areaIndex(), frame.attacker(), frame.defender()));
-        events.add(new Event.OrderReturned(frame.order(), frame.planet()));
+        events.add(new Event.OrderReturned(frame.order(), frame.planet(),
+                SpecialOrderQuery.returnsToSpecialOrderPool(state, catalog, frame.order(), frame.planet())));
         return events;
     }
 

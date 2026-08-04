@@ -104,7 +104,7 @@ class ResourcePaymentApplierTest {
                         HashTreePSet.empty(),
                         HashTreePSet.empty(),
                         HashTreePSet.empty(),
-                        false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty()))
+                        false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty()))
                 .build();
 
         GameState result = ResourcePaymentApplier.applyResourcePayment(
@@ -143,7 +143,7 @@ class ResourcePaymentApplierTest {
                         HashTreePSet.empty(),
                         false,
                         HashTreePMap.<ResourceType, Integer>empty()
-                                .plus(ResourceType.MINERAL, 3).plus(ResourceType.GAS, 2), HashTreePSet.empty(), HashTreePSet.empty()))
+                                .plus(ResourceType.MINERAL, 3).plus(ResourceType.GAS, 2), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty()))
                 .build();
 
         GameState result = ResourcePaymentApplier.applyResourcePayment(

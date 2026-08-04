@@ -417,7 +417,7 @@ public final class GameStateFixtures {
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
-                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
     }
 
     private static GameStateBuilder twoPlayerExecutionPhaseBuilder(Optional<OrderId> revealed) {
@@ -451,7 +451,7 @@ public final class GameStateFixtures {
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
                 HashTreePSet.empty(),
-                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
 
         Player raynor = new Player(
                 RAYNOR, factionOf(RAYNOR), 0,
@@ -463,7 +463,7 @@ public final class GameStateFixtures {
                 HashTreePSet.empty(),
                 HashTreePSet.singleton(CatalogFixtures.TECH_CARD_1),
                 HashTreePSet.empty(),
-                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
 
         return new GameStateBuilder()
                 .round(1)

@@ -33,6 +33,7 @@ import engine.query.LeadershipChoiceQuery;
 import engine.query.ResourcePaymentQuery;
 import engine.query.ResourcePaymentQuery.PaymentOutcome;
 import engine.query.SetupQuery;
+import engine.query.SpecialOrderQuery;
 import engine.query.UnitLocationQuery;
 import engine.reduce.applier.Applier;
 import engine.reduce.decider.Decider;
@@ -2209,7 +2210,7 @@ final class LegalCommandGenerator {
                 .ifPresent(workers -> pricings.add(new Pricing(new Payment(workers), false)));
         tokenAssistedPayment(state, player, cost, this::canonicalPayment)
                 .ifPresent(payment -> pricings.add(new Pricing(payment, false)));
-        if (frame.order().special() && !frame.specialDiscountUsed()) {
+        if (SpecialOrderQuery.executesAsSpecial(state, catalog, frame.order(), frame.planet()) && !frame.specialDiscountUsed()) {
             strictlyDiscountedPayment(state, player, cost)
                     .ifPresent(workers -> pricings.add(new Pricing(new Payment(workers), true)));
             tokenAssistedPayment(state, player, cost, this::strictlyDiscountedPayment)

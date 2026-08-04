@@ -330,7 +330,8 @@ class LeadershipDeciderResourceTokensAndUndepleteTest {
                 player.id(), player.faction(), player.conquestPoints(), player.workerPool(),
                 player.buildingLevels(), player.moduleCounts(), player.combatCardDrawPile(), player.hand(),
                 player.discardPile(), player.technologyDeck(), player.playAreaTechnologies(), player.eliminated(),
-                player.resourceTokens(), HashTreePSet.singleton(card), HashTreePSet.singleton(card));
+                player.resourceTokens(), HashTreePSet.singleton(card), HashTreePSet.singleton(card),
+                player.specialOrderPool());
     }
 
     private static engine.state.Player withWorkers(engine.state.Player player, int available) {
@@ -339,6 +340,7 @@ class LeadershipDeciderResourceTokensAndUndepleteTest {
                 new WorkerPool(available, player.workerPool().unavailable(), player.workerPool().working()),
                 player.buildingLevels(), player.moduleCounts(), player.combatCardDrawPile(), player.hand(),
                 player.discardPile(), player.technologyDeck(), player.playAreaTechnologies(), player.eliminated(),
-                player.resourceTokens(), player.chosenLeadershipCards(), player.leadershipCardsInPlayArea());
+                player.resourceTokens(), player.chosenLeadershipCards(), player.leadershipCardsInPlayArea(),
+                player.specialOrderPool());
     }
 }

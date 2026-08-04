@@ -20,6 +20,7 @@ import engine.query.LeadershipChoiceQuery;
 import engine.query.LeadershipCardOfferingQuery;
 import engine.query.OrderPlacementQuery;
 import engine.query.RoundQuery;
+import engine.query.SpecialOrderQuery;
 import engine.query.UnitLocationQuery;
 import engine.reduce.applier.Applier;
 import engine.rules.RuleId;
@@ -538,7 +539,7 @@ final class LeadershipDecider {
             return new Decider.DecideOutcome.Refused(precondition.get());
         }
         Frame.BuildFrame frame = (Frame.BuildFrame) state.flow().stack().get(0);
-        Optional<Rejection> discountPrecondition = BuildDecider.discountPrecondition(frame, command.useSpecialDiscount());
+        Optional<Rejection> discountPrecondition = BuildDecider.discountPrecondition(state, catalog, frame, command.useSpecialDiscount());
         if (discountPrecondition.isPresent()) {
             return new Decider.DecideOutcome.Refused(discountPrecondition.get());
         }
@@ -547,7 +548,7 @@ final class LeadershipDecider {
                     new Rejection.UnitTypeNotUnlocked(command.unit(), RuleId.UNIT_BG_040));
         }
         Player player = state.players().get(command.player());
-        int limit = ConstructionQuery.unitBuildLimit(player, frame.order().special());
+        int limit = ConstructionQuery.unitBuildLimit(player, SpecialOrderQuery.executesAsSpecial(state, catalog, frame.order(), frame.planet()));
         if (frame.unitsBuilt() + 1 > limit) {
             return new Decider.DecideOutcome.Refused(new Rejection.UnitBuildLimitExceeded(limit, RuleId.UNIT_BG_030));
         }

@@ -9,6 +9,7 @@ import engine.event.Event;
 import engine.query.BuildOrderQuery;
 import engine.query.OrderPlacementQuery;
 import engine.query.RoundQuery;
+import engine.query.SpecialOrderQuery;
 import engine.rules.RuleId;
 import engine.state.BuildStep;
 import engine.state.EventCardId;
@@ -189,6 +190,16 @@ final class ExecutionDecider {
      * the engine already uses). Every other case — a Build order with neither a friendly base nor
      * unit at all ({@code RuleId.BLD_BG_070}) — emits a bare {@code Event.OrderReturned}; {@code
      * Decider.closeOrderTail} supplies the turn-advance-or-phase-end tail once this returns.
+     *
+     * <p>{@code RuleId.EXEC_BW_055} (Brood War): ahead of every type-specific branch above, a
+     * genuinely gold order ({@code id.special()}) executed off a planet where {@code id.owner()}
+     * doesn't control a strategic area ({@code SPO-BW-037}'s exemption) is refused with {@code
+     * Rejection.SpecialOrderPoolExhausted} unless his Special Order Pool currently holds fewer
+     * tokens than its capacity ({@code SpecialOrderQuery.poolSize}/{@code poolCapacity}) — his only
+     * legal follow-up is then {@code Command.TakeEventCardOption}. A strategic-area-promoted
+     * ordinary order never hits this gate at all (it isn't {@code id.special()}), matching
+     * {@code SPO-BW-037}'s own "every order he executes there is treated as special" without ever
+     * needing pool capacity to execute it.
      */
     static Decider.DecideOutcome decideExecuteOrder(GameState state, Catalog catalog, Command.ExecuteOrder execute) {
         TurnCheck check = currentPlayerExecutionFrame(state, execute.player());
@@ -204,6 +215,15 @@ final class ExecutionDecider {
             return new Decider.DecideOutcome.Refused(new Rejection.OrderRevealReactionPending(RuleId.EXEC_BG_030));
         }
         Order order = state.orders().get(id);
+        if (state.ruleset().broodWar() && id.special()
+                && !SpecialOrderQuery.controlsStrategicAreaOn(state, catalog, id.owner(), order.planet())) {
+            int poolSize = SpecialOrderQuery.poolSize(state, id.owner());
+            int poolCapacity = SpecialOrderQuery.poolCapacity(state, catalog, id.owner());
+            if (poolSize >= poolCapacity) {
+                return new Decider.DecideOutcome.Refused(
+                        new Rejection.SpecialOrderPoolExhausted(poolSize, poolCapacity, RuleId.SPO_BW_035));
+            }
+        }
         if (id.type() == OrderType.BUILD) {
             Optional<BuildStep> firstStep = BuildOrderQuery.firstReachableStep(state, catalog, id.owner(), order.planet());
             if (firstStep.isPresent()) {
@@ -223,7 +243,8 @@ final class ExecutionDecider {
                     new Event.ResearchStarted(id, order.planet()),
                     new Event.EventCardDrawn(id.owner(), card)));
         }
-        return new Decider.DecideOutcome.Decided(List.of(new Event.OrderReturned(id, order.planet())));
+        return new Decider.DecideOutcome.Decided(List.of(new Event.OrderReturned(id, order.planet(),
+                SpecialOrderQuery.returnsToSpecialOrderPool(state, catalog, id, order.planet()))));
     }
 
     /**
@@ -237,7 +258,9 @@ final class ExecutionDecider {
      * draw and a bare {@code Event.OrderReturned} — {@code EXEC-BG-050}'s "instead of executing a
      * <em>revealed</em> order's ability" is exactly this: the type is already public, the ability
      * is simply never used. {@code Decider.closeOrderTail} supplies the turn-advance-or-phase-end
-     * tail once this returns.
+     * tail once this returns. Always the 2-arg {@code Event.OrderReturned} overload
+     * ({@code toSpecialOrderPool = false}): the Event-card option never executes the order's
+     * ability, so {@code SPO-BW-035}'s pool never sees a token from this path.
      */
     static Decider.DecideOutcome decideTakeEventCardOption(GameState state, Command.TakeEventCardOption take) {
         TurnCheck check = currentPlayerExecutionFrame(state, take.player());

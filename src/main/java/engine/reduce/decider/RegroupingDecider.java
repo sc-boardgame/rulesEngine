@@ -107,6 +107,10 @@ final class RegroupingDecider {
         events.addAll(step4);
         state = Applier.applyAll(state, step4);
 
+        List<Event> step4SpecialOrders = retrieveSpecialOrdersFromPool(state);
+        events.addAll(step4SpecialOrders);
+        state = Applier.applyAll(state, step4SpecialOrders);
+
         // RuleId.REGR_BW_015/D10: the base game's own un-renumbered ten-step traversal has no
         // Step 5 at all — RegroupingStep.CHOOSE_LEADERSHIP_CARDS is a shared enum constant, but a
         // base-game round never even advances into it (mirrors SetupDecider.assembleEventDeck's
@@ -570,6 +574,29 @@ final class RegroupingDecider {
             WorkerPool pool = player.workerPool();
             if (pool.unavailable() > 0 || !pool.working().isEmpty()) {
                 events.add(new Event.WorkersRetrieved(playerId));
+            }
+        }
+        return events;
+    }
+
+    /**
+     * Step 4, Brood War sibling ({@code RuleId.REGR_BW_105}): every seated player whose {@code
+     * Player.specialOrderPool} is non-empty returns those tokens to his unused supply — skipped
+     * entirely for a player with nothing pooled, mirroring {@link #retrieveWorkers}'s own no-op
+     * skip. Structurally a no-op under the base game, since a base-game player's {@code
+     * specialOrderPool} is always empty (no producer of a non-empty one exists without {@code
+     * SPO-BW-035}), but the {@code state.ruleset().broodWar()} gate is written explicitly anyway
+     * rather than relying on that alone.
+     */
+    private static List<Event> retrieveSpecialOrdersFromPool(GameState state) {
+        if (!state.ruleset().broodWar()) {
+            return List.of();
+        }
+        List<Event> events = new ArrayList<>();
+        for (PlayerId playerId : RoundQuery.seatingOrder(state)) {
+            Player player = state.players().get(playerId);
+            if (!player.specialOrderPool().isEmpty()) {
+                events.add(new Event.SpecialOrdersRetrievedFromPool(playerId));
             }
         }
         return events;

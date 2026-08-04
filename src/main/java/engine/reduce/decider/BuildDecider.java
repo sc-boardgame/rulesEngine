@@ -28,6 +28,7 @@ import engine.query.ResourcePaymentQuery;
 import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.query.ResourcePaymentQuery.LegalPaymentOutcome;
 import engine.query.ResourcePaymentQuery.PaymentOutcome;
+import engine.query.SpecialOrderQuery;
 import engine.query.UnitLocationQuery;
 import engine.rules.RuleId;
 import engine.state.BaseId;
@@ -84,8 +85,8 @@ final class BuildDecider {
         if (next.isPresent()) {
             return new Decider.DecideOutcome.Decided(List.of(new Event.BuildStepAdvanced(pass.order(), next.get())));
         }
-        return new Decider.DecideOutcome.Decided(
-                List.of(new Event.OrderReturned(pass.order(), buildFrame.planet())));
+        return new Decider.DecideOutcome.Decided(List.of(new Event.OrderReturned(pass.order(), buildFrame.planet(),
+                SpecialOrderQuery.returnsToSpecialOrderPool(state, catalog, pass.order(), buildFrame.planet()))));
     }
 
     /**
@@ -102,7 +103,7 @@ final class BuildDecider {
             return new Decider.DecideOutcome.Refused(precondition.get());
         }
         Frame.BuildFrame frame = (Frame.BuildFrame) state.flow().stack().get(0);
-        Optional<Rejection> discountPrecondition = discountPrecondition(frame, build.useSpecialDiscount());
+        Optional<Rejection> discountPrecondition = discountPrecondition(state, catalog, frame, build.useSpecialDiscount());
         if (discountPrecondition.isPresent()) {
             return new Decider.DecideOutcome.Refused(discountPrecondition.get());
         }
@@ -139,7 +140,7 @@ final class BuildDecider {
             return new Decider.DecideOutcome.Refused(precondition.get());
         }
         Frame.BuildFrame frame = (Frame.BuildFrame) state.flow().stack().get(0);
-        Optional<Rejection> discountPrecondition = discountPrecondition(frame, build.useSpecialDiscount());
+        Optional<Rejection> discountPrecondition = discountPrecondition(state, catalog, frame, build.useSpecialDiscount());
         if (discountPrecondition.isPresent()) {
             return new Decider.DecideOutcome.Refused(discountPrecondition.get());
         }
@@ -195,7 +196,7 @@ final class BuildDecider {
             return new Decider.DecideOutcome.Refused(precondition.get());
         }
         Frame.BuildFrame frame = (Frame.BuildFrame) state.flow().stack().get(0);
-        Optional<Rejection> discountPrecondition = discountPrecondition(frame, build.useSpecialDiscount());
+        Optional<Rejection> discountPrecondition = discountPrecondition(state, catalog, frame, build.useSpecialDiscount());
         if (discountPrecondition.isPresent()) {
             return new Decider.DecideOutcome.Refused(discountPrecondition.get());
         }
@@ -204,7 +205,7 @@ final class BuildDecider {
                     new Rejection.UnitTypeNotUnlocked(build.unit(), RuleId.UNIT_BG_040));
         }
         Player player = state.players().get(build.player());
-        int limit = ConstructionQuery.unitBuildLimit(player, frame.order().special());
+        int limit = ConstructionQuery.unitBuildLimit(player, SpecialOrderQuery.executesAsSpecial(state, catalog, frame.order(), frame.planet()));
         if (frame.unitsBuilt() + 1 > limit) {
             return new Decider.DecideOutcome.Refused(new Rejection.UnitBuildLimitExceeded(limit, RuleId.UNIT_BG_030));
         }
@@ -313,7 +314,7 @@ final class BuildDecider {
             return new Decider.DecideOutcome.Refused(precondition.get());
         }
         Frame.BuildFrame frame = (Frame.BuildFrame) state.flow().stack().get(0);
-        Optional<Rejection> discountPrecondition = discountPrecondition(frame, build.useSpecialDiscount());
+        Optional<Rejection> discountPrecondition = discountPrecondition(state, catalog, frame, build.useSpecialDiscount());
         if (discountPrecondition.isPresent()) {
             return new Decider.DecideOutcome.Refused(discountPrecondition.get());
         }
@@ -384,7 +385,7 @@ final class BuildDecider {
             return new Decider.DecideOutcome.Refused(precondition.get());
         }
         Frame.BuildFrame frame = (Frame.BuildFrame) state.flow().stack().get(0);
-        Optional<Rejection> discountPrecondition = discountPrecondition(frame, purchase.useSpecialDiscount());
+        Optional<Rejection> discountPrecondition = discountPrecondition(state, catalog, frame, purchase.useSpecialDiscount());
         if (discountPrecondition.isPresent()) {
             return new Decider.DecideOutcome.Refused(discountPrecondition.get());
         }
@@ -521,17 +522,20 @@ final class BuildDecider {
     }
 
     /**
-     * {@code RuleId.SPO_BG_060}: {@code useSpecialDiscount = true} is legal only on a special
-     * order ({@code frame.order().special()}, else {@code Rejection.NotASpecialOrder}) that hasn't
-     * already claimed its one discount this order ({@code frame.specialDiscountUsed()}, else
-     * {@code Rejection.SpecialDiscountAlreadyUsed}). A no-op check when {@code useSpecialDiscount}
-     * is {@code false} — the ordinary case every ordinary order's own construction commands use.
+     * {@code RuleId.SPO_BG_060}: {@code useSpecialDiscount = true} is legal only on an order whose
+     * capability resolution counts as special ({@code SpecialOrderQuery.executesAsSpecial} — D6,
+     * BW5: a genuinely gold order, or an ordinary order promoted by {@code SPO-BW-037}'s
+     * strategic-area rule; else {@code Rejection.NotASpecialOrder}) that hasn't already claimed
+     * its one discount this order ({@code frame.specialDiscountUsed()}, else {@code
+     * Rejection.SpecialDiscountAlreadyUsed}). A no-op check when {@code useSpecialDiscount} is
+     * {@code false} — the ordinary case every ordinary order's own construction commands use.
      */
-    static Optional<Rejection> discountPrecondition(Frame.BuildFrame frame, boolean useSpecialDiscount) {
+    static Optional<Rejection> discountPrecondition(
+            GameState state, Catalog catalog, Frame.BuildFrame frame, boolean useSpecialDiscount) {
         if (!useSpecialDiscount) {
             return Optional.empty();
         }
-        if (!frame.order().special()) {
+        if (!SpecialOrderQuery.executesAsSpecial(state, catalog, frame.order(), frame.planet())) {
             return Optional.of(new Rejection.NotASpecialOrder(RuleId.SPO_BG_060));
         }
         if (frame.specialDiscountUsed()) {

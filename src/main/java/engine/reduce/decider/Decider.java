@@ -282,14 +282,14 @@ public final class Decider {
             case Command.PurchaseBuildingOrModule purchase ->
                     BuildDecider.decidePurchaseBuildingOrModule(state, catalog, purchase);
             case Command.DrawResearchCombatCards draw -> ResearchDecider.decideDrawResearchCombatCards(state, draw);
-            case Command.PassResearchStep pass -> ResearchDecider.decidePassResearchStep(state, pass);
+            case Command.PassResearchStep pass -> ResearchDecider.decidePassResearchStep(state, catalog, pass);
             case Command.PurchaseTechnology purchase -> ResearchDecider.decidePurchaseTechnology(state, catalog, purchase);
             case Command.ChooseSpecialResearchCapability choose ->
-                    ResearchDecider.decideChooseSpecialResearchCapability(state, choose);
+                    ResearchDecider.decideChooseSpecialResearchCapability(state, catalog, choose);
             case Command.MoveUnit move -> MobilizeDecider.decideMoveUnit(state, catalog, move);
             case Command.TransportUnit transport -> MobilizeDecider.decideTransportUnit(state, catalog, transport);
             case Command.LiftBase lift -> MobilizeDecider.decideLiftBase(state, catalog, lift);
-            case Command.PassMobilizeStep pass -> MobilizeDecider.decidePassMobilizeStep(state, pass);
+            case Command.PassMobilizeStep pass -> MobilizeDecider.decidePassMobilizeStep(state, catalog, pass);
             case Command.PairSkirmish pair -> BattleDecider.decidePairSkirmish(state, catalog, pair);
             case Command.UnpairSkirmish unpair -> BattleDecider.decideUnpairSkirmish(state, unpair);
             case Command.ConfirmArrangement confirm -> BattleDecider.decideConfirmArrangement(state, catalog, confirm);
@@ -405,6 +405,9 @@ public final class Decider {
                 }
                 OrderId order = reachable.get();
                 boolean lastOrder = ExecutionDecider.isLastOrderOfExecutionPhase(state, order);
+                // RuleId.WIN_BG_100: forced return, never a genuine execution — always the 2-arg
+                // Event.OrderReturned overload (toSpecialOrderPool = false), since the order's
+                // ability was never used and SPO-BW-035's pool only ever sees an executed order.
                 Event.OrderReturned returned = new Event.OrderReturned(order, state.orders().get(order).planet());
                 result.add(returned);
                 state = Applier.apply(state, returned);

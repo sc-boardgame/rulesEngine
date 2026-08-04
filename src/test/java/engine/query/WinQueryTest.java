@@ -64,7 +64,7 @@ class WinQueryTest {
                 id, GameStateFixtures.factionOf(id), conquestPoints, pool,
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
                 HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                eliminated, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+                eliminated, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
     }
 
     /** {@code RuleId.WIN_BG_110}: Aldaris's presence is a bare seat lookup, no catalog data needed. */
@@ -628,7 +628,7 @@ class WinQueryTest {
                 player.id(), player.faction(), player.conquestPoints(), player.workerPool(),
                 player.buildingLevels(), player.moduleCounts(), player.combatCardDrawPile(), player.hand(),
                 player.discardPile(), player.technologyDeck(), player.playAreaTechnologies(), player.eliminated(),
-                player.resourceTokens(), HashTreePSet.singleton(card), HashTreePSet.singleton(card));
+                player.resourceTokens(), HashTreePSet.singleton(card), HashTreePSet.singleton(card), HashTreePMap.empty());
     }
 
     /**

@@ -140,7 +140,7 @@ class GameStateSerializationTest {
                         false,
                         HashTreePMap.<ResourceType, Integer>empty()
                                 .plus(ResourceType.MINERAL, 2)
-                                .plus(ResourceType.GAS, 1), HashTreePSet.empty(), HashTreePSet.empty()))
+                                .plus(ResourceType.GAS, 1), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty()))
                 .build();
 
         GameState restored = roundTrip(original);
@@ -149,6 +149,37 @@ class GameStateSerializationTest {
         assertEquals(original, restored);
         assertEquals(2, restored.players().get(owner).resourceTokens().get(ResourceType.MINERAL));
         assertEquals(1, restored.players().get(owner).resourceTokens().get(ResourceType.GAS));
+    }
+
+    /**
+     * {@code Player.specialOrderPool} ({@code RuleId.SPO_BW_035}, BW5.1): a player holding pooled
+     * gold order tokens round-trips with their per-type counts intact — the new shape this
+     * milestone adds.
+     */
+    @Test
+    void playerSpecialOrderPoolRoundTripsThroughSerialization() {
+        PlayerId owner = new PlayerId("owner");
+        GameState original = new GameStateBuilder()
+                .firstPlayer(owner)
+                .turnOrder(owner, new PlayerId("other"))
+                .planet(new PlanetId("abaddon"), 2)
+                .player(new Player(
+                        owner, Faction.KERRIGAN, 0,
+                        new WorkerPool(0, 0, HashTreePMap.empty()),
+                        HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
+                        HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                        false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                        HashTreePMap.<OrderType, Integer>empty()
+                                .plus(OrderType.BUILD, 1)
+                                .plus(OrderType.MOBILIZE, 2)))
+                .build();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        assertEquals(1, restored.players().get(owner).specialOrderPool().get(OrderType.BUILD));
+        assertEquals(2, restored.players().get(owner).specialOrderPool().get(OrderType.MOBILIZE));
     }
 
     /** {@code Frame.ExecutionFrame} (M4.2): every new state shape gets this treatment. */

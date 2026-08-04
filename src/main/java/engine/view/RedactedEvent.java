@@ -91,8 +91,11 @@ public sealed interface RedactedEvent {
      * {@code EXEC-BG-030}/{@code EXEC-BG-050}: an order's token returns to its owner's play area —
      * {@code owner} and {@code planet} are public; the type was already made public by the
      * preceding {@code RedactedEvent.OrderRevealed}, so this doesn't restate it.
+     * {@code toSpecialOrderPool} ({@code RuleId.SPO_BW_035}, Brood War): whether the token
+     * installed into the owner's Special Order Pool rather than his unused supply — a fully public
+     * board-state fact, same as the return itself.
      */
-    record OrderReturned(PlayerId owner, PlanetId planet) implements RedactedEvent {
+    record OrderReturned(PlayerId owner, PlanetId planet, boolean toSpecialOrderPool) implements RedactedEvent {
     }
 
     /**
@@ -304,6 +307,10 @@ public sealed interface RedactedEvent {
 
     /** {@code REGR-BG-100}: retrieving workers to the Worker Pool is always public. */
     record WorkersRetrieved(PlayerId player) implements RedactedEvent {
+    }
+
+    /** {@code RuleId.REGR_BW_105} (Brood War): retrieving Special Order Pool tokens is always public. */
+    record SpecialOrdersRetrievedFromPool(PlayerId player) implements RedactedEvent {
     }
 
     /** {@code REGR-BG-110}: gaining conquest points is always public. */

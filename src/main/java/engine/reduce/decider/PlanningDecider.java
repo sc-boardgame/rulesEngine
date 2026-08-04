@@ -118,6 +118,10 @@ final class PlanningDecider {
         if (!OrderPlacementQuery.mayPlaceOrder(state, player, planet)) {
             return Optional.of(new Rejection.NoFriendlyPresence(planet, RuleId.PLAN_BG_040));
         }
+        // RuleId.SPO_BW_025 (supersedes SPO-BG-020/SPO-BG-030/PLAN-BG-070): under Brood War, any
+        // number of gold order tokens may be placed regardless of R&D module count — the branch
+        // below is a base-game-only gate by construction (its own broodWar() guard), so a Brood
+        // War player skips straight to the pooled per-type supply check that follows instead.
         if (special && !state.ruleset().broodWar() && !hasUnconventionalStrategy(state, catalog, player)) {
             Player p = state.players().get(player);
             Integer builtModules = p.moduleCounts().get(ModuleType.RESEARCH_AND_DEVELOPMENT);
@@ -127,12 +131,25 @@ final class PlanningDecider {
             }
         }
         int placed = placedCount(state, player, type, special);
+        int pooled = special && state.ruleset().broodWar() ? pooledCount(state, player, type) : 0;
         FactionSheetDef sheet = FactionSheetQuery.forPlayer(state, catalog, player);
         int max = special ? sheet.specialOrderTokenCounts().get(type) : sheet.normalOrderTokenCounts().get(type);
-        if (placed >= max) {
+        if (placed + pooled >= max) {
             return Optional.of(new Rejection.OrderTypeExhausted(type, RuleId.PLAN_BG_015));
         }
         return Optional.empty();
+    }
+
+    /**
+     * {@code RuleId.SPO_BW_035}: how many of {@code player}'s {@code type} gold tokens currently
+     * sit in his Special Order Pool — physically unavailable for re-placement exactly like one
+     * still on the stack ({@link #placedCount}), so {@link #placementLegality}'s own per-type
+     * supply check adds this in under Brood War. Always {@code 0} for a base-game player, whose
+     * {@code Player.specialOrderPool} is always empty.
+     */
+    private static int pooledCount(GameState state, PlayerId player, OrderType type) {
+        Integer count = state.players().get(player).specialOrderPool().get(type);
+        return count == null ? 0 : count;
     }
 
     /** The {@code OrderId} {@link #placementLegality} just cleared for placement — the next unused index of {@code (type, special)}. */

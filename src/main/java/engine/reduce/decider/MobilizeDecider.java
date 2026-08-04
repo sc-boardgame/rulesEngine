@@ -14,6 +14,7 @@ import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.AreaRestrictionQuery;
 import engine.query.ConstructionQuery;
+import engine.query.SpecialOrderQuery;
 import engine.query.UnitLocationQuery;
 import engine.rules.RuleId;
 import engine.state.Base;
@@ -362,7 +363,7 @@ final class MobilizeDecider {
      * this emits a bare {@code Event.OrderReturned}, exactly like ordinary order resolution does —
      * {@code Decider.closeOrderTail} supplies the turn-advance-or-phase-end tail.
      */
-    static Decider.DecideOutcome decidePassMobilizeStep(GameState state, Command.PassMobilizeStep pass) {
+    static Decider.DecideOutcome decidePassMobilizeStep(GameState state, Catalog catalog, Command.PassMobilizeStep pass) {
         MobilizeFrameCheck check = currentMobilizeFrame(state, pass.player(), pass.order());
         if (check instanceof MobilizeFrameCheck.Refused refused) {
             return new Decider.DecideOutcome.Refused(refused.rejection());
@@ -372,8 +373,8 @@ final class MobilizeDecider {
         if (!battleInit.isEmpty()) {
             return new Decider.DecideOutcome.Decided(battleInit);
         }
-        return new Decider.DecideOutcome.Decided(
-                List.of(new Event.OrderReturned(pass.order(), frame.planet())));
+        return new Decider.DecideOutcome.Decided(List.of(new Event.OrderReturned(pass.order(), frame.planet(),
+                SpecialOrderQuery.returnsToSpecialOrderPool(state, catalog, pass.order(), frame.planet()))));
     }
 
     /** Rule evaluation's result for locating the open mobilize frame: the frame itself, or why there isn't one. */

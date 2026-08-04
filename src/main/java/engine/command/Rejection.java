@@ -1322,4 +1322,15 @@ public sealed interface Rejection {
      */
     record NotAStartOfBattleEventCardAbility(EventCardId card, RuleId rule) implements Rejection {
     }
+
+    /**
+     * {@code Command.ExecuteOrder} named a genuinely gold order ({@code order.special()}) executed
+     * off a planet where its owner doesn't control a strategic area ({@code RuleId.SPO_BW_037}'s
+     * exemption), but his Special Order Pool already holds {@code poolSize} tokens against a
+     * capacity of only {@code poolCapacity} ({@code RuleId.SPO_BW_035}: built R&D modules plus
+     * strategic areas controlled). His only legal follow-up is {@code Command.TakeEventCardOption}
+     * ({@code RuleId.EXEC_BW_055}).
+     */
+    record SpecialOrderPoolExhausted(int poolSize, int poolCapacity, RuleId rule) implements Rejection {
+    }
 }

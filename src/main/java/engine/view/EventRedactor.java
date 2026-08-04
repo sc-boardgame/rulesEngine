@@ -30,7 +30,7 @@ public final class EventRedactor {
             case Event.OrderRevealReactionDeclined declined -> new RedactedEvent.OrderRevealReactionDeclined(
                     declined.player());
             case Event.OrderReturned returned -> new RedactedEvent.OrderReturned(
-                    returned.order().owner(), returned.planet());
+                    returned.order().owner(), returned.planet(), returned.toSpecialOrderPool());
             case Event.ExecutionTurnAdvanced advanced -> new RedactedEvent.ExecutionTurnAdvanced(
                     advanced.next());
             case Event.EventCardDrawn drawn -> new RedactedEvent.EventCardDrawn(drawn.player());
@@ -101,6 +101,8 @@ public final class EventRedactor {
             case Event.ResourceCardLost lost -> new RedactedEvent.ResourceCardLost(lost.player(), lost.card());
             case Event.ResourceCardGained gained -> new RedactedEvent.ResourceCardGained(gained.player(), gained.card());
             case Event.WorkersRetrieved retrieved -> new RedactedEvent.WorkersRetrieved(retrieved.player());
+            case Event.SpecialOrdersRetrievedFromPool retrieved ->
+                    new RedactedEvent.SpecialOrdersRetrievedFromPool(retrieved.player());
             case Event.ConquestPointsGained gained -> new RedactedEvent.ConquestPointsGained(
                     gained.player(), gained.amount());
             case Event.GameEnded ended -> new RedactedEvent.GameEnded(ended.kind(), ended.winners());

@@ -250,6 +250,45 @@ class ApplierTest {
     }
 
     /**
+     * {@code RuleId.SPO_BW_035} (Brood War): {@code toSpecialOrderPool = true} folds the returned
+     * token into {@code Player.specialOrderPool} instead of letting it simply vanish back to
+     * unused supply — independent of whether {@code Decider.decide} would ever legally judge this
+     * particular order poolable (docs/architecture.md §3.1's apply-fold contract).
+     */
+    @Test
+    void orderReturnedToSpecialOrderPoolIncrementsThePlayersPool() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase();
+        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
+
+        GameState next = Applier.apply(state, new Event.OrderReturned(id, GameStateFixtures.PRIDEWATER, true));
+
+        assertEquals(
+                HashTreePMap.<OrderType, Integer>empty().plus(OrderType.BUILD, 1),
+                next.players().get(GameStateFixtures.KERRIGAN).specialOrderPool());
+    }
+
+    /** The pool fold adds onto, rather than replaces, an already non-empty per-type count. */
+    @Test
+    void orderReturnedToSpecialOrderPoolAddsOntoAnAlreadyNonEmptyPool() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhase();
+        Player kerrigan = state.players().get(GameStateFixtures.KERRIGAN);
+        Player withExistingPool = new Player(
+                kerrigan.id(), kerrigan.faction(), kerrigan.conquestPoints(), kerrigan.workerPool(),
+                kerrigan.buildingLevels(), kerrigan.moduleCounts(), kerrigan.combatCardDrawPile(), kerrigan.hand(),
+                kerrigan.discardPile(), kerrigan.technologyDeck(), kerrigan.playAreaTechnologies(),
+                kerrigan.eliminated(), kerrigan.resourceTokens(), kerrigan.chosenLeadershipCards(),
+                kerrigan.leadershipCardsInPlayArea(), HashTreePMap.<OrderType, Integer>empty().plus(OrderType.BUILD, 1));
+        state = Applier.withPlayers(state, state.players().plus(GameStateFixtures.KERRIGAN, withExistingPool));
+        OrderId id = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
+
+        GameState next = Applier.apply(state, new Event.OrderReturned(id, GameStateFixtures.PRIDEWATER, true));
+
+        assertEquals(
+                HashTreePMap.<OrderType, Integer>empty().plus(OrderType.BUILD, 2),
+                next.players().get(GameStateFixtures.KERRIGAN).specialOrderPool());
+    }
+
+    /**
      * {@code RuleId.BLD_BG_020}: pushes {@code Frame.BuildFrame} above the {@code
      * Frame.ExecutionFrame}, leaving {@code orders}/{@code orderStacks} untouched — the order
      * stays revealed and in progress.
@@ -684,6 +723,24 @@ class ApplierTest {
         assertTrue(pool.working().isEmpty());
     }
 
+    /** {@code RuleId.REGR_BW_105} (Brood War): clears {@code Player.specialOrderPool} to empty. */
+    @Test
+    void specialOrdersRetrievedFromPoolClearsThePlayersPool() {
+        GameState state = GameStateFixtures.twoPlayerRegroupingPhase();
+        Player kerrigan = state.players().get(GameStateFixtures.KERRIGAN);
+        Player withPool = new Player(
+                kerrigan.id(), kerrigan.faction(), kerrigan.conquestPoints(), kerrigan.workerPool(),
+                kerrigan.buildingLevels(), kerrigan.moduleCounts(), kerrigan.combatCardDrawPile(), kerrigan.hand(),
+                kerrigan.discardPile(), kerrigan.technologyDeck(), kerrigan.playAreaTechnologies(),
+                kerrigan.eliminated(), kerrigan.resourceTokens(), kerrigan.chosenLeadershipCards(),
+                kerrigan.leadershipCardsInPlayArea(), HashTreePMap.<OrderType, Integer>empty().plus(OrderType.BUILD, 2));
+        state = Applier.withPlayers(state, state.players().plus(GameStateFixtures.KERRIGAN, withPool));
+
+        GameState next = Applier.apply(state, new Event.SpecialOrdersRetrievedFromPool(GameStateFixtures.KERRIGAN));
+
+        assertTrue(next.players().get(GameStateFixtures.KERRIGAN).specialOrderPool().isEmpty());
+    }
+
     /** {@code RuleId.REGR_BG_110}: adds onto, rather than replaces, the player's running conquest-point total. */
     @Test
     void conquestPointsGainedAccumulatesOntoThePlayersRunningTotal() {
@@ -821,7 +878,7 @@ class ApplierTest {
                         GameStateFixtures.KERRIGAN, GameStateFixtures.factionOf(GameStateFixtures.KERRIGAN), 0,
                         new WorkerPool(0, 0, HashTreePMap.empty()), HashTreePMap.empty(), HashTreePMap.empty(),
                         TreePVector.singleton(fromDeck), HashTreePSet.empty(), HashTreePSet.singleton(fromDiscard),
-                        HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty()))
+                        HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty()))
                 .stack(new Frame.RegroupingFrame(RegroupingStep.DESTROY_BASES_AND_TRANSPORTS))
                 .build();
 
@@ -884,7 +941,7 @@ class ApplierTest {
                         HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
                         HashTreePSet.from(java.util.List.of(new CardId(1), new CardId(2))),
                         HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
-                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty()))
+                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty()))
                 .stack(new Frame.RegroupingFrame(
                         RegroupingStep.DISCARD_COMBAT_CARDS, HashTreePSet.singleton(GameStateFixtures.KERRIGAN)))
                 .build();
@@ -1292,7 +1349,7 @@ class ApplierTest {
                 GameStateFixtures.KERRIGAN, Faction.KERRIGAN, 0,
                 new WorkerPool(0, 2, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
-                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
@@ -1327,7 +1384,7 @@ class ApplierTest {
         return new Player(
                 id, faction, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(), TreePVector.empty(),
-                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
     }
 
     /**
@@ -1370,7 +1427,7 @@ class ApplierTest {
                 GameStateFixtures.KERRIGAN, Faction.KERRIGAN, 0, new WorkerPool(0, 0, HashTreePMap.empty()),
                 HashTreePMap.empty(), HashTreePMap.empty(),
                 TreePVector.from(List.of(new CardId(201), new CardId(202), new CardId(203))),
-                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.singleton(tech), HashTreePSet.empty(), false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.singleton(tech), HashTreePSet.empty(), false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
         GameState state = new GameStateBuilder()
                 .firstPlayer(GameStateFixtures.KERRIGAN)
                 .turnOrder(GameStateFixtures.KERRIGAN)
