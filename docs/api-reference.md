@@ -233,11 +233,39 @@
 > `EXEC-BW-055` gate ahead of every existing branch (new `Rejection.SpecialOrderPoolExhausted`, §4);
 > `Event.OrderReturned` gained a trailing `boolean toSpecialOrderPool` (§5.2, a 2-arg convenience
 > overload keeps every non-pooling call site unchanged); Regrouping Step 4 gained a sibling fold, new
-> `Event.SpecialOrdersRetrievedFromPool` (§5.6). See §3.10 for the full picture. D13's own Star order
-> (Mengsk-only, The Sons Of Korhal) and BW5.4's `legalCommands` wiring remain open — BW5.3/5.4's own
-> job.
+> `Event.SpecialOrdersRetrievedFromPool` (§5.6). See §3.10 for the full picture.
 >
-> The rest of the expansion (BW5.3…BW14) is not yet implemented — commands/fields for it are noted
+> **BW5.3** ("D13's Star order & The Sons Of Korhal") gave Mengsk's `OrderType.STAR` its first real
+> behavior, closing the Stage I Leadership set (all 18 cards now authored). Finding G1 (a real,
+> currently-reachable gap, not new scope): `PlanningDecider.placementLegality` now refuses placing a
+> Star order at all (new `Rejection.NoStarOrderTokenGranted`) unless the player's own kept-in-play-
+> area Leadership cards grant it — `FactionSheetDef.specialOrderTokenCounts`'s `STAR` entry of `1`
+> was always a printed-component fact ("this token exists in the box for Mengsk"), not "this player
+> currently has access to it," so before this fix any Mengsk player could place (and silently no-op
+> execute) a Star order regardless of which Stage I card he'd actually chosen. `ExecuteOrder` gained
+> two trailing fields, both meaningful only for a Star order and no-op otherwise: `Optional<OrderType>
+> starEffectiveType` (mandatory for a Star order — which of `BUILD`/`MOBILIZE`/`RESEARCH` it resolves
+> as this execution, refused via new `Rejection.StarOrderTypeChoiceRequired` if absent) and `boolean
+> starTreatAsSpecial` (an independent execution-time choice of whether to additionally treat it as
+> special, orthogonal to `OrderId.special` itself — always `false` for a Star order, since no
+> physical gold Star token exists, so this never touches `EXEC-BW-055`'s pool bookkeeping at all).
+> Once `starEffectiveType` is chosen, dispatch reuses the exact same `BuildingStarted`/
+> `MobilizationStarted`/`ResearchStarted` branches an ordinary order of that type would hit. When
+> `starTreatAsSpecial` is set, a new leading `Event.StarOrderTreatedAsSpecial(order)` fires first,
+> folding `true` onto a new trailing `boolean starTreatedAsSpecial` field on `Frame.ExecutionFrame`
+> (§8.3) — found by `SpecialOrderQuery.executesAsSpecial`'s new third disjunct via a plain stack
+> scan, so it stays correct however deep a frame the Star order's own effective type ends up pushing
+> (a Star-as-Mobilize order's own `Frame.BattleFrame` included), with no change needed to
+> `executesAsSpecial`'s seven existing capability call sites. The Sons Of Korhal's own catalog entry
+> gained a new marker `LeadershipCardEffect.GrantsStarOrderToken` (§9.2) — its only job is
+> participating in `LeadershipCardOfferingQuery.isOffered`'s "is this card's mechanic authored yet"
+> gate; the actual grant is `Player.leadershipCardsInPlayArea` membership itself, read by a new
+> `LeadershipChoiceQuery.hasStarOrderTokenGranted` at the placement gate above.
+> `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 39→40 (the new `LeadershipCardEffect` variant).
+> BW5.4's own `legalCommands` wiring (the six-candidate `starEffectiveType`×`starTreatAsSpecial`
+> cross product) remains open.
+>
+> The rest of the expansion (BW5.4…BW14) is not yet implemented — commands/fields for it are noted
 > where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing
@@ -367,7 +395,7 @@ flow stack) every command is refused with `Rejection.GameOver`.
 
 | Command | Components | What it does | Key rejections |
 |---|---|---|---|
-| `PlaceOrder` | `(PlayerId player, OrderType type, PlanetId planet, boolean special)` | Places one face-down order token of `type` on `planet` — a special (gold) token when `special` is `true`. The engine assigns the resulting `OrderId` and stack position. Refused with `PreemptiveActionChoicePending` while any player still owes a start-of-phase Preemptive Action choice (below). | `NotYourTurn`, `NoFriendlyPresence`, `OrderTypeExhausted`, `InsufficientResearchModules`, `WrongPhase`, `PreemptiveActionChoicePending` |
+| `PlaceOrder` | `(PlayerId player, OrderType type, PlanetId planet, boolean special)` | Places one face-down order token of `type` on `planet` — a special (gold) token when `special` is `true`. The engine assigns the resulting `OrderId` and stack position. Refused with `PreemptiveActionChoicePending` while any player still owes a start-of-phase Preemptive Action choice (below). Brood War, `type == OrderType.STAR` only (Finding G1, BW5.3): refused `NoStarOrderTokenGranted` unless the player's own kept-in-play-area Leadership cards grant access (The Sons Of Korhal) — checked ahead of every other placement check, since `FactionSheetDef.specialOrderTokenCounts`'s `STAR` entry of `1` is a printed-component fact for every Mengsk player regardless of which Stage I card he actually chose. | `NotYourTurn`, `NoFriendlyPresence`, `OrderTypeExhausted`, `InsufficientResearchModules`, `WrongPhase`, `PreemptiveActionChoicePending`, `NoStarOrderTokenGranted` |
 | `UsePreemptiveAction` | `(PlayerId player, EventCardId card, OrderType type, boolean special, PlanetId planet)` | (M11.6) Start-of-Planning-Phase: discards your own play-area Preemptive Action `card` to place a bonus order of `type` on `planet`, outside `Frame.PlanningFrame.pending`'s own four-order schedule entirely — subject to the same placement legality `PlaceOrder` checks. Legal only while you're on `Frame.PlanningFrame.pendingPreemptiveActionChoices` (`Event.PlanningPhaseBegan`'s own new roster, populated at phase-open). | `NoPlanningPhaseChoiceOwed`, `WrongEventCardEffectCommand`, `NoFriendlyPresence`, `OrderTypeExhausted`, `InsufficientResearchModules` |
 | `DeclinePreemptiveAction` | `(PlayerId player)` | (M11.6) Declines the above — only closes your own roster entry; the card itself is untouched (available again next Planning Phase). | `NoPlanningPhaseChoiceOwed` |
 | `UseUnexpectedAction` | `(PlayerId player, EventCardId card, OrderType type, boolean special, PlanetId planet)` | (M11.6) End-of-Planning-Phase: mirrors `UsePreemptiveAction` for Unexpected Action, checked instead against `Frame.PlanningFrame.pendingUnexpectedActionChoices` (populated the instant `pending` empties, pausing `Event.ExecutionPhaseBegan` until the roster clears). Opens `Event.ExecutionPhaseBegan` in the same command if this closes the roster's last entry. | `NoPlanningPhaseChoiceOwed`, `WrongEventCardEffectCommand`, `NoFriendlyPresence`, `OrderTypeExhausted`, `InsufficientResearchModules` |
@@ -400,7 +428,7 @@ or `TakeEventCardOption`). There is deliberately no "pass" command (`EXEC-BG-040
 | Command | Components | What it does | Key rejections |
 |---|---|---|---|
 | `RevealOrder` | `(PlayerId player, PlanetId planet)` | Mandatory first act: reveals the top-of-stack order at `planet`, making its type public. The engine, not the caller, resolves `planet` to the exact `OrderId` on top — its index is an engine-assigned fact, never something a client names directly. | `OrderNotRevealable`, `OrderAlreadyRevealed`, `NotYourTurn`, `WrongPhase` |
-| `ExecuteOrder` | `(PlayerId player, OrderId order)` | Commits to executing the revealed `order`. For a Build order pushes `BuildFrame`; for a Mobilize order pushes `MobilizeFrame`; for a Research order, refused with `NoFriendlyBase` if the player lacks a friendly base on the order's own planet (§3.6 below), otherwise pushes `ResearchFrame` and draws Step 1's mandatory Event card in the same event list (`ResearchStarted` + `EventCardDrawn`); otherwise the token returns and the turn advances. Brood War (`EXEC-BW-055`, BW5.2): ahead of every branch above, a genuinely gold `order` executed off a planet where its owner doesn't control a strategic area is refused `SpecialOrderPoolExhausted` unless his Special Order Pool currently holds fewer tokens than its capacity (built R&D modules plus controlled strategic areas) — his only legal follow-up is then `TakeEventCardOption`. | `OrderNotRevealed`, `NoFriendlyBase`, `SpecialOrderPoolExhausted` |
+| `ExecuteOrder` | `(PlayerId player, OrderId order, Optional<OrderType> starEffectiveType, boolean starTreatAsSpecial)` — 2-arg convenience constructor defaults the last two (`Optional.empty()`/`false`) | Commits to executing the revealed `order`. For a Build order pushes `BuildFrame`; for a Mobilize order pushes `MobilizeFrame`; for a Research order, refused with `NoFriendlyBase` if the player lacks a friendly base on the order's own planet (§3.6 below), otherwise pushes `ResearchFrame` and draws Step 1's mandatory Event card in the same event list (`ResearchStarted` + `EventCardDrawn`); otherwise the token returns and the turn advances. Brood War (`EXEC-BW-055`, BW5.2): ahead of every branch above, a genuinely gold `order` executed off a planet where its owner doesn't control a strategic area is refused `SpecialOrderPoolExhausted` unless his Special Order Pool currently holds fewer tokens than its capacity (built R&D modules plus controlled strategic areas) — his only legal follow-up is then `TakeEventCardOption`. Brood War, `OrderType.STAR` only (Decision D13, BW5.3): `starEffectiveType`/`starTreatAsSpecial` are meaningful only when `order.type() == STAR` and no-op otherwise. `starEffectiveType` is mandatory for a Star order — refused `StarOrderTypeChoiceRequired` if absent — and picks which of the three branches above it dispatches through, exactly as an ordinary order of that type would. `starTreatAsSpecial`, when set, emits a leading `Event.StarOrderTreatedAsSpecial(order)` ahead of the dispatched branch's own event(s), independent of `order.special()` (always `false` for a Star order — no physical gold Star token exists) and never gated by `EXEC-BW-055`'s pool. | `OrderNotRevealed`, `NoFriendlyBase`, `SpecialOrderPoolExhausted`, `StarOrderTypeChoiceRequired` |
 | `TakeEventCardOption` | `(PlayerId player, OrderId order)` | Declines to execute; draws an Event card instead (`EXEC-BG-050`). The token returns, ability unused. Only before `ExecuteOrder` has committed. | `OrderNotRevealed` |
 | `UseDoubleTime` | `(PlayerId player, OrderId order, EventCardId card)` | (M11.6) Immediately before executing `order` (any time between `RevealOrder` and whichever of `ExecuteOrder`/`TakeEventCardOption` follows): discards your own play-area Double Time `card` — every worker on your Resource cards returns to your Worker Pool's available count. Doesn't otherwise affect `ExecuteOrder`/`TakeEventCardOption`. | `OrderNotRevealed`, `NotYourTurn`, `WrongEventCardEffectCommand`, `WrongPhase` |
 
@@ -836,6 +864,8 @@ for brevity). Group by theme:
 | `NotASpecialOrder` | `()` | `useSpecialDiscount = true` on a construction/purchase command whose order's capability resolution doesn't count as special (`SPO-BG-060`, M10.4; widened BW5.1 to `SpecialOrderQuery.executesAsSpecial` — a strategic-area-promoted ordinary order qualifies too). |
 | `SpecialDiscountAlreadyUsed` | `()` | This special order's own one-resource discount was already claimed by an earlier command this order (`SPO-BG-060`, M10.4). |
 | `SpecialOrderPoolExhausted` | `(int poolSize, int poolCapacity, rule)` | Brood War (`EXEC-BW-055`/`SPO-BW-035`, BW5.2): `ExecuteOrder` named a genuinely gold order executed off a planet where its owner doesn't control a strategic area, but his Special Order Pool already holds `poolSize` tokens against a capacity of only `poolCapacity` (built R&D modules plus strategic areas controlled). His only legal follow-up is `TakeEventCardOption`. |
+| `NoStarOrderTokenGranted` | `(rule)` | Brood War, Decision D13 (BW5.3, Finding G1): `PlaceOrder` named `OrderType.STAR`, but the player's own kept-in-play-area Leadership cards don't include The Sons Of Korhal. |
+| `StarOrderTypeChoiceRequired` | `(rule)` | Brood War, Decision D13 (BW5.3): `ExecuteOrder` named a `STAR` order but left `starEffectiveType` empty — mandatory, since a Star order's effective type is never fixed by the token itself. |
 
 **Research (M10.2; special orders M10.4)**
 
@@ -972,7 +1002,7 @@ for brevity). Group by theme:
 | `NoLeadershipChoicePending` | `()` | `ChooseLeadershipCard` submitted with no `PendingLeadershipChoice` open at all. |
 | `NotAwaitingLeadershipChoice` | `(PlayerId player)` | `player` isn't (or is no longer) on the open roster's `awaiting` set. |
 | `WrongLeadershipCardFactionOrStage` | `(PlayerId player, LeadershipCardId card)` | `card` isn't one of `player`'s own faction's cards, or its stage doesn't match the roster currently resolving. |
-| `LeadershipCardEffectNotYetAvailable` | `(LeadershipCardId card)` | `card`'s own mechanic isn't authored yet (`LeadershipCardOfferingQuery.isOffered`) — every currently-implemented Stage I card returns `true`; Stage II/III and the one still-deferred Stage I design (The Sons Of Korhal) don't. |
+| `LeadershipCardEffectNotYetAvailable` | `(LeadershipCardId card)` | `card`'s own mechanic isn't authored yet (`LeadershipCardOfferingQuery.isOffered`) — every Stage I card returns `true` as of BW5.3; Stage II/III cards (BW10/BW11) don't yet. |
 | `IllegalLeadershipCardResolution` | `(LeadershipCardId card)` | `resolution` was present for a card whose effect needs none, or didn't fit the one that does (wrong planet count/duplicate/unreachable planet, an unseated `newFirstPlayer`, a token total not summing to Storage Facilities' own `atGameStart`). |
 | `OrderRevealReactionPending` | `()` | `ExecuteOrder`/`TakeEventCardOption` while `Frame.ExecutionFrame.pendingOrderRevealReactions` is still nonempty. |
 | `NoOrderRevealReactionPending` | `(PlayerId player)` | `DeclineOrderRevealReaction`/`UseConclaveFleetReaction` submitted by a player not currently on that roster. |
@@ -1019,6 +1049,7 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 | `OrderRevealed` | `(OrderId order, PlanetId planet)` | Order revealed (type — and `OrderId.special`, M10.4 — now public). |
 | `OrderReturned` | `(OrderId order, PlanetId planet, boolean toSpecialOrderPool)` | Token returns to the play area. `toSpecialOrderPool` (Brood War, `SPO-BW-035`/`SPO-BW-037`, BW5.2): `true` when this return installs the token into `Player.specialOrderPool` instead — a genuinely gold order, genuinely executed, off a planet where its owner doesn't control a strategic area. A 2-arg convenience constructor defaults `false` for every call site that can never route to the pool (the Event-card option, an eliminated player's forced return). |
 | `ExecutionTurnAdvanced` | `(PlayerId next)` | Execution cursor moves to `next`. |
+| `StarOrderTreatedAsSpecial` | `(OrderId order)` | Brood War, Decision D13 (BW5.3): `order`'s owner chose, via `ExecuteOrder.starTreatAsSpecial`, to treat his Star order as special for this execution — folds onto `Frame.ExecutionFrame.starTreatedAsSpecial`, read back by `SpecialOrderQuery.executesAsSpecial`'s third disjunct. Emitted only ahead of the dispatched effective-type event(s), never on its own. Fully public. |
 | `EventCardDrawn` | `(PlayerId player, EventCardId card)` | `player` drew `card` (opaque even to `player` — see redaction). |
 | `DoubleTimeUsed` | `(PlayerId player, EventCardId card, OrderId order)` | (M11.6) `player` discarded his play-area Double Time `card` immediately before resolving `order` — every worker on his Resource cards returns to his Worker Pool. |
 
@@ -1364,7 +1395,7 @@ eliminated seats, so it is stored, not recomputed.
 | ↳ `PendingBaseDecision` | `(PlayerId player, PlanetId planet)` | `player` placed `planet`, owes a base decision. |
 | ↳ `PendingInstallationDecision` | `(PlayerId player, InstallationDefId installation)` | (BW4.4) `player` just placed his starting forces and owes placement of his `installation` token (`INST-BW-010`…`050`) — mandatory, no decline branch. |
 | `PlanningFrame` | `(PVector<PlayerId> pending, PSet<PlayerId> pendingPreemptiveActionChoices, PSet<PlayerId> pendingUnexpectedActionChoices)` | Flat repeating cycle of whose turn to place an order. `pendingPreemptiveActionChoices` (M11.6, populated at phase-open): players still owing a Preemptive Action choice — ordinary `PlaceOrder` is paused until empty. `pendingUnexpectedActionChoices` (M11.6, populated the instant `pending` empties): players still owing an Unexpected Action choice — `ExecutionPhaseBegan` is paused until empty. Both empty in the common case. |
-| `ExecutionFrame` | `(PlayerId current, Optional<OrderId> revealed, PSet<PlayerId> pendingOrderRevealReactions)` | `current`'s turn; `revealed` = the order awaiting resolution (empty ⇒ must `RevealOrder`). `pendingOrderRevealReactions` (BW3, Decision D12): players with a live reaction to the just-revealed order (currently only Conclave Fleet's own, Mobilize reveals only) — `ExecuteOrder`/`TakeEventCardOption` are paused until it drains. Empty in the common case. |
+| `ExecutionFrame` | `(PlayerId current, Optional<OrderId> revealed, PSet<PlayerId> pendingOrderRevealReactions, boolean starTreatedAsSpecial)` | `current`'s turn; `revealed` = the order awaiting resolution (empty ⇒ must `RevealOrder`). `pendingOrderRevealReactions` (BW3, Decision D12): players with a live reaction to the just-revealed order (currently only Conclave Fleet's own, Mobilize reveals only) — `ExecuteOrder`/`TakeEventCardOption` are paused until it drains. Empty in the common case. `starTreatedAsSpecial` (Decision D13, BW5.3): whether the Star order named by `revealed` was executed with `starTreatAsSpecial` — read by `SpecialOrderQuery.executesAsSpecial`'s third disjunct; always `false` except for the whole duration of such an execution. |
 | `BuildFrame` | `(BuildStep step, OrderId order, PlanetId planet, int unitsBuilt, boolean baseBuilt, boolean buildingPurchased, boolean modulePurchased, boolean specialDiscountUsed)` | Build order sub-step cursor + per-order tallies. `specialDiscountUsed` (M10.4, `SPO-BG-060`): whether this special order's one-resource discount has already been claimed — always `false` for an ordinary order. |
 | `RegroupingFrame` | `(RegroupingStep step, PSet<PlayerId> owesDiscard, PSet<PlayerId> pendingStrategyChoices, Optional<PendingLeadershipChoice> pendingLeadershipChoice, PSet<PlayerId> pendingResourceTokenChoices, PSet<PlayerId> pendingUndepleteChoices, PSet<PlayerId> pendingWarpGateRelocationChoices)` | Regrouping's 11-step cursor (Brood War). `owesDiscard` (Step 9, `REGR-BG-180`): players still over their hand limit. `pendingStrategyChoices` (M11.2, pre-Step-1): players still owing an Industrial/Progressive/Specialized Strategy choice. `pendingLeadershipChoice` (BW3, `REGR-BW-107`, a new Step 5): the open "Choose Leadership Cards" roster for the current stage, if any — see below. `pendingResourceTokenChoices` (BW3, Storage Facilities, opened at phase-begin): the card's own holder, if he'd be granted at least one token this Regrouping Phase. `pendingUndepleteChoices` (BW3, Riches Of Aiur, opened the instant Step 9 opens): the card's own holder, if he owns an eligible `PARTIALLY_DEPLETED` card. `pendingWarpGateRelocationChoices` (BW4.4, Warp Gate, opened alongside `pendingUndepleteChoices`): the card's own holder, if his installation is still on the board with at least one unit sharing its area. All six empty outside their own step/reason. |
 | ↳ `PendingLeadershipChoice` | `(Stage stage, PMap<PlayerId,LeadershipCardId> committed, PSet<PlayerId> awaiting, PSet<PlayerId> deferred, PMap<PlayerId,LeadershipCardResolution> resolutions)` | (BW3, Decision D3) The "Choose Leadership Cards" mechanism, shared verbatim between `SetupFrame`/`RegroupingFrame`. `committed`/`resolutions` are stored-and-redacted — see §7's own bullet. `deferred` is Subtle Planning's (BW11) own seam, built now, always empty until that Event card lands. |
@@ -1890,10 +1921,16 @@ branch (throwing) is unreachable in practice, not a real runtime risk.
   `DeclineWarpGateRelocation`) to move any units currently sharing `installation`'s own area to any
   one friendly or empty area on any planet — an ordinary on-board relocation, not a D11 off-board
   holding.
+- `GrantsStarOrderToken()` — (BW5.3) The Sons Of Korhal: a marker effect only, whose sole job is
+  participating in `LeadershipCardOfferingQuery.isOffered`'s "is this card's mechanic authored yet"
+  gate. The actual grant is `Player.leadershipCardsInPlayArea` membership itself, read by
+  `LeadershipChoiceQuery.hasStarOrderTokenGranted` at `PlanningDecider`'s own `OrderType.STAR`
+  placement gate (Finding G1, §3.2); the execution-time type/special-treatment choice is
+  `Command.ExecuteOrder`'s own trailing fields (§3.3), never resolved through this effect at all.
 
-One Stage I card (The Sons Of Korhal) and every Stage II/III card still carry real printed data but
-an empty `effects` list — their own mechanics (BW5.3's Star order and BW10/BW11's Stage II/III
-milestones respectively) haven't landed yet.
+Every Stage I card now carries either a real `LeadershipCardEffect` or the `specialVictoryTrait`
+flag (BW5.3 closed the last one, The Sons Of Korhal) — only Stage II/III cards still carry real
+printed data but an empty `effects` list, awaiting BW10/BW11.
 
 ### 9.3 Catalog enums
 
@@ -1915,7 +1952,10 @@ TASSADAR (P) 8 · ALDARIS (P) 7 — every faction 1 transport; hand limit 6 (8 f
 ### 9.4 JSON export — `CatalogExporter`
 
 `public static String toJson(Catalog)` renders the catalog as pretty JSON; `CATALOG_SCHEMA_VERSION`
-is currently **38** (BW3.2's own jump from 37: the new 20th `Catalog` component, `leadershipCards:
+is currently **40** (BW5.3's own jump from 39: the new `LeadershipCardEffect.GrantsStarOrderToken`
+marker variant on The Sons Of Korhal's own catalog entry — enforced by the same golden-file test.
+39 was BW4.4's own jump from 38: two new `InstallationDefId` catalog entries, `OVERMIND_TOKEN`/
+`WARP_GATE_TOKEN`. 38 was BW3.2's own jump from 37: the new 20th `Catalog` component, `leadershipCards:
 Map<LeadershipCardId, LeadershipCardDef>`, and the `LeadershipCardDef`/`LeadershipCardEffect`
 hierarchy §9.2 documents above — enforced by the same golden-file test). 37 was
 BW1's own jump from 36: the whole §9.1/§9.2 reshape above — `ComponentAvailability`

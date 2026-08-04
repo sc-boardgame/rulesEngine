@@ -362,6 +362,33 @@ public final class LeadershipChoiceQuery {
     }
 
     /**
+     * (The Sons Of Korhal, docs/brood-war-plan.md §3 Decision D13, BW5.3) whether {@code player}'s
+     * Leadership cards kept in his play area include one granting {@code
+     * LeadershipCardEffect.GrantsStarOrderToken} — Finding G1's own "printed component count vs.
+     * resolved-card access" split: {@code FactionSheetDef.specialOrderTokenCounts}'s {@code STAR}
+     * entry is a physical-component fact ("this token exists in the box for Mengsk"), this is "this
+     * player currently has access to it right now." Reads {@code leadershipCardsInPlayArea} rather
+     * than {@code chosenLeadershipCards} — mirroring {@code ExecutionDecider
+     * .orderRevealReactionRoster}'s own Conclave Fleet scan — since the Star order's own access is
+     * an ongoing capability granted by a card physically kept in play, not a one-time resolved
+     * choice.
+     */
+    public static boolean hasStarOrderTokenGranted(GameState state, Catalog catalog, PlayerId player) {
+        Player p = state.players().get(player);
+        if (p == null) {
+            return false;
+        }
+        for (LeadershipCardId cardId : p.leadershipCardsInPlayArea()) {
+            LeadershipCardDef def = catalog.leadershipCards().get(cardId);
+            if (def != null && !def.effects().isEmpty()
+                    && def.effects().get(0) instanceof LeadershipCardEffect.GrantsStarOrderToken) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * (Warp Gate, cites {@code RuleId.REGR_BG_190} — no dedicated rule ID) the roster {@code
      * RegroupingDecider} installs onto {@code Frame.RegroupingFrame
      * .pendingWarpGateRelocationChoices} the instant Step 9 opens: the card's own holder, but only

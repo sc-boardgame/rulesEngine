@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 39,
+  "schemaVersion": 40,
   "cards": [
     {
       "kind": "Standard",
@@ -12224,7 +12224,11 @@
       "specialVictoryTrait": false,
       "heroTrait": false,
       "keepInPlayArea": true,
-      "effects": []
+      "effects": [
+        {
+          "kind": "GrantsStarOrderToken"
+        }
+      ]
     },
     {
       "id": {

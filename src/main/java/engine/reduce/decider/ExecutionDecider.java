@@ -199,7 +199,19 @@ final class ExecutionDecider {
      * legal follow-up is then {@code Command.TakeEventCardOption}. A strategic-area-promoted
      * ordinary order never hits this gate at all (it isn't {@code id.special()}), matching
      * {@code SPO-BW-037}'s own "every order he executes there is treated as special" without ever
-     * needing pool capacity to execute it.
+     * needing pool capacity to execute it. A Star order ({@code id.type() == OrderType.STAR}) never
+     * hits this gate either — {@code id.special()} is always {@code false} for it, since no
+     * physical gold Star token exists.
+     *
+     * <p>(docs/brood-war-plan.md §3 Decision D13, BW5.3) A Star order dispatches through the same
+     * three branches above under its own execution-time {@code execute.starEffectiveType()} choice
+     * rather than {@code id.type()} directly — refused via {@code
+     * Rejection.StarOrderTypeChoiceRequired} if that choice is absent. When {@code
+     * execute.starTreatAsSpecial()} is also set, a leading {@code Event.StarOrderTreatedAsSpecial}
+     * is emitted first, folding onto the open {@code Frame.ExecutionFrame} so {@code
+     * SpecialOrderQuery#executesAsSpecial}'s third disjunct sees it for the whole duration of this
+     * execution, however deep a frame it ends up pushing (a Star-as-Mobilize order's own {@code
+     * Frame.BattleFrame} included).
      */
     static Decider.DecideOutcome decideExecuteOrder(GameState state, Catalog catalog, Command.ExecuteOrder execute) {
         TurnCheck check = currentPlayerExecutionFrame(state, execute.player());
@@ -224,27 +236,40 @@ final class ExecutionDecider {
                         new Rejection.SpecialOrderPoolExhausted(poolSize, poolCapacity, RuleId.SPO_BW_035));
             }
         }
-        if (id.type() == OrderType.BUILD) {
+        OrderType effectiveType = id.type();
+        if (id.type() == OrderType.STAR) {
+            if (execute.starEffectiveType().isEmpty()) {
+                return new Decider.DecideOutcome.Refused(
+                        new Rejection.StarOrderTypeChoiceRequired(RuleId.SPO_BW_035));
+            }
+            effectiveType = execute.starEffectiveType().get();
+        }
+        List<Event> leading = new ArrayList<>();
+        if (id.type() == OrderType.STAR && execute.starTreatAsSpecial()) {
+            leading.add(new Event.StarOrderTreatedAsSpecial(id));
+        }
+        if (effectiveType == OrderType.BUILD) {
             Optional<BuildStep> firstStep = BuildOrderQuery.firstReachableStep(state, catalog, id.owner(), order.planet());
             if (firstStep.isPresent()) {
-                return new Decider.DecideOutcome.Decided(
-                        List.of(new Event.BuildingStarted(id, order.planet(), firstStep.get())));
+                leading.add(new Event.BuildingStarted(id, order.planet(), firstStep.get()));
+                return new Decider.DecideOutcome.Decided(leading);
             }
-        } else if (id.type() == OrderType.MOBILIZE) {
-            return new Decider.DecideOutcome.Decided(
-                    List.of(new Event.MobilizationStarted(id, order.planet())));
-        } else if (id.type() == OrderType.RESEARCH) {
+        } else if (effectiveType == OrderType.MOBILIZE) {
+            leading.add(new Event.MobilizationStarted(id, order.planet()));
+            return new Decider.DecideOutcome.Decided(leading);
+        } else if (effectiveType == OrderType.RESEARCH) {
             if (!OrderPlacementQuery.hasFriendlyBase(state, id.owner(), order.planet())) {
                 return new Decider.DecideOutcome.Refused(
                         new Rejection.NoFriendlyBase(order.planet(), RuleId.RCH_BG_010));
             }
             EventCardId card = state.eventDeck().get(0);
-            return new Decider.DecideOutcome.Decided(List.of(
-                    new Event.ResearchStarted(id, order.planet()),
-                    new Event.EventCardDrawn(id.owner(), card)));
+            leading.add(new Event.ResearchStarted(id, order.planet()));
+            leading.add(new Event.EventCardDrawn(id.owner(), card));
+            return new Decider.DecideOutcome.Decided(leading);
         }
-        return new Decider.DecideOutcome.Decided(List.of(new Event.OrderReturned(id, order.planet(),
-                SpecialOrderQuery.returnsToSpecialOrderPool(state, catalog, id, order.planet()))));
+        leading.add(new Event.OrderReturned(id, order.planet(),
+                SpecialOrderQuery.returnsToSpecialOrderPool(state, catalog, id, order.planet())));
+        return new Decider.DecideOutcome.Decided(leading);
     }
 
     /**

@@ -124,8 +124,31 @@ public sealed interface Command {
      * by {@code SPO-BW-037}'s strategic-area rule), never a distinct command shape. Under Brood
      * War, {@code order.special()} alone also gates {@code EXEC-BW-055}'s own Special Order Pool
      * check ({@code Rejection.SpecialOrderPoolExhausted}) ahead of every branch above.
+     *
+     * <p>{@code starEffectiveType}/{@code starTreatAsSpecial} (docs/brood-war-plan.md §3 Decision
+     * D13, BW5.3): meaningful only when {@code order.type() == OrderType.STAR} (Mengsk's own Star
+     * order, granted solely by the Stage I Leadership card <em>The Sons Of Korhal</em>) — refused as
+     * unexpected/no-op for every other order type, the same "no-op field on every other type"
+     * precedent {@link PlaceOrder#special} already established. {@code starEffectiveType} is the
+     * player's execution-time choice of which ordinary type ({@code BUILD}/{@code MOBILIZE}/{@code
+     * RESEARCH}, never {@code STAR} itself) this Star order resolves as — mandatory for a Star
+     * order, refused via {@code Rejection.StarOrderTypeChoiceRequired} if absent; once chosen, the
+     * matching {@code BuildingStarted}/{@code MobilizationStarted}/{@code ResearchStarted} branch
+     * dispatches exactly as it would for an ordinary order of that type. {@code starTreatAsSpecial}
+     * is the player's independent execution-time choice of whether to additionally treat it as
+     * special ({@code SpecialOrderQuery#executesAsSpecial}'s own third disjunct) — orthogonal to
+     * {@code order.special()} itself, which is always {@code false} for a Star order (no physical
+     * gold Star token exists, {@code FactionSheetDef.specialOrderTokenCounts}'s own {@code STAR}
+     * entry is always {@code 0}) and never touches {@code EXEC-BW-055}'s Special Order Pool
+     * bookkeeping at all. A convenience two-arg constructor defaults both — {@code
+     * Optional.empty()}/{@code false} — for every non-Star call site, the overwhelming majority.
      */
-    record ExecuteOrder(PlayerId player, OrderId order) implements Command {
+    record ExecuteOrder(
+            PlayerId player, OrderId order, Optional<OrderType> starEffectiveType, boolean starTreatAsSpecial)
+            implements Command {
+        public ExecuteOrder(PlayerId player, OrderId order) {
+            this(player, order, Optional.empty(), false);
+        }
     }
 
     /**

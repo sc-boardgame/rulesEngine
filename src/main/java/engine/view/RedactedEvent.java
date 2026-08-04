@@ -113,6 +113,14 @@ public sealed interface RedactedEvent {
     }
 
     /**
+     * (docs/brood-war-plan.md §3 Decision D13, BW5.3) {@code order}'s owner chose to treat his
+     * Star order as special for this execution — fully public, the same treatment {@code
+     * OrderId#special} itself already gets once an order is revealed.
+     */
+    record StarOrderTreatedAsSpecial(OrderId order) implements RedactedEvent {
+    }
+
+    /**
      * {@code EXEC-BG-060}: a drawn Event card is opaque to every viewer, including {@code player}
      * himself — the second structurally distinct kind of hidden information after the face-down
      * {@code OrderPlaced}. Only which card was drawn is hidden here; whether an order was

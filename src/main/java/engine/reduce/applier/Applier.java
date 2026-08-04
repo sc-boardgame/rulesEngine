@@ -75,6 +75,8 @@ public final class Applier {
                     ExecutionApplier.applyOrderRevealReactionDeclined(state, declined);
             case Event.OrderReturned returned -> ExecutionApplier.applyOrderReturned(state, returned);
             case Event.ExecutionTurnAdvanced advanced -> ExecutionApplier.applyExecutionTurnAdvanced(state, advanced);
+            case Event.StarOrderTreatedAsSpecial treated ->
+                    ExecutionApplier.applyStarOrderTreatedAsSpecial(state, treated);
             case Event.EventCardDrawn drawn -> ExecutionApplier.applyEventCardDrawn(state, drawn);
             case Event.BuildingStarted started -> BuildApplier.applyBuildingStarted(state, started);
             case Event.BuildStepAdvanced advanced -> BuildApplier.applyBuildStepAdvanced(state, advanced);

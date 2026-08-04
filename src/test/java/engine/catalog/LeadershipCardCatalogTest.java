@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import engine.state.LeadershipCardId;
-import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -82,33 +81,25 @@ class LeadershipCardCatalogTest {
     }
 
     /**
-     * docs/brood-war-plan.md §6's own scheduling table: 17 of the 18 Stage I cards are now
-     * authored (authored with a real {@code LeadershipCardEffect} or the {@code
-     * specialVictoryTrait} flag alone) — 15 BW3-scoped, plus The Overmind/Warp Gate (BW4.4); only
-     * The Sons Of Korhal (BW5) is transcribed but carries neither yet.
+     * docs/brood-war-plan.md §6's own scheduling table: every one of the 18 Stage I cards is now
+     * authored (a real {@code LeadershipCardEffect}, or the {@code specialVictoryTrait} flag alone)
+     * — 15 BW3-scoped, The Overmind/Warp Gate (BW4.4), and The Sons Of Korhal (BW5.3) closing the
+     * set — the milestone's own Stage I completeness gate (docs/brood-war-plan.md §6, BW5's exit
+     * criterion: "an assertion that the Stage I Leadership pool is complete for all six factions").
      */
     @Test
-    void seventeenOfEighteenStageICardsAreAuthoredAndOneIsDeferred() {
-        // BW4.4 authored The Overmind/Warp Gate; only The Sons Of Korhal (BW5) is still deferred.
-        List<String> deferred = List.of("The Sons Of Korhal");
-        long deferredCount = 0;
+    void allEighteenStageICardsAreAuthored() {
         long authoredCount = 0;
         for (Map.Entry<LeadershipCardId, LeadershipCardDef> entry : CATALOG.leadershipCards().entrySet()) {
             if (entry.getKey().stage() != Stage.I) {
                 continue;
             }
             LeadershipCardDef def = entry.getValue();
-            boolean bw3Scoped = def.specialVictoryTrait() || !def.effects().isEmpty();
-            if (deferred.contains(def.printedName())) {
-                assertTrue(!bw3Scoped, def.printedName() + " should not be BW3-scoped yet");
-                deferredCount++;
-            } else {
-                assertTrue(bw3Scoped, def.printedName() + " should be BW3-scoped");
-                authoredCount++;
-            }
+            boolean authored = def.specialVictoryTrait() || !def.effects().isEmpty();
+            assertTrue(authored, def.printedName() + " should be authored by BW5.3");
+            authoredCount++;
         }
-        assertEquals(1, deferredCount);
-        assertEquals(17, authoredCount);
+        assertEquals(18, authoredCount);
     }
 
     /** A Special-Victory-trait card carries no separate {@link LeadershipCardEffect} of its own (see that field's Javadoc). */

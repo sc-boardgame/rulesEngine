@@ -143,6 +143,20 @@ final class ExecutionApplier {
     }
 
     /**
+     * (docs/brood-war-plan.md §3 Decision D13, BW5.3) folds {@code true} onto the open {@code
+     * Frame.ExecutionFrame.starTreatedAsSpecial} — still on top of the stack at this instant, since
+     * {@code decide} always emits this event ahead of the {@code BuildingStarted}/{@code
+     * MobilizationStarted}/{@code ResearchStarted} that pushes a frame above it.
+     */
+    static GameState applyStarOrderTreatedAsSpecial(GameState state, Event.StarOrderTreatedAsSpecial event) {
+        PVector<Frame> stack = state.flow().stack();
+        Frame.ExecutionFrame frame = (Frame.ExecutionFrame) stack.get(0);
+        PVector<Frame> newStack = stack.with(0, frame.withStarTreatedAsSpecial(true));
+        Flow flow = state.flow();
+        return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
+    }
+
+    /**
      * {@code RuleId.EXEC_BG_010}/{@code RuleId.EXEC_BG_080}: advances the Execution turn to the next player.
      */
     static GameState applyExecutionTurnAdvanced(GameState state, Event.ExecutionTurnAdvanced event) {

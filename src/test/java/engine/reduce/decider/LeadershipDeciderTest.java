@@ -46,8 +46,12 @@ class LeadershipDeciderTest {
     private static final LeadershipCardId KERRIGAN_SV = new LeadershipCardId(Faction.KERRIGAN, Stage.I, 2);
     /** Raynor's own Special-Victory Stage I card ("Raynor's Raiders"). */
     private static final LeadershipCardId RAYNOR_SV = new LeadershipCardId(Faction.RAYNOR, Stage.I, 2);
-    /** A Stage I card genuinely deferred to BW5 ("The Sons Of Korhal") — carries no effect and no SV trait at all. */
-    private static final LeadershipCardId SONS_OF_KORHAL_DEFERRED = new LeadershipCardId(Faction.MENGSK, Stage.I, 2);
+    /**
+     * A Stage II card genuinely still deferred (BW10, Heroes) — "The Norad II" carries the hero
+     * trait but no effect at all. Every Stage I card is authored as of BW5.3 (The Sons Of Korhal),
+     * so this test moved off its own former Stage I fixture onto a Stage II one.
+     */
+    private static final LeadershipCardId NORAD_II_DEFERRED = new LeadershipCardId(Faction.MENGSK, Stage.II, 0);
 
     private static GameState withSetupFrameChoiceOpen(PSet<PlayerId> awaiting) {
         return new GameStateBuilder()
@@ -119,7 +123,7 @@ class LeadershipDeciderTest {
                 refused.rejection());
     }
 
-    /** The Overmind (BW4, installation) carries neither an effect nor the SV trait — refused the same way. */
+    /** The Norad II (BW10, hero) carries neither an effect nor the SV trait — refused the same way. */
     @Test
     void refusedWhenCardIsDeferredToALaterMilestone() {
         GameState state = new GameStateBuilder()
@@ -127,18 +131,47 @@ class LeadershipDeciderTest {
                 .firstPlayer(new PlayerId("mengsk"))
                 .turnOrder(new PlayerId("mengsk"))
                 .player(PlaytestFixtures.minimalPlayer(new PlayerId("mengsk"), Faction.MENGSK))
-                .stack(new Frame.SetupFrame(
-                        SetupStep.CHOOSE_STAGE_I_LEADERSHIP_CARDS, Optional.empty(), org.pcollections.TreePVector.empty(),
-                        Optional.of(new PendingLeadershipChoice(Stage.I, HashTreePSet.singleton(new PlayerId("mengsk"))))))
+                .stack(new Frame.RegroupingFrame(
+                        RegroupingStep.CHOOSE_LEADERSHIP_CARDS, HashTreePSet.empty(), HashTreePSet.empty(),
+                        Optional.of(new PendingLeadershipChoice(Stage.II, HashTreePSet.singleton(new PlayerId("mengsk"))))))
                 .build();
 
         DecideOutcome outcome = Decider.decide(
-                state, CATALOG, new Command.ChooseLeadershipCard(new PlayerId("mengsk"), SONS_OF_KORHAL_DEFERRED));
+                state, CATALOG, new Command.ChooseLeadershipCard(new PlayerId("mengsk"), NORAD_II_DEFERRED));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(
-                new Rejection.LeadershipCardEffectNotYetAvailable(SONS_OF_KORHAL_DEFERRED, RuleId.LEAD_BW_020),
+                new Rejection.LeadershipCardEffectNotYetAvailable(NORAD_II_DEFERRED, RuleId.LEAD_BW_020),
                 refused.rejection());
+    }
+
+    /**
+     * (docs/brood-war-plan.md §3 Decision D13, BW5.3) The Sons Of Korhal — the last Stage I card —
+     * is now genuinely choosable: {@code LeadershipCardEffect.GrantsStarOrderToken} is a marker
+     * only, so choosing it needs no {@code resolution} and folds straight into {@code
+     * leadershipCardsInPlayArea} via the ordinary {@code keepInPlayArea = true} machinery, exactly
+     * like every other Stage I card.
+     */
+    @Test
+    void sonsOfKorhalIsNowChoosableAndKeptInPlayArea() {
+        PlayerId mengsk = new PlayerId("mengsk");
+        LeadershipCardId sonsOfKorhal = new LeadershipCardId(Faction.MENGSK, Stage.I, 2);
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(mengsk)
+                .turnOrder(mengsk)
+                .player(PlaytestFixtures.minimalPlayer(mengsk, Faction.MENGSK))
+                .stack(new Frame.SetupFrame(
+                        SetupStep.CHOOSE_STAGE_I_LEADERSHIP_CARDS, Optional.empty(), org.pcollections.TreePVector.empty(),
+                        Optional.of(new PendingLeadershipChoice(Stage.I, HashTreePSet.singleton(mengsk)))))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ChooseLeadershipCard(mengsk, sonsOfKorhal));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        GameState next = Applier.applyAll(state, decided.events());
+        assertEquals(HashTreePSet.singleton(sonsOfKorhal), next.players().get(mengsk).chosenLeadershipCards());
+        assertEquals(HashTreePSet.singleton(sonsOfKorhal), next.players().get(mengsk).leadershipCardsInPlayArea());
     }
 
     @Test

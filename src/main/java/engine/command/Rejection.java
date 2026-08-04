@@ -517,8 +517,8 @@ public sealed interface Rejection {
     /**
      * {@code Command.ChooseLeadershipCard} named a {@code card} whose own mechanic isn't authored
      * yet (docs/brood-war-plan.md §6's own "each Stage I card is authored in the milestone that
-     * owns its mechanic" scheduling — The Overmind/Warp Gate/The Sons Of Korhal as of BW3, every
-     * Stage II/III card until BW10/BW11) — {@code engine.query.LeadershipCardOfferingQuery
+     * owns its mechanic" scheduling — every Stage I card is authored as of BW5.3, every Stage
+     * II/III card until BW10/BW11) — {@code engine.query.LeadershipCardOfferingQuery
      * #isOffered} is the one place this gate is judged.
      */
     record LeadershipCardEffectNotYetAvailable(LeadershipCardId card, RuleId rule) implements Rejection {
@@ -1332,5 +1332,29 @@ public sealed interface Rejection {
      * ({@code RuleId.EXEC_BW_055}).
      */
     record SpecialOrderPoolExhausted(int poolSize, int poolCapacity, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.PlaceOrder} named {@code OrderType.STAR}, but the acting player's chosen
+     * Leadership cards don't include one granting access to it (Mengsk's own Stage I card, <em>The
+     * Sons Of Korhal</em>) — Finding G1's own "printed component count vs. resolved-card access"
+     * split: {@code FactionSheetDef.specialOrderTokenCounts}'s {@code STAR} entry of {@code 1} is a
+     * physical-component fact ("this token exists in the box for Mengsk"), not "this player
+     * currently has access to it." No dedicated rule ID names the Star order's own placement gate;
+     * cites {@code RuleId.SPO_BW_035}, the section introducing the pool this order's own capability
+     * ultimately participates in.
+     */
+    record NoStarOrderTokenGranted(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.ExecuteOrder} named a {@code OrderType.STAR} order but left {@code
+     * starEffectiveType} empty — a Star order's effective type ({@code BUILD}/{@code MOBILIZE}/
+     * {@code RESEARCH}) is never fixed by the token itself and must be chosen at execution time
+     * (docs/brood-war-plan.md §3 Decision D13). No dedicated rule ID names the Star order's own
+     * execution-time choice; cites {@code RuleId.SPO_BW_035} for the same reason {@code
+     * NoStarOrderTokenGranted} does.
+     */
+    record StarOrderTypeChoiceRequired(RuleId rule) implements Rejection {
     }
 }

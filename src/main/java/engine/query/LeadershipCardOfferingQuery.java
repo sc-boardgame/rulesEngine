@@ -70,6 +70,11 @@ public final class LeadershipCardOfferingQuery {
                     true;
             case LeadershipCardEffect.PlacesInstallationAfterStartingUnitsAndMayRelocateUnitsAtRegroupingEnd ignored ->
                     true;
+            // BW5.3 (The Sons Of Korhal, D13): a marker effect only — no resolution event at reveal
+            // time. The grant is Player.leadershipCardsInPlayArea membership itself; the Star
+            // order's own execution-time choices are Command.ExecuteOrder's own trailing fields,
+            // resolved by ExecutionDecider, never through this switch.
+            case LeadershipCardEffect.GrantsStarOrderToken ignored -> true;
             default -> false;
         };
     }

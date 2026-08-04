@@ -33,6 +33,8 @@ public final class EventRedactor {
                     returned.order().owner(), returned.planet(), returned.toSpecialOrderPool());
             case Event.ExecutionTurnAdvanced advanced -> new RedactedEvent.ExecutionTurnAdvanced(
                     advanced.next());
+            case Event.StarOrderTreatedAsSpecial treated -> new RedactedEvent.StarOrderTreatedAsSpecial(
+                    treated.order());
             case Event.EventCardDrawn drawn -> new RedactedEvent.EventCardDrawn(drawn.player());
             case Event.EventCardDrawnForImmediateExecution drawn -> new RedactedEvent.EventCardDrawnForImmediateExecution(
                     drawn.player(), drawn.player().equals(viewer) ? Optional.of(drawn.card()) : Optional.empty());

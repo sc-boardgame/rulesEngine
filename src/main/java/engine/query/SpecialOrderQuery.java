@@ -4,12 +4,15 @@ import engine.catalog.AreaDef;
 import engine.catalog.Catalog;
 import engine.catalog.PlanetDef;
 import engine.catalog.PlanetDefId;
+import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.ModuleType;
 import engine.state.OrderId;
+import engine.state.OrderType;
 import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
+import java.util.Optional;
 
 /**
  * Brood War's Special Order Pool ({@code SPO-BW-025}/{@code SPO-BW-035}/{@code SPO-BW-037}) and
@@ -72,17 +75,40 @@ public final class SpecialOrderQuery {
 
     /**
      * D6: whether {@code order}'s own capability resolution counts as a special order —
-     * {@code order.special()} (a genuinely gold token), or {@link #controlsStrategicAreaOn} for
+     * {@code order.special()} (a genuinely gold token), {@link #controlsStrategicAreaOn} for
      * {@code planet}, the planet {@code order} is currently open on ({@code SPO-BW-037}: every
-     * order executed on a strategic-area planet, gold or not, is treated as special). Takes
-     * {@code planet} directly rather than resolving it via {@code state.orders()} — every
-     * type-specific frame ({@code Frame.BuildFrame}/{@code MobilizeFrame}/{@code ResearchFrame}/
-     * {@code BattleFrame}) already carries its own {@code planet()}, and requiring the order's
-     * token to still be present in {@code state.orders()} would needlessly couple this query to
-     * bookkeeping every call site already has a more direct answer for.
+     * order executed on a strategic-area planet, gold or not, is treated as special), or — D13's
+     * third disjunct, BW5.3 — a Star order currently executing with {@code
+     * Frame.ExecutionFrame#starTreatedAsSpecial} set. Takes {@code planet} directly rather than
+     * resolving it via {@code state.orders()} — every type-specific frame ({@code
+     * Frame.BuildFrame}/{@code MobilizeFrame}/{@code ResearchFrame}/{@code BattleFrame}) already
+     * carries its own {@code planet()}, and requiring the order's token to still be present in
+     * {@code state.orders()} would needlessly couple this query to bookkeeping every call site
+     * already has a more direct answer for.
      */
     public static boolean executesAsSpecial(GameState state, Catalog catalog, OrderId order, PlanetId planet) {
-        return order.special() || controlsStrategicAreaOn(state, catalog, order.owner(), planet);
+        if (order.special() || controlsStrategicAreaOn(state, catalog, order.owner(), planet)) {
+            return true;
+        }
+        return order.type() == OrderType.STAR && starOrderTreatedAsSpecial(state, order);
+    }
+
+    /**
+     * D13/BW5.3: whether {@code order} — a Star order — is currently the one open on the {@code
+     * Frame.ExecutionFrame} found by scanning {@code state.flow().stack()}, with {@code
+     * starTreatedAsSpecial} set. At most one order is ever mid-execution at a time
+     * ({@code Frame.ExecutionFrame.current}/{@code revealed} are singular), and that frame persists
+     * beneath whichever {@code Frame.BuildFrame}/{@code MobilizeFrame}/{@code ResearchFrame}/{@code
+     * BattleFrame} is pushed above it for the order's whole execution, so a plain stack scan is
+     * both correct and independent of how deep the current call site sits.
+     */
+    private static boolean starOrderTreatedAsSpecial(GameState state, OrderId order) {
+        for (Frame frame : state.flow().stack()) {
+            if (frame instanceof Frame.ExecutionFrame executionFrame) {
+                return executionFrame.starTreatedAsSpecial() && executionFrame.revealed().equals(Optional.of(order));
+            }
+        }
+        return false;
     }
 
     /**

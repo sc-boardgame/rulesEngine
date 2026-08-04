@@ -289,6 +289,25 @@ class ApplierTest {
     }
 
     /**
+     * (docs/brood-war-plan.md §3 Decision D13, BW5.3) {@code Event.StarOrderTreatedAsSpecial}
+     * folds {@code true} onto the open {@code Frame.ExecutionFrame.starTreatedAsSpecial} — still on
+     * top of the stack at this instant, since {@code decide} always emits it ahead of whichever
+     * type-specific frame the Star order's own effective-type choice pushes next.
+     */
+    @Test
+    void starOrderTreatedAsSpecialFoldsOntoTheOpenExecutionFrame() {
+        GameState state = GameStateFixtures.twoPlayerExecutionPhaseWithKerrigansOrderRevealed();
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 3);
+
+        GameState next = Applier.apply(state, new Event.StarOrderTreatedAsSpecial(order));
+
+        Frame.ExecutionFrame frame = assertInstanceOf(Frame.ExecutionFrame.class, next.flow().stack().get(0));
+        assertTrue(frame.starTreatedAsSpecial());
+        assertEquals(GameStateFixtures.KERRIGAN, frame.current());
+        assertEquals(Optional.of(order), frame.revealed());
+    }
+
+    /**
      * {@code RuleId.BLD_BG_020}: pushes {@code Frame.BuildFrame} above the {@code
      * Frame.ExecutionFrame}, leaving {@code orders}/{@code orderStacks} untouched — the order
      * stays revealed and in progress.

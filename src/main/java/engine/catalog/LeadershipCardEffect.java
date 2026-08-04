@@ -141,4 +141,20 @@ public sealed interface LeadershipCardEffect extends Serializable {
     record PlacesInstallationAfterStartingUnitsAndMayRelocateUnitsAtRegroupingEnd(InstallationDefId installation)
             implements LeadershipCardEffect {
     }
+
+    /**
+     * (The Sons Of Korhal, docs/brood-war-plan.md §3 Decision D13) "Place in your play area. You
+     * may use the Star order token. When executing it, you may choose to use it as a Mobilize,
+     * Research, or Build order. You may choose to treat it as a special order (following all
+     * special order rules and restrictions)" — a marker effect only: its sole job is participating
+     * in {@code LeadershipCardOfferingQuery#isOffered}'s "is this card's mechanic authored yet"
+     * gate. The actual grant is {@code Player.leadershipCardsInPlayArea} membership itself (already
+     * populated by the ordinary {@code keepInPlayArea = true} machinery), read directly by {@code
+     * engine.query.LeadershipChoiceQuery#hasStarOrderTokenGranted} at {@code
+     * PlanningDecider}'s own {@code OrderType.STAR} placement gate; the execution-time type/
+     * special-treatment choice itself is {@code Command.ExecuteOrder}'s own trailing fields, never
+     * resolved through this effect at all.
+     */
+    record GrantsStarOrderToken() implements LeadershipCardEffect {
+    }
 }

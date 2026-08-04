@@ -415,3 +415,101 @@ mentions elsewhere in the doc that predated this milestone).
 the Star order's six-candidate cross product & the Stage I completeness assertion), BW5.5
 (verify/review/close-out — including the `CLAUDE.md` "Current status" bullet, deferred until the
 whole BW5 milestone closes, per this project's own sub-milestone convention).
+
+## As implemented — BW5.3
+
+Landed as scoped, in one solo-mode pass. `./gradlew verify` green throughout.
+
+**Finding G1** closed first, as planned: `PlanningDecider.placementLegality` gains a Star-specific
+branch ahead of every other check — `type == OrderType.STAR` now requires a new
+`LeadershipChoiceQuery.hasStarOrderTokenGranted(state, catalog, player)` (scanning
+`Player.leadershipCardsInPlayArea` for a card granting `LeadershipCardEffect.GrantsStarOrderToken`,
+mirroring `ExecutionDecider.orderRevealReactionRoster`'s own Conclave Fleet scan rather than
+hardcoding The Sons Of Korhal's own `LeadershipCardId`, so the check generalizes if a future variant
+ever granted the same capability) — refused otherwise with the new `Rejection.NoStarOrderTokenGranted`.
+Citing `RuleId.SPO_BW_035` throughout for both new rejections below, per the plan's own "no dedicated
+rule ID names the Star order" note — confirmed at implementation time there genuinely isn't one.
+
+**`Command.ExecuteOrder`** gained its two trailing fields exactly as scoped —
+`Optional<OrderType> starEffectiveType`/`boolean starTreatAsSpecial`, with the 2-arg convenience
+constructor defaulting both, so all 63 pre-existing call sites needed no change at all.
+`decideExecuteOrder` now resolves an `effectiveType` local (Star orders redirect through
+`execute.starEffectiveType()`, refused via the new `Rejection.StarOrderTypeChoiceRequired` if
+absent) and dispatches the existing `BUILD`/`MOBILIZE`/`RESEARCH` branches against it instead of
+`id.type()` directly — exactly the "reuse the three branches directly" shape the plan called for,
+with a `List<Event> leading` accumulator replacing the four `List.of(...)` literals so a Star
+order's own optional leading event can prepend cleanly ahead of whichever branch's own event(s).
+
+**The runtime "treat as special" fact** landed on `Frame.ExecutionFrame` (the plan's first-choice
+design, not the stack-scan-avoidance fallback it flagged for reconsideration) — a new trailing
+`boolean starTreatedAsSpecial` field, `false` on both existing convenience constructors (a new 3-arg
+overload was added alongside the 2-arg one so the five pre-existing test call sites building an
+`ExecutionFrame` with an explicit `pendingOrderRevealReactions` needed no change either), set `true`
+only by a new `Event.StarOrderTreatedAsSpecial(order)` — emitted by `decideExecuteOrder`'s own
+`STAR` branch as a leading event, ahead of the dispatched branch's own — and folded by a new
+`ExecutionApplier.applyStarOrderTreatedAsSpecial` onto whichever frame is on top of the stack at
+that instant (always the `ExecutionFrame` itself, since the type-specific frame push happens via a
+separate event immediately after in the same event list). `SpecialOrderQuery.executesAsSpecial`
+gained its third disjunct via a new private `starOrderTreatedAsSpecial` helper: a plain scan of
+`state.flow().stack()` for the first `Frame.ExecutionFrame`, checking both `starTreatedAsSpecial()`
+and `revealed().equals(Optional.of(order))` (the latter a defensive match against the specific order,
+not strictly required by the single-order-mid-execution invariant the plan's own design note relies
+on, but cheap and makes the query self-contained against a hand-built test fixture that violates that
+invariant). The stack-scan approach needed no reconsideration in practice — `SpecialOrderQuery`
+already depended on `engine.state.Frame`/`GameState`, so no package-dependency-direction concern
+existed, and no capability call site needed touching beyond what BW5.1 already did.
+
+**The Sons Of Korhal's own `LeadershipCardEffect`** landed as a new zero-argument marker record,
+`GrantsStarOrderToken()`, wired into `LeadershipCardOfferingQuery.isOffered` (a new `true`-returning
+case) and `LeadershipDecider.resolveEffect` (a new `List.of()`-returning case, no resolution event
+needed — the grant is `Player.leadershipCardsInPlayArea` membership itself, already recorded by the
+same reveal's own `Event.LeadershipCardsRevealed` fold). The catalog fixture itself
+(`LeadershipCardFixtures.java`) gained the effect as a trailing constructor argument on The Sons Of
+Korhal's existing `stageICard(...)` call — no other change to its printed data.
+`CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 39→40 (the new sealed-hierarchy variant is
+reflection-exported the same way every prior `LeadershipCardEffect`/`EventCardEffect` addition was),
+confirmed against three earlier additions' own versioning precedent rather than assumed;
+`catalog.golden.json` regenerated via `./gradlew catalogExport` and diffed by hand before copying
+over — the diff was exactly the schema-version line and Sons Of Korhal's own now-populated
+`effects` array, nothing else.
+
+**Test-fixture fallout, found by the full suite rather than anticipated in the plan:** three
+pre-existing tests broke as a direct, correct consequence of Sons Of Korhal no longer being
+deferred — `LeadershipDeciderTest.refusedWhenCardIsDeferredToALaterMilestone` moved off its own
+former Stage I fixture onto a genuinely-still-deferred Stage II one ("The Norad II", Mengsk's own
+hero card, opened via a `Frame.RegroupingFrame` roster instead of the original `Frame.SetupFrame`
+one, since a Stage II roster is never opened during Setup); `LeadershipCardCatalogTest`'s own
+`seventeenOfEighteenStageICardsAreAuthoredAndOneIsDeferred` renamed and simplified to
+`allEighteenStageICardsAreAuthored`, becoming the milestone's own Stage I completeness assertion the
+BW5 exit criterion calls for (`docs/brood-war-plan.md`'s own wording: "an assertion that the Stage I
+Leadership pool is complete for all six factions") — landed here rather than deferred to BW5.4 as
+the sub-milestone breakdown above originally planned, since fixing the now-broken 17-of-18 test *is*
+that assertion once Sons Of Korhal stops being the one deferred card; and the `catalog.golden.json`/
+`wire-manifest.json` drift both fixture updates above.
+
+**Tests**: a new `StarOrderDeciderTest` (decider-level: Finding G1's own refused/succeeds placement
+pair, the mandatory-effective-type refusal, Mobilize/Research dispatch including the
+Research-without-a-base refusal and the with-a-base success case, the `StarOrderTreatedAsSpecial`
+leading-event ordering, and the Build-with-no-reachable-step fallthrough proving the leading event
+still fires even when nothing else does), three new `SpecialOrderQueryTest` cases (the third
+disjunct true/false, and a stack-scan-past-a-pushed-`MobilizeFrame` proof), a new
+`ApplierTest.starOrderTreatedAsSpecialFoldsOntoTheOpenExecutionFrame` fold test, a new
+`GameStateSerializationTest` round-trip for `starTreatedAsSpecial`, and a new
+`LeadershipDeciderTest.sonsOfKorhalIsNowChoosableAndKeptInPlayArea` proving the card resolves into
+both `chosenLeadershipCards`/`leadershipCardsInPlayArea` exactly like every other Stage I card.
+Rule-ID coverage is unchanged at 270/351 — BW5.3 introduced no new `RuleId` citations of its own (D13
+names no dedicated rule ID for either the placement gate or the execution-time choice, per the plan's
+own note), only new behavior gated behind the five `SPO-BW-*`/`EXEC-BW-055`/`REGR-BW-105` IDs BW5.1/
+5.2 already claimed. `docs/data/wire-manifest.json` regenerated for `ExecuteOrder`'s two new fields,
+the new `StarOrderTreatedAsSpecial` event, and the two new `Rejection` variants.
+`docs/api-reference.md` updated throughout (§3.2 `PlaceOrder`, §3.3 `ExecuteOrder`, §4
+`Rejection` tables, §5.2 `Event` table, §8.3 `ExecutionFrame`, §9.2 `LeadershipCardEffect` listing
+and completeness note, §9.4's schema-version history — which also picked up BW4.4's own
+previously-unnarrated 38→39 bump while already touching that paragraph — plus the intro
+"Scope/status" blockquote's own BW5.3 paragraph).
+
+**Next**: BW5.4 (`LegalCommandGenerator` wiring for the Star order's six-candidate
+`starEffectiveType`×`starTreatAsSpecial` cross product — the Stage I completeness assertion itself
+landed early, folded into this sub-milestone's own test-fixture fallout above), BW5.5
+(verify/review/close-out — including the `CLAUDE.md` "Current status" bullet, deferred until the
+whole BW5 milestone closes).

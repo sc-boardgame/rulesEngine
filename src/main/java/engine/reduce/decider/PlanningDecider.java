@@ -8,6 +8,7 @@ import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.EventCardTurnQuery;
 import engine.query.FactionSheetQuery;
+import engine.query.LeadershipChoiceQuery;
 import engine.query.OrderPlacementQuery;
 import engine.rules.RuleId;
 import engine.state.Frame;
@@ -115,6 +116,14 @@ final class PlanningDecider {
      */
     static Optional<Rejection> placementLegality(
             GameState state, Catalog catalog, PlayerId player, OrderType type, boolean special, PlanetId planet) {
+        // Finding G1 (docs/brood-war-plan.md §3 Decision D13, BW5.3): OrderType.STAR's own
+        // physical-component count (FactionSheetDef.specialOrderTokenCounts) is always 1 for every
+        // Mengsk player, regardless of which Stage I card he actually chose — a printed-count fact,
+        // not "this player currently has access to it." Only a player whose own kept-in-play-area
+        // Leadership cards grant it (The Sons Of Korhal) may place one at all.
+        if (type == OrderType.STAR && !LeadershipChoiceQuery.hasStarOrderTokenGranted(state, catalog, player)) {
+            return Optional.of(new Rejection.NoStarOrderTokenGranted(RuleId.SPO_BW_035));
+        }
         if (!OrderPlacementQuery.mayPlaceOrder(state, player, planet)) {
             return Optional.of(new Rejection.NoFriendlyPresence(planet, RuleId.PLAN_BG_040));
         }

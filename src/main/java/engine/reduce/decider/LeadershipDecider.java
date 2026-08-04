@@ -280,6 +280,11 @@ final class LeadershipDecider {
                     List.of();
             case LeadershipCardEffect.PlacesInstallationAfterStartingUnitsAndMayRelocateUnitsAtRegroupingEnd ignored ->
                     List.of();
+            // BW5.3 (The Sons Of Korhal, D13): no resolution event at reveal time either — the
+            // grant is Player.leadershipCardsInPlayArea membership itself (already recorded by the
+            // same reveal's own Event.LeadershipCardsRevealed fold, above), read directly by
+            // PlanningDecider's own Star-order placement gate.
+            case LeadershipCardEffect.GrantsStarOrderToken ignored -> List.of();
             default -> throw new IllegalStateException(
                     "LeadershipCardEffect resolution not yet authored (unreachable via LeadershipCardOfferingQuery): "
                             + effect);

@@ -213,6 +213,26 @@ public sealed interface Event {
     }
 
     /**
+     * (docs/brood-war-plan.md §3 Decision D13, BW5.3) {@code order}'s owner chose, via {@code
+     * Command.ExecuteOrder.starTreatAsSpecial()}, to treat his Mengsk-only Star order as special
+     * for the whole duration of this execution — {@code decide} emits this once, ahead of the
+     * {@link BuildingStarted}/{@link MobilizationStarted}/{@link ResearchStarted} its own effective-
+     * type choice dispatches into, since it's only ever the {@code STAR} branch of {@code
+     * decideExecuteOrder} that fires it. {@code Applier} folds it onto the currently-open {@code
+     * Frame.ExecutionFrame} (still on top of the stack at this instant — the type-specific frame
+     * push happens immediately after, in the very same {@code Decider.DecideOutcome}) via {@code
+     * Frame.ExecutionFrame#withStarTreatedAsSpecial(true)}; {@code
+     * engine.query.SpecialOrderQuery#executesAsSpecial}'s own third disjunct reads it back by
+     * scanning the stack for that frame, at whatever depth it now sits beneath the pushed frame(s).
+     * Never emitted for a non-{@code STAR} order, and never emitted twice for the same execution.
+     * The view projector redacts this to {@code RedactedEvent.StarOrderTreatedAsSpecial(order)} for
+     * every viewer — an execution-time capability choice is a public act, exactly like {@code
+     * OrderId#special} itself already is once an order is revealed.
+     */
+    record StarOrderTreatedAsSpecial(OrderId order) implements Event {
+    }
+
+    /**
      * {@code player} drew {@code card} from the top of {@code GameState.eventDeck} — a
      * deterministic pop, not an {@code Rng} draw, since the deck is shuffled once, during Setup,
      * not redrawn from randomness on each draw. {@code Applier} files {@code card} into {@code

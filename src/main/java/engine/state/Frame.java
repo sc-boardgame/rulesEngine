@@ -188,28 +188,58 @@ public sealed interface Frame extends Serializable {
      * command until it drains" shape (F14). Only players with a live reaction available are ever
      * enrolled, so an ordinary reveal with no such card in play leaves this empty and every
      * base-game replay byte-identical.
+     *
+     * <p>{@code starTreatedAsSpecial} (docs/brood-war-plan.md §3 Decision D13, BW5.3): whether the
+     * Mengsk-only Star order currently mid-execution (its own effective type already dispatched
+     * into the matching {@code Frame.BuildFrame}/{@code MobilizeFrame}/{@code ResearchFrame} — and,
+     * transitively, whatever {@code Frame.BattleFrame} a Star-as-Mobilize order might trigger —
+     * pushed above this one) was executed with {@code Command.ExecuteOrder.starTreatAsSpecial()}
+     * true. {@code SpecialOrderQuery.executesAsSpecial}'s own third disjunct reads this by scanning
+     * the stack for the {@code ExecutionFrame} at whatever depth it sits, rather than threading a
+     * copy of the fact onto every frame type pushed above it — at most one order is ever
+     * mid-execution at a time, so this one flag is the single source of truth for its whole
+     * duration. Always {@code false} on a freshly constructed frame (every existing producer uses
+     * the 2-arg convenience constructor below); the only producer that ever sets it {@code true} is
+     * {@code Event.StarOrderTreatedAsSpecial}'s own fold, and it is never read once {@code
+     * Event.OrderReturned} pops this frame's own order back out — a fresh {@code ExecutionFrame} is
+     * constructed for the next reveal either way.
      */
-    record ExecutionFrame(PlayerId current, Optional<OrderId> revealed, PSet<PlayerId> pendingOrderRevealReactions)
+    record ExecutionFrame(
+            PlayerId current, Optional<OrderId> revealed, PSet<PlayerId> pendingOrderRevealReactions,
+            boolean starTreatedAsSpecial)
             implements Frame {
 
-        /** {@code pendingOrderRevealReactions} starts empty. */
+        /** {@code pendingOrderRevealReactions} starts empty, {@code starTreatedAsSpecial} starts {@code false}. */
         public ExecutionFrame(PlayerId current, Optional<OrderId> revealed) {
-            this(current, revealed, HashTreePSet.empty());
+            this(current, revealed, HashTreePSet.empty(), false);
+        }
+
+        /** {@code starTreatedAsSpecial} starts {@code false}. */
+        public ExecutionFrame(PlayerId current, Optional<OrderId> revealed, PSet<PlayerId> pendingOrderRevealReactions) {
+            this(current, revealed, pendingOrderRevealReactions, false);
         }
 
         /** {@code this} with {@code pendingOrderRevealReactions} replaced — every other field carried over verbatim. */
         public ExecutionFrame withPendingOrderRevealReactions(PSet<PlayerId> pendingOrderRevealReactions) {
-            return new ExecutionFrame(current, revealed, pendingOrderRevealReactions);
+            return new ExecutionFrame(current, revealed, pendingOrderRevealReactions, starTreatedAsSpecial);
+        }
+
+        /** {@code this} with {@code starTreatedAsSpecial} replaced — every other field carried over verbatim. */
+        public ExecutionFrame withStarTreatedAsSpecial(boolean starTreatedAsSpecial) {
+            return new ExecutionFrame(current, revealed, pendingOrderRevealReactions, starTreatedAsSpecial);
         }
 
         private Object writeReplace() {
-            return new SerialProxy(current, revealed.orElse(null), pendingOrderRevealReactions);
+            return new SerialProxy(current, revealed.orElse(null), pendingOrderRevealReactions, starTreatedAsSpecial);
         }
 
-        private record SerialProxy(PlayerId current, OrderId revealed, PSet<PlayerId> pendingOrderRevealReactions)
+        private record SerialProxy(
+                PlayerId current, OrderId revealed, PSet<PlayerId> pendingOrderRevealReactions,
+                boolean starTreatedAsSpecial)
                 implements Serializable {
             private Object readResolve() {
-                return new ExecutionFrame(current, Optional.ofNullable(revealed), pendingOrderRevealReactions);
+                return new ExecutionFrame(current, Optional.ofNullable(revealed), pendingOrderRevealReactions,
+                        starTreatedAsSpecial);
             }
         }
     }

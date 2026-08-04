@@ -218,6 +218,32 @@ class GameStateSerializationTest {
         assertEquals(original, restored);
     }
 
+    /**
+     * {@code Frame.ExecutionFrame.starTreatedAsSpecial} (docs/brood-war-plan.md §3 Decision D13,
+     * BW5.3): unlike the two fixtures above's own {@code false} default, this proves the field
+     * itself round-trips once genuinely set.
+     */
+    @Test
+    void executionFrameWithStarTreatedAsSpecialRoundTripsThroughSerialization() {
+        PlayerId player1 = new PlayerId("player1");
+        PlayerId player2 = new PlayerId("player2");
+        OrderId order = new OrderId(player1, OrderType.STAR, false, 0);
+        GameState original = new GameStateBuilder()
+                .firstPlayer(player1)
+                .turnOrder(player1, player2)
+                .planet(new PlanetId("abaddon"), 2)
+                .stack(new Frame.ExecutionFrame(
+                        player1, java.util.Optional.of(order), HashTreePSet.empty(), true))
+                .order(order, new PlanetId("abaddon"))
+                .build();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        assertTrue(((Frame.ExecutionFrame) restored.flow().stack().get(0)).starTreatedAsSpecial());
+    }
+
     /** {@code Frame.BuildFrame} (M4.4): every new state shape gets this treatment. */
     @Test
     void twoPlayerExecutionPhaseWithABuildFrameOpenRoundTripsThroughSerialization() {

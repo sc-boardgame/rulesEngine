@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import engine.catalog.Catalog;
 import engine.catalog.CatalogFixtures;
 import engine.state.BaseId;
+import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
 import engine.state.GameStateFixtures;
@@ -18,8 +19,10 @@ import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.PlaytestFixtures;
 import engine.state.UnitId;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.pcollections.HashTreePMap;
+import org.pcollections.HashTreePSet;
 import org.pcollections.PMap;
 
 /**
@@ -152,6 +155,60 @@ class SpecialOrderQueryTest {
         OrderId ordinary = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
 
         assertFalse(SpecialOrderQuery.executesAsSpecial(state, CATALOG, ordinary, GameStateFixtures.PRIDEWATER));
+    }
+
+    /**
+     * (docs/brood-war-plan.md §3 Decision D13, BW5.3) the third disjunct: a Star order currently
+     * mid-execution, with the open {@code Frame.ExecutionFrame.starTreatedAsSpecial} set, counts as
+     * special even off any strategic area and even though {@code order.special()} is {@code false}
+     * (no physical gold Star token exists).
+     */
+    @Test
+    void executesAsSpecialIsTrueForAStarOrderCurrentlyTreatedAsSpecial() {
+        OrderId star = new OrderId(GameStateFixtures.KERRIGAN, OrderType.STAR, false, 0);
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .stack(new Frame.ExecutionFrame(
+                        GameStateFixtures.KERRIGAN, Optional.of(star), HashTreePSet.empty(), true))
+                .build();
+
+        assertTrue(SpecialOrderQuery.executesAsSpecial(state, CATALOG, star, GameStateFixtures.PRIDEWATER));
+    }
+
+    /** The same Star order, without {@code starTreatAsSpecial} having been chosen — not special. */
+    @Test
+    void executesAsSpecialIsFalseForAStarOrderNotTreatedAsSpecial() {
+        OrderId star = new OrderId(GameStateFixtures.KERRIGAN, OrderType.STAR, false, 0);
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .stack(new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(star)))
+                .build();
+
+        assertFalse(SpecialOrderQuery.executesAsSpecial(state, CATALOG, star, GameStateFixtures.PRIDEWATER));
+    }
+
+    /**
+     * The stack-scan reads the {@code ExecutionFrame} found at whatever depth it sits — proven by
+     * scanning past an open {@code Frame.MobilizeFrame}, the same way a Star-as-Mobilize order's
+     * own execution would leave the stack shaped.
+     */
+    @Test
+    void executesAsSpecialFindsTheExecutionFrameBeneathAPushedMobilizeFrame() {
+        OrderId star = new OrderId(GameStateFixtures.KERRIGAN, OrderType.STAR, false, 0);
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .stack(new Frame.MobilizeFrame(star, GameStateFixtures.PRIDEWATER),
+                        new Frame.ExecutionFrame(
+                                GameStateFixtures.KERRIGAN, Optional.of(star), HashTreePSet.empty(), true))
+                .build();
+
+        assertTrue(SpecialOrderQuery.executesAsSpecial(state, CATALOG, star, GameStateFixtures.PRIDEWATER));
     }
 
     @Test

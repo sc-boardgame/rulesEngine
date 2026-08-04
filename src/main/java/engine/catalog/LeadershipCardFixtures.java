@@ -98,8 +98,8 @@ final class LeadershipCardFixtures {
      * 15 of these 18 are BW3-scoped (all six Special Victory cards, plus Endless Hunger/Forward
      * Planning/Glimpse Of The Future/Covert Operations/Storage Facilities/Emperor Arcturus
      * I/Conclave Fleet/Riches Of Aiur/Orbital Platform); The Overmind and Warp Gate (BW4,
-     * installations) are now authored too. Only The Sons Of Korhal (BW5, Special Order Pool)
-     * still carries an empty {@code effects}.
+     * installations), and The Sons Of Korhal (BW5.3, the Star order) are now authored too — every
+     * Stage I card carries a non-empty {@code effects} (or the {@code specialVictoryTrait} flag).
      */
     private static List<LeadershipCardDef> stageI(Faction faction) {
         return switch (faction) {
@@ -177,7 +177,7 @@ final class LeadershipCardFixtures {
                                     + "you may choose to use it as a Mobilize, Research, or Build order. You "
                                     + "may choose to treat it as a special order (following all special order "
                                     + "rules and restrictions).",
-                            false, true));
+                            false, true, new LeadershipCardEffect.GrantsStarOrderToken()));
             case ALDARIS -> List.of(
                     stageICard(faction, "Conclave Fleet", roster(n(DRAGOON, 2)), 8, 1,
                             "Place in your play area. Whenever you build a unit, you may place it on this "
