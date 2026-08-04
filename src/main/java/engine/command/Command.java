@@ -3,6 +3,7 @@ package engine.command;
 import engine.catalog.BuildingDefId;
 import engine.catalog.Faction;
 import engine.catalog.ModuleDefId;
+import engine.catalog.ResourceType;
 import engine.catalog.UnitDefId;
 import engine.state.BaseId;
 import engine.state.CardId;
@@ -545,6 +546,35 @@ public sealed interface Command {
      * correctly-sized submission is the common case. {@code cards} may be empty (a legal no-op).
      */
     record DiscardCombatCards(PlayerId player, Set<CardId> cards) implements Command {
+    }
+
+    /**
+     * (Storage Facilities, {@code RuleId.RES_BW_105}) {@code player} — the card's own holder, still
+     * on the open {@code Frame.RegroupingFrame.pendingResourceTokenChoices} roster — claims this
+     * Regrouping Phase's own token grant, choosing the type distribution himself: {@code
+     * tokens.values()} must sum to no more than {@code min(Player.workerPool.available,
+     * LeadershipCardEffect.GrantsResourceTokensAtGameStartAndEachRegroupingPhase
+     * #maxPerRegroupingPhase)}. Gates {@code RegroupingDecider}'s own Steps 1–7 cascade until
+     * resolved, the same "computed once, at the moment the phase begins" shape {@code
+     * Frame.RegroupingFrame.pendingStrategyChoices} already establishes — since the worker-retrieval
+     * step (Step 4) that would otherwise change the cap hasn't run yet by the time this is legal,
+     * reading {@code Player.workerPool.available} live at decide time already reflects the correct
+     * "at the start of the Regrouping Phase" count with no separate snapshot needed.
+     */
+    record ChooseRegroupingResourceTokens(PlayerId player, Map<ResourceType, Integer> tokens) implements Command {
+    }
+
+    /**
+     * (Riches Of Aiur, cites {@code RuleId.REGR_BG_190} — no dedicated rule ID) {@code player} —
+     * the card's own holder, still on the open {@code Frame.RegroupingFrame.pendingUndepleteChoices}
+     * roster — "undepletes" up to {@code LeadershipCardEffect
+     * .UndepletesResourceCardsAtRegroupingEndAndImmuneToOpponentsDepletion#maxCardsPerRegroupingPhase}
+     * of his own currently-{@code PARTIALLY_DEPLETED} Resource cards, stepping each back down to
+     * {@code Depletion.NONE}; {@code cards} may be empty (a legal decline — the printed text is
+     * "you may"). Gates {@code RegroupingDecider}'s own Step 10 (the round's close) until resolved.
+     */
+    record UndepleteResourceCards(PlayerId player, PSet<ResourceCardId.AreaResourceCardId> cards)
+            implements Command {
     }
 
     /**

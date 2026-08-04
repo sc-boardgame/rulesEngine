@@ -240,21 +240,30 @@ public sealed interface Frame extends Serializable {
      */
     record RegroupingFrame(
             RegroupingStep step, PSet<PlayerId> owesDiscard, PSet<PlayerId> pendingStrategyChoices,
-            Optional<PendingLeadershipChoice> pendingLeadershipChoice)
+            Optional<PendingLeadershipChoice> pendingLeadershipChoice,
+            PSet<PlayerId> pendingResourceTokenChoices, PSet<PlayerId> pendingUndepleteChoices)
             implements Frame {
 
         /** {@code owesDiscard}/{@code pendingStrategyChoices} both start empty. */
         public RegroupingFrame(RegroupingStep step) {
-            this(step, HashTreePSet.empty(), HashTreePSet.empty(), Optional.empty());
+            this(step, HashTreePSet.empty(), HashTreePSet.empty(), Optional.empty(),
+                    HashTreePSet.empty(), HashTreePSet.empty());
         }
 
         /** {@code pendingStrategyChoices} starts empty. */
         public RegroupingFrame(RegroupingStep step, PSet<PlayerId> owesDiscard) {
-            this(step, owesDiscard, HashTreePSet.empty(), Optional.empty());
+            this(step, owesDiscard, HashTreePSet.empty(), Optional.empty(), HashTreePSet.empty(), HashTreePSet.empty());
         }
 
         public RegroupingFrame(RegroupingStep step, PSet<PlayerId> owesDiscard, PSet<PlayerId> pendingStrategyChoices) {
-            this(step, owesDiscard, pendingStrategyChoices, Optional.empty());
+            this(step, owesDiscard, pendingStrategyChoices, Optional.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+        }
+
+        public RegroupingFrame(
+                RegroupingStep step, PSet<PlayerId> owesDiscard, PSet<PlayerId> pendingStrategyChoices,
+                Optional<PendingLeadershipChoice> pendingLeadershipChoice) {
+            this(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice,
+                    HashTreePSet.empty(), HashTreePSet.empty());
         }
 
         /**
@@ -262,7 +271,8 @@ public sealed interface Frame extends Serializable {
          * verbatim.
          */
         public RegroupingFrame withOwesDiscard(PSet<PlayerId> owesDiscard) {
-            return new RegroupingFrame(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice);
+            return new RegroupingFrame(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice,
+                    pendingResourceTokenChoices, pendingUndepleteChoices);
         }
 
         /**
@@ -270,24 +280,47 @@ public sealed interface Frame extends Serializable {
          * over verbatim.
          */
         public RegroupingFrame withPendingStrategyChoices(PSet<PlayerId> pendingStrategyChoices) {
-            return new RegroupingFrame(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice);
+            return new RegroupingFrame(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice,
+                    pendingResourceTokenChoices, pendingUndepleteChoices);
         }
 
         /** {@code this} with {@code pendingLeadershipChoice} replaced — every other field carried over verbatim. */
         public RegroupingFrame withPendingLeadershipChoice(Optional<PendingLeadershipChoice> pendingLeadershipChoice) {
-            return new RegroupingFrame(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice);
+            return new RegroupingFrame(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice,
+                    pendingResourceTokenChoices, pendingUndepleteChoices);
+        }
+
+        /**
+         * {@code this} with {@code pendingResourceTokenChoices} replaced (Storage Facilities) —
+         * every other field carried over verbatim.
+         */
+        public RegroupingFrame withPendingResourceTokenChoices(PSet<PlayerId> pendingResourceTokenChoices) {
+            return new RegroupingFrame(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice,
+                    pendingResourceTokenChoices, pendingUndepleteChoices);
+        }
+
+        /**
+         * {@code this} with {@code pendingUndepleteChoices} replaced (Riches Of Aiur) — every
+         * other field carried over verbatim.
+         */
+        public RegroupingFrame withPendingUndepleteChoices(PSet<PlayerId> pendingUndepleteChoices) {
+            return new RegroupingFrame(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice,
+                    pendingResourceTokenChoices, pendingUndepleteChoices);
         }
 
         private Object writeReplace() {
-            return new SerialProxy(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice.orElse(null));
+            return new SerialProxy(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice.orElse(null),
+                    pendingResourceTokenChoices, pendingUndepleteChoices);
         }
 
         private record SerialProxy(
                 RegroupingStep step, PSet<PlayerId> owesDiscard, PSet<PlayerId> pendingStrategyChoices,
-                PendingLeadershipChoice pendingLeadershipChoice) implements Serializable {
+                PendingLeadershipChoice pendingLeadershipChoice, PSet<PlayerId> pendingResourceTokenChoices,
+                PSet<PlayerId> pendingUndepleteChoices) implements Serializable {
             private Object readResolve() {
                 return new RegroupingFrame(
-                        step, owesDiscard, pendingStrategyChoices, Optional.ofNullable(pendingLeadershipChoice));
+                        step, owesDiscard, pendingStrategyChoices, Optional.ofNullable(pendingLeadershipChoice),
+                        pendingResourceTokenChoices, pendingUndepleteChoices);
             }
         }
     }

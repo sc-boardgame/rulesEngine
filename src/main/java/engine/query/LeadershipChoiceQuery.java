@@ -6,15 +6,20 @@ import engine.catalog.LeadershipCardDef;
 import engine.catalog.LeadershipCardEffect;
 import engine.catalog.ResourceCardDef;
 import engine.catalog.Stage;
+import engine.state.Depletion;
 import engine.state.EventCardId;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.LeadershipCardId;
+import engine.state.Planet;
 import engine.state.PendingLeadershipChoice;
 import engine.state.Player;
 import engine.state.PlayerId;
+import engine.state.ResourceCard;
+import engine.state.ResourceCardId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -161,16 +166,126 @@ public final class LeadershipChoiceQuery {
 
     private static boolean hasEffect(
             GameState state, Catalog catalog, PlayerId player, Class<? extends LeadershipCardEffect> effectType) {
+        return findEffect(state, catalog, player, effectType).isPresent();
+    }
+
+    private static <T extends LeadershipCardEffect> Optional<T> findEffect(
+            GameState state, Catalog catalog, PlayerId player, Class<T> effectType) {
         Player p = state.players().get(player);
         if (p == null) {
-            return false;
+            return Optional.empty();
         }
         for (LeadershipCardId cardId : p.chosenLeadershipCards()) {
             LeadershipCardDef def = catalog.leadershipCards().get(cardId);
             if (def != null && !def.effects().isEmpty() && effectType.isInstance(def.effects().get(0))) {
+                return Optional.of(effectType.cast(def.effects().get(0)));
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * (Storage Facilities) the one seated player, if any, whose chosen Leadership card grants
+     * {@code LeadershipCardEffect.GrantsResourceTokensAtGameStartAndEachRegroupingPhase} — at most
+     * one, the card is Raynor's own.
+     */
+    public static Optional<PlayerId> resourceTokenGrantHolder(GameState state, Catalog catalog) {
+        for (Player player : state.players().values()) {
+            if (hasEffect(state, catalog, player.id(),
+                    LeadershipCardEffect.GrantsResourceTokensAtGameStartAndEachRegroupingPhase.class)) {
+                return Optional.of(player.id());
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** The Storage Facilities effect object {@code player} chose, if any. */
+    public static Optional<LeadershipCardEffect.GrantsResourceTokensAtGameStartAndEachRegroupingPhase>
+            resourceTokenGrantEffect(GameState state, Catalog catalog, PlayerId player) {
+        return findEffect(
+                state, catalog, player, LeadershipCardEffect.GrantsResourceTokensAtGameStartAndEachRegroupingPhase.class);
+    }
+
+    /**
+     * (Storage Facilities) the roster {@code Event.RegroupingPhaseBegan.pendingResourceTokenChoices}
+     * installs: the card's own holder, but only while he'd actually be granted at least one token
+     * this Regrouping Phase — {@code min(Player.workerPool.available, maxPerRegroupingPhase) > 0} —
+     * so a holder with an empty Worker Pool is never asked a meaningless choice.
+     */
+    public static List<PlayerId> pendingResourceTokenChoiceRoster(GameState state, Catalog catalog) {
+        Optional<PlayerId> holder = resourceTokenGrantHolder(state, catalog);
+        if (holder.isEmpty()) {
+            return List.of();
+        }
+        var grant = resourceTokenGrantEffect(state, catalog, holder.get()).orElseThrow();
+        Player player = state.players().get(holder.get());
+        int amount = Math.min(player.workerPool().available(), grant.maxPerRegroupingPhase());
+        return amount > 0 ? List.of(holder.get()) : List.of();
+    }
+
+    /**
+     * (Riches Of Aiur) the one seated player, if any, whose chosen Leadership card grants {@code
+     * LeadershipCardEffect.UndepletesResourceCardsAtRegroupingEndAndImmuneToOpponentsDepletion} —
+     * at most one, the card is Aldaris's own.
+     */
+    public static Optional<PlayerId> undepleteHolder(GameState state, Catalog catalog) {
+        for (Player player : state.players().values()) {
+            if (hasEffect(state, catalog, player.id(),
+                    LeadershipCardEffect.UndepletesResourceCardsAtRegroupingEndAndImmuneToOpponentsDepletion.class)) {
+                return Optional.of(player.id());
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** The Riches Of Aiur effect object {@code player} chose, if any. */
+    public static Optional<LeadershipCardEffect.UndepletesResourceCardsAtRegroupingEndAndImmuneToOpponentsDepletion>
+            undepleteEffect(GameState state, Catalog catalog, PlayerId player) {
+        return findEffect(state, catalog, player,
+                LeadershipCardEffect.UndepletesResourceCardsAtRegroupingEndAndImmuneToOpponentsDepletion.class);
+    }
+
+    /**
+     * (Riches Of Aiur) whether {@code player} currently owns at least one {@code
+     * Depletion.PARTIALLY_DEPLETED} Resource card — the precondition for opening {@code
+     * Frame.RegroupingFrame.pendingUndepleteChoices} for him at all; a holder with nothing eligible
+     * is never asked a meaningless choice.
+     */
+    public static boolean hasAnyUndepletableResourceCard(GameState state, PlayerId player) {
+        for (Map.Entry<ResourceCardId.AreaResourceCardId, ResourceCard> entry : state.resourceCards().entrySet()) {
+            ResourceCardId.AreaResourceCardId area = entry.getKey();
+            if (!entry.getValue().owner().equals(Optional.of(player))) {
+                continue;
+            }
+            Planet planet = state.planets().get(area.planet());
+            if (planet != null && planet.depletion().get(area.areaIndex()) == Depletion.PARTIALLY_DEPLETED) {
                 return true;
             }
         }
         return false;
+    }
+
+    /**
+     * (Riches Of Aiur) the roster {@code RegroupingDecider} installs onto {@code
+     * Frame.RegroupingFrame.pendingUndepleteChoices} the moment Step 9 opens: the card's own
+     * holder, but only if {@link #hasAnyUndepletableResourceCard} for him.
+     */
+    public static List<PlayerId> pendingUndepleteChoiceRoster(GameState state, Catalog catalog) {
+        Optional<PlayerId> holder = undepleteHolder(state, catalog);
+        if (holder.isEmpty() || !hasAnyUndepletableResourceCard(state, holder.get())) {
+            return List.of();
+        }
+        return List.of(holder.get());
+    }
+
+    /**
+     * (Riches Of Aiur) whether {@code owner}'s own resource cards are immune to an opponent's
+     * Event-card depletion — read at {@code EventCardEffect.DepleteAreas}'s own resolution site
+     * ({@code EventCardDecider.resolveDepleteAreas}), which refuses naming any area {@code owner}
+     * currently controls when {@code owner} isn't the one playing the depleting card.
+     */
+    public static boolean hasResourceDepletionImmunity(GameState state, Catalog catalog, PlayerId owner) {
+        return hasEffect(state, catalog, owner,
+                LeadershipCardEffect.UndepletesResourceCardsAtRegroupingEndAndImmuneToOpponentsDepletion.class);
     }
 }

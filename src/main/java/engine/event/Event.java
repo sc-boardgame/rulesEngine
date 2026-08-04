@@ -457,12 +457,27 @@ public sealed interface Event {
      * cascade can tell "nobody to ask" (steps 1–7 run immediately) apart from "still awaiting a
      * response" without a second event. Empty for every game with no such card in play, the
      * overwhelmingly common case.
+     *
+     * <p>{@code pendingResourceTokenChoices}: the identical shape for Storage Facilities' own
+     * recurring per-Regrouping-Phase token grant (BW3.10) — at most one entry ever, since the card
+     * is faction-locked to Raynor, and only when {@code Player.workerPool.available} is nonzero
+     * (nothing to choose the type of otherwise). Gates the same Steps 1–7 cascade alongside {@code
+     * pendingStrategyChoices}, which is also what lets {@code Command
+     * .ChooseRegroupingResourceTokens}'s own live worker-count read double as "the count as of the
+     * start of the Regrouping Phase" — Step 4's retrieval can't have run yet while this is still open.
      */
-    record RegroupingPhaseBegan(PVector<PlayerId> pendingStrategyChoices) implements Event {
+    record RegroupingPhaseBegan(
+            PVector<PlayerId> pendingStrategyChoices, PVector<PlayerId> pendingResourceTokenChoices)
+            implements Event {
 
-        /** {@code pendingStrategyChoices} empty. */
+        /** {@code pendingStrategyChoices}/{@code pendingResourceTokenChoices} both empty. */
         public RegroupingPhaseBegan() {
-            this(TreePVector.empty());
+            this(TreePVector.empty(), TreePVector.empty());
+        }
+
+        /** {@code pendingResourceTokenChoices} empty. */
+        public RegroupingPhaseBegan(PVector<PlayerId> pendingStrategyChoices) {
+            this(pendingStrategyChoices, TreePVector.empty());
         }
     }
 
@@ -1175,6 +1190,47 @@ public sealed interface Event {
     record LeadershipCardsRevealed(
             Stage stage, PMap<PlayerId, LeadershipCardId> chosen, PSet<PlayerId> keptInPlayArea)
             implements Event {
+    }
+
+    /**
+     * {@code RuleId.RES_BW_105} (Storage Facilities): {@code player} gains {@code tokens} — one
+     * shape backing two distinct timings: the mandatory one-time "at the start of the game" grant
+     * ({@code LeadershipDecider.resolveEffect}, folded as part of the Stage I roster's own reveal,
+     * no {@code Frame.RegroupingFrame} on the stack) and the recurring "at the start of each
+     * Regrouping Phase" grant ({@code Command.ChooseRegroupingResourceTokens}). {@code Applier}
+     * adds {@code tokens} onto {@code Player.resourceTokens} either way, and — only when a {@code
+     * Frame.RegroupingFrame} genuinely has {@code player} on its own {@code
+     * pendingResourceTokenChoices} roster — also drains him from it, a conditional fold reading
+     * current frame shape the same way {@code ExecutionApplier.applyOrderRevealed} already does.
+     * Fully public — resource tokens changing hands are always visible.
+     */
+    record ResourceTokensGranted(PlayerId player, Map<ResourceType, Integer> tokens) implements Event {
+    }
+
+    /**
+     * (Riches Of Aiur, cites {@code RuleId.REGR_BG_190} — no dedicated rule ID) {@code player}
+     * steps each of {@code areas} back down from {@code Depletion.PARTIALLY_DEPLETED} to {@code
+     * Depletion.NONE} — folded by {@code Command.UndepleteResourceCards}, draining {@code player}
+     * from {@code Frame.RegroupingFrame.pendingUndepleteChoices} the same conditional way {@link
+     * ResourceTokensGranted} drains its own roster. {@code areas} may be empty (the printed "you
+     * may" declined) — still folds the roster drain. Fully public — a Resource card's depletion
+     * state is always visible.
+     */
+    record ResourceCardsUndepletedByLeadershipCard(PlayerId player, PSet<ResourceCardId.AreaResourceCardId> areas)
+            implements Event {
+    }
+
+    /**
+     * (Riches Of Aiur, cites {@code RuleId.REGR_BG_190} — no dedicated rule ID) opens {@code
+     * Frame.RegroupingFrame.pendingUndepleteChoices} — at most one entry, the card's own holder,
+     * and only when {@code RegroupingDecider} finds him at least one eligible card ({@code
+     * LeadershipChoiceQuery.pendingUndepleteChoiceRoster}). Folded the instant Step 9 (Discard
+     * Combat Cards) opens, immediately after that step's own {@code Event.RegroupingStepAdvanced}
+     * — mirrors {@link LeadershipChoiceOpened}'s own "dedicated event trailing the generic step
+     * advance" shape. Gates {@code RegroupingDecider}'s own Step 10 (the round's close) until it
+     * drains, the same way {@code owesDiscard} already gates it.
+     */
+    record UndepleteChoiceOpened(PSet<PlayerId> pending) implements Event {
     }
 
     /**

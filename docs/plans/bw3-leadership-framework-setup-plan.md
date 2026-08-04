@@ -476,3 +476,72 @@ transports, `command.transportRoute()` ignored); Emperor Arcturus I's resolution
 wrong planet count, unseated first player, present-on-a-card-that-needs-none), the full commit-then-
 reveal cycle proving `PlanetsDrawn`/`FirstPlayerReassigned` both fire, and `drawPlanets` itself
 skipping an already-dealt player and excluding his planets from the pool.
+
+### BW3.10 — Storage Facilities + Riches Of Aiur
+
+Both cards needed a genuine new mechanism — a recurring, per-Regrouping-Phase player choice —
+distinct from every prior BW3 card, which resolved once and for all at Leadership-choice time.
+`Frame.RegroupingFrame` gained two more trailing `PSet<PlayerId>` rosters,
+`pendingResourceTokenChoices`/`pendingUndepleteChoices` (canonical arity grows to six; every prior
+convenience constructor preserved, defaulting both empty), each gating `Decider`'s own Regrouping
+cascade the identical way `pendingStrategyChoices`/`pendingLeadershipChoice` already do — chosen
+over a non-blocking "submit any time" command specifically because Steps 1–7 (and, for Riches Of
+Aiur, the Step 9→10 close) can otherwise resolve a whole Regrouping Phase automatically with zero
+real commands in between, closing the window before an un-gated command could ever be submitted.
+
+**Storage Facilities** (`LeadershipCardEffect.GrantsResourceTokensAtGameStartAndEachRegroupingPhase`)
+has two distinct timings sharing one event, `Event.ResourceTokensGranted(player, tokens)`: the
+mandatory one-time "at the start of the game" grant, and the recurring "at the start of each
+Regrouping Phase" grant. Unlike every earlier BW3 resolution (all optional), the game-start grant is
+mandatory, so `LeadershipDecider.validResolution` gained a real per-effect branch requiring `LeadershipCardResolution
+.GrantsResourceTokensChoice(tokens)` to be present and sum to exactly `atGameStart` — a second real
+variant on that sealed interface, alongside Emperor Arcturus I's own. The recurring grant is
+triggered by a new `Command.ChooseRegroupingResourceTokens(player, tokens)`, legal only while
+`player` — the card's own holder, at most one per game (Raynor-locked) — sits on the open
+`pendingResourceTokenChoices` roster, itself computed by a new `LeadershipChoiceQuery
+.pendingResourceTokenChoiceRoster` at `Event.RegroupingPhaseBegan` (which gained a second trailing
+`PVector<PlayerId>` field mirroring `pendingStrategyChoices`'s own shape) — only when `min(Player
+.workerPool.available, maxPerRegroupingPhase) > 0`, so a holder with an empty pool is never asked a
+meaningless choice. The cap itself is read *live* off `Player.workerPool.available` at
+`decide`-time rather than snapshotted anywhere: since the gate blocks Steps 1–7 (including Step 4's
+own worker retrieval) until this roster drains, the live count can never have moved from its
+true "start of the Regrouping Phase" value by the time the command is decided — a derive-don't-store
+simplification the gate ordering itself makes safe. `LeadershipApplier.applyResourceTokensGranted`
+adds the tokens onto `Player.resourceTokens` (BW2's own field) and, only if a `Frame.RegroupingFrame`
+genuinely has the player on this roster, drains him from it — a no-op for the game-start grant, since
+no `RegroupingFrame` is on the stack yet at Setup.
+
+**Riches Of Aiur** (`LeadershipCardEffect
+.UndepletesResourceCardsAtRegroupingEndAndImmuneToOpponentsDepletion`) needed no immediate
+resolution at all when chosen — both printed clauses are read/triggered from elsewhere. The
+end-of-Regrouping undeplete clause opens its own `pendingUndepleteChoices` roster the instant Step 9
+(Discard Combat Cards) opens — a new `Event.UndepleteChoiceOpened(pending)` folded by
+`RegroupingDecider.resolveStepConclusions` right after that step's own `RegroupingStepAdvanced`,
+computed by `LeadershipChoiceQuery.pendingUndepleteChoiceRoster` (the holder, but only if `LeadershipChoiceQuery
+.hasAnyUndepletableResourceCard` finds at least one of his own currently-`PARTIALLY_DEPLETED`
+Resource cards — mirroring the "never ask a meaningless choice" precedent above). A new `Command
+.UndepleteResourceCards(player, cards)` — `cards` may be empty, the printed "you may" declined —
+resolves it: up to `maxCardsPerRegroupingPhase` of the player's own `PARTIALLY_DEPLETED` cards step
+back to `Depletion.NONE` via a new `Event.ResourceCardsUndepletedByLeadershipCard`, folded by
+`RegroupingApplier.applyResourceCardsUndepletedByLeadershipCard` (reusing that file's own private
+`withDepletion` helper) with the same conditional roster-drain shape as Storage Facilities' fold.
+`RegroupingDecider`'s own Step 10 gate (`resolveStep10`'s guard) now also requires
+`pendingUndepleteChoices().isEmpty()`, alongside `owesDiscard().isEmpty()`.
+
+The immunity clause ("your resources may not be depleted by opponents' Event cards") is a pure
+read-site gate: a new `LeadershipChoiceQuery.hasResourceDepletionImmunity(state, catalog, owner)`,
+checked in `EventCardDecider.resolveDepleteAreas` (Refinery Bombardement/Sabotage, Materials
+Shortage) for each named area's current `ResourceCard.owner()` — refused with the same `Rejection
+.IllegalEventCardResolution` the method's other validation failures already use if that owner holds
+Riches Of Aiur and isn't the player playing the depleting card himself (self-depletion, never
+reachable via a printed card today, is deliberately left unblocked rather than special-cased).
+
+New tests (`LeadershipDeciderResourceTokensAndUndepleteTest`, new file): Storage Facilities' mandatory
+game-start resolution (valid, empty, wrong total), the recurring roster's worker-gated membership,
+`ChooseRegroupingResourceTokens`'s cap/no-pending refusals and its accepted grant; Riches Of Aiur's
+eligibility-gated roster membership, `UndepleteResourceCards`'s accepted undeplete and accepted
+decline (both proven via the Regrouping cascade auto-advancing all the way to the next Planning
+Phase once the single-player roster drains — a stronger proof than reading the roster back, since a
+still-open roster would have stalled the cascade at the `RegroupingFrame` instead), the wrong-owner
+refusal, and the opponent-depletion-immunity refusal via `EventCardDecider.decidePlayEventCard`
+directly.

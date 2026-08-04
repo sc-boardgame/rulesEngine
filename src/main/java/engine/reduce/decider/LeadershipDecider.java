@@ -15,12 +15,16 @@ import engine.query.LeadershipCardOfferingQuery;
 import engine.query.RoundQuery;
 import engine.reduce.applier.Applier;
 import engine.rules.RuleId;
+import engine.state.Depletion;
+import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.LeadershipCardId;
 import engine.state.LeadershipCardResolution;
 import engine.state.PendingLeadershipChoice;
 import engine.state.Player;
 import engine.state.PlayerId;
+import engine.state.ResourceCard;
+import engine.state.ResourceCardId;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -125,21 +129,29 @@ final class LeadershipDecider {
 
     /**
      * {@code card} needs no {@code resolution} at all unless its own effect is Emperor Arcturus
-     * I's ({@link LeadershipCardEffect.SelectsOwnStartingPlanetsAndMayReassignFirstPlayer}) —
-     * every other effect requires {@code resolution} to be empty. For that one effect, both
-     * printed powers are independently optional, so an empty {@code resolution} (declining both)
-     * is always valid; a present one must carry, for each field that isn't empty, a genuinely
-     * legal choice: {@code chosenPlanets} names exactly two distinct planets from the reachable
-     * pool ({@code CatalogAvailabilityQuery.reachable}); {@code newFirstPlayer} names a currently
-     * seated player.
+     * I's or Storage Facilities' own — every other effect requires {@code resolution} to be empty.
      */
     private static boolean validResolution(
             GameState state, Catalog catalog, LeadershipCardDef def, Optional<LeadershipCardResolution> resolution) {
-        boolean needsResolution = !def.effects().isEmpty()
-                && def.effects().get(0) instanceof LeadershipCardEffect.SelectsOwnStartingPlanetsAndMayReassignFirstPlayer;
-        if (!needsResolution) {
-            return resolution.isEmpty();
+        LeadershipCardEffect effect = def.effects().isEmpty() ? null : def.effects().get(0);
+        if (effect instanceof LeadershipCardEffect.SelectsOwnStartingPlanetsAndMayReassignFirstPlayer) {
+            return validArcturusResolution(state, catalog, resolution);
         }
+        if (effect instanceof LeadershipCardEffect.GrantsResourceTokensAtGameStartAndEachRegroupingPhase grant) {
+            return validStorageFacilitiesGameStartResolution(grant, resolution);
+        }
+        return resolution.isEmpty();
+    }
+
+    /**
+     * (Emperor Arcturus I, F15) both printed powers are independently optional, so an empty
+     * {@code resolution} (declining both) is always valid; a present one must carry, for each
+     * field that isn't empty, a genuinely legal choice: {@code chosenPlanets} names exactly two
+     * distinct planets from the reachable pool ({@code CatalogAvailabilityQuery.reachable});
+     * {@code newFirstPlayer} names a currently seated player.
+     */
+    private static boolean validArcturusResolution(
+            GameState state, Catalog catalog, Optional<LeadershipCardResolution> resolution) {
         if (resolution.isEmpty()) {
             return true;
         }
@@ -159,6 +171,29 @@ final class LeadershipDecider {
             return false;
         }
         return true;
+    }
+
+    /**
+     * (Storage Facilities) "at the start of the game, receive {@code atGameStart} resource tokens
+     * of your choice" is mandatory (no "may"), so — unlike Emperor Arcturus I's own optional
+     * powers — {@code resolution} must be present and carry a {@code GrantsResourceTokensChoice}
+     * whose non-negative token counts sum to exactly {@code grant.atGameStart()}.
+     */
+    private static boolean validStorageFacilitiesGameStartResolution(
+            LeadershipCardEffect.GrantsResourceTokensAtGameStartAndEachRegroupingPhase grant,
+            Optional<LeadershipCardResolution> resolution) {
+        if (resolution.isEmpty()
+                || !(resolution.get() instanceof LeadershipCardResolution.GrantsResourceTokensChoice choice)) {
+            return false;
+        }
+        int total = 0;
+        for (int amount : choice.tokens().values()) {
+            if (amount < 0) {
+                return false;
+            }
+            total += amount;
+        }
+        return total == grant.atGameStart();
     }
 
     /**
@@ -199,6 +234,16 @@ final class LeadershipDecider {
             // Flow.firstPlayer directly. Neither ever fires for any other card.
             case LeadershipCardEffect.SelectsOwnStartingPlanetsAndMayReassignFirstPlayer ignored ->
                     resolveEmperorArcturusI(state, catalog, player, resolution);
+            // BW3.10 (Storage Facilities): the mandatory one-time game-start grant resolves right
+            // here, reusing the same Event.ResourceTokensGranted shape Command
+            // .ChooseRegroupingResourceTokens later reuses for the card's own recurring per-
+            // Regrouping-Phase grant. Riches Of Aiur needs no immediate resolution at all — both
+            // its clauses (end-of-Regrouping undeplete, opponent-depletion immunity) are read/
+            // triggered from elsewhere, never from choosing the card itself.
+            case LeadershipCardEffect.GrantsResourceTokensAtGameStartAndEachRegroupingPhase ignored ->
+                    resolveStorageFacilitiesGameStartGrant(player, resolution);
+            case LeadershipCardEffect.UndepletesResourceCardsAtRegroupingEndAndImmuneToOpponentsDepletion ignored ->
+                    List.of();
             default -> throw new IllegalStateException(
                     "LeadershipCardEffect resolution not yet authored (unreachable via LeadershipCardOfferingQuery): "
                             + effect);
@@ -224,5 +269,78 @@ final class LeadershipDecider {
             events.add(new Event.FirstPlayerReassigned(arcturus.newFirstPlayer().get()));
         }
         return events;
+    }
+
+    private static List<Event> resolveStorageFacilitiesGameStartGrant(
+            PlayerId player, Optional<LeadershipCardResolution> resolution) {
+        var choice = (LeadershipCardResolution.GrantsResourceTokensChoice) resolution.orElseThrow();
+        return List.of(new Event.ResourceTokensGranted(player, choice.tokens()));
+    }
+
+    /**
+     * (Storage Facilities, {@code RuleId.RES_BW_105}) {@code command.player()} — the card's own
+     * holder, still on the open {@code Frame.RegroupingFrame.pendingResourceTokenChoices} roster
+     * — claims this Regrouping Phase's own token grant. {@code command.tokens()}' non-negative
+     * total must not exceed {@code min(Player.workerPool.available, maxPerRegroupingPhase)},
+     * both read live (Step 4's retrieval can't have run yet while this roster is still open, so
+     * this already reflects the "at the start of the Regrouping Phase" count the printed text
+     * asks for).
+     */
+    static Decider.DecideOutcome decideChooseRegroupingResourceTokens(
+            GameState state, Catalog catalog, Command.ChooseRegroupingResourceTokens command) {
+        var stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.RegroupingFrame frame)
+                || !frame.pendingResourceTokenChoices().contains(command.player())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NoResourceTokenChoicePending(command.player(), RuleId.RES_BW_105));
+        }
+        var grant = LeadershipChoiceQuery.resourceTokenGrantEffect(state, catalog, command.player()).orElseThrow();
+        Player player = state.players().get(command.player());
+        int cap = Math.min(player.workerPool().available(), grant.maxPerRegroupingPhase());
+        int total = 0;
+        for (int amount : command.tokens().values()) {
+            if (amount < 0) {
+                return new Decider.DecideOutcome.Refused(new Rejection.InvalidResourceTokenChoice(RuleId.RES_BW_105));
+            }
+            total += amount;
+        }
+        if (total > cap) {
+            return new Decider.DecideOutcome.Refused(new Rejection.InvalidResourceTokenChoice(RuleId.RES_BW_105));
+        }
+        return new Decider.DecideOutcome.Decided(
+                List.of(new Event.ResourceTokensGranted(command.player(), command.tokens())));
+    }
+
+    /**
+     * (Riches Of Aiur, cites {@code RuleId.REGR_BG_190} — no dedicated rule ID) {@code
+     * command.player()} — the card's own holder, still on the open {@code Frame.RegroupingFrame
+     * .pendingUndepleteChoices} roster — undepletes up to {@code maxCardsPerRegroupingPhase} of
+     * his own currently-{@code PARTIALLY_DEPLETED} Resource cards. {@code command.cards()} may be
+     * empty (the printed "you may" declined).
+     */
+    static Decider.DecideOutcome decideUndepleteResourceCards(
+            GameState state, Catalog catalog, Command.UndepleteResourceCards command) {
+        var stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.RegroupingFrame frame)
+                || !frame.pendingUndepleteChoices().contains(command.player())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NoUndepleteChoicePending(command.player(), RuleId.REGR_BG_190));
+        }
+        var effect = LeadershipChoiceQuery.undepleteEffect(state, catalog, command.player()).orElseThrow();
+        if (command.cards().size() > effect.maxCardsPerRegroupingPhase()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.IllegalUndepleteChoice(RuleId.REGR_BG_190));
+        }
+        for (ResourceCardId.AreaResourceCardId area : command.cards()) {
+            ResourceCard resourceCard = state.resourceCards().get(area);
+            if (resourceCard == null || !resourceCard.owner().equals(Optional.of(command.player()))) {
+                return new Decider.DecideOutcome.Refused(new Rejection.IllegalUndepleteChoice(RuleId.REGR_BG_190));
+            }
+            var planet = state.planets().get(area.planet());
+            if (planet.depletion().get(area.areaIndex()) != Depletion.PARTIALLY_DEPLETED) {
+                return new Decider.DecideOutcome.Refused(new Rejection.IllegalUndepleteChoice(RuleId.REGR_BG_190));
+            }
+        }
+        return new Decider.DecideOutcome.Decided(
+                List.of(new Event.ResourceCardsUndepletedByLeadershipCard(command.player(), command.cards())));
     }
 }

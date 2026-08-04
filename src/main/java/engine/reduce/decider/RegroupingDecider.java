@@ -249,13 +249,21 @@ final class RegroupingDecider {
             List<Event> assessed = assessHandLimits(current, catalog);
             events.addAll(assessed);
             current = Applier.applyAll(current, assessed);
+
+            List<PlayerId> undepleteRoster = LeadershipChoiceQuery.pendingUndepleteChoiceRoster(current, catalog);
+            if (!undepleteRoster.isEmpty()) {
+                Event opened = new Event.UndepleteChoiceOpened(HashTreePSet.from(undepleteRoster));
+                events.add(opened);
+                current = Applier.apply(current, opened);
+            }
         }
 
         PVector<Frame> stackAfterStep9 = current.flow().stack();
         if (!stackAfterStep9.isEmpty()
                 && stackAfterStep9.get(0) instanceof Frame.RegroupingFrame frameAtStep10
                 && frameAtStep10.step() == RegroupingStep.DISCARD_COMBAT_CARDS
-                && frameAtStep10.owesDiscard().isEmpty()) {
+                && frameAtStep10.owesDiscard().isEmpty()
+                && frameAtStep10.pendingUndepleteChoices().isEmpty()) {
             events.addAll(resolveStep10(current, catalog));
         }
 

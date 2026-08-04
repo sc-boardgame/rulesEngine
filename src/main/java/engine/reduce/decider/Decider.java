@@ -5,6 +5,7 @@ import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.ExecutionTurnQuery;
+import engine.query.LeadershipChoiceQuery;
 import engine.query.RoundQuery;
 import engine.query.WinQuery;
 import engine.reduce.applier.Applier;
@@ -207,7 +208,8 @@ public final class Decider {
     private static List<Event> closeOrderTail(GameState state, Catalog catalog, PlayerId currentPlayer) {
         if (state.orders().isEmpty()) {
             return List.of(new Event.RegroupingPhaseBegan(
-                    TreePVector.from(EventCardDecider.strategyChoiceRoster(state, catalog))));
+                    TreePVector.from(EventCardDecider.strategyChoiceRoster(state, catalog)),
+                    TreePVector.from(LeadershipChoiceQuery.pendingResourceTokenChoiceRoster(state, catalog))));
         }
         return List.of(new Event.ExecutionTurnAdvanced(
                 ExecutionTurnQuery.nextTurn(state, currentPlayer, Optional.empty())));
@@ -228,6 +230,10 @@ public final class Decider {
             case Command.ChooseFaction choose -> SetupDecider.decideChooseFaction(state, catalog, choose);
             case Command.ChooseLeadershipCard choose ->
                     LeadershipDecider.decideChooseLeadershipCard(state, catalog, choose);
+            case Command.ChooseRegroupingResourceTokens choose ->
+                    LeadershipDecider.decideChooseRegroupingResourceTokens(state, catalog, choose);
+            case Command.UndepleteResourceCards undeplete ->
+                    LeadershipDecider.decideUndepleteResourceCards(state, catalog, undeplete);
             case Command.PlacePlanet placePlanet -> SetupDecider.decidePlacePlanet(state, catalog, placePlanet);
             case Command.PlaceBase placeBase -> SetupDecider.decidePlaceBase(state, catalog, placeBase);
             case Command.DeclineBasePlacement decline ->
@@ -376,7 +382,8 @@ public final class Decider {
                 state = Applier.apply(state, returned);
                 if (lastOrder) {
                     Event.RegroupingPhaseBegan began = new Event.RegroupingPhaseBegan(
-                            TreePVector.from(EventCardDecider.strategyChoiceRoster(state, catalog)));
+                            TreePVector.from(EventCardDecider.strategyChoiceRoster(state, catalog)),
+                            TreePVector.from(LeadershipChoiceQuery.pendingResourceTokenChoiceRoster(state, catalog)));
                     result.add(began);
                     state = Applier.apply(state, began);
                 } else {
@@ -490,7 +497,8 @@ public final class Decider {
         if (!state.flow().stack().isEmpty()
                 && state.flow().stack().get(0) instanceof Frame.RegroupingFrame regroupingFrame
                 && regroupingFrame.step() == RegroupingStep.DESTROY_BASES_AND_TRANSPORTS
-                && regroupingFrame.pendingStrategyChoices().isEmpty()) {
+                && regroupingFrame.pendingStrategyChoices().isEmpty()
+                && regroupingFrame.pendingResourceTokenChoices().isEmpty()) {
             List<Event> steps1Through7 = RegroupingDecider.resolveSteps1Through7(state, catalog);
             result.addAll(steps1Through7);
             state = Applier.applyAll(state, steps1Through7);

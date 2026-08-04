@@ -1,7 +1,9 @@
 package engine.state;
 
 import engine.catalog.PlanetDefId;
+import engine.catalog.ResourceType;
 import java.io.Serializable;
+import java.util.Map;
 import java.util.Optional;
 import org.pcollections.PVector;
 
@@ -28,5 +30,17 @@ public sealed interface LeadershipCardResolution extends Serializable {
     record SelectsStartingPlanetsAndReassignsFirstPlayer(
             Optional<PVector<PlanetDefId>> chosenPlanets, Optional<PlayerId> newFirstPlayer)
             implements LeadershipCardResolution {
+    }
+
+    /**
+     * (Storage Facilities) "At the start of the game, receive {@code atGameStart} resource tokens
+     * of your choice" — unlike Emperor Arcturus I's own two powers, this grant is mandatory, so
+     * {@code tokens} must sum to exactly {@code LeadershipCardEffect
+     * .GrantsResourceTokensAtGameStartAndEachRegroupingPhase#atGameStart}; the identical shape also
+     * backs the card's own separate recurring per-Regrouping-Phase grant ({@code
+     * Command.ChooseRegroupingResourceTokens}, which carries {@code tokens} directly rather than
+     * wrapping it here, since that choice is never bundled with a Leadership-card commit).
+     */
+    record GrantsResourceTokensChoice(Map<ResourceType, Integer> tokens) implements LeadershipCardResolution {
     }
 }

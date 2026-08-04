@@ -311,6 +311,31 @@ final class RegroupingApplier {
     }
 
     /**
+     * (Riches Of Aiur, {@code RuleId.REGR_BG_190}) steps each of {@code event.areas()} back down
+     * to {@code Depletion.NONE}, then — only if a {@code Frame.RegroupingFrame} genuinely has
+     * {@code event.player()} on its own {@code pendingUndepleteChoices} roster — drains him from it.
+     */
+    static GameState applyResourceCardsUndepletedByLeadershipCard(
+            GameState state, Event.ResourceCardsUndepletedByLeadershipCard event) {
+        var planets = state.planets();
+        for (ResourceCardId.AreaResourceCardId area : event.areas()) {
+            planets = withDepletion(planets, area, Depletion.NONE);
+        }
+        GameState withPlanets = Applier.withPlanets(state, planets);
+
+        PVector<Frame> stack = withPlanets.flow().stack();
+        if (!stack.isEmpty() && stack.get(0) instanceof Frame.RegroupingFrame frame
+                && frame.pendingUndepleteChoices().contains(event.player())) {
+            Frame.RegroupingFrame updated =
+                    frame.withPendingUndepleteChoices(frame.pendingUndepleteChoices().minus(event.player()));
+            Flow flow = withPlanets.flow();
+            return Applier.withFlow(
+                    withPlanets, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), stack.with(0, updated)));
+        }
+        return withPlanets;
+    }
+
+    /**
      * Relocates transports via Emergency Rerouting or similar Event cards.
      */
     static GameState applyTransportsRelocatedByEventCard(GameState state, Event.TransportsRelocatedByEventCard event) {

@@ -232,14 +232,29 @@ public sealed interface RedactedEvent {
     }
 
     /**
-     * {@code RND-BG-020}: Regrouping Phase beginning is always public. {@code pendingStrategyChoices}
-     * (which players own a start-of-phase choice) is likewise public.
+     * {@code RND-BG-020}: Regrouping Phase beginning is always public. {@code pendingStrategyChoices}/
+     * {@code pendingResourceTokenChoices} (which players own a start-of-phase choice) are likewise public.
      */
-    record RegroupingPhaseBegan(PVector<PlayerId> pendingStrategyChoices) implements RedactedEvent {
+    record RegroupingPhaseBegan(
+            PVector<PlayerId> pendingStrategyChoices, PVector<PlayerId> pendingResourceTokenChoices)
+            implements RedactedEvent {
     }
 
     /** {@code REGR-BG-010}: the Regrouping Phase's step cursor advancing is always public. */
     record RegroupingStepAdvanced(RegroupingStep step) implements RedactedEvent {
+    }
+
+    /** {@code RuleId.RES_BW_105} (Storage Facilities): resource tokens changing hands is always public. */
+    record ResourceTokensGranted(PlayerId player, Map<ResourceType, Integer> tokens) implements RedactedEvent {
+    }
+
+    /** (Riches Of Aiur) a freshly opened end-of-Regrouping undeplete roster is always public. */
+    record UndepleteChoiceOpened(PSet<PlayerId> pending) implements RedactedEvent {
+    }
+
+    /** (Riches Of Aiur) a Resource card's depletion state changing is always public. */
+    record ResourceCardsUndepletedByLeadershipCard(PlayerId player, PSet<ResourceCardId.AreaResourceCardId> areas)
+            implements RedactedEvent {
     }
 
     /** {@code REGR-BG-040}/{@code REGR-BG-050}: losing a Resource card is always public. */

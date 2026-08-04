@@ -21,6 +21,7 @@ import engine.event.Event;
 import engine.query.ComponentLimitQuery;
 import engine.query.ConstructionQuery;
 import engine.query.EventCardTurnQuery;
+import engine.query.LeadershipChoiceQuery;
 import engine.query.ResourcePaymentQuery.CardPayment;
 import engine.query.RoundQuery;
 import engine.query.WinQuery;
@@ -707,7 +708,10 @@ final class EventCardDecider {
      * {@code DepleteAreasChoice} naming exactly {@code effect.maxAreas()} resource-providing areas
      * ({@code effect.optional()} false, Refinery Bombardement's own "choose one") or up to that many
      * ({@code effect.optional()} true) — each still providing a resource ({@code
-     * Catalog.resourceCards} membership) and not already {@code FULLY_DEPLETED}. A no-op (no event)
+     * Catalog.resourceCards} membership) and not already {@code FULLY_DEPLETED}. Also refused if
+     * any named area's current {@code ResourceCard.owner()} is an opponent holding Riches Of Aiur
+     * ({@code LeadershipChoiceQuery.hasResourceDepletionImmunity}) — that card's own printed "your
+     * resources may not be depleted by opponents' Event cards" (BW3.10). A no-op (no event)
      * if the optional case names none.
      */
     private static Decider.DecideOutcome resolveDepleteAreas(
@@ -727,6 +731,12 @@ final class EventCardDecider {
         Map<ResourceCardId.AreaResourceCardId, Depletion> depletions = new LinkedHashMap<>();
         for (ResourceCardId.AreaResourceCardId area : choice.areas()) {
             if (!catalog.resourceCards().containsKey(area)) {
+                return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
+            }
+            var currentOwner = state.resourceCards().get(area);
+            if (currentOwner != null && currentOwner.owner().isPresent()
+                    && !currentOwner.owner().get().equals(player)
+                    && LeadershipChoiceQuery.hasResourceDepletionImmunity(state, catalog, currentOwner.owner().get())) {
                 return new Decider.DecideOutcome.Refused(new Rejection.IllegalEventCardResolution(card, RuleId.REGR_BG_140));
             }
             Depletion current = currentDepletion(state, area);

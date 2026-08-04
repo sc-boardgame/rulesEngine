@@ -534,6 +534,42 @@ public sealed interface Rejection {
     }
 
     /**
+     * (Storage Facilities) {@code Command.ChooseRegroupingResourceTokens}'s {@code player} doesn't
+     * currently owe this Regrouping Phase's own token-type choice ({@code RuleId.RES_BW_105}) —
+     * either he holds no such card, he already claimed it this Regrouping Phase, or {@code
+     * Frame.RegroupingFrame.pendingResourceTokenChoices} isn't even open right now.
+     */
+    record NoResourceTokenChoicePending(PlayerId player, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * (Storage Facilities) {@code Command.ChooseRegroupingResourceTokens.tokens} named a negative
+     * amount for some {@code ResourceType}, or a total exceeding {@code min(Player.workerPool
+     * .available, LeadershipCardEffect.GrantsResourceTokensAtGameStartAndEachRegroupingPhase
+     * #maxPerRegroupingPhase)} ({@code RuleId.RES_BW_105}).
+     */
+    record InvalidResourceTokenChoice(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * (Riches Of Aiur) {@code Command.UndepleteResourceCards}'s {@code player} doesn't currently
+     * owe this Regrouping Phase's own end-of-phase undeplete choice ({@code RuleId.REGR_BG_190}) —
+     * either he holds no such card, he already resolved it this Regrouping Phase, or {@code
+     * Frame.RegroupingFrame.pendingUndepleteChoices} isn't even open right now.
+     */
+    record NoUndepleteChoicePending(PlayerId player, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * (Riches Of Aiur) {@code Command.UndepleteResourceCards.cards} named more than {@code
+     * LeadershipCardEffect.UndepletesResourceCardsAtRegroupingEndAndImmuneToOpponentsDepletion
+     * #maxCardsPerRegroupingPhase} cards, or one that isn't currently {@code player}'s own
+     * currently-{@code PARTIALLY_DEPLETED} Resource card ({@code RuleId.REGR_BG_190}).
+     */
+    record IllegalUndepleteChoice(RuleId rule) implements Rejection {
+    }
+
+    /**
      * {@code Command.PlacePlanet} named a {@code planet} not currently one of the acting player's
      * two still-in-hand planets ({@code RuleId.GAL_BG_030}) — either never drawn to him at all, or
      * already placed.

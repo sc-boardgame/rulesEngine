@@ -46,8 +46,8 @@ class LeadershipDeciderTest {
     private static final LeadershipCardId KERRIGAN_SV = new LeadershipCardId(Faction.KERRIGAN, Stage.I, 2);
     /** Raynor's own Special-Victory Stage I card ("Raynor's Raiders"). */
     private static final LeadershipCardId RAYNOR_SV = new LeadershipCardId(Faction.RAYNOR, Stage.I, 2);
-    /** Raynor's own non-SV Stage I card ("Storage Facilities") — not yet offered until BW3.10 authors its effect. */
-    private static final LeadershipCardId RAYNOR_STORAGE_FACILITIES = new LeadershipCardId(Faction.RAYNOR, Stage.I, 1);
+    /** Raynor's own non-SV Stage I card ("Covert Operations") — not yet offered until BW3.11 authors its effect. */
+    private static final LeadershipCardId RAYNOR_COVERT_OPERATIONS = new LeadershipCardId(Faction.RAYNOR, Stage.I, 0);
     /** A Stage I card genuinely deferred to BW4 ("The Overmind") — carries no effect and no SV trait at all. */
     private static final LeadershipCardId OVERMIND_DEFERRED = new LeadershipCardId(Faction.OVERMIND, Stage.I, 0);
 
@@ -121,17 +121,17 @@ class LeadershipDeciderTest {
                 refused.rejection());
     }
 
-    /** Storage Facilities carries a real {@code LeadershipCardEffect} not yet authored (BW3.10) — refused until then. */
+    /** Covert Operations carries a real {@code LeadershipCardEffect} not yet authored (BW3.11) — refused until then. */
     @Test
     void refusedWhenCardEffectNotYetAuthored() {
         GameState state = withSetupFrameChoiceOpen(HashTreePSet.singleton(RAYNOR));
 
         DecideOutcome outcome =
-                Decider.decide(state, CATALOG, new Command.ChooseLeadershipCard(RAYNOR, RAYNOR_STORAGE_FACILITIES));
+                Decider.decide(state, CATALOG, new Command.ChooseLeadershipCard(RAYNOR, RAYNOR_COVERT_OPERATIONS));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(
-                new Rejection.LeadershipCardEffectNotYetAvailable(RAYNOR_STORAGE_FACILITIES, RuleId.LEAD_BW_020),
+                new Rejection.LeadershipCardEffectNotYetAvailable(RAYNOR_COVERT_OPERATIONS, RuleId.LEAD_BW_020),
                 refused.rejection());
     }
 

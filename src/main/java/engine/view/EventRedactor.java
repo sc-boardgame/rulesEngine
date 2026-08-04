@@ -75,9 +75,14 @@ public final class EventRedactor {
             case Event.TransportDestroyed destroyed -> new RedactedEvent.TransportDestroyed(
                     destroyed.player(), destroyed.transport());
             case Event.RegroupingPhaseBegan began -> new RedactedEvent.RegroupingPhaseBegan(
-                    began.pendingStrategyChoices());
+                    began.pendingStrategyChoices(), began.pendingResourceTokenChoices());
             case Event.RegroupingStepAdvanced advanced -> new RedactedEvent.RegroupingStepAdvanced(
                     advanced.step());
+            case Event.ResourceTokensGranted granted -> new RedactedEvent.ResourceTokensGranted(
+                    granted.player(), granted.tokens());
+            case Event.UndepleteChoiceOpened opened -> new RedactedEvent.UndepleteChoiceOpened(opened.pending());
+            case Event.ResourceCardsUndepletedByLeadershipCard undepleted ->
+                    new RedactedEvent.ResourceCardsUndepletedByLeadershipCard(undepleted.player(), undepleted.areas());
             case Event.ResourceCardLost lost -> new RedactedEvent.ResourceCardLost(lost.player(), lost.card());
             case Event.ResourceCardGained gained -> new RedactedEvent.ResourceCardGained(gained.player(), gained.card());
             case Event.WorkersRetrieved retrieved -> new RedactedEvent.WorkersRetrieved(retrieved.player());

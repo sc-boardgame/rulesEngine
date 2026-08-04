@@ -169,6 +169,8 @@ final class LegalCommandGenerator {
         legal.addAll(legalDeclineEventCards(state, player));
         legal.addAll(legalResolveDrawnEventCard(state, player));
         legal.addAll(legalDiscardCombatCards(state, player));
+        legal.addAll(legalChooseRegroupingResourceTokens(state, player));
+        legal.addAll(legalUndepleteResourceCards(state, player));
         legal.addAll(legalUseIndustrialStrategy(state, player));
         legal.addAll(legalUseProgressiveStrategy(state, player));
         legal.addAll(legalUseSpecializedStrategy(state, player));
@@ -2446,6 +2448,73 @@ final class LegalCommandGenerator {
         Command candidate = new Command.DiscardCombatCards(player, cards);
         return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided
                 ? List.of(candidate) : List.of();
+    }
+
+    /**
+     * (Storage Facilities, {@code RuleId.RES_BW_105}) like the five construction commands, {@code
+     * Command.ChooseRegroupingResourceTokens.tokens}' own type split is an unbounded choice, so
+     * only two canonical, non-exhaustive candidates are offered per player still on the open
+     * {@code Frame.RegroupingFrame.pendingResourceTokenChoices} roster: the full legal amount as
+     * all mineral, or all gas.
+     */
+    private List<Command> legalChooseRegroupingResourceTokens(GameState state, PlayerId player) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.RegroupingFrame frame)
+                || !frame.pendingResourceTokenChoices().contains(player)) {
+            return List.of();
+        }
+        var grant = LeadershipChoiceQuery.resourceTokenGrantEffect(state, catalog, player);
+        if (grant.isEmpty()) {
+            return List.of();
+        }
+        Player p = state.players().get(player);
+        int cap = Math.min(p.workerPool().available(), grant.get().maxPerRegroupingPhase());
+        List<Command> legal = new ArrayList<>();
+        for (ResourceType type : ResourceType.values()) {
+            Command candidate = new Command.ChooseRegroupingResourceTokens(player, Map.of(type, cap));
+            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                legal.add(candidate);
+            }
+        }
+        return legal;
+    }
+
+    /**
+     * (Riches Of Aiur) offers two canonical candidates per player still on the open {@code
+     * Frame.RegroupingFrame.pendingUndepleteChoices} roster: declining (an empty set) and
+     * undepleting every one of his own {@code Depletion.PARTIALLY_DEPLETED} Resource cards, up to
+     * the card's own printed cap.
+     */
+    private List<Command> legalUndepleteResourceCards(GameState state, PlayerId player) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.RegroupingFrame frame)
+                || !frame.pendingUndepleteChoices().contains(player)) {
+            return List.of();
+        }
+        var effect = LeadershipChoiceQuery.undepleteEffect(state, catalog, player);
+        if (effect.isEmpty()) {
+            return List.of();
+        }
+        List<ResourceCardId.AreaResourceCardId> eligible = new ArrayList<>();
+        for (var entry : state.resourceCards().entrySet()) {
+            ResourceCardId.AreaResourceCardId area = entry.getKey();
+            if (!entry.getValue().owner().equals(Optional.of(player))) {
+                continue;
+            }
+            var planet = state.planets().get(area.planet());
+            if (planet != null && planet.depletion().get(area.areaIndex()) == Depletion.PARTIALLY_DEPLETED) {
+                eligible.add(area);
+            }
+            if (eligible.size() >= effect.get().maxCardsPerRegroupingPhase()) {
+                break;
+            }
+        }
+        List<Command> legal = new ArrayList<>();
+        legal.add(new Command.UndepleteResourceCards(player, HashTreePSet.empty()));
+        if (!eligible.isEmpty()) {
+            legal.add(new Command.UndepleteResourceCards(player, HashTreePSet.from(eligible)));
+        }
+        return legal;
     }
 
     /**

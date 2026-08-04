@@ -48,6 +48,13 @@ public final class LeadershipCardOfferingQuery {
             case LeadershipCardEffect.ControlsZAxisRoutePlacementForAllPlayersAndGrantsTransportPerRoute ignored ->
                     true;
             case LeadershipCardEffect.SelectsOwnStartingPlanetsAndMayReassignFirstPlayer ignored -> true;
+            // BW3.10 (Storage Facilities, Riches Of Aiur): the game-start half of each resolves
+            // immediately here (LeadershipDecider#resolveEffect); the recurring/end-of-Regrouping
+            // half is triggered from RegroupingDecider's own cascade via new dedicated commands,
+            // never through this switch again.
+            case LeadershipCardEffect.GrantsResourceTokensAtGameStartAndEachRegroupingPhase ignored -> true;
+            case LeadershipCardEffect.UndepletesResourceCardsAtRegroupingEndAndImmuneToOpponentsDepletion ignored ->
+                    true;
             default -> false;
         };
     }

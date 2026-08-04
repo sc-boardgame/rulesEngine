@@ -1,5 +1,6 @@
 package engine.reduce.applier;
 
+import engine.catalog.ResourceType;
 import engine.event.Event;
 import engine.query.LeadershipChoiceQuery;
 import engine.state.Flow;
@@ -11,6 +12,7 @@ import engine.state.Player;
 import engine.state.PlayerId;
 import java.util.Map;
 import java.util.Optional;
+import org.pcollections.PMap;
 import org.pcollections.PSet;
 import org.pcollections.PVector;
 
@@ -67,6 +69,52 @@ final class LeadershipApplier {
                 player.moduleCounts(), player.combatCardDrawPile(), player.hand(), player.discardPile(),
                 player.technologyDeck(), player.playAreaTechnologies(), player.eliminated(), player.resourceTokens(),
                 chosen, playArea);
+    }
+
+    /**
+     * {@code RuleId.RES_BW_105} (Storage Facilities): adds {@code event.tokens()} onto {@code
+     * event.player()}'s {@code Player.resourceTokens}, then — only if a {@code
+     * Frame.RegroupingFrame} genuinely has him on its own {@code pendingResourceTokenChoices}
+     * roster — drains him from it too.
+     */
+    static GameState applyResourceTokensGranted(GameState state, Event.ResourceTokensGranted event) {
+        Player player = state.players().get(event.player());
+        PMap<ResourceType, Integer> tokens = player.resourceTokens();
+        for (Map.Entry<ResourceType, Integer> entry : event.tokens().entrySet()) {
+            int current = tokens.get(entry.getKey()) == null ? 0 : tokens.get(entry.getKey());
+            tokens = tokens.plus(entry.getKey(), current + entry.getValue());
+        }
+        Player updated = new Player(
+                player.id(), player.faction(), player.conquestPoints(), player.workerPool(), player.buildingLevels(),
+                player.moduleCounts(), player.combatCardDrawPile(), player.hand(), player.discardPile(),
+                player.technologyDeck(), player.playAreaTechnologies(), player.eliminated(), tokens,
+                player.chosenLeadershipCards(), player.leadershipCardsInPlayArea());
+        GameState withPlayer = Applier.withPlayers(state, state.players().plus(event.player(), updated));
+
+        PVector<Frame> stack = withPlayer.flow().stack();
+        if (!stack.isEmpty() && stack.get(0) instanceof Frame.RegroupingFrame frame
+                && frame.pendingResourceTokenChoices().contains(event.player())) {
+            return withRegroupingFrame(
+                    withPlayer, frame.withPendingResourceTokenChoices(frame.pendingResourceTokenChoices().minus(event.player())));
+        }
+        return withPlayer;
+    }
+
+    /**
+     * (Riches Of Aiur, {@code RuleId.REGR_BG_190}) opens {@code
+     * Frame.RegroupingFrame.pendingUndepleteChoices} — the current top frame is always a {@code
+     * Frame.RegroupingFrame} at this point (folded immediately after Step 9's own {@code
+     * Event.RegroupingStepAdvanced}).
+     */
+    static GameState applyUndepleteChoiceOpened(GameState state, Event.UndepleteChoiceOpened event) {
+        Frame.RegroupingFrame frame = (Frame.RegroupingFrame) state.flow().stack().get(0);
+        return withRegroupingFrame(state, frame.withPendingUndepleteChoices(event.pending()));
+    }
+
+    private static GameState withRegroupingFrame(GameState state, Frame.RegroupingFrame frame) {
+        Flow flow = state.flow();
+        PVector<Frame> newStack = flow.stack().with(0, frame);
+        return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
 
     private static GameState withPendingLeadershipChoice(GameState state, Optional<PendingLeadershipChoice> choice) {
