@@ -30,6 +30,7 @@ import engine.state.UnitId;
 import engine.state.UnitLocation;
 import java.util.List;
 import java.util.Optional;
+import org.pcollections.PSet;
 import org.pcollections.PVector;
 
 /**
@@ -69,7 +70,9 @@ final class MobilizeDecider {
                     new Rejection.UnitNotOnActivePlanet(move.unit(), frame.planet(), RuleId.CORE_BG_040));
         }
 
-        return decideDestination(state, catalog, move.player(), frame, move.unit(), move.destAreaIndex(), RuleId.MOB_BG_030);
+        return decideDestination(
+                state, catalog, move.player(), frame.planet(), frame.movedThisOrder(), move.unit(),
+                move.destAreaIndex(), RuleId.MOB_BG_030);
     }
 
     /**
@@ -124,7 +127,8 @@ final class MobilizeDecider {
         }
 
         return decideDestination(
-                state, catalog, transport.player(), frame, transport.unit(), transport.destAreaIndex(), RuleId.MOB_BG_040);
+                state, catalog, transport.player(), frame.planet(), frame.movedThisOrder(), transport.unit(),
+                transport.destAreaIndex(), RuleId.MOB_BG_040);
     }
 
     /**
@@ -151,52 +155,59 @@ final class MobilizeDecider {
      * counts against {@code MOB-BG-060}'s one-enemy-area cap either — {@code
      * ConstructionQuery.hasEnemyUnitInArea} stays deliberately units-only (see its own Javadoc),
      * so this method needed no change at all.
+     *
+     * <p>F6 (BW6): parameterized over {@code planet}/{@code movedThisOrder} directly rather than a
+     * concrete {@code Frame.MobilizeFrame}, so {@code DefendDecider}'s own narrower Move Units
+     * sibling — {@code DEF-BW-030}, reachable from a {@code Frame.DefendFrame} sitting directly
+     * above a {@code Frame.PlanningFrame} rather than a {@code Frame.MobilizeFrame} above an {@code
+     * ExecutionFrame} — can reuse this exact legality logic instead of re-deriving it. Both callers
+     * pass their own frame's own two fields straight through.
      */
-    private static Decider.DecideOutcome decideDestination(
-            GameState state, Catalog catalog, PlayerId player, Frame.MobilizeFrame frame, UnitId unit,
-            int destAreaIndex, RuleId rule) {
-        Optional<Rejection> alreadyMoved = alreadyMovedRejection(frame, unit, rule);
+    static Decider.DecideOutcome decideDestination(
+            GameState state, Catalog catalog, PlayerId player, PlanetId planet, PSet<UnitId> movedThisOrder,
+            UnitId unit, int destAreaIndex, RuleId rule) {
+        Optional<Rejection> alreadyMoved = alreadyMovedRejection(movedThisOrder, unit, rule);
         if (alreadyMoved.isPresent()) {
             return new Decider.DecideOutcome.Refused(alreadyMoved.get());
         }
-        PlanetDef planetDef = catalog.planets().get(new PlanetDefId(frame.planet().name()));
+        PlanetDef planetDef = catalog.planets().get(new PlanetDefId(planet.name()));
         if (destAreaIndex < 0 || destAreaIndex >= planetDef.areaCount()) {
             return new Decider.DecideOutcome.Refused(
-                    new Rejection.AreaIndexOutOfRange(frame.planet(), destAreaIndex, rule));
+                    new Rejection.AreaIndexOutOfRange(planet, destAreaIndex, rule));
         }
         UnitType unitType = catalog.units().get(unit.type()).type();
         if (!AreaRestrictionQuery.permitsUnit(planetDef.areas().get(destAreaIndex), unitType)) {
             return new Decider.DecideOutcome.Refused(
-                    new Rejection.AreaRestrictsUnitType(frame.planet(), destAreaIndex, RuleId.UNIT_BW_015));
+                    new Rejection.AreaRestrictsUnitType(planet, destAreaIndex, RuleId.UNIT_BW_015));
         }
         int limit = planetDef.unitLimitPerArea().get(destAreaIndex);
         RuleId limitRule = RuleId.UNIT_BG_010;
-        if (ConstructionQuery.hasEnemyUnitInArea(state, player, frame.planet(), destAreaIndex)) {
-            Optional<Integer> engaged = ConstructionQuery.enemyEngagementArea(state, player, frame.planet());
+        if (ConstructionQuery.hasEnemyUnitInArea(state, player, planet, destAreaIndex)) {
+            Optional<Integer> engaged = ConstructionQuery.enemyEngagementArea(state, player, planet);
             if (engaged.isPresent() && engaged.get().intValue() != destAreaIndex) {
                 return new Decider.DecideOutcome.Refused(
-                        new Rejection.SecondEnemyAreaThisOrder(frame.planet(), destAreaIndex, RuleId.MOB_BG_060));
+                        new Rejection.SecondEnemyAreaThisOrder(planet, destAreaIndex, RuleId.MOB_BG_060));
             }
             limit += 2;
             limitRule = RuleId.MOB_BG_090;
         }
-        int projected = ConstructionQuery.ownUnitCountInAreaExcluding(state, player, frame.planet(), destAreaIndex, unit) + 1;
+        int projected = ConstructionQuery.ownUnitCountInAreaExcluding(state, player, planet, destAreaIndex, unit) + 1;
         if (projected > limit) {
             return new Decider.DecideOutcome.Refused(
-                    new Rejection.AreaUnitLimitExceeded(frame.planet(), destAreaIndex, limit, limitRule));
+                    new Rejection.AreaUnitLimitExceeded(planet, destAreaIndex, limit, limitRule));
         }
-        return new Decider.DecideOutcome.Decided(List.of(new Event.UnitMoved(unit, frame.planet(), destAreaIndex)));
+        return new Decider.DecideOutcome.Decided(List.of(new Event.UnitMoved(unit, planet, destAreaIndex)));
     }
 
     /**
-     * {@code unit} must not already be in {@code frame.movedThisOrder()} — each unit may be
-     * relocated (by {@code Command.MoveUnit}, {@code TransportUnit}, or {@code UseRecall}) at most
-     * once per Mobilize order's Move Units step ({@code Rejection.UnitAlreadyMovedThisOrder}).
+     * {@code unit} must not already be in {@code movedThisOrder} — each unit may be relocated (by
+     * {@code Command.MoveUnit}, {@code TransportUnit}, or {@code UseRecall}, or their Defend-order
+     * siblings) at most once per order's Move Units step ({@code Rejection.UnitAlreadyMovedThisOrder}).
      * Shared by {@link #decideDestination} and {@link #decideUseRecall} so both paths — and their
      * combinations — are covered by one check.
      */
-    private static Optional<Rejection> alreadyMovedRejection(Frame.MobilizeFrame frame, UnitId unit, RuleId rule) {
-        if (frame.movedThisOrder().contains(unit)) {
+    private static Optional<Rejection> alreadyMovedRejection(PSet<UnitId> movedThisOrder, UnitId unit, RuleId rule) {
+        if (movedThisOrder.contains(unit)) {
             return Optional.of(new Rejection.UnitAlreadyMovedThisOrder(unit, rule));
         }
         return Optional.empty();
@@ -278,7 +289,7 @@ final class MobilizeDecider {
         if (frame.recallUsed()) {
             return new Decider.DecideOutcome.Refused(new Rejection.RecallAlreadyUsed(RuleId.KEY_BG_130));
         }
-        Optional<Rejection> alreadyMoved = alreadyMovedRejection(frame, use.unit(), RuleId.KEY_BG_130);
+        Optional<Rejection> alreadyMoved = alreadyMovedRejection(frame.movedThisOrder(), use.unit(), RuleId.KEY_BG_130);
         if (alreadyMoved.isPresent()) {
             return new Decider.DecideOutcome.Refused(alreadyMoved.get());
         }

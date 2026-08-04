@@ -271,7 +271,46 @@
 > `LegalCommandGenerator` already uses. No `Command`/`Event`/`Rejection` shape changed; this closed
 > the one piece of BW5.3's own contract that wasn't yet reachable through `legalCommands`.
 >
-> The rest of the expansion (BW5.5…BW14) is not yet implemented — commands/fields for it are noted
+> **BW6** ("The Defend order & guard tokens") is complete. Five new commands cover the Defend
+> order's own Planning-Phase resolution, none of them an ordinary order placement:
+> `Command.UseDefendOrder(player, planet, areaIndex)` resolves the one-per-Planning-Phase Defend
+> token immediately into a genuinely friendly area (`Rejection.NoDefendOrderTokenAvailable` under
+> the base game or any faction with no printed token; `DefendOrderAlreadyUsedThisPhase`;
+> `GuardTokenComponentLimitExceeded` against the shared 12-token box supply) — pushing a new `Frame
+> .DefendFrame` directly above the open `Frame.PlanningFrame` *without* advancing its `pending`
+> schedule (Decision D7's own "spends a placement turn but is never an `Order` entity": the acting
+> player stays at `pending.get(0)` for the whole sequence, resuming exactly where `Command
+> .PlaceOrder`'s own turn-advance tail would). `Command.MoveUnitForDefend(player, unit)`/
+> `TransportUnitForDefend(player, unit, route)` are the Defend order's own narrower Move Units
+> sibling (F6) — no destination parameter, since every move lands in exactly the chosen area, never
+> any other area of the planet — reusing the exact legality `Command.MoveUnit`/`TransportUnit`
+> already enforce (`MobilizeDecider.decideDestination`, now parameterized over a plain `planet`/
+> `movedThisOrder` pair instead of a concrete `Frame.MobilizeFrame`, so both frame shapes share one
+> implementation). `Command.PassDefendMoveUnits(player)` closes the sub-step: mints a new
+> `GuardToken`/`GuardTokenId` (mirroring `Base`/`BaseId`'s own shape) in the chosen area, pops the
+> `Frame.DefendFrame`, marks a new `Frame.PlanningFrame.usedDefendOrderThisPhase` roster, and only
+> then runs the shared turn-advance-or-phase-end tail (`PlanningDecider.planningTurnTail`, extracted
+> from `Command.PlaceOrder`'s own last-placement-this-round case so both share it). A sixth command,
+> `Command.UseGuardToken(player, order, token)`, is a new Step-2 start-of-battle option
+> (`BTL-BW-035`/`DEF-BW-060`) alongside `UseStartOfBattleAbility`/`UseEventCardStartOfBattleAbility`:
+> the contested area's defender may discard his own guard token there for a fixed `+2` health bonus,
+> installed onto `Frame.BattleFrame.battleWideBonus` exactly like Flawless Defense Plan's own grant
+> — the existing single-entry-per-side map is what makes `DEF-BW-060`'s "may not combine with any
+> other health-bonus ability" hold with no extra check at all (F9), since `BTL-BG-030`'s one
+> Step-2 action per side already rules out a second grant either way. `DEF-BW-070`'s own
+> loss-of-control cleanup rides Regrouping Step 1 (`RegroupingDecider.destroyBasesAndTransports`,
+> now also emitting `Event.GuardTokenDiscarded` for a token whose area still holds an enemy unit
+> once this round's battles have settled), the same trigger and timing `REGR-BG-020`/`REGR-BW-025`
+> already use for an unguarded base/installation — an adopted-interpretation note in `rules.md`
+> records the choice. `GameState` gained one new entity map, `guardTokens: Map<GuardTokenId,
+> GuardToken>` (§8.2); `Catalog` gained `guardTokenComponentLimit: int` (the printed 12) and
+> `FactionSheetDef` gained `defendOrderTokenCount: int` (§9) — `CatalogExporter
+> .CATALOG_SCHEMA_VERSION` bumped 40→41. Four new events (`DefendOrderBegan`, `GuardTokenPlaced`,
+> `GuardTokenDiscardedForHealthBonus`, `GuardTokenDiscarded`) and their `RedactedEvent` counterparts
+> are all fully public — a Defend order's token is placed face-up (`DEF-BW-010`) and a guard token
+> sits openly on the board, so none of the four carry any owner-only field.
+>
+> The rest of the expansion (BW7…BW14) is not yet implemented — commands/fields for it are noted
 > where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing
@@ -798,6 +837,29 @@ exempt from the pool entirely: it always returns straight to unused.
 | `UseWarpGateRelocation` | `(PlayerId player, PSet<UnitId> units, PlanetId planet, int areaIndex)` | (BW4.4) Warp Gate's own end-of-Regrouping-Phase relocation: moves `units`, all currently sharing your Warp Gate installation's own area, into `areaIndex` of `planet`, any friendly or empty area (`UNIT-BW-015`/area-unit-limit obeyed). Legal only while `player` is on `Frame.RegroupingFrame.pendingWarpGateRelocationChoices`. | `NoWarpGateRelocationChoicePending`, `UnitsNotInWarpGateArea`, `AreaIndexOutOfRange`, `AreaRestrictsUnitType`, `AreaOccupiedByEnemy`, `AreaUnitLimitExceeded` |
 | `DeclineWarpGateRelocation` | `(PlayerId player)` | (BW4.4) Declines this Regrouping Phase's own relocation option — draining the roster is the only effect. Its own command, not an empty-`units` variant of `UseWarpGateRelocation`, since a genuine relocation always needs a real destination. | `NoWarpGateRelocationChoicePending` |
 
+### 3.11 Brood War — the Defend order & guard tokens (BW6)
+
+Brood War only (`Ruleset.broodWar()` — gated via `FactionSheetDef.defendOrderTokenCount`, `0` on
+every base-game sheet). See §8.2 for `Frame.DefendFrame`/`Frame.PlanningFrame
+.usedDefendOrderThisPhase`, §8.6 for `GuardToken`/`GuardTokenId`.
+
+`UseDefendOrder` is a genuine alternative to `PlaceOrder` for the same Planning-Phase turn — it
+never creates an `Order`/`OrderId` at all (Decision D7), and doesn't touch `Frame.PlanningFrame
+.pending` itself; the turn only advances once `PassDefendMoveUnits` closes the sequence out, via
+the same `PlanningDecider.planningTurnTail` helper `PlaceOrder`'s own last-placement-this-round case
+uses. `MoveUnitForDefend`/`TransportUnitForDefend` are `MoveUnit`/`TransportUnit`'s own narrower
+Defend-order siblings — no destination parameter, since every move lands in the Defend order's own
+chosen area. `UseGuardToken` is a new Step-2 (start-of-battle) option, alongside
+`UseStartOfBattleAbility`/`UseEventCardStartOfBattleAbility` (§3.9).
+
+| Command | Components | What it does | Key rejections |
+|---|---|---|---|
+| `UseDefendOrder` | `(PlayerId player, PlanetId planet, int areaIndex)` | Resolves your one-per-Planning-Phase Defend order immediately: `areaIndex` of `planet` must already be genuinely friendly (`ConstructionQuery.isFriendlyArea` — friendly-**or-empty** doesn't qualify, unlike `MoveUnit`'s own destination). Pushes `Frame.DefendFrame` above the open `Frame.PlanningFrame`. | `WrongPhase`, `PreemptiveActionChoicePending`, `PlanningScheduleExhausted`, `NotYourTurn`, `NoDefendOrderTokenAvailable`, `DefendOrderAlreadyUsedThisPhase`, `AreaIndexOutOfRange`, `AreaNotFriendly`, `GuardTokenComponentLimitExceeded` |
+| `MoveUnitForDefend` | `(PlayerId player, UnitId unit)` | Relocates your own `unit`, already on the open `Frame.DefendFrame`'s planet, into that frame's own `areaIndex` — the intra-planet half of `DEF-BW-030`. Subject to the same once-per-order relocation rule `MoveUnit` obeys. | `NoDefendOrderInProgress`, `UnitNotOwnedByPlayer`, `UnitNotOnActivePlanet`, `UnitAlreadyMovedThisOrder`, `AreaRestrictsUnitType`, `AreaUnitLimitExceeded` |
+| `TransportUnitForDefend` | `(PlayerId player, UnitId unit, RouteId route)` | The cross-planet half: transports `unit`, currently on some other planet, across `route` directly into the open `Frame.DefendFrame`'s own `areaIndex` — same route-connection/friendly-transport-on-route checks as `TransportUnit`. | `NoDefendOrderInProgress`, `UnitNotOwnedByPlayer`, `UnitAlreadyOnActivePlanet`, `UnitHeldOnLeadershipCard`, `RouteNotConnected`, `NoFriendlyTransportOnRoute`, `BlockedByLimitedOrbitalDefense`, `UnitAlreadyMovedThisOrder` |
+| `PassDefendMoveUnits` | `(PlayerId player)` | Closes out the open `Frame.DefendFrame`: mints a new `GuardToken` in its own area, pops the frame, marks `Frame.PlanningFrame.usedDefendOrderThisPhase`, then runs the shared turn-advance-or-phase-end tail. | `NoDefendOrderInProgress` |
+| `UseGuardToken` | `(PlayerId player, OrderId order, GuardTokenId token)` | Step 2: the contested area's **defender** discards his own `token`, sitting in that exact area, for a fixed `+2` health bonus in every skirmish this battle (`Frame.BattleFrame.battleWideBonus`) — mutual exclusion with any other health-bonus ability holds structurally, via `BTL-BG-030`'s own one-Step-2-action-per-side cap, not an extra check here. | `WrongBattleStep`, `NotABattleParticipant`, `NotYourTurn`, `GuardTokenNotInContestedArea` |
+
 ---
 
 ## 4. Rejections (why a command was refused)
@@ -1022,6 +1084,16 @@ for brevity). Group by theme:
 | `UnitNotHeldOnLeadershipCard` | `()` | A named `UnitId` isn't currently held on the relevant Leadership card, or the acting player has no card of the right kind in his own play area. |
 | `IllegalLeadershipCardBuildDestination` | `(LeadershipCardId card)` | `BuildUnitOntoLeadershipCard` named a `card` that isn't the player's own, isn't in his play area, or whose grant doesn't cover the unit type being built. |
 
+**Brood War — the Defend order & guard tokens (BW6)**
+
+| Variant | Components | Meaning |
+|---|---|---|
+| `NoDefendOrderTokenAvailable` | `()` | `UseDefendOrder` under a ruleset/faction with `FactionSheetDef.defendOrderTokenCount == 0` (always true under the base game). Deliberately not `ComponentNotAvailableUnderRuleset`: that one is documented specifically against `ComponentAvailability`'s `HasAvailability` catalog marker, which the Defend order — a Faction Sheet scalar — never carries. |
+| `DefendOrderAlreadyUsedThisPhase` | `()` | `player` already resolved his one Defend order this Planning Phase (`DEF-BW-050`). |
+| `GuardTokenComponentLimitExceeded` | `(int limit)` | `UseDefendOrder` would place a 13th guard token — the shared box supply of 12 is already fully in play across every player, checked before any unit moves. |
+| `NoDefendOrderInProgress` | `()` | `MoveUnitForDefend`/`TransportUnitForDefend`/`PassDefendMoveUnits` submitted with no `Frame.DefendFrame` open for the acting player (mirrors `NoMobilizeInProgress`, minus an `OrderId` — a Defend order never has one). |
+| `GuardTokenNotInContestedArea` | `(GuardTokenId token)` | `UseGuardToken` named a `token` that either isn't owned by the acting player, isn't sitting in the open `Frame.BattleFrame`'s own contested area, or was used by the attacker (only the defender may discard one). |
+
 ---
 
 ## 5. Events (engine → client deltas)
@@ -1099,6 +1171,9 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 | `BaseDestroyed` | `(PlayerId player, BaseId base)` | A base left the board. |
 | `InstallationDestroyed` | `(PlayerId player, InstallationId installation)` | (Brood War, BW4.1/BW4.3) An installation left the board — `INST-BW-020`'s parallel to `BaseDestroyed`; only Regrouping Step 1's automatic cascade produces this (`REGR-BW-025`), no voluntary-destruction command exists for it. |
 | `TransportDestroyed` | `(PlayerId player, TransportId transport)` | A transport left the board. |
+| `DefendOrderBegan` | `(PlayerId player, PlanetId planet, int areaIndex)` | (Brood War, `DEF-BW-010`/`020`, BW6) `player` resolved his Defend order at `areaIndex` of `planet` — pushes `Frame.DefendFrame` above the open `Frame.PlanningFrame`, leaving `pending` untouched (`PLAN-BW-055`). Fully public — the token is placed face-up. |
+| `GuardTokenPlaced` | `(PlayerId player, GuardTokenId token, PlanetId planet, int areaIndex)` | (Brood War, `DEF-BW-040`/`050`, BW6) `player` closed out his `Frame.DefendFrame`'s Move Units sub-step — one bundled fact: mints `token` at `areaIndex` of `planet`, pops the frame back to `Frame.PlanningFrame`, and marks `player` on that frame's `usedDefendOrderThisPhase` roster. The turn-advance tail (if this was the round's last placement) is a separate, later event in the same list. |
+| `GuardTokenDiscarded` | `(PlayerId owner, GuardTokenId token)` | (Brood War, `DEF-BW-070`, BW6) `owner` no longer controls `token`'s own area (judged at Regrouping Step 1, the same moment/way an unguarded base is) — removed from `GameState.guardTokens()`, no other effect. |
 
 ### 5.6 Regrouping steps
 
@@ -1180,6 +1255,7 @@ Units) — is documented in [§5.5](#55-mobilize--voluntary-destruction) instead
 | `WorkerDestroyed` | `(PlayerId player)` | Step 2 (M9.5): `player` destroys a worker from his Worker Pool — Consume's worker-cost option. |
 | `EventCardDiscardedFromPlayArea` | `(PlayerId player, EventCardId card)` | Step 2 (M11.1): `player`'s own play-area Event card `card` moves to the discard pile — the printed cost of using a battle-modifier Event card's start-of-battle ability. |
 | `BattleWideBonusGranted` | `(OrderId order, BattleSide side, EventCardId card, Ability.GrantsBattleWideBonus bonus)` | Step 2 (M11.1, Flawless Defense/Attack Plan): `side`'s controller gains `bonus`'s flat attack/health in every skirmish for the rest of the battle. |
+| `GuardTokenDiscardedForHealthBonus` | `(PlayerId player, BattleSide side, GuardTokenId token, Ability.GrantsBattleWideBonus bonus)` | Step 2 (Brood War, `BTL-BW-035`/`DEF-BW-060`, BW6): `player` (always the defender) discards his own `token` for a fixed `new Ability.GrantsBattleWideBonus(0, 2)`, installed onto `side` exactly like `BattleWideBonusGranted` — a distinct event since a guard token carries no `EventCardId` to reuse that one's own card field for. |
 | `CardPlayConstraintImposed` | `(OrderId order, BattleSide constrainedSide, EventCardId card)` | Step 2 (M11.1, Advanced Reconnaissance): `constrainedSide`'s controller — the card user's own opponent — must place Combat cards first and face-up in Step 6 for the rest of the battle. |
 | `CombatCardsDrawn` **[rng]** | `(PlayerId player, PSet<CardId> hand, PVector<CardId> combatCardDrawPile, PSet<CardId> discardPile, Rng rng)` | Step 3: drew combat cards (hand private to owner). |
 | `SkirmishPaired` | `(OrderId order, UnitId attackerUnit, UnitId defenderUnit)` | Step 4: new pairing appended. |
@@ -1354,7 +1430,8 @@ public record GameState(
         PMap<TransportId, Transport> transports,
         PMap<ResourceCardId.AreaResourceCardId, ResourceCard> resourceCards,
         PMap<EventCardId, EventCard> eventCards,
-        PVector<EventCardId> eventDeck
+        PVector<EventCardId> eventDeck,
+        PMap<GuardTokenId, GuardToken> guardTokens
 ) implements Serializable
 ```
 
@@ -1375,6 +1452,7 @@ public record GameState(
 | 13 | `resourceCards` | `PMap<ResourceCardId.AreaResourceCardId, ResourceCard>` | Area-tied Resource cards only (permanent resources have no entry). |
 | 14 | `eventCards` | `PMap<EventCardId, EventCard>` | Event cards **not** in the deck, with their location. |
 | 15 | `eventDeck` | `PVector<EventCardId>` | Face-down Event draw deck, in draw order (**emptied in redacted views**). |
+| 16 | `guardTokens` | `PMap<GuardTokenId, GuardToken>` | Guard tokens on the board (Brood War, `DEF-BW-040`, BW6) — public, never redacted, like `bases`/`installations`. |
 
 There is deliberately **no** `activePlayer` field (it's whatever the top of `flow.stack()` names)
 and **no** `phase` field (the bottom-most phase frame in the stack is the phase). New games are
@@ -1390,8 +1468,8 @@ public record Flow(int round, PlayerId firstPlayer, PVector<PlayerId> turnOrder,
 eliminated seats, so it is stored, not recomputed.
 
 `sealed interface Frame extends Serializable` — permitted: `SetupFrame`, `PlanningFrame`,
-`ExecutionFrame`, `BuildFrame`, `RegroupingFrame`, `MobilizeFrame`, `ResearchFrame`, `BattleFrame`,
-`GameOverFrame`. (The nested cursor records `PendingBaseDecision`/`PendingInstallationDecision` and
+`ExecutionFrame`, `BuildFrame`, `RegroupingFrame`, `MobilizeFrame`, `DefendFrame`, `ResearchFrame`,
+`BattleFrame`, `GameOverFrame`. (The nested cursor records `PendingBaseDecision`/`PendingInstallationDecision` and
 `engine.state.PendingBattleDecision`'s own two variants below implement `Serializable`, **not**
 `Frame` — they are fields of other frames, never stack entries.)
 
@@ -1400,13 +1478,14 @@ eliminated seats, so it is stored, not recomputed.
 | `SetupFrame` | `(SetupStep step, Optional<PendingBaseDecision> pendingBaseDecision, PVector<PlayerId> pendingZAxisRoutePlacement, Optional<PendingLeadershipChoice> pendingLeadershipChoice, Optional<PendingInstallationDecision> pendingInstallationDecision)` | Setup's 11-step cursor (Brood War); first frame any game holds. `pendingLeadershipChoice` (BW3, `SET-BW-075`): the open "Choose Stage I Leadership Cards" roster, if any — see §8.2's own `PendingLeadershipChoice` entry below. `pendingInstallationDecision` (BW4.4, The Overmind/Warp Gate): the one player, if any, who must place his installation token before Setup can proceed to the next seat's own `PlaceStartingForces` turn. Extra fields empty outside their step. |
 | ↳ `PendingBaseDecision` | `(PlayerId player, PlanetId planet)` | `player` placed `planet`, owes a base decision. |
 | ↳ `PendingInstallationDecision` | `(PlayerId player, InstallationDefId installation)` | (BW4.4) `player` just placed his starting forces and owes placement of his `installation` token (`INST-BW-010`…`050`) — mandatory, no decline branch. |
-| `PlanningFrame` | `(PVector<PlayerId> pending, PSet<PlayerId> pendingPreemptiveActionChoices, PSet<PlayerId> pendingUnexpectedActionChoices)` | Flat repeating cycle of whose turn to place an order. `pendingPreemptiveActionChoices` (M11.6, populated at phase-open): players still owing a Preemptive Action choice — ordinary `PlaceOrder` is paused until empty. `pendingUnexpectedActionChoices` (M11.6, populated the instant `pending` empties): players still owing an Unexpected Action choice — `ExecutionPhaseBegan` is paused until empty. Both empty in the common case. |
+| `PlanningFrame` | `(PVector<PlayerId> pending, PSet<PlayerId> pendingPreemptiveActionChoices, PSet<PlayerId> pendingUnexpectedActionChoices, PSet<PlayerId> usedDefendOrderThisPhase)` | Flat repeating cycle of whose turn to place an order. `pendingPreemptiveActionChoices` (M11.6, populated at phase-open): players still owing a Preemptive Action choice — ordinary `PlaceOrder` is paused until empty. `pendingUnexpectedActionChoices` (M11.6, populated the instant `pending` empties): players still owing an Unexpected Action choice — `ExecutionPhaseBegan` is paused until empty. `usedDefendOrderThisPhase` (Brood War, `DEF-BW-050`, BW6): players who have already resolved their one Defend order this Planning Phase — a Defend order never becomes a `state.orders()` entry, so this is its own per-phase tally, cleared implicitly every round (a fresh `PlanningFrame` is always constructed via the shorter constructors). All three empty in the common case. |
 | `ExecutionFrame` | `(PlayerId current, Optional<OrderId> revealed, PSet<PlayerId> pendingOrderRevealReactions, boolean starTreatedAsSpecial)` | `current`'s turn; `revealed` = the order awaiting resolution (empty ⇒ must `RevealOrder`). `pendingOrderRevealReactions` (BW3, Decision D12): players with a live reaction to the just-revealed order (currently only Conclave Fleet's own, Mobilize reveals only) — `ExecuteOrder`/`TakeEventCardOption` are paused until it drains. Empty in the common case. `starTreatedAsSpecial` (Decision D13, BW5.3): whether the Star order named by `revealed` was executed with `starTreatAsSpecial` — read by `SpecialOrderQuery.executesAsSpecial`'s third disjunct; always `false` except for the whole duration of such an execution. |
 | `BuildFrame` | `(BuildStep step, OrderId order, PlanetId planet, int unitsBuilt, boolean baseBuilt, boolean buildingPurchased, boolean modulePurchased, boolean specialDiscountUsed)` | Build order sub-step cursor + per-order tallies. `specialDiscountUsed` (M10.4, `SPO-BG-060`): whether this special order's one-resource discount has already been claimed — always `false` for an ordinary order. |
 | `RegroupingFrame` | `(RegroupingStep step, PSet<PlayerId> owesDiscard, PSet<PlayerId> pendingStrategyChoices, Optional<PendingLeadershipChoice> pendingLeadershipChoice, PSet<PlayerId> pendingResourceTokenChoices, PSet<PlayerId> pendingUndepleteChoices, PSet<PlayerId> pendingWarpGateRelocationChoices)` | Regrouping's 11-step cursor (Brood War). `owesDiscard` (Step 9, `REGR-BG-180`): players still over their hand limit. `pendingStrategyChoices` (M11.2, pre-Step-1): players still owing an Industrial/Progressive/Specialized Strategy choice. `pendingLeadershipChoice` (BW3, `REGR-BW-107`, a new Step 5): the open "Choose Leadership Cards" roster for the current stage, if any — see below. `pendingResourceTokenChoices` (BW3, Storage Facilities, opened at phase-begin): the card's own holder, if he'd be granted at least one token this Regrouping Phase. `pendingUndepleteChoices` (BW3, Riches Of Aiur, opened the instant Step 9 opens): the card's own holder, if he owns an eligible `PARTIALLY_DEPLETED` card. `pendingWarpGateRelocationChoices` (BW4.4, Warp Gate, opened alongside `pendingUndepleteChoices`): the card's own holder, if his installation is still on the board with at least one unit sharing its area. All six empty outside their own step/reason. |
 | ↳ `PendingLeadershipChoice` | `(Stage stage, PMap<PlayerId,LeadershipCardId> committed, PSet<PlayerId> awaiting, PSet<PlayerId> deferred, PMap<PlayerId,LeadershipCardResolution> resolutions)` | (BW3, Decision D3) The "Choose Leadership Cards" mechanism, shared verbatim between `SetupFrame`/`RegroupingFrame`. `committed`/`resolutions` are stored-and-redacted — see §7's own bullet. `deferred` is Subtle Planning's (BW11) own seam, built now, always empty until that Event card lands. |
 | ↳ `LeadershipCardResolution` | sealed: `SelectsStartingPlanetsAndReassignsFirstPlayer(Optional<PVector<PlanetDefId>> chosenPlanets, Optional<PlayerId> newFirstPlayer)` \| `GrantsResourceTokensChoice(Map<ResourceType,Integer> tokens)` | (BW3, `engine.state`, not `engine.command`) The extra choice `Command.ChooseLeadershipCard` needs for a card whose effect requires one — Emperor Arcturus I (both fields optional) or Storage Facilities' mandatory game-start grant. Lives in `engine.state` rather than alongside `EventCardResolution` because it must persist on `PendingLeadershipChoice` from commit until reveal, possibly a different player's later command. |
 | `MobilizeFrame` | `(OrderId order, PlanetId planet, boolean recallUsed, PSet<UnitId> movedThisOrder)` | Mobilize order's Move Units step. `recallUsed` (M9.5, `KEY-BG-130`): whether `Command.UseRecall` has already fired this order — usable at most once. `movedThisOrder` (gap-fix): units already relocated (`MoveUnit`/`TransportUnit`/`UseRecall`) this order — each unit may be relocated at most once per order. |
+| `DefendFrame` | `(PlanetId planet, int areaIndex, PSet<UnitId> movedThisOrder)` | (Brood War, `DEF-BW-020`…`040`, BW6) The Defend order's own narrower Move Units sibling — pushed directly above the open `PlanningFrame` (not an `ExecutionFrame`) by `DefendOrderBegan`, popped back to it by `GuardTokenPlaced`. No `order`/`player` field: it never has an `OrderId` (Decision D7), and "whose turn" reads off the enclosing `PlanningFrame.pending().get(0)` — `PLAN-BW-055` keeps that player there for the whole sequence. Every move/transport is confined to landing in exactly `areaIndex`, never any other area of `planet`. `movedThisOrder` mirrors `MobilizeFrame`'s own field. |
 | `ResearchFrame` | `(OrderId order, PlanetId planet, ResearchStep step, PSet<CardId> purchasedCombatDeckCards)` | Research order's cursor (M10.2; M10.4 for special orders). `step` names which remaining sub-step is open (`COMBAT_CARDS`, `TECHNOLOGY`, or — special orders only — `SPECIAL_CAPABILITY`); Step 1's mandatory Event draw has already happened by the time this frame exists. `purchasedCombatDeckCards` (M10.4, `SPO-BG-110`): the `CardId`s a Combat-deck-bound technology purchase this order gained — populated only for a special order, read by `ChooseSpecialResearchCapability`'s own `TECH_CARD_TO_HAND` option. |
 | `BattleFrame` | `(BattleStep step, Optional<BattleSide> awaiting, OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender, PVector<Skirmish> skirmishes, Optional<PendingBattleDecision> pending, PSet<BattleSide> battleWideDetector, PVector<TriggeredSplash> triggeredSplash, PMap<BattleSide,Ability.GrantsBattleWideBonus> battleWideBonus, Optional<BattleSide> mustPlayCardsFirstFaceUp, Optional<AdaptiveStrategyDraw> pendingAdaptiveDraw)` | 9-step battle cursor. `awaiting` = whose input; `skirmishes` = the engagements; `pending` = the one player decision this battle is genuinely paused on, if any (M9's consolidated cursor — see below); `battleWideDetector` (M9.5) = sides that triggered Observers'/Scanner Sweep's whole-battle Detector grant; `triggeredSplash` (M9.7) = accumulated splash-damage casualty obligations, from trigger (Steps 4–7) through Step 8 resolution; `battleWideBonus` (M11.1, Flawless Defense/Attack Plan) = per-side whole-battle attack/health grants; `mustPlayCardsFirstFaceUp` (M11.1, Advanced Reconnaissance) = which side, if any, must place Combat cards first and face-up in Step 6; `pendingAdaptiveDraw` (M11.2, Adaptive Strategy) = the two drawn candidates awaiting `ChooseAdaptiveStrategyCard`, if any. |
 | ↳ `AdaptiveStrategyDraw` | `(BattleSide side, int skirmishIndex, CardId candidateA, CardId candidateB)` | (M11.2) `Command.UseAdaptiveStrategy`'s own two candidates, awaiting `ChooseAdaptiveStrategyCard`. |
@@ -1465,6 +1544,7 @@ public record Unit(UnitId id, UnitLocation location)
 public record Order(OrderId id, PlanetId planet)              // no type field — redacted structurally
 public record Base(BaseId id, PlanetId planet, int areaIndex)
 public record Installation(InstallationId id, PlanetId planet, int areaIndex)  // (BW4.1) mirrors Base's own shape
+public record GuardToken(GuardTokenId id, PlanetId planet, int areaIndex)      // (BW6) mirrors Base's own shape
 public record Transport(TransportId id, RouteId route)        // located by the route it sits on
 public record Planet(PlanetId id, Optional<PlayerId> inPlayerHand, PVector<Depletion> depletion)
 public record RouteEndpoint(PlanetId planet, Side side)       // side = printed connector side (catalog Side)
@@ -1493,6 +1573,12 @@ Lives in `GameState.installations` (§8.1), a sibling map to `GameState.bases`. 
 far (BW4.4): The Overmind (grants 1 conquest point per Regrouping Phase while the token is on the
 board) and Warp Gate (grants an end-of-Regrouping-Phase relocation option for units sharing its
 area) — see §3.10/§5.10.
+
+`GuardToken` (Brood War, BW6) also mirrors `Base`'s shape field-for-field, in its own sibling map
+`GameState.guardTokens` (§8.1). Placed by `Event.GuardTokenPlaced` (§5.5), discarded either for
+`BTL-BW-035`'s +2 health start-of-battle bonus (`Event.GuardTokenDiscardedForHealthBonus`, §5.9) or
+by `DEF-BW-070`'s loss-of-control cleanup at Regrouping Step 1 (`Event.GuardTokenDiscarded`, §5.5)
+— see §3.11.
 
 `sealed interface NavigationRoute extends Serializable` (`RouteId id()`):
 ```java
@@ -1594,6 +1680,7 @@ entities need not store separate owner/type fields).
 | `OrderId` | `(PlayerId owner, OrderType type, boolean special, int index)` | Owner/type/special are part of identity. |
 | `BaseId` | `(PlayerId owner, int index)` | |
 | `InstallationId` | `(PlayerId owner, InstallationDefId type, int index)` | (Brood War, BW4.1) Mirrors `UnitId`, not `BaseId`: `INST-BW-040` names four distinct installation types, and a player can hold more than one type at once, so `type` is tracked per token. |
+| `GuardTokenId` | `(PlayerId owner, int index)` | (Brood War, BW6) Mirrors `BaseId`: only one kind of guard token exists, unlike `InstallationId`'s extra `type` dimension. The printed physical supply (`Catalog.guardTokenComponentLimit`, 12) is a single shared pool across every player, not a per-owner count. |
 | `TransportId` | `(PlayerId owner, int index)` | |
 | `RouteId` | `(int index)` | Neutral (no owner). |
 | `CardId` | `(int index)` | Combat/Technology card; direct catalog key. |
@@ -1616,7 +1703,7 @@ never drift from what the rules resolve against. State references it by id; no g
 A client typically fetches it **once** as JSON ([server `GET /api/catalog`](../../server/docs/api-reference.md#1-endpoint-table))
 and uses it to render names, costs, icons, and limits.
 
-### 9.1 `Catalog` root (20 components, declaration order)
+### 9.1 `Catalog` root (21 components, declaration order)
 
 **Changed by BW1** (docs/brood-war-plan.md §3 Decision D2b): the seven old per-faction/per-race
 fields `normalOrderTokenCounts`/`specialOrderTokenCounts`/`combatCardHandLimit`/`startingUnits`/
@@ -1647,6 +1734,7 @@ resolves which map a call site reads. `broodWarUnitOverlays` and `installations`
 | 18 | `broodWarUnitOverlays` | `Map<UnitDefId, UnitDef>` | The unit types Brood War re-stats wholesale under a Brood War ruleset — as of BW1, just Protoss Archon (support 2→1, cost 0/1→0/2 gas); Zerg Scourge carries no overlay entry (its only delta, Sacrifice, is deferred to BW8). |
 | 19 | `installations` | `Map<InstallationDefId, InstallationDef>` | The installation component library (`INST-BW-010`…`050`) — the Infested Command Center (2 per Zerg faction, BW1) plus, as of BW4.4, The Overmind and Warp Gate (1 each, one-per-card by construction); the Cerebrate still has no entry (BW10). |
 | 20 | `leadershipCards` | `Map<LeadershipCardId, LeadershipCardDef>` | (BW3) All 42 real cards (6 factions × 3 Stage I + 2 Stage II + 2 Stage III) — every card's printed data is transcribed regardless of whether its mechanic is authored yet; `LeadershipCardDef.effects` is the one field left empty until it is (`engine.query.LeadershipCardOfferingQuery.isOffered` is the read-time gate `Command.ChooseLeadershipCard` checks). |
+| 21 | `guardTokenComponentLimit` | `int` | (BW6) The printed physical supply of 12 guard tokens, shared across every player — the same "genuinely separate ruleset-scoped scalar" role `ordersPerRound` already plays. |
 
 ### 9.2 Definition types
 
@@ -1843,7 +1931,8 @@ public record FactionSheetDef(
         PVector<UnitDefId> startingUnits,   // empty on a Brood War sheet — see §9.1's own note
         int startingWorkers,                 // 0 on a Brood War sheet
         int startingTransports,              // 0 on a Brood War sheet
-        int moduleSpaceLimit)
+        int moduleSpaceLimit,
+        int defendOrderTokenCount)  // (BW6) 0 on a base-game sheet, 1 on every Brood War sheet
 
 public record InstallationDef(InstallationDefId id, Race race, String printedName, int componentCount)
 
@@ -1958,7 +2047,9 @@ TASSADAR (P) 8 · ALDARIS (P) 7 — every faction 1 transport; hand limit 6 (8 f
 ### 9.4 JSON export — `CatalogExporter`
 
 `public static String toJson(Catalog)` renders the catalog as pretty JSON; `CATALOG_SCHEMA_VERSION`
-is currently **40** (BW5.3's own jump from 39: the new `LeadershipCardEffect.GrantsStarOrderToken`
+is currently **41** (BW6's own jump from 40: the new 21st `Catalog` component, `guardTokenComponentLimit:
+int`, and `FactionSheetDef`'s new `defendOrderTokenCount: int` field — enforced by the same
+golden-file test. 40 was BW5.3's own jump from 39: the new `LeadershipCardEffect.GrantsStarOrderToken`
 marker variant on The Sons Of Korhal's own catalog entry — enforced by the same golden-file test.
 39 was BW4.4's own jump from 38: two new `InstallationDefId` catalog entries, `OVERMIND_TOKEN`/
 `WARP_GATE_TOKEN`. 38 was BW3.2's own jump from 37: the new 20th `Catalog` component, `leadershipCards:

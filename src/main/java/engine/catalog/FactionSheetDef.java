@@ -28,6 +28,13 @@ import org.pcollections.PVector;
  * therefore carries an empty roster and zero workers/transports here — not a placeholder pending
  * later data, but the genuine "this ruleset doesn't source this fact from here" state; the
  * Leadership subsystem (BW3) is what actually supplies these three once it lands.
+ *
+ * <p>{@code defendOrderTokenCount} ({@code DEF-BW-010}/{@code PLAN-BG-015}, BW6, Decision D7): the
+ * Defend order's own printed per-faction token count — {@code 1} on every Brood War sheet, {@code
+ * 0} on every base-game one. Deliberately not folded into {@code normalOrderTokenCounts}: the
+ * Defend order is never a {@link OrderType} (it never becomes a {@code state.orders()} entry at
+ * all, per {@code OrderType}'s own Javadoc), so this is a standalone scalar, the same shape {@code
+ * Catalog.ordersPerRound} already uses for a similarly ruleset-scoped single fact.
  */
 public record FactionSheetDef(
         Map<OrderType, Integer> normalOrderTokenCounts,
@@ -36,6 +43,7 @@ public record FactionSheetDef(
         PVector<UnitDefId> startingUnits,
         int startingWorkers,
         int startingTransports,
-        int moduleSpaceLimit
+        int moduleSpaceLimit,
+        int defendOrderTokenCount
 ) implements Serializable {
 }

@@ -136,35 +136,85 @@ public sealed interface Frame extends Serializable {
      * Event.PlanningPhaseCloseChoicesOpened} otherwise; {@code Command.UseUnexpectedAction}/{@code
      * DeclineUnexpectedAction} each open {@code Event.ExecutionPhaseBegan} once removing their own
      * player leaves the roster empty.
+     *
+     * <p>{@code usedDefendOrderThisPhase} ({@code DEF-BW-050}, BW6): the players who have already
+     * resolved their one Defend order this Planning Phase — a genuine per-phase tally with no other
+     * home, since a Defend order never becomes a {@code state.orders()} entry the way {@code
+     * PLAN-BG-015}'s ordinary per-type counts are derived (Decision D7: it never sits in an order
+     * stack). Always empty for a base-game game. Cleared implicitly every round: {@code
+     * RegroupingDecider}'s Step 10 always constructs a fresh {@code PlanningFrame} via the shorter
+     * constructors below.
      */
     record PlanningFrame(
             PVector<PlayerId> pending,
             PSet<PlayerId> pendingPreemptiveActionChoices,
-            PSet<PlayerId> pendingUnexpectedActionChoices) implements Frame {
+            PSet<PlayerId> pendingUnexpectedActionChoices,
+            PSet<PlayerId> usedDefendOrderThisPhase) implements Frame {
 
-        /** Both rosters start empty. */
+        /** Every roster starts empty. */
         public PlanningFrame(PVector<PlayerId> pending) {
-            this(pending, HashTreePSet.empty(), HashTreePSet.empty());
+            this(pending, HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty());
         }
 
-        /** {@code pendingUnexpectedActionChoices} starts empty. */
+        /** {@code pendingUnexpectedActionChoices}/{@code usedDefendOrderThisPhase} start empty. */
         public PlanningFrame(PVector<PlayerId> pending, PSet<PlayerId> pendingPreemptiveActionChoices) {
-            this(pending, pendingPreemptiveActionChoices, HashTreePSet.empty());
+            this(pending, pendingPreemptiveActionChoices, HashTreePSet.empty(), HashTreePSet.empty());
         }
 
         /** {@code this} with {@code pending} replaced — every other field carried over verbatim. */
         public PlanningFrame withPending(PVector<PlayerId> pending) {
-            return new PlanningFrame(pending, pendingPreemptiveActionChoices, pendingUnexpectedActionChoices);
+            return new PlanningFrame(
+                    pending, pendingPreemptiveActionChoices, pendingUnexpectedActionChoices, usedDefendOrderThisPhase);
         }
 
         /** {@code this} with {@code pendingPreemptiveActionChoices} replaced — every other field carried over verbatim. */
         public PlanningFrame withPendingPreemptiveActionChoices(PSet<PlayerId> pendingPreemptiveActionChoices) {
-            return new PlanningFrame(pending, pendingPreemptiveActionChoices, pendingUnexpectedActionChoices);
+            return new PlanningFrame(
+                    pending, pendingPreemptiveActionChoices, pendingUnexpectedActionChoices, usedDefendOrderThisPhase);
         }
 
         /** {@code this} with {@code pendingUnexpectedActionChoices} replaced — every other field carried over verbatim. */
         public PlanningFrame withPendingUnexpectedActionChoices(PSet<PlayerId> pendingUnexpectedActionChoices) {
-            return new PlanningFrame(pending, pendingPreemptiveActionChoices, pendingUnexpectedActionChoices);
+            return new PlanningFrame(
+                    pending, pendingPreemptiveActionChoices, pendingUnexpectedActionChoices, usedDefendOrderThisPhase);
+        }
+
+        /** {@code this} with {@code usedDefendOrderThisPhase} replaced — every other field carried over verbatim. */
+        public PlanningFrame withUsedDefendOrderThisPhase(PSet<PlayerId> usedDefendOrderThisPhase) {
+            return new PlanningFrame(
+                    pending, pendingPreemptiveActionChoices, pendingUnexpectedActionChoices, usedDefendOrderThisPhase);
+        }
+    }
+
+    /**
+     * {@code DEF-BW-020}…{@code 040} (BW6, Decision D7): the Defend order's own Move Units
+     * sub-step, pushed directly above the open {@code Frame.PlanningFrame} by {@code
+     * Event.DefendOrderBegan} and popped back to it by {@code Event.GuardTokenPlaced} once the
+     * player declares he's done moving ({@code Command.PassDefendMoveUnits}). No {@code player}
+     * field, mirroring {@code Frame.MobilizeFrame}'s own reasoning: this frame's lifetime is
+     * bounded within one player's Planning-Phase turn, so "whose turn" reads off the enclosing
+     * {@code Frame.PlanningFrame.pending().get(0)} instead of duplicating it here — {@code
+     * PLAN-BW-055}'s own adopted interpretation keeps that player at the head of {@code pending}
+     * for the whole Defend sequence, not just its initial placement.
+     *
+     * <p>Movement here is a narrower sibling of an ordinary Mobilize order's own Move Units step
+     * (F6): {@code DEF-BW-030} restricts every move/transport to landing in exactly {@code
+     * areaIndex} (the area the Defend order was placed in), never any other area of {@code
+     * planet}, and — because that area is friendly by construction ({@code DEF-BW-020}) — no
+     * battle can ever result, so unlike {@code MobilizeFrame} there is no Resolve Battle sub-step
+     * to hand off to. {@code movedThisOrder} mirrors {@code MobilizeFrame}'s own field-for-field:
+     * each unit may be relocated at most once per Defend order.
+     */
+    record DefendFrame(PlanetId planet, int areaIndex, PSet<UnitId> movedThisOrder) implements Frame {
+
+        /** {@code movedThisOrder} starts empty. */
+        public DefendFrame(PlanetId planet, int areaIndex) {
+            this(planet, areaIndex, HashTreePSet.empty());
+        }
+
+        /** {@code this} with {@code movedThisOrder} replaced — every other field carried over verbatim. */
+        public DefendFrame withMovedThisOrder(PSet<UnitId> movedThisOrder) {
+            return new DefendFrame(planet, areaIndex, movedThisOrder);
         }
     }
 

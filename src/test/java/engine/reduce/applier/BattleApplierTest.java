@@ -1,6 +1,7 @@
 package engine.reduce.applier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -21,6 +22,8 @@ import engine.state.Flow;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateFixtures;
+import engine.state.GuardToken;
+import engine.state.GuardTokenId;
 import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.PendingBattleDecision;
@@ -675,7 +678,7 @@ class BattleApplierTest {
         return new GameState(
                 state.flow(), state.rng(), state.ruleset(), state.players().plus(playerId, updated), state.planets(),
                 state.routes(), state.units(), state.orders(), state.orderStacks(), state.bases(), state.installations(), state.transports(),
-                state.resourceCards(), state.eventCards(), state.eventDeck());
+                state.resourceCards(), state.eventCards(), state.eventDeck(), state.guardTokens());
     }
 
     private static GameState withPlayAreaTechnologies(GameState state, PlayerId playerId, PSet<CardId> playAreaTechnologies) {
@@ -687,7 +690,7 @@ class BattleApplierTest {
         return new GameState(
                 state.flow(), state.rng(), state.ruleset(), state.players().plus(playerId, updated), state.planets(),
                 state.routes(), state.units(), state.orders(), state.orderStacks(), state.bases(), state.installations(), state.transports(),
-                state.resourceCards(), state.eventCards(), state.eventDeck());
+                state.resourceCards(), state.eventCards(), state.eventDeck(), state.guardTokens());
     }
 
     private static GameState withWorkerPool(GameState state, PlayerId playerId, WorkerPool pool) {
@@ -699,7 +702,7 @@ class BattleApplierTest {
         return new GameState(
                 state.flow(), state.rng(), state.ruleset(), state.players().plus(playerId, updated), state.planets(),
                 state.routes(), state.units(), state.orders(), state.orderStacks(), state.bases(), state.installations(), state.transports(),
-                state.resourceCards(), state.eventCards(), state.eventDeck());
+                state.resourceCards(), state.eventCards(), state.eventDeck(), state.guardTokens());
     }
 
     // -- M9.5 (BTL-BG-030, Step 2): Event.BattleWideDetectorGranted/PlayAreaTechnologyReturnedToDeck/WorkerDestroyed --
@@ -796,6 +799,28 @@ class BattleApplierTest {
         assertEquals(bonus, battleFrame.battleWideBonus().get(BattleSide.ATTACKER));
     }
 
+    /**
+     * {@code RuleId.BTL_BW_035}/{@code RuleId.DEF_BW_060} (BW6): removes the named guard token and installs its
+     * bonus onto the named side — mirrors {@link #battleWideBonusGrantedInstallsTheBonusForTheNamedSide}
+     * plus the token removal.
+     */
+    @Test
+    void guardTokenDiscardedForHealthBonusRemovesTheTokenAndInstallsTheBonus() {
+        GameState base = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        GuardTokenId token = new GuardTokenId(GameStateFixtures.KERRIGAN, 0);
+        GameState state = Applier.withGuardTokens(
+                base, base.guardTokens().plus(token, new GuardToken(token, GameStateFixtures.PRIDEWATER, 0)));
+        Ability.GrantsBattleWideBonus bonus = new Ability.GrantsBattleWideBonus(0, 2);
+
+        GameState next = Applier.apply(
+                state,
+                new Event.GuardTokenDiscardedForHealthBonus(GameStateFixtures.KERRIGAN, BattleSide.DEFENDER, token, bonus));
+
+        assertFalse(next.guardTokens().containsKey(token));
+        Frame.BattleFrame battleFrame = assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
+        assertEquals(bonus, battleFrame.battleWideBonus().get(BattleSide.DEFENDER));
+    }
+
     /** (M11.1, Advanced Reconnaissance): installs the constrained side onto the open {@code BattleFrame}. */
     @Test
     void cardPlayConstraintImposedInstallsTheConstrainedSide() {
@@ -814,7 +839,7 @@ class BattleApplierTest {
                 state.flow(), state.rng(), state.ruleset(), state.players(), state.planets(),
                 state.routes(), state.units(), state.orders(), state.orderStacks(), state.bases(), state.installations(), state.transports(),
                 state.resourceCards(), state.eventCards().plus(card, new EventCard(card, new EventCardLocation.InPlayArea(playerId))),
-                state.eventDeck());
+                state.eventDeck(), state.guardTokens());
     }
 
     /**
@@ -1010,7 +1035,7 @@ class BattleApplierTest {
                 new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), flow.stack().with(0, frame)),
                 state.rng(), state.ruleset(), state.players(), state.planets(), state.routes(), state.units(),
                 state.orders(), state.orderStacks(), state.bases(), state.installations(), state.transports(), state.resourceCards(),
-                state.eventCards(), state.eventDeck());
+                state.eventCards(), state.eventDeck(), state.guardTokens());
     }
 
     private static GameState replaceBattleFrameSkirmishes(GameState state, PVector<Skirmish> skirmishes) {
@@ -1021,6 +1046,6 @@ class BattleApplierTest {
                 new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), flow.stack().with(0, updated)),
                 state.rng(), state.ruleset(), state.players(), state.planets(), state.routes(), state.units(),
                 state.orders(), state.orderStacks(), state.bases(), state.installations(), state.transports(), state.resourceCards(),
-                state.eventCards(), state.eventDeck());
+                state.eventCards(), state.eventDeck(), state.guardTokens());
     }
 }

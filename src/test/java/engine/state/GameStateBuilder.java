@@ -45,6 +45,7 @@ public final class GameStateBuilder {
     private final Map<ResourceCardId.AreaResourceCardId, ResourceCard> resourceCards = new LinkedHashMap<>();
     private final Map<EventCardId, EventCard> eventCards = new LinkedHashMap<>();
     private PVector<EventCardId> eventDeck = TreePVector.empty();
+    private final Map<GuardTokenId, GuardToken> guardTokens = new LinkedHashMap<>();
 
     public GameStateBuilder round(int round) {
         this.round = round;
@@ -165,6 +166,11 @@ public final class GameStateBuilder {
         return this;
     }
 
+    public GameStateBuilder guardToken(GuardTokenId id, PlanetId planet, int areaIndex) {
+        guardTokens.put(id, new GuardToken(id, planet, areaIndex));
+        return this;
+    }
+
     public GameState build() {
         if (firstPlayer == null) {
             throw new IllegalStateException("firstPlayer must be set");
@@ -184,7 +190,8 @@ public final class GameStateBuilder {
                 pmapOf(transports),
                 pmapOf(resourceCards),
                 pmapOf(eventCards),
-                eventDeck
+                eventDeck,
+                pmapOf(guardTokens)
         );
     }
 

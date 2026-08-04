@@ -332,7 +332,7 @@ class BattleDeciderTest {
                 CATALOG.permanentResources(), CATALOG.eventCards(), CATALOG.ordersPerRound(),
                 CATALOG.factionCardPool(), CATALOG.eventDeckRemovalCounts(), CATALOG.specialVictoryObjectives(),
                 CATALOG.factionSheets(), CATALOG.broodWarFactionSheets(), CATALOG.broodWarUnitOverlays(),
-                CATALOG.installations(), CATALOG.leadershipCards());
+                CATALOG.installations(), CATALOG.leadershipCards(), CATALOG.guardTokenComponentLimit());
     }
 
     private static Player player(PlayerId id, Faction faction, List<CardId> combatCardDrawPile, List<CardId> discardPile) {
@@ -4102,7 +4102,7 @@ class BattleDeciderTest {
                 withNoDefiler.players().plus(ATTACKER, noWorkers), withNoDefiler.planets(), withNoDefiler.routes(),
                 withNoDefiler.units(), withNoDefiler.orders(), withNoDefiler.orderStacks(), withNoDefiler.bases(),
                 withNoDefiler.installations(), withNoDefiler.transports(), withNoDefiler.resourceCards(), withNoDefiler.eventCards(),
-                withNoDefiler.eventDeck());
+                withNoDefiler.eventDeck(), withNoDefiler.guardTokens());
 
         DecideOutcome outcome = Decider.decide(
                 state, CATALOG, new Command.UseConsume(ATTACKER, ORDER, CONSUME_CARD, Optional.empty()));

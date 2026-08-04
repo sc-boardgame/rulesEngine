@@ -734,6 +734,30 @@ Leadership cards are now authored for all six factions.** BW5.4 widened `legalCo
 a standing-conventions self-review (rule-ID citations, purity, BG/BW no-op proofs, `docs/api-reference.md`
 currency) — no defects found. Full history: `docs/plans/bw5-special-order-pool-plan.md`.
 
+**BW6 — The Defend order & guard tokens.** `Command.UseDefendOrder` (Decision D7) resolves the
+one-per-Planning-Phase Defend token immediately into a friendly area, pushing a new sibling frame
+— `Frame.DefendFrame`, above the open `Frame.PlanningFrame` rather than an `ExecutionFrame` (F6's
+own resolution: a distinct frame, not a widened `Frame.MobilizeFrame`, since a Defend order never
+has an `OrderId`) — without touching `pending` itself; `PLAN-BW-055`'s own adopted interpretation
+keeps the acting player at `pending.get(0)` for the whole sequence, consuming his turn only once
+`Command.PassDefendMoveUnits` places the guard token and runs the shared turn-advance-or-phase-end
+tail (`PlanningDecider.planningTurnTail`, extracted from `Command.PlaceOrder`'s own last-placement
+case). `Command.MoveUnitForDefend`/`TransportUnitForDefend` reuse `MobilizeDecider
+.decideDestination` (widened to take `(planet, movedThisOrder)` instead of a concrete frame) with
+the destination fixed to the frame's own `areaIndex` — `DEF-BW-030`'s own narrower-than-Mobilize
+restriction. New `GuardTokenId`/`GuardToken` entities (mirroring `Base`/`BaseId`,
+`GameState.guardTokens`), gated by a genuinely shared 12-token box supply
+(`Catalog.guardTokenComponentLimit`, `ComponentLimitQuery.guardTokensInPlay`) rather than a
+per-owner count. `Command.UseGuardToken` (`BTL-BW-035`/`DEF-BW-060`) is a new Step-2
+start-of-battle option installing the same `Ability.GrantsBattleWideBonus(0, 2)` shape Flawless
+Defense Plan already grants onto `Frame.BattleFrame.battleWideBonus` — `DEF-BW-060`'s "no
+combining" clause holds for free from `BTL-BG-030`'s existing one-Step-2-action-per-side cap (F9).
+`DEF-BW-070`'s loss-of-control discard rides Regrouping Step 1's existing unguarded-base/
+installation trigger (`RegroupingQuery.hasEnemyUnitInArea`), recorded as an adopted-interpretation
+note in `docs/rules.md`. **All 9 rule IDs in scope (`DEF-BW-010`…`070`, `PLAN-BW-055`,
+`BTL-BW-035`) are implemented and tested.** Full history:
+`docs/plans/bw6-defend-order-guard-tokens-plan.md`.
+
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of
 this doc's last snapshot.

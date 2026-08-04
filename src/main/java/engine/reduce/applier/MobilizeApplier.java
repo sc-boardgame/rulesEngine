@@ -29,7 +29,8 @@ final class MobilizeApplier {
 
     /**
      * Installs a unit's new location. Also folds the unit into {@code MobilizeFrame.movedThisOrder}
-     * if a {@code MobilizeFrame} is on top; other frame types ignore this tracking.
+     * / {@code DefendFrame.movedThisOrder} (BW6) if either sits on top; other frame types ignore
+     * this tracking.
      */
     static GameState applyUnitMoved(GameState state, Event.UnitMoved event) {
         Unit unit = state.units().get(event.unit());
@@ -39,6 +40,10 @@ final class MobilizeApplier {
         PVector<Frame> stack = next.flow().stack();
         if (!stack.isEmpty() && stack.get(0) instanceof Frame.MobilizeFrame frame) {
             Frame.MobilizeFrame updated = frame.withMovedThisOrder(frame.movedThisOrder().plus(event.unit()));
+            Flow flow = next.flow();
+            next = Applier.withFlow(next, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), stack.with(0, updated)));
+        } else if (!stack.isEmpty() && stack.get(0) instanceof Frame.DefendFrame frame) {
+            Frame.DefendFrame updated = frame.withMovedThisOrder(frame.movedThisOrder().plus(event.unit()));
             Flow flow = next.flow();
             next = Applier.withFlow(next, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), stack.with(0, updated)));
         }

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 40,
+  "schemaVersion": 41,
   "cards": [
     {
       "kind": "Standard",
@@ -11299,7 +11299,8 @@
       ],
       "startingWorkers": 7,
       "startingTransports": 1,
-      "moduleSpaceLimit": 5
+      "moduleSpaceLimit": 5,
+      "defendOrderTokenCount": 0
     },
     {
       "id": "KERRIGAN",
@@ -11349,7 +11350,8 @@
       ],
       "startingWorkers": 7,
       "startingTransports": 1,
-      "moduleSpaceLimit": 3
+      "moduleSpaceLimit": 3,
+      "defendOrderTokenCount": 0
     },
     {
       "id": "MENGSK",
@@ -11398,7 +11400,8 @@
       ],
       "startingWorkers": 8,
       "startingTransports": 1,
-      "moduleSpaceLimit": 5
+      "moduleSpaceLimit": 5,
+      "defendOrderTokenCount": 0
     },
     {
       "id": "OVERMIND",
@@ -11448,7 +11451,8 @@
       ],
       "startingWorkers": 8,
       "startingTransports": 1,
-      "moduleSpaceLimit": 3
+      "moduleSpaceLimit": 3,
+      "defendOrderTokenCount": 0
     },
     {
       "id": "RAYNOR",
@@ -11497,7 +11501,8 @@
       ],
       "startingWorkers": 8,
       "startingTransports": 1,
-      "moduleSpaceLimit": 5
+      "moduleSpaceLimit": 5,
+      "defendOrderTokenCount": 0
     },
     {
       "id": "TASSADAR",
@@ -11545,7 +11550,8 @@
       ],
       "startingWorkers": 8,
       "startingTransports": 1,
-      "moduleSpaceLimit": 5
+      "moduleSpaceLimit": 5,
+      "defendOrderTokenCount": 0
     }
   ],
   "broodWarFactionSheets": [
@@ -11591,7 +11597,8 @@
       "startingUnits": [],
       "startingWorkers": 0,
       "startingTransports": 0,
-      "moduleSpaceLimit": 6
+      "moduleSpaceLimit": 6,
+      "defendOrderTokenCount": 1
     },
     {
       "id": "KERRIGAN",
@@ -11635,7 +11642,8 @@
       "startingUnits": [],
       "startingWorkers": 0,
       "startingTransports": 0,
-      "moduleSpaceLimit": 5
+      "moduleSpaceLimit": 5,
+      "defendOrderTokenCount": 1
     },
     {
       "id": "MENGSK",
@@ -11679,7 +11687,8 @@
       "startingUnits": [],
       "startingWorkers": 0,
       "startingTransports": 0,
-      "moduleSpaceLimit": 6
+      "moduleSpaceLimit": 6,
+      "defendOrderTokenCount": 1
     },
     {
       "id": "OVERMIND",
@@ -11723,7 +11732,8 @@
       "startingUnits": [],
       "startingWorkers": 0,
       "startingTransports": 0,
-      "moduleSpaceLimit": 5
+      "moduleSpaceLimit": 5,
+      "defendOrderTokenCount": 1
     },
     {
       "id": "RAYNOR",
@@ -11767,7 +11777,8 @@
       "startingUnits": [],
       "startingWorkers": 0,
       "startingTransports": 0,
-      "moduleSpaceLimit": 6
+      "moduleSpaceLimit": 6,
+      "defendOrderTokenCount": 1
     },
     {
       "id": "TASSADAR",
@@ -11811,7 +11822,8 @@
       "startingUnits": [],
       "startingWorkers": 0,
       "startingTransports": 0,
-      "moduleSpaceLimit": 6
+      "moduleSpaceLimit": 6,
+      "defendOrderTokenCount": 1
     }
   ],
   "broodWarUnitOverlays": [
@@ -12769,5 +12781,6 @@
       "keepInPlayArea": false,
       "effects": []
     }
-  ]
+  ],
+  "guardTokenComponentLimit": 12
 }

@@ -15,6 +15,7 @@ import engine.state.BuildingType;
 import engine.state.CardId;
 import engine.state.CombatCardSlot;
 import engine.state.EventCardId;
+import engine.state.GuardTokenId;
 import engine.state.LeadershipCardId;
 import engine.state.OrderId;
 import engine.state.OrderType;
@@ -825,6 +826,52 @@ public sealed interface Rejection {
      * {@code Command.MoveUnit}'s friendly-<em>or-empty</em> one.
      */
     record AreaNotFriendly(PlanetId planet, int areaIndex, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.UseDefendOrder} was submitted under a ruleset/faction combination with no
+     * Defend order token at all — {@code FactionSheetDef.defendOrderTokenCount} is {@code 0}
+     * (always true under the base game; never true under Brood War, regardless of faction).
+     * Deliberately its own type rather than reusing {@link ComponentNotAvailableUnderRuleset}: that
+     * one is documented specifically against {@code ComponentAvailability.reachableUnder}'s {@code
+     * HasAvailability} catalog marker, which the Defend order — a Faction Sheet scalar, not a
+     * catalog-keyed component — never carries.
+     */
+    record NoDefendOrderTokenAvailable(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.UseDefendOrder} was submitted by a player who has already resolved his one
+     * Defend order this Planning Phase ({@code RuleId.DEF_BW_050}).
+     */
+    record DefendOrderAlreadyUsedThisPhase(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.UseDefendOrder} would place a 13th guard token — the shared physical supply
+     * of 12 ({@code Catalog.guardTokenComponentLimit}) is already fully in play across every player
+     * ({@code RuleId.DEF_BW_040}). Mirrors the {@code *ComponentLimitExceeded} family below, but
+     * counts across every owner at once rather than per-owner, since guard tokens are a genuinely
+     * shared box supply.
+     */
+    record GuardTokenComponentLimitExceeded(int limit, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.MoveUnitForDefend}/{@code TransportUnitForDefend}/{@code PassDefendMoveUnits}
+     * was submitted while no {@code Frame.DefendFrame} sits on top of the flow stack for the acting
+     * player ({@code RuleId.DEF_BW_030}) — mirrors {@link NoMobilizeInProgress}'s shape, minus an
+     * {@code order} field: a Defend order never has one (Decision D7).
+     */
+    record NoDefendOrderInProgress(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.UseGuardToken} named a {@code token} that either isn't owned by the acting
+     * player or isn't currently sitting in the open {@code Frame.BattleFrame}'s own contested area
+     * ({@code RuleId.BTL_BW_035}).
+     */
+    record GuardTokenNotInContestedArea(GuardTokenId token, RuleId rule) implements Rejection {
     }
 
     /**

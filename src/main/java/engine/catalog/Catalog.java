@@ -72,6 +72,11 @@ import org.pcollections.PVector;
  * <p>{@code leadershipCards} ({@code LEAD-BW-010}, BW3): the full 42-card Leadership library — see
  * {@link LeadershipCardDef}'s own Javadoc for why every card is transcribed regardless of whether
  * its own {@code effects} has landed yet.
+ *
+ * <p>{@code guardTokenComponentLimit} ({@code DEF-BW-040}, BW6): the printed physical supply of 12
+ * guard tokens, shared across every player rather than tracked per faction/race — the same
+ * "genuinely separate fact, not derivable from any per-faction table" reasoning {@code
+ * ordersPerRound} already follows for its own single ruleset-scoped scalar.
  */
 public record Catalog(
         Map<CardId, CardDef> cards,
@@ -93,6 +98,7 @@ public record Catalog(
         Map<Faction, FactionSheetDef> broodWarFactionSheets,
         Map<UnitDefId, UnitDef> broodWarUnitOverlays,
         Map<InstallationDefId, InstallationDef> installations,
-        Map<LeadershipCardId, LeadershipCardDef> leadershipCards
+        Map<LeadershipCardId, LeadershipCardDef> leadershipCards,
+        int guardTokenComponentLimit
 ) {
 }

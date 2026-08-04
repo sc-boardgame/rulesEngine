@@ -9,6 +9,8 @@ import engine.state.EventCard;
 import engine.state.EventCardId;
 import engine.state.Flow;
 import engine.state.GameState;
+import engine.state.GuardToken;
+import engine.state.GuardTokenId;
 import engine.state.Installation;
 import engine.state.InstallationId;
 import engine.state.ModuleType;
@@ -67,6 +69,11 @@ public final class Applier {
     private static GameState applyEvent(GameState state, Event event) {
         return switch (event) {
             case Event.OrderPlaced placed -> PlanningApplier.applyOrderPlaced(state, placed);
+            case Event.DefendOrderBegan began -> PlanningApplier.applyDefendOrderBegan(state, began);
+            case Event.GuardTokenPlaced placed -> PlanningApplier.applyGuardTokenPlaced(state, placed);
+            case Event.GuardTokenDiscardedForHealthBonus discarded ->
+                    BattleApplier.applyGuardTokenDiscardedForHealthBonus(state, discarded);
+            case Event.GuardTokenDiscarded discarded -> applyGuardTokenDiscarded(state, discarded);
             case Event.ExecutionPhaseBegan began -> PlanningApplier.applyExecutionPhaseBegan(state, began);
             case Event.OrderRevealed revealed -> ExecutionApplier.applyOrderRevealed(state, revealed);
             case Event.OrderRevealReactionsOpened opened ->
@@ -281,6 +288,11 @@ public final class Applier {
         return withTransports(state, state.transports().minus(event.transport()));
     }
 
+    /** {@code RuleId.DEF_BW_070}: removes {@code event.token()} from {@code GameState.guardTokens()}. */
+    private static GameState applyGuardTokenDiscarded(GameState state, Event.GuardTokenDiscarded event) {
+        return withGuardTokens(state, state.guardTokens().minus(event.token()));
+    }
+
     static GameState withFlow(GameState state, Flow flow) {
         return new GameState(
                 flow,
@@ -297,7 +309,8 @@ public final class Applier {
                 state.transports(),
                 state.resourceCards(),
                 state.eventCards(),
-                state.eventDeck());
+                state.eventDeck(),
+                state.guardTokens());
     }
 
     static GameState withOrders(GameState state, PMap<OrderId, Order> orders) {
@@ -316,7 +329,8 @@ public final class Applier {
                 state.transports(),
                 state.resourceCards(),
                 state.eventCards(),
-                state.eventDeck());
+                state.eventDeck(),
+                state.guardTokens());
     }
 
     static GameState withOrderStacks(GameState state, PMap<PlanetId, PVector<OrderId>> orderStacks) {
@@ -335,7 +349,8 @@ public final class Applier {
                 state.transports(),
                 state.resourceCards(),
                 state.eventCards(),
-                state.eventDeck());
+                state.eventDeck(),
+                state.guardTokens());
     }
 
     static GameState withPlayers(GameState state, PMap<PlayerId, Player> players) {
@@ -354,7 +369,8 @@ public final class Applier {
                 state.transports(),
                 state.resourceCards(),
                 state.eventCards(),
-                state.eventDeck());
+                state.eventDeck(),
+                state.guardTokens());
     }
 
     static GameState withPlanets(GameState state, PMap<PlanetId, Planet> planets) {
@@ -373,7 +389,8 @@ public final class Applier {
                 state.transports(),
                 state.resourceCards(),
                 state.eventCards(),
-                state.eventDeck());
+                state.eventDeck(),
+                state.guardTokens());
     }
 
     static GameState withRoutes(GameState state, PMap<RouteId, NavigationRoute> routes) {
@@ -392,7 +409,8 @@ public final class Applier {
                 state.transports(),
                 state.resourceCards(),
                 state.eventCards(),
-                state.eventDeck());
+                state.eventDeck(),
+                state.guardTokens());
     }
 
     static GameState withUnits(GameState state, PMap<UnitId, Unit> units) {
@@ -411,7 +429,8 @@ public final class Applier {
                 state.transports(),
                 state.resourceCards(),
                 state.eventCards(),
-                state.eventDeck());
+                state.eventDeck(),
+                state.guardTokens());
     }
 
     static GameState withBases(GameState state, PMap<BaseId, Base> bases) {
@@ -430,7 +449,28 @@ public final class Applier {
                 state.transports(),
                 state.resourceCards(),
                 state.eventCards(),
-                state.eventDeck());
+                state.eventDeck(),
+                state.guardTokens());
+    }
+
+    static GameState withGuardTokens(GameState state, PMap<GuardTokenId, GuardToken> guardTokens) {
+        return new GameState(
+                state.flow(),
+                state.rng(),
+                state.ruleset(),
+                state.players(),
+                state.planets(),
+                state.routes(),
+                state.units(),
+                state.orders(),
+                state.orderStacks(),
+                state.bases(),
+                state.installations(),
+                state.transports(),
+                state.resourceCards(),
+                state.eventCards(),
+                state.eventDeck(),
+                guardTokens);
     }
 
     static GameState withInstallations(GameState state, PMap<InstallationId, Installation> installations) {
@@ -449,7 +489,8 @@ public final class Applier {
                 state.transports(),
                 state.resourceCards(),
                 state.eventCards(),
-                state.eventDeck());
+                state.eventDeck(),
+                state.guardTokens());
     }
 
     static GameState withTransports(GameState state, PMap<TransportId, Transport> transports) {
@@ -468,7 +509,8 @@ public final class Applier {
                 transports,
                 state.resourceCards(),
                 state.eventCards(),
-                state.eventDeck());
+                state.eventDeck(),
+                state.guardTokens());
     }
 
     static GameState withResourceCards(
@@ -488,7 +530,8 @@ public final class Applier {
                 state.transports(),
                 resourceCards,
                 state.eventCards(),
-                state.eventDeck());
+                state.eventDeck(),
+                state.guardTokens());
     }
 
     static Player withConquestPoints(Player player, int conquestPoints) {
@@ -760,7 +803,8 @@ public final class Applier {
                 state.transports(),
                 state.resourceCards(),
                 eventCards,
-                state.eventDeck());
+                state.eventDeck(),
+                state.guardTokens());
     }
 
     static GameState withEventDeck(GameState state, PVector<EventCardId> eventDeck) {
@@ -779,7 +823,8 @@ public final class Applier {
                 state.transports(),
                 state.resourceCards(),
                 state.eventCards(),
-                eventDeck);
+                eventDeck,
+                state.guardTokens());
     }
 
     private static GameState withRng(GameState state, Rng rng) {
@@ -798,6 +843,7 @@ public final class Applier {
                 state.transports(),
                 state.resourceCards(),
                 state.eventCards(),
-                state.eventDeck());
+                state.eventDeck(),
+                state.guardTokens());
     }
 }

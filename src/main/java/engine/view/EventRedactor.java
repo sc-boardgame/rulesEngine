@@ -254,6 +254,14 @@ public final class EventRedactor {
             case Event.WorkerMovedToUnavailablePool moved -> new RedactedEvent.WorkerMovedToUnavailablePool(
                     moved.player(), moved.skirmishIndex());
             case Event.RecallUsed used -> new RedactedEvent.RecallUsed();
+            case Event.DefendOrderBegan began -> new RedactedEvent.DefendOrderBegan(
+                    began.player(), began.planet(), began.areaIndex());
+            case Event.GuardTokenPlaced placed -> new RedactedEvent.GuardTokenPlaced(
+                    placed.player(), placed.token(), placed.planet(), placed.areaIndex());
+            case Event.GuardTokenDiscardedForHealthBonus discarded -> new RedactedEvent.GuardTokenDiscardedForHealthBonus(
+                    discarded.player(), discarded.side(), discarded.token(), discarded.bonus());
+            case Event.GuardTokenDiscarded discarded -> new RedactedEvent.GuardTokenDiscarded(
+                    discarded.owner(), discarded.token());
             case Event.SupportAssigned assigned -> new RedactedEvent.SupportAssigned(
                     assigned.supportingUnit(), assigned.skirmishIndex());
             case Event.SupportUnassigned unassigned -> new RedactedEvent.SupportUnassigned(

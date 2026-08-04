@@ -20,6 +20,7 @@ import engine.state.CombatCardSlot;
 import engine.state.Depletion;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
+import engine.state.GuardTokenId;
 import engine.state.InstallationId;
 import engine.state.LeadershipCardId;
 import engine.state.LeadershipCardResolution;
@@ -670,6 +671,36 @@ public sealed interface RedactedEvent {
      * {@code KEY-BG-130}: a Mobilize order's Recall use is spent — public.
      */
     record RecallUsed() implements RedactedEvent {
+    }
+
+    /**
+     * {@code DEF-BW-010}/{@code 020} (BW6): a Defend order's chosen area is always public — the
+     * token itself is placed face-up, unlike an ordinary order.
+     */
+    record DefendOrderBegan(PlayerId player, PlanetId planet, int areaIndex) implements RedactedEvent {
+    }
+
+    /**
+     * {@code DEF-BW-040}/{@code 050} (BW6): a guard token's placement is always public.
+     */
+    record GuardTokenPlaced(PlayerId player, GuardTokenId token, PlanetId planet, int areaIndex)
+            implements RedactedEvent {
+    }
+
+    /**
+     * {@code BTL-BW-035}/{@code DEF-BW-060} (BW6): discarding a guard token for its +2 health bonus
+     * is always public — the board token and its start-of-battle effect are both visible to every
+     * viewer.
+     */
+    record GuardTokenDiscardedForHealthBonus(
+            PlayerId player, BattleSide side, GuardTokenId token, Ability.GrantsBattleWideBonus bonus)
+            implements RedactedEvent {
+    }
+
+    /**
+     * {@code DEF-BW-070} (BW6): a guard token's loss-of-control discard is always public.
+     */
+    record GuardTokenDiscarded(PlayerId owner, GuardTokenId token) implements RedactedEvent {
     }
 
     /**

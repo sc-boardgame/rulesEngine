@@ -20,6 +20,7 @@ import engine.state.CombatCardSlot;
 import engine.state.Depletion;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
+import engine.state.GuardTokenId;
 import engine.state.InstallationId;
 import engine.state.LeadershipCardId;
 import engine.state.LeadershipCardResolution;
@@ -1700,6 +1701,58 @@ public sealed interface Event {
      * location differs for a Recall-driven move.
      */
     record RecallUsed(OrderId order) implements Event {
+    }
+
+    /**
+     * {@code DEF-BW-010}/{@code 020} (BW6, Decision D7): {@code player} resolves his Defend order
+     * by choosing {@code areaIndex} of {@code planet}, a genuinely friendly area — pushes {@code
+     * Frame.DefendFrame(planet, areaIndex)} directly above the open {@code Frame.PlanningFrame},
+     * the Defend order's own structural counterpart to {@link MobilizationStarted}. Unlike that
+     * event, {@code Frame.PlanningFrame.pending} is left untouched: {@code PLAN-BW-055}'s own
+     * adopted interpretation keeps {@code player} at the head of the placement cycle for the whole
+     * Defend sequence, not just this initial choice.
+     */
+    record DefendOrderBegan(PlayerId player, PlanetId planet, int areaIndex) implements Event {
+    }
+
+    /**
+     * {@code DEF-BW-040}/{@code PLAN-BW-055} (BW6): {@code player} closes out the open {@code
+     * Frame.DefendFrame}'s Move Units sub-step — one bundled fact, since {@code
+     * Command.PassDefendMoveUnits} always produces all three together with no independent
+     * producer: mints {@code token} in the frame's own {@code planet}/{@code areaIndex}, pops
+     * {@code Frame.DefendFrame} back to the enclosing {@code Frame.PlanningFrame}, and marks
+     * {@code player} on that frame's {@code usedDefendOrderThisPhase} roster ({@code DEF-BW-050}).
+     * The Planning turn-advance tail (whether this closes the round) is a separate, later event in
+     * the same {@code Decided} list — mirroring {@link engine.event.Event.OrderPlaced}'s own split
+     * from {@link ExecutionPhaseBegan}/{@link PlanningPhaseCloseChoicesOpened} — since a Defend
+     * order's own three facts here are genuinely one atomic act, but "was this the round's last
+     * placement" is a wholly separate judgment {@code decide} makes about the surrounding schedule.
+     */
+    record GuardTokenPlaced(PlayerId player, GuardTokenId token, PlanetId planet, int areaIndex) implements Event {
+    }
+
+    /**
+     * {@code BTL-BW-035}/{@code DEF-BW-060} (BW6, Step 2): {@code player} discards {@code token},
+     * removing it from {@code GameState.guardTokens()}, and installs {@code bonus} (always {@code
+     * new Ability.GrantsBattleWideBonus(0, 2)}) onto the open {@code Frame.BattleFrame
+     * .battleWideBonus} for {@code side} — the Defend order's own start-of-battle analogue of
+     * {@link BattleWideBonusGranted}, bundled the same "always produced together, no independent
+     * producer" way that event's own discard-plus-grant pair already is. Deliberately a distinct
+     * event rather than reusing {@code BattleWideBonusGranted} verbatim: that event's {@code
+     * EventCardId card} field has no analogue here (a guard token is a board token, not a card).
+     */
+    record GuardTokenDiscardedForHealthBonus(
+            PlayerId player, BattleSide side, GuardTokenId token, Ability.GrantsBattleWideBonus bonus)
+            implements Event {
+    }
+
+    /**
+     * {@code DEF-BW-070} (BW6, Regrouping Step 1): {@code owner} no longer controls {@code token}'s
+     * own area (the same {@code RegroupingQuery.hasEnemyUnitInArea} reading Step 1 already uses to
+     * judge an unguarded base/installation) once this round's battles have settled, so it is
+     * discarded — removed from {@code GameState.guardTokens()}, no board effect otherwise.
+     */
+    record GuardTokenDiscarded(PlayerId owner, GuardTokenId token) implements Event {
     }
 
     /**

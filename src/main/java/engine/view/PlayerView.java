@@ -90,7 +90,8 @@ public record PlayerView(
                 state.transports(),
                 state.resourceCards(),
                 state.eventCards(),
-                TreePVector.empty());
+                TreePVector.empty(),
+                state.guardTokens());
     }
 
     private static GameState withoutOrders(GameState state) {
@@ -109,7 +110,8 @@ public record PlayerView(
                 state.transports(),
                 state.resourceCards(),
                 state.eventCards(),
-                state.eventDeck());
+                state.eventDeck(),
+                state.guardTokens());
     }
 
     /**
@@ -147,7 +149,8 @@ public record PlayerView(
                 state.transports(),
                 state.resourceCards(),
                 visible,
-                state.eventDeck());
+                state.eventDeck(),
+                state.guardTokens());
     }
 
     /**
@@ -190,7 +193,8 @@ public record PlayerView(
                 state.transports(),
                 state.resourceCards(),
                 state.eventCards(),
-                state.eventDeck());
+                state.eventDeck(),
+                state.guardTokens());
     }
 
     /**
@@ -248,7 +252,8 @@ public record PlayerView(
                 state.transports(),
                 state.resourceCards(),
                 state.eventCards(),
-                state.eventDeck());
+                state.eventDeck(),
+                state.guardTokens());
     }
 
     /**
@@ -308,7 +313,8 @@ public record PlayerView(
                 state.transports(),
                 state.resourceCards(),
                 state.eventCards(),
-                state.eventDeck());
+                state.eventDeck(),
+                state.guardTokens());
     }
 
     /**

@@ -269,6 +269,11 @@ public final class Decider {
             case Command.PlaceZAxisRoute place -> SetupDecider.decidePlaceZAxisRoute(state, catalog, place);
             case Command.PlaceStartingForces place -> SetupDecider.decidePlaceStartingForces(state, catalog, place);
             case Command.PlaceOrder place -> PlanningDecider.decidePlaceOrder(state, catalog, place);
+            case Command.UseDefendOrder use -> PlanningDecider.decideUseDefendOrder(state, catalog, use);
+            case Command.MoveUnitForDefend move -> DefendDecider.decideMoveUnitForDefend(state, catalog, move);
+            case Command.TransportUnitForDefend transport ->
+                    DefendDecider.decideTransportUnitForDefend(state, catalog, transport);
+            case Command.PassDefendMoveUnits pass -> DefendDecider.decidePassDefendMoveUnits(state, catalog, pass);
             case Command.RevealOrder reveal -> ExecutionDecider.decideRevealOrder(state, catalog, reveal);
             case Command.DeclineOrderRevealReaction decline ->
                     ExecutionDecider.decideDeclineOrderRevealReaction(state, decline);
@@ -321,6 +326,7 @@ public final class Decider {
             case Command.UseEventCardStartOfBattleAbility use ->
                     BattleDecider.decideUseEventCardStartOfBattleAbility(state, catalog, use);
             case Command.UseRetreatEventCard use -> BattleDecider.decideUseRetreatEventCard(state, catalog, use);
+            case Command.UseGuardToken use -> BattleDecider.decideUseGuardToken(state, catalog, use);
             case Command.UseRecall use -> MobilizeDecider.decideUseRecall(state, catalog, use);
             case Command.ChooseSplashCasualty choose -> BattleDecider.decideChooseSplashCasualty(state, catalog, choose);
             case Command.DestroyUnit destroy -> decideDestroyUnit(state, destroy);

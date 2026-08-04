@@ -90,4 +90,13 @@ public final class ComponentLimitQuery {
     public static int unitComponentLimit(Catalog catalog, UnitDefId type) {
         return catalog.units().get(type).componentCount();
     }
+
+    /**
+     * {@code DEF-BW-040}: the total guard-token count currently in play, across every owner — the
+     * shared 12-token box supply is counted as one pool rather than per-owner, unlike every other
+     * {@code *InPlay} query above.
+     */
+    public static int guardTokensInPlay(GameState state) {
+        return state.guardTokens().size();
+    }
 }

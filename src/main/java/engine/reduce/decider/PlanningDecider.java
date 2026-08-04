@@ -3,9 +3,13 @@ package engine.reduce.decider;
 import engine.catalog.Catalog;
 import engine.catalog.EventCardEffect;
 import engine.catalog.FactionSheetDef;
+import engine.catalog.PlanetDef;
+import engine.catalog.PlanetDefId;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
+import engine.query.ComponentLimitQuery;
+import engine.query.ConstructionQuery;
 import engine.query.EventCardTurnQuery;
 import engine.query.FactionSheetQuery;
 import engine.query.LeadershipChoiceQuery;
@@ -19,6 +23,7 @@ import engine.state.OrderType;
 import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.pcollections.HashTreePSet;
@@ -91,16 +96,89 @@ final class PlanningDecider {
         }
         OrderId id = nextOrderId(state, place.player(), place.type(), place.special());
         Event.OrderPlaced orderPlaced = new Event.OrderPlaced(id, place.planet());
-        if (planningFrame.pending().size() == 1) {
-            List<PlayerId> unexpectedActionRoster = EventCardDecider.unexpectedActionRoster(state, catalog);
-            if (unexpectedActionRoster.isEmpty()) {
-                return new Decider.DecideOutcome.Decided(
-                        List.of(orderPlaced, new Event.ExecutionPhaseBegan(state.flow().firstPlayer())));
-            }
-            return new Decider.DecideOutcome.Decided(List.of(
-                    orderPlaced, new Event.PlanningPhaseCloseChoicesOpened(HashTreePSet.from(unexpectedActionRoster))));
+        List<Event> events = new ArrayList<>();
+        events.add(orderPlaced);
+        events.addAll(planningTurnTail(state, catalog, planningFrame));
+        return new Decider.DecideOutcome.Decided(events);
+    }
+
+    /**
+     * {@code PLAN-BG-020}'s own "was this the round's last placement" tail, shared by {@link
+     * #decidePlaceOrder} and {@code DefendDecider.decidePassDefendMoveUnits} (BW6): once {@code
+     * planningFrame.pending()} — read <em>before</em> the placement/Defend-close event that's about
+     * to drain it — has exactly one slot left, either opens the Unexpected Action window ({@code
+     * Event.PlanningPhaseCloseChoicesOpened}) or, if nobody holds one, begins the Execution Phase
+     * directly ({@code Event.ExecutionPhaseBegan}). Empty otherwise (this placement isn't the
+     * round's last).
+     */
+    static List<Event> planningTurnTail(GameState state, Catalog catalog, Frame.PlanningFrame planningFrame) {
+        if (planningFrame.pending().size() != 1) {
+            return List.of();
         }
-        return new Decider.DecideOutcome.Decided(List.of(orderPlaced));
+        List<PlayerId> unexpectedActionRoster = EventCardDecider.unexpectedActionRoster(state, catalog);
+        if (unexpectedActionRoster.isEmpty()) {
+            return List.of(new Event.ExecutionPhaseBegan(state.flow().firstPlayer()));
+        }
+        return List.of(new Event.PlanningPhaseCloseChoicesOpened(HashTreePSet.from(unexpectedActionRoster)));
+    }
+
+    /**
+     * {@code DEF-BW-010}…{@code 040} (BW6, Decision D7): {@code use.player()} — whose turn it
+     * currently is in {@code planningFrame.pending()}'s own cycle, exactly as {@link
+     * #decidePlaceOrder} checks — resolves his Defend order by choosing {@code use.areaIndex()} of
+     * {@code use.planet()}, which must already be a genuinely friendly area ({@code
+     * ConstructionQuery.isFriendlyArea}). Refused if {@code use.player()}'s own {@code
+     * FactionSheetDef.defendOrderTokenCount} is zero ({@code Rejection.NoDefendOrderTokenAvailable}
+     * — always {@code 0} on a base-game sheet, where the Defend order doesn't exist at all, and
+     * {@code 1} on every Brood War sheet regardless of faction, so this one printed-data read is
+     * both the ruleset gate and the physical-component gate at once, the same role {@code
+     * FactionSheetDef.normalOrderTokenCounts.get(OrderType.STAR)} already plays for the Star order),
+     * if {@code use.player()} already used his one Defend order this Planning Phase ({@code
+     * DEF-BW-050}), or if the shared 12-token guard supply is already exhausted ({@code
+     * DEF-BW-040}, checked here rather than at the token's actual placement so a doomed Defend
+     * order never wastes any Move Units commands). Unlike {@link #decidePlaceOrder}, does not touch
+     * {@code planningFrame.pending()} at all — {@code PLAN-BW-055}'s own adopted interpretation
+     * keeps {@code use.player()} at the head of the placement cycle for the whole Defend sequence.
+     */
+    static Decider.DecideOutcome decideUseDefendOrder(GameState state, Catalog catalog, Command.UseDefendOrder use) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.PlanningFrame planningFrame)) {
+            return new Decider.DecideOutcome.Refused(new Rejection.WrongPhase(RuleId.RND_BG_030));
+        }
+        if (!planningFrame.pendingPreemptiveActionChoices().isEmpty()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.PreemptiveActionChoicePending(RuleId.PLAN_BG_010));
+        }
+        if (planningFrame.pending().isEmpty()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.PlanningScheduleExhausted(RuleId.PLAN_BG_020));
+        }
+        PlayerId expected = planningFrame.pending().get(0);
+        if (!expected.equals(use.player())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NotYourTurn(expected, use.player(), RuleId.PLAN_BG_020));
+        }
+        if (FactionSheetQuery.forPlayer(state, catalog, use.player()).defendOrderTokenCount() <= 0) {
+            return new Decider.DecideOutcome.Refused(new Rejection.NoDefendOrderTokenAvailable(RuleId.DEF_BW_010));
+        }
+        if (planningFrame.usedDefendOrderThisPhase().contains(use.player())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.DefendOrderAlreadyUsedThisPhase(RuleId.DEF_BW_050));
+        }
+        PlanetDef planetDef = catalog.planets().get(new PlanetDefId(use.planet().name()));
+        if (use.areaIndex() < 0 || use.areaIndex() >= planetDef.areaCount()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.AreaIndexOutOfRange(use.planet(), use.areaIndex(), RuleId.DEF_BW_020));
+        }
+        if (!ConstructionQuery.isFriendlyArea(state, use.player(), use.planet(), use.areaIndex())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.AreaNotFriendly(use.planet(), use.areaIndex(), RuleId.DEF_BW_020));
+        }
+        int limit = catalog.guardTokenComponentLimit();
+        if (ComponentLimitQuery.guardTokensInPlay(state) >= limit) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.GuardTokenComponentLimitExceeded(limit, RuleId.DEF_BW_040));
+        }
+        return new Decider.DecideOutcome.Decided(
+                List.of(new Event.DefendOrderBegan(use.player(), use.planet(), use.areaIndex())));
     }
 
     /**

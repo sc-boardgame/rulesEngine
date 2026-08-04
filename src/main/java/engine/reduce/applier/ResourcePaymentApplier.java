@@ -113,7 +113,8 @@ public final class ResourcePaymentApplier {
                 state.transports(),
                 resourceCards,
                 state.eventCards(),
-                state.eventDeck());
+                state.eventDeck(),
+                state.guardTokens());
     }
 
     private static int workingOn(PMap<ResourceCardId, Integer> working, ResourceCardId card) {

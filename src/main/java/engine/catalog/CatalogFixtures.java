@@ -168,6 +168,9 @@ public final class CatalogFixtures {
     /** {@code RuleId.PLAN_BG_010}: four orders per player per round, constant across BG/BW. */
     public static final int ORDERS_PER_ROUND = 4;
 
+    /** {@code DEF-BW-040}: the printed physical guard-token supply, shared across every player. */
+    public static final int GUARD_TOKEN_COMPONENT_LIMIT = 12;
+
     private CatalogFixtures() {
     }
 
@@ -196,7 +199,8 @@ public final class CatalogFixtures {
                 broodWarFactionSheets(),
                 broodWarUnitOverlays(),
                 installations(),
-                LeadershipCardFixtures.leadershipCards()
+                LeadershipCardFixtures.leadershipCards(),
+                GUARD_TOKEN_COMPONENT_LIMIT
         );
     }
 
@@ -696,7 +700,8 @@ public final class CatalogFixtures {
                     startingUnits.get(faction),
                     startingWorkers.get(faction),
                     1,
-                    moduleSpaceLimit.get(faction.race())));
+                    moduleSpaceLimit.get(faction.race()),
+                    0));
         }
         return sheets;
     }
@@ -720,7 +725,8 @@ public final class CatalogFixtures {
                     TreePVector.empty(),
                     0,
                     0,
-                    moduleSpaceLimit.get(faction.race())));
+                    moduleSpaceLimit.get(faction.race()),
+                    1));
         }
         return sheets;
     }

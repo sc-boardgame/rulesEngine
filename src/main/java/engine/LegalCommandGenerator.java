@@ -52,6 +52,7 @@ import engine.state.EventCardId;
 import engine.state.EventCardLocation;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.GuardTokenId;
 import engine.state.NavigationRoute;
 import engine.state.Planet;
 import engine.state.Player;
@@ -122,6 +123,11 @@ final class LegalCommandGenerator {
         legal.addAll(legalPlaceStartingForces(state, player));
         legal.addAll(legalPlaceInstallations(state, player));
         legal.addAll(legalPlaceOrders(state, player));
+        legal.addAll(legalUseDefendOrder(state, player));
+        legal.addAll(legalMoveUnitsForDefend(state, player));
+        legal.addAll(legalTransportUnitsForDefend(state, player));
+        legal.addAll(legalPassDefendMoveUnits(state, player));
+        legal.addAll(legalUseGuardToken(state, player));
         legal.addAll(legalRevealOrders(state, player));
         legal.addAll(legalDeclineOrderRevealReactions(state, player));
         legal.addAll(legalExecuteOrders(state, player));
@@ -422,6 +428,137 @@ final class LegalCommandGenerator {
                         legal.add(candidate);
                     }
                 }
+            }
+        }
+        return legal;
+    }
+
+    /**
+     * {@code DEF-BW-010}…{@code 040} (BW6): every {@code (planet, areaIndex)} combination is
+     * tried — {@code decide} keeps only genuinely friendly destinations, mirroring {@link
+     * #legalPlaceOrders}'s own "let decide filter" shape.
+     */
+    private List<Command> legalUseDefendOrder(GameState state, PlayerId player) {
+        List<PlanetId> planets = state.planets().keySet().stream()
+                .sorted(Comparator.comparing(PlanetId::name))
+                .toList();
+
+        List<Command> legal = new ArrayList<>();
+        for (PlanetId planet : planets) {
+            PlanetDef planetDef = catalog.planets().get(new PlanetDefId(planet.name()));
+            for (int area = 0; area < planetDef.areaCount(); area++) {
+                Command candidate = new Command.UseDefendOrder(player, planet, area);
+                if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                    legal.add(candidate);
+                }
+            }
+        }
+        return legal;
+    }
+
+    /** The open {@code Frame.DefendFrame}, if any — {@code player} must sit at the head of the enclosing {@code Frame.PlanningFrame.pending()}. */
+    private Optional<Frame.DefendFrame> openDefendFrame(GameState state, PlayerId player) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.DefendFrame defendFrame)) {
+            return Optional.empty();
+        }
+        if (stack.size() < 2 || !(stack.get(1) instanceof Frame.PlanningFrame planningFrame)
+                || planningFrame.pending().isEmpty() || !planningFrame.pending().get(0).equals(player)) {
+            return Optional.empty();
+        }
+        return Optional.of(defendFrame);
+    }
+
+    /**
+     * {@code RuleId.DEF_BW_030}: every own unit on the open {@code Frame.DefendFrame}'s planet is
+     * tried — mirrors {@link #legalMoveUnits}, minus a destination cross-product since the
+     * destination is always the frame's own {@code areaIndex}.
+     */
+    private List<Command> legalMoveUnitsForDefend(GameState state, PlayerId player) {
+        Optional<Frame.DefendFrame> frameOpt = openDefendFrame(state, player);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Frame.DefendFrame frame = frameOpt.get();
+        List<UnitId> ownUnitsOnPlanet = state.units().values().stream()
+                .filter(unit -> unit.id().owner().equals(player) && UnitLocationQuery.isOnPlanet(unit, frame.planet()))
+                .map(Unit::id)
+                .sorted(Comparator.comparing((UnitId id) -> id.type().key()).thenComparingInt(UnitId::index))
+                .toList();
+
+        List<Command> legal = new ArrayList<>();
+        for (UnitId unitId : ownUnitsOnPlanet) {
+            Command candidate = new Command.MoveUnitForDefend(player, unitId);
+            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                legal.add(candidate);
+            }
+        }
+        return legal;
+    }
+
+    /**
+     * {@code RuleId.DEF_BW_030}: every connected route crossed with every own unit elsewhere is
+     * tried — mirrors {@link #legalTransportUnits}, minus a destination cross-product.
+     */
+    private List<Command> legalTransportUnitsForDefend(GameState state, PlayerId player) {
+        Optional<Frame.DefendFrame> frameOpt = openDefendFrame(state, player);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Frame.DefendFrame frame = frameOpt.get();
+        List<RouteId> candidateRoutes = state.routes().keySet().stream()
+                .filter(routeId -> ConstructionQuery.routeConnectsToPlanet(state, routeId, frame.planet()))
+                .sorted(Comparator.comparingInt(RouteId::index))
+                .toList();
+        List<UnitId> ownUnitsElsewhere = state.units().values().stream()
+                .filter(unit -> unit.id().owner().equals(player)
+                        && unit.inArea().filter(loc -> !loc.planet().equals(frame.planet())).isPresent())
+                .map(Unit::id)
+                .sorted(Comparator.comparing((UnitId id) -> id.type().key()).thenComparingInt(UnitId::index))
+                .toList();
+
+        List<Command> legal = new ArrayList<>();
+        for (RouteId route : candidateRoutes) {
+            for (UnitId unitId : ownUnitsElsewhere) {
+                Command candidate = new Command.TransportUnitForDefend(player, unitId, route);
+                if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                    legal.add(candidate);
+                }
+            }
+        }
+        return legal;
+    }
+
+    /** {@code RuleId.DEF_BW_040}: {@code player}'s own close-out, tried whenever a {@code Frame.DefendFrame} is open for him. */
+    private List<Command> legalPassDefendMoveUnits(GameState state, PlayerId player) {
+        if (openDefendFrame(state, player).isEmpty()) {
+            return List.of();
+        }
+        Command candidate = new Command.PassDefendMoveUnits(player);
+        return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided ? List.of(candidate) : List.of();
+    }
+
+    /**
+     * {@code BTL-BW-035}: every guard token {@code player} owns is tried — {@code decide} keeps
+     * only the one, if any, sitting in the open {@code Frame.BattleFrame}'s own contested area
+     * while Step 2 awaits him as defender.
+     */
+    private List<Command> legalUseGuardToken(GameState state, PlayerId player) {
+        Optional<Frame.BattleFrame> frameOpt = openAwaitedBattleFrame(state, player, BattleStep.START_OF_BATTLE_ABILITIES);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Frame.BattleFrame frame = frameOpt.get();
+        List<GuardTokenId> owned = state.guardTokens().keySet().stream()
+                .filter(id -> id.owner().equals(player))
+                .sorted(Comparator.comparingInt(GuardTokenId::index))
+                .toList();
+
+        List<Command> legal = new ArrayList<>();
+        for (GuardTokenId token : owned) {
+            Command candidate = new Command.UseGuardToken(player, frame.order(), token);
+            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                legal.add(candidate);
             }
         }
         return legal;

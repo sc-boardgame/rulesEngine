@@ -9,6 +9,7 @@ import engine.state.BaseId;
 import engine.state.CardId;
 import engine.state.CombatCardSlot;
 import engine.state.EventCardId;
+import engine.state.GuardTokenId;
 import engine.state.LeadershipCardId;
 import engine.state.LeadershipCardResolution;
 import engine.state.OrderId;
@@ -315,6 +316,67 @@ public sealed interface Command {
      * order-resolving command shares.
      */
     record PassMobilizeStep(PlayerId player, OrderId order) implements Command {
+    }
+
+    /**
+     * {@code DEF-BW-010}/{@code 020} (BW6, Decision D7): {@code player} — whose turn it currently
+     * is in the open {@code Frame.PlanningFrame}'s placement cycle ({@code PLAN-BG-020}), exactly
+     * as for an ordinary {@code Command.PlaceOrder} — resolves his one-per-Planning-Phase Defend
+     * order token immediately by choosing {@code areaIndex} of {@code planet}, which must already
+     * be a genuinely friendly area ({@code ConstructionQuery.isFriendlyArea}; unlike {@code
+     * Command.MoveUnit}'s friendly-<em>or-empty</em> destination, an empty area doesn't qualify,
+     * matching the printed "in one friendly area"). Refused if {@code player} has already used his
+     * one Defend order this Planning Phase ({@code DEF-BW-050}) or if the shared 12-token guard
+     * supply ({@code Catalog.guardTokenComponentLimit}) is already exhausted — checked here, before
+     * any unit is moved, rather than at the guard token's actual placement, so a doomed Defend
+     * order never wastes {@code Command.MoveUnitForDefend}/{@code TransportUnitForDefend} commands.
+     * Pushes {@code Frame.DefendFrame}, {@code DEF-BW-030}'s own Move Units sub-step — unlike
+     * {@code Command.PlaceOrder}, this does <em>not</em> yet advance {@code Frame.PlanningFrame
+     * .pending}: {@code PLAN-BW-055}'s own adopted interpretation keeps {@code player} at the head
+     * of the placement cycle for the whole Defend sequence, consuming his turn only once {@code
+     * Command.PassDefendMoveUnits} actually closes it out. {@code DEF-BW-050}'s own "never used for
+     * the Event-card option" clause holds by construction: nothing here ever creates a real {@code
+     * Order}/{@code OrderId} for {@code Command.RevealOrder}/{@code TakeEventCardOption} to name.
+     */
+    record UseDefendOrder(PlayerId player, PlanetId planet, int areaIndex) implements Command {
+    }
+
+    /**
+     * {@code DEF-BW-030} (BW6): the Defend order's own narrower sibling of {@code Command.MoveUnit}
+     * — {@code player} relocates his own {@code unit}, already on the open {@code Frame.DefendFrame
+     * }'s planet, into that frame's own {@code areaIndex} (the area the Defend order was placed
+     * in). Unlike an ordinary Mobilize order's Move Units step, there is no destination parameter:
+     * {@code DEF-BW-030}'s printed text restricts every move to landing in exactly the chosen area,
+     * never any other area of the planet. Subject to the same once-per-order relocation rule
+     * {@code MOB-BG-030}'s own gap-fix established ({@code Frame.DefendFrame.movedThisOrder}).
+     */
+    record MoveUnitForDefend(PlayerId player, UnitId unit) implements Command {
+    }
+
+    /**
+     * {@code DEF-BW-030} (BW6): the Defend order's own narrower sibling of {@code
+     * Command.TransportUnit} — {@code player} transports his own {@code unit}, currently on some
+     * other planet, across {@code route} directly into the open {@code Frame.DefendFrame}'s own
+     * {@code areaIndex}, exactly as {@code TransportUnit} does for an ordinary Mobilize order
+     * (route-connection, friendly-transport-on-route, and Limited Orbital Defense checks all apply
+     * verbatim — the last one structurally never fires here, since the destination is friendly by
+     * construction, but is left in place for the same code-reuse reason {@code MOB-BG-060}'s own
+     * enemy-area clause is harmlessly unreachable from a Defend order too).
+     */
+    record TransportUnitForDefend(PlayerId player, UnitId unit, RouteId route) implements Command {
+    }
+
+    /**
+     * {@code DEF-BW-040} (BW6): {@code player} closes out the open {@code Frame.DefendFrame}'s Move
+     * Units sub-step — mirrors {@code Command.PassMobilizeStep}'s own "explicit act of moving on,
+     * whether or not any move was issued this order." Places a new {@code GuardToken} in the
+     * frame's own area and returns the Defend order token to {@code player}'s unused pile ({@code
+     * Frame.PlanningFrame.usedDefendOrderThisPhase} gains {@code player}), then — because {@code
+     * DEF-BW-030}'s chosen area is friendly by construction — always falls straight into the same
+     * turn-advance-or-phase-end tail {@code PlanningDecider.decidePlaceOrder} uses for an ordinary
+     * order's last-placement-this-round case, never a battle hand-off.
+     */
+    record PassDefendMoveUnits(PlayerId player) implements Command {
     }
 
     /**
@@ -1051,6 +1113,20 @@ public sealed interface Command {
      * player-chosen data beyond which card to discard.
      */
     record UseEventCardStartOfBattleAbility(PlayerId player, OrderId order, EventCardId card) implements Command {
+    }
+
+    /**
+     * {@code BTL-BW-035}/{@code DEF-BW-060} (BW6, Step 2): {@code player} — the open {@code
+     * Frame.BattleFrame}'s own defender, whom {@code Frame.BattleFrame.awaiting} currently names —
+     * discards {@code token}, one of his own {@code GuardToken}s sitting in the contested area, to
+     * gain +2 health in each skirmish of the battle. Mirrors {@code Command.
+     * UseEventCardStartOfBattleAbility}'s own turn-handoff and {@code BTL-BG-030}'s "one such
+     * ability per player per battle" cap; {@code DEF-BW-060}'s own "may not be combined with any
+     * other health-bonus ability" holds structurally from that same cap — {@code
+     * Frame.BattleFrame.battleWideBonus} carries at most one entry per side regardless of which one
+     * of these Step-2 commands installed it.
+     */
+    record UseGuardToken(PlayerId player, OrderId order, GuardTokenId token) implements Command {
     }
 
     /**

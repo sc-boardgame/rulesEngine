@@ -1,0 +1,109 @@
+package engine;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import engine.catalog.Catalog;
+import engine.catalog.CatalogFixtures;
+import engine.catalog.Faction;
+import engine.command.Command;
+import engine.state.BattleSide;
+import engine.state.BattleStep;
+import engine.state.Frame;
+import engine.state.GameState;
+import engine.state.GameStateBuilder;
+import engine.state.GuardTokenId;
+import engine.state.OrderId;
+import engine.state.OrderType;
+import engine.state.PlanetId;
+import engine.state.PlayerId;
+import engine.state.PlaytestFixtures;
+import engine.state.UnitId;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+import org.pcollections.TreePVector;
+
+/**
+ * {@code DEF-BW-010}…{@code 040}, {@code BTL-BW-035} (BW6): {@code LegalCommandGenerator} proves
+ * the Defend order's own commands are genuinely enumerable through {@code Engine.legalCommands} —
+ * {@code DefendDeciderTest}/{@code GuardTokenBattleDeciderTest} already cover each command's own
+ * decider behavior; this class proves the enumerators surface exactly the legal ones.
+ */
+class DefendOrderLegalCommandsTest {
+
+    private static final Catalog CATALOG = CatalogFixtures.m1Stub();
+    private final Engine engine = new EngineImpl(CATALOG);
+
+    private static final PlayerId KERRIGAN = new PlayerId("kerrigan");
+    private static final PlayerId RAYNOR = new PlayerId("raynor");
+    private static final PlanetId PRIDEWATER = new PlanetId(CatalogFixtures.PRIDEWATER.name());
+    private static final UnitId ZERGLING_0 = new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0);
+
+    @Test
+    void legalCommandsOffersUseDefendOrderOnlyForFriendlyAreas() {
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(KERRIGAN)
+                .turnOrder(KERRIGAN, RAYNOR)
+                .planet(PRIDEWATER, 3)
+                .player(PlaytestFixtures.minimalPlayer(KERRIGAN, Faction.KERRIGAN))
+                .player(PlaytestFixtures.minimalPlayer(RAYNOR, Faction.RAYNOR))
+                .unit(ZERGLING_0, PRIDEWATER, 0)
+                .stack(new Frame.PlanningFrame(TreePVector.from(List.of(KERRIGAN, RAYNOR))))
+                .build();
+
+        List<Command> offered = engine.legalCommands(state, KERRIGAN);
+
+        assertTrue(offered.contains(new Command.UseDefendOrder(KERRIGAN, PRIDEWATER, 0)));
+        assertFalse(offered.contains(new Command.UseDefendOrder(KERRIGAN, PRIDEWATER, 1)));
+    }
+
+    @Test
+    void legalCommandsOffersMoveAndPassOnceADefendFrameIsOpen() {
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(KERRIGAN)
+                .turnOrder(KERRIGAN, RAYNOR)
+                .planet(PRIDEWATER, 3)
+                .player(PlaytestFixtures.minimalPlayer(KERRIGAN, Faction.KERRIGAN))
+                .player(PlaytestFixtures.minimalPlayer(RAYNOR, Faction.RAYNOR))
+                .unit(ZERGLING_0, PRIDEWATER, 0)
+                .stack(
+                        new Frame.DefendFrame(PRIDEWATER, 2),
+                        new Frame.PlanningFrame(TreePVector.from(List.of(KERRIGAN, RAYNOR))))
+                .build();
+
+        List<Command> offered = engine.legalCommands(state, KERRIGAN);
+
+        assertTrue(offered.contains(new Command.MoveUnitForDefend(KERRIGAN, ZERGLING_0)));
+        assertTrue(offered.contains(new Command.PassDefendMoveUnits(KERRIGAN)));
+        // Raynor isn't the Defend frame's own player (PLAN-BW-055 keeps Kerrigan at pending.get(0)).
+        assertFalse(engine.legalCommands(state, RAYNOR).contains(new Command.PassDefendMoveUnits(RAYNOR)));
+    }
+
+    @Test
+    void legalCommandsOffersUseGuardTokenOnlyForTheDefendersOwnTokenInTheContestedArea() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        GuardTokenId defenderToken = new GuardTokenId(RAYNOR, 0);
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(KERRIGAN)
+                .turnOrder(KERRIGAN, RAYNOR)
+                .planet(PRIDEWATER, 3)
+                .player(PlaytestFixtures.minimalPlayer(KERRIGAN, Faction.KERRIGAN))
+                .player(PlaytestFixtures.minimalPlayer(RAYNOR, Faction.RAYNOR))
+                .guardToken(defenderToken, PRIDEWATER, 0)
+                .stack(
+                        new Frame.BattleFrame(BattleStep.START_OF_BATTLE_ABILITIES, order, PRIDEWATER, 0, KERRIGAN, RAYNOR)
+                                .withAwaiting(Optional.of(BattleSide.DEFENDER)),
+                        new Frame.ExecutionFrame(KERRIGAN, Optional.of(order)))
+                .build();
+
+        List<Command> offered = engine.legalCommands(state, RAYNOR);
+
+        assertTrue(offered.contains(new Command.UseGuardToken(RAYNOR, order, defenderToken)));
+        assertFalse(engine.legalCommands(state, KERRIGAN).contains(
+                new Command.UseGuardToken(KERRIGAN, order, defenderToken)));
+    }
+}

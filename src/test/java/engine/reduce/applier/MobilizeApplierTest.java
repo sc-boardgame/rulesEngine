@@ -10,12 +10,14 @@ import engine.state.Base;
 import engine.state.BaseId;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.GameStateBuilder;
 import engine.state.GameStateFixtures;
 import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.Unit;
 import engine.state.UnitId;
 import org.junit.jupiter.api.Test;
+import org.pcollections.TreePVector;
 
 /**
  * {@code MOB-BG-010}…{@code 030} (M7.1, docs/plans/m7-mobilize-plan.md): {@code
@@ -149,5 +151,31 @@ class MobilizeApplierTest {
         assertInstanceOf(Frame.BattleFrame.class, next.flow().stack().get(0));
         Frame.MobilizeFrame mobilizeFrameAfter = assertInstanceOf(Frame.MobilizeFrame.class, next.flow().stack().get(1));
         assertEquals(mobilizeFrameBefore, mobilizeFrameAfter);
+    }
+
+    /**
+     * {@code DEF-BW-030} (BW6): with a {@code Frame.DefendFrame} open on top of the stack instead
+     * of a {@code Frame.MobilizeFrame}, {@code Event.UnitMoved} folds the moved unit into that
+     * frame's own {@code movedThisOrder} — mirrors {@link
+     * #unitMovedFoldsTheUnitIntoTheOpenMobilizeFramesMovedSet} exactly.
+     */
+    @Test
+    void unitMovedFoldsTheUnitIntoTheOpenDefendFramesMovedSet() {
+        UnitId zergling = new UnitId(GameStateFixtures.KERRIGAN, engine.catalog.CatalogFixtures.ZERG_ZERGLING, 0);
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .unit(zergling, GameStateFixtures.PRIDEWATER, 0)
+                .stack(
+                        new Frame.DefendFrame(GameStateFixtures.PRIDEWATER, 2),
+                        new Frame.PlanningFrame(TreePVector.singleton(GameStateFixtures.KERRIGAN)))
+                .build();
+
+        GameState next = Applier.apply(state, new Event.UnitMoved(zergling, GameStateFixtures.PRIDEWATER, 2));
+
+        Frame.DefendFrame defendFrame = assertInstanceOf(Frame.DefendFrame.class, next.flow().stack().get(0));
+        assertTrue(defendFrame.movedThisOrder().contains(zergling));
     }
 }

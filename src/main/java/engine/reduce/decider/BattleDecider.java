@@ -44,6 +44,7 @@ import engine.state.EventCardId;
 import engine.state.EventCardLocation;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.GuardToken;
 import engine.state.OrderId;
 import engine.state.PendingBattleDecision;
 import engine.state.PlanetId;
@@ -289,6 +290,45 @@ final class BattleDecider {
             BattleSide constrained = side == BattleSide.ATTACKER ? BattleSide.DEFENDER : BattleSide.ATTACKER;
             events.add(new Event.CardPlayConstraintImposed(use.order(), constrained, use.card()));
         }
+        events.addAll(closeStartOfBattleTurn(state, catalog, state.rng(), frame, side));
+        return new Decider.DecideOutcome.Decided(events);
+    }
+
+    /**
+     * {@code RuleId.BTL_BW_035}/{@code RuleId.DEF_BW_060} (BW6, Step 2): {@code use.player()} — always the
+     * defender ({@code DEF-BW-060}'s own printed "the defender may discard") — discards {@code
+     * use.token()}, one of his own {@code GuardToken}s currently sitting in the contested area, for
+     * a whole-battle {@code +2} health bonus. Mirrors {@code decideUseEventCardStartOfBattleAbility}
+     * 's own shape exactly, minus a catalog-card lookup: the bonus is always {@code new
+     * Ability.GrantsBattleWideBonus(0, 2)}, a fixed printed value, not read from any card. {@code
+     * DEF-BW-060}'s own "may not be combined with any other health-bonus ability" needs no explicit
+     * check here — {@code BTL-BG-030}'s single Step-2 action per side already makes it impossible
+     * for the same side to install a second {@code Frame.BattleFrame.battleWideBonus} entry this
+     * battle (F9).
+     */
+    static Decider.DecideOutcome decideUseGuardToken(GameState state, Catalog catalog, Command.UseGuardToken use) {
+        AwaitedStepCheck check = currentAwaitedStep(
+                state, use.order(), use.player(), BattleStep.START_OF_BATTLE_ABILITIES, RuleId.BTL_BW_035);
+        if (check instanceof AwaitedStepCheck.Refused refused) {
+            return new Decider.DecideOutcome.Refused(refused.rejection());
+        }
+        Frame.BattleFrame frame = ((AwaitedStepCheck.Ok) check).frame();
+        BattleSide side = ((AwaitedStepCheck.Ok) check).side();
+        if (side != BattleSide.DEFENDER) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.GuardTokenNotInContestedArea(use.token(), RuleId.BTL_BW_035));
+        }
+
+        GuardToken token = state.guardTokens().get(use.token());
+        if (token == null || !use.token().owner().equals(use.player())
+                || !token.planet().equals(frame.planet()) || token.areaIndex() != frame.areaIndex()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.GuardTokenNotInContestedArea(use.token(), RuleId.BTL_BW_035));
+        }
+
+        Ability.GrantsBattleWideBonus bonus = new Ability.GrantsBattleWideBonus(0, 2);
+        List<Event> events = new ArrayList<>();
+        events.add(new Event.GuardTokenDiscardedForHealthBonus(use.player(), side, use.token(), bonus));
         events.addAll(closeStartOfBattleTurn(state, catalog, state.rng(), frame, side));
         return new Decider.DecideOutcome.Decided(events);
     }

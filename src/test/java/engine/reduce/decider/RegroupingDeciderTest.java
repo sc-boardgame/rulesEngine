@@ -16,6 +16,7 @@ import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
 import engine.state.GameStateFixtures;
+import engine.state.GuardTokenId;
 import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.Player;
@@ -127,7 +128,7 @@ class RegroupingDeciderTest {
         return new Catalog(
                 Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(),
                 defs, TreePVector.empty(), Map.of(), 4,
-                Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of());
+                Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), 12);
     }
 
     /**
@@ -189,6 +190,39 @@ class RegroupingDeciderTest {
         assertEquals(
                 withRoundClosing(List.of(
                         new Event.InstallationDestroyed(KERRIGAN, kerriganInstallation),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.LOSE_RESOURCE_CARDS),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_RESOURCE_CARDS),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.RETRIEVE_WORKERS),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
+                        new Event.ConquestPointsGained(KERRIGAN, 1),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS))),
+                cascadeTail(state));
+    }
+
+    /**
+     * {@code RuleId.DEF_BW_070} (BW6): a guard token whose area now holds an enemy unit is
+     * discarded at Step 1 too — the adopted-interpretation timing {@code docs/rules.md}'s own
+     * {@code DEF-BW-070} note records, sharing {@link #baseSharingAnAreaWithAnEnemyUnitIsDestroyed}
+     * 's identical trigger and fixture shape (no base/installation in this one, so nothing else
+     * about Step 1 fires alongside it).
+     */
+    @Test
+    void guardTokenSharingAnAreaWithAnEnemyUnitIsDiscarded() {
+        GuardTokenId kerriganToken = new GuardTokenId(KERRIGAN, 0);
+        UnitId raynorMarine = new UnitId(RAYNOR, CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId kerriganZergling = new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0);
+        GameState state = withBoard(b -> b
+                .planet(PRIDEWATER, 1)
+                .planet(TARSONIS, 1)
+                .guardToken(kerriganToken, PRIDEWATER, 0)
+                .unit(raynorMarine, PRIDEWATER, 0)
+                .unit(kerriganZergling, TARSONIS, 0));
+
+        assertEquals(
+                withRoundClosing(List.of(
+                        new Event.GuardTokenDiscarded(KERRIGAN, kerriganToken),
                         new Event.RegroupingStepAdvanced(RegroupingStep.LOSE_RESOURCE_CARDS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_RESOURCE_CARDS),
                         new Event.RegroupingStepAdvanced(RegroupingStep.RETRIEVE_WORKERS),

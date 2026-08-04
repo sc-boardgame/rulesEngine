@@ -26,6 +26,8 @@ import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
 import engine.state.GameStateFixtures;
+import engine.state.GuardToken;
+import engine.state.GuardTokenId;
 import engine.state.ModuleType;
 import engine.state.NavigationRoute;
 import engine.state.Order;
@@ -119,6 +121,67 @@ class ApplierTest {
         assertEquals(1, next.flow().stack().size());
         Frame.ExecutionFrame executionFrame = assertInstanceOf(Frame.ExecutionFrame.class, next.flow().stack().get(0));
         assertEquals(GameStateFixtures.KERRIGAN, executionFrame.current());
+    }
+
+    /**
+     * {@code DEF-BW-010}/{@code 020} (BW6): pushes {@code Frame.DefendFrame} above the current
+     * top of stack, leaving the {@code Frame.PlanningFrame} beneath it (and its own {@code
+     * pending}) untouched — mirrors {@code MobilizeApplierTest
+     * #mobilizationStartedPushesAFrameAboveTheExecutionFrame}.
+     */
+    @Test
+    void defendOrderBeganPushesADefendFrameAboveThePlanningFrame() {
+        GameState state = GameStateFixtures.twoPlayerMidGame();
+        Frame.PlanningFrame planningBefore = assertInstanceOf(Frame.PlanningFrame.class, state.flow().stack().get(0));
+
+        GameState next = Applier.apply(
+                state, new Event.DefendOrderBegan(GameStateFixtures.RAYNOR, GameStateFixtures.PRIDEWATER, 1));
+
+        assertEquals(2, next.flow().stack().size());
+        Frame.DefendFrame defendFrame = assertInstanceOf(Frame.DefendFrame.class, next.flow().stack().get(0));
+        assertEquals(GameStateFixtures.PRIDEWATER, defendFrame.planet());
+        assertEquals(1, defendFrame.areaIndex());
+        Frame.PlanningFrame planningAfter = assertInstanceOf(Frame.PlanningFrame.class, next.flow().stack().get(1));
+        assertEquals(planningBefore.pending(), planningAfter.pending());
+    }
+
+    /**
+     * {@code DEF-BW-040}/{@code 050} (BW6): mints the guard token, pops the {@code
+     * Frame.DefendFrame} back to the enclosing {@code Frame.PlanningFrame}, and marks the player on
+     * that frame's {@code usedDefendOrderThisPhase} roster — all three facts {@code
+     * Event.GuardTokenPlaced} bundles.
+     */
+    @Test
+    void guardTokenPlacedMintsTheTokenPopsTheFrameAndMarksTheRoster() {
+        GameState base = GameStateFixtures.twoPlayerMidGame();
+        GameState state = Applier.apply(
+                base, new Event.DefendOrderBegan(GameStateFixtures.RAYNOR, GameStateFixtures.PRIDEWATER, 1));
+        GuardTokenId token = new GuardTokenId(GameStateFixtures.RAYNOR, 0);
+
+        GameState next = Applier.apply(
+                state,
+                new Event.GuardTokenPlaced(GameStateFixtures.RAYNOR, token, GameStateFixtures.PRIDEWATER, 1));
+
+        GuardToken installed = next.guardTokens().get(token);
+        assertEquals(GameStateFixtures.PRIDEWATER, installed.planet());
+        assertEquals(1, installed.areaIndex());
+        assertEquals(1, next.flow().stack().size());
+        Frame.PlanningFrame planningFrame = assertInstanceOf(Frame.PlanningFrame.class, next.flow().stack().get(0));
+        assertTrue(planningFrame.usedDefendOrderThisPhase().contains(GameStateFixtures.RAYNOR));
+        assertEquals(base.flow().stack().get(0), planningFrame.withUsedDefendOrderThisPhase(HashTreePSet.empty()));
+    }
+
+    /** {@code RuleId.DEF_BW_070} (BW6): removes the named guard token, no other effect. */
+    @Test
+    void guardTokenDiscardedRemovesTheToken() {
+        GameState base = GameStateFixtures.twoPlayerMidGame();
+        GuardTokenId token = new GuardTokenId(GameStateFixtures.RAYNOR, 0);
+        GameState state = Applier.withGuardTokens(
+                base, base.guardTokens().plus(token, new GuardToken(token, GameStateFixtures.PRIDEWATER, 1)));
+
+        GameState next = Applier.apply(state, new Event.GuardTokenDiscarded(GameStateFixtures.RAYNOR, token));
+
+        assertFalse(next.guardTokens().containsKey(token));
     }
 
     @Test

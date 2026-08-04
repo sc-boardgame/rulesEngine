@@ -417,6 +417,18 @@ final class BattleApplier {
     }
 
     /**
+     * {@code BTL-BW-035}/{@code DEF-BW-060}: removes {@code event.token()} from {@code
+     * GameState.guardTokens()} and installs its {@code bonus} onto the frame for {@code event.side()}
+     * — mirrors {@link #applyBattleWideBonusGranted} exactly, plus the token removal.
+     */
+    static GameState applyGuardTokenDiscardedForHealthBonus(
+            GameState state, Event.GuardTokenDiscardedForHealthBonus event) {
+        GameState withoutToken = Applier.withGuardTokens(state, state.guardTokens().minus(event.token()));
+        return replaceBattleFrame(withoutToken, frame -> frame.withBattleWideBonus(
+                frame.battleWideBonus().plus(event.side(), event.bonus())));
+    }
+
+    /**
      * Installs a card-play constraint (face-up requirement) onto the frame.
      */
     static GameState applyCardPlayConstraintImposed(GameState state, Event.CardPlayConstraintImposed event) {

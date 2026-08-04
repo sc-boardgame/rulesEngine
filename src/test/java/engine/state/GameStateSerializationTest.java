@@ -84,7 +84,7 @@ class GameStateSerializationTest {
                 withOnBoardUnit.units().plus(unitId, new Unit(unitId, new UnitLocation.HeldOnLeadershipCard(card))),
                 withOnBoardUnit.orders(), withOnBoardUnit.orderStacks(), withOnBoardUnit.bases(),
                 withOnBoardUnit.installations(), withOnBoardUnit.transports(), withOnBoardUnit.resourceCards(), withOnBoardUnit.eventCards(),
-                withOnBoardUnit.eventDeck());
+                withOnBoardUnit.eventDeck(), withOnBoardUnit.guardTokens());
 
         GameState restored = roundTrip(original);
 
@@ -119,6 +119,55 @@ class GameStateSerializationTest {
         assertEquals(
                 new Installation(installationId, new PlanetId("abaddon"), 0),
                 restored.installations().get(installationId));
+    }
+
+    /**
+     * {@code GuardToken}/{@code GuardTokenId} ({@code DEF-BW-040}, BW6): a thin id+location entity
+     * mirroring {@link Base}'s own shape, the new state shape this milestone adds.
+     */
+    @Test
+    void guardTokenRoundTripsThroughSerialization() {
+        PlayerId owner = new PlayerId("owner");
+        GuardTokenId guardTokenId = new GuardTokenId(owner, 0);
+        GameState original = new GameStateBuilder()
+                .firstPlayer(owner)
+                .turnOrder(owner, new PlayerId("other"))
+                .planet(new PlanetId("abaddon"), 2)
+                .guardToken(guardTokenId, new PlanetId("abaddon"), 0)
+                .build();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        assertEquals(
+                new GuardToken(guardTokenId, new PlanetId("abaddon"), 0), restored.guardTokens().get(guardTokenId));
+    }
+
+    /**
+     * {@code Frame.DefendFrame} ({@code DEF-BW-020}…{@code 040}, BW6): the Defend order's own Move
+     * Units sub-step frame, including a non-empty {@code movedThisOrder}.
+     */
+    @Test
+    void defendFrameRoundTripsThroughSerialization() {
+        PlayerId owner = new PlayerId("owner");
+        UnitId unit = new UnitId(owner, engine.catalog.CatalogFixtures.ZERG_ZERGLING, 0);
+        GameState original = new GameStateBuilder()
+                .firstPlayer(owner)
+                .turnOrder(owner, new PlayerId("other"))
+                .planet(new PlanetId("abaddon"), 2)
+                .unit(unit, new PlanetId("abaddon"), 0)
+                .stack(
+                        new Frame.DefendFrame(new PlanetId("abaddon"), 1, HashTreePSet.singleton(unit)),
+                        new Frame.PlanningFrame(TreePVector.singleton(owner)))
+                .build();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        Frame.DefendFrame restoredFrame = (Frame.DefendFrame) restored.flow().stack().get(0);
+        assertEquals(HashTreePSet.singleton(unit), restoredFrame.movedThisOrder());
     }
 
     /**
@@ -333,7 +382,7 @@ class GameStateSerializationTest {
                 new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), flow.stack().with(0, withDiscountUsed)),
                 original.rng(), original.ruleset(), original.players(), original.planets(), original.routes(),
                 original.units(), original.orders(), original.orderStacks(), original.bases(), original.installations(), original.transports(),
-                original.resourceCards(), original.eventCards(), original.eventDeck());
+                original.resourceCards(), original.eventCards(), original.eventDeck(), original.guardTokens());
 
         GameState restored = roundTrip(withStack);
 
@@ -916,8 +965,9 @@ class GameStateSerializationTest {
 
     /**
      * {@code Frame.PlanningFrame.pendingPreemptiveActionChoices}/{@code
-     * pendingUnexpectedActionChoices} (M11.6, Preemptive/Unexpected Action): both populated rosters
-     * round-trip too — every new state shape gets this treatment.
+     * pendingUnexpectedActionChoices} (M11.6, Preemptive/Unexpected Action) and {@code
+     * usedDefendOrderThisPhase} ({@code DEF-BW-050}, BW6): every populated roster round-trips too —
+     * every new state shape gets this treatment.
      */
     @Test
     void planningFrameWithBothPendingActionRostersRoundTripsThroughSerialization() {
@@ -929,7 +979,8 @@ class GameStateSerializationTest {
                 .stack(new Frame.PlanningFrame(
                         TreePVector.from(List.of(player1, player2)),
                         HashTreePSet.singleton(player1),
-                        HashTreePSet.from(List.of(player1, player2))))
+                        HashTreePSet.from(List.of(player1, player2)),
+                        HashTreePSet.singleton(player2)))
                 .build();
 
         GameState restored = roundTrip(original);

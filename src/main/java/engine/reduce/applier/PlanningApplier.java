@@ -6,6 +6,7 @@ import engine.state.EventCardId;
 import engine.state.EventCardLocation;
 import engine.state.Flow;
 import engine.state.Frame;
+import engine.state.GuardToken;
 import engine.state.GameState;
 import engine.state.Order;
 import engine.state.OrderId;
@@ -52,6 +53,37 @@ final class PlanningApplier {
                         Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack)),
                         newOrders),
                 newOrderStacks);
+    }
+
+    /**
+     * {@code DEF-BW-010}/{@code 020} (BW6): pushes a new {@code Frame.DefendFrame} above the
+     * current frame stack — mirrors {@code MobilizeApplier.applyMobilizationStarted} exactly,
+     * pushed directly above the open {@code Frame.PlanningFrame} rather than an {@code
+     * ExecutionFrame}.
+     */
+    static GameState applyDefendOrderBegan(GameState state, Event.DefendOrderBegan event) {
+        Flow flow = state.flow();
+        PVector<Frame> newStack = flow.stack().plus(0, new Frame.DefendFrame(event.planet(), event.areaIndex()));
+        return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
+    }
+
+    /**
+     * {@code DEF-BW-040}/{@code 050}: mints {@code event.token()} into {@code
+     * GameState.guardTokens()}, pops the open {@code Frame.DefendFrame} back to the enclosing
+     * {@code Frame.PlanningFrame}, and marks {@code event.player()} on that frame's {@code
+     * usedDefendOrderThisPhase} roster — the three facts {@code Command.PassDefendMoveUnits} always
+     * produces together (see {@code Event.GuardTokenPlaced}'s own Javadoc).
+     */
+    static GameState applyGuardTokenPlaced(GameState state, Event.GuardTokenPlaced event) {
+        GameState withToken = Applier.withGuardTokens(state, state.guardTokens().plus(
+                event.token(), new GuardToken(event.token(), event.planet(), event.areaIndex())));
+        Flow flow = withToken.flow();
+        PVector<Frame> poppedStack = flow.stack().minus(0);
+        Frame.PlanningFrame planningFrame = (Frame.PlanningFrame) poppedStack.get(0);
+        Frame.PlanningFrame updated = planningFrame.withUsedDefendOrderThisPhase(
+                planningFrame.usedDefendOrderThisPhase().plus(event.player()));
+        PVector<Frame> newStack = poppedStack.with(0, updated);
+        return Applier.withFlow(withToken, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
 
     /**

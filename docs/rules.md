@@ -1024,6 +1024,12 @@ new subsystems.
   second guard token, a "Bunker" Technology card, or a "Flawless Defense Plan" Event card).
 - **[DEF-BW-070]** A guard token is discarded if the player no longer controls its area.
 
+  > _Note (adopted interpretation):_ "no longer controls its area" is judged at Regrouping Step 1,
+  > the same moment and the same way an unguarded base/installation (`REGR-BG-020`/`REGR-BW-025`)
+  > is judged — an enemy unit remains present in the token's area once this round's battles have
+  > settled. No printed timing is more specific than this, and Step 1 is the point every other
+  > "still controls this area, post-battle" fact in the game is already settled at.
+
 ---
 
 ## BLG — Constructing buildings & building reference

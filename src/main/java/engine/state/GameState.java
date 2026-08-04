@@ -38,7 +38,8 @@ public record GameState(
         PMap<TransportId, Transport> transports,
         PMap<ResourceCardId.AreaResourceCardId, ResourceCard> resourceCards,
         PMap<EventCardId, EventCard> eventCards,
-        PVector<EventCardId> eventDeck
+        PVector<EventCardId> eventDeck,
+        PMap<GuardTokenId, GuardToken> guardTokens
 ) implements Serializable {
 
     /**
@@ -78,6 +79,7 @@ public record GameState(
                 HashTreePMap.empty(),
                 HashTreePMap.empty(),
                 HashTreePMap.empty(),
-                TreePVector.empty());
+                TreePVector.empty(),
+                HashTreePMap.empty());
     }
 }

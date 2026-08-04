@@ -459,7 +459,19 @@ class RuleCoverageReportTest {
             // (ExecutionDecider.decideExecuteOrder's pool-exhaustion gate, Rejection
             // .SpecialOrderPoolExhausted), and REGR-BW-105 (RegroupingDecider Step 4's own
             // Event.SpecialOrdersRetrievedFromPool sibling fold).
-            "SPO-BW-025", "SPO-BW-035", "SPO-BW-037", "EXEC-BW-055", "REGR-BW-105");
+            "SPO-BW-025", "SPO-BW-035", "SPO-BW-037", "EXEC-BW-055", "REGR-BW-105",
+            // BW6 (docs/plans/bw6-defend-order-guard-tokens-plan.md): the Defend order & guard
+            // tokens — DEF-BW-010/020 (Command.UseDefendOrder, PlanningDecider
+            // .decideUseDefendOrder), PLAN-BW-055 (the stacking/turn-consumption exception,
+            // Frame.PlanningFrame.pending left untouched until Command.PassDefendMoveUnits),
+            // DEF-BW-030 (Command.MoveUnitForDefend/TransportUnitForDefend, DefendDecider, reusing
+            // MobilizeDecider.decideDestination — F6's own extraction), DEF-BW-040 (Frame
+            // .DefendFrame, GuardToken/GuardTokenId, Catalog.guardTokenComponentLimit),
+            // DEF-BW-050 (Frame.PlanningFrame.usedDefendOrderThisPhase), BTL-BW-035/DEF-BW-060
+            // (Command.UseGuardToken, riding Frame.BattleFrame.battleWideBonus — F9), and
+            // DEF-BW-070 (RegroupingDecider Step 1's guard-token loss-of-control discard).
+            "DEF-BW-010", "DEF-BW-020", "DEF-BW-030", "DEF-BW-040", "DEF-BW-050", "DEF-BW-060",
+            "DEF-BW-070", "PLAN-BW-055", "BTL-BW-035");
 
     @Test
     void m3ThroughM104AreImplementedAndTestedAndNothingElseIsYet() {

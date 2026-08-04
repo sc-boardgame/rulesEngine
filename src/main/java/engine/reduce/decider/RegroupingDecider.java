@@ -22,6 +22,7 @@ import engine.state.EventCardLocation;
 import engine.state.Flow;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.GuardToken;
 import engine.state.Installation;
 import engine.state.PlanetId;
 import engine.state.Player;
@@ -478,6 +479,13 @@ final class RegroupingDecider {
      * against the post-destruction state, is any transport left without a friendly base on either
      * connected planet destroyed — installations never count toward that support check
      * ({@code RuleId.INST_BW_020}: they don't function as bases).
+     *
+     * <p>{@code DEF-BW-070} (BW6): every guard token whose owner no longer controls its own area is
+     * discarded here too, judged the same "enemy unit remains present once this round's battles
+     * have settled" way as an unguarded base — the adopted interpretation {@code docs/rules.md}'s
+     * own {@code DEF-BW-070} note records, since the printed "no longer controls its area" names no
+     * specific timing of its own. Always a no-op under the base game, whose {@code
+     * GameState.guardTokens()} is structurally always empty.
      */
     private static List<Event> destroyBasesAndTransports(GameState state) {
         List<Event> events = new ArrayList<>();
@@ -490,6 +498,11 @@ final class RegroupingDecider {
             if (RegroupingQuery.hasEnemyUnitInArea(
                     state, installation.id().owner(), installation.planet(), installation.areaIndex())) {
                 events.add(new Event.InstallationDestroyed(installation.id().owner(), installation.id()));
+            }
+        }
+        for (GuardToken token : state.guardTokens().values()) {
+            if (RegroupingQuery.hasEnemyUnitInArea(state, token.id().owner(), token.planet(), token.areaIndex())) {
+                events.add(new Event.GuardTokenDiscarded(token.id().owner(), token.id()));
             }
         }
         GameState postBases = Applier.applyAll(state, events);

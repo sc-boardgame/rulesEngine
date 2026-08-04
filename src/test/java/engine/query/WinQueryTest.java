@@ -360,7 +360,7 @@ class WinQueryTest {
                 offBoardOnly.units().plus(
                         ghost, new engine.state.Unit(ghost, new engine.state.UnitLocation.HeldOnLeadershipCard(coveredOperations))),
                 offBoardOnly.orders(), offBoardOnly.orderStacks(), offBoardOnly.bases(), offBoardOnly.installations(),
-                offBoardOnly.transports(), offBoardOnly.resourceCards(), offBoardOnly.eventCards(), offBoardOnly.eventDeck());
+                offBoardOnly.transports(), offBoardOnly.resourceCards(), offBoardOnly.eventCards(), offBoardOnly.eventDeck(), offBoardOnly.guardTokens());
 
         assertTrue(WinQuery.isEliminated(onBoard, KERRIGAN));
         assertFalse(WinQuery.isEliminated(offBoardOnly, KERRIGAN));
