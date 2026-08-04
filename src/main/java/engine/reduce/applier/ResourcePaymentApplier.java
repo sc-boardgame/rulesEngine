@@ -109,6 +109,7 @@ public final class ResourcePaymentApplier {
                 state.orders(),
                 state.orderStacks(),
                 state.bases(),
+                state.installations(),
                 state.transports(),
                 resourceCards,
                 state.eventCards(),

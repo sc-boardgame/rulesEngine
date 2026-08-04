@@ -3294,6 +3294,33 @@ class BattleDeciderTest {
         assertEquals(new Event.UnitMoved(ATTACKER_UNIT, OTHER_PLANET, 1), decided.events().get(0));
     }
 
+    /**
+     * {@code RuleId.UNIT_BW_015} (BW4.2): a retreating ground unit may not land in Avernus
+     * Station's area 1, its one {@code FLYING_ONLY} area.
+     */
+    @Test
+    void retreatIntoAFlyingOnlyAreaWithAGroundUnitIsRefused() {
+        PlanetId avernus = new PlanetId(CatalogFixtures.AVERNUS_STATION.name());
+        GameState state = new GameStateBuilder()
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(player(ATTACKER, Faction.OVERMIND, List.of(), List.of()))
+                .player(player(DEFENDER, Faction.RAYNOR, List.of(), List.of()))
+                .planet(avernus, 3)
+                .unit(ATTACKER_UNIT, avernus, 2)
+                .stack(
+                        new Frame.BattleFrame(BattleStep.RESOLVE_RETREATS, ORDER, avernus, 2, ATTACKER, DEFENDER)
+                                .withPending(Optional.of(new PendingBattleDecision.Retreat(BattleSide.ATTACKER, 1))),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.Retreat(ATTACKER, ORDER, List.of(ATTACKER_UNIT), Optional.empty(), 1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.AreaRestrictsUnitType(avernus, 1, RuleId.UNIT_BW_015), refused.rejection());
+    }
+
     @Test
     void retreatRefusesOutsideStepNine() {
         GameState state = battleState(BattleStep.RESOLVE_SKIRMISHES, Optional.empty(), TreePVector.empty())
@@ -3818,6 +3845,40 @@ class BattleDeciderTest {
         assertEquals(new Rejection.AreaOccupiedByEnemy(PLANET, 1, RuleId.KEY_BG_020), refused.rejection());
     }
 
+    /**
+     * {@code RuleId.UNIT_BW_015} (BW4.2): a ground unit's own withdrawal destination may not be a
+     * flying unit-limit area — Avernus Station's area 1 is the fixture's own {@code FLYING_ONLY}
+     * area. The withdrawn unit here (a Marine) needn't match {@code cloakPendingSkirmish}'s own
+     * printed front lines, since the restriction check fires before this skirmish's own contents
+     * are ever read.
+     */
+    @Test
+    void withdrawCloakedUnitIntoAFlyingOnlyAreaWithAGroundUnitIsRefused() {
+        PlanetId avernus = new PlanetId(CatalogFixtures.AVERNUS_STATION.name());
+        UnitId groundWithdrawn = new UnitId(DEFENDER, CatalogFixtures.TERRAN_MARINE, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(ATTACKER)
+                .turnOrder(ATTACKER, DEFENDER)
+                .player(player(ATTACKER, Faction.OVERMIND, List.of(), List.of()))
+                .player(player(DEFENDER, Faction.RAYNOR, List.of(), List.of()))
+                .planet(avernus, 3)
+                .unit(groundWithdrawn, avernus, 0)
+                .stack(
+                        new Frame.BattleFrame(BattleStep.RESOLVE_SKIRMISHES, ORDER, avernus, 0, ATTACKER, DEFENDER)
+                                .withSkirmishes(TreePVector.singleton(cloakPendingSkirmish()))
+                                .withPending(Optional.of(PendingBattleDecision.SkirmishResolution.beginning(0)
+                                        .withAwaitingCloakWithdrawal(
+                                                HashTreePMap.singleton(BattleSide.DEFENDER, groundWithdrawn)))),
+                        new Frame.ExecutionFrame(ATTACKER, Optional.of(ORDER)))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.WithdrawCloakedUnit(DEFENDER, ORDER, 0, 1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.AreaRestrictsUnitType(avernus, 1, RuleId.UNIT_BW_015), refused.rejection());
+    }
+
     @Test
     void withdrawCloakedUnitRefusesWhenNoDecisionIsPending() {
         GameState state = resolveSkirmishesState(TreePVector.empty(), Optional.empty()).build();
@@ -4040,7 +4101,7 @@ class BattleDeciderTest {
                 withNoDefiler.flow(), withNoDefiler.rng(), withNoDefiler.ruleset(),
                 withNoDefiler.players().plus(ATTACKER, noWorkers), withNoDefiler.planets(), withNoDefiler.routes(),
                 withNoDefiler.units(), withNoDefiler.orders(), withNoDefiler.orderStacks(), withNoDefiler.bases(),
-                withNoDefiler.transports(), withNoDefiler.resourceCards(), withNoDefiler.eventCards(),
+                withNoDefiler.installations(), withNoDefiler.transports(), withNoDefiler.resourceCards(), withNoDefiler.eventCards(),
                 withNoDefiler.eventDeck());
 
         DecideOutcome outcome = Decider.decide(

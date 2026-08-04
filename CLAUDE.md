@@ -685,6 +685,31 @@ cards are implemented** (The Overmind, Warp Gate, The Sons Of Korhal wait on BW4
 II/III cards on BW10/BW11). `docs/api-reference.md` updated throughout for the full contract surface
 this milestone added. Full history: `docs/plans/bw3-leadership-framework-setup-plan.md`.
 
+**BW4 — The Brood War board: unit-limit areas & installations.** `UNIT-BW-015`/`017` (ground/flying
+area restriction) enforced at every unit-minting/-moving entry point via a new
+`engine.query.AreaRestrictionQuery`; a new `Installation` state entity
+(`InstallationId(owner, type, index)`, mirroring `UnitId` rather than `Base`'s own `BaseId` since a
+player can hold more than one installation type at once) lives on a new `GameState.installations`
+map, with `INST-BW-010`'s one-base-or-one-installation-per-area cap
+(`ConstructionQuery.hasBaseOrInstallationInArea`) and F8's audit widening every "controls an area"/
+"enemy present" query (`isEnemyArea`/`otherControllerInArea`/`hasFriendlyPresenceInArea`/
+`isEmptyArea`) to recognize an installation alongside a base, while deliberately keeping Resource-
+card gain/loss and `WIN-BG-090` elimination base-only (`INST-BW-020`: an installation "doesn't
+function as a base"). `REGR-BW-025` destroys an installation at Regrouping Step 1 exactly like a
+base. Closed out with the milestone's own two Stage I Leadership cards: The Overmind (a new
+`Frame.SetupFrame.pendingInstallationDecision`/`Command.PlaceInstallation` mechanism places the
+token after starting units; while it's on the board, its holder gains 1 conquest point the instant
+each Regrouping Phase opens — riding alongside `Event.RegroupingPhaseBegan` itself, not Step 5's own
+tally, so this round's own Step 1 destruction can never retroactively cancel it) and Warp Gate (same
+placement mechanism, plus a new `Frame.RegroupingFrame.pendingWarpGateRelocationChoices` roster and
+`Command.UseWarpGateRelocation`/`DeclineWarpGateRelocation` for its own end-of-Regrouping "move units
+sharing this area" option — an ordinary on-board relocation, not a D11 off-board card holding).
+**Every one of the 18 Stage I Leadership cards is now authored except The Sons Of Korhal (BW5).**
+`docs/api-reference.md` updated throughout — it hadn't been touched since before BW3, so this pass
+also closed two small pre-existing drifts found along the way (`RegroupingPhaseBegan`'s own row was
+missing Storage Facilities' `pendingResourceTokenChoices` field; the JSON export example still
+quoted schema version 37). Full history: `docs/plans/bw4-board-installations-plan.md`.
+
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of
 this doc's last snapshot.

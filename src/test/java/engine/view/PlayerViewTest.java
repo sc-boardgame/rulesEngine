@@ -206,7 +206,7 @@ class PlayerViewTest {
                 base.flow().stack().with(0, updatedFrame));
         GameState withSkirmish = new GameState(
                 updatedFlow, base.rng(), base.ruleset(), base.players(), base.planets(), base.routes(), base.units(),
-                base.orders(), base.orderStacks(), base.bases(), base.transports(), base.resourceCards(),
+                base.orders(), base.orderStacks(), base.bases(), base.installations(), base.transports(), base.resourceCards(),
                 base.eventCards(), base.eventDeck());
 
         PlayerView ownDrawersView = engine.viewFor(withSkirmish, GameStateFixtures.KERRIGAN);
@@ -245,7 +245,7 @@ class PlayerViewTest {
                 base.flow().stack().with(0, updatedFrame));
         GameState withSkirmish = new GameState(
                 updatedFlow, base.rng(), base.ruleset(), base.players(), base.planets(), base.routes(), base.units(),
-                base.orders(), base.orderStacks(), base.bases(), base.transports(), base.resourceCards(),
+                base.orders(), base.orderStacks(), base.bases(), base.installations(), base.transports(), base.resourceCards(),
                 base.eventCards(), base.eventDeck());
 
         PlayerView ownDrawersView = engine.viewFor(withSkirmish, GameStateFixtures.KERRIGAN);
@@ -287,7 +287,7 @@ class PlayerViewTest {
                 base.flow().stack().with(0, updatedFrame));
         GameState withSkirmish = new GameState(
                 updatedFlow, base.rng(), base.ruleset(), base.players(), base.planets(), base.routes(), base.units(),
-                base.orders(), base.orderStacks(), base.bases(), base.transports(), base.resourceCards(),
+                base.orders(), base.orderStacks(), base.bases(), base.installations(), base.transports(), base.resourceCards(),
                 base.eventCards(), base.eventDeck());
 
         PlayerView ownersView = engine.viewFor(withSkirmish, GameStateFixtures.KERRIGAN);

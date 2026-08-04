@@ -110,12 +110,18 @@ public final class SetupQuery {
      * SetupStep.PLACE_STARTING_FORCES} at all. Unlike {@link #currentZAxisRoutePlacer}, this needs
      * no stored queue: {@code GAL-BG-140} grants each player exactly one starting transport, and
      * nothing before this step can ever create one, so "owns a transport" is exactly "has already
-     * taken his turn here."
+     * taken his turn here." {@code RuleId.INST_BW_010} (BW4.4): empty while {@code
+     * Frame.SetupFrame.pendingInstallationDecision} is present too — that player already has his
+     * transport but must still place his installation token before anyone else's turn can begin,
+     * mirroring {@link #currentPlanetPlacer}'s own {@code pendingBaseDecision} block.
      */
     public static Optional<PlayerId> currentStartingForcesPlacer(GameState state) {
         PVector<Frame> stack = state.flow().stack();
         if (stack.isEmpty() || !(stack.get(0) instanceof Frame.SetupFrame setupFrame)
                 || setupFrame.step() != SetupStep.PLACE_STARTING_FORCES) {
+            return Optional.empty();
+        }
+        if (setupFrame.pendingInstallationDecision().isPresent()) {
             return Optional.empty();
         }
         for (PlayerId player : RoundQuery.seatingOrder(state)) {

@@ -367,10 +367,24 @@ class BroodWarComponentDataTest {
      */
     @Test
     void infestedCommandCenterIsTheOnlyRealInstallationEntry() {
-        assertEquals(1, CATALOG.installations().size());
+        // BW4.4 adds two more real entries (The Overmind, Warp Gate) — still real catalog data,
+        // just each capped at one-per-card rather than a printed physical figure count.
+        assertEquals(3, CATALOG.installations().size());
         InstallationDef center = CATALOG.installations().get(CatalogFixtures.INFESTED_COMMAND_CENTER);
         assertEquals(Race.ZERG, center.race());
         assertEquals(2, center.componentCount());
+    }
+
+    /** {@code INST-BW-040} (BW4.4): The Overmind and Warp Gate — one-per-card by construction. */
+    @Test
+    void overmindAndWarpGateInstallationsAreOnePerCard() {
+        InstallationDef overmind = CATALOG.installations().get(CatalogFixtures.OVERMIND_TOKEN);
+        assertEquals(Race.ZERG, overmind.race());
+        assertEquals(1, overmind.componentCount());
+
+        InstallationDef warpGate = CATALOG.installations().get(CatalogFixtures.WARP_GATE_TOKEN);
+        assertEquals(Race.PROTOSS, warpGate.race());
+        assertEquals(1, warpGate.componentCount());
     }
 
     @Test

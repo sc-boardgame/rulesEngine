@@ -1,6 +1,7 @@
 package engine.state;
 
 import engine.catalog.Ability;
+import engine.catalog.InstallationDefId;
 import java.io.Serializable;
 import java.util.Optional;
 import org.pcollections.HashTreePMap;
@@ -46,39 +47,56 @@ public sealed interface Frame extends Serializable {
     record SetupFrame(
             SetupStep step, Optional<PendingBaseDecision> pendingBaseDecision,
             PVector<PlayerId> pendingZAxisRoutePlacement,
-            Optional<PendingLeadershipChoice> pendingLeadershipChoice) implements Frame {
+            Optional<PendingLeadershipChoice> pendingLeadershipChoice,
+            Optional<PendingInstallationDecision> pendingInstallationDecision) implements Frame {
 
         public SetupFrame(SetupStep step) {
-            this(step, Optional.empty(), TreePVector.empty(), Optional.empty());
+            this(step, Optional.empty(), TreePVector.empty(), Optional.empty(), Optional.empty());
         }
 
         public SetupFrame(SetupStep step, Optional<PendingBaseDecision> pendingBaseDecision) {
-            this(step, pendingBaseDecision, TreePVector.empty(), Optional.empty());
+            this(step, pendingBaseDecision, TreePVector.empty(), Optional.empty(), Optional.empty());
         }
 
         public SetupFrame(SetupStep step, Optional<PendingBaseDecision> pendingBaseDecision,
                 PVector<PlayerId> pendingZAxisRoutePlacement) {
-            this(step, pendingBaseDecision, pendingZAxisRoutePlacement, Optional.empty());
+            this(step, pendingBaseDecision, pendingZAxisRoutePlacement, Optional.empty(), Optional.empty());
+        }
+
+        public SetupFrame(SetupStep step, Optional<PendingBaseDecision> pendingBaseDecision,
+                PVector<PlayerId> pendingZAxisRoutePlacement, Optional<PendingLeadershipChoice> pendingLeadershipChoice) {
+            this(step, pendingBaseDecision, pendingZAxisRoutePlacement, pendingLeadershipChoice, Optional.empty());
         }
 
         /** {@code this} with {@code pendingLeadershipChoice} replaced — every other field carried over verbatim. */
         public SetupFrame withPendingLeadershipChoice(Optional<PendingLeadershipChoice> pendingLeadershipChoice) {
-            return new SetupFrame(step, pendingBaseDecision, pendingZAxisRoutePlacement, pendingLeadershipChoice);
+            return new SetupFrame(step, pendingBaseDecision, pendingZAxisRoutePlacement, pendingLeadershipChoice,
+                    pendingInstallationDecision);
+        }
+
+        /**
+         * {@code this} with {@code pendingInstallationDecision} replaced (The Overmind, Warp Gate,
+         * BW4.4) — every other field carried over verbatim.
+         */
+        public SetupFrame withPendingInstallationDecision(
+                Optional<PendingInstallationDecision> pendingInstallationDecision) {
+            return new SetupFrame(step, pendingBaseDecision, pendingZAxisRoutePlacement, pendingLeadershipChoice,
+                    pendingInstallationDecision);
         }
 
         private Object writeReplace() {
             return new SerialProxy(
                     step, pendingBaseDecision.orElse(null), pendingZAxisRoutePlacement,
-                    pendingLeadershipChoice.orElse(null));
+                    pendingLeadershipChoice.orElse(null), pendingInstallationDecision.orElse(null));
         }
 
         private record SerialProxy(
                 SetupStep step, PendingBaseDecision pendingBaseDecision, PVector<PlayerId> pendingZAxisRoutePlacement,
-                PendingLeadershipChoice pendingLeadershipChoice)
+                PendingLeadershipChoice pendingLeadershipChoice, PendingInstallationDecision pendingInstallationDecision)
                 implements Serializable {
             private Object readResolve() {
                 return new SetupFrame(step, Optional.ofNullable(pendingBaseDecision), pendingZAxisRoutePlacement,
-                        Optional.ofNullable(pendingLeadershipChoice));
+                        Optional.ofNullable(pendingLeadershipChoice), Optional.ofNullable(pendingInstallationDecision));
             }
         }
     }
@@ -89,6 +107,16 @@ public sealed interface Frame extends Serializable {
      * still has none) base there — see {@code SetupFrame.pendingBaseDecision}.
      */
     record PendingBaseDecision(PlayerId player, PlanetId planet) implements Serializable {
+    }
+
+    /**
+     * {@code INST-BW-010}…{@code 050} (BW4.4): {@code player} just finished placing his starting
+     * forces and must place his {@code installation} token (The Overmind, Warp Gate) in any
+     * friendly area before Setup can proceed to the next player's own starting-forces turn — the
+     * installation analogue of {@link PendingBaseDecision}, minus any optional/decline branch,
+     * since neither printed card's own placement text carries a "may."
+     */
+    record PendingInstallationDecision(PlayerId player, InstallationDefId installation) implements Serializable {
     }
 
     /**
@@ -241,29 +269,40 @@ public sealed interface Frame extends Serializable {
     record RegroupingFrame(
             RegroupingStep step, PSet<PlayerId> owesDiscard, PSet<PlayerId> pendingStrategyChoices,
             Optional<PendingLeadershipChoice> pendingLeadershipChoice,
-            PSet<PlayerId> pendingResourceTokenChoices, PSet<PlayerId> pendingUndepleteChoices)
+            PSet<PlayerId> pendingResourceTokenChoices, PSet<PlayerId> pendingUndepleteChoices,
+            PSet<PlayerId> pendingWarpGateRelocationChoices)
             implements Frame {
 
         /** {@code owesDiscard}/{@code pendingStrategyChoices} both start empty. */
         public RegroupingFrame(RegroupingStep step) {
             this(step, HashTreePSet.empty(), HashTreePSet.empty(), Optional.empty(),
-                    HashTreePSet.empty(), HashTreePSet.empty());
+                    HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty());
         }
 
         /** {@code pendingStrategyChoices} starts empty. */
         public RegroupingFrame(RegroupingStep step, PSet<PlayerId> owesDiscard) {
-            this(step, owesDiscard, HashTreePSet.empty(), Optional.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+            this(step, owesDiscard, HashTreePSet.empty(), Optional.empty(), HashTreePSet.empty(),
+                    HashTreePSet.empty(), HashTreePSet.empty());
         }
 
         public RegroupingFrame(RegroupingStep step, PSet<PlayerId> owesDiscard, PSet<PlayerId> pendingStrategyChoices) {
-            this(step, owesDiscard, pendingStrategyChoices, Optional.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+            this(step, owesDiscard, pendingStrategyChoices, Optional.empty(), HashTreePSet.empty(),
+                    HashTreePSet.empty(), HashTreePSet.empty());
         }
 
         public RegroupingFrame(
                 RegroupingStep step, PSet<PlayerId> owesDiscard, PSet<PlayerId> pendingStrategyChoices,
                 Optional<PendingLeadershipChoice> pendingLeadershipChoice) {
             this(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice,
-                    HashTreePSet.empty(), HashTreePSet.empty());
+                    HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty());
+        }
+
+        public RegroupingFrame(
+                RegroupingStep step, PSet<PlayerId> owesDiscard, PSet<PlayerId> pendingStrategyChoices,
+                Optional<PendingLeadershipChoice> pendingLeadershipChoice,
+                PSet<PlayerId> pendingResourceTokenChoices, PSet<PlayerId> pendingUndepleteChoices) {
+            this(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice,
+                    pendingResourceTokenChoices, pendingUndepleteChoices, HashTreePSet.empty());
         }
 
         /**
@@ -272,7 +311,7 @@ public sealed interface Frame extends Serializable {
          */
         public RegroupingFrame withOwesDiscard(PSet<PlayerId> owesDiscard) {
             return new RegroupingFrame(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice,
-                    pendingResourceTokenChoices, pendingUndepleteChoices);
+                    pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices);
         }
 
         /**
@@ -281,13 +320,13 @@ public sealed interface Frame extends Serializable {
          */
         public RegroupingFrame withPendingStrategyChoices(PSet<PlayerId> pendingStrategyChoices) {
             return new RegroupingFrame(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice,
-                    pendingResourceTokenChoices, pendingUndepleteChoices);
+                    pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices);
         }
 
         /** {@code this} with {@code pendingLeadershipChoice} replaced — every other field carried over verbatim. */
         public RegroupingFrame withPendingLeadershipChoice(Optional<PendingLeadershipChoice> pendingLeadershipChoice) {
             return new RegroupingFrame(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice,
-                    pendingResourceTokenChoices, pendingUndepleteChoices);
+                    pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices);
         }
 
         /**
@@ -296,7 +335,7 @@ public sealed interface Frame extends Serializable {
          */
         public RegroupingFrame withPendingResourceTokenChoices(PSet<PlayerId> pendingResourceTokenChoices) {
             return new RegroupingFrame(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice,
-                    pendingResourceTokenChoices, pendingUndepleteChoices);
+                    pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices);
         }
 
         /**
@@ -305,22 +344,32 @@ public sealed interface Frame extends Serializable {
          */
         public RegroupingFrame withPendingUndepleteChoices(PSet<PlayerId> pendingUndepleteChoices) {
             return new RegroupingFrame(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice,
-                    pendingResourceTokenChoices, pendingUndepleteChoices);
+                    pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices);
+        }
+
+        /**
+         * {@code this} with {@code pendingWarpGateRelocationChoices} replaced (Warp Gate, BW4.4) —
+         * every other field carried over verbatim.
+         */
+        public RegroupingFrame withPendingWarpGateRelocationChoices(PSet<PlayerId> pendingWarpGateRelocationChoices) {
+            return new RegroupingFrame(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice,
+                    pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices);
         }
 
         private Object writeReplace() {
             return new SerialProxy(step, owesDiscard, pendingStrategyChoices, pendingLeadershipChoice.orElse(null),
-                    pendingResourceTokenChoices, pendingUndepleteChoices);
+                    pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices);
         }
 
         private record SerialProxy(
                 RegroupingStep step, PSet<PlayerId> owesDiscard, PSet<PlayerId> pendingStrategyChoices,
                 PendingLeadershipChoice pendingLeadershipChoice, PSet<PlayerId> pendingResourceTokenChoices,
-                PSet<PlayerId> pendingUndepleteChoices) implements Serializable {
+                PSet<PlayerId> pendingUndepleteChoices, PSet<PlayerId> pendingWarpGateRelocationChoices)
+                implements Serializable {
             private Object readResolve() {
                 return new RegroupingFrame(
                         step, owesDiscard, pendingStrategyChoices, Optional.ofNullable(pendingLeadershipChoice),
-                        pendingResourceTokenChoices, pendingUndepleteChoices);
+                        pendingResourceTokenChoices, pendingUndepleteChoices, pendingWarpGateRelocationChoices);
             }
         }
     }

@@ -22,6 +22,7 @@ import engine.state.EventCardLocation;
 import engine.state.Flow;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.Installation;
 import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
@@ -256,6 +257,14 @@ final class RegroupingDecider {
                 events.add(opened);
                 current = Applier.apply(current, opened);
             }
+
+            List<PlayerId> warpGateRoster =
+                    LeadershipChoiceQuery.pendingWarpGateRelocationChoiceRoster(current, catalog);
+            if (!warpGateRoster.isEmpty()) {
+                Event opened = new Event.WarpGateRelocationChoiceOpened(HashTreePSet.from(warpGateRoster));
+                events.add(opened);
+                current = Applier.apply(current, opened);
+            }
         }
 
         PVector<Frame> stackAfterStep9 = current.flow().stack();
@@ -263,7 +272,8 @@ final class RegroupingDecider {
                 && stackAfterStep9.get(0) instanceof Frame.RegroupingFrame frameAtStep10
                 && frameAtStep10.step() == RegroupingStep.DISCARD_COMBAT_CARDS
                 && frameAtStep10.owesDiscard().isEmpty()
-                && frameAtStep10.pendingUndepleteChoices().isEmpty()) {
+                && frameAtStep10.pendingUndepleteChoices().isEmpty()
+                && frameAtStep10.pendingWarpGateRelocationChoices().isEmpty()) {
             events.addAll(resolveStep10(current, catalog));
         }
 
@@ -456,16 +466,26 @@ final class RegroupingDecider {
     }
 
     /**
-     * Step 1 ({@code RuleId.REGR_BG_020}/{@code RuleId.REGR_BG_030}): every base sharing an area
-     * with an enemy unit is destroyed simultaneously (judged against {@code state}, before any of
-     * this step's own destructions); only then, against the post-destruction state, is any
-     * transport left without a friendly base on either connected planet destroyed.
+     * Step 1 ({@code RuleId.REGR_BG_020}/{@code RuleId.REGR_BG_030}/{@code RuleId.REGR_BW_025}):
+     * every base <em>and installation</em> sharing an area with an enemy unit is destroyed
+     * simultaneously (judged against {@code state}, before any of this step's own destructions,
+     * both kinds sharing the identical {@code RegroupingQuery.hasEnemyUnitInArea} trigger per
+     * {@code REGR-BW-025}'s own "same time and in the same manner as bases" text); only then,
+     * against the post-destruction state, is any transport left without a friendly base on either
+     * connected planet destroyed — installations never count toward that support check
+     * ({@code RuleId.INST_BW_020}: they don't function as bases).
      */
     private static List<Event> destroyBasesAndTransports(GameState state) {
         List<Event> events = new ArrayList<>();
         for (Base base : state.bases().values()) {
             if (RegroupingQuery.hasEnemyUnitInArea(state, base.id().owner(), base.planet(), base.areaIndex())) {
                 events.add(new Event.BaseDestroyed(base.id().owner(), base.id()));
+            }
+        }
+        for (Installation installation : state.installations().values()) {
+            if (RegroupingQuery.hasEnemyUnitInArea(
+                    state, installation.id().owner(), installation.planet(), installation.areaIndex())) {
+                events.add(new Event.InstallationDestroyed(installation.id().owner(), installation.id()));
             }
         }
         GameState postBases = Applier.applyAll(state, events);

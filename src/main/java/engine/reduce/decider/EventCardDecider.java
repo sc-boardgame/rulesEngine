@@ -1,5 +1,6 @@
 package engine.reduce.decider;
 
+import engine.catalog.AreaDef;
 import engine.catalog.BuildingDef;
 import engine.catalog.Catalog;
 import engine.catalog.Cost;
@@ -14,10 +15,12 @@ import engine.catalog.TechnologyOutcome;
 import engine.catalog.UnitDefId;
 import engine.catalog.UnitGift;
 import engine.catalog.UnitGiftOption;
+import engine.catalog.UnitType;
 import engine.command.Command;
 import engine.command.EventCardResolution;
 import engine.command.Rejection;
 import engine.event.Event;
+import engine.query.AreaRestrictionQuery;
 import engine.query.ComponentLimitQuery;
 import engine.query.ConstructionQuery;
 import engine.query.EventCardTurnQuery;
@@ -1148,6 +1151,14 @@ final class EventCardDecider {
         }
         int granted = option.units().stream().mapToInt(UnitGift::count).sum();
         PlanetDef planetDef = catalog.planets().get(new PlanetDefId(planet.name()));
+        AreaDef area = planetDef.areas().get(areaIndex);
+        for (UnitGift gift : option.units()) {
+            UnitType type = catalog.units().get(gift.unit()).type();
+            if (!AreaRestrictionQuery.permitsUnit(area, type)) {
+                return new Decider.DecideOutcome.Refused(
+                        new Rejection.AreaRestrictsUnitType(planet, areaIndex, RuleId.UNIT_BW_015));
+            }
+        }
         int areaLimit = planetDef.unitLimitPerArea().get(areaIndex);
         int projected = ConstructionQuery.unitCountInArea(state, planet, areaIndex) + granted;
         if (projected > areaLimit) {

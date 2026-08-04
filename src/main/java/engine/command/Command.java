@@ -204,6 +204,36 @@ public sealed interface Command {
     }
 
     /**
+     * {@code INST-BW-010}…{@code 050} (The Overmind, Warp Gate, BW4.4): {@code player} — named by
+     * the open {@code Frame.SetupFrame.pendingInstallationDecision} this same player's own {@code
+     * Command.PlaceStartingForces} just opened — places that installation's token in {@code
+     * areaIndex} of {@code planet}, any friendly area. Mandatory; no decline command exists.
+     */
+    record PlaceInstallation(PlayerId player, PlanetId planet, int areaIndex) implements Command {
+    }
+
+    /**
+     * (Warp Gate, {@code RuleId.REGR_BG_190} — no dedicated rule ID) {@code player} — the card's
+     * own holder, still on the open {@code Frame.RegroupingFrame.pendingWarpGateRelocationChoices}
+     * roster — moves {@code units}, all currently sharing his Warp Gate installation's own area,
+     * onto {@code areaIndex} of {@code planet}, any friendly or empty area, obeying the ordinary
+     * area unit limit. The "use" counterpart to {@code Command.DeclineWarpGateRelocation}.
+     */
+    record UseWarpGateRelocation(PlayerId player, PSet<UnitId> units, PlanetId planet, int areaIndex)
+            implements Command {
+    }
+
+    /**
+     * (Warp Gate, {@code RuleId.REGR_BG_190} — no dedicated rule ID) {@code player} declines his
+     * own end-of-Regrouping-Phase "you may move any units" option this round. Unlike {@code
+     * Command.UndepleteResourceCards}'s own empty-collection decline convention, a genuine
+     * relocation always needs a real destination, so declining is its own command rather than an
+     * empty-collection variant of {@link UseWarpGateRelocation}.
+     */
+    record DeclineWarpGateRelocation(PlayerId player) implements Command {
+    }
+
+    /**
      * {@code RuleId.MOB_BG_040}/{@code RuleId.MOB_BG_070}/{@code RuleId.MOB_BG_080}: {@code
      * player} transports his own {@code unit}, currently on some planet other than the open {@code
      * Frame.MobilizeFrame}'s active planet, directly onto {@code destAreaIndex} of that active

@@ -3,6 +3,7 @@ package engine.view;
 import engine.catalog.Ability;
 import engine.catalog.BuildingDefId;
 import engine.catalog.Faction;
+import engine.catalog.InstallationDefId;
 import engine.catalog.ModuleDefId;
 import engine.catalog.PlanetDefId;
 import engine.catalog.ResourceType;
@@ -19,6 +20,7 @@ import engine.state.CombatCardSlot;
 import engine.state.Depletion;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
+import engine.state.InstallationId;
 import engine.state.LeadershipCardId;
 import engine.state.LeadershipCardResolution;
 import engine.state.OrderId;
@@ -227,6 +229,10 @@ public sealed interface RedactedEvent {
     record BaseDestroyed(PlayerId player, BaseId base) implements RedactedEvent {
     }
 
+    /** {@code REGR-BW-025}: a base's own parallel — an installation leaving the board is fully public too. */
+    record InstallationDestroyed(PlayerId player, InstallationId installation) implements RedactedEvent {
+    }
+
     /** {@code UNIT-BG-070}: voluntarily destroying a transport is fully public. */
     record TransportDestroyed(PlayerId player, TransportId transport) implements RedactedEvent {
     }
@@ -255,6 +261,19 @@ public sealed interface RedactedEvent {
     /** (Riches Of Aiur) a Resource card's depletion state changing is always public. */
     record ResourceCardsUndepletedByLeadershipCard(PlayerId player, PSet<ResourceCardId.AreaResourceCardId> areas)
             implements RedactedEvent {
+    }
+
+    /** (Warp Gate) whose turn to relocate units at end of Regrouping is always public. */
+    record WarpGateRelocationChoiceOpened(PSet<PlayerId> pending) implements RedactedEvent {
+    }
+
+    /** (Warp Gate) a unit's own board position changing is always public. */
+    record UnitsRelocatedByWarpGate(PlayerId player, PSet<UnitId> units, PlanetId planet, int areaIndex)
+            implements RedactedEvent {
+    }
+
+    /** (Warp Gate) declining the end-of-Regrouping relocation option is always public. */
+    record WarpGateRelocationDeclined(PlayerId player) implements RedactedEvent {
     }
 
     /** (Covert Operations, D11) minting units onto a Leadership card is always public. */
@@ -563,6 +582,15 @@ public sealed interface RedactedEvent {
 
     /** {@code GAL-BG-030}/{@code 040}: declining a base is always public. */
     record BasePlacementDeclined(PlayerId player, PlanetId planet) implements RedactedEvent {
+    }
+
+    /** (The Overmind, Warp Gate) whose turn to place an installation token is always public. */
+    record InstallationDecisionPending(PlayerId player, InstallationDefId installation) implements RedactedEvent {
+    }
+
+    /** {@code INST-BW-010}…{@code 050}: placing an installation token is always public. */
+    record InstallationPlaced(PlayerId player, InstallationId installation, PlanetId planet, int areaIndex)
+            implements RedactedEvent {
     }
 
     /** {@code GAL-BG-090}/{@code 100}: whose turn to place a z-axis route is always public. */

@@ -119,6 +119,7 @@ final class LegalCommandGenerator {
         legal.addAll(legalDeclineBasePlacements(state, player));
         legal.addAll(legalPlaceZAxisRoutes(state, player));
         legal.addAll(legalPlaceStartingForces(state, player));
+        legal.addAll(legalPlaceInstallations(state, player));
         legal.addAll(legalPlaceOrders(state, player));
         legal.addAll(legalRevealOrders(state, player));
         legal.addAll(legalDeclineOrderRevealReactions(state, player));
@@ -173,6 +174,8 @@ final class LegalCommandGenerator {
         legal.addAll(legalDiscardCombatCards(state, player));
         legal.addAll(legalChooseRegroupingResourceTokens(state, player));
         legal.addAll(legalUndepleteResourceCards(state, player));
+        legal.addAll(legalUseWarpGateRelocation(state, player));
+        legal.addAll(legalDeclineWarpGateRelocation(state, player));
         legal.addAll(legalMoveUnitsFromLeadershipCard(state, player));
         legal.addAll(legalUseConclaveFleetReaction(state, player));
         legal.addAll(legalBuildUnitOntoLeadershipCard(state, player));
@@ -273,6 +276,32 @@ final class LegalCommandGenerator {
             Command command = new Command.PlaceBase(player, planet, area);
             if (Decider.decide(state, catalog, command) instanceof DecideOutcome.Decided) {
                 legal.add(command);
+            }
+        }
+        return legal;
+    }
+
+    /**
+     * {@code RuleId.INST_BW_010}…{@code 050} (The Overmind, Warp Gate, BW4.4): while {@code player}
+     * currently owes {@code Frame.SetupFrame.pendingInstallationDecision}, tries every area of
+     * every placed planet — unlike {@link #legalPlaceBases}, "any friendly area" isn't scoped to
+     * one particular planet.
+     */
+    private List<Command> legalPlaceInstallations(GameState state, PlayerId player) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.SetupFrame setupFrame)
+                || setupFrame.pendingInstallationDecision().isEmpty()
+                || !setupFrame.pendingInstallationDecision().get().player().equals(player)) {
+            return List.of();
+        }
+        List<Command> legal = new ArrayList<>();
+        for (PlanetId planet : GalaxyPlacementQuery.placedPlanets(state)) {
+            PlanetDef def = catalog.planets().get(new PlanetDefId(planet.name()));
+            for (int area = 0; area < def.areaCount(); area++) {
+                Command candidate = new Command.PlaceInstallation(player, planet, area);
+                if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                    legal.add(candidate);
+                }
             }
         }
         return legal;
@@ -2520,6 +2549,55 @@ final class LegalCommandGenerator {
             legal.add(new Command.UndepleteResourceCards(player, HashTreePSet.from(eligible)));
         }
         return legal;
+    }
+
+    /**
+     * (Warp Gate) for the card's own holder, still on the open {@code Frame.RegroupingFrame
+     * .pendingWarpGateRelocationChoices} roster, tries moving every unit currently sharing his Warp
+     * Gate installation's own area into each area of every placed planet — one canonical "move them
+     * all together" candidate per destination area, not every subset.
+     */
+    private List<Command> legalUseWarpGateRelocation(GameState state, PlayerId player) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.RegroupingFrame frame)
+                || !frame.pendingWarpGateRelocationChoices().contains(player)) {
+            return List.of();
+        }
+        var effect = LeadershipChoiceQuery.warpGateRelocationEffect(state, catalog, player);
+        if (effect.isEmpty()) {
+            return List.of();
+        }
+        var installation = LeadershipChoiceQuery.installationOf(state, player, effect.get().installation());
+        if (installation.isEmpty()) {
+            return List.of();
+        }
+        Set<UnitId> held = new LinkedHashSet<>();
+        for (Unit unit : state.units().values()) {
+            if (unit.id().owner().equals(player)
+                    && UnitLocationQuery.isInArea(unit, installation.get().planet(), installation.get().areaIndex())) {
+                held.add(unit.id());
+            }
+        }
+        if (held.isEmpty()) {
+            return List.of();
+        }
+        List<Command> legal = new ArrayList<>();
+        for (PlanetId planet : GalaxyPlacementQuery.placedPlanets(state)) {
+            PlanetDef def = catalog.planets().get(new PlanetDefId(planet.name()));
+            for (int area = 0; area < def.areaCount(); area++) {
+                Command candidate = new Command.UseWarpGateRelocation(player, HashTreePSet.from(held), planet, area);
+                if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                    legal.add(candidate);
+                }
+            }
+        }
+        return legal;
+    }
+
+    /** (Warp Gate) tried unconditionally for every player on the open roster; {@code decide} refuses it otherwise. */
+    private List<Command> legalDeclineWarpGateRelocation(GameState state, PlayerId player) {
+        Command command = new Command.DeclineWarpGateRelocation(player);
+        return Decider.decide(state, catalog, command) instanceof DecideOutcome.Decided ? List.of(command) : List.of();
     }
 
     /**

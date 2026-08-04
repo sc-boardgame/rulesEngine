@@ -72,6 +72,8 @@ public final class EventRedactor {
                     destroyed.player(), destroyed.unit());
             case Event.BaseDestroyed destroyed -> new RedactedEvent.BaseDestroyed(
                     destroyed.player(), destroyed.base());
+            case Event.InstallationDestroyed destroyed -> new RedactedEvent.InstallationDestroyed(
+                    destroyed.player(), destroyed.installation());
             case Event.TransportDestroyed destroyed -> new RedactedEvent.TransportDestroyed(
                     destroyed.player(), destroyed.transport());
             case Event.RegroupingPhaseBegan began -> new RedactedEvent.RegroupingPhaseBegan(
@@ -83,6 +85,12 @@ public final class EventRedactor {
             case Event.UndepleteChoiceOpened opened -> new RedactedEvent.UndepleteChoiceOpened(opened.pending());
             case Event.ResourceCardsUndepletedByLeadershipCard undepleted ->
                     new RedactedEvent.ResourceCardsUndepletedByLeadershipCard(undepleted.player(), undepleted.areas());
+            case Event.WarpGateRelocationChoiceOpened opened ->
+                    new RedactedEvent.WarpGateRelocationChoiceOpened(opened.pending());
+            case Event.UnitsRelocatedByWarpGate relocated -> new RedactedEvent.UnitsRelocatedByWarpGate(
+                    relocated.player(), relocated.units(), relocated.planet(), relocated.areaIndex());
+            case Event.WarpGateRelocationDeclined declined ->
+                    new RedactedEvent.WarpGateRelocationDeclined(declined.player());
             case Event.UnitsMintedOnLeadershipCard minted -> new RedactedEvent.UnitsMintedOnLeadershipCard(
                     minted.player(), minted.card(), minted.units());
             case Event.UnitsMovedFromLeadershipCard moved -> new RedactedEvent.UnitsMovedFromLeadershipCard(
@@ -188,6 +196,10 @@ public final class EventRedactor {
                     placed.player(), placed.base(), placed.planet(), placed.areaIndex(), placed.claimedResourceCards());
             case Event.BasePlacementDeclined declined -> new RedactedEvent.BasePlacementDeclined(
                     declined.player(), declined.planet());
+            case Event.InstallationDecisionPending pending -> new RedactedEvent.InstallationDecisionPending(
+                    pending.player(), pending.installation());
+            case Event.InstallationPlaced placed -> new RedactedEvent.InstallationPlaced(
+                    placed.player(), placed.installation(), placed.planet(), placed.areaIndex());
             case Event.ZAxisRoutePlacementBegan began -> new RedactedEvent.ZAxisRoutePlacementBegan(began.pending());
             case Event.ZAxisRouteCreated created -> new RedactedEvent.ZAxisRouteCreated(
                     created.route(), created.majorEnd(), created.minorEnd(), created.player());

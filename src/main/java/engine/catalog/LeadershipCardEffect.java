@@ -111,4 +111,34 @@ public sealed interface LeadershipCardEffect extends Serializable {
      */
     record HoldsAnyBuiltUnitOffBoardMovableOnAnyMobilizeReveal() implements LeadershipCardEffect {
     }
+
+    /**
+     * (The Overmind) "Place in your play area. After you place starting units, place your Overmind
+     * token in any friendly area. While the token is in play, you receive 1 conquest point at the
+     * start of each Regrouping Phase" — {@code installation} ({@code INST-BW-040}) is minted the
+     * instant {@code Command.PlaceInstallation} resolves the {@code Frame.SetupFrame
+     * .pendingInstallationDecision} this card's own reveal opens (mandatory, no decline branch);
+     * the conquest-point bonus is read live, at the instant each Regrouping Phase opens (before
+     * Step 1's own destruction can remove the token), off whether {@code installation} is still on
+     * the board at all.
+     */
+    record PlacesInstallationAfterStartingUnitsAndGrantsConquestPointWhileInPlay(InstallationDefId installation)
+            implements LeadershipCardEffect {
+    }
+
+    /**
+     * (Warp Gate) "Place in your play area. After you place starting units, place your Warp Gate
+     * token in any friendly area. At the end of each Regrouping Phase, you may move any units from
+     * this area to any one friendly or empty area on any planet" — the same post-starting-forces
+     * {@code installation} placement as {@link
+     * PlacesInstallationAfterStartingUnitsAndGrantsConquestPointWhileInPlay}, plus a standing
+     * optional end-of-Regrouping relocation for whatever units currently share the token's own
+     * area (an ordinary on-board move, not a D11 off-board holding — unlike {@link
+     * HoldsUnitsOffBoardMovableDuringMobilizeAndBuildableToCard}/{@link
+     * HoldsAnyBuiltUnitOffBoardMovableOnAnyMobilizeReveal}, no unit is ever minted onto or held on
+     * this card itself).
+     */
+    record PlacesInstallationAfterStartingUnitsAndMayRelocateUnitsAtRegroupingEnd(InstallationDefId installation)
+            implements LeadershipCardEffect {
+    }
 }

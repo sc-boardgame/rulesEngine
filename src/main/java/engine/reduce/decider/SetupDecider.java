@@ -4,16 +4,20 @@ import engine.catalog.Catalog;
 import engine.catalog.CardDef;
 import engine.catalog.EventCardDef;
 import engine.catalog.FactionSheetDef;
+import engine.catalog.InstallationDefId;
 import engine.catalog.LeadershipCardDef;
 import engine.catalog.PlanetDef;
 import engine.catalog.PlanetDefId;
 import engine.catalog.Side;
 import engine.catalog.Stage;
 import engine.catalog.UnitDefId;
+import engine.catalog.UnitType;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
+import engine.query.AreaRestrictionQuery;
 import engine.query.CatalogAvailabilityQuery;
+import engine.query.ComponentLimitQuery;
 import engine.query.ConstructionQuery;
 import engine.query.FactionSheetQuery;
 import engine.query.GalaxyPlacementQuery;
@@ -30,6 +34,7 @@ import engine.state.CardId;
 import engine.state.EventCardId;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.InstallationId;
 import engine.state.LeadershipCardId;
 import engine.state.Planet;
 import engine.state.PlanetId;
@@ -154,7 +159,7 @@ final class SetupDecider {
                 case PLACE_PLANETS_ROUND_2 ->
                         maybeAdvancePastRound(current, setupFrame, 0, SetupStep.PLACE_Z_AXIS_ROUTES);
                 case PLACE_Z_AXIS_ROUTES -> resolveZAxisRouteStep(current, catalog, setupFrame);
-                case PLACE_STARTING_FORCES -> resolveStartingForcesStep(current);
+                case PLACE_STARTING_FORCES -> resolveStartingForcesStep(current, setupFrame);
                 case SPLIT_DECKS -> splitFactionDecks(current, catalog);
                 case DRAW_STARTING_HANDS -> drawStartingHands(current, catalog);
                 default -> null;
@@ -354,12 +359,20 @@ final class SetupDecider {
     }
 
     /**
-     * {@code RuleId.GAL_BG_140}: {@code null} while {@code
+     * {@code RuleId.GAL_BG_140}: {@code null} while {@code setupFrame.pendingInstallationDecision()}
+     * is present ({@code RuleId.INST_BW_010}, BW4.4 — mirrors {@link #maybeAdvancePastRound}'s own
+     * explicit {@code pendingBaseDecision} check, since {@code SetupQuery
+     * .currentStartingForcesPlacer} itself reads empty for the same reason and can't be used alone
+     * to distinguish "awaiting a decision" from "genuinely done") or while {@code
      * SetupQuery.currentStartingForcesPlacer} still names someone — the same "awaiting a command"
      * no-op every other {@code resolveAutoSteps} branch returns. Otherwise every seat has placed
-     * his starting forces, so advances the step cursor to {@code SetupStep.SPLIT_DECKS}.
+     * his starting forces (and any pending installation), so advances the step cursor to {@code
+     * SetupStep.SPLIT_DECKS}.
      */
-    private static List<Event> resolveStartingForcesStep(GameState state) {
+    private static List<Event> resolveStartingForcesStep(GameState state, Frame.SetupFrame setupFrame) {
+        if (setupFrame.pendingInstallationDecision().isPresent()) {
+            return null;
+        }
         if (SetupQuery.currentStartingForcesPlacer(state).isPresent()) {
             return null;
         }
@@ -549,7 +562,10 @@ final class SetupDecider {
      * {@code command.planet()} — legal only while {@code Frame.SetupFrame.pendingBaseDecision}
      * names exactly this {@code (player, planet)} pair. Also computes {@code GAL-BG-130}'s
      * automatic Resource-card claim ({@code catalog.resourceCards()} entries printed on this
-     * planet), since {@code Applier} has no {@code Catalog} of its own.
+     * planet), since {@code Applier} has no {@code Catalog} of its own. {@code RuleId.UNIT_BW_017}
+     * (BW4.3 follow-up, found live: Setup was the one base-minting entry point the milestone's own
+     * F8 audit missed): the target area must not be a flying unit-limit one, the same check
+     * {@code BuildDecider.decideBuildBase}/{@code MobilizeDecider.decideLiftBase} already run.
      */
     static Decider.DecideOutcome decidePlaceBase(GameState state, Catalog catalog, Command.PlaceBase command) {
         PVector<Frame> stack = state.flow().stack();
@@ -565,6 +581,10 @@ final class SetupDecider {
         if (command.areaIndex() < 0 || command.areaIndex() >= def.areaCount()) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.AreaIndexOutOfRange(command.planet(), command.areaIndex(), RuleId.GAL_BG_030));
+        }
+        if (!AreaRestrictionQuery.permitsBaseOrInstallation(def.areas().get(command.areaIndex()))) {
+            return new Decider.DecideOutcome.Refused(new Rejection.AreaRestrictsBaseOrInstallation(
+                    command.planet(), command.areaIndex(), RuleId.UNIT_BW_017));
         }
         BaseId id = new BaseId(command.player(), nextBaseIndex(state, command.player()));
         PSet<ResourceCardId.AreaResourceCardId> claimed = HashTreePSet.empty();
@@ -718,6 +738,14 @@ final class SetupDecider {
             }
             newUnitsByArea.merge(areaIndex, 1, Integer::sum);
         }
+        for (int i = 0; i < roster.size(); i++) {
+            int areaIndex = command.unitAreaIndexes().get(i);
+            UnitType unitType = catalog.units().get(roster.get(i)).type();
+            if (!AreaRestrictionQuery.permitsUnit(planetDef.areas().get(areaIndex), unitType)) {
+                return new Decider.DecideOutcome.Refused(
+                        new Rejection.AreaRestrictsUnitType(planet, areaIndex, RuleId.UNIT_BW_015));
+            }
+        }
         for (Map.Entry<Integer, Integer> entry : newUnitsByArea.entrySet()) {
             int areaIndex = entry.getKey();
             int limit = planetDef.unitLimitPerArea().get(areaIndex);
@@ -757,8 +785,72 @@ final class SetupDecider {
         }
         int workersGranted = startingRoster.workers();
 
-        return new Decider.DecideOutcome.Decided(List.of(new Event.StartingForcesPlaced(
-                command.player(), planet, unitAreas, transports, workersGranted)));
+        List<Event> events = new ArrayList<>();
+        events.add(new Event.StartingForcesPlaced(command.player(), planet, unitAreas, transports, workersGranted));
+        Optional<InstallationDefId> installation =
+                LeadershipChoiceQuery.installationToPlaceAfterStartingForces(state, catalog, command.player());
+        installation.ifPresent(
+                defId -> events.add(new Event.InstallationDecisionPending(command.player(), defId)));
+        return new Decider.DecideOutcome.Decided(events);
+    }
+
+    /**
+     * {@code RuleId.INST_BW_010}…{@code 050} (The Overmind, Warp Gate, BW4.4): {@code
+     * command.player()} places his pending installation token in {@code command.areaIndex()} of
+     * {@code command.planet()} — legal only while {@code Frame.SetupFrame
+     * .pendingInstallationDecision} names exactly him, naming {@code UNIT-BW-017}'s own
+     * flying-area exclusion, {@code INST-BW-010}'s one-base-or-one-installation-per-area cap, and
+     * "any friendly area" ({@code ConstructionQuery.isFriendlyArea}) — an area he already controls,
+     * always true of at least his own base's area the moment this fires. Also checked against the
+     * printed component limit ({@code UNIT-BG-050}), structurally unreachable for either card but
+     * checked regardless for the same reason BW4.1's own cap query is written to serve every
+     * installation type without modification.
+     */
+    static Decider.DecideOutcome decidePlaceInstallation(
+            GameState state, Catalog catalog, Command.PlaceInstallation command) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.SetupFrame setupFrame)) {
+            return new Decider.DecideOutcome.Refused(new Rejection.WrongPhase(RuleId.INST_BW_010));
+        }
+        Optional<Frame.PendingInstallationDecision> pending = setupFrame.pendingInstallationDecision();
+        if (pending.isEmpty() || !pending.get().player().equals(command.player())) {
+            return new Decider.DecideOutcome.Refused(new Rejection.NoInstallationDecisionPending(RuleId.INST_BW_010));
+        }
+        PlanetDef def = catalog.planets().get(new PlanetDefId(command.planet().name()));
+        if (command.areaIndex() < 0 || command.areaIndex() >= def.areaCount()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.AreaIndexOutOfRange(command.planet(), command.areaIndex(), RuleId.INST_BW_010));
+        }
+        if (!AreaRestrictionQuery.permitsBaseOrInstallation(def.areas().get(command.areaIndex()))) {
+            return new Decider.DecideOutcome.Refused(new Rejection.AreaRestrictsBaseOrInstallation(
+                    command.planet(), command.areaIndex(), RuleId.UNIT_BW_017));
+        }
+        if (ConstructionQuery.hasBaseOrInstallationInArea(state, command.planet(), command.areaIndex())) {
+            return new Decider.DecideOutcome.Refused(new Rejection.AreaAlreadyHasBaseOrInstallation(
+                    command.planet(), command.areaIndex(), RuleId.INST_BW_010));
+        }
+        if (!ConstructionQuery.isFriendlyArea(state, command.player(), command.planet(), command.areaIndex())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.AreaNotFriendly(command.planet(), command.areaIndex(), RuleId.INST_BW_010));
+        }
+        InstallationDefId type = pending.get().installation();
+        int limit = ComponentLimitQuery.installationComponentLimit(catalog, type);
+        if (ComponentLimitQuery.installationsInPlay(state, command.player(), type) + 1 > limit) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.InstallationComponentLimitExceeded(type, limit, RuleId.UNIT_BG_050));
+        }
+        InstallationId id = new InstallationId(command.player(), type, nextInstallationIndex(state, command.player(), type));
+        return new Decider.DecideOutcome.Decided(List.of(
+                new Event.InstallationPlaced(command.player(), id, command.planet(), command.areaIndex())));
+    }
+
+    /** Next unused index for {@code owner}'s installations of type {@code type} — mirrors {@code nextBaseIndex}. */
+    private static int nextInstallationIndex(GameState state, PlayerId owner, InstallationDefId type) {
+        int index = 0;
+        while (state.installations().containsKey(new InstallationId(owner, type, index))) {
+            index++;
+        }
+        return index;
     }
 
     /** {@code GAL-BG-140}/{@code GAL-BW-145}'s starting unit roster plus worker grant, together. */

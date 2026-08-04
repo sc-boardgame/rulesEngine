@@ -8,9 +8,11 @@ import engine.catalog.PlanetDef;
 import engine.catalog.PlanetDefId;
 import engine.catalog.Stage;
 import engine.catalog.UnitDefId;
+import engine.catalog.UnitType;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
+import engine.query.AreaRestrictionQuery;
 import engine.query.CatalogAvailabilityQuery;
 import engine.query.ComponentLimitQuery;
 import engine.query.ConstructionQuery;
@@ -26,6 +28,7 @@ import engine.state.BuildStep;
 import engine.state.Depletion;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.Installation;
 import engine.state.LeadershipCardId;
 import engine.state.LeadershipCardResolution;
 import engine.state.PendingLeadershipChoice;
@@ -34,6 +37,7 @@ import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.ResourceCard;
 import engine.state.ResourceCardId;
+import engine.state.Unit;
 import engine.state.UnitId;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -41,6 +45,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.pcollections.HashTreePSet;
 import org.pcollections.PMap;
 import org.pcollections.PSet;
@@ -265,6 +270,15 @@ final class LeadershipDecider {
             // leave it via Command.UseConclaveFleetReaction (D12's reaction window, wired in BW3.6
             // ahead of this card actually landing).
             case LeadershipCardEffect.HoldsAnyBuiltUnitOffBoardMovableOnAnyMobilizeReveal ignored -> List.of();
+            // BW4.4 (The Overmind, Warp Gate): no resolution event at reveal time either — the
+            // installation-placement decision only opens later, once SetupDecider
+            // .decidePlaceStartingForces resolves for this card's own holder (LeadershipChoiceQuery
+            // .installationToPlaceAfterStartingForces), and the ongoing conquest-point/relocation
+            // halves are read/triggered from RegroupingDecider's own cascade.
+            case LeadershipCardEffect.PlacesInstallationAfterStartingUnitsAndGrantsConquestPointWhileInPlay ignored ->
+                    List.of();
+            case LeadershipCardEffect.PlacesInstallationAfterStartingUnitsAndMayRelocateUnitsAtRegroupingEnd ignored ->
+                    List.of();
             default -> throw new IllegalStateException(
                     "LeadershipCardEffect resolution not yet authored (unreachable via LeadershipCardOfferingQuery): "
                             + effect);
@@ -439,6 +453,74 @@ final class LeadershipDecider {
         }
         return new Decider.DecideOutcome.Decided(List.of(new Event.UnitsMovedFromLeadershipCard(
                 command.player(), card.get(), command.units(), command.planet(), command.areaIndex())));
+    }
+
+    /**
+     * (Warp Gate, cites {@code RuleId.REGR_BG_190} — no dedicated rule ID) {@code command.player()}
+     * — still on the open {@code Frame.RegroupingFrame.pendingWarpGateRelocationChoices} roster —
+     * moves {@code command.units()}, all currently sharing his own Warp Gate installation's own
+     * area, into {@code command.areaIndex()} of {@code command.planet()}, any friendly or empty
+     * area, obeying {@code UNIT-BW-015}'s ground/flying restriction and the ordinary area unit
+     * limit — an ordinary on-board relocation, unlike {@link #decideUseConclaveFleetReaction}'s own
+     * off-board card holding.
+     */
+    static Decider.DecideOutcome decideUseWarpGateRelocation(
+            GameState state, Catalog catalog, Command.UseWarpGateRelocation command) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.RegroupingFrame frame)
+                || !frame.pendingWarpGateRelocationChoices().contains(command.player())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NoWarpGateRelocationChoicePending(command.player(), RuleId.REGR_BG_190));
+        }
+        var effect = LeadershipChoiceQuery.warpGateRelocationEffect(state, catalog, command.player()).orElseThrow();
+        Installation installation =
+                LeadershipChoiceQuery.installationOf(state, command.player(), effect.installation()).orElseThrow();
+        Set<UnitId> inWarpGateArea = state.units().values().stream()
+                .filter(unit -> unit.id().owner().equals(command.player())
+                        && UnitLocationQuery.isInArea(unit, installation.planet(), installation.areaIndex()))
+                .map(Unit::id)
+                .collect(Collectors.toSet());
+        if (command.units().isEmpty() || !inWarpGateArea.containsAll(command.units())) {
+            return new Decider.DecideOutcome.Refused(new Rejection.UnitsNotInWarpGateArea(RuleId.REGR_BG_190));
+        }
+        PlanetDef destDef = catalog.planets().get(new PlanetDefId(command.planet().name()));
+        if (command.areaIndex() < 0 || command.areaIndex() >= destDef.areaCount()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.AreaIndexOutOfRange(command.planet(), command.areaIndex(), RuleId.REGR_BG_190));
+        }
+        for (UnitId unit : command.units()) {
+            UnitType type = catalog.units().get(unit.type()).type();
+            if (!AreaRestrictionQuery.permitsUnit(destDef.areas().get(command.areaIndex()), type)) {
+                return new Decider.DecideOutcome.Refused(new Rejection.AreaRestrictsUnitType(
+                        command.planet(), command.areaIndex(), RuleId.UNIT_BW_015));
+            }
+        }
+        if (!ConstructionQuery.isFriendlyOrEmptyArea(state, command.player(), command.planet(), command.areaIndex())) {
+            return new Decider.DecideOutcome.Refused(new Rejection.AreaOccupiedByEnemy(
+                    command.planet(), command.areaIndex(), RuleId.REGR_BG_190));
+        }
+        Optional<Rejection> limitRejection = areaUnitLimitRejection(
+                state, catalog, command.planet(), command.areaIndex(), command.units().size());
+        if (limitRejection.isPresent()) {
+            return new Decider.DecideOutcome.Refused(limitRejection.get());
+        }
+        return new Decider.DecideOutcome.Decided(List.of(new Event.UnitsRelocatedByWarpGate(
+                command.player(), command.units(), command.planet(), command.areaIndex())));
+    }
+
+    /**
+     * (Warp Gate, cites {@code RuleId.REGR_BG_190} — no dedicated rule ID) {@code command.player()}
+     * — still on the open roster — declines this Regrouping Phase's own relocation option.
+     */
+    static Decider.DecideOutcome decideDeclineWarpGateRelocation(
+            GameState state, Command.DeclineWarpGateRelocation command) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.RegroupingFrame frame)
+                || !frame.pendingWarpGateRelocationChoices().contains(command.player())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NoWarpGateRelocationChoicePending(command.player(), RuleId.REGR_BG_190));
+        }
+        return new Decider.DecideOutcome.Decided(List.of(new Event.WarpGateRelocationDeclined(command.player())));
     }
 
     /**

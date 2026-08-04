@@ -10,6 +10,7 @@ import engine.catalog.UnitDefId;
 import engine.state.Base;
 import engine.state.CardId;
 import engine.state.GameState;
+import engine.state.Installation;
 import engine.state.ModuleType;
 import engine.state.NavigationRoute;
 import engine.state.Player;
@@ -44,8 +45,12 @@ public final class ConstructionQuery {
     }
 
     /**
-     * Whether {@code planet}'s area {@code areaIndex} contains any unit or base belonging to a
-     * player other than {@code player} ({@code RuleId.CORE_BG_030}: an enemy area).
+     * Whether {@code planet}'s area {@code areaIndex} contains any unit, base, or installation
+     * belonging to a player other than {@code player} ({@code RuleId.CORE_BG_030}: an enemy area).
+     * {@code RuleId.INST_BW_030} (F8, BW4.3): an installation-only area is controlled by its
+     * owner exactly like a base-only one, so it must count here too — {@link #isFriendlyOrEmptyArea}/
+     * {@link #isFriendlyArea} (both built directly on this method) and every one of their own
+     * callers (e.g. {@code BLD-BG-110}'s unit-placement legality) inherit the fix automatically.
      */
     public static boolean isEnemyArea(GameState state, PlayerId player, PlanetId planet, int areaIndex) {
         for (Unit unit : state.units().values()) {
@@ -55,6 +60,12 @@ public final class ConstructionQuery {
         }
         for (Base base : state.bases().values()) {
             if (base.planet().equals(planet) && base.areaIndex() == areaIndex && !base.id().owner().equals(player)) {
+                return true;
+            }
+        }
+        for (Installation installation : state.installations().values()) {
+            if (installation.planet().equals(planet) && installation.areaIndex() == areaIndex
+                    && !installation.id().owner().equals(player)) {
                 return true;
             }
         }
@@ -107,6 +118,11 @@ public final class ConstructionQuery {
      * sharing the area, never by an enemy base alone (an unguarded enemy base is destroyed later,
      * in Regrouping's {@code RuleId.REGR_BG_020}, not fought over here). Mirrors {@code
      * RegroupingQuery.hasEnemyUnitInArea}'s identical logic for that same distinction.
+     *
+     * <p>F8 audit (BW4.3): deliberately <em>not</em> widened to installations the way {@link
+     * #isEnemyArea} was — an unguarded enemy installation is destroyed later in Regrouping
+     * exactly like an unguarded base ({@code RuleId.REGR_BW_025}, mirroring {@code REGR-BG-020}),
+     * never fought over here either, so this method's own units-only trigger already covers both.
      */
     public static boolean hasEnemyUnitInArea(GameState state, PlayerId player, PlanetId planet, int areaIndex) {
         return state.units().values().stream().anyMatch(unit ->
@@ -137,9 +153,11 @@ public final class ConstructionQuery {
 
     /**
      * {@code RuleId.CORE_BG_030}/{@code RuleId.MOB_BG_060}: the single other player controlling any
-     * unit or base in this exact area, if one exists — an area never holds more than two
-     * controllers at once, so this is well-defined whenever {@link #isEnemyArea} is true for
-     * {@code player}.
+     * unit, base, or installation in this exact area, if one exists — an area never holds more than
+     * two controllers at once, so this is well-defined whenever {@link #isEnemyArea} is true for
+     * {@code player}. F8 (BW4.3): must recognize the same three entity kinds {@link #isEnemyArea}
+     * does, or its own "well-defined whenever {@code isEnemyArea} is true" invariant would break for
+     * an installation-only enemy area.
      */
     public static Optional<PlayerId> otherControllerInArea(
             GameState state, PlayerId player, PlanetId planet, int areaIndex) {
@@ -151,6 +169,12 @@ public final class ConstructionQuery {
         for (Base base : state.bases().values()) {
             if (base.planet().equals(planet) && base.areaIndex() == areaIndex && !base.id().owner().equals(player)) {
                 return Optional.of(base.id().owner());
+            }
+        }
+        for (Installation installation : state.installations().values()) {
+            if (installation.planet().equals(planet) && installation.areaIndex() == areaIndex
+                    && !installation.id().owner().equals(player)) {
+                return Optional.of(installation.id().owner());
             }
         }
         return Optional.empty();
@@ -208,6 +232,22 @@ public final class ConstructionQuery {
     public static boolean hasFriendlyBaseInArea(GameState state, PlayerId player, PlanetId planet, int areaIndex) {
         return state.bases().values().stream().anyMatch(base ->
                 base.planet().equals(planet) && base.areaIndex() == areaIndex && base.id().owner().equals(player));
+    }
+
+    /**
+     * {@code RuleId.INST_BW_010}: whether this exact area already holds a base or an installation —
+     * any owner, since the printed cap ("no more than one base <em>or</em> one installation in each
+     * area") is a per-area occupancy limit, not a per-player one. A base-game board already keeps
+     * this true by construction for bases alone ({@code BLD-BG-130}'s one-per-planet cap plus
+     * {@code BLD-BG-140}'s enemy-base exclusion), so this is the one new fact Brood War adds: an
+     * installation now also claims that same one slot.
+     */
+    public static boolean hasBaseOrInstallationInArea(GameState state, PlanetId planet, int areaIndex) {
+        boolean base = state.bases().values().stream()
+                .anyMatch(b -> b.planet().equals(planet) && b.areaIndex() == areaIndex);
+        boolean installation = state.installations().values().stream()
+                .anyMatch(i -> i.planet().equals(planet) && i.areaIndex() == areaIndex);
+        return base || installation;
     }
 
     /**

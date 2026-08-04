@@ -674,7 +674,7 @@ class BattleApplierTest {
                 player.technologyDeck(), player.playAreaTechnologies(), player.eliminated(), HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
         return new GameState(
                 state.flow(), state.rng(), state.ruleset(), state.players().plus(playerId, updated), state.planets(),
-                state.routes(), state.units(), state.orders(), state.orderStacks(), state.bases(), state.transports(),
+                state.routes(), state.units(), state.orders(), state.orderStacks(), state.bases(), state.installations(), state.transports(),
                 state.resourceCards(), state.eventCards(), state.eventDeck());
     }
 
@@ -686,7 +686,7 @@ class BattleApplierTest {
                 player.technologyDeck(), playAreaTechnologies, player.eliminated(), HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
         return new GameState(
                 state.flow(), state.rng(), state.ruleset(), state.players().plus(playerId, updated), state.planets(),
-                state.routes(), state.units(), state.orders(), state.orderStacks(), state.bases(), state.transports(),
+                state.routes(), state.units(), state.orders(), state.orderStacks(), state.bases(), state.installations(), state.transports(),
                 state.resourceCards(), state.eventCards(), state.eventDeck());
     }
 
@@ -698,7 +698,7 @@ class BattleApplierTest {
                 player.technologyDeck(), player.playAreaTechnologies(), player.eliminated(), HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty());
         return new GameState(
                 state.flow(), state.rng(), state.ruleset(), state.players().plus(playerId, updated), state.planets(),
-                state.routes(), state.units(), state.orders(), state.orderStacks(), state.bases(), state.transports(),
+                state.routes(), state.units(), state.orders(), state.orderStacks(), state.bases(), state.installations(), state.transports(),
                 state.resourceCards(), state.eventCards(), state.eventDeck());
     }
 
@@ -812,7 +812,7 @@ class BattleApplierTest {
     private static GameState withEventCardInPlayArea(GameState state, PlayerId playerId, EventCardId card) {
         return new GameState(
                 state.flow(), state.rng(), state.ruleset(), state.players(), state.planets(),
-                state.routes(), state.units(), state.orders(), state.orderStacks(), state.bases(), state.transports(),
+                state.routes(), state.units(), state.orders(), state.orderStacks(), state.bases(), state.installations(), state.transports(),
                 state.resourceCards(), state.eventCards().plus(card, new EventCard(card, new EventCardLocation.InPlayArea(playerId))),
                 state.eventDeck());
     }
@@ -1009,7 +1009,7 @@ class BattleApplierTest {
         return new GameState(
                 new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), flow.stack().with(0, frame)),
                 state.rng(), state.ruleset(), state.players(), state.planets(), state.routes(), state.units(),
-                state.orders(), state.orderStacks(), state.bases(), state.transports(), state.resourceCards(),
+                state.orders(), state.orderStacks(), state.bases(), state.installations(), state.transports(), state.resourceCards(),
                 state.eventCards(), state.eventDeck());
     }
 
@@ -1020,7 +1020,7 @@ class BattleApplierTest {
         return new GameState(
                 new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), flow.stack().with(0, updated)),
                 state.rng(), state.ruleset(), state.players(), state.planets(), state.routes(), state.units(),
-                state.orders(), state.orderStacks(), state.bases(), state.transports(), state.resourceCards(),
+                state.orders(), state.orderStacks(), state.bases(), state.installations(), state.transports(), state.resourceCards(),
                 state.eventCards(), state.eventDeck());
     }
 }

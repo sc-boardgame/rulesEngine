@@ -2,6 +2,7 @@ package engine.query;
 
 import engine.catalog.Catalog;
 import engine.catalog.EventCardDef;
+import engine.catalog.InstallationDefId;
 import engine.catalog.LeadershipCardDef;
 import engine.catalog.LeadershipCardEffect;
 import engine.catalog.ResourceCardDef;
@@ -10,6 +11,7 @@ import engine.state.Depletion;
 import engine.state.EventCardId;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.Installation;
 import engine.state.LeadershipCardId;
 import engine.state.Planet;
 import engine.state.PendingLeadershipChoice;
@@ -287,5 +289,98 @@ public final class LeadershipChoiceQuery {
     public static boolean hasResourceDepletionImmunity(GameState state, Catalog catalog, PlayerId owner) {
         return hasEffect(state, catalog, owner,
                 LeadershipCardEffect.UndepletesResourceCardsAtRegroupingEndAndImmuneToOpponentsDepletion.class);
+    }
+
+    /**
+     * (The Overmind, Warp Gate, BW4.4) whether {@code player}'s chosen Leadership card grants
+     * either "after you place starting units, place your token in any friendly area" effect, and
+     * the {@link InstallationDefId} to place if so — read by {@code SetupDecider
+     * .decidePlaceStartingForces} the instant that player's own starting forces land, opening
+     * {@code Event.InstallationDecisionPending}.
+     */
+    public static Optional<InstallationDefId> installationToPlaceAfterStartingForces(
+            GameState state, Catalog catalog, PlayerId player) {
+        Optional<LeadershipCardEffect.PlacesInstallationAfterStartingUnitsAndGrantsConquestPointWhileInPlay> overmind =
+                findEffect(state, catalog, player,
+                        LeadershipCardEffect.PlacesInstallationAfterStartingUnitsAndGrantsConquestPointWhileInPlay.class);
+        if (overmind.isPresent()) {
+            return Optional.of(overmind.get().installation());
+        }
+        Optional<LeadershipCardEffect.PlacesInstallationAfterStartingUnitsAndMayRelocateUnitsAtRegroupingEnd> warpGate =
+                findEffect(state, catalog, player,
+                        LeadershipCardEffect.PlacesInstallationAfterStartingUnitsAndMayRelocateUnitsAtRegroupingEnd.class);
+        return warpGate.map(LeadershipCardEffect.PlacesInstallationAfterStartingUnitsAndMayRelocateUnitsAtRegroupingEnd::installation);
+    }
+
+    /** {@code owner}'s own installation of type {@code type}, if it's still on the board. */
+    public static Optional<Installation> installationOf(GameState state, PlayerId owner, InstallationDefId type) {
+        return state.installations().values().stream()
+                .filter(i -> i.id().owner().equals(owner) && i.id().type().equals(type))
+                .findFirst();
+    }
+
+    /**
+     * (The Overmind) the one seated player, if any, whose chosen Leadership card grants {@code
+     * LeadershipCardEffect.PlacesInstallationAfterStartingUnitsAndGrantsConquestPointWhileInPlay}
+     * <em>and</em> whose own installation token is still on the board right now — read at the
+     * instant each Regrouping Phase opens (before Step 1's own destruction can remove the token),
+     * mirroring {@link #pendingResourceTokenChoiceRoster}'s own pre-Step-4 worker-count snapshot.
+     * At most one player can ever hold this — the card is the Overmind's own.
+     */
+    public static Optional<PlayerId> overmindConquestPointGrantHolder(GameState state, Catalog catalog) {
+        for (Player player : state.players().values()) {
+            Optional<LeadershipCardEffect.PlacesInstallationAfterStartingUnitsAndGrantsConquestPointWhileInPlay> effect =
+                    findEffect(state, catalog, player.id(),
+                            LeadershipCardEffect.PlacesInstallationAfterStartingUnitsAndGrantsConquestPointWhileInPlay.class);
+            if (effect.isPresent() && installationOf(state, player.id(), effect.get().installation()).isPresent()) {
+                return Optional.of(player.id());
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * (Warp Gate) the one seated player, if any, whose chosen Leadership card grants {@code
+     * LeadershipCardEffect.PlacesInstallationAfterStartingUnitsAndMayRelocateUnitsAtRegroupingEnd}
+     * — at most one, the card is Warp Gate's own.
+     */
+    public static Optional<PlayerId> warpGateRelocationHolder(GameState state, Catalog catalog) {
+        for (Player player : state.players().values()) {
+            if (hasEffect(state, catalog, player.id(),
+                    LeadershipCardEffect.PlacesInstallationAfterStartingUnitsAndMayRelocateUnitsAtRegroupingEnd.class)) {
+                return Optional.of(player.id());
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** The Warp Gate effect object {@code player} chose, if any. */
+    public static Optional<LeadershipCardEffect.PlacesInstallationAfterStartingUnitsAndMayRelocateUnitsAtRegroupingEnd>
+            warpGateRelocationEffect(GameState state, Catalog catalog, PlayerId player) {
+        return findEffect(state, catalog, player,
+                LeadershipCardEffect.PlacesInstallationAfterStartingUnitsAndMayRelocateUnitsAtRegroupingEnd.class);
+    }
+
+    /**
+     * (Warp Gate, cites {@code RuleId.REGR_BG_190} — no dedicated rule ID) the roster {@code
+     * RegroupingDecider} installs onto {@code Frame.RegroupingFrame
+     * .pendingWarpGateRelocationChoices} the instant Step 9 opens: the card's own holder, but only
+     * if his own installation token is still on the board and at least one of his units currently
+     * shares its area — a holder with nothing eligible is never asked a meaningless choice.
+     */
+    public static List<PlayerId> pendingWarpGateRelocationChoiceRoster(GameState state, Catalog catalog) {
+        Optional<PlayerId> holder = warpGateRelocationHolder(state, catalog);
+        if (holder.isEmpty()) {
+            return List.of();
+        }
+        var effect = warpGateRelocationEffect(state, catalog, holder.get()).orElseThrow();
+        Optional<Installation> installation = installationOf(state, holder.get(), effect.installation());
+        if (installation.isEmpty()) {
+            return List.of();
+        }
+        boolean anyUnitThere = state.units().values().stream().anyMatch(unit ->
+                unit.id().owner().equals(holder.get())
+                        && UnitLocationQuery.isInArea(unit, installation.get().planet(), installation.get().areaIndex()));
+        return anyUnitThere ? List.of(holder.get()) : List.of();
     }
 }

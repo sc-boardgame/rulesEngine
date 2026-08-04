@@ -61,6 +61,15 @@ public final class LeadershipCardOfferingQuery {
             // redirect) are triggered from dedicated commands, never through this switch again.
             case LeadershipCardEffect.HoldsUnitsOffBoardMovableDuringMobilizeAndBuildableToCard ignored -> true;
             case LeadershipCardEffect.HoldsAnyBuiltUnitOffBoardMovableOnAnyMobilizeReveal ignored -> true;
+            // BW4.4 (The Overmind, Warp Gate): neither needs a resolution event at reveal time —
+            // the installation-placement decision opens later, once SetupDecider.decidePlaceStartingForces
+            // resolves for this card's own holder (Event.InstallationDecisionPending); the ongoing
+            // conquest-point/relocation halves are triggered from RegroupingDecider's own cascade,
+            // never through this switch again.
+            case LeadershipCardEffect.PlacesInstallationAfterStartingUnitsAndGrantsConquestPointWhileInPlay ignored ->
+                    true;
+            case LeadershipCardEffect.PlacesInstallationAfterStartingUnitsAndMayRelocateUnitsAtRegroupingEnd ignored ->
+                    true;
             default -> false;
         };
     }

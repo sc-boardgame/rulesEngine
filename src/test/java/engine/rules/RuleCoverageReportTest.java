@@ -432,7 +432,25 @@ class RuleCoverageReportTest {
             // Brood War Regrouping traversal (REGR-BW-015), and Special Victory (including
             // Aldaris's own WIN-BG-110/120 objective) gated on holding the chosen Special-
             // Victory-trait Leadership card (WIN-BW-045).
-            "REGR-BW-015", "WIN-BW-045", "LEAD-BW-030");
+            "REGR-BW-015", "WIN-BW-045", "LEAD-BW-030",
+            // BW4.1 (docs/plans/bw4-board-installations-plan.md): the Installation state entity
+            // and INST-BW-010's one-base-or-one-installation-per-area cap query — no producer
+            // wires it into any Decider yet (BW4.4's own job), so it's cited/tested standalone via
+            // ConstructionQuery/ConstructionQueryTest.
+            "INST-BW-010",
+            // BW4.2: UNIT-BW-017 (bases/installations barred from a flying unit-limit area)
+            // enforced at every base-minting/-moving entry point (BuildDecider.decideBuildBase,
+            // MobilizeDecider.decideLiftBase). UNIT-BW-015 itself was already cited (BW1's "data
+            // half") but is now a real behavioral consumer too, so it needed no new entry here.
+            "UNIT-BW-017",
+            // BW4.3: F8's control-semantics audit — REGR-BW-025's own parallel installation
+            // destruction at Regrouping Step 1 (RegroupingDecider.destroyBasesAndTransports,
+            // Event.InstallationDestroyed); INST-BW-030 (an installation-only area is controlled
+            // by its owner) threaded through ConstructionQuery.isEnemyArea/otherControllerInArea
+            // and RegroupingQuery.hasFriendlyPresenceInArea/isEmptyArea/controlsArea; INST-BW-020
+            // (installations don't function as bases) recorded as the reason RegroupingQuery
+            // .hasFriendlyBaseOnPlanet/Resource-card gain-loss deliberately stay base-only.
+            "REGR-BW-025", "INST-BW-030", "INST-BW-020");
 
     @Test
     void m3ThroughM104AreImplementedAndTestedAndNothingElseIsYet() {

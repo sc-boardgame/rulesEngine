@@ -8,6 +8,7 @@ import engine.state.Depletion;
 import engine.state.Flow;
 import engine.state.Frame;
 import engine.state.GameState;
+import engine.state.Installation;
 import engine.state.NavigationRoute;
 import engine.state.Planet;
 import engine.state.PlanetId;
@@ -156,6 +157,34 @@ final class SetupApplier {
     /** {@code RuleId.GAL_BG_030}/{@code RuleId.GAL_BG_040}: clears {@code Frame.SetupFrame.pendingBaseDecision} back to empty. */
     static GameState applyBasePlacementDeclined(GameState state, Event.BasePlacementDeclined event) {
         return withPendingBaseDecision(state, Optional.empty());
+    }
+
+    /**
+     * {@code RuleId.INST_BW_010}…{@code 050} (BW4.4): installs {@code
+     * Frame.PendingInstallationDecision(event.player(), event.installation())} onto {@code
+     * Frame.SetupFrame.pendingInstallationDecision}.
+     */
+    static GameState applyInstallationDecisionPending(GameState state, Event.InstallationDecisionPending event) {
+        Frame.SetupFrame setupFrame = (Frame.SetupFrame) state.flow().stack().get(0);
+        return withFlow(state, setupFrame.withPendingInstallationDecision(
+                Optional.of(new Frame.PendingInstallationDecision(event.player(), event.installation()))));
+    }
+
+    /**
+     * {@code RuleId.INST_BW_010}…{@code 050}: installs the new {@code Installation} and clears the
+     * pending decision.
+     */
+    static GameState applyInstallationPlaced(GameState state, Event.InstallationPlaced event) {
+        Installation installation = new Installation(event.installation(), event.planet(), event.areaIndex());
+        GameState next = Applier.withInstallations(state, state.installations().plus(event.installation(), installation));
+        Frame.SetupFrame setupFrame = (Frame.SetupFrame) next.flow().stack().get(0);
+        return withFlow(next, setupFrame.withPendingInstallationDecision(Optional.empty()));
+    }
+
+    private static GameState withFlow(GameState state, Frame updated) {
+        Flow flow = state.flow();
+        PVector<Frame> newStack = flow.stack().with(0, updated);
+        return Applier.withFlow(state, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
 
     private static GameState withPendingBaseDecision(

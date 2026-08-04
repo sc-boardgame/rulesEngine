@@ -114,6 +114,39 @@ final class LeadershipApplier {
         return withRegroupingFrame(state, frame.withPendingUndepleteChoices(event.pending()));
     }
 
+    /**
+     * (Warp Gate) opens {@code Frame.RegroupingFrame.pendingWarpGateRelocationChoices} — folded
+     * alongside {@link #applyUndepleteChoiceOpened} at the same juncture.
+     */
+    static GameState applyWarpGateRelocationChoiceOpened(GameState state, Event.WarpGateRelocationChoiceOpened event) {
+        Frame.RegroupingFrame frame = (Frame.RegroupingFrame) state.flow().stack().get(0);
+        return withRegroupingFrame(state, frame.withPendingWarpGateRelocationChoices(event.pending()));
+    }
+
+    /**
+     * (Warp Gate) rewrites each of {@code event.units()} onto {@code InArea(event.planet(),
+     * event.areaIndex())} — an ordinary on-board relocation, unlike {@link
+     * #applyUnitsMovedFromLeadershipCard}'s own off-board card holding — then drains {@code
+     * event.player()} from {@code Frame.RegroupingFrame.pendingWarpGateRelocationChoices}.
+     */
+    static GameState applyUnitsRelocatedByWarpGate(GameState state, Event.UnitsRelocatedByWarpGate event) {
+        var units = state.units();
+        for (UnitId id : event.units()) {
+            units = units.plus(id, new Unit(id, new UnitLocation.InArea(event.planet(), event.areaIndex())));
+        }
+        GameState withUnits = Applier.withUnits(state, units);
+        Frame.RegroupingFrame frame = (Frame.RegroupingFrame) withUnits.flow().stack().get(0);
+        return withRegroupingFrame(withUnits, frame.withPendingWarpGateRelocationChoices(
+                frame.pendingWarpGateRelocationChoices().minus(event.player())));
+    }
+
+    /** (Warp Gate) drains {@code event.player()} from {@code pendingWarpGateRelocationChoices} — no board change. */
+    static GameState applyWarpGateRelocationDeclined(GameState state, Event.WarpGateRelocationDeclined event) {
+        Frame.RegroupingFrame frame = (Frame.RegroupingFrame) state.flow().stack().get(0);
+        return withRegroupingFrame(state, frame.withPendingWarpGateRelocationChoices(
+                frame.pendingWarpGateRelocationChoices().minus(event.player())));
+    }
+
     /** (Covert Operations, D11) mints every one of {@code event.units()}, held on {@code event.card()}. */
     static GameState applyUnitsMintedOnLeadershipCard(GameState state, Event.UnitsMintedOnLeadershipCard event) {
         var units = state.units();

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 38,
+  "schemaVersion": 39,
   "cards": [
     {
       "kind": "Standard",
@@ -11839,6 +11839,18 @@
       "race": "ZERG",
       "printedName": "Infested Command Center",
       "componentCount": 2
+    },
+    {
+      "id": "overmind_token",
+      "race": "ZERG",
+      "printedName": "Overmind",
+      "componentCount": 1
+    },
+    {
+      "id": "warp_gate_token",
+      "race": "PROTOSS",
+      "printedName": "Warp Gate",
+      "componentCount": 1
     }
   ],
   "leadershipCards": [
@@ -12308,7 +12320,12 @@
       "specialVictoryTrait": false,
       "heroTrait": false,
       "keepInPlayArea": true,
-      "effects": []
+      "effects": [
+        {
+          "kind": "PlacesInstallationAfterStartingUnitsAndGrantsConquestPointWhileInPlay",
+          "installation": "overmind_token"
+        }
+      ]
     },
     {
       "id": {
@@ -12647,7 +12664,12 @@
       "specialVictoryTrait": false,
       "heroTrait": false,
       "keepInPlayArea": true,
-      "effects": []
+      "effects": [
+        {
+          "kind": "PlacesInstallationAfterStartingUnitsAndMayRelocateUnitsAtRegroupingEnd",
+          "installation": "warp_gate_token"
+        }
+      ]
     },
     {
       "id": {

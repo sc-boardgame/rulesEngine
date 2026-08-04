@@ -3,6 +3,7 @@ package engine.event;
 import engine.catalog.Ability;
 import engine.catalog.BuildingDefId;
 import engine.catalog.Faction;
+import engine.catalog.InstallationDefId;
 import engine.catalog.ModuleDefId;
 import engine.catalog.PlanetDefId;
 import engine.catalog.ResourceType;
@@ -19,6 +20,7 @@ import engine.state.CombatCardSlot;
 import engine.state.Depletion;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
+import engine.state.InstallationId;
 import engine.state.LeadershipCardId;
 import engine.state.LeadershipCardResolution;
 import engine.state.OrderId;
@@ -470,6 +472,15 @@ public sealed interface Event {
      * GameState.bases()}.
      */
     record BaseDestroyed(PlayerId player, BaseId base) implements Event {
+    }
+
+    /**
+     * {@code player}'s {@code installation} was destroyed ({@code RuleId.REGR_BW_025}, an
+     * installation's own parallel to {@link BaseDestroyed} — no base-game/voluntary-destruction
+     * producer exists for this one, only Regrouping Step 1's automatic cascade). {@code Applier}
+     * removes {@code installation} from {@code GameState.installations()}.
+     */
+    record InstallationDestroyed(PlayerId player, InstallationId installation) implements Event {
     }
 
     /**
@@ -1273,6 +1284,38 @@ public sealed interface Event {
     }
 
     /**
+     * (Warp Gate, cites {@code RuleId.REGR_BG_190} — no dedicated rule ID) opens {@code
+     * Frame.RegroupingFrame.pendingWarpGateRelocationChoices} — at most one entry, the card's own
+     * holder, and only when {@code RegroupingDecider} finds his own Warp Gate installation still on
+     * the board with at least one unit sharing its area ({@code
+     * LeadershipChoiceQuery.pendingWarpGateRelocationChoiceRoster}). Folded alongside {@link
+     * UndepleteChoiceOpened} at the same juncture. Gates Step 10 the same way {@code
+     * pendingUndepleteChoices} already does.
+     */
+    record WarpGateRelocationChoiceOpened(PSet<PlayerId> pending) implements Event {
+    }
+
+    /**
+     * (Warp Gate, cites {@code RuleId.REGR_BG_190} — no dedicated rule ID) {@code player} moved
+     * {@code units} — all previously sharing his Warp Gate installation's own area — onto {@code
+     * InArea(planet, areaIndex)}, an ordinary on-board relocation (unlike {@link
+     * UnitsMovedFromLeadershipCard}, no unit is ever held on the card itself). {@code Applier}
+     * rewrites each unit's {@code UnitLocation} and drains {@code player} from {@code
+     * Frame.RegroupingFrame.pendingWarpGateRelocationChoices}. Fully public.
+     */
+    record UnitsRelocatedByWarpGate(PlayerId player, PSet<UnitId> units, PlanetId planet, int areaIndex)
+            implements Event {
+    }
+
+    /**
+     * (Warp Gate, cites {@code RuleId.REGR_BG_190} — no dedicated rule ID) {@code player} declined
+     * his own end-of-Regrouping-Phase relocation option this round (the printed "may" declined) —
+     * folds only the roster drain. Fully public.
+     */
+    record WarpGateRelocationDeclined(PlayerId player) implements Event {
+    }
+
+    /**
      * {@code RuleId.SET_BG_050}/{@code RuleId.SET_BG_060}/{@code RuleId.SET_BG_070}: the Event deck
      * is assembled — folded automatically the instant {@code Frame.SetupFrame} reaches {@code
      * SetupStep.ASSEMBLE_EVENT_DECK} (no player agency). {@code decide} partitions {@code
@@ -1421,6 +1464,30 @@ public sealed interface Event {
      * public — declining at the table is an open act.
      */
     record BasePlacementDeclined(PlayerId player, PlanetId planet) implements Event {
+    }
+
+    /**
+     * {@code INST-BW-010}…{@code 050} (The Overmind, Warp Gate, BW4.4): {@code player} just placed
+     * his starting forces and must now place his {@code installation} token — installs {@code
+     * Frame.PendingInstallationDecision(player, installation)} onto {@code
+     * Frame.SetupFrame.pendingInstallationDecision}, blocking the next player's own {@code
+     * Command.PlaceStartingForces} turn until {@link InstallationPlaced} resolves it. Fully public
+     * — whose turn it is to decide is always visible, the same treatment {@link BaseDecisionPending}
+     * gets.
+     */
+    record InstallationDecisionPending(PlayerId player, InstallationDefId installation) implements Event {
+    }
+
+    /**
+     * {@code RuleId.INST_BW_010}…{@code 050}: {@code player} placed {@code installation} in {@code
+     * areaIndex} of {@code planet}, via {@code Command.PlaceInstallation} — legal only while {@code
+     * Frame.SetupFrame.pendingInstallationDecision} names exactly this {@code (player,
+     * installation)} pair. {@code Applier} installs the new {@code Installation} and clears the
+     * pending decision. Unlike {@link BasePlaced}, no Resource-card claim rides along — {@code
+     * INST-BW-020}: an installation yields no resources. Fully public.
+     */
+    record InstallationPlaced(PlayerId player, InstallationId installation, PlanetId planet, int areaIndex)
+            implements Event {
     }
 
     /**

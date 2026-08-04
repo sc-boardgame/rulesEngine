@@ -83,7 +83,7 @@ class GameStateSerializationTest {
                 withOnBoardUnit.planets(), withOnBoardUnit.routes(),
                 withOnBoardUnit.units().plus(unitId, new Unit(unitId, new UnitLocation.HeldOnLeadershipCard(card))),
                 withOnBoardUnit.orders(), withOnBoardUnit.orderStacks(), withOnBoardUnit.bases(),
-                withOnBoardUnit.transports(), withOnBoardUnit.resourceCards(), withOnBoardUnit.eventCards(),
+                withOnBoardUnit.installations(), withOnBoardUnit.transports(), withOnBoardUnit.resourceCards(), withOnBoardUnit.eventCards(),
                 withOnBoardUnit.eventDeck());
 
         GameState restored = roundTrip(original);
@@ -92,6 +92,33 @@ class GameStateSerializationTest {
         assertEquals(original, restored);
         assertEquals(new UnitLocation.HeldOnLeadershipCard(card), restored.units().get(unitId).location());
         assertTrue(restored.units().get(unitId).inArea().isEmpty());
+    }
+
+    /**
+     * {@code Installation}/{@code InstallationId} ({@code INST-BW-010}…{@code 050}, BW4.1): a thin
+     * id+location entity mirroring {@link Base}'s own shape — the new state shape this step adds.
+     * No producer wires it into the flow yet, so this is a hand-built fixture, the same treatment
+     * {@code UnitLocation}'s own BW3.1 step got.
+     */
+    @Test
+    void installationRoundTripsThroughSerialization() {
+        PlayerId owner = new PlayerId("owner");
+        InstallationId installationId =
+                new InstallationId(owner, engine.catalog.CatalogFixtures.INFESTED_COMMAND_CENTER, 0);
+        GameState original = new GameStateBuilder()
+                .firstPlayer(owner)
+                .turnOrder(owner, new PlayerId("other"))
+                .planet(new PlanetId("abaddon"), 2)
+                .installation(installationId, new PlanetId("abaddon"), 0)
+                .build();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        assertEquals(
+                new Installation(installationId, new PlanetId("abaddon"), 0),
+                restored.installations().get(installationId));
     }
 
     /**
@@ -248,7 +275,7 @@ class GameStateSerializationTest {
         GameState withStack = new GameState(
                 new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), flow.stack().with(0, withDiscountUsed)),
                 original.rng(), original.ruleset(), original.players(), original.planets(), original.routes(),
-                original.units(), original.orders(), original.orderStacks(), original.bases(), original.transports(),
+                original.units(), original.orders(), original.orderStacks(), original.bases(), original.installations(), original.transports(),
                 original.resourceCards(), original.eventCards(), original.eventDeck());
 
         GameState restored = roundTrip(withStack);
@@ -302,6 +329,33 @@ class GameStateSerializationTest {
 
         assertNotSame(original, restored);
         assertEquals(original, restored);
+    }
+
+    /**
+     * {@code Frame.RegroupingFrame.pendingWarpGateRelocationChoices} (Warp Gate, BW4.4): a
+     * genuinely non-empty roster round-trips too, mirroring {@link
+     * #regroupingFrameWithPendingResourceTokenAndUndepleteChoicesRoundTripsThroughSerialization}.
+     */
+    @Test
+    void regroupingFrameWithPendingWarpGateRelocationChoicesRoundTripsThroughSerialization() {
+        PlayerId player1 = new PlayerId("player1");
+        PlayerId player2 = new PlayerId("player2");
+        GameState original = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(player1)
+                .turnOrder(player1, player2)
+                .stack(new Frame.RegroupingFrame(
+                        RegroupingStep.DISCARD_COMBAT_CARDS, HashTreePSet.empty(), HashTreePSet.empty(),
+                        java.util.Optional.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                        HashTreePSet.singleton(player1)))
+                .build();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        Frame.RegroupingFrame frame = (Frame.RegroupingFrame) restored.flow().stack().get(0);
+        assertEquals(HashTreePSet.singleton(player1), frame.pendingWarpGateRelocationChoices());
     }
 
     /** {@code Frame.GameOverFrame} (M5.2): every new state shape gets this treatment. */
@@ -679,6 +733,36 @@ class GameStateSerializationTest {
         assertEquals(
                 java.util.Optional.of(new Frame.PendingBaseDecision(player1, new PlanetId("abaddon"))),
                 frame.pendingBaseDecision());
+    }
+
+    /**
+     * {@code Frame.SetupFrame.pendingInstallationDecision} (The Overmind, Warp Gate, BW4.4): a
+     * present {@code Optional} round-trips too, mirroring {@link
+     * #setupFrameWithAPendingBaseDecisionRoundTripsThroughSerialization}.
+     */
+    @Test
+    void setupFrameWithAPendingInstallationDecisionRoundTripsThroughSerialization() {
+        PlayerId player1 = new PlayerId("player1");
+        GameState original = new GameStateBuilder()
+                .firstPlayer(player1)
+                .turnOrder(player1, new PlayerId("player2"))
+                .stack(new Frame.SetupFrame(
+                        SetupStep.PLACE_STARTING_FORCES, java.util.Optional.empty(), TreePVector.empty(),
+                        java.util.Optional.empty(),
+                        java.util.Optional.of(new Frame.PendingInstallationDecision(
+                                player1, engine.catalog.CatalogFixtures.OVERMIND_TOKEN))))
+                .planet(new PlanetId("abaddon"), 2)
+                .build();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+        Frame.SetupFrame frame = (Frame.SetupFrame) restored.flow().stack().get(0);
+        assertEquals(
+                java.util.Optional.of(new Frame.PendingInstallationDecision(
+                        player1, engine.catalog.CatalogFixtures.OVERMIND_TOKEN)),
+                frame.pendingInstallationDecision());
     }
 
     /** {@code Frame.SetupFrame.pendingZAxisRoutePlacement} (M6.6): a populated queue round-trips too. */

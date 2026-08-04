@@ -2,6 +2,7 @@ package engine.command;
 
 import engine.catalog.Cost;
 import engine.catalog.Faction;
+import engine.catalog.InstallationDefId;
 import engine.catalog.ModuleDefId;
 import engine.catalog.Race;
 import engine.catalog.ResourceType;
@@ -570,6 +571,25 @@ public sealed interface Rejection {
     }
 
     /**
+     * (Warp Gate) {@code Command.UseWarpGateRelocation}/{@code DeclineWarpGateRelocation} was
+     * submitted by a player who doesn't currently owe this Regrouping Phase's own end-of-phase
+     * relocation choice ({@code RuleId.REGR_BG_190}) — either he holds no such card, his own Warp
+     * Gate installation isn't on the board (or holds no unit) right now, he already resolved it
+     * this Regrouping Phase, or {@code Frame.RegroupingFrame.pendingWarpGateRelocationChoices}
+     * isn't even open right now.
+     */
+    record NoWarpGateRelocationChoicePending(PlayerId player, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * (Warp Gate, {@code RuleId.REGR_BG_190} — no dedicated rule ID) {@code Command
+     * .UseWarpGateRelocation.units()} was empty, or named a unit not currently sharing the card
+     * holder's own Warp Gate installation's area.
+     */
+    record UnitsNotInWarpGateArea(RuleId rule) implements Rejection {
+    }
+
+    /**
      * (Covert Operations, Conclave Fleet — D11) named a {@code UnitId} not currently held on the
      * relevant Leadership card, or a {@code LeadershipCardId} the acting player doesn't currently
      * have in his own play area holding the right kind of grant.
@@ -647,6 +667,24 @@ public sealed interface Rejection {
     }
 
     /**
+     * _(Brood War)_ {@code Command.PlaceInstallation} was submitted by a player (or naming an area)
+     * that doesn't match the acting player's own currently-pending {@code
+     * Frame.SetupFrame.pendingInstallationDecision}, or there is none at all ({@code
+     * RuleId.INST_BW_010}).
+     */
+    record NoInstallationDecisionPending(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * _(Brood War)_ {@code Command.PlaceInstallation} named an area that already holds a base or an
+     * installation — any owner, since {@code RuleId.INST_BW_010}'s "no more than one base or one
+     * installation in each area" is a per-area occupancy limit, not a per-player one (unlike {@link
+     * AreaOccupiedByEnemy}, which only ever fires for an opposing owner).
+     */
+    record AreaAlreadyHasBaseOrInstallation(PlanetId planet, int areaIndex, RuleId rule) implements Rejection {
+    }
+
+    /**
      * (Forward Planning) {@code Command.DeclineBasePlacement} was submitted by the card's own
      * holder — his base decision is mandatory on every planet he places, never declinable, unlike
      * {@code GAL-BG-030}'s ordinary round-1 option.
@@ -656,6 +694,24 @@ public sealed interface Rejection {
 
     /** {@code Command.PlaceBase} named an {@code areaIndex} outside {@code planet}'s printed area count ({@code RuleId.GAL_BG_030}). */
     record AreaIndexOutOfRange(PlanetId planet, int areaIndex, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * _(Brood War)_ {@code RuleId.UNIT_BW_015}: a unit's own printed ground/flying type doesn't
+     * match {@code areaIndex}'s printed ground-only/flying-only unit-limit icon — refused at every
+     * entry point a unit can reach an area through (movement, transport, construction,
+     * starting-force placement, retreat/withdrawal, Recall, Event-card unit gifts). Structurally
+     * unreachable on a base-game board, where every area is unrestricted.
+     */
+    record AreaRestrictsUnitType(PlanetId planet, int areaIndex, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * _(Brood War)_ {@code RuleId.UNIT_BW_017}: a base or installation may never be constructed in,
+     * move into, or be present in a flying unit-limit area. Structurally unreachable on a base-game
+     * board, where every area is unrestricted.
+     */
+    record AreaRestrictsBaseOrInstallation(PlanetId planet, int areaIndex, RuleId rule) implements Rejection {
     }
 
     /**
@@ -1157,6 +1213,19 @@ public sealed interface Rejection {
      * per-faction, not race-wide).
      */
     record UnitComponentLimitExceeded(UnitDefId unit, int limit, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * _(Brood War)_ {@code Command.PlaceInstallation} would push {@code player}'s count of {@code
+     * installation} past its printed physical component count ({@code RuleId.UNIT_BG_050}, the
+     * same discipline every other component-minting command already follows) — structurally
+     * unreachable for The Overmind/Warp Gate (one-per-card, minted at most once each), but checked
+     * in full generality regardless, the same "written to serve all three installation types
+     * without modification" discipline {@code ConstructionQuery.hasBaseOrInstallationInArea} (BW4.1)
+     * already follows.
+     */
+    record InstallationComponentLimitExceeded(InstallationDefId installation, int limit, RuleId rule)
+            implements Rejection {
     }
 
     /**

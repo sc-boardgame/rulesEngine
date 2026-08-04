@@ -46,8 +46,8 @@ class LeadershipDeciderTest {
     private static final LeadershipCardId KERRIGAN_SV = new LeadershipCardId(Faction.KERRIGAN, Stage.I, 2);
     /** Raynor's own Special-Victory Stage I card ("Raynor's Raiders"). */
     private static final LeadershipCardId RAYNOR_SV = new LeadershipCardId(Faction.RAYNOR, Stage.I, 2);
-    /** A Stage I card genuinely deferred to BW4 ("The Overmind") — carries no effect and no SV trait at all. */
-    private static final LeadershipCardId OVERMIND_DEFERRED = new LeadershipCardId(Faction.OVERMIND, Stage.I, 0);
+    /** A Stage I card genuinely deferred to BW5 ("The Sons Of Korhal") — carries no effect and no SV trait at all. */
+    private static final LeadershipCardId SONS_OF_KORHAL_DEFERRED = new LeadershipCardId(Faction.MENGSK, Stage.I, 2);
 
     private static GameState withSetupFrameChoiceOpen(PSet<PlayerId> awaiting) {
         return new GameStateBuilder()
@@ -124,20 +124,20 @@ class LeadershipDeciderTest {
     void refusedWhenCardIsDeferredToALaterMilestone() {
         GameState state = new GameStateBuilder()
                 .broodWar(true)
-                .firstPlayer(new PlayerId("overmind"))
-                .turnOrder(new PlayerId("overmind"))
-                .player(PlaytestFixtures.minimalPlayer(new PlayerId("overmind"), Faction.OVERMIND))
+                .firstPlayer(new PlayerId("mengsk"))
+                .turnOrder(new PlayerId("mengsk"))
+                .player(PlaytestFixtures.minimalPlayer(new PlayerId("mengsk"), Faction.MENGSK))
                 .stack(new Frame.SetupFrame(
                         SetupStep.CHOOSE_STAGE_I_LEADERSHIP_CARDS, Optional.empty(), org.pcollections.TreePVector.empty(),
-                        Optional.of(new PendingLeadershipChoice(Stage.I, HashTreePSet.singleton(new PlayerId("overmind"))))))
+                        Optional.of(new PendingLeadershipChoice(Stage.I, HashTreePSet.singleton(new PlayerId("mengsk"))))))
                 .build();
 
         DecideOutcome outcome = Decider.decide(
-                state, CATALOG, new Command.ChooseLeadershipCard(new PlayerId("overmind"), OVERMIND_DEFERRED));
+                state, CATALOG, new Command.ChooseLeadershipCard(new PlayerId("mengsk"), SONS_OF_KORHAL_DEFERRED));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(
-                new Rejection.LeadershipCardEffectNotYetAvailable(OVERMIND_DEFERRED, RuleId.LEAD_BW_020),
+                new Rejection.LeadershipCardEffectNotYetAvailable(SONS_OF_KORHAL_DEFERRED, RuleId.LEAD_BW_020),
                 refused.rejection());
     }
 

@@ -165,6 +165,41 @@ class RegroupingDeciderTest {
                 cascadeTail(state));
     }
 
+    /**
+     * {@code RuleId.REGR_BW_025} (BW4.3): an installation sharing its area with an enemy unit is
+     * destroyed too — a base's own parallel destruction condition, sharing {@code
+     * RegroupingQuery.hasEnemyUnitInArea}'s identical trigger. Mirrors {@link
+     * #baseSharingAnAreaWithAnEnemyUnitIsDestroyed} in every other respect, including its own
+     * conquest-point tail (Kerrigan never had a base on PRIDEWATER either way, so Steps 2/3 stay
+     * a no-op for that planet regardless of which entity — base or installation — was destroyed).
+     */
+    @Test
+    void installationSharingAnAreaWithAnEnemyUnitIsDestroyed() {
+        engine.state.InstallationId kerriganInstallation =
+                new engine.state.InstallationId(KERRIGAN, CatalogFixtures.INFESTED_COMMAND_CENTER, 0);
+        UnitId raynorMarine = new UnitId(RAYNOR, CatalogFixtures.TERRAN_MARINE, 0);
+        UnitId kerriganZergling = new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0);
+        GameState state = withBoard(b -> b
+                .planet(PRIDEWATER, 1)
+                .planet(TARSONIS, 1)
+                .installation(kerriganInstallation, PRIDEWATER, 0)
+                .unit(raynorMarine, PRIDEWATER, 0)
+                .unit(kerriganZergling, TARSONIS, 0));
+
+        assertEquals(
+                withRoundClosing(List.of(
+                        new Event.InstallationDestroyed(KERRIGAN, kerriganInstallation),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.LOSE_RESOURCE_CARDS),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_RESOURCE_CARDS),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.RETRIEVE_WORKERS),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.GAIN_CONQUEST_POINTS),
+                        new Event.ConquestPointsGained(KERRIGAN, 1),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_NORMAL_VICTORY),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.CHECK_SPECIAL_VICTORY),
+                        new Event.RegroupingStepAdvanced(RegroupingStep.PLAY_EVENT_CARDS))),
+                cascadeTail(state));
+    }
+
     /** {@code RuleId.REGR_BG_030}: a transport with no friendly base on either connected planet is destroyed. */
     @Test
     void transportWithNoFriendlyBaseOnEitherConnectedPlanetIsDestroyed() {

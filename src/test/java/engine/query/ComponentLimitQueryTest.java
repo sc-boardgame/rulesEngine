@@ -10,6 +10,7 @@ import engine.state.BaseId;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
 import engine.state.GameStateFixtures;
+import engine.state.InstallationId;
 import engine.state.ModuleType;
 import engine.state.Player;
 import engine.state.PlayerId;
@@ -188,5 +189,49 @@ class ComponentLimitQueryTest {
         assertEquals(ZERGLING_COMPONENT_LIMIT, ComponentLimitQuery.unitComponentLimit(CATALOG, CatalogFixtures.ZERG_ZERGLING));
         assertEquals(HYDRALISK_COMPONENT_LIMIT, ComponentLimitQuery.unitComponentLimit(CATALOG, CatalogFixtures.ZERG_HYDRALISK));
         assertEquals(MARINE_COMPONENT_LIMIT, ComponentLimitQuery.unitComponentLimit(CATALOG, CatalogFixtures.TERRAN_MARINE));
+    }
+
+    /** {@code INST-BW-010}…{@code 050} (BW4.1): mirrors {@link #unitsInPlayCountsOnlyThisOwnersUnitsOfThisTypeAndDropsDestroyedOnes}. */
+    @Test
+    void installationsInPlayCountsOnlyThisOwnersInstallationsOfThisTypeAndDropsDestroyedOnes() {
+        PlayerId raynor = GameStateFixtures.RAYNOR;
+        GameState beforeDestruction = new GameStateBuilder()
+                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, raynor)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .installation(
+                        new InstallationId(KERRIGAN, CatalogFixtures.INFESTED_COMMAND_CENTER, 0),
+                        GameStateFixtures.PRIDEWATER, 0)
+                .installation(
+                        new InstallationId(KERRIGAN, CatalogFixtures.INFESTED_COMMAND_CENTER, 1),
+                        GameStateFixtures.PRIDEWATER, 1)
+                .installation(
+                        new InstallationId(raynor, CatalogFixtures.INFESTED_COMMAND_CENTER, 0),
+                        GameStateFixtures.PRIDEWATER, 2)
+                .build();
+        assertEquals(2, ComponentLimitQuery.installationsInPlay(
+                beforeDestruction, KERRIGAN, CatalogFixtures.INFESTED_COMMAND_CENTER));
+        assertEquals(1, ComponentLimitQuery.installationsInPlay(
+                beforeDestruction, raynor, CatalogFixtures.INFESTED_COMMAND_CENTER));
+
+        // Same fixture with Kerrigan's installation index 1 destroyed (never added) — live recount drops.
+        GameState afterDestruction = new GameStateBuilder()
+                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, raynor)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .installation(
+                        new InstallationId(KERRIGAN, CatalogFixtures.INFESTED_COMMAND_CENTER, 0),
+                        GameStateFixtures.PRIDEWATER, 0)
+                .installation(
+                        new InstallationId(raynor, CatalogFixtures.INFESTED_COMMAND_CENTER, 0),
+                        GameStateFixtures.PRIDEWATER, 2)
+                .build();
+        assertEquals(1, ComponentLimitQuery.installationsInPlay(
+                afterDestruction, KERRIGAN, CatalogFixtures.INFESTED_COMMAND_CENTER));
+    }
+
+    @Test
+    void installationComponentLimitReadsThePrintedPerTypeTokenCount() {
+        assertEquals(
+                CATALOG.installations().get(CatalogFixtures.INFESTED_COMMAND_CENTER).componentCount(),
+                ComponentLimitQuery.installationComponentLimit(CATALOG, CatalogFixtures.INFESTED_COMMAND_CENTER));
     }
 }

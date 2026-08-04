@@ -586,6 +586,29 @@ class GalaxyPlacementDeciderTest {
         assertEquals(new Rejection.AreaIndexOutOfRange(PRIDEWATER, 5, RuleId.GAL_BG_030), refused.rejection());
     }
 
+    /**
+     * {@code RuleId.UNIT_BW_017} (BW4.3 follow-up): a starting base may not be founded in Avernus
+     * Station's area 1, its one {@code FLYING_ONLY} area — the one base-minting entry point the
+     * milestone's own F8 audit initially missed.
+     */
+    @Test
+    void placingABaseInAFlyingOnlyAreaIsRefused() {
+        PlanetId avernus = new PlanetId(CatalogFixtures.AVERNUS_STATION.name());
+        GameState state = new GameStateBuilder()
+                .firstPlayer(PLAYER_1)
+                .turnOrder(PLAYER_1, PLAYER_2)
+                .stack(new Frame.SetupFrame(
+                        SetupStep.PLACE_PLANETS_ROUND_1,
+                        Optional.of(new Frame.PendingBaseDecision(PLAYER_1, avernus))))
+                .planet(avernus, 3)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.PlaceBase(PLAYER_1, avernus, 1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.AreaRestrictsBaseOrInstallation(avernus, 1, RuleId.UNIT_BW_017), refused.rejection());
+    }
+
     @Test
     void placingABaseWithNothingPendingIsRefused() {
         GameState state = new GameStateBuilder()

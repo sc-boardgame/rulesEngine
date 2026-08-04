@@ -1,6 +1,7 @@
 package engine.reduce.decider;
 
 import engine.catalog.Ability;
+import engine.catalog.AreaDef;
 import engine.catalog.Catalog;
 import engine.catalog.CardDef;
 import engine.catalog.Cost;
@@ -20,6 +21,7 @@ import engine.effect.HookPoint;
 import engine.effect.HookRegistry;
 import engine.effect.ValuePipeline;
 import engine.event.Event;
+import engine.query.AreaRestrictionQuery;
 import engine.query.BattleQuery;
 import engine.query.CombatCardQuery;
 import engine.query.ConstructionQuery;
@@ -2427,6 +2429,14 @@ final class BattleDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.AreaIndexOutOfRange(destinationPlanet, retreat.destAreaIndex(), RuleId.BTL_BG_300));
         }
+        AreaDef destArea = destPlanetDef.areas().get(retreat.destAreaIndex());
+        for (UnitId unit : units) {
+            UnitType type = catalog.units().get(unit.type()).type();
+            if (!AreaRestrictionQuery.permitsUnit(destArea, type)) {
+                return new Decider.DecideOutcome.Refused(new Rejection.AreaRestrictsUnitType(
+                        destinationPlanet, retreat.destAreaIndex(), RuleId.UNIT_BW_015));
+            }
+        }
         if (!ConstructionQuery.isFriendlyOrEmptyArea(state, retreat.player(), destinationPlanet, retreat.destAreaIndex())) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.AreaOccupiedByEnemy(destinationPlanet, retreat.destAreaIndex(), RuleId.BTL_BG_300));
@@ -2509,6 +2519,11 @@ final class BattleDecider {
         }
         if (withdraw.destAreaIndex() == frame.areaIndex()) {
             return new Decider.DecideOutcome.Refused(new Rejection.RetreatDestinationSameArea(RuleId.KEY_BG_020));
+        }
+        UnitType withdrawnUnitType = catalog.units().get(ok.unit().type()).type();
+        if (!AreaRestrictionQuery.permitsUnit(planetDef.areas().get(withdraw.destAreaIndex()), withdrawnUnitType)) {
+            return new Decider.DecideOutcome.Refused(new Rejection.AreaRestrictsUnitType(
+                    frame.planet(), withdraw.destAreaIndex(), RuleId.UNIT_BW_015));
         }
         if (!ConstructionQuery.isFriendlyOrEmptyArea(state, withdraw.player(), frame.planet(), withdraw.destAreaIndex())) {
             return new Decider.DecideOutcome.Refused(

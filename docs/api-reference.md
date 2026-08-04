@@ -131,8 +131,9 @@
 > .OrderRevealReactionDeclined`), and `Command.ExecuteOrder`/`TakeEventCardOption` both refuse
 > `Rejection.OrderRevealReactionPending` while it's non-empty.
 >
-> 15 of the 18 Stage I cards are implemented (the other three — The Overmind, Warp Gate, The Sons
-> Of Korhal — wait on BW4's installations and BW5's Special Order Pool). The six Special-Victory-
+> 15 of the 18 Stage I cards are implemented as of BW3 (the other three — The Overmind, Warp Gate,
+> The Sons Of Korhal — waited on BW4's installations and BW5's Special Order Pool; BW4.4 below
+> closes out the first two, leaving only The Sons Of Korhal deferred). The six Special-Victory-
 > trait cards and the two permanent-resource cards (Endless Hunger, Orbital Platform — granted
 > capacity read through a widened `ResourcePaymentQuery`/`WinQuery`, `ResourceCardId
 > .PermanentResourceId`'s index space extended past `Catalog.permanentResources()`'s fixed two) need
@@ -180,10 +181,48 @@
 > build-redirect emits `Event.UnitBuiltOntoLeadershipCard`, mirroring `Event.UnitBuilt`'s own
 > payment/discount/token fields minus the planet/area a card-held unit doesn't have. A new
 > `engine.query.UnitLocationQuery.unitsHeldOnCard` is the one place any of this reads what's
-> currently on a card. The rest of the
-> expansion (BW4…BW14), including its own Special Order Pool replacement for the R&D-module gate, is
-> not yet implemented — commands/fields for it are noted where relevant. Rule IDs like
-> `PLAN-BG-040` reference [`rules.md`](rules.md).
+> currently on a card.
+>
+> **BW4** ("The Brood War board: unit-limit areas & installations") is complete. `UNIT-BW-015`/`017`
+> (ground/flying area restriction) is enforced at every unit-minting/-moving entry point via a new
+> `engine.query.AreaRestrictionQuery` (`permitsUnit`/`permitsBaseOrInstallation`) —
+> `MoveUnit`/`TransportUnit`/`UseRecall`/`LiftBase` (`MobilizeDecider`), `BuildUnit`/`BuildBase`
+> (`BuildDecider`), `PlaceStartingForces`/`PlaceBase` (`SetupDecider`), retreat/withdrawal
+> destinations (`BattleDecider`), and Event-card unit gifts (`EventCardDecider.grantUnits`) — each
+> refusing with a new `Rejection.AreaRestrictsUnitType`/`AreaRestrictsBaseOrInstallation`. A new
+> `Installation` state entity (`id, planet, areaIndex`, mirroring `Base`) lives on a new
+> `GameState.installations` map (§8.1/§8.3); `INST-BW-010`'s one-base-or-one-installation-per-area
+> cap is `ConstructionQuery.hasBaseOrInstallationInArea`. F8's audit widened every "controls an
+> area"/"enemy present" query to recognize an installation alongside a base —
+> `ConstructionQuery.isEnemyArea`/`otherControllerInArea`,
+> `RegroupingQuery.hasFriendlyPresenceInArea`/`isEmptyArea` — while deliberately keeping
+> `RegroupingQuery.hasFriendlyBaseOnPlanet` (Resource-card gain/loss) and `WinQuery.isEliminated`
+> (`WIN-BG-090`) base-only, per `INST-BW-020`'s "doesn't function as a base." `REGR-BW-025` destroys
+> an installation at Regrouping Step 1 exactly like `REGR-BG-020` destroys a base (new
+> `Event.InstallationDestroyed`).
+>
+> BW4.4 authored the milestone's last two Stage I Leadership cards, both installation-placing: The
+> Overmind (`LeadershipCardEffect.PlacesInstallationAfterStartingUnitsAndGrantsConquestPointWhileInPlay`
+> — a new `Event.InstallationDecisionPending`/`Frame.SetupFrame.pendingInstallationDecision` pauses
+> Setup's `PLACE_STARTING_FORCES` step until `Command.PlaceInstallation(player, planet, areaIndex)`
+> resolves it (`Event.InstallationPlaced`); while the token stays on the board, its holder gains 1
+> conquest point the instant each Regrouping Phase opens, riding alongside
+> `Event.RegroupingPhaseBegan` itself rather than Step 5's own conquest-point tally, so Step 1's own
+> destruction can never retroactively cancel a bonus already granted "at the start" of the same
+> phase) and Warp Gate (`PlacesInstallationAfterStartingUnitsAndMayRelocateUnitsAtRegroupingEnd` —
+> the same post-starting-forces placement, plus a new
+> `Frame.RegroupingFrame.pendingWarpGateRelocationChoices` roster opened alongside
+> `pendingUndepleteChoices` the instant Step 9 opens, resolved by `Command.UseWarpGateRelocation
+> (player, units, planet, areaIndex)`/`DeclineWarpGateRelocation(player)` — an ordinary on-board
+> relocation for whatever units currently share the installation's own area, unlike Covert
+> Operations/Conclave Fleet's own D11 off-board card holding). Every one of the 18 Stage I
+> Leadership cards is now authored except The Sons Of Korhal (BW5). Two new `InstallationDefId`
+> catalog entries (`OVERMIND_TOKEN`/`WARP_GATE_TOKEN`, one-per-card, §9.1/§9.2;
+> `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 38→39).
+>
+> The rest of the expansion (BW5…BW14), including its own Special Order Pool replacement for the
+> R&D-module gate, is not yet implemented — commands/fields for it are noted where relevant. Rule
+> IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing
 > fails if it drifts from the actual `Command`/`Event`/`Rejection`/`PlayerView`/`GameState`/
@@ -674,7 +713,7 @@ while any `BattleFrame` is on the stack**.
 | `DestroyBase` | `(PlayerId player, BaseId base)` | `BaseNotOwnedByPlayer`, `CannotDestroyDuringBattle` |
 | `DestroyTransport` | `(PlayerId player, TransportId transport)` | `TransportNotOwnedByPlayer`, `CannotDestroyDuringBattle` |
 
-### 3.10 Brood War — Leadership cards, off-board units & Regrouping-Phase choices (BW3)
+### 3.10 Brood War — Leadership cards, off-board units & Regrouping-Phase choices (BW3–BW4)
 
 Brood War only (`Ruleset.broodWar()`). See §8.2/§8.3/§8.6 for the new `Frame`/`Player`/`Unit`/
 `LeadershipCardId` shapes these read and write.
@@ -688,6 +727,9 @@ Brood War only (`Ruleset.broodWar()`). See §8.2/§8.3/§8.6 for the new `Frame`
 | `MoveUnitsFromLeadershipCard` | `(PlayerId player, OrderId order, PSet<UnitId> units, int areaIndex)` | Covert Operations: moves `units`, currently held on your own Covert-Operations-style card, onto `areaIndex` of the active planet — legal only while a `Frame.MobilizeFrame` for your own `order` is open. Obeys the ordinary area unit limit; folds into `Frame.MobilizeFrame.movedThisOrder` exactly like `MoveUnit`. | `NoMobilizeInProgress`, `NotYourTurn`, `UnitNotHeldOnLeadershipCard`, `AreaIndexOutOfRange`, `AreaUnitLimitExceeded` |
 | `UseConclaveFleetReaction` | `(PlayerId player, PSet<UnitId> units, PlanetId planet, int areaIndex)` | Conclave Fleet, Decision D12's "use" counterpart to `DeclineOrderRevealReaction`: moves `units`, held on your Conclave Fleet card, into `areaIndex` of `planet`, which must hold one of your own bases. Legal only while `player` is on `Frame.ExecutionFrame.pendingOrderRevealReactions` (opened for *any* player's revealed Mobilize order, not just your own). | `NoOrderRevealReactionPending`, `UnitNotHeldOnLeadershipCard`, `NoFriendlyBase`, `AreaIndexOutOfRange`, `AreaUnitLimitExceeded` |
 | `BuildUnitOntoLeadershipCard` | `(PlayerId player, OrderId order, UnitDefId unit, LeadershipCardId card, Payment payment, boolean useSpecialDiscount)` | Covert Operations' or Conclave Fleet's own "whenever you build a unit, you may place it on this card instead" — `BuildUnit` with `areaIndex` replaced by `card`; same `Frame.BuildFrame`/`BuildStep.UNITS`/unlock/build-limit/friendly-base/payment preconditions as `BuildUnit`'s own ordinary (non-tech-required) path, deliberately with **no** tech-required-unit destroy-cost option. `card` must be one of `player`'s own chosen, in-play-area cards whose grant covers `unit`'s type (Conclave Fleet: any type; Covert Operations: Ghost only). | `WrongBuildStep`, `UnitTypeNotUnlocked`, `UnitBuildLimitExceeded`, `NoFriendlyBase`, `IllegalLeadershipCardBuildDestination`, `UnitComponentLimitExceeded` |
+| `PlaceInstallation` | `(PlayerId player, PlanetId planet, int areaIndex)` | (BW4.4) The Overmind's or Warp Gate's own post-starting-forces token placement: `areaIndex` of `planet` must be any friendly area (`ConstructionQuery.isFriendlyArea`), not `UNIT-BW-017`-flying-restricted, and not already holding any base/installation. Legal only while `player` is named by `Frame.SetupFrame.pendingInstallationDecision` — the installation type comes from that pending decision, not the command. Mandatory; no decline command exists. | `NoInstallationDecisionPending`, `AreaIndexOutOfRange`, `AreaRestrictsBaseOrInstallation`, `AreaAlreadyHasBaseOrInstallation`, `AreaNotFriendly`, `InstallationComponentLimitExceeded` |
+| `UseWarpGateRelocation` | `(PlayerId player, PSet<UnitId> units, PlanetId planet, int areaIndex)` | (BW4.4) Warp Gate's own end-of-Regrouping-Phase relocation: moves `units`, all currently sharing your Warp Gate installation's own area, into `areaIndex` of `planet`, any friendly or empty area (`UNIT-BW-015`/area-unit-limit obeyed). Legal only while `player` is on `Frame.RegroupingFrame.pendingWarpGateRelocationChoices`. | `NoWarpGateRelocationChoicePending`, `UnitsNotInWarpGateArea`, `AreaIndexOutOfRange`, `AreaRestrictsUnitType`, `AreaOccupiedByEnemy`, `AreaUnitLimitExceeded` |
+| `DeclineWarpGateRelocation` | `(PlayerId player)` | (BW4.4) Declines this Regrouping Phase's own relocation option — draining the roster is the only effect. Its own command, not an empty-`units` variant of `UseWarpGateRelocation`, since a genuine relocation always needs a real destination. | `NoWarpGateRelocationChoicePending` |
 
 ---
 
@@ -739,6 +781,8 @@ for brevity). Group by theme:
 | `UnitBuildLimitExceeded` | `(int limit)` | Build order past its unit build limit. |
 | `UnitTypeNotUnlocked` | `(UnitDefId unit)` | No constructed building unlocks that unit type. |
 | `AreaOccupiedByEnemy` | `(PlanetId planet, int areaIndex)` | Target area holds an enemy. |
+| `AreaRestrictsUnitType` | `(PlanetId planet, int areaIndex, rule)` | _(Brood War, BW4.2)_ `UNIT-BW-015`: a unit's own printed ground/flying type doesn't match `areaIndex`'s printed ground-only/flying-only icon — refused at every entry point a unit can reach an area through (`MoveUnit`/`TransportUnit`/`UseRecall`, `BuildUnit`, `PlaceStartingForces`, retreat/withdrawal, Event-card unit gifts, `UseWarpGateRelocation`). Structurally unreachable on a base-game board, where every area is unrestricted. |
+| `AreaRestrictsBaseOrInstallation` | `(PlanetId planet, int areaIndex, rule)` | _(Brood War, BW4.2)_ `UNIT-BW-017`: a base or installation may never be constructed in, move into, or be present in a flying unit-limit area (`BuildBase`, `LiftBase`, `PlaceBase`, `PlaceInstallation`). Structurally unreachable on a base-game board. |
 | `NoFriendlyUnitInArea` | `(PlanetId planet, int areaIndex)` | Base needs a friendly unit present. |
 | `BaseAlreadyOnPlanet` | `(PlanetId planet)` | Already a base on that planet. |
 | `BaseAlreadyBuiltThisOrder` | `()` | ≤1 base per order. |
@@ -814,6 +858,9 @@ for brevity). Group by theme:
 | `ZAxisEndpointsShareSamePlanet` | `(PlanetId planet)` | Both z-axis ends on one planet. |
 | `StartingUnitCountMismatch` | `(int expected, int actual)` | Wrong number of starting-unit area indexes. |
 | `AreaUnitLimitExceeded` | `(PlanetId planet, int areaIndex, int limit)` | Would exceed the area's unit limit. |
+| `NoInstallationDecisionPending` | `(rule)` | _(Brood War, BW4.4)_ `PlaceInstallation` submitted by a player (or naming an area) that doesn't match the acting player's own currently-pending `Frame.SetupFrame.pendingInstallationDecision`, or there is none at all. |
+| `AreaAlreadyHasBaseOrInstallation` | `(PlanetId planet, int areaIndex, rule)` | _(Brood War, BW4.4)_ `PlaceInstallation` named an area that already holds a base or an installation — any owner (`INST-BW-010`'s per-area, not per-player, cap); unlike `AreaOccupiedByEnemy`, fires regardless of who owns the existing occupant. |
+| `InstallationComponentLimitExceeded` | `(InstallationDefId installation, int limit, rule)` | _(Brood War, BW4.4)_ `PlaceInstallation` would push your count of that installation type past its printed physical component count (`UNIT-BG-050`) — structurally unreachable for The Overmind/Warp Gate (one-per-card), checked in full generality regardless. |
 
 **Mobilize**
 
@@ -891,7 +938,7 @@ for brevity). Group by theme:
 | `NoLeadershipChoicePending` | `()` | `ChooseLeadershipCard` submitted with no `PendingLeadershipChoice` open at all. |
 | `NotAwaitingLeadershipChoice` | `(PlayerId player)` | `player` isn't (or is no longer) on the open roster's `awaiting` set. |
 | `WrongLeadershipCardFactionOrStage` | `(PlayerId player, LeadershipCardId card)` | `card` isn't one of `player`'s own faction's cards, or its stage doesn't match the roster currently resolving. |
-| `LeadershipCardEffectNotYetAvailable` | `(LeadershipCardId card)` | `card`'s own mechanic isn't authored yet (`LeadershipCardOfferingQuery.isOffered`) — every currently-implemented Stage I card returns `true`; Stage II/III and the three deferred Stage I designs (The Overmind, Warp Gate, The Sons Of Korhal) don't. |
+| `LeadershipCardEffectNotYetAvailable` | `(LeadershipCardId card)` | `card`'s own mechanic isn't authored yet (`LeadershipCardOfferingQuery.isOffered`) — every currently-implemented Stage I card returns `true`; Stage II/III and the one still-deferred Stage I design (The Sons Of Korhal) don't. |
 | `IllegalLeadershipCardResolution` | `(LeadershipCardId card)` | `resolution` was present for a card whose effect needs none, or didn't fit the one that does (wrong planet count/duplicate/unreachable planet, an unseated `newFirstPlayer`, a token total not summing to Storage Facilities' own `atGameStart`). |
 | `OrderRevealReactionPending` | `()` | `ExecuteOrder`/`TakeEventCardOption` while `Frame.ExecutionFrame.pendingOrderRevealReactions` is still nonempty. |
 | `NoOrderRevealReactionPending` | `(PlayerId player)` | `DeclineOrderRevealReaction`/`UseConclaveFleetReaction` submitted by a player not currently on that roster. |
@@ -899,6 +946,8 @@ for brevity). Group by theme:
 | `InvalidResourceTokenChoice` | `()` | A negative amount, or a total exceeding `min(Player.workerPool.available, maxPerRegroupingPhase)`. |
 | `NoUndepleteChoicePending` | `(PlayerId player)` | `UndepleteResourceCards` submitted by a player not currently on `Frame.RegroupingFrame.pendingUndepleteChoices`. |
 | `IllegalUndepleteChoice` | `()` | More than `maxCardsPerRegroupingPhase` named, or one that isn't currently the player's own `PARTIALLY_DEPLETED` card. |
+| `NoWarpGateRelocationChoicePending` | `(PlayerId player, rule)` | _(Brood War, BW4.4)_ `UseWarpGateRelocation`/`DeclineWarpGateRelocation` submitted by a player not currently on `Frame.RegroupingFrame.pendingWarpGateRelocationChoices`. |
+| `UnitsNotInWarpGateArea` | `(rule)` | _(Brood War, BW4.4)_ `UseWarpGateRelocation.units` was empty, or named a unit not currently sharing the card holder's own Warp Gate installation's area. |
 | `ForwardPlanningBaseIsMandatory` | `()` | `DeclineBasePlacement` submitted by Forward Planning's own holder — his base decision is mandatory on every planet he places, in either round. |
 | `UnitNotHeldOnLeadershipCard` | `()` | A named `UnitId` isn't currently held on the relevant Leadership card, or the acting player has no card of the right kind in his own play area. |
 | `IllegalLeadershipCardBuildDestination` | `(LeadershipCardId card)` | `BuildUnitOntoLeadershipCard` named a `card` that isn't the player's own, isn't in his play area, or whose grant doesn't cover the unit type being built. |
@@ -927,7 +976,7 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 | `PreemptiveActionDeclined` | `(PlayerId player)` | (M11.6) `player` declined; only his roster entry closes. |
 | `UnexpectedActionUsed` | `(PlayerId player, EventCardId card, OrderId order, PlanetId planet)` | (M11.6) Mirrors `PreemptiveActionUsed` for the close-of-phase grant. |
 | `UnexpectedActionDeclined` | `(PlayerId player)` | (M11.6) Mirrors `PreemptiveActionDeclined`. |
-| `RegroupingPhaseBegan` | `(PVector<PlayerId> pendingStrategyChoices)` | Execution ended; Regrouping begins. `pendingStrategyChoices` (M11.2) names every player who owes a pre-Step-1 Industrial/Progressive/Specialized Strategy choice — empty in the common case, in which Steps 1–7 run immediately. A no-arg convenience constructor still exists (empty roster). |
+| `RegroupingPhaseBegan` | `(PVector<PlayerId> pendingStrategyChoices, PVector<PlayerId> pendingResourceTokenChoices)` | Execution ended; Regrouping begins. `pendingStrategyChoices` (M11.2) names every player who owes a pre-Step-1 Industrial/Progressive/Specialized Strategy choice — empty in the common case, in which Steps 1–7 run immediately. `pendingResourceTokenChoices` (Brood War, BW3.10, Storage Facilities): its own holder, if he'd be granted at least one resource token this Regrouping Phase (read live, before Step 4 retrieves workers) — resolved via `Command.ChooseRegroupingResourceTokens`. The Overmind's own recurring conquest-point grant (BW4.4, `LeadershipCardEffect.PlacesInstallationAfterStartingUnitsAndGrantsConquestPointWhileInPlay`) is automatic, not a choice, so it needs no roster field of its own — a `ConquestPointsGained(holder, 1)` simply rides alongside this event whenever the holder's installation is still on the board, read against the pre-Step-1 snapshot so this same phase's own Step 1 destruction can never retroactively cancel it. No-arg/1-arg convenience constructors still exist (empty roster(s)). |
 
 ### 5.2 Execution — reveal / resolve / turn
 
@@ -977,6 +1026,7 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 | `BaseMoved` | `(BaseId base, PlanetId planet, int areaIndex)` | Terran Liftoff relocation. |
 | `UnitDestroyed` | `(PlayerId player, UnitId unit)` | A unit left the board. |
 | `BaseDestroyed` | `(PlayerId player, BaseId base)` | A base left the board. |
+| `InstallationDestroyed` | `(PlayerId player, InstallationId installation)` | (Brood War, BW4.1/BW4.3) An installation left the board — `INST-BW-020`'s parallel to `BaseDestroyed`; only Regrouping Step 1's automatic cascade produces this (`REGR-BW-025`), no voluntary-destruction command exists for it. |
 | `TransportDestroyed` | `(PlayerId player, TransportId transport)` | A transport left the board. |
 
 ### 5.6 Regrouping steps
@@ -987,7 +1037,7 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 | `ResourceCardLost` | `(PlayerId player, ResourceCardId.AreaResourceCardId card)` | Lost a Resource card (Step 2). |
 | `ResourceCardGained` | `(PlayerId player, ResourceCardId.AreaResourceCardId card)` | Gained a Resource card (Step 3). |
 | `WorkersRetrieved` | `(PlayerId player)` | Workers returned to the pool (Step 4). |
-| `ConquestPointsGained` | `(PlayerId player, int amount)` | Gained `amount` conquest points (Step 5). |
+| `ConquestPointsGained` | `(PlayerId player, int amount)` | Gained `amount` conquest points (Step 5's area tally; also reused, riding alongside `RegroupingPhaseBegan` itself rather than Step 5, for The Overmind's own recurring 1-point grant — see §5.1). |
 | `EventCardsRevealedToOwner` | `(PlayerId player, PSet<EventCardId> cards)` | Step 8: `player` privately reads his drawn cards. |
 | `EventCardDrawnForImmediateExecution` | `(PlayerId player, EventCardId card)` | (Gap-fix, GitHub issue #23, Accelerated Progress) `player` drew `card` mid-resolution and it's already known to him — see redaction below — but not yet executed; only `Command.ResolveDrawnEventCard` can finish it. |
 | `EventCardExecuted` | `(PlayerId player, EventCardId card, EventCardLocation resultLocation)` | Step 8: executed a card; `resultLocation` is where it lands. |
@@ -1039,6 +1089,8 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 | `ZAxisRouteCreated` | `(RouteId route, RouteEndpoint majorEnd, RouteEndpoint minorEnd, PlayerId player)` | A z-axis route appeared. |
 | `ZAxisRouteUnplaceable` | `(PlayerId player)` | Forced bounce — no legal slots. |
 | `StartingForcesPlaced` | `(PlayerId player, PlanetId planet, Map<UnitId,Integer> unitAreas, Map<TransportId,RouteId> transports, int workersGranted)` | Placed starting roster + transport(s) + worker grant. `transports` holds one entry for an ordinary player, one per connected route for Glimpse Of The Future's own holder (BW3.9). |
+| `InstallationDecisionPending` | `(PlayerId player, InstallationDefId installation)` | (Brood War, BW4.4) `player` just placed his starting forces and owes placement of his `installation` token (The Overmind, Warp Gate) — pauses `PLACE_STARTING_FORCES` for everyone else until `InstallationPlaced` resolves it. |
+| `InstallationPlaced` | `(PlayerId player, InstallationId installation, PlanetId planet, int areaIndex)` | (Brood War, BW4.4) Placed `installation` in `areaIndex` of `planet` — any friendly area. Unlike `BasePlaced`, no Resource-card claim rides along (`INST-BW-020`: an installation yields no resources). |
 | `FactionDecksSplit` | `(PlayerId player, PSet<CardId> technologyDeck, PVector<CardId> combatCardDrawPile)` | Split faction card pool (private to owner). |
 | `StartingHandDrawn` **[rng]** | `(PlayerId player, PSet<CardId> hand, PVector<CardId> combatCardDrawPile, Rng rng)` | Shuffled & drew starting hand (private to owner). |
 
@@ -1087,7 +1139,7 @@ Units) — is documented in [§5.5](#55-mobilize--voluntary-destruction) instead
 | `RetreatPending` | `(OrderId order, BattleSide side, int requiredCount)` | Step 9: `side` owes a retreat of `requiredCount` — `side` may now be the **defender** under Assist's `BTL-BG-290` exception. |
 | `BattleConcluded` | `(OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender)` | Step 9: battle over, `BattleFrame` popped. |
 
-### 5.10 Brood War — Leadership cards & off-board units (BW3)
+### 5.10 Brood War — Leadership cards & off-board units (BW3–BW4)
 
 | Event | Components | Meaning |
 |---|---|---|
@@ -1103,6 +1155,9 @@ Units) — is documented in [§5.5](#55-mobilize--voluntary-destruction) instead
 | `UnitsMintedOnLeadershipCard` | `(PlayerId player, LeadershipCardId card, PSet<UnitId> units)` | Covert Operations' mandatory initial grant — mints `units` held directly on `card`. |
 | `UnitsMovedFromLeadershipCard` | `(PlayerId player, LeadershipCardId card, PSet<UnitId> units, PlanetId planet, int areaIndex)` | Shared by `Command.MoveUnitsFromLeadershipCard` (Covert Operations) and `UseConclaveFleetReaction` (Conclave Fleet): `units` rewritten onto `InArea(planet, areaIndex)`. |
 | `UnitBuiltOntoLeadershipCard` | `(OrderId order, UnitId unit, LeadershipCardId card, int unitsBuiltThisOrder, Map<ResourceCardId,CardPayment> payments, boolean discountUsed, Map<ResourceType,Integer> tokensSpent)` | Covert Operations'/Conclave Fleet's own build-redirect — mirrors `UnitBuilt` minus `planet`/`areaIndex` (an off-board unit has neither). |
+| `WarpGateRelocationChoiceOpened` | `(PSet<PlayerId> pending)` | (BW4.4) Warp Gate: opens the end-of-Regrouping-Phase relocation roster the instant Step 9 opens — mirrors `UndepleteChoiceOpened`. |
+| `UnitsRelocatedByWarpGate` | `(PlayerId player, PSet<UnitId> units, PlanetId planet, int areaIndex)` | (BW4.4) Warp Gate: `units` — all previously sharing the holder's own installation's area — rewritten onto `InArea(planet, areaIndex)`, an ordinary on-board move (unlike `UnitsMovedFromLeadershipCard`, no unit is ever held on the card itself). |
+| `WarpGateRelocationDeclined` | `(PlayerId player)` | (BW4.4) Warp Gate: `player` declined this Regrouping Phase's own relocation option — folds only the roster drain. |
 
 ---
 
@@ -1188,8 +1243,8 @@ What the embedded `state` has stripped, per `PlayerView.of`:
 - **RNG & deck order:** `state.rng` is blanked to a fixed placeholder; `state.eventDeck` is emptied
   (size is on `eventDeckSize`). Neither may ever reach a client (they'd leak future randomness).
 
-Everything else on `state` — the flow stack, planets, routes, units, bases, transports, resource
-cards, your own player record in full — is present verbatim.
+Everything else on `state` — the flow stack, planets, routes, units, bases, installations,
+transports, resource cards, your own player record in full — is present verbatim.
 
 ---
 ## 8. State model (`GameState`)
@@ -1223,6 +1278,7 @@ public record GameState(
         PMap<OrderId, Order> orders,
         PMap<PlanetId, PVector<OrderId>> orderStacks,
         PMap<BaseId, Base> bases,
+        PMap<InstallationId, Installation> installations,
         PMap<TransportId, Transport> transports,
         PMap<ResourceCardId.AreaResourceCardId, ResourceCard> resourceCards,
         PMap<EventCardId, EventCard> eventCards,
@@ -1242,10 +1298,11 @@ public record GameState(
 | 8 | `orders` | `PMap<OrderId, Order>` | Placed order tokens (**emptied in redacted views**). |
 | 9 | `orderStacks` | `PMap<PlanetId, PVector<OrderId>>` | Per-planet order stacks; list order **is** stack order, bottom→top (**emptied in redacted views**; see `PlayerView.orderStacks`). |
 | 10 | `bases` | `PMap<BaseId, Base>` | Base tokens. |
-| 11 | `transports` | `PMap<TransportId, Transport>` | Transport tokens. |
-| 12 | `resourceCards` | `PMap<ResourceCardId.AreaResourceCardId, ResourceCard>` | Area-tied Resource cards only (permanent resources have no entry). |
-| 13 | `eventCards` | `PMap<EventCardId, EventCard>` | Event cards **not** in the deck, with their location. |
-| 14 | `eventDeck` | `PVector<EventCardId>` | Face-down Event draw deck, in draw order (**emptied in redacted views**). |
+| 11 | `installations` | `PMap<InstallationId, Installation>` | Installation tokens (Brood War, BW4.1) — public, never redacted, like `bases`. |
+| 12 | `transports` | `PMap<TransportId, Transport>` | Transport tokens. |
+| 13 | `resourceCards` | `PMap<ResourceCardId.AreaResourceCardId, ResourceCard>` | Area-tied Resource cards only (permanent resources have no entry). |
+| 14 | `eventCards` | `PMap<EventCardId, EventCard>` | Event cards **not** in the deck, with their location. |
+| 15 | `eventDeck` | `PVector<EventCardId>` | Face-down Event draw deck, in draw order (**emptied in redacted views**). |
 
 There is deliberately **no** `activePlayer` field (it's whatever the top of `flow.stack()` names)
 and **no** `phase` field (the bottom-most phase frame in the stack is the phase). New games are
@@ -1262,18 +1319,19 @@ eliminated seats, so it is stored, not recomputed.
 
 `sealed interface Frame extends Serializable` — permitted: `SetupFrame`, `PlanningFrame`,
 `ExecutionFrame`, `BuildFrame`, `RegroupingFrame`, `MobilizeFrame`, `ResearchFrame`, `BattleFrame`,
-`GameOverFrame`. (The nested cursor record `PendingBaseDecision` and
+`GameOverFrame`. (The nested cursor records `PendingBaseDecision`/`PendingInstallationDecision` and
 `engine.state.PendingBattleDecision`'s own two variants below implement `Serializable`, **not**
 `Frame` — they are fields of other frames, never stack entries.)
 
 | Frame | Components | Role |
 |---|---|---|
-| `SetupFrame` | `(SetupStep step, Optional<PendingBaseDecision> pendingBaseDecision, PVector<PlayerId> pendingZAxisRoutePlacement, Optional<PendingLeadershipChoice> pendingLeadershipChoice)` | Setup's 11-step cursor (Brood War); first frame any game holds. `pendingLeadershipChoice` (BW3, `SET-BW-075`): the open "Choose Stage I Leadership Cards" roster, if any — see §8.2's own `PendingLeadershipChoice` entry below. Extra fields empty outside their step. |
+| `SetupFrame` | `(SetupStep step, Optional<PendingBaseDecision> pendingBaseDecision, PVector<PlayerId> pendingZAxisRoutePlacement, Optional<PendingLeadershipChoice> pendingLeadershipChoice, Optional<PendingInstallationDecision> pendingInstallationDecision)` | Setup's 11-step cursor (Brood War); first frame any game holds. `pendingLeadershipChoice` (BW3, `SET-BW-075`): the open "Choose Stage I Leadership Cards" roster, if any — see §8.2's own `PendingLeadershipChoice` entry below. `pendingInstallationDecision` (BW4.4, The Overmind/Warp Gate): the one player, if any, who must place his installation token before Setup can proceed to the next seat's own `PlaceStartingForces` turn. Extra fields empty outside their step. |
 | ↳ `PendingBaseDecision` | `(PlayerId player, PlanetId planet)` | `player` placed `planet`, owes a base decision. |
+| ↳ `PendingInstallationDecision` | `(PlayerId player, InstallationDefId installation)` | (BW4.4) `player` just placed his starting forces and owes placement of his `installation` token (`INST-BW-010`…`050`) — mandatory, no decline branch. |
 | `PlanningFrame` | `(PVector<PlayerId> pending, PSet<PlayerId> pendingPreemptiveActionChoices, PSet<PlayerId> pendingUnexpectedActionChoices)` | Flat repeating cycle of whose turn to place an order. `pendingPreemptiveActionChoices` (M11.6, populated at phase-open): players still owing a Preemptive Action choice — ordinary `PlaceOrder` is paused until empty. `pendingUnexpectedActionChoices` (M11.6, populated the instant `pending` empties): players still owing an Unexpected Action choice — `ExecutionPhaseBegan` is paused until empty. Both empty in the common case. |
 | `ExecutionFrame` | `(PlayerId current, Optional<OrderId> revealed, PSet<PlayerId> pendingOrderRevealReactions)` | `current`'s turn; `revealed` = the order awaiting resolution (empty ⇒ must `RevealOrder`). `pendingOrderRevealReactions` (BW3, Decision D12): players with a live reaction to the just-revealed order (currently only Conclave Fleet's own, Mobilize reveals only) — `ExecuteOrder`/`TakeEventCardOption` are paused until it drains. Empty in the common case. |
 | `BuildFrame` | `(BuildStep step, OrderId order, PlanetId planet, int unitsBuilt, boolean baseBuilt, boolean buildingPurchased, boolean modulePurchased, boolean specialDiscountUsed)` | Build order sub-step cursor + per-order tallies. `specialDiscountUsed` (M10.4, `SPO-BG-060`): whether this special order's one-resource discount has already been claimed — always `false` for an ordinary order. |
-| `RegroupingFrame` | `(RegroupingStep step, PSet<PlayerId> owesDiscard, PSet<PlayerId> pendingStrategyChoices, Optional<PendingLeadershipChoice> pendingLeadershipChoice, PSet<PlayerId> pendingResourceTokenChoices, PSet<PlayerId> pendingUndepleteChoices)` | Regrouping's 11-step cursor (Brood War). `owesDiscard` (Step 9, `REGR-BG-180`): players still over their hand limit. `pendingStrategyChoices` (M11.2, pre-Step-1): players still owing an Industrial/Progressive/Specialized Strategy choice. `pendingLeadershipChoice` (BW3, `REGR-BW-107`, a new Step 5): the open "Choose Leadership Cards" roster for the current stage, if any — see below. `pendingResourceTokenChoices` (BW3, Storage Facilities, opened at phase-begin): the card's own holder, if he'd be granted at least one token this Regrouping Phase. `pendingUndepleteChoices` (BW3, Riches Of Aiur, opened the instant Step 9 opens): the card's own holder, if he owns an eligible `PARTIALLY_DEPLETED` card. All five empty outside their own step/reason. |
+| `RegroupingFrame` | `(RegroupingStep step, PSet<PlayerId> owesDiscard, PSet<PlayerId> pendingStrategyChoices, Optional<PendingLeadershipChoice> pendingLeadershipChoice, PSet<PlayerId> pendingResourceTokenChoices, PSet<PlayerId> pendingUndepleteChoices, PSet<PlayerId> pendingWarpGateRelocationChoices)` | Regrouping's 11-step cursor (Brood War). `owesDiscard` (Step 9, `REGR-BG-180`): players still over their hand limit. `pendingStrategyChoices` (M11.2, pre-Step-1): players still owing an Industrial/Progressive/Specialized Strategy choice. `pendingLeadershipChoice` (BW3, `REGR-BW-107`, a new Step 5): the open "Choose Leadership Cards" roster for the current stage, if any — see below. `pendingResourceTokenChoices` (BW3, Storage Facilities, opened at phase-begin): the card's own holder, if he'd be granted at least one token this Regrouping Phase. `pendingUndepleteChoices` (BW3, Riches Of Aiur, opened the instant Step 9 opens): the card's own holder, if he owns an eligible `PARTIALLY_DEPLETED` card. `pendingWarpGateRelocationChoices` (BW4.4, Warp Gate, opened alongside `pendingUndepleteChoices`): the card's own holder, if his installation is still on the board with at least one unit sharing its area. All six empty outside their own step/reason. |
 | ↳ `PendingLeadershipChoice` | `(Stage stage, PMap<PlayerId,LeadershipCardId> committed, PSet<PlayerId> awaiting, PSet<PlayerId> deferred, PMap<PlayerId,LeadershipCardResolution> resolutions)` | (BW3, Decision D3) The "Choose Leadership Cards" mechanism, shared verbatim between `SetupFrame`/`RegroupingFrame`. `committed`/`resolutions` are stored-and-redacted — see §7's own bullet. `deferred` is Subtle Planning's (BW11) own seam, built now, always empty until that Event card lands. |
 | ↳ `LeadershipCardResolution` | sealed: `SelectsStartingPlanetsAndReassignsFirstPlayer(Optional<PVector<PlanetDefId>> chosenPlanets, Optional<PlayerId> newFirstPlayer)` \| `GrantsResourceTokensChoice(Map<ResourceType,Integer> tokens)` | (BW3, `engine.state`, not `engine.command`) The extra choice `Command.ChooseLeadershipCard` needs for a card whose effect requires one — Emperor Arcturus I (both fields optional) or Storage Facilities' mandatory game-start grant. Lives in `engine.state` rather than alongside `EventCardResolution` because it must persist on `PendingLeadershipChoice` from commit until reveal, possibly a different player's later command. |
 | `MobilizeFrame` | `(OrderId order, PlanetId planet, boolean recallUsed, PSet<UnitId> movedThisOrder)` | Mobilize order's Move Units step. `recallUsed` (M9.5, `KEY-BG-130`): whether `Command.UseRecall` has already fired this order — usable at most once. `movedThisOrder` (gap-fix): units already relocated (`MoveUnit`/`TransportUnit`/`UseRecall`) this order — each unit may be relocated at most once per order. |
@@ -1330,6 +1388,7 @@ stay empty for every base-game player.
 public record Unit(UnitId id, UnitLocation location)
 public record Order(OrderId id, PlanetId planet)              // no type field — redacted structurally
 public record Base(BaseId id, PlanetId planet, int areaIndex)
+public record Installation(InstallationId id, PlanetId planet, int areaIndex)  // (BW4.1) mirrors Base's own shape
 public record Transport(TransportId id, RouteId route)        // located by the route it sits on
 public record Planet(PlanetId id, Optional<PlayerId> inPlayerHand, PVector<Depletion> depletion)
 public record RouteEndpoint(PlanetId planet, Side side)       // side = printed connector side (catalog Side)
@@ -1350,6 +1409,14 @@ of which read `Unit.location` directly, since "present at all, even off-board" i
 they need. A face-down `Order` is omitted wholesale from a non-owner's view (its `OrderId` carries
 owner/type/special, so there is no type field to hide — it's hidden structurally). `Planet
 .inPlayerHand` is present only for a drawn-but-unplaced planet during Setup.
+
+`Installation` (Brood War, BW4.1) mirrors `Base`'s shape field-for-field — `INST-BW-020`'s "destroyed
+the same way as a base, but doesn't function as one" is expressed entirely in which queries read it
+(area-control/destruction-trigger/component-limit: yes; resource yield: no), not in its stored shape.
+Lives in `GameState.installations` (§8.1), a sibling map to `GameState.bases`. Two designs mint one so
+far (BW4.4): The Overmind (grants 1 conquest point per Regrouping Phase while the token is on the
+board) and Warp Gate (grants an end-of-Regrouping-Phase relocation option for units sharing its
+area) — see §3.10/§5.10.
 
 `sealed interface NavigationRoute extends Serializable` (`RouteId id()`):
 ```java
@@ -1450,6 +1517,7 @@ entities need not store separate owner/type fields).
 | `UnitId` | `(PlayerId owner, UnitDefId type, int index)` | Owner (permanent, mint-time fact) + catalog type + disambiguating index, scoped per-owner-and-type. |
 | `OrderId` | `(PlayerId owner, OrderType type, boolean special, int index)` | Owner/type/special are part of identity. |
 | `BaseId` | `(PlayerId owner, int index)` | |
+| `InstallationId` | `(PlayerId owner, InstallationDefId type, int index)` | (Brood War, BW4.1) Mirrors `UnitId`, not `BaseId`: `INST-BW-040` names four distinct installation types, and a player can hold more than one type at once, so `type` is tracked per token. |
 | `TransportId` | `(PlayerId owner, int index)` | |
 | `RouteId` | `(int index)` | Neutral (no owner). |
 | `CardId` | `(int index)` | Combat/Technology card; direct catalog key. |
@@ -1501,7 +1569,7 @@ resolves which map a call site reads. `broodWarUnitOverlays` and `installations`
 | 16 | `factionSheets` | `Map<Faction, FactionSheetDef>` | Each faction's base-game Faction Sheet — order token counts, hand limit, starting roster, module-space cap. |
 | 17 | `broodWarFactionSheets` | `Map<Faction, FactionSheetDef>` | Each faction's Brood War Faction Sheet (`SET-BW-008`) — replaces the core sheet wholesale, not a per-field overlay; `startingUnits`/`startingWorkers`/`startingTransports` are structurally empty/zero here (they move onto the player's Stage I Leadership card, not built until BW3). |
 | 18 | `broodWarUnitOverlays` | `Map<UnitDefId, UnitDef>` | The unit types Brood War re-stats wholesale under a Brood War ruleset — as of BW1, just Protoss Archon (support 2→1, cost 0/1→0/2 gas); Zerg Scourge carries no overlay entry (its only delta, Sacrifice, is deferred to BW8). |
-| 19 | `installations` | `Map<InstallationDefId, InstallationDef>` | The installation component library (`INST-BW-010`…`050`) — as of BW1, just the Infested Command Center (2 per Zerg faction); Cerebrate/Overmind/Warp Gate are minted only once their own Leadership card lands (BW3/BW4). |
+| 19 | `installations` | `Map<InstallationDefId, InstallationDef>` | The installation component library (`INST-BW-010`…`050`) — the Infested Command Center (2 per Zerg faction, BW1) plus, as of BW4.4, The Overmind and Warp Gate (1 each, one-per-card by construction); the Cerebrate still has no entry (BW10). |
 | 20 | `leadershipCards` | `Map<LeadershipCardId, LeadershipCardDef>` | (BW3) All 42 real cards (6 factions × 3 Stage I + 2 Stage II + 2 Stage III) — every card's printed data is transcribed regardless of whether its mechanic is authored yet; `LeadershipCardDef.effects` is the one field left empty until it is (`engine.query.LeadershipCardOfferingQuery.isOffered` is the read-time gate `Command.ChooseLeadershipCard` checks). |
 
 ### 9.2 Definition types
@@ -1771,10 +1839,22 @@ branch (throwing) is unreachable in practice, not a real runtime risk.
 - `HoldsAnyBuiltUnitOffBoardMovableOnAnyMobilizeReveal()` — Conclave Fleet: holds no units at all
   until `Command.BuildUnitOntoLeadershipCard` places one; `Command.UseConclaveFleetReaction` moves
   units off it in reaction to *any* player's revealed Mobilize order (Decision D12).
+- `PlacesInstallationAfterStartingUnitsAndGrantsConquestPointWhileInPlay(InstallationDefId
+  installation)` — (BW4.4) The Overmind: after the holder places his starting forces,
+  `Event.InstallationDecisionPending` opens `Frame.SetupFrame.pendingInstallationDecision`, resolved
+  by `Command.PlaceInstallation`; while `installation` is still on the board, its holder gains 1
+  conquest point at the instant each Regrouping Phase opens (`LeadershipChoiceQuery
+  .overmindConquestPointGrantHolder`, read before Step 1's own destruction can remove the token).
+- `PlacesInstallationAfterStartingUnitsAndMayRelocateUnitsAtRegroupingEnd(InstallationDefId
+  installation)` — (BW4.4) Warp Gate: the same post-starting-forces placement as The Overmind's own,
+  plus a standing end-of-Regrouping-Phase option (`Command.UseWarpGateRelocation`/
+  `DeclineWarpGateRelocation`) to move any units currently sharing `installation`'s own area to any
+  one friendly or empty area on any planet — an ordinary on-board relocation, not a D11 off-board
+  holding.
 
-Three Stage I cards (The Overmind, Warp Gate, The Sons Of Korhal) and every Stage II/III card carry
-real printed data but an empty `effects` list — their own mechanics (BW4's installations, BW5's
-Special Order Pool, and BW10/BW11's Stage II/III milestones respectively) haven't landed yet.
+One Stage I card (The Sons Of Korhal) and every Stage II/III card still carry real printed data but
+an empty `effects` list — their own mechanics (BW5's Special Order Pool and BW10/BW11's Stage
+II/III milestones respectively) haven't landed yet.
 
 ### 9.3 Catalog enums
 
@@ -1853,12 +1933,12 @@ hand-written serializer. Serialization rules:
 - **Map** → array of entry objects; the key merges in as `"id"`, or `{"id":…,"value":…}` for scalar
   values. Entries are sorted deterministically by stringified id.
 
-Top-level shape: `{"schemaVersion":37, <one key per Catalog component in declaration order>}`.
+Top-level shape: `{"schemaVersion":39, <one key per Catalog component in declaration order>}`.
 Example fragment:
 
 ```json
 {
-  "schemaVersion": 37,
+  "schemaVersion": 39,
   "cards": [
     { "kind": "Standard", "id": 1, "printedName": "Assault",
       "majorAttack": 1, "majorHealth": 1, "minorAttack": 1, "minorHealth": 1,

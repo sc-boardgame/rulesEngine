@@ -315,6 +315,58 @@ class WinQueryTest {
     }
 
     /**
+     * {@code RuleId.WIN_BG_090} (F8 audit, BW4.3): an installation without a base or unit does
+     * <em>not</em> save a player from elimination — the mirror image of Decision D11's off-board-
+     * unit answer, and the one place D11 and F8 give opposite answers to "does this count?".
+     */
+    @Test
+    void isEliminatedIsNotSavedByAnInstallationAlone() {
+        GameState installationOnly = new GameStateBuilder()
+                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
+                .player(player(KERRIGAN, 0)).player(player(RAYNOR, 0))
+                .planet(PRIDEWATER, 1)
+                .installation(
+                        new engine.state.InstallationId(KERRIGAN, CatalogFixtures.INFESTED_COMMAND_CENTER, 0),
+                        PRIDEWATER, 0)
+                .build();
+
+        assertTrue(WinQuery.isEliminated(installationOnly, KERRIGAN));
+    }
+
+    /**
+     * Decision D11 (BW3.11): a unit held off-board on a Leadership card ({@code
+     * UnitLocation.HeldOnLeadershipCard}) still counts toward {@code WIN-BG-090} — {@code
+     * isEliminated} reads {@code state.units()}' owner filter alone, never gated on {@code
+     * UnitLocation} — the mirror image of {@link #isEliminatedIsNotSavedByAnInstallationAlone}'s
+     * own installation answer.
+     */
+    @Test
+    void isEliminatedIsNotTriggeredByAUnitHeldOffBoardOnALeadershipCard() {
+        LeadershipCardId coveredOperations = new LeadershipCardId(Faction.RAYNOR, Stage.I, 0);
+        GameState onBoard = new GameStateBuilder()
+                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
+                .player(player(KERRIGAN, 0)).player(player(RAYNOR, 0))
+                .planet(PRIDEWATER, 1)
+                .build();
+        UnitId ghost = new UnitId(KERRIGAN, CatalogFixtures.TERRAN_GHOST, 0);
+        GameState offBoardOnly = new GameStateBuilder()
+                .firstPlayer(KERRIGAN).turnOrder(KERRIGAN, RAYNOR)
+                .player(player(KERRIGAN, 0)).player(player(RAYNOR, 0))
+                .planet(PRIDEWATER, 1)
+                .build();
+        offBoardOnly = new GameState(
+                offBoardOnly.flow(), offBoardOnly.rng(), offBoardOnly.ruleset(), offBoardOnly.players(),
+                offBoardOnly.planets(), offBoardOnly.routes(),
+                offBoardOnly.units().plus(
+                        ghost, new engine.state.Unit(ghost, new engine.state.UnitLocation.HeldOnLeadershipCard(coveredOperations))),
+                offBoardOnly.orders(), offBoardOnly.orderStacks(), offBoardOnly.bases(), offBoardOnly.installations(),
+                offBoardOnly.transports(), offBoardOnly.resourceCards(), offBoardOnly.eventCards(), offBoardOnly.eventDeck());
+
+        assertTrue(WinQuery.isEliminated(onBoard, KERRIGAN));
+        assertFalse(WinQuery.isEliminated(offBoardOnly, KERRIGAN));
+    }
+
+    /**
      * {@code RuleId.WIN_BG_080}: fires only once a roster of at least two players has had all but
      * one eliminated — never for a single-player roster, where "one non-eliminated player remains"
      * is trivially true without anyone ever having been eliminated.

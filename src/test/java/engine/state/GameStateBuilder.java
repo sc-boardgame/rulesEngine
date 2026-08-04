@@ -40,6 +40,7 @@ public final class GameStateBuilder {
     private final Map<OrderId, Order> orders = new LinkedHashMap<>();
     private final Map<PlanetId, List<OrderId>> orderStacksByPlanet = new LinkedHashMap<>();
     private final Map<BaseId, Base> bases = new LinkedHashMap<>();
+    private final Map<InstallationId, Installation> installations = new LinkedHashMap<>();
     private final Map<TransportId, Transport> transports = new LinkedHashMap<>();
     private final Map<ResourceCardId.AreaResourceCardId, ResourceCard> resourceCards = new LinkedHashMap<>();
     private final Map<EventCardId, EventCard> eventCards = new LinkedHashMap<>();
@@ -133,6 +134,11 @@ public final class GameStateBuilder {
         return this;
     }
 
+    public GameStateBuilder installation(InstallationId id, PlanetId planet, int areaIndex) {
+        installations.put(id, new Installation(id, planet, areaIndex));
+        return this;
+    }
+
     public GameStateBuilder transport(TransportId id, RouteId route) {
         transports.put(id, new Transport(id, route));
         return this;
@@ -174,6 +180,7 @@ public final class GameStateBuilder {
                 pmapOf(orders),
                 pvectorMapOf(orderStacksByPlanet),
                 pmapOf(bases),
+                pmapOf(installations),
                 pmapOf(transports),
                 pmapOf(resourceCards),
                 pmapOf(eventCards),

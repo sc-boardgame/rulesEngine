@@ -8,9 +8,11 @@ import engine.catalog.PlanetDefId;
 import engine.catalog.Race;
 import engine.catalog.TechnologyOutcome;
 import engine.catalog.UnitDefId;
+import engine.catalog.UnitType;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
+import engine.query.AreaRestrictionQuery;
 import engine.query.ConstructionQuery;
 import engine.query.UnitLocationQuery;
 import engine.rules.RuleId;
@@ -143,6 +145,11 @@ final class MobilizeDecider {
      * ConstructionQuery.ownUnitCountInAreaExcluding}, so a unit already occupying its own
      * destination isn't double-counted and the defender's own units present don't count against
      * the attacker).
+     *
+     * <p>F8 audit (BW4.3): an enemy installation, like an enemy base, never triggers a battle or
+     * counts against {@code MOB-BG-060}'s one-enemy-area cap either — {@code
+     * ConstructionQuery.hasEnemyUnitInArea} stays deliberately units-only (see its own Javadoc),
+     * so this method needed no change at all.
      */
     private static Decider.DecideOutcome decideDestination(
             GameState state, Catalog catalog, PlayerId player, Frame.MobilizeFrame frame, UnitId unit,
@@ -155,6 +162,11 @@ final class MobilizeDecider {
         if (destAreaIndex < 0 || destAreaIndex >= planetDef.areaCount()) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.AreaIndexOutOfRange(frame.planet(), destAreaIndex, rule));
+        }
+        UnitType unitType = catalog.units().get(unit.type()).type();
+        if (!AreaRestrictionQuery.permitsUnit(planetDef.areas().get(destAreaIndex), unitType)) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.AreaRestrictsUnitType(frame.planet(), destAreaIndex, RuleId.UNIT_BW_015));
         }
         int limit = planetDef.unitLimitPerArea().get(destAreaIndex);
         RuleId limitRule = RuleId.UNIT_BG_010;
@@ -228,6 +240,10 @@ final class MobilizeDecider {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.AreaIndexOutOfRange(frame.planet(), lift.destAreaIndex(), RuleId.MOB_BG_130));
         }
+        if (!AreaRestrictionQuery.permitsBaseOrInstallation(planetDef.areas().get(lift.destAreaIndex()))) {
+            return new Decider.DecideOutcome.Refused(new Rejection.AreaRestrictsBaseOrInstallation(
+                    frame.planet(), lift.destAreaIndex(), RuleId.UNIT_BW_017));
+        }
         if (!ConstructionQuery.isFriendlyArea(state, lift.player(), frame.planet(), lift.destAreaIndex())) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.AreaNotFriendly(frame.planet(), lift.destAreaIndex(), RuleId.MOB_BG_130));
@@ -282,6 +298,11 @@ final class MobilizeDecider {
         if (use.destAreaIndex() < 0 || use.destAreaIndex() >= planetDef.areaCount()) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.AreaIndexOutOfRange(frame.planet(), use.destAreaIndex(), RuleId.KEY_BG_130));
+        }
+        UnitType recalledUnitType = catalog.units().get(use.unit().type()).type();
+        if (!AreaRestrictionQuery.permitsUnit(planetDef.areas().get(use.destAreaIndex()), recalledUnitType)) {
+            return new Decider.DecideOutcome.Refused(new Rejection.AreaRestrictsUnitType(
+                    frame.planet(), use.destAreaIndex(), RuleId.UNIT_BW_015));
         }
         if (!hasFriendlyUnitOfTypeInArea(
                 state, use.player(), frame.planet(), use.destAreaIndex(), recall.get().destinationRequiresUnit())) {

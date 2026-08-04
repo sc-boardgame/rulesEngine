@@ -9,6 +9,8 @@ import engine.state.EventCard;
 import engine.state.EventCardId;
 import engine.state.Flow;
 import engine.state.GameState;
+import engine.state.Installation;
+import engine.state.InstallationId;
 import engine.state.ModuleType;
 import engine.state.NavigationRoute;
 import engine.state.Order;
@@ -135,6 +137,7 @@ public final class Applier {
             case Event.RecallUsed used -> MobilizeApplier.applyRecallUsed(state, used);
             case Event.UnitDestroyed destroyed -> applyUnitDestroyed(state, destroyed);
             case Event.BaseDestroyed destroyed -> applyBaseDestroyed(state, destroyed);
+            case Event.InstallationDestroyed destroyed -> applyInstallationDestroyed(state, destroyed);
             case Event.TransportDestroyed destroyed -> applyTransportDestroyed(state, destroyed);
             case Event.RegroupingPhaseBegan began -> RegroupingApplier.applyRegroupingPhaseBegan(state, began);
             case Event.RegroupingStepAdvanced advanced -> RegroupingApplier.applyRegroupingStepAdvanced(state, advanced);
@@ -211,6 +214,12 @@ public final class Applier {
             case Event.UndepleteChoiceOpened opened -> LeadershipApplier.applyUndepleteChoiceOpened(state, opened);
             case Event.ResourceCardsUndepletedByLeadershipCard undepleted ->
                     RegroupingApplier.applyResourceCardsUndepletedByLeadershipCard(state, undepleted);
+            case Event.WarpGateRelocationChoiceOpened opened ->
+                    LeadershipApplier.applyWarpGateRelocationChoiceOpened(state, opened);
+            case Event.UnitsRelocatedByWarpGate relocated ->
+                    LeadershipApplier.applyUnitsRelocatedByWarpGate(state, relocated);
+            case Event.WarpGateRelocationDeclined declined ->
+                    LeadershipApplier.applyWarpGateRelocationDeclined(state, declined);
             case Event.UnitsMintedOnLeadershipCard minted ->
                     LeadershipApplier.applyUnitsMintedOnLeadershipCard(state, minted);
             case Event.UnitsMovedFromLeadershipCard moved ->
@@ -224,6 +233,9 @@ public final class Applier {
             case Event.BaseDecisionPending pending -> SetupApplier.applyBaseDecisionPending(state, pending);
             case Event.BasePlaced placed -> SetupApplier.applyBasePlaced(state, placed);
             case Event.BasePlacementDeclined declined -> SetupApplier.applyBasePlacementDeclined(state, declined);
+            case Event.InstallationDecisionPending pending ->
+                    SetupApplier.applyInstallationDecisionPending(state, pending);
+            case Event.InstallationPlaced placed -> SetupApplier.applyInstallationPlaced(state, placed);
             case Event.ZAxisRoutePlacementBegan began -> SetupApplier.applyZAxisRoutePlacementBegan(state, began);
             case Event.ZAxisRouteCreated created -> SetupApplier.applyZAxisRouteCreated(state, created);
             case Event.ZAxisRouteUnplaceable unplaceable -> SetupApplier.applyZAxisRouteUnplaceable(state, unplaceable);
@@ -254,6 +266,11 @@ public final class Applier {
         return withBases(state, state.bases().minus(event.base()));
     }
 
+    /** {@code RuleId.REGR_BW_025}: removes {@code event.installation()} from {@code GameState.installations()}. */
+    private static GameState applyInstallationDestroyed(GameState state, Event.InstallationDestroyed event) {
+        return withInstallations(state, state.installations().minus(event.installation()));
+    }
+
     /** {@code RuleId.UNIT_BG_070}: removes {@code event.transport()} from {@code GameState.transports()}. */
     private static GameState applyTransportDestroyed(GameState state, Event.TransportDestroyed event) {
         return withTransports(state, state.transports().minus(event.transport()));
@@ -271,6 +288,7 @@ public final class Applier {
                 state.orders(),
                 state.orderStacks(),
                 state.bases(),
+                state.installations(),
                 state.transports(),
                 state.resourceCards(),
                 state.eventCards(),
@@ -289,6 +307,7 @@ public final class Applier {
                 orders,
                 state.orderStacks(),
                 state.bases(),
+                state.installations(),
                 state.transports(),
                 state.resourceCards(),
                 state.eventCards(),
@@ -307,6 +326,7 @@ public final class Applier {
                 state.orders(),
                 orderStacks,
                 state.bases(),
+                state.installations(),
                 state.transports(),
                 state.resourceCards(),
                 state.eventCards(),
@@ -325,6 +345,7 @@ public final class Applier {
                 state.orders(),
                 state.orderStacks(),
                 state.bases(),
+                state.installations(),
                 state.transports(),
                 state.resourceCards(),
                 state.eventCards(),
@@ -343,6 +364,7 @@ public final class Applier {
                 state.orders(),
                 state.orderStacks(),
                 state.bases(),
+                state.installations(),
                 state.transports(),
                 state.resourceCards(),
                 state.eventCards(),
@@ -361,6 +383,7 @@ public final class Applier {
                 state.orders(),
                 state.orderStacks(),
                 state.bases(),
+                state.installations(),
                 state.transports(),
                 state.resourceCards(),
                 state.eventCards(),
@@ -379,6 +402,7 @@ public final class Applier {
                 state.orders(),
                 state.orderStacks(),
                 state.bases(),
+                state.installations(),
                 state.transports(),
                 state.resourceCards(),
                 state.eventCards(),
@@ -397,6 +421,26 @@ public final class Applier {
                 state.orders(),
                 state.orderStacks(),
                 bases,
+                state.installations(),
+                state.transports(),
+                state.resourceCards(),
+                state.eventCards(),
+                state.eventDeck());
+    }
+
+    static GameState withInstallations(GameState state, PMap<InstallationId, Installation> installations) {
+        return new GameState(
+                state.flow(),
+                state.rng(),
+                state.ruleset(),
+                state.players(),
+                state.planets(),
+                state.routes(),
+                state.units(),
+                state.orders(),
+                state.orderStacks(),
+                state.bases(),
+                installations,
                 state.transports(),
                 state.resourceCards(),
                 state.eventCards(),
@@ -415,6 +459,7 @@ public final class Applier {
                 state.orders(),
                 state.orderStacks(),
                 state.bases(),
+                state.installations(),
                 transports,
                 state.resourceCards(),
                 state.eventCards(),
@@ -434,6 +479,7 @@ public final class Applier {
                 state.orders(),
                 state.orderStacks(),
                 state.bases(),
+                state.installations(),
                 state.transports(),
                 resourceCards,
                 state.eventCards(),
@@ -682,6 +728,7 @@ public final class Applier {
                 state.orders(),
                 state.orderStacks(),
                 state.bases(),
+                state.installations(),
                 state.transports(),
                 state.resourceCards(),
                 eventCards,
@@ -700,6 +747,7 @@ public final class Applier {
                 state.orders(),
                 state.orderStacks(),
                 state.bases(),
+                state.installations(),
                 state.transports(),
                 state.resourceCards(),
                 state.eventCards(),
@@ -718,6 +766,7 @@ public final class Applier {
                 state.orders(),
                 state.orderStacks(),
                 state.bases(),
+                state.installations(),
                 state.transports(),
                 state.resourceCards(),
                 state.eventCards(),

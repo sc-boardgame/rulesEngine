@@ -146,8 +146,12 @@ public final class CatalogFixtures {
     public static final PlanetDefId MORIA = new PlanetDefId("moria");
     public static final PlanetDefId PALADINO_BELT = new PlanetDefId("paladino_belt");
 
-    /** {@code INST-BW-050}: the only installation with a real catalog entry as of this milestone. */
+    /** {@code INST-BW-050}: the Infested Command Center — a real physical component independent of any card. */
     public static final InstallationDefId INFESTED_COMMAND_CENTER = new InstallationDefId("infested_command_center");
+    /** {@code INST-BW-040} (BW4.4): The Overmind's own installation — one-per-card by construction. */
+    public static final InstallationDefId OVERMIND_TOKEN = new InstallationDefId("overmind_token");
+    /** {@code INST-BW-040} (BW4.4): Warp Gate's own installation — one-per-card by construction. */
+    public static final InstallationDefId WARP_GATE_TOKEN = new InstallationDefId("warp_gate_token");
 
     public static final CardId COMBAT_CARD_1 = new CardId(1);
     public static final CardId TECH_CARD_1 = new CardId(2);
@@ -722,13 +726,19 @@ public final class CatalogFixtures {
     }
 
     /**
-     * {@code INST-BW-050}: the Infested Command Center — the only installation with a real catalog
-     * entry as of this milestone (BW1); see {@link InstallationDef}'s own Javadoc for why the other
-     * three named installations (Cerebrate, Overmind, Warp Gate) aren't minted yet.
+     * {@code INST-BW-050}: the Infested Command Center — the only installation with a real physical
+     * component count independent of any card (BW1). {@code INST-BW-040}'s other two installations
+     * authored so far (BW4.4) are each minted only once their own granting Stage I Leadership card
+     * resolves (The Overmind, Warp Gate — see {@link InstallationDef}'s own Javadoc), so each gets a
+     * {@code componentCount} of 1; the Cerebrate (BW10) still has no entry at all.
      */
     private static Map<InstallationDefId, InstallationDef> installations() {
-        return Map.of(INFESTED_COMMAND_CENTER,
+        Map<InstallationDefId, InstallationDef> installations = new LinkedHashMap<>();
+        installations.put(INFESTED_COMMAND_CENTER,
                 new InstallationDef(INFESTED_COMMAND_CENTER, Race.ZERG, "Infested Command Center", 2));
+        installations.put(OVERMIND_TOKEN, new InstallationDef(OVERMIND_TOKEN, Race.ZERG, "Overmind", 1));
+        installations.put(WARP_GATE_TOKEN, new InstallationDef(WARP_GATE_TOKEN, Race.PROTOSS, "Warp Gate", 1));
+        return installations;
     }
 
     /**

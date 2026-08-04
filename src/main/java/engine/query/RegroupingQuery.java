@@ -4,6 +4,7 @@ import engine.catalog.Catalog;
 import engine.catalog.PlanetDef;
 import engine.state.Base;
 import engine.state.GameState;
+import engine.state.Installation;
 import engine.state.NavigationRoute;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
@@ -28,7 +29,10 @@ public final class RegroupingQuery {
      * {@code RuleId.REGR_BG_020}: whether {@code planet}'s area {@code areaIndex} contains a unit
      * belonging to a player other than {@code owner} — deliberately narrower than {@link
      * ConstructionQuery#isEnemyArea}, since Step 1 only destroys a base for an enemy <em>unit</em>
-     * sharing its area, not for another base sharing it.
+     * sharing its area, not for another base sharing it. F8 audit (BW4.3): this exact trigger is
+     * reused verbatim for {@code RuleId.REGR_BW_025}'s parallel installation destruction — an
+     * installation shares a base's own destruction condition, so no installation-aware variant is
+     * needed here.
      */
     public static boolean hasEnemyUnitInArea(GameState state, PlayerId owner, PlanetId planet, int areaIndex) {
         for (Unit unit : state.units().values()) {
@@ -41,7 +45,12 @@ public final class RegroupingQuery {
 
     /**
      * {@code RuleId.REGR_BG_030}/{@code RuleId.REGR_BG_040}/{@code RuleId.REGR_BG_070}: whether
-     * {@code owner} has at least one base anywhere on {@code planet} (any area).
+     * {@code owner} has at least one base anywhere on {@code planet} (any area). F8 audit (BW4.3):
+     * deliberately <em>not</em> widened to installations — transport support ({@code REGR-BG-030})
+     * and Resource-card gain/loss ({@code REGR-BG-040}/{@code 070}/{@code 080}) are printed as
+     * base-specific, and {@code RuleId.INST_BW_020} says installations "do not function as bases,"
+     * explicitly including no resource yield — this is the one query in this class that must stay
+     * base-only rather than base-or-installation.
      */
     public static boolean hasFriendlyBaseOnPlanet(GameState state, PlayerId owner, PlanetId planet) {
         for (Base base : state.bases().values()) {
@@ -70,7 +79,12 @@ public final class RegroupingQuery {
         return ownerHasBase;
     }
 
-    /** Whether {@code owner} has a unit or base of his own in this exact area. */
+    /**
+     * Whether {@code owner} has a unit, base, or installation of his own in this exact area.
+     * {@code RuleId.INST_BW_030} (F8, BW4.3): an installation-only area is controlled by its
+     * owner exactly like a base-only one, so {@link #controlsArea} — built directly on this
+     * method — needs no separate installation-aware branch of its own.
+     */
     public static boolean hasFriendlyPresenceInArea(GameState state, PlayerId owner, PlanetId planet, int areaIndex) {
         for (Unit unit : state.units().values()) {
             if (UnitLocationQuery.isInArea(unit, planet, areaIndex) && unit.id().owner().equals(owner)) {
@@ -79,6 +93,12 @@ public final class RegroupingQuery {
         }
         for (Base base : state.bases().values()) {
             if (base.planet().equals(planet) && base.areaIndex() == areaIndex && base.id().owner().equals(owner)) {
+                return true;
+            }
+        }
+        for (Installation installation : state.installations().values()) {
+            if (installation.planet().equals(planet) && installation.areaIndex() == areaIndex
+                    && installation.id().owner().equals(owner)) {
                 return true;
             }
         }
@@ -96,7 +116,12 @@ public final class RegroupingQuery {
                 && !ConstructionQuery.isEnemyArea(state, owner, planet, areaIndex);
     }
 
-    /** {@code RuleId.REGR_BG_080}: whether {@code planet}'s area {@code areaIndex} has no unit or base at all. */
+    /**
+     * {@code RuleId.REGR_BG_080}: whether {@code planet}'s area {@code areaIndex} has no unit,
+     * base, or installation at all. F8 audit (BW4.3): an installation-occupied area is controlled
+     * by its owner ({@code RuleId.INST_BW_030}), so it is never "empty" either — mirrors the
+     * existing base exclusion exactly.
+     */
     public static boolean isEmptyArea(GameState state, PlanetId planet, int areaIndex) {
         for (Unit unit : state.units().values()) {
             if (UnitLocationQuery.isInArea(unit, planet, areaIndex)) {
@@ -105,6 +130,11 @@ public final class RegroupingQuery {
         }
         for (Base base : state.bases().values()) {
             if (base.planet().equals(planet) && base.areaIndex() == areaIndex) {
+                return false;
+            }
+        }
+        for (Installation installation : state.installations().values()) {
+            if (installation.planet().equals(planet) && installation.areaIndex() == areaIndex) {
                 return false;
             }
         }

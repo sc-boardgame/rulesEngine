@@ -279,9 +279,9 @@ class MobilizeDeciderTest {
      * {@code RuleId.MOB_BW_125}: Moria is a "large" Brood War planet (five areas that don't
      * visually appear adjacent) but carries no special movement rule — a unit may move directly
      * from area 0 all the way to area 3 (the last {@code AreaRestriction.ANY} area; area 4 is
-     * {@code FLYING_ONLY}, restriction enforcement itself is out of this milestone's scope), exactly
-     * as {@code CORE-BG-040} already allows on any other planet — proving the existing Mobilize
-     * machinery needed no Brood-War-specific change at all.
+     * {@code FLYING_ONLY}, exercised separately below), exactly as {@code CORE-BG-040} already
+     * allows on any other planet — proving the existing Mobilize machinery needed no
+     * Brood-War-specific change at all for adjacency.
      */
     @Test
     void moriasFiveAreasNeedNoSpecialMovementRuleEvenAcrossTheWholePlanet() {
@@ -298,6 +298,42 @@ class MobilizeDeciderTest {
         assertEquals(
                 List.of(new Event.UnitMoved(zergling, new PlanetId(CatalogFixtures.MORIA.name()), 3)),
                 decided.events());
+    }
+
+    /**
+     * {@code RuleId.UNIT_BW_015} (BW4.2): a ground unit may not move into Moria's area 4, its one
+     * {@code FLYING_ONLY} area — the shared {@code decideDestination} restriction check {@code
+     * Command.MoveUnit}/{@code TransportUnit} both go through.
+     */
+    @Test
+    void moveUnitIntoAFlyingOnlyAreaWithAGroundUnitIsRefused() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        PlanetId moria = new PlanetId(CatalogFixtures.MORIA.name());
+        UnitId zergling = new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 0);
+        GameState state = mobilizeFrameStateOn(moria, 5, order)
+                .unit(zergling, moria, 3)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, order, zergling, 4));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.AreaRestrictsUnitType(moria, 4, RuleId.UNIT_BW_015), refused.rejection());
+    }
+
+    /** Mirrors {@link #moveUnitIntoAFlyingOnlyAreaWithAGroundUnitIsRefused}, but a flying unit is permitted. */
+    @Test
+    void moveUnitIntoAFlyingOnlyAreaWithAFlyingUnitSucceeds() {
+        OrderId order = new OrderId(KERRIGAN, OrderType.MOBILIZE, false, 0);
+        PlanetId moria = new PlanetId(CatalogFixtures.MORIA.name());
+        UnitId mutalisk = new UnitId(KERRIGAN, CatalogFixtures.ZERG_MUTALISK, 0);
+        GameState state = mobilizeFrameStateOn(moria, 5, order)
+                .unit(mutalisk, moria, 3)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnit(KERRIGAN, order, mutalisk, 4));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        assertEquals(List.of(new Event.UnitMoved(mutalisk, moria, 4)), decided.events());
     }
 
     @Test
@@ -1081,6 +1117,34 @@ class MobilizeDeciderTest {
         assertEquals(List.of(new Event.BaseMoved(raynorBase, ABADDON, 1)), decided.events());
     }
 
+    /**
+     * {@code RuleId.UNIT_BW_017} (BW4.2): a base may never be lifted into a flying unit-limit area
+     * — Avernus Station area 1 is the fixture's own {@code FLYING_ONLY} area.
+     */
+    @Test
+    void liftBaseIntoAFlyingOnlyAreaIsRefused() {
+        OrderId order = new OrderId(RAYNOR, OrderType.MOBILIZE, false, 0);
+        PlanetId avernus = new PlanetId(CatalogFixtures.AVERNUS_STATION.name());
+        BaseId raynorBase = new BaseId(RAYNOR, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(RAYNOR)
+                .turnOrder(RAYNOR, KERRIGAN)
+                .player(player(RAYNOR, Faction.RAYNOR))
+                .player(player(KERRIGAN, Faction.OVERMIND))
+                .planet(avernus, 3)
+                .base(raynorBase, avernus, 0)
+                .stack(
+                        new Frame.MobilizeFrame(order, avernus),
+                        new Frame.ExecutionFrame(RAYNOR, Optional.of(order)))
+                .order(order, avernus)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.LiftBase(RAYNOR, order, raynorBase, 1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.AreaRestrictsBaseOrInstallation(avernus, 1, RuleId.UNIT_BW_017), refused.rejection());
+    }
+
     @Test
     void liftBaseWithNoMobilizeFrameOpenIsRefused() {
         OrderId order = new OrderId(RAYNOR, OrderType.MOBILIZE, false, 0);
@@ -1577,6 +1641,38 @@ class MobilizeDeciderTest {
 
     // -- KEY-BG-130 (M9.5): Command.UseRecall --
 
+    /**
+     * {@code RuleId.UNIT_BW_015} (BW4.2): Recall's own destination check refuses a ground unit
+     * recalled into a flying unit-limit area, checked ahead of {@code
+     * Rejection.NoFriendlyArbiterInArea} — a flying Arbiter is present at Avernus Station area 1
+     * (its {@code FLYING_ONLY} area), but the recalled Zealot's own ground type still doesn't fit.
+     */
+    @Test
+    void useRecallIntoAFlyingOnlyAreaWithAGroundUnitIsRefused() {
+        OrderId order = new OrderId(TASSADAR, OrderType.MOBILIZE, false, 0);
+        PlanetId avernus = new PlanetId(CatalogFixtures.AVERNUS_STATION.name());
+        UnitId arbiter = new UnitId(TASSADAR, CatalogFixtures.PROTOSS_ARBITER, 0);
+        UnitId zealot = new UnitId(TASSADAR, CatalogFixtures.PROTOSS_ZEALOT, 0);
+        GameState state = new GameStateBuilder()
+                .firstPlayer(TASSADAR)
+                .turnOrder(TASSADAR, RAYNOR)
+                .player(playerWithPlayAreaTech(TASSADAR, Faction.TASSADAR, HashTreePSet.singleton(RECALL_CARD)))
+                .player(player(RAYNOR, Faction.RAYNOR))
+                .planet(avernus, 3)
+                .unit(arbiter, avernus, 1)
+                .unit(zealot, avernus, 0)
+                .stack(
+                        new Frame.MobilizeFrame(order, avernus),
+                        new Frame.ExecutionFrame(TASSADAR, Optional.of(order)))
+                .order(order, avernus)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.UseRecall(TASSADAR, order, zealot, 1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.AreaRestrictsUnitType(avernus, 1, RuleId.UNIT_BW_015), refused.rejection());
+    }
+
     @Test
     void useRecallMovesTheUnitAndMarksRecallUsed() {
         OrderId order = new OrderId(TASSADAR, OrderType.MOBILIZE, false, 0);
@@ -1640,7 +1736,7 @@ class MobilizeDeciderTest {
                         withUsedFrame.flow().turnOrder(), withUsedFrame.flow().stack().with(0, usedFrame)),
                 withUsedFrame.rng(), withUsedFrame.ruleset(), withUsedFrame.players(), withUsedFrame.planets(),
                 withUsedFrame.routes(), withUsedFrame.units(), withUsedFrame.orders(), withUsedFrame.orderStacks(),
-                withUsedFrame.bases(), withUsedFrame.transports(), withUsedFrame.resourceCards(),
+                withUsedFrame.bases(), withUsedFrame.installations(), withUsedFrame.transports(), withUsedFrame.resourceCards(),
                 withUsedFrame.eventCards(), withUsedFrame.eventDeck());
 
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.UseRecall(TASSADAR, order, ZEALOT_1, 1));

@@ -82,14 +82,15 @@ class LeadershipCardCatalogTest {
     }
 
     /**
-     * docs/brood-war-plan.md §6's own scheduling table: exactly 15 of the 18 Stage I cards are
-     * BW3-scoped (authored with a real {@code LeadershipCardEffect} or the {@code
-     * specialVictoryTrait} flag alone); The Overmind, Warp Gate (BW4), and The Sons Of Korhal
-     * (BW5) are transcribed but carry neither.
+     * docs/brood-war-plan.md §6's own scheduling table: 17 of the 18 Stage I cards are now
+     * authored (authored with a real {@code LeadershipCardEffect} or the {@code
+     * specialVictoryTrait} flag alone) — 15 BW3-scoped, plus The Overmind/Warp Gate (BW4.4); only
+     * The Sons Of Korhal (BW5) is transcribed but carries neither yet.
      */
     @Test
-    void fifteenOfEighteenStageICardsAreBw3ScopedAndThreeAreDeferred() {
-        List<String> deferred = List.of("The Overmind", "Warp Gate", "The Sons Of Korhal");
+    void seventeenOfEighteenStageICardsAreAuthoredAndOneIsDeferred() {
+        // BW4.4 authored The Overmind/Warp Gate; only The Sons Of Korhal (BW5) is still deferred.
+        List<String> deferred = List.of("The Sons Of Korhal");
         long deferredCount = 0;
         long authoredCount = 0;
         for (Map.Entry<LeadershipCardId, LeadershipCardDef> entry : CATALOG.leadershipCards().entrySet()) {
@@ -106,8 +107,8 @@ class LeadershipCardCatalogTest {
                 authoredCount++;
             }
         }
-        assertEquals(3, deferredCount);
-        assertEquals(15, authoredCount);
+        assertEquals(1, deferredCount);
+        assertEquals(17, authoredCount);
     }
 
     /** A Special-Victory-trait card carries no separate {@link LeadershipCardEffect} of its own (see that field's Javadoc). */

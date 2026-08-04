@@ -1370,6 +1370,32 @@ class DeciderTest {
     }
 
     /**
+     * {@code RuleId.UNIT_BW_015} (BW4.2): a ground unit may not be built in Avernus Station's area
+     * 1, its one {@code FLYING_ONLY} area.
+     */
+    @Test
+    void buildUnitInAFlyingOnlyAreaWithAGroundTypeIsRefused() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        PlanetId avernus = new PlanetId(CatalogFixtures.AVERNUS_STATION.name());
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(avernus, 3)
+                .player(kerrigan(3, 0, HashTreePMap.empty()))
+                .base(new BaseId(GameStateFixtures.KERRIGAN, 0), avernus, 0)
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, avernus, 0, false, false, false, false),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, avernus)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildUnit(
+                GameStateFixtures.KERRIGAN, order, CatalogFixtures.ZERG_ZERGLING, 1, new Payment(Map.of(KERRIGAN_MINERAL, 1)), Set.of(), false));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.AreaRestrictsUnitType(avernus, 1, RuleId.UNIT_BW_015), refused.rejection());
+    }
+
+    /**
      * A destroyed unit's index is never reused (docs/architecture.md §4 principle 2): with
      * Zergling indices {0,2} already live (index 1 gone, e.g. to an earlier {@code
      * RuleId.UNIT_BG_070} destruction), the next build mints 3 rather than recomputing a live
@@ -2028,6 +2054,33 @@ class DeciderTest {
                 List.of(new Event.BaseBuilt(order, new BaseId(GameStateFixtures.KERRIGAN, 0), GameStateFixtures.PRIDEWATER, 0,
                         Map.of(KERRIGAN_MINERAL, new CardPayment(2, LegalPaymentOutcome.NORMAL)), false, Map.of())),
                 decided.events());
+    }
+
+    /**
+     * {@code RuleId.UNIT_BW_017} (BW4.2): a base may not be constructed in Avernus Station's area
+     * 1, its one {@code FLYING_ONLY} area — a friendly Mutalisk is present there (a legal occupant
+     * under {@code UNIT-BW-015}), but the base itself still doesn't fit.
+     */
+    @Test
+    void buildBaseInAFlyingOnlyAreaIsRefused() {
+        OrderId order = new OrderId(GameStateFixtures.KERRIGAN, OrderType.BUILD, false, 0);
+        PlanetId avernus = new PlanetId(CatalogFixtures.AVERNUS_STATION.name());
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.KERRIGAN)
+                .turnOrder(GameStateFixtures.KERRIGAN, GameStateFixtures.RAYNOR)
+                .planet(avernus, 3)
+                .player(kerrigan(3, 0, HashTreePMap.empty()))
+                .unit(new UnitId(GameStateFixtures.KERRIGAN, CatalogFixtures.ZERG_MUTALISK, 0), avernus, 1)
+                .stack(new Frame.BuildFrame(BuildStep.BASE, order, avernus, 0, false, false, false, false),
+                        new Frame.ExecutionFrame(GameStateFixtures.KERRIGAN, Optional.of(order)))
+                .order(order, avernus)
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.BuildBase(
+                GameStateFixtures.KERRIGAN, order, 1, new Payment(Map.of(KERRIGAN_MINERAL, 2)), false));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.AreaRestrictsBaseOrInstallation(avernus, 1, RuleId.UNIT_BW_017), refused.rejection());
     }
 
     /**

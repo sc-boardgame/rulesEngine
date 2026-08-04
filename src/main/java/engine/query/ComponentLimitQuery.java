@@ -1,6 +1,7 @@
 package engine.query;
 
 import engine.catalog.Catalog;
+import engine.catalog.InstallationDefId;
 import engine.catalog.ModuleDefId;
 import engine.catalog.UnitDefId;
 import engine.state.GameState;
@@ -41,6 +42,20 @@ public final class ComponentLimitQuery {
     /** The printed physical base-token count for {@code player}'s race. */
     public static int baseComponentLimit(Catalog catalog, Player player) {
         return catalog.bases().get(player.faction().race()).componentCount();
+    }
+
+    /** {@code owner}'s live count of one specific installation type ({@code INST-BW-040}) — a pure
+     * id-keySet filter, mirroring {@link #unitsInPlay} since {@code InstallationId} carries a
+     * permanent owner and type the same way {@code UnitId} does. */
+    public static int installationsInPlay(GameState state, PlayerId owner, InstallationDefId type) {
+        return (int) state.installations().keySet().stream()
+                .filter(id -> id.owner().equals(owner) && id.type().equals(type))
+                .count();
+    }
+
+    /** The printed physical installation-token count for {@code type}. */
+    public static int installationComponentLimit(Catalog catalog, InstallationDefId type) {
+        return catalog.installations().get(type).componentCount();
     }
 
     /** {@code owner}'s total transport count. */

@@ -42,6 +42,14 @@ public final class WinQuery {
      * board — checked continuously ({@code Decider.resolveElimination}), not just during
      * Regrouping Step 1, since voluntary destruction commands (and Regrouping's own Step 1
      * cascade) can each zero a player out on their own.
+     *
+     * <p>F8 audit (BW4.3): deliberately reads only {@code bases()}/{@code units()}, never {@code
+     * installations()} — {@code WIN-BG-090} counts bases and units alone, so a player holding an
+     * installation but no base and no unit anywhere is <em>not</em> thereby saved from
+     * elimination, the mirror image of Decision D11's off-board-unit table (an off-board unit
+     * held on a Leadership card still counts here, via the plain {@code units()} owner filter
+     * below, since {@code UnitLocation} never gates this method at all — only area-scoped queries
+     * like {@link ConstructionQuery#isEnemyArea} care where a unit sits).
      */
     public static boolean isEliminated(GameState state, PlayerId player) {
         boolean hasBase = state.bases().keySet().stream().anyMatch(id -> id.owner().equals(player));

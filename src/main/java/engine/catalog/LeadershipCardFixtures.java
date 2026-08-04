@@ -37,6 +37,10 @@ final class LeadershipCardFixtures {
     private static final UnitDefId DRAGOON = new UnitDefId("protoss_dragoon");
     private static final UnitDefId DARK_TEMPLAR = new UnitDefId("protoss_dark_templar");
 
+    /** {@code INST-BW-040} (BW4.4) — must match {@code CatalogFixtures}'s own keys exactly. */
+    private static final InstallationDefId OVERMIND_TOKEN = new InstallationDefId("overmind_token");
+    private static final InstallationDefId WARP_GATE_TOKEN = new InstallationDefId("warp_gate_token");
+
     /** {@code count} copies of {@code type}, flattened into {@link #roster}'s own index-per-unit shape. */
     private static List<UnitDefId> n(UnitDefId type, int count) {
         return Collections.nCopies(count, type);
@@ -94,8 +98,8 @@ final class LeadershipCardFixtures {
      * 15 of these 18 are BW3-scoped (all six Special Victory cards, plus Endless Hunger/Forward
      * Planning/Glimpse Of The Future/Covert Operations/Storage Facilities/Emperor Arcturus
      * I/Conclave Fleet/Riches Of Aiur/Orbital Platform); The Overmind and Warp Gate (BW4,
-     * installations) and The Sons Of Korhal (BW5, Special Order Pool) are transcribed with an
-     * empty {@code effects} for now.
+     * installations) are now authored too. Only The Sons Of Korhal (BW5, Special Order Pool)
+     * still carries an empty {@code effects}.
      */
     private static List<LeadershipCardDef> stageI(Faction faction) {
         return switch (faction) {
@@ -104,7 +108,9 @@ final class LeadershipCardFixtures {
                             "Place in your play area. After you place starting units, place your Overmind "
                                     + "token in any friendly area. While the token is in play, you receive 1 "
                                     + "conquest point at the start of each Regrouping Phase.",
-                            false, true),
+                            false, true,
+                            new LeadershipCardEffect.PlacesInstallationAfterStartingUnitsAndGrantsConquestPointWhileInPlay(
+                                    OVERMIND_TOKEN)),
                     stageICard(faction, "Endless Hunger", roster(n(ZERGLING, 1), n(HYDRALISK, 2)), 9, 1,
                             "Place this card underneath your Faction Sheet and add the following to your "
                                     + "permanent resources. (1 mineral, 1 gas)",
@@ -203,7 +209,9 @@ final class LeadershipCardFixtures {
                                     + "token in any friendly area. At the end of each Regrouping Phase, you "
                                     + "may move any units from this area to any one friendly or empty area on "
                                     + "any planet.",
-                            false, true),
+                            false, true,
+                            new LeadershipCardEffect.PlacesInstallationAfterStartingUnitsAndMayRelocateUnitsAtRegroupingEnd(
+                                    WARP_GATE_TOKEN)),
                     stageICard(faction, "Domination", roster(n(ZEALOT, 3)), 8, 1,
                             "Special Victory: You immediately win the game during a Stage III Regrouping "
                                     + "Phase if the following occurs: You control more areas than each "

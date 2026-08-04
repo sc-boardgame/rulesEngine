@@ -12,10 +12,12 @@ import engine.catalog.PlanetDefId;
 import engine.catalog.ResourceType;
 import engine.catalog.TechRequiredUnitUnlock;
 import engine.catalog.UnitDefId;
+import engine.catalog.UnitType;
 import engine.command.Command;
 import engine.command.Payment;
 import engine.command.Rejection;
 import engine.event.Event;
+import engine.query.AreaRestrictionQuery;
 import engine.query.BuildOrderQuery;
 import engine.query.CatalogAvailabilityQuery;
 import engine.query.ComponentLimitQuery;
@@ -239,6 +241,11 @@ final class BuildDecider {
         }
 
         PlanetDef planetDef = catalog.planets().get(new PlanetDefId(frame.planet().name()));
+        UnitType builtUnitType = catalog.units().get(build.unit()).type();
+        if (!AreaRestrictionQuery.permitsUnit(planetDef.areas().get(build.areaIndex()), builtUnitType)) {
+            return new Decider.DecideOutcome.Refused(new Rejection.AreaRestrictsUnitType(
+                    frame.planet(), build.areaIndex(), RuleId.UNIT_BW_015));
+        }
         int areaLimit = planetDef.unitLimitPerArea().get(build.areaIndex());
         int projected =
                 ConstructionQuery.unitCountInArea(state, frame.planet(), build.areaIndex()) - freedInArea + 1;
@@ -323,6 +330,11 @@ final class BuildDecider {
         if (ConstructionQuery.hasEnemyBaseInArea(state, build.player(), frame.planet(), build.areaIndex())) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.AreaOccupiedByEnemy(frame.planet(), build.areaIndex(), RuleId.BLD_BG_140));
+        }
+        PlanetDef basePlanetDef = catalog.planets().get(new PlanetDefId(frame.planet().name()));
+        if (!AreaRestrictionQuery.permitsBaseOrInstallation(basePlanetDef.areas().get(build.areaIndex()))) {
+            return new Decider.DecideOutcome.Refused(new Rejection.AreaRestrictsBaseOrInstallation(
+                    frame.planet(), build.areaIndex(), RuleId.UNIT_BW_017));
         }
         Player basePlayer = state.players().get(build.player());
         Faction faction = basePlayer.faction();

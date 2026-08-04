@@ -19,6 +19,7 @@ import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GameStateBuilder;
 import engine.state.GameStateFixtures;
+import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.RegroupingStep;
@@ -103,6 +104,31 @@ class EventCardDeciderUnitGiftTest {
                                         new UnitId(KERRIGAN, CatalogFixtures.ZERG_ZERGLING, 1))),
                                 GameStateFixtures.PRIDEWATER, 0)),
                 decided.events());
+    }
+
+    /**
+     * {@code RuleId.UNIT_BW_015} (BW4.2): Scouting Party's Zergling grant (Kerrigan's own-race
+     * branch, all {@code UnitType.GROUND}) may not target Avernus Station's area 1, its one
+     * {@code FLYING_ONLY} area.
+     */
+    @Test
+    void scoutingPartyIntoAFlyingOnlyAreaWithGroundUnitsIsRefused() {
+        PlanetId avernus = new PlanetId(CatalogFixtures.AVERNUS_STATION.name());
+        GameState state = new GameStateBuilder()
+                .firstPlayer(KERRIGAN)
+                .turnOrder(KERRIGAN, RAYNOR)
+                .player(player(KERRIGAN)).player(player(RAYNOR))
+                .planet(avernus, 3)
+                .stack(new Frame.RegroupingFrame(RegroupingStep.PLAY_EVENT_CARDS))
+                .eventCard(SCOUTING_PARTY, new EventCardLocation.Revealed(KERRIGAN))
+                .build();
+
+        DecideOutcome outcome = EventCardDecider.decidePlayEventCard(state, CatalogFixtures.m1Stub(),
+                new Command.PlayEventCard(KERRIGAN, SCOUTING_PARTY,
+                        new EventCardResolution.GainUnitsChoice(1, avernus, 1)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.AreaRestrictsUnitType(avernus, 1, RuleId.UNIT_BW_015), refused.rejection());
     }
 
     /** {@code RuleId.REGR_BG_140}: Kerrigan (Zerg) naming the Terran branch is refused before any destination check runs. */

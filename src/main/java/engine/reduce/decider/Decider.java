@@ -207,12 +207,29 @@ public final class Decider {
      */
     private static List<Event> closeOrderTail(GameState state, Catalog catalog, PlayerId currentPlayer) {
         if (state.orders().isEmpty()) {
-            return List.of(new Event.RegroupingPhaseBegan(
+            List<Event> events = new ArrayList<>();
+            events.add(new Event.RegroupingPhaseBegan(
                     TreePVector.from(EventCardDecider.strategyChoiceRoster(state, catalog)),
                     TreePVector.from(LeadershipChoiceQuery.pendingResourceTokenChoiceRoster(state, catalog))));
+            events.addAll(overmindConquestPointGrant(state, catalog));
+            return events;
         }
         return List.of(new Event.ExecutionTurnAdvanced(
                 ExecutionTurnQuery.nextTurn(state, currentPlayer, Optional.empty())));
+    }
+
+    /**
+     * (The Overmind, cites no dedicated rule ID) whichever seated player's own Overmind
+     * installation is still on the board the instant a Regrouping Phase opens ({@code
+     * LeadershipChoiceQuery.overmindConquestPointGrantHolder}, read against {@code state} — the
+     * pre-Step-1 snapshot, so this round's own Step 1 destruction can never retroactively cancel a
+     * bonus already granted "at the start" of the same phase) gains 1 conquest point, alongside
+     * {@code Event.RegroupingPhaseBegan} itself.
+     */
+    private static List<Event> overmindConquestPointGrant(GameState state, Catalog catalog) {
+        return LeadershipChoiceQuery.overmindConquestPointGrantHolder(state, catalog)
+                .<List<Event>>map(holder -> List.of(new Event.ConquestPointsGained(holder, 1)))
+                .orElse(List.of());
     }
 
     /** {@code Frame.GameOverFrame.kind} to the {@code WIN-BG-*} rule that produced it (see {@code Rejection.GameOver}). */
@@ -240,8 +257,13 @@ public final class Decider {
                     LeadershipDecider.decideUseConclaveFleetReaction(state, catalog, use);
             case Command.BuildUnitOntoLeadershipCard build ->
                     LeadershipDecider.decideBuildUnitOntoLeadershipCard(state, catalog, build);
+            case Command.UseWarpGateRelocation use -> LeadershipDecider.decideUseWarpGateRelocation(state, catalog, use);
+            case Command.DeclineWarpGateRelocation decline ->
+                    LeadershipDecider.decideDeclineWarpGateRelocation(state, decline);
             case Command.PlacePlanet placePlanet -> SetupDecider.decidePlacePlanet(state, catalog, placePlanet);
             case Command.PlaceBase placeBase -> SetupDecider.decidePlaceBase(state, catalog, placeBase);
+            case Command.PlaceInstallation placeInstallation ->
+                    SetupDecider.decidePlaceInstallation(state, catalog, placeInstallation);
             case Command.DeclineBasePlacement decline ->
                     SetupDecider.decideDeclineBasePlacement(state, catalog, decline);
             case Command.PlaceZAxisRoute place -> SetupDecider.decidePlaceZAxisRoute(state, catalog, place);
@@ -392,6 +414,9 @@ public final class Decider {
                             TreePVector.from(LeadershipChoiceQuery.pendingResourceTokenChoiceRoster(state, catalog)));
                     result.add(began);
                     state = Applier.apply(state, began);
+                    List<Event> overmind = overmindConquestPointGrant(state, catalog);
+                    result.addAll(overmind);
+                    state = Applier.applyAll(state, overmind);
                 } else {
                     Event.ExecutionTurnAdvanced advanced = new Event.ExecutionTurnAdvanced(
                             ExecutionTurnQuery.nextTurn(state, current, Optional.empty()));

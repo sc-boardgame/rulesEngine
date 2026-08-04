@@ -97,6 +97,33 @@ class StartingForcesDeciderTest {
     }
 
     /**
+     * {@code RuleId.UNIT_BW_015} (BW4.2): a ground-only starting roster (every base-game Overmind
+     * unit is {@code UnitType.GROUND}) may not place a unit in Avernus Station's area 1, its one
+     * {@code FLYING_ONLY} area.
+     */
+    @Test
+    void placingAGroundUnitInAFlyingOnlyAreaIsRefused() {
+        PlanetId avernus = new PlanetId(CatalogFixtures.AVERNUS_STATION.name());
+        GameState state = new GameStateBuilder()
+                .firstPlayer(PLAYER_1)
+                .turnOrder(PLAYER_1, PLAYER_2)
+                .stack(new Frame.SetupFrame(SetupStep.PLACE_STARTING_FORCES))
+                .player(player(PLAYER_1, Faction.OVERMIND))
+                .player(player(PLAYER_2, Faction.RAYNOR))
+                .planet(avernus, 3)
+                .planet(TORUS, 4)
+                .base(new BaseId(PLAYER_1, 0), avernus, 0)
+                .route(new RouteId(0), new RouteEndpoint(avernus, Side.EAST), new RouteEndpoint(TORUS, Side.WEST))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(
+                state, CATALOG, new Command.PlaceStartingForces(PLAYER_1, List.of(0, 0, 0, 1, 0), new RouteId(0)));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.AreaRestrictsUnitType(avernus, 1, RuleId.UNIT_BW_015), refused.rejection());
+    }
+
+    /**
      * {@code RuleId.GAL_BW_145}: under Brood War, the roster/worker grant comes from {@code
      * player}'s own chosen Stage I Leadership card instead of his (structurally empty)
      * {@code FactionSheetDef} — Overmind's "The Swarm" (index 2) prints "4 zergling;1 hydralisk",
