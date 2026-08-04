@@ -710,6 +710,30 @@ also closed two small pre-existing drifts found along the way (`RegroupingPhaseB
 missing Storage Facilities' `pendingResourceTokenChoices` field; the JSON export example still
 quoted schema version 37). Full history: `docs/plans/bw4-board-installations-plan.md`.
 
+**BW5 — Special orders reworked: the pool, strategic areas & the Star order.** Replaces the base
+game's R&D-module placement gate with the Special Order Pool. `Player.specialOrderPool` (a
+per-type count, gold tokens returned from execution rather than to unused supply) plus
+`SpecialOrderQuery` (`controlsStrategicAreaOn`/`poolCapacity`/`poolSize`/`executesAsSpecial` — D6's
+query, unifying a genuinely gold order, a strategic-area-promoted ordinary order, and D13's Star
+order behind one capability check every `SPO-BG-050`…`110` call site now reads) landed in BW5.1.
+BW5.2 added `EXEC-BW-055`'s execution-time gate in `ExecutionDecider.decideExecuteOrder`
+(`Rejection.SpecialOrderPoolExhausted`), `Event.OrderReturned`'s new `toSpecialOrderPool` field,
+and `REGR-BW-105`'s Regrouping Step 4 pool-return sibling (`Event.SpecialOrdersRetrievedFromPool`).
+BW5.3 gave `OrderType.STAR` (Mengsk-only) its first real behavior — an execution-time choice of
+effective type (`Command.ExecuteOrder.starEffectiveType`) and an independent choice of whether to
+treat it as special (`starTreatAsSpecial`, `Event.StarOrderTreatedAsSpecial`,
+`Frame.ExecutionFrame.starTreatedAsSpecial`) — dispatching through the existing Build/Mobilize/
+Research branches rather than a fourth code path, and closed a real pre-existing gap found along
+the way (Finding G1: a Mengsk player could place a Star order without ever having chosen The Sons
+Of Korhal, the Stage I Leadership card that actually grants it; new
+`Rejection.NoStarOrderTokenGranted`). The Sons Of Korhal's own `LeadershipCardEffect
+.GrantsStarOrderToken()` closes the milestone's Stage I completeness gate — **all 18 Stage I
+Leadership cards are now authored for all six factions.** BW5.4 widened `legalCommands`'
+`ExecuteOrder` enumeration for a revealed Star order to the full `starEffectiveType` ×
+`starTreatAsSpecial` cross product. BW5.5 closed the milestone with a clean `./gradlew verify` and
+a standing-conventions self-review (rule-ID citations, purity, BG/BW no-op proofs, `docs/api-reference.md`
+currency) — no defects found. Full history: `docs/plans/bw5-special-order-pool-plan.md`.
+
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of
 this doc's last snapshot.

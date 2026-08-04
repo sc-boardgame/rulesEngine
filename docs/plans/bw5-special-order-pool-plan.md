@@ -544,3 +544,49 @@ paragraph; no `Command`/`Event`/`Rejection`/wire shape changed, so no other sect
 
 **Next**: BW5.5 (verify/review/close-out — the `CLAUDE.md` "Current status" bullet for the whole
 BW5 milestone).
+
+## As implemented — BW5.5 (milestone close-out)
+
+Landed as scoped: `./gradlew clean verify` green (270/351 rule IDs implemented-and-tested,
+unchanged from BW5.4 — this sub-milestone adds no new behavior). A self-review pass over the full
+`f70233c..e29f5cb` diff (BW5.1 through BW5.4) checked every standing convention and found no
+defects:
+
+- **Rule-ID traceability**: every new branch cites a typed `RuleId` constant; the two
+  no-dedicated-ID rejections (`NoStarOrderTokenGranted`, `StarOrderTypeChoiceRequired`) both cite
+  `RuleId.SPO_BW_035` exactly as BW5.3's own note called for, confirmed by reading their call
+  sites in `PlanningDecider.placementLegality`/`ExecutionDecider.decideExecuteOrder` directly.
+- **Purity discipline**: `ExecutionApplier.applyOrderReturned`/`applyStarOrderTreatedAsSpecial`
+  and `RegroupingApplier.applySpecialOrdersRetrievedFromPool` all install only facts already
+  carried on their event (`event.toSpecialOrderPool()`, an unconditional `true`, a plain clear) —
+  no rule-evaluating query call inside any touched `Applier` method.
+- **BG/BW no-op proofs**: confirmed by reading the actual guards, not just trusting the plan's
+  prose — `ExecutionDecider`'s `EXEC-BW-055` gate is wrapped in
+  `state.ruleset().broodWar() && id.special()`, so `SpecialOrderQuery.poolSize`/`poolCapacity`
+  are never even called for a base-game order; `RegroupingDecider`'s Step 4 sibling fold checks
+  `!player.specialOrderPool().isEmpty()` (always empty without a producer); `PlanningDecider`'s
+  `pooledCount` is gated `special && state.ruleset().broodWar()`, else hardcoded `0`; the
+  `OrderType.STAR` placement branch fires only for `type == STAR`, a token no base-game Faction
+  Sheet ever grants.
+- **Layered tests**: `SpecialOrderQueryTest` (14 cases), `SpecialOrderPoolDeciderTest` (8),
+  `SpecialOrderPoolLegalCommandsTest` (2), `StarOrderDeciderTest` (8), `StarOrderLegalCommandsTest`
+  (2) all exist and are substantive; `ApplierTest`/`GameStateSerializationTest` carry the
+  `Player.specialOrderPool`/`Frame.ExecutionFrame.starTreatedAsSpecial` fold and round-trip
+  coverage the plan called for.
+- **`docs/api-reference.md` currency**: every new/changed shape from BW5.1–BW5.4 — both
+  `Command.ExecuteOrder` fields, `Command.PlaceOrder`'s Star-order interaction,
+  `Event.OrderReturned.toSpecialOrderPool`, `Event.SpecialOrdersRetrievedFromPool`,
+  `Event.StarOrderTreatedAsSpecial`, all three new `Rejection`s, `Player.specialOrderPool`,
+  `Frame.ExecutionFrame.starTreatedAsSpecial`, `LeadershipCardEffect.GrantsStarOrderToken`, and
+  the `CatalogExporter.CATALOG_SCHEMA_VERSION` 39→40 bump — is documented, accurate, and
+  consistent with the doc's own schema-version history chain. No gaps found; no edit needed.
+- **`docs/rules.md`**: no adopted-interpretation note was owed here, and none was added — D13's
+  own text in `docs/brood-war-plan.md` §3 is explicit that the Star order "has no rulebook rule at
+  all," so there is no `docs/rules.md` entry for it to annotate, unlike the project's other
+  "adopted interpretation" gap-fixes which each narrowed a genuinely printed rule.
+
+**BW5 is complete.** All five scoped rule IDs (`SPO-BW-025`/`035`/`037`, `EXEC-BW-055`,
+`REGR-BW-105`) are implemented and tested; all four exit-criterion scenarios from the scope recap
+above are covered by golden-shaped tests; the Stage I Leadership pool is complete for all six
+factions (`LeadershipCardCatalogTest.allEighteenStageICardsAreAuthored`, landed early in BW5.3).
+No further action needed before BW6.
