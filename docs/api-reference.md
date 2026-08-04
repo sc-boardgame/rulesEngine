@@ -262,10 +262,16 @@
 > gate; the actual grant is `Player.leadershipCardsInPlayArea` membership itself, read by a new
 > `LeadershipChoiceQuery.hasStarOrderTokenGranted` at the placement gate above.
 > `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 39→40 (the new `LeadershipCardEffect` variant).
-> BW5.4's own `legalCommands` wiring (the six-candidate `starEffectiveType`×`starTreatAsSpecial`
-> cross product) remains open.
 >
-> The rest of the expansion (BW5.4…BW14) is not yet implemented — commands/fields for it are noted
+> **BW5.4** widened `legalCommands`' `ExecuteOrder` enumeration (§3.3) for a revealed `OrderType
+> .STAR` order: instead of the single two-arg candidate every other order type gets, it now tries
+> the cross product of `starEffectiveType ∈ {BUILD, MOBILIZE, RESEARCH}` × `starTreatAsSpecial ∈
+> {false, true}` (six candidates) through `Decider.decide`, offering only the ones actually
+> accepted — the same brute-force-and-filter style every other enumerator in
+> `LegalCommandGenerator` already uses. No `Command`/`Event`/`Rejection` shape changed; this closed
+> the one piece of BW5.3's own contract that wasn't yet reachable through `legalCommands`.
+>
+> The rest of the expansion (BW5.5…BW14) is not yet implemented — commands/fields for it are noted
 > where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing

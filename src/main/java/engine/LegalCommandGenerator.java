@@ -454,6 +454,16 @@ final class LegalCommandGenerator {
         return List.of();
     }
 
+    /**
+     * (docs/brood-war-plan.md §3 Decision D13, BW5.4) an {@code OrderType.STAR} candidate is tried
+     * as the cross product of {@code starEffectiveType ∈ {BUILD, MOBILIZE, RESEARCH}} × {@code
+     * starTreatAsSpecial ∈ {false, true}} (six candidates) instead of the single two-arg command
+     * every other order type uses — same brute-force-and-filter house style as every other
+     * enumerator in this file.
+     */
+    private static final List<OrderType> STAR_EFFECTIVE_TYPES =
+            List.of(OrderType.BUILD, OrderType.MOBILIZE, OrderType.RESEARCH);
+
     private List<Command> legalExecuteOrders(GameState state, PlayerId player) {
         List<OrderId> candidateIds = state.orders().keySet().stream()
                 .filter(id -> id.owner().equals(player))
@@ -464,9 +474,21 @@ final class LegalCommandGenerator {
 
         List<Command> legal = new ArrayList<>();
         for (OrderId id : candidateIds) {
-            Command candidate = new Command.ExecuteOrder(player, id);
-            if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
-                legal.add(candidate);
+            if (id.type() == OrderType.STAR) {
+                for (OrderType effectiveType : STAR_EFFECTIVE_TYPES) {
+                    for (boolean treatAsSpecial : List.of(false, true)) {
+                        Command candidate = new Command.ExecuteOrder(
+                                player, id, Optional.of(effectiveType), treatAsSpecial);
+                        if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                            legal.add(candidate);
+                        }
+                    }
+                }
+            } else {
+                Command candidate = new Command.ExecuteOrder(player, id);
+                if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                    legal.add(candidate);
+                }
             }
         }
         return legal;

@@ -513,3 +513,34 @@ previously-unnarrated 38→39 bump while already touching that paragraph — plu
 landed early, folded into this sub-milestone's own test-fixture fallout above), BW5.5
 (verify/review/close-out — including the `CLAUDE.md` "Current status" bullet, deferred until the
 whole BW5 milestone closes).
+
+## As implemented — BW5.4
+
+Landed as scoped, in one solo-mode pass. `./gradlew verify` green throughout.
+
+`LegalCommandGenerator.legalExecuteOrders` now special-cases `OrderId.type() == OrderType.STAR`:
+instead of the single two-arg `Command.ExecuteOrder` every other order type enumerates, it tries
+the full cross product of `starEffectiveType ∈ {BUILD, MOBILIZE, RESEARCH}` × `starTreatAsSpecial
+∈ {false, true}` (six candidates) through `Decider.decide`, keeping only the ones actually
+accepted — the same brute-force-and-filter house style every other enumerator in the file already
+uses. `legalPlaceOrders`/`legalTakeEventCardOptions` needed no change, confirming the plan's own
+prediction: Finding G1's placement-time rejection was already just another `Rejection` the existing
+brute-force loop filters on, and `TakeEventCardOption`'s shape gained no Star-specific field at all.
+
+**Tests**: a new `StarOrderLegalCommandsTest` (package `engine`, alongside
+`SpecialOrderPoolLegalCommandsTest`'s own precedent) proves both directions — with a friendly base
+present on the order's planet, `legalCommands` offers exactly the six-candidate cross product for
+that `OrderId` (and never the bare two-arg convenience form, which is no longer itself a legal
+candidate once a Star order carries a mandatory effective-type choice); without a friendly base,
+every `RESEARCH`-effective-type candidate is refused (`RCH-BG-010`) while `MOBILIZE`/`BUILD` stay
+legal, mirroring `StarOrderDeciderTest`'s own decider-level coverage of that exact refusal. No new
+`Decider`/`Applier`/state-shape tests were needed — BW5.1–BW5.3 already fully covered
+`Player.specialOrderPool`, `Frame.ExecutionFrame.starTreatedAsSpecial`, and
+`Event.SpecialOrdersRetrievedFromPool`'s own serialization/fold tests, and the Stage I completeness
+assertion (`LeadershipCardCatalogTest.allEighteenStageICardsAreAuthored`) landed early in BW5.3.
+Rule-ID coverage unchanged at 270/351 — BW5.4 is a pure enumeration widening behind rule IDs BW5.1–
+5.3 already claimed. `docs/api-reference.md`'s "Scope/status" blockquote gained its own BW5.4
+paragraph; no `Command`/`Event`/`Rejection`/wire shape changed, so no other section needed an edit.
+
+**Next**: BW5.5 (verify/review/close-out — the `CLAUDE.md` "Current status" bullet for the whole
+BW5 milestone).
