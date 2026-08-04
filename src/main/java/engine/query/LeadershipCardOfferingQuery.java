@@ -55,6 +55,12 @@ public final class LeadershipCardOfferingQuery {
             case LeadershipCardEffect.GrantsResourceTokensAtGameStartAndEachRegroupingPhase ignored -> true;
             case LeadershipCardEffect.UndepletesResourceCardsAtRegroupingEndAndImmuneToOpponentsDepletion ignored ->
                     true;
+            // BW3.11 (Covert Operations, Conclave Fleet — D11/D12): Covert Operations' initial
+            // grant resolves immediately here (LeadershipDecider#resolveEffect); both cards' own
+            // later off-board mechanics (Mobilize-time move-off-card, the D12 reaction, the build-
+            // redirect) are triggered from dedicated commands, never through this switch again.
+            case LeadershipCardEffect.HoldsUnitsOffBoardMovableDuringMobilizeAndBuildableToCard ignored -> true;
+            case LeadershipCardEffect.HoldsAnyBuiltUnitOffBoardMovableOnAnyMobilizeReveal ignored -> true;
             default -> false;
         };
     }

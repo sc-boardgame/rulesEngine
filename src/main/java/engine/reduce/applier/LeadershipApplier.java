@@ -10,6 +10,9 @@ import engine.state.LeadershipCardId;
 import engine.state.PendingLeadershipChoice;
 import engine.state.Player;
 import engine.state.PlayerId;
+import engine.state.Unit;
+import engine.state.UnitId;
+import engine.state.UnitLocation;
 import java.util.Map;
 import java.util.Optional;
 import org.pcollections.PMap;
@@ -109,6 +112,73 @@ final class LeadershipApplier {
     static GameState applyUndepleteChoiceOpened(GameState state, Event.UndepleteChoiceOpened event) {
         Frame.RegroupingFrame frame = (Frame.RegroupingFrame) state.flow().stack().get(0);
         return withRegroupingFrame(state, frame.withPendingUndepleteChoices(event.pending()));
+    }
+
+    /** (Covert Operations, D11) mints every one of {@code event.units()}, held on {@code event.card()}. */
+    static GameState applyUnitsMintedOnLeadershipCard(GameState state, Event.UnitsMintedOnLeadershipCard event) {
+        var units = state.units();
+        for (UnitId id : event.units()) {
+            units = units.plus(id, new Unit(id, new UnitLocation.HeldOnLeadershipCard(event.card())));
+        }
+        return Applier.withUnits(state, units);
+    }
+
+    /**
+     * (Covert Operations, Conclave Fleet — D11/D12) rewrites each of {@code event.units()} onto
+     * {@code InArea(event.planet(), event.areaIndex())}, then — depending on which frame is
+     * currently open — either folds {@code Frame.MobilizeFrame.movedThisOrder} (Covert Operations'
+     * own Mobilize-time move, mirroring {@code MobilizeApplier.applyUnitMoved}) or drains {@code
+     * event.player()} from {@code Frame.ExecutionFrame.pendingOrderRevealReactions} (Conclave
+     * Fleet's own D12 reaction) — mutually exclusive, since each command that emits this event only
+     * ever runs under one of the two frame shapes.
+     */
+    static GameState applyUnitsMovedFromLeadershipCard(GameState state, Event.UnitsMovedFromLeadershipCard event) {
+        var units = state.units();
+        for (UnitId id : event.units()) {
+            units = units.plus(id, new Unit(id, new UnitLocation.InArea(event.planet(), event.areaIndex())));
+        }
+        GameState withUnits = Applier.withUnits(state, units);
+
+        PVector<Frame> stack = withUnits.flow().stack();
+        if (!stack.isEmpty() && stack.get(0) instanceof Frame.MobilizeFrame mobilizeFrame) {
+            Frame.MobilizeFrame updated =
+                    mobilizeFrame.withMovedThisOrder(mobilizeFrame.movedThisOrder().plusAll(event.units()));
+            Flow flow = withUnits.flow();
+            return Applier.withFlow(
+                    withUnits, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), stack.with(0, updated)));
+        }
+        if (!stack.isEmpty() && stack.get(0) instanceof Frame.ExecutionFrame executionFrame
+                && executionFrame.pendingOrderRevealReactions().contains(event.player())) {
+            Frame.ExecutionFrame updated = executionFrame.withPendingOrderRevealReactions(
+                    executionFrame.pendingOrderRevealReactions().minus(event.player()));
+            Flow flow = withUnits.flow();
+            return Applier.withFlow(
+                    withUnits, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), stack.with(0, updated)));
+        }
+        return withUnits;
+    }
+
+    /**
+     * (Covert Operations, Conclave Fleet — D11) mints {@code event.unit()} held on {@code
+     * event.card()}, folds {@code event.payments()}/{@code event.tokensSpent()}, and installs
+     * {@code event.unitsBuiltThisOrder()} onto the open {@code Frame.BuildFrame.unitsBuilt} —
+     * mirrors {@code BuildApplier.applyUnitBuilt} exactly, minus the area/planet fields a card-held
+     * unit doesn't have.
+     */
+    static GameState applyUnitBuiltOntoLeadershipCard(GameState state, Event.UnitBuiltOntoLeadershipCard event) {
+        GameState afterPayment = ResourcePaymentApplier.applyResourcePayment(
+                state, event.order().owner(), event.payments(), event.tokensSpent());
+        Unit unit = new Unit(event.unit(), new UnitLocation.HeldOnLeadershipCard(event.card()));
+        GameState afterUnit = Applier.withUnits(afterPayment, afterPayment.units().plus(event.unit(), unit));
+
+        PVector<Frame> stack = afterUnit.flow().stack();
+        Frame.BuildFrame frame = (Frame.BuildFrame) stack.get(0);
+        PVector<Frame> newStack = stack.with(0, new Frame.BuildFrame(
+                frame.step(), frame.order(), frame.planet(),
+                event.unitsBuiltThisOrder(), frame.baseBuilt(), frame.buildingPurchased(), frame.modulePurchased(),
+                frame.specialDiscountUsed() || event.discountUsed()));
+        Flow flow = afterUnit.flow();
+        return Applier.withFlow(afterUnit, new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), newStack));
     }
 
     private static GameState withRegroupingFrame(GameState state, Frame.RegroupingFrame frame) {

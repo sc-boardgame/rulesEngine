@@ -570,6 +570,22 @@ public sealed interface Rejection {
     }
 
     /**
+     * (Covert Operations, Conclave Fleet — D11) named a {@code UnitId} not currently held on the
+     * relevant Leadership card, or a {@code LeadershipCardId} the acting player doesn't currently
+     * have in his own play area holding the right kind of grant.
+     */
+    record UnitNotHeldOnLeadershipCard(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * (Covert Operations, Conclave Fleet — D11) {@code Command.BuildUnitOntoLeadershipCard} named
+     * a card that isn't one of the acting player's own, isn't in his play area, or whose printed
+     * grant doesn't cover {@code unit}'s own type (Covert Operations only holds Ghosts).
+     */
+    record IllegalLeadershipCardBuildDestination(LeadershipCardId card, RuleId rule) implements Rejection {
+    }
+
+    /**
      * {@code Command.PlacePlanet} named a {@code planet} not currently one of the acting player's
      * two still-in-hand planets ({@code RuleId.GAL_BG_030}) — either never drawn to him at all, or
      * already placed.

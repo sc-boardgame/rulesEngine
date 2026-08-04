@@ -9,6 +9,8 @@ import engine.catalog.ResourceCardDef;
 import engine.catalog.EventCardDef;
 import engine.catalog.EventCardEffect;
 import engine.catalog.Faction;
+import engine.catalog.LeadershipCardDef;
+import engine.catalog.LeadershipCardEffect;
 import engine.catalog.ModuleDefId;
 import engine.catalog.PlanetDef;
 import engine.catalog.PlanetDefId;
@@ -171,6 +173,9 @@ final class LegalCommandGenerator {
         legal.addAll(legalDiscardCombatCards(state, player));
         legal.addAll(legalChooseRegroupingResourceTokens(state, player));
         legal.addAll(legalUndepleteResourceCards(state, player));
+        legal.addAll(legalMoveUnitsFromLeadershipCard(state, player));
+        legal.addAll(legalUseConclaveFleetReaction(state, player));
+        legal.addAll(legalBuildUnitOntoLeadershipCard(state, player));
         legal.addAll(legalUseIndustrialStrategy(state, player));
         legal.addAll(legalUseProgressiveStrategy(state, player));
         legal.addAll(legalUseSpecializedStrategy(state, player));
@@ -2513,6 +2518,122 @@ final class LegalCommandGenerator {
         legal.add(new Command.UndepleteResourceCards(player, HashTreePSet.empty()));
         if (!eligible.isEmpty()) {
             legal.add(new Command.UndepleteResourceCards(player, HashTreePSet.from(eligible)));
+        }
+        return legal;
+    }
+
+    /**
+     * (Covert Operations, D11) for each of {@code player}'s own Covert-Operations-style cards
+     * holding at least one unit, tries moving the whole held set to each area of the open {@code
+     * Frame.MobilizeFrame}'s active planet — one canonical "move them all together" candidate per
+     * area, not every subset.
+     */
+    private List<Command> legalMoveUnitsFromLeadershipCard(GameState state, PlayerId player) {
+        Optional<Frame.MobilizeFrame> frameOpt = openMobilizeFrame(state, player);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Frame.MobilizeFrame frame = frameOpt.get();
+        Player p = state.players().get(player);
+        PlanetDef planetDef = catalog.planets().get(new PlanetDefId(frame.planet().name()));
+        List<Command> legal = new ArrayList<>();
+        for (LeadershipCardId cardId : p.chosenLeadershipCards()) {
+            LeadershipCardDef def = catalog.leadershipCards().get(cardId);
+            if (def == null || def.effects().isEmpty() || !(def.effects().get(0)
+                    instanceof LeadershipCardEffect.HoldsUnitsOffBoardMovableDuringMobilizeAndBuildableToCard)) {
+                continue;
+            }
+            Set<UnitId> held = UnitLocationQuery.unitsHeldOnCard(state, player, cardId);
+            if (held.isEmpty()) {
+                continue;
+            }
+            for (int area = 0; area < planetDef.areaCount(); area++) {
+                Command candidate =
+                        new Command.MoveUnitsFromLeadershipCard(player, frame.order(), HashTreePSet.from(held), area);
+                if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                    legal.add(candidate);
+                }
+            }
+        }
+        return legal;
+    }
+
+    /**
+     * (Conclave Fleet, Decision D12) for the card's own holder, still on the open {@code
+     * Frame.ExecutionFrame.pendingOrderRevealReactions} roster, tries moving every unit held on his
+     * Conclave Fleet card into each of his own base areas — one canonical candidate per base.
+     */
+    private List<Command> legalUseConclaveFleetReaction(GameState state, PlayerId player) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.ExecutionFrame frame)
+                || !frame.pendingOrderRevealReactions().contains(player)) {
+            return List.of();
+        }
+        Player p = state.players().get(player);
+        List<Command> legal = new ArrayList<>();
+        for (LeadershipCardId cardId : p.chosenLeadershipCards()) {
+            LeadershipCardDef def = catalog.leadershipCards().get(cardId);
+            if (def == null || def.effects().isEmpty() || !(def.effects().get(0)
+                    instanceof LeadershipCardEffect.HoldsAnyBuiltUnitOffBoardMovableOnAnyMobilizeReveal)) {
+                continue;
+            }
+            Set<UnitId> held = UnitLocationQuery.unitsHeldOnCard(state, player, cardId);
+            if (held.isEmpty()) {
+                continue;
+            }
+            for (Base base : state.bases().values()) {
+                if (!base.id().owner().equals(player)) {
+                    continue;
+                }
+                Command candidate = new Command.UseConclaveFleetReaction(
+                        player, HashTreePSet.from(held), base.planet(), base.areaIndex());
+                if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                    legal.add(candidate);
+                }
+            }
+        }
+        return legal;
+    }
+
+    /**
+     * (Covert Operations, Conclave Fleet — D11) for each of {@code player}'s own eligible in-play
+     * Leadership cards, tries building each unit type its own printed grant covers onto it, at
+     * every canonical price {@link #pricings} offers — mirrors {@link #legalBuildUnit}'s own shape,
+     * minus the per-area loop (there's no area).
+     */
+    private List<Command> legalBuildUnitOntoLeadershipCard(GameState state, PlayerId player) {
+        Optional<Frame.BuildFrame> frameOpt = openBuildFrame(state, player, BuildStep.UNITS);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Frame.BuildFrame frame = frameOpt.get();
+        Player p = state.players().get(player);
+        List<Command> legal = new ArrayList<>();
+        for (LeadershipCardId cardId : p.chosenLeadershipCards()) {
+            if (!p.leadershipCardsInPlayArea().contains(cardId)) {
+                continue;
+            }
+            LeadershipCardDef def = catalog.leadershipCards().get(cardId);
+            if (def == null || def.effects().isEmpty()) {
+                continue;
+            }
+            List<UnitDefId> unitTypes = switch (def.effects().get(0)) {
+                case LeadershipCardEffect.HoldsAnyBuiltUnitOffBoardMovableOnAnyMobilizeReveal ignored ->
+                        catalog.units().keySet().stream().sorted(Comparator.comparing(UnitDefId::key)).toList();
+                case LeadershipCardEffect.HoldsUnitsOffBoardMovableDuringMobilizeAndBuildableToCard grant ->
+                        List.of(grant.unitType());
+                default -> List.<UnitDefId>of();
+            };
+            for (UnitDefId unitType : unitTypes) {
+                Cost cost = catalog.units().get(unitType).cost();
+                for (Pricing pricing : pricings(state, player, frame, cost)) {
+                    Command candidate = new Command.BuildUnitOntoLeadershipCard(
+                            player, frame.order(), unitType, cardId, pricing.payment(), pricing.useSpecialDiscount());
+                    if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                        legal.add(candidate);
+                    }
+                }
+            }
         }
         return legal;
     }

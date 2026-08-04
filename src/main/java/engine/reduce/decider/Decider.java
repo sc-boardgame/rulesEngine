@@ -234,6 +234,12 @@ public final class Decider {
                     LeadershipDecider.decideChooseRegroupingResourceTokens(state, catalog, choose);
             case Command.UndepleteResourceCards undeplete ->
                     LeadershipDecider.decideUndepleteResourceCards(state, catalog, undeplete);
+            case Command.MoveUnitsFromLeadershipCard move ->
+                    LeadershipDecider.decideMoveUnitsFromLeadershipCard(state, catalog, move);
+            case Command.UseConclaveFleetReaction use ->
+                    LeadershipDecider.decideUseConclaveFleetReaction(state, catalog, use);
+            case Command.BuildUnitOntoLeadershipCard build ->
+                    LeadershipDecider.decideBuildUnitOntoLeadershipCard(state, catalog, build);
             case Command.PlacePlanet placePlanet -> SetupDecider.decidePlacePlanet(state, catalog, placePlanet);
             case Command.PlaceBase placeBase -> SetupDecider.decidePlaceBase(state, catalog, placeBase);
             case Command.DeclineBasePlacement decline ->

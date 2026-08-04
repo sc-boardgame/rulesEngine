@@ -181,6 +181,29 @@ public sealed interface Command {
     }
 
     /**
+     * (Covert Operations, D11) {@code player} — resolving his own {@code order}, a {@code
+     * Frame.MobilizeFrame} genuinely open for it — moves {@code units}, currently held on his own
+     * Covert-Operations-style Leadership card, onto {@code areaIndex} of that frame's active
+     * planet, obeying the ordinary area unit limit. Counts toward {@code Frame.MobilizeFrame
+     * .movedThisOrder} exactly like {@code MoveUnit}, closing the same same-order double-move
+     * loophole that gap-fix closed.
+     */
+    record MoveUnitsFromLeadershipCard(PlayerId player, OrderId order, PSet<UnitId> units, int areaIndex)
+            implements Command {
+    }
+
+    /**
+     * (Conclave Fleet, Decision D12) {@code player} — still on the open {@code Frame.ExecutionFrame
+     * .pendingOrderRevealReactions} roster for the just-revealed Mobilize order — uses his own live
+     * reaction: moves {@code units}, currently held on his own Conclave Fleet card, onto {@code
+     * areaIndex} of {@code planet}, which must hold one of his own bases. Draining the roster this
+     * way is the "use" counterpart to {@code Command.DeclineOrderRevealReaction}.
+     */
+    record UseConclaveFleetReaction(PlayerId player, PSet<UnitId> units, PlanetId planet, int areaIndex)
+            implements Command {
+    }
+
+    /**
      * {@code RuleId.MOB_BG_040}/{@code RuleId.MOB_BG_070}/{@code RuleId.MOB_BG_080}: {@code
      * player} transports his own {@code unit}, currently on some planet other than the open {@code
      * Frame.MobilizeFrame}'s active planet, directly onto {@code destAreaIndex} of that active
@@ -294,6 +317,21 @@ public sealed interface Command {
     record BuildUnit(
             PlayerId player, OrderId order, UnitDefId unit, int areaIndex, Payment payment,
             Set<UnitId> destroys, boolean useSpecialDiscount)
+            implements Command {
+    }
+
+    /**
+     * (Covert Operations, Conclave Fleet — D11) {@code player} builds {@code unit} — same {@code
+     * Frame.BuildFrame}/{@code BuildStep.UNITS}/payment/discount rules as {@code Command.BuildUnit}
+     * — but routes it onto {@code card} (one of his own, in his play area, whose printed grant
+     * covers {@code unit}'s own type) instead of an area of the order's active planet. Deliberately
+     * narrower than {@code BuildUnit}: no tech-required-unit destroy-cost path — "when you build a
+     * unit" reads most naturally as ordinary Build-order construction, and no printed card
+     * describes redirecting a tech-required unit's own destroy-cost construction this way.
+     */
+    record BuildUnitOntoLeadershipCard(
+            PlayerId player, OrderId order, UnitDefId unit, LeadershipCardId card, Payment payment,
+            boolean useSpecialDiscount)
             implements Command {
     }
 

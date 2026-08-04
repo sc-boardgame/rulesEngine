@@ -1,35 +1,46 @@
 package engine.reduce.decider;
 
 import engine.catalog.Catalog;
+import engine.catalog.Cost;
 import engine.catalog.LeadershipCardDef;
 import engine.catalog.LeadershipCardEffect;
 import engine.catalog.PlanetDef;
 import engine.catalog.PlanetDefId;
 import engine.catalog.Stage;
+import engine.catalog.UnitDefId;
 import engine.command.Command;
 import engine.command.Rejection;
 import engine.event.Event;
 import engine.query.CatalogAvailabilityQuery;
+import engine.query.ComponentLimitQuery;
+import engine.query.ConstructionQuery;
 import engine.query.LeadershipChoiceQuery;
 import engine.query.LeadershipCardOfferingQuery;
+import engine.query.OrderPlacementQuery;
 import engine.query.RoundQuery;
+import engine.query.UnitLocationQuery;
 import engine.reduce.applier.Applier;
 import engine.rules.RuleId;
+import engine.state.Base;
+import engine.state.BuildStep;
 import engine.state.Depletion;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.LeadershipCardId;
 import engine.state.LeadershipCardResolution;
 import engine.state.PendingLeadershipChoice;
+import engine.state.PlanetId;
 import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.ResourceCard;
 import engine.state.ResourceCardId;
+import engine.state.UnitId;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.pcollections.HashTreePSet;
 import org.pcollections.PMap;
 import org.pcollections.PSet;
@@ -119,8 +130,8 @@ final class LeadershipDecider {
                 continue;
             }
             LeadershipCardDef chosenDef = catalog.leadershipCards().get(cardId);
-            List<Event> resolution =
-                    resolveEffect(working, catalog, seated, chosenDef, Optional.ofNullable(resolutions.get(seated)));
+            List<Event> resolution = resolveEffect(
+                    working, catalog, seated, cardId, chosenDef, Optional.ofNullable(resolutions.get(seated)));
             events.addAll(resolution);
             working = Applier.applyAll(working, resolution);
         }
@@ -206,7 +217,7 @@ final class LeadershipDecider {
      * staying in lockstep with {@link LeadershipCardOfferingQuery}'s own offering gate.
      */
     private static List<Event> resolveEffect(
-            GameState state, Catalog catalog, PlayerId player, LeadershipCardDef def,
+            GameState state, Catalog catalog, PlayerId player, LeadershipCardId cardId, LeadershipCardDef def,
             Optional<LeadershipCardResolution> resolution) {
         if (def.effects().isEmpty()) {
             return List.of();
@@ -244,6 +255,16 @@ final class LeadershipDecider {
                     resolveStorageFacilitiesGameStartGrant(player, resolution);
             case LeadershipCardEffect.UndepletesResourceCardsAtRegroupingEndAndImmuneToOpponentsDepletion ignored ->
                     List.of();
+            // BW3.11 (Covert Operations, D11): "place 3 Ghosts on this card" is mandatory, no
+            // player choice, so it mints them right here, eagerly, alongside every other card's
+            // own reveal-time resolution.
+            case LeadershipCardEffect.HoldsUnitsOffBoardMovableDuringMobilizeAndBuildableToCard grant ->
+                    resolveCovertOperationsInitialGrant(state, player, cardId, grant);
+            // BW3.11 (Conclave Fleet, D12): the card starts empty — no immediate resolution at
+            // all. Units only ever reach it via Command.BuildUnitOntoLeadershipCard, and only ever
+            // leave it via Command.UseConclaveFleetReaction (D12's reaction window, wired in BW3.6
+            // ahead of this card actually landing).
+            case LeadershipCardEffect.HoldsAnyBuiltUnitOffBoardMovableOnAnyMobilizeReveal ignored -> List.of();
             default -> throw new IllegalStateException(
                     "LeadershipCardEffect resolution not yet authored (unreachable via LeadershipCardOfferingQuery): "
                             + effect);
@@ -275,6 +296,18 @@ final class LeadershipDecider {
             PlayerId player, Optional<LeadershipCardResolution> resolution) {
         var choice = (LeadershipCardResolution.GrantsResourceTokensChoice) resolution.orElseThrow();
         return List.of(new Event.ResourceTokensGranted(player, choice.tokens()));
+    }
+
+    /** (Covert Operations, D11) mints {@code grant.initialCount()} fresh units of {@code grant.unitType()}, held on {@code cardId}. */
+    private static List<Event> resolveCovertOperationsInitialGrant(
+            GameState state, PlayerId player, LeadershipCardId cardId,
+            LeadershipCardEffect.HoldsUnitsOffBoardMovableDuringMobilizeAndBuildableToCard grant) {
+        PSet<UnitId> units = HashTreePSet.empty();
+        int nextIndex = BuildDecider.nextUnitIndex(state, player, grant.unitType());
+        for (int i = 0; i < grant.initialCount(); i++) {
+            units = units.plus(new UnitId(player, grant.unitType(), nextIndex++));
+        }
+        return List.of(new Event.UnitsMintedOnLeadershipCard(player, cardId, units));
     }
 
     /**
@@ -342,5 +375,186 @@ final class LeadershipDecider {
         }
         return new Decider.DecideOutcome.Decided(
                 List.of(new Event.ResourceCardsUndepletedByLeadershipCard(command.player(), command.cards())));
+    }
+
+    /**
+     * (Covert Operations, D11) {@code command.player()} — resolving his own {@code command.order()},
+     * a {@code Frame.MobilizeFrame} for it genuinely open — moves {@code command.units()}, all
+     * currently held on the same Covert-Operations-style card of his own, onto {@code
+     * command.areaIndex()} of the frame's active planet, obeying the ordinary area unit limit.
+     */
+    static Decider.DecideOutcome decideMoveUnitsFromLeadershipCard(
+            GameState state, Catalog catalog, Command.MoveUnitsFromLeadershipCard command) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.MobilizeFrame frame)
+                || !frame.order().equals(command.order())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NoMobilizeInProgress(command.order(), RuleId.MOB_BG_010));
+        }
+        Frame.ExecutionFrame executionFrame = (Frame.ExecutionFrame) stack.get(1);
+        if (!executionFrame.current().equals(command.player())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NotYourTurn(executionFrame.current(), command.player(), RuleId.EXEC_BG_010));
+        }
+        Optional<LeadershipCardId> card = coveringCard(state, catalog, command.player(), command.units(),
+                LeadershipCardEffect.HoldsUnitsOffBoardMovableDuringMobilizeAndBuildableToCard.class);
+        if (card.isEmpty()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.UnitNotHeldOnLeadershipCard(RuleId.MOB_BG_030));
+        }
+        Optional<Rejection> limitRejection =
+                areaUnitLimitRejection(state, catalog, frame.planet(), command.areaIndex(), command.units().size());
+        if (limitRejection.isPresent()) {
+            return new Decider.DecideOutcome.Refused(limitRejection.get());
+        }
+        return new Decider.DecideOutcome.Decided(List.of(new Event.UnitsMovedFromLeadershipCard(
+                command.player(), card.get(), command.units(), frame.planet(), command.areaIndex())));
+    }
+
+    /**
+     * (Conclave Fleet, Decision D12) {@code command.player()} — still on the open {@code
+     * Frame.ExecutionFrame.pendingOrderRevealReactions} roster — moves {@code command.units()}, all
+     * currently held on his own Conclave Fleet card, into {@code command.areaIndex()} of {@code
+     * command.planet()}, which must hold one of his own bases, obeying the ordinary area unit limit.
+     */
+    static Decider.DecideOutcome decideUseConclaveFleetReaction(
+            GameState state, Catalog catalog, Command.UseConclaveFleetReaction command) {
+        PVector<Frame> stack = state.flow().stack();
+        if (stack.isEmpty() || !(stack.get(0) instanceof Frame.ExecutionFrame frame)
+                || !frame.pendingOrderRevealReactions().contains(command.player())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.NoOrderRevealReactionPending(command.player(), RuleId.EXEC_BG_030));
+        }
+        Optional<LeadershipCardId> card = coveringCard(state, catalog, command.player(), command.units(),
+                LeadershipCardEffect.HoldsAnyBuiltUnitOffBoardMovableOnAnyMobilizeReveal.class);
+        if (card.isEmpty()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.UnitNotHeldOnLeadershipCard(RuleId.EXEC_BG_030));
+        }
+        if (!hasOwnBaseInArea(state, command.player(), command.planet(), command.areaIndex())) {
+            return new Decider.DecideOutcome.Refused(new Rejection.NoFriendlyBase(command.planet(), RuleId.EXEC_BG_030));
+        }
+        Optional<Rejection> limitRejection = areaUnitLimitRejection(
+                state, catalog, command.planet(), command.areaIndex(), command.units().size());
+        if (limitRejection.isPresent()) {
+            return new Decider.DecideOutcome.Refused(limitRejection.get());
+        }
+        return new Decider.DecideOutcome.Decided(List.of(new Event.UnitsMovedFromLeadershipCard(
+                command.player(), card.get(), command.units(), command.planet(), command.areaIndex())));
+    }
+
+    /**
+     * (Covert Operations, Conclave Fleet — D11) {@code command.player()} builds {@code
+     * command.unit()} — the same {@code Frame.BuildFrame}/{@code BuildStep.UNITS}/build-limit/
+     * friendly-base/payment preconditions {@code BuildDecider.decideBuildUnit}'s own ordinary
+     * (non-tech-required) path uses — routed onto {@code command.card()} instead of an area,
+     * skipping {@code BLD-BG-110}'s area-unit-limit check entirely (there's no area).
+     */
+    static Decider.DecideOutcome decideBuildUnitOntoLeadershipCard(
+            GameState state, Catalog catalog, Command.BuildUnitOntoLeadershipCard command) {
+        Optional<Rejection> precondition =
+                BuildDecider.buildFramePrecondition(state, command.player(), command.order(), BuildStep.UNITS);
+        if (precondition.isPresent()) {
+            return new Decider.DecideOutcome.Refused(precondition.get());
+        }
+        Frame.BuildFrame frame = (Frame.BuildFrame) state.flow().stack().get(0);
+        Optional<Rejection> discountPrecondition = BuildDecider.discountPrecondition(frame, command.useSpecialDiscount());
+        if (discountPrecondition.isPresent()) {
+            return new Decider.DecideOutcome.Refused(discountPrecondition.get());
+        }
+        if (!ConstructionQuery.unitTypeUnlocked(state, catalog, command.player(), command.unit())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.UnitTypeNotUnlocked(command.unit(), RuleId.UNIT_BG_040));
+        }
+        Player player = state.players().get(command.player());
+        int limit = ConstructionQuery.unitBuildLimit(player, frame.order().special());
+        if (frame.unitsBuilt() + 1 > limit) {
+            return new Decider.DecideOutcome.Refused(new Rejection.UnitBuildLimitExceeded(limit, RuleId.UNIT_BG_030));
+        }
+        if (!OrderPlacementQuery.hasFriendlyBase(state, command.player(), frame.planet())) {
+            return new Decider.DecideOutcome.Refused(new Rejection.NoFriendlyBase(frame.planet(), RuleId.BLD_BG_040));
+        }
+        if (!acceptsBuildRedirect(catalog, player, command.card(), command.unit())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.IllegalLeadershipCardBuildDestination(command.card(), RuleId.BLD_BG_110));
+        }
+        int unitComponentLimit = ComponentLimitQuery.unitComponentLimit(catalog, command.unit());
+        if (ComponentLimitQuery.unitsInPlay(state, command.player(), command.unit()) + 1 > unitComponentLimit) {
+            return new Decider.DecideOutcome.Refused(new Rejection.UnitComponentLimitExceeded(
+                    command.unit(), unitComponentLimit, RuleId.UNIT_BG_050));
+        }
+        Cost cost = catalog.units().get(command.unit()).cost();
+        return switch (BuildDecider.classifyPayment(
+                state, catalog, command.player(), command.payment(), cost, command.useSpecialDiscount())) {
+            case BuildDecider.PaymentResult.Failed failed -> new Decider.DecideOutcome.Refused(failed.rejection());
+            case BuildDecider.PaymentResult.Ok ok -> new Decider.DecideOutcome.Decided(List.of(
+                    new Event.UnitBuiltOntoLeadershipCard(
+                            command.order(),
+                            new UnitId(command.player(), command.unit(),
+                                    BuildDecider.nextUnitIndex(state, command.player(), command.unit())),
+                            command.card(), frame.unitsBuilt() + 1, ok.payments(), command.useSpecialDiscount(),
+                            ok.tokensSpent())));
+        };
+    }
+
+    private static boolean acceptsBuildRedirect(
+            Catalog catalog, Player player, LeadershipCardId card, UnitDefId unit) {
+        if (!player.chosenLeadershipCards().contains(card) || !player.leadershipCardsInPlayArea().contains(card)) {
+            return false;
+        }
+        LeadershipCardDef def = catalog.leadershipCards().get(card);
+        if (def == null || def.effects().isEmpty()) {
+            return false;
+        }
+        return switch (def.effects().get(0)) {
+            case LeadershipCardEffect.HoldsAnyBuiltUnitOffBoardMovableOnAnyMobilizeReveal ignored -> true;
+            case LeadershipCardEffect.HoldsUnitsOffBoardMovableDuringMobilizeAndBuildableToCard grant ->
+                    grant.unitType().equals(unit);
+            default -> false;
+        };
+    }
+
+    private static Optional<LeadershipCardId> coveringCard(
+            GameState state, Catalog catalog, PlayerId player, PSet<UnitId> units,
+            Class<? extends LeadershipCardEffect> effectType) {
+        if (units.isEmpty()) {
+            return Optional.empty();
+        }
+        Player p = state.players().get(player);
+        if (p == null) {
+            return Optional.empty();
+        }
+        for (LeadershipCardId cardId : p.chosenLeadershipCards()) {
+            LeadershipCardDef def = catalog.leadershipCards().get(cardId);
+            if (def == null || def.effects().isEmpty() || !effectType.isInstance(def.effects().get(0))) {
+                continue;
+            }
+            Set<UnitId> held = UnitLocationQuery.unitsHeldOnCard(state, player, cardId);
+            if (held.containsAll(units)) {
+                return Optional.of(cardId);
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static boolean hasOwnBaseInArea(GameState state, PlayerId player, PlanetId planet, int areaIndex) {
+        for (Base base : state.bases().values()) {
+            if (base.id().owner().equals(player) && base.planet().equals(planet) && base.areaIndex() == areaIndex) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static Optional<Rejection> areaUnitLimitRejection(
+            GameState state, Catalog catalog, PlanetId planet, int areaIndex, int incoming) {
+        PlanetDef planetDef = catalog.planets().get(new PlanetDefId(planet.name()));
+        if (areaIndex < 0 || areaIndex >= planetDef.areaCount()) {
+            return Optional.of(new Rejection.AreaIndexOutOfRange(planet, areaIndex, RuleId.MOB_BG_030));
+        }
+        int limit = planetDef.unitLimitPerArea().get(areaIndex);
+        int projected = ConstructionQuery.unitCountInArea(state, planet, areaIndex) + incoming;
+        if (projected > limit) {
+            return Optional.of(new Rejection.AreaUnitLimitExceeded(planet, areaIndex, limit, RuleId.MOB_BG_030));
+        }
+        return Optional.empty();
     }
 }

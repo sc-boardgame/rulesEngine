@@ -211,6 +211,12 @@ public final class Applier {
             case Event.UndepleteChoiceOpened opened -> LeadershipApplier.applyUndepleteChoiceOpened(state, opened);
             case Event.ResourceCardsUndepletedByLeadershipCard undepleted ->
                     RegroupingApplier.applyResourceCardsUndepletedByLeadershipCard(state, undepleted);
+            case Event.UnitsMintedOnLeadershipCard minted ->
+                    LeadershipApplier.applyUnitsMintedOnLeadershipCard(state, minted);
+            case Event.UnitsMovedFromLeadershipCard moved ->
+                    LeadershipApplier.applyUnitsMovedFromLeadershipCard(state, moved);
+            case Event.UnitBuiltOntoLeadershipCard built ->
+                    LeadershipApplier.applyUnitBuiltOntoLeadershipCard(state, built);
             case Event.EventDeckAssembled assembled -> SetupApplier.applyEventDeckAssembled(state, assembled);
             case Event.PlanetsDrawn drawn -> SetupApplier.applyPlanetsDrawn(state, drawn);
             case Event.PlanetPlaced placed -> SetupApplier.applyPlanetPlaced(state, placed);

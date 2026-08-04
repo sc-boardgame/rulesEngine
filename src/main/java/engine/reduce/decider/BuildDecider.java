@@ -495,7 +495,7 @@ final class BuildDecider {
      * Rejection.WrongBuildStep}, {@code RuleId.BLD_BG_030}: fixed order, e.g. a unit-construction
      * command while the frame has already moved on to {@code UPGRADES}/{@code BASE}).
      */
-    private static Optional<Rejection> buildFramePrecondition(
+    static Optional<Rejection> buildFramePrecondition(
             GameState state, PlayerId player, OrderId order, BuildStep expectedStep) {
         BuildFrameCheck check = currentBuildFrame(state, player, order);
         if (check instanceof BuildFrameCheck.Refused refused) {
@@ -515,7 +515,7 @@ final class BuildDecider {
      * {@code Rejection.SpecialDiscountAlreadyUsed}). A no-op check when {@code useSpecialDiscount}
      * is {@code false} — the ordinary case every ordinary order's own construction commands use.
      */
-    private static Optional<Rejection> discountPrecondition(Frame.BuildFrame frame, boolean useSpecialDiscount) {
+    static Optional<Rejection> discountPrecondition(Frame.BuildFrame frame, boolean useSpecialDiscount) {
         if (!useSpecialDiscount) {
             return Optional.empty();
         }
@@ -698,7 +698,7 @@ final class BuildDecider {
      * principle 2). Monotonic (max-live + 1), not a live count: a destroyed unit's index is never
      * reused, so a later build can't collide with a surviving unit that kept a higher index.
      */
-    private static int nextUnitIndex(GameState state, PlayerId owner, UnitDefId type) {
+    static int nextUnitIndex(GameState state, PlayerId owner, UnitDefId type) {
         return state.units().keySet().stream()
                 .filter(id -> id.owner().equals(owner) && id.type().equals(type))
                 .mapToInt(UnitId::index)

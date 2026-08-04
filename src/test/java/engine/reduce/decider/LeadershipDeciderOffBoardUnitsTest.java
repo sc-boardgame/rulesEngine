@@ -1,0 +1,271 @@
+package engine.reduce.decider;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import engine.catalog.Catalog;
+import engine.catalog.CatalogFixtures;
+import engine.catalog.Faction;
+import engine.catalog.Stage;
+import engine.command.Command;
+import engine.command.Payment;
+import engine.command.Rejection;
+import engine.event.Event;
+import engine.reduce.applier.Applier;
+import engine.reduce.decider.Decider.DecideOutcome;
+import engine.rules.RuleId;
+import engine.state.BaseId;
+import engine.state.BuildStep;
+import engine.state.Frame;
+import engine.state.GameState;
+import engine.state.GameStateBuilder;
+import engine.state.LeadershipCardId;
+import engine.state.OrderId;
+import engine.state.OrderType;
+import engine.state.PlanetId;
+import engine.state.Player;
+import engine.state.PlayerId;
+import engine.state.PlaytestFixtures;
+import engine.state.UnitId;
+import engine.state.UnitLocation;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+import org.pcollections.HashTreePSet;
+
+/**
+ * BW3.11's two off-board (D11) Stage I cards: Covert Operations ({@code LeadershipCardEffect
+ * .HoldsUnitsOffBoardMovableDuringMobilizeAndBuildableToCard}) and Conclave Fleet ({@code
+ * HoldsAnyBuiltUnitOffBoardMovableOnAnyMobilizeReveal}, Decision D12's first real consumer).
+ */
+class LeadershipDeciderOffBoardUnitsTest {
+
+    private static final Catalog CATALOG = CatalogFixtures.m1Stub();
+    private static final PlayerId RAYNOR = new PlayerId("raynor");
+    private static final PlayerId ALDARIS = new PlayerId("aldaris");
+    private static final PlanetId TARSONIS = new PlanetId("tarsonis");
+    private static final LeadershipCardId COVERT_OPERATIONS = new LeadershipCardId(Faction.RAYNOR, Stage.I, 0);
+    private static final LeadershipCardId CONCLAVE_FLEET = new LeadershipCardId(Faction.ALDARIS, Stage.I, 0);
+    private static final engine.catalog.UnitDefId GHOST = new engine.catalog.UnitDefId("terran_ghost");
+    private static final engine.catalog.UnitDefId DRAGOON = new engine.catalog.UnitDefId("protoss_dragoon");
+
+    private static Player withChosenCard(Player player, LeadershipCardId card) {
+        return new Player(
+                player.id(), player.faction(), player.conquestPoints(), player.workerPool(),
+                player.buildingLevels(), player.moduleCounts(), player.combatCardDrawPile(), player.hand(),
+                player.discardPile(), player.technologyDeck(), player.playAreaTechnologies(), player.eliminated(),
+                player.resourceTokens(), HashTreePSet.singleton(card), HashTreePSet.singleton(card));
+    }
+
+    // -- Covert Operations: the mandatory initial grant --
+
+    @Test
+    void choosingCovertOperationsMintsThreeGhostsHeldOnTheCard() {
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(RAYNOR)
+                .turnOrder(RAYNOR)
+                .player(PlaytestFixtures.minimalPlayer(RAYNOR, Faction.RAYNOR))
+                .stack(new Frame.SetupFrame(
+                        engine.state.SetupStep.CHOOSE_STAGE_I_LEADERSHIP_CARDS, Optional.empty(),
+                        org.pcollections.TreePVector.empty(),
+                        Optional.of(new engine.state.PendingLeadershipChoice(Stage.I, HashTreePSet.singleton(RAYNOR)))))
+                .build();
+
+        DecideOutcome outcome =
+                Decider.decide(state, CATALOG, new Command.ChooseLeadershipCard(RAYNOR, COVERT_OPERATIONS));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        Event.UnitsMintedOnLeadershipCard minted = decided.events().stream()
+                .filter(e -> e instanceof Event.UnitsMintedOnLeadershipCard)
+                .map(e -> (Event.UnitsMintedOnLeadershipCard) e)
+                .findFirst()
+                .orElseThrow();
+        assertEquals(3, minted.units().size());
+        GameState next = Applier.applyAll(state, decided.events());
+        for (UnitId id : minted.units()) {
+            assertEquals(GHOST, id.type());
+            assertEquals(
+                    new UnitLocation.HeldOnLeadershipCard(COVERT_OPERATIONS), next.units().get(id).location());
+        }
+    }
+
+    // -- Covert Operations: Mobilize-time move-off-card --
+
+    private static GameState mobilizeStateWithGhostsHeld() {
+        UnitId ghost0 = new UnitId(RAYNOR, GHOST, 0);
+        UnitId ghost1 = new UnitId(RAYNOR, GHOST, 1);
+        OrderId order = new OrderId(RAYNOR, OrderType.MOBILIZE, false, 0);
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(RAYNOR)
+                .turnOrder(RAYNOR)
+                .player(withChosenCard(PlaytestFixtures.minimalPlayer(RAYNOR, Faction.RAYNOR), COVERT_OPERATIONS))
+                .planet(TARSONIS, 3)
+                .base(new BaseId(RAYNOR, 0), TARSONIS, 0)
+                .stack(new Frame.MobilizeFrame(order, TARSONIS), new Frame.ExecutionFrame(RAYNOR, Optional.of(order)))
+                .order(order, TARSONIS)
+                .build();
+        return Applier.apply(state, new Event.UnitsMintedOnLeadershipCard(
+                RAYNOR, COVERT_OPERATIONS, HashTreePSet.from(List.of(ghost0, ghost1))));
+    }
+
+    @Test
+    void movingHeldGhostsOntoTheActivePlanetIsAccepted() {
+        GameState state = mobilizeStateWithGhostsHeld();
+        OrderId order = new OrderId(RAYNOR, OrderType.MOBILIZE, false, 0);
+        UnitId ghost0 = new UnitId(RAYNOR, GHOST, 0);
+        UnitId ghost1 = new UnitId(RAYNOR, GHOST, 1);
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.MoveUnitsFromLeadershipCard(
+                RAYNOR, order, HashTreePSet.from(List.of(ghost0, ghost1)), 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        GameState next = Applier.applyAll(state, decided.events());
+        assertTrue(next.units().get(ghost0).inArea().isPresent());
+        assertEquals(TARSONIS, next.units().get(ghost0).inArea().get().planet());
+        Frame.MobilizeFrame frame = assertInstanceOf(Frame.MobilizeFrame.class, next.flow().stack().get(0));
+        assertTrue(frame.movedThisOrder().containsAll(List.of(ghost0, ghost1)));
+    }
+
+    @Test
+    void movingUnitsNotHeldOnTheCardIsRefused() {
+        GameState state = mobilizeStateWithGhostsHeld();
+        OrderId order = new OrderId(RAYNOR, OrderType.MOBILIZE, false, 0);
+        UnitId notHeld = new UnitId(RAYNOR, GHOST, 99);
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG,
+                new Command.MoveUnitsFromLeadershipCard(RAYNOR, order, HashTreePSet.singleton(notHeld), 0));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.UnitNotHeldOnLeadershipCard(RuleId.MOB_BG_030), refused.rejection());
+    }
+
+    // -- Conclave Fleet: D12 reaction --
+
+    private static GameState reactionStateWithUnitsHeld() {
+        UnitId dragoon0 = new UnitId(ALDARIS, DRAGOON, 0);
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(ALDARIS)
+                .turnOrder(ALDARIS)
+                .player(withChosenCard(PlaytestFixtures.minimalPlayer(ALDARIS, Faction.ALDARIS), CONCLAVE_FLEET))
+                .planet(TARSONIS, 3)
+                .base(new BaseId(ALDARIS, 0), TARSONIS, 0)
+                .stack(new Frame.ExecutionFrame(ALDARIS, Optional.empty(), HashTreePSet.singleton(ALDARIS)))
+                .build();
+        return Applier.apply(state, new Event.UnitsMintedOnLeadershipCard(
+                ALDARIS, CONCLAVE_FLEET, HashTreePSet.singleton(dragoon0)));
+    }
+
+    @Test
+    void usingTheReactionMovesUnitsIntoAFriendlyBaseAreaAndDrainsTheRoster() {
+        GameState state = reactionStateWithUnitsHeld();
+        UnitId dragoon0 = new UnitId(ALDARIS, DRAGOON, 0);
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.UseConclaveFleetReaction(
+                ALDARIS, HashTreePSet.singleton(dragoon0), TARSONIS, 0));
+
+        DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
+        GameState next = Applier.applyAll(state, decided.events());
+        assertTrue(next.units().get(dragoon0).inArea().isPresent());
+        Frame.ExecutionFrame frame = assertInstanceOf(Frame.ExecutionFrame.class, next.flow().stack().get(0));
+        assertTrue(frame.pendingOrderRevealReactions().isEmpty());
+    }
+
+    @Test
+    void usingTheReactionForAnAreaWithNoOwnBaseIsRefused() {
+        GameState state = reactionStateWithUnitsHeld();
+        UnitId dragoon0 = new UnitId(ALDARIS, DRAGOON, 0);
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG,
+                new Command.UseConclaveFleetReaction(ALDARIS, HashTreePSet.singleton(dragoon0), TARSONIS, 1));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NoFriendlyBase(TARSONIS, RuleId.EXEC_BG_030), refused.rejection());
+    }
+
+    @Test
+    void usingTheReactionWithNothingPendingIsRefused() {
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(ALDARIS)
+                .turnOrder(ALDARIS)
+                .player(withChosenCard(PlaytestFixtures.minimalPlayer(ALDARIS, Faction.ALDARIS), CONCLAVE_FLEET))
+                .stack(new Frame.ExecutionFrame(ALDARIS, Optional.empty()))
+                .build();
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.UseConclaveFleetReaction(
+                ALDARIS, HashTreePSet.empty(), TARSONIS, 0));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(new Rejection.NoOrderRevealReactionPending(ALDARIS, RuleId.EXEC_BG_030), refused.rejection());
+    }
+
+    // -- Build-redirect: Command.BuildUnitOntoLeadershipCard --
+
+    @Test
+    void buildingOntoConclaveFleetAcceptsAnyUnitType() {
+        OrderId order = new OrderId(ALDARIS, OrderType.BUILD, false, 0);
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(ALDARIS)
+                .turnOrder(ALDARIS)
+                .player(withChosenCard(PlaytestFixtures.minimalPlayer(ALDARIS, Faction.ALDARIS), CONCLAVE_FLEET))
+                .planet(TARSONIS, 3)
+                .base(new BaseId(ALDARIS, 0), TARSONIS, 0)
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, TARSONIS, 0, false, false, false, false),
+                        new Frame.ExecutionFrame(ALDARIS, Optional.of(order)))
+                .order(order, TARSONIS)
+                .build();
+        Payment payment = new Payment(Map.of(), Map.of());
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG,
+                new Command.BuildUnitOntoLeadershipCard(ALDARIS, order, DRAGOON, CONCLAVE_FLEET, payment, false));
+
+        // Unlocked-ness / payment aside, the card itself must accept the type: assert we reach a
+        // real outcome (not the destination-specific rejection) either way.
+        if (outcome instanceof DecideOutcome.Refused refused) {
+            assertTrue(!(refused.rejection() instanceof Rejection.IllegalLeadershipCardBuildDestination));
+        }
+    }
+
+    @Test
+    void buildingOntoCovertOperationsRefusesTheWrongUnitType() {
+        OrderId order = new OrderId(RAYNOR, OrderType.BUILD, false, 0);
+        Player raynorWithBarracks = withChosenCard(PlaytestFixtures.minimalPlayer(RAYNOR, Faction.RAYNOR), COVERT_OPERATIONS);
+        raynorWithBarracks = new Player(
+                raynorWithBarracks.id(), raynorWithBarracks.faction(), raynorWithBarracks.conquestPoints(),
+                raynorWithBarracks.workerPool(),
+                org.pcollections.HashTreePMap.<engine.state.BuildingType, Integer>empty()
+                        .plus(engine.state.BuildingType.FIRST, 1),
+                raynorWithBarracks.moduleCounts(), raynorWithBarracks.combatCardDrawPile(), raynorWithBarracks.hand(),
+                raynorWithBarracks.discardPile(), raynorWithBarracks.technologyDeck(),
+                raynorWithBarracks.playAreaTechnologies(), raynorWithBarracks.eliminated(),
+                raynorWithBarracks.resourceTokens(), raynorWithBarracks.chosenLeadershipCards(),
+                raynorWithBarracks.leadershipCardsInPlayArea());
+        GameState state = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(RAYNOR)
+                .turnOrder(RAYNOR)
+                .player(raynorWithBarracks)
+                .planet(TARSONIS, 3)
+                .base(new BaseId(RAYNOR, 0), TARSONIS, 0)
+                .stack(new Frame.BuildFrame(BuildStep.UNITS, order, TARSONIS, 0, false, false, false, false),
+                        new Frame.ExecutionFrame(RAYNOR, Optional.of(order)))
+                .order(order, TARSONIS)
+                .build();
+        Payment payment = new Payment(Map.of(), Map.of());
+        engine.catalog.UnitDefId marine = new engine.catalog.UnitDefId("terran_marine");
+
+        DecideOutcome outcome = Decider.decide(state, CATALOG,
+                new Command.BuildUnitOntoLeadershipCard(RAYNOR, order, marine, COVERT_OPERATIONS, payment, false));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.IllegalLeadershipCardBuildDestination(COVERT_OPERATIONS, RuleId.BLD_BG_110),
+                refused.rejection());
+    }
+}

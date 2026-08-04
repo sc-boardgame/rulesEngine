@@ -271,6 +271,45 @@ public sealed interface Event {
     }
 
     /**
+     * (Covert Operations, Conclave Fleet — D11) {@code order}'s owner built {@code unit}, routed
+     * onto {@code card} instead of an area of the active planet — {@code Command
+     * .BuildUnitOntoLeadershipCard}'s own event, mirroring {@link UnitBuilt}'s shape minus {@code
+     * planet}/{@code areaIndex} (replaced by {@code card}) since an off-board unit occupies neither.
+     * {@code Applier} mints {@code Unit(unit, UnitLocation.HeldOnLeadershipCard(card))} and installs
+     * {@code unitsBuiltThisOrder} onto {@code Frame.BuildFrame.unitsBuilt} exactly like {@link
+     * UnitBuilt} does. Fully public — a unit taking the field, even off-board, is always visible.
+     */
+    record UnitBuiltOntoLeadershipCard(
+            OrderId order, UnitId unit, LeadershipCardId card, int unitsBuiltThisOrder,
+            Map<ResourceCardId, CardPayment> payments, boolean discountUsed, Map<ResourceType, Integer> tokensSpent)
+            implements Event {
+    }
+
+    /**
+     * (Covert Operations, D3.2 catalog data) {@code player}'s own Leadership card {@code card}
+     * mints {@code units} directly onto it (D11) — Covert Operations' mandatory "place 3 Ghosts on
+     * this card" (BW3.11), folded eagerly as part of {@code LeadershipDecider}'s own reveal-and-
+     * resolve step, no player choice involved. Fully public.
+     */
+    record UnitsMintedOnLeadershipCard(PlayerId player, LeadershipCardId card, PSet<UnitId> units)
+            implements Event {
+    }
+
+    /**
+     * (Covert Operations, Conclave Fleet — D11/D12) {@code player} moves {@code units}, held on his
+     * own {@code card}, into {@code areaIndex} of {@code planet} — shared by {@code Command
+     * .MoveUnitsFromLeadershipCard} (Covert Operations, his own Mobilize order) and {@code Command
+     * .UseConclaveFleetReaction} (Conclave Fleet, any player's Mobilize-order reveal); {@code decide}
+     * has already validated the area unit limit either way. {@code Applier} rewrites each unit's
+     * {@code UnitLocation} to {@code InArea(planet, areaIndex)} — the same "as if they were on the
+     * planet" fact both cards' printed text describes. Fully public.
+     */
+    record UnitsMovedFromLeadershipCard(
+            PlayerId player, LeadershipCardId card, PSet<UnitId> units, PlanetId planet, int areaIndex)
+            implements Event {
+    }
+
+    /**
      * {@code order}'s owner built {@code base} in {@code areaIndex} of {@code planet} ({@code
      * RuleId.BLD_BG_120}) while {@code Frame.BuildFrame} sits at {@link BuildStep#BASE}, paying
      * via {@code payments} — legal only once per order ({@code Frame.BuildFrame.baseBuilt}) and

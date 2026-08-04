@@ -257,6 +257,24 @@ public sealed interface RedactedEvent {
             implements RedactedEvent {
     }
 
+    /** (Covert Operations, D11) minting units onto a Leadership card is always public. */
+    record UnitsMintedOnLeadershipCard(PlayerId player, LeadershipCardId card, PSet<UnitId> units)
+            implements RedactedEvent {
+    }
+
+    /** (Covert Operations, Conclave Fleet — D11/D12) moving units off a Leadership card is always public. */
+    record UnitsMovedFromLeadershipCard(
+            PlayerId player, LeadershipCardId card, PSet<UnitId> units, PlanetId planet, int areaIndex)
+            implements RedactedEvent {
+    }
+
+    /** {@code BLD-BG-110} (Covert Operations, Conclave Fleet — D11): building a unit onto a Leadership card is always public. */
+    record UnitBuiltOntoLeadershipCard(
+            PlayerId owner, UnitId unit, LeadershipCardId card, int unitsBuiltThisOrder,
+            Map<ResourceCardId, CardPayment> payments, Map<ResourceType, Integer> tokensSpent)
+            implements RedactedEvent {
+    }
+
     /** {@code REGR-BG-040}/{@code REGR-BG-050}: losing a Resource card is always public. */
     record ResourceCardLost(PlayerId player, ResourceCardId.AreaResourceCardId card) implements RedactedEvent {
     }

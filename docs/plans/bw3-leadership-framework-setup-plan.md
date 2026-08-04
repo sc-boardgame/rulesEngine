@@ -545,3 +545,78 @@ Phase once the single-player roster drains — a stronger proof than reading the
 still-open roster would have stalled the cascade at the `RegroupingFrame` instead), the wrong-owner
 refusal, and the opponent-depletion-immunity refusal via `EventCardDecider.decidePlayEventCard`
 directly.
+
+### BW3.11 — Covert Operations + Conclave Fleet (D11's off-board units, D12's first real consumer)
+
+The two designs Decision D11 (`UnitLocation.HeldOnLeadershipCard`, BW3.1) was built for, and
+Decision D12's (order-reveal reaction window, BW3.6) own first real consumer. Both share a common
+new query, `engine.query.UnitLocationQuery.unitsHeldOnCard(state, owner, card)` (D11's third reader,
+alongside `isOnPlanet`/`isInArea`), and a common new event pair — `Event.UnitsMintedOnLeadershipCard`
+(mints fresh units directly onto a card) and `Event.UnitsMovedFromLeadershipCard` (rewrites held
+units onto `InArea(planet, areaIndex)`) — plus one new command shape shared by both cards' own build-
+redirect clause.
+
+**Covert Operations** (`LeadershipCardEffect.HoldsUnitsOffBoardMovableDuringMobilizeAndBuildableToCard`)
+has three printed clauses. "Place 3 Ghosts on this card" is mandatory, no player choice, so
+`LeadershipDecider.resolveEffect` mints them immediately (`resolveCovertOperationsInitialGrant`,
+minting fresh `UnitId`s the same "decide mints, apply installs" way every other unit-granting site
+already does) via `Event.UnitsMintedOnLeadershipCard`, folded by a new `LeadershipApplier
+.applyUnitsMintedOnLeadershipCard`. "When you resolve a Mobilize order, you may move any Ghost(s)
+from this card to the active planet" is a new `Command.MoveUnitsFromLeadershipCard(player, order,
+units, areaIndex)`, legal only while a `Frame.MobilizeFrame` for the card owner's own `order` is
+open — deliberately self-contained rather than reusing `MobilizeDecider`'s own private frame-check/
+destination helpers (both `private`, and duplicating the ~10-line turn-check was cheaper than
+widening a `private sealed` interface's visibility). Emits `Event.UnitsMovedFromLeadershipCard`,
+whose fold also joins `Frame.MobilizeFrame.movedThisOrder` — the same same-order double-move
+loophole an earlier gap-fix closed for `MoveUnit`/`TransportUnit`/`UseRecall` stays closed here too.
+"When you build a Ghost, you may place it on this card instead" is the build-redirect clause,
+below.
+
+**Conclave Fleet** (`LeadershipCardEffect.HoldsAnyBuiltUnitOffBoardMovableOnAnyMobilizeReveal`) has
+two printed clauses and starts with nothing on the card at all — unlike Covert Operations, its own
+"build a unit, place it on this card" grant (below) is the *only* way it ever holds anything, so
+skipping that clause was never an option. "When any player's Mobilize order is revealed, you may
+move any units from this card to a friendly area containing one of your bases" is D12's real first
+consumer: a new `Command.UseConclaveFleetReaction(player, units, planet, areaIndex)`, the "use"
+counterpart `Command.DeclineOrderRevealReaction` (BW3.6) already anticipated — legal only while
+`player` is still on the open `Frame.ExecutionFrame.pendingOrderRevealReactions` roster, and only
+into an area holding one of his own bases (a new `hasOwnBaseInArea` scan, since "friendly area
+containing a base" is a stricter, area-level fact than the existing planet-level `OrderPlacementQuery
+.hasFriendlyBase`). Reuses `Event.UnitsMovedFromLeadershipCard` verbatim — its fold's *other*
+conditional branch (drain `pendingOrderRevealReactions` when an `Frame.ExecutionFrame` is open, vs.
+join `movedThisOrder` when a `Frame.MobilizeFrame` is open) is what makes one event shape safe for
+both cards' otherwise-unrelated legality windows, since a real game only ever has one of the two
+frames open when either command is actually submitted.
+
+**The shared build-redirect** ("whenever you build a unit, you may place it on this card rather
+than on a planet") is a new `Command.BuildUnitOntoLeadershipCard(player, order, unit, card, payment,
+useSpecialDiscount)` — `Command.BuildUnit` with `areaIndex` replaced by `card` — and a matching
+`Event.UnitBuiltOntoLeadershipCard` mirroring `Event.UnitBuilt`'s own shape (unit id, payments,
+`unitsBuiltThisOrder`, discount/token facts) minus the planet/area fields a card-held unit has none
+of. `LeadershipDecider.decideBuildUnitOntoLeadershipCard` reuses `BuildDecider`'s own shared
+preconditions directly — `buildFramePrecondition`/`discountPrecondition`/`classifyPayment`/
+`nextUnitIndex` all widened from `private` to package-private for this one cross-file reuse — for
+every check `Command.BuildUnit`'s own ordinary (non-tech-required) path already makes: unlock,
+build limit, friendly base, component limit, payment. **Deliberately narrower than `BuildUnit`
+itself: no tech-required-unit destroy-cost path at all** — "when you build a unit" reads most
+naturally as ordinary Build-order construction, and no printed card describes redirecting a tech-
+required unit's own destroy-cost construction onto a card, so that combination was cut rather than
+half-supported. A new `acceptsBuildRedirect` check gates `command.card()` itself: must be one of
+`player`'s own chosen cards, present in his play area, and its own effect must cover `command.unit()`
+— Conclave Fleet accepts any type, Covert Operations only its own printed `unitType` (Ghost) —
+refused otherwise with a new `Rejection.IllegalLeadershipCardBuildDestination`.
+
+`LeadershipCardOfferingQuery.isResolvable` and `LeadershipDecider.resolveEffect`'s switch both
+close out at 9/9 real cases — every Stage I card with a printed `LeadershipCardEffect` object is now
+resolvable, so the old `refusedWhenCardEffectNotYetAuthored` test (which needed a card with a real,
+still-unresolvable effect to exist) lost its only remaining target and was deleted outright rather
+than repointed at a Stage II/III card — every such card currently has *no* effect object at all
+(BW10/BW11 haven't transcribed one yet), making it a structural duplicate of the neighboring
+`refusedWhenCardIsDeferredToALaterMilestone` test instead of a distinct scenario.
+
+New tests (`LeadershipDeciderOffBoardUnitsTest`, new file): Covert Operations' mandatory initial
+mint (3 Ghosts, held on the card), the Mobilize-time move (accepted, folding `movedThisOrder`; and
+refused for units not actually held there); Conclave Fleet's D12 reaction (accepted, draining the
+roster; refused for an area with no own base; refused with nothing pending); the build-redirect's
+own destination gate (Conclave Fleet accepts an arbitrary unit type; Covert Operations refuses the
+wrong one, `Rejection.IllegalLeadershipCardBuildDestination`).

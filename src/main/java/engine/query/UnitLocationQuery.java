@@ -1,8 +1,14 @@
 package engine.query;
 
+import engine.state.GameState;
+import engine.state.LeadershipCardId;
 import engine.state.PlanetId;
+import engine.state.PlayerId;
 import engine.state.Unit;
+import engine.state.UnitId;
 import engine.state.UnitLocation;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 /**
  * The one place every ordinary (on-planet-only) rule reads a {@link Unit}'s {@link
@@ -30,5 +36,21 @@ public final class UnitLocationQuery {
         return unit.inArea()
                 .filter(loc -> loc.planet().equals(planet) && loc.areaIndex() == areaIndex)
                 .isPresent();
+    }
+
+    /**
+     * (BW3.11, D11) every one of {@code owner}'s own units currently held on {@code card} —
+     * Covert Operations' initial grant or replenishment, or Conclave Fleet's own build-redirect.
+     */
+    public static Set<UnitId> unitsHeldOnCard(GameState state, PlayerId owner, LeadershipCardId card) {
+        Set<UnitId> held = new LinkedHashSet<>();
+        for (Unit unit : state.units().values()) {
+            if (unit.id().owner().equals(owner)
+                    && unit.location() instanceof UnitLocation.HeldOnLeadershipCard onCard
+                    && onCard.card().equals(card)) {
+                held.add(unit.id());
+            }
+        }
+        return held;
     }
 }
