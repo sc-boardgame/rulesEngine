@@ -639,6 +639,52 @@ structurally always empty, so the "more than held" check alone keeps tokens unre
 `RES-BW-105` is the milestone's own new rule-ID citation. Full history:
 `docs/plans/bw2-resource-tokens-payment-refactor-plan.md`.
 
+**BW3 — Leadership framework, the Brood War Setup path & 15 Stage I cards.** The largest Brood War
+milestone so far, split into 11 tracked sub-milestones (BW3.1–BW3.11, each its own commit) plus this
+close-out. **BW3.1** landed Decision D11's `UnitLocation` sealed type (`Unit(id, location)` replacing
+`Unit(id, planet, areaIndex)`, `InArea`/`HeldOnLeadershipCard`) with a full reader audit — no producer
+yet. **BW3.2** landed the Leadership catalog framework — `LeadershipCardId`/`LeadershipCardDef`/
+`LeadershipCardEffect` (a new sealed hierarchy mirroring `EventCardDef`/`EventCardEffect`), all 42
+real cards transcribed, `Catalog.leadershipCards` (20th component, `CATALOG_SCHEMA_VERSION` 37→38).
+**BW3.3** built Decision D3's simultaneous secret choice (`PendingLeadershipChoice`, stored-and-
+redacted rather than commit/reveal; `Command.ChooseLeadershipCard`; `Player.chosenLeadershipCards`/
+`leadershipCardsInPlayArea`). **BW3.4** wired it into Setup (`SetupStep
+.CHOOSE_STAGE_I_LEADERSHIP_CARDS`, `SET-BW-075`, between `ASSEMBLE_EVENT_DECK` and `DRAW_PLANETS`)
+plus real (not just data-marked) `SET-BW-006`/`007`/`009`/`065` deck/token assembly and `GAL-BW-145`'s
+starting-roster-from-Leadership-card sourcing. **BW3.5** wired it into Regrouping as a new Step 5
+(`RegroupingStep.CHOOSE_LEADERSHIP_CARDS`, `REGR-BW-107`, skipped once already chosen for the reached
+stage) and closed `WIN-BW-045` (Special Victory gated on holding the chosen SV-trait card). **BW3.6**
+built Decision D12's order-reveal reaction window (`Frame.ExecutionFrame.pendingOrderRevealReactions`,
+`Command.DeclineOrderRevealReaction`), ahead of its only BW3 consumer (Conclave Fleet, BW3.11).
+**BW3.7**/**BW3.8** closed the six Special-Victory-trait cards (no new mechanism — an emergent
+property of BW3.2–BW3.5) and the two permanent-resource cards (Endless Hunger, Orbital Platform —
+`LeadershipChoiceQuery.grantedPermanentResources`, no new state, a widened `ResourcePaymentQuery`/
+`WinQuery`). **BW3.9** closed the three Setup-flow cards: Forward Planning (`GrantsSecondStartingBaseOnePerPlanet`
+— repeated `Event.BaseDecisionPending`, `Rejection.ForwardPlanningBaseIsMandatory`), Glimpse Of The
+Future (`ControlsZAxisRoutePlacementForAllPlayersAndGrantsTransportPerRoute` — cross-player
+`Command.PlaceZAxisRoute`, `Event.StartingForcesPlaced` widened to `Map<TransportId,RouteId>
+transports`), and Emperor Arcturus I (F15 — a new `engine.state.LeadershipCardResolution` sealed
+hierarchy, resolved eagerly within the same `ChooseLeadershipCard` command that closes the roster;
+hand-picked planets reuse `Event.PlanetsDrawn`; a first-player reassignment emits `Event
+.FirstPlayerReassigned`; `SetupDecider.drawPlanets` skips an already-dealt player and excludes his
+planets from its own pool). **BW3.10** closed Storage Facilities and Riches Of Aiur, the two designs
+needing a genuinely new recurring-per-Regrouping-Phase-choice mechanism: two more `Frame
+.RegroupingFrame` gating rosters (`pendingResourceTokenChoices`/`pendingUndepleteChoices`, mirroring
+`pendingStrategyChoices`'s own cascade-blocking shape — an un-gated command could otherwise never get
+a window to fire, since Steps 1–7/Step 10 can resolve a whole Regrouping Phase automatically with zero
+real commands in between), `Command.ChooseRegroupingResourceTokens`/`UndepleteResourceCards`, and
+Riches Of Aiur's own opponent-depletion-immunity read-site gate in `EventCardEffect.DepleteAreas`'s
+resolution. **BW3.11** closed the milestone with the two off-board (D11) cards — Covert Operations
+(mandatory initial "place 3 Ghosts on this card" via `Event.UnitsMintedOnLeadershipCard`; `Command
+.MoveUnitsFromLeadershipCard` during the holder's own Mobilize order) and Conclave Fleet (D12's real
+first consumer via `Command.UseConclaveFleetReaction`, starting with nothing on the card at all) —
+plus a shared build-redirect, `Command.BuildUnitOntoLeadershipCard` (`BuildUnit` with `areaIndex`
+replaced by `card`, reusing `BuildDecider`'s own preconditions — now package-private — minus the
+tech-required-unit destroy-cost path, deliberately cut). **BW3 is complete: all 15 in-scope Stage I
+cards are implemented** (The Overmind, Warp Gate, The Sons Of Korhal wait on BW4/BW5; all Stage
+II/III cards on BW10/BW11). `docs/api-reference.md` updated throughout for the full contract surface
+this milestone added. Full history: `docs/plans/bw3-leadership-framework-setup-plan.md`.
+
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of
 this doc's last snapshot.

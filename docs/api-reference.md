@@ -95,8 +95,93 @@
 > command whenever the acting player holds a useful token — deliberately **not** yet extended to the
 > two card-funded-grant `EventCardResolution` choices (`PurchaseBuildingOrModuleChoice`/
 > `PurchaseTechnologyChoice`), since no producer of resource tokens exists until BW3/BW9/BW11's
-> Leadership/Event cards, making that gap presently unreachable in practice. The rest of the
-> expansion (BW3…BW14), including its own Special Order Pool replacement for the R&D-module gate, is
+> Leadership/Event cards, making that gap presently unreachable in practice.
+>
+> **BW3** ("Leadership framework, the Brood War Setup path & 15 Stage I cards") is complete. The
+> Leadership framework: `engine.state.LeadershipCardId` + `engine.catalog.LeadershipCardDef`/
+> `LeadershipCardEffect` (a new per-faction, sealed-hierarchy catalog family mirroring
+> `EventCardDef`/`EventCardEffect`, all 42 real cards transcribed), `Player` gains
+> `PSet<LeadershipCardId> chosenLeadershipCards`/
+> `leadershipCardsInPlayArea`, and a new `engine.state.PendingLeadershipChoice` (stored-and-redacted
+> simultaneous secret choice, Decision D3) sits on a new trailing `Optional<PendingLeadershipChoice>`
+> field on both `Frame.SetupFrame` and `Frame.RegroupingFrame`. `Command.ChooseLeadershipCard(player,
+> card, resolution)` is the one command driving it — `resolution` (`Optional<engine.state
+> .LeadershipCardResolution>`, a second sealed hierarchy living in `engine.state` rather than
+> `engine.command` since it must outlive the committing player's own command until the roster
+> reveals) carries the extra choice a card whose effect needs one requires: `SelectsStartingPlanetsAndReassignsFirstPlayer`
+> (Emperor Arcturus I, F15, both fields optional) or `GrantsResourceTokensChoice` (Storage
+> Facilities' mandatory game-start grant). Three new events drive the mechanism —
+> `Event.LeadershipChoiceOpened(stage, awaiting)`, `LeadershipCardCommitted(player, card,
+> resolution)` (both `card` and `resolution` hidden from every other viewer until reveal), and
+> `LeadershipCardsRevealed(stage, chosen, keptInPlayArea)` — inserted into Setup as a new step,
+> `SetupStep.CHOOSE_STAGE_I_LEADERSHIP_CARDS` (`SET-BW-075`, between `ASSEMBLE_EVENT_DECK` and
+> `DRAW_PLANETS`, Brood War only), and into Regrouping as `RegroupingStep.CHOOSE_LEADERSHIP_CARDS`
+> (`REGR-BW-107`, a new Step 5 between Retrieve Workers and Gain Conquest Points, skipped once
+> already chosen for the reached stage). `WIN-BW-045` gates Special Victory (and, for Aldaris,
+> `WIN-BG-110`/`120`'s own override) on holding the chosen SV-trait Leadership card.
+>
+> Decision D11 (off-board units): `Unit`'s shape changed from `(id, planet, areaIndex)` to `(id,
+> location: engine.state.UnitLocation)`, a new sealed type — `InArea(planet, areaIndex)` (the old
+> shape, a 3-arg convenience constructor on `Unit` still accepts it directly) or
+> `HeldOnLeadershipCard(card)`. Decision D12 (order-reveal reactions): `Frame.ExecutionFrame` gains
+> a trailing `PSet<PlayerId> pendingOrderRevealReactions`, opened by a new
+> `Event.OrderRevealReactionsOpened(pending)` immediately after `Event.OrderRevealed` whenever a
+> revealed Mobilize order gives some other seated player a live reaction (currently only Conclave
+> Fleet's own); `Command.DeclineOrderRevealReaction(player)` drains it (`Event
+> .OrderRevealReactionDeclined`), and `Command.ExecuteOrder`/`TakeEventCardOption` both refuse
+> `Rejection.OrderRevealReactionPending` while it's non-empty.
+>
+> 15 of the 18 Stage I cards are implemented (the other three — The Overmind, Warp Gate, The Sons
+> Of Korhal — wait on BW4's installations and BW5's Special Order Pool). The six Special-Victory-
+> trait cards and the two permanent-resource cards (Endless Hunger, Orbital Platform — granted
+> capacity read through a widened `ResourcePaymentQuery`/`WinQuery`, `ResourceCardId
+> .PermanentResourceId`'s index space extended past `Catalog.permanentResources()`'s fixed two) need
+> no new commands. Three Setup-flow cards needed real `SetupDecider` integration: Forward Planning
+> (`LeadershipCardEffect.GrantsSecondStartingBaseOnePerPlanet` — a friendly holder's `Command
+> .PlacePlanet` re-offers `Event.BaseDecisionPending` on every planet he places, and `Command
+> .DeclineBasePlacement` is refused outright with a new `Rejection.ForwardPlanningBaseIsMandatory`);
+> Glimpse Of The Future (`ControlsZAxisRoutePlacementForAllPlayersAndGrantsTransportPerRoute` — its
+> holder may submit `Command.PlaceZAxisRoute` on any other player's behalf, though `Event
+> .ZAxisRouteCreated`'s own owner field always names the real nominal placer; `Event
+> .StartingForcesPlaced`'s `transport`/`route` pair widened to a `Map<TransportId, RouteId>
+> transports` field — one entry for an ordinary player, one per route connected to the holder's own
+> base planet for him); and Emperor Arcturus I (`SelectsOwnStartingPlanetsAndMayReassignFirstPlayer`,
+> resolved eagerly within the same `ChooseLeadershipCard` command that closes the Stage I roster —
+> a hand-picked-planets choice reuses `Event.PlanetsDrawn` verbatim for just that one player, and
+> `SetupDecider.drawPlanets` (run later in the same cascade) excludes his two planets from its own
+> shuffle pool and skips him in the deal; a first-player reassignment emits a new `Event
+> .FirstPlayerReassigned(player)`). Two cards needed a genuinely new recurring-choice mechanism —
+> `Frame.RegroupingFrame` gained two more trailing `PSet<PlayerId>` rosters,
+> `pendingResourceTokenChoices`/`pendingUndepleteChoices`, gating the automatic Steps 1–7/Step 10
+> cascade the same way `pendingStrategyChoices` already does (`Event.RegroupingPhaseBegan` gained a
+> second trailing `PVector<PlayerId> pendingResourceTokenChoices` field alongside its existing
+> `pendingStrategyChoices`) — Storage Facilities (`GrantsResourceTokensAtGameStartAndEachRegroupingPhase`:
+> `Command.ChooseRegroupingResourceTokens(player, tokens)` claims the recurring grant, capped at
+> `min(Player.workerPool.available, maxPerRegroupingPhase)`; both timings share `Event
+> .ResourceTokensGranted(player, tokens)`) and Riches Of Aiur
+> (`UndepletesResourceCardsAtRegroupingEndAndImmuneToOpponentsDepletion`: a new
+> `Event.UndepleteChoiceOpened(pending)` fires the instant Regrouping Step 9 opens; `Command
+> .UndepleteResourceCards(player, cards)` (`cards` may be empty, the printed "you may" declined)
+> resolves it via `Event.ResourceCardsUndepletedByLeadershipCard`; the card's own immunity clause is
+> a read-site gate in `EventCardEffect.DepleteAreas`'s resolution, refusing an opponent's `Command
+> .PlayEventCard` from naming an area the holder currently owns). The two off-board (D11) cards —
+> Covert Operations (`HoldsUnitsOffBoardMovableDuringMobilizeAndBuildableToCard`) and Conclave Fleet
+> (`HoldsAnyBuiltUnitOffBoardMovableOnAnyMobilizeReveal`, D12's first real consumer) — mint or move
+> units via three more new commands: `Command.MoveUnitsFromLeadershipCard(player, order, units,
+> areaIndex)` (Covert Operations, during the holder's own open `Frame.MobilizeFrame`, folding into
+> `movedThisOrder` exactly like `MoveUnit`); `Command.UseConclaveFleetReaction(player, units, planet,
+> areaIndex)` (the "use" counterpart to `DeclineOrderRevealReaction`, legal only into an area holding
+> one of the holder's own bases); and `Command.BuildUnitOntoLeadershipCard(player, order, unit, card,
+> payment, useSpecialDiscount)` (both cards' own "build a unit, place it on this card instead"
+> clause — `Command.BuildUnit` with `areaIndex` replaced by `card`, deliberately excluding the tech-
+> required-unit destroy-cost path). Covert Operations' mandatory initial "place 3 Ghosts on this
+> card" mints them via a new `Event.UnitsMintedOnLeadershipCard(player, card, units)`; both move
+> commands share `Event.UnitsMovedFromLeadershipCard(player, card, units, planet, areaIndex)`; the
+> build-redirect emits `Event.UnitBuiltOntoLeadershipCard`, mirroring `Event.UnitBuilt`'s own
+> payment/discount/token fields minus the planet/area a card-held unit doesn't have. A new
+> `engine.query.UnitLocationQuery.unitsHeldOnCard` is the one place any of this reads what's
+> currently on a card. The rest of the
+> expansion (BW4…BW14), including its own Special Order Pool replacement for the R&D-module gate, is
 > not yet implemented — commands/fields for it are noted where relevant. Rule IDs like
 > `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
@@ -589,6 +674,21 @@ while any `BattleFrame` is on the stack**.
 | `DestroyBase` | `(PlayerId player, BaseId base)` | `BaseNotOwnedByPlayer`, `CannotDestroyDuringBattle` |
 | `DestroyTransport` | `(PlayerId player, TransportId transport)` | `TransportNotOwnedByPlayer`, `CannotDestroyDuringBattle` |
 
+### 3.10 Brood War — Leadership cards, off-board units & Regrouping-Phase choices (BW3)
+
+Brood War only (`Ruleset.broodWar()`). See §8.2/§8.3/§8.6 for the new `Frame`/`Player`/`Unit`/
+`LeadershipCardId` shapes these read and write.
+
+| Command | Components | What it does | Key rejections |
+|---|---|---|---|
+| `ChooseLeadershipCard` | `(PlayerId player, LeadershipCardId card, Optional<LeadershipCardResolution> resolution)` | Secretly commits `card` to the open `PendingLeadershipChoice` (Setup's `SET-BW-075` or Regrouping's `REGR-BW-107`); `resolution` carries the extra choice a card whose effect needs one requires — see §8.2 for the `LeadershipCardResolution` variants. Once the whole roster has committed, the same command reveals and resolves every chosen card in clockwise-from-first-player order (`LEAD-BW-040`), possibly emitting many trailing events at once (see §5.10). A 2-arg overload omits `resolution`. | `NoLeadershipChoicePending`, `NotAwaitingLeadershipChoice`, `WrongLeadershipCardFactionOrStage`, `LeadershipCardEffectNotYetAvailable`, `IllegalLeadershipCardResolution` |
+| `DeclineOrderRevealReaction` | `(PlayerId player)` | Decision D12: declines your own live reaction to the order just revealed by `Event.OrderRevealReactionsOpened` — draining `Frame.ExecutionFrame.pendingOrderRevealReactions` is the only effect. | `NoOrderRevealReactionPending` |
+| `ChooseRegroupingResourceTokens` | `(PlayerId player, Map<ResourceType, Integer> tokens)` | Storage Facilities' own recurring per-Regrouping-Phase token grant: `tokens`' total must not exceed `min(Player.workerPool.available, maxPerRegroupingPhase)`, both read live off the still-open roster (Step 4's own worker retrieval can't have run yet). Legal only while `player` is on `Frame.RegroupingFrame.pendingResourceTokenChoices`. | `NoResourceTokenChoicePending`, `InvalidResourceTokenChoice` |
+| `UndepleteResourceCards` | `(PlayerId player, PSet<ResourceCardId.AreaResourceCardId> cards)` | Riches Of Aiur's own end-of-Regrouping-Phase choice: steps up to two of your own `PARTIALLY_DEPLETED` Resource cards back to `NONE`. `cards` may be empty (the printed "you may" declined). Legal only while `player` is on `Frame.RegroupingFrame.pendingUndepleteChoices`. | `NoUndepleteChoicePending`, `IllegalUndepleteChoice` |
+| `MoveUnitsFromLeadershipCard` | `(PlayerId player, OrderId order, PSet<UnitId> units, int areaIndex)` | Covert Operations: moves `units`, currently held on your own Covert-Operations-style card, onto `areaIndex` of the active planet — legal only while a `Frame.MobilizeFrame` for your own `order` is open. Obeys the ordinary area unit limit; folds into `Frame.MobilizeFrame.movedThisOrder` exactly like `MoveUnit`. | `NoMobilizeInProgress`, `NotYourTurn`, `UnitNotHeldOnLeadershipCard`, `AreaIndexOutOfRange`, `AreaUnitLimitExceeded` |
+| `UseConclaveFleetReaction` | `(PlayerId player, PSet<UnitId> units, PlanetId planet, int areaIndex)` | Conclave Fleet, Decision D12's "use" counterpart to `DeclineOrderRevealReaction`: moves `units`, held on your Conclave Fleet card, into `areaIndex` of `planet`, which must hold one of your own bases. Legal only while `player` is on `Frame.ExecutionFrame.pendingOrderRevealReactions` (opened for *any* player's revealed Mobilize order, not just your own). | `NoOrderRevealReactionPending`, `UnitNotHeldOnLeadershipCard`, `NoFriendlyBase`, `AreaIndexOutOfRange`, `AreaUnitLimitExceeded` |
+| `BuildUnitOntoLeadershipCard` | `(PlayerId player, OrderId order, UnitDefId unit, LeadershipCardId card, Payment payment, boolean useSpecialDiscount)` | Covert Operations' or Conclave Fleet's own "whenever you build a unit, you may place it on this card instead" — `BuildUnit` with `areaIndex` replaced by `card`; same `Frame.BuildFrame`/`BuildStep.UNITS`/unlock/build-limit/friendly-base/payment preconditions as `BuildUnit`'s own ordinary (non-tech-required) path, deliberately with **no** tech-required-unit destroy-cost option. `card` must be one of `player`'s own chosen, in-play-area cards whose grant covers `unit`'s type (Conclave Fleet: any type; Covert Operations: Ghost only). | `WrongBuildStep`, `UnitTypeNotUnlocked`, `UnitBuildLimitExceeded`, `NoFriendlyBase`, `IllegalLeadershipCardBuildDestination`, `UnitComponentLimitExceeded` |
+
 ---
 
 ## 4. Rejections (why a command was refused)
@@ -784,6 +884,25 @@ for brevity). Group by theme:
 | `EventCardNotInPlayArea` | `(EventCardId card)` | (M11.1) `card` isn't currently `EventCardLocation.InPlayArea` for the acting player. |
 | `NotAStartOfBattleEventCardAbility` | `(EventCardId card)` | (M11.1) `card`'s own printed `EventCardDef.abilities` doesn't match the command variant submitted (e.g. `UseRetreatEventCard` naming Flawless Defense Plan). |
 
+**Brood War — Leadership cards & off-board units (BW3)**
+
+| Variant | Components | Meaning |
+|---|---|---|
+| `NoLeadershipChoicePending` | `()` | `ChooseLeadershipCard` submitted with no `PendingLeadershipChoice` open at all. |
+| `NotAwaitingLeadershipChoice` | `(PlayerId player)` | `player` isn't (or is no longer) on the open roster's `awaiting` set. |
+| `WrongLeadershipCardFactionOrStage` | `(PlayerId player, LeadershipCardId card)` | `card` isn't one of `player`'s own faction's cards, or its stage doesn't match the roster currently resolving. |
+| `LeadershipCardEffectNotYetAvailable` | `(LeadershipCardId card)` | `card`'s own mechanic isn't authored yet (`LeadershipCardOfferingQuery.isOffered`) — every currently-implemented Stage I card returns `true`; Stage II/III and the three deferred Stage I designs (The Overmind, Warp Gate, The Sons Of Korhal) don't. |
+| `IllegalLeadershipCardResolution` | `(LeadershipCardId card)` | `resolution` was present for a card whose effect needs none, or didn't fit the one that does (wrong planet count/duplicate/unreachable planet, an unseated `newFirstPlayer`, a token total not summing to Storage Facilities' own `atGameStart`). |
+| `OrderRevealReactionPending` | `()` | `ExecuteOrder`/`TakeEventCardOption` while `Frame.ExecutionFrame.pendingOrderRevealReactions` is still nonempty. |
+| `NoOrderRevealReactionPending` | `(PlayerId player)` | `DeclineOrderRevealReaction`/`UseConclaveFleetReaction` submitted by a player not currently on that roster. |
+| `NoResourceTokenChoicePending` | `(PlayerId player)` | `ChooseRegroupingResourceTokens` submitted by a player not currently on `Frame.RegroupingFrame.pendingResourceTokenChoices`. |
+| `InvalidResourceTokenChoice` | `()` | A negative amount, or a total exceeding `min(Player.workerPool.available, maxPerRegroupingPhase)`. |
+| `NoUndepleteChoicePending` | `(PlayerId player)` | `UndepleteResourceCards` submitted by a player not currently on `Frame.RegroupingFrame.pendingUndepleteChoices`. |
+| `IllegalUndepleteChoice` | `()` | More than `maxCardsPerRegroupingPhase` named, or one that isn't currently the player's own `PARTIALLY_DEPLETED` card. |
+| `ForwardPlanningBaseIsMandatory` | `()` | `DeclineBasePlacement` submitted by Forward Planning's own holder — his base decision is mandatory on every planet he places, in either round. |
+| `UnitNotHeldOnLeadershipCard` | `()` | A named `UnitId` isn't currently held on the relevant Leadership card, or the acting player has no card of the right kind in his own play area. |
+| `IllegalLeadershipCardBuildDestination` | `(LeadershipCardId card)` | `BuildUnitOntoLeadershipCard` named a `card` that isn't the player's own, isn't in his play area, or whose grant doesn't cover the unit type being built. |
+
 ---
 
 ## 5. Events (engine → client deltas)
@@ -919,7 +1038,7 @@ never sent to clients). Events that override it are flagged **[rng]** below.
 | `ZAxisRoutePlacementBegan` | `(PVector<PlayerId> pending)` | Z-axis placement turn cycle begins. |
 | `ZAxisRouteCreated` | `(RouteId route, RouteEndpoint majorEnd, RouteEndpoint minorEnd, PlayerId player)` | A z-axis route appeared. |
 | `ZAxisRouteUnplaceable` | `(PlayerId player)` | Forced bounce — no legal slots. |
-| `StartingForcesPlaced` | `(PlayerId player, PlanetId planet, Map<UnitId,Integer> unitAreas, TransportId transport, RouteId route, int workersGranted)` | Placed starting roster + transport + worker grant. |
+| `StartingForcesPlaced` | `(PlayerId player, PlanetId planet, Map<UnitId,Integer> unitAreas, Map<TransportId,RouteId> transports, int workersGranted)` | Placed starting roster + transport(s) + worker grant. `transports` holds one entry for an ordinary player, one per connected route for Glimpse Of The Future's own holder (BW3.9). |
 | `FactionDecksSplit` | `(PlayerId player, PSet<CardId> technologyDeck, PVector<CardId> combatCardDrawPile)` | Split faction card pool (private to owner). |
 | `StartingHandDrawn` **[rng]** | `(PlayerId player, PSet<CardId> hand, PVector<CardId> combatCardDrawPile, Rng rng)` | Shuffled & drew starting hand (private to owner). |
 
@@ -968,6 +1087,23 @@ Units) — is documented in [§5.5](#55-mobilize--voluntary-destruction) instead
 | `RetreatPending` | `(OrderId order, BattleSide side, int requiredCount)` | Step 9: `side` owes a retreat of `requiredCount` — `side` may now be the **defender** under Assist's `BTL-BG-290` exception. |
 | `BattleConcluded` | `(OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender)` | Step 9: battle over, `BattleFrame` popped. |
 
+### 5.10 Brood War — Leadership cards & off-board units (BW3)
+
+| Event | Components | Meaning |
+|---|---|---|
+| `LeadershipChoiceOpened` | `(Stage stage, PSet<PlayerId> awaiting)` | A fresh "Choose Leadership Cards" roster opens (`SET-BW-075`/`REGR-BW-107`) — who's still awaiting is public. |
+| `LeadershipCardCommitted` | `(PlayerId player, LeadershipCardId card, Optional<LeadershipCardResolution> resolution)` | `player` committed — hidden (`card`/`resolution` both) from every other viewer until the whole roster reveals. |
+| `LeadershipCardsRevealed` | `(Stage stage, PMap<PlayerId,LeadershipCardId> chosen, PSet<PlayerId> keptInPlayArea)` | The full roster, revealed to everyone at once in `LEAD-BW-040`'s clockwise order. |
+| `FirstPlayerReassigned` | `(PlayerId player)` | Emperor Arcturus I (F15): retroactively overwrites `Flow.firstPlayer`. |
+| `OrderRevealReactionsOpened` | `(PSet<PlayerId> pending)` | Decision D12: who has a live reaction to the Mobilize order just revealed (currently only Conclave Fleet's own). |
+| `OrderRevealReactionDeclined` | `(PlayerId player)` | `player` declined his own reaction. |
+| `ResourceTokensGranted` | `(PlayerId player, Map<ResourceType,Integer> tokens)` | Storage Facilities: `player` gains `tokens` — shared by the one-time game-start grant and the recurring per-Regrouping-Phase grant. |
+| `UndepleteChoiceOpened` | `(PSet<PlayerId> pending)` | Riches Of Aiur: opens the end-of-Regrouping-Phase undeplete roster the instant Step 9 opens. |
+| `ResourceCardsUndepletedByLeadershipCard` | `(PlayerId player, PSet<ResourceCardId.AreaResourceCardId> areas)` | Riches Of Aiur: steps each of `areas` back to `Depletion.NONE`; `areas` may be empty (declined). |
+| `UnitsMintedOnLeadershipCard` | `(PlayerId player, LeadershipCardId card, PSet<UnitId> units)` | Covert Operations' mandatory initial grant — mints `units` held directly on `card`. |
+| `UnitsMovedFromLeadershipCard` | `(PlayerId player, LeadershipCardId card, PSet<UnitId> units, PlanetId planet, int areaIndex)` | Shared by `Command.MoveUnitsFromLeadershipCard` (Covert Operations) and `UseConclaveFleetReaction` (Conclave Fleet): `units` rewritten onto `InArea(planet, areaIndex)`. |
+| `UnitBuiltOntoLeadershipCard` | `(OrderId order, UnitId unit, LeadershipCardId card, int unitsBuiltThisOrder, Map<ResourceCardId,CardPayment> payments, boolean discountUsed, Map<ResourceType,Integer> tokensSpent)` | Covert Operations'/Conclave Fleet's own build-redirect — mirrors `UnitBuilt` minus `planet`/`areaIndex` (an off-board unit has neither). |
+
 ---
 
 ## 6. Redaction — the wire form (`RedactedEvent`)
@@ -1004,6 +1140,7 @@ events:
 | `AdaptiveStrategyCardChosen` (M11.2) | `(..., Optional<CardId> chosen, Optional<CardId> discarded, boolean faceUp)` — `chosen` gets `StandardCardPlaced`'s own owner-only/`faceUp` treatment (a knowing choice between two already-seen candidates), not `CombatCardPlacedFromDeck`'s blind one; `discarded` always public (a discarded card is face-up). |
 | `SkirmishCardsRevealed` | public to everyone (this *is* the reveal) — `SideResult(CardId standard, Optional<CardId> reinforcement, boolean reinforcementEligible, boolean majorUsed, int finalAttack, int finalHealth)`. |
 | `EventCardShuffledBackIntoDeck` (M11.6, Stalling Tactic) | `(PlayerId player, EventCardId card, int eventDeckSize)` — only the post-reshuffle deck **size**; the full `eventDeck` order (and `rng`) never sent, the same `EventDeckAssembled` reasoning (exposing it would let a viewer predict every future Event-card draw). |
+| `LeadershipCardCommitted` (BW3, Decision D3) | `(PlayerId player, Optional<LeadershipCardId> card, Optional<LeadershipCardResolution> resolution)` — both `card` and `resolution` present **only for `player`**, empty for every other viewer, until the whole roster reveals (`LeadershipCardsRevealed`, fully public). |
 
 `RedactedOrder` (used in `PlayerView.orderStacks`): `record RedactedOrder(PlayerId owner)` — all a
 face-down order exposes is its owner. Its type and `OrderId` are never included, for any viewer.
@@ -1045,6 +1182,9 @@ What the embedded `state` has stripped, per `PlayerView.of`:
 - **Face-down combat cards:** in an open `BattleFrame`, each skirmish's `CardPlacement` for the side
   you don't control has its card identities blanked (unless already revealed). `faceUp` itself
   (post-M11.6 gap-fix) is never blanked, for either side — see §8.4.
+- **Hidden Leadership-card choices (BW3, Decision D3):** an open `PendingLeadershipChoice`'s own
+  `committed`/`resolutions` maps keep only your own entry; every other player's committed card and
+  resolution stay hidden until the whole roster reveals (`stage`/`awaiting`/`deferred` are public).
 - **RNG & deck order:** `state.rng` is blanked to a fixed placeholder; `state.eventDeck` is emptied
   (size is on `eventDeckSize`). Neither may ever reach a client (they'd leak future randomness).
 
@@ -1128,12 +1268,14 @@ eliminated seats, so it is stored, not recomputed.
 
 | Frame | Components | Role |
 |---|---|---|
-| `SetupFrame` | `(SetupStep step, Optional<PendingBaseDecision> pendingBaseDecision, PVector<PlayerId> pendingZAxisRoutePlacement)` | Setup's 10-step cursor; first frame any game holds. Extra fields empty outside their step. |
+| `SetupFrame` | `(SetupStep step, Optional<PendingBaseDecision> pendingBaseDecision, PVector<PlayerId> pendingZAxisRoutePlacement, Optional<PendingLeadershipChoice> pendingLeadershipChoice)` | Setup's 11-step cursor (Brood War); first frame any game holds. `pendingLeadershipChoice` (BW3, `SET-BW-075`): the open "Choose Stage I Leadership Cards" roster, if any — see §8.2's own `PendingLeadershipChoice` entry below. Extra fields empty outside their step. |
 | ↳ `PendingBaseDecision` | `(PlayerId player, PlanetId planet)` | `player` placed `planet`, owes a base decision. |
 | `PlanningFrame` | `(PVector<PlayerId> pending, PSet<PlayerId> pendingPreemptiveActionChoices, PSet<PlayerId> pendingUnexpectedActionChoices)` | Flat repeating cycle of whose turn to place an order. `pendingPreemptiveActionChoices` (M11.6, populated at phase-open): players still owing a Preemptive Action choice — ordinary `PlaceOrder` is paused until empty. `pendingUnexpectedActionChoices` (M11.6, populated the instant `pending` empties): players still owing an Unexpected Action choice — `ExecutionPhaseBegan` is paused until empty. Both empty in the common case. |
-| `ExecutionFrame` | `(PlayerId current, Optional<OrderId> revealed)` | `current`'s turn; `revealed` = the order awaiting resolution (empty ⇒ must `RevealOrder`). |
+| `ExecutionFrame` | `(PlayerId current, Optional<OrderId> revealed, PSet<PlayerId> pendingOrderRevealReactions)` | `current`'s turn; `revealed` = the order awaiting resolution (empty ⇒ must `RevealOrder`). `pendingOrderRevealReactions` (BW3, Decision D12): players with a live reaction to the just-revealed order (currently only Conclave Fleet's own, Mobilize reveals only) — `ExecuteOrder`/`TakeEventCardOption` are paused until it drains. Empty in the common case. |
 | `BuildFrame` | `(BuildStep step, OrderId order, PlanetId planet, int unitsBuilt, boolean baseBuilt, boolean buildingPurchased, boolean modulePurchased, boolean specialDiscountUsed)` | Build order sub-step cursor + per-order tallies. `specialDiscountUsed` (M10.4, `SPO-BG-060`): whether this special order's one-resource discount has already been claimed — always `false` for an ordinary order. |
-| `RegroupingFrame` | `(RegroupingStep step, PSet<PlayerId> owesDiscard, PSet<PlayerId> pendingStrategyChoices)` | Regrouping's 10-step cursor. `owesDiscard` (Step 9, `REGR-BG-180`): players still over their hand limit. `pendingStrategyChoices` (M11.2, pre-Step-1): players still owing an Industrial/Progressive/Specialized Strategy choice — empty in the common case, in which Steps 1–7 run immediately. Both empty outside their own step. |
+| `RegroupingFrame` | `(RegroupingStep step, PSet<PlayerId> owesDiscard, PSet<PlayerId> pendingStrategyChoices, Optional<PendingLeadershipChoice> pendingLeadershipChoice, PSet<PlayerId> pendingResourceTokenChoices, PSet<PlayerId> pendingUndepleteChoices)` | Regrouping's 11-step cursor (Brood War). `owesDiscard` (Step 9, `REGR-BG-180`): players still over their hand limit. `pendingStrategyChoices` (M11.2, pre-Step-1): players still owing an Industrial/Progressive/Specialized Strategy choice. `pendingLeadershipChoice` (BW3, `REGR-BW-107`, a new Step 5): the open "Choose Leadership Cards" roster for the current stage, if any — see below. `pendingResourceTokenChoices` (BW3, Storage Facilities, opened at phase-begin): the card's own holder, if he'd be granted at least one token this Regrouping Phase. `pendingUndepleteChoices` (BW3, Riches Of Aiur, opened the instant Step 9 opens): the card's own holder, if he owns an eligible `PARTIALLY_DEPLETED` card. All five empty outside their own step/reason. |
+| ↳ `PendingLeadershipChoice` | `(Stage stage, PMap<PlayerId,LeadershipCardId> committed, PSet<PlayerId> awaiting, PSet<PlayerId> deferred, PMap<PlayerId,LeadershipCardResolution> resolutions)` | (BW3, Decision D3) The "Choose Leadership Cards" mechanism, shared verbatim between `SetupFrame`/`RegroupingFrame`. `committed`/`resolutions` are stored-and-redacted — see §7's own bullet. `deferred` is Subtle Planning's (BW11) own seam, built now, always empty until that Event card lands. |
+| ↳ `LeadershipCardResolution` | sealed: `SelectsStartingPlanetsAndReassignsFirstPlayer(Optional<PVector<PlanetDefId>> chosenPlanets, Optional<PlayerId> newFirstPlayer)` \| `GrantsResourceTokensChoice(Map<ResourceType,Integer> tokens)` | (BW3, `engine.state`, not `engine.command`) The extra choice `Command.ChooseLeadershipCard` needs for a card whose effect requires one — Emperor Arcturus I (both fields optional) or Storage Facilities' mandatory game-start grant. Lives in `engine.state` rather than alongside `EventCardResolution` because it must persist on `PendingLeadershipChoice` from commit until reveal, possibly a different player's later command. |
 | `MobilizeFrame` | `(OrderId order, PlanetId planet, boolean recallUsed, PSet<UnitId> movedThisOrder)` | Mobilize order's Move Units step. `recallUsed` (M9.5, `KEY-BG-130`): whether `Command.UseRecall` has already fired this order — usable at most once. `movedThisOrder` (gap-fix): units already relocated (`MoveUnit`/`TransportUnit`/`UseRecall`) this order — each unit may be relocated at most once per order. |
 | `ResearchFrame` | `(OrderId order, PlanetId planet, ResearchStep step, PSet<CardId> purchasedCombatDeckCards)` | Research order's cursor (M10.2; M10.4 for special orders). `step` names which remaining sub-step is open (`COMBAT_CARDS`, `TECHNOLOGY`, or — special orders only — `SPECIAL_CAPABILITY`); Step 1's mandatory Event draw has already happened by the time this frame exists. `purchasedCombatDeckCards` (M10.4, `SPO-BG-110`): the `CardId`s a Combat-deck-bound technology purchase this order gained — populated only for a special order, read by `ChooseSpecialResearchCapability`'s own `TECH_CARD_TO_HAND` option. |
 | `BattleFrame` | `(BattleStep step, Optional<BattleSide> awaiting, OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender, PVector<Skirmish> skirmishes, Optional<PendingBattleDecision> pending, PSet<BattleSide> battleWideDetector, PVector<TriggeredSplash> triggeredSplash, PMap<BattleSide,Ability.GrantsBattleWideBonus> battleWideBonus, Optional<BattleSide> mustPlayCardsFirstFaceUp, Optional<AdaptiveStrategyDraw> pendingAdaptiveDraw)` | 9-step battle cursor. `awaiting` = whose input; `skirmishes` = the engagements; `pending` = the one player decision this battle is genuinely paused on, if any (M9's consolidated cursor — see below); `battleWideDetector` (M9.5) = sides that triggered Observers'/Scanner Sweep's whole-battle Detector grant; `triggeredSplash` (M9.7) = accumulated splash-damage casualty obligations, from trigger (Steps 4–7) through Step 8 resolution; `battleWideBonus` (M11.1, Flawless Defense/Attack Plan) = per-side whole-battle attack/health grants; `mustPlayCardsFirstFaceUp` (M11.1, Advanced Reconnaissance) = which side, if any, must place Combat cards first and face-up in Step 6; `pendingAdaptiveDraw` (M11.2, Adaptive Strategy) = the two drawn candidates awaiting `ChooseAdaptiveStrategyCard`, if any. |
@@ -1169,7 +1311,9 @@ public record Player(
         PSet<CardId> technologyDeck,           // public — never redacted, for any viewer
         PSet<CardId> playAreaTechnologies,     // public (face-up)
         boolean eliminated,
-        PMap<ResourceType, Integer> resourceTokens)  // public; empty for every base-game player
+        PMap<ResourceType, Integer> resourceTokens,  // public; empty for every base-game player
+        PSet<LeadershipCardId> chosenLeadershipCards,       // public (BW3); every card ever chosen
+        PSet<LeadershipCardId> leadershipCardsInPlayArea)   // public (BW3); the subset kept in play
 ```
 `player.faction().race()` resolves the race. `combatCardDrawPile`/`hand` are redacted in views
 (others see sizes via `PlayerView.combatCardDrawPileSizes`/`handSizes`); `technologyDeck` is not —
@@ -1177,9 +1321,13 @@ per maintainer decision, no player's technology deck is ever secret, so it is ex
 every viewer including non-owners. `resourceTokens` (`RES-BW-105`, Brood War, BW2) is likewise never
 redacted — a resource token is an open, physical component in a player's play area — and stays
 empty for every base-game player, since nothing in the base game ever grants one.
+`chosenLeadershipCards`/`leadershipCardsInPlayArea` (Brood War, BW3) are likewise never redacted
+(a card's own identity, once revealed via `LeadershipCardsRevealed`, is public forever after — only
+the *pending, unrevealed* commit is ever secret, on `PendingLeadershipChoice` itself, §7/§8.2) and
+stay empty for every base-game player.
 
 ```java
-public record Unit(UnitId id, PlanetId planet, int areaIndex)
+public record Unit(UnitId id, UnitLocation location)
 public record Order(OrderId id, PlanetId planet)              // no type field — redacted structurally
 public record Base(BaseId id, PlanetId planet, int areaIndex)
 public record Transport(TransportId id, RouteId route)        // located by the route it sits on
@@ -1192,7 +1340,14 @@ public record WorkerPool(int available, int unavailable, PMap<ResourceCardId, In
 
 `Unit.id().owner()` is a permanent, mint-time fact (base-game engine scope has no Mind Control-style
 mutable-controller mechanic — `BW-` scope may add one later as its own explicit field, not a change
-to this one). A face-down `Order` is omitted wholesale from a non-owner's view (its `OrderId` carries
+to this one). `Unit.location` (Brood War, BW3, Decision D11) is a sealed type — `InArea(PlanetId
+planet, int areaIndex)` (the old shape; `Unit`'s own 3-arg convenience constructor `Unit(UnitId,
+PlanetId, int)` still builds this directly) or `HeldOnLeadershipCard(LeadershipCardId card)` (Covert
+Operations/Conclave Fleet). Every ordinary (on-planet-only) rule reads it through
+`engine.query.UnitLocationQuery` (`isOnPlanet`/`isInArea`/`unitsHeldOnCard`), which treats an
+off-board unit as absent everywhere except component-limit counting and elimination checks — both
+of which read `Unit.location` directly, since "present at all, even off-board" is exactly the fact
+they need. A face-down `Order` is omitted wholesale from a non-owner's view (its `OrderId` carries
 owner/type/special, so there is no type field to hide — it's hidden structurally). `Planet
 .inPlayerHand` is present only for a drawn-but-unplaced planet during Setup.
 
@@ -1271,8 +1426,8 @@ at a time, regardless of variant.
 | `BattleStep` | `PLACE_ORDER_TOKEN`, `START_OF_BATTLE_ABILITIES`, `DRAW_COMBAT_CARDS`, `ESTABLISH_SKIRMISHES`, `ASSIGN_SUPPORT`, `PLACE_COMBAT_CARDS`, `RESOLVE_SKIRMISHES`, `RESOLVE_SPLASH_DAMAGE`, `RESOLVE_RETREATS` |
 | `BattleSide` | `ATTACKER`, `DEFENDER` |
 | `BattleOutcome` | `ATTACKER_WINS`, `DEFENDER_WINS_BY_SURVIVAL`, `MUTUAL_DESTRUCTION`, `BOTH_SURVIVE`, `ATTACKER_WINS_BY_DEFENDER_ASSIST` |
-| `RegroupingStep` | `DESTROY_BASES_AND_TRANSPORTS`, `LOSE_RESOURCE_CARDS`, `GAIN_RESOURCE_CARDS`, `RETRIEVE_WORKERS`, `GAIN_CONQUEST_POINTS`, `CHECK_NORMAL_VICTORY`, `CHECK_SPECIAL_VICTORY`, `PLAY_EVENT_CARDS`, `DISCARD_COMBAT_CARDS`, `PASS_FIRST_PLAYER_TOKEN` |
-| `SetupStep` | `DETERMINE_FIRST_PLAYER`, `CHOOSE_FACTIONS`, `ASSEMBLE_EVENT_DECK`, `DRAW_PLANETS`, `PLACE_PLANETS_ROUND_1`, `PLACE_PLANETS_ROUND_2`, `PLACE_Z_AXIS_ROUTES`, `PLACE_STARTING_FORCES`, `SPLIT_DECKS`, `DRAW_STARTING_HANDS` |
+| `RegroupingStep` | `DESTROY_BASES_AND_TRANSPORTS`, `LOSE_RESOURCE_CARDS`, `GAIN_RESOURCE_CARDS`, `RETRIEVE_WORKERS`, `CHOOSE_LEADERSHIP_CARDS` (BW3, `REGR-BW-107` — Brood War only, skipped once already chosen for the reached stage), `GAIN_CONQUEST_POINTS`, `CHECK_NORMAL_VICTORY`, `CHECK_SPECIAL_VICTORY`, `PLAY_EVENT_CARDS`, `DISCARD_COMBAT_CARDS`, `PASS_FIRST_PLAYER_TOKEN` |
+| `SetupStep` | `DETERMINE_FIRST_PLAYER`, `CHOOSE_FACTIONS`, `ASSEMBLE_EVENT_DECK`, `CHOOSE_STAGE_I_LEADERSHIP_CARDS` (BW3, `SET-BW-075` — Brood War only, between `ASSEMBLE_EVENT_DECK` and `DRAW_PLANETS`), `DRAW_PLANETS`, `PLACE_PLANETS_ROUND_1`, `PLACE_PLANETS_ROUND_2`, `PLACE_Z_AXIS_ROUTES`, `PLACE_STARTING_FORCES`, `SPLIT_DECKS`, `DRAW_STARTING_HANDS` |
 | `VictoryKind` | `NORMAL`, `SPECIAL`, `END_GAME`, `ELIMINATION` |
 | `BuildingType` | `FIRST`, `SECOND`, `THIRD` |
 | `ModuleType` | `SUPPLY`, `RESEARCH_AND_DEVELOPMENT`, `AIR_SUPPORT`, `DEFENSIVE`, `ASSIST`, `OFFENSIVE` (BW1 schema; `MOD-BW-110`…`140` — no `ModuleDef` until BW7) |
@@ -1300,6 +1455,7 @@ entities need not store separate owner/type fields).
 | `CardId` | `(int index)` | Combat/Technology card; direct catalog key. |
 | `EventCardId` | `(int index)` | Neutral shared deck. |
 | `ResourceCardId` | *sealed* | `AreaResourceCardId(PlanetId planet, int areaIndex)` \| `PermanentResourceId(PlayerId owner, int index)`. |
+| `LeadershipCardId` | `(Faction faction, Stage stage, int index)` | (Brood War, BW3) Per-faction, never randomized — `index` names a printed position within that faction's own stage list, the same "physical copy" role `CardId` plays for Combat/Technology cards. |
 
 > **Wire note:** single-scalar ids serialize as the **bare scalar** (`PlayerId("raynor")` → `"raynor"`,
 > `CardId(47)` → `47`); composite ids serialize as objects; sealed ids get a `@kind` tag. See the
@@ -1316,7 +1472,7 @@ never drift from what the rules resolve against. State references it by id; no g
 A client typically fetches it **once** as JSON ([server `GET /api/catalog`](../../server/docs/api-reference.md#1-endpoint-table))
 and uses it to render names, costs, icons, and limits.
 
-### 9.1 `Catalog` root (19 components, declaration order)
+### 9.1 `Catalog` root (20 components, declaration order)
 
 **Changed by BW1** (docs/brood-war-plan.md §3 Decision D2b): the seven old per-faction/per-race
 fields `normalOrderTokenCounts`/`specialOrderTokenCounts`/`combatCardHandLimit`/`startingUnits`/
@@ -1346,6 +1502,7 @@ resolves which map a call site reads. `broodWarUnitOverlays` and `installations`
 | 17 | `broodWarFactionSheets` | `Map<Faction, FactionSheetDef>` | Each faction's Brood War Faction Sheet (`SET-BW-008`) — replaces the core sheet wholesale, not a per-field overlay; `startingUnits`/`startingWorkers`/`startingTransports` are structurally empty/zero here (they move onto the player's Stage I Leadership card, not built until BW3). |
 | 18 | `broodWarUnitOverlays` | `Map<UnitDefId, UnitDef>` | The unit types Brood War re-stats wholesale under a Brood War ruleset — as of BW1, just Protoss Archon (support 2→1, cost 0/1→0/2 gas); Zerg Scourge carries no overlay entry (its only delta, Sacrifice, is deferred to BW8). |
 | 19 | `installations` | `Map<InstallationDefId, InstallationDef>` | The installation component library (`INST-BW-010`…`050`) — as of BW1, just the Infested Command Center (2 per Zerg faction); Cerebrate/Overmind/Warp Gate are minted only once their own Leadership card lands (BW3/BW4). |
+| 20 | `leadershipCards` | `Map<LeadershipCardId, LeadershipCardDef>` | (BW3) All 42 real cards (6 factions × 3 Stage I + 2 Stage II + 2 Stage III) — every card's printed data is transcribed regardless of whether its mechanic is authored yet; `LeadershipCardDef.effects` is the one field left empty until it is (`engine.query.LeadershipCardOfferingQuery.isOffered` is the read-time gate `Command.ChooseLeadershipCard` checks). |
 
 ### 9.2 Definition types
 
@@ -1567,6 +1724,58 @@ Sheet (`WIN-BG-040`), evaluated by `engine.query.WinQuery#meetsSpecialVictoryObj
 
 `enum SpecialVictoryObjective.AreaKind`: `RESOURCE`, `CONQUEST_POINT`.
 
+**Leadership cards (BW3).**
+
+```java
+public record LeadershipCardDef(
+        Faction faction, Stage stage, String printedName,
+        PVector<UnitDefId> startingUnits, int startingWorkers, int startingTransports,  // Stage I only; empty/0 otherwise
+        String cardText,
+        boolean specialVictoryTrait,   // WIN-BW-045
+        boolean heroTrait,             // Stage II/III only — LEAD-BW-080
+        boolean keepInPlayArea,        // LEAD-BW-050
+        PVector<LeadershipCardEffect> effects)  // empty until the card's own mechanic is authored
+```
+
+`sealed interface engine.catalog.LeadershipCardEffect extends Serializable` — the typed vocabulary
+`LeadershipCardDef.effects` draws from, mirroring `EventCardEffect`'s own role. `LeadershipDecider
+.resolveEffect` is the exhaustive switch every variant below has a real case in (BW3's own 15 of 18
+Stage I cards); `engine.query.LeadershipCardOfferingQuery.isResolvable` is the matching offering
+gate `Command.ChooseLeadershipCard` checks before ever letting a card be chosen at all — a card
+whose own variant isn't recognized there is simply never offered, so `resolveEffect`'s `default`
+branch (throwing) is unreachable in practice, not a real runtime risk.
+
+- `GrantsPermanentResources(PVector<ResourceCardDef> resources)` — Endless Hunger, Orbital
+  Platform: extra per-player permanent Resource cards beyond `Catalog.permanentResources()`'s fixed
+  two (read through `LeadershipChoiceQuery.grantedPermanentResources`, §5.10/§8's `ResourceCardId
+  .PermanentResourceId` note).
+- `GrantsSecondStartingBaseOnePerPlanet()` — Forward Planning: "you receive 2 bases... place 1 of
+  them on each planet that you place" (§3.10, `Rejection.ForwardPlanningBaseIsMandatory`).
+- `ControlsZAxisRoutePlacementForAllPlayersAndGrantsTransportPerRoute()` — Glimpse Of The Future:
+  its holder chooses every `Command.PlaceZAxisRoute` this game, and receives one starting transport
+  per route connected to his own base planet instead of the ordinary single one.
+- `SelectsOwnStartingPlanetsAndMayReassignFirstPlayer()` — Emperor Arcturus I (F15): resolved via
+  `LeadershipCardResolution.SelectsStartingPlanetsAndReassignsFirstPlayer` (§8.2).
+- `GrantsResourceTokensAtGameStartAndEachRegroupingPhase(int atGameStart, int
+  maxPerRegroupingPhase)` — Storage Facilities: the mandatory one-time grant (resolved via
+  `LeadershipCardResolution.GrantsResourceTokensChoice`) plus the recurring per-Regrouping-Phase one
+  (`Command.ChooseRegroupingResourceTokens`).
+- `UndepletesResourceCardsAtRegroupingEndAndImmuneToOpponentsDepletion(int
+  maxCardsPerRegroupingPhase)` — Riches Of Aiur: `Command.UndepleteResourceCards` plus the
+  opponent-depletion-immunity read-site gate on `EventCardEffect.DepleteAreas`.
+- `HoldsUnitsOffBoardMovableDuringMobilizeAndBuildableToCard(UnitDefId unitType, int
+  initialCount)` — Covert Operations: mints `initialCount` units of `unitType` onto the card at
+  choice time (`Event.UnitsMintedOnLeadershipCard`); `Command.MoveUnitsFromLeadershipCard` moves
+  them during the holder's own Mobilize order; `Command.BuildUnitOntoLeadershipCard` may replenish
+  them.
+- `HoldsAnyBuiltUnitOffBoardMovableOnAnyMobilizeReveal()` — Conclave Fleet: holds no units at all
+  until `Command.BuildUnitOntoLeadershipCard` places one; `Command.UseConclaveFleetReaction` moves
+  units off it in reaction to *any* player's revealed Mobilize order (Decision D12).
+
+Three Stage I cards (The Overmind, Warp Gate, The Sons Of Korhal) and every Stage II/III card carry
+real printed data but an empty `effects` list — their own mechanics (BW4's installations, BW5's
+Special Order Pool, and BW10/BW11's Stage II/III milestones respectively) haven't landed yet.
+
 ### 9.3 Catalog enums
 
 | Enum | Constants |
@@ -1587,7 +1796,10 @@ TASSADAR (P) 8 · ALDARIS (P) 7 — every faction 1 transport; hand limit 6 (8 f
 ### 9.4 JSON export — `CatalogExporter`
 
 `public static String toJson(Catalog)` renders the catalog as pretty JSON; `CATALOG_SCHEMA_VERSION`
-is currently **37** (BW1's own jump from 36: the whole §9.1/§9.2 reshape above — `ComponentAvailability`
+is currently **38** (BW3.2's own jump from 37: the new 20th `Catalog` component, `leadershipCards:
+Map<LeadershipCardId, LeadershipCardDef>`, and the `LeadershipCardDef`/`LeadershipCardEffect`
+hierarchy §9.2 documents above — enforced by the same golden-file test). 37 was
+BW1's own jump from 36: the whole §9.1/§9.2 reshape above — `ComponentAvailability`
 on `UnitDef`/`PlanetDef`/`BuildingDef`/`CardDef`; `PlanetDef.areas: List<AreaDef>` replacing the old
 `areaCount`/`conquestPointValues`/`unitLimitPerArea`; `BuildingDef.unlocksUnits` pluralized;
 `Catalog`'s net -3 field count from consolidating seven old fields into `factionSheets`/

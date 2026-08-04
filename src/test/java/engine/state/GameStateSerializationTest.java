@@ -135,6 +135,31 @@ class GameStateSerializationTest {
         assertEquals(original, restored);
     }
 
+    /**
+     * {@code Frame.ExecutionFrame.pendingOrderRevealReactions} (BW3.6, Decision D12): unlike
+     * {@link #twoPlayerExecutionPhaseRoundTripsThroughSerialization}'s empty roster, this proves
+     * the field itself round-trips once it genuinely holds a pending reactor.
+     */
+    @Test
+    void executionFrameWithPendingOrderRevealReactionsRoundTripsThroughSerialization() {
+        PlayerId player1 = new PlayerId("player1");
+        PlayerId player2 = new PlayerId("player2");
+        OrderId order = new OrderId(player1, OrderType.MOBILIZE, false, 0);
+        GameState original = new GameStateBuilder()
+                .firstPlayer(player1)
+                .turnOrder(player1, player2)
+                .planet(new PlanetId("abaddon"), 2)
+                .stack(new Frame.ExecutionFrame(
+                        player1, java.util.Optional.of(order), HashTreePSet.singleton(player2)))
+                .order(order, new PlanetId("abaddon"))
+                .build();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+    }
+
     /** {@code Frame.BuildFrame} (M4.4): every new state shape gets this treatment. */
     @Test
     void twoPlayerExecutionPhaseWithABuildFrameOpenRoundTripsThroughSerialization() {
@@ -247,6 +272,31 @@ class GameStateSerializationTest {
     @Test
     void twoPlayerRegroupingPhaseRoundTripsThroughSerialization() {
         GameState original = GameStateFixtures.twoPlayerRegroupingPhase();
+
+        GameState restored = roundTrip(original);
+
+        assertNotSame(original, restored);
+        assertEquals(original, restored);
+    }
+
+    /**
+     * {@code Frame.RegroupingFrame.pendingResourceTokenChoices}/{@code pendingUndepleteChoices}
+     * (BW3.10, Storage Facilities/Riches Of Aiur): unlike {@link
+     * #twoPlayerRegroupingPhaseRoundTripsThroughSerialization}'s empty rosters, this proves both
+     * fields round-trip once they genuinely hold a pending player.
+     */
+    @Test
+    void regroupingFrameWithPendingResourceTokenAndUndepleteChoicesRoundTripsThroughSerialization() {
+        PlayerId player1 = new PlayerId("player1");
+        PlayerId player2 = new PlayerId("player2");
+        GameState original = new GameStateBuilder()
+                .broodWar(true)
+                .firstPlayer(player1)
+                .turnOrder(player1, player2)
+                .stack(new Frame.RegroupingFrame(
+                        RegroupingStep.DISCARD_COMBAT_CARDS, HashTreePSet.empty(), HashTreePSet.empty(),
+                        java.util.Optional.empty(), HashTreePSet.singleton(player1), HashTreePSet.singleton(player2)))
+                .build();
 
         GameState restored = roundTrip(original);
 
