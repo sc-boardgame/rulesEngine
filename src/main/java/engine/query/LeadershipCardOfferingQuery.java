@@ -39,6 +39,15 @@ public final class LeadershipCardOfferingQuery {
             // .chosenLeadershipCards via LeadershipChoiceQuery.grantedPermanentResources — no
             // resolution event needed at all, see LeadershipDecider#resolveEffect.
             case LeadershipCardEffect.GrantsPermanentResources ignored -> true;
+            // BW3.9 (Forward Planning, Glimpse Of The Future, Emperor Arcturus I): standing Setup-
+            // flow modifiers read directly off Player.chosenLeadershipCards at their own later
+            // call sites (SetupDecider), or resolved immediately as part of the same reveal
+            // (Emperor Arcturus I) — none needs a resolution event of its own beyond what
+            // LeadershipDecider#resolveEffect already emits.
+            case LeadershipCardEffect.GrantsSecondStartingBaseOnePerPlanet ignored -> true;
+            case LeadershipCardEffect.ControlsZAxisRoutePlacementForAllPlayersAndGrantsTransportPerRoute ignored ->
+                    true;
+            case LeadershipCardEffect.SelectsOwnStartingPlanetsAndMayReassignFirstPlayer ignored -> true;
             default -> false;
         };
     }

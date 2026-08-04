@@ -691,7 +691,8 @@ class GameStateSerializationTest {
                 engine.catalog.Stage.I,
                 HashTreePMap.<PlayerId, engine.state.LeadershipCardId>empty().plus(player1, card),
                 HashTreePSet.singleton(player2),
-                HashTreePSet.empty());
+                HashTreePSet.empty(),
+                HashTreePMap.<PlayerId, engine.state.LeadershipCardResolution>empty());
 
         GameState originalSetup = new GameStateBuilder()
                 .firstPlayer(player1)

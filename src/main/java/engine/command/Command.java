@@ -9,6 +9,7 @@ import engine.state.CardId;
 import engine.state.CombatCardSlot;
 import engine.state.EventCardId;
 import engine.state.LeadershipCardId;
+import engine.state.LeadershipCardResolution;
 import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.PlanetId;
@@ -57,9 +58,21 @@ public sealed interface Command {
      * {@code REGR-BW-107}) — while a {@code PendingLeadershipChoice} is open on the stack's current
      * frame and {@code player} still sits in its {@code awaiting} roster. Hidden from every other
      * player until the whole roster has committed, then revealed and resolved together in {@code
-     * LEAD-BW-040}'s clockwise-from-first-player order.
+     * LEAD-BW-040}'s clockwise-from-first-player order. {@code resolution} carries the extra
+     * choice a card whose effect needs one requires (currently only Emperor Arcturus I, F15) —
+     * validated eagerly at commit time (the effect isn't offered at all otherwise, {@code
+     * LeadershipCardOfferingQuery.isOffered}) and stashed on the open {@code
+     * PendingLeadershipChoice} for the later reveal-and-resolve step to read, since the command
+     * whose own reveal actually resolves it may belong to a different (the last-to-commit) player
+     * entirely.
      */
-    record ChooseLeadershipCard(PlayerId player, LeadershipCardId card) implements Command {
+    record ChooseLeadershipCard(PlayerId player, LeadershipCardId card, Optional<LeadershipCardResolution> resolution)
+            implements Command {
+
+        /** {@code card} needs no extra resolution — every card but Emperor Arcturus I. */
+        public ChooseLeadershipCard(PlayerId player, LeadershipCardId card) {
+            this(player, card, Optional.empty());
+        }
     }
 
     /**

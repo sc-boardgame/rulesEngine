@@ -46,6 +46,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -243,11 +244,26 @@ final class SetupDecider {
      * no fold, per {@code Event.PlanetsDrawn}'s own Javadoc. {@code areaCounts} carries {@code
      * PlanetDef.areaCount()} for exactly the drawn planets, the one {@code Catalog} fact {@code
      * Applier} needs and cannot look up itself. Advances the step cursor to {@code
-     * PLACE_PLANETS_ROUND_1}.
+     * PLACE_PLANETS_ROUND_1}. Emperor Arcturus I's own holder (F15), if his printed power was
+     * exercised, already received his own two planets directly — folded eagerly by {@code
+     * LeadershipDecider} while resolving the Stage I roster, ahead of this step — so both are
+     * excluded from the shuffle pool here and he himself is skipped in the deal below (derived
+     * live off {@code state.planets()}, never a stored flag: {@code Planet.inPlayerHand} already
+     * carries the fact this step needs).
      */
     private static List<Event> drawPlanets(GameState state, Catalog catalog) {
+        Set<PlanetDefId> alreadyAssigned = new HashSet<>();
+        Set<PlayerId> alreadyDealt = new HashSet<>();
+        for (Planet planet : state.planets().values()) {
+            planet.inPlayerHand().ifPresent(owner -> {
+                alreadyAssigned.add(new PlanetDefId(planet.id().name()));
+                alreadyDealt.add(owner);
+            });
+        }
+
         List<PlanetDefId> pool =
                 new ArrayList<>(CatalogAvailabilityQuery.reachable(state, catalog.planets()).keySet());
+        pool.removeAll(alreadyAssigned);
         pool.sort(Comparator.comparing(PlanetDefId::name));
         Shuffled<PlanetDefId> shuffled = shuffle(state.rng(), pool);
         List<PlanetDefId> drawOrder = shuffled.items();
@@ -256,6 +272,9 @@ final class SetupDecider {
         Map<PlanetDefId, Integer> areaCounts = new LinkedHashMap<>();
         int index = 0;
         for (PlayerId player : RoundQuery.seatingOrder(state)) {
+            if (alreadyDealt.contains(player)) {
+                continue;
+            }
             PlanetDefId first = drawOrder.get(index++);
             PlanetDefId second = drawOrder.get(index++);
             hands.put(player, TreePVector.<PlanetDefId>empty().plus(first).plus(second));
@@ -517,7 +536,8 @@ final class SetupDecider {
         }
 
         boolean alreadyHasBase = state.bases().keySet().stream().anyMatch(id -> id.owner().equals(command.player()));
-        if (!alreadyHasBase) {
+        boolean forwardPlanning = LeadershipChoiceQuery.grantsSecondBasePerPlanet(state, catalog, command.player());
+        if (!alreadyHasBase || forwardPlanning) {
             events.add(new Event.BaseDecisionPending(command.player(), command.planet()));
         }
         return new Decider.DecideOutcome.Decided(events);
@@ -560,9 +580,13 @@ final class SetupDecider {
     /**
      * {@code RuleId.GAL_BG_030}/{@code RuleId.GAL_BG_040}: {@code command.player()} declines to
      * found a base on the planet he just placed — legal only in round 1, since {@code
-     * RuleId.GAL_BG_080} makes the decision mandatory (never declinable) by round 2.
+     * RuleId.GAL_BG_080} makes the decision mandatory (never declinable) by round 2. Also refused,
+     * in either round, for Forward Planning's own holder ({@code LeadershipChoiceQuery
+     * .grantsSecondBasePerPlanet}) — "you receive 2 bases... place 1 of them on each planet that
+     * you place" is never optional text, so his own base decision is mandatory every time.
      */
-    static Decider.DecideOutcome decideDeclineBasePlacement(GameState state, Command.DeclineBasePlacement command) {
+    static Decider.DecideOutcome decideDeclineBasePlacement(
+            GameState state, Catalog catalog, Command.DeclineBasePlacement command) {
         PVector<Frame> stack = state.flow().stack();
         if (stack.isEmpty() || !(stack.get(0) instanceof Frame.SetupFrame setupFrame)) {
             return new Decider.DecideOutcome.Refused(new Rejection.WrongPhase(RuleId.GAL_BG_030));
@@ -570,6 +594,10 @@ final class SetupDecider {
         if (setupFrame.step() == SetupStep.PLACE_PLANETS_ROUND_2) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.WrongSetupStep(setupFrame.step(), RuleId.GAL_BG_080));
+        }
+        if (LeadershipChoiceQuery.grantsSecondBasePerPlanet(state, catalog, command.player())) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.ForwardPlanningBaseIsMandatory(RuleId.GAL_BG_080));
         }
         Optional<Frame.PendingBaseDecision> pending = setupFrame.pendingBaseDecision();
         if (pending.isEmpty() || !pending.get().player().equals(command.player())) {
@@ -580,12 +608,17 @@ final class SetupDecider {
     }
 
     /**
-     * {@code RuleId.GAL_BG_100}/{@code RuleId.GAL_BG_110}: {@code command.player()} — currently
-     * {@code SetupQuery.currentZAxisRoutePlacer} — places his one z-axis route between {@code
+     * {@code RuleId.GAL_BG_100}/{@code RuleId.GAL_BG_110}: {@code expected} — currently {@code
+     * SetupQuery.currentZAxisRoutePlacer} — places his one z-axis route between {@code
      * command.majorEnd()} and {@code command.minorEnd()}, two distinct planets ({@code
      * RuleId.GAL_BG_110}), each side currently open ({@code GalaxyPlacementQuery.openSides}). Both
      * sides are given directly in each planet's own printed frame — no position/orientation
-     * derivation is involved at all, unlike {@code Command.PlacePlanet}.
+     * derivation is involved at all, unlike {@code Command.PlacePlanet}. {@code command.player()}
+     * must be {@code expected} himself, or — with Glimpse Of The Future in play ({@code
+     * LeadershipChoiceQuery.zAxisRouteController}) — its own holder choosing on {@code expected}'s
+     * behalf; either way {@code Event.ZAxisRouteCreated}'s own owner field is always {@code
+     * expected}, never the command's submitter, since the route itself still belongs to whoever's
+     * turn it nominally was.
      */
     static Decider.DecideOutcome decidePlaceZAxisRoute(GameState state, Catalog catalog, Command.PlaceZAxisRoute command) {
         PVector<Frame> stack = state.flow().stack();
@@ -597,11 +630,15 @@ final class SetupDecider {
                     new Rejection.WrongSetupStep(setupFrame.step(), RuleId.GAL_BG_100));
         }
         Optional<PlayerId> expected = SetupQuery.currentZAxisRoutePlacer(state);
-        if (expected.isEmpty() || !expected.get().equals(command.player())) {
+        Optional<PlayerId> controller = LeadershipChoiceQuery.zAxisRouteController(state, catalog);
+        boolean authorized = expected.isPresent()
+                && (expected.get().equals(command.player()) || controller.equals(Optional.of(command.player())));
+        if (!authorized) {
             PlayerId who = expected.orElse(command.player());
             return new Decider.DecideOutcome.Refused(
                     new Rejection.NotYourTurn(who, command.player(), RuleId.GAL_BG_100));
         }
+        PlayerId routeOwner = expected.get();
         RouteEndpoint majorEnd = command.majorEnd();
         RouteEndpoint minorEnd = command.minorEnd();
         if (majorEnd.planet().equals(minorEnd.planet())) {
@@ -625,7 +662,7 @@ final class SetupDecider {
             }
         }
         return new Decider.DecideOutcome.Decided(List.of(new Event.ZAxisRouteCreated(
-                new RouteId(nextRouteIndex(state)), majorEnd, minorEnd, command.player())));
+                new RouteId(nextRouteIndex(state)), majorEnd, minorEnd, routeOwner)));
     }
 
     /**
@@ -634,7 +671,11 @@ final class SetupDecider {
      * faction's starting-unit roster onto areas of the planet holding his base, one entry per
      * {@code command.unitAreaIndexes()} index-aligned with {@code
      * Catalog.startingUnits().get(player.faction())}, plus his one starting transport on {@code
-     * command.transportRoute()}. {@code GAL-BG-160}'s area unit limit is checked against each
+     * command.transportRoute()} — except Glimpse Of The Future's own holder ({@code
+     * LeadershipChoiceQuery.zAxisRouteController}), who ignores {@code command.transportRoute()}
+     * entirely and instead receives one transport on every navigation route already connected to
+     * his base planet (his own printed text overriding, not adding to, the ordinary single grant).
+     * {@code GAL-BG-160}'s area unit limit is checked against each
      * area's running total across every one of {@code command}'s own assignments together with
      * whatever units are already there (never nonzero at this point in a real game, but checked in
      * full generality regardless). {@code GAL-BG-150}'s worker grant rides along automatically.
@@ -686,7 +727,9 @@ final class SetupDecider {
                         new Rejection.AreaUnitLimitExceeded(planet, areaIndex, limit, RuleId.GAL_BG_160));
             }
         }
-        if (!ConstructionQuery.routeConnectsToPlanet(state, command.transportRoute(), planet)) {
+        boolean glimpseOfTheFuture = LeadershipChoiceQuery.zAxisRouteController(state, catalog)
+                .equals(Optional.of(command.player()));
+        if (!glimpseOfTheFuture && !ConstructionQuery.routeConnectsToPlanet(state, command.transportRoute(), planet)) {
             return new Decider.DecideOutcome.Refused(
                     new Rejection.RouteNotConnected(command.transportRoute(), RuleId.GAL_BG_140));
         }
@@ -699,11 +742,23 @@ final class SetupDecider {
             nextIndexByType.put(type, index + 1);
             unitAreas.put(new UnitId(command.player(), type, index), command.unitAreaIndexes().get(i));
         }
-        TransportId transportId = new TransportId(command.player(), nextTransportIndex(state, command.player()));
+        Map<TransportId, RouteId> transports = new LinkedHashMap<>();
+        int nextTransportIndex = nextTransportIndex(state, command.player());
+        if (glimpseOfTheFuture) {
+            List<RouteId> connectedRoutes = state.routes().keySet().stream()
+                    .filter(route -> ConstructionQuery.routeConnectsToPlanet(state, route, planet))
+                    .sorted(Comparator.comparingInt(RouteId::index))
+                    .toList();
+            for (RouteId route : connectedRoutes) {
+                transports.put(new TransportId(command.player(), nextTransportIndex++), route);
+            }
+        } else {
+            transports.put(new TransportId(command.player(), nextTransportIndex), command.transportRoute());
+        }
         int workersGranted = startingRoster.workers();
 
         return new Decider.DecideOutcome.Decided(List.of(new Event.StartingForcesPlaced(
-                command.player(), planet, unitAreas, transportId, command.transportRoute(), workersGranted)));
+                command.player(), planet, unitAreas, transports, workersGranted)));
     }
 
     /** {@code GAL-BG-140}/{@code GAL-BW-145}'s starting unit roster plus worker grant, together. */

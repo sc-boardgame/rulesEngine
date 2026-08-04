@@ -20,6 +20,7 @@ import engine.state.Depletion;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
 import engine.state.LeadershipCardId;
+import engine.state.LeadershipCardResolution;
 import engine.state.OrderId;
 import engine.state.PlanetId;
 import engine.state.PlayerId;
@@ -1099,6 +1100,21 @@ public sealed interface Event {
     }
 
     /**
+     * (Emperor Arcturus I, F15) retroactively overwrites {@code Flow.firstPlayer} — already
+     * determined once, for the whole game, by {@link FirstPlayerDetermined} — with {@code player},
+     * some seated player Mengsk's own card holder chose. Emitted (at most once per game, and only
+     * when the printed power was actually exercised) as part of resolving the Stage I "Choose
+     * Leadership Cards" step's reveal, ahead of {@code GAL-BG-010}'s own planet draw and every
+     * later "starting with the first player, clockwise" derivation downstream of it — including
+     * {@code LEAD-BW-040}'s own resolution order for any later ("Choose Leadership Cards" at
+     * Regrouping, {@code REGR-BW-107}) roster, but not the resolution order already snapshotted for
+     * <em>this</em> roster before this event fires (docs/brood-war-plan.md §3 Decision F15). Fully
+     * public — the first player token changing hands is always visible.
+     */
+    record FirstPlayerReassigned(PlayerId player) implements Event {
+    }
+
+    /**
      * {@code RuleId.SET_BG_020}/{@code RuleId.BLG_BG_060}: {@code player} claims {@code faction} —
      * the first act of {@code SetupStep.CHOOSE_FACTIONS}'s turn cycle (clockwise from {@code
      * Flow.firstPlayer}, {@code engine.query.SetupQuery#currentFactionChooser}), via {@code
@@ -1132,11 +1148,17 @@ public sealed interface Event {
 
     /**
      * {@code LEAD-BW-020} (BW3, Decision D3): {@code player} commits {@code card} to the open
-     * {@code PendingLeadershipChoice}, removing him from {@code awaiting}. Hidden from every other
-     * player until {@link LeadershipCardsRevealed} fires — {@code engine.view.EventRedactor}/
-     * {@code engine.view.PlayerView} blank {@code card} for a non-owner viewer.
+     * {@code PendingLeadershipChoice}, removing him from {@code awaiting}. {@code resolution}
+     * carries the extra choice a card whose effect needs one requires (currently only Emperor
+     * Arcturus I) — {@code engine.state.LeadershipCardResolution}'s own Javadoc explains why it's
+     * carried here rather than resolved immediately. Hidden from every other player until {@link
+     * LeadershipCardsRevealed} fires — {@code engine.view.EventRedactor}/{@code
+     * engine.view.PlayerView} blank both {@code card} and {@code resolution} for a non-owner
+     * viewer.
      */
-    record LeadershipCardCommitted(PlayerId player, LeadershipCardId card) implements Event {
+    record LeadershipCardCommitted(
+            PlayerId player, LeadershipCardId card, Optional<LeadershipCardResolution> resolution)
+            implements Event {
     }
 
     /**
@@ -1359,17 +1381,23 @@ public sealed interface Event {
      * {@code UnitId} (the next unused index per type, docs/architecture.md §4 principle 2, the same
      * "decide mints, apply installs" convention {@code Event.UnitBuilt} already established, since
      * {@code Applier} has no {@code Catalog} of its own to look the roster up) with the area it
-     * lands in — plus {@code transport} on {@code route}, and grants {@code workersGranted} workers
-     * into his Worker Pool ({@code GAL-BG-150}, {@code Catalog.startingWorkers()}). {@code planet}
+     * lands in — plus {@code transports} (each freshly-minted {@code TransportId} paired with the
+     * route it lands on, mirroring {@code Event.TransportsGrantedByEventCard}'s own shape), and
+     * grants {@code workersGranted} workers into his Worker Pool ({@code GAL-BG-150}, {@code
+     * Catalog.startingWorkers()}). {@code transports} holds exactly one entry for an ordinary
+     * player ({@code GAL-BW-145}'s single starting transport); Glimpse Of The Future's own holder
+     * gets one per navigation route already connected to his base planet instead (its own printed
+     * text overriding the ordinary single-transport grant, never additive to it) — the one reason
+     * this field is a map rather than a single pair. {@code planet}
      * is the planet holding {@code player}'s base, carried explicitly for the same reason. {@code
-     * Applier} installs every {@code Unit}, the new {@code Transport}, and adds {@code
+     * Applier} installs every {@code Unit}, every new {@code Transport}, and adds {@code
      * workersGranted} onto {@code Player.workerPool.available} — a mechanical fold, since {@code
      * decide} already validated {@code GAL-BG-160}'s per-area unit limit. Fully public — starting
-     * units and a transport taking the field, and workers joining a pool, are all open, physical
+     * units and transports taking the field, and workers joining a pool, are all open, physical
      * acts at the table.
      */
     record StartingForcesPlaced(
-            PlayerId player, PlanetId planet, Map<UnitId, Integer> unitAreas, TransportId transport, RouteId route,
+            PlayerId player, PlanetId planet, Map<UnitId, Integer> unitAreas, Map<TransportId, RouteId> transports,
             int workersGranted)
             implements Event {
     }

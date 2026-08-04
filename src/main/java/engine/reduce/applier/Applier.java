@@ -199,6 +199,8 @@ public final class Applier {
             case Event.SetupStepAdvanced advanced -> SetupApplier.applySetupStepAdvanced(state, advanced);
             case Event.FirstPlayerDetermined determined ->
                     SetupApplier.applyFirstPlayerDetermined(state, determined);
+            case Event.FirstPlayerReassigned reassigned ->
+                    SetupApplier.applyFirstPlayerReassigned(state, reassigned);
             case Event.FactionChosen chosen -> SetupApplier.applyFactionChosen(state, chosen);
             case Event.LeadershipChoiceOpened opened -> LeadershipApplier.applyLeadershipChoiceOpened(state, opened);
             case Event.LeadershipCardCommitted committed ->

@@ -230,7 +230,8 @@ public final class Decider {
                     LeadershipDecider.decideChooseLeadershipCard(state, catalog, choose);
             case Command.PlacePlanet placePlanet -> SetupDecider.decidePlacePlanet(state, catalog, placePlanet);
             case Command.PlaceBase placeBase -> SetupDecider.decidePlaceBase(state, catalog, placeBase);
-            case Command.DeclineBasePlacement decline -> SetupDecider.decideDeclineBasePlacement(state, decline);
+            case Command.DeclineBasePlacement decline ->
+                    SetupDecider.decideDeclineBasePlacement(state, catalog, decline);
             case Command.PlaceZAxisRoute place -> SetupDecider.decidePlaceZAxisRoute(state, catalog, place);
             case Command.PlaceStartingForces place -> SetupDecider.decidePlaceStartingForces(state, catalog, place);
             case Command.PlaceOrder place -> PlanningDecider.decidePlaceOrder(state, catalog, place);

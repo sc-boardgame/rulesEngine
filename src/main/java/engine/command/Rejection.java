@@ -524,6 +524,16 @@ public sealed interface Rejection {
     }
 
     /**
+     * {@code Command.ChooseLeadershipCard.resolution} was present for a card whose effect needs
+     * none, or named a resolution that doesn't fit {@code card}'s own effect at all — an invalid
+     * planet count/duplicate, a planet outside the reachable pool, or an unseated {@code
+     * newFirstPlayer} (Emperor Arcturus I, {@code RuleId.LEAD_BW_020}) — mirrors {@code
+     * Rejection.IllegalEventCardResolution}'s identical role for {@code Command.PlayEventCard}.
+     */
+    record IllegalLeadershipCardResolution(LeadershipCardId card, RuleId rule) implements Rejection {
+    }
+
+    /**
      * {@code Command.PlacePlanet} named a {@code planet} not currently one of the acting player's
      * two still-in-hand planets ({@code RuleId.GAL_BG_030}) — either never drawn to him at all, or
      * already placed.
@@ -582,6 +592,14 @@ public sealed interface Rejection {
      * Frame.SetupFrame.pendingBaseDecision}, or there is none at all ({@code RuleId.GAL_BG_030}).
      */
     record NoBaseDecisionPending(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * (Forward Planning) {@code Command.DeclineBasePlacement} was submitted by the card's own
+     * holder — his base decision is mandatory on every planet he places, never declinable, unlike
+     * {@code GAL-BG-030}'s ordinary round-1 option.
+     */
+    record ForwardPlanningBaseIsMandatory(RuleId rule) implements Rejection {
     }
 
     /** {@code Command.PlaceBase} named an {@code areaIndex} outside {@code planet}'s printed area count ({@code RuleId.GAL_BG_030}). */

@@ -92,7 +92,7 @@ class StartingForcesDeciderTest {
                                 new UnitId(PLAYER_1, CatalogFixtures.ZERG_ZERGLING, 2), 0,
                                 new UnitId(PLAYER_1, CatalogFixtures.ZERG_ZERGLING, 3), 1,
                                 new UnitId(PLAYER_1, CatalogFixtures.ZERG_HYDRALISK, 0), 1),
-                        new TransportId(PLAYER_1, 0), new RouteId(0), 8)),
+                        Map.of(new TransportId(PLAYER_1, 0), new RouteId(0)), 8)),
                 decided.events());
     }
 
@@ -138,7 +138,7 @@ class StartingForcesDeciderTest {
                                 new UnitId(PLAYER_1, CatalogFixtures.ZERG_ZERGLING, 2), 0,
                                 new UnitId(PLAYER_1, CatalogFixtures.ZERG_ZERGLING, 3), 1,
                                 new UnitId(PLAYER_1, CatalogFixtures.ZERG_HYDRALISK, 0), 1),
-                        new TransportId(PLAYER_1, 0), new RouteId(0), 8)),
+                        Map.of(new TransportId(PLAYER_1, 0), new RouteId(0)), 8)),
                 decided.events());
     }
 

@@ -15,7 +15,9 @@ import engine.state.Player;
 import engine.state.PlayerId;
 import engine.state.ResourceCard;
 import engine.state.ResourceCardId;
+import engine.state.RouteId;
 import engine.state.Transport;
+import engine.state.TransportId;
 import engine.state.Unit;
 import engine.state.UnitId;
 import engine.state.WorkerPool;
@@ -51,6 +53,12 @@ final class SetupApplier {
 
     /** {@code RuleId.SET_BG_010}: installs {@code event.player()} onto {@code Flow.firstPlayer}. */
     static GameState applyFirstPlayerDetermined(GameState state, Event.FirstPlayerDetermined event) {
+        Flow flow = state.flow();
+        return Applier.withFlow(state, new Flow(flow.round(), event.player(), flow.turnOrder(), flow.stack()));
+    }
+
+    /** (Emperor Arcturus I, F15) overwrites {@code Flow.firstPlayer} with {@code event.player()}. */
+    static GameState applyFirstPlayerReassigned(GameState state, Event.FirstPlayerReassigned event) {
         Flow flow = state.flow();
         return Applier.withFlow(state, new Flow(flow.round(), event.player(), flow.turnOrder(), flow.stack()));
     }
@@ -206,10 +214,10 @@ final class SetupApplier {
 
     /**
      * {@code RuleId.GAL_BG_140}/{@code RuleId.GAL_BG_150}/{@code RuleId.GAL_BG_160}: installs every
-     * {@code Unit} in {@code event.unitAreas()}, the new {@code Transport} on {@code event.route()},
-     * and adds {@code event.workersGranted()} onto {@code event.player()}'s {@code
-     * WorkerPool.available} — {@code decide} already validated everything, so this is a mechanical
-     * install.
+     * {@code Unit} in {@code event.unitAreas()}, every {@code Transport} in {@code
+     * event.transports()}, and adds {@code event.workersGranted()} onto {@code event.player()}'s
+     * {@code WorkerPool.available} — {@code decide} already validated everything, so this is a
+     * mechanical install.
      */
     static GameState applyStartingForcesPlaced(GameState state, Event.StartingForcesPlaced event) {
         PMap<UnitId, Unit> units = state.units();
@@ -217,8 +225,11 @@ final class SetupApplier {
             units = units.plus(entry.getKey(), new Unit(entry.getKey(), event.planet(), entry.getValue()));
         }
         GameState withUnits = Applier.withUnits(state, units);
-        Transport transport = new Transport(event.transport(), event.route());
-        GameState withTransport = Applier.withTransports(withUnits, withUnits.transports().plus(event.transport(), transport));
+        PMap<TransportId, Transport> transports = withUnits.transports();
+        for (Map.Entry<TransportId, RouteId> entry : event.transports().entrySet()) {
+            transports = transports.plus(entry.getKey(), new Transport(entry.getKey(), entry.getValue()));
+        }
+        GameState withTransport = Applier.withTransports(withUnits, transports);
 
         Player player = withTransport.players().get(event.player());
         WorkerPool pool = player.workerPool();

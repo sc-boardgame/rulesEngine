@@ -46,8 +46,8 @@ class LeadershipDeciderTest {
     private static final LeadershipCardId KERRIGAN_SV = new LeadershipCardId(Faction.KERRIGAN, Stage.I, 2);
     /** Raynor's own Special-Victory Stage I card ("Raynor's Raiders"). */
     private static final LeadershipCardId RAYNOR_SV = new LeadershipCardId(Faction.RAYNOR, Stage.I, 2);
-    /** Kerrigan's own non-SV Stage I card ("Forward Planning") — not yet offered until BW3.9 authors its effect. */
-    private static final LeadershipCardId KERRIGAN_FORWARD_PLANNING = new LeadershipCardId(Faction.KERRIGAN, Stage.I, 0);
+    /** Raynor's own non-SV Stage I card ("Storage Facilities") — not yet offered until BW3.10 authors its effect. */
+    private static final LeadershipCardId RAYNOR_STORAGE_FACILITIES = new LeadershipCardId(Faction.RAYNOR, Stage.I, 1);
     /** A Stage I card genuinely deferred to BW4 ("The Overmind") — carries no effect and no SV trait at all. */
     private static final LeadershipCardId OVERMIND_DEFERRED = new LeadershipCardId(Faction.OVERMIND, Stage.I, 0);
 
@@ -121,17 +121,17 @@ class LeadershipDeciderTest {
                 refused.rejection());
     }
 
-    /** Forward Planning carries a real {@code LeadershipCardEffect} not yet authored (BW3.9) — refused until then. */
+    /** Storage Facilities carries a real {@code LeadershipCardEffect} not yet authored (BW3.10) — refused until then. */
     @Test
     void refusedWhenCardEffectNotYetAuthored() {
-        GameState state = withSetupFrameChoiceOpen(HashTreePSet.singleton(KERRIGAN));
+        GameState state = withSetupFrameChoiceOpen(HashTreePSet.singleton(RAYNOR));
 
         DecideOutcome outcome =
-                Decider.decide(state, CATALOG, new Command.ChooseLeadershipCard(KERRIGAN, KERRIGAN_FORWARD_PLANNING));
+                Decider.decide(state, CATALOG, new Command.ChooseLeadershipCard(RAYNOR, RAYNOR_STORAGE_FACILITIES));
 
         DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
         assertEquals(
-                new Rejection.LeadershipCardEffectNotYetAvailable(KERRIGAN_FORWARD_PLANNING, RuleId.LEAD_BW_020),
+                new Rejection.LeadershipCardEffectNotYetAvailable(RAYNOR_STORAGE_FACILITIES, RuleId.LEAD_BW_020),
                 refused.rejection());
     }
 
@@ -164,7 +164,9 @@ class LeadershipDeciderTest {
         DecideOutcome outcome = Decider.decide(state, CATALOG, new Command.ChooseLeadershipCard(KERRIGAN, KERRIGAN_SV));
 
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
-        assertEquals(List.of(new Event.LeadershipCardCommitted(KERRIGAN, KERRIGAN_SV)), decided.events());
+        assertEquals(
+                List.of(new Event.LeadershipCardCommitted(KERRIGAN, KERRIGAN_SV, Optional.empty())),
+                decided.events());
 
         GameState next = Applier.applyAll(state, decided.events());
         Frame.SetupFrame frame = assertInstanceOf(Frame.SetupFrame.class, next.flow().stack().get(0));
@@ -195,7 +197,7 @@ class LeadershipDeciderTest {
         DecideOutcome.Decided decided = assertInstanceOf(DecideOutcome.Decided.class, outcome);
         assertEquals(
                 List.of(
-                        new Event.LeadershipCardCommitted(RAYNOR, RAYNOR_SV),
+                        new Event.LeadershipCardCommitted(RAYNOR, RAYNOR_SV, Optional.empty()),
                         new Event.LeadershipCardsRevealed(
                                 Stage.I, pmapOf(KERRIGAN, KERRIGAN_SV, RAYNOR, RAYNOR_SV),
                                 HashTreePSet.from(List.of(KERRIGAN, RAYNOR)))),

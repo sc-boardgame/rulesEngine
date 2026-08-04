@@ -22,13 +22,20 @@ import org.pcollections.PSet;
  * revealed theirs" needs one player's choice to be able to wait out the rest of the roster rather
  * than committing alongside it — mirrors {@code Frame.BattleFrame.pendingAdaptiveDraw}'s own
  * "seam built early, consumer later" precedent.
+ *
+ * <p>{@code resolutions} carries the extra choice a card whose {@code
+ * engine.catalog.LeadershipCardEffect} needs one requires (currently only Emperor Arcturus I) —
+ * stashed here rather than read-and-discarded within the committing player's own command, since
+ * the reveal-and-resolve step that actually consumes it runs inside whichever command happens to
+ * be the roster's last commit, not necessarily this entry's own owner's command.
  */
 public record PendingLeadershipChoice(
-        Stage stage, PMap<PlayerId, LeadershipCardId> committed, PSet<PlayerId> awaiting, PSet<PlayerId> deferred
+        Stage stage, PMap<PlayerId, LeadershipCardId> committed, PSet<PlayerId> awaiting, PSet<PlayerId> deferred,
+        PMap<PlayerId, LeadershipCardResolution> resolutions
 ) implements Serializable {
 
     /** A freshly opened roster: nobody has committed or deferred yet. */
     public PendingLeadershipChoice(Stage stage, PSet<PlayerId> awaiting) {
-        this(stage, HashTreePMap.empty(), awaiting, HashTreePSet.empty());
+        this(stage, HashTreePMap.empty(), awaiting, HashTreePSet.empty(), HashTreePMap.empty());
     }
 }

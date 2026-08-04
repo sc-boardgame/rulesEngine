@@ -35,7 +35,8 @@ final class LeadershipApplier {
                 choice.stage(),
                 choice.committed().plus(event.player(), event.card()),
                 choice.awaiting().minus(event.player()),
-                choice.deferred());
+                choice.deferred(),
+                event.resolution().map(r -> choice.resolutions().plus(event.player(), r)).orElse(choice.resolutions()));
         return withPendingLeadershipChoice(state, Optional.of(updated));
     }
 

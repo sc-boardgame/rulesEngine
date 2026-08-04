@@ -1,0 +1,32 @@
+package engine.state;
+
+import engine.catalog.PlanetDefId;
+import java.io.Serializable;
+import java.util.Optional;
+import org.pcollections.PVector;
+
+/**
+ * The extra player choice {@code Command.ChooseLeadershipCard} needs to resolve a card whose
+ * {@code engine.catalog.LeadershipCardEffect} requires more than "which card" — mirrors {@code
+ * engine.command.EventCardResolution}'s identical role for {@code Command.PlayEventCard}, but
+ * lives in {@code engine.state} (not {@code engine.command}) because it must be persisted on
+ * {@link PendingLeadershipChoice} from the moment its owner commits until the moment the whole
+ * roster reveals and resolves — a later command, possibly submitted by a different player
+ * entirely (whoever is last to commit) — rather than read-and-discarded within one command's own
+ * {@code decide} call the way an {@code EventCardResolution} always is.
+ */
+public sealed interface LeadershipCardResolution extends Serializable {
+
+    /**
+     * (Emperor Arcturus I, F15) both printed powers are independently optional: {@code
+     * chosenPlanets}, if present, must name exactly two distinct planets from the still-undrawn
+     * pool — this player receives them directly instead of drawing at random ({@code
+     * SetupDecider.drawPlanets}'s shuffle then excludes them and deals to every other seat as
+     * normal); {@code newFirstPlayer}, if present, reassigns {@code Flow.firstPlayer} to any
+     * seated player (himself included, a legal no-op).
+     */
+    record SelectsStartingPlanetsAndReassignsFirstPlayer(
+            Optional<PVector<PlanetDefId>> chosenPlanets, Optional<PlayerId> newFirstPlayer)
+            implements LeadershipCardResolution {
+    }
+}

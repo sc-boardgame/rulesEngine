@@ -1310,7 +1310,7 @@ class ApplierTest {
         GameState next = Applier.apply(state, new Event.StartingForcesPlaced(
                 GameStateFixtures.KERRIGAN, ABADDON,
                 Map.of(zergling0, 0, zergling1, 1),
-                transport, new RouteId(0), 5));
+                Map.of(transport, new RouteId(0)), 5));
 
         assertEquals(new Unit(zergling0, ABADDON, 0), next.units().get(zergling0));
         assertEquals(new Unit(zergling1, ABADDON, 1), next.units().get(zergling1));

@@ -152,12 +152,15 @@ public final class EventRedactor {
             case Event.SetupStepAdvanced advanced -> new RedactedEvent.SetupStepAdvanced(advanced.step());
             case Event.FirstPlayerDetermined determined -> new RedactedEvent.FirstPlayerDetermined(
                     determined.player());
+            case Event.FirstPlayerReassigned reassigned -> new RedactedEvent.FirstPlayerReassigned(
+                    reassigned.player());
             case Event.FactionChosen chosen -> new RedactedEvent.FactionChosen(chosen.player(), chosen.faction());
             case Event.LeadershipChoiceOpened opened -> new RedactedEvent.LeadershipChoiceOpened(
                     opened.stage(), opened.awaiting());
             case Event.LeadershipCardCommitted committed -> new RedactedEvent.LeadershipCardCommitted(
                     committed.player(),
-                    committed.player().equals(viewer) ? Optional.of(committed.card()) : Optional.empty());
+                    committed.player().equals(viewer) ? Optional.of(committed.card()) : Optional.empty(),
+                    committed.player().equals(viewer) ? committed.resolution() : Optional.empty());
             case Event.LeadershipCardsRevealed revealed -> new RedactedEvent.LeadershipCardsRevealed(
                     revealed.stage(), revealed.chosen(), revealed.keptInPlayArea());
             case Event.EventDeckAssembled assembled -> new RedactedEvent.EventDeckAssembled(
@@ -179,7 +182,7 @@ public final class EventRedactor {
             case Event.ZAxisRouteUnplaceable unplaceable ->
                     new RedactedEvent.ZAxisRouteUnplaceable(unplaceable.player());
             case Event.StartingForcesPlaced placed -> new RedactedEvent.StartingForcesPlaced(
-                    placed.player(), placed.planet(), placed.unitAreas(), placed.transport(), placed.route(),
+                    placed.player(), placed.planet(), placed.unitAreas(), placed.transports(),
                     placed.workersGranted());
             case Event.FactionDecksSplit split -> new RedactedEvent.FactionDecksSplit(
                     split.player(), split.technologyDeck().size(), split.combatCardDrawPile().size());

@@ -20,6 +20,7 @@ import engine.state.Depletion;
 import engine.state.EventCardId;
 import engine.state.EventCardLocation;
 import engine.state.LeadershipCardId;
+import engine.state.LeadershipCardResolution;
 import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.PlanetId;
@@ -466,6 +467,10 @@ public sealed interface RedactedEvent {
     record FirstPlayerDetermined(PlayerId player) implements RedactedEvent {
     }
 
+    /** (Emperor Arcturus I, F15) who first player was reassigned to is always public. */
+    record FirstPlayerReassigned(PlayerId player) implements RedactedEvent {
+    }
+
     /** {@code RuleId.SET_BG_020}/{@code RuleId.BLG_BG_060}: claiming faction is always public. */
     record FactionChosen(PlayerId player, Faction faction) implements RedactedEvent {
     }
@@ -475,10 +480,13 @@ public sealed interface RedactedEvent {
     }
 
     /**
-     * {@code RuleId.LEAD_BW_020}: {@code player} committed a Leadership card — hidden from every
-     * other viewer until the roster is fully revealed ({@link LeadershipCardsRevealed}).
+     * {@code RuleId.LEAD_BW_020}: {@code player} committed a Leadership card (and, if his own
+     * effect needs one, its resolution — Emperor Arcturus I) — both hidden from every other viewer
+     * until the roster is fully revealed ({@link LeadershipCardsRevealed}).
      */
-    record LeadershipCardCommitted(PlayerId player, Optional<LeadershipCardId> card) implements RedactedEvent {
+    record LeadershipCardCommitted(
+            PlayerId player, Optional<LeadershipCardId> card, Optional<LeadershipCardResolution> resolution)
+            implements RedactedEvent {
     }
 
     /** {@code RuleId.LEAD_BW_020} ({@code LEAD-BW-040}'s resolution order): the full roster, revealed to everyone at once. */
@@ -538,10 +546,12 @@ public sealed interface RedactedEvent {
     }
 
     /**
-     * {@code GAL-BG-140}/{@code 150}/{@code 160}: starting units/transport and workers are always public.
+     * {@code GAL-BG-140}/{@code 150}/{@code 160}: starting units/transports and workers are
+     * always public. {@code transports} holds more than one entry only for Glimpse Of The
+     * Future's own holder.
      */
     record StartingForcesPlaced(
-            PlayerId player, PlanetId planet, Map<UnitId, Integer> unitAreas, TransportId transport, RouteId route,
+            PlayerId player, PlanetId planet, Map<UnitId, Integer> unitAreas, Map<TransportId, RouteId> transports,
             int workersGranted)
             implements RedactedEvent {
     }

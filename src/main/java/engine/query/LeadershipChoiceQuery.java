@@ -128,4 +128,49 @@ public final class LeadershipChoiceQuery {
         }
         return granted;
     }
+
+    /**
+     * (Forward Planning) whether {@code player}'s chosen Leadership cards include one granting
+     * {@code LeadershipCardEffect.GrantsSecondStartingBaseOnePerPlanet} — "you receive 2 bases...
+     * place 1 of them on each planet that you place (instead of 1 base on a single planet)",
+     * overriding {@code GAL-BG-080}'s ordinary single mandatory base for the rest of Setup's
+     * galaxy-placement steps.
+     */
+    public static boolean grantsSecondBasePerPlanet(GameState state, Catalog catalog, PlayerId player) {
+        return hasEffect(state, catalog, player, LeadershipCardEffect.GrantsSecondStartingBaseOnePerPlanet.class);
+    }
+
+    /**
+     * (Glimpse Of The Future) the one seated player, if any, whose chosen Leadership card grants
+     * {@code LeadershipCardEffect.ControlsZAxisRoutePlacementForAllPlayersAndGrantsTransportPerRoute}
+     * — overrides {@code GAL-BG-100}'s ordinary "each player places his own z-axis route" for the
+     * whole game, letting this player submit {@code Command.PlaceZAxisRoute} in place of whoever's
+     * own turn it nominally is (the route's own ownership stays with the nominal placer regardless
+     * of who submitted the command). At most one player can ever hold this — the card is Kerrigan's
+     * own, and a faction is claimed by at most one seat per game.
+     */
+    public static Optional<PlayerId> zAxisRouteController(GameState state, Catalog catalog) {
+        for (Player player : state.players().values()) {
+            if (hasEffect(state, catalog, player.id(),
+                    LeadershipCardEffect.ControlsZAxisRoutePlacementForAllPlayersAndGrantsTransportPerRoute.class)) {
+                return Optional.of(player.id());
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static boolean hasEffect(
+            GameState state, Catalog catalog, PlayerId player, Class<? extends LeadershipCardEffect> effectType) {
+        Player p = state.players().get(player);
+        if (p == null) {
+            return false;
+        }
+        for (LeadershipCardId cardId : p.chosenLeadershipCards()) {
+            LeadershipCardDef def = catalog.leadershipCards().get(cardId);
+            if (def != null && !def.effects().isEmpty() && effectType.isInstance(def.effects().get(0))) {
+                return true;
+            }
+        }
+        return false;
+    }
 }

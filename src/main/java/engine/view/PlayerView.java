@@ -8,6 +8,7 @@ import engine.state.Flow;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.LeadershipCardId;
+import engine.state.LeadershipCardResolution;
 import engine.state.OrderId;
 import engine.state.PendingBattleDecision;
 import engine.state.PendingLeadershipChoice;
@@ -272,8 +273,14 @@ public record PlayerView(
                 redactedCommitted = redactedCommitted.plus(entry.getKey(), entry.getValue());
             }
         }
-        PendingLeadershipChoice redactedChoice =
-                new PendingLeadershipChoice(choice.stage(), redactedCommitted, choice.awaiting(), choice.deferred());
+        PMap<PlayerId, LeadershipCardResolution> redactedResolutions = HashTreePMap.empty();
+        for (Map.Entry<PlayerId, LeadershipCardResolution> entry : choice.resolutions().entrySet()) {
+            if (entry.getKey().equals(viewer)) {
+                redactedResolutions = redactedResolutions.plus(entry.getKey(), entry.getValue());
+            }
+        }
+        PendingLeadershipChoice redactedChoice = new PendingLeadershipChoice(
+                choice.stage(), redactedCommitted, choice.awaiting(), choice.deferred(), redactedResolutions);
         Frame redactedFrame = switch (top) {
             case Frame.SetupFrame f -> f.withPendingLeadershipChoice(Optional.of(redactedChoice));
             case Frame.RegroupingFrame f -> f.withPendingLeadershipChoice(Optional.of(redactedChoice));

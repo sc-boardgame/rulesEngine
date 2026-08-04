@@ -374,3 +374,105 @@ with the right capacity/type, resolves correctly, and still can't be force-mined
 grant card has nothing beyond the base two) and a `LeadershipDeciderTest` addition (Orbital
 Platform's own full choose/resolve cycle, checked by reading `grantedPermanentResources` back off
 the post-fold state).
+
+### BW3.9 — the 3 Setup-flow Stage I cards (Forward Planning, Glimpse Of The Future, Emperor Arcturus I)
+
+The most Setup-flow-invasive of BW3's remaining card work, per the milestone table's own call.
+`LeadershipCardOfferingQuery.isResolvable` gained three more real cases (all `true`, no new
+resolution event needed for the first two — see below); `LeadershipDecider.resolveEffect` gained
+matching cases.
+
+**Forward Planning** (`LeadershipCardEffect.GrantsSecondStartingBaseOnePerPlanet`) needed no new
+state or event at all — a pure standing-modifier read at its two real Setup call sites via a new
+`LeadershipChoiceQuery.grantsSecondBasePerPlanet(state, catalog, player)`. `SetupDecider
+.decidePlacePlanet`'s own `alreadyHasBase` gate becomes `!alreadyHasBase || forwardPlanning`, so a
+second (or later) placement still offers `Event.BaseDecisionPending`; `decideDeclineBasePlacement`
+(which gained a `Catalog` parameter — its one new call site, `Decider.java`'s dispatch, needed
+updating) now refuses the card's own holder outright with a new `Rejection
+.ForwardPlanningBaseIsMandatory(RuleId.GAL_BG_080)`, in *either* round, since the printed text
+("you receive 2 bases... place 1 of them on each") is never optional the way an ordinary player's
+round-1 decision is.
+
+**Glimpse Of The Future**
+(`LeadershipCardEffect.ControlsZAxisRoutePlacementForAllPlayersAndGrantsTransportPerRoute`) also
+needed no new state/event, but touches two decide methods more deeply. A new `LeadershipChoiceQuery
+.zAxisRouteController(state, catalog)` finds the one seated player (if any) holding the card — at
+most one is ever possible, since it's Kerrigan's own and a faction is claimed by at most one seat.
+`SetupDecider.decidePlaceZAxisRoute`'s turn check now accepts *either* `SetupQuery
+.currentZAxisRoutePlacer` himself *or* the controller acting on his behalf — but `Event
+.ZAxisRouteCreated`'s own owner field is always the real nominal placer (`routeOwner`, read off
+`currentZAxisRoutePlacer` before the authorization branch), never `command.player()`, so submitting
+on someone else's behalf never reassigns the route itself. `decidePlaceStartingForces` needed a
+real shape change to carry this: `Event.StartingForcesPlaced.transport`/`route` (a single pair)
+widened to `transports: Map<TransportId, RouteId>` (mirroring `Event.TransportsGrantedByEventCard`'s
+own shape) — an ordinary player still gets exactly one entry, but the Glimpse holder ignores
+`command.transportRoute()` entirely and instead receives one freshly-minted transport per
+navigation route already connected to his base planet (`ConstructionQuery.routeConnectsToPlanet`
+enumerated over `state.routes().keySet()`), his own printed text overriding rather than adding to
+the ordinary single grant. `SetupApplier.applyStartingForcesPlaced`, `EventRedactor`/`RedactedEvent
+.StartingForcesPlaced` (both fully public, no redaction change), and the handful of existing
+`ApplierTest`/`StartingForcesDeciderTest` call sites all followed the widened shape.
+
+**Emperor Arcturus I** (`LeadershipCardEffect.SelectsOwnStartingPlanetsAndMayReassignFirstPlayer`,
+F15) is the one card needing a genuine extra player choice, and the one place BW3 introduces a
+second sealed "resolution" hierarchy: `engine.state.LeadershipCardResolution` (one variant,
+`SelectsStartingPlanetsAndReassignsFirstPlayer(Optional<PVector<PlanetDefId>> chosenPlanets,
+Optional<PlayerId> newFirstPlayer)` — both printed powers are independently optional, matching
+"you *may* select... you *may then* choose"). Deliberately placed in `engine.state`, not
+`engine.command` alongside its sibling `EventCardResolution`: unlike an `EventCardResolution`
+(read-and-discarded within the one command that names it), this needs to survive from the moment
+its owner commits until the moment the whole roster reveals and resolves — a *different* player's
+command in general (whoever is last to commit) — so it has to live on `PendingLeadershipChoice`
+itself (a new trailing `resolutions: PMap<PlayerId, LeadershipCardResolution>` field, folded by
+`LeadershipApplier.applyLeadershipCardCommitted` alongside `committed`/`awaiting`), and `engine.state`
+may not depend on `engine.command` (`docs/architecture.md §9`'s dependency direction) the way
+`Command.ChooseLeadershipCard` (which already depends on `engine.state` for `LeadershipCardId`
+itself) can depend the other way. `Command.ChooseLeadershipCard` gained a matching trailing
+`Optional<LeadershipCardResolution> resolution` (2-arg convenience constructor preserves every
+existing call site); `Event.LeadershipCardCommitted` gained the identical field, hidden from every
+other viewer the same way `card` itself already is (`EventRedactor`/`RedactedEvent`/`PlayerView`'s
+`withoutHiddenLeadershipChoices` all updated in lockstep — the last of these also needed a matching
+redacted `resolutions` map on the frame-level bootstrap/reconnect path, not just the event stream).
+
+`LeadershipDecider.decideChooseLeadershipCard` validates `command.resolution()` eagerly at commit
+time via a new `validResolution` helper: `Optional.empty()` is always legal (declining both
+powers, or naming a card that doesn't need one at all); a present resolution is legal only for
+Emperor Arcturus I's own effect, and only if each present field is itself genuinely legal —
+`chosenPlanets` names exactly two distinct planets from `CatalogAvailabilityQuery.reachable`,
+`newFirstPlayer` names a currently seated player — refused otherwise with a new `Rejection
+.IllegalLeadershipCardResolution(card, RuleId.LEAD_BW_020)`, mirroring `Rejection
+.IllegalEventCardResolution`'s identical role. The reveal-and-resolve loop threads the closing
+roster's full `resolutions` map through to `resolveEffect`, which now takes an `Optional
+<LeadershipCardResolution>` alongside the card — Emperor Arcturus I's own case resolves both
+powers *immediately*, in the same command, right there in seating order alongside every other
+chosen card's own resolution (F15: "resolves upstream of the step that chose it" turns out to mean
+"resolves eagerly within this same command, ahead of `SetupStep.DRAW_PLANETS`, the next auto-step,
+ever running"): `chosenPlanets` reuses `Event.PlanetsDrawn` verbatim — a `Map.of(player,
+chosenPlanets)` hand plus its own `areaCounts`, `state.rng()` unchanged (no shuffle involved,
+folded as a no-op through `Event#rngAfter`'s existing generic mechanism) — since `SetupApplier
+.applyPlanetsDrawn`'s own fold is purely additive per player and was already safe to call more than
+once in a game; `newFirstPlayer` emits a new `Event.FirstPlayerReassigned(player)`, folded by a new
+`SetupApplier.applyFirstPlayerReassigned` mirroring `applyFirstPlayerDetermined`'s identical
+one-line `Flow.firstPlayer` overwrite. Both are fully public — `EventRedactor`/`RedactedEvent`
+gained a matching pass-through case/record for `FirstPlayerReassigned`. Because `RoundQuery
+.seatingOrder(working)` is read *once*, before the reveal-and-resolve loop begins, reassigning
+`Flow.firstPlayer` mid-loop never retroactively reorders *this* roster's own resolution sequence —
+only every later "starting with the first player, clockwise" derivation downstream of it, exactly
+F15's own distinction.
+
+`SetupDecider.drawPlanets` (`DRAW_PLANETS`, the step immediately following `SET-BW-075`'s own
+Stage I choice) needed no new state to honor this — `Planet.inPlayerHand` already carries the fact
+live: it now computes `alreadyAssigned`/`alreadyDealt` by scanning `state.planets().values()` for
+any planet already claimed by a player's hand (structurally only ever Arcturus's own two, this
+early in Setup), excludes those from its own shuffle pool, and skips that player entirely when
+dealing two-per-seat to everyone else — so a genuinely undersized remaining pool never causes an
+index-out-of-bounds the way an unconditional deal would.
+
+New tests (`SetupDeciderLeadershipStageOneCardsTest`, new file): Forward Planning's
+`BaseDecisionPending` firing on a second placement despite already having a base, and its decline
+refusal in round 1; Glimpse Of The Future's cross-player `PlaceZAxisRoute` (owner stays the real
+nominal placer) and its multi-transport `PlaceStartingForces` grant (two connected routes, two
+transports, `command.transportRoute()` ignored); Emperor Arcturus I's resolution validation (valid,
+wrong planet count, unseated first player, present-on-a-card-that-needs-none), the full commit-then-
+reveal cycle proving `PlanetsDrawn`/`FirstPlayerReassigned` both fire, and `drawPlanets` itself
+skipping an already-dealt player and excluding his planets from the pool.
