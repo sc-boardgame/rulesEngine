@@ -1,0 +1,543 @@
+# BW8 — The new combat keywords
+
+Working plan for `docs/brood-war-plan.md`'s BW8 (§6, line 844). Split into one sub-milestone per
+keyword — Cloaking, Sacrifice, Collateral Damage, Mind Control, Recharge — plus the two
+supporting-infrastructure items BW9/BW10 will need and a close-out, mirroring how BW6/BW7 split a
+multi-mechanism milestone into numbered sub-milestone commits. Each lands with `./gradlew verify`
+green.
+
+## Scope recap (see `docs/brood-war-plan.md` §6 for the canonical text)
+
+**Goal:** `KEY-BW-240`…`280`, the state-invariant change Mind Control forces, and the new `Ability`
+shapes BW9/BW10's cards will need.
+
+- `KEY-BW-250` Cloaking as a printed unit trait (Lurker, Dark Templar) feeding the existing
+  `KEY-BG-020`/`030` withdrawal machinery via `Ability.Innate` (D4).
+- `KEY-BW-280` Sacrifice (Infested Terran, Scourge) at `BTL-BW-205`'s Resolve-Skirmishes timing —
+  vehicle chosen here (D4), and overridable per unit instance (Sarah Kerrigan's hero Infested
+  Terran explicitly does not have it, F17).
+- `KEY-BW-240` Collateral Damage as a card-granted `Ability` (not a unit trait — D4), including its
+  three-way choice and its "triggers even if the unit later retreats" clause.
+- `KEY-BW-260` Mind Control: `Unit.mindControlledBy`, the `UnitQuery.controllerOf` audit across
+  every control-flavored rule, the two-token cap per Protoss faction, the original-owner
+  Combat-deck draw, and `HERO-BW-070` immunity (asserted here, satisfied in BW10).
+- `KEY-BW-270` Recharge on the existing `ON_CARD_DISCARDED` hook, with per-Action-Phase tracking on
+  `Frame.ExecutionFrame`.
+- F13's new `Ability`: "your opponent must destroy one of his units matching &lt;predicate&gt;."
+- F12's hand-limit overlay, derived from `Player.playAreaTechnologies`.
+
+**Rules:** `KEY-BW-240`…`280`, `BTL-BW-205`. All six `RuleId` constants already exist in the
+generated registry (`RuleId.java` lines 228, 307–311) — no `RuleId`/`docs/rules.md` regeneration
+needed going in.
+
+**Exit:** each keyword has a `Decider` test per branch and an `Applier` fold test; a
+mind-controlled unit is proven to count for its controller in area control and for its owner in
+component limits, and to draw from its owner's deck.
+
+## Research findings that shape the sub-milestone split
+
+**Cloaking is already wired at the catalog level — this sub-milestone is verification, not new
+production code.** `UnitDef.abilities: PVector<Ability.Innate>` and `Ability.GrantsCloaking
+implements Innate` both already exist (the base-game Science Vessel Detector gap-fix built the
+vehicle; D4 explicitly reused it for Cloaking at BW1 time, not deferred). `CatalogFixtures.units()`
+already gives Zerg Lurker (`:355`) and Protoss Dark Templar (`:371`) a
+`TreePVector.from(List.of(new Ability.GrantsCloaking(UnitIconSet.of(self))))` entry.
+`BattleDecider.activeAbilitiesFor` already pools `UnitDef.abilities` into the same
+`HookPoint`-classified list a card grant contributes to, and `KEY-BG-020`/`030`'s withdrawal
+machinery already reads whatever that pool contains — it does not care whether the grant came from
+a card or a unit. So BW8.1 is one `Decider`/`Applier` test proving a Lurker/Dark Templar front-line
+unit withdraws-instead-of-destroyed with **no card in play at all**, closing the loop the base game
+never needed to close. If that test fails, it means a real gap exists somewhere in the pooling —
+otherwise there is no code to write for `KEY-BW-250` itself.
+
+**Sacrifice is the deliberately-deferred half of the same overlay** — `CatalogFixtures.units()`'s
+own comment (`:350`–`352`) and `UnitDef`'s own Javadoc (`:29`–`31`) both say so explicitly: Zerg
+Infested Terran carries `TreePVector.empty()` abilities today, and Zerg Scourge (a base-game unit
+under `units()`, `:307`) has no Brood War overlay entry at all yet — `broodWarUnitOverlays()`'s own
+Javadoc (`:386`–`389`) says an overlay entry would carry no information "until Sacrifice's own
+vehicle exists." This is BW8's real first job.
+
+**The Brood War unit-stat overlay accessor was never built, and Sacrifice is its first real
+consumer.** Decision D2b (`docs/brood-war-plan.md` line 176) settles that `UnitDef` "carries an
+optional Brood War stat overlay resolved by a single accessor" — but `Catalog.broodWarUnitOverlays`
+has exactly two producers (`Catalog.java`, `CatalogFixtures.java`) and **zero consumers** anywhere
+in `engine` today (confirmed by grep — `catalog.units().get(id)` is called 31 times across 11
+files, every one of them reading the base-game entry unconditionally, regardless of `Ruleset`).
+`Catalog.java`'s own Javadoc (`:56`) still says "nothing filters by it yet in this milestone
+(BW1)." This needs a `UnitDefQuery.of(Catalog, boolean broodWar, UnitDefId)` accessor, mirroring
+`FactionSheetQuery.of`'s existing "one place that branches on `Ruleset.broodWar()`" shape (D2a/D2b's
+own stated convention: no call site should read catalog maps directly to resolve a
+ruleset-sensitive fact).
+
+Scoping that accessor's rollout is a real decision, not a formality — see "Design decisions" below
+for why BW8 wires it narrowly (Sacrifice's own ability-pooling read) rather than auditing all 31
+sites, and leaves Protoss Archon's own stat overlay (cost `(0,1)→(0,2)`, plus whatever else
+`bw_replaced_units.csv` restates) as a named, tracked gap for BW9.
+
+**`resolveEndOfDestroyUnitsThenFinalize` is the one seam all four battle-timed keywords share.**
+`BattleDecider.java:2172`–`2216` already runs `HookPoint.END_OF_DESTROY_UNITS`-classified abilities
+in `startSide`-then-other order (`Scourge`, `NukeExtraCasualties`, `SpawnBroodling`,
+`MovesWorkerToUnavailablePool`), and `BTL-BW-205` places Sacrifice, Collateral Damage, and Mind
+Control at exactly this timing. Sacrifice slots in as a fifth `else if` branch next to `Scourge`
+(both are "front-line unit self-destructs" shapes, differing only in Sacrifice's "ignored if unable
+to attack the opposing front-line unit" gate — `CombatValueRules.canTarget`, already a public
+static method, `:146`, used today by `GVF-BG-020` targeting). Collateral Damage and Mind Control
+are new branches of a different shape — see their own sections below.
+
+**`SpawnBroodling`'s pause-for-a-choice mechanism (`Skirmish.awaitingEndOfDestroyChoice`,
+`Command.ChooseEndOfDestroyUnitsCasualty`, `BattleDecider.java:2274`) is the direct precedent for
+Collateral Damage's three-way choice** — F13's own Javadoc calls this out ("closest in spirit to
+`KEY-BG-190` splash's casualty choice"). Mind Control needs no such pause: its own printed text
+("the opposing front-line unit is stolen") names no player choice at all, so it resolves inline in
+the same `else if` chain, exactly like `Scourge`.
+
+**`EventCardTurnQuery.combatCardHandLimit` already implements F12's "derived overlay," just not
+the technology half yet.** It already exists (`:169`–`177`) as `FactionSheetQuery`'s printed base
+plus a `bonus` summed from active `EventCardEffect.IncreasesCombatCardHandLimit` grants. F12's
+three Technology cards need the exact same `+1` shape, sourced from `Player.playAreaTechnologies`
+instead of active Strategy-card effects. This shrinks F12 from "build a new overlay query" to "add
+a second `bonus` term to an existing one" — see BW8.6.
+
+**Recharge is not a second `ReturnsToTechnologyDeck` — the dispatch shape is different.**
+`ReturnsToTechnologyDeck` is read off the *discarding card's own* ability list
+(`BattleDecider.cardsReturningToTechnologyDeck`, `:1947`–`1968`: "does this specific placed card
+carry the keyword"). `KEY-BW-270` Recharge is a *play-area Technology's* passive grant ("when the
+specified card type would be discarded, its owner may instead return it to his hand") — it reacts
+to *any* matching card the player discards, not to itself. So its `HookPoint.ON_CARD_DISCARDED`
+consumer reads `Player.playAreaTechnologies` the same way `ForcesOpponentCardsFaceUpIfUnitPresent`
+already does for a different hook, not the discarding card's own face. See BW8.5.
+
+## Sub-milestones (commit boundaries)
+
+### BW8.1 — Cloaking: close the loop, no new production code expected
+
+Write the `Decider`/`Applier` test pair the research finding above describes: a battle where a
+Lurker or Dark Templar is the front-line unit, no card grants Cloaking, and the opponent's final
+attack meets or exceeds its final health — assert `KEY-BG-030`'s withdrawal event fires, not
+`UnitDestroyed`, purely off the unit's own printed `Ability.Innate`. If this is genuinely a no-op,
+say so in the "As implemented" note rather than inventing work — `docs/rules.md`'s own coverage
+tooling still needs a test citing `KEY-BW-250` regardless of whether any source line changes.
+
+**Rules:** `KEY-BW-250`. **Exit:** a `Decider` test proves withdrawal with no card in play.
+
+### BW8.2 — Sacrifice
+
+1. **Vehicle: `Ability.Innate`, not a plain `boolean`.** Recommended over a bare field for two
+   reasons the plan's own D4/F17 notes already point at: it reuses `UnitDef.abilities`'s existing
+   type (`PVector<Ability.Innate>`) with zero new `UnitDef` plumbing, and — more importantly — F17
+   already requires Sacrifice to be **overridable per unit instance** (Sarah Kerrigan's hero
+   Infested Terran explicitly lacks it, while every ordinary Infested Terran has it). A raw
+   `boolean` field on `UnitDef` is type-scoped only; overriding it per instance would need a
+   second, bespoke suppression mechanism. An `Ability.Innate` entry, by contrast, is pooled by
+   `activeAbilitiesFor` at the same site every other conditional ability grant already funnels
+   through — so the BW10 override (however it ends up shaped, e.g. a hero-token flag consulted at
+   the same pooling site) has one seam to hook into instead of two. Add:
+   ```java
+   /** {@code RuleId.KEY_BW_280}: a front-line unit with this trait self-destructs at the end of
+     * the Destroy Units step regardless of whether the opponent had sufficient strength, unless it
+     * is unable to attack the opposing front-line unit (GVF-BG-*). No fields — every printed
+     * carrier behaves identically. */
+   record Sacrifice() implements Ability, Innate {}
+   ```
+2. Wire it: Zerg Infested Terran (`CatalogFixtures.units()`, currently
+   `TreePVector.empty()`) gets `TreePVector.from(List.of(new Ability.Sacrifice()))` directly — it's
+   a Brood War-only unit, no overlay needed. Zerg Scourge needs its first-ever
+   `broodWarUnitOverlays()` entry: identical to its base `units()` entry in every field except
+   `abilities`, which gains `Ability.Sacrifice()`.
+3. **`UnitDefQuery.of(Catalog, boolean broodWar, UnitDefId)`** (new, `engine.query`): mirrors
+   `FactionSheetQuery.of`'s branch-in-one-place shape —
+   `broodWar ? catalog.broodWarUnitOverlays().getOrDefault(id, catalog.units().get(id)) :
+   catalog.units().get(id)`. Wired into exactly one call site for this sub-milestone:
+   `BattleDecider.activeAbilitiesFor`'s own read of a front-line/supporting unit's
+   `UnitDef.abilities`, so Scourge's Sacrifice trait is actually seen during battle. See "Design
+   decisions" for why the other 30 `catalog.units().get(...)` sites are explicitly **not** touched
+   here.
+4. `BattleDecider.resolveEndOfDestroyUnitsThenFinalize`: a new `else if (ability instanceof
+   Ability.Sacrifice)` branch, gated by `CombatValueRules.canTarget(ownDef, opposingFrontLine's
+   type)` (the "unable to attack" carve-out) — on trigger, destroys `ownFrontLine`, mirroring
+   `Scourge`'s own destroy call but without its opposing-flying-destroy/splash-credit clause
+   (Sacrifice carries no such secondary effect).
+
+**Rules:** `KEY-BW-280`. **Exit:** a Scourge/Infested Terran front-line unit self-destructs
+end-of-Destroy-Units regardless of the opponent's final attack; a Scourge unable to target the
+opposing front-line unit (per `GVF-BG-*`) does not self-destruct; a base-game-ruleset battle never
+sees the ability at all (Scourge's overlay is Brood-War-only by construction).
+
+### BW8.3 — Collateral Damage
+
+1. New `Ability` (card-granted only, D4 — never on `UnitDef`):
+   ```java
+   /** {@code RuleId.KEY_BW_240}: if the card-playing side's own front-line unit is not destroyed
+     * during the Resolve Skirmishes step, its owner immediately chooses one of: destroy an enemy
+     * base in the area, destroy an enemy installation in the area, or destroy every enemy worker in
+     * the area's own Resource card. Triggers even if the unit is later forced to retreat. */
+   record GrantsCollateralDamage() implements Ability {}
+   ```
+2. Classify at `HookPoint.END_OF_DESTROY_UNITS` (`HookRegistry`) — same timing as Sacrifice, but a
+   card grant, so it's read off the placed card's own ability list, not a unit's.
+3. `resolveEndOfDestroyUnitsThenFinalize`: a new branch gated on `!isDestroyed(state, destroyed,
+   ownFrontLine)` — on trigger, pause (mirroring `SpawnBroodling`'s
+   `Event.EndOfDestroyUnitsCasualtyAwaited`/early-return shape) with a new
+   `Event.CollateralDamageChoiceAwaited(order, skirmishIndex, side)`, tracked on a new sibling field
+   `Skirmish.awaitingCollateralDamageChoice: Optional<BattleSide>` (kept separate from
+   `awaitingEndOfDestroyChoice` rather than unified into one pending-choice type — two shapes with
+   genuinely different candidate sets and only one prior instance each is exactly the
+   not-yet-evidenced case `CLAUDE.md`'s event-granularity convention says not to prematurely
+   generalize).
+4. New `Command.ChooseCollateralDamageTarget(PlayerId player, OrderId order, int skirmishIndex,
+   CollateralDamageChoice choice)`, `CollateralDamageChoice` a small sealed type (`DestroyBase`,
+   `DestroyInstallation`, `DestroyAllWorkers`) — legality: the named base/installation must
+   actually be an enemy one in the battle's own area (`ConstructionQuery.hasEnemyBaseInArea` and its
+   installation-aware sibling), workers destroyed via the area's own Resource card exactly as
+   `RES-BG-*` already models a Resource card's worker slots.
+5. "Triggers even if the unit is later forced to retreat" needs no special handling: the ability
+   already resolves and is fully applied (base/installation/workers destroyed) before Step 9's
+   retreat is ever computed, since `resolveEndOfDestroyUnitsThenFinalize` runs strictly before
+   `concludeBattleOutcome`. The clause is describing existing step ordering, not a new rule.
+
+**Rules:** `KEY-BW-240`. **Exit:** a `Decider` test per choice branch; a front-line unit destroyed
+in the same Destroy Units step never triggers the choice at all; a subsequent forced retreat of the
+triggering unit doesn't undo the already-applied destruction.
+
+### BW8.4 — Mind Control
+
+The state-invariant change (D5). See "Mind Control: code design" below for the full treatment —
+this section is the commit-boundary summary.
+
+1. `Unit` gains `Optional<PlayerId> mindControlledBy`, plus a `withLocation` wither (below).
+2. New `engine.query.UnitQuery` with `controllerOf(Unit)`.
+3. The call-site audit: every "is this my unit" read across `ConstructionQuery`, `RegroupingQuery`,
+   `WinQuery`, `BattleQuery`, `MobilizeDecider`, `DefendDecider`, `BuildDecider`, `LeadershipDecider`
+   switches from `unit.id().owner()` to `UnitQuery.controllerOf(unit)` — full table below.
+4. `ComponentLimitQuery.mindControlledUnitsInPlay`/a `MIND_CONTROL_TOKEN_LIMIT = 2` constant,
+   mirroring `guardTokensInPlay`'s existing "derived count, no stored pool" shape.
+5. New `Ability.MindControlsOpponentFrontLine()`, `END_OF_DESTROY_UNITS` branch, `Event
+   .UnitMindControlled`, `BattleApplier` fold.
+6. The original-owner Combat-deck draw: a front-line unit's own card, when it is mind-controlled,
+   is drawn from `unit.id().owner()`'s deck via the existing `decidePlaceCombatCardFromDeck`
+   mechanism, not the controller's hand.
+7. `HERO-BW-070` immunity: asserted as a guard clause at the trigger site, trivially false until
+   BW10 gives `Unit` a hero marker to test.
+
+**Rules:** `KEY-BW-260`. **Exit:** per the milestone's own exit criterion above.
+
+### BW8.5 — Recharge
+
+1. New `Ability`:
+   ```java
+   /** {@code RuleId.KEY_BW_270}: while this play-area Technology is active, its owner may return a
+     * discarded card matching {@code cardType} to his hand instead of his discard pile — at most
+     * once per Action (Execution) Phase, tracked by a depletion token. */
+   record GrantsRecharge(CombatCardSlot cardType) implements Ability {}
+   ```
+   (`CombatCardSlot` — `STANDARD`/`REINFORCEMENT` — reused from `Ability.Cancel`'s own precedent
+   rather than a duplicate enum; confirm against the real card text at BW9 whether it needs a
+   race/unit-type qualifier too, since F7 only confirms "the same three cards, one per race,
+   identical text" without quoting the exact wording.)
+2. `HookRegistry`: `Ability.GrantsRecharge -> HookPoint.ON_CARD_DISCARDED`.
+3. Dispatch: wherever `ON_CARD_DISCARDED` currently fires (`BattleApplier`'s `SkirmishResolved`
+   fold, per `cardsReturningToTechnologyDeck`'s own site), add a second read —
+   `Player.playAreaTechnologies` for an active, **not-yet-depleted** `GrantsRecharge` matching the
+   discarded card's slot — alongside the existing self-referential `ReturnsToTechnologyDeck` read.
+   A card can't have both (nothing in the base or Brood War library grants a card the choice), so
+   no ordering rule is needed between them, but note it explicitly in the fold's own Javadoc since
+   it's a real (if currently vacuous) interaction to have considered.
+4. Per-Action-Phase tracking: `Frame.ExecutionFrame` gains `PSet<CardId> rechargeDepletedThisPhase`
+   (or per-player if two players could each hold a copy simultaneously — confirm against F7's "one
+   per race" fact, which means at most one player per race, but a 2v2-race-overlap game state is
+   never reachable under `SET-BW-*`'s faction-uniqueness rules, so a flat `PSet<CardId>` keyed by
+   the granting Technology card's own id is sufficient and simpler than a per-player map). Since
+   `Frame.ExecutionFrame` is constructed fresh each Execution Phase and discarded at its end (F7),
+   "remove the depletion token at the end of the Action Phase" holds by construction — no explicit
+   clearing step needed.
+
+**Rules:** `KEY-BW-270`. **Exit:** a discarded card matching an active Recharge grant returns to
+its owner's hand instead of his discard pile, once per Action Phase; a second matching discard in
+the same phase discards normally.
+
+### BW8.6 — Supporting `Ability` infrastructure for BW9/BW10 (F12, F13)
+
+1. **F13 — the opponent-must-destroy `Ability`.** New variant, closest in shape to
+   `Ability.Splash`'s casualty choice but opponent-facing rather than a battle-wide accumulator:
+   ```java
+   /** Four printed cards' shared shape: at a card-specified timing, the ability owner's opponent
+     * must choose and destroy one of his own units in the battle matching {@code predicate}. */
+   record ForcesOpponentToDestroyMatchingUnit(UnitPredicate predicate) implements Ability {}
+   ```
+   `predicate` needs to express at least three different printed conditions (Leg
+   Enhancements' cost comparison against the caster's own Zealot count, Charon Boosters' "flying
+   units participating," Feedback's "assist units in the skirmish") — likely its own small sealed
+   type rather than reusing `UnitIconSet`, since none of these are a fixed enumerated unit list.
+   Defer the predicate's exact shape to BW9/BW10, when the four real cards pin down what it must
+   express; BW8 only needs to prove the choose-and-destroy mechanism itself (reusing
+   `SpawnBroodling`/Collateral Damage's own pause-and-`Command`-resolve shape) against a synthetic
+   catalog fixture, the same way BW6/BW7 proved their own mechanisms before the real card library
+   existed.
+2. **F12 — hand-limit overlay.** Extend `EventCardTurnQuery.combatCardHandLimit` (`:169`) with a
+   second bonus term reading `Player.playAreaTechnologies` for an
+   `Ability.IncreasesCombatCardHandLimit(int amount)` grant (new, small — lives in
+   `TechnologyOutcome.PermanentPlayAreaEffect.abilities` alongside `GrantsRecharge` on the same
+   three cards), summed the same way the existing Strategy-card bonus already is. No new query
+   class — this is a two-line change to an existing method plus the new `Ability` variant.
+
+**Rules:** none of BW8's own — this is infrastructure BW9 (F13's four cards) and BW9's technology
+trio (F12/F7's Recharge cards) will cite once authored. **Exit:** both `Ability` variants exist and
+have a synthetic-fixture `Decider`/`Applier` test proving the mechanism, independent of any real
+card.
+
+### BW8.7 — Verify, review, close-out
+
+Clean `./gradlew verify`; a standing-conventions self-review (rule-ID citations, purity, the BG/BW
+no-op proof — a base-game ruleset game must be unable to reach Mind Control's state at all, since
+`Unit.mindControlledBy` stays `Optional.empty()` forever without a Brood War-only card to set it);
+`docs/api-reference.md` updated for the new `Command`/`Event`/`Rejection` shapes, the `Unit`/
+`Skirmish`/`Frame.ExecutionFrame` shape changes, and the `Ability`/`Catalog` schema notes; the
+`CLAUDE.md` status bullet.
+
+---
+
+## Mind Control: code design
+
+This is BW8's one core-invariant change (D5), so it gets its own section rather than living only
+in the sub-milestone list above.
+
+### Why `Unit.mindControlledBy`, not a separate token entity
+
+Brood War already has a precedent for "a token that marks a state change on an existing entity"
+in `GuardToken` (BW6) — but a guard token has independent existence: its own id, its own area, a
+`Command.DiscardGuardToken` that consumes it for a combat bonus, state that outlives the unit it
+was placed near. A mind control token has none of that. Every fact about it — which unit, whose
+control, whether it's still in effect — is fully described by "this one unit's controller differs
+from its owner," and it disappears the instant the unit does, with no separate lifecycle of its
+own. `A15`'s "2 mind control tokens per Protoss faction" is a physical-component-supply fact, the
+same category `ComponentLimitQuery` already tracks for bases/transports/modules — a *derived
+count* (how many units currently have `mindControlledBy == Optional.of(this player)`), never a
+tracked pool. So `Unit` gains one field; no new entity, no new id type, no new `GameState` map.
+
+### The field, and the constructor-compatibility trap
+
+```java
+public record Unit(UnitId id, UnitLocation location, Optional<PlayerId> mindControlledBy)
+        implements Serializable {
+
+    /** {@code mindControlledBy} starts empty — every existing 2-arg call site keeps compiling. */
+    public Unit(UnitId id, UnitLocation location) {
+        this(id, location, Optional.empty());
+    }
+
+    /** {@code mindControlledBy} starts empty — every existing 3-arg call site keeps compiling. */
+    public Unit(UnitId id, PlanetId planet, int areaIndex) {
+        this(id, new UnitLocation.InArea(planet, areaIndex), Optional.empty());
+    }
+
+    public Optional<UnitLocation.InArea> inArea() { /* unchanged */ }
+
+    /** {@code this} with {@code location} replaced — {@code mindControlledBy} carried over verbatim. */
+    public Unit withLocation(UnitLocation newLocation) {
+        return new Unit(id, newLocation, mindControlledBy);
+    }
+}
+```
+
+Keeping both existing constructors as defaulting overloads means every current call site — every
+test fixture, `SetupApplier`, `BuildApplier`, `RegroupingApplier`'s Event-card unit grants — needs
+**zero changes**: they're all minting brand-new units that were never mind-controlled, so
+`Optional.empty()` is exactly correct there, and the compiler doesn't force a decision at sites
+that have nothing to decide.
+
+The trap is the *other* kind of call site: reconstructing an **existing** unit at a new location.
+`grep -n "new Unit(" src/main/java/engine` turns up exactly eight call sites; three of them
+relocate a pre-existing unit rather than minting one:
+
+| Site | What it does | Must preserve `mindControlledBy`? |
+|---|---|---|
+| `MobilizeApplier.applyUnitMoved:41` | The **single shared** relocation fold behind `Event.UnitMoved` — ordinary Move, Transport, retreat, Recall, cloak-withdrawal repositioning all route through this one applier | **Yes** — this is the highest-traffic site by far |
+| `LeadershipApplier.applyUnitsRelocatedByWarpGate:135` | Warp Gate's end-of-Regrouping relocation | **Yes** |
+| `LeadershipApplier.applyUnitsMovedFromLeadershipCard:171` | Covert Operations/Conclave Fleet moving a unit from a card onto the board | **Yes** |
+| `LeadershipApplier.applyUnitsMintedOnLeadershipCard:154` | Mints a **new** unit held on a card | No — genuinely new |
+| `LeadershipApplier.applyUnitBuiltOntoLeadershipCard:204` | Mints a **new** built unit onto a card | No — genuinely new |
+| `RegroupingApplier.applyUnitsGrantedByEventCard:207` | Mints **new** units from an Event-card gift | No — genuinely new |
+| `BuildApplier.applyUnitBuilt:90` | Mints a **new** built unit | No — genuinely new |
+| `SetupApplier` (starting forces):254 | Mints **new** units at Setup | No — genuinely new |
+
+Before this milestone every one of these was correct by accident, because `mindControlledBy`
+didn't exist yet. Once it does, the three "Yes" rows must switch from `new Unit(unit.id(), ...)`
+to `unit.withLocation(...)` — otherwise `MobilizeApplier.applyUnitMoved` silently clears a mind
+control token the instant its holder is moved, which is exactly the "quiet field nobody preserves"
+failure mode `docs/brood-war-plan.md`'s own D11 Javadoc already warns about (and would be an easy
+miss without walking every `new Unit(` call site explicitly, which is why this table exists rather
+than a general "remember to preserve it" instruction). The five "No" rows are left as plain
+constructor calls — correct as-is, and a reviewer diffing this milestone should see them
+untouched, not needlessly converted.
+
+### `UnitQuery.controllerOf`, and the full audit
+
+```java
+package engine.query;
+
+/** {@code docs/brood-war-plan.md} §3 Decision D5: the one reading every control-flavored rule uses. */
+public final class UnitQuery {
+    private UnitQuery() {}
+
+    public static PlayerId controllerOf(Unit unit) {
+        return unit.mindControlledBy().orElse(unit.id().owner());
+    }
+}
+```
+
+The owner's own framing settles the scope question directly: Mind Control reads as full control,
+"as if it was the owner's own unit," with no carve-out — so the audit is **every** site that
+currently reads `unit.id().owner()` to answer "is this the player's own unit" for a
+command/movement/battle/area-control purpose switches to `controllerOf`. The only reads that stay
+on `id().owner()` are the two the rule's own printed text requires to stay on the *original*
+owner:
+
+- **`ComponentLimitQuery.unitsInPlay`/`unitComponentLimit`** — physical box-component supply.
+  `UNIT-BG-050` counts a faction's own figures regardless of who currently commands them; a
+  mind-controlled unit doesn't stop being the original owner's physical token.
+- **Mind Control's own "original owner's Combat deck" draw** — the printed exception the rule
+  itself carves out (see below). Every other combat-card mechanic (hand limit, discard, deck
+  reshuffle) still belongs to whoever's deck it physically is, which is `id().owner()` by
+  definition — this isn't really a carve-out from `controllerOf`, it's simply never asking the
+  control question in the first place.
+
+Every other site switches. The full table, by file:
+
+| File / method | Rule | What changes |
+|---|---|---|
+| `ConstructionQuery.isEnemyArea` | `CORE-BG-030` | The units loop's owner-filter |
+| `ConstructionQuery.ownUnitCountInAreaExcluding` | `CORE-BG-040`/`UNIT-BG-010`/`MOB-BG-090` | Owner-filter → controller-filter |
+| `ConstructionQuery.assistModuleDiscount` | `MOD-BW-130` | The `hasAssistUnit` owner-filter |
+| `ConstructionQuery.hasEnemyUnitInArea` | `MOB-BG-010` | Owner-filter |
+| `ConstructionQuery.enemyEngagementArea` | `MOB-BG-060` | The outer owner-equality check |
+| `ConstructionQuery.otherControllerInArea` | `CORE-BG-030`/`MOB-BG-060` | The units branch's owner read |
+| `ConstructionQuery.hasFriendlyUnitInArea` | `BLD-BG-120` | Owner-filter |
+| `RegroupingQuery.hasEnemyUnitInArea` | `REGR-BG-020` (named explicitly in D5) | Owner-filter |
+| `RegroupingQuery.hasFriendlyPresenceInArea` | (`INST-BW-030`'s own dependency) | Owner-filter |
+| `WinQuery.isEliminated` | `WIN-BG-090` (named explicitly in D5) | The `units()` owner-filter — **and its own Javadoc**, which currently asserts the opposite (see below) |
+| `BattleQuery.unitsInContestedArea` | `CBT-BG-040` | The `controller` param's own filter — this is the site that actually makes a mind-controlled unit fight for its new side |
+| `MobilizeDecider.decideMoveUnit` | `MOB-BG-030` | The `UnitNotOwnedByPlayer` ownership gate |
+| `MobilizeDecider.decideTransportUnit` | `MOB-BG-040` | Same gate |
+| `MobilizeDecider.decideUseRecall` | `KEY-BG-130` | Same gate, for Recall's named unit |
+| `DefendDecider`'s Move/Transport gates | `DEF-BW-*` (mirrors `MobilizeDecider`) | Same gate, twice |
+| `LeadershipDecider.decideUseWarpGateRelocation` | `REGR-BG-190` | The `inWarpGateArea` owner-filter |
+| `EventCardDecider`'s `RelocatesUpToNUnitsToAnyPlanet` handler | `REGR-BG-140` | The per-unit ownership gate |
+| `BuildDecider.validateDestroyCost` | `BLG-BG-090` | The destroy-cost ownership gate — **confirmed in scope**, see below |
+
+`WinQuery.isEliminated`'s existing Javadoc (`:41`–`52`) currently reads: "via the plain `units()`
+owner filter below, since `UnitLocation` never gates this method at all." That sentence is about
+D11 (off-board units still count), not about controller — it happens to also assert the read is
+owner-based, which this milestone makes false. The Javadoc needs rewriting alongside the code:
+under Mind Control, a player who has lost every unit and base of his own, but currently controls
+someone else's mind-controlled figures, is *not* eliminated (he has forces on the board, exactly
+as `WIN-BG-090`'s "no bases and no units" reads once "his units" means "units he controls"), and
+the player who lost the figures *to* Mind Control is one step closer to elimination for having
+fewer of his own. This is the direct, intended consequence of "treats the figure as his own" and
+is exactly why D5 named `WIN-BG-090` explicitly rather than leaving it to a general sweep.
+
+`BuildDecider.validateDestroyCost` (`BLG-BG-090`, tech-required-unit build costs — "destroy one of
+your own existing units of type X") was the one genuinely arguable row before this discussion:
+unlike an area-control or movement rule, a build cost reads like it might mean "your own permanent
+stockpile," closer to `ComponentLimitQuery`'s physical-piece framing. Settled per the owner's own
+reading above — Mind Control is full control with no carve-out, so a mind-controlled unit is a
+legal destroy-cost payment too. This makes the rule genuinely uniform: **every** "your own unit"
+read in the entire ruleset is `controllerOf`, with the sole two exceptions being physical-component
+counting and Mind Control's own printed deck-draw text — both textually mandated, not judgment
+calls.
+
+### The two-unit cap, and what happens when it's already full
+
+```java
+// ComponentLimitQuery, alongside guardTokensInPlay's identical "derived count, no stored pool" shape
+/** {@code KEY-BW-260}: {@code controller}'s live count of units he currently mind-controls — a
+  * derived scan, mirroring every other {@code *InPlay} count in this class. */
+public static int mindControlledUnitsInPlay(GameState state, PlayerId controller) {
+    return (int) state.units().values().stream()
+            .filter(u -> u.mindControlledBy().equals(Optional.of(controller)))
+            .count();
+}
+
+public static final int MIND_CONTROL_TOKEN_LIMIT = 2; // A9/A15: Protoss-specific, not race-wide
+```
+
+`A9` settles that this is the card's own printed cap, not a `Ruleset`-wide rule, so it belongs next
+to the ability's own trigger check, not in a generic per-player limit anywhere else. When the
+`Ability.MindControlsOpponentFrontLine` branch in `resolveEndOfDestroyUnitsThenFinalize` fires,
+compute `mindControlledUnitsInPlay(state, ownController)` first: at `MIND_CONTROL_TOKEN_LIMIT`
+already, the ability simply does not trigger — no event, no error, no refusal (there's no command
+being refused; this is an automatic end-of-step effect, not a player action). This mirrors
+Collateral Damage's own "if not destroyed" gate: a printed condition on whether the effect happens
+at all, not a legality check on a command. The only stated way to free capacity is the card's own
+"may voluntarily destroy units under its control" clause (an ordinary destroy-your-own-unit
+command, already legal today since `controllerOf` now includes mind-controlled units) — there is no
+rule anywhere about a mind-controlled unit reverting to its original owner, so `mindControlledBy`
+is sticky until the unit is destroyed.
+
+### The original-owner Combat-deck draw
+
+`KEY-BW-260`'s own text: "in battle a mind-controlled unit uses the top card of its **original**
+owner's Combat deck." Read literally, this isn't "the controller picks from his own hand as
+usual" — a Protoss controller holding a mind-controlled Zergling has no card in his own Protoss
+deck whose icon even matches a Zergling, so the rule routes around hand-based placement entirely
+and draws directly from the *other* player's deck instead. That is exactly the shape
+`BattleDecider.decidePlaceCombatCardFromDeck` (`:1047`–`1100`) already implements for a different
+trigger (a Cancel replacement): draw from `state.players().get(<deck owner>).combatCardDrawPile()`,
+cascade past reinforcement cards, reshuffle from discard on an empty draw pile,
+`Rejection.NoStandardCombatCardRemaining` if none exist anywhere.
+
+The needed change is narrow: when the skirmish's own front-line unit for a side is
+mind-controlled, `PlaceCombatCardFromDeck`'s deck-owner parameter becomes
+`frontLineUnit.id().owner()` instead of `place.player()` — i.e. the same mechanism, sourced from a
+different player's deck for that one skirmish. `place.player()` (the command issuer) stays the
+controller, since it's still the controller's own turn to place a card in his own skirmish; only
+*which deck it's drawn from* changes. This needs its own `Decider` test asserting a mind-controlled
+unit's card comes from the original owner's `combatCardDrawPile`/`discardPile`, not the
+controller's.
+
+### `HERO-BW-070` immunity — asserted, not enforced, this milestone
+
+No unit can be a hero yet (`HERO-BW-*` is entirely BW10 scope — no marker field exists on `Unit`
+today). BW8 still needs the trigger site to have a place for the check to live, so the
+`MindControlsOpponentFrontLine` branch's eligibility test is written as a named boolean — e.g. `!
+isHero(state, opposingFrontLine)` — backed by a `UnitQuery`/`BattleQuery` method that returns
+`false` unconditionally until BW10 gives it a real field to read. This is deliberately *not* a
+speculative stub with no consumer: the consumer (this trigger site) exists now, cites
+`RuleId.HERO_BW_070` in its own rejection/gate, and has a test asserting "an ordinary unit can be
+mind-controlled" — BW10 then only has to change what `isHero` reads, not add a new call site to an
+ability that predates heroes.
+
+### Known gap this milestone deliberately does not close
+
+`Catalog.broodWarUnitOverlays()` (Protoss Archon's own stat revision — cost, and whatever else
+`bw_replaced_units.csv` restates) stays unconsumed at every one of its ~30 other read sites
+(`BuildDecider`'s cost lookups, `CombatValueRules`'s value computation, etc.). BW8 wires
+`UnitDefQuery.of` into exactly the one site Sacrifice needs (`activeAbilitiesFor`'s ability
+pooling) because Scourge's own overlay changes *only* its ability list — every other field is
+identical to its base entry, so no other site's behavior is actually wrong for Scourge today.
+Archon's overlay is a different, larger fact: its cost and possibly other stats genuinely differ,
+and nothing exercises an Archon under a Brood War ruleset until BW9 authors *Summon Archon and Dark
+Archon* (the only way to build one). Auditing all ~30 sites now, for a unit no BW8 test can even
+build yet, is exactly the kind of work-not-yet-evidenced-by-a-real-consumer this project's own
+conventions warn against. **BW9 owns closing this gap** when it authors that Technology card and
+needs an Archon's Brood War stats to be correct for the first time — flagged here so it isn't
+silently rediscovered as a surprise regression later.
+
+## Design decisions settled by the repo owner
+
+- **Mind Control reads as full control, uniformly, with no per-rule carve-out.** Every "your own
+  unit" check in the ruleset — including `BLG-BG-090`'s build-cost destruction — accepts a
+  mind-controlled unit. The only two exceptions (`ComponentLimitQuery`'s physical-piece counts, and
+  Mind Control's own "original owner's Combat deck" draw) are textually mandated by the printed
+  rules themselves, not judgment calls.
+- **Sacrifice's vehicle is `Ability.Innate`**, matching Cloaking's own precedent, chosen so F17's
+  future per-instance override (Sarah Kerrigan) has one existing pooling seam to hook into instead
+  of a second bespoke mechanism.
+- **The Brood War unit-stat overlay accessor (`UnitDefQuery.of`) is wired narrowly** — Sacrifice's
+  one real read site — not swept across all ~30 `catalog.units().get(...)` call sites. Archon's own
+  overlay stays a named, tracked gap owned by BW9.
+
+## Exit criterion (from `docs/brood-war-plan.md`, unchanged)
+
+Each keyword has a `Decider` test per branch and an `Applier` fold test; a mind-controlled unit is
+proven to count for its controller in area control and for its owner in component limits, and to
+draw from its owner's deck.
