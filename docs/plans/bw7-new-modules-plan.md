@@ -434,3 +434,47 @@ blockquote BW7.3 paragraph closing out BW7).
 **Next:** BW7.4 (verify/review/close-out — the `CLAUDE.md` "Current status" bullet for the whole
 BW7 milestone). **BW7 itself is functionally complete: all three new module types (`MOD-BW-110`…
 `140`) have a real, tested effect** — BW7.4 is a review/documentation pass, not new behavior.
+
+## As implemented — BW7.4
+
+Review/close-out pass, as scoped — no behavior change, no findings that required a fix.
+
+**Clean build:** `./gradlew clean verify` — 1458 tests, 0 failures, matching BW7.3's own count
+exactly (confirming the close-out pass introduced no regression). `./gradlew ruleCoverage`: BW
+82 total, 39 implemented/39 tested.
+
+**Standing-conventions self-review (no defects found):**
+
+- **Rule-ID traceability.** `RuleId.MOD_BW_120`/`BTL_BW_065`/`MOD_BW_130`/`MOD_BW_140`/
+  `MOB_BW_135` are all cited from every layer they touch (`Command`, `Event`, `RedactedEvent`,
+  `Frame`, the relevant `Decider`s, `ConstructionQuery`, `LegalCommandGenerator`) — confirmed by
+  grep, not assumed. `MOD-BW-110` itself is the coverage dashboard's one `no`/`no` row in this
+  family, and correctly so: it's the family's own header/overview line (parallel to `MOD-BG-010`
+  and the many other `CORE-BG-*`/`SET-BG-*` header rows already carrying `no`/`no`), not an
+  independently-enforceable rule — everything it announces is covered by `MOD-BW-120`/`130`/`140`
+  individually.
+- **Purity discipline.** Spot-checked `BattleApplier.applyDefensiveModuleUnitsSwapped` and
+  `MobilizeApplier.applyUnitMoved`: both only install positions/flags the corresponding `Event`
+  already carries (`frontLineA`/`frontLineB`, `usedAssistModuleForAttack`,
+  `offensiveModuleTransportUsed`) — no eligibility check, role lookup, or other rule judgment
+  inside `apply`, per `docs/architecture.md §3.1`.
+- **BG/BW no-op proof.** All three modules have a dedicated `DeciderTest` proving a base-game
+  ruleset game can't purchase them at all (`defensiveModuleIsNotPurchasableUnderTheBaseGameRuleset`/
+  `assistModule…`/`offensiveModule…`), each explicitly mirroring the prior one.
+- **Serialization.** Every new state field — `Frame.BattleFrame.defensiveModuleUsed`,
+  `Frame.MobilizeFrame.assistModuleUsedThisOrder`,
+  `Frame.MobilizeFrame.offensiveModuleTransportsUsedThisOrder` — has its own round-trip test in
+  `GameStateSerializationTest`.
+- **`docs/rules.md`.** `MOD-BW-130`'s adopted-interpretation note (the two clauses are independent
+  and stackable, BW7.2) is in place under its own rule entry.
+- **`docs/api-reference.md`.** Already fully current — each of BW7.1/7.2/7.3 updated it in its own
+  commit (new `Command`/`Event`/`Rejection` rows, `Frame` shapes, the `ModuleType`/`modules`
+  catalog rows, and the intro blockquote's own BW7.1/7.2/7.3 paragraphs, the last of which already
+  states "BW7 is complete"). No further edit needed — checked, not assumed.
+
+**No code changes this sub-milestone** — the review found the prior three sub-milestones' own
+self-verification passes to have been accurate and complete.
+
+**Verified:** clean `./gradlew clean verify` (1458 tests, 0 failures).
+
+**Next:** BW8 — the new combat keywords (`KEY-BW-240`…`280`), per `docs/brood-war-plan.md`.

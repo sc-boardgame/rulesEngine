@@ -758,6 +758,28 @@ note in `docs/rules.md`. **All 9 rule IDs in scope (`DEF-BW-010`…`070`, `PLAN-
 `BTL-BW-035`) are implemented and tested.** Full history:
 `docs/plans/bw6-defend-order-guard-tokens-plan.md`.
 
+**BW7 — The new modules.** `MOD-BW-110`'s three new module types, each with a real, tested effect
+and each unreachable under a base-game ruleset (`ModuleDef` now implements `HasAvailability`,
+closing an accidental gate BW1 left open). **BW7.1** Defensive: `Command.UseDefensiveModule`
+(`MOD-BW-120`/`BTL-BW-065`) lets the battle's own defender, once per battle after match-ups are
+made, swap two of his own non-Assist units between skirmishes — entering a front-line is refused
+unless the opposing front-line unit can target the entering type (`CombatValueRules.canTarget`,
+reused verbatim). **BW7.2** Assist: `MOD-BW-130`'s two independent, stackable clauses — a resident
+Assist unit never counts toward its area's unit limit (`ConstructionQuery.assistModuleDiscount`,
+reaching every area-unit-limit call site: Build, Mobilize, Recall, Event/Leadership-card unit
+placement, retreat/cloak-withdrawal destinations) and a single *arriving* Assist unit is exempted
+from `MOB-BG-090`'s attacker allowance once per Mobilize order
+(`Frame.MobilizeFrame.assistModuleUsedThisOrder`) — no new `Command`/`Rejection`, only which raw
+count each check compares against the unchanged printed limit. **BW7.3** Offensive:
+`Command.TransportUnit`'s trailing `useOffensiveModule` flag (`MOD-BW-140`/`MOB-BW-135`)
+unconditionally overrides `MOD-BG-060`'s Limited Orbital Defense block when transporting into an
+area containing an enemy base, and mandates destroying each transport used
+(`Frame.MobilizeFrame.offensiveModuleTransportsUsedThisOrder`, resolved as an
+`Event.TransportDestroyed` batch at `Command.PassMobilizeStep`). **BW7.4** closed the milestone
+with a clean `./gradlew verify` and a standing-conventions self-review — no defects found; **all
+three module types are implemented and tested; BW7 is complete.** Full history:
+`docs/plans/bw7-new-modules-plan.md`.
+
 **Rule coverage drifts every milestone — don't trust a number in prose.** Run `./gradlew
 ruleCoverage` (or read `build/reports/rule-coverage/coverage.md`) for the current count instead of
 this doc's last snapshot.
