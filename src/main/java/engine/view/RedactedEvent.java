@@ -811,6 +811,15 @@ public sealed interface RedactedEvent {
     }
 
     /**
+     * {@code MOD-BW-120}/{@code BTL-BW-065}: a Defensive-module unit switch is just as public as an
+     * ordinary support assignment — carried through verbatim.
+     */
+    record DefensiveModuleUnitsSwapped(
+            PlayerId player, UnitId unitA, int skirmishIndexA, boolean frontLineA, UnitId unitB, int skirmishIndexB,
+            boolean frontLineB) implements RedactedEvent {
+    }
+
+    /**
      * {@code CBT-BG-120}/{@code BTL-BG-070}: {@code card} shown for {@code player} only, empty
      * for others, until reveal. {@code faceUp} carried for all viewers — whether a placed card is
      * still secret or already known (Advanced Reconnaissance/Parasite).

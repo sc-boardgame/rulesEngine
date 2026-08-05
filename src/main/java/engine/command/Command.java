@@ -915,6 +915,25 @@ public sealed interface Command {
     }
 
     /**
+     * {@code RuleId.MOD_BW_120}/{@code RuleId.BTL_BW_065} (Step 5, Brood War): {@code player} —
+     * the open {@code Frame.BattleFrame}'s own defender, and only while genuinely defending, never
+     * as attacker — switches {@code unitA} and {@code unitB}, two of his own non-Assist units
+     * ({@code Rejection.UnitHasAssist}) each currently front-line or supporting in a *different*
+     * skirmish, into each other's position (front-line for front-line, support for support, or one
+     * of each). Switching a unit into a skirmish's front-line is refused unless that skirmish's own
+     * opposing front-line unit has the printed capability to target it ({@code
+     * engine.rules.CombatValueRules#canTarget}, {@code BTL-BW-065}'s own restriction). Refused
+     * unless {@code player} has built a Defensive module ({@code Rejection.ModuleNotOwned}) and
+     * hasn't already spent this battle's own one use ({@code ModuleDef.componentCount} == 1: one
+     * physical module, one switch). Doesn't advance {@code frame.awaiting()} or {@code
+     * frame.step()} — freely usable, once, alongside {@code Command.AssignSupport}/{@code
+     * UnassignSupport} for as long as Step 5 still awaits the defender, per {@code
+     * docs/brood-war-plan.md}'s BW7.1 research (any time from Step 4's own close onward).
+     */
+    record UseDefensiveModule(PlayerId player, OrderId order, UnitId unitA, UnitId unitB) implements Command {
+    }
+
+    /**
      * {@code RuleId.CBT_BG_120}/{@code RuleId.BTL_BG_070} (Step 6): {@code player} —
      * whichever side the open {@code Frame.BattleFrame.awaiting} currently names — places {@code
      * card}, a {@code CardDef.CombatCard.Standard} currently in his own hand, face-down as the

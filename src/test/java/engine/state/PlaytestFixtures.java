@@ -160,6 +160,20 @@ public final class PlaytestFixtures {
     }
 
     /**
+     * {@code player} with exactly one built module of {@code type} added to {@code moduleCounts} —
+     * a narrower, single-type sibling of {@link #withFullModules} for a test that only cares about
+     * one specific module (e.g. BW7's Defensive/Assist/Offensive).
+     */
+    public static Player withModule(Player player, ModuleType type) {
+        return new Player(
+                player.id(), player.faction(), player.conquestPoints(), player.workerPool(),
+                player.buildingLevels(), player.moduleCounts().plus(type, 1), player.combatCardDrawPile(),
+                player.hand(), player.discardPile(), player.technologyDeck(), player.playAreaTechnologies(),
+                player.eliminated(), player.resourceTokens(), player.chosenLeadershipCards(),
+                player.leadershipCardsInPlayArea(), player.specialOrderPool());
+    }
+
+    /**
      * Every Technology card in {@code player}'s own faction pool ({@code Catalog.factionCardPool})
      * whose {@code TechnologyOutcome} is {@code PermanentPlayAreaEffect} joins {@code
      * playAreaTechnologies} ({@code RCH-BG-060}). A {@code JoinsCombatDeckAsStandard}/{@code

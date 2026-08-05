@@ -310,7 +310,28 @@
 > are all fully public — a Defend order's token is placed face-up (`DEF-BW-010`) and a guard token
 > sits openly on the board, so none of the four carry any owner-only field.
 >
-> The rest of the expansion (BW7…BW14) is not yet implemented — commands/fields for it are noted
+> **BW7.1 — the Defensive module.** The first of Brood War's three new module types (`MOD-BW-110`),
+> and the schema work every one of the three needs: `ModuleDef` gained an `availability:
+> ComponentAvailability` field (now implementing `HasAvailability`, mirroring `BuildingDef`/
+> `UnitDef`), and `BuildDecider.classifyModulePurchase` now checks `CatalogAvailabilityQuery
+> .isReachable` the same way `classifyBuildingPurchase` already did — a base-game ruleset game can
+> never build any of the nine new `(race, DEFENSIVE|ASSIST|OFFENSIVE)` catalog entries this
+> milestone adds (`CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 41→42). `Command
+> .UseDefensiveModule(player, order, unitA, unitB)` (`MOD-BW-120`/`BTL-BW-065`) is a new Step-5
+> option, legal only for the battle's own defender, only while genuinely defending, while a built
+> Defensive module hasn't yet been spent this battle (`Frame.BattleFrame.defensiveModuleUsed`, a
+> new boolean field — the module's own `componentCount == 1` means "owns it" and "owns exactly
+> one" are the same fact, so no count is needed): it switches two of the defender's own non-Assist
+> units, each currently front-line or supporting in a *different* skirmish, into each other's
+> position. A unit switched into a front-line is refused unless that skirmish's own opposing
+> front-line unit has the printed capability to target it (`CombatValueRules.canTarget`, reused
+> verbatim). `Event.DefensiveModuleUnitsSwapped` carries both units' full before-state (skirmish
+> index and front-line/support role) so `Applier` only ever installs positions `decide` already
+> located — no target-eligibility or role lookup of its own — and so a client can redraw both
+> skirmishes' rosters directly from the event. Fully public, like an ordinary support assignment.
+> The Assist and Offensive modules (`MOD-BW-130`/`140`, `MOB-BW-135`) are BW7.2/BW7.3's own work.
+>
+> The rest of the expansion (BW7.2…BW14) is not yet implemented — commands/fields for it are noted
 > where relevant. Rule IDs like `PLAN-BG-040` reference [`rules.md`](rules.md).
 >
 > **Keeping this current:** this document has no build-time check keeping it honest — nothing
@@ -621,6 +642,7 @@ voluntary destroy commands ([§3.9](#39-voluntary-destruction-unit-bg-070)) are 
 | `AssignSupport` | `(PlayerId player, OrderId order, UnitId supportingUnit, int skirmishIndex)` | 5 Assign support | The awaited side assigns an unpaired unit to a skirmish. | `NotABattleParticipant`, `UnitNotInContestedArea`, `UnitAlreadyFrontLine`, `UnitAlreadyAssignedAsSupport`, `SkirmishIndexOutOfRange` |
 | `UnassignSupport` | `(PlayerId player, OrderId order, UnitId supportingUnit)` | 5 | Undo a support assignment. | `SupportNotAssigned` |
 | `ConfirmSupport` | `(PlayerId player, OrderId order)` | 5 | The awaited side confirms (every non-front-line unit assigned). Attacker→defender→open cards. | `SupportAssignmentIncomplete` |
+| `UseDefensiveModule` | `(PlayerId player, OrderId order, UnitId unitA, UnitId unitB)` | 5 | (`MOD-BW-120`/`BTL-BW-065`, Brood War, BW7.1) The battle's own defender, while genuinely defending and owning a built Defensive module not yet spent this battle, switches two of his own non-Assist units — each currently front-line or supporting in a *different* skirmish — into each other's position. Entering a front-line is refused unless that skirmish's own opposing front-line unit can target the entering unit's type (`CombatValueRules.canTarget`). Doesn't advance `awaiting`/`step` — usable, once, alongside `AssignSupport`/`UnassignSupport` for as long as Step 5 still awaits the defender. | `DefensiveModuleDefenderOnly`, `ModuleNotOwned`, `DefensiveModuleAlreadyUsed`, `UnitNotInContestedArea`, `UnitHasAssist`, `UnitNotFrontLineOrSupport`, `DefensiveModuleUnitsMustDifferSkirmishes`, `DefensiveModuleTargetIneligible` |
 | `PlaceStandardCard` | `(PlayerId player, OrderId order, int skirmishIndex, CardId card)` | 6 Place cards | Place a Standard combat card (from hand) as a skirmish's mandatory base card. Also reused outside Step 6 to fulfill a Cancel replacement (`KEY-BG-050`, see below). | `CardNotInHand`, `CardNotStandardCard`, `SkirmishAlreadyHasStandardCard`, `NoCancelReplacementPending`, `NotAwaitingCancelReplacement` |
 | `PlaceReinforcementCard` | `(PlayerId player, OrderId order, int skirmishIndex, CardId card)` | 6 | Add a Reinforcement card (from hand) alongside a standard card. | `CardNotInHand`, `CardNotReinforcementCard`, `SkirmishStandardCardMissing`, `SkirmishStandardCardFromDeck`, `SkirmishAlreadyHasReinforcementCard` |
 | `PlaceCombatCardFromDeck` | `(PlayerId player, OrderId order, int skirmishIndex)` | 6 | Play the top of your Combat deck face-down as a skirmish's standard card (auto-redraws through reinforcements). Also reused for a Cancel replacement, same as `PlaceStandardCard`. | `SkirmishAlreadyHasStandardCard`, `NoCancelReplacementPending`, `NotAwaitingCancelReplacement`, `NoStandardCombatCardRemaining` |
@@ -1094,6 +1116,17 @@ for brevity). Group by theme:
 | `NoDefendOrderInProgress` | `()` | `MoveUnitForDefend`/`TransportUnitForDefend`/`PassDefendMoveUnits` submitted with no `Frame.DefendFrame` open for the acting player (mirrors `NoMobilizeInProgress`, minus an `OrderId` — a Defend order never has one). |
 | `GuardTokenNotInContestedArea` | `(GuardTokenId token)` | `UseGuardToken` named a `token` that either isn't owned by the acting player, isn't sitting in the open `Frame.BattleFrame`'s own contested area, or was used by the attacker (only the defender may discard one). |
 
+**Brood War — the new modules (BW7.1: Defensive)**
+
+| Variant | Components | Meaning |
+|---|---|---|
+| `ModuleNotOwned` | `(ModuleType type)` | A module-gated command (`UseDefensiveModule`) submitted by a player who hasn't built `type` at all. |
+| `DefensiveModuleDefenderOnly` | `()` | `UseDefensiveModule` submitted while the acting player's own side, at the open battle's currently awaited turn, is the attacker — the module only ever triggers "when defending". |
+| `DefensiveModuleAlreadyUsed` | `()` | A second `UseDefensiveModule` in the same battle — the module has only one physical copy, so this battle's own one switch is already spent. |
+| `UnitNotFrontLineOrSupport` | `(UnitId unit)` | `UseDefensiveModule` named a `unit` present in the contested area but currently neither front-line nor an assigned supporting one. |
+| `DefensiveModuleUnitsMustDifferSkirmishes` | `()` | `UseDefensiveModule` named two units currently occupying the same skirmish (or the same unit twice). |
+| `DefensiveModuleTargetIneligible` | `(UnitId unit)` | `UseDefensiveModule` would switch `unit` into a skirmish's front-line, but that skirmish's own opposing front-line unit lacks the printed capability to target it (`BTL-BW-065`). |
+
 ---
 
 ## 5. Events (engine → client deltas)
@@ -1263,6 +1296,7 @@ Units) — is documented in [§5.5](#55-mobilize--voluntary-destruction) instead
 | `BattleSideAwaited` | `(OrderId order, BattleSide side)` | Steps 2/5: which side is awaited (start-of-battle abilities, or support assignment). |
 | `SupportAssigned` | `(OrderId order, UnitId supportingUnit, int skirmishIndex)` | Step 5: support assigned. |
 | `SupportUnassigned` | `(OrderId order, UnitId supportingUnit, int skirmishIndex)` | Step 5: support removed. |
+| `DefensiveModuleUnitsSwapped` | `(OrderId order, PlayerId player, UnitId unitA, int skirmishIndexA, boolean frontLineA, UnitId unitB, int skirmishIndexB, boolean frontLineB)` | Step 5 (Brood War, `MOD-BW-120`/`BTL-BW-065`, BW7.1): the defender's own `unitA` (found by `decide` at `skirmishIndexA`, front-line if `frontLineA` else supporting) and `unitB` (symmetric) trade positions — `unitB` takes over `unitA`'s old skirmish/role and vice versa. Fully public, like an ordinary support assignment. |
 | `StandardCardPlaced` | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId card, boolean faceUp)` | Step 6 (or a Cancel replacement, M9.3): standard card placed (hidden until reveal, unless `faceUp` — M11.1's Advanced Reconnaissance forces `side` to place face-up for the whole battle, or Parasite forces it for just this one skirmish where the opposing defender has a Queen). |
 | `ReinforcementCardPlaced` | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CardId card, boolean faceUp)` | Step 6: reinforcement placed (hidden unless `faceUp`, same as `StandardCardPlaced`). |
 | `CombatCardUnplaced` | `(OrderId order, PlayerId player, BattleSide side, int skirmishIndex, CombatCardSlot slot, CardId card)` | Step 6: card pulled back to hand. |
@@ -1487,7 +1521,7 @@ eliminated seats, so it is stored, not recomputed.
 | `MobilizeFrame` | `(OrderId order, PlanetId planet, boolean recallUsed, PSet<UnitId> movedThisOrder)` | Mobilize order's Move Units step. `recallUsed` (M9.5, `KEY-BG-130`): whether `Command.UseRecall` has already fired this order — usable at most once. `movedThisOrder` (gap-fix): units already relocated (`MoveUnit`/`TransportUnit`/`UseRecall`) this order — each unit may be relocated at most once per order. |
 | `DefendFrame` | `(PlanetId planet, int areaIndex, PSet<UnitId> movedThisOrder)` | (Brood War, `DEF-BW-020`…`040`, BW6) The Defend order's own narrower Move Units sibling — pushed directly above the open `PlanningFrame` (not an `ExecutionFrame`) by `DefendOrderBegan`, popped back to it by `GuardTokenPlaced`. No `order`/`player` field: it never has an `OrderId` (Decision D7), and "whose turn" reads off the enclosing `PlanningFrame.pending().get(0)` — `PLAN-BW-055` keeps that player there for the whole sequence. Every move/transport is confined to landing in exactly `areaIndex`, never any other area of `planet`. `movedThisOrder` mirrors `MobilizeFrame`'s own field. |
 | `ResearchFrame` | `(OrderId order, PlanetId planet, ResearchStep step, PSet<CardId> purchasedCombatDeckCards)` | Research order's cursor (M10.2; M10.4 for special orders). `step` names which remaining sub-step is open (`COMBAT_CARDS`, `TECHNOLOGY`, or — special orders only — `SPECIAL_CAPABILITY`); Step 1's mandatory Event draw has already happened by the time this frame exists. `purchasedCombatDeckCards` (M10.4, `SPO-BG-110`): the `CardId`s a Combat-deck-bound technology purchase this order gained — populated only for a special order, read by `ChooseSpecialResearchCapability`'s own `TECH_CARD_TO_HAND` option. |
-| `BattleFrame` | `(BattleStep step, Optional<BattleSide> awaiting, OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender, PVector<Skirmish> skirmishes, Optional<PendingBattleDecision> pending, PSet<BattleSide> battleWideDetector, PVector<TriggeredSplash> triggeredSplash, PMap<BattleSide,Ability.GrantsBattleWideBonus> battleWideBonus, Optional<BattleSide> mustPlayCardsFirstFaceUp, Optional<AdaptiveStrategyDraw> pendingAdaptiveDraw)` | 9-step battle cursor. `awaiting` = whose input; `skirmishes` = the engagements; `pending` = the one player decision this battle is genuinely paused on, if any (M9's consolidated cursor — see below); `battleWideDetector` (M9.5) = sides that triggered Observers'/Scanner Sweep's whole-battle Detector grant; `triggeredSplash` (M9.7) = accumulated splash-damage casualty obligations, from trigger (Steps 4–7) through Step 8 resolution; `battleWideBonus` (M11.1, Flawless Defense/Attack Plan) = per-side whole-battle attack/health grants; `mustPlayCardsFirstFaceUp` (M11.1, Advanced Reconnaissance) = which side, if any, must place Combat cards first and face-up in Step 6; `pendingAdaptiveDraw` (M11.2, Adaptive Strategy) = the two drawn candidates awaiting `ChooseAdaptiveStrategyCard`, if any. |
+| `BattleFrame` | `(BattleStep step, Optional<BattleSide> awaiting, OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender, PVector<Skirmish> skirmishes, Optional<PendingBattleDecision> pending, PSet<BattleSide> battleWideDetector, PVector<TriggeredSplash> triggeredSplash, PMap<BattleSide,Ability.GrantsBattleWideBonus> battleWideBonus, Optional<BattleSide> mustPlayCardsFirstFaceUp, Optional<AdaptiveStrategyDraw> pendingAdaptiveDraw, boolean defensiveModuleUsed)` | 9-step battle cursor. `awaiting` = whose input; `skirmishes` = the engagements; `pending` = the one player decision this battle is genuinely paused on, if any (M9's consolidated cursor — see below); `battleWideDetector` (M9.5) = sides that triggered Observers'/Scanner Sweep's whole-battle Detector grant; `triggeredSplash` (M9.7) = accumulated splash-damage casualty obligations, from trigger (Steps 4–7) through Step 8 resolution; `battleWideBonus` (M11.1, Flawless Defense/Attack Plan) = per-side whole-battle attack/health grants; `mustPlayCardsFirstFaceUp` (M11.1, Advanced Reconnaissance) = which side, if any, must place Combat cards first and face-up in Step 6; `pendingAdaptiveDraw` (M11.2, Adaptive Strategy) = the two drawn candidates awaiting `ChooseAdaptiveStrategyCard`, if any; `defensiveModuleUsed` (Brood War, `MOD-BW-120`, BW7.1) = whether the defender has already spent this battle's own one Defensive-module unit switch. |
 | ↳ `AdaptiveStrategyDraw` | `(BattleSide side, int skirmishIndex, CardId candidateA, CardId candidateB)` | (M11.2) `Command.UseAdaptiveStrategy`'s own two candidates, awaiting `ChooseAdaptiveStrategyCard`. |
 | `GameOverFrame` | `(VictoryKind kind, PSet<PlayerId> winners)` | Terminal; every command refused with `Rejection.GameOver`. |
 
@@ -1659,7 +1693,7 @@ at a time, regardless of variant.
 | `SetupStep` | `DETERMINE_FIRST_PLAYER`, `CHOOSE_FACTIONS`, `ASSEMBLE_EVENT_DECK`, `CHOOSE_STAGE_I_LEADERSHIP_CARDS` (BW3, `SET-BW-075` — Brood War only, between `ASSEMBLE_EVENT_DECK` and `DRAW_PLANETS`), `DRAW_PLANETS`, `PLACE_PLANETS_ROUND_1`, `PLACE_PLANETS_ROUND_2`, `PLACE_Z_AXIS_ROUTES`, `PLACE_STARTING_FORCES`, `SPLIT_DECKS`, `DRAW_STARTING_HANDS` |
 | `VictoryKind` | `NORMAL`, `SPECIAL`, `END_GAME`, `ELIMINATION` |
 | `BuildingType` | `FIRST`, `SECOND`, `THIRD` |
-| `ModuleType` | `SUPPLY`, `RESEARCH_AND_DEVELOPMENT`, `AIR_SUPPORT`, `DEFENSIVE`, `ASSIST`, `OFFENSIVE` (BW1 schema; `MOD-BW-110`…`140` — no `ModuleDef` until BW7) |
+| `ModuleType` | `SUPPLY`, `RESEARCH_AND_DEVELOPMENT`, `AIR_SUPPORT`, `DEFENSIVE`, `ASSIST`, `OFFENSIVE` (`MOD-BW-110`…`140`; `DEFENSIVE`'s own `ModuleDef`/effect landed BW7.1, `ASSIST`/`OFFENSIVE` still schema-only pending BW7.2/7.3) |
 | `CombatCardSlot` | `STANDARD`, `REINFORCEMENT` |
 | `Depletion` | `NONE`, `PARTIALLY_DEPLETED`, `FULLY_DEPLETED` |
 | `Variant` | `GALACTIC_CONQUEST`, `TEAM_PLAY`, `RANDOMIZED_FACTIONS`, `DISPOSABLE_SPECIAL_ORDERS`, `MORE_STARTING_PLANET_TOKENS`, `LARGER_GALAXY`, `NO_LEADERSHIP_CARDS`, `SURVIVAL`, `SCENARIO` |
@@ -1721,7 +1755,7 @@ resolves which map a call site reads. `broodWarUnitOverlays` and `installations`
 | 5 | `workers` | `Map<Race, WorkerDef>` | Per-race worker facts. |
 | 6 | `transports` | `Map<Race, TransportDef>` | Per-race transport facts. |
 | 7 | `bases` | `Map<Race, BaseDef>` | Per-race base facts. |
-| 8 | `modules` | `Map<ModuleDefId, ModuleDef>` | Per-(race, module-type); not every pair exists (Zerg have no Supply; Brood War's `DEFENSIVE`/`ASSIST`/`OFFENSIVE` types have no `ModuleDef` yet — schema only until BW7). |
+| 8 | `modules` | `Map<ModuleDefId, ModuleDef>` | Per-(race, module-type); not every pair exists (Zerg have no Supply). `ModuleDef` now carries `ComponentAvailability` (BW7.1) — Brood War's `DEFENSIVE`/`ASSIST`/`OFFENSIVE` types are `BROOD_WAR_ONLY`; the Defensive module's own effect (`MOD-BW-120`) is command-gated, not folded into `abilities` (Assist/Offensive, BW7.2/7.3, still schema-only). |
 | 9 | `resourceCards` | `Map<ResourceCardId.AreaResourceCardId, ResourceCardDef>` | Planet+area Resource card defs, now including the 6 Brood War planets' own areas (`SET-BW-009`). |
 | 10 | `permanentResources` | `PVector<ResourceCardDef>` | The 2 per-player permanent resources (index-aligned to `PermanentResourceId.index`). |
 | 11 | `eventCards` | `Map<EventCardId, EventCardDef>` | Every Event card (70-card deck). |
@@ -1911,7 +1945,9 @@ public record EventCardDef(String printedName, EventCardKind kind, Stage stage,
         boolean strategy,               // M11.2: true for exactly the 8 Strategy designs
         PVector<EventCardEffect> effects) // M11.2–: the other 33 designs' typed effect data; empty for the 4 M11.1 ones
 
-public record ModuleDef(ModuleDefId id, Cost cost, int componentCount, PVector<Ability> abilities)
+public record ModuleDef(ModuleDefId id, Cost cost, int componentCount, PVector<Ability> abilities,
+        ComponentAvailability availability) // BW7.1: BOTH for every base-game module, BROOD_WAR_ONLY
+                                              // for Defensive/Assist/Offensive
 public record BuildingDef(BuildingDefId id, Race race, String printedName, int level, Cost cost,
         PVector<UnitDefId> unlocksUnits,      // BW1 (Finding F3, BLG-BW-095): pluralized — a Brood
                                                 // War level can show more than one unit image

@@ -1975,6 +1975,22 @@ public sealed interface Event {
     }
 
     /**
+     * {@code RuleId.MOD_BW_120}/{@code RuleId.BTL_BW_065} (Step 5, Brood War): {@code order}'s open
+     * {@code Frame.BattleFrame} swaps two of its defender's own units between skirmishes — {@code
+     * unitA} (found by {@code decide} sitting at {@code skirmishIndexA}, front-line if {@code
+     * frontLineA} else supporting) and {@code unitB} (symmetric, at {@code skirmishIndexB}/{@code
+     * frontLineB}) trade positions: {@code unitB} takes over {@code unitA}'s old skirmish/role and
+     * vice versa. Expressive enough for a client to redraw both skirmishes' rosters directly —
+     * {@code Applier} only ever installs the two positions named here, doing no target-eligibility
+     * or role lookup of its own (docs/architecture.md §3.1). Fully public: unlike a Combat card's
+     * own placement, which side holds which unit front-line/support is never hidden information.
+     */
+    record DefensiveModuleUnitsSwapped(
+            OrderId order, PlayerId player, UnitId unitA, int skirmishIndexA, boolean frontLineA, UnitId unitB,
+            int skirmishIndexB, boolean frontLineB) implements Event {
+    }
+
+    /**
      * {@code RuleId.CBT_BG_120}/{@code RuleId.BTL_BG_070} (Step 6): {@code player} — whose
      * hand loses {@code card} — places it as {@code side}'s own mandatory standard card in the
      * skirmish at {@code skirmishIndex}. {@code order}'s open {@code Frame.BattleFrame} is always

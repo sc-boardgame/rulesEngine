@@ -222,6 +222,38 @@ public final class BattleQuery {
     }
 
     /**
+     * Where {@code unit} currently sits within one of {@code frame}'s skirmishes: which index, and
+     * whether as the front-line unit ({@code frontLine() == true}) or a supporting one. {@code
+     * MOD-BW-120}'s own "front-line or support units" pool ({@code
+     * Command.UseDefensiveModule}) is built from this.
+     */
+    public record UnitPosition(int skirmishIndex, boolean frontLine) {
+    }
+
+    /**
+     * {@code MOD-BW-120}: {@link #positionOf} for {@code unit}, or {@code Optional.empty()} if it
+     * isn't currently paired as a front-line unit or assigned as a supporting one in any of {@code
+     * frame}'s skirmishes (e.g. still unpaired/unassigned). Safe to call with a unit belonging to
+     * either combatant — the caller is expected to have already confirmed {@code unit}'s own
+     * controller (mirroring {@code decideAssignSupport}'s own owner check), since {@code
+     * Skirmish.attackerUnit}/{@code defenderUnit} are always their own side's own unit by
+     * construction ({@code UnitId} carries its owner).
+     */
+    public static Optional<UnitPosition> positionOf(Frame.BattleFrame frame, UnitId unit) {
+        List<Skirmish> skirmishes = frame.skirmishes();
+        for (int i = 0; i < skirmishes.size(); i++) {
+            Skirmish skirmish = skirmishes.get(i);
+            if (skirmish.attackerUnit().equals(unit) || skirmish.defenderUnit().equals(unit)) {
+                return Optional.of(new UnitPosition(i, true));
+            }
+            if (skirmish.supportingUnits().contains(unit)) {
+                return Optional.of(new UnitPosition(i, false));
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
      * {@code CBT-BG-120}: whether {@code side}'s own card placement in the skirmish at {@code
      * skirmishIndex} already holds its mandatory standard card.
      */

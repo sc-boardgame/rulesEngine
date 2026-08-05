@@ -266,6 +266,9 @@ public final class EventRedactor {
                     assigned.supportingUnit(), assigned.skirmishIndex());
             case Event.SupportUnassigned unassigned -> new RedactedEvent.SupportUnassigned(
                     unassigned.supportingUnit(), unassigned.skirmishIndex());
+            case Event.DefensiveModuleUnitsSwapped swapped -> new RedactedEvent.DefensiveModuleUnitsSwapped(
+                    swapped.player(), swapped.unitA(), swapped.skirmishIndexA(), swapped.frontLineA(),
+                    swapped.unitB(), swapped.skirmishIndexB(), swapped.frontLineB());
             case Event.StandardCardPlaced placed -> new RedactedEvent.StandardCardPlaced(
                     placed.player(), placed.side(), placed.skirmishIndex(),
                     placed.player().equals(viewer) || placed.faceUp() ? Optional.of(placed.card()) : Optional.empty(),

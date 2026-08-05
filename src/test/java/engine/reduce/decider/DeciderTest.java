@@ -1974,6 +1974,46 @@ class DeciderTest {
     }
 
     /**
+     * BW7.1's own BG/BW no-op proof: a base-game Terran player must be refused purchasing the
+     * Brood-War-only Defensive module ({@code MOD-BW-120}), mirroring {@code
+     * roboticsBayIsNotPurchasableUnderTheBaseGameRuleset} exactly — {@code
+     * BuildDecider.classifyModulePurchase} now checks {@code CatalogAvailabilityQuery.isReachable}
+     * the same way {@code classifyBuildingPurchase} already did.
+     */
+    @Test
+    void defensiveModuleIsNotPurchasableUnderTheBaseGameRuleset() {
+        OrderId order = new OrderId(GameStateFixtures.RAYNOR, OrderType.BUILD, false, 0);
+        Player raynor = new Player(
+                GameStateFixtures.RAYNOR, GameStateFixtures.factionOf(GameStateFixtures.RAYNOR), 0,
+                new WorkerPool(3, 0, HashTreePMap.empty()),
+                HashTreePMap.singleton(BuildingType.FIRST, 1),
+                HashTreePMap.empty(), TreePVector.empty(),
+                HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePSet.empty(),
+                false, HashTreePMap.empty(), HashTreePSet.empty(), HashTreePSet.empty(), HashTreePMap.empty());
+        GameState state = new GameStateBuilder()
+                .firstPlayer(GameStateFixtures.RAYNOR)
+                .turnOrder(GameStateFixtures.RAYNOR, GameStateFixtures.KERRIGAN)
+                .planet(GameStateFixtures.PRIDEWATER, 3)
+                .player(raynor)
+                .base(new BaseId(GameStateFixtures.RAYNOR, 0), GameStateFixtures.PRIDEWATER, 0)
+                .stack(new Frame.BuildFrame(BuildStep.UPGRADES, order, GameStateFixtures.PRIDEWATER, 0, false, false, false, false),
+                        new Frame.ExecutionFrame(GameStateFixtures.RAYNOR, Optional.of(order)))
+                .order(order, GameStateFixtures.PRIDEWATER)
+                .build();
+        assertFalse(state.ruleset().broodWar());
+
+        DecideOutcome outcome = Decider.decide(state, CatalogFixtures.m1Stub(), new Command.PurchaseBuildingOrModule(
+                GameStateFixtures.RAYNOR, order,
+                new Command.PurchaseBuildingOrModule.Upgrade.Module(new ModuleDefId(Race.TERRAN, ModuleType.DEFENSIVE)),
+                new Payment(Map.of()), false));
+
+        DecideOutcome.Refused refused = assertInstanceOf(DecideOutcome.Refused.class, outcome);
+        assertEquals(
+                new Rejection.ComponentNotAvailableUnderRuleset(RuleId.SET_BW_007),
+                refused.rejection());
+    }
+
+    /**
      * {@code RuleId.UNIT_BG_080}: with all three building types built, Kerrigan's Zerg build limit
      * is six (2 per distinct type, per {@code docs/rules.md}'s own worked example) — a sixth unit,
      * which the Terran/Protoss base limit of two would long since have refused, is still legal.

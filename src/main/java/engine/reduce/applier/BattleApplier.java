@@ -146,6 +146,32 @@ final class BattleApplier {
     }
 
     /**
+     * {@code RuleId.MOD_BW_120}/{@code RuleId.BTL_BW_065}: swaps {@code event.unitA()}/{@code
+     * unitB()} into each other's old skirmish/role and marks the battle's own one Defensive-module
+     * switch spent. Front-line installs onto {@code Skirmish.defenderUnit} — the module is
+     * defender-only ({@code decide} already refuses an attacker's own attempt), so a front-line
+     * position named here can never be the attacker's {@code attackerUnit} slot.
+     */
+    static GameState applyDefensiveModuleUnitsSwapped(GameState state, Event.DefensiveModuleUnitsSwapped event) {
+        return replaceBattleFrame(state, frame -> {
+            Skirmish skirmishA = frame.skirmishes().get(event.skirmishIndexA());
+            Skirmish skirmishB = frame.skirmishes().get(event.skirmishIndexB());
+            Skirmish updatedA = event.frontLineA()
+                    ? new Skirmish(skirmishA.attackerUnit(), event.unitB(), skirmishA.supportingUnits())
+                    : new Skirmish(skirmishA.attackerUnit(), skirmishA.defenderUnit(),
+                            skirmishA.supportingUnits().minus(event.unitA()).plus(event.unitB()));
+            Skirmish updatedB = event.frontLineB()
+                    ? new Skirmish(skirmishB.attackerUnit(), event.unitA(), skirmishB.supportingUnits())
+                    : new Skirmish(skirmishB.attackerUnit(), skirmishB.defenderUnit(),
+                            skirmishB.supportingUnits().minus(event.unitB()).plus(event.unitA()));
+            PVector<Skirmish> updated = frame.skirmishes()
+                    .with(event.skirmishIndexA(), updatedA)
+                    .with(event.skirmishIndexB(), updatedB);
+            return frame.withSkirmishes(updated).withDefensiveModuleUsed(true);
+        });
+    }
+
+    /**
      * {@code RuleId.CBT_BG_120}: places a standard card in a skirmish and removes it from hand.
      */
     static GameState applyStandardCardPlaced(GameState state, Event.StandardCardPlaced event) {

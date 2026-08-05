@@ -401,6 +401,25 @@ class GameStateSerializationTest {
         assertEquals(original, restored);
     }
 
+    /** {@code Frame.BattleFrame.defensiveModuleUsed} (Brood War, {@code MOD-BW-120}, BW7.1). */
+    @Test
+    void battleFrameWithDefensiveModuleUsedRoundTripsThroughSerialization() {
+        GameState original = GameStateFixtures.twoPlayerExecutionPhaseWithABattleFrameOpen();
+        Frame.BattleFrame frame = (Frame.BattleFrame) original.flow().stack().get(0);
+        Frame.BattleFrame withDefensiveModuleUsed = frame.withDefensiveModuleUsed(true);
+        Flow flow = original.flow();
+        GameState withStack = new GameState(
+                new Flow(flow.round(), flow.firstPlayer(), flow.turnOrder(), flow.stack().with(0, withDefensiveModuleUsed)),
+                original.rng(), original.ruleset(), original.players(), original.planets(), original.routes(),
+                original.units(), original.orders(), original.orderStacks(), original.bases(), original.installations(), original.transports(),
+                original.resourceCards(), original.eventCards(), original.eventDeck(), original.guardTokens());
+
+        GameState restored = roundTrip(withStack);
+
+        assertNotSame(withStack, restored);
+        assertEquals(withStack, restored);
+    }
+
     /** {@code Frame.RegroupingFrame} (M5.2): every new state shape gets this treatment. */
     @Test
     void twoPlayerRegroupingPhaseRoundTripsThroughSerialization() {

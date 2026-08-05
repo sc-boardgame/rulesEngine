@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 41,
+  "schemaVersion": 42,
   "cards": [
     {
       "kind": "Standard",
@@ -9053,7 +9053,47 @@
         {
           "kind": "GrantsDetectorIfOwnBaseInArea"
         }
-      ]
+      ],
+      "availability": "BOTH"
+    },
+    {
+      "id": {
+        "race": "PROTOSS",
+        "type": "ASSIST"
+      },
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "componentCount": 1,
+      "abilities": [],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "id": {
+        "race": "PROTOSS",
+        "type": "DEFENSIVE"
+      },
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "componentCount": 1,
+      "abilities": [],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "id": {
+        "race": "PROTOSS",
+        "type": "OFFENSIVE"
+      },
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "componentCount": 1,
+      "abilities": [],
+      "availability": "BROOD_WAR_ONLY"
     },
     {
       "id": {
@@ -9065,7 +9105,8 @@
         "gas": 0
       },
       "componentCount": 3,
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "id": {
@@ -9077,7 +9118,8 @@
         "gas": 0
       },
       "componentCount": 3,
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "id": {
@@ -9107,7 +9149,47 @@
         {
           "kind": "GrantsDetectorIfOwnBaseInArea"
         }
-      ]
+      ],
+      "availability": "BOTH"
+    },
+    {
+      "id": {
+        "race": "TERRAN",
+        "type": "ASSIST"
+      },
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "componentCount": 1,
+      "abilities": [],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "id": {
+        "race": "TERRAN",
+        "type": "DEFENSIVE"
+      },
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "componentCount": 1,
+      "abilities": [],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "id": {
+        "race": "TERRAN",
+        "type": "OFFENSIVE"
+      },
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "componentCount": 1,
+      "abilities": [],
+      "availability": "BROOD_WAR_ONLY"
     },
     {
       "id": {
@@ -9119,7 +9201,8 @@
         "gas": 0
       },
       "componentCount": 3,
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "id": {
@@ -9131,7 +9214,8 @@
         "gas": 0
       },
       "componentCount": 4,
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     },
     {
       "id": {
@@ -9161,7 +9245,47 @@
         {
           "kind": "GrantsDetectorIfOwnBaseInArea"
         }
-      ]
+      ],
+      "availability": "BOTH"
+    },
+    {
+      "id": {
+        "race": "ZERG",
+        "type": "ASSIST"
+      },
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "componentCount": 1,
+      "abilities": [],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "id": {
+        "race": "ZERG",
+        "type": "DEFENSIVE"
+      },
+      "cost": {
+        "mineral": 0,
+        "gas": 2
+      },
+      "componentCount": 1,
+      "abilities": [],
+      "availability": "BROOD_WAR_ONLY"
+    },
+    {
+      "id": {
+        "race": "ZERG",
+        "type": "OFFENSIVE"
+      },
+      "cost": {
+        "mineral": 0,
+        "gas": 1
+      },
+      "componentCount": 1,
+      "abilities": [],
+      "availability": "BROOD_WAR_ONLY"
     },
     {
       "id": {
@@ -9173,7 +9297,8 @@
         "gas": 0
       },
       "componentCount": 3,
-      "abilities": []
+      "abilities": [],
+      "availability": "BOTH"
     }
   ],
   "resourceCards": [

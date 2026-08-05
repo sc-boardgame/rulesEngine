@@ -112,6 +112,7 @@ public final class Applier {
             case Event.BattleSideAwaited awaited -> BattleApplier.applyBattleSideAwaited(state, awaited);
             case Event.SupportAssigned assigned -> BattleApplier.applySupportAssigned(state, assigned);
             case Event.SupportUnassigned unassigned -> BattleApplier.applySupportUnassigned(state, unassigned);
+            case Event.DefensiveModuleUnitsSwapped swapped -> BattleApplier.applyDefensiveModuleUnitsSwapped(state, swapped);
             case Event.StandardCardPlaced placed -> BattleApplier.applyStandardCardPlaced(state, placed);
             case Event.ReinforcementCardPlaced placed -> BattleApplier.applyReinforcementCardPlaced(state, placed);
             case Event.CombatCardUnplaced unplaced -> BattleApplier.applyCombatCardUnplaced(state, unplaced);

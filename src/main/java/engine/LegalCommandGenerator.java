@@ -158,6 +158,7 @@ final class LegalCommandGenerator {
         legal.addAll(legalAssignSupport(state, player));
         legal.addAll(legalUnassignSupport(state, player));
         legal.addAll(legalConfirmSupport(state, player));
+        legal.addAll(legalUseDefensiveModule(state, player));
         legal.addAll(legalPlaceStandardCards(state, player));
         legal.addAll(legalPlaceReinforcementCards(state, player));
         legal.addAll(legalPlaceCombatCardFromDeck(state, player));
@@ -1418,6 +1419,35 @@ final class LegalCommandGenerator {
         Command candidate = new Command.ConfirmSupport(player, frameOpt.get().order());
         return Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided
                 ? List.of(candidate) : List.of();
+    }
+
+    /**
+     * {@code RuleId.MOD_BW_120}/{@code RuleId.BTL_BW_065} (Step 5, Brood War): every unordered
+     * pair of {@code player}'s own non-Assist units currently front-line or supporting in a
+     * different skirmish ({@code BattleQuery#positionOf}) is tried — {@code decide} keeps only the
+     * pairs that are genuinely legal (defender-only, module owned, unused this battle, the
+     * front-line targeting restriction).
+     */
+    private List<Command> legalUseDefensiveModule(GameState state, PlayerId player) {
+        Optional<Frame.BattleFrame> frameOpt = openAwaitedBattleFrame(state, player, BattleStep.ASSIGN_SUPPORT);
+        if (frameOpt.isEmpty()) {
+            return List.of();
+        }
+        Frame.BattleFrame frame = frameOpt.get();
+        List<UnitId> candidates = BattleQuery.unitsInContestedArea(state, frame, player).stream()
+                .filter(id -> !BattleQuery.hasAssist(catalog, id) && BattleQuery.positionOf(frame, id).isPresent())
+                .toList();
+
+        List<Command> legal = new ArrayList<>();
+        for (int i = 0; i < candidates.size(); i++) {
+            for (int j = i + 1; j < candidates.size(); j++) {
+                Command candidate = new Command.UseDefensiveModule(player, frame.order(), candidates.get(i), candidates.get(j));
+                if (Decider.decide(state, catalog, candidate) instanceof DecideOutcome.Decided) {
+                    legal.add(candidate);
+                }
+            }
+        }
+        return legal;
     }
 
     /**

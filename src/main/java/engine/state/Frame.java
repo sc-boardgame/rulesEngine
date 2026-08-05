@@ -571,6 +571,11 @@ public sealed interface Frame extends Serializable {
      * from the skirmish that triggered it until {@code BTL-BG-240} resolves it at Step 8. One
      * field serves both roles (an accumulator through Steps 4–7, then a resolution queue at Step
      * 8) since it only grows before Step 8 and only shrinks from Step 8 on.
+     *
+     * <p>{@code defensiveModuleUsed} ({@code MOD-BW-120}/{@code BTL-BW-065}, BW7.1): whether the
+     * defender has already spent this battle's one Defensive-module unit switch — the module has
+     * only one physical copy ({@code ModuleDef.componentCount} == 1), so this is a plain boolean
+     * rather than a count.
      */
     record BattleFrame(
             BattleStep step,
@@ -586,64 +591,71 @@ public sealed interface Frame extends Serializable {
             PVector<TriggeredSplash> triggeredSplash,
             PMap<BattleSide, Ability.GrantsBattleWideBonus> battleWideBonus,
             Optional<BattleSide> mustPlayCardsFirstFaceUp,
-            Optional<AdaptiveStrategyDraw> pendingAdaptiveDraw
+            Optional<AdaptiveStrategyDraw> pendingAdaptiveDraw,
+            boolean defensiveModuleUsed
     ) implements Frame {
 
         /**
-         * Every optional/collection field starts empty — the shape {@code
-         * Event.OrderTokenPlacedInBattle} pushes fresh at Step 1, before anything else about the
-         * battle is known. Every other field combination is reached from here via the {@code
-         * withX} methods below, not a second constructor: each {@code withX} copies every other
-         * field from {@code this}, so a record this wide can't grow a telescoping constructor that
-         * silently drops a field a future caller forgets to list.
+         * Every optional/collection field starts empty, {@code defensiveModuleUsed} false — the
+         * shape {@code Event.OrderTokenPlacedInBattle} pushes fresh at Step 1, before anything
+         * else about the battle is known. Every other field combination is reached from here via
+         * the {@code withX} methods below, not a second constructor: each {@code withX} copies
+         * every other field from {@code this}, so a record this wide can't grow a telescoping
+         * constructor that silently drops a field a future caller forgets to list.
          */
         public BattleFrame(
                 BattleStep step, OrderId order, PlanetId planet, int areaIndex, PlayerId attacker, PlayerId defender) {
             this(step, Optional.empty(), order, planet, areaIndex, attacker, defender, TreePVector.empty(),
                     Optional.empty(), HashTreePSet.empty(), TreePVector.empty(), HashTreePMap.empty(),
-                    Optional.empty(), Optional.empty());
+                    Optional.empty(), Optional.empty(), false);
         }
 
         /** {@code this} with {@code step} replaced — every other field carried over verbatim. */
         public BattleFrame withStep(BattleStep step) {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
-                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw);
+                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw,
+                    defensiveModuleUsed);
         }
 
         /** {@code this} with {@code awaiting} replaced — every other field carried over verbatim. */
         public BattleFrame withAwaiting(Optional<BattleSide> awaiting) {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
-                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw);
+                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw,
+                    defensiveModuleUsed);
         }
 
         /** {@code this} with {@code skirmishes} replaced — every other field carried over verbatim. */
         public BattleFrame withSkirmishes(PVector<Skirmish> skirmishes) {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
-                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw);
+                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw,
+                    defensiveModuleUsed);
         }
 
         /** {@code this} with {@code pending} replaced — every other field carried over verbatim. */
         public BattleFrame withPending(Optional<PendingBattleDecision> pending) {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
-                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw);
+                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw,
+                    defensiveModuleUsed);
         }
 
         /** {@code this} with {@code battleWideDetector} replaced — every other field carried over verbatim. */
         public BattleFrame withBattleWideDetector(PSet<BattleSide> battleWideDetector) {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
-                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw);
+                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw,
+                    defensiveModuleUsed);
         }
 
         /** {@code this} with {@code triggeredSplash} replaced — every other field carried over verbatim. */
         public BattleFrame withTriggeredSplash(PVector<TriggeredSplash> triggeredSplash) {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
-                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw);
+                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw,
+                    defensiveModuleUsed);
         }
 
         /**
@@ -653,7 +665,8 @@ public sealed interface Frame extends Serializable {
         public BattleFrame withBattleWideBonus(PMap<BattleSide, Ability.GrantsBattleWideBonus> battleWideBonus) {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
-                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw);
+                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw,
+                    defensiveModuleUsed);
         }
 
         /**
@@ -663,7 +676,8 @@ public sealed interface Frame extends Serializable {
         public BattleFrame withMustPlayCardsFirstFaceUp(Optional<BattleSide> mustPlayCardsFirstFaceUp) {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
-                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw);
+                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw,
+                    defensiveModuleUsed);
         }
 
         /**
@@ -673,7 +687,19 @@ public sealed interface Frame extends Serializable {
         public BattleFrame withPendingAdaptiveDraw(Optional<AdaptiveStrategyDraw> pendingAdaptiveDraw) {
             return new BattleFrame(
                     step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
-                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw);
+                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw,
+                    defensiveModuleUsed);
+        }
+
+        /**
+         * {@code this} with {@code defensiveModuleUsed} replaced — every other field carried over
+         * verbatim ({@code MOD-BW-120}, BW7.1).
+         */
+        public BattleFrame withDefensiveModuleUsed(boolean defensiveModuleUsed) {
+            return new BattleFrame(
+                    step, awaiting, order, planet, areaIndex, attacker, defender, skirmishes, pending,
+                    battleWideDetector, triggeredSplash, battleWideBonus, mustPlayCardsFirstFaceUp, pendingAdaptiveDraw,
+                    defensiveModuleUsed);
         }
 
         /**
@@ -699,7 +725,7 @@ public sealed interface Frame extends Serializable {
             return new SerialProxy(
                     step, awaiting.orElse(null), order, planet, areaIndex, attacker, defender, skirmishes,
                     pending.orElse(null), battleWideDetector, triggeredSplash, battleWideBonus,
-                    mustPlayCardsFirstFaceUp.orElse(null), pendingAdaptiveDraw.orElse(null));
+                    mustPlayCardsFirstFaceUp.orElse(null), pendingAdaptiveDraw.orElse(null), defensiveModuleUsed);
         }
 
         private record SerialProxy(
@@ -708,13 +734,14 @@ public sealed interface Frame extends Serializable {
                 PendingBattleDecision pending,
                 PSet<BattleSide> battleWideDetector, PVector<TriggeredSplash> triggeredSplash,
                 PMap<BattleSide, Ability.GrantsBattleWideBonus> battleWideBonus,
-                BattleSide mustPlayCardsFirstFaceUp, AdaptiveStrategyDraw pendingAdaptiveDraw) implements Serializable {
+                BattleSide mustPlayCardsFirstFaceUp, AdaptiveStrategyDraw pendingAdaptiveDraw,
+                boolean defensiveModuleUsed) implements Serializable {
             private Object readResolve() {
                 return new BattleFrame(
                         step, Optional.ofNullable(awaiting), order, planet, areaIndex, attacker, defender,
                         skirmishes, Optional.ofNullable(pending), battleWideDetector, triggeredSplash,
                         battleWideBonus, Optional.ofNullable(mustPlayCardsFirstFaceUp),
-                        Optional.ofNullable(pendingAdaptiveDraw));
+                        Optional.ofNullable(pendingAdaptiveDraw), defensiveModuleUsed);
             }
         }
     }

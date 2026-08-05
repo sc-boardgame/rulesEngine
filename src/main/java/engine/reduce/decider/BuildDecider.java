@@ -487,6 +487,10 @@ final class BuildDecider {
             return new ModulePurchaseLegality.Failed(
                     new Rejection.WrongRaceUpgrade(id.race(), player.faction().race(), RuleId.MOD_BG_010));
         }
+        if (!CatalogAvailabilityQuery.isReachable(state, def)) {
+            return new ModulePurchaseLegality.Failed(
+                    new Rejection.ComponentNotAvailableUnderRuleset(RuleId.SET_BW_007));
+        }
         int limit = FactionSheetQuery.of(catalog, player.faction(), state.ruleset().broodWar()).moduleSpaceLimit();
         int builtModules = player.moduleCounts().values().stream().mapToInt(Integer::intValue).sum();
         if (builtModules + 1 > limit) {

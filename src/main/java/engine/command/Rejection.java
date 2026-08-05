@@ -17,6 +17,7 @@ import engine.state.CombatCardSlot;
 import engine.state.EventCardId;
 import engine.state.GuardTokenId;
 import engine.state.LeadershipCardId;
+import engine.state.ModuleType;
 import engine.state.OrderId;
 import engine.state.OrderType;
 import engine.state.PlanetId;
@@ -1403,5 +1404,56 @@ public sealed interface Rejection {
      * NoStarOrderTokenGranted} does.
      */
     record StarOrderTypeChoiceRequired(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * A module-gated command ({@code Command.UseDefensiveModule}, {@code RuleId.MOD_BW_120}) was
+     * submitted by a player who hasn't built {@code type} at all ({@code Player.moduleCounts()}
+     * absent or zero).
+     */
+    record ModuleNotOwned(ModuleType type, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.UseDefensiveModule} ({@code BTL-BW-065}) was submitted while {@code player}'s
+     * own side, at the open {@code Frame.BattleFrame}'s currently awaited turn, is the attacker —
+     * the Defensive module only ever triggers "when defending".
+     */
+    record DefensiveModuleDefenderOnly(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.UseDefensiveModule} was submitted a second time in the same battle — the
+     * module has only one physical copy ({@code ModuleDef.componentCount} == 1), so {@code
+     * Frame.BattleFrame.defensiveModuleUsed} already being {@code true} means this battle's own
+     * one switch is already spent.
+     */
+    record DefensiveModuleAlreadyUsed(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.UseDefensiveModule} named a {@code unit} that's present in the contested area
+     * but currently neither a front-line unit nor an assigned supporting one ({@code
+     * engine.query.BattleQuery#positionOf} empty) — {@code MOD-BW-120}'s own "front-line or
+     * support units" pool excludes a still-unassigned unit.
+     */
+    record UnitNotFrontLineOrSupport(UnitId unit, RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.UseDefensiveModule} named {@code unitA}/{@code unitB} currently occupying the
+     * same skirmish — {@code MOD-BW-120}'s own "switch... between skirmishes" requires two
+     * genuinely different ones (this also covers the degenerate case of naming the same unit
+     * twice, which trivially resolves to the same position).
+     */
+    record DefensiveModuleUnitsMustDifferSkirmishes(RuleId rule) implements Rejection {
+    }
+
+    /**
+     * {@code Command.UseDefensiveModule} would switch {@code unit} into a skirmish's front-line,
+     * but that skirmish's own opposing front-line unit lacks the printed capability to target it
+     * ({@code engine.rules.CombatValueRules#canTarget}, {@code BTL-BW-065}'s own restriction).
+     */
+    record DefensiveModuleTargetIneligible(UnitId unit, RuleId rule) implements Rejection {
     }
 }

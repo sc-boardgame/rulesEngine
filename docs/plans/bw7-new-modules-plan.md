@@ -181,3 +181,86 @@ event rather than retrofit an immediate one.
 Each module measurably changes the rule it governs, with an explicit test proving base-game
 behavior is unchanged when the module isn't built — the same BG/BW no-op proof every prior Brood
 War milestone has required (D1).
+
+## As implemented — BW7.1
+
+Landed as scoped, with one naming correction found while writing the decider: the "already used
+this battle" rejection needed its own dedicated type (`Rejection.DefensiveModuleAlreadyUsed`)
+rather than reusing an unrelated existing one — no design-level surprise, just a naming pass.
+
+**Schema work (shared by all three modules, BW7.1 pays it once):** `ModuleDef` gained a trailing
+`availability: ComponentAvailability` field and now implements `HasAvailability` (a convenience
+4-arg overload keeps every existing base-game call site unchanged, defaulting `BOTH`);
+`BuildDecider.classifyModulePurchase` now checks `CatalogAvailabilityQuery.isReachable` the same
+way `classifyBuildingPurchase` already did, closing the accidental gate BW1 left open ("once BW7
+adds real entries, that accidental gate disappears... unless it's replaced with a real one" — see
+this plan's own research findings above). `CatalogFixtures.modules()` gained all 9 new entries
+(Defensive/Assist/Offensive × Zerg/Terran/Protoss), each `componentCount = 1`,
+`ComponentAvailability.BROOD_WAR_ONLY`, printed gas-only cost per `MOD-BW-120`/`130`/`140`, no
+`Ability` data (Defensive's effect is command-gated; Assist/Offensive are still schema-only pending
+BW7.2/7.3). `CatalogExporter.CATALOG_SCHEMA_VERSION` bumped 41→42; golden catalog JSON and
+`docs/data/wire-manifest.json` regenerated.
+
+**State layer:** `Frame.BattleFrame` gained a trailing `boolean defensiveModuleUsed` field (plus a
+`withDefensiveModuleUsed` wither, `SerialProxy` support, and a round-trip test in
+`GameStateSerializationTest`) — the module's `componentCount == 1` means "owns it" and "hasn't
+spent it yet" together fully gate reuse, so a plain boolean (not a count) suffices, exactly as
+scoped. `engine.query.BattleQuery` gained a new `UnitPosition(int skirmishIndex, boolean
+frontLine)` record and `positionOf(Frame.BattleFrame, UnitId)` — a unified front-line-or-support
+locator, generalizing the existing `skirmishIndexOfSupportingUnit` shape to also cover front-line.
+
+**Command:** `Command.UseDefensiveModule(PlayerId player, OrderId order, UnitId unitA, UnitId
+unitB)` — one new variant, no existing shape changed. Gated exactly per the F9 finding: legal
+whenever `BattleStep.ASSIGN_SUPPORT` is open and the acting side is genuinely the awaited
+*defender* (checked via the shared `currentAwaitedStep` helper plus an explicit `side !=
+BattleSide.DEFENDER` refusal, mirroring `decideUseGuardToken`'s own shape) — composes for free
+with `AssignSupport`/`UnassignSupport`, no new `BattleStep` or pause mechanism, exactly as
+predicted.
+
+**Decider:** `BattleDecider.decideUseDefensiveModule` plus a package-private
+`ineligibleDefensiveModuleUnit` helper (owner/location via the same check
+`decideAssignSupport` uses, then `BattleQuery.hasAssist`, then `BattleQuery.positionOf`). The
+front-line targeting restriction reuses `CombatValueRules.canTarget(UnitDef, UnitType)` verbatim,
+exactly as the research findings predicted — no new capability logic needed. Rejection order:
+awaited-step/side → module owned → not yet used this battle → each unit's own eligibility → same-
+skirmish check → per-unit target-eligibility check.
+
+**Event/Applier:** `Event.DefensiveModuleUnitsSwapped(OrderId order, PlayerId player, UnitId
+unitA, int skirmishIndexA, boolean frontLineA, UnitId unitB, int skirmishIndexB, boolean
+frontLineB)` carries both units' full before-state, so `BattleApplier
+.applyDefensiveModuleUnitsSwapped` only ever installs positions `decide` already computed — no
+target-eligibility or role lookup of its own (docs/architecture.md §3.1) — and sets
+`defensiveModuleUsed = true` unconditionally, the same "the event *is* the used-fact" shape
+`Event.RecallUsed`'s own applier already uses. Fully public (no hidden info about who's front-line/
+support), so `EventRedactor`/`RedactedEvent` needed only verbatim pass-through, mirroring
+`SupportAssigned`/`SupportUnassigned`.
+
+**Rejections:** `ModuleNotOwned(ModuleType, RuleId)` (reusable by Assist/Offensive too),
+`DefensiveModuleDefenderOnly`, `DefensiveModuleAlreadyUsed`, `UnitNotFrontLineOrSupport`,
+`DefensiveModuleUnitsMustDifferSkirmishes`, `DefensiveModuleTargetIneligible` — six new; the owner/
+location and Assist-exclusion checks reuse the existing `UnitNotInContestedArea`/`UnitHasAssist`
+verbatim.
+
+**`LegalCommandGenerator`:** `legalUseDefensiveModule` tries every unordered pair from the
+defender's own non-Assist, currently-positioned units (via `positionOf`), letting `decide` filter
+— the same "brute-force the candidate space" style every existing Step 4–6 enumerator already
+uses.
+
+**Tests:** `DefensiveModuleBattleDeciderTest` (every rejection branch, the happy-path swap with
+exact event/fold assertions, and a dedicated `Applier.apply`-only fold test independent of
+`decide`), `DeciderTest.defensiveModuleIsNotPurchasableUnderTheBaseGameRuleset` (the BG/BW no-op
+proof, mirroring the existing Robotics Bay regression), `DefensiveModuleLegalCommandsTest` (the
+`legalCommands` property-test layer), and `GameStateSerializationTest
+.battleFrameWithDefensiveModuleUsedRoundTripsThroughSerialization`. A new `PlaytestFixtures
+.withModule(Player, ModuleType)` single-module enricher supports all of the above.
+`RuleCoverageReportTest.IMPLEMENTED_RULES` gained `MOD-BW-120`/`BTL-BW-065`.
+
+**Verified:** clean `./gradlew verify` (1411 tests, 0 failures); catalog golden JSON and
+`docs/data/wire-manifest.json` regenerated; `docs/api-reference.md` updated throughout (§3.7 new
+command row, §4 new Rejection rows, §5 new Event row, §8 `BattleFrame` shape, §9 `Catalog`/
+`ModuleDef`/`ModuleType` schema, the intro blockquote's own BW7.1 paragraph).
+
+**Next:** BW7.2 (the Assist module — the two-clause unit-limit exemption fan-out), BW7.3 (the
+Offensive module — `Command.TransportUnit`'s trailing flag and the mandatory per-order transport
+destruction), BW7.4 (verify/review/close-out — the `CLAUDE.md` "Current status" bullet for the
+whole BW7 milestone).

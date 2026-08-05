@@ -633,6 +633,15 @@ public final class CatalogFixtures {
         // No ModuleDefId(ZERG, SUPPLY): Zerg factions have no Supply module (UNIT-BG-080).
         ModuleDefId terranSupply = new ModuleDefId(Race.TERRAN, ModuleType.SUPPLY);
         ModuleDefId protossSupply = new ModuleDefId(Race.PROTOSS, ModuleType.SUPPLY);
+        ModuleDefId zergDefensive = new ModuleDefId(Race.ZERG, ModuleType.DEFENSIVE);
+        ModuleDefId terranDefensive = new ModuleDefId(Race.TERRAN, ModuleType.DEFENSIVE);
+        ModuleDefId protossDefensive = new ModuleDefId(Race.PROTOSS, ModuleType.DEFENSIVE);
+        ModuleDefId zergAssist = new ModuleDefId(Race.ZERG, ModuleType.ASSIST);
+        ModuleDefId terranAssist = new ModuleDefId(Race.TERRAN, ModuleType.ASSIST);
+        ModuleDefId protossAssist = new ModuleDefId(Race.PROTOSS, ModuleType.ASSIST);
+        ModuleDefId zergOffensive = new ModuleDefId(Race.ZERG, ModuleType.OFFENSIVE);
+        ModuleDefId terranOffensive = new ModuleDefId(Race.TERRAN, ModuleType.OFFENSIVE);
+        ModuleDefId protossOffensive = new ModuleDefId(Race.PROTOSS, ModuleType.OFFENSIVE);
         PVector<Ability> noAbilities = TreePVector.empty();
 
         return Map.ofEntries(
@@ -643,7 +652,28 @@ public final class CatalogFixtures {
                 Map.entry(terranAirSupport, new ModuleDef(terranAirSupport, new Cost(3, 0), 1, AIR_SUPPORT_ABILITIES)),
                 Map.entry(protossAirSupport, new ModuleDef(protossAirSupport, new Cost(3, 0), 1, AIR_SUPPORT_ABILITIES)),
                 Map.entry(terranSupply, new ModuleDef(terranSupply, new Cost(1, 0), 4, noAbilities)),
-                Map.entry(protossSupply, new ModuleDef(protossSupply, new Cost(1, 0), 3, noAbilities))
+                Map.entry(protossSupply, new ModuleDef(protossSupply, new Cost(1, 0), 3, noAbilities)),
+                // MOD-BW-120 Defensive module (gas cost per race, one physical copy per faction).
+                Map.entry(zergDefensive, new ModuleDef(
+                        zergDefensive, new Cost(0, 2), 1, noAbilities, ComponentAvailability.BROOD_WAR_ONLY)),
+                Map.entry(terranDefensive, new ModuleDef(
+                        terranDefensive, new Cost(0, 2), 1, noAbilities, ComponentAvailability.BROOD_WAR_ONLY)),
+                Map.entry(protossDefensive, new ModuleDef(
+                        protossDefensive, new Cost(0, 1), 1, noAbilities, ComponentAvailability.BROOD_WAR_ONLY)),
+                // MOD-BW-130 Assist module (gas cost per race, one physical copy per faction).
+                Map.entry(zergAssist, new ModuleDef(
+                        zergAssist, new Cost(0, 2), 1, noAbilities, ComponentAvailability.BROOD_WAR_ONLY)),
+                Map.entry(terranAssist, new ModuleDef(
+                        terranAssist, new Cost(0, 1), 1, noAbilities, ComponentAvailability.BROOD_WAR_ONLY)),
+                Map.entry(protossAssist, new ModuleDef(
+                        protossAssist, new Cost(0, 2), 1, noAbilities, ComponentAvailability.BROOD_WAR_ONLY)),
+                // MOD-BW-140 Offensive module (gas cost per race, one physical copy per faction).
+                Map.entry(zergOffensive, new ModuleDef(
+                        zergOffensive, new Cost(0, 1), 1, noAbilities, ComponentAvailability.BROOD_WAR_ONLY)),
+                Map.entry(terranOffensive, new ModuleDef(
+                        terranOffensive, new Cost(0, 2), 1, noAbilities, ComponentAvailability.BROOD_WAR_ONLY)),
+                Map.entry(protossOffensive, new ModuleDef(
+                        protossOffensive, new Cost(0, 2), 1, noAbilities, ComponentAvailability.BROOD_WAR_ONLY))
         );
     }
 

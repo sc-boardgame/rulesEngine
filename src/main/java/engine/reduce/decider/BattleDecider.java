@@ -45,6 +45,7 @@ import engine.state.EventCardLocation;
 import engine.state.Frame;
 import engine.state.GameState;
 import engine.state.GuardToken;
+import engine.state.ModuleType;
 import engine.state.OrderId;
 import engine.state.PendingBattleDecision;
 import engine.state.PlanetId;
@@ -848,6 +849,99 @@ final class BattleDecider {
         return new Decider.DecideOutcome.Decided(List.of(
                 new Event.BattleStepAdvanced(BattleStep.PLACE_COMBAT_CARDS),
                 new Event.BattleSideAwaited(confirm.order(), opensStep6Awaiting)));
+    }
+
+    /**
+     * {@code RuleId.MOD_BW_120}/{@code RuleId.BTL_BW_065} (Step 5, Brood War): {@code use.player()}
+     * must currently be the awaited side <em>and</em> the battle's own defender (the module only
+     * ever triggers "when defending"), must have built a Defensive module and not already spent
+     * this battle's own one use, and {@code use.unitA()}/{@code unitB()} must each be his own
+     * non-Assist unit currently front-line or supporting in a different skirmish ({@code
+     * BattleQuery#positionOf}). A unit swapped into a skirmish's front-line must be targetable by
+     * that skirmish's own opposing front-line unit ({@code CombatValueRules#canTarget}). Doesn't
+     * touch {@code frame.awaiting()}/{@code step()} — see {@code Command.UseDefensiveModule}'s own
+     * Javadoc.
+     */
+    static Decider.DecideOutcome decideUseDefensiveModule(GameState state, Catalog catalog, Command.UseDefensiveModule use) {
+        AwaitedStepCheck check = currentAwaitedStep(
+                state, use.order(), use.player(), BattleStep.ASSIGN_SUPPORT, RuleId.MOD_BW_120);
+        if (check instanceof AwaitedStepCheck.Refused refused) {
+            return new Decider.DecideOutcome.Refused(refused.rejection());
+        }
+        Frame.BattleFrame frame = ((AwaitedStepCheck.Ok) check).frame();
+        BattleSide side = ((AwaitedStepCheck.Ok) check).side();
+        if (side != BattleSide.DEFENDER) {
+            return new Decider.DecideOutcome.Refused(new Rejection.DefensiveModuleDefenderOnly(RuleId.MOD_BW_120));
+        }
+
+        Player player = state.players().get(use.player());
+        Integer owned = player.moduleCounts().get(ModuleType.DEFENSIVE);
+        if (owned == null || owned <= 0) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.ModuleNotOwned(ModuleType.DEFENSIVE, RuleId.MOD_BW_120));
+        }
+        if (frame.defensiveModuleUsed()) {
+            return new Decider.DecideOutcome.Refused(new Rejection.DefensiveModuleAlreadyUsed(RuleId.MOD_BW_120));
+        }
+
+        Rejection unitAIssue = ineligibleDefensiveModuleUnit(state, catalog, frame, use.player(), use.unitA());
+        if (unitAIssue != null) {
+            return new Decider.DecideOutcome.Refused(unitAIssue);
+        }
+        Rejection unitBIssue = ineligibleDefensiveModuleUnit(state, catalog, frame, use.player(), use.unitB());
+        if (unitBIssue != null) {
+            return new Decider.DecideOutcome.Refused(unitBIssue);
+        }
+
+        BattleQuery.UnitPosition posA = BattleQuery.positionOf(frame, use.unitA()).orElseThrow();
+        BattleQuery.UnitPosition posB = BattleQuery.positionOf(frame, use.unitB()).orElseThrow();
+        if (posA.skirmishIndex() == posB.skirmishIndex()) {
+            return new Decider.DecideOutcome.Refused(
+                    new Rejection.DefensiveModuleUnitsMustDifferSkirmishes(RuleId.MOD_BW_120));
+        }
+
+        if (posB.frontLine()) {
+            UnitDef attackerDef = catalog.units().get(frame.skirmishes().get(posB.skirmishIndex()).attackerUnit().type());
+            UnitDef movedDef = catalog.units().get(use.unitA().type());
+            if (!CombatValueRules.canTarget(attackerDef, movedDef.type())) {
+                return new Decider.DecideOutcome.Refused(
+                        new Rejection.DefensiveModuleTargetIneligible(use.unitA(), RuleId.BTL_BW_065));
+            }
+        }
+        if (posA.frontLine()) {
+            UnitDef attackerDef = catalog.units().get(frame.skirmishes().get(posA.skirmishIndex()).attackerUnit().type());
+            UnitDef movedDef = catalog.units().get(use.unitB().type());
+            if (!CombatValueRules.canTarget(attackerDef, movedDef.type())) {
+                return new Decider.DecideOutcome.Refused(
+                        new Rejection.DefensiveModuleTargetIneligible(use.unitB(), RuleId.BTL_BW_065));
+            }
+        }
+
+        return new Decider.DecideOutcome.Decided(List.of(new Event.DefensiveModuleUnitsSwapped(
+                use.order(), use.player(), use.unitA(), posA.skirmishIndex(), posA.frontLine(), use.unitB(),
+                posB.skirmishIndex(), posB.frontLine())));
+    }
+
+    /**
+     * {@code null} if {@code unit} is a legal {@code Command.UseDefensiveModule} candidate for
+     * {@code controller}, else the {@code Rejection} explaining why not — mirrors {@code
+     * decideAssignSupport}'s own owner/location check, plus {@code MOD-BW-120}'s Assist exclusion
+     * and its "must be front-line or support already" requirement.
+     */
+    private static Rejection ineligibleDefensiveModuleUnit(
+            GameState state, Catalog catalog, Frame.BattleFrame frame, PlayerId controller, UnitId unit) {
+        Unit entity = state.units().get(unit);
+        if (entity == null || !entity.id().owner().equals(controller)
+                || !UnitLocationQuery.isInArea(entity, frame.planet(), frame.areaIndex())) {
+            return new Rejection.UnitNotInContestedArea(unit, frame.planet(), frame.areaIndex(), RuleId.MOD_BW_120);
+        }
+        if (BattleQuery.hasAssist(catalog, unit)) {
+            return new Rejection.UnitHasAssist(unit, RuleId.MOD_BW_120);
+        }
+        if (BattleQuery.positionOf(frame, unit).isEmpty()) {
+            return new Rejection.UnitNotFrontLineOrSupport(unit, RuleId.MOD_BW_120);
+        }
+        return null;
     }
 
     /**

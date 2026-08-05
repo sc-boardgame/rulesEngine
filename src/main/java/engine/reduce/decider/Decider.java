@@ -301,6 +301,7 @@ public final class Decider {
             case Command.AssignSupport assign -> BattleDecider.decideAssignSupport(state, assign);
             case Command.UnassignSupport unassign -> BattleDecider.decideUnassignSupport(state, unassign);
             case Command.ConfirmSupport confirm -> BattleDecider.decideConfirmSupport(state, confirm);
+            case Command.UseDefensiveModule use -> BattleDecider.decideUseDefensiveModule(state, catalog, use);
             case Command.PlaceStandardCard place -> BattleDecider.decidePlaceStandardCard(state, catalog, place);
             case Command.PlaceReinforcementCard place ->
                     BattleDecider.decidePlaceReinforcementCard(state, catalog, place);

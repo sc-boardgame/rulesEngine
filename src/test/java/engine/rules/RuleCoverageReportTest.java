@@ -471,7 +471,13 @@ class RuleCoverageReportTest {
             // (Command.UseGuardToken, riding Frame.BattleFrame.battleWideBonus — F9), and
             // DEF-BW-070 (RegroupingDecider Step 1's guard-token loss-of-control discard).
             "DEF-BW-010", "DEF-BW-020", "DEF-BW-030", "DEF-BW-040", "DEF-BW-050", "DEF-BW-060",
-            "DEF-BW-070", "PLAN-BW-055", "BTL-BW-035");
+            "DEF-BW-070", "PLAN-BW-055", "BTL-BW-035",
+            // BW7.1 (docs/plans/bw7-new-modules-plan.md): the Defensive module — MOD-BW-120
+            // (ModuleDef.availability/CatalogAvailabilityQuery gating classifyModulePurchase, the
+            // 9 new catalog entries, Command.UseDefensiveModule/BattleDecider
+            // .decideUseDefensiveModule, Frame.BattleFrame.defensiveModuleUsed) and BTL-BW-065
+            // (the front-line targeting restriction via CombatValueRules.canTarget).
+            "MOD-BW-120", "BTL-BW-065");
 
     @Test
     void m3ThroughM104AreImplementedAndTestedAndNothingElseIsYet() {
